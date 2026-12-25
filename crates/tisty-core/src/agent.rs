@@ -518,7 +518,7 @@ pub fn a_link_with_a_password(value: &str) -> bool {
         .is_some_and(|(_, word)| !stands_for_something_else(word) && mixed(word))
 }
 
-fn only_a_link(value: &str) -> bool {
+pub(crate) fn only_a_link(value: &str) -> bool {
     value.contains("://") && !a_link_with_a_password(value)
 }
 
