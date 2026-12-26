@@ -186,6 +186,27 @@
         "busy": "Otro proceso está escribiendo en uno de los documentos, o el plugin modificó las tareas demasiadas veces en poco tiempo."
       }
     },
+    "docs.openLink": {
+      "does": "Abre en Tisty, o en el programa que corresponda, un enlace de un documento que el plugin puede leer.",
+      "notes": [
+        "Requiere un clic o una tecla de la persona en la página, como máximo un segundo antes, o un comando del plugin en ejecución. Cada clic o tecla permite una sola llamada.",
+        "El plugin envía el número del enlace, nunca su dirección. Tisty lee la dirección en el documento.",
+        "Un enlace a una tarea o a un documento se abre en Tisty, un archivo se abre en su programa y una dirección web se abre en el navegador.",
+        "Los números son válidos solo mientras el documento no cambie."
+      ],
+      "params": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "print": "Huella del contenido del que se leyó el enlace. La devuelven `docs.draw` y `docs.get`.",
+        "link": "Número del enlace, como lo devuelve `docs.draw`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.read` ni `docs.private`, le falta `ui.open`, o no hubo un clic, una tecla o un comando reciente de la persona.",
+        "missing": "El documento no existe o está fuera del alcance del plugin, o no tiene un enlace con ese número que Tisty pueda abrir.",
+        "invalid": "Falta un parámetro, o `link` no es un número entero desde 0.",
+        "changed": "El documento cambió desde que se obtuvo `print`.",
+        "failed": "No se pudo abrir el enlace en este equipo."
+      }
+    },
     "docs.search": {
       "does": "Busca documentos por su título y su contenido, y devuelve primero los que mejor coinciden.",
       "notes": [
@@ -527,6 +548,14 @@
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
         "print": "Huella del contenido que se va a reemplazar. La devuelven `docs.get` y cada llamada que escribe en el documento.",
         "text": "Contenido completo del documento, en Markdown. Sustituye todo lo anterior."
+      }
+    },
+    "DocsOpenLinkArgs": {
+      "is": "Parámetros de `docs.openLink`.",
+      "fields": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "print": "Huella del contenido del que se leyó el enlace. La devuelven `docs.draw` y `docs.get`.",
+        "link": "Número del enlace, como lo devuelve `docs.draw`."
       }
     },
     "DocsAppendArgs": {

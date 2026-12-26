@@ -125,6 +125,7 @@ fn a_call_that_needs_a_second_permission_is_told_with_it() {
         ("agents.listSessions", "tasks.read"),
         ("card.copyPath", "ui.copy"),
         ("docs.listBlocks", "ui.blocks"),
+        ("docs.openLink", "ui.open"),
         ("tasks.listNotes", "tasks.read"),
         ("tasks.listRecords", "tasks.read"),
     ];

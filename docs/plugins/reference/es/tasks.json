@@ -396,14 +396,14 @@
       }
     },
     "ui.open": {
-      "does": "Abre en Tisty una tarea, un documento, una etiqueta, un archivo o la configuración del plugin.",
+      "does": "Abre en Tisty una tarea, un documento, sus versiones anteriores, una etiqueta, un archivo o la configuración del plugin.",
       "notes": [
         "La respuesta es la misma aunque no se haya abierto nada. Así, el plugin no puede averiguar si existe algo que no puede leer.",
-        "Un archivo y la configuración del plugin se abren solo si la persona hizo clic o presionó una tecla en la página en el último segundo. La configuración también se abre desde un comando en ejecución."
+        "Un archivo, las versiones anteriores de un documento y la configuración del plugin se abren solo si la persona hizo clic o presionó una tecla en la página en el último segundo. Las versiones anteriores y la configuración también se abren desde un comando en ejecución."
       ],
       "params": {
         "kind": "Tipo de elemento que se abre.",
-        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Es obligatorio, excepto con `settings`, que no lo admite.",
+        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`."
       },
       "errors": {
@@ -999,13 +999,14 @@
         "doc": "Un documento.",
         "tag": "Las tareas y los documentos con una etiqueta.",
         "file": "Un archivo, con el programa que lo abre en este equipo.",
+        "history": "Las versiones anteriores de un documento, junto al documento. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
         "settings": "La ventana de configuración del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada."
       }
     },
     "UiOpenArgs": {
       "is": "Parámetros de `ui.open`.",
       "fields": {
-        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Es obligatorio, excepto con `settings`, que no lo admite.",
+        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
         "kind": "Tipo de elemento que se abre."
       }

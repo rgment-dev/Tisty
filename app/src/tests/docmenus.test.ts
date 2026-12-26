@@ -141,6 +141,7 @@ const hands = () => {
     dropDoc: vi.fn(),
     bringBack: vi.fn(),
     hangIt: vi.fn(),
+    history: vi.fn(),
   };
   return h as typeof h & Hands;
 };
@@ -572,6 +573,16 @@ describe("the menu of a document", () => {
     );
   });
 
+  it("shows the earlier versions of that document, by its file and whatever its state", () => {
+    for (const one of [doc, { ...doc, locked: true }, { ...doc, away: true, archived: true }]) {
+      const h = hands();
+      const choice = pick(docChoices(one as Filed, h), "history");
+      expect(choice.label).toBe(t("earlierList"));
+      choice.onPick?.();
+      expect(h.history).toHaveBeenCalledExactlyOnceWith("dev_a-0001");
+    }
+  });
+
   it("copies the link of that document and says so", async () => {
     const h = hands();
 
@@ -619,7 +630,7 @@ describe("the menu of a document", () => {
     openCarriers();
     const board = docChoices(doc, hands(), true);
 
-    expect(board.map((one) => one.key)).toEqual(["away", "hide", "drop"]);
+    expect(board.map((one) => one.key)).toEqual(["history", "away", "hide", "drop"]);
     expect(board[0]?.apart).toBe(false);
   });
 });
@@ -695,7 +706,7 @@ describe("the menus of the folders and documents of the computers in Agents", ()
   it("offers on a document of another computer only to move, copy as text or link and take out", () => {
     const h = inComputers();
     const choices = docChoices(theirRule, h);
-    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut"]);
+    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut", "history"]);
     const copies = pick(choices, "copyAs").into?.choices ?? [];
     expect(keys(copies)).toEqual(["asPlain", "asLink"]);
     expect(copies[0]?.apart).toBeFalsy();
@@ -705,7 +716,7 @@ describe("the menus of the folders and documents of the computers in Agents", ()
   it("offers on a document of this computer to move, copy as text or link, take out, archive and delete", () => {
     const h = inComputers();
     const choices = docChoices(mineRule, h);
-    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut", "away", "drop"]);
+    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut", "history", "away", "drop"]);
     const copies = pick(choices, "copyAs").into?.choices ?? [];
     expect(keys(copies)).toEqual(["asPlain", "asLink"]);
     expect(copies[0]?.apart).toBeFalsy();
@@ -718,6 +729,7 @@ describe("the menus of the folders and documents of the computers in Agents", ()
       "move",
       "copyAs",
       "takeOut",
+      "history",
       "lock",
       "away",
       "drop",
@@ -755,11 +767,17 @@ describe("the menus of the folders and documents of the computers in Agents", ()
 
   it("leaves an agent's file as it was while it is not told to be common", () => {
     const h = inComputers();
-    expect(keys(docChoices(theirRule, h, false, false))).toEqual(["move", "copyAs", "takeOut"]);
+    expect(keys(docChoices(theirRule, h, false, false))).toEqual([
+      "move",
+      "copyAs",
+      "takeOut",
+      "history",
+    ]);
     expect(keys(docChoices(mineRule, h, false, false))).toEqual([
       "move",
       "copyAs",
       "takeOut",
+      "history",
       "away",
       "drop",
     ]);
@@ -898,8 +916,8 @@ describe("the one shape of the menus", () => {
     const book = { ...doc, id: "b1", file: "dev_a-0003", diary: true } as unknown as Filed;
     h.papers = { folders: [folder], docs: [doc, book] } as unknown as Papers;
 
-    expect(keysOf(docChoices(book, h))).toEqual(["copyAs", "exportAs", "away"]);
-    expect(keysOf(docChoices(doc, h, true))).toEqual(["away", "hide", "drop"]);
+    expect(keysOf(docChoices(book, h))).toEqual(["copyAs", "exportAs", "history", "away"]);
+    expect(keysOf(docChoices(doc, h, true))).toEqual(["history", "away", "hide", "drop"]);
   });
 
   it("keeps Ideas to archive and delete in the menu, with why they refuse, and refuses on pick", async () => {

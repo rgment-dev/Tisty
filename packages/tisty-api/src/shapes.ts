@@ -602,6 +602,12 @@ export type OpenKind =
   /** A file, in the program that opens it on this computer. */
   | "file"
   /**
+   * The earlier versions of a document the plugin reads, beside the document. They open once for a
+   * click or a key in the frame that asks, within a second, or once for a command the person ran
+   * while it runs.
+   */
+  | "history"
+  /**
    * The plugin's own window where the person sets it up, and never another plugin's. It opens once
    * for a click or a key in the frame that asks, within a second, or once for a command they ran
    * while it runs; otherwise nothing opens.

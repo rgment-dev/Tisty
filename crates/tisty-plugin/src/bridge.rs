@@ -143,6 +143,7 @@ pub const METHODS: &[(&str, Method)] = &[
 
 // What a frame may call that the window answers by itself, each with the permission that opens it.
 pub const WINDOW_METHODS: &[(&str, &str)] = &[
+    ("docs.openLink", READ),
     ("ui.open", "ui.open"),
     ("ui.copy", "ui.copy"),
     ("ui.save", "ui.save"),
@@ -191,7 +192,7 @@ pub const LINKED: &[&str] = &[
     "linked.resolve",
 ];
 
-const READ: &str = "docs.read";
+pub const READ: &str = "docs.read";
 const WRITE: &str = "docs.write";
 pub const LOCKED: &str = "docs.locked";
 pub const PRIVATE: &str = "docs.private";

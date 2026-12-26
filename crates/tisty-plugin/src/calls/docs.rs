@@ -59,6 +59,29 @@ pub struct DocsListFolders {}
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct DocsOpenLink {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as docs.list gives it.")
+    )]
+    pub id: Text<LONGEST_DOC_ID>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The print docs.draw or docs.get gave: the link opens only while it still names what the document says."
+        )
+    )]
+    pub print: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The number docs.draw gave the link, valid while print is.")
+    )]
+    pub link: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct DocsUpdate {
     #[cfg_attr(
         feature = "contract",
@@ -225,6 +248,11 @@ impl Call for DocsGet {
 impl Call for DocsListFolders {
     const NAME: &'static str = "docs.listFolders";
     type Value = Listed<FolderCard>;
+}
+
+impl Call for DocsOpenLink {
+    const NAME: &'static str = "docs.openLink";
+    type Value = ();
 }
 
 impl Call for DocsUpdate {

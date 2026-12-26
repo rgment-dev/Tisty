@@ -3218,6 +3218,33 @@
         ],
         "type": "object"
       },
+      "DocsOpenLinkArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "link": {
+            "description": "The number docs.draw gave the link, valid while print is.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "print": {
+            "description": "The print docs.draw or docs.get gave: the link opens only while it still names what the document says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print",
+          "link"
+        ],
+        "type": "object"
+      },
       "DocsSearchArgs": {
         "additionalProperties": false,
         "properties": {
@@ -7954,6 +7981,11 @@
             "type": "string"
           },
           {
+            "const": "history",
+            "description": "The earlier versions of a document the plugin reads, beside the document. They open once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs.",
+            "type": "string"
+          },
+          {
             "const": "settings",
             "description": "The plugin's own window where the person sets it up, and never another plugin's. It opens once for a click or a key in the frame that asks, within a second, or once for a command they ran while it runs; otherwise nothing opens.",
             "type": "string"
@@ -10317,7 +10349,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "description": "The id of the task, of the document or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
+            "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
@@ -14428,6 +14460,137 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A link was pressed",
+          "params": [
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "link",
+              "value": 214
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        }
+      ],
+      "name": "docs.openLink",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The number docs.draw gave the link, valid while print is.",
+          "name": "link",
+          "required": true,
+          "schema": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        {
+          "description": "The print docs.draw or docs.get gave: the link opens only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "nothing",
+        "schema": {
+          "type": "null"
+        }
+      },
+      "summary": "Opens one link of a document the plugin reads, by its number.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsOpenLinkArgs"
+      },
+      "x-tisty-errors": {
+        "changed": "The document says something else than print names, so its links have other numbers.",
+        "denied": "The plugin lacks a permission it needs, or no click, key or command of the person is behind the call.",
+        "failed": "Nothing on this computer took the link.",
+        "invalid": "An id is missing, or link is not a whole number from 0.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or no link of it has that number."
+      },
+      "x-tisty-limits": {
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "also": [
+          {
+            "id": "ui.open",
+            "risk": "minimal"
+          }
+        ],
+        "may": [
+          {
+            "id": "docs.locked",
+            "risk": "medium"
+          }
+        ],
+        "needs": "any",
+        "of": [
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          },
+          {
+            "id": "docs.private",
+            "reach": "kind",
+            "risk": "risky"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "Only while print names what it says now. Tisty keeps what it said before in its history, and tells the person unless the entry is their own.",
@@ -20928,7 +21091,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file and the plugin's own settings open only right after the person presses something in the page.",
+      "description": "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document and the plugin's own settings open only right after the person presses something in the page.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -20948,6 +21111,23 @@
             {
               "name": "kind",
               "value": "task"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
+          "name": "The earlier versions of a document",
+          "params": [
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "kind",
+              "value": "history"
             }
           ],
           "result": {
@@ -21002,7 +21182,7 @@
           }
         },
         {
-          "description": "The id of the task, of the document or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
+          "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
           "name": "id",
           "required": false,
           "schema": {
@@ -21026,7 +21206,7 @@
           "type": "null"
         }
       },
-      "summary": "Opens a task, a document, a tag, a file or the plugin's own settings in Tisty.",
+      "summary": "Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in Tisty.",
       "tags": [
         {
           "name": "ui"

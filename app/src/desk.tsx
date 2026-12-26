@@ -7,6 +7,7 @@ import { detailOf, erasing } from "./detailing";
 import { diaryToday } from "./diary";
 import { docChoices, folderChoices, type Hands, hereChoices, stageFor } from "./docMenus";
 import { AGENTS, BRAINSTORM, DIARY, hideChoice, pluginViewKey } from "./hiding";
+import { askHistory } from "./historyAsked";
 import { layoutOf } from "./layout";
 import { type ListHands, listChoices } from "./listMenus";
 import { t } from "./locales";
@@ -154,6 +155,10 @@ export function deskOf(state: State, data: Snapshot) {
     failWith: setError,
     noted: (text) => noted(text),
     open: (doc) => setChosen({ named: "docs", doc }),
+    history: (doc) => {
+      askHistory(doc);
+      setChosen({ named: "docs", doc });
+    },
     dropFolder,
     dropDoc,
     bringBack,

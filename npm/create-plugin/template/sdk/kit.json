@@ -2,7 +2,7 @@
   "api": "1.1.0",
   "files": {
     "README.md": "1fed7116b6353e9645bdf094c9fdad952e659147edc7f1afb657a9f68f624acd",
-    "api.d.ts": "b0823a8a9349b964cb078f812c40258460624cfffa02bf2532c68f6731c79085",
+    "api.d.ts": "75fecf00b944d50a8675af1e87aae4bd28a42ad2ec6d85a59f78e21ba8524fa4",
     "base.mjs": "7f39e3fd69b21cc9fd6560b76c766fb1306dd1f13fcbc3ecefd05c933f29d88b",
     "bridge.ts": "ca08680e7af50e39dcdf5210a0db00394906e1d36b96731c62476169381d402b",
     "changes.mjs": "dba4f8fec62b71c82b4e4f30004922a264bc9c0019495d4afb34900f907ab6b4",
@@ -20,11 +20,11 @@
     "pages.mjs": "1d40d2565ebfc1b096ffd2eeabc26cdf4728706b8113614bb9a5d39688e065b3",
     "patience.ts": "48f23156e597b21847690e80b12dc95e0fb11a24704145c2fa56ba2ca0c3e705",
     "reading.mjs": "3ce8521844b7d3b2a63f3692e3591197f47fbab4dd07099fd75088380002b718",
-    "rules.json": "169fef0ef92a8142ee93a158cc55bbf23b992190706ce1b73ccb23c1e55607fa",
+    "rules.json": "c5ee96b99770d9ca1a3af7f295074a996a67b3ebaa282008ba02abe596d011b5",
     "rules.mjs": "cd4386214c73f4f8258cdf8c22a69d8f2ba20e844f706c3ce5b6675b446e24d1",
     "seal.js": "46596d371844bbbb602e389f66226f20e9c5cd1940d2fc8e4d716c5999fd4389",
     "simulated.d.mts": "af68c6dc9ce6701f06cfbf6aaff989ba62946019f353b230bbd999cf845d86ef",
-    "simulated.mjs": "c90d8f0dda3a6d64d0929149a41a84b0aa039eacabce57ba7a517bb92c00ab12",
+    "simulated.mjs": "feaae5ba58a7d415bca26e1bee794886a2f724e2e101260dcfaa2c1c483c4e1b",
     "testing.mjs": "7aa58ce8857afe4bd0f891c61d7aed501eda3c81d023d5991ad0e461d10ec705",
     "update.mjs": "c90ed4be8714841bf1dde1e2e72b2f0083051c61d8d89a827b8b188b58dd7c01"
   }

@@ -22,6 +22,10 @@ pub enum OpenKind {
     #[schemars(description = "A file, in the program that opens it on this computer.")]
     File,
     #[schemars(
+        description = "The earlier versions of a document the plugin reads, beside the document. They open once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs."
+    )]
+    History,
+    #[schemars(
         description = "The plugin's own window where the person sets it up, and never another plugin's. It opens once for a click or a key in the frame that asks, within a second, or once for a command they ran while it runs; otherwise nothing opens."
     )]
     Settings,
@@ -34,7 +38,7 @@ pub struct UiOpen {
     pub kind: OpenKind,
     #[serde(default)]
     #[schemars(
-        description = "The id of the task, of the document or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
+        description = "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
         length(min = 1, max = LONGEST_ID)
     )]
     pub id: Maybe<String>,
@@ -52,8 +56,8 @@ impl Call for UiOpen {
 
 impl Described for UiOpen {
     const TEXT: Text = Text {
-        summary: "Opens a task, a document, a tag, a file or the plugin's own settings in Tisty.",
-        description: "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file and the plugin's own settings open only right after the person presses something in the page.",
+        summary: "Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in Tisty.",
+        description: "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document and the plugin's own settings open only right after the person presses something in the page.",
         who: Who::Window,
         since: "1.0",
         result: "nothing",
@@ -72,6 +76,11 @@ impl Described for UiOpen {
             Example {
                 name: "A task",
                 args: json!({ "kind": "task", "id": "01JH2Z8Q4W3N7RV5KX0M9TCDEF" }),
+                value: (),
+            },
+            Example {
+                name: "The earlier versions of a document",
+                args: json!({ "kind": "history", "id": "4nnctnme-0354" }),
                 value: (),
             },
             Example {

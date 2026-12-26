@@ -139,6 +139,47 @@ impl Described for DocsListFolders {
     }
 }
 
+impl Described for DocsOpenLink {
+    const OR: &'static [&'static str] = &["docs.private"];
+    const ALSO: &'static [&'static str] = &["ui.open"];
+    const MAY: &'static [&'static str] = &["docs.locked"];
+    const TEXT: Text = Text {
+        summary: "Opens one link of a document the plugin reads, by its number.",
+        description: "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser.",
+        who: Who::Window,
+        since: "1.1",
+        result: "nothing",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks a permission it needs, or no click, key or command of the person is behind the call.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document, it is out of the reach of the plugin, or no link of it has that number.",
+            ),
+            (
+                Refused::Invalid,
+                "An id is missing, or link is not a whole number from 0.",
+            ),
+            (
+                Refused::Changed,
+                "The document says something else than print names, so its links have other numbers.",
+            ),
+            (Refused::Failed, "Nothing on this computer took the link."),
+        ],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "A link was pressed",
+            args: json!({ "id": DOC, "print": PRINT, "link": 214 }),
+            value: (),
+        }]
+    }
+}
+
 impl Described for DocsUpdate {
     const TEXT: Text = Text {
         summary: "Puts a text in place of all a document says.",

@@ -65,6 +65,7 @@ import type {
   DocsListBlocksArgs,
   DocsListFoldersArgs,
   DocsMoveEntryArgs,
+  DocsOpenLinkArgs,
   DocsSearchArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
@@ -439,6 +440,15 @@ export interface TistyMethods {
    */
   "docs.listFolders": { args: DocsListFoldersArgs; value: ListOfFolderCard };
   /**
+   * Opens one link of a document the plugin reads, by its number. Once for a click or a key in the
+   * frame that asks, within a second, or once for a command the person ran while it runs. Tisty
+   * reads where the link leads from the document, so the plugin never chooses the address. It opens
+   * as it does from the page: a document or a task in Tisty, a file in its program, and an address
+   * in the browser. Permission `docs.read` (minimal) or `docs.private` (risky), and also `ui.open`
+   * (minimal). Part of it needs `docs.locked` (medium) too. Since 1.1.
+   */
+  "docs.openLink": { args: DocsOpenLinkArgs; value: null };
+  /**
    * Puts a text in place of all a document says. Only while print names what it says now. Tisty
    * keeps what it said before in its history, and tells the person unless the entry is their own.
    * Permission `docs.write` (medium). Since 1.0.
@@ -751,10 +761,11 @@ export interface TistyMethods {
    */
   "ui.leave": { args: UiLeaveArgs; value: null };
   /**
-   * Opens a task, a document, a tag, a file or the plugin's own settings in Tisty. It answers the
-   * same whether or not there is such a thing, so a plugin learns nothing it could not read. A file
-   * and the plugin's own settings open only right after the person presses something in the page.
-   * Permission `ui.open` (minimal). Since 1.0.
+   * Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in
+   * Tisty. It answers the same whether or not there is such a thing, so a plugin learns nothing it
+   * could not read. A file, the earlier versions of a document and the plugin's own settings open
+   * only right after the person presses something in the page. Permission `ui.open` (minimal).
+   * Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
   /**
