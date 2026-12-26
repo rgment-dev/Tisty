@@ -636,7 +636,7 @@ Al imprimir y en el PDF salen los colores claros sobre papel blanco.
 ### Diagramas a mano
 
 Un diagrama cuenta de un vistazo lo que un párrafo tarda en explicar, como el de «¿Cómo funciona?» al principio.
-Lo escribes como texto, en un bloque de código con el lenguaje `mermaid`, y Tisty lo dibuja.
+Lo escribes como texto, en un bloque de código con el lenguaje `mermaid`, y el complemento **Diagramas** lo dibuja.
 Un clic lo agranda.
 Un doble clic lo abre en la ventana de diagramas, donde también puedes dibujar a mano mapas mentales, esquemas, diagramas libres o de clases.
 

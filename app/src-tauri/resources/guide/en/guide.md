@@ -636,7 +636,7 @@ In print and in the PDF, it comes out in the light colors, over white paper.
 ### Diagrams by hand
 
 A diagram tells at a glance what a paragraph takes a while to explain, like the one in "How does it work?" at the start.
-You write it as text, in a code block with the language `mermaid`, and Tisty draws it.
+You write it as text, in a code block with the language `mermaid`, and the **Diagrams** plugin draws it.
 A click enlarges it.
 A double-click opens it in the diagram window, where you can also draw mind maps, schemas, freeform diagrams or class diagrams by hand.
 
