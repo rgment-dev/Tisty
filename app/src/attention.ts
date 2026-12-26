@@ -2,11 +2,11 @@ import { inState, printed, skillsBehind } from "./agentsAmiss";
 import { pendingSaid } from "./agentsSaid";
 import type { TistySkills } from "./agentsSync";
 import type { About, Carrying, CloudStatus, Ready, Settings, Wired } from "./core";
-import { type Footing, synced } from "./footing";
+import { type Footing, needsYou, synced } from "./footing";
 import { daysFrom, stamped } from "./format";
 import { fill, perCount, t } from "./locales";
 import type { Spot } from "./settingsRows";
-import { type Exit, machineKey } from "./skipped";
+import { type Exit, LOST, machineKey, SKILLS } from "./skipped";
 import type { Tab } from "./views";
 
 export interface Item {
@@ -15,7 +15,7 @@ export interface Item {
   said: string;
   act: string;
   why?: string;
-  /** How it can be put away. What asks for the person or data is at risk has none. */
+  /** How it can be put away; without any it stays. */
   exits?: Exit[];
   /** What it is about, told apart from how it is worded: it comes back once this says anything new. */
   prints?: string[];
@@ -38,6 +38,7 @@ export interface Checked {
 export interface Known {
   state: Carrying | null;
   foot: Footing | null;
+  causes?: string[];
   build: About | null;
   kept: Settings | null;
   keys: string | null | undefined;
@@ -74,10 +75,19 @@ export const quiet = (state: Carrying, now = new Date()): boolean =>
 const stale = (state: Carrying, now: Date): boolean =>
   Boolean(state.backedUpAt && -daysFrom(state.backedUpAt, now) >= BACKUP_DAYS);
 
-function syncItems(state: Carrying, foot: Footing | null, now: Date): Item[] {
-  const asks =
-    foot && foot.kind in NEEDS_YOU ? NEEDS_YOU[foot.kind as keyof typeof NEEDS_YOU] : null;
-  if (asks) return [{ key: "sync", spot: SYNCING, said: t(asks), act: t("attSee") }];
+function syncItems(state: Carrying, { foot, causes }: Known, now: Date): Item[] {
+  if (foot && needsYou(foot))
+    return [
+      {
+        key: "sync",
+        spot: SYNCING,
+        said: t(NEEDS_YOU[foot.kind]),
+        act: t("attSee"),
+        // Until it is mended nothing reaches the other computers, so it is never put away for good.
+        exits: ["week"],
+        prints: causes ?? [foot.kind],
+      },
+    ];
   if (quiet(state, now))
     return [
       {
@@ -114,7 +124,7 @@ export function updateItem(ready: Ready | null): Item[] {
 export function attention(known: Known, now = new Date()): Item[] | null {
   const { state, kept, build, checked } = known;
   if (known.waiting || !state) return null;
-  const items: Item[] = [...updateItem(known.ready), ...syncItems(state, known.foot, now)];
+  const items: Item[] = [...updateItem(known.ready), ...syncItems(state, known, now)];
   if (build?.standing?.phrase === "loose")
     items.push({
       key: "phrase",
@@ -182,7 +192,7 @@ function agentItems({ wired, skills, build, door }: Known): Item[] {
     ...(lost.length > 0
       ? [
           item(
-            "agents-lost",
+            LOST,
             pendingSaid(lost, "lost"),
             lost.map((one) => printed(one, "lost")),
           ),
@@ -191,7 +201,7 @@ function agentItems({ wired, skills, build, door }: Known): Item[] {
     ...(skills && skillsBehind(skills)
       ? [
           item(
-            "agents-skills",
+            SKILLS,
             t("attSkillsBehind"),
             skills.landing
               .filter((one) => one.standing === "write")
@@ -303,7 +313,7 @@ function syncTile(known: Known, named: string, line: string | undefined, now: Da
 const footDot = (foot: Footing | null): Dot =>
   !foot
     ? "off"
-    : foot.kind in NEEDS_YOU
+    : needsYou(foot)
       ? "warn"
       : foot.kind === "ok" || foot.kind === "syncing"
         ? "ok"
@@ -386,13 +396,33 @@ function aboutTile({ build, ready }: Known, now: Date): Tile | null {
 
 export const TILE_PAGES: Tab[] = ["sync", "copies", "security", "agents", "health", "about"];
 
+// What no notice says cannot be skipped either, so it keeps its own color.
+const unsaid = ({ state, build, checked }: Known, page: Tab): boolean =>
+  (page === "sync" && state?.mode === "later") ||
+  (page === "security" && build?.standing?.phrase === "elsewhere") ||
+  (page === "health" && Boolean(checked?.missed));
+
+const eased = (known: Known, one: Tile | null, { items, skipped }: Parted): Tile | null =>
+  one?.dot === "warn" &&
+  counted(skipped)[one.page] &&
+  !counted(items)[one.page] &&
+  !unsaid(known, one.page)
+    ? { ...one, dot: "off" }
+    : one;
+
+interface Parted {
+  items: Item[] | null;
+  skipped: Item[];
+}
+
 // A tile whose source has not arrived stays null and is drawn neutral, never as a false value.
 export function tiles(
   known: Known,
   sync: { named: string; line?: string },
   now = new Date(),
+  apart: Parted = { items: null, skipped: [] },
 ): Record<string, Tile | null> {
-  return {
+  const all = {
     sync: syncTile(known, sync.named, sync.line, now),
     copies: copiesTile(known, now),
     security: securityTile(known),
@@ -400,4 +430,7 @@ export function tiles(
     health: healthTile(known, now),
     about: aboutTile(known, now),
   };
+  return Object.fromEntries(
+    Object.entries(all).map(([page, one]) => [page, eased(known, one, apart)]),
+  );
 }

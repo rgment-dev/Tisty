@@ -1,16 +1,21 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hushedHere } from "../agentsAmiss";
 import { offeredHere } from "../agentsOffered";
+import { ended, unstuck } from "../coming";
 import type { Ready } from "../core";
+import { decideAll, decidesWhole, settledElsewhere } from "../deciding";
+import { knock, settled } from "../knocking";
 import { adopt } from "../locales";
 import { useSettingsDesk } from "../settingsDesk";
 import { landedOn } from "../settingsRows";
-import { skippedHere } from "../skipped";
+import { parted, skippedHere } from "../skipped";
+import { useStored } from "../stored";
 import About from "../ui/About";
 import AgentsAmiss, { useUnheeded } from "../ui/AgentsAmiss";
+import Heeding, { SkipHere } from "../ui/Heeding";
 import Settings from "../ui/Keeping";
 import SettingsNav from "../ui/SettingsNav";
 import type { Chosen } from "../views";
@@ -23,6 +28,9 @@ const ipc = vi.hoisted(() => ({
   keys: "Ctrl+Alt+T" as string | null,
   door: false,
   wired: [] as unknown[],
+  reviewed: null as Record<string, unknown> | null,
+  unread: false,
+  knocking: [] as unknown[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -75,6 +83,18 @@ vi.mock("@tauri-apps/api/core", () => ({
         return Promise.resolve(ipc.wired);
       case "assistants":
         return Promise.resolve([]);
+      case "checked":
+        return Promise.resolve(ipc.reviewed);
+      case "repeated_lists":
+        return ipc.unread ? Promise.reject({ code: "cannotRead" }) : Promise.resolve([]);
+      case "unvouched_attachments":
+        return Promise.resolve({ found: [], unread: null });
+      case "docs":
+        return Promise.resolve({ docs: [] });
+      case "still_at_odds":
+        return Promise.resolve([]);
+      case "waiting_machines":
+        return Promise.resolve(ipc.knocking);
       default:
         return Promise.resolve(null);
     }
@@ -83,7 +103,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const day = 86_400_000;
 
-beforeEach(() => {
+beforeEach(async () => {
+  decidesWhole(() => Promise.resolve(null));
+  await settledElsewhere();
   adopt("es");
   offeredHere.put([]);
   hushedHere.put({ said: [] });
@@ -92,6 +114,11 @@ beforeEach(() => {
   ipc.wired = [];
   ipc.alias = "Mario";
   ipc.keys = "Ctrl+Alt+T";
+  ipc.reviewed = null;
+  ipc.unread = false;
+  ipc.knocking = [];
+  unstuck();
+  settled();
   ipc.state = {
     asked: true,
     open: 3,
@@ -398,5 +425,344 @@ describe("lost agents, here and in the sidebar", () => {
     await press(/^Omitir · 2 agentes/);
 
     expect(side().queryByRole("button", { name: "Ahora no" })).toBeNull();
+  });
+});
+
+const reviewed = (over: Record<string, unknown> = {}) => ({
+  tasks: 3,
+  lists: 1,
+  agrees: true,
+  loose: 0,
+  looseBytes: 0,
+  astray: [],
+  unread: null,
+  stranded: [],
+  missing: [],
+  events: 0,
+  machines: [],
+  logBytes: 0,
+  docsBytes: 0,
+  heldBytes: 0,
+  heldFiles: 0,
+  ...over,
+});
+
+const macMini = {
+  id: "mac-1",
+  called: "Mac mini",
+  when: 1,
+  mine: false,
+  signs: "aa".repeat(32),
+  confirmed: null,
+  confirmedWhen: 0,
+  turnedAway: "unconfirmed",
+};
+
+const exit = (name: RegExp) => screen.queryByRole("button", { name });
+const found = (name: RegExp) => screen.findByRole("button", { name });
+const goTo = async (tab: RegExp) => userEvent.click(await bar().findByRole("tab", { name: tab }));
+const setting = (row: string) => document.querySelector(`[data-setting="${row}"]`);
+const heard = () => screen.getAllByRole("status").map((one) => one.textContent);
+const folder = (quietFor: number) => {
+  ipc.state = {
+    ...ipc.state,
+    mode: "folder",
+    chosen: "C:/OneDrive/Tisty",
+    heard: new Date(Date.now() - quietFor * day).toISOString(),
+  };
+};
+
+interface Case {
+  kind: string;
+  raise: () => unknown;
+  total: number;
+  tab: string;
+  name: RegExp;
+  menu?: string;
+  said: RegExp;
+}
+
+const CASES: Case[] = [
+  {
+    kind: "old backup, for a month",
+    raise: backupOld,
+    total: 1,
+    tab: "Copias",
+    name: /^Omitir · Tu último respaldo/,
+    menu: "Recordar en 30 días",
+    said: /^Omitido: Tu último respaldo/,
+  },
+  {
+    kind: "old backup, for good",
+    raise: backupOld,
+    total: 1,
+    tab: "Copias",
+    name: /^Omitir · Tu último respaldo/,
+    menu: "No recordar más",
+    said: /^Omitido: Tu último respaldo/,
+  },
+  {
+    kind: "unconfirmed phrase",
+    raise: () => {
+      ipc.standing = { ...ipc.standing, phrase: "loose" };
+    },
+    total: 1,
+    tab: "Seguridad",
+    name: SKIP_PHRASE,
+    said: /^Omitido: Tu frase/,
+  },
+  {
+    kind: "quick keys",
+    raise: () => {
+      ipc.keys = null;
+    },
+    total: 1,
+    tab: "Tareas y avisos",
+    name: SKIP_KEYS,
+    said: /^Omitido: La captura rápida/,
+  },
+  {
+    kind: "quiet folder",
+    raise: () => folder(9),
+    total: 1,
+    tab: "Sincronización",
+    name: /^Recordar en una semana · Llevas días/,
+    said: /^Omitido: Llevas días/,
+  },
+  {
+    kind: "folder with something to look at",
+    raise: () => {
+      folder(0);
+      ended({ code: "syncBroke" });
+    },
+    total: 1,
+    tab: "Sincronización",
+    name: /^Recordar en una semana · La sincronización tiene/,
+    said: /^Omitido: La sincronización tiene/,
+  },
+];
+
+const HELD = {
+  key: "held",
+  spot: { page: "sync" as const, row: "syncing" as const },
+  said: "held",
+  act: "see",
+  exits: ["week" as const],
+};
+
+function BusySetting() {
+  const apart = parted([HELD], useStored(skippedHere));
+  return (
+    <Heeding page="sync" skipped={apart.skipped}>
+      <div data-setting="syncing">
+        <button type="button" disabled>
+          busy
+        </button>
+        {apart.items?.map((one) => (
+          <SkipHere key={one.key} item={one} />
+        ))}
+      </div>
+    </Heeding>
+  );
+}
+
+describe("skipping a notice on its own page", () => {
+  const onPage = async (tab: string) => {
+    await goTo(new RegExp(`^${tab}( ·|$)`));
+  };
+
+  it.each(CASES)("$kind", async ({ raise, total, tab, name, menu, said }) => {
+    raise();
+    render(<Window />);
+    expect(await screen.findByText(`Por atender · ${total}`)).toBeTruthy();
+    await onPage(tab);
+    await userEvent.click(await found(name));
+    if (menu) await userEvent.click(screen.getByRole("menuitem", { name: menu }));
+
+    expect(exit(name)).toBeNull();
+    told(said);
+    expect(bar().queryByRole("tab", { name: `${tab} · 1` })).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.closest("[data-setting]")).toBeTruthy();
+
+    await goTo(/^Resumen/);
+    expect(heard().join("")).not.toContain("Omitido");
+    expect(screen.queryByText(/^Por atender · /)).toBeNull();
+    expect(screen.getByText("1 omitido")).toBeTruthy();
+    await press(/^Mostrar$/);
+    await press(/^Volver a mostrar · /);
+    expect(screen.getByText(`Por atender · ${total}`)).toBeTruthy();
+
+    await onPage(tab);
+    expect(await found(name)).toBeTruthy();
+    expect(bar().getByRole("tab", { name: `${tab} · 1` })).toBeTruthy();
+  });
+
+  it("puts the focus back into the setting when no notice is left", async () => {
+    backupOld();
+    render(<Window />);
+    await screen.findByText("Por atender · 1");
+    await onPage("Copias");
+    await userEvent.click(await found(SKIP_BACKUP));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Recordar en 30 días" }));
+    const home = setting("backup") as HTMLElement;
+    expect(home.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(home.querySelector("button:enabled") ?? home);
+  });
+
+  it("leaves the other notice of the page, moves to its way out, and from the last into its setting", async () => {
+    ipc.standing = { ...ipc.standing, phrase: "loose" };
+    ipc.reviewed = reviewed({ machines: [macMini] });
+    render(<Window />);
+    await screen.findByText("Por atender · 1");
+    await onPage("Seguridad");
+    const machine = /^Omitir este equipo · Mac mini/;
+    await found(machine);
+    expect(bar().getByRole("tab", { name: "Seguridad · 2" })).toBeTruthy();
+
+    await press(SKIP_PHRASE);
+    expect(exit(SKIP_PHRASE)).toBeNull();
+    focused(machine);
+    expect(bar().getByRole("tab", { name: "Seguridad · 1" })).toBeTruthy();
+
+    await press(machine);
+    expect(exit(machine)).toBeNull();
+    told(/^Omitido: Mac mini/);
+    expect(setting("machines")?.contains(document.activeElement)).toBe(true);
+    expect(bar().getByRole("tab", { name: "Seguridad" })).toBeTruthy();
+
+    await goTo(/^Resumen/);
+    expect(screen.getByText("2 omitidos")).toBeTruthy();
+    await press(/^Mostrar$/);
+    await press(/^Volver a mostrar · Mac mini/);
+    expect(screen.getByText("Por atender · 1")).toBeTruthy();
+    await onPage("Seguridad");
+    expect(await found(machine)).toBeTruthy();
+    expect(exit(SKIP_PHRASE)).toBeNull();
+  });
+
+  it("takes a computer knocking on a folder as a new thing to look at", async () => {
+    folder(0);
+    ipc.knocking = [macMini];
+    await knock();
+    render(<Window />);
+    await screen.findByText("Por atender · 1");
+    await onPage("Sincronización");
+    const name = /^Recordar en una semana · La sincronización tiene/;
+    await userEvent.click(await found(name));
+    expect(exit(name)).toBeNull();
+
+    ipc.knocking = [macMini, { ...macMini, id: "mac-2", called: "MacBook" }];
+    await act(() => knock());
+
+    expect(await found(name)).toBeTruthy();
+  });
+
+  it("takes another document put off as a new thing to look at", async () => {
+    folder(0);
+    await decideAll(["a.md"]);
+    render(<Window />);
+    await screen.findByText("Por atender · 1");
+    await onPage("Sincronización");
+    const name = /^Recordar en una semana · La sincronización tiene/;
+    await userEvent.click(await found(name));
+    expect(exit(name)).toBeNull();
+
+    await act(async () => void (await decideAll(["b.md"])));
+
+    expect(await found(name)).toBeTruthy();
+  });
+
+  it("tells a document put off from another, however many stay", async () => {
+    folder(0);
+    await decideAll(["a.md"]);
+    render(<Window />);
+    await screen.findByText("Por atender · 1");
+    await onPage("Sincronización");
+    const name = /^Recordar en una semana · La sincronización tiene/;
+    await userEvent.click(await found(name));
+    expect(exit(name)).toBeNull();
+
+    const picks = ["mine" as const, null];
+    decidesWhole(() => Promise.resolve(picks.shift() ?? null));
+    await act(async () => void (await decideAll(["a.md", "b.md"], true)));
+
+    expect(await found(name)).toBeTruthy();
+  });
+
+  it("puts the focus on the setting itself while all its buttons are off", async () => {
+    render(<BusySetting />);
+
+    await press(/^Recordar en una semana · held$/);
+
+    expect(document.activeElement).toBe(setting("syncing"));
+  });
+
+  it("does the same by keyboard, menu included", async () => {
+    backupOld();
+    render(<Window />);
+    await screen.findByText("Por atender · 1");
+    await onPage("Copias");
+    (await found(SKIP_BACKUP)).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("menuitem", { name: "Recordar en 30 días" }),
+      ),
+    );
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+
+    expect(exit(SKIP_BACKUP)).toBeNull();
+    told(/^Omitido: Tu último respaldo/);
+    expect(setting("backup")?.contains(document.activeElement)).toBe(true);
+    expect(skippedHere.current().backup?.always).toBe(true);
+  });
+});
+
+describe("skipping what Health found", () => {
+  const SKIP = /^Omitir · 1 cosa por revisar/;
+  const top = () => {
+    const box = setting("review") as HTMLElement;
+    return [
+      box.querySelector('[aria-hidden="true"]')?.className,
+      box.querySelector('[role="status"]')?.className,
+    ].join(" ");
+  };
+  const look = async () => {
+    ipc.reviewed = reviewed({ agrees: false });
+    render(<Window />);
+    await screen.findByText("Nada pide tu atención.");
+    await goTo(/^Salud/);
+    await userEvent.click(await found(SKIP));
+  };
+
+  it("calms the top line, stays on the list of the skipped and comes back from there", async () => {
+    await look();
+
+    expect(exit(SKIP)).toBeNull();
+    told(/^Omitido: 1 cosa por revisar/);
+    expect(top()).not.toContain("amber");
+    expect(top()).not.toContain("green");
+    expect(setting("review")?.contains(document.activeElement)).toBe(true);
+    expect(bar().getByRole("tab", { name: "Salud" })).toBeTruthy();
+
+    await goTo(/^Resumen/);
+    expect(screen.getByText("1 omitido")).toBeTruthy();
+    await press(/^Mostrar$/);
+    await press(/^Volver a mostrar · 1 cosa/);
+    expect(screen.getByText("Por atender · 1")).toBeTruthy();
+    await goTo(/^Salud/);
+    expect(await found(SKIP)).toBeTruthy();
+    expect(top()).toContain("amber");
+  });
+
+  it("stays amber when the check was only partial", async () => {
+    ipc.unread = true;
+
+    await look();
+
+    expect(exit(SKIP)).toBeNull();
+    expect(top()).toContain("bg-hue-amber");
+    expect(top()).toContain("text-hue-amber");
   });
 });

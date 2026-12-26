@@ -48,7 +48,7 @@ The gear and the palette always open it on **Overview**. On the left you have, i
 
 **The numbers next to each page**
 
-A page with something to attend to carries a number to the right of its name. It is the same one **Overview** counts. What you skip there stops counting.
+A page with something to attend to carries a number to the right of its name. It is the same one **Overview** counts. What you skip, there or on its page, stops counting.
 
 With **Security 1** and **Copies 1** you know, without opening anything, that there is one thing in each.
 
@@ -102,9 +102,9 @@ Below, **To attend to · 2** gathers what needs something from you. Each thing c
 | What it says | Button | Takes you to | To skip it |
 |---|---|---|---|
 | **Tisty 1.50.0 is out** (or **The Store has a new version**) | **Update** when Tisty can install it from here; otherwise **See** | Help and about | **Skip this version**; if the Store does not say the number, **Remind me in 30 days** |
-| **Your cloud asks you to sign in again** | **See** | Sync | — |
-| **Sync has something for you to look at** | **See** | Sync | — |
-| **Sync is paused on this computer** | **See** | Sync | — |
+| **Your cloud asks you to sign in again** | **See** | Sync | **Remind me in a week** |
+| **Sync has something for you to look at** | **See** | Sync | **Remind me in a week** |
+| **Sync is paused on this computer** | **See** | Sync | **Remind me in a week** |
 | **Days without anything from your other computers** (three days or more) | **See** | Sync | **Remind me in a week** |
 | **Your phrase is not confirmed yet** | **Confirm it** | Security › Your identity | **Remind me in 30 days** |
 | **Jaime's laptop writes without you confirming its key** | **Confirm** | Security › Your computers | **Skip this computer** |
@@ -116,12 +116,12 @@ Below, **To attend to · 2** gathers what needs something from you. Each thing c
 
 **What you skip**
 
-It leaves the list, its row and the number next to the page. With a new version, the button at the foot goes too. The **Status** tiles keep telling the truth.
+You skip it here or on the page where it shows: it is the same. It leaves the list, its row and the number next to the page. With a new version, the button at the foot goes too. In **Status**, its tile turns grey and keeps saying the same, such as the date of your last backup.
 
 - Below stays **2 skipped · Show**. There, **Show again** brings each one back.
 - It comes back by itself when the time is up or something different turns up. With **Don't remind me again**, only if you bring it back.
 - It is kept on this computer and does not sync.
-- If sync asks you to sign in, has something to look at or is paused, it cannot be skipped: you could lose data.
+- If sync asks you to sign in, has something to look at or is paused, it is only skipped for a week: meanwhile your changes do not reach your other computers. With a direct cloud, its card still says so, without the amber and with its button.
 
 **When nothing is left**
 
@@ -170,7 +170,7 @@ Each one says what matters with a coloured dot. Pressing it opens its page.
 
 - **Green dot**: it is fine and Tisty knows it first-hand.
 - **Amber dot**: something still works, but it is worth a look.
-- **Grey dot**: it is off, there is nothing yet, or Tisty cannot vouch that it is fine.
+- **Grey dot**: it is off, there is nothing yet, you skipped its notice, or Tisty cannot vouch that it is fine.
 - **«…» with a grey dot**: the fact has not arrived yet. A value Tisty did not read is never drawn.
 
 **Each tile, colour by colour**
@@ -542,6 +542,7 @@ With the door open, what happens with your agents shows on top, whichever tab yo
   - Each one says what is fixed (**connection**, **hooks** or **connection and hooks**) and what it points at today.
   - Under **It writes in:**, you see the files that will be touched.
   - If Tisty's skills are to be brought up to date, they go right there with their folders.
+  - **Skip** takes away what is about your agents, and another **Skip**, what is about the skills. Each agent can still be fixed on its row.
   - **Fix all**, or **Fix** if there is a single thing, does it. In its place it leaves **Fixed**, with a ✓ for each one, or **Some could not be fixed**, with the reason.
 - **Codex uses your other Tisty install**: «Both installs work, so nothing is changed on its own. To use this one instead, press Fix on its row.».
   - **Fix all** does not touch it and **Overview** says nothing of it.
@@ -733,7 +734,7 @@ If you use a screen reader, it announces it as soon as it appears.
 | **Missing**, with a dotted border | This setting depends on another one that is off or does not exist yet. The note's button takes you to fix it. |
 | **Held by the system**, with a dotted border | Windows or macOS decides it, not Tisty. The note says where to change it and, when it can, opens that screen for you. |
 | **Doesn't apply here**, with a dotted border | On this copy of Tisty that setting makes no sense, and the note says why. |
-| **Attention**, in amber | The same thing **To attend to** counts, here on the row where it is sorted out. |
+| **Attention**, in amber | The same thing **To attend to** counts, here on the row where it is sorted out. On the right it brings the way to skip it. |
 
 **A grey switch is never broken**
 
@@ -778,7 +779,7 @@ The everyday things: language, look, Tisto, what closing the window does, starti
 
 ### Attention, on its row
 
-What **To attend to** gathers in **Overview** also shows on the row where it is sorted out. It is amber, with the title in bold and, when needed, the why below:
+What **To attend to** gathers in **Overview** also shows on the row where it is sorted out. It is amber, with the title in bold and, when needed, the why below. On the right you skip it with the same choices as in **Overview**, and from there you can show it again:
 
 | Page › row | Title | The why |
 |---|---|---|
@@ -792,7 +793,7 @@ What **To attend to** gathers in **Overview** also shows on the row where it is 
 **What is not in this table**
 
 - With a folder, **Where it syncs** also shows there whether your cloud asks you to sign in, whether there is something to look at or whether syncing is paused.
-- With a direct cloud, your cloud's card says so, with its button.
+- With a direct cloud, your cloud's card says so, with its button and with **Remind me in a week**.
 - The update does not repeat its notice: its row already is the offer.
 - Your agents' do not go on a row either: they show in the [box above the tabs](#agents) of **Agents**.
 

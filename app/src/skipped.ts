@@ -51,7 +51,8 @@ const drop = (keys: string[]) => {
   skippedHere.put(Object.fromEntries(Object.entries(now).filter(([key]) => !keys.includes(key))));
 };
 
-const LOST = "agents-lost";
+export const LOST = "agents-lost";
+export const SKILLS = "agents-skills";
 const MACHINE = "machine-";
 
 export const machineKey = ({ id }: Pick<Waiting, "id">): string => `${MACHINE}${id}`;
@@ -77,7 +78,7 @@ const away = (item: Item, skips: Skips, now: Date): boolean => {
   const kept = item.key === LOST ? hushedHere.current() : skips[item.key];
   if (!kept) return false;
   const { said, until, always }: Skip = kept;
-  if (always) return true;
+  if (always) return item.exits.includes("never");
   if (until !== undefined && now.getTime() >= until) return false;
   return (item.prints ?? []).every((one) => said.includes(one));
 };
@@ -111,21 +112,28 @@ export interface Looked {
   checked: Checked | null;
   machines: Waiting[] | null;
   skills: TistySkills | null;
+  /** What sync waits on the person for; none while it cannot be told. */
+  sync?: string[] | null;
 }
 
 /** What was mended is said again if it breaks once more, even the same way. Only what was really read counts as mended. */
-export const forgetMended = ({ phrase, checked, machines, skills }: Looked) => {
+export const forgetMended = ({ phrase, checked, machines, skills, sync }: Looked) => {
   const kept = skippedHere.current();
   const mended = Object.keys(kept).filter(
     (key) =>
       (key === "phrase" && phrase && phrase !== "loose") ||
-      (key === "agents-skills" && skills && !skillsBehind(skills)) ||
+      (key === SKILLS && skills && !skillsBehind(skills)) ||
       (key.startsWith(MACHINE) && machines?.every((one) => machineKey(one) !== key)),
   );
   drop(mended);
-  const { health } = kept;
-  if (!health || !checked || checked.missed) return;
-  const said = health.said.filter((one) => checked.prints.includes(one));
-  if (said.length === 0) drop(["health"]);
-  else if (said.length < health.said.length) keep({ health: { ...health, said } });
+  if (checked && !checked.missed) narrow("health", checked.prints);
+  if (sync) narrow("sync", sync);
+};
+
+const narrow = (key: string, prints: string[]) => {
+  const kept = skippedHere.current()[key];
+  if (!kept) return;
+  const said = kept.said.filter((one) => prints.includes(one));
+  if (said.length === 0) drop([key]);
+  else if (said.length < kept.said.length) keep({ [key]: { ...kept, said } });
 };
