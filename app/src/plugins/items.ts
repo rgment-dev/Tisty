@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { type ItemNow, pluginItems, pluginItemsForget } from "../api/plugins";
 import { type Shown, viewsOf } from "./host";
 
-type Items = ReadonlyMap<string, ItemNow>;
+export type Items = ReadonlyMap<string, ItemNow>;
 
 const NONE: Items = new Map();
 const keyOf = (plugin: string, kind: ItemNow["kind"], id: string) => `${plugin}:${kind}:${id}`;

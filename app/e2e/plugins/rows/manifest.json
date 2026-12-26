@@ -1,0 +1,39 @@
+{
+  "id": "recipe-rows",
+  "name": "Recipe rows",
+  "version": "1.0.0",
+  "api": "1.0.0",
+  "description": "Gives a row in the sidebar to its own type of document and to the diary, for the end-to-end checks.",
+  "author": { "name": "Mario Hidalgo", "url": "https://github.com/rgment-dev" },
+  "repository": "https://github.com/rgment-dev/Tisty",
+  "license": "AGPL-3.0-only",
+  "tisty": ">=1.61.0",
+  "platforms": ["windows", "macos", "linux"],
+  "permissions": [
+    { "id": "ui.sheets", "required": true, "kind": "recipe-rows/recipe", "why": "Check that its type has a row." },
+    { "id": "ui.sheets-others", "required": true, "kind": "diary", "why": "Check that the diary has a row." },
+    { "id": "ui.commands", "required": true, "why": "Check the menu of its row." },
+    { "id": "docs.read", "required": true, "why": "Check that its page reads its documents." }
+  ],
+  "contributes": {
+    "commands": [{ "id": "shuffle", "title": "Mezclar las recetas" }],
+    "sheets": [
+      {
+        "kind": "recipe-rows/recipe",
+        "entry": "sheet.html",
+        "layout": "own",
+        "row": { "title": "Recetario", "icon": "leaf" },
+        "menu": ["shuffle"]
+      },
+      { "kind": "diary", "entry": "sheet.html", "layout": "days", "row": { "title": "Bitacora", "icon": "calendar" } }
+    ]
+  },
+  "documents": [
+    {
+      "kind": "recipe-rows/recipe",
+      "marker": { "field": "kind", "value": "recipe-rows/recipe" },
+      "madeBy": "person",
+      "write": { "mode": "free", "rewrite": "yes", "attach": true }
+    }
+  ]
+}

@@ -43,7 +43,7 @@ const drawn = (props: Partial<React.ComponentProps<typeof Tree>> = {}) =>
       pinned="f2"
       onOpen={vi.fn()}
       onFile={vi.fn()}
-      onDiary={vi.fn()}
+      onRow={vi.fn()}
       onHere={vi.fn()}
       {...props}
     />,
@@ -129,14 +129,14 @@ describe("hiding rows from the sidebar", () => {
   });
 
   it("opens the diary's menu from a right click and from Shift+F10", () => {
-    const onDiaryMenu = vi.fn();
-    drawn({ onDiaryMenu });
+    const onRowMenu = vi.fn();
+    drawn({ onRowMenu });
     const diary = within(tree()).getByRole("button", { name: "Diary" });
 
     fireEvent.contextMenu(diary);
     fireEvent.keyDown(diary, { key: "F10", shiftKey: true });
 
-    expect(onDiaryMenu).toHaveBeenCalledTimes(2);
+    expect(onRowMenu).toHaveBeenCalledTimes(2);
   });
 
   it("keeps a hidden folder inside the archived one that holds it, where it can still be reached", () => {

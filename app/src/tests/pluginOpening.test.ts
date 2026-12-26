@@ -658,7 +658,7 @@ describe("docs.openLink", () => {
     )[LINK_METHOD];
 
   it("is guarded by docs.read, or by the private type beside it", () => {
-    expect(pressed()).toMatchObject({ permission: "docs.read", beside: "docs.private" });
+    expect(pressed()).toMatchObject({ permission: "docs.read", beside: ["docs.private"] });
   });
 
   it("asks Rust nothing without a press, and one press opens one link", async () => {

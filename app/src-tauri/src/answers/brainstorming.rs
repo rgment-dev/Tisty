@@ -26,7 +26,7 @@ pub fn beginning(session: &mut Session, title: &str) -> Answer<String> {
     if let Some((file, _)) = found(session, true) {
         return Ok(file);
     }
-    let file = made_anew(session, title)?;
+    let file = made_anew(session, &brainstorm::opening(title))?;
     session.brainstorm = Some(file.clone());
     Ok(file)
 }
@@ -106,8 +106,8 @@ pub fn jotting(
     let (file, was, made) = match found(session, true) {
         Some((file, body)) => (file, body, false),
         None => {
-            let file = made_anew(session, title)?;
-            (file, brainstorm::opening(title), true)
+            let body = brainstorm::opening(title);
+            (made_anew(session, &body)?, body, true)
         }
     };
     super::papers::writable(&session.state, &file)?;
@@ -127,15 +127,14 @@ pub fn jotting(
     Ok(Jotted { file, made })
 }
 
-fn made_anew(session: &mut Session, title: &str) -> Answer<String> {
-    let body = brainstorm::opening(title);
+pub(crate) fn made_anew(session: &mut Session, body: &str) -> Answer<String> {
     let made = docs::create_by(
         &session.paths.docs(),
         &session.writer(),
         &session.config.device_id,
-        &body,
+        body,
     )
-    .map_err(|e| blamed(channel::WINDOW, "a brainstorm could not be made", e))?;
+    .map_err(|e| blamed(channel::WINDOW, "a document of a type could not be made", e))?;
     let order = tisty_core::order::last_of(
         session
             .state
@@ -156,7 +155,7 @@ fn made_anew(session: &mut Session, title: &str) -> Answer<String> {
             by,
             file: made.id.clone(),
             order,
-            said: Some(tisty_core::event::Said::of(&body)),
+            said: Some(tisty_core::event::Said::of(body)),
             folder: None,
             page_of: None,
             task_of: None,

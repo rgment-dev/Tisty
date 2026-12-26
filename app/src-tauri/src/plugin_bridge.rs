@@ -175,7 +175,7 @@ impl Approved {
                 Method::LinkedAsk | Method::LinkedCheck => LINKED.contains(&it.id.as_str()),
                 _ => {
                     it.id == method.permission()
-                        || method.beside() == Some(it.id.as_str())
+                        || method.beside().contains(&it.id.as_str())
                         || method.also() == Some(it.id.as_str())
                         || (method == Method::DocsMoveEntry
                             && it.id == crate::plugin_tasks::PERMISSION)

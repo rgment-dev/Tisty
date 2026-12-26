@@ -55,8 +55,6 @@ export const ALLOWED = [
   { file: "app/src/ui/Tree.tsx", has: '("agents")', why: "Agents: their folder is any other once their plugin went." },
   { file: "app/src/ui/SideRail.tsx", has: "OFFICIAL_ICONS.agents", why: "Agents: the icon of their folder before there is one." },
   { file: "app/src/ui/Tree.tsx", has: "OFFICIAL_ICONS.agents", why: "Agents: the icon of their folder before there is one." },
-  { file: "app/src/ui/Tree.tsx", has: "OFFICIAL_ICONS.ideas", why: "Debt: the row of Ideas, only with a plugin open for it, until the plugin draws the row." },
-  { file: "app/src/ui/Tree.tsx", has: "OFFICIAL_ICONS.diary", why: "Debt: the row of the diary, only with a plugin open for it, until the plugin draws the row." },
   { file: "app/src/officialWords.ts", has: "OFFICIAL_ICONS", why: "Welcome: a line for each official that has an icon." },
   { file: "app/src/ui/WelcomePlugins.tsx", has: "OFFICIAL_ICONS[id]", why: "Welcome: the officials it introduces, each with its own icon." },
   { file: "app/src/ui/PluginRows.tsx", has: "OFFICIAL_ICONS", why: "Settings: the icon of an official in its row." },

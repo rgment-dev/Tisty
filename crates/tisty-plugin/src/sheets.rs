@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
-use crate::contributes::{Command, bad, entry, keyed};
+use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
 use crate::documents::{DocumentType, Mode};
 use crate::manifest::{Permission, Reach, type_well_formed};
 use crate::record::Installed;
@@ -21,11 +21,22 @@ pub enum Layout {
     Days,
 }
 
+/// The entry a type has in the sidebar, in the words and the icon of whoever shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Row {
+    pub title: String,
+    pub icon: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sheet {
     pub kind: String,
     pub entry: String,
     pub layout: Layout,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<Row>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub menu: Vec<String>,
 }
@@ -37,6 +48,8 @@ pub(crate) struct SaidSheet {
     kind: String,
     entry: String,
     layout: Layout,
+    #[serde(default)]
+    row: Option<Row>,
     #[serde(default)]
     menu: Vec<String>,
 }
@@ -124,15 +137,31 @@ pub(crate) fn read(
                 "its menu names a command the plugin does not declare",
             ));
         }
+        let row = one.row.map(|row| row_of(row, &one.kind)).transpose()?;
         Ok((
             one.kind.clone(),
             Sheet {
                 entry: entry(one.entry, KIND, &one.kind)?,
                 kind: one.kind,
                 layout: one.layout,
+                row,
                 menu: one.menu,
             },
         ))
+    })
+}
+
+fn row_of(said: Row, kind: &str) -> Result<Row, Refusal> {
+    if !ICONS.contains(&said.icon.as_str()) {
+        return Err(bad(
+            KIND,
+            kind,
+            "the icon of its row is not one Tisty draws",
+        ));
+    }
+    Ok(Row {
+        title: title(said.title, KIND, kind)?,
+        icon: said.icon,
     })
 }
 

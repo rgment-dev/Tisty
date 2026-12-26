@@ -214,6 +214,7 @@ fn page(kind: &str, layout: Layout) -> Sheet {
         entry: "sheet.html".to_owned(),
         layout,
         menu: vec![],
+        row: None,
     }
 }
 
@@ -1268,4 +1269,127 @@ fn a_chosen_plugin_whose_permission_was_taken_back_stands_aside_until_it_is_back
 
         stands_aside_and_comes_back(&room, (&sheets, &approved), stand_in, &back);
     }
+}
+
+fn rowed(kind: &str, layout: Layout) -> Sheet {
+    let row = sheets::Row {
+        title: "Our pages".to_owned(),
+        icon: "book".to_owned(),
+    };
+    Sheet {
+        row: Some(row),
+        ..page(kind, layout)
+    }
+}
+
+fn with_row((record, mut opened): (Installed, Opened)) -> (Installed, Opened) {
+    for sheet in &mut opened.contributes.sheets {
+        *sheet = rowed(&sheet.kind, sheet.layout);
+    }
+    (record, opened)
+}
+
+fn row_of(kind: &str, plugin: &str) -> Rowed {
+    Rowed {
+        kind: kind.to_owned(),
+        plugin: plugin.to_owned(),
+    }
+}
+
+#[test]
+fn a_type_has_a_row_only_while_the_plugin_that_shows_it_gives_it_one() {
+    let (sheets, approved) = kept_in(&[official_diary(), with_row(notebook(true, true))]);
+    assert_eq!(
+        sheets.rows(&approved, &Chosen::default()),
+        [row_of(OWN_KIND, "notebook")]
+    );
+}
+
+#[test]
+fn the_row_of_the_diary_goes_to_the_one_the_person_chose_and_away_with_the_common_sheet() {
+    let (sheets, approved) = kept_in(&[
+        with_row(official_diary()),
+        with_row(community_diary("journal")),
+    ]);
+    let official = official_diary().0.id;
+    for (chosen, holder) in [
+        (Chosen::default(), Some(official.as_str())),
+        (chosen_for(Some("journal")), Some("journal")),
+        (chosen_for(None), None),
+    ] {
+        let expected: Vec<Rowed> = holder.map(|id| row_of("diary", id)).into_iter().collect();
+        assert_eq!(sheets.rows(&approved, &chosen), expected);
+    }
+}
+
+#[test]
+fn the_document_of_a_type_is_made_once_and_the_oldest_is_the_one_that_opens() {
+    let room = room();
+    let begin = || begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    let made = begin();
+    {
+        let now = held(&room.session);
+        let kept = now.state.papers().find(|one| one.file == made).unwrap();
+        assert_eq!(kinds_of(&now.state, kept), [OWN_KIND]);
+        assert_eq!(kept.title.as_deref(), Some("Our pages"));
+    }
+    room.of_kind(OWN_KIND);
+    assert_eq!(begin(), made);
+}
+
+#[test]
+fn a_document_whose_marks_nobody_read_yet_is_opened_and_no_second_one_is_made() {
+    let room = room();
+    let old = room.doc("---\nkind: notebook/page\n---\n\n# Old page\n");
+    assert_eq!(held(&room.session).state.docs[&old].kinds, None);
+    let opened = begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    assert_eq!(opened, room.file(old));
+}
+
+#[test]
+fn a_document_of_a_type_still_in_the_cloud_is_the_one_opened() {
+    let room = room();
+    let first = begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    let at = docs::resolve(&held(&room.session).paths.docs(), &first).unwrap();
+    let name = at.file_name().unwrap().to_str().unwrap();
+    std::fs::rename(&at, at.with_file_name(format!(".{name}.icloud"))).unwrap();
+    assert_eq!(
+        begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap(),
+        first
+    );
+}
+
+#[test]
+fn a_document_nobody_read_yet_is_not_pulled_down_from_the_cloud_to_learn_its_type() {
+    let room = room();
+    let old = room.doc("---\nkind: notebook/page\n---\n\n# Old page\n");
+    let file = room.file(old);
+    let at = docs::resolve(&held(&room.session).paths.docs(), &file).unwrap();
+    let name = at.file_name().unwrap().to_str().unwrap();
+    std::fs::write(at.with_file_name(format!(".{name}.icloud")), "").unwrap();
+    let opened = begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    assert_ne!(opened, room.file(old));
+}
+
+#[test]
+fn an_archived_document_of_a_type_is_left_alone_and_a_new_one_is_made() {
+    let room = room();
+    let old = room.of_kind(OWN_KIND);
+    held(&room.session)
+        .commit(Op::DocArchive { id: old })
+        .unwrap();
+    let made = begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    assert_ne!(made, room.file(old));
+}
+
+#[test]
+fn a_type_of_tisty_is_never_made_as_the_type_of_a_plugin() {
+    let room = room();
+    for kind in ["diary", "ideas", FOLDER] {
+        assert!(
+            begun(&mut held(&room.session), kind, "Mine").is_err(),
+            "{kind}"
+        );
+    }
+    assert_eq!(held(&room.session).state.papers().count(), 0);
 }

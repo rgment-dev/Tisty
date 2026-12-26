@@ -158,6 +158,10 @@ export function misfit(said) {
       drawn(`the icon of ${name}`, one.icon, "icons");
     }
   }
+  for (const { kind, row } of contributes.sheets ?? []) {
+    worded(`the title of the row of ${kind}`, row?.title, limits.titleCharacters);
+    drawn(`the icon of the row of ${kind}`, row?.icon, "icons");
+  }
   for (const { id, icon } of (contributes.trees ?? []).flatMap(({ sections = [] }) => sections)) {
     drawn(`the icon of ${id} of sections`, icon, "icons");
   }

@@ -20,6 +20,16 @@ export interface SheetWay {
 export const pluginSheet = (file: string): Promise<Mounted | null> =>
   invoke("plugin_sheet", { file });
 
+export interface Rowed {
+  readonly kind: string;
+  readonly plugin: string;
+}
+
+export const pluginSheetRows = (): Promise<Rowed[]> => invoke("plugin_sheet_rows");
+
+export const pluginSheetBegun = (kind: string, title: string): Promise<string> =>
+  invoke("plugin_sheet_begun", { kind, title });
+
 export const pluginSheetWays = (): Promise<SheetWay[]> => invoke("plugin_sheet_ways");
 
 export const pluginSheetChoose = (kind: string, plugin: string | null): Promise<SheetWay[]> =>
