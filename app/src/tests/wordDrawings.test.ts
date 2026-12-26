@@ -4,7 +4,9 @@ vi.mock("../core", () => ({ docDrawn: vi.fn() }));
 
 import { drawingsForWord, drawnKey, sized } from "../ui/wordDrawings";
 
-// These hold what Tisty does with a diagram it draws, whoever is open.
+// Any diagram counts as one the guide brings drawn.
+vi.mock("../guide/pictured", () => ({ PICTURED: { has: () => true, draw: async () => null } }));
+// These hold what Tisty does with the diagrams of its guide, whoever is open.
 vi.mock("../plugins/handed", async (whole) => ({
   ...(await whole<typeof import("../plugins/handed")>()),
   tistyDraws: () => true,

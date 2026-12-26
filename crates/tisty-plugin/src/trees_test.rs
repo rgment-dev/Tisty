@@ -57,6 +57,24 @@ fn a_tree_is_read_with_every_word_it_may_show() {
 }
 
 #[test]
+fn a_section_may_wear_an_icon_and_none_is_told_when_it_does_not() {
+    let plain = with(|_| ()).unwrap().contributes.trees[0].sections[0].clone();
+    assert_eq!(
+        serde_json::to_value(plain).unwrap(),
+        json!({"id": "rules", "title": "Rules"})
+    );
+    for icon in ["wand", "hook", "list-check", "brain"] {
+        let worn = with(|one| one["sections"][0]["icon"] = json!(icon)).unwrap();
+        let section = &worn.contributes.trees[0].sections[0];
+        assert_eq!(section.icon.as_deref(), Some(icon));
+    }
+    for icon in ["", "rocket", "Hook"] {
+        let got = with(|one| one["sections"][0]["icon"] = json!(icon));
+        assert_eq!(why(got), "its icon is not one Tisty draws", "{icon}");
+    }
+}
+
+#[test]
 fn a_tree_alone_brings_the_page_that_says_its_rows() {
     let bare = json!([{"id": "agents", "root": "agents"}]);
     let manifest = manifest_with(bare, &[PERMISSION]).unwrap();

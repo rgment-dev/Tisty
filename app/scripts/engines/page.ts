@@ -51,7 +51,7 @@ const { writtenOn } = await import("/src/ui/pageWriting.ts");
 const { NEAR_PATIENCE_MS } = await import("/src/ui/pageLaying.ts");
 const { docPlaced, docPlacedNear } = await import("/src/placing.ts");
 const { wired, worn, fitted } = await import("/src/ui/dressing.ts");
-const { diagrams, sheeting } = await import("tisty-editor/read");
+const { sheeting } = await import("tisty-editor/read");
 const { unnavigated } = await import("/src/unnavigated.ts");
 const { sourceAt } = await import("/src/ui/pageSpots.ts");
 const { colonPairs } = await import("/src/ui/pageColons.ts");
@@ -169,7 +169,6 @@ const dressedUp = (page: Document) => {
   fitted(page);
   worn(page, () => true, reaching());
   sheeting(page, () => undefined);
-  void diagrams(page, false, () => true).catch(noted("diagrams"));
 };
 
 let redrawn = 0;

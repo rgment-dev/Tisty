@@ -10167,6 +10167,10 @@
           {
             "additionalProperties": false,
             "properties": {
+              "icon": {
+                "description": "One of the icons the manifest may name, in place of the one Tisty gives it.",
+                "type": "string"
+              },
               "id": {
                 "description": "The id of a document under the root, once in the whole tree. Its name, its menu and what opens it are Tisty's.",
                 "type": "string"
@@ -10450,7 +10454,7 @@
       "name": "MIT"
     },
     "title": "Tisty plugin API",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "methods": [
     {
@@ -22041,6 +22045,12 @@
                     "items": {
                       "additionalProperties": false,
                       "properties": {
+                        "icon": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -22296,6 +22306,13 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "icon": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "id": {
           "type": "string"
@@ -24368,7 +24385,12 @@
         "robot",
         "idea",
         "book-heart",
-        "graph"
+        "graph",
+        "wand",
+        "hook",
+        "list-check",
+        "brain",
+        "shapes"
       ],
       "indices": [
         "brain",

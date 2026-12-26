@@ -1,8 +1,8 @@
 {
-  "api": "1.0.0",
+  "api": "1.1.0",
   "files": {
     "README.md": "1fed7116b6353e9645bdf094c9fdad952e659147edc7f1afb657a9f68f624acd",
-    "api.d.ts": "fdf006ead7c55894e33eae648a0fce531657e5cc7d8b7845c50b04f4fea2c53d",
+    "api.d.ts": "b0823a8a9349b964cb078f812c40258460624cfffa02bf2532c68f6731c79085",
     "base.mjs": "7f39e3fd69b21cc9fd6560b76c766fb1306dd1f13fcbc3ecefd05c933f29d88b",
     "bridge.ts": "ca08680e7af50e39dcdf5210a0db00394906e1d36b96731c62476169381d402b",
     "changes.mjs": "dba4f8fec62b71c82b4e4f30004922a264bc9c0019495d4afb34900f907ab6b4",
@@ -19,8 +19,8 @@
     "notices.mjs": "db1c538a1a9c6ae8e1eb0abf9bd6230901102940b64441adbda1fb2a20616d1a",
     "pages.mjs": "1d40d2565ebfc1b096ffd2eeabc26cdf4728706b8113614bb9a5d39688e065b3",
     "patience.ts": "48f23156e597b21847690e80b12dc95e0fb11a24704145c2fa56ba2ca0c3e705",
-    "reading.mjs": "209dfd7d8239af0a3f22f7dec0e34c01922c6b6addc5f2a49182c7f25dd7993f",
-    "rules.json": "5d2f2877374c71f6cc19366dcee9746408234946ad3491176d90f7c5beb411ca",
+    "reading.mjs": "3ce8521844b7d3b2a63f3692e3591197f47fbab4dd07099fd75088380002b718",
+    "rules.json": "169fef0ef92a8142ee93a158cc55bbf23b992190706ce1b73ccb23c1e55607fa",
     "rules.mjs": "cd4386214c73f4f8258cdf8c22a69d8f2ba20e844f706c3ce5b6675b446e24d1",
     "seal.js": "46596d371844bbbb602e389f66226f20e9c5cd1940d2fc8e4d716c5999fd4389",
     "simulated.d.mts": "af68c6dc9ce6701f06cfbf6aaff989ba62946019f353b230bbd999cf845d86ef",

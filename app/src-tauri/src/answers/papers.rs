@@ -893,6 +893,9 @@ pub struct Filed {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     editing: bool,
     page_of: Option<String>,
+    /// Written by Tisty as its own guide, wherever it lies now: no folder or copy of the person's is.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    guide: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     flagged: Option<Marked>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -1060,6 +1063,7 @@ fn gathered(session: &Session) -> Vec<Filed> {
                 .get(&kept.file)
                 .is_some_and(tisty_core::event::Remembered::edited_through_a_link),
             page_of: kept.page_of.map(|up| up.to_string()),
+            guide: kept.sown || kept.sown_print.is_some(),
             tags: kept.tags.iter().map(|one| one.to_string()).collect(),
             flagged: kept.flagged.as_ref().map(Marked::of),
             ideas_flagged: kept

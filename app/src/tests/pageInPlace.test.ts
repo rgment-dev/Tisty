@@ -720,7 +720,6 @@ describe("writing a diagram in its place on the page", () => {
     await vi.advanceTimersByTimeAsync(DOUBLE_MS + 10);
     typeInto("\n  B --> C");
     await vi.advanceTimersByTimeAsync(250);
-    expect(figure()?.getAttribute("data-theme")).toBe("light");
     key(area(), "Escape");
     await flush();
 

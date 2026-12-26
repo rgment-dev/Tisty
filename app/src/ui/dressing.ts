@@ -6,6 +6,7 @@ import {
   charsAt,
   type Design,
   type DrawnCards,
+  type Pictures,
   readAs,
   unfolded,
 } from "tisty-editor/read";
@@ -14,6 +15,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { openLink } from "../core";
 import type { Signing } from "../crediting";
 import type { DayAt } from "../diary";
+import { PICTURED } from "../guide/pictured";
 import { askAgain, serve, showing } from "../inUse";
 import { locale, t, told } from "../locales";
 import type { Held, PiecePlace } from "../pieceWindow";
@@ -311,8 +313,9 @@ const titled = (page: Document) => {
   sheet.prepend(slot);
 };
 
-export const ownDiagrams = (reach?: Pick<Reaching, "file" | "tistys">): boolean =>
-  Boolean(reach?.tistys) || tistyDraws(reach?.file);
+/** The guide and the help bring their diagrams drawn; on any other page a plugin draws them, or they are code. */
+export const picturesOf = (reach?: Pick<Reaching, "file" | "tistys">): Pictures | undefined =>
+  reach?.tistys || tistyDraws(reach?.file) ? PICTURED : undefined;
 
 export const worn = (page: Document, live: () => boolean, reach?: Reaching): Worn => {
   const writes = Boolean(reach?.onBegin);
@@ -338,7 +341,8 @@ export const worn = (page: Document, live: () => boolean, reach?: Reaching): Wor
     locale: locale(),
     live,
     writable,
-    diagramsAsCode: !ownDiagrams(reach),
+    diagramsAsCode: true,
+    pictures: picturesOf(reach),
     brought: () => {
       held = pictures(page, live, { more: Boolean(reach?.onMore) });
       lent = [

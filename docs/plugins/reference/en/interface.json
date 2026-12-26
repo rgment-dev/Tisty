@@ -715,6 +715,7 @@
         "rows": "Rows it contains. In `folder`, anything in the folder that is not named appears afterwards, drawn by Tisty.",
         "name": "Name of an agent or a skill, on one line. If the group holds the files of a single skill, it can be collapsed. Only in `group` rows.",
         "note": "Short text to the right of the document. Only in `doc` rows.",
+        "icon": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` rows.",
         "state": "Id of a state declared in the manifest. If the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` rows.",
         "row": "Which of Tisty's own rows is shown, not repeated at the same level. Only in `tisty` rows."
       }

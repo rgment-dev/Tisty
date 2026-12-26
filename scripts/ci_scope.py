@@ -407,6 +407,16 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "guide_static")
         return True
 
+    # The window holds the pictures against the guide, the engines read its diagrams, and the guide does not go out with an old one.
+    if path in (
+        "app/scripts/guide-pictures.mjs",
+        "app/scripts/guideFences.ts",
+        "app/scripts/guideLook.ts",
+        "app/scripts/guidePicturing.ts",
+    ):
+        _mark(scope, "window", "engines", "guide_static")
+        return True
+
     if path.startswith(("app/scripts/plugin-guide", "app/scripts/plugin-reference")):
         _mark(scope, "guide_static")
         return True

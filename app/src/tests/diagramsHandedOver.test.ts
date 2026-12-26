@@ -22,6 +22,7 @@ vi.mock("../plugins/frame", () => ({
   },
 }));
 
+import { guideFences } from "../../scripts/guideFences";
 import { holdsPluginBlock, pluginBlocks, pluginBlocksAgain } from "../plugins/blocks";
 import { guideFiles } from "../plugins/handed";
 import { setOpen } from "../plugins/host";
@@ -201,10 +202,19 @@ describe("a diagram of the page and the plugin of diagrams", () => {
     expect(document.querySelector("svg")).toBeNull();
   });
 
-  it("stays drawn in what Tisty wrote itself", async () => {
+  it("comes drawn in the guide, and reads as code there once its words changed", async () => {
     setOpen([]);
+    await import("../guide/drawn");
     guideFiles(["guide.md"]);
-    worn(pageWith(TWO), () => true, { file: "guide.md" } as Reaching);
+    const [walks, dogs] = ["en-guide-3", "en-guide-2"].map(
+      (name) => guideFences().find((one) => one.name === name)?.source ?? "",
+    );
+    const escaped = (source: string) => source.replace(/>/g, "&gt;");
+    const page = [walks, dogs, `${walks}  "Noon" : 1`].map((one, at) =>
+      fence("mermaid", escaped(one), `${at}-${at + 1}`),
+    );
+    worn(pageWith(page.join("")), () => true, { file: "guide.md" } as Reaching);
+    expect(document.querySelectorAll("figure.code")).toHaveLength(1);
 
     await vi.waitFor(() => expect(document.querySelectorAll("figure.drawn")).toHaveLength(2));
   });

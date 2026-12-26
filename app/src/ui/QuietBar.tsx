@@ -8,6 +8,7 @@ import { covered } from "./finding";
 import Glyph from "./Glyph";
 import Menu, { type Choice } from "./Menu";
 import { modKey } from "./macKeys";
+import { frameBodyHeld } from "./wordsBack";
 
 export const BAR_KEY = platform.keys.shortcut("F1");
 const BAR_ARIA = `${platform.keys.commandAria}+F1`;
@@ -20,12 +21,12 @@ export const barPinned = () => pins.current().pinned;
 export const pinBar = (pinned: boolean) => pins.put({ pinned });
 
 // The bar stands in the strip over the sheet, so it never moves a line of the page.
-const stripTall = () =>
-  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--strip"));
 const CLEAR = 8;
-const DWELL = 400;
-const LINGER = 700;
 const RECHECK = 750;
+// A block drawn anew or a menu closing leaves the focus nowhere for an instant.
+const SETTLES = 150;
+const LENT =
+  '[role="menu"], [role="listbox"], [role="dialog"], dialog, [data-chrome], [data-keeps-writing]';
 
 // The window never loads the editor, so the glyphs of its formats are named here.
 const FORMAT_GLYPHS = new Map<string, string>([
@@ -39,20 +40,22 @@ const FORMAT_GLYPHS = new Map<string, string>([
 const pressed = (keys: string) => `${platform.keys.command} ${keys}`;
 const BLOCKS = ["h1", "bullets", "numbers", "todo", "table"];
 
-type Button = Choice & { readonly drawn: string };
+// What cannot be used where the caret stands keeps its place, so the bar never jumps while writing.
+type Button = Choice & { readonly drawn: string; readonly out?: boolean };
 
 const buttonsOf = (reach: PageReach): Button[][] => {
-  const formats = reach.formattable ? reach.formats() : [];
+  const formats = reach.limited ? [] : reach.formats();
+  const out = !reach.formattable;
   const inserts = reach.inserts();
   const pen = formats.find((one) => one.key === "pen-yellow");
   return [
     formats
       .filter((one) => FORMAT_GLYPHS.has(one.key))
-      .map((one) => ({ ...one, drawn: FORMAT_GLYPHS.get(one.key) ?? "" })),
-    pen ? [{ ...pen, drawn: "pen" }] : [],
+      .map((one) => ({ ...one, drawn: FORMAT_GLYPHS.get(one.key) ?? "", out })),
+    pen ? [{ ...pen, drawn: "pen", out }] : [],
     BLOCKS.flatMap((key) => {
-      const one = inserts.find((offered) => offered.key === key && !offered.off);
-      return one ? [{ ...one, drawn: one.glyph ?? key }] : [];
+      const one = inserts.find((offered) => offered.key === key);
+      return one ? [{ ...one, drawn: one.glyph ?? key, out: Boolean(one.off) }] : [];
     }),
     [
       { key: "undo", label: t("undoIt"), keys: pressed("Z"), drawn: "undo" },
@@ -79,6 +82,14 @@ const frameOf = (page: Document | null): HTMLElement | null =>
 // A hidden bar has no box, so the strip is measured from the pane that holds the sheet.
 const holderOf = (page: Document | null, bar: HTMLElement | null) =>
   (bar?.offsetParent ?? frameOf(page)?.closest("main"))?.getBoundingClientRect();
+
+// Another window in front leaves the frame holding the focus of this one, so the caret still counts as in the page.
+const caretIn = (page: Document | null): boolean => {
+  const frame = frameOf(page);
+  return (
+    frame !== null && document.activeElement === frame && !frameBodyHeld(page?.defaultView ?? null)
+  );
+};
 
 const cornerFrom = () =>
   Math.min(
@@ -111,11 +122,11 @@ export function QuietBar({
 
   const reachNow = useCallback(() => held.current ?? pageReach(), []);
 
-  const summon = useCallback((keyed: boolean) => {
+  const summon = useCallback(() => {
     const reach = pageReach();
     setShape(shapeOf(reach));
     if (!reach) return false;
-    held.current = keyed ? reach : null;
+    held.current = reach;
     setCalled(true);
     return true;
   }, []);
@@ -180,74 +191,51 @@ export function QuietBar({
   }, [page, called]);
 
   useEffect(() => {
-    if (!able) return;
-    let dwell = 0;
-    let linger = 0;
-    const strip = stripTall();
-    const over = (event: MouseEvent) => {
-      const frame = frameOf(page)?.getBoundingClientRect();
-      const holder = holderOf(page, bar.current);
-      if (!frame || !holder) return false;
-      const inStrip =
-        event.clientY >= holder.top &&
-        event.clientY < holder.top + strip &&
-        event.clientX >= frame.left &&
-        event.clientX <= frame.right;
-      return (
-        inStrip || (event.target instanceof Node && Boolean(bar.current?.contains(event.target)))
-      );
+    if (!able || !page) return;
+    const view = page.defaultView;
+    let settling = 0;
+    const settled = () => {
+      if (caretIn(page)) return setCalled(true);
+      const at = document.activeElement;
+      if (!bar.current?.contains(at) && !at?.closest(LENT)) setCalled(false);
     };
-    const away = () => {
-      window.clearTimeout(dwell);
-      dwell = 0;
-      if (linger || held.current) return;
-      linger = window.setTimeout(() => {
-        linger = 0;
-        if (!bar.current?.contains(document.activeElement)) setCalled(false);
-      }, LINGER);
+    const moved = () => {
+      window.clearTimeout(settling);
+      if (caretIn(page)) return settled();
+      settling = window.setTimeout(settled, SETTLES);
     };
-    const moved = (event: MouseEvent) => {
-      if (!over(event)) return away();
-      window.clearTimeout(linger);
-      linger = 0;
-      if (!dwell && !called) dwell = window.setTimeout(() => summon(false), DWELL);
-    };
-    window.addEventListener("mousemove", moved);
-    page?.addEventListener("mousemove", away);
+    moved();
+    page.addEventListener("focusin", moved);
+    view?.addEventListener("blur", moved);
+    document.addEventListener("focusin", moved);
+    document.addEventListener("focusout", moved);
     return () => {
-      window.clearTimeout(dwell);
-      window.clearTimeout(linger);
-      window.removeEventListener("mousemove", moved);
-      page?.removeEventListener("mousemove", away);
+      window.clearTimeout(settling);
+      page.removeEventListener("focusin", moved);
+      view?.removeEventListener("blur", moved);
+      document.removeEventListener("focusin", moved);
+      document.removeEventListener("focusout", moved);
     };
-  }, [able, page, called, summon]);
+  }, [able, page]);
 
-  useEffect(() => {
-    if (!page || pinned || !called) return;
-    const typed = () => dismiss();
-    page.addEventListener("beforeinput", typed, true);
-    return () => page.removeEventListener("beforeinput", typed, true);
-  }, [page, pinned, called, dismiss]);
-
-  // An open block keeps its keys from the window, so the shortcut is heard there too.
+  // An open block or a cell keeps its keys from the window, so the shortcut is heard there too.
   useEffect(() => {
     if (!able) return;
     const asked = (event: KeyboardEvent) => {
       if (!barAsked(event) || covered()) return;
       event.preventDefault();
       if (bar.current?.contains(document.activeElement)) {
-        if (!pinned) dismiss();
         backToPage();
         return;
       }
-      if (!summon(true)) return;
+      if (!summon()) return;
       setActive(0);
       window.requestAnimationFrame(() =>
         bar.current?.querySelector<HTMLElement>("button")?.focus(),
       );
     };
     const inBlock = (event: KeyboardEvent) => {
-      if ((event.target as Element | null)?.closest?.(".editing")) asked(event);
+      if ((event.target as Element | null)?.closest?.(".editing, .table-input")) asked(event);
     };
     window.addEventListener("keydown", asked);
     page?.addEventListener("keydown", inBlock, true);
@@ -255,7 +243,7 @@ export function QuietBar({
       window.removeEventListener("keydown", asked);
       page?.removeEventListener("keydown", inBlock, true);
     };
-  }, [able, page, pinned, summon, dismiss, backToPage]);
+  }, [able, page, summon, backToPage]);
 
   if (!shown) return null;
   const reach = reachNow();
@@ -270,7 +258,7 @@ export function QuietBar({
     if (one.key === "undo") return now.undo();
     if (one.key === "redo") return now.redo();
     const offered = [...(now.formattable ? now.formats() : []), ...now.inserts()];
-    offered.find((it) => it.key === one.key)?.onPick?.();
+    offered.find((it) => it.key === one.key && !it.off)?.onPick?.();
   };
   const current = Math.min(active, count - 1);
   const walked = (event: React.KeyboardEvent) => {
@@ -278,7 +266,6 @@ export function QuietBar({
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      if (!pinned) dismiss();
       backToPage();
       return;
     }
@@ -293,7 +280,8 @@ export function QuietBar({
   };
   const tab = (at: number) => (at === current ? 0 : -1);
   const kept = (event: React.MouseEvent) => event.preventDefault();
-  const look = "flex h-7 w-7 items-center justify-center rounded-md hover:bg-hover hover:text-ink";
+  const seat = "flex h-7 w-7 items-center justify-center rounded-md";
+  const look = `${seat} hover:bg-hover hover:text-ink`;
   let at = -1;
   return (
     <div
@@ -320,9 +308,10 @@ export function QuietBar({
                 aria-label={named(one)}
                 title={named(one)}
                 aria-keyshortcuts={ariaKeys(one.keys)}
+                aria-disabled={one.out || undefined}
                 onMouseDown={kept}
                 onClick={picked(one)}
-                className={`${look} text-soft`}
+                className={one.out ? `${seat} text-faint opacity-40` : `${look} text-soft`}
               >
                 <Glyph name={one.drawn} className="h-4 w-4" />
               </button>

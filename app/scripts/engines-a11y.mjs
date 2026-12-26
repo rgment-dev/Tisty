@@ -52,19 +52,21 @@ const spotOf = async (page, frame, words) => {
   return { x: sheet.x + spot.x, y: sheet.y + spot.y };
 };
 
-const quietBarReady = async (page) => {
+const quietBarReady = async (page, words = "palabras") => {
   const frame = await opening(page, SHORT);
-  const spot = await spotOf(page, frame, "palabras");
-  await page.mouse.click(spot.x - 20, spot.y);
+  const spot = await spotOf(page, frame, words);
+  await page.mouse.click(words === "palabras" ? spot.x - 20 : spot.x, spot.y);
   await page.waitForTimeout(300);
   return frame;
 };
+
+const IN_THE_BAR = () => Boolean(document.querySelector("[role='toolbar'][aria-keyshortcuts]")?.contains(document.activeElement));
 
 // The page reads its command key from the engine's user agent, and WebKit says Macintosh on every system, so Control is no key there.
 const summoned = async (page) => {
   const mac = await page.evaluate(() => navigator.userAgent.includes("Macintosh"));
   await page.keyboard.press(mac ? "Meta+F1" : "Control+F1");
-  await page.waitForFunction(() => document.querySelector("[role='toolbar'][aria-keyshortcuts]")?.contains(document.activeElement), null, { timeout: 5000 });
+  await page.waitForFunction(IN_THE_BAR, null, { timeout: 5000 });
 };
 
 const STATES = {
@@ -126,7 +128,7 @@ const STATE_SHOWN = {
   slashMenu: () => Boolean(document.querySelector("[role='menu'], [role='listbox']")),
   floatingBar: () => Boolean(document.querySelector("[role='toolbar']")),
   quietBar: () => Boolean(document.querySelector("[role='toolbar'][aria-keyshortcuts]")),
-  quietBarFocused: () => Boolean(document.querySelector("[role='toolbar'][aria-keyshortcuts]")?.contains(document.activeElement)),
+  quietBarFocused: IN_THE_BAR,
   quietBarMenu: () => Boolean(document.querySelector("[role='menu']")),
   notice: () => /another program has this document open|otro programa tiene abierto/i.test(document.body.innerText),
 };
@@ -217,7 +219,63 @@ const ringControl = async (page) => {
   if (seen?.ring !== false) throw new Error("a button focused with no ring looked focused: the ring check proves nothing");
 };
 
-const tabWalk = async (page) => {
+// A toolbar is one stop with its own keys: its shortcut goes in, the arrows reach every button and Escape goes back to the text.
+const barWalk = async (page, words) => {
+  const owed = [];
+  await quietBarReady(page, words);
+  await summoned(page);
+  const { name, keys, all, dimmed } = await page.evaluate(() => {
+    const bar = document.querySelector("[role='toolbar'][aria-keyshortcuts]");
+    // Arrows never reach this one, so a walk that says they did proves nothing.
+    const probe = document.createElement("button");
+    probe.setAttribute("aria-label", "unreachable");
+    probe.tabIndex = -1;
+    bar.append(probe);
+    const buttons = [...bar.querySelectorAll("button")];
+    return {
+      name: bar.getAttribute("aria-label") ?? "",
+      keys: bar.getAttribute("aria-keyshortcuts") ?? "",
+      all: buttons.map((one) => `button "${one.getAttribute("aria-label") ?? ""}"`),
+      dimmed: buttons.filter((one) => one.getAttribute("aria-disabled") === "true").length,
+    };
+  });
+  if (!name) owed.push("toolbar: it has no name to read");
+  if (!/(Control|Meta)\+F1/.test(keys)) owed.push(`toolbar: it does not say its shortcut, only "${keys}"`);
+  const walked = async (key) => {
+    const reached = new Set();
+    for (let step = 0; step < all.length; step++) {
+      const now = await focusedNow(page);
+      if (!(await page.evaluate(IN_THE_BAR))) {
+        owed.push(`toolbar: ${key} leaves it, for ${now?.key ?? "nowhere"}`);
+        break;
+      }
+      if (!now.ring) owed.push(`toolbar: focus not seen on ${now.key}`);
+      reached.add(now.key);
+      await page.keyboard.press(key);
+      await page.waitForTimeout(60);
+    }
+    const missed = all.filter((one) => !reached.has(one));
+    if (!missed.includes('button "unreachable"')) throw new Error("the arrows reached a button planted out of their way: the walk of the toolbar proves nothing");
+    for (const one of missed.filter((it) => it !== 'button "unreachable"')) owed.push(`toolbar: ${key} never reached ${one}`);
+    return reached;
+  };
+  const reached = await walked("ArrowRight");
+  await walked("ArrowLeft");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  const after = await focusedNow(page);
+  if (!after?.key.startsWith("sheet ")) owed.push(`toolbar: Escape does not go back to the text, but to ${after?.key ?? "nowhere"}`);
+  return { owed, reached, dimmed };
+};
+
+const barWalks = async (page) => {
+  const inText = await barWalk(page, "palabras");
+  const inTable = await barWalk(page, "1");
+  if (inText.dimmed + inTable.dimmed === 0) throw new Error("no button of the toolbar was dimmed: the walk never tried one");
+  return { owed: [...new Set([...inText.owed, ...inTable.owed])], reached: new Set([...inText.reached, ...inTable.reached]) };
+};
+
+const tabWalk = async (page, byArrows) => {
   await ringControl(page);
   await opening(page, SHORT);
   await page.evaluate(() => {
@@ -252,7 +310,7 @@ const tabWalk = async (page) => {
   }
   if (reached.size < 3) throw new Error(`Tab reached only ${reached.size} controls: the walk proves nothing`);
   for (const one of await tabbables(page)) {
-    if (reached.has(one)) continue;
+    if (reached.has(one) || byArrows.has(one)) continue;
     owed.push(trapped && one.startsWith("sheet ") ? `tab: behind the sheet's Tab, never reached ${one}` : `tab: never reached ${one}`);
   }
   return owed;
@@ -373,7 +431,11 @@ const ranIn = async ([name, engine], url, taskUrl) => {
       await opened(page, taskUrl);
       await axeSaid(page, await TASK_STATE(page), "task", theme, said);
       await opened(page, url);
-      if (name === "Chromium" && theme === "light") for (const one of await tabWalk(page)) said(one);
+      if (theme === "light") {
+        const bar = await barWalks(page);
+        const tabbed = name === "Chromium" ? await tabWalk(page, bar.reached) : [];
+        for (const one of [...bar.owed, ...tabbed]) said(one);
+      }
     } finally {
       await browser.close();
     }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
-use crate::contributes::{Command, bad, keyed, title};
+use crate::contributes::{Command, ICONS, bad, keyed, title};
 use crate::manifest::Root;
 
 pub const PERMISSION: &str = "ui.trees";
@@ -37,6 +37,16 @@ pub struct Titled {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct Section {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct Stated {
     pub id: String,
     pub title: String,
@@ -57,7 +67,7 @@ pub struct Tree {
     pub id: String,
     pub root: Root,
     #[serde(default)]
-    pub sections: Vec<Titled>,
+    pub sections: Vec<Section>,
     #[serde(default)]
     pub states: Vec<Stated>,
     #[serde(default)]
@@ -73,7 +83,7 @@ pub(crate) struct SaidTree {
     id: String,
     root: String,
     #[serde(default)]
-    sections: Vec<Titled>,
+    sections: Vec<Section>,
     #[serde(default)]
     states: Vec<Stated>,
     #[serde(default)]
@@ -87,8 +97,15 @@ pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree
         let root = Root::named(&one.root)
             .ok_or_else(|| bad(KIND, &one.id, "its root is not a folder of Tisty's own"))?;
         let sections = keyed(one.sections, "sections", MOST_SECTIONS, |it| {
+            if it
+                .icon
+                .as_deref()
+                .is_some_and(|icon| !ICONS.contains(&icon))
+            {
+                return Err(bad("sections", &it.id, "its icon is not one Tisty draws"));
+            }
             let title = title(it.title, "sections", &it.id)?;
-            Ok((it.id.clone(), Titled { id: it.id, title }))
+            Ok((it.id.clone(), Section { title, ..it }))
         })?;
         let states = keyed(one.states, "states", MOST_STATES, |it| {
             let title = title(it.title, "states", &it.id)?;

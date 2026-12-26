@@ -9,7 +9,7 @@
   "id": "my-plugin",
   "name": "My plugin",
   "version": "1.0.0",
-  "api": "1.0.0",
+  "api": "1.1.0",
   "tisty": ">=1.61.0",
   "description": "Lists the open tasks.",
   "categories": ["planning"],
@@ -51,6 +51,7 @@
 | `categories` | `string[]` | One or two [categories](#categories). The directory requires them. |
 | `keywords` | `string[]` | Words for the search. Maximum 8, of up to 30 characters. |
 | `about` | `string` | Longer description, in plain text. Maximum 1,000 characters. |
+| `icon` | `string` | [Icon](#icons) of the plugin in Settings. Without it, the one of its first view or menu option. |
 | `awake` | `boolean` | Keeps `index`, the [background code](how-it-works.md), running at all times. |
 | `bundles` | `object[]` | [Libraries](libraries.md) included in the plugin. |
 | `uses` | `string[]` | Libraries lent by Tisty. Today it is `mermaid@13`, only for a plugin that draws the `mermaid` blocks. |
@@ -153,11 +154,11 @@ They have no `id` or `title`.
 
 ### cards and trees
 
-They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md).
+They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional.
 
 ## Icons
 
-`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart` and `graph`.
+`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain` and `shapes`.
 
 ## Limits
 

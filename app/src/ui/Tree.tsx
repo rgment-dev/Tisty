@@ -784,7 +784,8 @@ export default function Tree({
     ) : (
       <Glyph
         name={
-          row
+          (page ? undefined : said?.icon) ??
+          (row
             ? KIND_GLYPH[row.kind]
             : page
               ? doc.archived
@@ -792,7 +793,7 @@ export default function Tree({
                 : "alignleft"
               : doc === pin
                 ? "idea"
-                : "page"
+                : "page")
         }
         className={
           page
