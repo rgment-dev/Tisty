@@ -1193,40 +1193,42 @@ export default function Docs({
                   }
                   belowFolds={!above && !agentCard}
                   below={
-                    agentCard ? (
-                      <AgentButtons card={agentCard} onEarlier={past.show} />
-                    ) : above ? (
-                      next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
-                    ) : (
-                      pages.length > 0 && (
-                        <Contents
-                          pages={pages}
-                          told={told}
-                          onOpen={(page) => onDoc?.(page.file)}
-                          onPut={
-                            still
-                              ? undefined
-                              : (page) => {
-                                  if (putting.current?.(page) === false) {
-                                    onError(t("leafNeedsTitle"));
-                                  }
-                                }
-                          }
-                          onMove={
-                            still
-                              ? undefined
-                              : (page, before) => {
-                                  const how = ordering.current?.(page.file, before);
-                                  const named = page.title || t("untitledDoc");
-                                  if (how === "held") onError(fill("leafStaysPut", named));
-                                  if (how === "unseen") onError(fill("leafInText", named));
-                                  if (how === "titled") onError(fill("leafWouldName", named));
-                                  return how;
-                                }
-                          }
-                        />
-                      )
-                    )
+                    agentCard
+                      ? over.card && (
+                          <div className="contents" inert={over.leaving}>
+                            <AgentButtons card={over.card.card} onEarlier={past.show} />
+                          </div>
+                        )
+                      : above
+                        ? next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
+                        : pages.length > 0 && (
+                            <Contents
+                              pages={pages}
+                              told={told}
+                              onOpen={(page) => onDoc?.(page.file)}
+                              onPut={
+                                still
+                                  ? undefined
+                                  : (page) => {
+                                      if (putting.current?.(page) === false) {
+                                        onError(t("leafNeedsTitle"));
+                                      }
+                                    }
+                              }
+                              onMove={
+                                still
+                                  ? undefined
+                                  : (page, before) => {
+                                      const how = ordering.current?.(page.file, before);
+                                      const named = page.title || t("untitledDoc");
+                                      if (how === "held") onError(fill("leafStaysPut", named));
+                                      if (how === "unseen") onError(fill("leafInText", named));
+                                      if (how === "titled") onError(fill("leafWouldName", named));
+                                      return how;
+                                    }
+                              }
+                            />
+                          )
                   }
                   onOpen={(reference) => opened(reference).catch((e) => onError(saidPlainly(e)))}
                   onWrite={head ? (text) => wrote(head + text) : wrote}

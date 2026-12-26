@@ -46,6 +46,7 @@ const store = vi.hoisted(() => ({
   agentAsked: [] as string[],
   agentOf: {} as Record<string, () => Promise<unknown>>,
   hookLook: null as unknown,
+  onPage: null as ((page: Window | null, words: string) => void) | null,
 }));
 
 vi.mock("../desk", async (real) => ({
@@ -189,6 +190,7 @@ vi.mock("../ui/Sheet", () => ({
     onSeen,
     asking,
     view,
+    onPage,
   }: {
     value: string;
     onWrite: (text: string) => void;
@@ -201,7 +203,9 @@ vi.mock("../ui/Sheet", () => ({
     onSeen?: (at: number) => void;
     asking?: Asking;
     view?: { markdown: boolean; textOnly?: boolean };
+    onPage?: (page: Window | null, words: string) => void;
   }) => {
+    store.onPage = onPage ?? null;
     store.asking = asking ?? null;
     // Stripped until nothing changes, so a tag rebuilt by the first pass is stripped too.
     let untagged = value;
@@ -2093,6 +2097,29 @@ describe("going from one document to another of the agents", () => {
     await card("Bravo");
     expect(anyCard("Alpha")).toBeNull();
     expect(held()).toBe(false);
+  });
+
+  it("keeps the title and the buttons of the last one, out of reach, until the new words are drawn", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const drawn = () => act(async () => store.onPage?.(window, editor().value));
+    const buttons = () => screen.getByRole("navigation", { name: t("agentCardActions") });
+    await drawn();
+
+    view.rerender(at(B));
+    await waitFor(() => expect(editor().value).toContain("Bravo"));
+
+    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Bravo" })).toBeNull();
+    expect(buttons().closest("[inert]")).not.toBeNull();
+    await act(async () => store.onPage?.(window, "# Alpha\n"));
+    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeTruthy();
+
+    await drawn();
+
+    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Bravo" })).toBeTruthy();
+    expect(buttons().closest("[inert]")).toBeNull();
   });
 
   it("opens the third where the second was still on its way, and drops its card", async () => {
