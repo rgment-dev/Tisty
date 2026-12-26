@@ -28,7 +28,7 @@ fn went_where(plugins_run: bool, plugins: &Path, id: &str) -> bool {
 }
 
 /// The officials that went, for the window to leave out what is their own.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn officials_went(
     session: tauri::State<'_, std::sync::Mutex<crate::Session>>,
 ) -> Vec<&'static str> {

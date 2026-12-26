@@ -625,6 +625,15 @@ pub fn ics_waiting(views: tauri::State<'_, Views>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// What reaches Tisty on the window's thread may need the session, so once there is one it is answered from another.
+pub(crate) fn apart(app: &AppHandle, work: impl FnOnce(&AppHandle) + Send + 'static) {
+    if app.try_state::<Mutex<Session>>().is_none() {
+        return work(app);
+    }
+    let app = app.clone();
+    std::thread::spawn(move || work(&app));
+}
+
 pub fn heard(app: &AppHandle, argv: &[String], cwd: Option<&Path>) -> bool {
     told_of_edits(app, argv);
     let tasked = told_of_tasks(app, argv);

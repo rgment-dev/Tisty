@@ -1233,7 +1233,7 @@ pub fn plugin_linked_approve(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_linked_approved(
     id: String,
     session: tauri::State<'_, Mutex<Session>>,
@@ -1350,7 +1350,7 @@ fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> Stri
 }
 
 /// The lists and folders a permission can be narrowed to, by their names now and their ids for keeps.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places> {
     let now = held(&session);
     let mut lists: Vec<Place> = now

@@ -229,7 +229,7 @@ pub fn turned_off(
     Ok(())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn plugin_turn_off(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
@@ -273,7 +273,7 @@ fn stopped_by_tisty(cache: &Path, approved: &Approved, id: &str) -> bool {
         .is_some_and(|record| marks(cache).keeps_out(&record) || approved.fell(id))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_stopped_by_tisty(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
