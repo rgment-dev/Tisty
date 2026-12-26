@@ -65,7 +65,7 @@ function listed(head) {
 }
 
 export const lent = (selector) =>
-  !OTHERS.test(selector) && [...selector.replace(/"[^"]*"/g, "").matchAll(/\.([A-Za-z_][\w-]*)/g)].every(([, name]) => CLASSES.test(name));
+  !OTHERS.test(selector) && [...selector.replace(/"[^"]*"|:not\([^)]*\)/g, "").matchAll(/\.([A-Za-z_][\w-]*)/g)].every(([, name]) => CLASSES.test(name));
 
 const colorsIn = (rules, selector) =>
   new Map(

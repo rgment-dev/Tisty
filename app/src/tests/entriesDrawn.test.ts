@@ -71,17 +71,30 @@ describe("what Rust drew, finished by the window", () => {
     expect(blockPictures).toHaveBeenCalledOnce();
   });
 
-  it("stops waiting for a plugin that never answers", async () => {
+  it("leaves the plugins what is left of its while, and no more", async () => {
     vi.useFakeTimers();
     try {
       lentIn.mockResolvedValue(() => [DRAWER]);
-      blockPictures.mockReturnValue(new Promise(() => undefined));
-      const html = only(FENCE);
-      await vi.advanceTimersByTimeAsync(20_000);
-      expect(await html).toContain("graph TD");
+      pixelsOf.mockReturnValue(new Promise(() => undefined));
+      const files = Array.from(
+        { length: 12 },
+        (_, n) => `<img src="data:image/avif;base64,A${n}" alt="p${n}">`,
+      );
+      const html = only(files.join("") + FENCE);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await html).toContain("<span>p11</span>");
+      expect(pixelsOf).toHaveBeenCalledOnce();
+      expect(blockPictures).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("draws a file written twice only once", async () => {
+    pixelsOf.mockResolvedValue("data:image/png;base64,BBBB");
+    const image = '<img src="data:image/svg+xml;base64,AAAA" alt="A map">';
+    await only(image + image);
+    expect(pixelsOf).toHaveBeenCalledOnce();
   });
 
   it("gives the pixels of a file Rust cannot draw, and its words when there are none", async () => {

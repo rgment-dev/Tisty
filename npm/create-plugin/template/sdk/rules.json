@@ -1349,7 +1349,7 @@
         "itemsAtOnce": 20,
         "picturePixels": 1280,
         "runningAtOnce": 4,
-        "timeoutMs": 10000
+        "timeoutMs": 30000
       },
       "arguments": {
         "entries": {

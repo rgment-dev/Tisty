@@ -190,6 +190,15 @@ describe("the bridge answering the plugin", () => {
     expect(seen).toHaveLength(1);
   });
 
+  it("waits longer for a call whose work says so", async () => {
+    const run = () => nap(60).then(() => "done");
+    const { call } = connect(
+      { slow: { permission: "read", run, within: 5_000 } },
+      { timeoutMs: 20 },
+    );
+    expect(await call(1, "slow")).toMatchObject({ result: "done" });
+  });
+
   it("aborts the signal of a call that runs out of time, so the work behind it can stop", async () => {
     let given: AbortSignal | undefined;
     const run = (_: unknown, signal?: AbortSignal) => {

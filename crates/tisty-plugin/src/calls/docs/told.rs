@@ -185,7 +185,7 @@ impl Described for DocsDraw {
     const MAY: &'static [&'static str] = &["docs.locked"];
     const TEXT: Text = Text {
         summary: "Draws entries of one document the plugin reaches.",
-        description: "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit; a picture too big for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+        description: "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time; a picture too big or too slow for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
         who: Who::Tisty,
         since: "1.1",
         result: "drawn",
@@ -213,6 +213,7 @@ impl Described for DocsDraw {
             ("itemsAtOnce", MOST_DRAWN as u64),
             ("htmlCharacters", MOST_DRAWN_CHARACTERS as u64),
             ("picturePixels", LONGEST_PICTURE as u64),
+            ("timeoutMs", DRAWN_WITHIN_MS),
         ],
     };
 

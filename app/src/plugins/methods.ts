@@ -54,6 +54,9 @@ const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "docs.draw": LONGEST_BOUNDED_IN_RUST,
 };
 
+// Photos reduced and blocks drawn by other plugins: more than a call that only reads.
+const WITHIN: Readonly<Record<string, number>> = { [DRAWS]: 30_000 };
+
 const BESIDE: Readonly<Record<string, string>> = {
   "docs.list": "docs.private",
   "docs.get": "docs.private",
@@ -166,6 +169,7 @@ export function reads(plugin: string): Methods {
       line: lineOf(plugin, name),
       ...(writes(name) && { lasting: true as const }),
       longestAnswer: LONGEST_ANSWER[name],
+      within: WITHIN[name],
       run: (args, signal) => called(plugin, name, args, signal),
     };
   }

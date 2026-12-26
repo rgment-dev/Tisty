@@ -22,6 +22,7 @@ pub const LONGEST_ENTRY: usize = 20;
 pub const MOST_DRAWN: usize = 20;
 pub const MOST_DRAWN_CHARACTERS: usize = 8_000_000;
 pub const LONGEST_PICTURE: u32 = 1280;
+pub const DRAWN_WITHIN_MS: u64 = 30_000;
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]

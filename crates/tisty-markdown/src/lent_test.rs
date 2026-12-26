@@ -135,3 +135,14 @@ fn a_stretch_that_cuts_a_letter_is_none() {
     assert!(Stretch::of(&doc, 0..1).is_none());
     assert!(Stretch::of(&doc, 0..9).is_none());
 }
+
+#[test]
+fn a_picture_shown_as_a_file_is_a_link_and_is_never_asked_for() {
+    let text = "![Plan](plan.png \"file\") ![Map](map.png)";
+    let doc = read(text);
+    let all = Stretch::of(&doc, 0..text.len()).unwrap();
+    assert_eq!(all.pictures(), ["map.png"]);
+    let here = Pictures::from([("plan.png".to_owned(), "data:image/png;base64,AA".to_owned())]);
+    let said = all.html(&here);
+    assert!(said.contains("<a data-link=\"0\">Plan</a>"), "{said}");
+}

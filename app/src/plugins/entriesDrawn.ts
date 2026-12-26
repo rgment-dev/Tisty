@@ -7,12 +7,13 @@ import { languageOf } from "./blocks";
 import { openPlugins } from "./host";
 import { lentIn } from "./lending";
 import { FILE, pixelsOf } from "./pictured";
-import { blockPictures, type Picture, pages, pictureKey, WEB_ACROSS } from "./pictures";
+import { blockPictures, pages, pictureKey, WEB_ACROSS } from "./pictures";
 
 const LONGEST_PICTURE = 1_280;
 // What the window adds to the 8 million characters Rust counts, so the answer always fits in the one it may give.
 const MOST_ADDED = 8_000_000;
-const DRAWN_WITHIN_MS = 20_000;
+// Rust takes its part of the while a call may last; what is not drawn by then stays as its words or its code.
+const DRAWN_WITHIN_MS = 10_000;
 
 const FENCES = "figure.code > pre > code[class*='language-']";
 const NEVER =
@@ -27,11 +28,24 @@ const taken = (room: Room, size: number): boolean => {
   return true;
 };
 
-const files = async (page: Document, room: Room) => {
+const before = async <T>(until: number, work: () => Promise<T>): Promise<T | null> => {
+  const left = until - Date.now();
+  if (left <= 0) return null;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const none = new Promise<null>((done) => {
+    late = setTimeout(() => done(null), left);
+  });
+  return Promise.race([work().catch(() => null), none]).finally(() => clearTimeout(late));
+};
+
+const files = async (page: Document, room: Room, until: number) => {
+  const known = new Map<string, Promise<string | null>>();
   for (const image of page.querySelectorAll("img")) {
     const file = image.getAttribute("src") ?? "";
     if (!FILE.test(file)) continue;
-    const made = await pixelsOf(file, LONGEST_PICTURE).catch(() => null);
+    const drawing = known.get(file) ?? before(until, () => pixelsOf(file, LONGEST_PICTURE));
+    known.set(file, drawing);
+    const made = await drawing;
     if (made && taken(room, made.length)) {
       image.setAttribute("src", made);
       continue;
@@ -42,15 +56,7 @@ const files = async (page: Document, room: Room) => {
   }
 };
 
-const inTime = (drawing: Promise<ReadonlyMap<string, Picture>>) => {
-  let late: ReturnType<typeof setTimeout> | undefined;
-  const none = new Promise<ReadonlyMap<string, Picture>>((done) => {
-    late = setTimeout(() => done(new Map()), DRAWN_WITHIN_MS);
-  });
-  return Promise.race([drawing, none]).finally(() => clearTimeout(late));
-};
-
-const blocks = async (page: Document, id: string, room: Room) => {
+const blocks = async (page: Document, id: string, room: Room, until: number) => {
   asCode(page);
   const fences = Array.from(page.querySelectorAll(FENCES), (code) => ({
     figure: code.closest("figure"),
@@ -62,7 +68,9 @@ const blocks = async (page: Document, id: string, room: Room) => {
   const drawers = pages(lent);
   const asked = fences.filter(({ language, source }) => drawers.has(language) && source.trim());
   if (asked.length === 0) return;
-  const pictures = await inTime(blockPictures(asked, WEB_ACROSS, lent, darkNow()));
+  const left = until - Date.now();
+  if (left <= 0) return;
+  const pictures = await blockPictures(asked, WEB_ACROSS, lent, darkNow(), left);
   for (const { figure, language, source } of asked) {
     const picture = pictures.get(pictureKey({ language, source }));
     if (!figure || !picture || !taken(room, encodeURIComponent(picture.svg).length)) continue;
@@ -107,9 +115,10 @@ export async function entriesDrawn(said: DocDrawn, id: string): Promise<DocDrawn
     return { entry, box };
   });
   const room = { left: MOST_ADDED };
+  const until = Date.now() + DRAWN_WITHIN_MS;
   saidKinds(page, (kind) => t(`said${kind}` as Parameters<typeof t>[0]));
-  await files(page, room);
-  await blocks(page, id, room);
+  await files(page, room, until);
+  await blocks(page, id, room, until);
   await iconed(page);
   await coloredAll(page).catch(() => undefined);
   swept(page);

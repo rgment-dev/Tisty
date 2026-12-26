@@ -3,7 +3,6 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use crate::lent::Pictures;
-
 use crate::ranges::{Nearby, outside};
 use crate::{Mark, Span};
 
@@ -306,7 +305,16 @@ fn atomic(
             let _ = write!(out, "<code>{}</code>", spaced(&escaped(&words)));
         }
         Mark::Image { src } => match lent {
-            Some(lent) => lent_picture(src, one.at.start, &alt(one, spans, text), lent, out),
+            Some((all, linked)) => {
+                let all = (!filed(said)).then_some(all);
+                lent_picture(
+                    src,
+                    one.at.start,
+                    &alt(one, spans, text),
+                    (all, linked),
+                    out,
+                );
+            }
             None => pictured(src, &alt(one, spans, text), filed(said), out),
         },
         Mark::Icon { name, hue } => {
@@ -569,10 +577,10 @@ fn lent_picture(
     src: &str,
     at: usize,
     alt: &str,
-    (all, linked): (&Pictures, bool),
+    (all, linked): (Option<&Pictures>, bool),
     out: &mut String,
 ) {
-    if let Some(data) = all.get(src) {
+    if let Some(data) = all.and_then(|all| all.get(src)) {
         let (data, alt) = (escaped(data), escaped(alt));
         let _ = write!(out, "<img src=\"{data}\" alt=\"{alt}\">");
         return;

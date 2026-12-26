@@ -1,4 +1,6 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tisty_core::State;
@@ -15,6 +17,11 @@ use tisty_plugin::record::Installed;
 use super::{Refused, Words, entries::reached, files, json, read_whole};
 
 const AT_ONCE: usize = 4;
+// Of the 30 seconds the call may last, what is left is the window's, for what only it can draw.
+const NEW_ENTRIES_WITHIN: Duration = Duration::from_secs(6);
+const PICTURES_WITHIN: Duration = Duration::from_secs(14);
+// Whoever asks, only so many photos are open at a time: each takes near 100 MB while it is reduced.
+static TURN: Mutex<()> = Mutex::new(());
 
 #[derive(Debug)]
 pub struct Asked {
@@ -57,6 +64,7 @@ pub fn found(
     words: Option<&Words<'_>>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
+    let begun = Instant::now();
     let whole = read_whole(docs, &asked.file, words)?;
     if print_of_text(&whole) != asked.print {
         return Err(Refused::Changed.into());
@@ -68,6 +76,7 @@ pub fn found(
         whole: &whole,
         place: place.as_ref(),
         stopped,
+        begun,
     };
     let wanted = match &asked.entries {
         Some(ids) => ids
@@ -86,6 +95,7 @@ pub fn found(
         // The first one always goes, so whoever asks for the rest never asks for the same twice.
         let html = match items.len() {
             MOST_DRAWN => None,
+            1.. if begun.elapsed() > NEW_ENTRIES_WITHIN => None,
             0 => Some(sheet.whatever_fits(&pieces)?),
             _ => sheet.within(&pieces, left)?,
         };
@@ -107,6 +117,7 @@ struct Sheet<'a> {
     all: Vec<Entry>,
     place: Option<&'a Place>,
     stopped: &'a dyn Fn() -> bool,
+    begun: Instant,
 }
 
 impl Sheet<'_> {
@@ -188,6 +199,9 @@ impl Sheet<'_> {
             if (self.stopped)() {
                 return Err(Refused::Cancelled.into());
             }
+            if self.begun.elapsed() > PICTURES_WITHIN {
+                return Ok((found, false));
+            }
             for ((address, times), drawn) in some.iter().zip(drawn_together(some, place)) {
                 let Some(drawn) = drawn else { continue };
                 let weight = drawn.len().saturating_mul(*times);
@@ -219,6 +233,7 @@ fn shown_here(address: &str) -> bool {
 }
 
 fn drawn_together(some: &[(&str, usize)], place: &Place) -> Vec<Option<String>> {
+    let _mine = TURN.lock().unwrap_or_else(PoisonError::into_inner);
     std::thread::scope(|work| {
         let each: Vec<_> = some
             .iter()

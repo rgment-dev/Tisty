@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use crate::inline::Told;
+use crate::inline::{Told, filed};
 use crate::page::{Drawing, draw};
 use crate::{Block, Doc, Kind, Mark, reading};
 
@@ -36,10 +36,10 @@ impl<'a> Stretch<'a> {
         self
     }
 
-    /// The addresses of its pictures, in order, each as often as it is written.
+    /// The addresses of its pictures, in order, each as often as it is written; one shown as a file is none.
     pub fn pictures(&self) -> Vec<&str> {
         let mut found = Vec::new();
-        gathered(&self.blocks, &mut found);
+        gathered(&self.blocks, self.text, &mut found);
         found
     }
 
@@ -66,13 +66,13 @@ impl<'a> Stretch<'a> {
     }
 }
 
-fn gathered<'a>(blocks: &'a [Block], found: &mut Vec<&'a str>) {
+fn gathered<'a>(blocks: &'a [Block], text: &str, found: &mut Vec<&'a str>) {
     for block in blocks {
         found.extend(block.spans.iter().filter_map(|one| match &one.mark {
-            Mark::Image { src } => Some(src.as_str()),
+            Mark::Image { src } if !filed(&text[one.at.clone()]) => Some(src.as_str()),
             _ => None,
         }));
-        gathered(&block.inner, found);
+        gathered(&block.inner, text, found);
     }
 }
 
