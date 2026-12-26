@@ -104,9 +104,13 @@ pub(super) fn say_anew(data: &Path, at: &Path, docs: &Origin) {
     let _ = crate::linked::say_anew(&super::folder(data), at, docs);
 }
 
+pub(super) fn unsaid(data: &Path, target: &Target) -> bool {
+    !target.agents_own() && !matches!(said_from(data, &target.at), Some(Some(_)))
+}
+
 /// A file still as Tisty wrote it, with no note that names its documents, gets the one it lost or never had.
 pub(super) fn say_unsaid(data: &Path, target: &Target) {
-    if !target.agents_own() && !matches!(said_from(data, &target.at), Some(Some(_))) {
+    if unsaid(data, target) {
         say_anew(data, &target.at, &target.origin());
     }
 }

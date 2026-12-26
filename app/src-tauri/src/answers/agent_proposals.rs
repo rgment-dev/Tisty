@@ -4,6 +4,7 @@ use tisty_core::event::{Op, Proposal as Settled};
 
 use super::agents_sync::{Line, compared};
 use super::hook_signals;
+use crate::session::Reads;
 use crate::{Answer, Refusal, Session};
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::agents;
@@ -25,17 +26,17 @@ pub struct Proposal {
     retimed: Option<(String, String)>,
 }
 
-fn id_of(session: &Session, file: &str) -> Option<tisty_core::model::DocId> {
+fn id_of(session: &impl Reads, file: &str) -> Option<tisty_core::model::DocId> {
     session
-        .state
+        .state()
         .docs
         .values()
         .find(|one| one.file == file)
         .map(|one| one.id)
 }
 
-pub(crate) fn proposal_of(session: &Session, file: &str, approved: &str) -> Option<Proposal> {
-    let waiting = session.state.proposals.get(&id_of(session, file)?)?;
+pub(crate) fn proposal_of(session: &impl Reads, file: &str, approved: &str) -> Option<Proposal> {
+    let waiting = session.state().proposals.get(&id_of(session, file)?)?;
     let print = docs::print_of_text(approved);
     let (lines, against, signals) = match is_hook(approved) {
         true => hook_read(session, file, approved, &waiting.body),
@@ -69,15 +70,15 @@ fn is_hook(body: &str) -> bool {
 }
 
 // What runs here is the bytes of this computer's yes, so a hook's proposal is read against them when they are kept.
-fn registered_here(session: &Session, file: &str) -> Option<Vec<u8>> {
-    let ledger = Ledger::open(session.paths.data(), &super::agents_sync::here());
+fn registered_here(session: &impl Reads, file: &str) -> Option<Vec<u8>> {
+    let ledger = Ledger::open(session.paths().data(), &super::agents_sync::here());
     let yes = ledger.hook_yes(file)?;
-    agents::script_kept(&ledger.scripts(session.paths.data()), yes)
+    agents::script_kept(&ledger.scripts(session.paths().data()), yes)
 }
 
 type HookRead = (Vec<Line>, Option<&'static str>, Vec<Signal>);
 
-fn hook_read(session: &Session, file: &str, approved: &str, proposed: &str) -> HookRead {
+fn hook_read(session: &impl Reads, file: &str, approved: &str, proposed: &str) -> HookRead {
     let script = agents::rendered(proposed).ok();
     if let (Some(registered), Some(script)) = (registered_here(session, file), script.as_deref()) {
         let signals = hook_signals::added(&registered, script);

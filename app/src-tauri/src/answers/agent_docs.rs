@@ -6,6 +6,7 @@ use tisty_core::api::syncing::agents::{self, Card, Ledger, Refused, Seen, Standi
 
 use super::agents_moving::{Scope, scope};
 use super::agents_sync::{refused, unled};
+use crate::session::Reads;
 use crate::wiring::agents::{
     Homes, Placed, Stance, assistant, lead_of, sides, stance, stands, targets,
 };
@@ -112,14 +113,14 @@ pub struct Agreeing {
     lines: Vec<super::agents_sync::Line>,
 }
 
-fn agreeing_of(session: &Session, file: &str, body: &str) -> Option<Box<Agreeing>> {
-    let kept = session.state.docs.values().find(|one| one.file == file)?;
+fn agreeing_of(session: &impl Reads, file: &str, body: &str) -> Option<Box<Agreeing>> {
+    let kept = session.state().docs.values().find(|one| one.file == file)?;
     let said = agents::agreeing(
-        &session.state,
-        session.paths.data(),
+        session.state(),
+        session.paths().data(),
         kept,
         body,
-        session.store.device(),
+        session.device(),
     );
     let (approved, lines) = match said.approved {
         agents::Approved::Never => ("never", Vec::new()),
@@ -144,14 +145,14 @@ pub struct Wrote {
     at: Option<String>,
 }
 
-fn wrote_of(session: &Session, file: &str, body: &str) -> Option<Wrote> {
-    let kept = session.state.docs.values().find(|one| one.file == file)?;
+fn wrote_of(session: &impl Reads, file: &str, body: &str) -> Option<Wrote> {
+    let kept = session.state().docs.values().find(|one| one.file == file)?;
     let hand = agents::hand(
-        &session.state,
-        session.paths.data(),
+        session.state(),
+        session.paths().data(),
         kept,
         body,
-        session.store.device(),
+        session.device(),
     );
     Some(Wrote {
         hand,
@@ -342,18 +343,18 @@ fn here_word(seen: Seen, agreed_here: bool, stance: Stance) -> &'static str {
     }
 }
 
-fn agreed_here(session: &Session, file: &str) -> bool {
+fn agreed_here(session: &impl Reads, file: &str) -> bool {
     session
-        .state
+        .state()
         .docs
         .values()
         .find(|one| one.file == file)
-        .is_some_and(|kept| kept.agreed_by.as_ref() == Some(session.store.device()))
+        .is_some_and(|kept| kept.agreed_by.as_ref() == Some(session.device()))
 }
 
 // Only a document in AGENTS is written anywhere; elsewhere its card is a property like any other.
 fn opened(
-    session: &Session,
+    session: &impl Reads,
     homes: Option<&Homes>,
     machine: &str,
     file: &str,
@@ -366,7 +367,7 @@ fn opened(
     else {
         return Ok(None);
     };
-    let data = session.paths.data().to_path_buf();
+    let data = session.paths().data().to_path_buf();
     let ledger = Ledger::open(&data, machine);
     let gate = super::agents_sync::gated(session, &ledger);
     let here = gate.seen(file).unwrap_or(Seen::Away);
@@ -739,8 +740,8 @@ pub struct Named {
     of: Scope,
 }
 
-fn named_doc(session: &Session, file: &str) -> Named {
-    let state = &session.state;
+fn named_doc(session: &impl Reads, file: &str) -> Named {
+    let state = session.state();
     let computer = state
         .docs
         .values()
@@ -754,14 +755,12 @@ fn named_doc(session: &Session, file: &str) -> Named {
 
 fn card(session: &Mutex<Session>, file: &str) -> Answer<Option<AgentDoc>> {
     let machine = tisty_core::machine::here().unwrap_or_default();
-    let mut session = held(session);
-    session.reload()?;
-    super::agents_sync::joined_here(&mut session)?;
-    card_of(&session, Homes::here().as_ref(), &machine, file)
+    let seen = super::agents_rest::seen_joined(session)?;
+    card_of(&seen, Homes::here().as_ref(), &machine, file)
 }
 
 pub(crate) fn card_of(
-    session: &Session,
+    session: &impl Reads,
     homes: Option<&Homes>,
     machine: &str,
     file: &str,
@@ -770,7 +769,7 @@ pub(crate) fn card_of(
 }
 
 pub(crate) fn card_naming(
-    session: &Session,
+    session: &impl Reads,
     homes: Option<&Homes>,
     machine: &str,
     file: &str,
@@ -821,7 +820,7 @@ pub(crate) fn card_naming(
             .places
             .iter()
             .map(|(target, piece)| Place {
-                held_by: held_by(&session.state, &opened.gate, ledger, target, may),
+                held_by: held_by(session.state(), &opened.gate, ledger, target, may),
                 clash: clash(target),
                 theirs: theirs_said(ledger, &card, target),
                 readers: homes.map_or_else(Vec::new, |homes| {

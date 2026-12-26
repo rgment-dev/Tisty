@@ -20,7 +20,13 @@ use tisty_core::api::tasks::paged;
 use tisty_core::api::tasks::step_pages;
 use tisty_core::api::tasks::task_docs;
 
+mod aside;
 mod brain;
+
+#[cfg(test)]
+pub(crate) use aside::looks_in;
+pub(crate) use aside::reads_the_disk;
+pub use aside::{Aside, Reads, caught_up};
 
 pub struct Session {
     pub paths: Paths,

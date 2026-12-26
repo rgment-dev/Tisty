@@ -1,4 +1,26 @@
 use super::*;
+
+/// What the rehearsal on a photo says, kept to hold every round of the suite against it.
+pub(super) fn foretold(
+    session: &Session,
+    homes: &Homes,
+    ledger: &Ledger,
+) -> Option<(Rounded, Ledger)> {
+    at_rest(session, homes, ledger).map(|round| (round, ledger.clone()))
+}
+
+pub(super) fn came_true(foretold: Option<(Rounded, Ledger)>, ledger: &Ledger, now: &Rounded) {
+    let said = |one: &Rounded| serde_json::to_value(one).unwrap();
+    if let Some((round, was)) = foretold {
+        assert_eq!(
+            said(&round),
+            said(now),
+            "a round at rest says what the round says"
+        );
+        assert_eq!(was, *ledger, "a round at rest changes nothing");
+    }
+}
+
 use tisty_core::Paths;
 
 pub(crate) const HERE: &str = "this-computer";
@@ -956,7 +978,7 @@ fn a_held_file_names_on_the_card_the_document_that_holds_it() {
     assert_eq!(room.read(".claude/CLAUDE.md"), "# Claude\nTests first.\n");
 }
 
-fn made_in_the_window(room: &mut Room) -> String {
+pub(crate) fn made_in_the_window(room: &mut Room) -> String {
     let root = root_of(&room.session.state).unwrap();
     made_in(room, root)
 }

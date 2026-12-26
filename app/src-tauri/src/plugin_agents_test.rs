@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::*;
 use crate::answers::agents_readers::reader_let;
@@ -31,7 +32,7 @@ const SIX: [Method; 6] = [
 ];
 
 pub(crate) struct Lent {
-    pub(super) session: Mutex<Session>,
+    pub(super) session: Arc<Mutex<Session>>,
     pub(super) homes: Homes,
     pub(super) home: std::path::PathBuf,
     _tmp: tempfile::TempDir,
@@ -39,7 +40,7 @@ pub(crate) struct Lent {
 
 pub(super) fn lend(room: Room) -> Lent {
     Lent {
-        session: Mutex::new(room.session),
+        session: Arc::new(Mutex::new(room.session)),
         homes: room.homes,
         home: room.home,
         _tmp: room._tmp,
