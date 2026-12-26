@@ -26,15 +26,12 @@ use crate::{Refusal, Session, held};
 pub const PERMISSION: &str = "tasks.write";
 pub const A_WHILE: Duration = Duration::from_millis(A_WHILE_MS);
 
-/// When each plugin that is not Tisty's own asked to write in the tasks, so none fills them faster than a person reads.
+/// When each plugin asked to write in the tasks, so none fills them faster than a person reads.
 #[derive(Debug, Default)]
 pub struct Pace(BTreeMap<String, VecDeque<Instant>>);
 
 impl Pace {
     fn asked(&mut self, record: &Installed, now: Instant) -> Result<(), Refused> {
-        if record.came_with_tisty() {
-            return Ok(());
-        }
         let begun = self.0.entry(record.id.clone()).or_default();
         begun.retain(|at| now.saturating_duration_since(*at) < A_WHILE);
         if begun.len() >= MOST_AT_A_TIME {

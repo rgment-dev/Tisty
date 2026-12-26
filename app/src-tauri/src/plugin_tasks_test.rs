@@ -889,22 +889,26 @@ fn a_community_plugin_writes_twenty_times_in_ten_seconds_whatever_the_method_and
 }
 
 #[test]
-fn one_of_tistys_own_writes_past_the_pace() {
+fn one_of_tistys_own_keeps_the_same_pace_as_any_other() {
     let (_tmp, session) = opened();
     let mut record = writer();
     record.id = "ideas".to_owned();
     record.provenance = Provenance::ReviewedToChangeTisty;
     assert!(record.is_official());
 
-    for turn in 0..=MOST_AT_A_TIME + 4 {
-        let said = asked_of(
+    let create = || {
+        asked_of(
             &session,
             &record,
             Method::TasksCreate,
             json!({"title": "x"}),
-        );
+        )
+    };
+    for turn in 0..MOST_AT_A_TIME {
+        let said = create();
         assert!(said.is_ok(), "{turn}: {said:?}");
     }
+    assert_eq!(create(), Err(Refused::Busy));
 }
 
 #[test]
@@ -1013,8 +1017,7 @@ fn more_writes_than_the_pace_lets_in_all_land_in_the_order_they_were_sent() {
         for title in &titles {
             let args = json!({ "title": title });
             let make = |_| std::future::ready(call(&session, &record, method, &args, &|| false));
-            let said =
-                until_free(&calls, (&record.id, title), patience(&record, method), make).await;
+            let said = until_free(&calls, (&record.id, title), patience(method), make).await;
             assert!(said.is_ok(), "{title}: {:?}", said.err());
         }
     };
