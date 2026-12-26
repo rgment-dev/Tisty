@@ -10,7 +10,7 @@ use tisty_core::{Op, State};
 pub(crate) use super::agent_rewrite::{rewritten, rewritten_by};
 use super::agents_gate::gate_of;
 use super::agents_homes::{self, Rooms, cannot, subfolders_made};
-use crate::plugin_went::{AGENTS, went};
+use crate::plugin_sheets::folder_kept;
 use crate::wiring::agents::{self as places, ASSISTANTS, GLOBAL_FOLDER, Homes, Lead, Placed};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held, signing};
@@ -784,9 +784,9 @@ fn led_in(
     }
 }
 
-/// Without its plugin Tisty writes in no agent's file, and what it wrote stays as it is.
+/// With nobody keeping the folder Tisty writes in no agent's file, and what it wrote stays as it is.
 pub(crate) fn agents_write(session: &Session) -> bool {
-    !went(&session.paths.plugins(), AGENTS)
+    folder_kept(&session.paths, session.config.community_plugins())
 }
 
 // Said rather than skipped where the person asks for a write.

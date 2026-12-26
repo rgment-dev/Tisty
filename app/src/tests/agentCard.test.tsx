@@ -1,8 +1,9 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDoc, NamedDoc, Place, Proposal, Said } from "../agentDocs";
 import { adopt, t } from "../locales";
+import { tellAgentsWork } from "../plugins/agentsWork";
 import AgentCard, { AgentButtons, AgentTrail } from "../ui/AgentCard";
 import { AGENTS_CHANGED } from "../ui/AgentsKeeper";
 import { ProposalLeft } from "../ui/ProposalAsk";
@@ -1173,10 +1174,13 @@ function Left({ doc, locked, on }: { doc: AgentDoc; locked: boolean; on: Hands }
     locked,
     ...on,
   };
-  return <ProposalLeft card={card} went />;
+  return <ProposalLeft card={card} />;
 }
 
 describe("a proposal left waiting while Agents is off", () => {
+  beforeEach(() => tellAgentsWork(false));
+  afterEach(() => tellAgentsWork(true));
+
   const PROPOSAL: Proposal = {
     print: "q1",
     via: "Claude Code",

@@ -25,7 +25,7 @@ import { agentsWslRound } from "../agentsWsl";
 import { onTold } from "../api/events";
 import { useDesk } from "../desk";
 import { agentsKeys, show, useHidden } from "../hiding";
-import { useWent } from "../plugins/went";
+import { useAgentsWork } from "../plugins/agentsWork";
 import { saidPlainly } from "../refusal";
 import { looked } from "../wslLooked";
 import AgentsFirst from "./AgentsFirst";
@@ -42,8 +42,8 @@ export default function AgentsKeeper() {
   const { papers, here, setHere, papersChanged, setError } = useDesk();
   const [asking, setAsking] = useState<Asking>(null);
   const entered = useRef<string | null>(null);
-  // Without its plugin Tisty writes in no agent's file, so nothing is asked about them until it is back.
-  const went = useWent("agents");
+  // With nobody keeping the folder Tisty writes in no agent's file, so nothing is asked about them until somebody does.
+  const works = useAgentsWork();
 
   const changed = useCallback(() => {
     papersChanged();
@@ -115,7 +115,7 @@ export default function AgentsKeeper() {
 
   const inside = inAgents(here, papers.folders);
   useEffect(() => {
-    if (!inside || went) {
+    if (!inside || !works) {
       entered.current = null;
       return;
     }
@@ -125,7 +125,7 @@ export default function AgentsKeeper() {
     agentsLook()
       .then((look) => look.asks && setAsking((now) => now ?? "first"))
       .catch(() => undefined);
-  }, [inside, went, papers.folders]);
+  }, [inside, works, papers.folders]);
 
   const root = agentsRoot(papers.folders)?.id;
   const tree = agentsTree(papers.folders);
@@ -137,12 +137,12 @@ export default function AgentsKeeper() {
   );
   useEffect(() => {
     const keys: string[] = JSON.parse(veiled);
-    if (went || keys.length === 0 || !stance || !agentsLit(stance)) return;
+    if (!works || keys.length === 0 || !stance || !agentsLit(stance)) return;
     // The state held may be from before hiding stopped the sync, so it is asked again.
     agentsState()
       .then((now) => agentsLit(now) && show(...keys))
       .catch(() => undefined);
-  }, [veiled, stance, went]);
+  }, [veiled, stance, works]);
   const holds = papers.docs.some((one) => one.folder && tree.has(one.folder));
   // Only an AGENTS emptied while the window watched goes; one made or found empty stays.
   const held = useRef<string | null>(null);
@@ -158,7 +158,7 @@ export default function AgentsKeeper() {
       .catch(() => undefined);
   }, [inside, setHere, papersChanged]);
   useEffect(() => {
-    if (!root || went) {
+    if (!root || !works) {
       held.current = null;
       leaving.current = null;
       return;
@@ -185,7 +185,7 @@ export default function AgentsKeeper() {
         setAsking((now) => now ?? "first");
       })
       .catch(letGo);
-  }, [root, holds, went, letGo]);
+  }, [root, holds, works, letGo]);
 
   // An AGENTS left empty still needs a round, and so does a second one arriving to be joined.
   const roots = agentsRoots(papers.folders)
@@ -193,7 +193,7 @@ export default function AgentsKeeper() {
     .join(",");
   const print = root ? `${roots}:${agentsPrint(papers.docs, papers.folders)}` : "";
   useEffect(() => {
-    if (!print || went) return;
+    if (!print || !works) return;
     const later = window.setTimeout(() => {
       agentsRound()
         .then((round) => {
@@ -204,9 +204,9 @@ export default function AgentsKeeper() {
         .catch((e) => setError(saidPlainly(e)));
     }, SETTLE_MS);
     return () => window.clearTimeout(later);
-  }, [print, went, setError]);
+  }, [print, works, setError]);
 
-  if (!asking || went) return null;
+  if (!asking || !works) return null;
   return (
     <AgentsFirst
       more={asking === "more" || asking === "rescan"}

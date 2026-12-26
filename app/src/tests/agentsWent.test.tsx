@@ -6,7 +6,7 @@ import type { Filed, Folded, Papers } from "../core";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
 import { showAll } from "../hiding";
 import { adopt, fill, t } from "../locales";
-import { tellWent } from "../plugins/went";
+import { tellAgentsWork } from "../plugins/agentsWork";
 import { found, offered } from "../settingsRows";
 import Agents from "../ui/Agents";
 import Folder from "../ui/Folder";
@@ -116,14 +116,14 @@ const syncing = { folder: "A", held: 0, consented: true, allOn: true, assistants
 beforeEach(() => {
   adopt("en");
   showAll();
-  tellWent(["agents"]);
+  tellAgentsWork(false);
   ipc.calls = [];
   ipc.state = syncing;
   ipc.drafts = [];
   ipc.discarded = [];
 });
 
-afterEach(() => tellWent([]));
+afterEach(() => tellAgentsWork(true));
 
 describe("AGENTS while the person has its plugin off", () => {
   it("offers nothing that syncs in its menus, and all of it once it is back", () => {
@@ -139,7 +139,7 @@ describe("AGENTS while the person has its plugin off", () => {
     expect(menus()).toContain("hide");
     expect(menus()).toContain("newDoc");
 
-    tellWent([]);
+    tellAgentsWork(true);
     expect(new Set(menus().filter((key) => SYNCS.includes(key)))).toEqual(new Set(SYNCS));
   });
 
@@ -167,7 +167,7 @@ describe("AGENTS while the person has its plugin off", () => {
     expect(ipc.calls).toContain("agents_drafts");
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
 
-    await act(async () => tellWent([]));
+    await act(async () => tellAgentsWork(true));
     await settle();
     expect(screen.getByText(new RegExp(t("agentsNotSynced")))).toBeTruthy();
   });
@@ -207,7 +207,7 @@ describe("AGENTS while the person has its plugin off", () => {
     expect(screen.getByRole("button", { name: t("unfiled") })).toBeTruthy();
     expect(unborn()).toBeNull();
 
-    act(() => tellWent([]));
+    act(() => tellAgentsWork(true));
     expect(unborn()).toBeTruthy();
   });
 
@@ -235,7 +235,7 @@ describe("AGENTS while the person has its plugin off", () => {
       screen.getByRole("tab", { name: t("agentsTabDoor") }).getAttribute("aria-selected"),
     ).toBe("true");
 
-    act(() => tellWent([]));
+    act(() => tellAgentsWork(true));
     expect(tab()).toBeTruthy();
     expect(offered("agentsFolder")).toBe(true);
   });

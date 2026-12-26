@@ -23,6 +23,7 @@ pub mod going;
 pub mod guide;
 pub mod health;
 pub mod install;
+pub mod keeping;
 pub mod keys;
 pub mod libraries;
 pub mod license;

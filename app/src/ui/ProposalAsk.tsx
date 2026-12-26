@@ -1,4 +1,5 @@
 import { t } from "../locales";
+import { useAgentsWork } from "../plugins/agentsWork";
 import HereNote from "./HereNote";
 import ProposalNote from "./ProposalNote";
 import { type CardProps, type ProposalHands, useProposal } from "./useProposal";
@@ -12,9 +13,11 @@ export default function ProposalAsk({
   onRegister?: () => void;
 }) {
   const proposal = hands.props.doc.proposal;
+  const works = useAgentsWork();
   if (!proposal) return null;
   return (
     <>
+      {!works && <p className="px-3.5 text-[12.5px] text-soft">{t("agentProposalsOff")}</p>}
       <ProposalNote
         proposal={proposal}
         onApprove={hands.takes ? () => hands.approve(proposal) : undefined}
@@ -29,13 +32,12 @@ export default function ProposalAsk({
 }
 
 /** What an assistant proposed, where no card of the document is drawn: it is still the person's to approve or discard. */
-export function ProposalLeft({ card, went }: { card: CardProps; went: boolean }) {
+export function ProposalLeft({ card }: { card: CardProps }) {
   const hands = useProposal(card);
   const { doc } = card;
   if (!doc.proposal) return null;
   return (
     <div className="proposal-left">
-      {went && <p className="px-3.5 text-[12.5px] text-soft">{t("agentProposalsOff")}</p>}
       {doc.here === "notAgreed" && (
         <HereNote
           here={doc.here}

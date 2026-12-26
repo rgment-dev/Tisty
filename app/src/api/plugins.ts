@@ -199,6 +199,9 @@ export const pluginsOpen = (): Promise<OpenPlugin[]> => invoke("plugins_open");
 // The officials the person turned off or removed, where plugins can run.
 export const officialsWent = (): Promise<readonly Official[]> => invoke("officials_went");
 
+// Whether some plugin keeps the folder of the agents, so Tisty keeps their files up to date.
+export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
+
 // Whether this computer can run any plugin at all.
 export const pluginsRun = (): Promise<boolean> => invoke("plugins_run");
 

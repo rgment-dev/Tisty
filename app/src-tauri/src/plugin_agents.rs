@@ -228,8 +228,19 @@ fn importing(session: &Session, here: &str, args: &Value) -> Result<Value, Fault
     let AgentsOpenImport {} = read(args)?;
     let ledger = Ledger::open(session.paths.data(), here);
     match agents_sync::root_of(&session.state).is_some() && ledger.consented() {
-        true => Ok(Value::Null),
+        true => {
+            kept_up(session)?;
+            Ok(Value::Null)
+        }
         false => Err(Refused::AgentsOff.into()),
+    }
+}
+
+// With nobody keeping the folder, what the person approves here would be written once and never brought up to date.
+fn kept_up(session: &Session) -> Result<(), Refused> {
+    match agents_sync::agents_write(session) {
+        true => Ok(()),
+        false => Err(Refused::AgentsOff),
     }
 }
 

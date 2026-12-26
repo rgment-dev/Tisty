@@ -8,6 +8,7 @@ import PluginAsking from "../ui/PluginAsking";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { seeAgentsWork } from "./agentsWork";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
 import {
   CAPTURE_METHOD,
@@ -113,10 +114,14 @@ export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups 
     [],
   );
 
-  const { plugins } = useHosted();
+  const { plugins, loaded } = useHosted();
   useEffect(() => {
     void seeWays(plugins).catch(() => undefined);
   }, [plugins]);
+  // The first opening may install one that keeps the folder of the agents.
+  useEffect(() => {
+    if (loaded) void seeAgentsWork();
+  }, [loaded]);
   const wanted = useThemeChosen();
   useEffect(() => {
     wearTheme(plugins);

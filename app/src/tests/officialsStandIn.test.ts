@@ -1,12 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { useAgentsWork } from "../plugins/agentsWork";
 import { setOpen } from "../plugins/host";
 import { type Official, tellWent, useWent } from "../plugins/went";
 import { useBrainRow } from "../plugins/whereabouts";
 
 const tistysOwn: Partial<Record<Official, () => boolean>> = {
-  agents: useAgentsWork,
   brainsty: useBrainRow,
   diary: () => !useWent("diary"),
   ideas: () => !useWent("ideas"),

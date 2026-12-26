@@ -1625,3 +1625,21 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
         ask,
     })
 }
+
+#[test]
+fn with_nobody_keeping_the_folder_no_side_is_written_over_the_other() {
+    if !crate::plugin_went::plugins_run_here() {
+        return;
+    }
+    let desk = both("resolve-nobody-keeps");
+    let ticket = desk.ticket("tisty");
+    let (file, doc) = (desk.file_now(), desk.doc_now());
+    crate::answers::agents_sync::tests::nobody_shows_the_folder(&held(&desk.lent.session).paths);
+
+    assert_eq!(desk.yes(&ticket), Err(Refused::AgentsOff));
+    for keep in ["tisty", "file"] {
+        let refused = desk.ask(Method::AgentsKeep, desk.args(keep));
+        assert_eq!(refused.unwrap_err(), Refused::AgentsOff, "{keep}");
+    }
+    assert_eq!((desk.file_now(), desk.doc_now()), (file, doc));
+}

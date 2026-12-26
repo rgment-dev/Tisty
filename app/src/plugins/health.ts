@@ -1,5 +1,6 @@
 import { onTold } from "../api/events";
 import { pluginFailed, pluginsOpen, pluginWorked } from "../api/plugins";
+import { seeAgentsWork } from "./agentsWork";
 import type { Bridge, Fault as Broke } from "./bridge";
 import { openedWith } from "./carrying";
 import { movesOut, parts, partsOnSilence } from "./homes";
@@ -66,6 +67,7 @@ export async function reopened(): Promise<void> {
   const were = new Set([...frames.keys(), ...openPlugins().map((one) => one.id)]);
   for (const id of were) if (!open.some((one) => one.id === id)) stopAll(id);
   tellWent(went);
+  void seeAgentsWork();
   setOpen(open);
 }
 

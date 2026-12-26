@@ -314,6 +314,7 @@ fn worked_out(
     here: &str,
     asked: Asked,
 ) -> Result<(Spot, Change), Refused> {
+    super::kept_up(session)?;
     let tells = match asked.side {
         Side::File => Tells::File,
         Side::Tisty | Side::Copy(_) => Tells::Nothing,

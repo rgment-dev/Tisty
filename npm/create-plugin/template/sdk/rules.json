@@ -850,6 +850,7 @@
         }
       },
       "refusals": [
+        "agents-off",
         "barred",
         "changed",
         "denied",
@@ -988,6 +989,7 @@
         }
       },
       "refusals": [
+        "agents-off",
         "changed",
         "denied",
         "invalid",
@@ -1012,6 +1014,7 @@
         }
       },
       "refusals": [
+        "agents-off",
         "changed",
         "denied",
         "invalid",

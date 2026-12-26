@@ -11868,6 +11868,9 @@
           "$ref": "#/components/errors/denied"
         },
         {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
           "$ref": "#/components/errors/invalid"
         },
         {
@@ -12000,6 +12003,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "barred": "The system does not let Tisty through to it.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
@@ -13045,6 +13049,9 @@
           "$ref": "#/components/errors/denied"
         },
         {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
           "$ref": "#/components/errors/invalid"
         },
         {
@@ -13130,6 +13137,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or platform.wsl for a distribution, or no click or key of the person, nor a command they ran, is behind the call.",
         "invalid": "The id is missing, or whether it is registered.",
@@ -13164,6 +13172,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
         },
         {
           "$ref": "#/components/errors/invalid"
@@ -13269,6 +13280,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
         "invalid": "Something of the entry is missing.",

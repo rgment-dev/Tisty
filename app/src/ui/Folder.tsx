@@ -16,7 +16,6 @@ import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { useAgentsWork } from "../plugins/agentsWork";
-import { useWent } from "../plugins/went";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
@@ -72,8 +71,7 @@ export default function Folder({
   const global = holdsTistySkills(folder, folders);
   const stance = useAgentsState(isAgents || global ? root : null);
   const works = useAgentsWork();
-  const went = useWent("agents");
-  const stage = isAgents && !went ? agentsStage(root, stance) : null;
+  const stage = isAgents && works ? agentsStage(root, stance) : null;
   const skillsRow = useSkillsRow(stance);
   const waiting = useMemoryWaiting(!!folder && agentsTree(folders).has(folder.id));
   const tistySkillsHere = global && skillsRow;
@@ -379,7 +377,7 @@ export default function Folder({
           )}
         </p>
 
-        <AgentDrafts active={isAgents} off={went} />
+        <AgentDrafts active={isAgents} off={!works} />
 
         {under.map((one) => {
           const closed = shut.has(one.id);

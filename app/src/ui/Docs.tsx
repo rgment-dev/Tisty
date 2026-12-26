@@ -1033,7 +1033,7 @@ export default function Docs({
             )}
             {proposedOver && (
               <div className="lent-above">
-                <ProposalLeft card={proposedOver} went={agentsWent} />
+                <ProposalLeft card={proposedOver} />
               </div>
             )}
             {unsure ? null : shows && ownSheet ? (
@@ -1135,7 +1135,7 @@ export default function Docs({
                       <>
                         {placed}
                         <div className="lent-above">
-                          <ProposalLeft card={leftHere} went />
+                          <ProposalLeft card={leftHere} />
                           <AgentCardLent card={leftHere} />
                         </div>
                       </>

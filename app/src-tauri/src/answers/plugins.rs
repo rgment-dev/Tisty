@@ -345,23 +345,7 @@ fn records_at(cache: &Path) -> PathBuf {
     cache.join(RECORDS)
 }
 
-pub(crate) fn installed(cache: &Path) -> Vec<Installed> {
-    let Ok(entries) = std::fs::read_dir(records_at(cache)) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let stem = path.file_stem()?.to_str()?.to_owned();
-            let record: Installed = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
-            (path.extension()? == "json"
-                && record.id == stem
-                && tisty_plugin::manifest::id_well_formed(&record.id))
-            .then_some(record)
-        })
-        .collect()
-}
+pub(crate) use tisty_plugin::approved::installed;
 
 pub fn installed_versions(cache: &Path) -> BTreeMap<String, String> {
     installed(cache)
