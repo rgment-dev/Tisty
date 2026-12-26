@@ -602,9 +602,30 @@ fn a_removed_official_that_is_carried_is_listed_away_named_in_the_persons_langua
     ] {
         assert_eq!(
             away(&resources, cache.path(), tongue),
-            [("diary", name.to_owned())]
+            [Away {
+                id: "diary",
+                name: name.to_owned(),
+                asks: true,
+            }]
         );
     }
+}
+
+#[test]
+fn a_removed_official_that_asks_for_no_permission_is_listed_away_saying_so() {
+    let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
+    let at = carried.join("diagrams").join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&at).unwrap()).unwrap();
+    manifest["permissions"] = serde_json::json!([]);
+    manifest["contributes"] = serde_json::json!({});
+    std::fs::write(&at, manifest.to_string()).unwrap();
+    mark_removed(cache.path(), "diagrams").unwrap();
+
+    let all = away(&resources_with(carried), cache.path(), "en");
+
+    assert_eq!(all.len(), 1);
+    assert!(!all[0].asks);
 }
 
 #[test]

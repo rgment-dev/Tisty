@@ -23,7 +23,7 @@ En **Configuración › Complementos**, la lista **Instalados** tiene una fila p
 - **Apagarlo**: usa su interruptor. Vale al momento, solo en este equipo, y sigue apagado aunque cierres Tisty o lo actualices.
 - **Encenderlo**: usa el mismo interruptor. Vuelve como lo dejaste, sin reiniciar.
 - **Eliminarlo**: abre el menú **«…»** de su fila y elige **Eliminar**. Se borran sus archivos, sus permisos y lo que guardó. No vuelve solo cuando actualizas Tisty.
-- **Volver a instalarlo**: debajo de la lista, en **De Tisty, sin instalar**, presiona **Instalar** junto a su nombre. No hace falta internet. Tisty te muestra lo que necesita y, aparte, lo opcional, sin marcar: marca lo que quieras darle y presiona **Instalar**.
+- **Volver a instalarlo**: debajo de la lista, en **De Tisty, sin instalar**, presiona **Elegir permisos** junto a su nombre. No hace falta internet. Tisty te muestra lo que necesita y, aparte, lo opcional, sin marcar: marca lo que quieras darle y presiona **Instalar**.
 
 La marca azul **Oficial** junto a un nombre dice que lo hizo Tisty.
 

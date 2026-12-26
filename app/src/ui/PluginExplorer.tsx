@@ -313,7 +313,7 @@ function Chosen({ entry, busy, onBack, onLook, onKeyword, trouble }: ChosenProps
           className={strong}
         >
           {entry.installed === null
-            ? t(entry.permissions.length > 0 ? "explorerChoose" : "explorerContinue")
+            ? t(entry.permissions.length > 0 ? "pluginChoose" : "pluginContinue")
             : fill("explorerInstalledAt", entry.installed)}
         </button>
       </div>

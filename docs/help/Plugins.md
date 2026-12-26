@@ -23,7 +23,7 @@ In **Settings › Plugins**, the **Installed** list has a row for each one, with
 - **Turn it off**: use its switch. It counts at once, only on this computer, and it stays off even if you close Tisty or update it.
 - **Turn it on**: use the same switch. It comes back as you left it, with no restart.
 - **Remove it**: open the **«…»** menu of its row and choose **Remove**. Its files, its permissions and what it saved are deleted. It does not come back by itself when you update Tisty.
-- **Install it again**: below the list, at **By Tisty, not installed**, press **Install** beside its name. It needs no internet. Tisty shows you what it needs and, apart, what is optional, unmarked: mark what you want to give it and press **Install**.
+- **Install it again**: below the list, at **By Tisty, not installed**, press **Choose permissions** beside its name. It needs no internet. Tisty shows you what it needs and, apart, what is optional, unmarked: mark what you want to give it and press **Install**.
 
 The blue **Official** mark beside a name says Tisty made it.
 

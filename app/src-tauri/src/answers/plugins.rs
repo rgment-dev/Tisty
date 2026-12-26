@@ -829,15 +829,12 @@ pub async fn plugin_install(
     Ok(id)
 }
 
-#[derive(Serialize)]
-pub struct Away {
-    id: &'static str,
-    name: String,
-}
-
 /// The officials the person removed, offered back from the installer's own copy, with no network.
 #[tauri::command(async)]
-pub fn plugins_away(app: tauri::AppHandle, session: tauri::State<'_, Mutex<Session>>) -> Vec<Away> {
+pub fn plugins_away(
+    app: tauri::AppHandle,
+    session: tauri::State<'_, Mutex<Session>>,
+) -> Vec<crate::plugin_bundled::Away> {
     use tauri::Manager;
     let Ok(resources) = app.path().resource_dir() else {
         return Vec::new();
@@ -850,9 +847,6 @@ pub fn plugins_away(app: tauri::AppHandle, session: tauri::State<'_, Mutex<Sessi
         )
     };
     crate::plugin_bundled::away(&resources, &cache, tongue)
-        .into_iter()
-        .map(|(id, name)| Away { id, name })
-        .collect()
 }
 
 #[derive(Serialize)]

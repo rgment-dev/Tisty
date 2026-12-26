@@ -474,7 +474,7 @@ More in [Large attachments](Sync-and-Backup#large-attachments) and [Privacy](Pri
 «They add features to Tisty. If you turn one off, your documents show as Markdown and your tasks stay the same.»
 
 - **Installed**: the ones you have, each with its switch. At first they are the five Tisty comes with, with the blue **Official** mark. In its **«…»** menu are **Configure**, with its permissions, and **Remove**.
-- **By Tisty, not installed**: the ones of Tisty's you removed, each with **Install**. It shows only if one is missing.
+- **By Tisty, not installed**: the ones of Tisty's you removed, each with **Choose permissions**, to install it again. It shows only if one is missing.
 - **Allow community plugins**: lets you see and install the ones other people make. It is off by default.
 - **Explore plugins**: opens Tisty's directory, to look for one and install it.
 - **Documents**: which plugin opens each type of document, such as your diary. If it is off, the document shows as Markdown.

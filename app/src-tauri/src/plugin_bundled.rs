@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;
 
+use serde::Serialize;
 use tisty_plugin::api::SERVED;
 use tisty_plugin::approved::{self, is_removed};
 use tisty_plugin::archive::LIMITS;
@@ -324,12 +325,27 @@ pub fn unmark_removed(cache: &Path, id: &str) -> std::io::Result<()> {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Away {
+    id: &'static str,
+    name: String,
+    /// Whether its copy asks for any permission.
+    asks: bool,
+}
+
 /// The officials the person removed that the installer still carries, named in their language as their copy says.
-pub fn away(resources: &Path, cache: &Path, tongue: &str) -> Vec<(&'static str, String)> {
+pub fn away(resources: &Path, cache: &Path, tongue: &str) -> Vec<Away> {
     OFFICIALS
         .into_iter()
         .filter(|id| is_removed(cache, id))
-        .filter_map(|id| Some((id, carried_name(resources, id, tongue)?)))
+        .filter_map(|id| {
+            let (manifest, locales) = carried(resources, id)?;
+            Some(Away {
+                id,
+                name: locale::named(&locales, &manifest.name, tongue).to_owned(),
+                asks: !manifest.permissions.is_empty(),
+            })
+        })
         .collect()
 }
 

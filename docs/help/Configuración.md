@@ -474,7 +474,7 @@ Más en [Adjuntos grandes](Sincronizar-y-respaldar#adjuntos-grandes) y [Privacid
 «Suman funciones a Tisty. Si apagas uno, tus documentos se ven como Markdown y tus tareas siguen igual.»
 
 - **Instalados**: los que tienes, cada uno con su interruptor. Al empezar son los cinco que trae Tisty, con la marca azul **Oficial**. En su menú **«…»** están **Configurar**, con sus permisos, y **Eliminar**.
-- **De Tisty, sin instalar**: los de Tisty que eliminaste, cada uno con **Instalar**. Solo sale si falta alguno.
+- **De Tisty, sin instalar**: los de Tisty que eliminaste, cada uno con **Elegir permisos**, para volver a instalarlo. Solo sale si falta alguno.
 - **Permitir complementos de la comunidad**: deja ver e instalar los que hacen otras personas. Viene apagado.
 - **Explorar complementos**: abre el directorio de Tisty, para buscar uno e instalarlo.
 - **Documentos**: qué complemento abre cada tipo de documento, como tu diario. Si está apagado, el documento se ve como Markdown.
