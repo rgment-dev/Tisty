@@ -342,6 +342,7 @@ impl Turning {
                 || was
                     .as_ref()
                     .is_some_and(|was| was.turned().checked_add(1) == Some(key.turned()));
+            crate::sealed::within_turns(cloud, key.turned())?;
             if !follows || reads.unwrap_or(&key).turned() < floor {
                 return Err(Hitch::Barred(Trouble::Sealed(cloud.to_string())));
             }
@@ -1027,6 +1028,7 @@ fn turned_up_there(
 ) -> Result<u32, Hitch> {
     let mut turned = tisty_sync::key_turn_in(text).max(super::standing::key_turn(home, cloud));
     loop {
+        crate::sealed::within_turns(cloud, turned)?;
         let metered = Metered::over(plain, home, Class::Sealing);
         let sealed = crate::Sealed::at_turn(metered, key.clone(), cloud, turned);
         match sealed.marked()? {
@@ -1117,10 +1119,11 @@ impl Past<'_> {
     }
 
     fn marked(&self) -> Result<(), Hitch> {
+        crate::sealed::within_turns(self.cloud, self.turned)?;
         (0..self.turned).try_for_each(|before| self.folder(before).mark_turned())
     }
 
-    // Dead is what a twin says was copied from here just as it is, or what stands in the new copy with the same size.
+    // Dead is what a twin says was copied from here just as it is, or, with no twin, what stands in the new copy with the same size.
     fn dead(&self, twins: &BTreeMap<String, Twin>, asked: bool) -> Result<Sweep, Hitch> {
         let folds = self.plain.limits().folds_case;
         let listed = |turned: u32| -> Result<Vec<Seen>, Hitch> {
@@ -1139,10 +1142,11 @@ impl Past<'_> {
         };
         for turned in 0..self.turned {
             for one in listed(turned)? {
-                let copied = twins
-                    .get(&one.name)
-                    .is_some_and(|twin| twin.from == one.revision);
-                match asked || copied || standing.get(&one.name) == Some(&one.bytes) {
+                let copied = match twins.get(&one.name) {
+                    Some(twin) => twin.from == one.revision,
+                    None => standing.get(&one.name) == Some(&one.bytes),
+                };
+                match asked || copied {
                     true => sweep.dead.push(Dead {
                         turned,
                         name: one.name,

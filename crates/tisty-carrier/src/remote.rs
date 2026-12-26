@@ -204,8 +204,8 @@ impl<T: Remote + ?Sized> Remote for std::sync::Arc<T> {
     fn mark_up(&self) -> Result<(), Hitch> {
         (**self).mark_up()
     }
-    fn earlier_keys_emptied(&self) -> Result<usize, Hitch> {
-        (**self).earlier_keys_emptied()
+    fn other_keys_emptied(&self) -> Result<usize, Hitch> {
+        (**self).other_keys_emptied()
     }
 }
 
@@ -353,8 +353,8 @@ pub trait Remote: Send + Sync {
         Ok(())
     }
 
-    /// Takes away what the keys before the one in use still seal, which this side never lists; says how many went.
-    fn earlier_keys_emptied(&self) -> Result<usize, Hitch> {
+    /// Takes away what every key but the one in use still seals, which this side never lists; says how many went.
+    fn other_keys_emptied(&self) -> Result<usize, Hitch> {
         Ok(0)
     }
 }

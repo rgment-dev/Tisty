@@ -995,7 +995,11 @@ impl Carrier for Cloud {
 
     fn only_word_left(&self) -> bool {
         self.remote.list("").is_ok_and(|all| {
-            !all.is_empty() && all.iter().all(|one| one.name == tisty_core::moved::NAMED)
+            let mut left = all
+                .iter()
+                .filter(|one| !crate::sealed::is_mark_of_any(&one.name))
+                .peekable();
+            left.peek().is_some() && left.all(|one| one.name == tisty_core::moved::NAMED)
         })
     }
 
@@ -1044,14 +1048,25 @@ impl Carrier for Cloud {
             if !all.iter().any(|one| one.name == tisty_core::moved::NAMED) {
                 return Err(Trouble::NotThere(tisty_core::moved::NAMED.to_string()));
             }
-            let going: Vec<&Seen> = all
-                .iter()
-                .filter(|one| one.name != tisty_core::moved::NAMED)
-                .collect();
+            let mut going = Vec::new();
+            for one in &all {
+                // The mark of a key done with stays, or the cloud would be sealed again with that very key.
+                let mut stays = one.name == tisty_core::moved::NAMED;
+                if crate::sealed::is_mark_of_any(&one.name) {
+                    patiently(|| {
+                        stays = crate::sealed::says_turned(remote, &one.name)?;
+                        Ok(())
+                    })
+                    .map_err(stopped)?;
+                }
+                if !stays {
+                    going.push(one);
+                }
+            }
             let mut gone = 0;
             along(gone, going.len());
             let mut before = 0;
-            patiently(|| remote.earlier_keys_emptied().map(|gone| before += gone))
+            patiently(|| remote.other_keys_emptied().map(|gone| before += gone))
                 .map_err(stopped)?;
             let ended = wiping::deleted_all(
                 remote,

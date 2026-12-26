@@ -24,6 +24,33 @@ pub(crate) fn is_folder(name: &str) -> bool {
     tisty_sync::sealed_turn(name).0 == INSIDE
 }
 
+// A provider may say any turn it likes, and each one costs a mark to read or to leave.
+const MOST_TURNS: u32 = 64;
+
+pub(crate) fn within_turns(cloud: &str, turned: u32) -> Result<(), Hitch> {
+    match turned <= MOST_TURNS {
+        true => Ok(()),
+        false => Err(Hitch::Barred(tisty_sync::Trouble::Shape(cloud.to_string()))),
+    }
+}
+
+pub(crate) fn is_mark_of_any(name: &str) -> bool {
+    name.split_once('/')
+        .is_some_and(|(top, inside)| is_folder(top) && inside == MARK)
+}
+
+pub(crate) fn says_turned(remote: &dyn Remote, at: &str) -> Result<bool, Hitch> {
+    if remote.about(at)?.is_none_or(|one| one.bytes > MARK_AT_MOST) {
+        return Ok(false);
+    }
+    let mut said = Vec::new();
+    match remote.fetch(at, 0, &mut said) {
+        Ok(_) => Ok(said == mark_turned()),
+        Err(Hitch::Missing(_)) => Ok(false),
+        Err(other) => Err(other),
+    }
+}
+
 pub(crate) fn stays_plain(name: &str, folds: bool) -> bool {
     let same = |one: &str| crate::remote::same_name(folds, one, name);
     [
@@ -166,10 +193,11 @@ impl<R: Remote> Sealed<R> {
 
     pub fn unmark(&self) -> Result<(), Hitch> {
         let at = self.mark_at();
-        let Some(there) = self.inner.about(&at)? else {
-            return Ok(());
+        let revision = match self.read_mark(&at)? {
+            None | Some((Mark::Turned, _)) => return Ok(()),
+            Some((_, revision)) => revision,
         };
-        match self.inner.delete(&at, Some(&there.revision)) {
+        match self.inner.delete(&at, Some(&revision)) {
             Ok(()) | Err(Hitch::Missing(_)) => Ok(()),
             Err(other) => Err(other),
         }
@@ -478,20 +506,23 @@ impl<R: Remote> Remote for Sealed<R> {
     }
 
     // The marks stay, as they tell whoever comes back which keys are done with.
-    fn earlier_keys_emptied(&self) -> Result<usize, Hitch> {
-        let mut gone = 0;
+    fn other_keys_emptied(&self) -> Result<usize, Hitch> {
+        within_turns(&self.cloud, self.key.turned())?;
         for before in 0..self.key.turned() {
-            let folder = folder(before);
-            let mark = format!("{folder}/{MARK}");
-            self.turned_at(&mark)?;
-            for one in self.inner.list(&folder)? {
-                if self.same(&one.name, &mark) {
-                    continue;
-                }
-                match self.inner.delete(&one.name, None) {
-                    Ok(()) | Err(Hitch::Missing(_)) => gone += 1,
-                    Err(other) => return Err(other),
-                }
+            self.turned_at(&format!("{}/{MARK}", folder(before)))?;
+        }
+        let mut gone = 0;
+        for one in self.inner.list("")? {
+            let others = one
+                .name
+                .split_once('/')
+                .is_some_and(|(top, _)| is_folder(top) && !self.same(top, &self.folder));
+            if !others || (is_mark_of_any(&one.name) && says_turned(&self.inner, &one.name)?) {
+                continue;
+            }
+            match self.inner.delete(&one.name, None) {
+                Ok(()) | Err(Hitch::Missing(_)) => gone += 1,
+                Err(other) => return Err(other),
             }
         }
         Ok(gone)

@@ -797,8 +797,8 @@ impl Remote for Cutting {
         self.fake.mark_up()
     }
 
-    fn earlier_keys_emptied(&self) -> Result<usize, Hitch> {
-        self.fake.earlier_keys_emptied()
+    fn other_keys_emptied(&self) -> Result<usize, Hitch> {
+        self.fake.other_keys_emptied()
     }
 }
 
@@ -1567,4 +1567,110 @@ fn an_emptied_cloud_is_sealed_again_only_with_the_key_its_marks_tell() {
     let two = reading_at(&setting, &fake, "dev_d", &back, 1);
     two.round(Way::Both);
     assert_eq!(two.titles(), ["de vuelta en la nube"]);
+}
+
+#[test]
+fn a_cloud_turned_off_and_then_emptied_still_tells_which_keys_are_done_with() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    rekeyed(&setting, &fake, 0);
+    let remote = Cutting::over(&fake);
+    to_the_end(&mut turning_turned(&remote, &setting, Turn::Off).unwrap());
+    let home = home_of(&setting, "dev_a");
+    crate::wipe_behind(fake.clone(), &home, keyed(1), CLOUD).unwrap();
+    left_behind(&fake);
+
+    one.carrier.wipe().unwrap();
+
+    only_the_turned_mark_stays(&fake);
+    assert_eq!(
+        names_under(&fake, ""),
+        [tisty_core::moved::NAMED, "sealed/sealed.mark"]
+    );
+    assert!(one.carrier.only_word_left(), "nothing but the word counts");
+    fake.delete(tisty_core::moved::NAMED, None).unwrap();
+    let back = desk(&setting, "dev_c");
+    back.round(Way::Both);
+    let home = home_of(&setting, "dev_c");
+    let turn = crate::turn_to_seal(&*fake, &home, &keyed(0), CLOUD);
+    assert_eq!(turn.unwrap(), 1);
+}
+
+#[test]
+fn a_cloud_emptied_while_its_key_turns_keeps_nothing_of_the_copy_under_way() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let mut turning = rekeying(fake.clone(), &setting, "dev_a", 0).unwrap();
+    assert!(matches!(turning.step().unwrap(), Stepped::Copying { .. }));
+    assert!(names_under(&fake, "sealed.1").len() > 1);
+    left_behind(&fake);
+
+    let last = reading_at(&setting, &fake, "dev_b", &one, 0);
+    last.carrier.wipe().unwrap();
+
+    assert_eq!(names_under(&fake, "sealed.1"), Vec::<String>::new());
+}
+
+#[test]
+fn a_turn_past_any_a_person_makes_is_refused_without_asking_for_its_marks() {
+    let (setting, fake) = drive();
+    written(&setting);
+    let plain = word(&fake);
+    let said = format!("{plain}key_turn = 4000000000\n");
+    let held = tempfile::tempdir().unwrap();
+    let at = held.path().join("said");
+    std::fs::write(&at, &said).unwrap();
+    fake.put(tisty_sync::NAMED, &at, Expect::Any).unwrap();
+    let remote = Cutting::over(&fake);
+    let home = home_of(&setting, "dev_a");
+
+    let turn = crate::turn_to_seal(&*remote, &home, &keyed(0), CLOUD);
+
+    assert!(matches!(turn, Err(Hitch::Barred(Trouble::Shape(_)))));
+    assert!(remote.calls() < 10, "{} calls", remote.calls());
+    let far = Turning::begin(
+        remote,
+        &home,
+        keyed(4_000_000_000),
+        CLOUD,
+        "dev_a",
+        Turn::On,
+    );
+    assert!(matches!(far, Err(Hitch::Barred(Trouble::Shape(_)))));
+    assert_eq!(word(&fake), said, "refused before anything is claimed");
+}
+
+#[test]
+fn the_mark_of_a_key_done_with_is_never_taken_down() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    rekeyed(&setting, &fake, 0);
+
+    crate::Sealed::new(fake.clone(), keyed(0), CLOUD)
+        .unmark()
+        .unwrap();
+
+    only_the_turned_mark_stays(&fake);
+}
+
+#[test]
+fn a_file_that_changed_in_the_old_copy_stays_even_with_the_same_size() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let mut turning = switched_over(&setting, &fake);
+    let late = names_under(&fake, "sealed")
+        .into_iter()
+        .find(|name| name.ends_with(".tisty"))
+        .unwrap();
+    let mut said = body(&fake, &late);
+    *said.last_mut().unwrap() ^= 1;
+    let held = tempfile::tempdir().unwrap();
+    let at = held.path().join("late");
+    std::fs::write(&at, &said).unwrap();
+    fake.put(&late, &at, Expect::Any).unwrap();
+
+    to_the_end(&mut turning);
+
+    assert_eq!(turning.unswept(), 1);
+    assert_eq!(body(&fake, &late), said);
 }
