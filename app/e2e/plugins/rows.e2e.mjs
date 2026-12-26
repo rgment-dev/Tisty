@@ -10,7 +10,16 @@ const run = driving("plugin-rows");
 const ROW = "Recetario";
 const FRAME = 'iframe[aria-label="Recipe rows"]:not([aria-hidden="true"] *)';
 
-const row = (title = ROW) => run.browser.$(`//*[@data-tree]//button[@data-row][./span[text()="${title}"]]`);
+// The sidebar folds to its icons by itself in a narrow window, with no tree in it.
+const unfolded = async () => {
+  const unfold = await run.browser.$('button[aria-label="Desplegar la barra lateral"]');
+  if (await unfold.isExisting()) await unfold.click();
+  await (await run.browser.$("[data-tree]")).waitForDisplayed({ timeout: SLOW, timeoutMsg: "the sidebar never showed its tree" });
+};
+const row = async (title = ROW) => {
+  await unfolded();
+  return run.browser.$(`//*[@data-tree]//button[@data-row][./span[text()="${title}"]]`);
+};
 const press = async (one) => {
   await one.waitForClickable({ timeout: SLOW });
   await one.click();
@@ -89,6 +98,7 @@ describe("the row of a type of document", { concurrency: false }, () => {
     await invoke("doc_import", { from, folder: null });
     // The import went past the window, which reads the library again as it opens today.
     await press(await row("Bitacora"));
+    await unfolded();
     const turn = await run.browser.$(`button[aria-label="Ver las páginas de ${ROW}"]`);
     await press(turn);
     const under = await run.browser.$(`//li[.//button[@data-row]/span[text()="${ROW}"]]/ul//span[text()="Sopa de ajo"]`);
