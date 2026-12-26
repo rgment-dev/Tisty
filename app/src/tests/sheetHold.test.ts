@@ -32,7 +32,7 @@ const rust = async (_id: string, name: string, args: unknown) => {
   return { id: DOC, print: disk.print };
 };
 
-const opened = (writable = true) => {
+const opened = (writable = true, hand?: string) => {
   const relay = (name: string): Method => ({
     permission: name,
     run: (args) => ipc.call("ideas", name, args),
@@ -41,7 +41,13 @@ const opened = (writable = true) => {
     "docs.get": relay("docs.get"),
     "docs.update": relay("docs.update"),
   };
-  const shown = { plugin: "ideas", doc: DOC, file: FILE, writable: () => writable };
+  const shown = {
+    plugin: "ideas",
+    doc: DOC,
+    file: FILE,
+    writable: () => writable,
+    typed: () => hand,
+  };
   const pending = holdOn(shown, methods);
   return {
     pending,
@@ -106,6 +112,20 @@ describe("what a sheet has not written yet", () => {
 
     expect(disk.text).toBe("one and two");
     expect(asideWords(FILE)).toBeUndefined();
+  });
+
+  it("is written as the person's, when they typed it, and as nobody's otherwise", async () => {
+    for (const hand of ["ideas", undefined]) {
+      ipc.call.mockClear();
+      says("one");
+      const page = opened(true, hand);
+      await page.read();
+      await page.say(`one and ${hand}`);
+      page.pending.close(Promise.resolve());
+      await settled();
+      const write = ipc.call.mock.calls.find(([, name]) => name === "docs.update");
+      expect(write?.[4]).toBe(hand);
+    }
   });
 
   it("is not written again when the page's own write landed", async () => {

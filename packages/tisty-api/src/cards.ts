@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type { Body } from "./shapes";
+import type { Answer, Body } from "./shapes";
 
 /** Who wrote something. Never the computer it came from. */
 export type Author =
@@ -257,6 +257,16 @@ export type Due =
   | "due-soon"
   /** Its deadline passed. */
   | "overdue";
+
+/** How it ended when the person was asked to take an entry out. */
+export interface EntryDeleted {
+  /** Whether the entry went. */
+  readonly answer: Answer;
+  /**
+   * The print that names the document now, for the next call. The one asked with when nothing went.
+   */
+  readonly print: string;
+}
 
 /** What an entry becomes when it is moved. */
 export type EntryGoes =

@@ -1,7 +1,7 @@
 import type { Lacks, Refusal, RefusalData } from "tisty-api";
 import { queued } from "../saving";
 import { LIMITS, NUMBERS } from "./api";
-import type { Hand } from "./gesture";
+import type { Hand, Press } from "./gesture";
 import { type Reason, wordsOf } from "./saying";
 
 // Why a call is let go when its page is, against one that took too long.
@@ -76,9 +76,14 @@ export interface Method {
   within?: number;
   // Aborted when the call runs out of time or the bridge stops, so the work behind it can stop too. What is run
   // through `waiting` holds the clock of whatever Tisty awaits from the plugin: only a question on screen does.
-  run(args: unknown, signal?: AbortSignal, waiting?: Waiting): Promise<unknown>;
+  run(args: unknown, signal?: AbortSignal, waiting?: Waiting, hand?: Typed): Promise<unknown>;
+  // Asked for as the call comes in, since a line may hold it past the while a gesture lasts.
+  hand?(): Typed;
   reach?(args: unknown): string | undefined;
 }
+
+/** What the person did behind a write, and the type of the sheet they did it in. */
+export type Typed = Promise<(Press & { readonly kind: string }) | undefined>;
 
 export type Methods = Readonly<Record<string, Method>>;
 
@@ -325,6 +330,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     running += 1;
     const halt = new AbortController();
     halting.add(halt);
+    const hand = method.hand?.();
     let begun = () => {};
     const turn = method.line
       ? new Promise<void>((begin) => {
@@ -336,7 +342,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       if (halt.signal.aborted && halt.signal.reason !== PAGE_GONE)
         throw new BridgeRefusal("stopped");
       begun();
-      return method.run(params, halt.signal, onPerson);
+      return method.run(params, halt.signal, onPerson, hand);
     };
     const work = method.line ? queued(method.line, run) : Promise.resolve().then(run);
     if (method.line) wiring.onLined?.(work, name, params);

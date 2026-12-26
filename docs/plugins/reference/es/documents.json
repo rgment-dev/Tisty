@@ -98,7 +98,7 @@
       "notes": [
         "El cambio se guarda solo si el documento no cambió desde que el plugin obtuvo `print`. Así, el plugin no sobrescribe lo que otro escribió mientras tanto.",
         "Tisty conserva el contenido anterior en el historial del documento.",
-        "Tisty avisa a la persona de cada cambio. La excepción son las entradas que un plugin incluido con Tisty escribe en nombre de la persona.",
+        "Tisty avisa a la persona de cada cambio. La excepción son las entradas que un plugin incluido con Tisty escribe en nombre de la persona, según la regla descrita en `docs.addEntry`.",
         "El plugin no puede modificar un documento que también está escrito en un archivo fuera de Tisty."
       ],
       "params": {
@@ -123,7 +123,7 @@
       "notes": [
         "No requiere `print`: el texto se agrega aunque el documento haya cambiado desde la última lectura.",
         "Tisty conserva el contenido anterior en el historial del documento.",
-        "Tisty avisa a la persona de cada cambio. La excepción son las entradas que un plugin incluido con Tisty escribe en nombre de la persona."
+        "Tisty avisa a la persona de cada cambio. La excepción son las entradas que un plugin incluido con Tisty escribe en nombre de la persona, según la regla descrita en `docs.addEntry`."
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
@@ -144,8 +144,8 @@
       "does": "Agrega una entrada al diario o a las ideas.",
       "notes": [
         "En un tipo organizado por días, como el diario, el texto se agrega en el día de hoy. En uno organizado por entradas, como las ideas, se agrega una entrada nueva.",
-        "La entrada queda a nombre del plugin. En el diario, el texto aparece bajo una línea con la hora y el nombre del plugin.",
-        "Si el plugin viene incluido con Tisty, la entrada queda a nombre de la persona.",
+        "Por defecto, la entrada queda a nombre del plugin. En el diario, el texto aparece bajo una línea con la hora y el nombre del plugin.",
+        "La entrada queda a nombre de la persona si hizo clic o presionó una tecla en la hoja del plugin en el último segundo y eligió ese plugin para ese tipo de documento. Cada clic o tecla vale para una escritura. También si el texto es exactamente el que escribió en la captura rápida. Los plugins incluidos con Tisty siguen la misma regla.",
         "Una idea o una nota adhesiva admite hasta 140 caracteres."
       ],
       "params": {
@@ -211,7 +211,7 @@
         "Tisty escribe la entrada en su destino y después la quita del origen. Si no puede quitarla, queda en ambos lugares y `removed` es `false`. En ese caso, no repitas la llamada.",
         "Para convertirla en tarea, el plugin también necesita `tasks.write`. La tarea queda a nombre de la persona.",
         "Al crear la tarea, Tisty interpreta el texto como en la captura rápida: reconoce fechas, etiquetas y nombres de listas.",
-        "Tisty avisa a la persona de que el plugin movió la entrada. Si el plugin viene incluido con Tisty, el cambio queda a nombre de la persona."
+        "Tisty avisa a la persona de que el plugin movió la entrada. A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`."
       ],
       "params": {
         "doc": "Identificador del documento que contiene la entrada, como lo devuelve `docs.list`.",
@@ -456,6 +456,58 @@
         "missing": "El archivo no existe, o ninguna tarea ni documento que el plugin pueda leer lo usa.",
         "invalid": "`id` falta, está vacío o es demasiado largo.",
         "barred": "El sistema operativo no permite que Tisty acceda a la carpeta que contiene el archivo."
+      }
+    },
+    "docs.updateEntry": {
+      "does": "Cambia el texto de una entrada de un documento, o de una de sus partes.",
+      "notes": [
+        "Sirve en cualquier documento que lea `docs.listEntries`, también en el diario.",
+        "Una entrada completa conserva su encabezado y sus notas adhesivas, que quedan después del texto nuevo. Lo demás se reemplaza, incluido lo que firmaron otros plugins o agentes.",
+        "Una nota adhesiva conserva su fecha, su color y su lado.",
+        "Requiere un clic o una tecla en la hoja del plugin en el último segundo. Cada uno vale para una escritura.",
+        "Tisty conserva el contenido anterior en el historial del documento.",
+        "A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`."
+      ],
+      "params": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
+        "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
+        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.write`, o la persona no hizo clic ni presionó una tecla en la hoja del plugin en el último segundo.",
+        "missing": "El documento no existe, está fuera del alcance del plugin o no tiene esa entrada.",
+        "invalid": "El texto está vacío, contiene caracteres de control o supera la longitud permitida para una entrada de ese tipo, o `entry` no es un identificador.",
+        "changed": "El documento cambió desde que se obtuvo `print`. La huella actual llega en `data.print`.",
+        "locked": "El documento, o el elemento que lo contiene, está bloqueado o archivado.",
+        "too-big": "El documento superaría los 500 KB.",
+        "unfit": "El documento también está escrito en un archivo fuera de Tisty, es de un agente, tiene una versión resumida que la persona debe aprobar o cambiaría de tipo. También si el texto deja algo abierto, como un bloque de código o un comentario, que absorbería la entrada siguiente.",
+        "busy": "Otro proceso está escribiendo en el documento.",
+        "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma."
+      }
+    },
+    "docs.deleteEntry": {
+      "does": "Pide a la persona quitar una entrada de un documento, o una de sus partes.",
+      "notes": [
+        "Tisty muestra a la persona las líneas que se quitarían. Nada cambia hasta que acepta.",
+        "Una entrada completa se quita con su encabezado. Un día se quita junto con su última parte.",
+        "Requiere un clic o una tecla en la hoja del plugin en el último segundo.",
+        "Tisty conserva el contenido anterior en el historial del documento."
+      ],
+      "params": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
+        "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.write`, o la persona no hizo clic ni presionó una tecla en la hoja del plugin en el último segundo.",
+        "missing": "El documento no existe, está fuera del alcance del plugin o no tiene esa entrada.",
+        "invalid": "`entry` no es un identificador.",
+        "changed": "El documento cambió desde que se obtuvo `print`. La huella actual llega en `data.print`.",
+        "locked": "El documento, o el elemento que lo contiene, está bloqueado o archivado.",
+        "unfit": "El documento también está escrito en un archivo fuera de Tisty, es de un agente, tiene una versión resumida que la persona debe aprobar o cambiaría de tipo.",
+        "busy": "Otro proceso está escribiendo en el documento.",
+        "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma."
       }
     }
   },
@@ -1189,6 +1241,30 @@
         "print": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza.",
         "entries": "Hasta 200 identificadores de entradas o partes, tal como los devuelve `docs.listEntries`. Si se omite, todas las entradas.",
         "after": "Valor de `next` de la respuesta anterior. Sirve para obtener lo que falta."
+      }
+    },
+    "DocsUpdateEntryArgs": {
+      "is": "Parámetros de `docs.updateEntry`.",
+      "fields": {
+        "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
+        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea."
+      }
+    },
+    "DocsDeleteEntryArgs": {
+      "is": "Parámetros de `docs.deleteEntry`.",
+      "fields": {
+        "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él."
+      }
+    },
+    "EntryDeleted": {
+      "is": "Resultado de pedir a la persona que quite una entrada.",
+      "fields": {
+        "answer": "Qué respondió la persona y si la entrada se quitó.",
+        "print": "Huella del contenido actual del documento, para la siguiente llamada. Si no se quitó nada, es la que se envió."
       }
     }
   }

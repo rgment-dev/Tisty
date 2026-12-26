@@ -3344,6 +3344,33 @@
         ],
         "type": "object"
       },
+      "DocsDeleteEntryArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "The entry or the piece, as docs.listEntries names it.",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print",
+          "entry"
+        ],
+        "type": "object"
+      },
       "DocsDrawArgs": {
         "additionalProperties": false,
         "properties": {
@@ -3590,6 +3617,39 @@
         ],
         "type": "object"
       },
+      "DocsUpdateEntryArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "The entry or the piece, as docs.listEntries names it.",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print docs.listEntries or the last write gave: the entry changes only while it still names what the document says.",
+            "type": "string"
+          },
+          "text": {
+            "description": "What it is to say, in Markdown, without its heading. Of a note, without its first line.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print",
+          "entry",
+          "text"
+        ],
+        "type": "object"
+      },
       "Drawing": {
         "description": "A block as a drawing, for where no page runs.",
         "properties": {
@@ -3679,6 +3739,28 @@
             "type": "string"
           }
         ]
+      },
+      "EntryDeleted": {
+        "description": "How it ended when the person was asked to take an entry out.",
+        "properties": {
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              }
+            ],
+            "description": "Whether the entry went."
+          },
+          "print": {
+            "description": "The print that names the document now, for the next call. The one asked with when nothing went.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "print"
+        ],
+        "type": "object"
       },
       "EntryGoes": {
         "description": "What an entry becomes when it is moved.",
@@ -15676,7 +15758,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "Under today for a type written by days, or one more for a type written by entries. Through a plugin that comes with Tisty an entry is the person's own word; through any other it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
+      "description": "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -16037,7 +16119,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. Through a plugin that comes with Tisty it stays the person's own word; through any other it is told as the plugin's. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
+      "description": "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -16212,6 +16294,277 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "In any document docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go after the words; the words of others in it go with the ones it had. A note keeps its day, its colour and its side. Once for each click or key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. It is the person's own word on the terms docs.addEntry says.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/too-big"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Other words for a day",
+          "params": [
+            {
+              "name": "entry",
+              "value": "0"
+            },
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            },
+            {
+              "name": "text",
+              "value": "The bus left at ten."
+            }
+          ],
+          "result": {
+            "name": "written",
+            "value": {
+              "id": "4nnctnme-0354",
+              "print": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          }
+        }
+      ],
+      "name": "docs.updateEntry",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The entry or the piece, as docs.listEntries names it.",
+          "name": "entry",
+          "required": true,
+          "schema": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print docs.listEntries or the last write gave: the entry changes only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "What it is to say, in Markdown, without its heading. Of a note, without its first line.",
+          "name": "text",
+          "required": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "written",
+        "schema": {
+          "$ref": "#/components/schemas/DocWritten"
+        }
+      },
+      "summary": "Puts other words in one entry of a document, or in one piece of it.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsUpdateEntryArgs"
+      },
+      "x-tisty-errors": {
+        "behind": "The person's computers do not run the same Tisty, and nothing is written until they do.",
+        "busy": "The document is being written by someone else right now.",
+        "changed": "The document says something else than print names. What it says now is in data.print.",
+        "denied": "The plugin lacks the permission, or no click or key of the person in its sheet is behind the call.",
+        "invalid": "The text is empty or has control characters, or is too long for an entry of that type.",
+        "locked": "The document, or what holds it, is locked or archived.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or it has no such entry.",
+        "too-big": "The document would pass 500 KB.",
+        "unfit": "The document also lives outside Tisty, is of an assistant, waits for the person to keep a shorter version, or would turn into another type; or the words leave something open that takes in what follows them, as code or a comment."
+      },
+      "x-tisty-limits": {
+        "documentBytes": 512000,
+        "runningAtOnce": 4
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "docs.write",
+            "reach": "folder",
+            "risk": "medium"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
+      "description": "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A note taken off a day",
+          "params": [
+            {
+              "name": "entry",
+              "value": "0.1"
+            },
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          ],
+          "result": {
+            "name": "deleted",
+            "value": {
+              "answer": "done",
+              "print": "8a1d0c5e7b2f4936a0c1d2e3f4051627384950617283940a1b2c3d4e5f607182"
+            }
+          }
+        }
+      ],
+      "name": "docs.deleteEntry",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The entry or the piece, as docs.listEntries names it.",
+          "name": "entry",
+          "required": true,
+          "schema": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "deleted",
+        "schema": {
+          "$ref": "#/components/schemas/EntryDeleted"
+        }
+      },
+      "summary": "Asks the person to take one entry out of a document, or one piece of it.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsDeleteEntryArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "behind": "The person's computers do not run the same Tisty, and nothing is written until they do.",
+        "busy": "The document is being written by someone else right now.",
+        "changed": "The document says something else than print names. What it says now is in data.print.",
+        "denied": "The plugin lacks the permission, or no click or key of the person in its sheet is behind the call.",
+        "locked": "The document, or what holds it, is locked or archived.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or it has no such entry.",
+        "unfit": "The document also lives outside Tisty, is of an assistant, waits for the person to keep a shorter version, or would turn into another type; or the words leave something open that takes in what follows them, as code or a comment."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "docs.write",
+            "reach": "folder",
+            "risk": "medium"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "It looks in titles and words with Tisty's own search, and never says that something out of reach matched. A locked or archived document is found only with docs.locked.",

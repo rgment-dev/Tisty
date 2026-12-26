@@ -15,6 +15,8 @@ interface Shown {
   readonly doc: string;
   readonly file: string;
   readonly writable: () => boolean;
+  // The type of the sheet, when the person was at it right now.
+  readonly typed: () => string | undefined;
 }
 
 interface Hold {
@@ -32,8 +34,10 @@ const told = (args: unknown): string | null => {
 };
 
 export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
-  const { plugin, doc, file, writable } = shown;
+  const { plugin, doc, file, writable, typed } = shown;
   let text: string | null = null;
+  // Whose words those are, when it is this window that writes them.
+  let hand: string | undefined;
   let print: string | undefined;
   let over: string | undefined;
   let landed: string | undefined;
@@ -95,7 +99,7 @@ export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
     if (landed !== words) {
       const on = basis ? basis.print : print;
       try {
-        const asked = called(plugin, WRITE, { id: doc, print: on, text: words });
+        const asked = called(plugin, WRITE, { id: doc, print: on, text: words }, undefined, hand);
         const said = (await within(asked)) as DocWritten;
         over = print;
         print = said.print;
@@ -145,6 +149,7 @@ export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
     say: async (args) => {
       if (!writable()) throw new BridgeRefusal("locked");
       const said = told(args);
+      hand = said === null ? undefined : (typed() ?? hand);
       text = said === landed && sent === 0 ? null : said;
       basis = undefined;
       // On the disk at every key, so a crash before the page writes them loses none.

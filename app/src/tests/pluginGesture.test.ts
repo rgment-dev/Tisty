@@ -55,6 +55,33 @@ describe("a gesture of the person", () => {
     await expect(settled(gesture.claim())).resolves.toBeUndefined();
   });
 
+  it("stands for one write each, the oldest first, apart from what it opens", async () => {
+    const gesture = oneGesture();
+    gesture.made();
+    gesture.made();
+    expect((await gesture.claim())?.()).toBe(true);
+    await expect(gesture.press()).resolves.toBeDefined();
+    await expect(gesture.press()).resolves.toBeDefined();
+    await expect(settled(gesture.press())).resolves.toBeUndefined();
+  });
+
+  it("stands for no write past its second, but for one told to try again", async () => {
+    const gesture = oneGesture();
+    gesture.made();
+    const press = await gesture.press();
+    vi.advanceTimersByTime(GESTURE_MS);
+    press?.back();
+    const again = await gesture.press();
+    expect(again).toBeDefined();
+    vi.advanceTimersByTime(10_000);
+    again?.back();
+    await expect(settled(gesture.press())).resolves.toBeUndefined();
+
+    gesture.made();
+    vi.advanceTimersByTime(GESTURE_MS);
+    await expect(settled(gesture.press())).resolves.toBeUndefined();
+  });
+
   it("counts when it comes just after the call it brought, and no later", async () => {
     const gesture = oneGesture();
     const soon = gesture.claim();

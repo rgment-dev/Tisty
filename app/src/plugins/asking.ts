@@ -36,7 +36,16 @@ export interface TargetsAsked {
 export interface WriteAsked {
   readonly kind: "write";
   readonly plugin: string;
-  readonly does: "makes" | "changes" | "removes" | "takes" | "restores" | "adopts" | "keeps";
+  readonly does:
+    | "makes"
+    | "changes"
+    | "removes"
+    | "takes"
+    | "restores"
+    | "adopts"
+    | "keeps"
+    | "strikes";
+  // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
   readonly lines: readonly Line[];
@@ -68,7 +77,7 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps">;
+    readonly does: Exclude<WriteAsked["does"], "keeps" | "strikes">;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 

@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use super::*;
-use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Text, Who};
+use crate::calls::{Answer, Refused};
 
 const DOC: &str = "4nnctnme-0354";
 const FOLDER: &str = "01JH2ZB7E5T8QH3MWK6XVN4D0R";
@@ -401,7 +401,7 @@ impl Described for DocsAppend {
 impl Described for DocsAddEntry {
     const TEXT: Text = Text {
         summary: "Adds an entry to a type, the way that type is written.",
-        description: "Under today for a type written by days, or one more for a type written by entries. Through a plugin that comes with Tisty an entry is the person's own word; through any other it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
+        description: "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
         who: Who::Tisty,
         since: "1.0",
         result: "written",
@@ -527,7 +527,7 @@ impl Described for DocsMoveEntry {
     const MAY: &'static [&'static str] = &["tasks.write"];
     const TEXT: Text = Text {
         summary: "Moves an entry from a document written by entries, such as the ideas, or shown as notes, to a task, another document or the diary.",
-        description: "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. Through a plugin that comes with Tisty it stays the person's own word; through any other it is told as the plugin's. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
+        description: "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
         who: Who::Tisty,
         since: "1.0",
         result: "moved",
@@ -581,6 +581,96 @@ impl Described for DocsMoveEntry {
                 id: "01JH2Z8Q4W3N7RV5KX0M9TCDEF".to_owned(),
                 removed: true,
                 title: Some("A map of every bus stop.".to_owned()),
+            },
+        }]
+    }
+}
+
+const NOT_PRESSED: (Refused, &str) = (
+    Refused::Denied,
+    "The plugin lacks the permission, or no click or key of the person in its sheet is behind the call.",
+);
+const BY_ENTRIES: &[(Refused, &str)] = &[
+    NOT_PRESSED,
+    (
+        Refused::Missing,
+        "There is no such document, it is out of the reach of the plugin, or it has no such entry.",
+    ),
+    (
+        Refused::Changed,
+        "The document says something else than print names. What it says now is in data.print.",
+    ),
+    (
+        Refused::Locked,
+        "The document, or what holds it, is locked or archived.",
+    ),
+    (
+        Refused::Unfit,
+        "The document also lives outside Tisty, is of an assistant, waits for the person to keep a shorter version, or would turn into another type; or the words leave something open that takes in what follows them, as code or a comment.",
+    ),
+    (
+        Refused::Busy,
+        "The document is being written by someone else right now.",
+    ),
+    (
+        Refused::Behind,
+        "The person's computers do not run the same Tisty, and nothing is written until they do.",
+    ),
+];
+
+impl Described for DocsUpdateEntry {
+    const TEXT: Text = Text {
+        summary: "Puts other words in one entry of a document, or in one piece of it.",
+        description: "In any document docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go after the words; the words of others in it go with the ones it had. A note keeps its day, its colour and its side. Once for each click or key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. It is the person's own word on the terms docs.addEntry says.",
+        who: Who::Tisty,
+        since: "1.1",
+        result: "written",
+        refusals: &[
+            BY_ENTRIES[0],
+            BY_ENTRIES[1],
+            BY_ENTRIES[2],
+            BY_ENTRIES[3],
+            BY_ENTRIES[4],
+            BY_ENTRIES[5],
+            BY_ENTRIES[6],
+            (
+                Refused::Invalid,
+                "The text is empty or has control characters, or is too long for an entry of that type.",
+            ),
+            (Refused::TooBig, "The document would pass 500 KB."),
+        ],
+        limits: &[("documentBytes", MOST_BYTES)],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "Other words for a day",
+            args: json!({ "id": DOC, "print": PRINT, "entry": "0", "text": "The bus left at ten." }),
+            value: written(),
+        }]
+    }
+}
+
+impl Described for DocsDeleteEntry {
+    const ASKS_THE_PERSON: bool = true;
+    const TEXT: Text = Text {
+        summary: "Asks the person to take one entry out of a document, or one piece of it.",
+        description: "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
+        who: Who::Window,
+        since: "1.1",
+        result: "deleted",
+        refusals: BY_ENTRIES,
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "A note taken off a day",
+            args: json!({ "id": DOC, "print": PRINT, "entry": "0.1" }),
+            value: EntryDeleted {
+                answer: Answer::Done,
+                print: "8a1d0c5e7b2f4936a0c1d2e3f4051627384950617283940a1b2c3d4e5f607182"
+                    .to_owned(),
             },
         }]
     }

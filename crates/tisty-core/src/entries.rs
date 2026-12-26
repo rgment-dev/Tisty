@@ -53,6 +53,8 @@ pub struct Entry {
     pub level: Option<u8>,
     pub day: Option<i8>,
     pub lines: Range<usize>,
+    /// The line under its heading, where its words begin.
+    pub words: usize,
     pub pieces: Vec<Piece>,
 }
 
@@ -105,6 +107,7 @@ pub fn entries(body: &str, by: By) -> Vec<Entry> {
         level: None,
         day: None,
         pieces: pieces(&lines, before.clone(), by),
+        words: before.start,
         lines: before,
     };
     let rest = headed.into_iter().map(|one| Entry {
@@ -115,6 +118,7 @@ pub fn entries(body: &str, by: By) -> Vec<Entry> {
             By::Notes => vec![note(&lines, trimmed(&lines, one.lines.clone()))],
             _ => pieces(&lines, one.words..one.lines.end, by),
         },
+        words: one.words,
         lines: one.lines,
     });
     Some(opening)

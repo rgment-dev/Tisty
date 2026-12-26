@@ -95,6 +95,9 @@ export type Change = Omit<WriteAsked, "kind" | "plugin">;
 
 export const movedIn = (asked: Change) => asked.lines.filter((line) => line.side !== "same").length;
 
+/** Those that change a document of Tisty, whose history keeps what it said. */
+export const IN_TISTY: ReadonlySet<Change["does"]> = new Set(["takes", "strikes"]);
+
 // Questions about a file that already says what the document says: no line of it moves.
 export const SAYS_SAME: Partial<Record<Change["does"], "pluginWriteAdopts" | "pluginWriteKeeps">> =
   { adopts: "pluginWriteAdopts", keeps: "pluginWriteKeeps" };
@@ -118,7 +121,7 @@ export function Changes({
       {!brief && !asked.cut && (
         <p className="mt-3 text-[12.5px] text-soft">
           {fill("pluginWriteCount", String(movedIn(asked)))}
-          {asked.endings && asked.does !== "takes" && ` ${t("pluginWriteEndingsToo")}`}
+          {asked.endings && !IN_TISTY.has(asked.does) && ` ${t("pluginWriteEndingsToo")}`}
         </p>
       )}
       <ComparedLines
@@ -128,13 +131,13 @@ export function Changes({
         tall={tall}
         jumps
       />
-      {brief && asked.endings && asked.does !== "takes" && (
+      {brief && asked.endings && !IN_TISTY.has(asked.does) && (
         <p className="mt-2 text-[11.5px] text-faint">{t("pluginWriteEndingsToo")}</p>
       )}
       {asked.cut && <p className="mt-2 text-[11.5px] text-hue-amber">{t("pluginWriteCut")}</p>}
       {!(brief && asked.does === "makes") && (
         <p className="mt-2 text-[11.5px] text-faint">
-          {t(asked.does === "takes" ? "pluginWriteKeptDoc" : "pluginWriteKept")}
+          {t(IN_TISTY.has(asked.does) ? "pluginWriteKeptDoc" : "pluginWriteKept")}
         </p>
       )}
     </>
@@ -174,7 +177,7 @@ export function WholeChange({
       </p>
       {asked.does !== "makes" && (
         <p className="mt-2 text-[11.5px] text-faint">
-          {t(asked.does === "takes" ? "pluginWriteKeptDoc" : "pluginWriteKept")}
+          {t(IN_TISTY.has(asked.does) ? "pluginWriteKeptDoc" : "pluginWriteKept")}
         </p>
       )}
     </>

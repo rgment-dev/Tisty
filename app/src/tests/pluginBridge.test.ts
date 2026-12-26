@@ -199,6 +199,24 @@ describe("the bridge answering the plugin", () => {
     expect(await call(1, "slow")).toMatchObject({ result: "done" });
   });
 
+  it("asks for the hand behind a call before its turn comes", async () => {
+    let free = () => {};
+    const first = () => new Promise<void>((done) => (free = done));
+    const hand = vi.fn(async () => ({ kind: "ideas", back: () => undefined }));
+    const run = vi.fn(async (_args, _signal, _waiting, typed) => (await typed)?.kind);
+    const { call } = connect({
+      hold: { permission: "read", line: "one", lasting: true, run: first },
+      write: { permission: "read", line: "one", lasting: true, run, hand },
+    });
+    void call(1, "hold");
+    void call(2, "write");
+    await nap(20);
+    expect([hand.mock.calls.length, run.mock.calls.length]).toEqual([1, 0]);
+    free();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
+    await expect(run.mock.results[0].value).resolves.toBe("ideas");
+  });
+
   it("aborts the signal of a call that runs out of time, so the work behind it can stop", async () => {
     let given: AbortSignal | undefined;
     const run = (_: unknown, signal?: AbortSignal) => {

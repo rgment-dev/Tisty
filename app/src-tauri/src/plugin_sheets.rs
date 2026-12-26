@@ -272,6 +272,24 @@ impl Sheets {
         })
     }
 
+    /// Whether the plugin draws that type because the person chose it. What comes with Tisty needs no choice, and
+    /// another that draws it for want of any other was not chosen.
+    pub fn chose(
+        &self,
+        approved: &Approved,
+        chosen: &Chosen,
+        kind: &str,
+        record: &Installed,
+    ) -> bool {
+        let named = || {
+            let one = chosen.kinds.get(kind).and_then(Option::as_ref);
+            one == Some(&record.id)
+        };
+        self.shown_by(approved, chosen, kind)
+            .is_some_and(|(shows, _)| shows.id == record.id)
+            && (record.came_with_tisty() || named())
+    }
+
     fn shown_by(
         &self,
         approved: &Approved,

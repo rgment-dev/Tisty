@@ -20,8 +20,9 @@ use super::blocks::DocsListBlocks;
 use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize};
 use super::computer::{NetworkFetch, PlatformListWsl, SyncCheck};
 use super::docs::{
-    DocsAddEntry, DocsAppend, DocsCreate, DocsDraw, DocsGet, DocsList, DocsListEntries,
-    DocsListFolders, DocsMoveEntry, DocsOpenLink, DocsUnflag, DocsUpdate,
+    DocsAddEntry, DocsAppend, DocsCreate, DocsDeleteEntry, DocsDraw, DocsGet, DocsList,
+    DocsListEntries, DocsListFolders, DocsMoveEntry, DocsOpenLink, DocsUnflag, DocsUpdate,
+    DocsUpdateEntry,
 };
 use super::events::EventsChanged;
 use super::fault::{CauseData, ChangedData, InvalidData, SaidData, UnfitData};
@@ -175,6 +176,7 @@ fn writes(name: &str) -> bool {
             | "docs.create"
             | "docs.unflag"
             | "docs.moveEntry"
+            | "docs.updateEntry"
             | "tasks.create"
             | "tasks.addNote"
             | "store.set"
@@ -670,6 +672,8 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<DocsCreate>()?;
     made.method::<DocsUnflag>()?;
     made.method::<DocsMoveEntry>()?;
+    made.method::<DocsUpdateEntry>()?;
+    made.method::<DocsDeleteEntry>()?;
     made.method::<DocsSearch>()?;
     made.method::<DocsListBlocks>()?;
     made.method::<EventsChanged>()?;

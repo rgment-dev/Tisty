@@ -177,7 +177,7 @@ pub fn rewritten(body: &str, at: DayAt, was: &str, said: &str) -> Option<String>
 }
 
 // Only a title or a heading that would start a day of its own goes under the day; the rest stay as written.
-fn kept_in_the_day(said: &str) -> String {
+pub(crate) fn kept_in_the_day(said: &str) -> String {
     let cutting: HashSet<usize> = crate::docs::headings(said)
         .into_iter()
         .filter(|(_, level, title)| *level == 1 || (*level == 2 && day_named(title).is_some()))

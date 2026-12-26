@@ -79,6 +79,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::agents::agent_hooks,
         plugin_events::plugins_hear,
         plugin_bridge::plugin_call,
+        crate::plugin_docs::plugin_entry_yes,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,

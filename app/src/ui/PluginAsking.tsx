@@ -22,6 +22,7 @@ import {
   type Change,
   Changes,
   FoldedSaid,
+  IN_TISTY,
   LeftUndone,
   movedIn,
   openAtOnce,
@@ -52,6 +53,7 @@ const WRITE_TITLE = {
   restores: "pluginWriteRestoresTitle",
   adopts: "pluginWriteAdoptsTitle",
   keeps: "pluginWriteKeepsTitle",
+  strikes: "pluginWriteStrikesTitle",
 } as const;
 
 const WRITE_YES = {
@@ -62,6 +64,7 @@ const WRITE_YES = {
   restores: "pluginWriteYesRestores",
   adopts: "pluginWriteYesAdopts",
   keeps: "pluginWriteYesKeeps",
+  strikes: "pluginWriteYesStrikes",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -72,7 +75,7 @@ function Write({ asked, question }: Asking<WriteAsked>) {
   const why = useId();
   const [seen, setSeen] = useState<WriteAsked | Change>();
   const whole = asked.whole !== undefined;
-  const takes = asked.does === "takes";
+  const inTisty = IN_TISTY.has(asked.does);
   return (
     <Modal
       title={fill(WRITE_TITLE[asked.does], asked.plugin)}
@@ -80,12 +83,14 @@ function Write({ asked, question }: Asking<WriteAsked>) {
       uncalled
       onClose={answer.no}
     >
-      <p className="text-[12.5px] text-ink">
-        <PathSaid at={asked.at} />
-      </p>
-      {(asked.title || takes) && (
+      {asked.at && (
+        <p className="text-[12.5px] text-ink">
+          <PathSaid at={asked.at} />
+        </p>
+      )}
+      {(asked.title || inTisty) && (
         <p className="mt-1 text-[12.5px] text-soft">
-          {fill(takes ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
+          {fill(inTisty ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
         </p>
       )}
       {whole ? (

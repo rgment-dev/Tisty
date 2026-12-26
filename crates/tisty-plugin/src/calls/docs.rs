@@ -7,8 +7,8 @@ pub mod drawn;
 pub mod entries;
 
 pub use cards::{
-    Body, DocCard, DocRead, DocWritten, EntryGoes, EntryMoved, FolderCard, IdeaInstead, IdeaMark,
-    IdeaReason, InsteadKind, MarkedIdea,
+    Body, DocCard, DocRead, DocWritten, EntryDeleted, EntryGoes, EntryMoved, FolderCard,
+    IdeaInstead, IdeaMark, IdeaReason, InsteadKind, MarkedIdea,
 };
 pub use drawn::{DocDrawn, DrawnEntry};
 pub use entries::{DocEntries, DocEntry, DocPiece, PieceKind};
@@ -294,6 +294,60 @@ pub struct DocsMoveEntry {
     pub to: Maybe<Text<LONGEST_DOC_ID>>,
 }
 
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DocsUpdateEntry {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as docs.list gives it.")
+    )]
+    pub id: Text<LONGEST_DOC_ID>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The print docs.listEntries or the last write gave: the entry changes only while it still names what the document says."
+        )
+    )]
+    pub print: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The entry or the piece, as docs.listEntries names it.")
+    )]
+    pub entry: Text<LONGEST_ENTRY>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What it is to say, in Markdown, without its heading. Of a note, without its first line.",
+            length(min = 1)
+        )
+    )]
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DocsDeleteEntry {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as docs.list gives it.")
+    )]
+    pub id: Text<LONGEST_DOC_ID>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says."
+        )
+    )]
+    pub print: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The entry or the piece, as docs.listEntries names it.")
+    )]
+    pub entry: Text<LONGEST_ENTRY>,
+}
+
 impl Call for DocsList {
     const NAME: &'static str = "docs.list";
     type Value = Listed<DocCard>;
@@ -352,6 +406,16 @@ impl Call for DocsUnflag {
 impl Call for DocsMoveEntry {
     const NAME: &'static str = "docs.moveEntry";
     type Value = EntryMoved;
+}
+
+impl Call for DocsUpdateEntry {
+    const NAME: &'static str = "docs.updateEntry";
+    type Value = DocWritten;
+}
+
+impl Call for DocsDeleteEntry {
+    const NAME: &'static str = "docs.deleteEntry";
+    type Value = EntryDeleted;
 }
 
 #[cfg(feature = "contract")]

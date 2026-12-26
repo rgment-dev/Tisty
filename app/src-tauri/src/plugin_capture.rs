@@ -84,6 +84,8 @@ pub struct Handed {
 pub struct Captures {
     modes: Mutex<Vec<Modes>>,
     waiting: Mutex<HashMap<String, Sender<Ended>>>,
+    // By plugin, the last words handed to it and not seen written yet.
+    last: Mutex<HashMap<String, String>>,
 }
 
 impl Captures {
@@ -169,6 +171,10 @@ impl Captures {
     ) -> Answer<()> {
         self.admitted(approved, plugin, mode, text)?;
         let (ticket, ended) = self.began();
+        self.last
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(plugin.to_owned(), text.to_owned());
         let sent = hand(Handed {
             ticket: ticket.clone(),
             plugin: plugin.to_owned(),
@@ -191,6 +197,21 @@ impl Captures {
                 Err(Refusal::of("captureFailed"))
             }
             Ok(Ended::Slow) | Err(RecvTimeoutError::Timeout) => Err(Refusal::of("captureSlow")),
+        }
+    }
+
+    /// What the person last captured for this plugin, until it is written.
+    pub fn last(&self, plugin: &str) -> Option<String> {
+        let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        last.get(plugin).cloned()
+    }
+
+    /// Those words count once: with them written, the same ones again are the plugin's.
+    pub fn written(&self, plugin: &str, args: &serde_json::Value) {
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        let said = args.get("text").and_then(serde_json::Value::as_str);
+        if last.get(plugin).map(|one| one.trim()) == said.map(str::trim) {
+            last.remove(plugin);
         }
     }
 

@@ -66,6 +66,8 @@ pub enum Method {
     DocsCreate,
     DocsUnflag,
     DocsMoveEntry,
+    DocsUpdateEntry,
+    DocsDeleteEntry,
     TasksListRecords,
     TasksListNotes,
     AgentsListSessions,
@@ -138,6 +140,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("docs.create", Method::DocsCreate),
     ("docs.unflag", Method::DocsUnflag),
     ("docs.moveEntry", Method::DocsMoveEntry),
+    ("docs.updateEntry", Method::DocsUpdateEntry),
+    ("docs.deleteEntry", Method::DocsDeleteEntry),
     ("tasks.listRecords", Method::TasksListRecords),
     ("tasks.listNotes", Method::TasksListNotes),
     ("agents.listSessions", Method::AgentsListSessions),
@@ -317,7 +321,9 @@ impl Method {
             | Self::DocsAppend
             | Self::DocsCreate
             | Self::DocsUnflag
-            | Self::DocsMoveEntry => "docs.write",
+            | Self::DocsMoveEntry
+            | Self::DocsUpdateEntry
+            | Self::DocsDeleteEntry => "docs.write",
             Self::NoticesShow => "notices.show",
             Self::UiSetItems => "ui.bars",
             Self::TreeShow => crate::trees::PERMISSION,

@@ -98,7 +98,7 @@
       "notes": [
         "The change is saved only if the document has not changed since the plugin obtained `print`. This keeps the plugin from overwriting what someone else wrote in the meantime.",
         "Tisty keeps the previous content in the document's history.",
-        "Tisty notifies the person of each change. The exception is an entry that a plugin included with Tisty writes in their name.",
+        "Tisty notifies the person of each change. The exception is an entry that a plugin included with Tisty writes in their name, by the rule described in `docs.addEntry`.",
         "The plugin cannot change a document that is also written to a file outside Tisty."
       ],
       "params": {
@@ -123,7 +123,7 @@
       "notes": [
         "It does not need `print`: the text is added even if the document has changed since it was last read.",
         "Tisty keeps the previous content in the document's history.",
-        "Tisty notifies the person of each change. The exception is an entry that a plugin included with Tisty writes in their name."
+        "Tisty notifies the person of each change. The exception is an entry that a plugin included with Tisty writes in their name, by the rule described in `docs.addEntry`."
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
@@ -144,8 +144,8 @@
       "does": "Adds an entry to the diary or the ideas.",
       "notes": [
         "In a type organized by days, such as the diary, the text is added under today. In one organized by entries, such as the ideas, a new entry is added.",
-        "The entry is recorded as the plugin's. In the diary, the text appears under a line with the time and the plugin's name.",
-        "If the plugin is included with Tisty, the entry is recorded as the person's own.",
+        "By default, the entry is recorded as the plugin's. In the diary, the text appears under a line with the time and the plugin's name.",
+        "The entry is recorded as the person's own if they clicked or pressed a key in the plugin's sheet in the last second and they chose the plugin for that type of document. Each click or key counts for one write. The same applies if the text is exactly what they wrote in the quick capture. The plugins included with Tisty follow the same rule.",
         "An idea or a sticky note holds up to 140 characters."
       ],
       "params": {
@@ -211,7 +211,7 @@
         "Tisty writes the entry in its destination and then removes it from the source. If it cannot remove it, the entry stays in both places and `removed` is `false`. In that case, do not repeat the call.",
         "To turn the entry into a task, the plugin also needs `tasks.write`. The task belongs to the person.",
         "When creating the task, Tisty reads the text as in quick capture: it recognizes dates, tags and list names.",
-        "Tisty notifies the person that the plugin moved the entry. If the plugin is included with Tisty, the change is recorded as the person's own."
+        "Tisty notifies the person that the plugin moved the entry. Whose name the change is recorded under follows the same rule as `docs.addEntry`."
       ],
       "params": {
         "doc": "Id of the document that contains the entry, as returned by `docs.list`.",
@@ -456,6 +456,58 @@
         "missing": "The file does not exist, or no task or document the plugin can read uses it.",
         "invalid": "`id` is missing, empty or too long.",
         "barred": "The operating system does not let Tisty access the folder that contains the file."
+      }
+    },
+    "docs.updateEntry": {
+      "does": "Changes the text of one entry of a document, or of one of its parts.",
+      "notes": [
+        "It works in any document that `docs.listEntries` reads, including the diary.",
+        "A whole entry keeps its heading and its sticky notes, which go after the new text. Everything else in it is replaced, including what other plugins or agents signed.",
+        "A sticky note keeps its date, its color and its side.",
+        "It requires a click or a key in the plugin's sheet in the last second. Each one counts for one write.",
+        "Tisty keeps the previous content in the document's history.",
+        "Whose name the change is recorded under follows the same rule as `docs.addEntry`."
+      ],
+      "params": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+      },
+      "errors": {
+        "denied": "The plugin does not have `docs.write`, or the person did not click or press a key in the plugin's sheet in the last second.",
+        "missing": "The document does not exist, is outside the plugin's reach or does not have that entry.",
+        "invalid": "The text is empty, contains control characters or is longer than an entry of that type can be, or `entry` is not an identifier.",
+        "changed": "The document has changed since `print` was obtained. The current fingerprint is in `data.print`.",
+        "locked": "The document, or the item that contains it, is locked or archived.",
+        "too-big": "The document would exceed 500 KB.",
+        "unfit": "The document is also written to a file outside Tisty, belongs to an agent, has a shortened version waiting for the person's approval, or would change type. Also if the text leaves something open, such as a code block or a comment, that would absorb the next entry.",
+        "busy": "Something else is writing to the document.",
+        "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one."
+      }
+    },
+    "docs.deleteEntry": {
+      "does": "Asks the person to remove one entry from a document, or one of its parts.",
+      "notes": [
+        "Tisty shows the person the lines that would be removed. Nothing changes until they accept.",
+        "A whole entry is removed with its heading. A day is removed along with its last part.",
+        "It requires a click or a key in the plugin's sheet in the last second.",
+        "Tisty keeps the previous content in the document's history."
+      ],
+      "params": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "entry": "Identifier of the entry or part, as returned by `docs.listEntries`."
+      },
+      "errors": {
+        "denied": "The plugin does not have `docs.write`, or the person did not click or press a key in the plugin's sheet in the last second.",
+        "missing": "The document does not exist, is outside the plugin's reach or does not have that entry.",
+        "invalid": "`entry` is not an identifier.",
+        "changed": "The document has changed since `print` was obtained. The current fingerprint is in `data.print`.",
+        "locked": "The document, or the item that contains it, is locked or archived.",
+        "unfit": "The document is also written to a file outside Tisty, belongs to an agent, has a shortened version waiting for the person's approval, or would change type.",
+        "busy": "Something else is writing to the document.",
+        "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one."
       }
     }
   },
@@ -1189,6 +1241,30 @@
         "print": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected.",
         "entries": "Up to 200 identifiers of entries or parts, as returned by `docs.listEntries`. If omitted, all the entries.",
         "after": "Value of `next` from the previous response. Used to get what is left."
+      }
+    },
+    "DocsUpdateEntryArgs": {
+      "is": "Parameters of `docs.updateEntry`.",
+      "fields": {
+        "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+      }
+    },
+    "DocsDeleteEntryArgs": {
+      "is": "Parameters of `docs.deleteEntry`.",
+      "fields": {
+        "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it."
+      }
+    },
+    "EntryDeleted": {
+      "is": "Result of asking the person to remove an entry.",
+      "fields": {
+        "answer": "What the person answered and whether the entry was removed.",
+        "print": "Fingerprint of the document's current content, for the next call. If nothing was removed, it is the one that was sent."
       }
     }
   }

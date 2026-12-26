@@ -1794,6 +1794,18 @@ export interface DocsCreateArgs {
   readonly folder?: string;
 }
 
+export interface DocsDeleteEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry goes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+}
+
 export interface DocsDrawArgs {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;
@@ -1899,6 +1911,20 @@ export interface DocsUpdateArgs {
    */
   readonly print: string;
   /** What the whole document is to say, in Markdown. */
+  readonly text: string;
+}
+
+export interface DocsUpdateEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry changes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+  /** What it is to say, in Markdown, without its heading. Of a note, without its first line. */
   readonly text: string;
 }
 
@@ -2561,6 +2587,16 @@ export type Due =
   | "due-soon"
   /** Its deadline passed. */
   | "overdue";
+
+/** How it ended when the person was asked to take an entry out. */
+export interface EntryDeleted {
+  /** Whether the entry went. */
+  readonly answer: Answer;
+  /**
+   * The print that names the document now, for the next call. The one asked with when nothing went.
+   */
+  readonly print: string;
+}
 
 /** What an entry becomes when it is moved. */
 export type EntryGoes =
@@ -3623,10 +3659,11 @@ export interface TistyMethods {
   "docs.append": { args: DocsAppendArgs; value: DocWritten };
   /**
    * Adds an entry to a type, the way that type is written. Under today for a type written by days,
-   * or one more for a type written by entries. Through a plugin that comes with Tisty an entry is
-   * the person's own word; through any other it is the plugin's, and in the diary its words go
-   * under the minute and the plugin's name. An idea or a note holds up to 140 characters.
-   * Permission `docs.write` (medium). Since 1.0.
+   * or one more for a type written by entries. It is the person's own word when they pressed or
+   * typed in the sheet of the plugin they chose for that type right before, once for each write, or
+   * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
+   * in the diary its words go under the minute and the plugin's name. An idea or a note holds up to
+   * 140 characters. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
@@ -3644,12 +3681,29 @@ export interface TistyMethods {
    * Moves an entry from a document written by entries, such as the ideas, or shown as notes, to a
    * task, another document or the diary. It is written there first and taken off here next, so it
    * may be in both places, never in none: removed says which. A task also needs tasks.write, and is
-   * the person's. Through a plugin that comes with Tisty it stays the person's own word; through
-   * any other it is told as the plugin's. In a task, its words are read as Tisty reads the ones a
-   * person captures: a date, a tag or the name of a list there is becomes the task's. Permission
-   * `docs.write` (medium). Part of it needs `tasks.write` (medium) too. Since 1.0.
+   * the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words
+   * are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there
+   * is becomes the task's. Permission `docs.write` (medium). Part of it needs `tasks.write`
+   * (medium) too. Since 1.0.
    */
   "docs.moveEntry": { args: DocsMoveEntryArgs; value: EntryMoved };
+  /**
+   * Puts other words in one entry of a document, or in one piece of it. In any document
+   * docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go
+   * after the words; the words of others in it go with the ones it had. A note keeps its day, its
+   * colour and its side. Once for each click or key in the sheet of the plugin, within a second.
+   * Tisty keeps what the document said before in its history. It is the person's own word on the
+   * terms docs.addEntry says. Permission `docs.write` (medium). Since 1.1.
+   */
+  "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
+  /**
+   * Asks the person to take one entry out of a document, or one piece of it. Tisty shows the person
+   * the lines that would go, and only their yes takes them out. A whole entry goes with its
+   * heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the
+   * plugin, within a second. Tisty keeps what the document said before in its history. Permission
+   * `docs.write` (medium). Since 1.1.
+   */
+  "docs.deleteEntry": { args: DocsDeleteEntryArgs; value: EntryDeleted };
   /**
    * Searches the documents the plugin reads, best match first. It looks in titles and words with
    * Tisty's own search, and never says that something out of reach matched. A locked or archived

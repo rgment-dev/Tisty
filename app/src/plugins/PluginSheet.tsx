@@ -4,12 +4,13 @@ import { fill, t } from "../locales";
 import { handsOver, queued, within } from "../saving";
 import { sized } from "./blocks";
 import { type Bridge, CALL_TIMEOUT_MS, type Method } from "./bridge";
+import { deletesEntries } from "./entryDeleting";
 import { mountPlugin } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
 import { ownPlace } from "./homes";
 import { grantsOf, useHosted } from "./host";
-import { reads, WRITES } from "./methods";
+import { reads, typedIn, WRITES } from "./methods";
 import { copies, opens, wentBy } from "./opening";
 import { holdOn } from "./sheetHold";
 import { keepsFocus, outOfSight } from "./sheetLeaving";
@@ -138,8 +139,10 @@ export default function PluginSheet({
     const hand = handWhile(() => here, gesture);
     const methods: Record<string, Method> = { ...reads(owner.id) };
     const went = wentBy(methods);
+    typedIn(methods, kind, gesture);
     Object.assign(
       methods,
+      deletesEntries(owner, kind, hand),
       opens(owner.id, () => here, hand, went),
       copies(owner.id, () => here, hand),
     );
@@ -147,7 +150,16 @@ export default function PluginSheet({
     const hold =
       page === null
         ? null
-        : holdOn({ plugin: owner.id, doc: page, file, writable: () => takes.current }, methods);
+        : holdOn(
+            {
+              plugin: owner.id,
+              doc: page,
+              file,
+              writable: () => takes.current,
+              typed: () => (gesture.recent() ? kind : undefined),
+            },
+            methods,
+          );
     if (hold) methods[SHEET_HOLD] = { permission, run: hold.say };
     const going = underWay();
     const tall = `${owner.id}/${entry}`;

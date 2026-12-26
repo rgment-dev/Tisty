@@ -12,6 +12,8 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - `docs.listEntries` devuelve un documento por sus entradas: los días de un diario, las notas de la hoja de ideas o las secciones de cualquier otro.
 - Llamadas nuevas: `agents.listDrafts` y `agents.resolveDraft`, para lo que propusieron los agentes y la persona todavía no responde.
 - `docs.draw` devuelve esas entradas dibujadas en HTML, con las imágenes, las fórmulas y los diagramas dentro, y `words.css`, del SDK, les da el aspecto de Tisty.
+- `docs.updateEntry` cambia el texto de una de esas entradas y `docs.deleteEntry` pide a la persona quitarla. Las dos sirven también en el diario.
+- Lo que un plugin escribe en el diario o en las ideas queda a nombre de la persona si hizo clic o tecleó en su hoja justo antes, o si es exactamente lo que escribió en la captura rápida. La regla es la misma para todos los plugins.
 
 ## 1.0.0
 

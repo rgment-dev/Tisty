@@ -372,6 +372,18 @@ export interface DocsCreateArgs {
   readonly folder?: string;
 }
 
+export interface DocsDeleteEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry goes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+}
+
 export interface DocsDrawArgs {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;
@@ -477,6 +489,20 @@ export interface DocsUpdateArgs {
    */
   readonly print: string;
   /** What the whole document is to say, in Markdown. */
+  readonly text: string;
+}
+
+export interface DocsUpdateEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry changes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+  /** What it is to say, in Markdown, without its heading. Of a note, without its first line. */
   readonly text: string;
 }
 

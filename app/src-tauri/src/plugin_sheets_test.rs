@@ -96,9 +96,16 @@ impl Room {
         let method = Method::DocsAddEntry;
         let mut args = args;
         args["kind"] = json!(kind);
-        let said = crate::plugin_docs::call(&self.session, &who, method, &args, &|| false)
-            .unwrap()
-            .said;
+        let said = crate::plugin_docs::call(
+            &self.session,
+            &who,
+            method,
+            &args,
+            &crate::plugin_docs::Hand::default(),
+            &|| false,
+        )
+        .unwrap()
+        .said;
         let now = held(&self.session);
         let file = said["id"].as_str().unwrap();
         now.state.papers().find(|one| one.file == file).unwrap().id
@@ -299,6 +306,27 @@ fn the_official_one_opens_the_diary_by_default() {
     assert!(!diary.plain);
     assert!(diary.others.is_empty() && diary.fresh.is_empty());
     assert_eq!(ways.len(), 1);
+}
+
+#[test]
+fn a_plugin_draws_the_diary_by_choice_only_once_the_person_said_so() {
+    let (sheets, approved) = kept_in(&[community_diary("scribe")]);
+    let scribe = community_diary("scribe").0;
+    let chose = |chosen: &Chosen| sheets.chose(&approved, chosen, "diary", &scribe);
+
+    assert!(!chose(&Chosen::default()));
+    assert!(chose(&chosen_for(Some("scribe"))));
+    assert!(!chose(&chosen_for(None)));
+    assert!(!sheets.chose(&approved, &chosen_for(Some("scribe")), "ideas", &scribe));
+}
+
+#[test]
+fn the_official_one_needs_no_choice_and_loses_it_to_the_one_chosen() {
+    let (sheets, approved) = kept_in(&[community_diary("scribe"), official_diary()]);
+    let diary = official_diary().0;
+
+    assert!(sheets.chose(&approved, &Chosen::default(), "diary", &diary));
+    assert!(!sheets.chose(&approved, &chosen_for(Some("scribe")), "diary", &diary));
 }
 
 #[test]

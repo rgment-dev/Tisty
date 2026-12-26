@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Answered, BarPlace, Body, Lacks, SaveKind } from "tisty-api";
+import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
 import type { Official } from "../plugins/went";
 import type { NewHook, Whom } from "./linkedFiles";
@@ -30,8 +30,23 @@ export const callToken = (): string =>
 
 // Rust holds what each plugin was approved for and answers only within that reach.
 // `call` names this one call, so the window can stop it in Rust once it stops waiting.
-export const pluginCall = (id: string, method: string, args: unknown, call: string = callToken()) =>
-  invoke<unknown>("plugin_call", { id, call, method, args: args ?? null });
+export const pluginCall = (
+  id: string,
+  method: string,
+  args: unknown,
+  call: string = callToken(),
+  sheet?: string,
+) =>
+  invoke<unknown>("plugin_call", {
+    id,
+    call,
+    method,
+    args: args ?? null,
+    ...(sheet && { hand: sheet }),
+  });
+
+export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
+  invoke("plugin_entry_yes", { id, args, hand: sheet });
 
 /** Where the link of a document a plugin names leads, for the window alone. */
 export const pluginLink = (id: string, args: unknown): Promise<string> =>

@@ -12,6 +12,8 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - `docs.listEntries` returns a document by its entries: the days of a diary, the notes of the ideas sheet or the sections of any other.
 - New calls: `agents.listDrafts` and `agents.resolveDraft`, for what the agents proposed and the person has not answered.
 - `docs.draw` returns those entries drawn as HTML, with the images, formulas and diagrams inside, and `words.css` in the SDK gives them the look of Tisty.
+- `docs.updateEntry` changes the text of one of those entries, and `docs.deleteEntry` asks the person to remove it. Both also work in the diary.
+- What a plugin writes in the diary or the ideas is recorded as the person's own if they clicked or typed in its sheet right before, or if it is exactly what they wrote in the quick capture. The rule is the same for every plugin.
 
 ## 1.0.0
 

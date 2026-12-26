@@ -700,6 +700,7 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.setHere",
             "agents.setHook",
             "agents.setHookEntry",
+            "docs.deleteEntry",
             "linked.ask",
             "linked.propose",
             "linked.resolve",
