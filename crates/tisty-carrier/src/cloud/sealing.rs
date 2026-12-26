@@ -736,7 +736,7 @@ impl Turning {
         if !tisty_sync::claimed_by(&back, &self.journal.claim()) {
             return Err(turned_away(&self.journal.cloud));
         }
-        if self.turn() == Turn::On {
+        if self.turn() != Turn::Rekey {
             self.past().marked()?;
         }
         self.sealed().mark_it()?;

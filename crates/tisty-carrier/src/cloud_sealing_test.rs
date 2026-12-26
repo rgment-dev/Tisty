@@ -1674,3 +1674,19 @@ fn a_file_that_changed_in_the_old_copy_stays_even_with_the_same_size() {
     assert_eq!(turning.unswept(), 1);
     assert_eq!(body(&fake, &late), said);
 }
+
+#[test]
+fn a_cloud_turned_off_before_the_old_copy_went_still_tells_which_keys_are_done_with() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    drop(switched_over(&setting, &fake));
+    let home = home_of(&setting, "dev_b");
+    let off = Turning::begin(fake.clone(), &home, keyed(1), CLOUD, "dev_b", Turn::Off);
+    to_the_end(&mut off.unwrap());
+    crate::wipe_behind(fake.clone(), &home, keyed(1), CLOUD).unwrap();
+    left_behind(&fake);
+
+    one.carrier.wipe().unwrap();
+
+    only_the_turned_mark_stays(&fake);
+}
