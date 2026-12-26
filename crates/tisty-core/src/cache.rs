@@ -1250,23 +1250,35 @@ impl Read {
     }
 }
 
-fn projected(store_root: &Path, cache_dir: &Path, bodies: bool) -> Result<(State, Read)> {
-    let print = fingerprint(store_root);
-    let mut cache = Cache::open(cache_dir)?;
-
-    if let Some(cache) = &cache
-        && let Some(state) = cache.load(&print, bodies)
-    {
+fn from_the_cache(
+    cache: Option<&mut Cache>,
+    print: &str,
+    bodies: bool,
+) -> std::result::Result<(State, Read), Reread> {
+    let cache = cache.ok_or(Reread::Unread)?;
+    if let Some(state) = cache.load(print, bodies) {
         return Ok((state, Read::Fresh));
     }
+    let (state, reached) = caught_up(cache, print)?;
+    let light = (!bodies).then(|| cache.load(&reached, false)).flatten();
+    Ok((light.unwrap_or(state), Read::CaughtUp))
+}
 
-    let why = match cache.as_mut().map(|cache| caught_up(cache, &print)) {
-        Some(Ok((state, reached))) => {
-            let light = (!bodies).then(|| cache.as_ref()?.load(&reached, false));
-            return Ok((light.flatten().unwrap_or(state), Read::CaughtUp));
-        }
-        Some(Err(why)) => why,
-        None => Reread::Unread,
+fn projected(store_root: &Path, cache_dir: &Path, bodies: bool) -> Result<(State, Read)> {
+    let print = fingerprint(store_root);
+    seam("looked");
+    let mut cache = Cache::open(cache_dir)?;
+
+    let why = match from_the_cache(cache.as_mut(), &print, bodies) {
+        Ok(found) => return Ok(found),
+        // Another process may have left the cache further on than what was looked at, and then it reads as rewritten.
+        Err(why) => match fingerprint(store_root) {
+            now if now == print => why,
+            now => match from_the_cache(cache.as_mut(), &now, bodies) {
+                Ok(found) => return Ok(found),
+                Err(why) => why,
+            },
+        },
     };
 
     let began = std::time::Instant::now();

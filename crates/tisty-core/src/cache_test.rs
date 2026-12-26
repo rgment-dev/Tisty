@@ -2043,6 +2043,28 @@ fn what_two_computers_write_during_a_whole_reading_is_held_and_costs_no_other_on
 }
 
 #[test]
+fn a_cache_another_process_left_further_on_costs_no_whole_reading() {
+    for light in [false, true] {
+        let f = loaded();
+        project(&f.store_root, &f.cache_dir).unwrap();
+        noted(&f.store_root, f.task, "written before this reader looked");
+        let (store_root, cache_dir, task) = (f.store_root.clone(), f.cache_dir.clone(), f.task);
+        step_in("looked", move || {
+            noted(&store_root, task, "written and read by another just after");
+            project(&store_root, &cache_dir).unwrap();
+        });
+        rereads();
+
+        let (seen, _) = projected(&f.store_root, &f.cache_dir, !light).unwrap();
+
+        assert_eq!(rereads(), []);
+        let whole = State::replay(&store::read_all(&f.store_root).unwrap());
+        assert_eq!(seen.tasks.len(), whole.tasks.len());
+        assert_eq!(project(&f.store_root, &f.cache_dir).unwrap(), whole);
+    }
+}
+
+#[test]
 fn who_dropped_a_task_survives_the_cache() {
     let dir = tempfile::tempdir().unwrap();
     let mut cache = Cache::open(dir.path()).unwrap().expect("a cache opens");
