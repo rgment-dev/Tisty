@@ -255,7 +255,7 @@ test("a plugin waits as long as it takes for what asks the person or writes, and
 
 test("each file of the types takes from the others only what it names", () => {
   const files = typesOf(contract);
-  assert.deepEqual(Object.keys(files), ["args.ts", "cards.ts", "agentCards.ts", "shapes.ts", "contract.ts"]);
+  assert.deepEqual(Object.keys(files), ["args.ts", "cards.ts", "hookCards.ts", "agentCards.ts", "shapes.ts", "contract.ts"]);
   assert.match(files["args.ts"], /^import type \{[^}]*\bTheme\b[^}]*\} from "\.\/shapes";$/m);
   assert.doesNotMatch(files["shapes.ts"], /^import /m);
   assert.doesNotMatch(files["shapes.ts"], /^export (?:type|interface) \w+Args\b/m);

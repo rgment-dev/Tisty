@@ -10,11 +10,8 @@ import type {
   AgentsReaders,
   AgentsState,
   AgentsWaiting,
-  HookLook,
-  HookTried,
   ListOfAgentDraft,
   ListOfAgentRow,
-  ListOfHookListed,
   ListOfSkillFolder,
   SomeOfAgentLine,
 } from "./agentCards";
@@ -146,6 +143,7 @@ import type {
   TaskRead,
   TaskWritten,
 } from "./cards";
+import type { HookLook, HookTried, ListOfHookListed } from "./hookCards";
 import type {
   AbsentData,
   Answered,

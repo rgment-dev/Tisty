@@ -1,16 +1,7 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type {
-  AgentKeep,
-  AgentLeaning,
-  AgentWaits,
-  AgentWhom,
-  HookEntryDo,
-  HookEvent,
-  HookKind,
-  HookSource,
-  HookTools,
-} from "./agentCards";
+import type { AgentKeep, AgentLeaning, AgentWaits, AgentWhom } from "./agentCards";
 import type { EntryGoes, TaskStatus } from "./cards";
+import type { HookEntryDo, HookEvent, HookKind, HookSource, HookTools } from "./hookCards";
 import type {
   BlockAnswer,
   CardThing,
