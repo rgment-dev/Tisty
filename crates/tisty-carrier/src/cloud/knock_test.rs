@@ -2,6 +2,7 @@ use super::*;
 use crate::fakes::{Counting, Fake};
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Giver, OneUse, SigningKey, handed};
+use tisty_share_proto::identity::ShareKey;
 use tisty_share_proto::seed::Seed;
 
 const CLOUD: &str = "store_one";
@@ -220,4 +221,38 @@ fn a_reveal_that_cannot_be_read_counts_as_none() {
     put(&fake, "knock/dev_b.open", b"{ not a reveal");
 
     assert_eq!(reveal_of(&fake, home.path(), "dev_b").unwrap(), None);
+}
+
+#[test]
+fn the_largest_ask_and_the_largest_answer_fit_under_the_cap_and_travel_whole() {
+    let (fake, home) = (Fake::drive(), tempfile::tempdir().unwrap());
+    let device = "d".repeat(64);
+    let cloud = "C".repeat(26);
+    let one_use = OneUse::minted().unwrap();
+    let mut ask = Ask::signed(
+        &device,
+        &"\u{1F5A5}".repeat(64),
+        &machine(2),
+        &one_use,
+        &cloud,
+        i64::MIN,
+    );
+    ask.invited = Some("A".repeat(43));
+    let seed = Seed::from_bytes(&[9; 32]);
+    let share = ShareKey::from_bytes(&[6; 32]);
+    let certificate = seed.root().certify(&share.public(), Default::default());
+    let mut given = handed(&ask, &CloudKey::of(&seed), &"b".repeat(64), &machine(1)).unwrap();
+    assert!(given.vouch(&ask, &share, &certificate));
+    assert!((serde_json::to_vec(&ask).unwrap().len() as u64) < AT_MOST);
+    assert!((serde_json::to_vec(&given).unwrap().len() as u64) < AT_MOST);
+
+    knocked(&fake, home.path(), &ask).unwrap();
+    assert_eq!(
+        knocks(&fake, home.path()).unwrap()[0].ask,
+        Some(ask.clone())
+    );
+    answer(&fake, home.path(), &device, &given).unwrap();
+    let got = answered(&fake, home.path(), &device).unwrap().unwrap();
+    assert!(got.opened(&ask, &one_use).is_some());
+    assert_eq!(got, given);
 }

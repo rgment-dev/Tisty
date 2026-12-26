@@ -6,7 +6,7 @@ use arbitrary::Arbitrary;
 use jiff::Timestamp;
 use libfuzzer_sys::fuzz_target;
 use tisty_share_proto::cloud::CloudKey;
-use tisty_share_proto::handing::{self, Ask, Handed, OneUse, SigningKey};
+use tisty_share_proto::handing::{self, Ask, Handed, Kem, OneUse, SigningKey};
 use tisty_share_proto::identity::{Certificate, Revocation, Root, ShareKey, Verdict};
 
 struct Fixed {
@@ -62,6 +62,26 @@ fn ask_changed(ask: &Ask, input: &Input) -> Ask {
     changed
 }
 
+fn kem_changed(ask: &Ask, input: &Input) -> Ask {
+    let mut changed = ask.clone();
+    let text = input.text.clone();
+    let cut = input.number as usize;
+    match (input.field % 5, changed.kem.as_mut()) {
+        (0, Some(kem)) => kem.key = text,
+        (1, Some(kem)) => kem.sig = text,
+        (2, Some(kem)) => kem.key.truncate(cut % kem.key.len()),
+        (3, Some(kem)) => kem.sig.truncate(cut % kem.sig.len()),
+        (_, Some(_)) => changed.kem = None,
+        (_, None) => {
+            changed.kem = Some(Kem {
+                key: text.clone(),
+                sig: text,
+            })
+        }
+    }
+    changed
+}
+
 fn handed_changed(handed: &Handed, input: &Input) -> Handed {
     let mut changed = handed.clone();
     let text = input.text.clone();
@@ -112,6 +132,13 @@ fuzz_target!(|input: Input| {
         assert!(!handed.signed_for(&other));
         assert!(handed.opened(&other, &fixed.one_use).is_none());
         assert!(!holds(handed.vouched_for(&other, &[])));
+    }
+
+    // The digest leaves `kem` out, so only holding and answering can tell that it was touched.
+    let other = kem_changed(&ask, &input);
+    if other != ask {
+        assert!(!other.holds());
+        assert!(handing::handed(&other, &fixed.key, &input.by, &fixed.giver).is_none());
     }
 
     let changed = handed_changed(&handed, &input);
