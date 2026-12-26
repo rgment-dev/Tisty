@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDoc } from "../agentDocs";
 import { useAgentDoc } from "../ui/useAgentDoc";
@@ -114,5 +115,45 @@ describe("an agent document's hold", () => {
     await waitFor(() => expect(result.current.doc).not.toBeNull());
     act(() => result.current.onEdit(true));
     expect(result.current.editing).toBe(true);
+  });
+});
+
+describe("an agent document whose card was read ahead", () => {
+  const theirs: AgentDoc = { ...rule, label: "Next" };
+
+  const switched = async (ahead: { file: string; doc: AgentDoc }) => {
+    ipc.answer = () => Promise.resolve(rule);
+    const committed: (AgentDoc | null)[] = [];
+    const view = renderHook(
+      ({ file, early }) => {
+        const agent = useAgentDoc(file, RULE, early);
+        useLayoutEffect(() => {
+          committed.push(agent.doc);
+        });
+        return agent;
+      },
+      { initialProps: { file: "a.md", early: null as typeof ahead | null } },
+    );
+    await waitFor(() => expect(view.result.current.doc).not.toBeNull());
+    ipc.answer = () => new Promise(() => {});
+    committed.length = 0;
+    view.rerender({ file: "b.md", early: ahead });
+    return { ...view, committed };
+  };
+
+  it("has its card on every render from the switch on, held", async () => {
+    const { result, committed } = await switched({ file: "b.md", doc: theirs });
+
+    expect(committed.length).toBeGreaterThan(0);
+    expect(committed.every((one) => one === theirs)).toBe(true);
+    expect(result.current.held).toBe(true);
+  });
+
+  it("never takes the card read for another document", async () => {
+    const { result, committed } = await switched({ file: "c.md", doc: theirs });
+
+    expect(committed.every((one) => one === null)).toBe(true);
+    expect(result.current.doc).toBeNull();
+    expect(result.current.held).toBe(true);
   });
 });

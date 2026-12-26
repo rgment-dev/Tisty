@@ -1284,7 +1284,7 @@ export default function Sheet(props: Readonly<Props>) {
             undrawn.current = Boolean(failed);
             pageWritten(page?.document ?? null);
             if (page) pageHeard(page.document, () => pageWriter.current, onFile, said);
-            said.current.onPage?.(page);
+            said.current.onPage?.(page, body);
             if (page) setReady(true);
             setTurned((many) => many + 1);
           }}

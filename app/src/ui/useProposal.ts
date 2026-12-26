@@ -35,7 +35,7 @@ interface Opened {
   readonly onEdit: (editing: boolean) => void;
 }
 
-interface Page {
+export interface Page {
   readonly locked: boolean;
   readonly flush: () => Promise<unknown> | undefined;
   readonly held: { readonly current: unknown };

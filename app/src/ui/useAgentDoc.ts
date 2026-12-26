@@ -7,6 +7,11 @@ export const AGENT_DOC_STOOD = "tisty:agent-doc-stood";
 
 export type AgentHeld = ReturnType<typeof useAgentDoc>;
 
+interface Read {
+  readonly file: string;
+  readonly doc: AgentDoc;
+}
+
 /** The document of an agent as any other: with no card, and only read where nobody writes it here. */
 export const uncarded = (agent: AgentHeld): AgentHeld => ({
   ...agent,
@@ -17,8 +22,8 @@ export const uncarded = (agent: AgentHeld): AgentHeld => ({
 });
 
 // The card reads files on disk, so it is asked again when the words settle or the window comes back, never on a clock.
-export function useAgentDoc(file: string | null, body: string) {
-  const [doc, setDoc] = useState<{ file: string; doc: AgentDoc } | null>(null);
+export function useAgentDoc(file: string | null, body: string, ahead: Read | null = null) {
+  const [doc, setDoc] = useState<Read | null>(null);
   const [answered, setAnswered] = useState<string | null>(null);
   const isAgent = useMemo(() => file !== null && carded(body), [file, body]);
   // A document opens held when it is an agent's already; one whose card is being written stays open to its writer.
@@ -29,8 +34,9 @@ export function useAgentDoc(file: string | null, body: string) {
   if (opened !== file) {
     setOpened(file);
     setEditing(isAgent ? null : file);
-    setDoc(null);
-    setAnswered(null);
+    const early = ahead?.file === file ? ahead : null;
+    setDoc(early);
+    setAnswered(early && file);
     askedFor.current = null;
   }
   const seen = useRef<string | null>(null);
