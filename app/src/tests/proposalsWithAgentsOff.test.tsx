@@ -24,15 +24,25 @@ const ipc = vi.hoisted(() => ({
   settled: [] as string[],
 }));
 
+interface Wired {
+  readonly methods: Record<string, { run(args: unknown): Promise<unknown> }>;
+  readonly onActed?: () => void;
+}
 const stopped = vi.hoisted(() => ({ last: undefined as (() => void) | undefined }));
+const card = vi.hoisted(() => ({ wired: null as unknown, told: vi.fn() }));
 
 vi.mock("../plugins/frame", async (original) => ({
   ...(await original<typeof import("../plugins/frame")>()),
   mountPlugin: (into: HTMLElement, _: unknown, wiring: { onStopped?: () => void }) => {
     stopped.last = wiring.onStopped;
+    card.wired = wiring;
     const frame = document.createElement("iframe");
     into.append(frame);
-    const bridge = { call: () => Promise.resolve(null), stop: () => {}, stopped: false };
+    const call = (name: string, args: unknown) => {
+      card.told(name, args);
+      return Promise.resolve(null);
+    };
+    const bridge = { call, stop: () => {}, stopped: false };
     return { frame, bridge, stop: () => frame.remove() };
   },
 }));
@@ -104,7 +114,11 @@ vi.mock("@tauri-apps/api/core", async () => ({
 }));
 
 vi.mock("../ui/Sheet", () => ({
-  default: ({ above }: { above?: React.ReactNode }) => <div data-testid="sheet">{above}</div>,
+  default: ({ above, reading }: { above?: React.ReactNode; reading?: boolean }) => (
+    <div data-testid="sheet" data-reading={reading}>
+      {above}
+    </div>
+  ),
 }));
 
 const known: Filed[] = [
@@ -170,6 +184,37 @@ describe("an agent's document with a proposal while Agents is off", () => {
     expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
     expect(screen.getByRole("status", proposal)).toBeTruthy();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+});
+
+describe("a document under the card of another plugin while Agents is off", () => {
+  const turn = (on: boolean) =>
+    act(async () => {
+      const { methods, onActed } = card.wired as Wired;
+      onActed?.();
+      expect(await methods["card.setEditing"].run({ on })).toBeNull();
+    });
+  const reading = () => screen.getByTestId("sheet").dataset.reading;
+  const editing = () =>
+    card.told.mock.calls.filter(([name]) => name === "card.changed").pop()?.[1].editing;
+
+  it("closes and opens for writing as the card says, and opens if the card fails", async () => {
+    ipc.card = { plugin: "board", card: "file", entry: "card.html", official: false };
+    setOpen([board]);
+    render(docs());
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).toBeTruthy());
+    expect(reading()).toBe("false");
+
+    await turn(false);
+    expect(reading()).toBe("true");
+    expect(editing()).toBe(false);
+    await turn(true);
+    expect(reading()).toBe("false");
+    expect(editing()).toBe(true);
+
+    await turn(false);
+    act(() => stopped.last?.());
+    await waitFor(() => expect(reading()).toBe("false"));
   });
 });
 

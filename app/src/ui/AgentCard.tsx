@@ -148,7 +148,7 @@ function Notices({
 }
 
 /** The card of the plugin that shows the folder, where Agents is off and Tisty draws none of its own. */
-export function AgentCardLent({ card }: { card: CardProps }) {
+export function AgentCardLent({ card, writing }: { card: CardProps; writing: boolean }) {
   const hands = useAgentCard(card);
   const lent = useCardHere(card.file, JSON.stringify([card.locked, card.doc.here]));
   if (!lent.mounted) return null;
@@ -159,7 +159,7 @@ export function AgentCardLent({ card }: { card: CardProps }) {
         file={card.file}
         mounted={lent.mounted}
         locked={card.locked}
-        editing={card.editing}
+        editing={writing}
         rowsAbove={false}
         stands={JSON.stringify(card.doc)}
         onBefore={hands.before}

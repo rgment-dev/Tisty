@@ -348,7 +348,16 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
             };
             let (was, now) = (words(&rule.was)?, words(&rule.now)?);
             let sides = (Some(was.as_slice()), Some(now.as_slice()));
-            Some(asked_whole(ticket, "takes", Path::new(""), None, sides))
+            let whole = asked_whole(ticket, "takes", Path::new(""), None, sides);
+            let too_long = matches!(whole, Looked::Ask { whole: Some(_), .. });
+            Some(match (&change.wish, too_long) {
+                // Read whole, the one line that changes would go by unseen.
+                (Wish::Header(_), true) => {
+                    let sides = (Some(header::above(&was)), Some(header::above(&now)));
+                    asked_in_part(ticket, "takes", Path::new(""), None, sides)
+                }
+                _ => whole,
+            })
         }
         None => None,
     };

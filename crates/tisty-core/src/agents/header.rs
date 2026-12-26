@@ -77,11 +77,11 @@ fn shuts(line: &str) -> bool {
 fn set(lines: &mut Vec<Cow<'_, str>>, key: &str, said: Option<&str>, end: &str) -> Option<()> {
     let at = lines.iter().position(|one| keyed(one, key).is_some());
     let was = at.map(|at| at..past(lines, at));
-    let Some(said) = said else {
-        let is_said = |was| !value(&lines[was], key).trim_matches(BLOCK_MARKS).is_empty();
-        return was.is_some_and(is_said).then_some(());
-    };
     let first = was.as_ref().map_or(0, |was| was.end);
+    let Some(said) = said else {
+        let twice = lines[first..].iter().any(|one| keyed(one, key).is_some());
+        return (!twice && is_read(&lines[was?], key)).then_some(());
+    };
     // Two of a key are one more than a reader takes, so the later ones go.
     while let Some(again) = (first..lines.len()).find(|n| keyed(&lines[*n], key).is_some()) {
         let past = past(lines, again);
@@ -97,6 +97,21 @@ fn set(lines: &mut Vec<Cow<'_, str>>, key: &str, said: Option<&str>, end: &str) 
         None => lines.insert(0, line(key)),
     }
     Some(())
+}
+
+fn is_read(lines: &[Cow<'_, str>], key: &str) -> bool {
+    let read = front::yaml_mended(&format!("---\n{}---\n", lines.concat()));
+    let is_said = !value(lines, key).trim_matches(BLOCK_MARKS).is_empty();
+    is_said && read.quoted.is_empty() && read.unread.is_empty()
+}
+
+/// The header a skill has above its words, and nothing where none closes.
+pub fn skill_head(words: &str) -> &str {
+    let Some(lines) = closed(words) else {
+        return "";
+    };
+    let shut = lines.iter().skip(1).take_while(|one| !shuts(one)).count() + 1;
+    &words[..lines[..=shut].iter().map(|one| one.len()).sum()]
 }
 
 /// The key as the line writes it, and what follows it.

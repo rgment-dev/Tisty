@@ -102,6 +102,8 @@ fn a_header_is_never_left_without_one_of_the_two() {
         "---\nname: pr\n---\nDo it.\n",
         "---\nname: pr\ndescription:\n---\nDo it.\n",
         "---\nname: pr\ndescription: >\n---\nDo it.\n",
+        "---\nname: pr\ndescription: Use when: forms\n---\nDo it.\n",
+        "---\nname: pr\ndescription: one\ndescription: two\n---\nDo it.\n",
     ] {
         assert_eq!(headed(words, Some("review"), None), None, "{words}");
     }
@@ -142,4 +144,13 @@ fn a_hook_runs_at_another_moment_with_the_same_script() {
 
     let unfit = Trigger { timeout: 0, ..now };
     assert_eq!(with_trigger(&body, &unfit), None);
+}
+
+#[test]
+fn the_header_of_a_skill_ends_where_it_closes() {
+    let head = "---\nname: pr\n---\n";
+    assert_eq!(skill_head(&format!("{head}Do it.\n---\n")), head);
+    for none in ["", "Do it.\n", "---\nname: pr\n"] {
+        assert_eq!(skill_head(none), "");
+    }
 }

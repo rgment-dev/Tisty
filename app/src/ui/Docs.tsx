@@ -56,6 +56,7 @@ import { ownSince } from "../ownWrites";
 import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { useCardFell } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import LaidCards from "../plugins/LaidCards";
@@ -575,7 +576,8 @@ export default function Docs({
   const agentsWent = useWent("agents");
   const agentsWork = useAgentsWork();
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
-  const agent = agentsWent ? uncarded(carded) : carded;
+  const cardDown = useCardFell(open?.file ?? "");
+  const agent = agentsWent ? uncarded(carded, cardDown) : carded;
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
@@ -1181,7 +1183,7 @@ export default function Docs({
                         {placed}
                         <div className="lent-above">
                           <ProposalLeft card={leftHere} />
-                          <AgentCardLent card={leftHere} />
+                          <AgentCardLent card={leftHere} writing={!still && !agent.held} />
                         </div>
                       </>
                     ) : (

@@ -77,6 +77,19 @@ fn a_skill_is_told_anew_with_the_yes_alone_in_its_document_and_its_files() {
 }
 
 #[test]
+fn a_skill_too_long_to_compare_still_shows_the_line_that_changes() {
+    let words = format!("{WORDS}{}", "Another line of the skill.\n".repeat(12_000));
+    let (room, file) = skill_that_says(&words);
+    let lab = lab("long-header", room);
+    let asked = lab.header(&file, json!({ "about": "Reads PDFs" })).unwrap();
+    let rule = &asked["rule"];
+    assert_eq!(rule["whole"], Value::Null);
+    let lines = rule["lines"].as_array().unwrap();
+    assert!(lines.contains(&json!({ "side": "file", "text": "description: Reads PDFs" })));
+    assert!(!rule.to_string().contains("Another line"));
+}
+
+#[test]
 fn a_broken_header_is_written_again_and_what_it_lacks_has_to_be_told() {
     let (room, file) = skill_that_says("Open it first.\n");
     let lab = lab("mends", room);

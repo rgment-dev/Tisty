@@ -152,6 +152,11 @@ fn of_the_main_file(card: &Card) -> bool {
     leaf.eq_ignore_ascii_case(SKILL_FILE)
 }
 
+/// Only the header of a file of a skill.
+pub(super) fn above(words: &[u8]) -> &[u8] {
+    std::str::from_utf8(words).map_or(words, |words| agents::skill_head(words).as_bytes())
+}
+
 /// The lines a change to the header of a hook is shown by: its card, which no agent reads, is no file of theirs.
 pub(super) fn runs(card: &Card) -> String {
     card.trigger
