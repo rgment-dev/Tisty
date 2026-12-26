@@ -334,6 +334,54 @@ fn closing_a_window_or_leaving_never_waits_for_the_session() {
     }
 }
 
+fn sent_to_the_window(source: &str) -> Vec<&str> {
+    source
+        .split("run_on_main_thread(")
+        .skip(1)
+        .map(|after| {
+            let mut open = 1;
+            let end = after.find(|one| {
+                open += match one {
+                    '(' => 1,
+                    ')' => -1,
+                    _ => 0,
+                };
+                open == 0
+            });
+            &after[..end.unwrap_or(after.len())]
+        })
+        .collect()
+}
+
+// The shortcuts have a lock that is held while the window's thread takes a key: waited for there, neither goes on.
+#[test]
+fn nothing_sent_to_the_windows_thread_waits_there_for_the_session_or_the_shortcuts() {
+    let mut all = Vec::new();
+    sources(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut all,
+    );
+    let sent: Vec<&str> = all.iter().flat_map(|one| sent_to_the_window(one)).collect();
+
+    assert!(sent.len() > 5, "nothing was looked at");
+    for one in sent {
+        for waits in ["held(&", "Mutex<Session>", "Bound>"] {
+            assert!(
+                !one.contains(waits),
+                "waits on the window's thread for {waits}: {one}"
+            );
+        }
+    }
+    let keys = include_str!("quick_keys.rs").replace("\r\n", "\n");
+    for one in run_on_the_window(&keys) {
+        assert!(
+            !one.written.contains("Bound>"),
+            "`{}` waits for the shortcuts",
+            one.name
+        );
+    }
+}
+
 #[test]
 fn a_command_that_would_wait_is_told_from_one_that_would_not() {
     let source = "x\n#[tauri::command]\npub fn waits(session: State<'_, Mutex<Session>>) {\n    held(&session);\n}\n\
