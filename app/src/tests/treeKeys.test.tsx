@@ -269,7 +269,7 @@ describe("what a row can be dragged with", () => {
   it("keeps the Ideas sheet and a diary book from being dragged, or taking a page dropped on them", () => {
     const { container } = draw(
       { folders: [], docs: [board, book, day, ...loose] },
-      { pinned: board.file, onDiary: vi.fn(), open: day.file },
+      { pinned: board.file, onRow: vi.fn(), open: day.file },
     );
 
     expect(carried(container, "i1")).toBe(false);

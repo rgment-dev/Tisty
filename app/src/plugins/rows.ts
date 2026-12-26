@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSheetRows, type Rowed } from "../api/pluginSheets";
 import { offered, openPlugins, useHosted } from "./host";
-import { itemOf } from "./items";
+import { countSaid, type Items, itemOf, useItems } from "./items";
 
 export interface TypeRow {
   readonly kind: string;
@@ -14,7 +14,8 @@ export interface TypeRow {
 const NONE: readonly Rowed[] = [];
 const FIRST = ["ideas", "diary"];
 
-let held: readonly Rowed[] = NONE;
+// Nobody knows who shows them until Rust answers once.
+let held: readonly Rowed[] | null = null;
 let asked = 0;
 const listeners = new Set<() => void>();
 
@@ -27,12 +28,14 @@ export const setRows = (next: readonly Rowed[]) => {
 const rowed = (plugin: OpenPlugin, kind: string) =>
   offered(plugin).sheets?.find((one) => one.kind === kind)?.row;
 
+const givesRows = (plugins: readonly OpenPlugin[]): boolean =>
+  plugins.some((one) => offered(one).sheets?.some((sheet) => sheet.row));
+
 /** Rust says who shows each type; only the last answer asked for counts. */
 export async function readRows(plugins: readonly OpenPlugin[]): Promise<void> {
   asked += 1;
   const mine = asked;
-  const any = plugins.some((one) => offered(one).sheets?.some((sheet) => sheet.row));
-  const said = any ? await pluginSheetRows().catch(() => NONE) : NONE;
+  const said = givesRows(plugins) ? await pluginSheetRows().catch(() => NONE) : NONE;
   if (mine === asked) setRows(Array.isArray(said) ? said : NONE);
 }
 
@@ -41,12 +44,19 @@ const placeOf = ({ kind }: TypeRow): number => {
   return at < 0 ? FIRST.length : at;
 };
 
-export const rowsOf = (plugins: readonly OpenPlugin[], who: readonly Rowed[] = held): TypeRow[] =>
+export const rowsOf = (
+  plugins: readonly OpenPlugin[],
+  who: readonly Rowed[] = held ?? NONE,
+  items?: Items,
+): TypeRow[] =>
   who
     .flatMap(({ kind, plugin: id }): TypeRow[] => {
       const plugin = plugins.find((one) => one.id === id);
       const row = plugin && rowed(plugin, kind);
-      return row ? [{ kind, plugin, title: row.title, icon: row.icon }] : [];
+      // Taken out of sight by its plugin, its documents go back to where they were.
+      return row && !itemOf(plugin.id, "row", kind, items)?.hidden
+        ? [{ kind, plugin, title: row.title, icon: row.icon }]
+        : [];
     })
     .sort((one, two) => placeOf(one) - placeOf(two) || one.title.localeCompare(two.title));
 
@@ -55,8 +65,9 @@ export const rowsNow = (): TypeRow[] => rowsOf(openPlugins());
 export const rowOf = (kind: string): TypeRow | undefined =>
   rowsNow().find((one) => one.kind === kind);
 
-export const useRows = (): TypeRow[] => {
-  const { plugins } = useHosted();
+/** `opening` until it is known who shows each type, so what a row gathers is not seen first out of its place. */
+export const useRows = (): { rows: TypeRow[]; opening: boolean } => {
+  const { plugins, loaded } = useHosted();
   const who = useSyncExternalStore(
     (changed) => {
       listeners.add(changed);
@@ -64,9 +75,15 @@ export const useRows = (): TypeRow[] => {
     },
     () => held,
   );
-  return useMemo(() => rowsOf(plugins, who), [plugins, who]);
+  const items = useItems();
+  return useMemo(
+    () => ({
+      rows: rowsOf(plugins, who ?? NONE, items),
+      opening: !loaded || (who === null && givesRows(plugins)),
+    }),
+    [plugins, loaded, who, items],
+  );
 };
 
-/** What its plugin says of the row now: its number, and whether it took it out of sight. */
-export const rowNow = ({ kind, plugin }: TypeRow, all?: Parameters<typeof itemOf>[3]) =>
-  itemOf(plugin.id, "row", kind, all);
+export const countOf = ({ kind, plugin }: TypeRow, items: Items): string | undefined =>
+  countSaid(itemOf(plugin.id, "row", kind, items)?.count);

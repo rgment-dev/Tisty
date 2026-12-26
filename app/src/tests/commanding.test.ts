@@ -27,11 +27,10 @@ const acting = (more: Partial<Acting> = {}): Acting => ({
   chosen: { named: "tasks" },
   here: null,
   hands: hands(),
-  board: "board-file",
+  toRow: vi.fn(),
   folded: false,
   choose: vi.fn(),
   library: vi.fn(),
-  diary: vi.fn(),
   capture: vi.fn(),
   find: vi.fn(),
   fold: vi.fn(),
@@ -69,13 +68,13 @@ describe("the window's own actions", () => {
 
     named(all, "Priorities").onPick();
     named(all, "Upcoming").onPick();
-    named(all, "Ideas").onPick();
+    named(all, "Ideas · ideas").onPick();
     named(all, "Weekly review").onPick();
     named(all, "Pick up").onPick();
 
     expect(a.choose).toHaveBeenCalledWith({ named: "quadrants" });
     expect(a.choose).toHaveBeenCalledWith({ named: "tasks", slice: "upcoming" });
-    expect(a.choose).toHaveBeenCalledWith({ named: "docs", doc: "board-file" });
+    expect(a.toRow).toHaveBeenCalledWith(expect.objectContaining({ kind: "ideas" }));
     expect(a.choose).toHaveBeenCalledWith({ named: "weekly" });
     expect(a.choose).toHaveBeenCalledWith({ named: "pickup" });
   });
@@ -107,18 +106,11 @@ describe("the window's own actions", () => {
     expect(() => named(actions(acting({ folded: true })), "Unfold the sidebar")).not.toThrow();
   });
 
-  it("leave the Brainstorm out until there is one", () => {
-    const all = actions(acting({ board: null }));
-
-    expect(all.some((one) => one.key === "brainstorm")).toBe(false);
-  });
-
   it("offer neither the ideas nor the diary while no plugin draws them", () => {
     for (const open of [null, []]) {
       setOpen(open);
       const keys = actions(acting()).map((one) => one.key);
-      expect(keys).not.toContain("brainstorm");
-      expect(keys).not.toContain("diary");
+      expect(keys.filter((one) => one.startsWith("row:"))).toEqual([]);
     }
     setOpen(null);
   });

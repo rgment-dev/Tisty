@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import type { Filed } from "../core";
-import type { TypeRow } from "./rows";
+import { type TypeRow, useRows } from "./rows";
 
 export interface Gathered {
   readonly row: TypeRow;
@@ -58,4 +59,31 @@ export const gatheredIn = (
     const under = own.filter((one) => one !== main);
     return { row, main, under: row.kind === "diary" ? under.sort(newestYear) : under };
   });
+};
+
+export interface Typed {
+  readonly gathered: readonly Gathered[];
+  /** Whether a row holds it, or may once it is known which plugins are open. */
+  readonly holds: (doc: Filed) => boolean;
+  readonly opening: boolean;
+}
+
+/** `mains` comes from whoever knows every document, when these are only the ones a filter left. */
+export const useTyped = (
+  docs: readonly Filed[],
+  ideas?: string | null,
+  mains?: ReadonlyMap<string, string>,
+): Typed => {
+  const { rows, opening } = useRows();
+  return useMemo(() => {
+    const gathered = gatheredIn(docs, rows, mains ?? mainsOf(docs, rows, ideas));
+    const taken = new Set(
+      gathered
+        .flatMap(({ main, under }) => [...(main ? [main] : []), ...under])
+        .map((one) => one.id),
+    );
+    const waits = (doc: Filed) =>
+      opening && stands(doc) && (doc.diary || doc.file === ideas || Boolean(doc.kinds?.length));
+    return { gathered, holds: (doc) => taken.has(doc.id) || waits(doc), opening };
+  }, [docs, rows, opening, ideas, mains]);
 };

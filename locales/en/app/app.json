@@ -43,7 +43,6 @@
   "captureShut": "{{name}} could not be opened. What you wrote is still here.",
   "modeNext": "Tab goes to the next mode",
   "captureNew": "Capture a task or an idea",
-  "ideasWaiting": "{{name}} ideas waiting to be sorted out",
   "diary": "Diary",
   "diaryOpenToday": "Open today in the diary",
   "diaryKeep": "Keep",
