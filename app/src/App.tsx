@@ -86,8 +86,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     folderMenu,
     docMenu,
     hereMenu,
-    diaryMenu,
-    ideasMenu,
+    rowMenu,
     agentsMenu,
     pluginViewMenu,
     listMenu,
@@ -99,8 +98,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     query,
     setQuery,
     choose,
-    toDiary,
-    toIdeas,
+    toRow,
   } = desk;
   const side = chosenWidth(railed(kept, chosen.named === "keeping"));
   const columns = focused ? { gridTemplateColumns: "minmax(0,1fr)" } : undefined;
@@ -234,10 +232,8 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
               ).catch((e) => setError(saidPlainly(e)))
             }
             onPage={(doc, pageOf) => hangIt(doc, pageOf)}
-            onDiary={toDiary}
-            onIdeas={toIdeas}
-            onDiaryMenu={diaryMenu}
-            onIdeasMenu={ideasMenu}
+            onRow={toRow}
+            onRowMenu={rowMenu}
             onAgentsMenu={agentsMenu}
             onPluginViewMenu={pluginViewMenu}
             onFolderMenu={folderMenu}

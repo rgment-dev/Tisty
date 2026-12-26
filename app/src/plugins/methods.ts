@@ -48,13 +48,13 @@ const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
 };
 
-const BESIDE: Readonly<Record<string, string>> = {
-  "docs.list": "docs.private",
-  "docs.get": "docs.private",
-  "docs.listFolders": "docs.private",
-  "docs.search": "docs.private",
-  "docs.listBlocks": "docs.private",
-  "ui.setItems": "ui.views",
+const BESIDE: Readonly<Record<string, readonly string[]>> = {
+  "docs.list": ["docs.private"],
+  "docs.get": ["docs.private"],
+  "docs.listFolders": ["docs.private"],
+  "docs.search": ["docs.private"],
+  "docs.listBlocks": ["docs.private"],
+  "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
 };
 
 // The plugin's own store: written by Tisty in Rust, so these too are only passed along.

@@ -188,7 +188,7 @@ function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
   return {
     [LINK_METHOD]: {
       permission: "docs.read",
-      beside: "docs.private",
+      beside: ["docs.private"],
       run: async (args) => {
         if (!(await hand.claim())?.() || !allowed()) throw handless();
         const led = ledTo(await pluginLink(plugin, args).catch(refused));

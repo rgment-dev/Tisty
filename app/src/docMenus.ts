@@ -41,6 +41,7 @@ import { agentsWork } from "./plugins/agentsWork";
 import { carriedNow } from "./plugins/carried";
 import { askedAs, type Creating } from "./plugins/creating";
 import { createsOf, isDiagram, openPlugins } from "./plugins/host";
+import { rowOf } from "./plugins/rows";
 import { hasWent } from "./plugins/went";
 import { plainly } from "./refusal";
 import { tongueChoices } from "./tongueMenus";
@@ -657,7 +658,7 @@ export const docChoices = (doc: Filed, h: Hands, board = false, common = false):
     // A lock set while no plugin drew it can still be lifted.
     .filter((one) => own.has(one.key) || (one.key === "lock" && doc.locked))
     .map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
-  return board
+  return board && rowOf("ideas")
     ? [
         ...kept.filter((one) => one.key !== "drop"),
         hideChoice(BRAINSTORM),

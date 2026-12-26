@@ -63,7 +63,7 @@ export type Waiting = <T>(asked: Promise<T>) => Promise<T>;
 
 export interface Method {
   permission: string;
-  beside?: string;
+  beside?: readonly string[];
   free?: true;
   // Waits on the person, so no clock runs: it ends when they answer or the bridge stops.
   patient?: true;
@@ -311,10 +311,11 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     if (!method) return no("unknown");
     if (!isRecord(params)) return no("invalid");
     if (!method.free) {
-      const { permission, beside } = method;
-      const grant = wiring.grants.get(permission) ?? (beside && wiring.grants.get(beside));
+      const { permission, beside = [] } = method;
+      const ways = [permission, ...beside];
+      const grant = ways.map((one) => wiring.grants.get(one)).find((one) => one !== undefined);
       if (!grant) {
-        const lacking = [permission, beside].find((one) => one && wiring.off?.includes(one));
+        const lacking = ways.find((one) => wiring.off?.includes(one));
         return no("denied", { lacks: ungranted(lacking ?? permission, wiring.off) });
       }
       if (!allowed(method, grant, params)) return no("missing");

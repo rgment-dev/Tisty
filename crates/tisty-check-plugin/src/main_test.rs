@@ -487,7 +487,10 @@ fn what_reads_a_document_is_told_with_both_permissions_that_open_it() {
     ] {
         assert_eq!(said[name], ["docs.read", "docs.private"], "{name}");
     }
-    assert_eq!(said["ui.setItems"], ["ui.bars", "ui.views"]);
+    assert_eq!(
+        said["ui.setItems"],
+        ["ui.bars", "ui.views", "ui.sheets", "ui.sheets-others"]
+    );
     assert_eq!(said["linked.check"], LINKED);
 }
 

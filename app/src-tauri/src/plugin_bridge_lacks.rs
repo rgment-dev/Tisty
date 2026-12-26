@@ -16,7 +16,7 @@ use crate::wiring::places::Os;
 const ASKED: &str = "folders-asked.json";
 
 pub fn person(record: &Installed, method: Method) -> Option<Lacks> {
-    let ways = || std::iter::once(method.permission()).chain(method.beside());
+    let ways = || std::iter::once(method.permission()).chain(method.beside().iter().copied());
     let held = match method {
         Method::LinkedAsk | Method::LinkedCheck => holds_linked(record),
         _ => ways().any(|one| holds(record, one)),

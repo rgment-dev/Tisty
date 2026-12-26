@@ -43,7 +43,6 @@
   "captureShut": "L'extension {{name}} n'a pas pu s'ouvrir. Ce que tu as écrit est toujours ici.",
   "modeNext": "Tab passe au mode suivant",
   "captureNew": "Saisir une tâche ou une idée",
-  "ideasWaiting": "{{name}} idées en attente de tri",
   "diary": "Journal",
   "diaryOpenToday": "Ouvrir aujourd'hui dans le journal",
   "diaryKeep": "Garder",

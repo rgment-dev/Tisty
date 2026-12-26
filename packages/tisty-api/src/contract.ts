@@ -798,8 +798,8 @@ export interface TistyMethods {
    * declares, and never its words: titles and reasons come from the manifest. It lasts while the
    * plugin is on, so a plugin says it again when it starts. What is in a block's window changes
    * from the page of that window and only there: each window has its own. Permission `ui.bars`
-   * (minimal) or `ui.views` (minimal). Part of it needs `ui.blocks` (minimal) and `ui.commands`
-   * (minimal) too. Since 1.0.
+   * (minimal) or `ui.views` (minimal) or `ui.sheets` (medium) or `ui.sheets-others` (risky). Part
+   * of it needs `ui.blocks` (minimal) and `ui.commands` (minimal) too. Since 1.0.
    */
   "ui.setItems": { args: UiSetItemsArgs; value: null };
 }

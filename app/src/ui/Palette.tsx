@@ -66,7 +66,7 @@ function Opened({
     wakeCommands();
   }, []);
   const desk = useDesk();
-  const { chosen, choose, papers, data, hands, here, setHere, opening, openDoc, board } = desk;
+  const { chosen, choose, papers, data, hands, here, setHere, opening, openDoc } = desk;
   // Settings shows the sidebar unfolded whatever was kept, and the finder needs what was kept.
   const folded = useBreadth().folded;
   const commanding = asked.startsWith(ACTIONS);
@@ -106,14 +106,13 @@ function Opened({
       chosen,
       here,
       hands,
-      board,
       folded,
       choose,
       library: () => {
         choose({ named: "docs" });
         setHere(null);
       },
-      diary: desk.toDiary,
+      toRow: desk.toRow,
       capture: () => void sow().catch(() => {}),
       find: () => {
         if (chosen.named === "keeping") choose({ named: "tasks" });

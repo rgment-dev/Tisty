@@ -7,6 +7,7 @@ use tisty_core::State;
 use tisty_core::api::documents::kinds::{self, Mode};
 use tisty_core::api::documents::policy;
 use tisty_core::api::documents::{diary, docs};
+use tisty_core::api::syncing::holes;
 use tisty_core::model::Kept;
 use tisty_markdown::front;
 use tisty_plugin::bridge::{holds, unlocks};
@@ -16,6 +17,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::sheets::{Layout, Sheet, may_show, owner_of};
 use tisty_plugin::{cards, trees};
 
+use crate::answers::brainstorming::made_anew;
 use crate::plugin_bridge::{Approved, doc_judged, doc_reached, doc_writable};
 use crate::plugin_docs::class_reached;
 use crate::plugin_open::Opened;
@@ -101,6 +103,12 @@ pub struct Way {
     plain: bool,
     others: Vec<String>,
     fresh: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Rowed {
+    kind: String,
+    plugin: String,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -272,6 +280,25 @@ impl Sheets {
         })
     }
 
+    /// The types with an entry in the sidebar, each with the plugin that shows it.
+    pub fn rows(&self, approved: &Approved, chosen: &Chosen) -> Vec<Rowed> {
+        let kinds: BTreeSet<String> = {
+            let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            let all = open.iter().flat_map(|one| one.sheets.iter());
+            all.map(|sheet| sheet.kind.clone()).collect()
+        };
+        kinds
+            .into_iter()
+            .filter_map(|kind| {
+                let (record, sheet) = self.shown_by(approved, chosen, &kind)?;
+                sheet.row.map(|_| Rowed {
+                    kind,
+                    plugin: record.id,
+                })
+            })
+            .collect()
+    }
+
     fn shown_by(
         &self,
         approved: &Approved,
@@ -298,7 +325,7 @@ fn shown_kinds(root: &Path, state: &State, kept: &Kept) -> Vec<String> {
     kinds
 }
 
-fn kinds_of(state: &State, kept: &Kept) -> Vec<String> {
+pub fn kinds_of(state: &State, kept: &Kept) -> Vec<String> {
     match policy::class_unread(state, kept) {
         policy::DOC => kept.kinds.clone().unwrap_or_default(),
         class => vec![class.to_owned()],
@@ -325,6 +352,64 @@ pub fn plugin_sheet_ways(
 ) -> Vec<Way> {
     let private = held(&session).paths.private();
     sheets.ways(&approved, &Chosen::read(&private))
+}
+
+#[tauri::command(async)]
+pub fn plugin_sheet_rows(
+    session: tauri::State<'_, Mutex<Session>>,
+    sheets: tauri::State<'_, Sheets>,
+    approved: tauri::State<'_, Approved>,
+) -> Vec<Rowed> {
+    let private = held(&session).paths.private();
+    sheets.rows(&approved, &Chosen::read(&private))
+}
+
+/// Opens the document of a type, made with that title where the person has none yet.
+#[tauri::command(async)]
+pub fn plugin_sheet_begun(
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+    sheets: tauri::State<'_, Sheets>,
+    approved: tauri::State<'_, Approved>,
+    kind: String,
+    title: String,
+) -> Answer<String> {
+    only_main(&window)?;
+    let private = held(&session).paths.private();
+    let rows = sheets.rows(&approved, &Chosen::read(&private));
+    if !rows.iter().any(|one| one.kind == kind) {
+        return Err(Refusal::of("notAllowed"));
+    }
+    begun(&mut held(&session), &kind, &title)
+}
+
+fn begun(session: &mut Session, kind: &str, title: &str) -> Answer<String> {
+    if owner_of(kind).is_none() {
+        return Err(Refusal::of("notAllowed"));
+    }
+    let root = session.paths.docs();
+    let state = &session.state;
+    let mine = |kept: &&Kept| kept.page_of.is_none() && !kept.guest && !state.held_away(kept);
+    let away = |kept: &Kept| docs::resolve(&root, &kept.file).is_ok_and(|at| holes::a_hole(&at));
+    let mut papers: Vec<_> = state.papers().filter(mine).collect();
+    papers.sort_by_key(|kept| kept.id);
+    let read = papers.iter().find(|kept| {
+        kinds_of(state, kept).iter().any(|one| one == kind)
+            && (away(kept) || docs::read(&root, &kept.file).is_ok())
+    });
+    // One whose marks nobody read yet may be of this type too, but none is pulled down to find out.
+    let unread = || {
+        papers.iter().find(|kept| {
+            kept.kinds.is_none()
+                && !away(kept)
+                && docs::read(&root, &kept.file)
+                    .is_ok_and(|body| front::kinds(&body).iter().any(|one| one == kind))
+        })
+    };
+    if let Some(kept) = read.or_else(unread) {
+        return Ok(kept.file.clone());
+    }
+    made_anew(session, &format!("---\nkind: {kind}\n---\n\n# {title}\n\n"))
 }
 
 #[tauri::command(async)]

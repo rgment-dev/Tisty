@@ -913,6 +913,9 @@ pub struct Filed {
     tongue_apart: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     diary: bool,
+    /// The types it is one of, by whoever declares them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    kinds: Vec<String>,
     #[serde(flatten)]
     mothered: super::mothers::Mothered,
 }
@@ -1084,6 +1087,7 @@ fn gathered(session: &Session) -> Vec<Filed> {
             tongue: tongues.get(&kept.id).cloned(),
             tongue_apart: apart.contains(&kept.id),
             diary: diary::within(&diaries, kept),
+            kinds: crate::plugin_sheets::kinds_of(&session.state, kept),
             mothered: super::mothers::mothered(&session.state, kept),
         })
         .collect()

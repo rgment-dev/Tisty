@@ -73,6 +73,8 @@ export interface Filed {
   tongue?: [string, number] | null;
   /// Joined to a group whose language it says is kept by another, so it shows on its own.
   tongueApart?: boolean;
+  /// The types it is one of, by whoever declares them.
+  kinds?: readonly string[];
 }
 
 export interface Papers {
