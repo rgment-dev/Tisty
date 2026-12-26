@@ -222,11 +222,9 @@ describe("a diagram of the page and the plugin of diagrams", () => {
   it("travels as code when it is shared with the plugin turned off", async () => {
     tellWent(["diagrams"]);
     setOpen([]);
-    const draw = vi.fn();
 
-    const { html, notDrawn } = await finished(TWO, draw, undefined, true);
+    const { html, notDrawn } = await finished(TWO);
 
-    expect(draw).not.toHaveBeenCalled();
     expect(notDrawn).toBe(0);
     const page = new DOMParser().parseFromString(html, "text/html");
     expect(

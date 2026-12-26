@@ -47,6 +47,8 @@ interface Props {
   readonly places: readonly string[];
   readonly onMenu: (place: string, at: Anchor) => void;
   readonly onFailed: () => void;
+  /** Once it said how tall it is, and each time it says so again. */
+  readonly onDrawn?: (() => void) | undefined;
 }
 
 const done = (said: unknown): boolean => (said as { answer?: unknown } | null)?.answer === "done";
@@ -160,6 +162,7 @@ export default function PluginCard(props: Props) {
         const height = Number.parseFloat(mount.frame.style.height) || 0;
         stood(height);
         keepHeight(whose, file, height);
+        if (here) now.current.onDrawn?.();
         return sized;
       },
     };

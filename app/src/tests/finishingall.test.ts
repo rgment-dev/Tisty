@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { finishAll, finishWhole } from "../guide/finishing";
 
 const finished = vi.hoisted(() => vi.fn());
-vi.mock("tisty-editor/read", () => ({ finished }));
+const render = vi.hoisted(() => vi.fn());
+vi.mock("tisty-editor/read", async (original) => ({
+  ...(await original<typeof import("tisty-editor/read")>()),
+  finished,
+}));
+vi.mock("mermaid", () => ({ default: { initialize: () => {}, render } }));
 
 type Answer = { source: string; drawn: boolean; wrong: string[] };
 
@@ -25,14 +30,37 @@ const answered = async (html: string, notDrawn = 0, sources = ["graph"]): Promis
 };
 
 describe("what Chrome answers of each diagram", () => {
-  beforeEach(() => finished.mockReset());
+  beforeEach(() => {
+    finished.mockReset();
+    render.mockReset().mockImplementation(async (_: string, source: string) => ({
+      svg: `<svg>${source}</svg>`,
+    }));
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it("hands each source over as a diagram not drawn yet, with its words as words", async () => {
     await answered(inFigure(look("light", ""), look("dark", "")), 0, ["a <b> & c"]);
     expect(finished).toHaveBeenCalledWith(
       '<figure class="diagram"><pre><code class="language-mermaid">a &lt;b&gt; &amp; c</code></pre></figure>',
+      expect.any(Function),
     );
+  });
+
+  it("draws each diagram as the plugin would, and says none for one Mermaid cannot read", async () => {
+    render.mockImplementation(async (_: string, source: string) => {
+      if (source === "bad") throw new Error("not read");
+      return { svg: `<svg>${source}</svg>` };
+    });
+    await answered(inFigure(look("light", ""), look("dark", "")), 0, ["good", "bad"]);
+
+    const lent = (nth: number, language: string, source: string) =>
+      finished.mock.calls[nth][1]({ language, source });
+    expect(lent(0, "mermaid", "good")).toEqual({
+      light: "<svg>good</svg>",
+      dark: "<svg>good</svg>",
+    });
+    expect(lent(1, "mermaid", "bad")).toBeNull();
+    expect(lent(0, "rust", "good")).toBeUndefined();
   });
 
   it("takes two whole looks as drawn, and nothing is wrong with them", async () => {
@@ -89,7 +117,7 @@ describe("what Chrome answers of each diagram", () => {
     }));
     vi.stubGlobal("fetch", asked);
     await finishWhole();
-    expect(finished).toHaveBeenCalledWith("<p>a</p>");
+    expect(finished).toHaveBeenCalledWith("<p>a</p>", expect.any(Function));
     expect(asked.mock.calls[1][0]).toBe("/drawn");
     expect(JSON.parse(String(asked.mock.calls[1][1]?.body))).toEqual([
       { name: "paseos", html: "<p>drawn</p>", notDrawn: 1 },

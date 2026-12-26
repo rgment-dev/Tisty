@@ -516,7 +516,7 @@ gantt
 ```
 ````
 
-- En Tisty, el mapa mental, el esquema, el diagrama libre y el de clases se dibujan tal como en la ventana de diagramas, con un pequeño margen; los demás tipos, y un diagrama libre con iconos o imágenes, los dibuja el Mermaid oficial. Todos se ajustan al ancho de la página, se oscurecen cuando Tisty está en modo oscuro y un clic los abre en grande.
+- En Tisty los dibuja el complemento **Diagramas**: el mapa mental, el esquema, el diagrama libre y el de clases, tal como en su ventana y con un pequeño margen; los demás tipos, y un diagrama libre con iconos o imágenes, con el Mermaid oficial. Se oscurecen cuando Tisty está en modo oscuro y, en un documento que solo se lee, un clic los abre en grande. Sin el complemento se ven como código.
 - Un `<br/>` o `<br>` dentro de un texto del diagrama corta la línea.
 - Cuando el documento sale de Tisty como Markdown llano, un bloque `mmd` se escribe `mermaid`, la única palabra que GitHub dibuja.
 - Uno demasiado grande para acomodarlo (más de 32 KiB, o mil cajas y flechas) o que no se entiende, se muestra como código.

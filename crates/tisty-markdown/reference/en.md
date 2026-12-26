@@ -516,7 +516,7 @@ gantt
 ```
 ````
 
-- In Tisty, mind maps, schemas, freeform and class diagrams are drawn just as the diagram window draws them, with a small margin; other kinds, and a freeform diagram with icons or images, are drawn by the official Mermaid. All fit the width of the page, turn dark when Tisty is dark, and open large with a click.
+- In Tisty, the **Diagrams** plugin draws them: mind maps, schemas, freeform and class diagrams just as its window does, with a small margin; other kinds, and a freeform diagram with icons or images, with the official Mermaid. They turn dark when Tisty is dark and, in a document that only reads, open large with a click. Without the plugin they show as code.
 - A `<br/>` or `<br>` inside a diagram's words breaks the line.
 - When the document leaves Tisty as plain Markdown, an `mmd` block is written `mermaid`, the one word GitHub draws.
 - One too large to lay out — past 32 KiB, or a thousand boxes and arrows — or one that does not parse, is shown as code.
