@@ -661,11 +661,13 @@ fn the_hot_cache_agrees_with_memory_through_every_cascading_operation_on_a_docum
     ];
 
     for op in steps {
+        let was = cache::fingerprint(&world.store_root);
         let event = store.append(op).unwrap();
         state.apply(&event);
 
         let mut cache = Cache::open(&world.cache_dir).unwrap();
-        cache::advance(cache.as_mut(), &state, &[event], &world.store_root, false);
+        let now = cache::fingerprint(&world.store_root);
+        cache::advance(cache.as_mut(), &state, &[event], &was, &now);
 
         let reprojected = cache::project(&world.store_root, &world.cache_dir).unwrap();
 
@@ -1229,6 +1231,7 @@ fn reordering_pages_from_the_text_keeps_the_hot_cache_instead_of_throwing_it_awa
     let print = cache::fingerprint(&world.store_root);
     cache.store(&state, &print).unwrap();
 
+    let was = cache::fingerprint(&world.store_root);
     let moved = store
         .append(Op::DocMove {
             id: one,
@@ -1240,12 +1243,13 @@ fn reordering_pages_from_the_text_keeps_the_hot_cache_instead_of_throwing_it_awa
         })
         .unwrap();
     let now = replayed(&world);
-    let print = cache::advance(
+    let print = cache::fingerprint(&world.store_root);
+    cache::advance(
         Some(&mut cache),
         &now,
         std::slice::from_ref(&moved),
-        &world.store_root,
-        false,
+        &was,
+        &print,
     );
 
     let held = cache

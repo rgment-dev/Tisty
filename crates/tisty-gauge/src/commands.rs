@@ -312,7 +312,8 @@ pub fn commit_parts(sown: &Sown, rounds: usize, tag: &str) -> tisty_core::Result
             state.apply(event);
         }
         let (one, _) = timed(|| {
-            tisty_core::cache::advance(cache.as_mut(), &state, &events, &store_root, false)
+            let now = tisty_core::cache::fingerprint(&store_root);
+            tisty_core::cache::advance(cache.as_mut(), &state, &events, &before, &now)
         });
         advances.push(one);
         let after = tisty_core::cache::fingerprint(&store_root);

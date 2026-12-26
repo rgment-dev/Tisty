@@ -176,3 +176,39 @@ fn a_cache_older_than_the_window_is_never_called_current_by_a_write() {
     let again = Ledger::open(paths.clone()).unwrap();
     assert_eq!(*again.state(), whole(&paths));
 }
+
+#[test]
+fn what_another_hand_wrote_first_in_the_same_folder_is_read_and_not_skipped() {
+    let room = tempfile::tempdir().unwrap();
+    let (at, kept) = (room.path().join("store"), room.path().join("cache"));
+    let device = tisty_core::DeviceId("dev_a".into());
+    let mut mine = Store::open(&at, device.clone()).unwrap();
+    mine.append(add("first")).unwrap();
+    let mut state = tisty_core::cache::project(&at, &kept).unwrap();
+    let mut cache = Cache::open(&kept).unwrap();
+    let was = tisty_core::cache::fingerprint(&at);
+
+    Store::open(&at, device)
+        .unwrap()
+        .append(add("another hand"))
+        .unwrap();
+    let event = mine.append(add("mine")).unwrap();
+    state.apply(&event);
+    let mut behind = false;
+    advanced(
+        &mine,
+        cache.as_mut(),
+        &state,
+        &[event],
+        (&at, &was),
+        &mut behind,
+    );
+
+    assert!(behind);
+    let (seen, how) = tisty_core::cache::project_telling(&at, &kept).unwrap();
+    assert_eq!(how, tisty_core::cache::Read::CaughtUp);
+    assert_eq!(
+        seen,
+        State::replay(&tisty_core::store::read_all(&at).unwrap())
+    );
+}

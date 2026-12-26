@@ -155,9 +155,19 @@ fn a_quick_replay_writes_nothing_and_a_slow_one_writes_one_note() {
     let at = room.path().join("tisty.log");
     witness::keeps(at.clone(), true);
 
-    replayed(Read::Rebuilt, 10, SLOW_REPLAY - Duration::from_millis(1));
+    replayed(
+        Read::Rebuilt,
+        Reread::Files,
+        10,
+        SLOW_REPLAY - Duration::from_millis(1),
+    );
     let quick = std::fs::read_to_string(&at).unwrap_or_default();
-    replayed(Read::Uncached, 120_000, Duration::from_millis(2_345));
+    replayed(
+        Read::Uncached,
+        Reread::Unread,
+        120_000,
+        Duration::from_millis(2_345),
+    );
     witness::stops();
     let slow = std::fs::read_to_string(&at).unwrap_or_default();
 
@@ -167,6 +177,7 @@ fn a_quick_replay_writes_nothing_and_a_slow_one_writes_one_note() {
         .find(|line| line.contains("the whole history was read again, slowly"))
         .unwrap_or_else(|| panic!("{slow}"));
     assert!(line.contains("cache=none"), "{line}");
+    assert!(line.contains("why=unread"), "{line}");
     assert!(line.contains("events=120000"), "{line}");
     assert!(line.contains("ms=2000"), "{line}");
 }

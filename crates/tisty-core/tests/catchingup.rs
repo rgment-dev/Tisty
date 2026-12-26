@@ -256,16 +256,18 @@ fn a_cache_thrown_out_is_not_declared_current_again_by_the_next_ordinary_event()
     let mut cache = cache::Cache::open(&cache_dir).unwrap().unwrap();
     let mut state = tisty_core::State::replay(&store.read_all().unwrap());
 
+    let was = cache::fingerprint(&store_root);
     let shelved = store.append(Op::DocArchive { id: paper }).unwrap();
     state.apply(&shelved);
     cache::advance(
         Some(&mut cache),
         &state,
         std::slice::from_ref(&shelved),
-        &store_root,
-        false,
+        &was,
+        &cache::fingerprint(&store_root),
     );
 
+    let was = cache::fingerprint(&store_root);
     let after = store
         .append(Op::TaskAdd {
             id: Ulid::generate(),
@@ -277,8 +279,8 @@ fn a_cache_thrown_out_is_not_declared_current_again_by_the_next_ordinary_event()
         Some(&mut cache),
         &state,
         std::slice::from_ref(&after),
-        &store_root,
-        false,
+        &was,
+        &cache::fingerprint(&store_root),
     );
     drop(cache);
 
@@ -497,7 +499,7 @@ fn one_of_two_grown_tails_being_corrupt_is_an_error() {
 }
 
 #[test]
-fn an_op_that_throws_the_cache_out_in_one_tail_leaves_no_stale_cache_behind() {
+fn an_op_that_goes_past_its_row_in_one_tail_is_kept_whole_and_never_answers_stale() {
     let room = tempfile::tempdir().unwrap();
     let store_root = room.path().join("store");
     let cache_dir = room.path().join("cache");
@@ -526,10 +528,10 @@ fn an_op_that_throws_the_cache_out_in_one_tail_leaves_no_stale_cache_behind() {
     assert!(state.docs[&paper].archived);
 
     let (again, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
-    assert_ne!(
+    assert_eq!(
         how,
         cache::Read::Fresh,
-        "the cache that archiving threw out answered"
+        "archiving made everyone read the whole log again"
     );
     assert_eq!(again, replayed(&store_root));
     assert!(again.docs[&paper].archived, "a stale cache answered");
