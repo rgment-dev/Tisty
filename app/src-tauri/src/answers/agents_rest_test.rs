@@ -17,11 +17,12 @@ use crate::wiring::agents::Homes;
 
 /// Counts how often the documents are read, and fails at one read with the session taken.
 pub(crate) fn read_with_it_free(session: &Arc<Mutex<Session>>) -> Rc<Cell<usize>> {
-    let (count, session) = (Rc::new(Cell::new(0)), session.clone());
+    // The look outlives the test on its thread: holding the session, it would keep the store open.
+    let (count, session) = (Rc::new(Cell::new(0)), Arc::downgrade(session));
     let read = count.clone();
     looks_in(move || {
         assert!(
-            session.try_lock().is_ok(),
+            session.upgrade().is_some_and(|one| one.try_lock().is_ok()),
             "the documents are read with the session taken: whoever presses a switch waits for all of them"
         );
         read.set(read.get() + 1);
