@@ -766,3 +766,49 @@ describe("skipping what Health found", () => {
     expect(top()).toContain("text-hue-amber");
   });
 });
+
+describe("skipping the folder nobody is known to upload", () => {
+  const KEEPER = /^Tisty no reconoce quién sincroniza esta carpeta$/;
+  const SKIP = /^Omitir · Tisty no reconoce/;
+  const folder = (chosen: string, over = {}) => {
+    ipc.state = { ...ipc.state, mode: "folder", chosen, keeper: "plain", ...over };
+  };
+  const toSync = async () =>
+    userEvent.click(await bar().findByRole("tab", { name: "Sincronización" }));
+
+  it("counts nowhere, leaves its page and comes back from the overview", async () => {
+    folder("C:/Copias");
+    render(<Window />);
+    await toSync();
+    expect(await screen.findByText(KEEPER)).toBeTruthy();
+
+    await press(SKIP);
+
+    expect(screen.queryByText(KEEPER)).toBeNull();
+    told(/^Omitido: Tisty no reconoce/);
+    focused(/^Sincronizar ahora$/);
+    await userEvent.click(bar().getByRole("tab", { name: "Resumen" }));
+    expect(screen.getByText("1 omitido")).toBeTruthy();
+    expect(screen.queryByText(/^Por atender · /)).toBeNull();
+    await press(/^Mostrar$/);
+    await press(/^Volver a mostrar · Tisty no reconoce/);
+    await toSync();
+    expect(await screen.findByText(KEEPER)).toBeTruthy();
+  });
+
+  it("is said again for another folder", async () => {
+    skippedHere.put({ keeper: { said: ["C:/Copias"] } });
+    folder("D:/Otra");
+    render(<Window />);
+    await toSync();
+    expect(await screen.findByText(KEEPER)).toBeTruthy();
+  });
+
+  it("offers no way out of what is only information", async () => {
+    folder("C:/OneDrive/Tisty", { keeper: "cloud", keptBy: "OneDrive" });
+    render(<Window />);
+    await toSync();
+    expect(await screen.findAllByText(/OneDrive/)).not.toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /^Omitir/ })).toBeNull();
+  });
+});

@@ -793,6 +793,7 @@ Lo que **Por atender** junta en **Resumen** sale también en la fila donde se re
 **Lo que no va en esta tabla**
 
 - Con una carpeta, **Dónde se sincroniza** también muestra ahí si tu nube pide iniciar sesión, si hay algo que revisar o si la sincronización está en pausa.
+- Con una carpeta, **Tisty no reconoce quién sincroniza esta carpeta** sale ahí mismo, sin contar en ningún número. Con **Omitir** se va hasta que elijas otra carpeta, y **Resumen** lo guarda entre lo omitido.
 - Con una nube directa, eso lo dice la tarjeta de tu nube, con su botón y con **Recordar en una semana**.
 - La actualización no repite su aviso: su fila ya es la oferta.
 - Lo de tus agentes tampoco va en una fila: sale en el [recuadro sobre las pestañas](#agentes) de **Agentes**.

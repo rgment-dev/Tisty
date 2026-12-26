@@ -6,6 +6,7 @@ import {
   firstSteps,
   type Item,
   type Known,
+  keeperItem,
   tiles,
   type Waiting,
   whole,
@@ -57,6 +58,8 @@ export function useOverview(read: Read) {
     machines: audit ? waitingIn(audit) : null,
   };
   const { items, skipped } = parted(attention(known, minute), skips, minute);
+  const keeper = state && keeperItem(state);
+  const aside = parted(keeper ? [keeper] : [], skips, minute).skipped;
   const named = !state
     ? ""
     : state.mode === "cloud"
@@ -107,7 +110,7 @@ export function useOverview(read: Read) {
 
   return {
     items,
-    skipped,
+    skipped: [...skipped, ...aside],
     whole: whole(known),
     ...partedSteps(firstSteps(known), skips),
     tiles: tiles(known, { named, line }, minute, { items, skipped }),

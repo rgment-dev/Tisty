@@ -4,6 +4,7 @@ import type { TistySkills } from "./agentsSync";
 import type { About, Carrying, CloudStatus, Ready, Settings, Wired } from "./core";
 import { type Footing, needsYou, synced } from "./footing";
 import { daysFrom, stamped } from "./format";
+import { warningOf } from "./keepers";
 import { fill, perCount, t } from "./locales";
 import type { Spot } from "./settingsRows";
 import { type Exit, LOST, machineKey, SKILLS } from "./skipped";
@@ -101,6 +102,21 @@ function syncItems(state: Carrying, { foot, causes }: Known, now: Date): Item[] 
       },
     ];
   return [];
+}
+
+/** The folder nobody is known to upload: said on its page alone and never counted, but skipped like the rest. */
+export function keeperItem({ chosen, keeper, keptBy }: Carrying): Item | null {
+  if (!chosen || !keeper) return null;
+  const { said, mild } = warningOf(keeper, keptBy);
+  if (mild) return null;
+  return {
+    key: "keeper",
+    spot: SYNCING,
+    said,
+    act: t("attSee"),
+    exits: ["skip"],
+    prints: [chosen],
+  };
 }
 
 export function updateItem(ready: Ready | null): Item[] {

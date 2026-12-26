@@ -182,16 +182,27 @@ export function Group({ label, as: As = "div" }: { label: string; as?: "div" | "
   );
 }
 
-export function Warned({ keeper, named }: { keeper: Keeper; named?: string }) {
+export function Warned({
+  keeper,
+  named,
+  act,
+}: {
+  keeper: Keeper;
+  named?: string;
+  act?: React.ReactNode;
+}) {
   const warning = warningOf(keeper, named);
   return (
     <div
-      className={`mt-2 rounded-[10px] px-3 py-2 text-[12.5px] leading-relaxed text-soft ${
+      className={`mt-2 flex flex-wrap items-start gap-x-2.5 gap-y-1.5 rounded-[10px] px-3 py-2 text-[12.5px] leading-relaxed text-soft ${
         warning.mild ? "bg-accent-soft" : "border border-hue-amber/40"
       }`}
     >
-      <span className="block text-[12.5px] font-semibold text-ink">{warning.said}</span>
-      {warning.why}
+      <span className="min-w-[12rem] flex-1">
+        <span className="block text-[12.5px] font-semibold text-ink">{warning.said}</span>
+        {warning.why}
+      </span>
+      {act && <span className="ml-auto flex shrink-0 empty:hidden">{act}</span>}
     </div>
   );
 }

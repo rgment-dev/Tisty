@@ -793,6 +793,7 @@ What **To attend to** gathers in **Overview** also shows on the row where it is 
 **What is not in this table**
 
 - With a folder, **Where it syncs** also shows there whether your cloud asks you to sign in, whether there is something to look at or whether syncing is paused.
+- With a folder, **Tisty does not recognise what keeps this folder in step** shows right there and counts in no number. **Skip** takes it away until you choose another folder, and **Overview** keeps it among what you skipped.
 - With a direct cloud, your cloud's card says so, with its button and with **Remind me in a week**.
 - The update does not repeat its notice: its row already is the offer.
 - Your agents' do not go on a row either: they show in the [box above the tabs](#agents) of **Agents**.
