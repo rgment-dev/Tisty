@@ -76,10 +76,10 @@ import { chooseTongue, datedAll, dressAll, tonguesOf, twinOf } from "../tongues"
 import { type Clash, opening, type Read, remembered } from "../weaving";
 import { useDress } from "../windowLook";
 import AgentCard, { AgentButtons, AgentCardLent, AgentTrail } from "./AgentCard";
-import { type AgentAhead, agentAhead, cardAheadOf, leftBehind } from "./agentCardAhead";
 import { changedIn, MARK_FADES } from "./anchoring";
 import Beside, { trailed } from "./Beside";
 import Contents from "./Contents";
+import { type AgentAhead, agentAhead, cardAheadOf, leftBehind } from "./cardAhead";
 import { useCompactedLast } from "./compactedLast";
 import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
 import { diaryLoaded, type LoadedDiary } from "./diaryLoaded";

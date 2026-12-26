@@ -148,10 +148,11 @@ import { setOpen } from "../plugins/host";
 import LaidCards from "../plugins/LaidCards";
 import { seeWays } from "../plugins/sheets";
 import { tellWent } from "../plugins/went";
-import AgentCard, { AgentButtons, type CardShown } from "../ui/AgentCard";
+import AgentCard, { AgentButtons } from "../ui/AgentCard";
 import { whenRow } from "../ui/agentFile";
 import { askHookRegister } from "../ui/HookRegister";
 import * as keys from "../ui/menuKeys";
+import type { CardShown } from "../ui/useProposal";
 import type { HookLook } from "../userHooks";
 
 const FILE = "claude-rule.md";

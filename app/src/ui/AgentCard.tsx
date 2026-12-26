@@ -22,7 +22,7 @@ import ProposalAsk from "./ProposalAsk";
 import SkillHeadAsk from "./SkillHeadAsk";
 import { useSharedRow } from "./sharedRow";
 import { type CardHands, useAgentCard } from "./useAgentCard";
-import type { CardProps } from "./useProposal";
+import type { CardProps, CardShown } from "./useProposal";
 
 const SHARED_RULE_NAME = /^[a-z0-9-]{1,64}\.md$/;
 
@@ -51,15 +51,6 @@ const ORDER: readonly Said["state"][] = [
 
 const worst = (places: readonly Place[]): Said["state"] | null =>
   ORDER.find((state) => places.some((one) => one.said.state === state)) ?? null;
-
-export interface CardShown {
-  readonly card: CardProps;
-  readonly body: string;
-  /** Writes the whole document: a hook's moment and a skill's header change apart from the words. */
-  readonly onRewrite?: (body: string) => void;
-  /** Told once nothing of it is missing, when it is drawn before its document is shown. */
-  readonly onDrawn?: (() => void) | undefined;
-}
 
 function TheirsNotes({ hands }: { hands: CardHands }) {
   const units = new Map<string, Place>();

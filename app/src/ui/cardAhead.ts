@@ -1,8 +1,7 @@
 import { type AgentDoc, agentDoc, carded } from "../agentDocs";
 import type { Filed } from "../core";
 import { filed } from "../paging";
-import type { CardShown } from "./AgentCard";
-import { cardFor, type Page } from "./useProposal";
+import { type CardShown, cardFor, type Page } from "./useProposal";
 
 export interface AgentAhead {
   readonly file: string;

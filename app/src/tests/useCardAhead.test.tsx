@@ -8,8 +8,8 @@ import {
   useOverWords,
   WORDS_WITHIN_MS,
 } from "../plugins/useCardAhead";
-import type { CardShown } from "../ui/AgentCard";
-import { agentAhead, leftBehind } from "../ui/agentCardAhead";
+import { agentAhead, leftBehind } from "../ui/cardAhead";
+import type { CardShown } from "../ui/useProposal";
 
 const ipc = vi.hoisted(() => ({
   answer: (_file: string): Promise<unknown> => Promise.resolve(null),
