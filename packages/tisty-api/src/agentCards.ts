@@ -110,6 +110,25 @@ export interface AgentDoc {
   readonly wrote: AgentWrote | null;
 }
 
+/**
+ * A rule, a skill, a hook or a memory an assistant proposed, with no document until the person
+ * approves it.
+ */
+export interface AgentDraft {
+  /** When it was proposed. */
+  readonly at: string;
+  /** Its id. */
+  readonly id: string;
+  /** What it would be. */
+  readonly kind: AgentKind;
+  /** The name the assistant gave it. */
+  readonly name: string;
+  /** What it says now: agents.resolveDraft asks for it. */
+  readonly print: string;
+  /** Who proposed it, or null when nobody can tell. */
+  readonly via: string | null;
+}
+
 /** A property a file of an assistant opens with. */
 export interface AgentField {
   /** Its name. */
@@ -988,6 +1007,18 @@ export type HookWarning =
   | "speaks"
   /** It looks for files beside it. */
   | "beside";
+
+/** One page of a list that can be read to its end. */
+export interface ListOfAgentDraft {
+  /** What this page holds. */
+  readonly items: readonly AgentDraft[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
+}
 
 /** One page of a list that can be read to its end. */
 export interface ListOfAgentRow {

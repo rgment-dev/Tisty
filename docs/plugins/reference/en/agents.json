@@ -242,6 +242,17 @@
         "invalid": "`only` contains more than 500 identifiers."
       }
     },
+    "agents.listDrafts": {
+      "does": "Returns the rules, skills, hooks and memories that the agents on this computer proposed and the person has not approved or discarded yet.",
+      "notes": [
+        "A proposal is not a document yet, so `agents.list` does not include it.",
+        "It gives what each one is and who proposed it, not its content. To show it to the person, use `agents.resolveDraft`."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "The plugin does not have the permission, or `docs.read` does not cover the Agents folder."
+      }
+    },
     "agents.listHooks": {
       "does": "Returns the hooks kept in Tisty, or the ones found in the agents' files.",
       "notes": [
@@ -339,6 +350,25 @@
       "errors": {
         "denied": "The plugin does not have the permission, or `docs.read` does not cover the Agents folder.",
         "invalid": "The name is missing, or the value of `to` or `from` is not valid."
+      }
+    },
+    "agents.resolveDraft": {
+      "does": "Opens a proposal of an agent so that the person approves or discards it.",
+      "notes": [
+        "Tisty shows everything the proposal would create and who it would be for. The person chooses who it is for and answers.",
+        "Approving it creates its documents. It does not write any file of the agents, and it does not register or run any hook.",
+        "The call returns `declined` if the person discards the proposal or closes it to decide later. In the second case, `agents.listDrafts` still returns it.",
+        "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more."
+      ],
+      "params": {
+        "id": "Identifier of the proposal, as returned by `agents.listDrafts`.",
+        "print": "The `print` that `agents.listDrafts` returned with it."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission, or the call does not follow a recent action by the person.",
+        "invalid": "`id` or `print` is missing.",
+        "missing": "There is no such proposal on this computer, or the person already answered it.",
+        "changed": "The proposal changed since `agents.listDrafts` returned it."
       }
     },
     "agents.runHook": {
@@ -462,6 +492,27 @@
         "answer": "`done` if the person accepted and it was created; `declined` if they did not accept; `failed` if they accepted but it could not be created.",
         "id": "Identifier of the document created or changed. It is `null` if nothing was created, or if `docs.read` does not cover that document."
       }
+    },
+    "ListOfAgentDraft": {
+      "is": "A list of proposals of the agents.",
+      "fields": {
+        "items": "Proposals in the list.",
+        "next": "Always `null`: this call returns the whole list. If it is ever paged, it will be only for plugins that ask for it."
+      }
+    },
+    "AgentDraft": {
+      "is": "A rule, skill, hook or memory proposed by an agent, with no document until the person approves it.",
+      "fields": {
+        "at": "Date and time it was proposed.",
+        "id": "Identifier of the proposal.",
+        "kind": "Type of content: rule, skill, memory or hook.",
+        "name": "Name the agent gave it.",
+        "print": "Identifies its current content. `agents.resolveDraft` asks for it.",
+        "via": "Name of who proposed it, or `null` if it is not known."
+      }
+    },
+    "AgentsListDraftsArgs": {
+      "is": "Parameters of `agents.listDrafts`."
     },
     "AgentsCopyRuleArgs": {
       "is": "Parameters of `agents.copyRule`.",
@@ -1388,6 +1439,13 @@
     },
     "AgentsOpenImportArgs": {
       "is": "Parameters of `agents.openImport`."
+    },
+    "AgentsResolveDraftArgs": {
+      "is": "Parameters of `agents.resolveDraft`.",
+      "fields": {
+        "id": "Identifier of the proposal, as returned by `agents.listDrafts`.",
+        "print": "The `print` that `agents.listDrafts` returned with it."
+      }
     },
     "ListOfSkillFolder": {
       "is": "A list of folders of a skill.",

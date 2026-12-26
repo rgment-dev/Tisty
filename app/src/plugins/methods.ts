@@ -31,6 +31,7 @@ export const READS = {
   "agents.listSessions": "agents.sessions",
   "agents.check": "agents.read",
   "agents.list": "agents.read",
+  "agents.listDrafts": "agents.read",
   "agents.getWaiting": "agents.read",
   "agents.getReaders": "agents.read",
   "agents.planSkill": "agents.read",

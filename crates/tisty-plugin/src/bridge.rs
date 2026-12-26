@@ -57,6 +57,8 @@ pub enum Method {
     AgentsRunHook,
     AgentsSetHookEntry,
     AgentsOpenImport,
+    AgentsListDrafts,
+    AgentsResolveDraft,
     DocsUpdate,
     DocsAppend,
     DocsAddEntry,
@@ -126,6 +128,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.runHook", Method::AgentsRunHook),
     ("agents.setHookEntry", Method::AgentsSetHookEntry),
     ("agents.openImport", Method::AgentsOpenImport),
+    ("agents.listDrafts", Method::AgentsListDrafts),
+    ("agents.resolveDraft", Method::AgentsResolveDraft),
     ("docs.update", Method::DocsUpdate),
     ("docs.append", Method::DocsAppend),
     ("docs.addEntry", Method::DocsAddEntry),
@@ -288,6 +292,7 @@ impl Method {
             | Self::AgentsGetReaders
             | Self::AgentsPlanSkill
             | Self::AgentsGetMeters
+            | Self::AgentsListDrafts
             | Self::AgentsGet => "agents.read",
             Self::AgentsGetDiff | Self::AgentsGetCopy | Self::AgentsKeep => "agents.resolve",
             Self::AgentsSetHere
@@ -295,7 +300,8 @@ impl Method {
             | Self::AgentsCreateRule
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
-            | Self::AgentsMoveSkill => "agents.write",
+            | Self::AgentsMoveSkill
+            | Self::AgentsResolveDraft => "agents.write",
             Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook
@@ -343,7 +349,9 @@ impl Method {
             | Self::AgentsCreateHook
             | Self::AgentsSetHook
             | Self::AgentsRunHook
-            | Self::AgentsSetHookEntry => Some(READ),
+            | Self::AgentsSetHookEntry
+            | Self::AgentsListDrafts
+            | Self::AgentsResolveDraft => Some(READ),
             Self::DocsListBlocks => Some("ui.blocks"),
             _ => None,
         }

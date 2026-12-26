@@ -165,6 +165,18 @@ const LOOKED: Record<string, unknown> = {
   "agents.setHookEntry": ENTRY,
   "agents.runHook": TRY,
   "processes.run": SCRIPT,
+  "agents.resolveDraft": {
+    id: "d1",
+    kind: "rule",
+    name: "style",
+    print: "p",
+    at: "2026-12-17T10:00:00Z",
+    via: null,
+    fits: true,
+    files: [],
+    hook: null,
+    whoms: [],
+  },
 };
 
 class Watching {
@@ -242,6 +254,7 @@ const QUESTIONS: readonly (readonly [string, unknown])[] = [
   ["agents.openImport", {}],
   ["agents.setHookEntry", { id: "d1", agent: "claude-code", at: "~/a.json", do: "take" }],
   ["agents.runHook", { id: "d1" }],
+  ["agents.resolveDraft", { id: "d1", print: "p" }],
   ["processes.run", { name: "a.sh", script: "x" }],
   ["permissions.ask", { method: "docs.read" }],
 ];
