@@ -19,7 +19,7 @@ let held: readonly Rowed[] | null = null;
 let asked = 0;
 const listeners = new Set<() => void>();
 
-export const setRows = (next: readonly Rowed[]) => {
+export const setRows = (next: readonly Rowed[] | null) => {
   asked += 1;
   held = next;
   for (const one of listeners) one();
@@ -35,7 +35,9 @@ const givesRows = (plugins: readonly OpenPlugin[]): boolean =>
 export async function readRows(plugins: readonly OpenPlugin[]): Promise<void> {
   asked += 1;
   const mine = asked;
-  const said = givesRows(plugins) ? await pluginSheetRows().catch(() => NONE) : NONE;
+  // With none to ask for it is not known either, so the next to arrive are waited for.
+  if (!givesRows(plugins)) return setRows(null);
+  const said = await pluginSheetRows().catch(() => NONE);
   if (mine === asked) setRows(Array.isArray(said) ? said : NONE);
 }
 

@@ -133,6 +133,26 @@ describe("the row of a type a plugin brings", () => {
     expect(row()).toBeNull();
   });
 
+  it("opens and folds with the arrows, with a document of its own or without", () => {
+    for (const mains of [undefined, new Map<string, string>()]) {
+      const { unmount } = drawn({ mains });
+      fireEvent.keyDown(row() as HTMLElement, { key: "ArrowRight" });
+      expect(screen.getByRole("button", { name: "Soup" })).toBeTruthy();
+      fireEvent.keyDown(row() as HTMLElement, { key: "ArrowLeft" });
+      expect(screen.queryByRole("button", { name: "Soup" })).toBeNull();
+      unmount();
+    }
+  });
+
+  it("takes no neighbour for a folder it is not drawn in, and that folder is not called empty", () => {
+    const kitchen = { id: "K", name: "Kitchen", parent: null, icon: null, holds: 1 };
+    const inside = [doc("1", "Soup", { kinds: [KIND], folder: "K" })];
+    drawn({ papers: { folders: [{ ...kitchen, archived: false, away: false }], docs: inside } });
+    expect(row()?.closest("[data-drop-kind]")?.hasAttribute("data-drop")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Open Kitchen" }));
+    expect(screen.queryByText("empty")).toBeNull();
+  });
+
   it("leaves its documents where they were with no plugin to show them", () => {
     setRows([]);
     drawn({ unfolded: true });
@@ -169,6 +189,13 @@ describe("who shows each type", () => {
     expect(row()).toBeNull();
     await chooseSheet(KIND, "cookbook");
     await waitFor(() => expect(row()).toBeTruthy());
+  });
+
+  it("holds its documents back until it is known, even after a look with no plugins", async () => {
+    await readRows([]);
+    drawn({ unfolded: true });
+    expect(screen.queryByRole("button", { name: "Soup" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Loose" })).toBeTruthy();
   });
 
   it("is not asked while no plugin gives a row", async () => {

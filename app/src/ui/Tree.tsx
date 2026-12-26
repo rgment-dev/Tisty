@@ -568,6 +568,7 @@ export default function Tree({
           one.id === row.id &&
           (one.pageOf ||
             (one.away && !one.archived) ||
+            holds(one) ||
             !rulesOf(placeOf(one, papers, pinned)).moves),
       )
     ) {
@@ -578,7 +579,8 @@ export default function Tree({
       e.preventDefault();
       return land(place);
     }
-    if (row.kind === "doc" && pagesOf(row.id).length > 0) {
+    const unfolds = pagesOf(row.id).length > 0 || rowOpenedBy.get(row.id)?.under.length;
+    if (row.kind === "doc" && unfolds) {
       if (e.key === "ArrowRight" && !spread.has(row.id)) {
         e.preventDefault();
         return unfold(row.id);
@@ -757,6 +759,8 @@ export default function Tree({
     trail: ReactNode = null,
   ) => {
     const rules = rulesOf(placeOf(doc, papers, pinned));
+    // Drawn under its row and not in its folder, it neither leaves it by hand nor has neighbours there.
+    const moves = rules.moves && !holds(doc);
     const row = page ? undefined : agentRows.get(doc.file);
     const opens = page ? undefined : rowOpenedBy.get(doc.id);
     const said = laid?.said.get(doc.id);
@@ -787,9 +791,7 @@ export default function Tree({
       <li key={doc.id} className="relative">
         <div
           data-drop={
-            page || inGroup || projected.has(doc.id) || doc.away || !rules.moves
-              ? undefined
-              : doc.id
+            page || inGroup || projected.has(doc.id) || doc.away || !moves ? undefined : doc.id
           }
           data-drop-kind="doc"
           data-drop-parent={doc.folder ?? ""}
@@ -834,7 +836,7 @@ export default function Tree({
           )}
           <button
             type="button"
-            onPointerDown={(e) => !page && rules.moves && grab(e, doc.id, "doc")}
+            onPointerDown={(e) => !page && moves && grab(e, doc.id, "doc")}
             data-row={doc.id}
             tabIndex={stops(doc.id) ? 0 : -1}
             onFocus={() => setReached(doc.id)}
@@ -1184,6 +1186,7 @@ export default function Tree({
             {rest()}
             {!agentsDrawn(under(folder.id), papers.folders, root).length &&
               !papersIn.length &&
+              !standingIn(index, folder.id).some(holds) &&
               !given?.length && (
                 <li
                   className="py-0.5 text-[11.5px] text-faint italic"

@@ -1338,6 +1338,15 @@ fn the_document_of_a_type_is_made_once_and_the_oldest_is_the_one_that_opens() {
 }
 
 #[test]
+fn a_document_whose_marks_nobody_read_yet_is_opened_and_no_second_one_is_made() {
+    let room = room();
+    let old = room.doc("---\nkind: notebook/page\n---\n\n# Old page\n");
+    assert_eq!(held(&room.session).state.docs[&old].kinds, None);
+    let opened = begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    assert_eq!(opened, room.file(old));
+}
+
+#[test]
 fn an_archived_document_of_a_type_is_left_alone_and_a_new_one_is_made() {
     let room = room();
     let old = room.of_kind(OWN_KIND);

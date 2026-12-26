@@ -388,13 +388,26 @@ fn begun(session: &mut Session, kind: &str, title: &str) -> Answer<String> {
     }
     let root = session.paths.docs();
     let state = &session.state;
-    let first = state
+    let mine = |kept: &&Kept| kept.page_of.is_none() && !kept.guest && !state.held_away(kept);
+    let read = state
         .papers()
-        .filter(|kept| kept.page_of.is_none() && !kept.guest && !state.held_away(kept))
+        .filter(mine)
         .filter(|kept| kinds_of(state, kept).iter().any(|one| one == kind))
         .filter(|kept| docs::read(&root, &kept.file).is_ok())
         .min_by_key(|kept| kept.id);
-    if let Some(kept) = first {
+    // One whose marks nobody read yet may be of this type too: a second is never made beside it.
+    let unread = || {
+        let says = |kept: &&Kept| {
+            docs::read(&root, &kept.file)
+                .is_ok_and(|body| front::kinds(&body).iter().any(|one| one == kind))
+        };
+        let owing = state
+            .papers()
+            .filter(mine)
+            .filter(|kept| kept.kinds.is_none());
+        owing.filter(says).min_by_key(|kept| kept.id)
+    };
+    if let Some(kept) = read.or_else(unread) {
         return Ok(kept.file.clone());
     }
     made_anew(session, &format!("---\nkind: {kind}\n---\n\n# {title}\n\n"))

@@ -89,6 +89,10 @@ export default function TreeTypeRow({
               const box = e.currentTarget.getBoundingClientRect();
               return onMenu({ x: box.left + 24, y: box.bottom });
             }
+            if (children && e.key === (open ? "ArrowLeft" : "ArrowRight")) {
+              e.preventDefault();
+              return onTurn();
+            }
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
             e.preventDefault();
             onWalk(e.key === "ArrowDown" ? 1 : -1);
