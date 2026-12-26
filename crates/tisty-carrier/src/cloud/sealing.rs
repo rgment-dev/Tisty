@@ -339,7 +339,7 @@ impl Turning {
             crate::marks::within(cloud, key.turned())?;
             let ruling = Ruling::over(&metered, home, cloud);
             match (reads, ruling.rules(&text)?) {
-                (None, Rules::NoKey { next }) if key.turned() >= next => {}
+                (None, Rules::NoKey { next }) if key.turned() == next => {}
                 (Some(reads), Rules::Key(turned)) if follows && reads.turned() == turned => {
                     ruling.holds(reads)?;
                 }
@@ -348,6 +348,7 @@ impl Turning {
                 }
                 _ => return Err(Hitch::Barred(Trouble::Sealed(cloud.to_string()))),
             }
+            ruling.cleaned_up(reads.unwrap_or(&key).turned())?;
         }
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -656,7 +657,7 @@ impl Turning {
             Some(sweep) => sweep,
             None => {
                 past.marked()?;
-                past.dead(&twins(&self.home), false)?
+                past.dead(Some(&twins(&self.home)))?
             }
         };
         past.buried(&mut sweep, BATCH)?;
@@ -1032,7 +1033,8 @@ pub fn stands(plain: &dyn Remote, home: &Path, key: &CloudKey, cloud: &str) -> R
 }
 
 /// Ends what a rekey left once the place switched, from any machine with the new key and as many times as it takes.
-/// Only what the new copy also holds goes; the rest is counted, and goes too once the person `asked` for it.
+/// Which files came along only the machine that copied them can tell, so the copy before is counted here and goes once
+/// the person `asked` for it.
 pub fn finish_rekey(
     plain: Arc<dyn Remote>,
     home: &Path,
@@ -1053,7 +1055,13 @@ pub fn finish_rekey(
         turned: key.turned(),
     };
     past.marked()?;
-    let mut sweep = past.dead(&BTreeMap::new(), asked)?;
+    let mut sweep = past.dead(None)?;
+    if !asked {
+        return Ok(Wiped {
+            gone: 0,
+            left: sweep.dead.len(),
+        });
+    }
     past.buried(&mut sweep, usize::MAX)?;
     Ok(Wiped {
         gone: sweep.gone,
@@ -1094,18 +1102,14 @@ impl Past<'_> {
         Ruling::over(&metered, self.home, self.cloud).retired(self.turned)
     }
 
-    // Dead is what a twin says was copied from here just as it is, or, with no twin, what stands in the new copy with the same size.
-    fn dead(&self, twins: &BTreeMap<String, Twin>, asked: bool) -> Result<Sweep, Hitch> {
+    // Dead is what a twin says was copied from here just as it is, or everything when no twins are asked for.
+    fn dead(&self, twins: Option<&BTreeMap<String, Twin>>) -> Result<Sweep, Hitch> {
         let folds = self.plain.limits().folds_case;
         let listed = |turned: u32| -> Result<Vec<Seen>, Hitch> {
             let mut seen = self.folder(turned).list("")?;
             seen.retain(|one| ours_to_turn(&one.name, folds));
             Ok(seen)
         };
-        let standing: BTreeMap<String, u64> = listed(self.turned)?
-            .into_iter()
-            .map(|one| (one.name, one.bytes))
-            .collect();
         let mut sweep = Sweep {
             dead: Vec::new(),
             gone: 0,
@@ -1113,11 +1117,12 @@ impl Past<'_> {
         };
         for turned in 0..self.turned {
             for one in listed(turned)? {
-                let copied = match twins.get(&one.name) {
-                    Some(twin) => twin.from == one.revision,
-                    None => standing.get(&one.name) == Some(&one.bytes),
-                };
-                match asked || copied {
+                let dead = twins.is_none_or(|twins| {
+                    twins
+                        .get(&one.name)
+                        .is_some_and(|twin| twin.from == one.revision)
+                });
+                match dead {
                     true => sweep.dead.push(Dead {
                         turned,
                         name: one.name,

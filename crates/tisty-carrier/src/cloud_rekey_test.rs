@@ -13,7 +13,7 @@ fn watching(fake: &Arc<Fake>) -> Arc<Cutting> {
         );
         assert_eq!(fake.copies_of(MARK_AT), 1, "the first mark went: {said}");
     };
-    Cutting::watched_by(fake, Box::new(look))
+    Cutting::watched_by(fake, Arc::new(look))
 }
 
 fn keyed(turned: u32) -> CloudKey {
@@ -325,7 +325,7 @@ fn a_cut_right_after_the_switch_still_names_the_key_and_wipes() {
         sealed_on(&setting, &fake);
         drop(switched_over(&setting, &fake));
         let remote = watching(&fake);
-        finishing(remote.clone(), &setting, "dev_b", false).unwrap();
+        finishing(remote.clone(), &setting, "dev_b", true).unwrap();
         remote.calls()
     };
     assert!(calls > 0);
@@ -338,8 +338,8 @@ fn a_cut_right_after_the_switch_still_names_the_key_and_wipes() {
         let remote = watching(&fake);
         remote.cut_after(cut);
 
-        let _ = finishing(remote.clone(), &setting, "dev_b", false);
-        let wiped = finishing(remote.clone(), &setting, "dev_b", false).unwrap();
+        let _ = finishing(remote.clone(), &setting, "dev_b", true);
+        let wiped = finishing(remote.clone(), &setting, "dev_b", true).unwrap();
         let again = finishing(remote, &setting, "dev_b", false).unwrap();
 
         assert_eq!((wiped.left, again.left, again.gone), (0, 0, 0), "cut {cut}");
@@ -351,26 +351,19 @@ fn a_cut_right_after_the_switch_still_names_the_key_and_wipes() {
 }
 
 #[test]
-fn a_file_changed_in_the_new_copy_keeps_the_old_one_until_the_person_asks() {
+fn a_machine_that_did_not_copy_takes_nothing_of_the_old_copy_until_the_person_asks() {
     let (setting, fake) = drive();
     sealed_on(&setting, &fake);
     drop(switched_over(&setting, &fake));
-    let name = doc_name();
-    let old = format!("sealed/{name}");
-    assert!(fake.about(&old).unwrap().is_some());
-    let dir = tempfile::tempdir().unwrap();
-    let longer = dir.path().join("longer");
-    std::fs::write(&longer, "# Plan\n\nantes de cifrar y bastante mas\n").unwrap();
-    crate::Sealed::new(fake.clone(), keyed(1), CLOUD)
-        .put(&name, &longer, Expect::Any)
-        .unwrap();
+    let there = names_under(&fake, "sealed");
+    let files = there.len() - 1;
 
     let wiped = finishing(fake.clone(), &setting, "dev_b", false).unwrap();
 
-    assert_eq!(wiped.left, 1);
-    assert!(fake.about(&old).unwrap().is_some());
+    assert_eq!((wiped.gone, wiped.left), (0, files));
+    assert_eq!(names_under(&fake, "sealed"), there);
     let asked = finishing(fake.clone(), &setting, "dev_b", true).unwrap();
-    assert_eq!((asked.gone, asked.left), (1, 0));
+    assert_eq!((asked.gone, asked.left), (files, 0));
     only_the_turned_mark_stays(&fake);
 }
 
@@ -729,36 +722,56 @@ fn left_behind(fake: &Fake) {
         .unwrap();
 }
 
-fn emptied_with_an_old_copy(setting: &Setting, fake: &Arc<Fake>) -> usize {
+fn emptied_once_cleaned_up(setting: &Setting, fake: &Arc<Fake>) {
     let one = sealed_on(setting, fake);
     crate::wipe_behind(fake.clone(), &home_of(setting, "dev_a"), key(), CLOUD).unwrap();
     drop(switched_over(setting, fake));
     left_behind(fake);
     let last = reading_at(setting, fake, "dev_b", &one, 1);
-    last.carrier.wipe().unwrap()
+    let there = names_under(fake, "");
+
+    let refused = last.carrier.wipe();
+
+    assert!(matches!(refused, Err(Trouble::Sealing(_))), "{refused:?}");
+    assert_eq!(names_under(fake, ""), there);
+    finishing(fake.clone(), setting, "dev_b", true).unwrap();
+    last.carrier.wipe().unwrap();
 }
 
 #[test]
-fn emptying_a_cloud_takes_away_what_the_key_before_still_seals() {
+fn a_cloud_is_emptied_only_once_the_copy_of_the_key_before_is_gone() {
     let (setting, fake) = drive();
-    let there = {
-        let (setting, fake) = drive();
-        sealed_on(&setting, &fake);
-        drop(switched_over(&setting, &fake));
-        names_under(&fake, "sealed").len() - 1 + names_under(&fake, "sealed.1").len() - 1
-    };
 
-    let gone = emptied_with_an_old_copy(&setting, &fake);
+    emptied_once_cleaned_up(&setting, &fake);
 
     only_the_turned_mark_stays(&fake);
     assert_eq!(names_under(&fake, "sealed.1"), ["sealed.1/sealed.mark"]);
-    assert!(gone >= there, "{gone} went of {there}");
+}
+
+#[test]
+fn nothing_else_turns_until_the_copy_of_the_key_before_is_gone() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    drop(switched_over(&setting, &fake));
+    let said = word(&fake);
+    let home = home_of(&setting, "dev_b");
+    let off = || Turning::begin(fake.clone(), &home, keyed(1), CLOUD, "dev_b", Turn::Off);
+
+    assert!(matches!(off(), Err(Hitch::Barred(Trouble::Sealing(_)))));
+    let again = rekeying(fake.clone(), &setting, "dev_b", 1);
+    assert!(matches!(again, Err(Hitch::Barred(Trouble::Sealing(_)))));
+
+    assert_eq!(word(&fake), said, "refused before anything is claimed");
+    assert_eq!(Turning::left(&home), None);
+    finishing(fake.clone(), &setting, "dev_b", true).unwrap();
+    to_the_end(&mut rekeying(fake.clone(), &setting, "dev_b", 1).unwrap());
+    opens_only_with(&fake, 2);
 }
 
 #[test]
 fn an_emptied_cloud_is_sealed_again_only_with_the_key_its_marks_tell() {
     let (setting, fake) = drive();
-    emptied_with_an_old_copy(&setting, &fake);
+    emptied_once_cleaned_up(&setting, &fake);
     fake.delete(tisty_core::moved::NAMED, None).unwrap();
     let back = desk(&setting, "dev_c");
     back.wrote("de vuelta en la nube");
@@ -811,7 +824,7 @@ fn a_cloud_turned_off_and_then_emptied_still_tells_which_keys_are_done_with() {
 }
 
 #[test]
-fn a_cloud_emptied_while_its_key_turns_keeps_nothing_of_the_copy_under_way() {
+fn a_cloud_whose_key_is_turning_is_not_emptied_until_that_is_given_up() {
     let (setting, fake) = drive();
     let one = sealed_on(&setting, &fake);
     let mut turning = rekeying(fake.clone(), &setting, "dev_a", 0).unwrap();
@@ -820,8 +833,15 @@ fn a_cloud_emptied_while_its_key_turns_keeps_nothing_of_the_copy_under_way() {
     left_behind(&fake);
 
     let last = reading_at(&setting, &fake, "dev_b", &one, 0);
+    let there = names_under(&fake, "");
+    let refused = last.carrier.wipe();
+    assert!(matches!(refused, Err(Trouble::Sealing(_))), "{refused:?}");
+    assert_eq!(names_under(&fake, ""), there);
+
+    assert!(turning.abort(|| Ok(())).unwrap());
     last.carrier.wipe().unwrap();
 
+    assert_eq!(names_under(&fake, "sealed"), [MARK_AT.to_string()]);
     assert_eq!(names_under(&fake, "sealed.1"), Vec::<String>::new());
 }
 
@@ -887,22 +907,6 @@ fn a_file_that_changed_in_the_old_copy_stays_even_with_the_same_size() {
 
     assert_eq!(turning.unswept(), 1);
     assert_eq!(body(&fake, &late), said);
-}
-
-#[test]
-fn a_cloud_turned_off_before_the_old_copy_went_still_tells_which_keys_are_done_with() {
-    let (setting, fake) = drive();
-    let one = sealed_on(&setting, &fake);
-    drop(switched_over(&setting, &fake));
-    let home = home_of(&setting, "dev_b");
-    let off = Turning::begin(fake.clone(), &home, keyed(1), CLOUD, "dev_b", Turn::Off);
-    to_the_end(&mut off.unwrap());
-    crate::wipe_behind(fake.clone(), &home, keyed(1), CLOUD).unwrap();
-    left_behind(&fake);
-
-    one.carrier.wipe().unwrap();
-
-    only_the_turned_mark_stays(&fake);
 }
 
 #[test]

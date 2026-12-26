@@ -410,9 +410,16 @@ impl<R: Remote> Remote for Sealed<R> {
     }
 
     fn other_keys_emptied(&self, turned: u32) -> Result<usize, Hitch> {
-        marks::retired(&self.inner, &self.cloud, turned.max(self.key.turned()))?;
+        let turned = turned.max(self.key.turned());
+        let all = self.inner.list("")?;
+        if all.iter().any(|one| marks::left_over(&one.name, turned)) {
+            return Err(Hitch::Barred(tisty_sync::Trouble::Sealing(
+                self.root.clone(),
+            )));
+        }
+        marks::retired(&self.inner, &self.cloud, turned)?;
         let mut gone = 0;
-        for one in self.inner.list("")? {
+        for one in all {
             let others = one
                 .name
                 .split_once('/')

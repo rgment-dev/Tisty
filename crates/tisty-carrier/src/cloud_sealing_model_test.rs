@@ -3,14 +3,23 @@ use std::sync::{Mutex, MutexGuard};
 
 use proptest::prelude::*;
 use tisty_share_proto::cloud::{CloudKey, mark_turned};
+use tisty_share_proto::handing::{Ask, OneUse, SigningKey, handed};
 use tisty_share_proto::seed::Seed;
 use tisty_sync::{Sealing, Turn};
 
-use super::cutting::{Cutting, Did};
+use super::cutting::{Cutting, Did, Goes};
 use super::*;
 use crate::{Stepped, Turning};
 
+#[path = "../../tisty-sync/src/shape_frozen_test.rs"]
+#[allow(dead_code, reason = "only what stops an older build is asked for here")]
+mod frozen;
+
 const CLOUD: &str = "store_one";
+// The two that turn the cloud, one that only ever gets the key handed, and one still on 1.60.0 with the first key.
+const NEWCOMER: usize = 2;
+const OLDER: usize = 3;
+const MACHINES: usize = 4;
 const SETTLING: usize = 60;
 const MOST_CALLS: usize = 5_000;
 const A_LIE: u32 = 1_000_000;
@@ -31,7 +40,7 @@ enum Step {
     /// Turned on, or off when the place is sealed.
     Turned(usize, Until),
     Rekeyed(usize, Until),
-    Cut(usize),
+    Cut(usize, usize, Goes),
     Crashed(usize),
     GaveUp(usize),
     Orphaned(usize),
@@ -42,17 +51,27 @@ enum Step {
     Late,
     /// The provider says a turn no person makes.
     Lied(usize),
-    /// So many of the next reads get the word as it was before its last change.
-    Stale(usize),
-    /// One machine hands the key it holds to another that asks for it.
+    /// So many of a machine's next reads get the word as it was so many changes ago.
+    Stale(usize, usize, usize),
+    /// The newcomer asks for the key.
+    Asked,
+    /// One of the machines with the phrase answers whoever asks.
     Handed(usize),
+    /// The newcomer takes the answer, if it stands.
+    Took,
+    /// The machine still on 1.60.0 goes round.
+    Older,
 }
 
 type Asked = bool;
 
 // How many listings a write stays out of, and what happens meanwhile.
 fn lives() -> impl Strategy<Value = (u64, Vec<Step>)> {
-    (prop_oneof![2 => Just(0), 1 => 1u64..4], steps())
+    let sealed = vec![ON, Step::Round(1), Step::Round(1)];
+    let turned = [&sealed[..], &[Step::Rekeyed(0, Until::Switched)]].concat();
+    let before = prop_oneof![1 => Just(Vec::new()), 2 => Just(sealed), 3 => Just(turned)];
+    let lag = prop_oneof![2 => Just(0), 1 => 1u64..4];
+    (lag, before, steps()).prop_map(|(lag, before, steps)| (lag, [before, steps].concat()))
 }
 
 fn steps() -> impl Strategy<Value = Vec<Step>> {
@@ -66,12 +85,13 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
             3 => Just(Until::Done),
         ]
     };
+    let ends = prop_oneof![Just(Goes::Cut), Just(Goes::Unheard)];
     let step = prop_oneof![
         3 => who().prop_map(Step::Wrote),
         3 => who().prop_map(Step::Round),
         5 => (who(), until()).prop_map(|(at, until)| Step::Turned(at, until)),
         5 => (who(), until()).prop_map(|(at, until)| Step::Rekeyed(at, until)),
-        3 => (0usize..24).prop_map(Step::Cut),
+        3 => (who(), 0usize..24, ends).prop_map(|(at, after, how)| Step::Cut(at, after, how)),
         1 => who().prop_map(Step::Crashed),
         2 => who().prop_map(Step::GaveUp),
         1 => who().prop_map(Step::Orphaned),
@@ -80,10 +100,27 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         2 => who().prop_map(Step::Emptied),
         1 => Just(Step::Late),
         1 => who().prop_map(Step::Lied),
-        2 => (1usize..5).prop_map(Step::Stale),
+        3 => (0..MACHINES, 1usize..5, 1usize..5).prop_map(|(at, ago, reads)| Step::Stale(at, ago, reads)),
+        2 => Just(Step::Asked),
         3 => who().prop_map(Step::Handed),
+        3 => Just(Step::Took),
+        1 => Just(Step::Round(NEWCOMER)),
+        2 => Just(Step::Older),
     ];
-    proptest::collection::vec(step, 1..28)
+    let handing = (who(), 0usize..3).prop_map(|(giver, reads)| {
+        let shown = Step::Stale(NEWCOMER, 1, reads);
+        vec![Step::Asked, Step::Handed(giver), shown, Step::Took]
+    });
+    let switching = (who(), 0usize..5).prop_map(|(at, reads)| {
+        let rekeyed = |until| Step::Rekeyed(at, until);
+        vec![
+            rekeyed(Until::Switched),
+            Step::Stale(at, 1, reads),
+            rekeyed(Until::Done),
+        ]
+    });
+    let some = prop_oneof![8 => step.prop_map(|one| vec![one]), 1 => handing, 1 => switching];
+    proptest::collection::vec(some, 1..24).prop_map(|some| some.concat())
 }
 
 fn key(turned: u32) -> CloudKey {
@@ -178,8 +215,8 @@ enum Doing {
     #[default]
     Round,
     Turning,
-    /// Takes away what the copy in force also holds with the same size: it was not the one that copied, so it knows no more.
-    BySize,
+    /// Takes away the plain copies of turning on or off, which are told by their size: no key but the first is in this.
+    PlainBySize,
     /// The person said yes, so whatever is left goes.
     Asked,
     Emptying,
@@ -301,9 +338,11 @@ impl Watch {
             .known
             .get(inside)
             .is_some_and(|known| known.contains(&body));
-        let same_size = raw(fake, &placed(self.side, inside))
-            .is_some_and(|there| read(self.side, inside, &there).len() == body.len());
-        if !known && !(self.doing == Doing::BySize && same_size) {
+        let same_size = side.is_none()
+            && self.doing == Doing::PlainBySize
+            && raw(fake, &placed(self.side, inside))
+                .is_some_and(|there| read(self.side, inside, &there).len() == body.len());
+        if !known && !same_size {
             self.wrong
                 .push(format!("{name} went and the copy in force never held it"));
         }
@@ -313,21 +352,26 @@ impl Watch {
 struct World {
     setting: Setting,
     fake: Arc<Fake>,
-    // What the machines go through, so a cut never lands on the test's own reads.
-    cutting: Arc<Cutting>,
+    // What each machine goes through, so a cut never lands on the test's own reads.
+    cutting: [Arc<Cutting>; MACHINES],
     watch: Arc<Mutex<Watch>>,
-    devices: [String; 2],
+    devices: [String; MACHINES],
     turning: [Option<Turning>; 2],
     emptied: bool,
+    asking: Option<(Ask, OneUse)>,
+    handed: Option<CloudKey>,
 }
 
 impl World {
     fn new(lag: u64) -> Self {
         let (setting, fake) = each_kind(|fake| fake.lagging(lag)).remove(0);
-        let devices = ["dev_a".to_string(), "dev_b".to_string()];
-        let (one, two) = (desk(&setting, &devices[0]), desk(&setting, &devices[1]));
-        one.vouches_for(&two);
-        two.vouches_for(&one);
+        let devices = ["dev_a", "dev_b", "dev_c", "dev_d"].map(str::to_string);
+        let desks = devices.each_ref().map(|device| desk(&setting, device));
+        for one in &desks {
+            for other in desks.iter().filter(|other| other.whose() != one.whose()) {
+                one.vouches_for(other);
+            }
+        }
         let watch = Arc::new(Mutex::new(Watch::default()));
         let watched = watch.clone();
         let looked = move |fake: &Fake, did: Did<'_>| {
@@ -336,14 +380,17 @@ impl World {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .saw(fake, did);
         };
+        let first = Cutting::watched_by(&fake, Arc::new(looked));
         Self {
             setting,
-            cutting: Cutting::watched_by(&fake, Box::new(looked)),
+            cutting: [first.beside(), first.beside(), first.beside(), first],
             fake,
             watch,
             devices,
             turning: [None, None],
             emptied: false,
+            asking: None,
+            handed: None,
         }
     }
 
@@ -357,8 +404,8 @@ impl World {
         self.watch().doing = doing;
     }
 
-    fn plain(&self) -> Arc<dyn Remote> {
-        self.cutting.clone()
+    fn plain(&self, at: usize) -> Arc<dyn Remote> {
+        self.cutting[at].clone()
     }
 
     fn said(&self) -> String {
@@ -382,12 +429,15 @@ impl World {
         let base = desk(&self.setting, &self.devices[at]);
         let heard = crate::mirrored_at(&self.home(at)).join(tisty_sync::NAMED);
         let said = std::fs::read_to_string(heard).unwrap_or_else(|_| self.said());
-        let remote: Arc<dyn Remote> = match in_force(&said) {
-            Some(turned) => {
-                let turned = turned.max(crate::key_turn(&self.home(at), CLOUD));
-                Arc::new(crate::Sealed::new(self.plain(), key(turned), CLOUD))
-            }
-            None => self.plain(),
+        let sealed = |held| Arc::new(crate::Sealed::new(self.plain(at), held, CLOUD));
+        let remote: Arc<dyn Remote> = match (in_force(&said), at) {
+            (Some(_), NEWCOMER) => match &self.handed {
+                Some(held) => sealed(held.clone()),
+                None => self.plain(at),
+            },
+            (Some(_), OLDER) => sealed(key(0)),
+            (Some(turned), _) => sealed(key(turned.max(crate::key_turn(&self.home(at), CLOUD)))),
+            (None, _) => self.plain(at),
         };
         Desk {
             here: base.here,
@@ -400,9 +450,9 @@ impl World {
         let home = self.home(at);
         Turning::left(&home)?;
         (0..32).find_map(|turned| {
-            Turning::resume(self.plain(), &home, key(turned)).or_else(|| {
+            Turning::resume(self.plain(at), &home, key(turned)).or_else(|| {
                 let keys = (key(turned), key(turned + 1));
-                Turning::resume_rekey(self.plain(), &home, keys)
+                Turning::resume_rekey(self.plain(at), &home, keys)
             })
         })
     }
@@ -413,7 +463,7 @@ impl World {
             _ => Turn::On,
         };
         let turned = match way {
-            Turn::On => crate::turn_to_seal(&*self.plain(), &self.home(at), CLOUD).ok(),
+            Turn::On => crate::turn_to_seal(&*self.plain(at), &self.home(at), CLOUD).ok(),
             _ => Some(named_in(&self.said())),
         };
         self.stepped(at, until, |world| {
@@ -421,7 +471,7 @@ impl World {
                 wait: std::time::Duration::ZERO,
             })?);
             let device = &world.devices[at];
-            Turning::begin(world.plain(), &world.home(at), key, CLOUD, device, way)
+            Turning::begin(world.plain(at), &world.home(at), key, CLOUD, device, way)
         });
     }
 
@@ -430,7 +480,7 @@ impl World {
         self.stepped(at, until, |world| {
             let keys = (key(from), key(from + 1));
             let device = &world.devices[at];
-            Turning::rekey(world.plain(), &world.home(at), keys, CLOUD, device)
+            Turning::rekey(world.plain(at), &world.home(at), keys, CLOUD, device)
         });
     }
 
@@ -445,6 +495,7 @@ impl World {
         let Some(mut turning) = held.or_else(|| begin(self).ok()) else {
             return;
         };
+        let mut last = None;
         for _ in 0..SETTLING {
             // The place stays closed for minutes, and no provider is behind for that long.
             if Turning::left(&self.home(at)).is_some_and(|left| left.closed) {
@@ -456,6 +507,10 @@ impl World {
                 self.watch()
                     .wrong
                     .push("a switched rekey forgot the old copy".into());
+            }
+            // What was just copied is copied again while the listing does not show it yet, so it ends once it does.
+            if last.replace(stepped.clone()) == Some(stepped.clone()) {
+                caught_up(&self.fake);
             }
             let reached = match stepped {
                 Ok(Stepped::Done | Stepped::GaveUp) => return,
@@ -481,33 +536,89 @@ impl World {
     }
 
     fn time_goes_by(&self) {
-        self.cutting.word_behind(0);
+        for cutting in &self.cutting {
+            cutting.caught_up();
+        }
         caught_up(&self.fake);
     }
 
-    // Both sides judge the key as the app and the phone do, before one hands it and before the other keeps it.
-    fn handed(&self, giver: usize) -> Result<(), TestCaseError> {
-        let heard = crate::mirrored_at(&self.home(giver)).join(tisty_sync::NAMED);
+    fn opens(&self, at: usize, held: &CloudKey) -> Result<bool, Hitch> {
+        crate::knock::opens(&*self.plain(at), &self.home(at), held, CLOUD)
+    }
+
+    fn asked(&mut self) {
+        if let Some(held) = &self.handed
+            && self.opens(NEWCOMER, held) != Ok(false)
+        {
+            return;
+        }
+        let one_use = OneUse::minted().unwrap();
+        let signer = SigningKey::from_bytes(&[3; 32]);
+        let ask = Ask::signed(&self.devices[NEWCOMER], "new", &signer, &one_use, CLOUD, 1);
+        let home = self.home(NEWCOMER);
+        if crate::knock::knocked(&*self.plain(NEWCOMER), &home, &ask).is_ok() {
+            self.asking = Some((ask, one_use));
+        }
+    }
+
+    // It judges its key as the app and the phone do, by the word it last heard and what the provider shows now.
+    fn answered(&self, giver: usize) -> Result<(), TestCaseError> {
+        let (plain, home) = (self.plain(giver), self.home(giver));
+        let newcomer = &self.devices[NEWCOMER];
+        let heard = crate::mirrored_at(&home).join(tisty_sync::NAMED);
         let heard = std::fs::read_to_string(heard).unwrap_or_default();
         let Sealing::Sealed(_) = tisty_sync::sealing_in(&heard) else {
             return Ok(());
         };
-        let turned = named_in(&heard).max(crate::key_turn(&self.home(giver), CLOUD));
-        let opens = |at: usize| {
-            crate::knock::opens(&*self.plain(), &self.home(at), &key(turned), CLOUD)
-                .is_ok_and(|opens| opens)
+        let held = key(named_in(&heard).max(crate::key_turn(&home, CLOUD)));
+        let Ok(Some(ask)) = crate::knock::ask_of(&*plain, &home, newcomer) else {
+            return Ok(());
         };
-        if !opens(giver) {
+        if self.opens(giver, &held) != Ok(true) {
             return Ok(());
         }
-        let highest = self.watch().highest;
+        self.still_in_use(&held, "handed")?;
+        let signer = SigningKey::from_bytes(&[1; 32]);
+        let answer = handed(&ask, &held, &self.devices[giver], &signer).unwrap();
+        let _ = crate::knock::answer(&*plain, &home, newcomer, &answer);
+        Ok(())
+    }
+
+    fn still_in_use(&self, held: &CloudKey, said: &str) -> Result<(), TestCaseError> {
+        let (turned, highest) = (held.turned(), self.watch().highest);
         prop_assert!(
             turned >= highest,
-            "key {turned} was handed once key {highest} was in use"
+            "key {turned} was {said} once key {highest} was in use"
         );
-        if !opens(1 - giver) {
+        Ok(())
+    }
+
+    fn took(&mut self) -> Result<(), TestCaseError> {
+        let (plain, home) = (self.plain(NEWCOMER), self.home(NEWCOMER));
+        let newcomer = self.devices[NEWCOMER].clone();
+        let Some((ask, one_use)) = &self.asking else {
             return Ok(());
+        };
+        let Ok(Some(answer)) = crate::knock::answered(&*plain, &home, &newcomer) else {
+            return Ok(());
+        };
+        let Some(held) = answer.opened(ask, one_use) else {
+            return Ok(());
+        };
+        match self.opens(NEWCOMER, &held) {
+            Ok(true) => {}
+            Ok(false) => {
+                let (turned, highest) = (held.turned(), self.watch().highest);
+                prop_assert!(
+                    turned < highest,
+                    "key {turned} is in use and its answer was thrown away"
+                );
+                let _ = crate::knock::unanswered(&*plain, &home, &newcomer);
+                return Ok(());
+            }
+            Err(_) => return Ok(()),
         }
+        self.still_in_use(&held, "kept")?;
         let said = self.said();
         if let Sealing::Sealed(_) = tisty_sync::sealing_in(&said) {
             let place = tempfile::tempdir().unwrap();
@@ -517,27 +628,75 @@ impl World {
                 "handed the key, and taken for a stranger"
             );
         }
+        self.handed = Some(held);
+        self.asking = None;
+        let _ = crate::knock::withdrawn(&*plain, &home, &newcomer);
         Ok(())
+    }
+
+    // By the very code 1.60.0 stops with, on the word it is shown; past it, it goes round as that release does.
+    fn older(&self) -> Result<(), TestCaseError> {
+        let mut said = Vec::new();
+        let shown = self.plain(OLDER).fetch(tisty_sync::NAMED, 0, &mut said);
+        let said = String::from_utf8_lossy(&said).into_owned();
+        let place = tempfile::tempdir().unwrap();
+        std::fs::write(place.path().join(tisty_sync::NAMED), &said).unwrap();
+        let needs = said.lines().find_map(|line| {
+            let needs = line.strip_prefix("needs = \"")?;
+            Some(needs.trim_end_matches('"').to_string())
+        });
+        let later = needs.is_some_and(|needs| frozen::v1_60::needs_later(&needs));
+        let reads = in_force(&said).map(|_| CLOUD);
+        let stops = later || frozen::v1_60::sealed_against(place.path(), reads).is_some();
+        let turned = tisty_sync::turn_in(&said) == Some(Turn::Rekey)
+            || (tisty_sync::key_turn_in(&said) > 0 && tisty_sync::key_turn_in(&said) < A_LIE);
+        prop_assert!(stops || !turned, "1.60.0 went on at {said}");
+        if shown.is_ok() && !stops {
+            self.round(OLDER);
+        }
+        Ok(())
+    }
+
+    // Whatever came before, one that asks again while the machines with the phrase are there ends up with the key in use.
+    fn keyed_at_last(&mut self) -> Result<(), TestCaseError> {
+        self.time_goes_by();
+        let holds = |world: &Self| match (in_force(&world.said()), &world.handed) {
+            (Some(turned), held) => held.as_ref().is_some_and(|held| held.turned() == turned),
+            (None, _) => true,
+        };
+        for _ in 0..3 {
+            if !holds(self) {
+                self.asked();
+                self.answered(0)?;
+                self.took()?;
+            }
+        }
+        prop_assert!(holds(self), "the newcomer never got the key in use");
+        for _ in 0..3 {
+            self.round(NEWCOMER);
+            self.round(0);
+        }
+        self.looked_at("the newcomer's rounds")
     }
 
     fn orphaned(&self, at: usize) {
         self.time_goes_by();
-        self.doing(Doing::BySize);
+        self.doing(Doing::PlainBySize);
         let home = self.home(at);
-        let held = crate::turn_to_seal(&*self.plain(), &home, CLOUD).unwrap_or(0);
-        let _ = Turning::orphaned(self.plain(), &home, key(held), CLOUD, 0, |_| Ok(()));
+        let held = crate::turn_to_seal(&*self.plain(at), &home, CLOUD).unwrap_or(0);
+        let _ = Turning::orphaned(self.plain(at), &home, key(held), CLOUD, 0, |_| Ok(()));
     }
 
     fn finished(&self, at: usize, asked: Asked) {
-        self.doing(if asked { Doing::Asked } else { Doing::BySize });
+        self.doing(if asked { Doing::Asked } else { Doing::Turning });
         let held = key(named_in(&self.said()));
-        let _ = crate::finish_rekey(self.plain(), &self.home(at), &held, CLOUD, asked);
+        let _ = crate::finish_rekey(self.plain(at), &self.home(at), &held, CLOUD, asked);
     }
 
     fn wiped_behind(&self, at: usize) {
-        self.doing(Doing::BySize);
+        self.doing(Doing::PlainBySize);
         let held = key(tisty_sync::key_turn_in(&self.said()));
-        let _ = crate::wipe_behind(self.plain(), &self.home(at), held, CLOUD);
+        let _ = crate::wipe_behind(self.plain(at), &self.home(at), held, CLOUD);
     }
 
     // Everyone left, and one of them empties it; then the same people come back to it.
@@ -561,6 +720,7 @@ impl World {
             .files()
             .into_iter()
             .filter(|name| name != tisty_core::moved::NAMED && !crate::marks::is_one(name))
+            .filter(|name| !name.starts_with(crate::knock::KNOCK))
             .collect();
         prop_assert!(left.is_empty(), "emptied, and still there: {left:?}");
         let watch = self.watch();
@@ -616,7 +776,7 @@ impl World {
         prop_assert!(far > A_LIE, "the lie does not read: {lie}");
         let begun = Turning::left(&home).is_none()
             && Turning::begin(
-                self.plain(),
+                self.plain(at),
                 &home,
                 key(far),
                 CLOUD,
@@ -671,6 +831,7 @@ impl World {
                 .any(|name| name == tisty_core::moved::NAMED)
             {
                 self.orphaned(0);
+                self.finished(0, true);
                 self.emptied(0)?;
                 continue;
             }
@@ -683,6 +844,10 @@ impl World {
     }
 
     fn round(&self, at: usize) {
+        // One that never joined would begin a store of its own in an emptied place.
+        if at >= NEWCOMER && self.said().is_empty() {
+            return;
+        }
         self.doing(Doing::Round);
         // Two machines that come back at once to an emptied cloud may each begin a store there: that is not looked at here.
         if self.emptied {
@@ -702,7 +867,7 @@ impl World {
             Step::Round(on) => self.round(on),
             Step::Turned(on, until) => self.turned(on, until),
             Step::Rekeyed(on, until) => self.rekeyed(on, until),
-            Step::Cut(after) => self.cutting.cut_after(after),
+            Step::Cut(on, after, how) => self.cutting[on].ends_after(after, how),
             Step::Crashed(on) => self.turning[on] = None,
             Step::GaveUp(on) => self.gave_up(on),
             Step::Orphaned(on) => self.orphaned(on),
@@ -711,8 +876,11 @@ impl World {
             Step::Emptied(on) => self.emptied(on)?,
             Step::Late => self.late(),
             Step::Lied(on) => self.lied(on)?,
-            Step::Stale(reads) => self.cutting.word_behind(reads),
-            Step::Handed(giver) => self.handed(giver)?,
+            Step::Stale(on, ago, reads) => self.cutting[on].word_from(ago, reads),
+            Step::Asked => self.asked(),
+            Step::Handed(giver) => self.answered(giver)?,
+            Step::Took => self.took()?,
+            Step::Older => self.older()?,
         }
         Ok(wrote)
     }
@@ -733,7 +901,9 @@ impl World {
 
 fn holds(lag: u64, steps: &[Step]) -> Result<World, TestCaseError> {
     let mut world = World::new(lag);
-    world.cutting.at_most(MOST_CALLS * (steps.len() + 1));
+    for cutting in &world.cutting {
+        cutting.at_most(MOST_CALLS * (steps.len() + 1));
+    }
     let mut written = BTreeSet::from(["lo que abrio el almacen".to_string()]);
     let first = world.desk(0);
     first.wrote("lo que abrio el almacen");
@@ -749,7 +919,7 @@ fn holds(lag: u64, steps: &[Step]) -> Result<World, TestCaseError> {
     world.looked_at("settling")?;
     prop_assert!(settled, "a turning never ended: {}", world.said());
     if world.emptied {
-        for at in 0..2 {
+        for at in 0..MACHINES {
             let _ = std::fs::remove_dir_all(world.home(at));
         }
     }
@@ -766,8 +936,10 @@ fn holds(lag: u64, steps: &[Step]) -> Result<World, TestCaseError> {
     for done in last {
         prop_assert!(done.is_ok(), "a round failed once settled: {done:?}");
     }
+    world.finished(0, true);
+    world.keyed_at_last()?;
     let written: Vec<String> = written.into_iter().collect();
-    for at in 0..2 {
+    for at in 0..=NEWCOMER {
         prop_assert_eq!(
             &world.desk(at).titles(),
             &written,
@@ -789,14 +961,74 @@ fn told(steps: &[Step]) -> World {
 fn a_machine_that_switched_hears_the_word_before_and_still_ends() {
     let switched = Step::Rekeyed(0, Until::Switched);
     let done = Step::Rekeyed(0, Until::Done);
-    told(&[ON, switched, Step::Stale(1), done]);
+    told(&[ON, switched, Step::Stale(0, 1, 1), done]);
 }
 
 #[test]
 fn a_machine_handed_a_turned_key_is_let_in() {
     let rekey = Step::Rekeyed(0, Until::Done);
     let heard = [Step::Round(1), Step::Round(1), Step::Round(1)];
-    told(&[&[ON, rekey], &heard[..], &[Step::Handed(1)]].concat());
+    let let_in = [Step::Asked, Step::Handed(1), Step::Took];
+    assert!(
+        told(&[&[ON, rekey], &heard[..], &let_in].concat())
+            .handed
+            .is_some()
+    );
+}
+
+#[test]
+fn a_switch_its_own_machine_never_heard_of_still_ends_the_key_before() {
+    let hears = [
+        ON,
+        Step::Round(1),
+        Step::Round(1),
+        Step::Rekeyed(0, Until::Closed),
+    ];
+    let hands = [Step::Asked, Step::Handed(1), Step::Took];
+    for after in 0..12 {
+        let unheard = Step::Cut(0, after, Goes::Unheard);
+        let switches = [unheard, Step::Rekeyed(0, Until::Switched)];
+        told(&[&hears[..], &switches, &hands].concat());
+    }
+}
+
+#[test]
+fn a_machine_that_missed_two_keys_goes_on_with_the_third() {
+    let rekey = Step::Rekeyed(0, Until::Done);
+    let hears = [Step::Wrote(1), Step::Round(1), Step::Older];
+    told(&[&[ON, Step::Round(1), Step::Older, rekey, rekey], &hears[..]].concat());
+}
+
+#[test]
+fn what_an_older_build_is_shown_of_a_turned_cloud_always_stops_it() {
+    let heard = [ON, Step::Round(1), Step::Older];
+    for until in [
+        Until::OneStep,
+        Until::Copying,
+        Until::Closed,
+        Until::Switched,
+        Until::Done,
+    ] {
+        let after = [Step::Rekeyed(0, until), Step::Older, Step::Older];
+        told(&[&heard[..], &after].concat());
+    }
+}
+
+#[test]
+fn a_good_answer_is_kept_however_late_the_newcomer_hears_the_word() {
+    let rekey = Step::Rekeyed(0, Until::Done);
+    let asks = [
+        ON,
+        rekey,
+        Step::Round(1),
+        Step::Round(1),
+        Step::Asked,
+        Step::Handed(1),
+    ];
+    for ago in 1..5 {
+        let hears = [Step::Stale(NEWCOMER, ago, 1), Step::Took, Step::Took];
+        assert!(told(&[&asks[..], &hears].concat()).handed.is_some());
+    }
 }
 
 #[test]
@@ -810,14 +1042,10 @@ fn no_machine_hands_a_key_done_with() {
         Until::Done,
     ] {
         let rekey = Step::Rekeyed(0, until);
-        let after = [
-            rekey,
-            Step::Handed(1),
-            Step::Round(1),
-            Step::Round(1),
-            Step::Handed(1),
-        ];
-        told(&[&heard[..], &after].concat());
+        let hands = [Step::Asked, Step::Handed(1), Step::Took];
+        let hears = [Step::Round(1), Step::Round(1)];
+        let after = [&[rekey], &hands[..], &hears, &hands].concat();
+        told(&[&heard[..], &after[..]].concat());
     }
 }
 
@@ -862,7 +1090,7 @@ fn giving_up_taken_up_late_never_takes_the_mark_of_a_key_done_with() {
     for cut in 0..12 {
         told(&[
             Step::Turned(0, Until::Copying),
-            Step::Cut(cut),
+            Step::Cut(0, cut, Goes::Cut),
             Step::GaveUp(0),
             Step::Crashed(0),
             Step::Orphaned(1),
@@ -889,11 +1117,13 @@ fn a_late_upload_of_the_same_size_is_never_swept_by_the_machine_that_copied() {
     told(&[ON, switched, Step::Late, Step::Rekeyed(0, Until::Done)]);
 }
 
+const CASES: u32 = 24;
+
 fn cases() -> u32 {
     std::env::var("PROPTEST_CASES")
         .ok()
         .and_then(|cases| cases.parse().ok())
-        .unwrap_or(8)
+        .unwrap_or(CASES)
 }
 
 proptest! {

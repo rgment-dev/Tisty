@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use tisty_share_proto::cloud::{CloudKey, Mark, mark_says};
-use tisty_sync::{NAMED, SealedAs, Sealing, Trouble};
+use tisty_sync::{NAMED, SealedAs, Sealing, Trouble, Turn};
 
 use crate::{Hitch, Remote, Seen};
 
@@ -27,6 +27,10 @@ pub(crate) enum Rules {
 
 fn sealed_with_another(cloud: &str) -> Hitch {
     Hitch::Barred(Trouble::Sealed(cloud.to_string()))
+}
+
+fn still_turning(cloud: &str) -> Hitch {
+    Hitch::Barred(Trouble::Sealing(cloud.to_string()))
 }
 
 fn named_in(text: &str) -> Option<SealedAs> {
@@ -99,7 +103,7 @@ impl<'a> Ruling<'a> {
         let said = text.is_none_or(|text| named_in(text).as_ref() == Some(&ours));
         match said && key.turned() == next {
             true => Ok(matches!(self.mark_of(key)?, Some(Mark::Holds))),
-            false => Err(Hitch::Barred(Trouble::Sealing(self.cloud.to_string()))),
+            false => Err(still_turning(self.cloud)),
         }
     }
 
@@ -122,6 +126,20 @@ impl<'a> Ruling<'a> {
         }
     }
 
+    /// One turning at a time: none starts until the copies of the keys before this turn are gone.
+    pub fn cleaned_up(&self, turned: u32) -> Result<(), Hitch> {
+        for before in 0..turned {
+            let there = self.remote.list(&crate::sealed::folder(before))?;
+            if there
+                .iter()
+                .any(|one| crate::marks::left_over(&one.name, turned))
+            {
+                return Err(still_turning(self.cloud));
+            }
+        }
+        Ok(())
+    }
+
     /// Whether the word already says this turn or a later one, which no older word could.
     pub fn past(&self, turned: u32, text: &str) -> bool {
         tisty_sync::key_turn_in(text) >= turned
@@ -133,11 +151,15 @@ impl<'a> Ruling<'a> {
     }
 }
 
-/// The turn the place says it has reached, to empty it: one no person makes says nothing, and never stops the emptying.
+/// The turn the place says it has reached, to empty it once its key is not turning: one no person makes says nothing,
+/// and never stops the emptying.
 pub(super) fn reached(remote: &dyn Remote) -> Result<u32, Hitch> {
-    let turned = fetched(remote)?.map_or(0, |(said, _)| {
-        tisty_sync::key_turn_in(&String::from_utf8_lossy(&said))
-    });
+    let said = fetched(remote)?.map_or_else(Vec::new, |(said, _)| said);
+    let text = String::from_utf8_lossy(&said);
+    if tisty_sync::turn_in(&text) == Some(Turn::Rekey) {
+        return Err(still_turning(NAMED));
+    }
+    let turned = tisty_sync::key_turn_in(&text);
     Ok(crate::marks::within(NAMED, turned).map_or(0, |()| turned))
 }
 

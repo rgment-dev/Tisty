@@ -2,7 +2,8 @@ use std::path::Path;
 
 use super::*;
 
-type Watching = Box<dyn Fn(&Fake, Did<'_>) + Send + Sync>;
+type Watching = Arc<dyn Fn(&Fake, Did<'_>) + Send + Sync>;
+type Words = Arc<std::sync::Mutex<Vec<(Vec<u8>, crate::Seen)>>>;
 
 // What a machine just did up there, with what the file held before it went.
 pub(super) enum Did<'a> {
@@ -10,43 +11,60 @@ pub(super) enum Did<'a> {
     Deleted(&'a str, Vec<u8>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Goes {
+    Through,
+    Cut,
+    // Done up there, and the machine never hears that it was.
+    Unheard,
+}
+
 // Cuts one call of the machines and none of the test's own reads, and shows a test every write of theirs.
 pub(super) struct Cutting {
     fake: Arc<Fake>,
-    left: std::sync::Mutex<std::collections::VecDeque<bool>>,
+    left: std::sync::Mutex<std::collections::VecDeque<Goes>>,
     calls: std::sync::atomic::AtomicUsize,
     most: std::sync::atomic::AtomicUsize,
     watching: Option<Watching>,
     // The words there were, and how many reads still get which of them, counted back from the last.
-    words_before: std::sync::Mutex<Vec<(Vec<u8>, crate::Seen)>>,
+    words_before: Words,
     behind: std::sync::Mutex<(usize, usize)>,
 }
 
 impl Cutting {
     pub(super) fn over(fake: &Arc<Fake>) -> Arc<Self> {
-        Self::made(fake, None)
+        Self::made(fake, None, Words::default())
     }
 
     pub(super) fn watched_by(fake: &Arc<Fake>, watching: Watching) -> Arc<Self> {
-        Self::made(fake, Some(watching))
+        Self::made(fake, Some(watching), Words::default())
     }
 
-    fn made(fake: &Arc<Fake>, watching: Option<Watching>) -> Arc<Self> {
+    // Another machine's way to the same place, cut and behind on its own.
+    pub(super) fn beside(&self) -> Arc<Self> {
+        Self::made(&self.fake, self.watching.clone(), self.words_before.clone())
+    }
+
+    fn made(fake: &Arc<Fake>, watching: Option<Watching>, words_before: Words) -> Arc<Self> {
         Arc::new(Self {
             fake: fake.clone(),
             left: Default::default(),
             calls: Default::default(),
             most: usize::MAX.into(),
             watching,
-            words_before: Default::default(),
+            words_before,
             behind: Default::default(),
         })
     }
 
     pub(super) fn cut_after(&self, passing: usize) {
+        self.ends_after(passing, Goes::Cut);
+    }
+
+    pub(super) fn ends_after(&self, passing: usize, how: Goes) {
         let mut left = self.left.lock().unwrap();
-        left.extend(std::iter::repeat_n(false, passing));
-        left.push_back(true);
+        left.extend(std::iter::repeat_n(Goes::Through, passing));
+        left.push_back(how);
     }
 
     // As a provider that answers from a copy not yet up to date.
@@ -56,6 +74,12 @@ impl Cutting {
 
     pub(super) fn word_from(&self, changes_ago: usize, reads: usize) {
         *self.behind.lock().unwrap() = (changes_ago, reads);
+    }
+
+    // No provider is behind for as long as this, so no earlier word is ever shown again.
+    pub(super) fn caught_up(&self) {
+        self.word_behind(0);
+        self.words_before.lock().unwrap().clear();
     }
 
     fn stale(&self, name: &str) -> Option<(Vec<u8>, crate::Seen)> {
@@ -88,7 +112,11 @@ impl Cutting {
         self.calls.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    fn gate(&self) -> Result<(), Hitch> {
+    fn heard(&self) -> Result<(), Hitch> {
+        self.gate().map(|_| ())
+    }
+
+    fn gate(&self) -> Result<Goes, Hitch> {
         let calls = self
             .calls
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -97,8 +125,9 @@ impl Cutting {
             "the provider is asked without end"
         );
         match self.left.lock().unwrap().pop_front() {
-            Some(true) => Err(Hitch::Unreachable(None, "cut".into())),
-            _ => Ok(()),
+            Some(Goes::Cut) => Err(cut()),
+            Some(goes) => Ok(goes),
+            None => Ok(Goes::Through),
         }
     }
 
@@ -109,13 +138,24 @@ impl Cutting {
     }
 }
 
+fn cut() -> Hitch {
+    Hitch::Unreachable(None, "cut".into())
+}
+
+fn told<T>(goes: Goes, done: T) -> Result<T, Hitch> {
+    match goes {
+        Goes::Unheard => Err(cut()),
+        _ => Ok(done),
+    }
+}
+
 impl Remote for Cutting {
     fn limits(&self) -> crate::Limits {
         self.fake.limits()
     }
 
     fn list(&self, under: &str) -> Result<Vec<crate::Seen>, Hitch> {
-        self.gate()?;
+        self.heard()?;
         self.fake.list(under)
     }
 
@@ -125,7 +165,7 @@ impl Remote for Cutting {
         from: u64,
         into: &mut dyn std::io::Write,
     ) -> Result<crate::Seen, Hitch> {
-        self.gate()?;
+        self.heard()?;
         if let Some((body, seen)) = self.stale(name) {
             into.write_all(&body)
                 .map_err(|e| Hitch::Broke(e.to_string()))?;
@@ -135,21 +175,21 @@ impl Remote for Cutting {
     }
 
     fn put(&self, name: &str, from: &Path, expect: Expect) -> Result<crate::Seen, Hitch> {
-        self.gate()?;
+        let goes = self.gate()?;
         self.word_going(name);
         let seen = self.fake.put(name, from, expect)?;
         self.show(Did::Put(name));
-        Ok(seen)
+        told(goes, seen)
     }
 
     fn delete(&self, name: &str, expect: Option<&str>) -> Result<(), Hitch> {
-        self.gate()?;
+        let goes = self.gate()?;
         self.word_going(name);
         let mut held = Vec::new();
         let _ = self.fake.fetch(name, 0, &mut held);
         self.fake.delete(name, expect)?;
         self.show(Did::Deleted(name, held));
-        Ok(())
+        told(goes, ())
     }
 
     fn hash_of(&self, local: &Path) -> std::io::Result<String> {
@@ -157,14 +197,14 @@ impl Remote for Cutting {
     }
 
     fn renamed(&self, from: &str, to: &str) -> Result<(), Hitch> {
-        self.gate()?;
+        self.heard()?;
         self.fake.renamed(from, to)?;
         self.show(Did::Put(to));
         Ok(())
     }
 
     fn about(&self, name: &str) -> Result<Option<crate::Seen>, Hitch> {
-        self.gate()?;
+        self.heard()?;
         if let Some((_, seen)) = self.stale(name) {
             return Ok(Some(seen));
         }
@@ -172,7 +212,7 @@ impl Remote for Cutting {
     }
 
     fn changes(&self, since: Option<&str>) -> Result<crate::Changes, Hitch> {
-        self.gate()?;
+        self.heard()?;
         self.fake.changes(since)
     }
 

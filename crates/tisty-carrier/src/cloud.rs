@@ -1059,6 +1059,13 @@ impl Carrier for Cloud {
                     before += remote.other_keys_emptied(turned)?;
                     return Ok(());
                 }
+                if all
+                    .iter()
+                    .any(|one| crate::marks::left_over(&one.name, turned))
+                {
+                    let root = self.root.clone();
+                    return Err(crate::Hitch::Barred(Trouble::Sealing(root)));
+                }
                 crate::marks::retired(remote, &self.root, turned)?;
                 for one in &marks {
                     before += usize::from(crate::marks::taken_down(remote, &one.name)?);
