@@ -576,7 +576,7 @@ Tisty recuerda si lo lees en claro u oscuro, y tu lugar en el archivo.
 - Una insignia queda en su línea.
 - Las líneas que un editor cortó por columnas se juntan.
 - `#ff0000` o `[[x]]` quedan como palabras.
-- Los diagramas y las fórmulas se dibujan, y también un [widget](Widgets-en-documentos), porque nada en él se ejecuta.
+- Las fórmulas se dibujan, y también un [widget](Widgets-en-documentos), porque nada en él se ejecuta. Los diagramas se ven como código.
 
 **Las imágenes**
 

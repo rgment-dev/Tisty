@@ -1,1 +1,1 @@
-export { diagrams, readAs } from "tisty-sheet";
+export { readAs } from "tisty-sheet";
