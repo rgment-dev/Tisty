@@ -70,6 +70,17 @@ export interface DocCard {
   readonly title: string | null;
 }
 
+/** Entries of a document, drawn as Tisty draws its Markdown. */
+export interface DocDrawn {
+  /** What this answer holds, in the order it was asked for. */
+  readonly items: readonly DrawnEntry[];
+  /**
+   * What to send back as after, with the same entries, for what did not fit, or null when nothing
+   * is left.
+   */
+  readonly next: string | null;
+}
+
 /** The entries of a document, in the order it has them. */
 export interface DocEntries {
   /** What this page holds. */
@@ -219,6 +230,17 @@ export interface DocWritten {
   readonly id: string;
   /** Names what it says now, to send to docs.update. */
   readonly print: string;
+}
+
+/** One entry, or one piece of it, drawn. */
+export interface DrawnEntry {
+  /** The entry or the piece, as it was asked for. */
+  readonly entry: string;
+  /**
+   * Each of its pieces in a section that names it in data-entry, without the heading. Still, with
+   * its pictures inside: no scripts, no addresses, and a number in data-link on each link.
+   */
+  readonly html: string;
 }
 
 /** How the days of an open task stand today. */

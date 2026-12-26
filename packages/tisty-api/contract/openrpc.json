@@ -2888,6 +2888,30 @@
         ],
         "type": "object"
       },
+      "DocDrawn": {
+        "description": "Entries of a document, drawn as Tisty draws its Markdown.",
+        "properties": {
+          "items": {
+            "description": "What this answer holds, in the order it was asked for.",
+            "items": {
+              "$ref": "#/components/schemas/DrawnEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "What to send back as after, with the same entries, for what did not fit, or null when nothing is left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "DocEntries": {
         "description": "The entries of a document, in the order it has them.",
         "properties": {
@@ -3320,6 +3344,41 @@
         ],
         "type": "object"
       },
+      "DocsDrawArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "What next said, with the same entries, for what did not fit.",
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          },
+          "entries": {
+            "description": "Which entries or pieces, as docs.listEntries names them, or nothing for every entry.",
+            "items": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print docs.listEntries gave: the entries are drawn only while it still names what the document says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print"
+        ],
+        "type": "object"
+      },
       "DocsGetArgs": {
         "additionalProperties": false,
         "properties": {
@@ -3565,6 +3624,24 @@
         },
         "required": [
           "svg"
+        ],
+        "type": "object"
+      },
+      "DrawnEntry": {
+        "description": "One entry, or one piece of it, drawn.",
+        "properties": {
+          "entry": {
+            "description": "The entry or the piece, as it was asked for.",
+            "type": "string"
+          },
+          "html": {
+            "description": "Each of its pieces in a section that names it in data-entry, without the heading. Still, with its pictures inside: no scripts, no addresses, and a number in data-link on each link.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry",
+          "html"
         ],
         "type": "object"
       },
@@ -14962,6 +15039,162 @@
       "x-tisty-limits": {
         "bodyCharacters": 200000,
         "itemsAtOnce": 200,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "may": [
+          {
+            "id": "docs.locked",
+            "risk": "medium"
+          }
+        ],
+        "needs": "any",
+        "of": [
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          },
+          {
+            "id": "docs.private",
+            "reach": "kind",
+            "risk": "risky"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
+      "description": "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit; a picture too big for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/too-big"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A note with a link",
+          "params": [
+            {
+              "name": "entries",
+              "value": [
+                "0.1"
+              ]
+            },
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          ],
+          "result": {
+            "name": "drawn",
+            "value": {
+              "items": [
+                {
+                  "entry": "0.1",
+                  "html": "<section data-entry=\"0.1\"><p>Buy <a data-link=\"74\">stamps</a></p></section>"
+                }
+              ],
+              "next": null
+            }
+          }
+        }
+      ],
+      "name": "docs.draw",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print docs.listEntries gave: the entries are drawn only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "What next said, with the same entries, for what did not fit.",
+          "name": "after",
+          "required": false,
+          "schema": {
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Which entries or pieces, as docs.listEntries names them, or nothing for every entry.",
+          "name": "entries",
+          "required": false,
+          "schema": {
+            "items": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        }
+      ],
+      "result": {
+        "name": "drawn",
+        "schema": {
+          "$ref": "#/components/schemas/DocDrawn"
+        }
+      },
+      "summary": "Draws entries of one document the plugin reaches.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsDrawArgs"
+      },
+      "x-tisty-errors": {
+        "behind": "The words of the document have not come down to this computer yet.",
+        "changed": "print no longer names what the document says: ask docs.listEntries again.",
+        "denied": "The plugin lacks the permission.",
+        "invalid": "The id or print is missing, entries names one the document has not, or after is not what next said.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+        "too-big": "The document is larger than Tisty opens."
+      },
+      "x-tisty-limits": {
+        "htmlCharacters": 8000000,
+        "itemsAtOnce": 20,
+        "picturePixels": 1280,
         "runningAtOnce": 4,
         "timeoutMs": 10000
       },

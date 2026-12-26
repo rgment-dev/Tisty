@@ -20,8 +20,8 @@ use super::blocks::DocsListBlocks;
 use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize};
 use super::computer::{NetworkFetch, PlatformListWsl, SyncCheck};
 use super::docs::{
-    DocsAddEntry, DocsAppend, DocsCreate, DocsGet, DocsList, DocsListEntries, DocsListFolders,
-    DocsMoveEntry, DocsOpenLink, DocsUnflag, DocsUpdate,
+    DocsAddEntry, DocsAppend, DocsCreate, DocsDraw, DocsGet, DocsList, DocsListEntries,
+    DocsListFolders, DocsMoveEntry, DocsOpenLink, DocsUnflag, DocsUpdate,
 };
 use super::events::EventsChanged;
 use super::fault::{CauseData, ChangedData, InvalidData, SaidData, UnfitData};
@@ -661,6 +661,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<DocsList>()?;
     made.method::<DocsGet>()?;
     made.method::<DocsListEntries>()?;
+    made.method::<DocsDraw>()?;
     made.method::<DocsListFolders>()?;
     made.method::<DocsOpenLink>()?;
     made.method::<DocsUpdate>()?;

@@ -43,6 +43,8 @@ mod blocks;
 mod calls;
 #[path = "plugin_bridge_cards.rs"]
 pub mod cards;
+#[path = "plugin_bridge_draw.rs"]
+mod draw;
 #[path = "plugin_bridge_entries.rs"]
 mod entries;
 #[path = "plugin_bridge_files.rs"]
@@ -588,6 +590,7 @@ pub enum Planned {
     Blocks(Box<blocks::Asked>),
     Doc(DocCard, String, usize, Vec<MarkedIdea>),
     Entries(entries::Asked),
+    Draw(draw::Asked),
     Network(Drawn),
     Card(Sight, String),
     Own(String, crate::plugin_own::Asked),
@@ -748,6 +751,7 @@ fn planned(
             ))
         }
         Method::DocsListEntries => Ok(Planned::Entries(entries::asked(state, record, args)?)),
+        Method::DocsDraw => Ok(Planned::Draw(draw::asked(state, record, args)?)),
         Method::TasksSearch | Method::DocsSearch => {
             let asked = search::asked(state, record, method, args, stopped)?;
             Ok(Planned::Search(Box::new(asked)))
@@ -945,6 +949,7 @@ fn finished(
             })
         }
         Planned::Entries(asked) => return entries::found(&asked, docs, words),
+        Planned::Draw(asked) => return draw::found(&asked, docs, words, stopped),
         Planned::Search(asked) => search::found(&asked, docs, stopped),
         Planned::Blocks(asked) => {
             let drawer = words.and_then(Words::drawer);

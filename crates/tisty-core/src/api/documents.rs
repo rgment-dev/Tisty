@@ -34,7 +34,7 @@ pub mod doubled {
 }
 
 pub mod entries {
-    pub use crate::entries::{By, Entry, Piece, PieceKind, entries};
+    pub use crate::entries::{By, Entry, Piece, PieceKind, bytes, entries};
 }
 
 pub mod dressing {

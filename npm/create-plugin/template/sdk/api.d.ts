@@ -1794,6 +1794,20 @@ export interface DocsCreateArgs {
   readonly folder?: string;
 }
 
+export interface DocsDrawArgs {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries gave: the entries are drawn only while it still names what the
+   * document says.
+   */
+  readonly print: string;
+  /** What next said, with the same entries, for what did not fit. */
+  readonly after?: string;
+  /** Which entries or pieces, as docs.listEntries names them, or nothing for every entry. */
+  readonly entries?: readonly string[];
+}
+
 export interface DocsGetArgs {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;
@@ -2360,6 +2374,17 @@ export interface DocCard {
   readonly title: string | null;
 }
 
+/** Entries of a document, drawn as Tisty draws its Markdown. */
+export interface DocDrawn {
+  /** What this answer holds, in the order it was asked for. */
+  readonly items: readonly DrawnEntry[];
+  /**
+   * What to send back as after, with the same entries, for what did not fit, or null when nothing
+   * is left.
+   */
+  readonly next: string | null;
+}
+
 /** The entries of a document, in the order it has them. */
 export interface DocEntries {
   /** What this page holds. */
@@ -2509,6 +2534,17 @@ export interface DocWritten {
   readonly id: string;
   /** Names what it says now, to send to docs.update. */
   readonly print: string;
+}
+
+/** One entry, or one piece of it, drawn. */
+export interface DrawnEntry {
+  /** The entry or the piece, as it was asked for. */
+  readonly entry: string;
+  /**
+   * Each of its pieces in a section that names it in data-entry, without the heading. Still, with
+   * its pictures inside: no scripts, no addresses, and a number in data-link on each link.
+   */
+  readonly html: string;
 }
 
 /** How the days of an open task stand today. */
@@ -3546,6 +3582,18 @@ export interface TistyMethods {
    * `docs.locked` (medium) too. Since 1.1.
    */
   "docs.listEntries": { args: DocsListEntriesArgs; value: DocEntries };
+  /**
+   * Draws entries of one document the plugin reaches. HTML ready to put on the page, to be seen
+   * with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML
+   * and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million
+   * characters at a time, and next brings what did not fit; a picture too big for an answer of its
+   * own is a link. A task or a document it cites shows the words written in the document. A widget
+   * is its code, and a sound, a video or a picture from the internet is a link. The headings are
+   * left out: docs.listEntries says them. Takes no words of the plugin, only entries. Permission
+   * `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too.
+   * Since 1.1.
+   */
+  "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
   /**
    * Lists the folders the plugin reaches. In the person's order. With docs.private alone, the ones
    * that hold a document of its type. Permission `docs.read` (minimal) or `docs.private` (risky).

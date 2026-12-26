@@ -3,7 +3,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { lit } from "../ui/lit";
 import { mountPlugin } from "./frame";
 import { blocksOf, grantsOf } from "./host";
-import { checks, reads } from "./methods";
+import { checks, DRAWS, reads } from "./methods";
 
 export type BlockSource = Pick<BlockDrawArgs, "language" | "source">;
 
@@ -143,6 +143,12 @@ export const pages = (plugins: readonly OpenPlugin[]): Map<string, Pictured> =>
 const WORDS = 15;
 
 // In the window but unseen: a frame outside it, or one not displayed, is never told to draw.
+// A page drawing one block never asks for a document drawn, which may hold that very block and would open it again.
+const readsToDraw = (plugin: string) => {
+  const { [DRAWS]: _, ...rest } = reads(plugin);
+  return rest;
+};
+
 const roomFor = (width: number, dark: boolean): HTMLElement => {
   const room = document.createElement("div");
   room.inert = true;
@@ -174,7 +180,7 @@ export const drawer = (
       room,
       { id: plugin.id, page: "block-picture", entry: page },
       {
-        methods: { ...reads(plugin.id), ...checks(plugin) },
+        methods: { ...readsToDraw(plugin.id), ...checks(plugin) },
         grants: grantsOf(plugin),
         off: plugin.off,
       },

@@ -6,6 +6,7 @@ use tisty_core::State;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::api::documents::entries::{self, By, Entry, Piece};
 use tisty_core::api::documents::{diary, policy};
+use tisty_core::model::Kept;
 use tisty_plugin::calls::docs::{
     DocEntries, DocEntry, DocPiece, DocsListEntries, LONGEST_BODY, MOST_ENTRIES, PieceKind,
 };
@@ -22,14 +23,24 @@ pub struct Asked {
     from: usize,
 }
 
-pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, Fault> {
-    let DocsListEntries { id, after } = tisty_plugin::calls::read(args)?;
-    let kept = doc_named(state, id.as_str())
+/// The document and its type, when the plugin reaches it.
+pub fn reached<'a>(
+    state: &'a State,
+    record: &Installed,
+    id: &str,
+) -> Result<(&'a Kept, &'static str), Fault> {
+    let kept = doc_named(state, id)
         .filter(|kept| doc_reached(state, record, kept))
         .ok_or(Refused::Missing)?;
+    Ok((kept, policy::class_unread(state, kept)))
+}
+
+pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, Fault> {
+    let DocsListEntries { id, after } = tisty_plugin::calls::read(args)?;
+    let (kept, class) = reached(state, record, id.as_str())?;
     Ok(Asked {
         file: kept.file.clone(),
-        class: policy::class_unread(state, kept),
+        class,
         month: diary::month_of(state, kept),
         from: after.0.map_or(0, |after| after.0),
     })

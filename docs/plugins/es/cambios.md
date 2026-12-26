@@ -11,6 +11,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - `docs.openLink` abre un enlace de un documento, justo después de un clic de la persona.
 - `docs.listEntries` devuelve un documento por sus entradas: los días de un diario, las notas de la hoja de ideas o las secciones de cualquier otro.
 - Llamadas nuevas: `agents.listDrafts` y `agents.resolveDraft`, para lo que propusieron los agentes y la persona todavía no responde.
+- `docs.draw` devuelve esas entradas dibujadas en HTML, con las imágenes, las fórmulas y los diagramas dentro, y `words.css`, del SDK, les da el aspecto de Tisty.
 
 ## 1.0.0
 

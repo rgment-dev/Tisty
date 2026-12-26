@@ -99,7 +99,7 @@ pub fn shared_shut(private: &Path, shared: Option<&Path>) -> Option<super::lacks
 }
 
 // Made anew from its pixels, so only what it shows reaches the frame, never the file; a hole a cloud left is never fetched.
-pub fn thumb(id: &str, data: &Path, shared: Option<&Path>) -> Option<String> {
+pub fn shrunk(id: &str, data: &Path, shared: Option<&Path>, longest: u32) -> Option<String> {
     let at = where_it_lies(id, data, shared).filter(|at| !holes::a_hole(at))?;
     if std::fs::metadata(&at).ok()?.len() > READ_AT_MOST {
         return None;
@@ -108,12 +108,16 @@ pub fn thumb(id: &str, data: &Path, shared: Option<&Path>) -> Option<String> {
         true => turned(&at)?,
         false => std::fs::read(&at).ok()?,
     };
-    let made = pictures::shrunk(&given, THUMB_LONGEST).ok()?;
+    let made = pictures::shrunk(&given, longest).ok()?;
     Some(format!(
         "data:{};base64,{}",
         made.kind.said(),
         STANDARD.encode(made.bytes)
     ))
+}
+
+pub fn thumb(id: &str, data: &Path, shared: Option<&Path>) -> Option<String> {
+    shrunk(id, data, shared, THUMB_LONGEST)
 }
 
 // Rust draws neither, so the file goes to Tisty's window, which draws it and hands on the pixels alone.
@@ -132,7 +136,7 @@ pub fn for_the_window(id: &str, data: &Path, shared: Option<&Path>) -> Option<St
     Some(format!("data:{mime};base64,{}", STANDARD.encode(given)))
 }
 
-fn ends_in_heic(id: &str) -> bool {
+pub fn ends_in_heic(id: &str) -> bool {
     Path::new(id)
         .extension()
         .is_some_and(|one| one.eq_ignore_ascii_case("heic"))

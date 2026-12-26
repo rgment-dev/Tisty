@@ -124,6 +124,23 @@ pub fn entries(body: &str, by: By) -> Vec<Entry> {
         .collect()
 }
 
+/// Where those lines are in the document as it is written, whatever its lines end with; the last end is left out.
+pub fn bytes(body: &str, lines: &Range<usize>) -> Range<usize> {
+    let mut at = 0;
+    let mut place = body.len()..body.len();
+    for (nth, line) in body.split_inclusive('\n').take(lines.end).enumerate() {
+        if nth == lines.start {
+            place.start = at;
+        }
+        at += line.len();
+        if nth + 1 == lines.end {
+            let ending = line.len() - line.trim_end_matches(['\r', '\n']).len();
+            place.end = at - ending;
+        }
+    }
+    place
+}
+
 struct Headed {
     said: String,
     level: Option<u8>,

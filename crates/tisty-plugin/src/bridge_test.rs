@@ -626,6 +626,7 @@ fn only_reading_documents_and_ones_own_entries_open_with_one_of_two() {
             Method::DocsSearch,
             Method::DocsListBlocks,
             Method::DocsListEntries,
+            Method::DocsDraw,
             Method::UiSetItems
         ]
     );
@@ -673,6 +674,7 @@ fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
         Method::DocsListFolders,
         Method::DocsListBlocks,
         Method::DocsListEntries,
+        Method::DocsDraw,
         Method::AgentsGet,
         Method::AgentsGetDiff,
         Method::AgentsGetCopy,

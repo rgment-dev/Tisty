@@ -372,6 +372,20 @@ export interface DocsCreateArgs {
   readonly folder?: string;
 }
 
+export interface DocsDrawArgs {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries gave: the entries are drawn only while it still names what the
+   * document says.
+   */
+  readonly print: string;
+  /** What next said, with the same entries, for what did not fit. */
+  readonly after?: string;
+  /** Which entries or pieces, as docs.listEntries names them, or nothing for every entry. */
+  readonly entries?: readonly string[];
+}
+
 export interface DocsGetArgs {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;

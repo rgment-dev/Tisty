@@ -181,6 +181,57 @@ impl Described for DocsListEntries {
     }
 }
 
+impl Described for DocsDraw {
+    const MAY: &'static [&'static str] = &["docs.locked"];
+    const TEXT: Text = Text {
+        summary: "Draws entries of one document the plugin reaches.",
+        description: "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit; a picture too big for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+        who: Who::Tisty,
+        since: "1.1",
+        result: "drawn",
+        refusals: &[
+            (Refused::Denied, "The plugin lacks the permission."),
+            (
+                Refused::Behind,
+                "The words of the document have not come down to this computer yet.",
+            ),
+            (
+                Refused::Changed,
+                "print no longer names what the document says: ask docs.listEntries again.",
+            ),
+            (
+                Refused::Invalid,
+                "The id or print is missing, entries names one the document has not, or after is not what next said.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+            ),
+            (Refused::TooBig, "The document is larger than Tisty opens."),
+        ],
+        limits: &[
+            ("itemsAtOnce", MOST_DRAWN as u64),
+            ("htmlCharacters", MOST_DRAWN_CHARACTERS as u64),
+            ("picturePixels", LONGEST_PICTURE as u64),
+        ],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "A note with a link",
+            args: json!({ "id": DOC, "print": PRINT, "entries": ["0.1"] }),
+            value: DocDrawn {
+                items: vec![DrawnEntry {
+                    entry: "0.1".to_owned(),
+                    html: "<section data-entry=\"0.1\"><p>Buy <a data-link=\"74\">stamps</a></p></section>"
+                        .to_owned(),
+                }],
+                next: None,
+            },
+        }]
+    }
+}
+
 impl Described for DocsListFolders {
     const TEXT: Text = Text {
         summary: "Lists the folders the plugin reaches.",

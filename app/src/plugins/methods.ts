@@ -1,3 +1,4 @@
+import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { callToken, pluginCall, pluginCancel } from "../api/plugins";
 import { NUMBERS } from "./api";
@@ -14,6 +15,7 @@ export const READS = {
   "docs.listFolders": "docs.read",
   "docs.get": "docs.read",
   "docs.listEntries": "docs.read",
+  "docs.draw": "docs.read",
   "tasks.search": "tasks.read",
   "docs.search": "docs.read",
   "docs.listBlocks": "docs.read",
@@ -43,16 +45,20 @@ export const READS = {
   "agents.getHook": "agents.hooks",
 } as const;
 
+export const DRAWS = "docs.draw";
+
 const LONGEST_BOUNDED_IN_RUST = 32_000_000;
 const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getNetwork": LONGEST_BOUNDED_IN_RUST,
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
+  "docs.draw": LONGEST_BOUNDED_IN_RUST,
 };
 
 const BESIDE: Readonly<Record<string, string>> = {
   "docs.list": "docs.private",
   "docs.get": "docs.private",
   "docs.listEntries": "docs.private",
+  "docs.draw": "docs.private",
   "docs.listFolders": "docs.private",
   "docs.search": "docs.private",
   "docs.listBlocks": "docs.private",
@@ -127,6 +133,15 @@ export function refused(error: unknown): never {
   throw refusalOf(error);
 }
 
+// What Rust cannot draw is finished by this window, on its way to the plugin.
+const finished = async (name: string, value: unknown, args: unknown): Promise<unknown> => {
+  if (name === "links.getPreview") return drawnHere(value);
+  if (name !== DRAWS) return value;
+  // Brought only by who asks: it takes the pages of other plugins, which come back here for what they may call.
+  const { entriesDrawn } = await import("./entriesDrawn");
+  return entriesDrawn(value as DocDrawn, (args as { id: string }).id);
+};
+
 export function called(plugin: string, name: string, args: unknown, signal?: AbortSignal) {
   const call = callToken();
   const stop = () => {
@@ -136,10 +151,7 @@ export function called(plugin: string, name: string, args: unknown, signal?: Abo
   };
   signal?.addEventListener("abort", stop, { once: true });
   return pluginCall(plugin, name, args, call)
-    .then(
-      async (value) => seen(name, name === "links.getPreview" ? await drawnHere(value) : value),
-      refused,
-    )
+    .then(async (value) => seen(name, await finished(name, value, args)), refused)
     .finally(() => signal?.removeEventListener("abort", stop));
 }
 

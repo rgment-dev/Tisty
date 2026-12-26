@@ -1,14 +1,16 @@
 use serde::Deserialize;
 
-use super::{Call, Id, Listed, Mark, Maybe, Text};
+use super::{Call, Few, Id, Listed, Mark, Maybe, Text};
 
 pub mod cards;
+pub mod drawn;
 pub mod entries;
 
 pub use cards::{
     Body, DocCard, DocRead, DocWritten, EntryGoes, EntryMoved, FolderCard, IdeaInstead, IdeaMark,
     IdeaReason, InsteadKind, MarkedIdea,
 };
+pub use drawn::{DocDrawn, DrawnEntry};
 pub use entries::{DocEntries, DocEntry, DocPiece, PieceKind};
 
 pub const LONGEST_BODY: usize = 200_000;
@@ -16,6 +18,10 @@ pub const MOST_BYTES: u64 = 500 * 1024;
 pub const LONGEST_DOC_ID: usize = 200;
 pub const LONGEST_NAME: usize = 200;
 pub const MOST_ENTRIES: usize = 200;
+pub const LONGEST_ENTRY: usize = 20;
+pub const MOST_DRAWN: usize = 20;
+pub const MOST_DRAWN_CHARACTERS: usize = 8_000_000;
+pub const LONGEST_PICTURE: u32 = 1280;
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -67,6 +73,38 @@ pub struct DocsListEntries {
     #[cfg_attr(
         feature = "contract",
         schemars(description = "What next said, for the entries that follow.")
+    )]
+    pub after: Maybe<Mark>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DocsDraw {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as docs.list gives it.")
+    )]
+    pub id: Text<LONGEST_DOC_ID>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The print docs.listEntries gave: the entries are drawn only while it still names what the document says."
+        )
+    )]
+    pub print: String,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Which entries or pieces, as docs.listEntries names them, or nothing for every entry."
+        )
+    )]
+    pub entries: Maybe<Few<Text<LONGEST_ENTRY>, MOST_ENTRIES>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What next said, with the same entries, for what did not fit.")
     )]
     pub after: Maybe<Mark>,
 }
@@ -268,6 +306,11 @@ impl Call for DocsGet {
 impl Call for DocsListEntries {
     const NAME: &'static str = "docs.listEntries";
     type Value = DocEntries;
+}
+
+impl Call for DocsDraw {
+    const NAME: &'static str = "docs.draw";
+    type Value = DocDrawn;
 }
 
 impl Call for DocsListFolders {

@@ -299,6 +299,10 @@
     "docs.create": [
       "docs.write"
     ],
+    "docs.draw": [
+      "docs.read",
+      "docs.private"
+    ],
     "docs.get": [
       "docs.read",
       "docs.private"
@@ -575,6 +579,9 @@
     ],
     "agents.setHook": [
       "platform.wsl"
+    ],
+    "docs.draw": [
+      "docs.locked"
     ],
     "docs.get": [
       "docs.locked"
@@ -1334,6 +1341,36 @@
         "missing",
         "too-big",
         "unfit"
+      ]
+    },
+    "docs.draw": {
+      "limits": {
+        "htmlCharacters": 8000000,
+        "itemsAtOnce": 20,
+        "picturePixels": 1280,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "arguments": {
+        "entries": {
+          "maxItems": 200
+        },
+        "entries[]": {
+          "maxLength": 20,
+          "minLength": 1
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "behind",
+        "changed",
+        "denied",
+        "invalid",
+        "missing",
+        "too-big"
       ]
     },
     "docs.get": {

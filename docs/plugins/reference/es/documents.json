@@ -54,6 +54,33 @@
         "too-big": "El documento es más grande de lo que Tisty puede abrir."
       }
     },
+    "docs.draw": {
+      "does": "Devuelve entradas de un documento dibujadas en HTML, con el aspecto que Tisty da a su Markdown.",
+      "notes": [
+        "Cada elemento trae una entrada, o una de sus partes, sin su encabezado. Cada parte viene en un `<section>` con su identificador en `data-entry`.",
+        "Pon el HTML dentro de un elemento de clase `tisty-words` y enlaza `words.css`, del SDK.",
+        "Las imágenes vienen dentro, reducidas a 1280 píxeles; las fórmulas, en MathML; y los diagramas, ya dibujados para el modo claro u oscuro en uso. Si el modo cambia, repite la llamada.",
+        "Los enlaces no traen su dirección. Cada uno lleva un número en `data-link`.",
+        "Un audio, un video, una imagen de internet o un archivo es un enlace con su nombre. Un widget se muestra como su código. Una tarea o un documento citado se muestra con el texto escrito en el documento.",
+        "Cada respuesta trae hasta 20 entradas y 8 millones de caracteres. Para obtener lo que falta, repite la llamada con el mismo `entries` y el valor de `next` en `after`. Una imagen que no cabe en una respuesta para ella sola es un enlace.",
+        "La página que dibuja un bloque para un documento (`picture`) no puede hacer esta llamada.",
+        "Un documento bloqueado o archivado se puede leer solo con `docs.locked`."
+      ],
+      "params": {
+        "id": "Id del documento, tal como lo devuelve `docs.list`.",
+        "print": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza.",
+        "entries": "Hasta 200 identificadores de entradas o partes, tal como los devuelve `docs.listEntries`. Si se omite, todas las entradas.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener lo que falta."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
+        "behind": "El contenido del documento todavía no se descargó en este equipo.",
+        "changed": "El documento cambió desde que se devolvió `print`. Llama de nuevo a `docs.listEntries`.",
+        "invalid": "Falta `id` o `print`, `entries` trae un identificador que el documento no tiene, o `after` no es un valor devuelto en `next`.",
+        "missing": "El documento no existe, está fuera del alcance del plugin o su contenido no está en este equipo.",
+        "too-big": "El documento es más grande de lo que Tisty puede abrir."
+      }
+    },
     "docs.listFolders": {
       "does": "Devuelve las carpetas de documentos que el plugin puede leer.",
       "notes": [
@@ -1138,6 +1165,29 @@
       "fields": {
         "id": "Id del documento, tal como lo devuelve `docs.list`.",
         "after": "Valor de `next` de la respuesta anterior. Sirve para obtener las entradas siguientes."
+      }
+    },
+    "DocDrawn": {
+      "is": "Entradas de un documento, dibujadas.",
+      "fields": {
+        "items": "Entradas de esta respuesta, en el orden en que se pidieron.",
+        "next": "Valor que se envía en `after`, con el mismo `entries`, para obtener lo que falta. Es `null` si no falta nada."
+      }
+    },
+    "DrawnEntry": {
+      "is": "Una entrada dibujada, o una parte de ella.",
+      "fields": {
+        "entry": "Identificador de la entrada o de la parte.",
+        "html": "HTML de la entrada, con un `<section>` por cada parte. No trae scripts ni direcciones."
+      }
+    },
+    "DocsDrawArgs": {
+      "is": "Parámetros de `docs.draw`.",
+      "fields": {
+        "id": "Id del documento, tal como lo devuelve `docs.list`.",
+        "print": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza.",
+        "entries": "Hasta 200 identificadores de entradas o partes, tal como los devuelve `docs.listEntries`. Si se omite, todas las entradas.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener lo que falta."
       }
     }
   }

@@ -257,3 +257,23 @@ fn a_heading_inside_a_day_or_a_note_stays_in_it() {
         )]
     );
 }
+
+#[test]
+fn the_bytes_of_a_piece_are_its_text_in_any_line_ending() {
+    for ending in ["\n", "\r\n"] {
+        let body = format!("\u{feff}{MONTH}\nñandú").replace('\n', ending);
+        let mut seen = 0;
+        for piece in entries(&body, By::Days).iter().flat_map(|one| &one.pieces) {
+            let raw = &body[bytes(&body, &piece.lines)];
+            let lines: Vec<&str> = body.lines().collect();
+            assert_eq!(
+                raw.replace("\r\n", "\n"),
+                lines[piece.lines.clone()].join("\n")
+            );
+            assert_eq!(raw, raw.trim_end_matches(['\r', '\n']));
+            seen += 1;
+        }
+        assert!(seen > 3);
+    }
+    assert_eq!(bytes("a\n", &(5..6)), 2..2);
+}
