@@ -1110,6 +1110,7 @@
       "fields": {
         "entry": "Identifica la entrada mientras `print` no cambie.",
         "heading": "Encabezado de la entrada. Es `null` en el texto anterior al primer encabezado.",
+        "level": "Nivel del encabezado, de 1 a 6. Es `null` en el texto anterior al primer encabezado y en las notas de la hoja de ideas.",
         "day": "Día de la entrada, como `2026-12-21`, en un tipo escrito por días. Es `null` en cualquier otro tipo, o si el encabezado no es una fecha de ese mes. Dos entradas pueden tener el mismo día.",
         "pieces": "Contenido de la entrada, en orden. Está vacío si no hay nada bajo el encabezado."
       }

@@ -1110,6 +1110,7 @@
       "fields": {
         "entry": "Identifies the entry while `print` does not change.",
         "heading": "Heading of the entry. It is `null` in the text before the first heading.",
+        "level": "Level of the heading, from 1 to 6. It is `null` in the text before the first heading and in the notes of the ideas sheet.",
         "day": "Day of the entry, such as `2026-12-21`, in a type written by days. It is `null` in any other type, or if the heading is not a date of that month. Two entries can have the same day.",
         "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading."
       }

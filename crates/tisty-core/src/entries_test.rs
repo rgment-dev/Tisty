@@ -215,3 +215,45 @@ fn a_document_of_nothing_but_headings_is_read_in_one_go() {
     assert_eq!(entries(&body, By::Headings).len(), 100_000);
     assert!(from.elapsed().as_secs() < 20, "{:?}", from.elapsed());
 }
+
+#[test]
+fn an_entry_says_how_deep_its_heading_is() {
+    let levels = |body: &str, by| {
+        let all = entries(body, by).into_iter();
+        all.map(|one| one.level).collect::<Vec<_>>()
+    };
+    let deep =
+        "# T\n\nw\n\n# One\n\n## Two\n\nThree\n---\n\n### 3\n\n#### 4\n\n##### 5\n\n###### 6\n";
+    let said = [1, 2, 2, 3, 4, 5, 6].map(Some);
+    assert_eq!(levels(deep, By::Headings), [&[None], &said[..]].concat());
+    assert_eq!(levels(MONTH, By::Days), [None, Some(2), Some(2), Some(2)]);
+    assert_eq!(levels("> [!IDEA] pink\n> n\n", By::Notes), [None]);
+}
+
+#[test]
+fn a_mark_inside_code_a_quote_or_a_widget_opens_no_entry() {
+    let body = "## One\n\n````md\n```\n## In code\n```\n````\n\n> ## Quoted\n\n```widget\n## In a widget\n```\n\n    ## Indented\n\n## Two\n";
+    let all = entries(body, By::Headings);
+    let said: Vec<_> = all.iter().map(|one| one.heading.as_deref()).collect();
+    assert_eq!(said, [Some("One"), Some("Two")]);
+}
+
+#[test]
+fn a_heading_inside_a_day_or_a_note_stays_in_it() {
+    let day = "# December\n\n## Day 26\n\n### Morning\n\nw\n\n## Shopping\n\nb\n";
+    assert_eq!(
+        told(day, By::Days),
+        [(
+            named("Day 26"),
+            vec![words("### Morning\n\nw\n\n## Shopping\n\nb")]
+        )]
+    );
+    let note = "> [!IDEA] pink\n> ## Big\n> n\n";
+    assert_eq!(
+        told(note, By::Notes),
+        [(
+            named("pink"),
+            vec![(PieceKind::Note, "## Big\nn".to_owned())]
+        )]
+    );
+}

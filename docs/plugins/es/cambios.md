@@ -9,6 +9,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
 - `ui.open` admite `history`, que abre las versiones anteriores de un documento.
 - `docs.openLink` abre un enlace de un documento, justo después de un clic de la persona.
+- `docs.listEntries` devuelve un documento por sus entradas: los días de un diario, las notas de la hoja de ideas o las secciones de cualquier otro.
 
 ## 1.0.0
 

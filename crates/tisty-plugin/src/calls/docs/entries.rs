@@ -51,6 +51,14 @@ pub struct DocEntry {
     #[cfg_attr(
         feature = "contract",
         schemars(
+            description = "How deep its heading is, from 1 to 6, or null: it has none, or it is the first line of a note.",
+            range(min = 1, max = 6)
+        )
+    )]
+    pub level: Option<u8>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
             description = "The day it is, as 2026-12-21, in a type written by days, or null. Two entries may be the same day."
         )
     )]

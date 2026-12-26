@@ -9,6 +9,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - New icons: `wand`, `hook`, `list-check`, `brain` and `shapes`.
 - `ui.open` takes `history`, which opens the earlier versions of a document.
 - `docs.openLink` opens a link of a document, right after the person presses.
+- `docs.listEntries` returns a document by its entries: the days of a diary, the notes of the ideas sheet or the sections of any other.
 
 ## 1.0.0
 

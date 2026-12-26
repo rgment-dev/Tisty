@@ -2867,6 +2867,16 @@
               "null"
             ]
           },
+          "level": {
+            "description": "How deep its heading is, from 1 to 6, or null: it has none, or it is the first line of a note.",
+            "format": "uint8",
+            "maximum": 6,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "pieces": {
             "description": "What it holds, in order. An entry with nothing under its heading has none.",
             "items": {
@@ -2878,6 +2888,7 @@
         "required": [
           "entry",
           "heading",
+          "level",
           "day",
           "pieces"
         ],
@@ -14577,6 +14588,7 @@
                   "day": "2026-12-21",
                   "entry": "0",
                   "heading": "Monday 21",
+                  "level": 2,
                   "pieces": [
                     {
                       "at": null,

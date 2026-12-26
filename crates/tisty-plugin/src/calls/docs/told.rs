@@ -155,6 +155,7 @@ impl Described for DocsListEntries {
                 items: vec![DocEntry {
                     entry: "0".to_owned(),
                     heading: Some("Monday 21".to_owned()),
+                    level: Some(2),
                     day: Some("2026-12-21".to_owned()),
                     pieces: vec![
                         DocPiece {
