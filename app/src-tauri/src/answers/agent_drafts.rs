@@ -213,7 +213,7 @@ pub(crate) fn drafts_of(session: &impl Reads, homes: Option<&Homes>) -> Vec<Draf
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agents_drafts(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<DraftShown>> {
     crate::session::caught_up(&session)?;
     let seen = Aside::of(&held(&session));

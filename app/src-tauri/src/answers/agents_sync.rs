@@ -1327,7 +1327,7 @@ pub fn stance(session: &impl Reads, homes: &Homes, here: &str) -> Stance {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agents_state(session: tauri::State<'_, Mutex<Session>>) -> Answer<Stance> {
     let homes = homes()?;
     let seen = Aside::of(&held(&session));
