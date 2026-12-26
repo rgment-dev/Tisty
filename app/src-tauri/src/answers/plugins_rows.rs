@@ -140,10 +140,12 @@ pub(super) fn says_of(
         .find_map(|one| locales.get(one)?.description.clone());
     let keywords = keywords(&locales, &manifest.keywords, tongue).to_vec();
     let contributes = manifest.contributes;
-    let icon = match contributes.views.into_iter().next() {
-        Some(view) => Some(view.icon),
-        None => contributes.bars.into_iter().find_map(|bar| bar.icon),
-    };
+    let mut views = contributes.views.into_iter().map(|view| view.icon);
+    let mut bars = contributes.bars.into_iter().filter_map(|bar| bar.icon);
+    let icon = manifest
+        .icon
+        .or_else(|| views.next())
+        .or_else(|| bars.next());
     Some(Says {
         description: said.unwrap_or(manifest.description),
         author: manifest.author.name,

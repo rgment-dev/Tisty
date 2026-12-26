@@ -29,13 +29,22 @@ export interface CardProps {
 
 export type ProposalHands = ReturnType<typeof useProposal>;
 
+export interface CardShown {
+  readonly card: CardProps;
+  readonly body: string;
+  /** Writes the whole document: a hook's moment and a skill's header change apart from the words. */
+  readonly onRewrite?: (body: string) => void;
+  /** Told once nothing of it is missing, when it is drawn before its document is shown. */
+  readonly onDrawn?: (() => void) | undefined;
+}
+
 interface Opened {
   readonly doc: AgentDoc | null;
   readonly editing: boolean;
   readonly onEdit: (editing: boolean) => void;
 }
 
-interface Page {
+export interface Page {
   readonly locked: boolean;
   readonly flush: () => Promise<unknown> | undefined;
   readonly held: { readonly current: unknown };

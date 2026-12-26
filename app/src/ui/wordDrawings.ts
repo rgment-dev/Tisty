@@ -1,6 +1,7 @@
-import { asCode, drawing, sourceOf } from "tisty-editor/read";
+import { asCode, sourceOf } from "tisty-editor/read";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { docDrawn } from "../core";
+import { PICTURED } from "../guide/pictured";
 import { languageOf } from "../plugins/blocks";
 import { meantDrawn, tistyDraws } from "../plugins/handed";
 import { type LentPages, lentAnywhere } from "../plugins/lending";
@@ -94,7 +95,7 @@ export const drawingsForWord = async (
   bodies: readonly string[],
   {
     drawn = docDrawn,
-    draw = (source) => drawing(source, false),
+    draw = (source) => PICTURED.draw(source, false),
     raster = rastered,
     pictures = blockPictures,
     shot = shotOf,
@@ -103,7 +104,7 @@ export const drawingsForWord = async (
   }: Ways = {},
 ): Promise<Drawings> => {
   const out: Drawing[] = [];
-  const own = tistyDraws(file);
+  const brought = tistyDraws(file) ? PICTURED : undefined;
   let notDrawn = 0;
   const seen = new Set<string>();
   const fenced: BlockSource[] = [];
@@ -111,7 +112,7 @@ export const drawingsForWord = async (
   for (const [at, body] of bodies.entries()) {
     const html = await drawn(body).catch(() => "");
     const page = new DOMParser().parseFromString(html, "text/html");
-    if (!own) asCode(page);
+    asCode(page, brought);
     for (const figure of page.querySelectorAll("figure.diagram")) {
       const source = drawnKey(sourceOf(figure));
       if (!source || seen.has(source)) continue;

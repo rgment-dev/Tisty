@@ -602,6 +602,12 @@ export type OpenKind =
   /** A file, in the program that opens it on this computer. */
   | "file"
   /**
+   * The earlier versions of a document the plugin reads, beside the document. They open once for a
+   * click or a key in the frame that asks, within a second, or once for a command the person ran
+   * while it runs.
+   */
+  | "history"
+  /**
    * The plugin's own window where the person sets it up, and never another plugin's. It opens once
    * for a click or a key in the frame that asks, within a second, or once for a command they ran
    * while it runs; otherwise nothing opens.
@@ -903,6 +909,7 @@ export type TreeRow =
       /** The + beside it. */
       readonly add?: TreeAdd;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
       readonly row?: never;
@@ -915,6 +922,7 @@ export type TreeRow =
       readonly rows: readonly TreeRow[];
       readonly add?: never;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
       readonly row?: never;
@@ -930,6 +938,7 @@ export type TreeRow =
       readonly rows: readonly TreeRow[];
       readonly add?: never;
       readonly id?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
       readonly row?: never;
@@ -941,6 +950,8 @@ export type TreeRow =
        */
       readonly id: string;
       readonly kind: "doc";
+      /** One of the icons the manifest may name, in place of the one Tisty gives it. */
+      readonly icon?: string;
       /** The few words at its right. */
       readonly note?: TreeNote;
       /**
@@ -961,6 +972,7 @@ export type TreeRow =
       readonly id?: never;
       readonly rows?: never;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
     };

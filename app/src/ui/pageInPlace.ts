@@ -1,4 +1,3 @@
-import { drawnAgain } from "tisty-editor/read";
 import { t, type Word } from "../locales";
 import {
   formulaDrawn,
@@ -135,8 +134,6 @@ export const inPlaceOn = (
     return text;
   };
 
-  const dark = () => page.documentElement.classList.contains("dark");
-
   const formulaShown = (one: Open, now: string, still: () => boolean) =>
     formulaDrawn(now)
       .then((mathml) => {
@@ -147,8 +144,7 @@ export const inPlaceOn = (
       .catch(() => {});
 
   const drawnAs = (one: Open, now: string, still: () => boolean) => {
-    if (one.held === "diagram") void drawnAgain(one.block, now, dark(), still);
-    else if (one.held === "formula") void formulaShown(one, now, still);
+    if (one.held === "formula") void formulaShown(one, now, still);
     else if (one.held === "block") blockChanged(one.block, now);
   };
 

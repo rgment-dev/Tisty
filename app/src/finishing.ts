@@ -23,7 +23,7 @@ const fencedBy = async (
   plugins: readonly OpenPlugin[],
 ): Promise<(at: number) => Fenced> => {
   const pages = asked.map(({ html, lent = [] }) => ({
-    fences: fencesIn(new DOMParser().parseFromString(html, "text/html"), true),
+    fences: fencesIn(new DOMParser().parseFromString(html, "text/html")),
     drawers: drawersOf(lentAmong(plugins, lent)),
     lent: lentAmong(plugins, lent),
   }));
@@ -50,7 +50,7 @@ export const finishWhatIsAsked = async (): Promise<void> => {
     const fenced = await fencedBy(asked, await inForce());
     const answers = [];
     for (const [at, { name, html }] of asked.entries())
-      answers.push({ name, ...(await finished(html, undefined, fenced(at), true)) });
+      answers.push({ name, ...(await finished(html, fenced(at))) });
     await finishingAnswered(answers);
   } catch {
     await finishingAnswered(null);

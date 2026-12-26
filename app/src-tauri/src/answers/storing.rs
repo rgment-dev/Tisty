@@ -1143,25 +1143,16 @@ pub fn revealed(session: tauri::State<'_, Mutex<Session>>, path: String) -> Answ
 
 fn told(at: &std::path::Path) -> Told {
     let into = room(at).display().to_string();
-    match tisty_core::api::documents::keepers::keeper(at) {
-        tisty_core::api::documents::keepers::Keeper::Cloud(key) => Told {
-            keeper: "cloud".into(),
-            named: tisty_core::api::documents::keepers::offers()
-                .into_iter()
-                .find(|one| one.key == key)
-                .map(|one| one.named.to_string()),
-            into,
-        },
-        tisty_core::api::documents::keepers::Keeper::Away => Told {
-            keeper: "away".into(),
-            named: None,
-            into,
-        },
-        tisty_core::api::documents::keepers::Keeper::Plain => Told {
-            keeper: "plain".into(),
-            named: None,
-            into,
-        },
+    let (keeper, named) = tisty_core::api::documents::keepers::keeper(at);
+    let keeper = match keeper {
+        tisty_core::api::documents::keepers::Keeper::Cloud(_) => "cloud",
+        tisty_core::api::documents::keepers::Keeper::Away => "away",
+        tisty_core::api::documents::keepers::Keeper::Plain => "plain",
+    };
+    Told {
+        keeper: keeper.into(),
+        named: named.map(str::to_string),
+        into,
     }
 }
 

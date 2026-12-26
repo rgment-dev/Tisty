@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::manifest::Root;
-use crate::trees::{Action, Stated, Titled, Tone};
+use crate::trees::{Action, Section, Stated, Titled, Tone};
 
 fn titled(id: &str, title: &str) -> Titled {
     Titled {
@@ -11,11 +11,19 @@ fn titled(id: &str, title: &str) -> Titled {
     }
 }
 
+fn section(id: &str, title: &str) -> Section {
+    Section {
+        id: id.into(),
+        title: title.into(),
+        icon: None,
+    }
+}
+
 fn tree() -> Tree {
     Tree {
         id: "agents".into(),
         root: Root::Agents,
-        sections: vec![titled("rules", "Rules"), titled("skills", "Skills")],
+        sections: vec![section("rules", "Rules"), section("skills", "Skills")],
         states: vec![Stated {
             id: "synced".into(),
             title: "Up to date".into(),
@@ -57,6 +65,18 @@ fn the_rows_agents_needs_are_taken() {
     said(rows.clone()).unwrap();
     let asked = TreeShow::read(&json!({ "tree": "agents", "rows": rows })).unwrap();
     assert_eq!(serde_json::to_value(&asked.rows).unwrap(), rows);
+}
+
+#[test]
+fn a_document_may_wear_an_icon_tisty_draws_and_no_other() {
+    let rows = json!([{ "kind": "doc", "id": "d1", "icon": "list-check" }]);
+    said(rows.clone()).unwrap();
+    let asked = TreeShow::read(&json!({ "tree": "agents", "rows": rows })).unwrap();
+    assert_eq!(serde_json::to_value(&asked.rows).unwrap(), rows);
+    for icon in ["", "rocket", "Hook", "<svg>"] {
+        let rows = json!([{ "kind": "doc", "id": "d1", "icon": icon }]);
+        assert_eq!(said(rows), Err(Fault::invalid("rows")), "{icon}");
+    }
 }
 
 #[test]

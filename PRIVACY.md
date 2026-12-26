@@ -76,11 +76,14 @@ What you can choose, and what each implies:
 | **A document you share through a plugin instead of Folio** | The servers that plugin named and you approved, under that plugin's terms. Tisty does not seal it for them, and Folio's limits do not apply. See [Plugins](#plugins) |
 
 With a folder, Tisty only ever reads and writes local paths. It has no network
-code for it, no credentials, and no idea which provider — if any — is behind the
-folder you named. Whatever keeps that folder in step between your machines is
-software you already installed and already trust. Reaching your cloud account
-directly is the one way that changes this, and each provider is described in
-its own section below. Encrypting is offered only for those clouds, never for a
+code for it and no credentials. To offer you that folder and name its provider,
+it looks on this computer for the folders your cloud programs keep: by name, in
+Dropbox's own settings and, on Windows, by drive, in the registry and in
+Syncthing's settings. It uses them only to find the folder, and what it reads
+stays on this computer. Whatever keeps that folder in step between your machines
+is software you already installed and already trust. Reaching your cloud account
+directly is the one way that changes this, and each provider is described in its
+own section below. Encrypting is offered only for those clouds, never for a
 folder.
 
 There is no option where Tisty hosts your store. There is no paid tier that

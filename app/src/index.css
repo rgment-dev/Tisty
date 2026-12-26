@@ -671,9 +671,14 @@ label:has(> input.sr-only:focus-visible) {
   border-start-start-radius: 10px;
   border-start-end-radius: 10px;
 }
-.ribbon + .tisty-sheet {
+.ribbon + .tisty-sheet,
+.ribbon + .card-ahead + .tisty-sheet {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
+}
+/* Its words are still the ones before, so it does not grow yet to the room of the next. */
+.card-leaving ~ .tisty-sheet {
+  min-height: 0 !important;
 }
 .tongues {
   display: flex;

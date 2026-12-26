@@ -54,6 +54,11 @@ pub const ICONS: &[&str] = &[
     "idea",
     "book-heart",
     "graph",
+    "wand",
+    "hook",
+    "list-check",
+    "brain",
+    "shapes",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -715,6 +715,7 @@
         "rows": "Filas que contiene. En `folder`, lo que la carpeta contiene y no se nombra aparece después, dibujado por Tisty.",
         "name": "Nombre de un agente o de una skill, en una línea. Si el grupo reúne los archivos de una sola skill, se puede plegar. Solo en filas `group`.",
         "note": "Texto breve a la derecha del documento. Solo en filas `doc`.",
+        "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
         "state": "Identificador de un estado declarado en el manifiesto. Si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc`.",
         "row": "Fila propia de Tisty que se muestra, sin repetirla en el mismo nivel. Solo en filas `tisty`."
       }

@@ -24,7 +24,6 @@ const host = vi.hoisted(() => ({
 vi.mock("../src/host", () => host);
 vi.mock("../src/drawing", () => ({
   readAs: () => ({ kept: [], drawn: Promise.resolve() }),
-  diagrams: () => Promise.resolve(),
 }));
 
 const drawn = (first: string, more = false): Opened => ({

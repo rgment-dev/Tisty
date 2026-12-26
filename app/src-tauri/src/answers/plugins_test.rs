@@ -1010,6 +1010,28 @@ fn a_row_tells_what_it_is_filed_under_and_found_by_in_the_language_of_the_person
 }
 
 #[test]
+fn a_row_wears_the_icon_its_manifest_names_before_that_of_its_view() {
+    let (cache, file) = linked_cache();
+    let mut record: Installed = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let package = cache.path().join(PACKAGES).join(ID);
+    let manifest = package.join("manifest.json");
+    let mut said: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+    let mut worn = |icon: Option<&str>| {
+        if let Some(icon) = icon {
+            said["icon"] = serde_json::json!(icon);
+        }
+        std::fs::write(&manifest, said.to_string()).unwrap();
+        record.print = tisty_plugin::approved::laid(&package).unwrap().print();
+        says_of(cache.path(), &record, None, "en").unwrap().icon
+    };
+
+    let of_its_view = worn(None);
+    assert_ne!(of_its_view.as_deref(), Some("shapes"));
+    assert_eq!(worn(Some("shapes")).as_deref(), Some("shapes"));
+}
+
+#[test]
 fn an_official_nothing_backs_is_not_told_as_tistys_own() {
     let kept = record("agents", "1.0.0", Provenance::ReviewedToChangeTisty);
     let cache = tempfile::tempdir().unwrap();

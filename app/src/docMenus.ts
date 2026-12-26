@@ -65,6 +65,7 @@ export interface Hands {
   failWith: (text: string) => void;
   noted: (text: string) => void;
   open: (doc: string) => void;
+  history: (doc: string) => void;
   dropFolder: (folder: Folded) => void;
   dropDoc: (doc: Filed) => void;
   bringBack: (doc: Filed) => void;
@@ -569,6 +570,12 @@ const everyChoice = (doc: Filed, h: Hands, place: Place): Choice[] => [
   exportChoice(doc, h),
   languagesChoice(doc, h, place),
   measureChoice(doc),
+  {
+    key: "history",
+    icon: "↺",
+    label: t("earlierList"),
+    onPick: () => h.history(doc.file),
+  },
   unless(
     h,
     {
@@ -611,15 +618,15 @@ const everyChoice = (doc: Filed, h: Hands, place: Place): Choice[] => [
 
 // Drawn by a plugin, Ideas and the diary show only what they take; with none, their menu is that of any document.
 const OWN_MENUS: Partial<Record<Place, Set<string>>> = {
-  ideas: new Set(["away", "drop"]),
-  diary: new Set(["copyAs", "exportAs", "away"]),
+  ideas: new Set(["history", "away", "drop"]),
+  diary: new Set(["copyAs", "exportAs", "history", "away"]),
 };
 
 // Another computer's agent file is read, moved and taken out here; what it says and whether it stands is that computer's.
-const OF_ANOTHER = new Set(["move", "copyAs", "takeOut"]);
+const OF_ANOTHER = new Set(["move", "copyAs", "takeOut", "history"]);
 
 // An agent reads its one file as it stands: a page, a language, a second copy or a printed form of it reaches no agent.
-const FOR_AGENTS = new Set(["move", "copyAs", "away", "drop"]);
+const FOR_AGENTS = new Set(["move", "copyAs", "history", "away", "drop"]);
 
 const opening = (choices: Choice[]): Choice[] =>
   choices.map((one, at) => ({ ...one, apart: at > 0 && one.apart }));

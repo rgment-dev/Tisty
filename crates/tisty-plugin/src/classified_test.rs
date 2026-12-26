@@ -70,6 +70,20 @@ fn keywords_are_eight_at_most_and_told_apart_whatever_their_case() {
 }
 
 #[test]
+fn a_plugin_wears_an_icon_tisty_draws_or_none() {
+    let read = saying("icon", json!("shapes")).unwrap();
+    assert_eq!(read.icon.as_deref(), Some("shapes"));
+    assert_eq!(saying("awake", json!(false)).unwrap().icon, None);
+    for wrong in ["", "rocket", "Shapes"] {
+        assert_eq!(
+            saying("icon", json!(wrong)),
+            Err(Refusal::BadField("icon")),
+            "{wrong}"
+        );
+    }
+}
+
+#[test]
 fn what_it_is_about_breaks_its_lines_and_hides_nothing() {
     let read = saying("about", json!("First.\n\n<b>Second</b>.")).unwrap();
     assert_eq!(read.about.as_deref(), Some("First.\n\n<b>Second</b>."));

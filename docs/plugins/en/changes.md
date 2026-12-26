@@ -1,5 +1,15 @@
 # API changes
 
+## 1.1.0
+
+It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without changes.
+
+- The manifest takes `icon`, the icon of the plugin.
+- A section of a tree and a document sent with `tree.show` can carry an `icon`.
+- New icons: `wand`, `hook`, `list-check`, `brain` and `shapes`.
+- `ui.open` takes `history`, which opens the earlier versions of a document.
+- `docs.openLink` opens a link of a document, right after the person presses.
+
 ## 1.0.0
 
 First public version of the API. It requires Tisty 1.61.0 or later.

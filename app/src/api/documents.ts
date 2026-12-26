@@ -53,6 +53,8 @@ export interface Filed {
   wrote?: string | null;
   folder: string | null;
   pageOf?: string | null;
+  /// Written by Tisty as its own guide.
+  guide?: boolean;
   /// The document's own mark, which is what its own menu can answer for.
   archived: boolean;
   /// What the archive holds, the folder above it counted in.

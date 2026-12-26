@@ -1,7 +1,8 @@
 {
-  "api": "1.0.0",
+  "api": "1.1.0",
   "since": {
-    "1.0": "1.61.0"
+    "1.0": "1.61.0",
+    "1.1": "1.61.0"
   },
   "permissions": [
     {
@@ -311,6 +312,10 @@
     "docs.moveEntry": [
       "docs.write"
     ],
+    "docs.openLink": [
+      "docs.read",
+      "docs.private"
+    ],
     "docs.search": [
       "docs.read",
       "docs.private"
@@ -520,6 +525,9 @@
     "docs.listBlocks": [
       "ui.blocks"
     ],
+    "docs.openLink": [
+      "ui.open"
+    ],
     "tasks.listNotes": [
       "tasks.read"
     ],
@@ -563,6 +571,9 @@
     ],
     "docs.moveEntry": [
       "tasks.write"
+    ],
+    "docs.openLink": [
+      "docs.locked"
     ],
     "docs.search": [
       "docs.locked"
@@ -1372,6 +1383,27 @@
         "missing",
         "too-big",
         "unfit"
+      ]
+    },
+    "docs.openLink": {
+      "limits": {
+        "timeoutMs": 10000
+      },
+      "arguments": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "link": {
+          "minimum": 0
+        }
+      },
+      "refusals": [
+        "changed",
+        "denied",
+        "failed",
+        "invalid",
+        "missing"
       ]
     },
     "docs.search": {
@@ -2316,7 +2348,12 @@
       "robot",
       "idea",
       "book-heart",
-      "graph"
+      "graph",
+      "wand",
+      "hook",
+      "list-check",
+      "brain",
+      "shapes"
     ],
     "folder_icons": [
       "home",

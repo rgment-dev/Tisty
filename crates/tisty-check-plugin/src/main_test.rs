@@ -125,6 +125,7 @@ fn a_call_that_needs_a_second_permission_is_told_with_it() {
         ("agents.listSessions", "tasks.read"),
         ("card.copyPath", "ui.copy"),
         ("docs.listBlocks", "ui.blocks"),
+        ("docs.openLink", "ui.open"),
         ("tasks.listNotes", "tasks.read"),
         ("tasks.listRecords", "tasks.read"),
     ];
@@ -400,6 +401,7 @@ fn the_rules_tell_what_is_known_of_any_package() {
     assert_eq!(said.limits.start_bytes, create::LONGEST_START);
     assert_eq!(said.api, tisty_plugin::api::newest().to_string());
     assert_eq!(said.since["1.0"], "1.61.0");
+    assert_eq!(said.since["1.1"], "1.61.0");
 }
 
 #[test]

@@ -2,7 +2,7 @@
   "id": "open-tasks",
   "name": "Open tasks",
   "version": "0.1.0",
-  "api": "1.0.0",
+  "api": "1.1.0",
   "description": "Lists the open tasks that wait for you and for your agents, and adds one to review them.",
   "categories": ["planning"],
   "keywords": ["tasks", "agents", "overdue"],
