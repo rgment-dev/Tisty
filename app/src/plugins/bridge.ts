@@ -78,7 +78,7 @@ export interface Method {
   // through `waiting` holds the clock of whatever Tisty awaits from the plugin: only a question on screen does.
   run(args: unknown, signal?: AbortSignal, waiting?: Waiting, hand?: Typed): Promise<unknown>;
   // Asked for as the call comes in, since a line may hold it past the while a gesture lasts.
-  hand?(): Typed;
+  hand?(args: unknown): Typed;
   reach?(args: unknown): string | undefined;
 }
 
@@ -330,7 +330,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     running += 1;
     const halt = new AbortController();
     halting.add(halt);
-    const hand = method.hand?.();
+    const hand = method.hand?.(params);
     let begun = () => {};
     const turn = method.line
       ? new Promise<void>((begin) => {

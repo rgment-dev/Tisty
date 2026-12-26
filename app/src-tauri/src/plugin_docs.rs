@@ -226,6 +226,14 @@ enum Ideas {
     InPlace,
 }
 
+/// What the history does with what the document said before.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keeps {
+    AsAlways,
+    /// The person was told it stays there, so a second one right after never takes the place of the first.
+    EveryOne,
+}
+
 struct Change {
     file: String,
     was: String,
@@ -297,6 +305,7 @@ impl Asked<'_> {
         let said = body(&asked.text)?;
         self.in_place(
             (asked.id.as_str(), &asked.print, asked.entry.as_str()),
+            Keeps::AsAlways,
             |was, by, at| entries::corrected(was, by, at, said),
         )
     }
@@ -304,6 +313,7 @@ impl Asked<'_> {
     fn deleted(&self, asked: &DocsDeleteEntry) -> Result<Written, Fault> {
         self.in_place(
             (asked.id.as_str(), &asked.print, asked.entry.as_str()),
+            Keeps::EveryOne,
             entries::without,
         )
     }
@@ -311,12 +321,13 @@ impl Asked<'_> {
     fn in_place(
         &self,
         asked: (&str, &str, &str),
+        keeps: Keeps,
         make: impl FnOnce(&str, By, At) -> Result<String, Unchanged>,
     ) -> Result<Written, Fault> {
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let change = self.changing(&now, asked, make)?;
         let whose = self.whose(shown_as(change.class, &change.was));
-        self.rewrite(&mut now, &alone, change, whose)
+        self.rewrite(&mut now, &alone, change, whose, keeps)
     }
 
     fn changing(
@@ -442,7 +453,7 @@ impl Asked<'_> {
                 will,
                 class,
             };
-            return self.rewrite(now, &alone, change, whose);
+            return self.rewrite(now, &alone, change, whose, Keeps::AsAlways);
         }
         crate::answers::papers::written_open(
             now,
@@ -464,6 +475,7 @@ impl Asked<'_> {
         alone: &docs::Alone,
         change: Change,
         whose: Whose,
+        keeps: Keeps,
     ) -> Result<Written, Fault> {
         let Change {
             file, was, will, ..
@@ -474,6 +486,10 @@ impl Asked<'_> {
             .told()
             .then(|| tisty_core::api::mcp::agent::through_plugin(&self.record.id));
         let by = history::Writer::now(now.paths.data(), through);
+        let by = match keeps {
+            Keeps::AsAlways => by,
+            Keeps::EveryOne => by.always(),
+        };
         let made = docs::rewrite(alone, &by, &file, &will, &print)
             .map_err(|why| fault_of(&root, &file, refused(unwritten(why))))?;
         let docs::Rewrite::Made { whole, .. } = made else {

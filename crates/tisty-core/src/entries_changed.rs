@@ -50,6 +50,7 @@ pub fn corrected(body: &str, by: By, at: At, said: &str) -> Result<String, Uncha
         By::Days => kept_in_the_day(said.trim()),
         By::Notes | By::Headings => said.trim_end().trim_matches(['\r', '\n']).to_owned(),
     };
+    let notes = piece.map_or_else(|| its_notes(entry, &lines), |_| Vec::new());
     let (place, will) = match piece {
         Some(piece) if piece.kind == PieceKind::Note => (
             piece.lines.clone(),
@@ -58,14 +59,17 @@ pub fn corrected(body: &str, by: By, at: At, said: &str) -> Result<String, Uncha
         Some(piece) => (piece.lines.clone(), owned(&said)),
         None => (
             entry.words..entry.lines.end,
-            with_its_notes(entry, &lines, &said),
+            with_notes(owned(&said), &notes),
         ),
     };
     let will: Vec<&str> = will.iter().map(String::as_str).collect();
     let after = place.end;
     let made = put(body, &lines, place, &will);
     let rest = after_line(body, after);
-    match rest.is_empty() || rest == after_line(&made.whole, made.after) {
+    let rest_stays = rest.is_empty() || rest == after_line(&made.whole, made.after);
+    let from = made.put.saturating_sub(notes.len());
+    let notes_stay = after_line(&made.whole, from).starts_with(&after_line(&notes.join("\n"), 0));
+    match rest_stays && notes_stay {
         true => Ok(made.whole),
         false => Err(Unchanged::Breaks),
     }
@@ -91,20 +95,22 @@ pub fn without(body: &str, by: By, at: At) -> Result<String, Unchanged> {
     let all = entries(body, by);
     let (entry, piece) = found(&all, at)?;
     let lines: Vec<&str> = body.lines().collect();
-    let place = match piece {
-        Some(piece) if by == By::Headings || entry.pieces.len() > 1 => piece.lines.clone(),
-        _ => entry.lines.clone(),
-    };
-    Ok(put(body, &lines, place, &[]).whole)
+    Ok(put(body, &lines, leaving(entry, piece, by), &[]).whole)
 }
 
-/// The words of that entry as the document has them, for the person to see before they go.
+/// The very lines `without` takes out, for the person to see before they go.
 pub fn shown(body: &str, by: By, at: At) -> Result<String, Unchanged> {
     let all = entries(body, by);
     let (entry, piece) = found(&all, at)?;
     let lines: Vec<&str> = body.lines().collect();
-    let place = piece.map_or(entry.lines.clone(), |piece| piece.lines.clone());
-    Ok(unblank(&lines[place]).join("\n"))
+    Ok(unblank(&lines[leaving(entry, piece, by)]).join("\n"))
+}
+
+fn leaving(entry: &Entry, piece: Option<&Piece>, by: By) -> Range<usize> {
+    match piece {
+        Some(piece) if by == By::Headings || entry.pieces.len() > 1 => piece.lines.clone(),
+        _ => entry.lines.clone(),
+    }
 }
 
 fn found(all: &[Entry], at: At) -> Result<(&Entry, Option<&Piece>), Unchanged> {
@@ -127,19 +133,29 @@ fn owned(said: &str) -> Vec<String> {
     said.lines().map(str::to_owned).collect()
 }
 
-fn with_its_notes(entry: &Entry, lines: &[&str], said: &str) -> Vec<String> {
-    let mut will = owned(said);
-    let notes = entry
+fn its_notes(entry: &Entry, lines: &[&str]) -> Vec<String> {
+    let mut notes = Vec::new();
+    for note in entry
         .pieces
         .iter()
-        .filter(|one| one.kind == PieceKind::Note);
-    for note in notes {
-        will.push(String::new());
-        will.extend(
+        .filter(|one| one.kind == PieceKind::Note)
+    {
+        if !notes.is_empty() {
+            notes.push(String::new());
+        }
+        notes.extend(
             lines[note.lines.clone()]
                 .iter()
                 .map(|one| (*one).to_owned()),
         );
+    }
+    notes
+}
+
+fn with_notes(mut will: Vec<String>, notes: &[String]) -> Vec<String> {
+    if !notes.is_empty() {
+        will.push(String::new());
+        will.extend_from_slice(notes);
     }
     will
 }
@@ -177,6 +193,8 @@ fn unblank<'a, 'b>(lines: &'b [&'a str]) -> &'b [&'a str] {
 
 struct Put {
     whole: String,
+    /// The line past what was put.
+    put: usize,
     /// The line where what was after it begins now.
     after: usize,
 }
@@ -190,14 +208,19 @@ fn put(body: &str, lines: &[&str], place: Range<usize>, will: &[&str]) -> Put {
         blank_free(&lines[place.end..]),
     ];
     let mut out: Vec<&str> = Vec::with_capacity(lines.len() + will.len());
-    for part in parts.into_iter().filter(|one| !one.is_empty()) {
-        if !out.is_empty() {
+    let mut put = 0;
+    for (nth, part) in parts.into_iter().enumerate() {
+        if !out.is_empty() && !part.is_empty() {
             out.push("");
         }
         out.extend(part);
+        if nth == 1 {
+            put = out.len();
+        }
     }
     Put {
         whole: format!("{}{ending}", trailed(&out).join(ending)),
+        put,
         after: out.len() - parts[2].len(),
     }
 }

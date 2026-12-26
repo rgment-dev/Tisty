@@ -160,6 +160,24 @@ fn an_entry_taken_out_is_kept_in_the_history_whoever_shows_it() {
 }
 
 #[test]
+fn one_taken_out_right_after_another_leaves_both_in_the_history() {
+    let room = room();
+    let page = day_in(&room);
+    let who = keeper();
+    let mut said = Vec::new();
+
+    for _ in 0..3 {
+        said.push(room.body(&page));
+        room.take(&who, &page, "0.0", &typed(&who, "diary"))
+            .unwrap();
+    }
+
+    for body in &said {
+        assert!(room.keeps(&page, body), "{body}");
+    }
+}
+
+#[test]
 fn nothing_changes_without_a_hand_in_the_sheet() {
     let room = room();
     let page = day_in(&room);

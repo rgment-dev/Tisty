@@ -19,7 +19,7 @@ const sheet = () => {
   typedIn(methods, "ideas", gesture);
   const write = (name = "docs.update") => {
     const method = methods[name];
-    return method.run(ARGS, undefined, undefined, method.hand?.());
+    return method.run(ARGS, undefined, undefined, method.hand?.(ARGS));
   };
   return { gesture, methods, write };
 };
@@ -55,7 +55,7 @@ describe("what a page of a sheet writes", () => {
     try {
       const { gesture, methods } = sheet();
       gesture.made();
-      const hand = methods["docs.update"].hand?.();
+      const hand = methods["docs.update"].hand?.(ARGS);
       await vi.advanceTimersByTimeAsync(9_000);
       await methods["docs.update"].run(ARGS, undefined, undefined, hand);
       expect(hands()).toEqual(["ideas"]);

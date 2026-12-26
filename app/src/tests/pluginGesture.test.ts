@@ -104,6 +104,18 @@ describe("a gesture of the person", () => {
     await expect(settled(gesture.claim())).resolves.toBeUndefined();
   });
 
+  it("tells when it was, waiting for one on its way, and never of an old one", async () => {
+    const gesture = oneGesture();
+    await expect(settled(gesture.when())).resolves.toBeUndefined();
+    const coming = gesture.when();
+    vi.advanceTimersByTime(15);
+    gesture.made();
+    const at = performance.now();
+    await expect(coming).resolves.toBe(at);
+    vi.advanceTimersByTime(GESTURE_MS);
+    await expect(settled(gesture.when())).resolves.toBeUndefined();
+  });
+
   it("takes a yes for one more question alone, and keeps the click beside it", async () => {
     const gesture = oneGesture();
     gesture.agreed();

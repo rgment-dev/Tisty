@@ -202,7 +202,7 @@ describe("the bridge answering the plugin", () => {
   it("asks for the hand behind a call before its turn comes", async () => {
     let free = () => {};
     const first = () => new Promise<void>((done) => (free = done));
-    const hand = vi.fn(async () => ({ kind: "ideas", back: () => undefined }));
+    const hand = vi.fn(async () => ({ kind: "ideas", at: 1, back: () => undefined }));
     const run = vi.fn(async (_args, _signal, _waiting, typed) => (await typed)?.kind);
     const { call } = connect({
       hold: { permission: "read", line: "one", lasting: true, run: first },

@@ -19,6 +19,7 @@ export type Claim = () => boolean;
 
 /** One thing the person pressed or typed, taken by the write it stands for and given back when that wrote nothing. */
 export interface Press {
+  readonly at: number;
   back(): void;
 }
 
@@ -35,6 +36,8 @@ export interface Gesture extends Hand {
   made(): void;
   /** Apart from what asks or opens: the oldest not yet written with, each for one write. */
   press(): Promise<Press | undefined>;
+  /** When they last pressed or typed, if it was right now. */
+  when(): Promise<number | undefined>;
   recent(): boolean;
 }
 
@@ -96,7 +99,11 @@ export function oneGesture(lasts = GESTURE_MS): Gesture {
       }
       if (!one) return undefined;
       const { at } = one;
-      return { back: () => void presses.unshift({ at, until: at + TRIED_AGAIN_MS }) };
+      return { at, back: () => void presses.unshift({ at, until: at + TRIED_AGAIN_MS }) };
+    },
+    async when() {
+      if (!fresh(last)) await next();
+      return fresh(last) ? last?.at : undefined;
     },
     async claim() {
       const now = held(last);

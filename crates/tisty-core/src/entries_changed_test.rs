@@ -119,6 +119,22 @@ fn words_that_would_swallow_the_next_entry_are_refused() {
 }
 
 #[test]
+fn words_that_would_swallow_the_notes_of_the_last_entry_are_refused() {
+    let noted = format!("{MONTH}\n> [!IDEA] blue\n> One\n\n> [!IDEA]\n> Two -->\n");
+    for said in ["```\nnever closed", "<!-- never closed"] {
+        assert_eq!(
+            corrected(&noted, By::Days, at("1"), said),
+            Err(Unchanged::Breaks),
+            "{said}"
+        );
+    }
+    for said in ["Other.", "```\nclosed\n```", "- a", "> [!IDEA]\n> Three"] {
+        let made = fixed(&noted, By::Days, "1", said);
+        assert!(made.ends_with("> [!IDEA]\n> Two -->\n"), "{made}");
+    }
+}
+
+#[test]
 fn a_piece_goes_alone_and_a_day_with_its_last() {
     assert_eq!(
         without(MONTH, By::Days, at("0.1")).unwrap(),
@@ -156,6 +172,14 @@ fn what_goes_is_shown_as_it_is_written() {
     assert_eq!(
         shown(MONTH, By::Days, at("0.1")).unwrap(),
         "> [!IDEA] 2026-12-31 10:11 · pink\n> Buy stamps"
+    );
+    assert_eq!(
+        shown(MONTH, By::Days, at("1.0")).unwrap(),
+        "## Day 30\n\nLast."
+    );
+    assert_eq!(
+        shown("# T\n\n## A\n\na\n", By::Headings, at("0.0")).unwrap(),
+        "a"
     );
 }
 

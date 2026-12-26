@@ -156,7 +156,10 @@ export default function PluginSheet({
               doc: page,
               file,
               writable: () => takes.current,
-              typed: () => (gesture.recent() ? kind : undefined),
+              typed: async () => {
+                const at = await gesture.when();
+                return at === undefined ? undefined : { kind, at };
+              },
             },
             methods,
           );
