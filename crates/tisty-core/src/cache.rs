@@ -11,7 +11,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 54;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 55;
 
 pub struct Cache {
     db: Connection,
@@ -1069,6 +1069,31 @@ pub fn advance(
 ) -> String {
     let print = fingerprint(store_root);
     reached(cache, state, events, print, overtaken, None)
+}
+
+/// As `advance`, over a cache that stands at `was`, the fingerprint the state was read under, and stamping `now`, the one
+/// the caller looked at: another one, or a cache left further behind, would call current what nobody read.
+pub fn advance_from(
+    cache: Option<&mut Cache>,
+    state: &State,
+    events: &[crate::Event],
+    (was, now): (&str, String),
+    overtaken: bool,
+) {
+    reached(cache, state, events, now, overtaken, Some(was));
+}
+
+/// Whether the store went from `was` to `now` by one folder's step alone, `before` to `after`.
+pub fn grew_alone(was: &str, now: &str, before: &str, after: &str) -> bool {
+    let parts = |print: &str| -> std::collections::BTreeSet<String> {
+        print
+            .split('|')
+            .filter(|one| !one.is_empty())
+            .map(str::to_string)
+            .collect()
+    };
+    let (was, now, before, after) = (parts(was), parts(now), parts(before), parts(after));
+    before.is_subset(&was) && after.is_subset(&now) && &was - &before == &now - &after
 }
 
 /// `before` is the fingerprint the state was read under, when it was read from this cache: it is
