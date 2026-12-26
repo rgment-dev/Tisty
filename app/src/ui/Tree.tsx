@@ -783,7 +783,10 @@ export default function Tree({
       <RowGlyph row={opens.row} />
     ) : (
       <Glyph
-        name={row ? KIND_GLYPH[row.kind] : page ? (doc.archived ? "archive" : "alignleft") : "page"}
+        name={
+          (page ? undefined : said?.icon) ??
+          (row ? KIND_GLYPH[row.kind] : page ? (doc.archived ? "archive" : "alignleft") : "page")
+        }
         className={page ? "h-[11px] w-[11px] opacity-70" : "h-[13px] w-[13px]"}
       />
     );

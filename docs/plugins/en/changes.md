@@ -1,5 +1,16 @@
 # API changes
 
+## 1.1.0
+
+It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without changes.
+
+- The manifest takes `icon`, the icon of the plugin.
+- A section of a tree and a document sent with `tree.show` can carry an `icon`.
+- New icons: `wand`, `hook`, `list-check`, `brain` and `shapes`.
+- A sheet takes `row`, the entry of its type in the sidebar and in the command palette.
+- `ui.setItems` takes `row` as a `kind`, for the number of that entry or to hide it. It also works with `ui.sheets` or `ui.sheets-others`.
+- The `menu` of a sheet works for any type of document.
+
 ## 1.0.0
 
 First public version of the API. It requires Tisty 1.61.0 or later.

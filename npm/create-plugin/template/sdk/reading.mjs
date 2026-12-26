@@ -147,6 +147,7 @@ export function misfit(said) {
   worded("its id", said.id, limits.idCharacters);
   worded("its name", said.name, limits.nameCharacters);
   worded("its description", said.description, limits.descriptionCharacters);
+  drawn("its icon", said.icon, "icons");
   for (const { id, why } of said.permissions ?? []) worded(`the why of ${id}`, why, limits.whyCharacters);
   for (const [kind, limit] of Object.entries(MOST_BESIDE)) counted(kind, said[kind], limits[limit]);
   for (const [kind, limit] of Object.entries(MOST)) counted(`contributes.${kind}`, contributes[kind], limits[limit]);
@@ -160,6 +161,9 @@ export function misfit(said) {
   for (const { kind, row } of contributes.sheets ?? []) {
     worded(`the title of the row of ${kind}`, row?.title, limits.titleCharacters);
     drawn(`the icon of the row of ${kind}`, row?.icon, "icons");
+  }
+  for (const { id, icon } of (contributes.trees ?? []).flatMap(({ sections = [] }) => sections)) {
+    drawn(`the icon of ${id} of sections`, icon, "icons");
   }
   for (const { id, folder } of contributes.create ?? []) {
     drawn(`the icon of the folder of ${id}`, folder?.icon, "folder_icons");

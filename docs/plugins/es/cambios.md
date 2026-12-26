@@ -1,5 +1,16 @@
 # Cambios de la API
 
+## 1.1.0
+
+Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin cambios.
+
+- El manifiesto admite `icon`, el icono del plugin.
+- Una sección de un árbol y un documento enviado con `tree.show` pueden llevar `icon`.
+- Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
+- Una hoja admite `row`, la entrada de su tipo en la barra lateral y en la paleta de comandos.
+- `ui.setItems` admite `row` como `kind`, para el número de esa entrada o para ocultarla. También funciona con `ui.sheets` o `ui.sheets-others`.
+- El `menu` de una hoja funciona en cualquier tipo de documento.
+
 ## 1.0.0
 
 Primera versión pública de la API. Requiere Tisty 1.61.0 o posterior.
