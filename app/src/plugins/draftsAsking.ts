@@ -1,7 +1,7 @@
 import type { AgentMade } from "tisty-api";
-import { type Drafted, type DraftWhom, draftApprove, draftDiscard } from "../agentDrafts";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSees } from "../api/plugins";
+import { type Drafted, type DraftWhom, draftApprove, draftDiscard } from "../draftSettling";
 import { askPerson, oneAtATime } from "./asking";
 import type { Methods, Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
