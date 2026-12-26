@@ -9,7 +9,8 @@ import {
   type SheetWay,
 } from "../api/pluginSheets";
 import { t, type Word } from "../locales";
-import { offered, useHosted } from "./host";
+import { offered, openPlugins, useHosted } from "./host";
+import { readRows } from "./rows";
 import { readTrees } from "./trees";
 
 /** The folder of the agents, chosen for as a type of document is. Rust names it so too. */
@@ -58,16 +59,18 @@ const bringWays = (plugins: readonly OpenPlugin[]): boolean =>
   plugins.some((one) => [offered(one).cards, offered(one).trees].some((all) => all?.length));
 
 export async function seeWays(plugins: readonly OpenPlugin[]): Promise<void> {
+  const rows = readRows(plugins);
   if (!bringWays(plugins)) return put(NONE);
   const next = await pluginSheetWays();
   put(next);
   for (const { kind, fresh } of next) if (fresh.length === 0) await pluginSheetTold(kind);
+  await rows;
 }
 
 export const chooseSheet = (kind: string, plugin: string | null): Promise<void> =>
   pluginSheetChoose(kind, plugin)
     .then(put)
-    .then(() => (kind === FOLDER ? readTrees() : undefined));
+    .then(() => (kind === FOLDER ? readTrees() : readRows(openPlugins())));
 
 export const settleSheet = (kind: string): Promise<void> =>
   pluginSheetTold(kind).then(() =>
