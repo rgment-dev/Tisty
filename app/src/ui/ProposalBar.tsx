@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type AgentChange, type ChangeSaid, changeWaiting, settleChange } from "../changeSettling";
 import { useDeskActs } from "../desk";
@@ -28,13 +28,19 @@ const useHere = () => {
 function Waiting({
   change,
   card,
+  here,
   onClose,
-}: Readonly<{ change: AgentChange; card: CardProps; onClose: () => void }>) {
+}: Readonly<{
+  change: AgentChange;
+  card: CardProps;
+  /** Whether its document is still the one open. */
+  here: RefObject<boolean>;
+  onClose: () => void;
+}>) {
   const { papersChanged } = useDeskActs();
   const settled = useSettled();
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
-  const here = useHere();
   const say = (said: ChangeSaid) => {
     setBusy(true);
     settleChange(change, said)
@@ -83,6 +89,7 @@ export default function ProposalBar({
   const { mounted, waiting } = useCardHere(file, String(card.locked));
   const { plugins } = useHosted();
   const fell = useCardFell(file);
+  const here = useHere();
   const [change, setChange] = useState<AgentChange | null>(null);
   const failed = (problem: unknown) => card.onError(saidPlainly(problem));
   const told = carded && !fell && (waiting || drawsProposal(mounted, plugins));
@@ -115,7 +122,9 @@ export default function ProposalBar({
         </div>
       )}
       {/* It outlives the notice: approved and not registered here, there is still why to read. */}
-      {change && <Waiting change={change} card={card} onClose={() => setChange(null)} />}
+      {change && (
+        <Waiting change={change} card={card} here={here} onClose={() => setChange(null)} />
+      )}
     </>
   );
 }

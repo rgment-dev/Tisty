@@ -323,6 +323,17 @@ describe("what a document says of a change that waits", () => {
     await waitFor(() => expect(one.onError).toHaveBeenCalledWith(t("agentNoCard")));
   });
 
+  it("says it too when reading takes longer than the window stays", async () => {
+    answers({});
+    let fails = (_: unknown) => {};
+    const taken = () => new Promise<undefined>((_, no) => (fails = no));
+    const { one } = await opened({ ...card(), onTaken: vi.fn(taken) });
+    await press("agentApproveChange");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => fails({ code: "agentNoCard" }));
+    expect(one.onError).toHaveBeenCalledWith(t("agentNoCard"));
+  });
+
   it("offers only to close once the change is another", async () => {
     answers({}, { agent_doc: { code: "agentProposalChanged" } });
     await opened();
