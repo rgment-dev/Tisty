@@ -36,7 +36,6 @@ pub struct Pinned {
     pub file: String,
     pub ideas: usize,
     pub marked: usize,
-    pub newest: Option<String>,
 }
 
 #[tauri::command(async)]
@@ -57,7 +56,6 @@ pub fn pinned(session: &mut Session) -> Option<Pinned> {
     Some(Pinned {
         ideas: brainstorm::ideas(&body),
         marked,
-        newest: brainstorm::ideas_on(&body).pop().map(|one| one.text),
         file,
     })
 }

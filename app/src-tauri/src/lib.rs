@@ -76,6 +76,7 @@ mod plugin_tasks;
 mod plugin_trees;
 mod plugin_watch;
 mod plugin_went;
+mod plugin_written;
 mod queued;
 mod quick_keys;
 mod reaching;
@@ -782,7 +783,7 @@ pub(crate) fn opened(
     let quiet = session.config.muted().to_vec();
     let urgent = session.config.urgent == Some(true);
     let session_keys = session.config.quick_keys.clone();
-    let idea_keys = session.config.idea_keys.clone();
+    let mode_keys = plugin_open::left_on(&session, session.config.mode_keys());
     let came_back = back_from_an_update(&mut session);
     app.state::<Landed>()
         .0
@@ -818,10 +819,7 @@ pub(crate) fn opened(
     Current.started(app);
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
-    app.manage(quick_keys::Bound::new(
-        quick_keys::listen_for(app, quick_keys::Door::Task, session_keys.as_deref()),
-        quick_keys::listen_for(app, quick_keys::Door::Idea, idea_keys.as_deref()),
-    ));
+    app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
 
     {
         let held = app.state::<Mutex<Session>>();

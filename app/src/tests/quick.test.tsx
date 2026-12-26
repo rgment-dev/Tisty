@@ -12,6 +12,7 @@ const opens = ({ id, name, contributes }: typeof ideas | typeof diary) => ({
   plugin: id,
   name,
   official: true,
+  open: true,
   captures: contributes.captures,
   locales: {},
 });
@@ -257,18 +258,18 @@ describe("capturing without the window", () => {
     render(<Quick />);
     await screen.findByRole("textbox");
 
-    act(() => win.heard.door?.({ payload: { door: "idea", again: false } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: false } }));
     expect(await screen.findByRole("button", { name: "Idea", pressed: true })).toBeTruthy();
     win.hidden = 0;
 
-    act(() => win.heard.door?.({ payload: { door: "idea", again: true } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: true } }));
     await waitFor(() => expect(win.hidden).toBeGreaterThan(0));
   });
 
   it("switches to a task, without closing, when the task shortcut comes while an idea is open", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
-    act(() => win.heard.door?.({ payload: { door: "idea", again: false } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: false } }));
     await screen.findByRole("button", { name: "Idea", pressed: true });
     win.hidden = 0;
 

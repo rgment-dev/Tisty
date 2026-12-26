@@ -206,12 +206,19 @@ export const officialsWent = (): Promise<readonly Official[]> => invoke("officia
 // Whether this computer can run any plugin at all.
 export const pluginsRun = (): Promise<boolean> => invoke("plugins_run");
 
-// What the open plugins add to the quick capture.
+// What the plugins the person wants on add to the quick capture, open or not.
 export const pluginCaptures = (): Promise<readonly CaptureModes[]> => invoke("plugin_captures");
 
 // Settles once the plugin says it wrote the words; refused, they are still the person's to send again.
 export const pluginCapture = (plugin: string, mode: string, text: string): Promise<void> =>
   invoke("plugin_capture", { plugin, mode, text });
+
+/** Whether these words, handed over at that moment, are already where the plugin writes. */
+export const pluginCaptureWritten = (
+  plugin: string,
+  text: string,
+  since: number,
+): Promise<boolean> => invoke("plugin_capture_written", { plugin, text, since });
 
 // Said by the main window, which runs the plugin, for the capture that waits on it.
 export const pluginCaptured = (ticket: string, ended: CaptureEnded): Promise<void> =>

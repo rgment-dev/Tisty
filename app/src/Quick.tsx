@@ -9,9 +9,9 @@ import { adopt, fill, t } from "./locales";
 import {
   type CaptureMode,
   holdWords,
-  IDEA_MODE,
+  isPluginMode,
   letWordsGo,
-  letWrittenIdeasGo,
+  letWrittenGo,
   type ModeKey,
   modesOf,
   unkept,
@@ -62,7 +62,7 @@ export default function Quick() {
   // A mode whose plugin went away while it was chosen gives way to a task.
   const mode = modes.includes(chosen) ? chosen : "task";
   const plugin = plugged.find((one) => one.key === mode);
-  // Its plugin is gone, and only the words it did not keep hold the mode here.
+  // Its plugin went, and only the words it did not keep hold the mode here.
   const gone = (one?: CaptureMode) =>
     one !== undefined && !known.some(({ key }) => key === one.key);
   const coming = plugin?.plugin;
@@ -76,19 +76,20 @@ export default function Quick() {
   modeNow.current = mode;
   roundNow.current = round;
   const going = useRef<ReturnType<typeof setTimeout>>(null);
+  const ownKeys = plugin?.shortcut === true;
   const [keys, setKeys] = useState<string | null>(null);
   useEffect(() => {
     if (round < 0) return;
-    if (mode !== "task" && mode !== IDEA_MODE) return setKeys(null);
-    shortcut(mode === IDEA_MODE ? "idea" : "task")
+    if (mode !== "task" && !ownKeys) return setKeys(null);
+    shortcut(mode)
       .then(setKeys)
       .catch(() => setKeys(null));
-  }, [mode, round]);
+  }, [mode, ownKeys, round]);
   const [example, setExample] = useState(() => t("addTask"));
 
   useEffect(() => {
     // Once, as Tisty opens: what was held until now is what may already be written.
-    void letWrittenIdeasGo().catch(() => undefined);
+    void letWrittenGo();
   }, []);
 
   useEffect(() => {
@@ -143,18 +144,19 @@ export default function Quick() {
       setRound((n) => n + 1);
     };
 
-    const opened = onTold("door", ({ payload }) => {
+    const opened = onTold("door", ({ payload: { door, again } }) => {
       const press = ++presses;
-      if (payload.door !== "idea") return lands("task", payload.again);
-      if (modesNow.current.includes(IDEA_MODE)) return lands(IDEA_MODE, payload.again);
-      // Read anew: what opened since the last look counts, and an idea nobody takes never becomes a task.
+      if (door === "task") return lands("task", again);
+      if (!isPluginMode(door)) return away();
+      if (modesNow.current.includes(door)) return lands(door, again);
+      // Read anew: what was turned on since the last look counts, and what nobody takes never becomes a task.
       void pluginCaptures()
         .then((open) => {
           if (press !== presses) return;
           const fresh = modesOf(open);
-          if (!fresh.some((one) => one.key === IDEA_MODE)) return away();
+          if (!fresh.some((one) => one.key === door)) return away();
           setKnown(fresh);
-          lands(IDEA_MODE, payload.again);
+          lands(door, again);
         })
         .catch(() => {
           if (press === presses) away();
@@ -181,13 +183,13 @@ export default function Quick() {
   }, []);
 
   // Held on this computer before it is handed over, and let go only once the plugin says it wrote it.
-  const hand = useCallback((to: CaptureMode, text: string, wanted: boolean): Promise<void> => {
+  const hand = useCallback((to: CaptureMode, text: string, went: boolean): Promise<void> => {
     if (!text.trim()) return Promise.reject({ code: "untitled" });
     const began = roundNow.current;
     const here = () => roundNow.current === began && modeNow.current === to.key;
-    holdWords(to, text, true);
+    holdWords(to, text, Date.now());
     setHanding((was) => new Set(was).add(to.key));
-    const open = wanted ? openedFor(to).then(setKnown) : Promise.resolve();
+    const open = went ? Promise.resolve() : openedFor(to).then(setKnown);
     return open
       .then(() => pluginCapture(to.plugin, to.id, text))
       .then(
@@ -265,12 +267,12 @@ export default function Quick() {
           start={held[plugin.key]?.text}
           onTyped={(text) => {
             if (!held[plugin.key]) return;
-            if (text) holdWords(plugin, text, held[plugin.key].sent);
+            if (text) holdWords(plugin, text, held[plugin.key].at);
             else letWordsGo(plugin.key);
           }}
           onKeep={(text) => {
             setError(null);
-            return hand(plugin, text, plugin.official && !gone(plugin));
+            return hand(plugin, text, gone(plugin));
           }}
           onError={setError}
         />
@@ -369,7 +371,7 @@ function Modes({
       )}
       {keys && (
         <kbd
-          title={t(mode === IDEA_MODE ? "quickIdeaKeys" : "quickKeys")}
+          title={chosen ? fill("quickModeKeys", chosen.title) : t("quickKeys")}
           className="ml-auto rounded-md bg-hover px-1.5 py-px font-sans text-[11.5px] text-soft"
         >
           {keys}

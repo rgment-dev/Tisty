@@ -20,8 +20,10 @@ const ipc = vi.hoisted(() => ({
   waiting: [] as Waiting[],
   // The modes once the main window tried to have a plugin back.
   back: null as unknown[] | null,
-  // The words of the newest idea on the sheet, and null with no idea on any.
-  newest: null as string | null | "fail",
+  // Whether the words held are already where the plugin writes.
+  written: false as boolean | "fail",
+  // The keys each door holds: none for the doors left out.
+  keys: {} as Record<string, string>,
 }));
 
 const win = vi.hoisted(() => ({
@@ -56,12 +58,12 @@ vi.mock("@tauri-apps/api/core", () => ({
           });
         });
       }
-      case "brainstorm_of":
-        return ipc.newest === "fail"
+      case "plugin_capture_written":
+        return ipc.written === "fail"
           ? Promise.reject(new Error("no"))
-          : Promise.resolve({ file: "s", ideas: 1, marked: 0, newest: ipc.newest });
+          : Promise.resolve(ipc.written);
       case "shortcut":
-        return Promise.resolve("Ctrl+Shift+Space");
+        return Promise.resolve(ipc.keys[String(args?.door)] ?? null);
       case "read":
         return Promise.resolve({
           title: String(args?.text ?? ""),
@@ -118,6 +120,7 @@ const community = (over: Record<string, unknown> = {}) => ({
   plugin: "notebook",
   name: "Notebook",
   official: false,
+  open: true,
   captures: [note],
   locales: {},
   ...over,
@@ -126,6 +129,7 @@ const official = () => ({
   plugin: "diary",
   name: "Diario",
   official: true,
+  open: true,
   captures: [page],
   locales: {},
 });
@@ -137,7 +141,8 @@ beforeEach(() => {
   ipc.capture = "ok";
   ipc.waiting = [];
   ipc.back = null;
-  ipc.newest = null;
+  ipc.written = false;
+  ipc.keys = { task: "Ctrl+Shift+Space" };
   clipboard.length = 0;
   win.hidden = 0;
   win.told = [];
@@ -487,6 +492,7 @@ describe("the modes of Ideas and the Diary", () => {
     hint: "Its idea",
     to: "Ideas",
     most: 9,
+    shortcut: true,
   };
   const day = { id: "day", title: "Diary", icon: "leaf", hint: "Its day", to: "today" };
   const ideas = (over: Record<string, unknown> = {}) =>
@@ -518,16 +524,17 @@ describe("the modes of Ideas and the Diary", () => {
   });
 
   it("open and close by the shortcut of an idea, with the keys the person chose", async () => {
+    ipc.keys["plugin:ideas/idea"] = "Ctrl+Alt+I";
     render(<Quick />);
     await jotMode();
 
-    door("idea");
+    door("plugin:ideas/idea");
     const field = await screen.findByRole("textbox", { name: "Its idea" });
-    expect(await screen.findByTitle(t("quickIdeaKeys"))).toBeTruthy();
-    expect(sent("shortcut").slice(-1)[0].args).toEqual({ door: "idea" });
+    expect(await screen.findByTitle(fill("quickModeKeys", "Idea"))).toBeTruthy();
+    expect(sent("shortcut").slice(-1)[0].args).toEqual({ door: "plugin:ideas/idea" });
     expect(field.getAttribute("maxlength")).toBe("9");
     win.hidden = 0;
-    door("idea", true);
+    door("plugin:ideas/idea", true);
     expect(win.hidden).toBe(1);
 
     await userEvent.type(field, "one{Enter}");
@@ -540,9 +547,9 @@ describe("the modes of Ideas and the Diary", () => {
     ipc.modes = [ideas()];
     render(<Quick />);
     await screen.findByRole("button", { name: "Idea" });
-    door("idea");
+    door("plugin:ideas/idea");
     const field = await screen.findByRole("textbox", { name: "Its idea" });
-    ipc.modes = [];
+    ipc.modes = [ideas({ open: false })];
     await userEvent.type(field, `${words}{Enter}`);
   };
 
@@ -578,7 +585,7 @@ describe("the modes of Ideas and the Diary", () => {
   it("ask nobody to open a plugin that is already open", async () => {
     render(<Quick />);
     await jotMode();
-    door("idea");
+    door("plugin:ideas/idea");
     await userEvent.type(await screen.findByRole("textbox", { name: "Its idea" }), "one{Enter}");
 
     await waitFor(() => expect(sent("plugin_capture")).toHaveLength(1));
@@ -593,7 +600,7 @@ describe("the modes of Ideas and the Diary", () => {
     expect(names()).toEqual(["Task"]);
     ipc.modes = [ideas()];
 
-    door("idea");
+    door("plugin:ideas/idea");
 
     expect(await screen.findByRole("textbox", { name: "Its idea" })).toBeTruthy();
     expect(pressed()).toEqual(["Idea"]);
@@ -607,7 +614,7 @@ describe("the modes of Ideas and the Diary", () => {
     await asked(1);
     ipc.modes = [ideas()];
 
-    door("idea");
+    door("plugin:ideas/idea");
     door("task");
 
     await asked(2);
@@ -625,7 +632,7 @@ describe("the modes of Ideas and the Diary", () => {
     await asked(1);
     win.hidden = 0;
 
-    door("idea");
+    door("plugin:ideas/idea");
 
     await waitFor(() => expect(win.hidden).toBe(1));
     expect(pressed()).toEqual(["Task"]);
@@ -641,7 +648,7 @@ describe("the modes of Ideas and the Diary", () => {
     await screen.findByRole("button", { name: left });
     win.hidden = 0;
 
-    door("idea");
+    door("plugin:ideas/idea");
 
     await waitFor(() => expect(pressed()).toEqual([left]));
     expect(win.hidden).toBe(0);
@@ -656,62 +663,134 @@ describe("the modes of Ideas and the Diary", () => {
       official: true,
       ...over,
     };
-    unkept.put({ [mode.key]: { text, mode } });
+    unkept.put({ [mode.key]: { text, mode, sent: true, at: 1234 } });
   };
   const looked = async () => {
     render(<Quick />);
-    await waitFor(() => expect(sent("brainstorm_of").length).toBe(1));
+    await waitFor(() => expect(sent("plugin_capture_written").length).toBe(1));
     await act(async () => {});
   };
 
-  it("does not offer again an idea that is already the newest on the sheet", async () => {
-    ipc.newest = "milk  \nand eggs";
-    heldAs("  milk \nand eggs\n");
+  it("does not offer again words that are already where the plugin writes", async () => {
+    ipc.written = true;
+    heldAs("milk");
 
     await looked();
 
+    expect(sent("plugin_capture_written")[0].args).toEqual({
+      plugin: "ideas",
+      text: "milk",
+      since: 1234,
+    });
     expect(heldNow()).toEqual({});
     expect(screen.queryByText(fill("captureLeft", "Idea"))).toBeNull();
   });
 
   it.each([
-    ["is not the newest", "bread"],
-    ["was worded otherwise", "milk and more"],
-    ["never reached the sheet", null],
-  ])("goes on offering an idea that %s", async (_, newest) => {
-    ipc.newest = newest;
+    ["are not there", false],
+    ["cannot be looked for", "fail" as const],
+  ])("goes on offering words that %s", async (_, written) => {
+    ipc.written = written;
     heldAs("milk");
 
     await looked();
 
     expect(heldNow()["plugin:ideas/idea"].text).toBe("milk");
   });
+});
 
-  it("keeps the words when the sheet cannot be read", async () => {
-    ipc.newest = "fail";
-    heldAs("milk");
+describe("the shortcut of a mode", () => {
+  const door = (named: string, again = false) =>
+    act(() => win.heard.door?.({ payload: { door: named, again } }));
+  const keyed = { ...note, shortcut: true };
 
-    await looked();
-
-    expect(heldNow()["plugin:ideas/idea"].text).toBe("milk");
-  });
-
-  it("leaves what another plugin holds, though the sheet says the same", async () => {
-    ipc.newest = "milk";
-    heldAs("milk", { key: "plugin:notebook/idea", plugin: "notebook", official: false });
-
+  it("opens the capture on that mode, whoever's plugin it is", async () => {
     render(<Quick />);
-    await screen.findByRole("textbox");
-    await act(async () => {});
+    await jotMode();
 
-    expect(sent("brainstorm_of")).toEqual([]);
-    expect(heldNow()["plugin:notebook/idea"].text).toBe("milk");
+    door("plugin:notebook/note");
+    expect(await screen.findByRole("textbox", { name: "Say it" })).toBeTruthy();
+    expect(pressed()).toEqual(["Jot"]);
+
+    door("plugin:diary/day");
+    expect(await screen.findByRole("textbox", { name: "A page" })).toBeTruthy();
+    expect(pressed()).toEqual(["Diary"]);
+  });
+
+  it.each(["plugin:gone/note", "plugin:notebook/gone", "plugin:", "plugin:notebook", "idea", ""])(
+    "hides the window on %j, never lands on a task and files nothing",
+    async (named) => {
+      await inJot();
+      win.hidden = 0;
+
+      door(named);
+
+      await waitFor(() => expect(win.hidden).toBe(1));
+      await act(async () => {});
+      expect(pressed()).toEqual(["Jot"]);
+      expect(sent("capture")).toEqual([]);
+      expect(sent("plugin_capture")).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["official", true],
+    ["community", false],
+  ])(
+    "of a shut %s plugin asks for it, and holds the words when it never opens",
+    async (_, official) => {
+      ipc.modes = [community({ official, open: false, captures: [keyed] })];
+      render(<Quick />);
+      await jotMode();
+      door("plugin:notebook/note");
+      const field = await screen.findByRole("textbox", { name: "Say it" });
+
+      await userEvent.type(field, "wait for me{Enter}");
+
+      expect(await screen.findByText(fill("captureShut", "Notebook"))).toBeTruthy();
+      expect(win.told).toContainEqual(["pluginWanted", "notebook"]);
+      expect(heldNow()["plugin:notebook/note"]).toMatchObject({
+        text: "wait for me",
+        sent: false,
+      });
+      expect(sent("plugin_capture")).toEqual([]);
+      expect(sent("capture")).toEqual([]);
+    },
+  );
+
+  it("is shown for any mode that may have one, by its own name", async () => {
+    ipc.modes = [community({ captures: [keyed] })];
+    ipc.keys["plugin:notebook/note"] = "Ctrl+Alt+J";
+    await inJot();
+
+    const shown = await screen.findByTitle(fill("quickModeKeys", "Jot"));
+    expect(shown.textContent).toBe("Ctrl+Alt+J");
+    expect(sent("shortcut").slice(-1)[0].args).toEqual({ door: "plugin:notebook/note" });
+  });
+
+  it("is neither asked for nor shown for a mode that may not have one", async () => {
+    ipc.keys["plugin:notebook/note"] = "Ctrl+Alt+J";
+    render(<Quick />);
+    await screen.findByTitle(t("quickKeys"));
+
+    await userEvent.click(await jotMode());
+
+    await waitFor(() => expect(screen.queryByTitle(t("quickKeys"))).toBeNull());
+    expect(screen.queryByText("Ctrl+Alt+J")).toBeNull();
+    expect(sent("shortcut").map((one) => one.args.door)).not.toContain("plugin:notebook/note");
   });
 });
 
 describe("a mode whose plugin is gone", () => {
   const idea = { id: "idea", title: "Idea", icon: "pencil", hint: "An idea", to: "the ideas" };
-  const ideas = { plugin: "ideas", name: "Ideas", official: true, captures: [idea], locales: {} };
+  const ideas = {
+    plugin: "ideas",
+    name: "Ideas",
+    official: true,
+    open: true,
+    captures: [idea],
+    locales: {},
+  };
 
   it("goes with it, one or both, and is there again when it is back on", async () => {
     ipc.modes = [official(), ideas];

@@ -57,7 +57,7 @@ pub fn raise<R: Runtime>(app: &AppHandle<R>, words: &Words) -> Option<TrayIcon<R
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "capture" => quicken(app, "task"),
+            "capture" => quicken(app, &Door::Task),
             "show" => surface(app),
             "quit" => crate::desktop::parting(app),
             _ => {}
@@ -102,8 +102,10 @@ pub fn repaint<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &str) {
-    if door == Door::Idea.named() && !crate::plugin_capture::takes_ideas(app) {
+pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
+    if let Door::Mode(mode) = door
+        && !crate::plugin_capture::may_take(app, mode)
+    {
         return;
     }
     let Some(window) = app.get_webview_window("quick") else {
@@ -114,7 +116,7 @@ pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &str) {
         Current.bring(&window);
     }
     let _ = ToWindow::Door {
-        door: door.to_string(),
+        door: door.named(),
         again,
     }
     .everywhere(&window);

@@ -76,10 +76,11 @@ export interface Shutting {
   readonly back: WayBack | null;
 }
 
-/** Opens it once more for whoever waits for it, but never one the person turned off. */
+/** Opens it once more for whoever waits for it, but never one the person turned off, nor one of others that Tisty stopped. */
 export const backAgain = async (plugin: string): Promise<void> => {
   const kept = await pluginKept(plugin).catch(() => null);
-  if (kept && stoppedNow(kept.row, kept.paused)) await pluginTurnOn(plugin);
+  if (kept && kept.row.provenance === "reviewedToChangeTisty" && stoppedNow(kept.row, kept.paused))
+    await pluginTurnOn(plugin);
   await reopened();
 };
 
