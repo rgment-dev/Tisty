@@ -56,6 +56,8 @@ pub enum Method {
     AgentsRunHook,
     AgentsSetHookEntry,
     AgentsOpenImport,
+    AgentsRunSync,
+    AgentsSetSync,
     DocsUpdate,
     DocsAppend,
     DocsAddEntry,
@@ -124,6 +126,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.runHook", Method::AgentsRunHook),
     ("agents.setHookEntry", Method::AgentsSetHookEntry),
     ("agents.openImport", Method::AgentsOpenImport),
+    ("agents.runSync", Method::AgentsRunSync),
+    ("agents.setSync", Method::AgentsSetSync),
     ("docs.update", Method::DocsUpdate),
     ("docs.append", Method::DocsAppend),
     ("docs.addEntry", Method::DocsAddEntry),
@@ -291,7 +295,9 @@ impl Method {
             | Self::AgentsCreateRule
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
-            | Self::AgentsMoveSkill => "agents.write",
+            | Self::AgentsMoveSkill
+            | Self::AgentsRunSync
+            | Self::AgentsSetSync => "agents.write",
             Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook
@@ -334,6 +340,8 @@ impl Method {
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
+            | Self::AgentsRunSync
+            | Self::AgentsSetSync
             | Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook

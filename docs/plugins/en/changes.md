@@ -7,6 +7,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - The manifest takes `icon`, the icon of the plugin.
 - A section of a tree and a document sent with `tree.show` can carry an `icon`.
 - New icons: `wand`, `hook`, `list-check`, `brain` and `shapes`.
+- `agents.runSync` syncs the agents' files again, and `agents.setSync` pauses or resumes syncing.
 
 ## 1.0.0
 

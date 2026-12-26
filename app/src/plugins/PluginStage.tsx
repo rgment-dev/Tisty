@@ -3,6 +3,7 @@ import type { PluginAhead } from "tisty-api";
 import { fill, t } from "../locales";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
 import { allAhead, allowedOf } from "./ahead";
 import { useBeside } from "./besideOf";
 import { mountPlugin } from "./frame";
@@ -150,6 +151,7 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
           ...writesAgents(owner, hand),
           ...writesHooks(owner, hand),
           ...importsAgents(owner, hand),
+          ...syncsAgents(owner, hand),
           ...runs(owner, hand),
           ...rounds(owner.id, () => here),
           ...notices(owner.id),

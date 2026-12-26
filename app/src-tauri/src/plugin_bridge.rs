@@ -855,7 +855,9 @@ fn planned(
         | Method::AgentsSetHook
         | Method::AgentsRunHook
         | Method::AgentsSetHookEntry
-        | Method::AgentsOpenImport => Err(Refused::Unknown.into()),
+        | Method::AgentsOpenImport
+        | Method::AgentsRunSync
+        | Method::AgentsSetSync => Err(Refused::Unknown.into()),
         Method::TasksCreate | Method::TasksAddNote => Err(Refused::Unknown.into()),
         Method::DocsUpdate
         | Method::DocsAddEntry

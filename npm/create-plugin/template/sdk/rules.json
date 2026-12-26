@@ -245,6 +245,9 @@
     "agents.runHook": [
       "agents.hooks"
     ],
+    "agents.runSync": [
+      "agents.write"
+    ],
     "agents.setHere": [
       "agents.write"
     ],
@@ -253,6 +256,9 @@
     ],
     "agents.setHookEntry": [
       "agents.hooks"
+    ],
+    "agents.setSync": [
+      "agents.write"
     ],
     "block.get": [
       "ui.blocks"
@@ -506,6 +512,9 @@
     "agents.runHook": [
       "docs.read"
     ],
+    "agents.runSync": [
+      "docs.read"
+    ],
     "agents.setHere": [
       "docs.read"
     ],
@@ -513,6 +522,9 @@
       "docs.read"
     ],
     "agents.setHookEntry": [
+      "docs.read"
+    ],
+    "agents.setSync": [
       "docs.read"
     ],
     "card.copyPath": [
@@ -959,6 +971,14 @@
         "unfit"
       ]
     },
+    "agents.runSync": {
+      "limits": {},
+      "refusals": [
+        "agents-off",
+        "busy",
+        "denied"
+      ]
+    },
     "agents.setHere": {
       "limits": {},
       "arguments": {
@@ -1021,6 +1041,22 @@
         "invalid",
         "missing",
         "unfit"
+      ]
+    },
+    "agents.setSync": {
+      "limits": {},
+      "arguments": {
+        "agent": {
+          "maxLength": 1024,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "agents-off",
+        "busy",
+        "denied",
+        "invalid",
+        "missing"
       ]
     },
     "block.changed": {

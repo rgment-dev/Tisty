@@ -35,6 +35,8 @@ pub mod hooks;
 pub(crate) mod named_places;
 #[path = "plugin_agents_resolve.rs"]
 pub mod resolve;
+#[path = "plugin_agents_syncing.rs"]
+mod syncing;
 #[path = "plugin_agents_tickets.rs"]
 mod tickets;
 #[path = "plugin_agents_told.rs"]
@@ -60,6 +62,8 @@ pub const fn answers(method: Method) -> bool {
                 | Method::AgentsGetCopy
                 | Method::AgentsKeep
                 | Method::AgentsOpenImport
+                | Method::AgentsRunSync
+                | Method::AgentsSetSync
         )
 }
 
@@ -195,6 +199,8 @@ fn answered(
             resolve::answered(session, record, homes, here, method, args)?
         }
         Method::AgentsOpenImport => importing(&held(session), here, args)?,
+        Method::AgentsRunSync => syncing::checked(&held(session), record, here, args)?,
+        Method::AgentsSetSync => syncing::turning(&held(session), record, homes, here, args)?,
         one if write::answers(one) => write::answered(session, record, homes, here, one, args)?,
         _ => return Err(Refused::Unknown.into()),
     })
@@ -227,13 +233,17 @@ fn files_told(session: &Session, record: &Installed) -> Result<(), Refused> {
 fn importing(session: &Session, here: &str, args: &Value) -> Result<Value, Fault> {
     let AgentsOpenImport {} = read(args)?;
     let ledger = Ledger::open(session.paths.data(), here);
-    match agents_sync::root_of(&session.state).is_some() && ledger.consented() {
+    match said_yes(session, &ledger) {
         true => {
             kept_up(session)?;
             Ok(Value::Null)
         }
         false => Err(Refused::AgentsOff.into()),
     }
+}
+
+fn said_yes(session: &Session, ledger: &Ledger) -> bool {
+    agents_sync::root_of(&session.state).is_some() && ledger.consented()
 }
 
 // With nobody keeping the folder, what the person approves here would be written once and never brought up to date.

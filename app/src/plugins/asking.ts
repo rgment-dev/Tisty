@@ -166,6 +166,13 @@ export interface ImportAsked {
   brought(many: number): void;
 }
 
+// Tisty's own first dialog of Agents, or what waits for the person there; `brought` hears how many came in, as above.
+export interface SyncAsked {
+  readonly kind: "sync";
+  readonly plugin: string;
+  brought(many: number): void;
+}
+
 export class LeftOut extends Error {
   constructor(readonly tickets: readonly string[]) {
     super("some files were not written");
@@ -196,6 +203,7 @@ export type Asked = AskedBy &
     | FormAsked
     | EntryAsked
     | ImportAsked
+    | SyncAsked
   );
 
 // What the person left marked; null when they said no or the plugin went away first.
@@ -217,6 +225,7 @@ function put(next: Question | null) {
 }
 
 export const isAsked = (asked: Asked) => question?.asked === asked;
+export const asksNow = () => question !== null;
 
 const covered = () => document.querySelector('[aria-modal="true"]') !== null;
 

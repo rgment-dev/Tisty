@@ -5,6 +5,7 @@ import { patienceFor } from "../../../npm/create-plugin/template/sdk/patience";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "../plugins/agentsImporting";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
+import { syncsAgents } from "../plugins/agentsSyncing";
 import type { Methods, Wiring } from "../plugins/bridge";
 import { handOf } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
@@ -41,6 +42,7 @@ const tables: Methods[] = [
   writesAgents(plugin, hand),
   writesHooks(plugin, hand),
   importsAgents(plugin, hand),
+  syncsAgents(plugin, hand),
 ];
 
 const patient = tables
@@ -56,6 +58,14 @@ describe("the methods that ask the person", () => {
       .filter((name) => patienceFor(name) === null && !isWrite(name));
     expect(lasting.sort()).toEqual(patient);
   });
+
+  it.each(["agents.runSync", "agents.setSync"])(
+    "%s waits as long as the files of the agents take",
+    (name) => {
+      expect(patient).toContain(name);
+      expect(patienceFor(name)).toBeNull();
+    },
+  );
 
   it("are the ones the contract marks, among those it declares", () => {
     const declared = CONTRACT.methods.filter((one) => patient.includes(one.name));

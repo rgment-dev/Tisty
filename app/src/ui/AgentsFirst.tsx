@@ -28,6 +28,7 @@ import {
 import { AssistantMark } from "./AssistantMark";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
+import { useSettled } from "./settled";
 import { plainToSee } from "./unseen";
 
 const takeable = (one: FileSeen) => !one.skip && !one.held;
@@ -207,8 +208,10 @@ interface Props {
   rescan?: boolean;
   /** The files the person let stay with their agents, asked about because they opened them. */
   stayed?: boolean;
-  /** The plugin that opened it, named to the person. */
-  by?: string;
+  /** A plugin opened it, so no key meant for what was there presses a button, and it stays while it brings. */
+  lent?: boolean;
+  /** What the person is told first of whoever opened it. */
+  note?: string;
   onBrought?: (made: number) => void;
   onClose: () => void;
   onChanged: () => void;
@@ -218,7 +221,8 @@ export default function AgentsFirst({
   more = false,
   rescan = false,
   stayed = false,
-  by,
+  lent = false,
+  note,
   onBrought,
   onClose: closed,
   onChanged,
@@ -232,7 +236,11 @@ export default function AgentsFirst({
   const [waiting, setWaiting] = useState<Waiting[]>([]);
   const [reviewing, setReviewing] = useState(false);
   // Closed while it brings, a plugin would be told that nothing came in.
-  const held = by !== undefined && busy;
+  const held = lent && busy;
+  // To bring one more file they have to tick it first, so no stray press does it.
+  const shown = waiting[0];
+  const settled = useSettled(shown ?? look);
+  const early = lent && !more && !settled;
   const onClose = useCallback(() => {
     if (!held) closed();
   }, [held, closed]);
@@ -321,7 +329,6 @@ export default function AgentsFirst({
     setWaiting(waiting.slice(1));
   };
 
-  const shown = waiting[0];
   useEffect(() => {
     if (reviewing && !shown) onClose();
   }, [reviewing, shown, onClose]);
@@ -337,7 +344,7 @@ export default function AgentsFirst({
       <BothReview
         both={shown.both}
         name={nameOf(shown.both.assistant)}
-        busy={busy}
+        busy={busy || early}
         trouble={trouble}
         bringable={bringable}
         onLater={skip}
@@ -351,7 +358,7 @@ export default function AgentsFirst({
       <LooseReview
         loose={shown.loose}
         name={nameOf(shown.loose.assistant)}
-        busy={busy}
+        busy={busy || early}
         trouble={trouble}
         onAnswer={(away) => answered(() => agentsLoose(shown.loose.at, away))}
       />
@@ -361,7 +368,7 @@ export default function AgentsFirst({
     return (
       <UnledReview
         name={nameOf(shown.assistant)}
-        busy={busy}
+        busy={busy || early}
         trouble={trouble}
         onLater={skip}
         onLead={() => answered(agentsLead)}
@@ -407,12 +414,10 @@ export default function AgentsFirst({
       title={t(adding ? "agentsMoreTitle" : "agentsFirstTitle")}
       wide
       closable={!adding}
-      uncalled={by !== undefined}
+      uncalled={lent}
       onClose={onClose}
     >
-      {by !== undefined && (
-        <p className="mb-3 text-[12.5px] text-soft">{fill("pluginImportBy", by)}</p>
-      )}
+      {note && <p className="mb-3 text-[12.5px] text-soft">{note}</p>}
       {!adding && (
         <>
           <p className="text-[13px] leading-relaxed text-soft">{t("agentsFirstLead")}</p>
@@ -475,7 +480,7 @@ export default function AgentsFirst({
         <div className="mt-5 flex items-center justify-end gap-2 text-[12.5px]">
           <button
             type="button"
-            disabled={!look || busy || chosen.size === 0}
+            disabled={!look || busy || early || chosen.size === 0}
             onClick={() => bring(false)}
             className={button}
           >
@@ -483,7 +488,7 @@ export default function AgentsFirst({
           </button>
           <button
             type="button"
-            disabled={!look || busy}
+            disabled={!look || busy || early}
             onClick={() => bring(true)}
             className={primary}
           >

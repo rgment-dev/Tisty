@@ -170,6 +170,8 @@ export interface AgentsRunHookArgs {
   readonly distro?: string;
 }
 
+export type AgentsRunSyncArgs = Record<string, never>;
+
 export interface AgentsSetHereArgs {
   /** Whether it applies on this computer. */
   readonly here: boolean;
@@ -198,6 +200,13 @@ export interface AgentsSetHookEntryArgs {
   readonly id: string;
   /** The file, as agents.getHook tells it. */
   readonly path: string;
+}
+
+export interface AgentsSetSyncArgs {
+  /** Whether it syncs. With false it is paused. */
+  readonly on: boolean;
+  /** The id of an assistant, as agents.check gives it. Left out, the whole folder. */
+  readonly agent?: string;
 }
 
 export interface BlockChangedArgs {

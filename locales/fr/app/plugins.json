@@ -136,7 +136,7 @@
   "pluginCanLinkedResolve": "Reprendre dans tes documents ce qui a changé dans tes fichiers liés, ou restaurer une copie",
   "pluginCanAgentsRead": "Voir l'état de tes règles, skills et hooks, et leur utilisation",
   "pluginCanAgentsResolve": "Lire ce qui a changé hors de Tisty dans les règles, skills et hooks de tes agents, et te proposer quelle version garder",
-  "pluginCanAgentsWrite": "Te proposer de créer, copier et appliquer les règles de tes agents, de créer et déplacer des skills, et de choisir celles qui s'appliquent sur cet ordinateur",
+  "pluginCanAgentsWrite": "Te proposer de créer, copier et appliquer les règles de tes agents, de créer et déplacer des skills, et de choisir celles qui s'appliquent sur cet ordinateur. Et aussi synchroniser, et suspendre ou reprendre la synchronisation, d'un clic de ta part",
   "pluginCanAgentsHooks": "Lire les hooks de tes agents, y compris ceux de leurs propres fichiers, et te proposer de les créer, les importer, les enregistrer et les retirer",
   "pluginCanAgentsImport": "Ouvrir la fenêtre de Tisty pour importer des fichiers de tes agents, où c'est toi qui choisis",
   "pluginCanAgentsSessions": "Voir quels agents ont travaillé sur tes tâches",

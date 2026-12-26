@@ -26,6 +26,7 @@ import { onTold } from "../api/events";
 import { useDesk } from "../desk";
 import { agentsKeys, show, useHidden } from "../hiding";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { asksNow } from "../plugins/asking";
 import { saidPlainly } from "../refusal";
 import { looked } from "../wslLooked";
 import AgentsFirst from "./AgentsFirst";
@@ -197,8 +198,9 @@ export default function AgentsKeeper() {
     const later = window.setTimeout(() => {
       agentsRound()
         .then((round) => {
-          // A rule taken out of AGENTS leaves its file behind, so the person is asked about it right away.
-          if (round?.loose?.some((one) => !one.stayed)) setAsking((now) => now ?? "first");
+          // A rule taken out of AGENTS leaves its file behind, so the person is asked about it right away, unless a dialog a plugin opened is already asking.
+          if (round?.loose?.some((one) => !one.stayed) && !asksNow())
+            setAsking((now) => now ?? "first");
           window.dispatchEvent(new Event(AGENTS_CHANGED));
         })
         .catch((e) => setError(saidPlainly(e)));

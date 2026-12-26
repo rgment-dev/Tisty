@@ -8,6 +8,7 @@ import PluginAsking from "../ui/PluginAsking";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
 import { seeAgentsWork } from "./agentsWork";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
 import {
@@ -351,6 +352,7 @@ export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups 
             ...writesAgents(plugin, hand),
             ...writesHooks(plugin, hand),
             ...importsAgents(plugin, hand),
+            ...syncsAgents(plugin, hand),
             ...runs(plugin, hand),
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),

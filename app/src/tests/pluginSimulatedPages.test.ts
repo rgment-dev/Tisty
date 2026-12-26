@@ -5,6 +5,7 @@ import * as template from "../../../npm/create-plugin/template/sdk/simulated.mjs
 import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "../plugins/agentsImporting";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
+import { syncsAgents } from "../plugins/agentsSyncing";
 import type { Methods } from "../plugins/bridge";
 import type { Hand } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
@@ -37,6 +38,7 @@ const GIVEN: Record<string, Methods> = {
     hand,
     () => "",
   ),
+  syncsAgents: syncsAgents(plugin, hand),
   writesAgents: writesAgents(plugin, hand),
   writesHooks: writesHooks(plugin, hand),
 };

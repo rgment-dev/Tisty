@@ -1273,6 +1273,8 @@ fn an_argument_no_method_takes_is_named() {
         Method::AgentsGetCopy,
         Method::AgentsKeep,
         Method::AgentsOpenImport,
+        Method::AgentsRunSync,
+        Method::AgentsSetSync,
         Method::AgentsSetHere,
         Method::AgentsAddLead,
         Method::AgentsCreateRule,

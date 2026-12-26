@@ -36,7 +36,7 @@
   "linked.resolve": "Proponer qué versión se conserva cuando cambia un archivo que escribió fuera de Tisty.",
   "agents.read": "Leer el estado y el uso de las reglas, las skills y los hooks de los agentes.",
   "agents.resolve": "Leer lo que cambió en los archivos de los agentes y proponer qué versión se conserva.",
-  "agents.write": "Proponer que se creen, se muevan o se apliquen reglas y skills. La persona confirma cada cambio.",
+  "agents.write": "Proponer que se creen, se muevan o se apliquen reglas y skills; la persona lo confirma cada vez. Pausar o reanudar la sincronización tras un clic.",
   "agents.hooks": "Leer los hooks de los agentes y proponer que se creen, se registren o se ejecuten.",
   "agents.import": "Abrir la ventana donde la persona elige qué archivos de sus agentes incorpora a Tisty.",
   "agents.sessions": "Saber qué agentes trabajaron en una tarea.",
