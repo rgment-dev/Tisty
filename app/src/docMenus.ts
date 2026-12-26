@@ -647,7 +647,8 @@ export const docChoices = (doc: Filed, h: Hands, board = false, common = false):
   const own = carriedNow(place) ? OWN_MENUS[place] : undefined;
   if (!own) return all;
   const kept = all
-    .filter((one) => own.has(one.key))
+    // A lock set while no plugin drew it can still be lifted.
+    .filter((one) => own.has(one.key) || (one.key === "lock" && doc.locked))
     .map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
   return board
     ? [

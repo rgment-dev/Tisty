@@ -26,8 +26,9 @@ interface Props {
 
 export default function Notices({ kept, amend, keys, setKeys, busy, run, tell, remember }: Props) {
   const chosenOff = kept?.quickKeys === "off";
-  const ideas = takesIdeas(useHosted().plugins);
   const [ideaKeys, setIdeaKeys] = useState<string | null>(null);
+  // Keys still taken can always be let go, though nothing takes the idea now.
+  const ideas = takesIdeas(useHosted().plugins) || ideaKeys !== null;
   useEffect(() => {
     shortcut("idea")
       .then(setIdeaKeys)
