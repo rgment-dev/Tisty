@@ -10,15 +10,19 @@ export interface AgentAhead {
   readonly doc: AgentDoc;
 }
 
+const untold = () => undefined;
+
 export const agentAhead = async (
   file: string,
   words: () => Promise<string>,
 ): Promise<AgentAhead | null> => {
-  const [doc, body] = await Promise.all([agentDoc(file), words()]);
-  return doc && carded(body) ? { file, body, doc } : null;
+  const reading = agentDoc(file);
+  reading.catch(untold);
+  const body = await words();
+  if (!carded(body)) return null;
+  const doc = await reading;
+  return doc && { file, body, doc };
 };
-
-const untold = () => undefined;
 
 export const cardAheadOf = (
   { file, body, doc }: AgentAhead,

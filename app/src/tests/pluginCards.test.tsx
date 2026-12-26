@@ -1259,6 +1259,29 @@ describe("the card drawn unseen before its document is shown", () => {
     expect(screen.getByRole("heading", { name: "First" })).toBeTruthy();
   });
 
+  it("lays the one left behind only once when it is asked for again", async () => {
+    const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { rerender } = await drawnUnseen();
+    const { frame } = pageFor("first.md");
+
+    rerender(<Laid shown={first} unseen={[second, { ...first }]} leaving />);
+    rerender(<Laid shown={first} unseen={[null, null]} />);
+
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+    expect([...document.querySelectorAll("iframe")]).toEqual([frame]);
+    expect(made).toHaveLength(2);
+  });
+
+  it("takes no room over the page while unseen", async () => {
+    await drawnUnseen();
+
+    const said = [...(slotOf("second.md")?.classList ?? [])];
+    const tall = said.find((one) => one.startsWith("h-"));
+    expect(said).toContain(`-mb-${tall?.slice(2)}`);
+    expect(said).toContain("overflow-clip");
+  });
+
   it("asks nothing about registering a hook until its document is the one shown", async () => {
     const hook = pageCard("hook.md", doc({ kind: "hook", name: "hours.sh" }));
     const { rerender } = render(<Laid shown={null} unseen={[hook]} />);

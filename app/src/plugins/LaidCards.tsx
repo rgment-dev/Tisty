@@ -11,9 +11,12 @@ interface Props<C> {
 }
 
 // One unseen keeps its place in the page once it is shown: a frame that moves loads its page anew.
+// Until then it takes no room and is cut short of the window, so a tall one never brings a scrollbar.
 export default function LaidCards<C>({ shown, unseen, leaving = false, fileOf, draw }: Props<C>) {
+  const laid = new Set<string>();
   return [shown, ...unseen].map((one) => {
-    if (!one) return null;
+    if (!one || laid.has(fileOf(one))) return null;
+    laid.add(fileOf(one));
     const waits = one !== shown;
     return (
       <div
@@ -21,7 +24,9 @@ export default function LaidCards<C>({ shown, unseen, leaving = false, fileOf, d
         inert={waits || leaving}
         aria-hidden={waits || undefined}
         className={
-          waits ? "card-ahead pointer-events-none sticky top-0 h-0 w-full opacity-0" : "w-full"
+          waits
+            ? "card-ahead pointer-events-none sticky top-0 -order-1 -mb-[80vh] h-[80vh] w-full shrink-0 overflow-clip opacity-0"
+            : "w-full"
         }
       >
         {draw(one, waits)}

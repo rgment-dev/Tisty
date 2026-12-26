@@ -204,6 +204,12 @@ describe("what is read ahead of an agent's document", () => {
   it("is nothing where its words name no agent", async () => {
     await expect(agentAhead("b.md", () => Promise.resolve("# Notes\n"))).resolves.toBeNull();
   });
+
+  it("does not wait for the core once its words name no agent", async () => {
+    ipc.answer = () => new Promise(() => {});
+
+    await expect(agentAhead("b.md", () => Promise.resolve("# Notes\n"))).resolves.toBeNull();
+  });
 });
 
 describe("what stands over the words while the page still shows the last ones", () => {
