@@ -9,9 +9,9 @@ const FOLDER = resolve(process.cwd(), "src/plugins");
 const section = (name: string) =>
   BRIDGE.match(new RegExp(`${name}: &\\[[^=]*?= &\\[([\\s\\S]*?)\\n?\\];`))?.[1] ?? "";
 // Rust's table of what the window answers by itself, each with the permission that opens it.
-const TABLE = [...section("WINDOW_METHODS").matchAll(/\("([a-zA-Z.]+)", "([a-zA-Z.]+)"\)/g)].map(
-  ([, name]) => name,
-);
+const TABLE = [
+  ...section("WINDOW_METHODS").matchAll(/\("([a-zA-Z.]+)", (?:"[a-zA-Z.]+"|[A-Z_]+)\)/g),
+].map(([, name]) => name);
 const FREE = [...section("FREE").matchAll(/"([a-zA-Z.]+)"/g)].map(([, name]) => name);
 // What Rust answers: the window only passes these along.
 const RUST = new Set(

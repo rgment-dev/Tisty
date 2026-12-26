@@ -1,0 +1,236 @@
+use std::collections::BTreeMap;
+
+use super::*;
+use serde_json::json;
+use tisty_core::Op;
+use tisty_core::event::{DeviceId, DocAdd, Event, Said};
+use tisty_plugin::bridge::{LOCKED, PRIVATE, READ};
+use tisty_plugin::manifest::Reach;
+use tisty_plugin::record::Grant;
+use tisty_plugin::trust::Provenance;
+use ulid::Ulid;
+
+const BODY: &str = "# Día\n\nñ — [web](https://a.example/x) y [doc](tisty:doc/dev_a-9).\n";
+const WEB: &str = "https://a.example/x";
+
+fn apply(state: &mut State, op: Op) {
+    let at = "2026-12-01T00:00:00Z".parse().unwrap();
+    state.apply(&Event::new(DeviceId("dev_a".into()), at, op));
+}
+
+struct Room {
+    docs: tempfile::TempDir,
+    state: State,
+}
+
+impl Room {
+    fn new() -> Self {
+        Self {
+            docs: tempfile::tempdir().unwrap(),
+            state: State::default(),
+        }
+    }
+
+    fn doc(&mut self, said: Option<Said>) -> (Ulid, String) {
+        let id = Ulid::generate();
+        let file = format!("dev_a-{}", self.state.docs.len() + 1);
+        std::fs::write(self.docs.path().join(format!("{file}.md")), BODY).unwrap();
+        let d = DocAdd {
+            file: file.clone(),
+            order: "a0".into(),
+            said,
+            ..DocAdd::default()
+        };
+        apply(&mut self.state, Op::DocAdd { id, d });
+        (id, file)
+    }
+
+    fn ask(&self, who: &Installed, args: Value) -> Result<String, Refused> {
+        aimed(&self.state, self.docs.path(), who, None, &args).map_err(|fault| fault.why)
+    }
+}
+
+fn grant(id: &str, reach: Reach) -> Grant {
+    Grant {
+        id: id.to_owned(),
+        required: false,
+        reach,
+        within: None,
+    }
+}
+
+fn holding(granted: Vec<Grant>) -> Installed {
+    Installed {
+        id: "kanban-board".to_owned(),
+        name: "Kanban".to_owned(),
+        version: "1.0.0".to_owned(),
+        api: "1.0.0".to_owned(),
+        print: "abc".to_owned(),
+        provenance: Provenance::Listed,
+        sealed_by: None,
+        declared: granted.clone(),
+        granted,
+        guides: BTreeMap::new(),
+        linked: Vec::new(),
+        stated: tisty_plugin::runs::Stated::default(),
+    }
+}
+
+fn everything(ids: &[&str]) -> Installed {
+    holding(ids.iter().map(|id| grant(id, Reach::Everything)).collect())
+}
+
+fn reader() -> Installed {
+    everything(&[READ, OPENS])
+}
+
+fn at(written: &str) -> usize {
+    BODY.find(written).unwrap()
+}
+
+fn args(file: &str, link: usize) -> Value {
+    json!({"id": file, "print": print_of_text(BODY), "link": link})
+}
+
+fn lacked(room: &Room, who: &Installed, args: &Value) -> Value {
+    let fault = aimed(&room.state, room.docs.path(), who, None, args).unwrap_err();
+    fault.data.unwrap()["lacks"]["permission"].clone()
+}
+
+#[test]
+fn a_link_of_a_document_within_reach_is_told_by_the_byte_it_starts_at() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let ask = |written| room.ask(&reader(), args(&file, at(written)));
+
+    assert_eq!(ask("[web]").as_deref(), Ok(WEB));
+    assert_eq!(ask("[doc]").as_deref(), Ok("tisty:doc/dev_a-9"));
+}
+
+#[test]
+fn a_private_type_alone_opens_the_links_of_what_it_reads() {
+    let mut room = Room::new();
+    let diary = Said {
+        diary: true,
+        ..Said::default()
+    };
+    let (_, book) = room.doc(Some(diary));
+    let (_, plain) = room.doc(None);
+    let who = holding(vec![
+        grant(PRIVATE, Reach::Type("diary".to_owned())),
+        grant(OPENS, Reach::Everything),
+    ]);
+
+    assert_eq!(room.ask(&who, args(&book, at("[web]"))).as_deref(), Ok(WEB));
+    assert_eq!(
+        room.ask(&who, args(&plain, at("[web]"))),
+        Err(Refused::Missing)
+    );
+    assert_eq!(
+        room.ask(&reader(), args(&book, at("[web]"))),
+        Err(Refused::Missing)
+    );
+}
+
+#[test]
+fn it_takes_both_reading_the_document_and_opening() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let asked = args(&file, at("[web]"));
+
+    assert_eq!(lacked(&room, &everything(&[READ]), &asked), OPENS);
+    assert_eq!(lacked(&room, &everything(&[OPENS]), &asked), READ);
+}
+
+#[test]
+fn a_document_out_of_reach_or_unknown_is_missing() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let elsewhere = holding(vec![
+        grant(READ, Reach::Folder(Ulid::generate().to_string())),
+        grant(OPENS, Reach::Everything),
+    ]);
+
+    assert_eq!(
+        room.ask(&elsewhere, args(&file, at("[web]"))),
+        Err(Refused::Missing)
+    );
+    assert_eq!(
+        room.ask(&reader(), args("dev_a-404", at("[web]"))),
+        Err(Refused::Missing)
+    );
+}
+
+#[test]
+fn a_locked_or_archived_document_needs_leave_to_see_it() {
+    let shut: [fn(Ulid) -> Op; 2] = [|id| Op::DocLock { id }, |id| Op::DocArchive { id }];
+    for put_away in shut {
+        let mut room = Room::new();
+        let (id, file) = room.doc(None);
+        apply(&mut room.state, put_away(id));
+        let asked = args(&file, at("[web]"));
+
+        assert_eq!(room.ask(&reader(), asked.clone()), Err(Refused::Missing));
+        assert_eq!(
+            room.ask(&everything(&[READ, OPENS, LOCKED]), asked)
+                .as_deref(),
+            Ok(WEB)
+        );
+    }
+}
+
+#[test]
+fn a_number_given_for_other_words_is_refused_as_changed() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let asked = json!({"id": file, "print": print_of_text("other words"), "link": at("[web]")});
+
+    assert_eq!(room.ask(&reader(), asked), Err(Refused::Changed));
+}
+
+#[test]
+fn a_number_where_no_link_starts_is_missing() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let inside_a_character = at("ñ") + 1;
+
+    for link in [
+        0,
+        inside_a_character,
+        at("[web]") + 1,
+        BODY.len(),
+        u32::MAX as usize,
+    ] {
+        assert_eq!(
+            room.ask(&reader(), args(&file, link)),
+            Err(Refused::Missing),
+            "{link}"
+        );
+    }
+}
+
+#[test]
+fn arguments_that_are_not_what_it_takes_are_invalid() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let print = print_of_text(BODY);
+
+    for bad in [
+        json!(null),
+        json!({}),
+        json!({"print": print, "link": 0}),
+        json!({"id": file, "link": 0}),
+        json!({"id": file, "print": print}),
+        json!({"id": file, "print": print, "link": 0, "to": WEB}),
+        json!({"id": file, "print": print, "link": -1}),
+        json!({"id": file, "print": print, "link": 1.5}),
+        json!({"id": file, "print": print, "link": "0"}),
+        json!({"id": file, "print": print, "link": u64::from(u32::MAX) + 1}),
+    ] {
+        assert_eq!(
+            room.ask(&reader(), bad.clone()),
+            Err(Refused::Invalid),
+            "{bad}"
+        );
+    }
+}

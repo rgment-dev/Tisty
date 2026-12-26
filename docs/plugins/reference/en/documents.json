@@ -186,6 +186,27 @@
         "busy": "Something else is writing to one of the documents, or the plugin changed tasks too many times in a short period."
       }
     },
+    "docs.openLink": {
+      "does": "Opens in Tisty, or in the program that corresponds, a link of a document the plugin can read.",
+      "notes": [
+        "Requires a click or a key press by the person in the page, at most one second earlier, or a running command of the plugin. Each click or key press allows a single call.",
+        "The plugin sends the number of the link, never its address. Tisty reads the address from the document.",
+        "A link to a task or a document opens in Tisty, a file opens in its program, and a web address opens in the browser.",
+        "The numbers are valid only while the document does not change."
+      ],
+      "params": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint of the content the link was read from. It is returned by `docs.draw` and `docs.get`.",
+        "link": "Number of the link, as returned by `docs.draw`."
+      },
+      "errors": {
+        "denied": "The plugin has neither `docs.read` nor `docs.private`, it lacks `ui.open`, or there was no recent click, key press or command by the person.",
+        "missing": "The document does not exist or is outside the plugin's reach, or it has no link with that number that Tisty can open.",
+        "invalid": "A parameter is missing, or `link` is not a whole number from 0.",
+        "changed": "The document has changed since `print` was obtained.",
+        "failed": "The link could not be opened on this computer."
+      }
+    },
     "docs.search": {
       "does": "Searches documents by title and content, and returns the best matches first.",
       "notes": [
@@ -527,6 +548,14 @@
         "id": "Id of the document, as returned by `docs.list`.",
         "print": "Fingerprint of the content being replaced. It is returned by `docs.get` and by every call that writes to the document.",
         "text": "Full content of the document, in Markdown. It replaces everything that was there."
+      }
+    },
+    "DocsOpenLinkArgs": {
+      "is": "Parameters of `docs.openLink`.",
+      "fields": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint of the content the link was read from. It is returned by `docs.draw` and `docs.get`.",
+        "link": "Number of the link, as returned by `docs.draw`."
       }
     },
     "DocsAppendArgs": {

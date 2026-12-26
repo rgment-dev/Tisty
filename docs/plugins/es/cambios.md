@@ -7,6 +7,8 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - El manifiesto admite `icon`, el icono del plugin.
 - Una sección de un árbol y un documento enviado con `tree.show` pueden llevar `icon`.
 - Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
+- `ui.open` admite `history`, que abre las versiones anteriores de un documento.
+- `docs.openLink` abre un enlace de un documento, justo después de que la persona presiona.
 - Una hoja admite `row`, la entrada de su tipo en la barra lateral y en la paleta de comandos.
 - `ui.setItems` admite `row` como `kind`, para el número de esa entrada o para ocultarla. También funciona con `ui.sheets` o `ui.sheets-others`.
 - El `menu` de una hoja funciona en cualquier tipo de documento.

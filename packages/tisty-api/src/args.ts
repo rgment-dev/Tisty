@@ -408,6 +408,18 @@ export interface DocsMoveEntryArgs {
   readonly to?: string;
 }
 
+export interface DocsOpenLinkArgs {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /** The number docs.draw gave the link, valid while print is. */
+  readonly link: number;
+  /**
+   * The print docs.draw or docs.get gave: the link opens only while it still names what the
+   * document says.
+   */
+  readonly print: string;
+}
+
 export interface DocsSearchArgs {
   /**
    * The words to find, every one of them, with a "quoted phrase" whole. Blank, it finds nothing.
@@ -813,8 +825,9 @@ export interface UiOpenArgs {
   /** What to open. */
   readonly kind: OpenKind;
   /**
-   * The id of the task, of the document or of the file, as Tisty gives it, or the name of the tag
-   * without its #. Every kind needs it but settings, which takes none.
+   * The id of the task, of the document, also for its earlier versions, or of the file, as Tisty
+   * gives it, or the name of the tag without its #. Every kind needs it but settings, which takes
+   * none.
    */
   readonly id?: string;
   /** Whether to open the folder that holds the file instead of the file. Only for a file. */

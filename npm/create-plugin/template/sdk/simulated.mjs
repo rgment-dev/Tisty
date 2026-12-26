@@ -104,6 +104,7 @@ export const ANSWERS = {
   "agents.openImport": { answer: "declined", brought: 0 },
   "agents.getMeters": { hooks: [], skills: [], countsSkills: false },
   "notices.show": { shown: true },
+  "docs.openLink": null,
   "ui.open": null,
   "ui.copy": null,
   "ui.save": { answer: "done" },
@@ -142,6 +143,7 @@ const HUES = ["red", "orange", "amber", "green", "teal", "blue", "indigo", "purp
 const ASKING = ["main", "view", "card"];
 const BEHIND = ["main", "view"];
 export const PAGES = {
+  "docs.openLink": ["main", "view", "block", "sheet", "card"],
   "ui.open": ["main", "view", "block", "sheet", "card"],
   "ui.copy": ["view", "block", "block-window", "sheet", "card"],
   "ui.save": ["view", "block", "block-window"],
