@@ -173,10 +173,15 @@ export interface PluginCreate {
 export interface PluginTree {
   readonly id: string;
   readonly root: "agents";
-  readonly sections?: readonly PluginChoice[];
+  readonly sections?: readonly PluginTreeSection[];
   readonly states?: readonly PluginTreeState[];
   readonly notes?: readonly PluginChoice[];
   readonly actions?: readonly PluginTreeAction[];
+}
+
+export interface PluginTreeSection extends PluginChoice {
+  // One of the icons a view takes, before its title; without it, the title alone.
+  readonly icon?: string;
 }
 
 // The dot of a document: green, hollow amber, amber, red or hollow gray.

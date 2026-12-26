@@ -4024,10 +4024,15 @@ export interface PluginCreate {
 export interface PluginTree {
   readonly id: string;
   readonly root: "agents";
-  readonly sections?: readonly PluginChoice[];
+  readonly sections?: readonly PluginTreeSection[];
   readonly states?: readonly PluginTreeState[];
   readonly notes?: readonly PluginChoice[];
   readonly actions?: readonly PluginTreeAction[];
+}
+
+export interface PluginTreeSection extends PluginChoice {
+  // One of the icons a view takes, before its title; without it, the title alone.
+  readonly icon?: string;
 }
 
 // The dot of a document: green, hollow amber, amber, red or hollow gray.
@@ -4202,6 +4207,8 @@ export interface PluginManifest {
   readonly keywords?: readonly string[];
   // What it does, at length: up to 1000 characters of plain text, where "\n" breaks a line.
   readonly about?: string;
+  // One of the icons a view takes, beside its name in Settings; without it, that of its first view or option.
+  readonly icon?: string;
   readonly author: { readonly name: string; readonly url: string };
   readonly repository: string;
   readonly license: PluginLicense;
@@ -5148,6 +5155,7 @@ export type TreeRow =
       /** The + beside it. */
       readonly add?: TreeAdd;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
       readonly row?: never;
@@ -5160,6 +5168,7 @@ export type TreeRow =
       readonly rows: readonly TreeRow[];
       readonly add?: never;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
       readonly row?: never;
@@ -5175,6 +5184,7 @@ export type TreeRow =
       readonly rows: readonly TreeRow[];
       readonly add?: never;
       readonly id?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
       readonly row?: never;
@@ -5186,6 +5196,8 @@ export type TreeRow =
        */
       readonly id: string;
       readonly kind: "doc";
+      /** One of the icons the manifest may name, in place of the one Tisty gives it. */
+      readonly icon?: string;
       /** The few words at its right. */
       readonly note?: TreeNote;
       /**
@@ -5206,6 +5218,7 @@ export type TreeRow =
       readonly id?: never;
       readonly rows?: never;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
     };
