@@ -65,7 +65,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `C` · `X` (escribiendo un documento) | Copiar · cortar las palabras o los bloques elegidos. Pegados en Tisty conservan sus marcas; otra app los recibe con su formato, o como palabras simples |
 | `Tab` · `Shift` + `Tab` (escribiendo una lista) | Meter un elemento bajo el de arriba o sacarlo |
 | `Ctrl`/`⌘` + `E` (en un documento) | Cambiar entre Enriquecido y Markdown |
-| `Ctrl`/`⌘` + `F1` (en un documento) | Mostrar la barra de herramientas sobre la hoja y llevar las teclas a ella. ← → la recorren y `Esc` vuelve al texto. También aparece al dejar el ratón sobre la hoja, y se va al escribir salvo que la fijes |
+| `Ctrl`/`⌘` + `F1` (en un documento) | Mostrar la barra de herramientas sobre la hoja y llevar las teclas a ella. ← → la recorren y `Esc` vuelve al texto. También aparece al poner el cursor en la hoja, y se va al salir de ella salvo que la fijes |
 | `Ctrl`/`⌘` + `Shift` + `F` (en un documento) | Entrar al modo enfoque o salir de él. `Esc` también sale |
 | `Ctrl`/`⌘` + `Shift` + `R` (en un documento) | Entrar al modo lector o salir de él |
 | `Ctrl`/`⌘` + `Alt`/`⌥` + `Shift` + `H` (en un documento) | Abrir su historial, para ver o traer de vuelta una versión anterior |
