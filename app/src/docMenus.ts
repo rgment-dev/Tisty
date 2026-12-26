@@ -38,10 +38,10 @@ import { fill, perCount, t, type Word } from "./locales";
 import { measureChoice, widens } from "./measureMenu";
 import { folderPlace, type Place, placeOf, type Rule, rulesOf } from "./places";
 import { agentsWork } from "./plugins/agentsWork";
+import { carriedNow } from "./plugins/carried";
 import { askedAs, type Creating } from "./plugins/creating";
 import { createsOf, isDiagram, openPlugins } from "./plugins/host";
 import { hasWent } from "./plugins/went";
-import { diagramsAt, diagramsOpenedOrWhy, standsIn } from "./plugins/whereabouts";
 import { plainly } from "./refusal";
 import { tongueChoices } from "./tongueMenus";
 import { openTrash } from "./trashing";
@@ -92,9 +92,8 @@ const placeWhy = (place: Place, rule: Rule): string | null => {
   return code ? plainly({ code }) : t("notHereSaid");
 };
 
-const creates = (h: Hands, folder?: string): Choice[] => {
-  const all = createsOf(openPlugins());
-  const made = all.map((one) => ({
+const creates = (h: Hands, folder?: string): Choice[] =>
+  createsOf(openPlugins()).map((one) => ({
     key: askedAs(one),
     icon: "+",
     label: one.item.title,
@@ -102,20 +101,6 @@ const creates = (h: Hands, folder?: string): Choice[] => {
     mark: isDiagram(one) ? undefined : one.plugin.name,
     onPick: () => h.newFrom(one, folder),
   }));
-  if (!standsIn(diagramsAt())) return made;
-  return [
-    { key: "diagramShut", icon: "+", label: t("newDiagram"), onPick: () => diagramBack(h, folder) },
-    ...made,
-  ];
-};
-
-// Wanted and nobody open to make it, the choice stays in its place: picked, it opens who does, or says why it could not.
-const diagramBack = async (h: Hands, folder?: string): Promise<void> => {
-  const why = await diagramsOpenedOrWhy();
-  const one = why === null ? createsOf(openPlugins()).find(isDiagram) : undefined;
-  if (one) return h.newFrom(one, folder);
-  if (why) h.failWith(why);
-};
 
 const moreToMake = (h: Hands, folder?: string, off: string | null = null): Choice =>
   unless(
@@ -624,7 +609,7 @@ const everyChoice = (doc: Filed, h: Hands, place: Place): Choice[] => [
   ),
 ];
 
-// Ideas is Tisty's own page of ideas, and a diary keeps its days: each shows only what it takes.
+// Drawn by a plugin, Ideas and the diary show only what they take; with none, their menu is that of any document.
 const OWN_MENUS: Partial<Record<Place, Set<string>>> = {
   ideas: new Set(["away", "drop"]),
   diary: new Set(["copyAs", "exportAs", "away"]),
@@ -659,10 +644,11 @@ export const docChoices = (doc: Filed, h: Hands, board = false, common = false):
   const all = place === "agents" ? forAgents(every, doc) : every;
   if (!common && ofAnother(h.papers.folders.find((one) => one.id === doc.folder)))
     return all.filter((one) => OF_ANOTHER.has(one.key));
-  const own = OWN_MENUS[place];
+  const own = carriedNow(place) ? OWN_MENUS[place] : undefined;
   if (!own) return all;
   const kept = all
-    .filter((one) => own.has(one.key))
+    // A lock set while no plugin drew it can still be lifted.
+    .filter((one) => own.has(one.key) || (one.key === "lock" && doc.locked))
     .map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
   return board
     ? [

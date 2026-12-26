@@ -19,6 +19,7 @@ import { OFFICIAL_ICONS } from "../officialIcons";
 import { placeOf, rulesOf, useRuling } from "../places";
 import AgentsAway from "../plugins/AgentsAway";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { useCarried } from "../plugins/carried";
 import { official } from "../plugins/host";
 import { runAdd, useTree } from "../plugins/trees";
 import { useWent } from "../plugins/went";
@@ -173,6 +174,8 @@ export default function Tree({
   const works = useAgentsWork();
   const went = useWent("agents");
   const at = useWhereabouts("agents");
+  const ideasAt = useCarried("ideas");
+  const diaryAt = useCarried("diary");
   const { root, stage: seen, stance } = useAgentsStage(papers);
   const stage = went ? null : seen;
   const waiting = useMemoryWaiting(!!root);
@@ -642,9 +645,13 @@ export default function Tree({
   const under = (parent: string | null) =>
     papers.folders.filter((one) => one.parent === parent && one.away === shelved(parent));
 
-  const pin = papers.docs.find((one) => one.file === pinned && !one.away && !one.pageOf);
-  const pinShown = pin && !veiled(BRAINSTORM) ? pin : undefined;
-  const ideasUnborn = !pin && Boolean(onIdeas) && !unfolded && !veiled(BRAINSTORM);
+  // Known to be drawn by nobody, the ideas and the books of the diary stand where any document would.
+  const pin = papers.docs.find(
+    (one) => ideasAt !== "none" && one.file === pinned && !one.away && !one.pageOf,
+  );
+  const pinShown = pin && ideasAt === "open" && !veiled(BRAINSTORM) ? pin : undefined;
+  const ideasUnborn =
+    !pin && ideasAt === "open" && Boolean(onIdeas) && !unfolded && !veiled(BRAINSTORM);
 
   const drawnUnder = (parent: string | null) =>
     agentsDrawn(under(parent), papers.folders, root).filter(
@@ -653,11 +660,13 @@ export default function Tree({
         (!veiled(one.id) && !(one.id === root && agentsVeiled) && !laid?.folders.has(one.id)),
     );
 
-  const gathered = (one: Filed) => Boolean(onDiary && one.diary && !one.pageOf && !one.away);
+  const gathered = (one: Filed) =>
+    Boolean(onDiary && diaryAt !== "none" && one.diary && !one.pageOf && !one.away);
   const diaries = papers.docs
     .filter(gathered)
     .sort((one, two) => yearOf(two) - yearOf(one) || two.title.localeCompare(one.title));
-  const diaryShown = Boolean(onDiary) && (!unfolded || diaries.length > 0) && !veiled(DIARY);
+  const diaryShown =
+    Boolean(onDiary) && diaryAt === "open" && (!unfolded || diaries.length > 0) && !veiled(DIARY);
   // Only a row the tree draws can hold the tab stop: a page or a book folded away never would.
   const first =
     pinShown?.id ??

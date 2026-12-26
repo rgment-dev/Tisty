@@ -20,7 +20,6 @@ const IDS = [
   "quick-capture",
   "natural",
   "palette",
-  "brainsty",
 ];
 
 const tip = (
@@ -258,11 +257,8 @@ describe("a tip shown to the person", () => {
     expect(made?.example).toBeUndefined();
   });
 
-  it("sends the brainsty tip to Brainsty", () => {
-    const made = shown(tip("brainsty"), null);
-
-    expect(made?.go).toEqual({ label: t("tipBrainstyGo"), to: "brainsty" });
-    expect(made?.example).toBeUndefined();
+  it("draws nothing for a tip id saved by an older Tisty", () => {
+    expect(shown(tip("brainsty"), null)).toBeNull();
   });
 
   it("says its words in the language adopted", () => {

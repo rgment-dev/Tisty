@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Folded, Papers } from "../core";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
-import { fill, t } from "../locales";
+import { t } from "../locales";
 import { draftedBy, placeOf } from "../making";
 import { askedAs, createAsked, openedIn } from "../plugins/creating";
 import { createsOf, DIAGRAMS_PLUGIN, isDiagram, offered, setOpen, spokenAs } from "../plugins/host";
@@ -418,55 +418,14 @@ const asked = () => {
   return { ...heard, asking: result.current };
 };
 
-describe("a diagram asked for while its plugin is wanted and not open", () => {
-  afterEach(() => {
-    core.open = [];
-    tellWent([]);
-  });
-
-  it("stays in the menu, and opens the plugin before it is made", async () => {
+describe("a diagram asked for while no plugin draws it", () => {
+  it("is offered neither in the slash menu nor among the new documents", () => {
     setOpen([]);
-    core.open = [drawer(DIAGRAMS_PLUGIN)];
-    const { asking, picked, error } = asked();
-    expect(asking?.kinds).toContain("diagram");
 
-    asking?.ask("diagram", { x: 0, y: 0 }, () => true, false, "");
-
-    await vi.waitFor(() =>
-      expect(picked).toHaveBeenCalledWith(expect.objectContaining({ kind: "diagram" })),
-    );
-    expect(error).not.toHaveBeenCalled();
-  });
-
-  it("is picked when what opens is another plugin that makes diagrams", async () => {
-    setOpen([]);
-    core.open = [drawer()];
-    const { asking, picked, error } = asked();
-
-    asking?.ask("diagram", { x: 0, y: 0 }, () => true, false, "");
-
-    await vi.waitFor(() =>
-      expect(picked).toHaveBeenCalledWith(expect.objectContaining({ kind: "diagram" })),
-    );
-    expect(core.calls.map((one) => one.cmd)).toContain("plugins_open");
-    expect(error).not.toHaveBeenCalled();
-  });
-
-  it("says why when the plugin does not open", async () => {
-    setOpen([]);
-    const { asking, picked, error } = asked();
-
-    asking?.ask("diagram", { x: 0, y: 0 }, () => true, false, "");
-
-    const said = `${fill("pluginNotOpen", t("welcomePluginDiagrams"))}. ${t("pluginNotRead")}`;
-    await vi.waitFor(() => expect(error).toHaveBeenCalledWith(said));
-    expect(picked).not.toHaveBeenCalled();
-  });
-
-  it("goes from the menu once the person turned it off", () => {
-    setOpen([]);
-    tellWent([DIAGRAMS_PLUGIN]);
     expect(asked().asking?.kinds).not.toContain("diagram");
+    expect(asked().asking?.drawn).toBe(false);
+    const here = hereChoices({ papers: { folders: [], docs: [] } } as unknown as Hands);
+    expect(here.filter((one) => one.key.startsWith("create:"))).toEqual([]);
   });
 });
 

@@ -4,6 +4,7 @@ import { charsAt, tablesIn, today } from "tisty-editor/read";
 import { platform } from "tisty-platform";
 import { copied, learnedWord, menuPasted, spelledWord } from "../core";
 import { fill, t } from "../locales";
+import { drawsDiagrams } from "../plugins/carried";
 import {
   refused,
   type TableEdit,
@@ -738,7 +739,8 @@ export const useTables = (
     const name = names[asked.column] ?? "";
     const type = head.dataset.type ?? "";
     const { column } = asked;
-    const chart = box.closest("li, blockquote") ? null : chartOf(readOf(box, names), column);
+    const drawable = drawsDiagrams() && !box.closest("li, blockquote");
+    const chart = drawable ? chartOf(readOf(box, names), column) : null;
     const rewritten = (change: (text: string, at: [number, number]) => string | null) => {
       if (!fresh()) return said.current.lost(t("tableRefusedMoved"));
       const text = said.current.latest.current;

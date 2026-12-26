@@ -16,6 +16,7 @@ import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { useCarried } from "../plugins/carried";
 import { useWent } from "../plugins/went";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
@@ -73,6 +74,8 @@ export default function Folder({
   const stance = useAgentsState(isAgents || global ? root : null);
   const works = useAgentsWork();
   const went = useWent("agents");
+  const diaryAt = useCarried("diary");
+  const ideasAt = useCarried("ideas");
   const stage = isAgents && !went ? agentsStage(root, stance) : null;
   const skillsRow = useSkillsRow(stance);
   const waiting = useMemoryWaiting(!!folder && agentsTree(folders).has(folder.id));
@@ -99,8 +102,8 @@ export default function Folder({
       (folder
         ? one.folder === folder.id
         : (one.folder === null || !folders.some((at) => at.id === one.folder)) &&
-          !one.diary &&
-          one.file !== pinned),
+          !(one.diary && diaryAt !== "none") &&
+          !(one.file === pinned && ideasAt !== "none")),
   );
   const trail: Folded[] = [];
   for (let at = folder?.parent; at; ) {

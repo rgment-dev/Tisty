@@ -12,6 +12,7 @@ import {
   useHidden,
 } from "../hiding";
 import { fill, t } from "../locales";
+import { carries } from "../plugins/carried";
 import { useHosted, viewNames, viewsOf } from "../plugins/host";
 import { settingAt } from "../settingsRows";
 import { usePinned } from "../usePinned";
@@ -30,7 +31,7 @@ export const hiddenRows = (
   board?: string | null,
   plugins: readonly OpenPlugin[] = [],
 ): Row[] => {
-  // A view of a plugin that is not open now stays hidden, with no row, as a folder gone does.
+  // What a plugin that is not open now adds stays hidden, with no row, as a folder gone does.
   const views = new Map(
     viewsOf(plugins).map((shown) => [
       pluginViewKey(shown.plugin.id, shown.item.id),
@@ -40,8 +41,9 @@ export const hiddenRows = (
   const root = agentsRoot(papers.folders)?.id ?? null;
   const ideas = papers.docs.find((one) => board && one.file === board)?.title;
   const shelf = (key: string): Row | null => {
-    if (key === BRAINSTORM) return { keys: [key], name: ideas || t("brainstorm") };
-    if (key === DIARY) return { keys: [key], name: t("diary") };
+    if (key === BRAINSTORM)
+      return carries(plugins, "ideas") ? { keys: [key], name: ideas || t("brainstorm") } : null;
+    if (key === DIARY) return carries(plugins, "diary") ? { keys: [key], name: t("diary") } : null;
     const view = views.get(key);
     if (view) return { keys: [key], name: view };
     const folder = papers.folders.find((one) => one.id === key && !one.away);

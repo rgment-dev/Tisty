@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "../core";
 import { type Desk, type DeskActs, deskOf, useDeskActsHeld } from "../desk";
+import { layoutOf } from "../layout";
 
 const invoke = vi.hoisted(() => vi.fn((..._: unknown[]) => Promise.resolve(null)));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
@@ -51,61 +52,41 @@ const data = (more: Record<string, unknown> = {}) =>
     ...more,
   }) as unknown as Snapshot;
 
-describe("going to the brain by its plugin's entry", () => {
-  const brain = { named: "plugin", plugin: "brainsty", view: "brainsty" } as const;
+describe.each(["brainsty", "board"])("going to the view of the plugin %s", (plugin) => {
+  const view = { named: "plugin", plugin, view: "main" } as const;
   const gone = (given: Record<string, unknown>) => {
     const setChosen = vi.fn();
-    deskOf(stand({ setChosen, ...given }), data()).choose(brain);
+    deskOf(stand({ setChosen, ...given }), data()).choose(view);
     return setChosen.mock.calls;
   };
 
   it("opens beside the document in front, and knows where to go back", () => {
     const chosen = { named: "docs", doc: "notes" };
     expect(gone({ chosen })).toEqual([
-      [{ named: "brainsty", near: "notes", besideTask: undefined, before: chosen }],
+      [{ ...view, near: "notes", besideTask: undefined, before: chosen }],
     ]);
   });
 
   it("opens beside the task that is open, before the document", () => {
     const chosen = { named: "docs", doc: "notes" };
     expect(gone({ chosen, selected: "T1" })).toEqual([
-      [{ named: "brainsty", near: "T1", besideTask: "T1", before: chosen }],
+      [{ ...view, near: "T1", besideTask: "T1", before: chosen }],
     ]);
   });
 
-  it("stays where it is when the brain is already open", () => {
-    expect(gone({ chosen: { named: "brainsty" } })).toEqual([]);
+  it("stays where it is when it is already open", () => {
+    expect(gone({ chosen: view })).toEqual([]);
   });
 
-  it("opens any other plugin's view beside the same, and knows where to go back", () => {
-    const setChosen = vi.fn();
-    const setCameFrom = vi.fn();
-    const other = { named: "plugin", plugin: "board", view: "main" } as const;
-    const chosen = { named: "docs", doc: "notes" };
-    deskOf(stand({ setChosen, setCameFrom, chosen, selected: "T1" }), data()).choose(other);
-    expect(setChosen.mock.calls).toEqual([
-      [{ ...other, near: "T1", besideTask: "T1", before: chosen }],
-    ]);
-    expect(setCameFrom).not.toHaveBeenCalled();
-  });
-
-  it("keeps the way back of each view when one is opened over another", () => {
-    const setChosen = vi.fn();
-    const document = { named: "docs", doc: "notes" } as const;
-    const first = { named: "plugin", plugin: "board", view: "main", before: document } as const;
-    const next = { named: "plugin", plugin: "gantt", view: "main" } as const;
-    deskOf(stand({ setChosen, chosen: first }), data()).choose(next);
-    expect(setChosen.mock.lastCall?.[0].before).toEqual(first);
-  });
-
-  it("stays where it is when that view is already open, and goes to another one of its plugin", () => {
-    const setChosen = vi.fn();
-    const chosen = { named: "plugin", plugin: "board", view: "main", near: "notes" } as const;
-    const desk = deskOf(stand({ setChosen, chosen }), data());
-    desk.choose({ named: "plugin", plugin: "board", view: "main" });
-    expect(setChosen).not.toHaveBeenCalled();
-    desk.choose({ named: "plugin", plugin: "board", view: "week" });
-    expect(setChosen).toHaveBeenCalledTimes(1);
+  it("draws no task beside it", () => {
+    const shape = layoutOf({
+      chosen: view,
+      open: true,
+      mode: "columns",
+      tight: false,
+      calm: false,
+    });
+    expect([shape.beside, shape.sheet]).toEqual([false, false]);
   });
 });
 
