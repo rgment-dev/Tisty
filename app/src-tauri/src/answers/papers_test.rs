@@ -323,6 +323,19 @@ fn a_document_whose_stored_title_is_blank_is_listed_with_none() {
     }
 }
 
+#[test]
+fn the_list_of_documents_is_made_with_the_session_free() {
+    let (_tmp, mut session) = session();
+    let file = filed(&mut session, "# Real\n");
+    let session = std::sync::Arc::new(Mutex::new(session));
+    let asked = super::super::agents_rest::tests::read_with_it_free(&session);
+
+    let papers = papers_of(&session).unwrap();
+
+    assert_eq!(asked.get(), 1);
+    assert!(papers.docs.iter().any(|one| one.file == file));
+}
+
 fn saving(session: &Mutex<Session>, id: &str, body: &str) -> Answer<Kept> {
     saved(session, id.to_string(), body.to_string(), None, None, None)
 }

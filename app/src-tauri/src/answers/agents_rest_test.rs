@@ -15,14 +15,14 @@ use crate::Session;
 use crate::session::{Aside, looks_in};
 use crate::wiring::agents::Homes;
 
-/// Counts how often the agents' documents are read, and fails at one read with the session taken.
+/// Counts how often the documents are read, and fails at one read with the session taken.
 pub(crate) fn read_with_it_free(session: &Arc<Mutex<Session>>) -> Rc<Cell<usize>> {
     let (count, session) = (Rc::new(Cell::new(0)), session.clone());
     let read = count.clone();
     looks_in(move || {
         assert!(
             session.try_lock().is_ok(),
-            "the agents' documents are read with the session taken: whoever presses a switch waits for all of them"
+            "the documents are read with the session taken: whoever presses a switch waits for all of them"
         );
         read.set(read.get() + 1);
     });
