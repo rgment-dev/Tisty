@@ -408,16 +408,18 @@ test("what a manifest may say besides is an addition, and says since when", () =
     it.permissions["brand.new"] = { risk: "minimal" };
     it.limits.brandNewMost = 5;
   };
-  const { breaks, adds } = found(same, more("1.1"));
+  const [major, minor] = real.info.version.split(".").map(Number);
+  const later = `${major}.${minor + 1}`;
+  const { breaks, adds } = found(same, more(later));
   assert.deepEqual(breaks, []);
   assert.equal(adds.length, 5, `${adds}`);
   const next = (change) => {
     const now = manifest(change);
-    return { ...now, info: { ...now.info, version: "1.1.0" } };
+    return { ...now, info: { ...now.info, version: `${later}.0` } };
   };
-  assert.deepEqual(judged(real, next(more("1.1"))), []);
+  assert.deepEqual(judged(real, next(more(later))), []);
   assert.equal(judged(real, next(more(undefined))).length, 1);
-  assert.equal(judged(real, manifest(more("1.1"))).length, 5);
+  assert.equal(judged(real, manifest(more(later))).length, 5);
 });
 
 test("a permission that asks less of whoever gives it is an addition", () => {

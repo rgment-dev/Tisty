@@ -1,5 +1,5 @@
 {
-  "api": "1.0.0",
+  "api": "1.1.0",
   "files": {
     "README.md": "1fed7116b6353e9645bdf094c9fdad952e659147edc7f1afb657a9f68f624acd",
     "api.d.ts": "5db70ebfca1610636be68c1d737b17e58f2a54e6837b1f5b9d69a88ba4ace14c",
@@ -20,7 +20,7 @@
     "pages.mjs": "1d40d2565ebfc1b096ffd2eeabc26cdf4728706b8113614bb9a5d39688e065b3",
     "patience.ts": "48f23156e597b21847690e80b12dc95e0fb11a24704145c2fa56ba2ca0c3e705",
     "reading.mjs": "209dfd7d8239af0a3f22f7dec0e34c01922c6b6addc5f2a49182c7f25dd7993f",
-    "rules.json": "298b1d9e83fe5fe3981b1bc472c950b6828e28175006d5acf207ec4ae38b7994",
+    "rules.json": "aba0f5e1dfb62ee0174eea64307eee30af0455b8d43a739787d6a3ac7e873fe0",
     "rules.mjs": "cd4386214c73f4f8258cdf8c22a69d8f2ba20e844f706c3ce5b6675b446e24d1",
     "seal.js": "46596d371844bbbb602e389f66226f20e9c5cd1940d2fc8e4d716c5999fd4389",
     "simulated.d.mts": "af68c6dc9ce6701f06cfbf6aaff989ba62946019f353b230bbd999cf845d86ef",
