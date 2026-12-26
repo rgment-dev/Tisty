@@ -4,4 +4,4 @@ Estos son los 43 permisos disponibles, por nivel de riesgo. [Permisos](permisos.
 
 <!-- reference:permissions -->
 
-Las tablas se muestran en la guía web, y se generan a partir de [`rules.json`](https://github.com/rgment-dev/Tisty/blob/main/npm/create-plugin/template/sdk/rules.json). En el repositorio, consulta ese archivo.
+Las tablas se muestran en la [guía web](https://plugins.tisty.app/es/lista-de-permisos), y se generan a partir de [`rules.json`](https://github.com/rgment-dev/Tisty/blob/main/npm/create-plugin/template/sdk/rules.json). En el repositorio, consulta ese archivo.

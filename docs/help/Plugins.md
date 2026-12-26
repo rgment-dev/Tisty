@@ -41,7 +41,7 @@ Community plugins are made by other people. The ones in the directory passed an 
 
 With the switch on you can also install one that is not in the directory, with **Install from a file…**. Tisty did not review it.
 
-Do you want to make one? Start with the [developer guide](https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/en/index.md).
+Do you want to make one? Start with the [developer guide](https://plugins.tisty.app/).
 
 ## What happens to your things when you turn one off or remove it
 
