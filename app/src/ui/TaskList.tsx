@@ -516,7 +516,7 @@ export default function TaskList({
 
   return (
     <main className="flex flex-col overflow-hidden">
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <header className={`flex items-baseline gap-2.5 px-8 pb-3.5 ${width}`}>
         {onBack && (
           <button

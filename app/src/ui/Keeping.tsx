@@ -297,7 +297,7 @@ export default function Keeping({
         />
       )}
       {carrying.shown}
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       {/* The whole width scrolls, so the wheel moves the page wherever the pointer is. */}
       <div
         id={PANEL}
@@ -383,7 +383,7 @@ export default function Keeping({
 function Unread({ tab, trouble, retry }: { tab: Tab; trouble?: string; retry: () => void }) {
   return (
     <main className="flex flex-col overflow-hidden">
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <div
         id={PANEL}
         role="tabpanel"

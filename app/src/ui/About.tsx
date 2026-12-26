@@ -123,7 +123,7 @@ export default function About({
   return (
     <RowsContext.Provider value={cards}>
       <main className="flex flex-col overflow-hidden">
-        <div data-tauri-drag-region className="h-9 shrink-0" />
+        <div data-tauri-drag-region className="h-strip shrink-0" />
         {/* The whole width scrolls, so the wheel moves the page wherever the pointer is. */}
         <div className="scroller min-h-0 flex-1">
           <div className="mx-auto w-full max-w-[560px] px-6 pb-12">

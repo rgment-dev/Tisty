@@ -20,7 +20,9 @@ export const barPinned = () => pins.current().pinned;
 export const pinBar = (pinned: boolean) => pins.put({ pinned });
 
 // The bar stands in the strip over the sheet, so it never moves a line of the page.
-const STRIP = 36;
+const stripTall = () =>
+  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--strip"));
+const CLEAR = 8;
 const DWELL = 400;
 const LINGER = 700;
 const RECHECK = 750;
@@ -77,6 +79,16 @@ const frameOf = (page: Document | null): HTMLElement | null =>
 // A hidden bar has no box, so the strip is measured from the pane that holds the sheet.
 const holderOf = (page: Document | null, bar: HTMLElement | null) =>
   (bar?.offsetParent ?? frameOf(page)?.closest("main"))?.getBoundingClientRect();
+
+const cornerFrom = () =>
+  Math.min(
+    ...Array.from(
+      document.querySelectorAll("[data-side-turn], [data-chrome]:not([data-lights])"),
+      (one) => one.getBoundingClientRect(),
+    )
+      .filter((box) => box.width > 0)
+      .map((box) => box.left),
+  );
 
 export function QuietBar({
   page,
@@ -141,7 +153,9 @@ export function QuietBar({
       const holder = holderOf(page, bar.current);
       if (!frame || !holder) return setLeft(null);
       const box = frame.getBoundingClientRect();
-      setLeft(box.left - holder.left + box.width / 2);
+      const middle = box.left + box.width / 2;
+      const last = cornerFrom() - CLEAR - (bar.current?.offsetWidth ?? 0) / 2;
+      setLeft(Math.min(middle, last) - holder.left);
     };
     place();
     window.addEventListener("resize", place);
@@ -149,6 +163,7 @@ export function QuietBar({
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
     for (let one = frameOf(page); one && one.tagName !== "BODY"; one = one.parentElement)
       watch?.observe(one);
+    if (bar.current) watch?.observe(bar.current);
     return () => {
       window.removeEventListener("resize", place);
       watch?.disconnect();
@@ -168,13 +183,14 @@ export function QuietBar({
     if (!able) return;
     let dwell = 0;
     let linger = 0;
+    const strip = stripTall();
     const over = (event: MouseEvent) => {
       const frame = frameOf(page)?.getBoundingClientRect();
       const holder = holderOf(page, bar.current);
       if (!frame || !holder) return false;
       const inStrip =
         event.clientY >= holder.top &&
-        event.clientY < holder.top + STRIP &&
+        event.clientY < holder.top + strip &&
         event.clientX >= frame.left &&
         event.clientX <= frame.right;
       return (
@@ -290,7 +306,7 @@ export function QuietBar({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) held.current = null;
       }}
       style={left === null ? undefined : { left, transform: "translateX(-50%)" }}
-      className={`absolute top-1 z-20 flex h-7 items-center gap-2 ${left === null ? "left-1/2 -translate-x-1/2" : ""}`}
+      className={`absolute top-0 z-20 flex h-strip items-center gap-2 ${left === null ? "left-1/2 -translate-x-1/2" : ""}`}
     >
       {groups.map((group) => (
         <div key={group[0].key} className="flex items-center gap-0.5">

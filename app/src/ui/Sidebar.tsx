@@ -132,7 +132,7 @@ export default function Sidebar({
     <aside className="relative flex flex-col overflow-hidden">
       <div
         data-tauri-drag-region
-        className={`flex h-9 shrink-0 items-center ${folded ? "" : "justify-end px-2.5"}`}
+        className={`flex h-strip shrink-0 items-center ${folded ? "" : "justify-end px-2.5"}`}
       >
         {!folded && !keeping && <FoldButton folded={false} />}
       </div>

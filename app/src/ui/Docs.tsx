@@ -911,14 +911,9 @@ export default function Docs({
   const keptHere = keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file);
   return (
     <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk">
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       {open && !staged && !agentShown && !focused && (
-        // Narrower than this the page's own bar lies across the top, so the button stands under it.
-        <SideTurn
-          does={beside ? "hide" : "show"}
-          onTurn={() => setShown(!beside)}
-          className="flex @max-[820px]:absolute @max-[820px]:top-11 @max-[820px]:right-3"
-        />
+        <SideTurn does={beside ? "hide" : "show"} onTurn={() => setShown(!beside)} />
       )}
       {beside && open && (
         // Read before the page, which keeps Tab for its own writing and would never let it through.

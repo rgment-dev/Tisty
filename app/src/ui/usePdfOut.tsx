@@ -181,7 +181,7 @@ export const usePdfOut = (asked: Asked) => {
       <>
         {seeing && (
           <div className="absolute inset-0 z-40 flex flex-col bg-veil">
-            <div className={`flex h-9 shrink-0 items-center gap-2 pl-3 ${clearOfChrome}`}>
+            <div className={`flex h-strip shrink-0 items-center gap-2 pl-3 ${clearOfChrome}`}>
               <button
                 type="button"
                 onClick={shut}

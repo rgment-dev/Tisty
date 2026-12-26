@@ -99,6 +99,7 @@ const summon = async () => {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  document.documentElement.style.setProperty("--strip", "36px");
   pinBar(false);
   focusTo(false);
   fake.picks = [];
@@ -128,6 +129,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
+  delete (HTMLElement.prototype as { offsetWidth?: unknown }).offsetWidth;
+  document.documentElement.style.removeProperty("--strip");
   document.body.innerHTML = "";
 });
 
@@ -188,6 +191,30 @@ describe("showing the bar", () => {
     wait(1);
     expect(bar()).toBeNull();
   });
+
+  it.each([
+    { room: "there is room", button: 520, left: 230 },
+    { room: "there is not", button: 300, left: 172 },
+  ])(
+    "stands over the middle of the sheet, or 8 px short of the panel button, when $room",
+    async ({ button, left }) => {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+        configurable: true,
+        get() {
+          return this.getAttribute("role") === "toolbar" ? 200 : 0;
+        },
+      });
+      holder.getBoundingClientRect = () => rect(20, 100, 600, 400);
+      const turn = document.createElement("button");
+      turn.dataset.sideTurn = "";
+      turn.getBoundingClientRect = () => rect(button, 104, 32, 28);
+      holder.append(turn);
+      pinBar(true);
+      mount();
+      await frames();
+      expect(screen.getByRole("toolbar").style.left).toBe(`${left}px`);
+    },
+  );
 
   it("does not open when the mouse rests outside the strip or the frame", () => {
     mount();

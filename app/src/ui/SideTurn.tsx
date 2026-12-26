@@ -22,7 +22,7 @@ export default function SideTurn({
       aria-label={said}
       aria-keyshortcuts={does === "close" ? "Escape" : undefined}
       title={said}
-      className={`fixed top-3.5 z-30 h-7 w-8 items-center justify-center rounded-md text-soft hover:bg-hover hover:text-ink ${PLACED} ${className}`}
+      className={`fixed top-[calc(var(--strip-top)+(var(--strip)-1.75rem)/2)] z-30 h-7 w-8 items-center justify-center rounded-md text-soft hover:bg-hover hover:text-ink ${PLACED} ${className}`}
     >
       <svg
         viewBox="0 0 24 24"

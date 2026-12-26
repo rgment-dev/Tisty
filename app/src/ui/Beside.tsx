@@ -510,7 +510,6 @@ export default function Beside(props: Props) {
     <SideFrame
       shape={shape}
       label={t("aboutPaper")}
-      className="flex @max-[820px]:top-[76px]"
       groups={groups}
       acts={acts}
       ofPaper

@@ -118,7 +118,7 @@ export default function WindowChrome({ flush = false }: { flush?: boolean }) {
       <div
         data-chrome=""
         data-lights=""
-        className="group fixed top-0 left-0 z-[60] flex h-9 items-center gap-2 pl-[13px]"
+        className="group fixed top-0 left-0 z-[60] flex h-strip items-center gap-2 pl-[13px]"
       >
         {lights.map((one) => (
           <button
@@ -145,12 +145,9 @@ export default function WindowChrome({ flush = false }: { flush?: boolean }) {
     { key: "close", trace: "M0.5 0.5l9 9M9.5 0.5l-9 9", danger: true },
   ];
 
-  // The main window's pane is inset by `my-2 mr-2`; a window drawn edge to edge centres them on its bar.
-  const placed = flush
-    ? "top-0 right-0 h-11 items-center pr-2"
-    : "top-2 right-2 pt-1.5 pr-1.5 pl-2";
+  const placed = flush ? "top-0 right-0 h-11 pr-2" : "top-strip-top right-3.5 h-strip";
   return (
-    <div data-chrome className={`fixed z-[60] flex gap-0.5 ${placed}`}>
+    <div data-chrome className={`fixed z-[60] flex items-center gap-0.5 ${placed}`}>
       {buttons.map((button) => (
         <button
           type="button"

@@ -247,7 +247,7 @@ export default function Spread({
         beside ? "pr-[404px]" : ""
       }`}
     >
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <header className="-mt-3 flex shrink-0 items-center gap-3">
         <h2 className="text-[27px] leading-tight font-semibold -tracking-[0.02em]">
           {t("spread")}

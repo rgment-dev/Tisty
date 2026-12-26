@@ -446,7 +446,7 @@ export default function Detail({
       onKeyDown={leave}
       className="flex flex-col overflow-hidden outline-none"
     >
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <div className="flex items-center gap-1 px-6 pb-2 text-[13px] text-faint">
         <button
           type="button"

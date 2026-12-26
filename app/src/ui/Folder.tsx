@@ -259,7 +259,7 @@ export default function Folder({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <div className="scroller min-h-0 flex-1 px-7 pb-8">
         {!folder && docs.length > 0 && (
           <section aria-label={t("forgottenHeading")} className="mb-5">

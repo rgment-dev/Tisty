@@ -158,7 +158,7 @@ export default function Matrix({
     <section
       className={`flex min-h-0 flex-1 flex-col gap-3 px-5 pb-5 ${held ? "cursor-grabbing" : ""}`}
     >
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <header className="-mt-1 flex items-baseline gap-3 pl-[34px]">
         <h2 className="text-[27px] leading-tight font-semibold -tracking-[0.02em]">
           {t("quadrants")}
