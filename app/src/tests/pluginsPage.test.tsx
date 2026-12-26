@@ -710,17 +710,25 @@ describe("Settings > Plugins", () => {
   });
 
   it("installs a removed official again from this page, in the card of any other, with community plugins off", async () => {
-    ipc.away = [{ id: "brainsty", name: "Cerebro" }];
+    ipc.away = [{ id: "brainsty", name: "Cerebro", asks: true }];
     ipc.looked = { kind: "refused", code: "reserved", about: "brainsty" } satisfies Looked;
     await mount(listing([], false));
 
     expect(await screen.findByText(t("pluginsMissing"))).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole("button", { name: fill("pluginInstallTitle", "Cerebro") }),
-    );
+    const go = screen.getByRole("button", { name: fill("pluginChooseNamed", "Cerebro") });
+    expect(go.textContent).toBe(t("pluginChoose"));
+    await userEvent.click(go);
 
     expect(await screen.findByText(refusedAs("reserved", "brainsty"))).toBeTruthy();
     expect(called("plugin_look_own")[0].args).toEqual({ id: "brainsty" });
+  });
+
+  it("does not speak of permissions beside a removed official that asks for none", async () => {
+    ipc.away = [{ id: "ideas", name: "Ideas", asks: false }];
+    await mount(listing([], false));
+
+    const go = await screen.findByRole("button", { name: fill("pluginContinueNamed", "Ideas") });
+    expect(go.textContent).toBe(t("pluginContinue"));
   });
 
   it("says nothing of missing ones while all of Tisty's own are installed", async () => {

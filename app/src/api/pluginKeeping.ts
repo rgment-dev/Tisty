@@ -258,6 +258,8 @@ export const directoryAbout = (id: string): Promise<string | null> =>
 export interface Away {
   id: string;
   name: string;
+  /** Whether it asks for any permission. */
+  asks: boolean;
 }
 
 export const pluginsAway = (): Promise<Away[]> => invoke("plugins_away");

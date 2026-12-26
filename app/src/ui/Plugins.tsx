@@ -367,12 +367,12 @@ function Missing({ all, working, onInstall }: MissingProps) {
           {one.name}{" "}
           <button
             type="button"
-            aria-label={fill("pluginInstallTitle", one.name)}
+            aria-label={fill(one.asks ? "pluginChooseNamed" : "pluginContinueNamed", one.name)}
             onClick={() => onInstall(one)}
             disabled={working}
             className="rounded-md text-accent hover:underline disabled:text-faint disabled:no-underline"
           >
-            {t("pluginInstallGo")}
+            {t(one.asks ? "pluginChoose" : "pluginContinue")}
           </button>
         </span>
       ))}
