@@ -1,12 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
-import { build as bundled, createServer } from "vite";
-import { drawnInChrome } from "./chrome.mjs";
+import { createServer } from "vite";
 
 export const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const root = resolve(app, "..");
@@ -50,8 +49,6 @@ if (!dated) {
   console.warn("no whole git history here, so the guide's pages go out without dates");
 }
 
-const DRAWER = ".drawer";
-
 const waitingIn = (document) => [...document.querySelectorAll("figure.diagram > pre > code")];
 
 const sheetFor = (document, look, svg) => {
@@ -61,43 +58,25 @@ const sheetFor = (document, look, svg) => {
   // The example's source, written beside it, is what a search should find.
   sheet.setAttribute("data-pagefind-ignore", "");
   sheet.innerHTML = svg;
-  // A Gantt chart marks the day it was drawn, which on a page kept for months would pass for today.
-  for (const today of sheet.querySelectorAll("g.today")) today.remove();
   return sheet;
 };
 
-// Each diagram goes into its page finished, in each look, so a reader downloads no drawing code.
-export const drawDiagrams = async (pages, files, style) => {
-  const held = pages
-    .map((one) => ({ one, document: new JSDOM(one.html).window.document }))
-    .filter(({ document }) => document.querySelector("figure.diagram"));
-  if (!held.length) return;
-  await bundled({
-    root: app,
-    configFile: false,
-    logLevel: "error",
-    build: {
-      outDir: join(files, DRAWER),
-      emptyOutDir: true,
-      lib: { entry: join(app, "src", "guide", "diagramming.ts"), formats: ["es"], fileName: () => "drawer.js" },
-    },
-  });
-  const sources = [...new Set(held.flatMap(({ document }) => waitingIn(document).map((code) => code.textContent)))];
-  const answer = await drawnInChrome(
-    sources,
-    files,
-    `<!doctype html><html><head><meta charset="utf-8"><style>${style}</style></head><body><script type="module">import("/${DRAWER}/drawer.js").then((one)=>one.drawAll()).catch((error)=>fetch("/failed",{method:"POST",body:String(error?.stack??error)}))</script></body></html>`,
-    "the guide's diagrams",
-  );
-  const drawings = new Map(answer.map((one) => [one.source, one]));
-  rmSync(join(files, DRAWER), { recursive: true });
-  const unreadable = sources.filter((one) => !drawings.get(one)?.light || !drawings.get(one)?.dark);
-  if (unreadable.length) throw new Error(`diagrams that draw nothing:\n${unreadable.join("\n---\n")}`);
-  for (const { one, document } of held) {
-    for (const code of waitingIn(document)) {
+const { PICTURED } = await vite.ssrLoadModule("/src/guide/pictured.ts");
+let placings = 0;
+
+// Each diagram goes into its page as the picture the window shows, in each look, so a reader downloads no drawing code.
+export const drawDiagrams = async (pages) => {
+  for (const one of pages) {
+    const { document } = new JSDOM(one.html).window;
+    const waiting = waitingIn(document);
+    if (!waiting.length) continue;
+    for (const code of waiting) {
+      const [light, dark] = await Promise.all([false, true].map((look) => PICTURED.draw(code.textContent, look)));
+      if (!light || !dark) throw new Error(`a diagram on ${one.slug} has no picture, run node app/scripts/guide-pictures.mjs:\n${code.textContent}`);
+      placings += 1;
+      const named = (svg) => svg.replace(/tisty-diagram-\d+/g, `$&-${placings}`);
       const figure = code.closest("figure");
-      const { light, dark } = drawings.get(code.textContent);
-      figure.replaceChildren(sheetFor(document, "light", light), sheetFor(document, "dark", dark));
+      figure.replaceChildren(sheetFor(document, "light", named(light)), sheetFor(document, "dark", named(dark)));
       figure.classList.add("drawn");
     }
     // Nothing draws them later, so a figure this missed would reach the reader as its source.

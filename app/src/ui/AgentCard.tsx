@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type Place, type Said, tistyMemory, touched } from "../agentDocs";
 import { skillLacks, skillOf, withHeaderIn } from "../agentFronts";
 import { folderShown } from "../agentsSync";
@@ -22,7 +22,7 @@ import ProposalAsk from "./ProposalAsk";
 import SkillHeadAsk from "./SkillHeadAsk";
 import { useSharedRow } from "./sharedRow";
 import { type CardHands, useAgentCard } from "./useAgentCard";
-import type { CardProps } from "./useProposal";
+import type { CardProps, CardShown } from "./useProposal";
 
 const SHARED_RULE_NAME = /^[a-z0-9-]{1,64}\.md$/;
 
@@ -51,13 +51,6 @@ const ORDER: readonly Said["state"][] = [
 
 const worst = (places: readonly Place[]): Said["state"] | null =>
   ORDER.find((state) => places.some((one) => one.said.state === state)) ?? null;
-
-interface Props {
-  readonly card: CardProps;
-  readonly body: string;
-  /** Writes the whole document: a hook's moment and a skill's header change apart from the words. */
-  readonly onRewrite?: (body: string) => void;
-}
 
 function TheirsNotes({ hands }: { hands: CardHands }) {
   const units = new Map<string, Place>();
@@ -193,7 +186,13 @@ export function AgentCardLent({ card }: { card: CardProps }) {
 const GOES_ON =
   "rounded-t-[10px] group-not-has-[[data-card]:not([data-empty])]/facts:rounded-b-[10px] group-has-[[data-card]:not([data-empty])]/facts:pb-0 group-has-[[data-card]:not([data-empty])]/facts:[&>:last-child]:border-b";
 
-export default function AgentCard({ card, body, onRewrite }: Props) {
+export default function AgentCard({
+  card,
+  body,
+  onRewrite,
+  onDrawn,
+  unseen = false,
+}: CardShown & { readonly unseen?: boolean }) {
   const hands = useAgentCard(card);
   const [whenAsked, setWhenAsked] = useState(false);
   const [headAsked, setHeadAsked] = useState(false);
@@ -207,6 +206,10 @@ export default function AgentCard({ card, body, onRewrite }: Props) {
   const { doc } = card;
   const state = worst(doc.places);
   const lent = useCardHere(card.file, JSON.stringify([card.locked, doc.here]));
+  const nobodys = lent.known && lent.mounted === null;
+  useEffect(() => {
+    if (nobodys) onDrawn?.();
+  }, [nobodys, onDrawn]);
   const head = skill && skill.trouble === null && (
     <LinkedFact label={t("skillHead")} value={skill.header.name}>
       {headed && <Link label={t("skillHeadChange")} onClick={() => setHeadAsked(true)} />}
@@ -233,6 +236,7 @@ export default function AgentCard({ card, body, onRewrite }: Props) {
         if (place && hands.turnable(place)) setMenu({ place, point });
       }}
       onFailed={lent.failed}
+      onDrawn={onDrawn}
     />
   );
   return (
@@ -300,7 +304,7 @@ export default function AgentCard({ card, body, onRewrite }: Props) {
         />
       )}
       <SharedWindows shared={shared} id={card.id} title={doc.label} onError={hands.failed} />
-      {doc.kind === "hook" && seated && (
+      {doc.kind === "hook" && seated && !unseen && (
         <HookRegisterAsked key={card.file} file={card.file} onFailed={hands.failed} />
       )}
       {headed && headAsked && (
