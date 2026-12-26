@@ -1,11 +1,14 @@
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use super::{
-    System, drive_of, only, resilio_shares, shallowest, shared_as, stored_root, syncthing_folders,
+    Drive, System, answered, asking, drive_of, lettered_at, only, resilio_shares, shallowest,
+    shared_as, stored_root, syncthing_folders,
 };
 use crate::CloudFolders;
 use crate::contracts::clouds::cloud::{
-    DRIVE, FILEN, PCLOUD, PROTON, RESILIO, SYNC_COM, SYNCTHING, TRESORIT,
+    DRIVE, FILEN, ICLOUD, PCLOUD, PROTON, RESILIO, SYNC_COM, SYNCTHING, TRESORIT,
 };
 
 #[test]
@@ -60,11 +63,11 @@ fn the_new_clouds_are_offered_after_the_known_ones() {
 }
 
 #[test]
-fn pcloud_is_on_the_letter_it_stored_or_on_p() {
-    assert_eq!(drive_of("Q:"), PathBuf::from(r"Q:\"));
-    assert_eq!(drive_of("q:\\"), PathBuf::from(r"Q:\"));
-    assert_eq!(drive_of(""), PathBuf::from(r"P:\"));
-    assert_eq!(drive_of("pCloud Drive"), PathBuf::from(r"P:\"));
+fn pcloud_is_on_the_letter_it_stored_and_nowhere_else() {
+    assert_eq!(drive_of("Q:"), Some(PathBuf::from(r"Q:\")));
+    assert_eq!(drive_of("q:\\"), Some(PathBuf::from(r"Q:\")));
+    assert_eq!(drive_of(""), None);
+    assert_eq!(drive_of("pCloud Drive"), None);
 }
 
 #[test]
@@ -128,4 +131,69 @@ fn with_several_folders_none_is_chosen_for_the_person() {
     std::fs::create_dir_all(&other).unwrap();
     assert_eq!(only(vec![one, other]), None);
     assert_eq!(only(Vec::new()), None);
+}
+
+#[test]
+fn a_drive_that_never_answers_holds_back_nobody() {
+    let (release, stuck) = mpsc::channel::<()>();
+    let stuck = std::sync::Mutex::new(Some(stuck));
+    let heard = asking((0..3).map(|one| {
+        let stuck = (one == 1).then(|| stuck.lock().unwrap().take()).flatten();
+        move || {
+            if let Some(stuck) = stuck {
+                let _ = stuck.recv();
+            }
+            one
+        }
+    }));
+
+    let started = Instant::now();
+    let mut said = answered(&heard, started + Duration::from_millis(500));
+    said.sort();
+
+    assert_eq!(said, [0, 2]);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    drop(release);
+}
+
+#[test]
+fn one_look_at_the_drives_tells_every_cloud_with_a_letter() {
+    let drive = |root: &str, share: Option<(&str, &str)>, google: Option<&str>| Drive {
+        root: root.into(),
+        share: share.map(|(server, share)| (server.into(), share.into())),
+        google: google.map(PathBuf::from),
+    };
+    let drives = [
+        drive(r"C:\", None, None),
+        drive(r"G:\", None, Some(r"G:\My Drive")),
+        drive(r"N:\", Some(("nas", "Filen")), None),
+        drive(
+            r"T:\",
+            Some(("one_0a.drive.tresorit.com", "Tresorit")),
+            None,
+        ),
+        drive(r"X:\", Some(("filen", "filen")), None),
+    ];
+
+    assert_eq!(lettered_at(DRIVE, &drives), Some(r"G:\My Drive".into()));
+    assert_eq!(lettered_at(TRESORIT, &drives), Some(r"T:\".into()));
+    assert_eq!(lettered_at(FILEN, &drives), Some(r"X:\".into()));
+    assert_eq!(lettered_at(PCLOUD, &drives), None);
+    assert_eq!(lettered_at(FILEN, &drives[..4]), None);
+}
+
+#[test]
+fn asking_for_all_at_once_keeps_the_order_they_are_listed_in() {
+    let room = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(room.path().join("iCloudDrive")).unwrap();
+
+    let all = System.all_found(room.path());
+    let listed: Vec<_> = all.iter().map(|(key, named, _)| (*key, *named)).collect();
+    let icloud = all.iter().find(|(key, ..)| *key == ICLOUD);
+
+    assert_eq!(listed, System.ordered());
+    assert_eq!(
+        icloud.and_then(|(.., at)| at.clone()),
+        Some(room.path().join("iCloudDrive"))
+    );
 }

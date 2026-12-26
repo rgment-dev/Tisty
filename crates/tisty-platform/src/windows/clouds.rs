@@ -1,4 +1,8 @@
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf, Prefix};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use winreg::RegKey;
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
@@ -11,6 +15,11 @@ use crate::contracts::clouds::cloud::{
 use crate::contracts::clouds::{here, mine, told_by};
 
 const SYNC_ROOTS: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
+
+const ON_A_LETTER: [&str; 3] = [DRIVE, TRESORIT, FILEN];
+
+// A network drive that is gone can hold its answer for a minute.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 
 impl CloudFolders for System {
     fn ordered(&self) -> Vec<(&'static str, &'static str)> {
@@ -30,47 +39,17 @@ impl CloudFolders for System {
     }
 
     fn found(&self, key: &str, home: &Path) -> Option<PathBuf> {
-        match key {
-            DRIVE => my_drive(),
-            ONEDRIVE => ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
-                .iter()
-                .filter_map(std::env::var_os)
-                .map(PathBuf::from)
-                .find(|at| at.is_dir()),
-            DROPBOX => ["LOCALAPPDATA", "APPDATA"]
-                .iter()
-                .filter_map(std::env::var_os)
-                .map(|at| PathBuf::from(at).join("Dropbox").join("info.json"))
-                .find_map(|at| told_by(&at)),
-            ICLOUD => here(home.join("iCloudDrive")),
-            PROTON => shallowest(synced_roots("ProtonDrive!")),
-            TRESORIT => {
-                lettered(|server, _| server.to_ascii_lowercase().ends_with(".drive.tresorit.com"))
-            }
-            FILEN => lettered(|server, share| {
-                server.eq_ignore_ascii_case("Filen") && share.eq_ignore_ascii_case("Filen")
-            }),
-            PCLOUD => {
-                let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-                    .join("pCloud")
-                    .join("data.db");
-                kept.is_file()
-                    .then(|| here(drive_of(&stored_root(&kept).unwrap_or_default())))
-                    .flatten()
-            }
-            SYNC_COM => shallowest(synced_roots("SyncCom!")),
-            SYNCTHING => {
-                let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-                    .join("Syncthing")
-                    .join("config.xml");
-                only(syncthing_folders(
-                    &std::fs::read_to_string(kept).ok()?,
-                    home,
-                ))
-            }
-            RESILIO => only(resilio_shares(&home.join("Resilio Sync"))),
-            _ => None,
-        }
+        folders_of(&[key], home).pop().flatten()
+    }
+
+    fn all_found(&self, home: &Path) -> Vec<(&'static str, &'static str, Option<PathBuf>)> {
+        let ordered = self.ordered();
+        let keys: Vec<_> = ordered.iter().map(|(key, _)| *key).collect();
+        ordered
+            .into_iter()
+            .zip(folders_of(&keys, home))
+            .map(|((key, named), at)| (key, named, at))
+            .collect()
     }
 
     fn away(&self, at: &Path) -> bool {
@@ -79,12 +58,132 @@ impl CloudFolders for System {
     }
 }
 
-fn my_drive() -> Option<PathBuf> {
-    let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    if !local.join("Google").join("DriveFS").is_dir() {
-        return None;
+fn folders_of(keys: &[&str], home: &Path) -> Vec<Option<PathBuf>> {
+    let until = Instant::now() + ANSWERS_WITHIN;
+    let (lettered, settled): (Vec<&str>, Vec<&str>) =
+        keys.iter().partition(|key| ON_A_LETTER.contains(key));
+
+    let google = google_is_here();
+    let roots = (b'C'..=b'Z')
+        .filter(|_| !lettered.is_empty())
+        .map(|letter| PathBuf::from(format!("{}:\\", letter as char)));
+    let drives = asking(roots.map(|root| move || drive_at(root, google)));
+    let folders = asking(settled.into_iter().map(|key| {
+        let (key, home) = (key.to_string(), home.to_path_buf());
+        move || settled_at(&key, &home).map(|at| (key, at))
+    }));
+
+    let mut drives = answered(&drives, until);
+    drives.sort_by(|one, other| one.root.cmp(&other.root));
+    let folders: HashMap<_, _> = answered(&folders, until).into_iter().flatten().collect();
+
+    keys.iter()
+        .map(|key| lettered_at(key, &drives).or_else(|| folders.get(*key).cloned()))
+        .collect()
+}
+
+fn asking<T, Ask>(asks: impl Iterator<Item = Ask>) -> Receiver<T>
+where
+    T: Send + 'static,
+    Ask: FnOnce() -> T + Send + 'static,
+{
+    let (tell, heard) = mpsc::channel();
+    for ask in asks {
+        let tell = tell.clone();
+        let _ = thread::Builder::new().spawn(move || {
+            let _ = tell.send(ask());
+        });
     }
-    (b'C'..=b'Z').find_map(|letter| mine(&PathBuf::from(format!("{}:\\", letter as char))))
+    heard
+}
+
+fn answered<T>(heard: &Receiver<T>, until: Instant) -> Vec<T> {
+    std::iter::from_fn(|| {
+        heard
+            .recv_timeout(until.saturating_duration_since(Instant::now()))
+            .ok()
+    })
+    .collect()
+}
+
+pub(crate) struct Drive {
+    root: PathBuf,
+    share: Option<(String, String)>,
+    google: Option<PathBuf>,
+}
+
+fn drive_at(root: PathBuf, google: bool) -> Drive {
+    Drive {
+        share: std::fs::canonicalize(&root)
+            .ok()
+            .and_then(|behind| shared_as(&behind)),
+        google: google.then(|| mine(&root)).flatten(),
+        root,
+    }
+}
+
+fn google_is_here() -> bool {
+    std::env::var_os("LOCALAPPDATA")
+        .is_some_and(|local| PathBuf::from(local).join("Google").join("DriveFS").is_dir())
+}
+
+// A cloud that mounts a drive letter is told by the share the letter stands for.
+pub(crate) fn lettered_at(key: &str, drives: &[Drive]) -> Option<PathBuf> {
+    let shared = |is: fn(&str, &str) -> bool| {
+        drives
+            .iter()
+            .find(|one| {
+                one.share
+                    .as_ref()
+                    .is_some_and(|(server, share)| is(server, share))
+            })
+            .map(|one| one.root.clone())
+    };
+    match key {
+        DRIVE => drives.iter().find_map(|one| one.google.clone()),
+        TRESORIT => {
+            shared(|server, _| server.to_ascii_lowercase().ends_with(".drive.tresorit.com"))
+        }
+        FILEN => shared(|server, share| {
+            server.eq_ignore_ascii_case("Filen") && share.eq_ignore_ascii_case("Filen")
+        }),
+        _ => None,
+    }
+}
+
+fn settled_at(key: &str, home: &Path) -> Option<PathBuf> {
+    match key {
+        ONEDRIVE => ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
+            .iter()
+            .filter_map(std::env::var_os)
+            .map(PathBuf::from)
+            .find(|at| at.is_dir()),
+        DROPBOX => ["LOCALAPPDATA", "APPDATA"]
+            .iter()
+            .filter_map(std::env::var_os)
+            .map(|at| PathBuf::from(at).join("Dropbox").join("info.json"))
+            .find_map(|at| told_by(&at)),
+        ICLOUD => here(home.join("iCloudDrive")),
+        PROTON => shallowest(synced_roots("ProtonDrive!")),
+        PCLOUD => {
+            let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+                .join("pCloud")
+                .join("data.db");
+            here(drive_of(&stored_root(&kept)?)?)
+        }
+        SYNC_COM => shallowest(synced_roots("SyncCom!")),
+        SYNCTHING => {
+            let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+                .join("Syncthing")
+                .join("config.xml");
+            only(syncthing_folders(
+                &std::fs::read_to_string(kept).ok()?,
+                home,
+            ))
+        }
+        RESILIO => only(resilio_shares(&home.join("Resilio Sync"))),
+        _ => None,
+    }
 }
 
 fn synced_roots(starting: &str) -> Vec<PathBuf> {
@@ -114,19 +213,6 @@ fn synced_roots(starting: &str) -> Vec<PathBuf> {
 // Other computers' backups sit deeper than the folder every machine shares.
 pub(crate) fn shallowest(roots: Vec<PathBuf>) -> Option<PathBuf> {
     roots.into_iter().min_by_key(|at| at.components().count())
-}
-
-// A cloud that mounts a drive letter is told by the share the letter stands for.
-fn lettered(is: impl Fn(&str, &str) -> bool) -> Option<PathBuf> {
-    (b'D'..=b'Z')
-        .map(|letter| PathBuf::from(format!("{}:\\", letter as char)))
-        .filter(|root| root.exists())
-        .find(|root| {
-            std::fs::canonicalize(root)
-                .ok()
-                .and_then(|behind| shared_as(&behind))
-                .is_some_and(|(server, share)| is(&server, &share))
-        })
 }
 
 pub(crate) fn stored_root(kept: &Path) -> Option<String> {
@@ -190,14 +276,15 @@ pub(crate) fn resilio_shares(root: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-// pCloud mounts the letter it stored when that one is free, and P: otherwise.
-pub(crate) fn drive_of(stored: &str) -> PathBuf {
+// Without a stored letter pCloud takes P:, but nothing tells its P: from another program's.
+pub(crate) fn drive_of(stored: &str) -> Option<PathBuf> {
     let mut said = stored.chars();
-    let letter = match (said.next(), said.next()) {
-        (Some(letter), Some(':')) if letter.is_ascii_alphabetic() => letter.to_ascii_uppercase(),
-        _ => 'P',
-    };
-    PathBuf::from(format!("{letter}:\\"))
+    match (said.next(), said.next()) {
+        (Some(letter), Some(':')) if letter.is_ascii_alphabetic() => {
+            Some(PathBuf::from(format!("{}:\\", letter.to_ascii_uppercase())))
+        }
+        _ => None,
+    }
 }
 
 pub(crate) fn shared_as(at: &Path) -> Option<(String, String)> {

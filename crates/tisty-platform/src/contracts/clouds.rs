@@ -28,7 +28,8 @@ const MINE: [&str; 8] = [
     "マイドライブ",
 ];
 
-/// Where each cloud leaves its folder. It reads names and attributes only, and talks to no cloud.
+/// Where each cloud leaves its folder. It reads folder names, the registry and the settings where a
+/// cloud's own program says where its folder is. It keeps nothing else and talks to no cloud.
 pub trait CloudFolders {
     fn ordered(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -50,6 +51,14 @@ pub trait CloudFolders {
                 .or_else(|| here(home.join("Dropbox"))),
             _ => None,
         }
+    }
+
+    /// Every cloud in order, each with its folder, in one look at this computer.
+    fn all_found(&self, home: &Path) -> Vec<(&'static str, &'static str, Option<PathBuf>)> {
+        self.ordered()
+            .into_iter()
+            .map(|(key, named)| (key, named, self.found(key, home)))
+            .collect()
     }
 
     fn away(&self, at: &Path) -> bool;
