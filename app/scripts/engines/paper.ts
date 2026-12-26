@@ -11,6 +11,7 @@ const { docDrawn } = await import("/src/core.ts");
 const { seenIn } = await import("/src/ui/printing.ts");
 const { guideFiles } = await import("/src/plugins/handed.ts");
 const { diagrams, sheeting, sheetFor } = await import("tisty-editor/read");
+const { PICTURED } = await import("/src/guide/pictured.ts");
 
 const GUIDE = "guide.md";
 guideFiles([GUIDE]);
@@ -162,7 +163,7 @@ const dressedAs = async (page: Document, asked: Asked, body: string) => {
   fitted(page, asked.wide);
   worn(page, () => true, { tistys: true, body, onDoc: () => {} });
   sheeting(page, () => (asked.mode === "sheeted" ? sheetFor("a4", false, "—") : undefined));
-  await diagrams(page, Boolean(asked.dark), () => true);
+  await diagrams(page, Boolean(asked.dark), () => true, PICTURED);
 };
 
 const rowed = (page: Document) => {

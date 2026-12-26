@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   chooseSync,
   type Keeper,
@@ -33,11 +33,11 @@ const HUE: Record<string, string> = {
   onedrive: "bg-[#0f6cbd]",
   icloud: "bg-[#5b8def]",
   dropbox: "bg-[#0061ff]",
+  proton: "bg-[#6d4aff]",
 };
 
 const row =
   "flex w-full items-center gap-2.5 rounded-[10px] border px-3 py-2 text-left hover:bg-hover disabled:opacity-50 disabled:hover:bg-transparent";
-const badge = "flex-none rounded-md px-1.5 py-0.5 text-[10.5px] tracking-wide";
 
 export default function Keepers({ busy, onTrouble, onDeciding, onDone, pickOnly }: Props) {
   const [offers, setOffers] = useState<Offering[] | null>(null);
@@ -45,6 +45,8 @@ export default function Keepers({ busy, onTrouble, onDeciding, onDone, pickOnly 
   const [held, setHeld] = useState(false);
   const [strays, setStrays] = useState<Strays>();
   const [peeked, setPeeked] = useState(false);
+  const [more, setMore] = useState(false);
+  const rest = useId();
 
   useEffect(() => {
     setStrays(undefined);
@@ -76,6 +78,8 @@ export default function Keepers({ busy, onTrouble, onDeciding, onDone, pickOnly 
   }, [standing, onDeciding]);
 
   const stuck = busy || held;
+  const here = offers?.filter((one) => one.at) ?? [];
+  const gone = offers?.filter((one) => !one.at) ?? [];
 
   const browse = () => {
     if (stuck) return;
@@ -191,33 +195,21 @@ export default function Keepers({ busy, onTrouble, onDeciding, onDone, pickOnly 
           {t("lookingNow")}
         </p>
       )}
-      {offers?.map((one) => (
+      {here.map((one) => (
         <button
           key={one.key}
           type="button"
-          disabled={stuck || !one.at}
+          disabled={stuck}
           onClick={() => take(one)}
           className={`${row} border-line`}
         >
-          <span
-            className={`grid size-6 flex-none place-items-center rounded-md text-[11.5px] font-semibold text-white ${
-              HUE[one.key] ?? "bg-soft"
-            }`}
-          >
-            {one.named.slice(0, 1)}
-          </span>
+          <Badge one={one} />
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-medium">{one.named}</span>
-            <span className="block truncate text-[11.5px] text-faint">
-              {one.at ?? t("keepersMissing")}
-            </span>
+            <span className="block truncate text-[11.5px] text-faint">{one.at}</span>
           </span>
-          <span
-            className={`${badge} ${
-              one.at ? "bg-hue-green/10 text-hue-green" : "border border-hair text-faint"
-            }`}
-          >
-            {one.at ? t("keepersHere") : t("keepersGone")}
+          <span className="flex-none rounded-md bg-hue-green/10 px-1.5 py-0.5 text-[10.5px] tracking-wide text-hue-green">
+            {t("keepersHere")}
           </span>
         </button>
       ))}
@@ -231,6 +223,47 @@ export default function Keepers({ busy, onTrouble, onDeciding, onDone, pickOnly 
           <span className="block truncate text-[11.5px] text-faint">{t("keepersOtherWhy")}</span>
         </span>
       </button>
+
+      {gone.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={more}
+          aria-controls={more ? rest : undefined}
+          onClick={() => setMore(!more)}
+          className="flex items-center gap-2 self-start rounded-md text-[11.5px] text-faint hover:text-ink"
+        >
+          {t("keepersMore")}
+          <span aria-hidden="true" className="text-[9px]">
+            {more ? "▾" : "▸"}
+          </span>
+        </button>
+      )}
+      {more && gone.length > 0 && (
+        <div id={rest} className="flex flex-col gap-2.5">
+          <p className="text-[11.5px] leading-relaxed text-faint">{t("keepersMissing")}</p>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+            {gone.map((one) => (
+              <li key={one.key} className="flex min-w-0 items-center gap-2.5">
+                <Badge one={one} />
+                <span className="truncate text-[12.5px] text-soft">{one.named}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
+  );
+}
+
+function Badge({ one }: { one: Offering }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid size-6 flex-none place-items-center rounded-md text-[11.5px] font-semibold ${
+        HUE[one.key] ? `${HUE[one.key]} text-white` : "bg-soft text-panel"
+      }`}
+    >
+      {one.named.slice(0, 1)}
+    </span>
   );
 }

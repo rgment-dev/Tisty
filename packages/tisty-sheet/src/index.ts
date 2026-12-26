@@ -10,6 +10,8 @@ export {
   diagrams,
   drawing,
   drawnAgain,
+  type Pictures,
+  readable,
   sourceOf,
   undrawn,
 } from "./diagrams";
