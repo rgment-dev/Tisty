@@ -69,7 +69,7 @@ Dentro de Agentes:
   Debajo: el cuadro de datos del archivo, con **Lo lee**, una fila **Se escribe en** por cada archivo, con su ruta, y su **Tamaño**, **Copias del archivo**, **Formato** y **Sincroniza en este equipo**.
   Las propiedades del archivo mismo, como `name` y `description`, se ven como campos.
 - **Dentro de la misma ficha** aparecen los avisos, como un archivo **Cambiado por fuera** o un texto que espera tu aprobación.
-  Ahí también aparece la propuesta de un agente, con **Aprobar el cambio** y **Descartar**.
+  La propuesta de un agente aparece al pie del documento, con **Ver el cambio**.
   Después va el texto del agente, tal cual.
   Al pie, los botones **Editar**, **Historial**, **Copiar enlace** y **Pausar la sincronización con Claude**.
 

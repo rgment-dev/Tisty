@@ -316,7 +316,8 @@ At the top you see the folder path, such as «Agents / Home (this computer) / Cl
 - **the name**, **How I work**. On a skill, its `description` sits under it, in grey;
 - **the file's facts box**: **Read by**; **Written to**, with its button to copy the path, and one row per file on a Global skill; **Size**; **File copies** with **See**, such as «1 on this computer, with the original · See»; **Format**; **Last written**; **Syncs on this computer**; **Shared**, when the document has a live shared link; and, in small rows, the file's other properties, such as `disable-model-invocation`;
 - **the agent's text**, just as you wrote it, with compact headings and no separate sheet. Tisty imposes no sections on it and never turns its first line into a title. The file stays the same, byte for byte;
-- **the notices and proposals**, inside the same card, under the facts box: a file changed outside, a document that comes from another computer, two documents that go to the same file, words waiting for your approval, or the change an agent proposes to you;
+- **the notices**, inside the same card, under the facts box: a file changed outside, a document that comes from another computer, two documents that go to the same file, or words waiting for your approval;
+- **an agent's proposal**, at the foot of the document, with **See the change**;
 - **at the foot, the buttons**, held at the bottom while the whole card scrolls: **Edit**, **History**, **Copy link** and **Pause sync with Claude**. On a Global skill, there's one button per agent, such as **Pause Claude**. While you edit, the text moves right to leave room for the editor's bar, as in any document. Another computer's document has no **Edit**, **Apply here**, **Delete** or pause: the card says «It belongs to another of your computers: on this one it is only read.».
 
 Codex reads its `AGENTS.md` only up to 32 KiB.
@@ -419,7 +420,7 @@ You find it in **Settings › Look and window**, under **Hidden folders**, with 
 **Sync**, on the card, syncs it and shows it again too: while syncing, it always shows.
 
 Hidden, Agents doesn't sync. It writes none of your agents' files, and nothing from those files waits for your decision.
-Your documents are still there. If an agent proposes a change, the proposal stays on its document's card.
+Your documents are still there. If an agent proposes a change, the notice stays at the foot of its document.
 
 **If you come from the earlier version**, you have nothing to do.
 In that version the folder showed in capitals. While it didn't write your agents' files, it looked dimmed, in grey, with a word beside it.
@@ -632,10 +633,12 @@ You ask your agent «add to my rules that it runs the tests before every commit�
 
 1. The agent edits **How I work** with `doc_edit`, like any document. Tisty keeps its change apart and answers that it was proposed. The document and `~/.claude/CLAUDE.md` stay as they were. Its guide asks it to tell you just that, «I proposed it», and not to call it done.
 2. Open **How I work**. If Tisty was open, the proposal shows by itself within a second or two, even when the window isn't in front.
-3. The card gains the label **Proposal** and a purple box: «An agent (Claude Code) proposes a change». Below, the compared lines: in red with `−` what is **Approved**, and in green with `+` what is **Proposed**.
-4. **Approve the change** asks «Approve this change? It is written to the document, and reaches your agents' files on each computer where Agents syncs and you applied it.». With your yes, the document says what was proposed, and Tisty writes it to `CLAUDE.md`, with its backup first. **Discard** removes it, and the document stays as you approved it.
+3. At the foot of the document you see «An agent (Claude Code) proposes a change». **See the change** opens a window with the compared lines: in red with `−` what is **Approved**, and in green with `+` what is **Proposed**. A password or a key comes covered: press **Show** to be able to approve.
+4. In that window, **Approve the change** writes it to the document, and Tisty takes it to `CLAUDE.md`, with its backup first. **Discard** removes it, and the document stays as you approved it.
 
-Each button acts only on what the card showed you.
+For a change to a hook, the window has **Approve only** and **Approve and register here**. The second one turns on when you reach the end of the script.
+
+Each button acts only on what the window showed you.
 If the agent wrote again while you were looking, Tisty asks you to look at it again.
 If it writes again, its change goes on top of its own proposal, so there's one per document.
 And while a proposal waits, what you already approved keeps reaching your agents.

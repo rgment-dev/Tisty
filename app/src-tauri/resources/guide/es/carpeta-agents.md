@@ -316,7 +316,8 @@ Arriba ves el camino de carpetas, como «Agentes / Casa (este equipo) / Claude»
 - **el nombre**, **Cómo trabajo**. En una skill, su `description` va debajo, en gris;
 - **el cuadro de datos del archivo**: **Lo lee**; **Se escribe en**, con su botón para copiar la ruta, y una fila por archivo en una skill de Global; **Tamaño**; **Copias del archivo** con **Ver**, como «1 en este equipo, con el original · Ver»; **Formato**; **Última escritura**; **Sincroniza en este equipo**; **Compartido**, cuando el documento tiene un enlace compartido activo; y, en filas chicas, las demás propiedades del archivo, como `disable-model-invocation`;
 - **el texto del agente**, tal como lo escribiste, con encabezados compactos y sin hoja aparte. Tisty no le impone secciones ni convierte su primera línea en un título. El archivo sigue siendo el mismo, byte a byte;
-- **los avisos y las propuestas**, dentro de la misma ficha, bajo el cuadro de datos: un archivo cambiado por fuera, un documento que viene de otro equipo, dos documentos que van al mismo archivo, un texto que espera tu aprobación, o el cambio que te propone un agente;
+- **los avisos**, dentro de la misma ficha, bajo el cuadro de datos: un archivo cambiado por fuera, un documento que viene de otro equipo, dos documentos que van al mismo archivo o un texto que espera tu aprobación;
+- **la propuesta de un agente**, al pie del documento, con **Ver el cambio**;
 - **al pie, los botones**, fijos abajo mientras toda la ficha se desplaza: **Editar**, **Historial**, **Copiar enlace** y **Pausar la sincronización con Claude**. En una skill de Global, hay un botón por agente, como **Pausar Claude**. Al editar, el texto se corre a la derecha para dejar sitio a la barra del editor, como en cualquier documento. Un documento de otro equipo no tiene **Editar**, **Aplicar aquí**, **Eliminar** ni pausa: la ficha dice «Es de otro de tus equipos: en este solo se lee.».
 
 Codex lee su `AGENTS.md` solo hasta 32 KiB.
@@ -419,7 +420,7 @@ La encuentras en **Configuración › Aspecto y ventana**, en **Carpetas ocultas
 **Sincronizar**, en la tarjeta, la sincroniza y también la vuelve a mostrar: sincronizando, siempre se ve.
 
 Oculta, Agentes no sincroniza. No escribe ningún archivo de tus agentes, y nada de esos archivos espera tu decisión.
-Tus documentos siguen ahí. Si un agente te propone un cambio, la propuesta queda en la ficha de su documento.
+Tus documentos siguen ahí. Si un agente te propone un cambio, el aviso queda al pie de su documento.
 
 **Si venías de la versión anterior**, no tienes que hacer nada.
 En esa versión la carpeta se veía en mayúsculas. Mientras no escribía los archivos de tus agentes, se veía atenuada, en gris, con una palabra al lado.
@@ -632,10 +633,12 @@ Le pides a tu agente «agrega a mis reglas que corra los tests antes de cada com
 
 1. El agente corrige **Cómo trabajo** con `doc_edit`, como cualquier documento. Tisty guarda su cambio aparte y le responde que quedó propuesto. El documento y `~/.claude/CLAUDE.md` siguen como estaban. Su guía le pide decírtelo así, «te lo propuse», y no darlo por hecho.
 2. Abre **Cómo trabajo**. Si Tisty estaba abierto, la propuesta aparece sola en uno o dos segundos, aunque la ventana no esté al frente.
-3. La ficha suma la etiqueta **Propuesta** y un recuadro morado: «Un agente (Claude Code) propone un cambio». Debajo, las líneas comparadas: en rojo con `−` lo **Aprobado**, y en verde con `+` lo **Propuesto**.
-4. **Aprobar el cambio** pregunta «¿Apruebas este cambio? Se escribe en el documento, y llega a los archivos de tus agentes en cada equipo donde Agentes sincroniza y lo aplicaste.». Con tu sí, el documento pasa a decir lo propuesto, y Tisty lo escribe en `CLAUDE.md`, con su respaldo antes. **Descartar** la quita, y el documento queda como lo aprobaste.
+3. Al pie del documento aparece «Un agente (Claude Code) propone un cambio». **Ver el cambio** abre una ventana con las líneas comparadas: en rojo con `−` lo **Aprobado**, y en verde con `+` lo **Propuesto**. Si hay una contraseña o una clave, sale tapada: presiona **Mostrar** para poder aprobar.
+4. En esa ventana, **Aprobar el cambio** lo escribe en el documento, y Tisty lo lleva a `CLAUDE.md`, con su respaldo antes. **Descartar** la quita, y el documento queda como lo aprobaste.
 
-Cada botón actúa solo sobre lo que la ficha te mostró.
+Si es el cambio de un hook, la ventana tiene **Solo aprobar** y **Aprobar y registrar aquí**. El segundo se enciende cuando llegas al final del script.
+
+Cada botón actúa solo sobre lo que la ventana te mostró.
 Si el agente volvió a escribir mientras mirabas, Tisty te pide revisarla de nuevo.
 Si vuelve a escribir, su cambio va encima de su propia propuesta, así que hay una sola por documento.
 Y mientras una propuesta espera, lo que ya aprobaste sigue llegando a tus agentes.

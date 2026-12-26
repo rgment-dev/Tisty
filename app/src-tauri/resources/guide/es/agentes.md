@@ -337,7 +337,7 @@ Para la lista de tareas y para dentro de una tarea, elige si se ve su nombre, «
   Solo dice que están listos, y tú tomas su palabra o no.
 - Cambiar tus fechas, tu prioridad o tus etiquetas sin que se lo pidas, ni quedarse con una tarea tuya sin tu sí.
 - Escribir por su cuenta en la carpeta Agentes.
-  Un cambio a tus reglas o skills queda como propuesta. Solo llega a tus agentes si lo apruebas en la ficha.
+  Un cambio a tus reglas o skills queda como propuesta. Solo llega a tus agentes si lo apruebas en la ventana que abre **Ver el cambio**.
   Lo cuenta **Agentes: las reglas de tus agentes**, una página de esta guía.
 - Vaciar el historial de un documento ni leer las versiones anteriores de tu diario.
   Sí puede listar las versiones de un documento, leer una y volver a ella, como tú desde **Ver el historial**.

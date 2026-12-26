@@ -69,7 +69,7 @@ Inside Agents:
   Below: the file's facts box, with **Read by**, one **Written to** row for each file, with its path, and its **Size**, **File copies**, **Format** and **Syncs on this computer**.
   The file's own properties, such as `name` and `description`, show as fields.
 - **Inside the same card** come the notices, such as a file **Changed outside** or words waiting for your approval.
-  An agent's proposal shows there too, with **Approve the change** and **Discard**.
+  An agent's proposal shows at the foot of the document, with **See the change**.
   Then comes the agent's text, as it is.
   At the foot, the buttons **Edit**, **History**, **Copy link** and **Pause sync with Claude**.
 
