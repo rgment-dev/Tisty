@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Carrying, CloudStatus } from "../core";
-import { footing, offered, type Seen } from "../footing";
+import { causeOf, causes, footing, offered, type Seen } from "../footing";
 
 const NOW = 1_800_000_000;
 
@@ -209,5 +209,53 @@ describe("the sync foot", () => {
         putOff: false,
       });
     }
+  });
+});
+
+describe("what sync waits on the person for", () => {
+  const told = (over: Partial<Seen> = {}) => causes(seen(over), footing(seen(over)));
+
+  it("says each cause once, the last round and what is stuck alike", () => {
+    expect(
+      told({ status: cloud({ last: round("syncBroke") }), stuck: { code: "syncBroke" } }),
+    ).toEqual(["look", "syncBroke"]);
+    expect(
+      told({ status: cloud({ last: round("cloudFull") }), stuck: { code: "syncBroke" } }),
+    ).toEqual(["look", "cloudFull", "syncBroke"]);
+  });
+
+  it("counts every way of losing the cloud as one", () => {
+    expect(
+      told({ status: cloud({ last: round("cloudLost") }), stuck: { code: "cloudElsewhere" } }),
+    ).toEqual(["lost"]);
+  });
+
+  it("names a cause after its code, but for the ways of losing the cloud", () => {
+    expect(causeOf("cloudLost")).toBe("lost");
+    expect(causeOf("cloudElsewhere")).toBe("lost");
+    expect(causeOf("cloudFull")).toBe("cloudFull");
+  });
+
+  it("lists the pause standing behind lost access", () => {
+    expect(told({ status: cloud({ pausedHere: true, last: round("cloudLost") }) })).toEqual([
+      "lost",
+      "paused",
+    ]);
+  });
+
+  it("lists who asks and a cloud this build cannot enter", () => {
+    expect(told({ knocked: true, asking: ["knock|a|aa"] })).toEqual(["look", "knock|a|aa"]);
+    expect(
+      told({ state: carrying({ clouds: ["webdav"] }), status: cloud({ lost: true }) }),
+    ).toEqual(["look", "cloudNotOffered"]);
+  });
+
+  it.each([
+    ["all is well", {}],
+    ["it only waits", { status: cloud({ last: round("cloudNotNow") }) }],
+    ["there is no network", { offline: true }],
+    ["nothing syncs", { state: carrying({ mode: "alone" }), stuck: { code: "syncBroke" } }],
+  ])("is nothing while %s", (_, over) => {
+    expect(told({ asking: ["later|a"], ...over })).toEqual([]);
   });
 });

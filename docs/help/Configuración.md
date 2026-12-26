@@ -48,7 +48,7 @@ El engranaje y la paleta abren siempre en **Resumen**. A la izquierda tienes, en
 
 **Los números junto a cada página**
 
-Una página que tiene algo por atender lleva un número a la derecha de su nombre. Es el mismo que cuenta **Resumen**. Lo que omites ahí deja de contar.
+Una página que tiene algo por atender lleva un número a la derecha de su nombre. Es el mismo que cuenta **Resumen**. Lo que omites, ahí o en su página, deja de contar.
 
 Con **Seguridad 1** y **Copias 1** sabes, sin abrir nada, que hay una cosa en cada una.
 
@@ -102,9 +102,9 @@ Debajo, **Por atender · 2** junta lo que pide algo de ti. Cada cosa lleva un pu
 | Lo que dice | Botón | Te lleva a | Para omitirlo |
 |---|---|---|---|
 | **Tisty 1.50.0 ya está disponible** (o **La Store tiene una versión nueva**) | **Actualizar** si Tisty puede instalarla desde aquí; si no, **Ver** | Ayuda y acerca de | **Omitir esta versión**; si la Store no dice el número, **Recordar en 30 días** |
-| **Tu nube pide que vuelvas a iniciar sesión** | **Ver** | Sincronización | — |
-| **La sincronización tiene algo que revisar** | **Ver** | Sincronización | — |
-| **La sincronización está en pausa en este equipo** | **Ver** | Sincronización | — |
+| **Tu nube pide que vuelvas a iniciar sesión** | **Ver** | Sincronización | **Recordar en una semana** |
+| **La sincronización tiene algo que revisar** | **Ver** | Sincronización | **Recordar en una semana** |
+| **La sincronización está en pausa en este equipo** | **Ver** | Sincronización | **Recordar en una semana** |
 | **Llevas días sin recibir nada de tus otros equipos** (tres días o más) | **Ver** | Sincronización | **Recordar en una semana** |
 | **Tu frase todavía no está confirmada** | **Confirmarla** | Seguridad › Tu identidad | **Recordar en 30 días** |
 | **Portátil de Jaime escribe sin que hayas confirmado su clave** | **Confirmar** | Seguridad › Tus equipos | **Omitir este equipo** |
@@ -116,12 +116,12 @@ Debajo, **Por atender · 2** junta lo que pide algo de ti. Cada cosa lleva un pu
 
 **Lo que omites**
 
-Se va de la lista, de su fila y del número junto a la página. Con una versión nueva, también se va el botón del pie. Los mosaicos de **Estado** siguen diciendo la verdad.
+Lo omites aquí o en la página donde sale: es lo mismo. Se va de la lista, de su fila y del número junto a la página. Con una versión nueva, también se va el botón del pie. En **Estado**, su mosaico pasa a gris y sigue diciendo lo mismo, como la fecha de tu último respaldo.
 
 - Abajo queda **2 omitidos · Mostrar**. Ahí, **Volver a mostrar** trae cada uno de vuelta.
 - Vuelve por su cuenta cuando vence el plazo o aparece algo distinto. Con **No recordar más**, solo si tú lo traes.
 - Se guarda en este equipo y no se sincroniza.
-- Si la sincronización pide que entres, tiene algo que revisar o está en pausa, no se puede omitir: podrías perder datos.
+- Si la sincronización pide que entres, tiene algo que revisar o está en pausa, solo se omite por una semana: mientras tanto, tus cambios no llegan a tus otros equipos. Con una nube directa, su tarjeta lo sigue diciendo, sin ámbar y con su botón.
 
 **Cuando no queda nada**
 
@@ -170,7 +170,7 @@ Cada uno dice lo esencial con un punto de color. Al pulsarlo, abre su página.
 
 - **Punto verde**: está bien y Tisty lo sabe de primera mano.
 - **Punto ámbar**: algo sigue funcionando, pero conviene mirarlo.
-- **Punto gris**: está apagado, todavía no hay nada, o Tisty no puede asegurar que esté bien.
+- **Punto gris**: está apagado, todavía no hay nada, omitiste su aviso, o Tisty no puede asegurar que esté bien.
 - **«…» con punto gris**: el dato todavía no llega. Nunca se dibuja un valor que Tisty no leyó.
 
 **Cada mosaico, color por color**
@@ -542,6 +542,7 @@ Con la puerta abierta, lo que pasa con tus agentes sale encima, estés en la pes
   - Cada uno dice qué se corrige (**conexión**, **hooks** o **conexión y hooks**) y a qué apunta hoy.
   - Bajo **Escribe en:**, ves los archivos que se van a tocar.
   - Si hay skills de Tisty por poner al día, van ahí mismo con sus carpetas.
+  - **Omitir** quita lo de tus agentes, y otro **Omitir**, lo de las skills. Cada agente se puede corregir igual en su fila.
   - **Corregir todo**, o **Corregir** si hay una sola cosa, lo hace. En su lugar queda **Corregido**, con un ✓ por cada uno, o **Algunos no se pudieron corregir**, con el motivo.
 - **Codex usa tu otra instalación de Tisty**: «Las dos instalaciones funcionan, así que no se cambia nada solo. Para usar esta, presiona Corregir en su fila.».
   - **Corregir todo** no lo toca y **Resumen** no lo menciona.
@@ -733,7 +734,7 @@ Si usas un lector de pantalla, lo anuncia en cuanto aparece.
 | **Falta algo**, con borde punteado | Este ajuste depende de otro que está apagado o que todavía no existe. El botón de la nota te lleva a arreglarlo. |
 | **Lo tiene el sistema**, con borde punteado | Lo decide Windows o macOS, no Tisty. La nota dice dónde cambiarlo y, cuando puede, te abre esa pantalla. |
 | **No aplica aquí**, con borde punteado | En esta copia de Tisty ese ajuste no tiene sentido, y la nota dice por qué. |
-| **Atención**, en ámbar | Lo mismo que cuenta **Por atender**, aquí en la fila donde se resuelve. |
+| **Atención**, en ámbar | Lo mismo que cuenta **Por atender**, aquí en la fila donde se resuelve. A la derecha trae cómo omitirlo. |
 
 **Un interruptor en gris nunca está roto**
 
@@ -778,7 +779,7 @@ Lo de todos los días: idioma, aspecto, Tisto, qué hace al cerrar la ventana, i
 
 ### Atención, en su fila
 
-Lo que **Por atender** junta en **Resumen** sale también en la fila donde se resuelve. Va en ámbar, con el título en negrita y, cuando hace falta, el porqué debajo:
+Lo que **Por atender** junta en **Resumen** sale también en la fila donde se resuelve. Va en ámbar, con el título en negrita y, cuando hace falta, el porqué debajo. A la derecha lo omites con las mismas opciones que en **Resumen**, y desde ahí puedes volver a mostrarlo:
 
 | Página › fila | Título | El porqué |
 |---|---|---|
@@ -792,7 +793,7 @@ Lo que **Por atender** junta en **Resumen** sale también en la fila donde se re
 **Lo que no va en esta tabla**
 
 - Con una carpeta, **Dónde se sincroniza** también muestra ahí si tu nube pide iniciar sesión, si hay algo que revisar o si la sincronización está en pausa.
-- Con una nube directa, eso lo dice la tarjeta de tu nube, con su botón.
+- Con una nube directa, eso lo dice la tarjeta de tu nube, con su botón y con **Recordar en una semana**.
 - La actualización no repite su aviso: su fila ya es la oferta.
 - Lo de tus agentes tampoco va en una fila: sale en el [recuadro sobre las pestañas](#agentes) de **Agentes**.
 

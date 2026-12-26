@@ -1,6 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { accessGone, cloudStanding, type Exit, SEALED, storageOf } from "../cloudState";
+import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import type { Item } from "../attention";
+import { accessGone, cloudStanding, type Exit, notOffered, SEALED, storageOf } from "../cloudState";
 import { typed } from "../clouds";
 import { carding, unstuck, useAwaitsChoice } from "../coming";
 import {
@@ -16,6 +17,7 @@ import {
   type SealShown,
   sealingShown,
 } from "../core";
+import { causeOf } from "../footing";
 import { stamped } from "../format";
 import { fill, t } from "../locales";
 import { named } from "../previews";
@@ -29,7 +31,8 @@ import { useCareful } from "./Careful";
 import CloudMark from "./CloudMark";
 import { DANGERS, type Danger } from "./dangers";
 import Entering from "./Entering";
-import { Feedback, Heeded, useRows } from "./RowNotes";
+import { SkipHere, useSkipped } from "./Heeding";
+import { Feedback, HeedContext, Heeded, useRows } from "./RowNotes";
 import { Fold, mild, strong } from "./Rows";
 import { useAtLeast } from "./useAtLeast";
 import { useCarryOn } from "./useCarryOn";
@@ -141,6 +144,19 @@ export default function Clouded({ state, busy, run, fail, carry, onMove, lead, c
     return () => carding(null);
   }, [carded]);
   const paused = status?.pausedHere ?? false;
+  const cause = paused
+    ? "paused"
+    : gone
+      ? "lost"
+      : notOffered(status, state.clouds)
+        ? "cloudNotOffered"
+        : standing?.said === "stateHalted"
+          ? null
+          : causeOf(last?.code ?? "");
+  const says = (one: Item) =>
+    one.key === "sync" && cause !== null && Boolean(one.prints?.includes(cause));
+  const asks = useContext(HeedContext)?.find(says);
+  const skipped = useSkipped().some(says);
   const left = status?.last?.left ?? 0;
 
   const switched = (on: boolean) => run("sync", cloudPause(!on), look);
@@ -253,9 +269,11 @@ export default function Clouded({ state, busy, run, fail, carry, onMove, lead, c
         {standing && (
           <div
             role="status"
-            className="mt-2.5 flex items-start gap-2.5 rounded-[10px] border border-hue-amber/40 px-3 py-2"
+            className={`mt-2.5 flex flex-wrap items-start gap-2.5 rounded-[10px] border px-3 py-2 ${
+              skipped ? "border-hair" : "border-hue-amber/40"
+            }`}
           >
-            <span className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-soft">
+            <span className="min-w-[12rem] flex-1 text-[11.5px] leading-relaxed text-soft">
               <span
                 className={`block text-[12.5px] font-semibold text-ink ${
                   standing.pending ? "motion-safe:animate-pulse" : ""
@@ -281,16 +299,19 @@ export default function Clouded({ state, busy, run, fail, carry, onMove, lead, c
                 />
               )}
             </span>
-            {!steps && standing.exit && standing.exitSaid && (
-              <button
-                type="button"
-                disabled={held}
-                onClick={() => standing.exit && void exit(standing.exit)}
-                className={strong}
-              >
-                {t(standing.exitSaid)}
-              </button>
-            )}
+            <span className="ml-auto flex shrink-0 flex-col items-end gap-2 empty:hidden">
+              {!steps && standing.exit && standing.exitSaid && (
+                <button
+                  type="button"
+                  disabled={held}
+                  onClick={() => standing.exit && void exit(standing.exit)}
+                  className={strong}
+                >
+                  {t(standing.exitSaid)}
+                </button>
+              )}
+              <SkipHere item={asks} />
+            </span>
           </div>
         )}
 
@@ -371,7 +392,7 @@ export default function Clouded({ state, busy, run, fail, carry, onMove, lead, c
             </button>
           </Fold>
         </div>
-        {!standing && <Heeded row="syncing" />}
+        {!(standing && asks) && <Heeded row="syncing" />}
         <Feedback
           which="sync"
           quiet

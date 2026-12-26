@@ -11,6 +11,7 @@ import {
   whole,
 } from "../attention";
 import type { About, Carrying, CloudStatus, Ready, Reviewed, Settings, Wired } from "../core";
+import { needsYou } from "../footing";
 import { cloudNamed } from "../locales";
 import type { SettingsDesk } from "../settingsDesk";
 import { forgetMended, parted, partedSteps, skippedHere } from "../skipped";
@@ -46,11 +47,12 @@ export function useOverview(read: Read) {
   const skips = useStored(skippedHere);
   const minute = useMinute();
   const { state, status, audit, seen, desk } = read;
-  const { foot } = useFoot(state, status);
+  const { foot, causes, stuck } = useFoot(state, status);
   const own = audit && seen ? checkedOf(audit, seen) : null;
   const known: Known = {
     ...read,
     foot,
+    causes,
     checked: own ?? desk?.lastChecked ?? null,
     machines: audit ? waitingIn(audit) : null,
   };
@@ -72,6 +74,13 @@ export function useOverview(read: Read) {
   const phrase = read.build?.standing?.phrase;
   const machinesSaid = said(known.machines ?? null);
   const { skills } = read;
+  // A wait, a cloud not read yet or no round so far says nothing of whether what was skipped is mended.
+  const syncRead =
+    foot &&
+    stuck !== undefined &&
+    (state?.mode !== "cloud" || status) &&
+    (foot.kind === "ok" || needsYou(foot));
+  const causesSaid = said(syncRead ? causes : null);
   useEffect(
     () =>
       forgetMended({
@@ -79,8 +88,9 @@ export function useOverview(read: Read) {
         checked: unsaid<Known["checked"]>(ownSaid),
         machines: unsaid<Waiting[]>(machinesSaid),
         skills,
+        sync: unsaid<string[]>(causesSaid),
       }),
-    [phrase, ownSaid, machinesSaid, skills],
+    [phrase, ownSaid, machinesSaid, skills, causesSaid],
   );
 
   const itemsSaid = said(items);
@@ -100,6 +110,6 @@ export function useOverview(read: Read) {
     skipped,
     whole: whole(known),
     ...partedSteps(firstSteps(known), skips),
-    tiles: tiles(known, { named, line }, minute),
+    tiles: tiles(known, { named, line }, minute, { items, skipped }),
   };
 }

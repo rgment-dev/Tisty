@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { hushedHere, printed } from "../agentsAmiss";
 import { attention, type Checked, firstSteps, type Item, type Known } from "../attention";
-import type { About, Carrying, Settings } from "../core";
+import type { About, Carrying, CloudStatus, Settings } from "../core";
+import { causes, footing, type Seen } from "../footing";
 import { adopt } from "../locales";
 import {
   forgetMended,
@@ -117,9 +118,9 @@ describe("how each notice can be put away", () => {
     ["backup", old(), ["month", "never"]],
     ["phrase", known({ build: build("loose") }), ["month"]],
     ["quiet sync", known({ state: synced, foot: { kind: "ok" } }), ["week"]],
-    ["sync lost", known({ state: synced, foot: { kind: "lost" } }), undefined],
-    ["sync paused", known({ state: synced, foot: { kind: "paused" } }), undefined],
-    ["sync look", known({ state: synced, foot: { kind: "look", putOff: false } }), undefined],
+    ["sync lost", known({ state: synced, foot: { kind: "lost" } }), ["week"]],
+    ["sync paused", known({ state: synced, foot: { kind: "paused" } }), ["week"]],
+    ["sync look", known({ state: synced, foot: { kind: "look", putOff: false } }), ["week"]],
     ["update", update("1.50.0"), ["version"]],
     ["update unnamed by the Store", update(""), ["month"]],
     ["waiting machine", known({ machines: [mini] }), ["machine"]],
@@ -131,9 +132,132 @@ describe("how each notice can be put away", () => {
     expect(only(from).exits).toEqual(exits);
   });
 
+  const held: Item = {
+    key: "held",
+    spot: { page: "sync", row: "syncing" },
+    said: "held",
+    act: "see",
+  };
+
   it("never puts away what has no way out, whatever was kept", () => {
-    skippedHere.put({ sync: { said: [], always: true } });
+    skippedHere.put({ held: { said: [], always: true } });
+    expect(parted([held], skippedHere.current(), NOW)).toEqual({ items: [held], skipped: [] });
+  });
+
+  it("ignores a kept «never» on what does not offer it", () => {
+    skippedHere.put({ sync: { said: ["lost"], always: true } });
     expect(left(known({ state: synced, foot: { kind: "lost" } }))).toEqual(["sync"]);
+  });
+});
+
+const cloudStatus = (over: Partial<CloudStatus> = {}): CloudStatus => ({
+  provider: "google",
+  account: "a",
+  email: "a@example.invalid",
+  joined: true,
+  unitsSpent: 0,
+  unitsADay: 0,
+  bytesSpent: 0,
+  bytesADay: 0,
+  pausedHere: false,
+  owed: 0,
+  ...over,
+});
+
+const waits = (over: Partial<Seen> = {}): Known => {
+  const seen: Seen = {
+    state: synced,
+    status: cloudStatus(),
+    coming: null,
+    mine: false,
+    offline: false,
+    knocked: false,
+    putOff: 0,
+    stuck: null,
+    now: NOW.getTime() / 1000,
+    ...over,
+  };
+  const foot = footing(seen);
+  return known({ state: synced, foot, causes: causes(seen, foot) });
+};
+
+const lostCloud = { stuck: { code: "cloudLost" } };
+const pausedCloud = { status: cloudStatus({ pausedHere: true }) };
+const broke = { stuck: { code: "syncStuckDoc" } };
+const knocks = (...ids: string[]) => ({
+  knocked: true,
+  asking: ids.map((id) => `knock|${id}|aa`),
+});
+const putOffs = (...ids: string[]) => ({
+  putOff: ids.length,
+  asking: ids.map((id) => `later|${id}`),
+});
+
+describe("a skipped wait of sync", () => {
+  const away = (was: Known) => {
+    skip(only(was), "week", NOW.getTime());
+    expect(left(was)).toEqual([]);
+  };
+
+  it.each([
+    ["lost access", lostCloud],
+    ["something to look at", broke],
+    ["a pause", pausedCloud],
+  ])("comes back a week after skipping %s", (_, over) => {
+    const from = waits(over);
+    away(from);
+    expect(left(from, later(7 * DAY - 1))).toEqual([]);
+    expect(left(from, later(7 * DAY))).toEqual(["sync"]);
+  });
+
+  it.each([
+    ["lost turns into a pause", lostCloud, pausedCloud],
+    ["a pause turns into lost access", pausedCloud, { ...pausedCloud, ...lostCloud }],
+    ["another computer knocks", knocks("a"), knocks("a", "b")],
+    ["another document is put off", putOffs("a"), putOffs("a", "b")],
+    ["another code shows", broke, { stuck: { code: "syncBroke" } }],
+  ])("comes back once %s", (_, was, now) => {
+    away(waits(was));
+    expect(left(waits(now))).toEqual(["sync"]);
+  });
+
+  it.each([
+    ["one computer stops knocking", knocks("a", "b"), knocks("b")],
+    ["one document is decided", putOffs("a", "b"), putOffs("a")],
+    ["the access is mended over a pause", { ...pausedCloud, ...lostCloud }, pausedCloud],
+  ])("stays away when %s", (_, was, now) => {
+    away(waits(was));
+    expect(left(waits(now))).toEqual([]);
+  });
+
+  it("is told by its kind where no causes were read", () => {
+    const from = known({ state: synced, foot: { kind: "lost" } });
+    expect(only(from).prints).toEqual(["lost"]);
+    away(from);
+    expect(left(known({ state: synced, foot: { kind: "paused" } }))).toEqual(["sync"]);
+  });
+
+  it("is forgotten once nothing waits, so the same wait is said again", () => {
+    const from = waits(lostCloud);
+    away(from);
+    mend({ sync: [] });
+    expect(skippedHere.current().sync).toBeUndefined();
+    expect(left(from)).toEqual(["sync"]);
+  });
+
+  it("narrows to the causes still there, so a mended one is said again", () => {
+    const both = waits(knocks("a", "b"));
+    away(both);
+    mend({ sync: ["look", "knock|b|aa"] });
+    expect(skippedHere.current().sync?.said).toEqual(["look", "knock|b|aa"]);
+    expect(left(waits(knocks("b")))).toEqual([]);
+    expect(left(both)).toEqual(["sync"]);
+  });
+
+  it.each([null, undefined])("is kept while the causes cannot be told (%s)", (sync) => {
+    away(waits(lostCloud));
+    mend({ sync });
+    expect(skippedHere.current().sync?.said).toEqual(["lost"]);
   });
 });
 

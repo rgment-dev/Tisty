@@ -264,7 +264,14 @@ describe("what asks for the person's attention", () => {
     ] as const) {
       const items = attention(known({ state: synced, foot: { kind } }), NOW);
       expect(items).toEqual([
-        { key: "sync", spot: { page: "sync", row: "syncing" }, said, act: "Ver" },
+        {
+          key: "sync",
+          spot: { page: "sync", row: "syncing" },
+          said,
+          act: "Ver",
+          exits: ["week"],
+          prints: [kind],
+        },
       ]);
     }
     const looking = attention(known({ state: synced, foot: { kind: "look", putOff: false } }), NOW);
@@ -517,5 +524,78 @@ describe("the status tiles", () => {
     adopt("en");
     expect(tiles(here, sync, NOW).security?.head).toBe("Phrase on another computer");
     expect(attention(here, NOW)?.map((one) => one.key)).not.toContain("phrase");
+  });
+});
+
+describe("the tiles once their notices are skipped", () => {
+  const sync = { named: "OneDrive", line: "Al día · 10:00" };
+  const folder = carrying({ mode: "folder", chosen: "C:/OneDrive/Tisty" });
+  const sofia = { id: "mac-2", name: "MacBook", signs: "cc dd" };
+
+  const both = (from: Known, skips = (_key: string) => true) => {
+    const all = attention(from, NOW) ?? [];
+    return {
+      before: tiles(from, sync, NOW),
+      after: tiles(from, sync, NOW, {
+        items: all.filter((one) => !skips(one.key)),
+        skipped: all.filter((one) => skips(one.key)),
+      }),
+    };
+  };
+  const held = (page: "sync" | "security" | "health") => ({
+    items: [],
+    skipped: [{ key: "held", spot: { page }, said: "held", act: "see", exits: ["week" as const] }],
+  });
+
+  it.each([
+    ["copies", "backup", known({ state: carrying({ backedUpAt: daysAgo(47) }) })],
+    ["sync", "quiet", known({ state: { ...folder, heard: daysAgo(9) }, foot: { kind: "ok" } })],
+    ["sync", "sync", known({ state: folder, foot: { kind: "lost" } })],
+    [
+      "health",
+      "health",
+      known({ checked: { many: 1, prints: ["rebuild"], at: daysAgo(0), waiting: [] } }),
+    ],
+    [
+      "agents",
+      "agents-lost",
+      known({ build: build({ door: "espino 3" }), wired: [lostOne("Cursor")] }),
+    ],
+    ["security", "phrase", known({ build: build({ phrase: "loose" }) })],
+    ["about", "update", known({ ready: { version: "1.50.0", route: "download", installs: true } })],
+  ])("turns %s off, never green, saying the same, once %s is skipped", (page, key, from) => {
+    expect(attention(from, NOW)?.map((one) => one.key)).toEqual([key]);
+    const { before, after } = both(from);
+    expect(before[page]?.dot).toBe("warn");
+    expect(after[page]).toEqual({ ...before[page], dot: "off" });
+  });
+
+  it("keeps security warning while one of two waiting computers is not skipped", () => {
+    const from = known({ machines: [mini, sofia] });
+    expect(both(from, (key) => key === "machine-mac-1").after.security?.dot).toBe("warn");
+    expect(both(from).after.security?.dot).toBe("off");
+  });
+
+  it("leaves security alone when the backup is skipped", () => {
+    const from = known({
+      state: carrying({ backedUpAt: daysAgo(47) }),
+      build: build({ phrase: "loose" }),
+    });
+    const { after } = both(from, (key) => key === "backup");
+    expect(after.copies?.dot).toBe("off");
+    expect(after.security?.dot).toBe("warn");
+  });
+
+  it.each([
+    ["sync", known({ state: carrying({ mode: "later" }) })],
+    ["security", known({ build: build({ phrase: "elsewhere" }) })],
+    [
+      "health",
+      known({
+        checked: { many: 1, prints: ["rebuild"], at: daysAgo(0), missed: "x", waiting: [] },
+      }),
+    ],
+  ] as const)("keeps %s warning for what no notice says", (page, from) => {
+    expect(tiles(from, sync, NOW, held(page))[page]?.dot).toBe("warn");
   });
 });

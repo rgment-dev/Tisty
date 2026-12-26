@@ -23,6 +23,8 @@ export interface Seen {
   offline: boolean;
   knocked: boolean;
   putOff: number;
+  /** The computers that knock and the documents put off, each by its own name. */
+  asking?: string[];
   stuck: unknown;
   now?: number;
 }
@@ -62,6 +64,32 @@ const saidOf = (code: string, at: number, now: number): Said | null => {
   // A day's limit ends when the day does, whatever the last round said.
   if (said === "spent" && Math.floor(at / DAY) < Math.floor(now / DAY)) return null;
   return said;
+};
+
+/** Signing in again answers every way of having lost the cloud, so all of them are one cause. */
+export const causeOf = (code: string): string => (SAID[code] === "lost" ? "lost" : code);
+
+export const needsYou = (foot: Footing): foot is Footing & { kind: "lost" | "look" | "paused" } =>
+  foot.kind === "lost" || foot.kind === "look" || foot.kind === "paused";
+
+/** Everything that waits on the person, the one said first and those behind it, so a new one is told from what was known. */
+export const causes = (seen: Seen, foot: Footing | null): string[] => {
+  if (!foot || !needsYou(foot)) return [];
+  const { status, stuck } = seen;
+  const now = seen.now ?? Date.now() / 1000;
+  const looks = (code: string, at: number) => saidOf(code, at, now) === "look";
+  const last = status?.last;
+  const code = codeOf(stuck);
+  return [
+    ...new Set([
+      foot.kind,
+      ...(status?.pausedHere ? ["paused"] : []),
+      ...(last && looks(last.code, last.at) ? [last.code] : []),
+      ...(looks(code, now) ? [code] : []),
+      ...(status?.lost && !accessGone(status, seen.state?.clouds) ? ["cloudNotOffered"] : []),
+      ...(seen.asking ?? []),
+    ]),
+  ];
 };
 
 export const synced = (state: Carrying | null): boolean =>
