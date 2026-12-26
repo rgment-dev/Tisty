@@ -12,7 +12,7 @@ fn consenting(room: &Room) {
     ledger.keep(room.session.paths.data()).unwrap();
 }
 
-fn opened() -> Room {
+pub(crate) fn opened() -> Room {
     let mut room = room();
     room.bring(&[]);
     consenting(&room);
@@ -23,7 +23,7 @@ fn me(room: &Room) -> DeviceId {
     room.session.store.device().clone()
 }
 
-fn agent_hosted_by(room: &mut Room, host: &DeviceId) -> DeviceId {
+pub(crate) fn agent_hosted_by(room: &mut Room, host: &DeviceId) -> DeviceId {
     let agent = DeviceId(tisty_core::config::new_device_id());
     tisty_core::Store::open(room.session.paths.store(), agent.clone())
         .unwrap()
@@ -44,7 +44,7 @@ fn agent_hosted_by(room: &mut Room, host: &DeviceId) -> DeviceId {
     agent
 }
 
-fn said_by(room: &mut Room, agent: &DeviceId, made: &DraftMade) -> (String, String) {
+pub(crate) fn said_by(room: &mut Room, agent: &DeviceId, made: &DraftMade) -> (String, String) {
     let id = DraftId::generate();
     tisty_core::Store::open(room.session.paths.store(), agent.clone())
         .unwrap()
@@ -61,7 +61,7 @@ fn said_by(room: &mut Room, agent: &DeviceId, made: &DraftMade) -> (String, Stri
     (id.to_string(), agents::draft_print(made))
 }
 
-fn proposed(room: &mut Room, made: &DraftMade) -> (String, String) {
+pub(crate) fn proposed(room: &mut Room, made: &DraftMade) -> (String, String) {
     let host = me(room);
     let agent = agent_hosted_by(room, &host);
     said_by(room, &agent, made)
@@ -74,7 +74,7 @@ fn file(path: &str, text: &str) -> DraftFile {
     }
 }
 
-fn rule(room: &Room, assistant: &str, text: &str) -> DraftMade {
+pub(crate) fn rule(room: &Room, assistant: &str, text: &str) -> DraftMade {
     DraftMade {
         kind: "rule".into(),
         name: "style".into(),

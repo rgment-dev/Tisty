@@ -31,6 +31,7 @@ import {
   useFolded,
   WholeChange,
 } from "./AskingParts";
+import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
 import FormAsking from "./FormAsking";
 import Modal, { UnderTitle } from "./Modal";
@@ -475,6 +476,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "hook") return <PluginHookAsking asked={asked} question={question} />;
   if (asked.kind === "form") return <FormAsking asked={asked} question={question} />;
   if (asked.kind === "entry") return <EntryAsking asked={asked} question={question} />;
+  if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;

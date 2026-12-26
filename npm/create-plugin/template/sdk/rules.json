@@ -227,6 +227,9 @@
     "agents.list": [
       "agents.read"
     ],
+    "agents.listDrafts": [
+      "agents.read"
+    ],
     "agents.listHooks": [
       "agents.hooks"
     ],
@@ -241,6 +244,9 @@
     ],
     "agents.planSkill": [
       "agents.read"
+    ],
+    "agents.resolveDraft": [
+      "agents.write"
     ],
     "agents.runHook": [
       "agents.hooks"
@@ -497,6 +503,9 @@
     "agents.list": [
       "docs.read"
     ],
+    "agents.listDrafts": [
+      "docs.read"
+    ],
     "agents.listHooks": [
       "docs.read"
     ],
@@ -507,6 +516,9 @@
       "docs.read"
     ],
     "agents.planSkill": [
+      "docs.read"
+    ],
+    "agents.resolveDraft": [
       "docs.read"
     ],
     "agents.runHook": [
@@ -888,6 +900,15 @@
         "invalid"
       ]
     },
+    "agents.listDrafts": {
+      "limits": {
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "refusals": [
+        "denied"
+      ]
+    },
     "agents.listHooks": {
       "limits": {
         "runningAtOnce": 4,
@@ -948,6 +969,25 @@
       "refusals": [
         "denied",
         "invalid"
+      ]
+    },
+    "agents.resolveDraft": {
+      "limits": {},
+      "arguments": {
+        "id": {
+          "maxLength": 1024,
+          "minLength": 1
+        },
+        "print": {
+          "maxLength": 1024,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "changed",
+        "denied",
+        "invalid",
+        "missing"
       ]
     },
     "agents.runHook": {
