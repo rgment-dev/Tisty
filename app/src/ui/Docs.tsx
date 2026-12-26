@@ -422,8 +422,8 @@ export default function Docs({
     }
     setUnopened(null);
     const before = open?.file;
+    const leaving = known.find((one) => one.file === before);
     if (before && before !== asked) {
-      const leaving = known.find((one) => one.file === before);
       if (wanted.pageOf && leaving && wanted.pageOf === leaving.id) {
         from.current = { doc: before, page: asked };
       } else if (from.current?.doc !== asked) {
@@ -442,7 +442,8 @@ export default function Docs({
       prepared({
         file: wanted.file,
         read: () => agentAhead(wanted.file, words),
-        room: drawn.current !== null,
+        // Coming from one with no card the page is made anew, and the card is drawn while that lasts.
+        room: drawn.current !== null && leaving !== undefined && cardedIn.current(leaving),
       });
     (withCard ? Promise.all([reading, card()]).then(([read]) => read) : reading)
       .then(([{ body: text, print, left, base }, ready]) => {
