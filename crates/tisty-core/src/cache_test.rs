@@ -2148,6 +2148,7 @@ fn the_asks_survive_the_cache_whether_built_whole_or_advanced_by_a_write() {
         step_over(cache.as_mut(), &state, &[word], &f.store_root);
         let opened = project(&f.store_root, &f.cache_dir).unwrap();
         assert_eq!(opened.asks, state.asks, "the cache kept old asks at {n}");
+        assert_eq!(opened, state, "the cache lost something else at {n}");
     }
     assert!(state.asks.asked[&id].spent);
     cache.as_mut().unwrap().invalidate();
@@ -2227,30 +2228,48 @@ fn what_goes_past_its_own_row_is_added_too_and_nothing_is_read_again() {
 
 #[test]
 fn what_names_no_row_of_its_own_is_added_too_and_nothing_is_read_again() {
-    let passed = |f: &Fixture| {
-        another(f, "dev_a")
-            .append(Op::RelayPass {
-                task: f.task,
-                seen: jiff::Timestamp::from_second(1_760_000_100).unwrap(),
-            })
-            .unwrap();
+    let draft = crate::event::Draft {
+        made: Some(crate::event::DraftMade {
+            kind: "rule".into(),
+            name: "short answers".into(),
+            whom: "everyone".into(),
+            assistant: None,
+            computer: DeviceId("dev_a".into()),
+            files: Vec::new(),
+            hook: None,
+        }),
+        ..Default::default()
     };
-    assert_eq!(read_again_after(passed, true), []);
+    let seen = jiff::Timestamp::from_second(1_760_000_100).unwrap();
+    let words = |task| {
+        [
+            Op::RelayPass { task, seen },
+            Op::RelayShow { task },
+            Op::AgentDraft {
+                id: Ulid::generate(),
+                d: draft.clone(),
+            },
+        ]
+    };
+    for n in 0..3 {
+        let writes = |f: &Fixture| {
+            let word = words(f.task)[n].clone();
+            another(f, "dev_a").append(word).unwrap();
+        };
+        assert_eq!(read_again_after(writes, true), []);
+    }
 
     let f = loaded();
     let mut state = project(&f.store_root, &f.cache_dir).unwrap();
     let mut cache = Cache::open(&f.cache_dir).unwrap();
-    let pass = another(&f, "dev_a")
-        .append(Op::RelayPass {
-            task: f.task,
-            seen: jiff::Timestamp::from_second(1_760_000_100).unwrap(),
-        })
-        .unwrap();
-    state.apply(&pass);
-    step_over(cache.as_mut(), &state, &[pass], &f.store_root);
     rereads();
-    let (seen, how) = project_telling(&f.store_root, &f.cache_dir).unwrap();
-    assert_eq!((seen, how), (state, Read::Fresh));
+    for word in words(f.task) {
+        let event = another(&f, "dev_a").append(word).unwrap();
+        state.apply(&event);
+        step_over(cache.as_mut(), &state, &[event], &f.store_root);
+        let (seen, how) = project_telling(&f.store_root, &f.cache_dir).unwrap();
+        assert_eq!((seen, how), (state.clone(), Read::Fresh));
+    }
     assert_eq!(rereads(), []);
 }
 
