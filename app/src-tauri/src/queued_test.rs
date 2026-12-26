@@ -301,6 +301,39 @@ fn no_command_keeps_the_window_waiting_for_the_session() {
     }
 }
 
+// Closing a window and leaving are no commands: the system says them on the window's thread.
+#[test]
+fn closing_a_window_or_leaving_never_waits_for_the_session() {
+    for (source, names) in [
+        (
+            include_str!("viewing/plugin_unsaved.rs"),
+            &["holds_back", "any_holds_back", "asks_first"][..],
+        ),
+        (include_str!("desktop.rs"), &["parting", "closed_as"][..]),
+        (include_str!("lib.rs"), &["window_event"][..]),
+        (include_str!("tray.rs"), &["withdraw", "surface"][..]),
+    ] {
+        let source = source.replace("\r\n", "\n");
+        for name in names {
+            let (_, after) = source
+                .split_once(&format!("fn {name}<"))
+                .unwrap_or_else(|| {
+                    source
+                        .split_once(&format!("fn {name}("))
+                        .unwrap_or_else(|| panic!("`{name}` is not there any more"))
+                });
+            let body = after.split("\n}\n").next().unwrap();
+            let on_the_window = body.split("thread::spawn").next().unwrap();
+            for waits in ["Session", "held(&app", "lang_of(", "open_one("] {
+                assert!(
+                    !on_the_window.contains(waits),
+                    "`{name}` waits for the session on the window's thread: {waits}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn a_command_that_would_wait_is_told_from_one_that_would_not() {
     let source = "x\n#[tauri::command]\npub fn waits(session: State<'_, Mutex<Session>>) {\n    held(&session);\n}\n\
