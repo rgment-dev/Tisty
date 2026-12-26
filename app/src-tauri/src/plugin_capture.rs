@@ -115,6 +115,13 @@ impl Captures {
             .collect()
     }
 
+    /// Whether an open plugin takes what the shortcut for an idea writes: with none, there is nothing for it to open.
+    pub fn takes_ideas(&self, approved: &Approved) -> bool {
+        self.offered(approved)
+            .iter()
+            .any(|one| one.plugin == "ideas" && one.captures.iter().any(|mode| mode.id == "idea"))
+    }
+
     fn admitted(&self, approved: &Approved, plugin: &str, mode: &str, text: &str) -> Answer<()> {
         let record = approved
             .record(plugin)
@@ -199,6 +206,14 @@ pub(crate) fn only(window: &tauri::WebviewWindow, label: &str) -> Answer<()> {
         true => Ok(()),
         false => Err(Refusal::of("notAllowed")),
     }
+}
+
+pub fn takes_ideas<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> bool {
+    use tauri::Manager;
+    let (captures, approved) = (app.try_state::<Captures>(), app.try_state::<Approved>());
+    captures
+        .zip(approved)
+        .is_some_and(|(captures, approved)| captures.takes_ideas(&approved))
 }
 
 /// The modes the plugins open now add to the quick capture.

@@ -3,29 +3,23 @@ import type { Official } from "./went";
 import { CALLED, useGoingBack, useQuiet, useShutting, type Whereabouts } from "./whereabouts";
 
 interface Said {
-  readonly plugin: Official;
+  readonly plugin: string;
   readonly title: string;
   readonly why: string;
   /** What its button says; left out, there is nothing to press. */
   readonly label?: string;
   readonly trouble?: string | null;
   readonly busy?: boolean;
-  /** Alone in the middle of its view, or a line over what it would have drawn. */
-  readonly whole?: boolean;
   readonly onGo?: () => void;
 }
 
 /** Why something of a plugin is not here, and the button that brings it back. */
-export function AwayLine({ plugin, title, why, label, trouble, busy, whole, onGo }: Said) {
+export function AwayLine({ plugin, title, why, label, trouble, busy, onGo }: Said) {
   return (
     <div
       role="status"
       data-away={plugin}
-      className={
-        whole
-          ? "mx-auto max-w-[420px] p-8 text-center"
-          : "flex shrink-0 items-start gap-3 rounded-[10px] border border-hair px-3.5 py-2.5"
-      }
+      className="flex shrink-0 items-start gap-3 rounded-[10px] border border-hair px-3.5 py-2.5"
     >
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold text-ink">{title}</p>
@@ -37,7 +31,7 @@ export function AwayLine({ plugin, title, why, label, trouble, busy, whole, onGo
           type="button"
           disabled={busy}
           onClick={onGo}
-          className={`shrink-0 rounded-md border border-line px-3 py-1.5 text-[12.5px] text-soft hover:bg-hover hover:text-ink disabled:opacity-50 ${whole ? "mt-4" : ""}`}
+          className="shrink-0 rounded-md border border-line px-3 py-1.5 text-[12.5px] text-soft hover:bg-hover hover:text-ink disabled:opacity-50"
         >
           {label}
         </button>
@@ -50,10 +44,9 @@ interface Props {
   readonly plugin: Official;
   /** What of the person's stays as it is while it is shut, in the words of the place that says it. */
   readonly rest?: string;
-  readonly whole?: boolean;
 }
 
-function Shut({ plugin, rest, whole }: Props) {
+function Shut({ plugin, rest }: Props) {
   const shutting = useShutting(plugin);
   const { trouble, going, goes } = useGoingBack();
   if (!shutting) return null;
@@ -66,20 +59,23 @@ function Shut({ plugin, rest, whole }: Props) {
       label={back?.label}
       trouble={trouble}
       busy={going}
-      whole={whole}
       onGo={back ? () => goes(back.go) : undefined}
     />
   );
 }
 
-/** What stands where one of Tisty's own would draw and does not: a wait while it opens, or why it is shut and a way back. */
-export default function PluginAway({ at, ...props }: Props & { readonly at: Whereabouts }) {
-  const quiet = useQuiet(at === "opening");
-  if (at === "shut") return <Shut {...props} />;
-  if (at !== "opening" || quiet) return null;
+/** Said only once the wait is long enough to be worth a word. */
+export function PluginOpening() {
+  if (useQuiet(true)) return null;
   return (
     <p role="status" className="px-3.5 py-2.5 text-[12.5px] text-faint">
       {t("viewOpening")}
     </p>
   );
+}
+
+/** What stands where one of Tisty's own would draw and does not: a wait while it opens, or why it is shut and a way back. */
+export default function PluginAway({ at, ...props }: Props & { readonly at: Whereabouts }) {
+  if (at === "shut") return <Shut {...props} />;
+  return at === "opening" ? <PluginOpening /> : null;
 }

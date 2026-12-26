@@ -21,7 +21,6 @@ import MoveNotice from "./MoveNotice";
 import { useRelayWaiting } from "./pickingUp";
 import RailNotices from "./RailNotices";
 import SettingsNav, { type Finding } from "./SettingsNav";
-import SideBrainsty from "./SideBrainsty";
 import SideEdge, { FoldButton, useFoldKey } from "./SideEdge";
 import SideLibrary, { type LibraryActs, type Revealed } from "./SideLibrary";
 import SideRail from "./SideRail";
@@ -49,7 +48,6 @@ interface Props {
   onPage?: (doc: string, pageOf: string) => void;
   onDiary?: () => void;
   onIdeas?: () => void;
-  onBrainsty?: () => void;
   onDiaryMenu?: (at: { x: number; y: number }) => void;
   onIdeasMenu?: (at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
@@ -85,7 +83,6 @@ export default function Sidebar({
   onPage,
   onDiary,
   onIdeas,
-  onBrainsty,
   onDiaryMenu,
   onIdeasMenu,
   onAgentsMenu,
@@ -155,7 +152,6 @@ export default function Sidebar({
           here={here}
           onChoose={onChoose}
           onReveal={reveal}
-          onBrainsty={onBrainsty}
           pickup={pickup}
         />
       ) : (
@@ -174,7 +170,6 @@ export default function Sidebar({
             onSearch={onSearch ?? (() => onChoose({ named: "search" }))}
             pickup={pickup}
           />
-          {onBrainsty && <SideBrainsty on={chosen.named === "brainsty"} onOpen={onBrainsty} />}
           <SidePluginViews chosen={chosen} onChoose={onChoose} onMenu={onPluginViewMenu} />
           <SideLibrary
             papers={papers}

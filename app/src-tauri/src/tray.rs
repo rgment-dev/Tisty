@@ -8,6 +8,7 @@ use tauri::{
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, QuickWindow, Sight, Tray};
+use crate::quick_keys::Door;
 use crate::to_window::ToWindow;
 
 pub(crate) fn kept<T, E: std::fmt::Display>(what: Result<T, E>, said: &'static str) -> Option<T> {
@@ -102,6 +103,9 @@ pub fn repaint<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &str) {
+    if door == Door::Idea.named() && !crate::plugin_capture::takes_ideas(app) {
+        return;
+    }
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };

@@ -1,11 +1,9 @@
-import { t } from "../locales";
-import { DIAGRAMS_PLUGIN, MERMAID, useHosted } from "./host";
+import { MERMAID, useHosted } from "./host";
 import { lentAnywhere } from "./lending";
-import PluginAway from "./PluginAway";
+import PluginMissing from "./PluginMissing";
 import { pages } from "./pictures";
-import { useWhereabouts } from "./whereabouts";
 
-/** Over words with a diagram left as its code, why nobody draws it and a way back. */
+/** Over words with a diagram left as its code, why the plugin that would draw it is shut. */
 export default function DiagramsAway({
   holds,
   className,
@@ -13,12 +11,7 @@ export default function DiagramsAway({
   readonly holds: () => boolean;
   readonly className?: string;
 }) {
-  const at = useWhereabouts(DIAGRAMS_PLUGIN);
-  const drawn = pages(lentAnywhere(useHosted().plugins)).has(MERMAID);
-  if (at !== "shut" || drawn || !holds()) return null;
-  return (
-    <div className={className}>
-      <PluginAway plugin={DIAGRAMS_PLUGIN} at={at} rest={t("diagramsAsCode")} />
-    </div>
-  );
+  const { plugins, loaded } = useHosted();
+  const drawn = !loaded || pages(lentAnywhere(plugins)).has(MERMAID);
+  return <PluginMissing undrawn={drawn || !holds() ? null : "diagrams"} className={className} />;
 }

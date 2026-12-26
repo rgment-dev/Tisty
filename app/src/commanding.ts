@@ -4,6 +4,7 @@ import { PICK_UP_AND_RELAY } from "./featureFlags";
 import { FOCUS_ASKED, focused, focusOffered } from "./focusing";
 import { waysOut } from "./leaving";
 import { soughtBy, t } from "./locales";
+import { carriedNow } from "./plugins/carried";
 import { official, openPlugins } from "./plugins/host";
 import { shownViewsOf } from "./plugins/items";
 import { commandChoices } from "./plugins/pluginChoices";
@@ -125,10 +126,10 @@ export function actions(a: Acting): Pickable[] {
         ? [go("pickup", t("pickup"), () => a.choose({ named: "pickup" }))]
         : []),
       go("library", t("library"), a.library),
-      ...(board
+      ...(board && carriedNow("ideas")
         ? [go("brainstorm", t("brainstorm"), () => a.choose({ named: "docs", doc: board }))]
         : []),
-      go("diary", t("paletteDiary"), a.diary),
+      ...(carriedNow("diary") ? [go("diary", t("paletteDiary"), a.diary)] : []),
       go("keeping", t("keeping"), () => a.choose({ named: "keeping" })),
       go("help", t("help"), () => a.choose({ named: "help" }), "F1"),
       ...shownViewsOf(openPlugins()).map(({ plugin, item }) => ({

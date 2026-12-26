@@ -1,9 +1,10 @@
 import type { PluginCapture, PluginCaptureWords } from "tisty-api";
 import { brainstormOf } from "../api/documents";
-import { chainOf, t, type Word } from "../locales";
+import type { OpenPlugin } from "../api/pluginOpened";
+import { chainOf } from "../locales";
 import { stored } from "../stored";
 import { BridgeRefusal } from "./bridge";
-import type { Official } from "./went";
+import { offered } from "./host";
 
 export const CAPTURE_METHOD = "capture.keep";
 
@@ -46,60 +47,12 @@ export interface CaptureMode extends PluginCapture {
 }
 
 export const IDEA_MODE = "plugin:ideas/idea" satisfies ModeKey;
-export const DIARY_MODE = "plugin:diary/day" satisfies ModeKey;
 
-const OFFICIAL: readonly {
-  readonly key: ModeKey;
-  readonly plugin: Official;
-  readonly id: string;
-  readonly icon: string;
-  readonly name: Word;
-  readonly title: Word;
-  readonly hint: Word;
-  readonly most?: number;
-}[] = [
-  {
-    key: IDEA_MODE,
-    plugin: "ideas",
-    id: "idea",
-    icon: "pencil",
-    name: "welcomePluginIdeas",
-    title: "modeIdea",
-    hint: "jotIdea",
-    most: 140,
-  },
-  {
-    key: DIARY_MODE,
-    plugin: "diary",
-    id: "day",
-    icon: "leaf",
-    name: "welcomePluginDiary",
-    title: "modeDiary",
-    hint: "diaryWriting",
-  },
-];
-
-/**
- * The modes of the capture, those of Ideas and the Diary first: each is there while the person wants its plugin,
- * open or not, so what they write in it is held until the plugin can take it, and never becomes something else.
- */
-export const withOfficials = (
-  added: readonly CaptureMode[],
-  went: readonly Official[],
-): CaptureMode[] => [
-  ...OFFICIAL.filter((one) => !went.includes(one.plugin)).map(
-    ({ name, title, hint, ...one }) =>
-      added.find((mode) => mode.official && mode.key === one.key) ?? {
-        ...one,
-        name: t(name),
-        title: t(title),
-        hint: t(hint),
-        to: t(name),
-        official: true,
-      },
-  ),
-  ...added.filter((mode) => !OFFICIAL.some((one) => one.key === mode.key)),
-];
+/** Whether an open plugin takes what the shortcut for an idea writes. */
+export const takesIdeas = (plugins: readonly OpenPlugin[]): boolean =>
+  plugins.some((plugin) =>
+    offered(plugin).captures?.some((one) => `plugin:${plugin.id}/${one.id}` === IDEA_MODE),
+  );
 
 export const isPluginMode = (mode: string): mode is ModeKey => mode.startsWith("plugin:");
 
