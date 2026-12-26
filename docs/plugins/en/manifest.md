@@ -9,7 +9,7 @@
   "id": "my-plugin",
   "name": "My plugin",
   "version": "1.0.0",
-  "api": "1.0.0",
+  "api": "1.1.0",
   "tisty": ">=1.61.0",
   "description": "Lists the open tasks.",
   "categories": ["planning"],
