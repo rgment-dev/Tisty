@@ -204,6 +204,7 @@ describe("a diagram of the page and the plugin of diagrams", () => {
 
   it("comes drawn in the guide, and reads as code there once its words changed", async () => {
     setOpen([]);
+    await import("../guide/drawn");
     guideFiles(["guide.md"]);
     const [walks, dogs] = ["en-guide-3", "en-guide-2"].map(
       (name) => guideFences().find((one) => one.name === name)?.source ?? "",

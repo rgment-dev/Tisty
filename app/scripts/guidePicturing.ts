@@ -1,8 +1,8 @@
 import mermaid from "mermaid";
 import { printOf } from "../src/guide/picturePrint";
 import { flattened } from "../../packages/tisty-editor/src/flattening";
-import { mermaidSettings, themesAsBefore } from "../../packages/tisty-sheet/src/diagrams";
 import type { Fence } from "./guideFences";
+import { laidAcross, reshaped, rulesOf, settingsOf } from "./guideLook";
 
 const INTER = '"Inter Variable"';
 // Boxes are measured in the widest of the faces a reader may have, so no label outgrows its own.
@@ -10,25 +10,16 @@ const SHOWN_IN = "Inter Variable, Inter, Segoe UI, system-ui, sans-serif";
 
 type Drawn = { readonly name: string; readonly light: string; readonly dark: string };
 
-// In the dark theme Mermaid writes the root of a mind map and the first branch grey on grey.
-const ROOT_WORDS = "#141416";
-
 const drawnIn = async (source: string, dark: boolean, name: string): Promise<string> => {
-  const settings = mermaidSettings(dark, source, INTER);
-  mermaid.initialize({
-    ...settings,
-    htmlLabels: false,
-    flowchart: { htmlLabels: false },
-    deterministicIds: true,
-    themeVariables: { ...settings.themeVariables, ...(dark && { gitBranchLabel0: ROOT_WORDS }) },
-  });
-  const { svg } = await mermaid.render(name, themesAsBefore(source));
+  mermaid.initialize(settingsOf(dark, INTER));
+  const { svg } = await mermaid.render(name, laidAcross(source));
   const room = document.createElement("div");
-  room.innerHTML = svg;
+  room.innerHTML = `${svg}<style>${rulesOf(dark)}</style>`;
   document.body.append(room);
   const live = room.querySelector("svg");
   // A Gantt chart marks the day it was drawn, which in a picture kept for months would pass for today.
   for (const today of room.querySelectorAll("g.today")) today.remove();
+  if (live) reshaped(live);
   const flat = live && flattened(live, name);
   room.remove();
   if (!flat) throw new Error(`draws nothing:\n${source}`);
