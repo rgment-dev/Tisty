@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::{Cache, beyond_their_rows, carried};
-use crate::{State, store};
+use crate::{Event, State, store};
 
 /// The log only ever grows, so a cache left behind by files growing, as when a round brings
 /// another machine's lines, can be caught up from their tails instead of replaying every event.
@@ -31,13 +31,13 @@ pub(super) fn grown(before: &str, now: &str) -> Option<Vec<(std::path::PathBuf, 
 }
 
 /// Padded so that comparing the text compares the same way the tuple does.
-pub(super) fn keyed(event: &crate::Event) -> Option<String> {
+pub(super) fn keyed(event: &Event) -> Option<String> {
     let (at, device, seq) = event.sort_key();
     let nanos = at.as_nanosecond();
     (nanos >= 0).then(|| format!("{nanos:039}\u{1}{}\u{1}{seq:020}", device.0))
 }
 
-pub(super) fn highest(events: &[crate::Event]) -> Option<String> {
+pub(super) fn highest(events: &[Event]) -> Option<String> {
     events.iter().filter_map(keyed).max()
 }
 
@@ -69,6 +69,39 @@ fn ended_at(print: &str, ends: &[(&Path, u64)]) -> String {
         })
         .collect::<Vec<_>>()
         .join("|")
+}
+
+/// The whole log in order, and the fingerprint of exactly what was read. A whole reading is long enough
+/// for others to write in the middle: stamped short of what it holds, it would send the next reader to read it all again.
+pub(super) fn read_whole(store_root: &Path, print: &str) -> crate::Result<(Vec<Event>, String)> {
+    let store::Everything {
+        mut events,
+        mut ends,
+    } = store::read_all_to(store_root)?;
+    super::seam("read");
+    for (at, reached) in &mut ends {
+        let grew = std::fs::metadata(&*at).is_ok_and(|now| now.len() > *reached);
+        if grew
+            && *reached > 0
+            && appended(at, *reached)
+            && let Ok((more, onward)) = store::read_tail_to(at, *reached)
+        {
+            events.extend(more);
+            *reached = onward;
+        }
+    }
+    store::in_order(&mut events);
+    let unread = print.split('|').filter(|part| {
+        part.rsplit_once(':')
+            .is_some_and(|(at, _)| !ends.iter().any(|(read, _)| read == Path::new(at)))
+    });
+    let mut parts: Vec<String> = unread.map(str::to_string).collect();
+    parts.extend(
+        ends.iter()
+            .map(|(at, reached)| format!("{}:{reached}", at.display())),
+    );
+    parts.sort();
+    Ok((events, parts.join("|")))
 }
 
 /// Why a projection read the whole history again.
@@ -157,8 +190,7 @@ pub(super) fn caught_up(
     if fresh.is_empty() {
         return Err(Reread::Unread);
     }
-    fresh.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-    fresh.dedup_by(|a, b| a.sort_key() == b.sort_key());
+    store::in_order(&mut fresh);
     // Replaying sorts every event together. Applying a tail on top only lands in the same place
     // when nothing in it belongs before what the cache already holds.
     if fresh.iter().any(|one| keyed(one).is_none_or(|k| k <= last)) {

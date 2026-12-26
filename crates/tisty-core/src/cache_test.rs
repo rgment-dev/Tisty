@@ -1,7 +1,7 @@
 use super::catching_up::{grown, keyed};
 use super::*;
 use crate::event::{DeviceId, LogAdd, StepAdd, TaskAdd};
-use crate::{Op, Store};
+use crate::{Event, Op, Store};
 use ulid::Ulid;
 
 struct Fixture {
@@ -1993,7 +1993,13 @@ fn a_rebuild_that_read_past_its_fingerprint_is_not_caught_up_twice() {
     step_in("stored", move || {
         project(&store_root, &cache_dir).unwrap();
     });
+    rereads();
     project(&f.store_root, &f.cache_dir).unwrap();
+    assert_eq!(
+        rereads(),
+        [Reread::Thrown],
+        "a rebuild sent the next reader to the whole log again"
+    );
 
     let again = project(&f.store_root, &f.cache_dir).unwrap();
     assert_eq!(
@@ -2001,6 +2007,39 @@ fn a_rebuild_that_read_past_its_fingerprint_is_not_caught_up_twice() {
         as_the_log_says(&f),
         "the cache keeps a note twice"
     );
+}
+
+#[test]
+fn what_two_computers_write_during_a_whole_reading_is_held_and_costs_no_other_one() {
+    let f = loaded();
+    another(&f, "dev_b")
+        .append(Op::TaskLog {
+            id: f.task,
+            d: LogAdd::new(Ulid::generate(), "theirs"),
+        })
+        .unwrap();
+    let store_root = f.store_root.clone();
+    let task = f.task;
+    step_in("read", move || {
+        for who in ["dev_a", "dev_b", "dev_a"] {
+            Store::open(&store_root, DeviceId(who.into()))
+                .unwrap()
+                .append(Op::TaskLog {
+                    id: task,
+                    d: LogAdd::new(Ulid::generate(), "landed while it was read"),
+                })
+                .unwrap();
+        }
+    });
+    rereads();
+
+    let seen = project(&f.store_root, &f.cache_dir).unwrap();
+    let whole = State::replay(&store::read_all(&f.store_root).unwrap());
+    assert_eq!(seen, whole);
+
+    let (again, how) = project_telling(&f.store_root, &f.cache_dir).unwrap();
+    assert_eq!((again, how), (whole, Read::Fresh));
+    assert_eq!(rereads(), [Reread::Thrown]);
 }
 
 #[test]

@@ -5,12 +5,10 @@ use rusqlite::Connection;
 mod catching_up;
 
 pub use catching_up::Reread;
-use catching_up::{caught_up, highest};
+use catching_up::{caught_up, highest, read_whole};
 
 use crate::{
-    Result, State,
-    event::Event,
-    store,
+    Result, State, store,
     witness::{self, Fact, channel},
 };
 
@@ -1273,7 +1271,7 @@ fn projected(store_root: &Path, cache_dir: &Path, bodies: bool) -> Result<(State
 
     let began = std::time::Instant::now();
     seam("print");
-    let events: Vec<Event> = store::read_all(store_root)?;
+    let (events, print) = read_whole(store_root, &print)?;
     let state = State::replay(&events);
     let read = match cache {
         Some(_) => Read::Rebuilt,
