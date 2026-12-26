@@ -1625,3 +1625,99 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
         ask,
     })
 }
+
+#[test]
+fn a_secret_the_plugin_is_not_told_is_veiled_in_the_question_that_writes_over_it() {
+    let desk = outside("veiled");
+    let key = ["gh", "p_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2"].concat();
+    put(&desk.on_disk, &format!("# Claude\nAPI_TOKEN={key}\n"));
+    assert_eq!(desk.diff(), Err(Refused::Unfit));
+
+    let question = desk.question("tisty");
+    assert!(!question.to_string().contains(&key), "{question}");
+    assert!(
+        has(&question["lines"], "tisty", "API_TOKEN••••••••"),
+        "{question}"
+    );
+    assert_eq!(question["veiled"], true);
+
+    assert_eq!(desk.yes(question["ticket"].as_str().unwrap()), Ok(false));
+    assert_eq!(desk.file_now(), MINE);
+}
+
+const KIRO: &str = ".kiro/skills/x/SKILL.md";
+
+// The assistant already had a skill by that name, with a file Tisty knows nothing of.
+fn theirs(id: &str) -> Desk {
+    let mut room = room();
+    std::fs::create_dir_all(room.home.join(".kiro")).unwrap();
+    room.bring(&[]);
+    let file = doc_here(&mut room, "global", Kind::Skill, "x/SKILL.md", "Body.\n");
+    put(&room.home.join(KIRO), "By hand.\n");
+    put(&room.home.join(".kiro/skills/x/extra.sh"), "echo hand\n");
+    let let_in = crate::answers::agents_readers::reader_let;
+    let_in(&room.session, &room.homes, HERE, "kiro", true).unwrap();
+    Desk {
+        file,
+        at: place_named(&room.homes, &room.at(KIRO)),
+        on_disk: PathBuf::from(room.at(KIRO)),
+        record: plugin(id),
+        lent: lend(room),
+    }
+}
+
+#[test]
+fn the_skill_the_assistant_had_stays_after_the_yes_and_is_no_longer_asked_about() {
+    let desk = theirs("theirs-stays");
+    let question = desk.question("theirs");
+    assert_eq!(question["does"], "theirs", "{question}");
+    assert_eq!(question["title"], Value::Null, "{question}");
+    let folder = desk.on_disk.parent().unwrap();
+    let noted = || Ledger::open(&desk.data(), HERE).kept_theirs(folder);
+    assert_eq!(noted(), None);
+
+    assert_eq!(desk.yes(question["ticket"].as_str().unwrap()), Ok(false));
+    assert_eq!(noted(), Some(true));
+    assert_eq!(desk.file_now(), "By hand.\n");
+}
+
+#[test]
+fn writing_over_the_skill_the_assistant_had_shows_every_file_it_changes_or_takes_away() {
+    let desk = theirs("theirs-over");
+    let question = desk.question("tisty");
+    assert_eq!(question["kind"], "agents", "{question}");
+    assert_eq!(question["does"], "replaces", "{question}");
+    let does = |end: &str| {
+        let files = question["files"].as_array().unwrap();
+        let one = files
+            .iter()
+            .find(|one| one["at"].as_str().unwrap().ends_with(end));
+        one.unwrap()["does"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(does("SKILL.md"), "changes");
+    assert_eq!(does("extra.sh"), "removes");
+    assert_eq!(desk.file_now(), "By hand.\n");
+
+    assert_eq!(desk.yes(question["ticket"].as_str().unwrap()), Ok(false));
+    assert!(desk.file_now().contains("Body."), "{}", desk.file_now());
+    assert!(!desk.on_disk.with_file_name("extra.sh").exists());
+}
+
+#[test]
+fn a_file_added_to_the_skill_after_the_question_refuses_the_yes_and_nothing_goes() {
+    let desk = theirs("theirs-moved");
+    let ticket = desk.ticket("tisty");
+    let late = desk.on_disk.with_file_name("late.md");
+    put(&late, "late\n");
+
+    assert_eq!(desk.yes(&ticket), Err(Refused::Changed));
+    assert_eq!(desk.file_now(), "By hand.\n");
+    assert!(late.exists());
+}
+
+#[test]
+fn there_is_no_skill_of_the_assistant_to_keep_where_tisty_writes_its_own() {
+    let desk = outside("theirs-none");
+    let kept = desk.ask(Method::AgentsKeep, desk.args("theirs"));
+    assert_eq!(kept, Err(Refused::Unfit));
+}

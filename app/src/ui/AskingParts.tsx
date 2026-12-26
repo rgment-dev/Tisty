@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { NotRegistered } from "../changeSettling";
 import { fill, t } from "../locales";
 import { LeftOut, type Question, type WriteAsked } from "../plugins/asking";
 import { troubleOf } from "../plugins/keeping";
+import { saidPlainly } from "../refusal";
 import ComparedLines from "./ComparedLines";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
@@ -16,7 +18,13 @@ export interface Asking<T> {
 }
 
 // Questions about one change: once it can no longer be done, there is nothing left to say yes to.
-const ONE_CHANGE: readonly Question["asked"]["kind"][] = ["write", "agents"];
+const ONE_CHANGE: readonly Question["asked"]["kind"][] = ["write", "agents", "change"];
+
+/** Why what the person said of a change was not done, or the part of it that was not. */
+export const changeTrouble = (problem: unknown): string =>
+  problem instanceof NotRegistered
+    ? fill("agentApprovedUnregistered", saidPlainly(problem.why))
+    : saidPlainly(problem);
 
 const codeOf = (problem: unknown) => (problem as { code?: unknown } | undefined)?.code;
 
@@ -34,7 +42,7 @@ export function useAnswer(question: Question) {
       .yes(marked)
       .catch((problem) => {
         if (problem instanceof LeftOut) return setLeft(problem.tickets);
-        setTrouble(troubleOf(problem));
+        setTrouble(question.asked.kind === "change" ? changeTrouble(problem) : troubleOf(problem));
         setSpent(ONE_CHANGE.includes(question.asked.kind) && codeOf(problem) !== "notWritten");
       })
       .finally(() => setBusy(false));
@@ -96,8 +104,9 @@ export type Change = Omit<WriteAsked, "kind" | "plugin">;
 export const movedIn = (asked: Change) => asked.lines.filter((line) => line.side !== "same").length;
 
 // Questions about a file that already says what the document says: no line of it moves.
-export const SAYS_SAME: Partial<Record<Change["does"], "pluginWriteAdopts" | "pluginWriteKeeps">> =
-  { adopts: "pluginWriteAdopts", keeps: "pluginWriteKeeps" };
+export const SAYS_SAME: Partial<
+  Record<Change["does"], "pluginWriteAdopts" | "pluginWriteKeeps" | "pluginWriteTheirs">
+> = { adopts: "pluginWriteAdopts", keeps: "pluginWriteKeeps", theirs: "pluginWriteTheirs" };
 
 // `brief` leaves out what the row it sits in already says.
 export function Changes({
@@ -132,6 +141,7 @@ export function Changes({
         <p className="mt-2 text-[11.5px] text-faint">{t("pluginWriteEndingsToo")}</p>
       )}
       {asked.cut && <p className="mt-2 text-[11.5px] text-hue-amber">{t("pluginWriteCut")}</p>}
+      {asked.veiled && <p className="mt-2 text-[11.5px] text-faint">{t("linesVeiled")}</p>}
       {!(brief && asked.does === "makes") && (
         <p className="mt-2 text-[11.5px] text-faint">
           {t(asked.does === "takes" ? "pluginWriteKeptDoc" : "pluginWriteKept")}
@@ -169,6 +179,7 @@ export function WholeChange({
         label="agentChoiceWhole"
         last="pluginWriteWholeEnd"
       />
+      {asked.veiled && <p className="mt-2 text-[11.5px] text-faint">{t("linesVeiled")}</p>}
       <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
         {t(seen ? "pluginWriteWholeSeen" : "pluginWriteWholeUnseen")}
       </p>

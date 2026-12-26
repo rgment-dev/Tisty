@@ -28,6 +28,7 @@ const TITLE = {
   copies: "pluginAgentsCopiesTitle",
   starts: "pluginAgentsStartsTitle",
   moves: "pluginAgentsMovesTitle",
+  replaces: "pluginAgentsReplacesTitle",
 } as const;
 
 const MEANS = {
@@ -39,6 +40,7 @@ const MEANS = {
   copies: "pluginAgentsCopies",
   starts: "pluginAgentsStarts",
   moves: "pluginAgentsMoves",
+  replaces: "pluginAgentsReplaces",
 } as const;
 
 const YES = {
@@ -50,6 +52,7 @@ const YES = {
   copies: "pluginAgentsCopiesYes",
   starts: "pluginAgentsStartsYes",
   moves: "pluginAgentsMovesYes",
+  replaces: "pluginAgentsReplacesYes",
 } as const;
 
 const LEFT_FOR = [

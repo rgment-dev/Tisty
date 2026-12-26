@@ -150,10 +150,8 @@ import { seeWays } from "../plugins/sheets";
 import { tellWent } from "../plugins/went";
 import AgentCard, { AgentButtons } from "../ui/AgentCard";
 import { whenRow } from "../ui/agentFile";
-import { askHookRegister } from "../ui/HookRegister";
 import * as keys from "../ui/menuKeys";
 import type { CardShown } from "../ui/useProposal";
-import type { HookLook } from "../userHooks";
 
 const FILE = "claude-rule.md";
 const AT = "/home/me/.claude/CLAUDE.md";
@@ -321,9 +319,10 @@ describe("the card of a plugin over an agents document", () => {
     const { container } = await opened({ one: doc({ here: "waiting", proposal }) });
 
     expect(screen.getByText(t("agentHereWaiting"))).toBeTruthy();
-    const approve = screen.getByRole("button", { name: t("agentApproveChange") });
+    const here = screen.getByText(t("agentHereWaiting"));
     const card = container.querySelector("[data-card]") as HTMLElement;
-    expect(card.compareDocumentPosition(approve)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(card.compareDocumentPosition(here)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.queryByRole("button", { name: t("agentApproveChange") })).toBeNull();
   });
 
   it("still says when a hook runs, and changes it, since no call of a plugin does", async () => {
@@ -371,28 +370,6 @@ describe("the card of a plugin over an agents document", () => {
 
     await resize(60);
     expect(screen.getByText(fill("pluginSheetBy", "Board"))).toBeTruthy();
-  });
-
-  it("keeps the proposal and its buttons as Tisty's own under a card of any other plugin", async () => {
-    ipc.card = mounted();
-    setOpen([plugin()]);
-    const proposal = {
-      print: "p2",
-      lines: [],
-      signals: [],
-      by: null,
-      at: null,
-      against: null,
-    } as unknown as AgentDoc["proposal"];
-    const { container } = await opened({ one: doc({ here: "waiting", proposal }) });
-
-    expect(screen.getByText(t("agentHereWaiting"))).toBeTruthy();
-    const card = container.querySelector("[data-card]") as HTMLElement;
-    for (const name of [t("agentApproveChange"), t("agentDiscardChange")]) {
-      const button = screen.getByRole("button", { name });
-      expect(card.contains(button)).toBe(false);
-      expect(card.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    }
   });
 
   it("leaves neither card nor signature when the card of any other plugin fails", async () => {
@@ -1090,98 +1067,6 @@ describe("the heights kept", () => {
   });
 });
 
-describe("approving and registering a hook on a card an official draws", () => {
-  const look: HookLook = {
-    file: "claude-rule.md",
-    name: "guard.sh",
-    script: "echo guarded\nexit 2\n",
-    event: "before-tool",
-    tools: "shell",
-    timeout: 10,
-    agents: ["claude-code"],
-    print: "print-2",
-    state: "changed",
-    door: true,
-    kept: true,
-    here: [
-      {
-        agent: "claude-code",
-        name: "Claude Code",
-        at: "/home/me/.claude/settings.json",
-        takes: true,
-        installed: true,
-        present: false,
-        here: false,
-        apart: false,
-        unread: false,
-        trustedByHand: false,
-        stuck: null,
-      },
-    ],
-    distros: [],
-    missing: null,
-    came: null,
-  };
-  const proposal: AgentDoc["proposal"] = {
-    print: "q1",
-    via: "Claude Code",
-    at: "2026-11-19T10:42:00Z",
-    stale: false,
-    unfit: null,
-    against: "registered",
-    signals: [],
-    lines: [{ side: "file", text: "exit 2" }],
-  };
-  const sent = (cmd: string) => ipc.sent.filter((one) => one.cmd === cmd);
-  const press = (name: string) => act(async () => screen.getByRole("button", { name }).click());
-  const approved = async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh", proposal }) });
-    await press(t("agentApproveRegister"));
-    return screen.findByRole("dialog");
-  };
-  beforeEach(() => {
-    ipc.replies = {
-      agent_hook_look: () => Promise.resolve(look),
-      agent_hook_register: () => Promise.resolve({ ...look, state: "registered" }),
-    };
-  });
-
-  it("asks with the new script, registers on the yes and tells the card again", async () => {
-    const dialog = await approved();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(dialog.querySelector("pre")?.textContent).toBe(look.script);
-    expect(sent("agent_hook_register")).toEqual([]);
-
-    last().call.mockClear();
-    await press(t("agentHookAskYes"));
-
-    expect(sent("agent_hook_register").map((one) => one.args)).toEqual([
-      { file: FILE, print: "print-2", distro: null },
-    ]);
-    await waitFor(() =>
-      expect(last().call).toHaveBeenCalledWith("card.changed", told({ rowsAbove: true }), 2000),
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(hands.onError).not.toHaveBeenCalled();
-  });
-
-  it("tells in plain words why it could not be registered", async () => {
-    ipc.replies.agent_hook_register = () => Promise.reject({ code: "agentHookChangedSince" });
-    await approved();
-    await press(t("agentHookAskYes"));
-
-    await waitFor(() => expect(hands.onError).toHaveBeenCalledWith(t("agentHookChangedSince")));
-  });
-
-  it("opens nothing for the request of another file", async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh" }) });
-    await act(async () => askHookRegister("other.md"));
-
-    expect(sent("agent_hook_look")).toEqual([]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-});
-
 const pageCard = (file: string, one = doc()): CardShown => ({
   card: { doc: one, file, id: file, editing: false, locked: false, ...hands },
   body: "---\nagent: claude/rule/CLAUDE.md\n---\n",
@@ -1192,11 +1077,7 @@ const Laid = (props: {
   unseen: readonly (CardShown | null)[];
   leaving?: boolean;
 }) => (
-  <LaidCards
-    {...props}
-    fileOf={(one) => one.card.file}
-    draw={(one, unseen) => <AgentCard {...one} unseen={unseen} />}
-  />
+  <LaidCards {...props} fileOf={(one) => one.card.file} draw={(one) => <AgentCard {...one} />} />
 );
 
 const pageFor = (file: string) => {
@@ -1282,18 +1163,6 @@ describe("the card drawn unseen before its document is shown", () => {
     const tall = said.find((one) => one.startsWith("h-"));
     expect(said).toContain(`-mb-${tall?.slice(2)}`);
     expect(said).toContain("overflow-clip");
-  });
-
-  it("asks nothing about registering a hook until its document is the one shown", async () => {
-    const hook = pageCard("hook.md", doc({ kind: "hook", name: "hours.sh" }));
-    const { rerender } = render(<Laid shown={null} unseen={[hook]} />);
-    await waitFor(() => expect(made).toHaveLength(1));
-    await act(async () => askHookRegister("hook.md"));
-    expect(ipc.calls).not.toContain("agent_hook_look");
-
-    rerender(<Laid shown={hook} unseen={[null]} />);
-    await act(async () => askHookRegister("hook.md"));
-    expect(ipc.calls).toContain("agent_hook_look");
   });
 });
 

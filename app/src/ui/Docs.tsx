@@ -90,7 +90,8 @@ import LastWords from "./LastWords";
 import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
-import { ProposalLeft } from "./ProposalAsk";
+import ProposalBar from "./ProposalBar";
+import ProposalLeft from "./ProposalLeft";
 import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
@@ -831,6 +832,7 @@ export default function Docs({
   const proposedOver = ownSheet || settling ? cardFor(carded, own, cardPage) : null;
   const cardNext =
     ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
+  const waits = cardFor(carded, own, cardPage);
   const leftHere = agentsWent && carded.doc ? cardFor(carded, own, cardPage) : null;
   const over = overWords(
     { placed, card: agentCard && { card: agentCard, body, onRewrite: rewrote } },
@@ -1082,7 +1084,7 @@ export default function Docs({
             />
             {proposedOver && (
               <div className="lent-above">
-                <ProposalLeft card={proposedOver} went={agentsWent} />
+                <ProposalLeft card={proposedOver} />
               </div>
             )}
             {settling ? (
@@ -1176,7 +1178,7 @@ export default function Docs({
                       <>
                         {placed}
                         <div className="lent-above">
-                          <ProposalLeft card={leftHere} went />
+                          <ProposalLeft card={leftHere} />
                           <AgentCardLent card={leftHere} />
                         </div>
                       </>
@@ -1189,7 +1191,7 @@ export default function Docs({
                             unseen={[over.next, cardNext]}
                             leaving={over.leaving}
                             fileOf={(one) => one.card.file}
-                            draw={(one, unseen) => <AgentCard {...one} unseen={unseen} />}
+                            draw={(one) => <AgentCard {...one} />}
                           />
                         </>
                       )
@@ -1388,6 +1390,15 @@ export default function Docs({
             onDropAll={onDropAll}
             onDoc={onDoc}
             onTask={onTask}
+          />
+        )}
+        {waits && (
+          <ProposalBar
+            key={waits.file}
+            card={waits}
+            carded={proposedOver === null}
+            went={agentsWent}
+            style={wall}
           />
         )}
         {bolted && !shelved && open && (

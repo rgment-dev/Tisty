@@ -11,7 +11,7 @@ export type AgentAgainst =
   /** The words approved. */
   | "approved";
 
-/** Words that wait for the person to approve them. What they say only Tisty shows. */
+/** Words that wait for the person to approve them. What they say agents.getChanges tells. */
 export interface AgentAgreeing {
   /** What was approved before. */
   readonly approved: AgentApproved;
@@ -36,6 +36,14 @@ export interface AgentBackup {
   readonly copy: number;
   /** Whether it is kept for good. */
   readonly pinned: boolean;
+}
+
+/** What waits for a yes of the person in a document. */
+export interface AgentChanges {
+  /** The change an assistant proposed, or null. */
+  readonly proposal: AgentWords | null;
+  /** The words the person has not approved, or null. */
+  readonly unagreed: AgentWords | null;
 }
 
 /**
@@ -213,7 +221,9 @@ export type AgentKeep =
   /** The file takes what the document says. */
   | "tisty"
   /** A copy kept of the file goes back over it. */
-  | "copy";
+  | "copy"
+  /** The skill the assistant already had there stays, and Tisty writes none over it. */
+  | "theirs";
 
 /** What a document of Agents carries. */
 export type AgentKind = "rule" | "skill" | "memory" | "hook";
@@ -227,6 +237,13 @@ export interface AgentLead {
   /** Whether it is still open. */
   readonly open: boolean;
 }
+
+/** The button of the plugin the person pressed. */
+export type AgentLeaning =
+  /** The one to approve. */
+  | "approve"
+  /** The one to discard. */
+  | "discard";
 
 /** A line of a file set beside its document. */
 export interface AgentLine {
@@ -444,7 +461,7 @@ export type AgentPlaceWhy =
   /** Any other reason, such as one of the disk. */
   | "failed";
 
-/** A change of an assistant that waits for the person. What it says only Tisty shows. */
+/** A change of an assistant that waits for the person. What it says agents.getChanges tells. */
 export interface AgentProposal {
   /** On a hook, what it would change. Null on any other document. */
   readonly against: AgentAgainst | null;
@@ -527,6 +544,21 @@ export type AgentUnfit =
   /** It no longer fits what the document says. */
   | "unfit";
 
+/** What waits for a yes of the person. */
+export type AgentWaits =
+  /** The change an assistant proposed, as proposal of agents.getChanges tells it. */
+  | "proposal"
+  /**
+   * The words the person has not approved, as unagreed of agents.getChanges tells them. They
+   * approve them or close the window.
+   */
+  | "unagreed"
+  /**
+   * A document that sits in the folder of another computer than the one it names, when here of
+   * agents.get is apart. They leave it to the folder it is in or close the window.
+   */
+  | "apart";
+
 /** Whom a skill is for. */
 export type AgentWhom =
   /** Every assistant. */
@@ -535,6 +567,26 @@ export type AgentWhom =
   | "claude"
   /** The ones that read the folder skills are shared in. */
   | "shared";
+
+/** Words that wait for the person, beside the ones they are read against. */
+export interface AgentWords {
+  /** On a proposal over a hook, what it is compared with. Null otherwise. */
+  readonly against: AgentAgainst | null;
+  /**
+   * The lines of both, tisty for the ones before and file for the ones that wait. A line that holds
+   * a password or a key Tisty knows comes veiled.
+   */
+  readonly lines: readonly AgentLine[];
+  /** Whether either is longer than the lines compared. */
+  readonly more: boolean;
+  /** What names them. */
+  readonly print: string;
+  /**
+   * On a hook, what its script would start doing that is worth a look. An empty list does not say
+   * it is safe.
+   */
+  readonly signals: readonly MeterSignal[];
+}
 
 /** Who wrote the side of the document when the file changed too. */
 export interface AgentWrote {
@@ -594,6 +646,8 @@ export interface AgentsState {
   readonly held: number;
   /** The id of this computer's own folder in there, or null until something of its own is made. */
   readonly home: string | null;
+  /** The assistants that run hooks, found here or not. */
+  readonly hookAgents: readonly HookAgent[];
 }
 
 /** What could still come into the AGENTS folder. */
@@ -605,6 +659,19 @@ export interface AgentsWaiting {
   readonly files: readonly string[] | null;
   /** The ids of the folders of AGENTS whose memories have not been brought. */
   readonly memories: readonly string[];
+}
+
+/** An assistant that runs hooks. */
+export interface HookAgent {
+  /**
+   * Whether it is connected to Tisty on this computer. Always false until the person says yes to
+   * Agents here.
+   */
+  readonly connected: boolean;
+  /** Its id, as agents of a hook names it. */
+  readonly id: string;
+  /** Its name. */
+  readonly name: string;
 }
 
 /** The proposal the words of a hook came from. */
@@ -1504,6 +1571,11 @@ export interface AgentsGetArgs {
   readonly id: string;
 }
 
+export interface AgentsGetChangesArgs {
+  /** The id of the document, as agents.list gives it. */
+  readonly id: string;
+}
+
 export interface AgentsGetCopyArgs {
   /** The id of the document, as agents.list or agents.listHooks gives it. */
   readonly id: string;
@@ -1582,6 +1654,19 @@ export interface AgentsPlanSkillArgs {
   readonly to: AgentWhom;
   /** Whom it is for now. Left out, it is a new one. */
   readonly from?: AgentWhom;
+}
+
+export interface AgentsResolveChangeArgs {
+  /** The id of the document, as agents.list gives it. */
+  readonly id: string;
+  /** What the person is asked about. */
+  readonly kind: AgentWaits;
+  /**
+   * What names the words: print of what agents.getChanges gave, or print of agents.get for apart.
+   */
+  readonly print: string;
+  /** The button the person pressed, which stands out in the window of Tisty. It answers nothing. */
+  readonly leaning?: AgentLeaning;
 }
 
 export interface AgentsResolveDraftArgs {
@@ -3265,6 +3350,13 @@ export interface TistyMethods {
    */
   "agents.get": { args: AgentsGetArgs; value: AgentDoc | null };
   /**
+   * Gives the words that wait for the person in a document of Agents, beside the ones before. Both
+   * are null when nothing waits. A line that holds a password or a key Tisty knows comes veiled, so
+   * what it says is known only to the document. Nothing here approves them: agents.resolveChange
+   * asks the person. Permission `agents.resolve` (critical) and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.getChanges": { args: AgentsGetChangesArgs; value: AgentChanges };
+  /**
    * Gives the whole text of a file of an assistant, or of a copy kept of it. Nothing with a
    * password or a key Tisty knows is given. A copy remembers the documents its words came from, and
    * docs.read must reach them all. When nobody can tell which, as for one an earlier Tisty kept, or
@@ -3295,7 +3387,8 @@ export interface TistyMethods {
   "agents.getMeters": { args: AgentsGetMetersArgs; value: AgentsMeters };
   /**
    * Asks the person which side stays when a file of an assistant and its document say something
-   * else. Tisty shows what would change, and only their yes does it. A file longer than the lines
+   * else. Tisty shows what would change, and only their yes does it. Where the assistant already
+   * had a skill of its own, theirs leaves it and tisty writes over it. A file longer than the lines
    * compared comes in only for a document written to one place alone, and they read all of it
    * first. Once for a click or a key in the view that asks, within a second, or while one of its
    * commands runs; a yes makes room for one more. Permission `agents.resolve` (critical) and
@@ -3368,6 +3461,15 @@ export interface TistyMethods {
    * (critical) and `docs.read` (minimal). Since 1.1.
    */
   "agents.resolveDraft": { args: AgentsResolveDraftArgs; value: AgentMade };
+  /**
+   * Opens what waits in a document of Agents for the person to approve or discard it. Tisty shows
+   * the lines and they choose there: no plugin answers for them. A proposal is approved or
+   * discarded, and one over a hook can be registered on this computer with the same yes. The rest
+   * is approved or left for later. Once for a click or a key in the view that asks, within a
+   * second, or while one of its commands runs; a yes makes room for one more. Permission
+   * `agents.resolve` (critical) and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.resolveChange": { args: AgentsResolveChangeArgs; value: Answered };
   /**
    * Asks the person to run a hook once for real, with a sample of what an assistant would send. It
    * registers nothing. They read the script to its end every time, a notice with a button stops it
@@ -4125,7 +4227,7 @@ export interface PluginTreeAction extends PluginChoice {
 }
 
 // The reads a card may have made ahead, of the document it is of.
-export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get";
+export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get" | "agents.getChanges";
 
 // As `PluginAhead`, but its arguments are never said: Tisty gives the `id` of the document. Let go after 1 s.
 export interface PluginCardAhead {
@@ -4133,8 +4235,7 @@ export interface PluginCardAhead {
 }
 
 // A card over the text of each document in a folder Tisty itself knows, under ui.cards, for a plugin that reads that folder.
-// Tisty always draws above it what the document is, whose, how it stands and all the person approves, and under the text its
-// own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
+// Tisty always draws above it what the document is, whose and how it stands, and under the text its own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
 export interface PluginCard {
   readonly id: string;
   readonly title: string;
@@ -4142,6 +4243,8 @@ export interface PluginCard {
   readonly entry: string;
   // Up to three, each method once.
   readonly ahead?: readonly PluginCardAhead[];
+  // What the card draws by itself. With "proposal", it says that a change of an assistant waits, and Tisty no longer does.
+  readonly shows?: readonly "proposal"[];
 }
 
 export interface PluginSettingWords {

@@ -209,12 +209,13 @@
       "does": "Pide a la persona que confirme qué versión se conserva cuando el archivo de un agente y su documento no coinciden.",
       "notes": [
         "Tisty muestra lo que cambiaría, y el cambio se hace solo si la persona lo acepta.",
+        "Si el agente ya tenía una skill propia en ese lugar, `theirs` la conserva y `tisty` escribe la de Tisty sobre ella. Antes, Tisty muestra cada archivo que cambiaría o se quitaría.",
         "Un archivo de más de 2000 líneas solo se puede pasar al documento si este se escribe en un único lugar. La persona tiene que leerlo entero antes de aceptar.",
         "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más."
       ],
       "params": {
         "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`.",
-        "keep": "Versión que se conserva: la del archivo, la del documento o la de una copia guardada.",
+        "keep": "Versión que se conserva: la del archivo, la del documento, la de una copia guardada o la skill que el agente ya tenía.",
         "path": "Ruta del archivo, tal como aparece en `path` de `AgentPlace`.",
         "copy": "Número de la copia que se restaura, tal como lo entrega `agents.get`. Obligatorio si `keep` es `copy`; en los demás casos no se admite."
       },
@@ -457,6 +458,44 @@
         "unfit": "El estado actual de la entrada no permite esa acción. `agents.getHook` lo indica en `originals`.",
         "changed": "Algo cambió mientras la persona revisaba, y no se escribió nada."
       }
+    },
+    "agents.getChanges": {
+      "does": "Entrega el texto que espera la decisión de la persona en un documento de Agentes, comparado con el anterior.",
+      "notes": [
+        "Si no espera nada, los dos campos son `null`.",
+        "Una línea que contiene una contraseña o una clave que Tisty reconoce llega tapada.",
+        "No aprueba nada: para que la persona decida, usa `agents.resolveChange`."
+      ],
+      "params": {
+        "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Falta el identificador.",
+        "missing": "El documento no existe, o `docs.read` no lo alcanza."
+      }
+    },
+    "agents.resolveChange": {
+      "does": "Abre en una ventana de Tisty lo que espera en un documento de Agentes, para que la persona decida.",
+      "notes": [
+        "Tisty muestra las líneas y la persona decide ahí. El plugin no puede responder por ella.",
+        "Una propuesta se puede aprobar o descartar. Si es de un hook, la persona puede también registrarlo en este equipo al aprobarla. Lo demás se aprueba o se deja para después.",
+        "Responde `done` si la persona aprobó, y `declined` si descartó o cerró la ventana.",
+        "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más."
+      ],
+      "params": {
+        "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`.",
+        "kind": "Qué se le pregunta a la persona.",
+        "print": "Huella del texto: la que entrega `agents.getChanges`, o `print` de `agents.get` si `kind` es `apart`.",
+        "leaning": "Botón del plugin que presionó la persona. Solo se destaca en la ventana de Tisty; no responde por ella."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso, o la llamada no responde a una acción reciente de la persona.",
+        "invalid": "Falta `id`, `kind` o `print`, o `leaning` no es ninguno de los dos valores.",
+        "missing": "El documento no existe, `docs.read` no lo alcanza, o no espera nada de ese tipo.",
+        "changed": "El texto ya no es el que indica `print`.",
+        "locked": "El documento está bloqueado o archivado, y lo que espera no es una propuesta. Una propuesta todavía se puede descartar."
+      }
     }
   },
   "types": {
@@ -472,7 +511,8 @@
         "doorOpen": "Si la persona permite que los agentes de IA usen Tisty. Mientras es `false`, no se ejecuta ningún hook, aunque esté registrado.",
         "folder": "Identificador de la carpeta Agentes, o `null` si no existe.",
         "held": "Cantidad de documentos que contiene la carpeta, sin contar los archivados.",
-        "home": "Identificador de la carpeta de este equipo dentro de Agentes. Es `null` hasta que se crea algo propio de este equipo."
+        "home": "Identificador de la carpeta de este equipo dentro de Agentes. Es `null` hasta que se crea algo propio de este equipo.",
+        "hookAgents": "Agentes que admiten hooks, estén o no en este equipo."
       }
     },
     "AgentFound": {
@@ -610,7 +650,7 @@
       }
     },
     "AgentAgreeing": {
-      "is": "Datos del texto que espera la aprobación de la persona. El texto solo lo muestra Tisty.",
+      "is": "Datos del texto que espera la aprobación de la persona. El texto lo entrega `agents.getChanges`.",
       "fields": {
         "approved": "Qué versión anterior aprobó la persona.",
         "hand": "Origen del texto que espera."
@@ -749,7 +789,7 @@
       }
     },
     "AgentProposal": {
-      "is": "Cambio propuesto por un agente o un plugin, que espera la decisión de la persona. Su texto solo lo muestra Tisty.",
+      "is": "Cambio propuesto por un agente o un plugin, que espera la decisión de la persona. Su texto lo entrega `agents.getChanges`.",
       "fields": {
         "against": "En un hook, versión con la que se compara el cambio. Es `null` en los demás documentos.",
         "at": "Fecha en que se propuso.",
@@ -1241,14 +1281,15 @@
       "values": {
         "file": "El texto del archivo pasa al documento.",
         "tisty": "El texto del documento sobrescribe el archivo.",
-        "copy": "Una copia guardada sobrescribe el archivo."
+        "copy": "Una copia guardada sobrescribe el archivo.",
+        "theirs": "La skill que el agente ya tenía se conserva, y Tisty no escribe la suya."
       }
     },
     "AgentsKeepArgs": {
       "is": "Parámetros de `agents.keep`.",
       "fields": {
         "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`.",
-        "keep": "Versión que se conserva: la del archivo, la del documento o la de una copia guardada.",
+        "keep": "Versión que se conserva: la del archivo, la del documento, la de una copia guardada o la skill que el agente ya tenía.",
         "path": "Ruta del archivo, tal como aparece en `path` de `AgentPlace`.",
         "copy": "Número de la copia que se restaura, tal como lo entrega `agents.get`. Obligatorio si `keep` es `copy`; en los demás casos no se admite."
       }
@@ -1526,6 +1567,61 @@
         "do": "Acción sobre la entrada: quitarla, restaurarla o dejarla fuera definitivamente.",
         "id": "Identificador del documento del hook.",
         "path": "Ruta del archivo que contiene la entrada, tal como aparece en `originals` de `agents.getHook`."
+      }
+    },
+    "AgentsGetChangesArgs": {
+      "is": "Parámetros de `agents.getChanges`.",
+      "fields": {
+        "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`."
+      }
+    },
+    "AgentsResolveChangeArgs": {
+      "is": "Parámetros de `agents.resolveChange`.",
+      "fields": {
+        "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`.",
+        "kind": "Qué se le pregunta a la persona.",
+        "print": "Huella del texto: la que entrega `agents.getChanges`, o `print` de `agents.get` si `kind` es `apart`.",
+        "leaning": "Botón del plugin que presionó la persona. Solo se destaca en la ventana de Tisty; no responde por ella."
+      }
+    },
+    "AgentChanges": {
+      "is": "Lo que espera la decisión de la persona en un documento.",
+      "fields": {
+        "proposal": "Cambio que propuso un agente, o `null`.",
+        "unagreed": "Texto que la persona no ha aprobado, o `null`."
+      }
+    },
+    "AgentWords": {
+      "is": "Texto que espera a la persona, comparado con el anterior.",
+      "fields": {
+        "against": "En una propuesta sobre un hook, versión con la que se compara. Es `null` en los demás casos.",
+        "lines": "Líneas de los dos textos: `tisty` para el anterior y `file` para el que espera. Una línea que contiene una contraseña o una clave que Tisty reconoce llega tapada.",
+        "more": "Si alguno de los dos textos es más largo que las líneas comparadas.",
+        "print": "Huella del texto que espera.",
+        "signals": "En un hook, lo que su script empezaría a hacer y conviene revisar. Que no haya ninguna no significa que sea seguro."
+      }
+    },
+    "AgentWaits": {
+      "is": "Lo que espera la decisión de la persona.",
+      "values": {
+        "proposal": "El cambio que propuso un agente.",
+        "unagreed": "El texto que la persona no ha aprobado.",
+        "apart": "El documento está en la carpeta de otro equipo y todavía nombra al anterior."
+      }
+    },
+    "AgentLeaning": {
+      "is": "Botón del plugin que presionó la persona.",
+      "values": {
+        "approve": "El de aprobar.",
+        "discard": "El de descartar."
+      }
+    },
+    "HookAgent": {
+      "is": "Agente que admite hooks.",
+      "fields": {
+        "connected": "Si está conectado a Tisty en este equipo. Es siempre `false` hasta que la persona autoriza Agentes.",
+        "id": "Identificador del agente, tal como aparece en `agents` de un hook.",
+        "name": "Nombre del agente."
       }
     }
   }

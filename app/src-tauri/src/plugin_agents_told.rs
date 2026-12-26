@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tisty_plugin::calls::agents::cards::AgentDoc;
+use tisty_plugin::calls::agents::cards::{AgentDoc, AgentWords};
 use tisty_plugin::calls::agents::meters::{HookMeter, SkillMeter};
 use tisty_plugin::calls::agents::rows::{
     AgentDraft, AgentRow, AgentsState, SkillFolder, SkillReader, SkillShort,
@@ -9,7 +9,7 @@ use tisty_plugin::calls::agents::rows::{
 
 use super::hooks::kebab;
 use crate::answers::{
-    agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, user_hooks,
+    agent_changes, agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, user_hooks,
 };
 use crate::plugin_bridge::{Refused, json as said};
 use crate::plugin_journal::hand_named;
@@ -153,8 +153,22 @@ pub fn skill_meters(
     })
 }
 
+/// The words that wait for the person in a document, when they do.
+pub fn words(change: Option<agent_changes::Change>) -> Result<Option<AgentWords>, Refused> {
+    let Some(one) = change else {
+        return Ok(None);
+    };
+    Ok(Some(AgentWords {
+        lines: as_declared(&one.lines)?,
+        more: one.more,
+        against: one.against.map(|word| as_declared(&word)).transpose()?,
+        signals: each(&one.signals, |signal| dashed(&mut signal["kind"]))?,
+        print: one.print,
+    }))
+}
+
 /// What a file outside Tisty says takes another permission, so no line of one is here; nor the words that wait for the
-/// person, which only Tisty shows. `place` is told each place on the disk.
+/// person, which another call tells. `place` is told each place on the disk.
 pub fn card(
     card: &agent_docs::AgentDoc,
     place: impl Fn(&str) -> String,
@@ -193,9 +207,7 @@ pub fn card(
             placed(&mut one["theirs"]["unit"], &place);
         }
     }
-    for signed in ["proposal", "wrote"] {
-        signed_by_name(&mut card[signed]);
-    }
+    signed_by_name(&mut card["wrote"]);
     if card["proposal"].is_object() {
         let unfit = match card["proposal"]["unfit"].as_str() {
             None => Value::Null,

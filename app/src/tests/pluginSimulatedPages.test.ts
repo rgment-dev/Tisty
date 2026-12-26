@@ -7,6 +7,7 @@ import { importsAgents } from "../plugins/agentsImporting";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
 import type { Methods } from "../plugins/bridge";
 import { settlesDrafts } from "../plugins/draftsAsking";
+import { settlesChanges } from "../plugins/changesAsking";
 import type { Hand } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
 import { proposes } from "../plugins/linkedProposing";
@@ -30,6 +31,7 @@ const GIVEN: Record<string, Methods> = {
   notices: notices(plugin.id),
   opens: opens(plugin.id, () => true, hand),
   proposes: proposes(plugin, hand),
+  settlesChanges: settlesChanges(plugin, hand),
   rounds: rounds(plugin.id, () => true),
   runs: runs(plugin, hand),
   saves: saves(

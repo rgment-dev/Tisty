@@ -8,7 +8,7 @@ export type AgentAgainst =
   /** The words approved. */
   | "approved";
 
-/** Words that wait for the person to approve them. What they say only Tisty shows. */
+/** Words that wait for the person to approve them. What they say agents.getChanges tells. */
 export interface AgentAgreeing {
   /** What was approved before. */
   readonly approved: AgentApproved;
@@ -33,6 +33,14 @@ export interface AgentBackup {
   readonly copy: number;
   /** Whether it is kept for good. */
   readonly pinned: boolean;
+}
+
+/** What waits for a yes of the person in a document. */
+export interface AgentChanges {
+  /** The change an assistant proposed, or null. */
+  readonly proposal: AgentWords | null;
+  /** The words the person has not approved, or null. */
+  readonly unagreed: AgentWords | null;
 }
 
 /**
@@ -210,7 +218,9 @@ export type AgentKeep =
   /** The file takes what the document says. */
   | "tisty"
   /** A copy kept of the file goes back over it. */
-  | "copy";
+  | "copy"
+  /** The skill the assistant already had there stays, and Tisty writes none over it. */
+  | "theirs";
 
 /** What a document of Agents carries. */
 export type AgentKind = "rule" | "skill" | "memory" | "hook";
@@ -224,6 +234,13 @@ export interface AgentLead {
   /** Whether it is still open. */
   readonly open: boolean;
 }
+
+/** The button of the plugin the person pressed. */
+export type AgentLeaning =
+  /** The one to approve. */
+  | "approve"
+  /** The one to discard. */
+  | "discard";
 
 /** A line of a file set beside its document. */
 export interface AgentLine {
@@ -441,7 +458,7 @@ export type AgentPlaceWhy =
   /** Any other reason, such as one of the disk. */
   | "failed";
 
-/** A change of an assistant that waits for the person. What it says only Tisty shows. */
+/** A change of an assistant that waits for the person. What it says agents.getChanges tells. */
 export interface AgentProposal {
   /** On a hook, what it would change. Null on any other document. */
   readonly against: AgentAgainst | null;
@@ -524,6 +541,21 @@ export type AgentUnfit =
   /** It no longer fits what the document says. */
   | "unfit";
 
+/** What waits for a yes of the person. */
+export type AgentWaits =
+  /** The change an assistant proposed, as proposal of agents.getChanges tells it. */
+  | "proposal"
+  /**
+   * The words the person has not approved, as unagreed of agents.getChanges tells them. They
+   * approve them or close the window.
+   */
+  | "unagreed"
+  /**
+   * A document that sits in the folder of another computer than the one it names, when here of
+   * agents.get is apart. They leave it to the folder it is in or close the window.
+   */
+  | "apart";
+
 /** Whom a skill is for. */
 export type AgentWhom =
   /** Every assistant. */
@@ -532,6 +564,26 @@ export type AgentWhom =
   | "claude"
   /** The ones that read the folder skills are shared in. */
   | "shared";
+
+/** Words that wait for the person, beside the ones they are read against. */
+export interface AgentWords {
+  /** On a proposal over a hook, what it is compared with. Null otherwise. */
+  readonly against: AgentAgainst | null;
+  /**
+   * The lines of both, tisty for the ones before and file for the ones that wait. A line that holds
+   * a password or a key Tisty knows comes veiled.
+   */
+  readonly lines: readonly AgentLine[];
+  /** Whether either is longer than the lines compared. */
+  readonly more: boolean;
+  /** What names them. */
+  readonly print: string;
+  /**
+   * On a hook, what its script would start doing that is worth a look. An empty list does not say
+   * it is safe.
+   */
+  readonly signals: readonly MeterSignal[];
+}
 
 /** Who wrote the side of the document when the file changed too. */
 export interface AgentWrote {
@@ -591,6 +643,8 @@ export interface AgentsState {
   readonly held: number;
   /** The id of this computer's own folder in there, or null until something of its own is made. */
   readonly home: string | null;
+  /** The assistants that run hooks, found here or not. */
+  readonly hookAgents: readonly HookAgent[];
 }
 
 /** What could still come into the AGENTS folder. */
@@ -602,6 +656,19 @@ export interface AgentsWaiting {
   readonly files: readonly string[] | null;
   /** The ids of the folders of AGENTS whose memories have not been brought. */
   readonly memories: readonly string[];
+}
+
+/** An assistant that runs hooks. */
+export interface HookAgent {
+  /**
+   * Whether it is connected to Tisty on this computer. Always false until the person says yes to
+   * Agents here.
+   */
+  readonly connected: boolean;
+  /** Its id, as agents of a hook names it. */
+  readonly id: string;
+  /** Its name. */
+  readonly name: string;
 }
 
 /** The proposal the words of a hook came from. */

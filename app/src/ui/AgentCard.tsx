@@ -15,10 +15,8 @@ import { assistantPill } from "./AssistantMark";
 import { whenRow } from "./agentFile";
 import Glyph from "./Glyph";
 import HereNote from "./HereNote";
-import { askHookRegister, HookRegisterAsked } from "./HookRegister";
 import HookWhenAsk from "./HookWhenAsk";
 import type { Anchor } from "./menuKeys";
-import ProposalAsk from "./ProposalAsk";
 import SkillHeadAsk from "./SkillHeadAsk";
 import { useSharedRow } from "./sharedRow";
 import { type CardHands, useAgentCard } from "./useAgentCard";
@@ -137,15 +135,7 @@ function Notices({
         onAgree={hands.agree}
         onSettle={hands.settle}
       />
-      <ProposalAsk
-        hands={hands}
-        onRegister={
-          doc.kind === "hook" && doc.here !== "otherComputer"
-            ? () => askHookRegister(hands.props.file)
-            : undefined
-        }
-      />
-      {!hands.takes && !doc.proposal && doc.places.some(touched) && (
+      {!hands.takes && doc.places.some(touched) && (
         <p className="mt-3 text-[12.5px] text-hue-amber">{t("agentLockedActs")}</p>
       )}
       <HeadNote body={body} hands={hands} onRepair={onRepair} />
@@ -186,13 +176,7 @@ export function AgentCardLent({ card }: { card: CardProps }) {
 const GOES_ON =
   "rounded-t-[10px] group-not-has-[[data-card]:not([data-empty])]/facts:rounded-b-[10px] group-has-[[data-card]:not([data-empty])]/facts:pb-0 group-has-[[data-card]:not([data-empty])]/facts:[&>:last-child]:border-b";
 
-export default function AgentCard({
-  card,
-  body,
-  onRewrite,
-  onDrawn,
-  unseen = false,
-}: CardShown & { readonly unseen?: boolean }) {
+export default function AgentCard({ card, body, onRewrite, onDrawn }: CardShown) {
   const hands = useAgentCard(card);
   const [whenAsked, setWhenAsked] = useState(false);
   const [headAsked, setHeadAsked] = useState(false);
@@ -304,9 +288,6 @@ export default function AgentCard({
         />
       )}
       <SharedWindows shared={shared} id={card.id} title={doc.label} onError={hands.failed} />
-      {doc.kind === "hook" && seated && !unseen && (
-        <HookRegisterAsked key={card.file} file={card.file} onFailed={hands.failed} />
-      )}
       {headed && headAsked && (
         <SkillHeadAsk
           title={doc.label}
