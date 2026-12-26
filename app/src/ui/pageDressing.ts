@@ -6,8 +6,8 @@ import {
   hinted,
   languaged,
   mathBars,
-  ownDiagrams,
   pictures,
+  picturesOf,
   placedCards,
   type Reaching,
 } from "./dressing";
@@ -93,7 +93,8 @@ export const wornLaid = (
     locale: locale(),
     live,
     writable: Boolean(reach.onTable) && !reach.tablesRead,
-    diagramsAsCode: !ownDiagrams(reach),
+    diagramsAsCode: true,
+    pictures: picturesOf(reach),
     brought: () => {
       held = pictures(staging, live, { more: Boolean(reach.onMore) });
     },

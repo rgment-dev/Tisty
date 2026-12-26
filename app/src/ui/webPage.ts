@@ -8,6 +8,7 @@ import {
   fontCarried,
   iconed,
   laidIn,
+  type Pictures,
   PRINTED,
   saidKinds,
   sheetFor,
@@ -18,6 +19,7 @@ import {
   writtenAcrossOf,
 } from "tisty-editor/read";
 import { attached, docDrawn, type Paper } from "../core";
+import { PICTURED } from "../guide/pictured";
 import { t } from "../locales";
 import { languageOf } from "../plugins/blocks";
 import { meantDrawn, tistyDraws } from "../plugins/handed";
@@ -193,10 +195,10 @@ const FENCES = "figure.code > pre > code[class*='language-']";
 
 // Each block of the book, in order, goes to the plugins its own page is lent to; where they cannot be told apart, only
 // to those lent every page.
-const lendersOf = ({ drawn, lent, own }: Leaves, blocks: number): LentPages => {
+const lendersOf = ({ drawn, lent, pictures }: Leaves, blocks: number): LentPages => {
   const each = drawn.flatMap((html, at) => {
     const page = new DOMParser().parseFromString(html, "text/html");
-    if (!own) asCode(page);
+    asCode(page, pictures);
     const to = lent[at] ?? lentAnywhere();
     return Array.from(page.querySelectorAll(FENCES), () => to);
   });
@@ -206,8 +208,8 @@ const lendersOf = ({ drawn, lent, own }: Leaves, blocks: number): LentPages => {
 type Leaves = {
   readonly drawn: readonly string[];
   readonly lent: LentPages;
-  /** Whether Tisty draws its diagrams itself. */
-  readonly own: boolean;
+  /** The diagrams it brings drawn, when it is the guide. */
+  readonly pictures?: Pictures;
 };
 
 /** Answers how many blocks were left as their code though somebody was to draw them. */
@@ -330,16 +332,16 @@ export const webPage = async (
   const leaf = sheet && sheetFor(sheet.leaf, landscape, "");
   const across = sheet ? writtenAcrossOf(sheet.leaf, landscape) : 0;
   const highest = leaf ? leaf.tall - 2 * leaf.y - NAMED_ROOM : 0;
-  const own = tistyDraws(file);
-  if (!own) asCode(page);
-  const book = { drawn, lent, own };
+  const pictures = tistyDraws(file) ? PICTURED : undefined;
+  asCode(page, pictures);
+  const book = { drawn, lent, pictures };
   const left = await (sheet
     ? blocksDrawn(page, book, across, highest)
     : blocksDrawn(page, book, WEB_ACROSS));
   saidKinds(page, (kind) => t(`said${kind}` as Parameters<typeof t>[0]));
   await iconed(page);
   await coloredAll(page);
-  await diagrams(page, false, () => true);
+  await diagrams(page, false, () => true, pictures);
   const unread = page.querySelectorAll("figure.diagram.unreadable").length;
   const widgets = sheet ? widgetsOnPaper(page) : [];
   unlinked(page);
