@@ -8,7 +8,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - Una sección de un árbol y un documento enviado con `tree.show` pueden llevar `icon`.
 - Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
 - `ui.open` admite `history`, que abre las versiones anteriores de un documento.
-- `docs.openLink` abre un enlace de un documento, justo después de que la persona pulsa.
+- `docs.openLink` abre un enlace de un documento, justo después de un clic de la persona.
 
 ## 1.0.0
 
