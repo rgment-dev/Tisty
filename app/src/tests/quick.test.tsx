@@ -49,6 +49,8 @@ vi.mock("@tauri-apps/api/core", () => ({
         });
       case "plugin_captures":
         return Promise.resolve([opens(diary), opens(ideas)]);
+      case "door_unheard":
+        return Promise.resolve("task");
       case "shortcut":
         return Promise.resolve("Ctrl+Shift+Space");
       case "capture":

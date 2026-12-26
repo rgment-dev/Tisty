@@ -158,6 +158,7 @@ pub fn sow<R: Runtime>(app: &AppHandle<R>, priority: Option<String>) {
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
+    app.state::<Unheard>().pressed(&Door::Task);
     Current.bring(&window);
     let _ = ToWindow::Sow(priority).everywhere(&window);
 }

@@ -54,7 +54,7 @@ export default function Quick() {
   const [round, setRound] = useState(0);
   const [where, setWhere] = useState<Priority>("unset");
   const [chosen, setMode] = useState<Mode>("task");
-  // Until it is known what was asked for: words typed meanwhile would go to a task.
+  // From being put away until a door or a priority opens it: words typed before it is known which would go to a task.
   const [asking, setAsking] = useState(true);
   const [known, setKnown] = useState<readonly CaptureMode[]>([]);
   const held = useStored(unkept);
@@ -97,7 +97,10 @@ export default function Quick() {
 
   useEffect(() => {
     const window = getCurrentWindow();
-    const away = () => void window.hide();
+    const away = () => {
+      setAsking(true);
+      void window.hide();
+    };
 
     const look = (opened = false) =>
       snapshot({ most: 0 })
@@ -141,8 +144,8 @@ export default function Quick() {
     });
 
     const lands = (asked: Mode, again: boolean) => {
-      setAsking(false);
       if (again && modeNow.current === asked) return away();
+      setAsking(false);
       setMode(asked);
       setWhere("unset");
       setKept(undefined);
@@ -150,15 +153,10 @@ export default function Quick() {
       setRound((n) => n + 1);
     };
 
-    const nobody = () => {
-      setAsking(false);
-      away();
-    };
-
     const pressed = (door: string, again: boolean) => {
       const press = ++presses;
       if (door === "task") return lands("task", again);
-      if (!isPluginMode(door)) return nobody();
+      if (!isPluginMode(door)) return away();
       if (modesNow.current.includes(door)) return lands(door, again);
       // Read anew: what was turned on since the last look counts, and what nobody takes never becomes a task.
       setAsking(true);
@@ -166,21 +164,19 @@ export default function Quick() {
         .then((open) => {
           if (press !== presses) return;
           const fresh = modesOf(open);
-          if (!fresh.some((one) => one.key === door)) return nobody();
+          if (!fresh.some((one) => one.key === door)) return away();
           setKnown(fresh);
           lands(door, again);
         })
         .catch(() => {
-          if (press === presses) nobody();
+          if (press === presses) away();
         });
     };
     const opened = onTold("door", ({ payload }) => pressed(payload.door, payload.again));
     void opened
       .then(doorUnheard)
       .then((door) => {
-        if (presses > 0) return;
-        if (door) pressed(door, false);
-        else setAsking(false);
+        if (door && presses === 0) pressed(door, false);
       })
       .catch(() => setAsking(false));
 
@@ -238,7 +234,7 @@ export default function Quick() {
     return (
       <Frame>
         <p className="text-[21px] leading-snug -tracking-[0.011em] text-soft">
-          {error ?? (data ? "…" : t("addTask"))}
+          {error ?? (asking ? "" : t("addTask"))}
         </p>
       </Frame>
     );
