@@ -101,6 +101,10 @@ export interface DocEntry {
    * is no heading.
    */
   readonly heading: string | null;
+  /**
+   * How deep its heading is, from 1 to 6, or null: it has none, or it is the first line of a note.
+   */
+  readonly level: number | null;
   /** What it holds, in order. An entry with nothing under its heading has none. */
   readonly pieces: readonly DocPiece[];
 }

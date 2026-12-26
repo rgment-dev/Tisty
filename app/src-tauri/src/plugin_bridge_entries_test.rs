@@ -106,12 +106,12 @@ fn a_month_of_the_diary_comes_by_days_with_who_wrote_each_piece() {
         said,
         json!({
             "items": [
-                { "entry": "0", "heading": "Saturday 26", "day": "2026-12-26", "pieces": [
+                { "entry": "0", "heading": "Saturday 26", "level": 2, "day": "2026-12-26", "pieces": [
                     { "entry": "0.0", "kind": "words", "text": text("Mine."), "via": null, "at": null },
                     { "entry": "0.1", "kind": "note", "text": text("Buy stamps"), "via": null, "at": "2026-12-26 10:11" },
                     { "entry": "0.2", "kind": "signed", "text": text("**2026-12-26 11:30** · Helper\n\nDone."), "via": "Helper", "at": "2026-12-26 11:30" },
                 ] },
-                { "entry": "1", "heading": "Day 31", "day": "2026-12-31", "pieces": [
+                { "entry": "1", "heading": "Day 31", "level": 2, "day": "2026-12-31", "pieces": [
                     { "entry": "1.0", "kind": "words", "text": text("Last."), "via": null, "at": null },
                 ] },
             ],

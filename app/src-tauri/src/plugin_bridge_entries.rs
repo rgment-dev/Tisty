@@ -69,6 +69,7 @@ fn paged(
         items.push(DocEntry {
             entry: nth.to_string(),
             heading: entry.heading.clone(),
+            level: entry.level,
             day: entry.day.and_then(&dated).map(|day| day.to_string()),
             pieces: pieces(nth, &entry.pieces, left),
         });

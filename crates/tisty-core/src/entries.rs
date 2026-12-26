@@ -7,6 +7,9 @@ use crate::diary::{blank_free, trailed};
 use crate::diary_day::{cuts, entered, noted};
 use crate::kinds::{self, Mode};
 
+// The heading a day is written under.
+const DAY: u8 = 2;
+
 /// What an entry is in a document: a day, a note, or what goes from a heading to the next one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum By {
@@ -46,6 +49,8 @@ pub struct Piece {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub heading: Option<String>,
+    /// How deep the heading is, from 1 to 6; the one of a note is no heading of the document.
+    pub level: Option<u8>,
     pub day: Option<i8>,
     pub lines: Range<usize>,
     pub pieces: Vec<Piece>,
@@ -60,6 +65,7 @@ pub fn entries(body: &str, by: By) -> Vec<Entry> {
             .into_iter()
             .map(|cut| Headed {
                 said: titled(lines[cut.heading]),
+                level: Some(DAY),
                 day: Some(cut.day),
                 lines: cut.heading..cut.end,
                 words: cut.heading + 1,
@@ -69,23 +75,25 @@ pub fn entries(body: &str, by: By) -> Vec<Entry> {
             .into_iter()
             .map(|(said, lines)| Headed {
                 said,
+                level: None,
                 day: None,
                 words: lines.start,
                 lines,
             })
             .collect(),
         By::Headings => {
-            let next = shape.headings.iter().skip(1).map(|(_, at)| at.start);
+            let next = shape.headings.iter().skip(1).map(|one| one.lines.start);
             let ends = next.chain(std::iter::once(lines.len()));
             shape
                 .headings
                 .iter()
                 .zip(ends)
-                .map(|((said, at), end)| Headed {
-                    said: said.clone(),
+                .map(|(one, end)| Headed {
+                    said: one.said.clone(),
+                    level: Some(one.level),
                     day: None,
-                    lines: at.start..end,
-                    words: at.end,
+                    lines: one.lines.start..end,
+                    words: one.lines.end,
                 })
                 .collect()
         }
@@ -94,12 +102,14 @@ pub fn entries(body: &str, by: By) -> Vec<Entry> {
     let before = shape.from.min(first)..first;
     let opening = Entry {
         heading: None,
+        level: None,
         day: None,
         pieces: pieces(&lines, before.clone(), by),
         lines: before,
     };
     let rest = headed.into_iter().map(|one| Entry {
         heading: Some(one.said),
+        level: one.level,
         day: one.day,
         pieces: match by {
             By::Notes => vec![note(&lines, trimmed(&lines, one.lines.clone()))],
@@ -116,6 +126,7 @@ pub fn entries(body: &str, by: By) -> Vec<Entry> {
 
 struct Headed {
     said: String,
+    level: Option<u8>,
     day: Option<i8>,
     lines: Range<usize>,
     /// The line its words start on.
@@ -129,7 +140,13 @@ fn titled(line: &str) -> String {
 struct Shape {
     /// The first line past the front matter and the title.
     from: usize,
-    headings: Vec<(String, Range<usize>)>,
+    headings: Vec<Heading>,
+}
+
+struct Heading {
+    said: String,
+    level: u8,
+    lines: Range<usize>,
 }
 
 fn shaped(lines: &[&str]) -> Shape {
@@ -155,13 +172,17 @@ fn shaped(lines: &[&str]) -> Shape {
                 opened = true;
                 shape.from = end;
             }
-            Kind::Heading(_) => {
+            Kind::Heading(level) => {
                 opened = true;
                 let start = block.at.start;
                 while heads.next_if(|one| one.at.start < start).is_some() {}
                 let named = heads.next_if(|one| one.at.start == start);
                 let said = named.map(|one| one.said).unwrap_or_default();
-                shape.headings.push((said, line_of(start)..end));
+                shape.headings.push(Heading {
+                    said,
+                    level,
+                    lines: line_of(start)..end,
+                });
             }
             _ => opened = true,
         }
