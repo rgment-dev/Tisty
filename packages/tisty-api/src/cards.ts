@@ -70,6 +70,41 @@ export interface DocCard {
   readonly title: string | null;
 }
 
+/** The entries of a document, in the order it has them. */
+export interface DocEntries {
+  /** What this page holds. */
+  readonly items: readonly DocEntry[];
+  /** What to send back as after for the entries that follow, or null when these are the last. */
+  readonly next: string | null;
+  /**
+   * What the whole document says now, in one mark, the same docs.get gives. When it changes from
+   * one page to the next, the document changed: start again.
+   */
+  readonly print: string;
+}
+
+/**
+ * One entry of a document: a day in a type written by days, a note in the sheet of ideas or in a
+ * document seen as notes, and in any other what goes from a heading to the next one, whatever their
+ * levels.
+ */
+export interface DocEntry {
+  /**
+   * The day it is, as 2026-12-21, in a type written by days, or null. Two entries may be the same
+   * day.
+   */
+  readonly day: string | null;
+  /** What names it while print stays the same. */
+  readonly entry: string;
+  /**
+   * Its heading, or null for what the document says before the first one. The title of the document
+   * is no heading.
+   */
+  readonly heading: string | null;
+  /** What it holds, in order. An entry with nothing under its heading has none. */
+  readonly pieces: readonly DocPiece[];
+}
+
 /** A document that holds the words. */
 export interface DocFound {
   /** Whether it is archived, by itself or by what holds it. */
@@ -107,6 +142,26 @@ export interface DocFound {
   readonly tags: readonly string[];
   /** Its title, or null when it has none. */
   readonly title: string | null;
+}
+
+/** One piece of an entry. */
+export interface DocPiece {
+  /**
+   * When it was written, as 2026-12-21 18:08 on the clock of whoever wrote it, in a signed piece or
+   * a note that says so, or null.
+   */
+  readonly at: string | null;
+  /** What names it while print stays the same. */
+  readonly entry: string;
+  /** What it is. */
+  readonly kind: PieceKind;
+  /**
+   * What it says, in Markdown. A signed piece starts with the line that signs it; a note comes
+   * without the marks that make it one.
+   */
+  readonly text: Body;
+  /** Who signed it, in a signed piece, or null. */
+  readonly via: string | null;
 }
 
 /** A document with its words. */
@@ -610,6 +665,18 @@ export type Owner =
   | "person"
   /** An assistant's. */
   | "agent";
+
+/** What a piece of an entry is. */
+export type PieceKind =
+  /** Words of the document. */
+  | "words"
+  /**
+   * Words an assistant or a plugin signed, in a type written by days. They go on to the next one
+   * signed, the next note or the end of the day.
+   */
+  | "signed"
+  /** A short note. */
+  | "note";
 
 /** A small picture of a file. */
 export interface Preview {

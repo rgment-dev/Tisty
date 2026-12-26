@@ -304,6 +304,10 @@
       "docs.read",
       "docs.private"
     ],
+    "docs.listEntries": [
+      "docs.read",
+      "docs.private"
+    ],
     "docs.listFolders": [
       "docs.read",
       "docs.private"
@@ -559,6 +563,9 @@
       "docs.locked"
     ],
     "docs.listBlocks": [
+      "docs.locked"
+    ],
+    "docs.listEntries": [
       "docs.locked"
     ],
     "docs.moveEntry": [
@@ -1336,6 +1343,27 @@
         "denied",
         "invalid",
         "missing"
+      ]
+    },
+    "docs.listEntries": {
+      "limits": {
+        "bodyCharacters": 200000,
+        "itemsAtOnce": 200,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "arguments": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "behind",
+        "denied",
+        "invalid",
+        "missing",
+        "too-big"
       ]
     },
     "docs.listFolders": {

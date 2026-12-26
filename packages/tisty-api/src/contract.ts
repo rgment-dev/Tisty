@@ -63,6 +63,7 @@ import type {
   DocsGetArgs,
   DocsListArgs,
   DocsListBlocksArgs,
+  DocsListEntriesArgs,
   DocsListFoldersArgs,
   DocsMoveEntryArgs,
   DocsSearchArgs,
@@ -119,6 +120,7 @@ import type {
   UiSetItemsArgs,
 } from "./args";
 import type {
+  DocEntries,
   DocRead,
   DocWritten,
   EntryMoved,
@@ -432,6 +434,15 @@ export interface TistyMethods {
    * `docs.locked` (medium) too. Since 1.0.
    */
   "docs.get": { args: DocsGetArgs; value: DocRead };
+  /**
+   * Lists the entries of one document the plugin reaches. A day in the diary, a note in the sheet
+   * of ideas or in a document seen as notes, and in any other what goes from a heading to the next
+   * one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the
+   * document, and an answer always holds one at least. A locked or archived document is read only
+   * with docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
+   * `docs.locked` (medium) too. Since 1.1.
+   */
+  "docs.listEntries": { args: DocsListEntriesArgs; value: DocEntries };
   /**
    * Lists the folders the plugin reaches. In the person's order. With docs.private alone, the ones
    * that hold a document of its type. Permission `docs.read` (minimal) or `docs.private` (risky).

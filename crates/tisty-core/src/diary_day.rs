@@ -86,7 +86,7 @@ fn blocks_by_line(lines: &[&str]) -> Vec<(Kind, Range<usize>, String)> {
 }
 
 // Only the notes the translator draws at the day's own level count, so the window numbers them alike.
-fn noted(lines: &[&str]) -> Vec<Range<usize>> {
+pub(crate) fn noted(lines: &[&str]) -> Vec<Range<usize>> {
     blocks_by_line(lines)
         .into_iter()
         .filter(|(kind, _, _)| matches!(kind, Kind::Callout(Callout::Idea)))
@@ -96,7 +96,7 @@ fn noted(lines: &[&str]) -> Vec<Range<usize>> {
 
 // An entry is what an agent signed, `**2026-12-02 04:37** · name`: it runs from its signature to the
 // next signature, the next note or the end of the day, since nothing else marks where it stops.
-fn entered(lines: &[&str]) -> Vec<Range<usize>> {
+pub(crate) fn entered(lines: &[&str]) -> Vec<Range<usize>> {
     let blocks = blocks_by_line(lines);
     let signed = |kind: &Kind, first: &str| {
         matches!(kind, Kind::Paragraph) && tisty_markdown::signer(first).is_some()

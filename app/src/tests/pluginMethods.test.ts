@@ -69,6 +69,7 @@ describe("reads", () => {
     const methods = reads("kanban-board");
     expect(methods["tasks.search"].permission).toBe("tasks.read");
     expect(methods["docs.search"].permission).toBe("docs.read");
+    expect(methods["docs.listEntries"].permission).toBe("docs.read");
   });
 
   it("asks tasks.read for tasks.listLists and docs.read for docs.listFolders", () => {

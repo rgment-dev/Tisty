@@ -34,6 +34,26 @@
         "too-big": "El documento supera el tamaño que Tisty puede abrir."
       }
     },
+    "docs.listEntries": {
+      "does": "Devuelve las entradas de un documento: los días de un diario, las notas de la hoja de ideas o las secciones de cualquier otro.",
+      "notes": [
+        "En un tipo escrito por días, cada entrada es un día. En la hoja de ideas, o en un documento visto como notas, cada entrada es una nota. En cualquier otro documento va de un encabezado al siguiente, sea cual sea su nivel.",
+        "El título del documento y sus campos del comienzo no se incluyen.",
+        "Cada respuesta trae hasta 200 entradas y 200 000 caracteres. Para obtener las siguientes, repite la llamada con el valor de `next` en `after`. Si `print` cambia entre dos respuestas, el documento cambió: empieza de nuevo.",
+        "Un documento bloqueado o archivado se puede leer solo con `docs.locked`."
+      ],
+      "params": {
+        "id": "Id del documento, tal como lo devuelve `docs.list`.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener las entradas siguientes."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
+        "behind": "El contenido del documento todavía no se descargó en este equipo.",
+        "invalid": "`id` falta, está vacío o es demasiado largo, o `after` no es un valor devuelto en `next`.",
+        "missing": "El documento no existe, está fuera del alcance del plugin o su contenido no está en este equipo.",
+        "too-big": "El documento es más grande de lo que Tisty puede abrir."
+      }
+    },
     "docs.listFolders": {
       "does": "Devuelve las carpetas de documentos que el plugin puede leer.",
       "notes": [
@@ -1046,6 +1066,48 @@
       "is": "Parámetros de `links.getPreview`.",
       "fields": {
         "id": "Identificador del archivo, como lo devuelve `links.getNetwork`."
+      }
+    },
+    "DocEntries": {
+      "is": "Entradas de un documento, en el orden en que aparecen en él.",
+      "fields": {
+        "items": "Entradas de esta respuesta.",
+        "next": "Valor que se envía en `after` para obtener las entradas siguientes. Es `null` si no hay más.",
+        "print": "Huella de todo el contenido del documento, la misma que devuelve `docs.get`."
+      }
+    },
+    "DocEntry": {
+      "is": "Una entrada de un documento.",
+      "fields": {
+        "entry": "Identifica la entrada mientras `print` no cambie.",
+        "heading": "Encabezado de la entrada. Es `null` en el texto anterior al primer encabezado.",
+        "day": "Día de la entrada, como `2026-12-21`, en un tipo escrito por días. Es `null` en cualquier otro tipo, o si el encabezado no es una fecha de ese mes. Dos entradas pueden tener el mismo día.",
+        "pieces": "Contenido de la entrada, en orden. Está vacío si no hay nada bajo el encabezado."
+      }
+    },
+    "DocPiece": {
+      "is": "Una parte de una entrada.",
+      "fields": {
+        "entry": "Identifica la parte mientras `print` no cambie.",
+        "kind": "Tipo de contenido.",
+        "text": "Contenido, en Markdown. En una parte firmada, comienza con la línea de la firma. Una nota viene sin las marcas que la hacen nota.",
+        "via": "Quién firmó la parte. Es `null` si no está firmada.",
+        "at": "Fecha y hora escritas en la firma o en la nota, como `2026-12-21 18:08`, sin zona horaria. Es `null` si no hay."
+      }
+    },
+    "PieceKind": {
+      "is": "Tipo de una parte de una entrada.",
+      "values": {
+        "words": "Texto del documento.",
+        "signed": "Texto que firmó un agente o un plugin, en un tipo escrito por días. Llega hasta la firma siguiente, la nota siguiente o el final del día.",
+        "note": "Una nota corta."
+      }
+    },
+    "DocsListEntriesArgs": {
+      "is": "Parámetros de `docs.listEntries`.",
+      "fields": {
+        "id": "Id del documento, tal como lo devuelve `docs.list`.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener las entradas siguientes."
       }
     }
   }

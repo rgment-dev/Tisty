@@ -382,6 +382,13 @@ export interface DocsListBlocksArgs {
   readonly language?: string;
 }
 
+export interface DocsListEntriesArgs {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /** What next said, for the entries that follow. */
+  readonly after?: string;
+}
+
 export type DocsListFoldersArgs = Record<string, never>;
 
 export interface DocsMoveEntryArgs {
