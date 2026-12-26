@@ -77,7 +77,7 @@ vi.mock("@tauri-apps/api/window", () => ({
       win.hidden += 1;
       return Promise.resolve();
     },
-    isVisible: () => Promise.resolve(false),
+    isVisible: () => Promise.resolve(win.hidden === 0),
     onFocusChanged: (fn: (state: { payload: boolean }) => void) => {
       win.focus = fn;
       return Promise.resolve(() => {});

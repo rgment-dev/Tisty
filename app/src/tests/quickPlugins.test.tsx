@@ -102,7 +102,7 @@ vi.mock("@tauri-apps/api/window", () => ({
       win.hidden += 1;
       return Promise.resolve();
     },
-    isVisible: () => Promise.resolve(win.stays),
+    isVisible: () => Promise.resolve(win.stays || win.hidden === 0),
     onFocusChanged: (fn: (state: { payload: boolean }) => void) => {
       win.focus = fn;
       return Promise.resolve(() => {});
@@ -766,6 +766,34 @@ describe("the shortcut of a mode", () => {
     expect(await screen.findByRole("textbox", { name: "Say it" })).toBeTruthy();
   });
 
+  it("keeps the field that is being written in when the focus comes after the event", async () => {
+    render(<Quick />);
+    await jotMode();
+    act(() => win.focus?.({ payload: false }));
+    ipc.asked = new Promise(() => {});
+
+    door("plugin:notebook/note");
+    act(() => win.focus?.({ payload: true }));
+
+    expect(screen.getByRole("textbox", { name: "Say it" })).toBeTruthy();
+  });
+
+  it("does not open on an answer that comes once it was put away", async () => {
+    render(<Quick />);
+    await jotMode();
+    act(() => win.focus?.({ payload: false }));
+    let told = (_door: string) => {};
+    ipc.asked = new Promise((done) => {
+      told = done;
+    });
+    act(() => win.focus?.({ payload: true }));
+    await userEvent.keyboard("{Escape}");
+
+    await act(async () => told("task"));
+
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("is never left empty when it lost the focus and is still in sight", async () => {
     render(<Quick />);
     await jotMode();
@@ -793,6 +821,7 @@ describe("the shortcut of a mode", () => {
   it("goes away when it cannot know what it was opened for", async () => {
     render(<Quick />);
     await jotMode();
+    act(() => win.focus?.({ payload: false }));
     ipc.asked = "fail";
     win.hidden = 0;
 
@@ -805,6 +834,7 @@ describe("the shortcut of a mode", () => {
   it("goes away when nobody answers what it was opened for", async () => {
     render(<Quick />);
     await jotMode();
+    act(() => win.focus?.({ payload: false }));
     ipc.asked = new Promise(() => {});
     win.hidden = 0;
     vi.useFakeTimers();
@@ -824,6 +854,7 @@ describe("the shortcut of a mode", () => {
     await jotMode();
     door("plugin:notebook/note");
     ipc.asked = new Promise(() => {});
+    act(() => win.focus?.({ payload: false }));
     act(() => win.focus?.({ payload: true }));
     win.hidden = 0;
 

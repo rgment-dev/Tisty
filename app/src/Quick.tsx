@@ -101,6 +101,8 @@ export default function Quick() {
   useEffect(() => {
     const window = getCurrentWindow();
     let asked = true;
+    // Each press and each time it is put away counts, so a late answer never opens it on what is over.
+    let presses = 0;
     let patience: ReturnType<typeof setTimeout> | undefined;
     const asks = (on: boolean) => {
       asked = on;
@@ -108,6 +110,7 @@ export default function Quick() {
       clearTimeout(patience);
     };
     const away = () => {
+      presses++;
       asks(true);
       return window.hide();
     };
@@ -135,8 +138,7 @@ export default function Quick() {
         setWhere("unset");
         // Tisty coming forward right after the shortcut can leave it in sight, with no focus to come back to it.
         void away()
-          .then(() => window.isVisible())
-          .then((still) => still && asked && wondersWhy())
+          .then(wondersInSight)
           .catch(() => undefined);
         return;
       }
@@ -144,14 +146,13 @@ export default function Quick() {
       setKept(undefined);
       setError(null);
       setRound((n) => n + 1);
-      wondersWhy();
+      // The event may have come first: asking again would take away the field that is being written in.
+      if (asked) wondersWhy();
       void look(true);
     });
 
     void look();
 
-    // Each press counts, so an answer that comes late never takes the place of what was asked after it.
-    let presses = 0;
     const shows = (next: Mode, priority: Priority) => {
       asks(false);
       setMode(next);
@@ -192,11 +193,11 @@ export default function Quick() {
         });
     };
     const opened = onTold("door", ({ payload }) => pressed(payload.door, payload.again));
-    const why = () => {
+    const wondersWhy = () => {
+      wonders();
       const press = presses;
-      return quickAsked()
+      void quickAsked()
         .then((last) => {
-          // An event told it meanwhile.
           if (!last || press !== presses) return;
           if (last.priority) sows(last.priority);
           else pressed(last.door, false);
@@ -205,11 +206,10 @@ export default function Quick() {
           if (press === presses) void away();
         });
     };
-    function wondersWhy() {
-      wonders();
-      void why();
-    }
-    void opened.then(why);
+    const wondersInSight = async () => {
+      if ((await window.isVisible()) && asked) wondersWhy();
+    };
+    void opened.then(wondersInSight).catch(() => undefined);
 
     const leaving = (e: KeyboardEvent) => {
       if (e.key === "Escape") void away();
