@@ -186,3 +186,32 @@ fn what_an_entry_is_comes_from_the_type_and_then_from_how_it_is_seen() {
     assert_eq!(By::of(DOC, "---\nview: notes\n---\n"), By::Notes);
     assert_eq!(By::of(DOC, "# Trip\n"), By::Headings);
 }
+
+#[test]
+fn a_note_says_all_its_words_however_it_is_written() {
+    let said = |note: &str| {
+        let body = format!("# December\n\n## Day 26\n\n{note}\n\nAfter.\n");
+        let all = entries(&body, By::Days);
+        assert_eq!(all[0].pieces.len(), 2, "{all:?}");
+        assert_eq!(all[0].pieces[1].text, "After.");
+        let one = &all[0].pieces[0];
+        assert_eq!(one.kind, PieceKind::Note);
+        (one.text.clone(), one.at.clone())
+    };
+    let words = |said: &str| (said.to_owned(), None);
+    assert_eq!(said("> [!IDEA] Buy stamps"), words("Buy stamps"));
+    assert_eq!(said("> [!idea] Buy\n> stamps"), words("Buy\nstamps"));
+    assert_eq!(said("> [!IDEA] pink\n> Buy stamps"), words("Buy stamps"));
+    assert_eq!(
+        said(":::idea\n\nBuy stamps\n\n> quoted\n\n:::"),
+        words("Buy stamps\n\n> quoted")
+    );
+}
+
+#[test]
+fn a_document_of_nothing_but_headings_is_read_in_one_go() {
+    let body = "## a\n".repeat(100_000);
+    let from = std::time::Instant::now();
+    assert_eq!(entries(&body, By::Headings).len(), 100_000);
+    assert!(from.elapsed().as_secs() < 20, "{:?}", from.elapsed());
+}
