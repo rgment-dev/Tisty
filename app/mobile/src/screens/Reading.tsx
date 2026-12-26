@@ -208,6 +208,7 @@ export const Sheet = ({
       say,
       locale: locale(),
       live: () => live,
+      diagramsAsCode: true,
       brought: () => {
         pictures = placePictures(
           page,

@@ -1,9 +1,11 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import type { Snapshot } from "../core";
 import { t } from "../locales";
+import { setOpen } from "../plugins/host";
+import { diaryOpen, ideasOpen } from "./carriedOpen";
 
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
 
@@ -14,7 +16,8 @@ const ipc = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
-    if (["plugins_open", "officials_went", "plugin_captures", "plugin_runs"].includes(cmd))
+    if (cmd === "plugins_open") return Promise.resolve([diaryOpen, ideasOpen]);
+    if (["officials_went", "plugin_captures", "plugin_runs", "plugin_sheet_ways"].includes(cmd))
       return Promise.resolve([]);
     ipc.calls.push({ cmd, args: args ?? {} });
     return answer(cmd);
@@ -109,6 +112,8 @@ beforeEach(() => {
   ipc.begun = () => Promise.resolve(SHEET);
   heard.on.clear();
 });
+
+afterEach(() => setOpen(null));
 
 describe("Ideas in a library that holds nothing yet", () => {
   it("makes the sheet when opened, in the window's language, and looks at the library again", async () => {

@@ -9,7 +9,7 @@
   "id": "mi-plugin",
   "name": "My plugin",
   "version": "1.0.0",
-  "api": "1.0.0",
+  "api": "1.1.0",
   "tisty": ">=1.61.0",
   "description": "Lists the open tasks.",
   "categories": ["planning"],
@@ -51,6 +51,7 @@
 | `categories` | `string[]` | Una o dos [categorías](#categorías). El directorio las exige. |
 | `keywords` | `string[]` | Palabras para la búsqueda. Máximo 8, de hasta 30 caracteres. |
 | `about` | `string` | Descripción ampliada, en texto sin formato. Máximo 1000 caracteres. |
+| `icon` | `string` | [Icono](#iconos) del plugin en Configuración. Sin él, el de su primera vista u opción de menú. |
 | `awake` | `boolean` | Mantiene siempre activo `index`, el [código en segundo plano](como-funciona.md). |
 | `bundles` | `object[]` | [Librerías](librerias.md) incluidas en el plugin. |
 | `uses` | `string[]` | Librerías que presta Tisty. Hoy es `mermaid@13`, solo para un plugin que dibuja los bloques `mermaid`. |
@@ -153,11 +154,11 @@ No tiene `id` ni `title`.
 
 ### cards y trees
 
-Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md).
+Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional.
 
 ## Iconos
 
-`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart` y `graph`.
+`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain` y `shapes`.
 
 ## Límites
 

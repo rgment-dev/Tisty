@@ -2,6 +2,7 @@ import { MEASURES, measureFor, measureNow } from "./breadth";
 import type { Filed } from "./core";
 import { t } from "./locales";
 import type { Place } from "./places";
+import { carriedNow } from "./plugins/carried";
 import type { Choice } from "./ui/Menu";
 
 export const MEASURE_WORDS = {
@@ -11,8 +12,8 @@ export const MEASURE_WORDS = {
   full: "measureFull",
 } as const;
 
-// Ideas and the diary have their own page and an agent's file its card: only a plain document's text widens.
-export const widens = (place: Place): boolean => place === "plain";
+// An agent's file has its card, and what a plugin draws its own page: only the text of a plain document widens.
+export const widens = (place: Place): boolean => place !== "agents" && !carriedNow(place);
 
 export const measureChoice = (doc: Filed): Choice => {
   const now = measureNow(doc.id);

@@ -7,7 +7,7 @@ use crate::state::State;
 
 pub const QUIET: &str = "tips";
 
-pub const CATALOG: [&str; 11] = [
+pub const CATALOG: [&str; 10] = [
     "skill-task",
     "skill-define",
     "skill-idea",
@@ -18,7 +18,6 @@ pub const CATALOG: [&str; 11] = [
     "quick-capture",
     "natural",
     "palette",
-    "brainsty",
 ];
 
 const SKILL_READERS: [&str; 10] = [
@@ -140,7 +139,6 @@ fn wanted(id: &str, facts: &Facts, at_home: bool) -> bool {
         "quick-capture" => !facts.quick_off && facts.person_task_days >= 4,
         "natural" => facts.person_tasks >= 10 && facts.person_dated < 2,
         "palette" => at_home && facts.papers >= 20,
-        "brainsty" => at_home && facts.papers >= 15,
         _ => false,
     }
 }

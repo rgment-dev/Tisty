@@ -19,7 +19,6 @@ export type Named =
   | "weekly"
   | "pickup"
   | "help"
-  | "brainsty"
   | "plugin";
 
 export type Tab =
@@ -76,7 +75,7 @@ export interface Chosen {
   doc?: string;
   near?: string;
   besideTask?: string;
-  /// Where the person was before a view of a plugin, or the brain, which goes back there.
+  /// Where the person was before a view of a plugin, which goes back there.
   before?: Chosen;
   tab?: Tab;
   shelf?: Shelf;
@@ -169,7 +168,6 @@ export function accepts(chosen: Chosen): boolean {
   if (chosen.named === "weekly") return false;
   if (chosen.named === "pickup") return false;
   if (chosen.named === "help") return false;
-  if (chosen.named === "brainsty") return false;
   if (chosen.named === "plugin") return false;
 
   if (chosen.named === "tags") return (chosen.tags?.length ?? 0) > 0;

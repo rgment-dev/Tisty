@@ -14,6 +14,7 @@ export default function TreeSection({
   id,
   label,
   named = label ? t(label) : "",
+  icon,
   depth,
   step,
   add,
@@ -26,6 +27,7 @@ export default function TreeSection({
   label?: Word;
   /// The words of the plugin that put it there, in place of `label`.
   named?: string;
+  icon?: string;
   depth: number;
   step: number;
   add?: ReactNode;
@@ -67,6 +69,7 @@ export default function TreeSection({
               closed ? "-rotate-90" : ""
             }`}
           />
+          {icon && <Glyph name={icon} className="h-[12px] w-[12px]" />}
           <span className="truncate">{named}</span>
         </button>
         {add && (

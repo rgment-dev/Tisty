@@ -1,7 +1,7 @@
 const BLOCKS = [
   ["<blockquote", () => import("tisty-sheet/callouts.css")],
   ['<figure class="code"', () => import("tisty-sheet/code.css")],
-  ['<figure class="diagram"', () => import("tisty-sheet/diagrams.css")],
+  ['<figure class="diagram"', () => import("tisty-sheet/code.css")],
   ["<table", () => import("tisty-sheet/tables.css")],
 ] as const;
 

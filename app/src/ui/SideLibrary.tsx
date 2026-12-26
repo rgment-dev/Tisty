@@ -6,6 +6,7 @@ import { useGoing, useHiddenGoing } from "../dropLater";
 import { capped, exactly } from "../format";
 import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
+import { useCarried } from "../plugins/carried";
 import { landedOn } from "../settingsRows";
 import { sifted } from "../sifting";
 import { shown } from "../tongues";
@@ -139,6 +140,7 @@ function Wide({
   const handed = useMemo(() => waiting.flatMap((one) => (one.moves ? [one.moves] : [])), [waiting]);
   const [query, setQuery] = useState("");
   const pinned = usePinned(papers);
+  const ideasAt = useCarried("ideas");
   const paneRef = useFades<HTMLDivElement>();
   const scrolled = useRef(0);
   useLayoutEffect(() => {
@@ -181,7 +183,7 @@ function Wide({
     if (picked.size) pick([]);
     // Picking is offered where every reader looks, so Ctrl+click is not the only way to find it.
     const picking: Choice[] =
-      acts && doc.file !== pinned?.file
+      acts && (doc.file !== pinned?.file || ideasAt === "none")
         ? [{ key: "pick", icon: "☐", label: t("pickRow"), onPick: () => pick([doc.id]) }]
         : [];
     onDocMenu(doc, at, picking);

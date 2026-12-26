@@ -303,7 +303,9 @@ fn a_version_that_is_not_semver_is_refused() {
 
 #[test]
 fn one_made_for_a_newer_api_is_ahead_whatever_else_it_carries() {
-    for api in ["1.1.0", "2.0.0"] {
+    let newest = crate::api::newest();
+    let next_minor = format!("{}.{}.0", newest.major, newest.minor + 1);
+    for api in [next_minor.as_str(), "2.0.0"] {
         for (at, more) in [
             ("/brandNew", json!({ "of": "tomorrow" })),
             ("/contributes/brandNew", json!([1])),

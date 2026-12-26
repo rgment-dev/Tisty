@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { turnedOff } from "../apart";
+import { keeperItem } from "../attention";
 import { useAwaitsChoice } from "../coming";
 import {
   type Carrying,
@@ -20,6 +21,7 @@ import type { Run, Word } from "./Card";
 import { useCareful } from "./Careful";
 import Clouded from "./Clouded";
 import { DANGERS } from "./dangers";
+import { SkipHere, useSkipped } from "./Heeding";
 import { Feedback, Heeded, useRows } from "./RowNotes";
 import { Band, Fold, Line, mild, risky, strong, Warned } from "./Rows";
 import { useSince } from "./useSince";
@@ -106,6 +108,8 @@ export default function Syncing({
   const running = useSince(carrying, busy.get("sync"));
   const awaits = useAwaitsChoice();
   const careful = useCareful();
+  const keeper = keeperItem(state) ?? undefined;
+  const known = useSkipped().some((one) => one.key === keeper?.key);
   const turnOff = async () => {
     if (!(await careful.ask(DANGERS.syncOff()))) return;
     run(
@@ -149,7 +153,9 @@ export default function Syncing({
                     ? t("syncOffRestoredLater")
                     : t("syncOff")}
           </p>
-          {state.chosen && state.keeper && <Warned keeper={state.keeper} named={state.keptBy} />}
+          {state.chosen && state.keeper && !known && (
+            <Warned keeper={state.keeper} named={state.keptBy} act={<SkipHere item={keeper} />} />
+          )}
           <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
             {state.chosen ? (
               <>

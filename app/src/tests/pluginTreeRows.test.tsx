@@ -9,6 +9,7 @@ import { hide, showAll } from "../hiding";
 import { adopt, fill } from "../locales";
 import { setOpen, setRunner } from "../plugins/host";
 import { readTrees } from "../plugins/trees";
+import { markup } from "../ui/Glyph";
 import Tree from "../ui/Tree";
 
 const ipc = vi.hoisted(() => ({
@@ -262,6 +263,12 @@ const drawn = async (papers: Papers = PAPERS, more: Partial<Parameters<typeof Tr
   return view;
 };
 
+const asDrawn = (icon: string) => {
+  const held = document.createElement("div");
+  held.innerHTML = `<svg>${markup(icon)}</svg>`;
+  return held.firstElementChild?.innerHTML;
+};
+
 const only = (id: string) => document.querySelectorAll(`[data-row="${id}"]`);
 
 const byRow = (id: string) => {
@@ -326,6 +333,34 @@ describe("the rows of a plugin in the folder of Agents", () => {
     );
     expect(names[0]).toBe("r2");
     expect(names).toEqual(expect.arrayContaining(["s1", "h1"]));
+  });
+
+  it("wears the icons the plugin gives a section and a document, and keeps its own without them", async () => {
+    const [tree] = PLUGIN.contributes.trees ?? [];
+    const sections = tree.sections?.map((one) =>
+      one.id === "rules" ? { ...one, icon: "list-check" } : one,
+    );
+    setOpen([
+      { ...PLUGIN, contributes: { ...PLUGIN.contributes, trees: [{ ...tree, sections }] } },
+    ]);
+    await show([
+      {
+        kind: "section",
+        id: "rules",
+        rows: [{ kind: "doc", id: "f-r1", icon: "brain" }, d("r2")],
+      },
+      { kind: "section", id: "hooks", rows: [d("h1")] },
+    ]);
+    await drawn();
+    const icons = (id: string) =>
+      [...(byRow(id).closest("li > div")?.querySelectorAll("svg.glyph") ?? [])].map(
+        (one) => one.innerHTML,
+      );
+    const [chevron] = icons("section:A:plugin:hooks");
+    expect(icons("section:A:plugin:hooks")).toEqual([chevron]);
+    expect(icons("section:A:plugin:rules")).toEqual([chevron, asDrawn("list-check")]);
+    expect(icons("r1")).toContain(asDrawn("brain"));
+    expect(icons("r2")).toContain(asDrawn("book-text"));
   });
 
   it("draws once a document said twice, and skips one it does not know", async () => {

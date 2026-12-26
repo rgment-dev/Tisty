@@ -1,5 +1,6 @@
 import { type Asked, pressed, SLASHED, type Slashed } from "tisty-editor/edit";
 import { saidInEach, soughtBy, t, type Word } from "../locales";
+import { drawsDiagrams } from "../plugins/carried";
 import { askedAs } from "../plugins/creating";
 import { blocksOf, createsOf, isDiagram, openPlugins } from "../plugins/host";
 import type { Choice } from "./Menu";
@@ -123,6 +124,7 @@ const wordsOf = (key: string): string | undefined =>
 
 const offeredHere = (one: Slashed, asked: InsertAsked) =>
   !("wrap" in one.put) &&
+  (one.key !== "mermaid" || drawsDiagrams()) &&
   (!("ask" in one.put) || asked.kinds.includes(one.put.ask)) &&
   !(asked.sections && /^h\d$/.test(one.key));
 

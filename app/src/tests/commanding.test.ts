@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { type Acting, actions, sifted } from "../commanding";
 import type { Hands } from "../docMenus";
 import { t } from "../locales";
-import { BRAIN_PLUGIN, setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/host";
 import { TRASH_OPEN } from "../trashing";
 import { WHOLE_ASKED } from "../ui/wholeKeys";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("../featureFlags", async (real) => ({
   ...(await real<typeof import("../featureFlags")>()),
@@ -61,8 +62,10 @@ describe("the window's own actions", () => {
   });
 
   it("go where the sidebar goes", () => {
+    openCarriers();
     const a = acting();
     const all = actions(a);
+    setOpen(null);
 
     named(all, "Priorities").onPick();
     named(all, "Upcoming").onPick();
@@ -110,11 +113,21 @@ describe("the window's own actions", () => {
     expect(all.some((one) => one.key === "brainstorm")).toBe(false);
   });
 
+  it("offer neither the ideas nor the diary while no plugin draws them", () => {
+    for (const open of [null, []]) {
+      setOpen(open);
+      const keys = actions(acting()).map((one) => one.key);
+      expect(keys).not.toContain("brainstorm");
+      expect(keys).not.toContain("diary");
+    }
+    setOpen(null);
+  });
+
   it("go to the brain by the entry its plugin declares", () => {
     const view = { id: "brainsty", title: "Brain", icon: "map", entry: "index.html" };
     setOpen([
       {
-        id: BRAIN_PLUGIN,
+        id: "brainsty",
         name: "Brainsty",
         provenance: "reviewedToChangeTisty",
         contributes: { commands: [], views: [view], bars: [], blocks: [] },
@@ -127,7 +140,7 @@ describe("the window's own actions", () => {
 
     expect(a.choose).toHaveBeenCalledExactlyOnceWith({
       named: "plugin",
-      plugin: BRAIN_PLUGIN,
+      plugin: "brainsty",
       view: "brainsty",
     });
   });

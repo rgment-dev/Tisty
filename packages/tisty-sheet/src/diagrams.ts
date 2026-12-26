@@ -39,9 +39,16 @@ export const undrawn = (figure: Element) => {
   figure.removeAttribute("data-theme");
 };
 
+/** Diagrams that come drawn already: which words have a picture, and the picture of them. */
+export type Pictures = {
+  readonly has: (source: string) => boolean;
+  readonly draw: (source: string, dark: boolean) => Promise<string | null>;
+};
+
 // A fence nobody draws is a code block like any other, with its buttons.
-export const asCode = (within: ParentNode) => {
+export const asCode = (within: ParentNode, pictures?: Pictures) => {
   for (const figure of within.querySelectorAll("figure.diagram")) {
+    if (pictures?.has(sourceOf(figure))) continue;
     undrawn(figure);
     figure.classList.remove("diagram", "drawn", "unreadable");
     figure.classList.add("code");
@@ -186,7 +193,7 @@ const SET_UP = /(?:^\s*---\r?\n[\s\S]*?\n---)|(?:%%\{[\s\S]*?\}%%)/g;
 const NAMED = /(\btheme["']?\s*:\s*["']?)(default|dark)\b/g;
 
 /** Mermaid 13 gave the names `default` and `dark` to new themes: whoever wrote them keeps the look they chose. */
-const themesAsBefore = (source: string): string =>
+export const themesAsBefore = (source: string): string =>
   source.replace(SET_UP, (one) =>
     one.replace(
       NAMED,
@@ -202,7 +209,11 @@ const barsOf = (dark: boolean, source: string) => {
   return dark ? DARK_BARS : LIGHT_BARS;
 };
 
-const settings = (dark: boolean, source: string): Parameters<Mermaid["initialize"]>[0] => ({
+export const mermaidSettings = (
+  dark: boolean,
+  source: string,
+  fontFamily = fontNow(),
+): Parameters<Mermaid["initialize"]>[0] => ({
   startOnLoad: false,
   // Colours written as they are: held in variables of the drawing, they would not reach a saved picture.
   output: { cssVariables: false },
@@ -212,7 +223,7 @@ const settings = (dark: boolean, source: string): Parameters<Mermaid["initialize
   theme: dark ? "classic-dark" : "classic",
   darkMode: dark,
   themeVariables: { ...(dark ? darkPie : lightPie), ...barsOf(dark, source) },
-  fontFamily: fontNow(),
+  fontFamily,
   gantt,
   kanban: { sectionWidth: 208 },
 });
@@ -259,7 +270,7 @@ export const drawing = (
     }
     const mermaid = await mermaidNow().catch(() => null);
     if (!mermaid) return null;
-    mermaid.initialize(settings(dark, source));
+    mermaid.initialize(mermaidSettings(dark, source));
     const drawn = await mermaid
       .render(named, themesAsBefore(source))
       .then((one) => readable(one.svg, MERMAID_WORDS))
@@ -306,7 +317,13 @@ export const drawnAgain = (
     return true;
   });
 
-export const diagrams = (within: ParentNode, dark: boolean, live: () => boolean): Promise<void> => {
+export const diagrams = (
+  within: ParentNode,
+  dark: boolean,
+  live: () => boolean,
+  pictures?: Pictures,
+): Promise<void> => {
+  const draw: typeof drawing = pictures?.draw ?? drawing;
   const waiting: Promise<void>[] = [];
   const asked = new Set<Element>();
   for (const code of within.querySelectorAll(PENDING)) {
@@ -322,7 +339,7 @@ export const diagrams = (within: ParentNode, dark: boolean, live: () => boolean)
     if (source === undefined) continue;
     wanted.set(figure, dark);
     if (figure.getAttribute("data-theme") === (dark ? "dark" : "light")) continue;
-    const ready = kept(keyOf(source, dark));
+    const ready = pictures ? undefined : kept(keyOf(source, dark));
     if (typeof ready === "string") {
       placed(figure, ready, dark);
       continue;
@@ -330,7 +347,7 @@ export const diagrams = (within: ParentNode, dark: boolean, live: () => boolean)
     // Only the look last asked for lands, so a slow drawing never paints over a newer one.
     const still = () => live() && figure.isConnected && wanted.get(figure) === dark;
     waiting.push(
-      drawing(source, dark, still).then((svg) => {
+      draw(source, dark, still).then((svg) => {
         if (!still()) return;
         if (svg === null) figure.classList.add("unreadable");
         else placed(figure, svg, dark);

@@ -19,6 +19,7 @@ export type LaidRow =
       readonly is: "section";
       readonly id: string;
       readonly title: string;
+      readonly icon?: string;
       readonly add?: LaidAdd;
       readonly rows: readonly LaidRow[];
     }
@@ -37,6 +38,7 @@ export type LaidRow =
 export interface DocSaid {
   readonly dot?: { readonly tone: PluginTone; readonly said: string };
   readonly note?: string;
+  readonly icon?: string;
 }
 
 export interface Laid {
@@ -110,6 +112,7 @@ export function layRows(
               ? { tone: "off", said: t("pluginTreeUnsure") }
               : { tone: state.tone, said: state.title }),
           note: note?.replace("{name}", () => row.note?.name ?? ""),
+          icon: row.icon,
         });
         return [{ is: "doc", doc }];
       }
@@ -138,6 +141,7 @@ export function layRows(
           is: "section",
           id: section.id,
           title: section.title,
+          icon: section.icon,
           add: plus,
           rows: full ? inside : [],
         },

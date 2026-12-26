@@ -1292,3 +1292,57 @@ fn what_a_busy_store_turned_away_says_so_and_leaves_no_loose_file() {
     let made = doc_made(&mut session, None, None, false).unwrap();
     assert!(tisty_core::docs::read(&docs, &made.id).is_ok());
 }
+
+#[test]
+fn only_the_guide_tisty_sowed_is_listed_as_its_guide_whatever_folder_a_document_lies_in() {
+    use tisty_core::untouched::{GUIDE_HUE, GUIDE_ICON};
+    let (_tmp, mut session) = session();
+    let shipped = |tongue: &str| {
+        Some(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("resources/guide/{tongue}")),
+        )
+    };
+    crate::answers::guiding::sown(
+        &mut session,
+        "en",
+        "Guide",
+        crate::answers::settings::WRITTEN_BY,
+        shipped,
+    )
+    .unwrap();
+    let held = session.state.folders.values().next().unwrap();
+    assert_eq!(held.icon.as_deref(), Some(GUIDE_ICON));
+    assert_eq!(held.color.as_deref(), Some(GUIDE_HUE));
+    let own = filed(&mut session, "# Mine\n");
+    let folder = *session.state.folders.keys().next().unwrap();
+    let id = session
+        .state
+        .papers()
+        .find(|one| one.file == own)
+        .unwrap()
+        .id;
+    session
+        .commit(Op::DocMove {
+            id,
+            d: tisty_core::event::Filed {
+                folder: Some(Some(folder)),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+
+    let listed = gathered(&session);
+    assert!(
+        listed
+            .iter()
+            .filter(|one| one.file != own)
+            .all(|one| one.guide)
+    );
+    let mine = listed.iter().find(|one| one.file == own).unwrap();
+    assert_eq!(mine.folder, Some(folder.to_string()));
+    assert!(
+        !mine.guide,
+        "a document of the person is no guide, even beside it"
+    );
+}

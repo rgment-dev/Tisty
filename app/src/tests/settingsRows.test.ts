@@ -6,10 +6,13 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve(null) }))
 
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, t } from "../locales";
+import { setOpen } from "../plugins/host";
 import { found, landedOn, offered, ROW_IDS, ROWS, settingAt, shelfOffered } from "../settingsRows";
 import { chooseLook, OFFERED } from "../windowLook";
+import { diaryOpen, ideasOpen, openCarriers } from "./carriedOpen";
 
 beforeEach(() => {
+  openCarriers();
   material.here = false;
   adopt("es");
 });
@@ -108,6 +111,16 @@ describe("the rows", () => {
       row: "wired",
       landedAt: expect.any(Number),
     });
+  });
+
+  it("offer the shortcut for an idea only while an open plugin takes ideas", () => {
+    expect(offered("idea")).toBe(true);
+
+    for (const open of [null, [], [diaryOpen], [{ ...ideasOpen, granted: [] }]]) {
+      setOpen(open);
+      expect(offered("idea")).toBe(false);
+      expect(found("atajo").map((hit) => hit.id)).toEqual(["quick"]);
+    }
   });
 
   it("offer every row, except the sheets with none to choose, the types of document with none declared, transparency with no material, and relay, the row for community plugins and the folder shelf while their flags are off", () => {

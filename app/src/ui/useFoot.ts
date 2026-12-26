@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useComing, useStuck } from "../coming";
 import type { Carrying, CloudStatus } from "../core";
 import { useLeftForLater } from "../deciding";
-import { footing } from "../footing";
+import { causes, footing } from "../footing";
 import { useKnocking } from "../knocking";
 import { offlineNow } from "../syncSaid";
 import { useMinute } from "../today";
@@ -11,8 +11,8 @@ export function useFoot(state: Carrying | null, status: CloudStatus | null, mine
   const [offline, setOffline] = useState(offlineNow);
   const coming = useComing();
   const stuck = useStuck();
-  const knocked = useKnocking().waiting.length > 0;
-  const putOff = useLeftForLater();
+  const { waiting } = useKnocking();
+  const later = useLeftForLater();
   const now = useMinute().getTime() / 1000;
   useEffect(() => {
     const online = () => setOffline(offlineNow());
@@ -23,6 +23,21 @@ export function useFoot(state: Carrying | null, status: CloudStatus | null, mine
       window.removeEventListener("offline", online);
     };
   }, []);
-  const foot = footing({ state, status, coming, mine, offline, knocked, putOff, stuck, now });
-  return { foot, coming, stuck };
+  const seen = {
+    state,
+    status,
+    coming,
+    mine,
+    offline,
+    knocked: waiting.length > 0,
+    putOff: later.length,
+    asking: [
+      ...waiting.map((one) => `knock|${one.id}|${one.signs ?? ""}`),
+      ...later.map((id) => `later|${id}`),
+    ],
+    stuck,
+    now,
+  };
+  const foot = footing(seen);
+  return { foot, causes: causes(seen, foot), coming, stuck };
 }

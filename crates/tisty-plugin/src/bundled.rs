@@ -12,6 +12,9 @@ pub type Prints<'a> = &'a [(&'a str, &'a str)];
 /// The officials every Tisty that goes out carries.
 pub const OFFICIALS: [&str; 5] = ["agents", "brainsty", "diagrams", "diary", "ideas"];
 
+/// The account they are published from, which names them wherever Tisty says who made one.
+pub const OFFICIAL_ACCOUNT: &str = "rgment-dev";
+
 /// Set by whoever builds a version to go out, which stops without all five; any other build goes on with those it has.
 pub const ALL_OF_THEM: &str = "TISTY_ALL_OFFICIALS";
 

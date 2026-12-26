@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Folded, Papers } from "../core";
 import { BRAINSTORM, DIARY, hide, hideChoice, isHidden, show, showAll } from "../hiding";
+import { setOpen } from "../plugins/host";
 import SideRail from "../ui/SideRail";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve([]) }));
 
@@ -53,6 +55,9 @@ const rowStops = () =>
     (one) => one.tabIndex === 0,
   );
 const hiddenList = () => screen.queryByRole("list", { name: "Hidden" });
+
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
 
 describe("hiding rows from the sidebar", () => {
   beforeEach(() => showAll());

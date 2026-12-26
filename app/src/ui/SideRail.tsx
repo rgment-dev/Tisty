@@ -14,7 +14,6 @@ import { useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
 import { fitting, useRoom } from "./room";
-import SideBrainsty from "./SideBrainsty";
 import { FoldButton } from "./SideEdge";
 
 const NAMED: { key: Named; icon: string }[] = [
@@ -48,7 +47,6 @@ interface Props {
   here?: string | null;
   onChoose: (chosen: Chosen) => void;
   onReveal: (folder?: string) => void;
-  onBrainsty?: () => void;
   /// Pick up rows that came after its last look.
   pickup?: number;
 }
@@ -66,7 +64,6 @@ export default function SideRail({
   here,
   onChoose,
   onReveal,
-  onBrainsty,
   pickup = 0,
 }: Props) {
   const shelf = useRef<HTMLDivElement>(null);
@@ -139,7 +136,6 @@ export default function SideRail({
           </button>
         );
       })}
-      {onBrainsty && <SideBrainsty rail on={chosen.named === "brainsty"} onOpen={onBrainsty} />}
       <SidePluginViews rail chosen={chosen} onChoose={onChoose} />
       <span aria-hidden="true" className="my-1.5 h-px w-6 shrink-0 bg-hair" />
       <button

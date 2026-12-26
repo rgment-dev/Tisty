@@ -210,6 +210,22 @@ describe("Settings > Plugins", () => {
     expect(screen.getByText(fill("pluginsCount", "3", "3"))).toBeTruthy();
   });
 
+  it("wears the icon a plugin says over the one Tisty knows its own by", async () => {
+    const own = { official: true, provenance: "reviewedToChangeTisty" } as const;
+    const says = { description: "", author: "Ana", icon: "wand" };
+    await mount(
+      listing([
+        row({ id: "diary", name: "Diary", ...own }),
+        row({ id: "diagrams", name: "Diagrams", ...own, says }),
+        row({ says }),
+      ]),
+    );
+    const icon = (id: string) =>
+      document.querySelector(`[data-plugin="${id}"] svg.glyph`)?.innerHTML;
+    expect(icon("diagrams")).toBe(icon("acme.tidy"));
+    expect(icon("diary")).not.toBe(icon("acme.tidy"));
+  });
+
   it("turns one off and on again with its switch", async () => {
     await mount(listing([row(), row({ id: "acme.off", name: "Resting", turnedOff: true })]));
 

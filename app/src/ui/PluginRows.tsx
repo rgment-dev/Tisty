@@ -15,8 +15,8 @@ import { Knob, mild, off } from "./Rows";
 import { searchField } from "./searchField";
 
 const iconOf = (row: Row): string =>
-  (row.official && (OFFICIAL_ICONS as Readonly<Record<string, string>>)[row.id]) ||
   row.says?.icon ||
+  (row.official && (OFFICIAL_ICONS as Readonly<Record<string, string>>)[row.id]) ||
   "puzzle";
 const MENU_WIDE = 210;
 

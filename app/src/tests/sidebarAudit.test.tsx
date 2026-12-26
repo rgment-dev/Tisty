@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Folded, Papers } from "../core";
 import { docChoices, folderChoices, type Hands, hereChoices } from "../docMenus";
 import { showAll } from "../hiding";
 import { adopt, fill, locale, t } from "../locales";
 import { placesRules } from "../places";
+import { setOpen } from "../plugins/host";
 import type { Choice } from "../ui/Menu";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) =>
@@ -81,6 +83,9 @@ beforeAll(async () => {
 beforeEach(() => {
   showAll();
 });
+
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
 
 describe("the menus of the documents sidebar", () => {
   it("gives a diary book only the choices a diary book takes", () => {

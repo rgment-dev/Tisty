@@ -576,7 +576,7 @@ Tisty remembers whether you read in light or dark, and your place in the file.
 - A badge sits in its line.
 - Lines an editor cut at a column join up.
 - `#ff0000` or `[[x]]` stay as words.
-- Diagrams and formulas are drawn, and so is a [widget](Widgets), since nothing in it runs.
+- Formulas are drawn, and so is a [widget](Widgets), since nothing in it runs. Diagrams show as code.
 
 **Pictures**
 

@@ -16,6 +16,11 @@ import {
   robots,
   sheetOf,
 } from "./guide-site.mjs";
+import { oldPictures } from "./guideFences.ts";
+
+// The pages of the guide change with nothing of the window, and then only this script runs in CI.
+const old = oldPictures();
+if (old.length) throw new Error(`the pictures of ${old.join(", ")} are not of what the guide says now: run node app/scripts/guide-pictures.mjs and commit what it draws`);
 
 const out = resolve(process.argv[2] ?? join(root, "target", "guide"));
 

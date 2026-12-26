@@ -4,6 +4,7 @@ import { complete, docAway, docUnflag, type Filed, type List, type Task } from "
 import { useDesk } from "../desk";
 import { dayOf, daysFrom, longAgo, whenLabel } from "../format";
 import { fill, locale, perCount, t } from "../locales";
+import { useCarried } from "../plugins/carried";
 import { saidPlainly } from "../refusal";
 import { NUDGE_AT, NUDGE_WEEKDAY, type Reviewing, reviewOf, reviewRemind } from "../reviewing";
 import { dropWord } from "../tidying";
@@ -46,7 +47,7 @@ export default function Review() {
   const forgotten = useForgotten(docs, true);
   const marked = docs.filter((one) => one.flagged && !one.away && !one.pageOf);
   const unlisted = seen?.unlisted ?? [];
-  const ideas = pinned?.ideas ?? 0;
+  const ideas = useCarried("ideas") === "open" ? (pinned?.ideas ?? 0) : 0;
   const failed = (e: unknown) => setError(saidPlainly(e));
   const putAway = (one: Filed) => docAway(one.id, true).then(lookPapers).catch(failed);
   const openDoc = (one: Filed) => setChosen({ named: "docs", doc: one.file });

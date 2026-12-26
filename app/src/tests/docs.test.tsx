@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { Asking } from "tisty-editor/edit";
 import { MARKED_FOR } from "tisty-editor/edit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Kept, Row } from "../api/pluginKeeping";
 import type { Filed } from "../core";
 import { focused, focusTo } from "../focusing";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
@@ -12,6 +13,7 @@ import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import { cut, leftUnsaved, PATIENCE, type SaveTurn, settled, unansweredWords } from "../saving";
 import Docs from "../ui/Docs";
+import { keptStopped, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 
 const store = vi.hoisted(() => ({
@@ -44,6 +46,9 @@ const store = vi.hoisted(() => ({
   captured: [] as Record<string, unknown>[],
   agent: null as unknown,
   hookLook: null as unknown,
+  installed: null as Kept | null,
+  turnedOn: [] as string[],
+  listed: 0,
 }));
 
 vi.mock("../desk", async (real) => ({
@@ -66,6 +71,14 @@ vi.mock("@tauri-apps/api/core", async () => ({
       options?: { headers: Record<string, string> },
     ) => {
       switch (cmd) {
+        case "plugins_listed":
+          store.listed += 1;
+          return Promise.resolve({ plugins: store.installed ? [store.installed.row] : [] });
+        case "plugin_kept":
+          return Promise.resolve(store.installed);
+        case "plugin_turn_on":
+          store.turnedOn.push(String(args?.id));
+          return Promise.resolve(null);
         case "doc_lock":
           store.locks.push({ id: String(args?.id), shut: Boolean(args?.shut) });
           return Promise.resolve(null);
@@ -228,6 +241,9 @@ vi.mock("../ui/Sheet", () => ({
 }));
 
 beforeEach(() => {
+  store.installed = null;
+  store.turnedOn = [];
+  store.listed = 0;
   tellWent([]);
   store.stood = [];
   for (const file of ["a3f1-0001", "a3f1-0002", "a3f1-0003"]) {
@@ -304,29 +320,39 @@ describe("the document being written", () => {
 
   const NOTES =
     "---\nview: notes\nbrainstorm: on\n---\n\n# Lluvia\n\n> [!IDEA] uno\n> erase una vez";
-  const notOpen = () => screen.queryByText(fill("pluginNotOpen", t("welcomePluginIdeas")));
+  const installed = (row: Partial<Row> = {}) =>
+    keptStopped("acme-notes", { name: "Acme Notes", ...row }, sheetsOpen("acme-notes", "ideas"));
+  const notOpen = () => screen.queryByText(fill("pluginNotOpen", "Acme Notes"));
 
-  it("shows the ideas as Markdown, with why and a way back, while their plugin is shut", async () => {
+  it("says once that the one installed to draw the ideas is shut, and opens it again", async () => {
     store.bodies["a3f1-0002"] = NOTES;
+    store.installed = installed();
     setOpen([]);
     show("a3f1-0002");
 
     expect(await screen.findByLabelText("editor")).toBeTruthy();
     await waitFor(() => expect(notOpen()).toBeTruthy());
-    expect(screen.getByRole("button", { name: t("tryAgain") })).toBeTruthy();
+    expect(screen.getAllByRole("status").filter((one) => one.dataset.away)).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOn") }));
+    await waitFor(() => expect(store.turnedOn).toEqual(["acme-notes"]));
     expect(store.bodies["a3f1-0002"]).toBe(NOTES);
   });
 
-  it("shows the ideas as any other document once the person turned them off", async () => {
+  it.each([
+    ["nothing installed draws them", () => null],
+    ["the person turned it off", () => installed({ turnedOff: true, stopped: false })],
+  ])("shows the ideas as any other document, with no notice, where %s", async (_, kept) => {
     store.bodies["a3f1-0002"] = NOTES;
+    store.installed = kept();
     setOpen([]);
-    tellWent(["ideas"]);
     show("a3f1-0002");
 
     expect(await screen.findByLabelText("editor")).toBeTruthy();
+    await waitFor(() => expect(store.listed).toBeGreaterThan(0));
+    await act(async () => {});
     expect(notOpen()).toBeNull();
+    expect(document.querySelector("[data-away]")).toBeNull();
     expect(store.writes).toEqual([]);
-    act(() => tellWent([]));
   });
 
   it("takes the side panel and its button away in focus mode, and brings them back", async () => {

@@ -22,7 +22,7 @@ import Panels from "./Panels";
 import Problem from "./Problem";
 import { bringFar, bringNearPictures, farPictures } from "./pictures";
 import { blockAt, remember, remembered } from "./place";
-import { dress, isDark, laidIn, printed, redraw, settled, turnTheme } from "./sheet";
+import { dress, isDark, laidIn, printed, settled, turnTheme } from "./sheet";
 import { styledFor } from "./styles";
 import { type Dictionary, type Words, wordsFor } from "./words";
 
@@ -161,7 +161,6 @@ export default function App(props: {
   const turn = () => {
     turnTheme();
     void themed(isDark()).catch(() => {});
-    if (whole()) void redraw().catch(fail);
   };
 
   const toSource = () => {

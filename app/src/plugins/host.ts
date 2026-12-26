@@ -182,13 +182,8 @@ export const DIAGRAMS_PLUGIN = "diagrams";
 export const isDiagram = ({ item }: Shown<{ readonly language: string }>) =>
   item.language === MERMAID;
 
-export const BRAIN_PLUGIN = "brainsty";
-
 export const viewsOf = (plugins: readonly OpenPlugin[]): Shown<PluginView>[] =>
   plugins.flatMap((plugin) => offered(plugin).views.map((item) => ({ plugin, item })));
-
-export const brainViewOf = (plugins: readonly OpenPlugin[]): Shown<PluginView> | undefined =>
-  viewsOf(plugins).find((one) => one.plugin.id === BRAIN_PLUGIN);
 
 /** What a plugin says it is, in the spoken language or in English; nothing when it wrote none. */
 export const aboutOf = ({ locales }: OpenPlugin, chain: readonly string[] = chainOf()) =>

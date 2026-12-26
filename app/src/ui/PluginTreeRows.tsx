@@ -75,6 +75,7 @@ function Section({
     <TreeSection
       id={id}
       named={row.title}
+      icon={row.icon}
       depth={depth}
       step={draw.step}
       rowOf={draw.rowOf}

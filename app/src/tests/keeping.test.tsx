@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { heard, toldAside } from "../coming";
 import { credit } from "../crediting";
@@ -9,7 +9,6 @@ import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, fill, perCount, t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { seeWays } from "../plugins/sheets";
-import { tellWent } from "../plugins/went";
 import {
   offered,
   ROW_IDS,
@@ -3111,17 +3110,33 @@ describe("the first-run assistant", () => {
 });
 
 describe("the quick capture shortcut", () => {
-  const shown = (keep: (keys: string) => Promise<unknown>) => {
+  const ideasOpen: OpenPlugin = {
+    id: "ideas",
+    name: "Ideas",
+    contributes: {
+      commands: [],
+      views: [],
+      bars: [],
+      blocks: [],
+      captures: [{ id: "idea", title: "Idea", icon: "pencil", hint: "Jot", to: "Ideas" }],
+    },
+    granted: ["ui.capture"],
+  };
+  afterEach(() => setOpen(null));
+
+  const shown = (keep: (keys: string) => Promise<unknown>, ideaKeys: string | null = null) => {
     let bound: string | null = "Ctrl+Shift+Space";
+    let idle = ideaKeys;
     const otherwise = ipc.answer;
     ipc.answer = (cmd, args) => {
       const idea = args?.door === "idea";
       if (cmd === "shortcuts_offered")
         return Promise.resolve(idea ? ["Ctrl+Alt+I"] : ["Ctrl+Shift+Space", "Ctrl+Shift+T"]);
-      if (cmd === "shortcut") return Promise.resolve(idea ? "Ctrl+Alt+I" : bound);
+      if (cmd === "shortcut") return Promise.resolve(idea ? idle : bound);
       if (cmd === "keep_shortcut")
         return keep(String(args?.keys)).then((now) => {
-          bound = now as string | null;
+          if (idea) idle = now as string | null;
+          else bound = now as string | null;
           return now;
         });
       return otherwise(cmd, args);
@@ -3159,17 +3174,36 @@ describe("the quick capture shortcut", () => {
     expect((picker as HTMLSelectElement).value).toBe("Ctrl+Shift+Space");
   });
 
-  it("says what the shortcut of an idea does once the person turned Ideas off", async () => {
-    tellWent(["ideas"]);
-    shown((keys) => Promise.resolve(keys));
+  const ideaLine = () => screen.queryByRole("combobox", { name: t("quickIdeaKeys") });
 
-    expect(await screen.findByText(t("quickIdeaGone"))).toBeTruthy();
-    act(() => tellWent([]));
-    await waitFor(() => expect(screen.queryByText(t("quickIdeaGone"))).toBeNull());
+  it("shows the line of an idea only while a plugin takes ideas, with no keys taken", async () => {
+    shown((keys) => Promise.resolve(keys));
+    await screen.findByRole("combobox", { name: t("quickKeys") });
+    expect(ideaLine()).toBeNull();
+
+    act(() => setOpen([ideasOpen]));
+    expect(await screen.findByRole("combobox", { name: t("quickIdeaKeys") })).toBeTruthy();
+
+    act(() => setOpen([]));
+    await waitFor(() => expect(ideaLine()).toBeNull());
+  });
+
+  it("keeps the line of an idea while its keys are taken, so they can be let go", async () => {
+    setOpen([]);
+    shown(() => Promise.resolve(null), "Ctrl+Alt+I");
+    const picker = await screen.findByRole("combobox", { name: t("quickIdeaKeys") });
+
+    await userEvent.selectOptions(picker, "off");
+
+    await waitFor(() =>
+      expect(sent("keep_shortcut")[0]?.args).toEqual({ keys: "off", door: "idea" }),
+    );
+    await waitFor(() => expect(ideaLine()).toBeNull());
   });
 
   it("keeps a shortcut of its own for an idea, beside the one for a task", async () => {
-    shown((keys) => Promise.resolve(keys));
+    setOpen([ideasOpen]);
+    shown((keys) => Promise.resolve(keys), "Ctrl+Alt+I");
     const picker = await screen.findByRole("combobox", { name: t("quickIdeaKeys") });
     await waitFor(() => expect((picker as HTMLSelectElement).value).toBe("Ctrl+Alt+I"));
 
