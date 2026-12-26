@@ -13,8 +13,9 @@ export const oneBehind = <T>(ask: () => Promise<T>): (() => Promise<T>) => {
     return asked;
   };
   return () => {
+    if (behind) return behind;
     if (!out) return go();
-    behind ??= out.then(() => {
+    behind = out.then(() => {
       behind = null;
       return go();
     });

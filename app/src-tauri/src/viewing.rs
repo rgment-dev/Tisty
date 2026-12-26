@@ -630,8 +630,18 @@ pub(crate) fn apart(app: &AppHandle, work: impl FnOnce(&AppHandle) + Send + 'sta
     if app.try_state::<Mutex<Session>>().is_none() {
         return work(app);
     }
+    type Work = Box<dyn FnOnce() + Send>;
+    // One line for them all: what is opened in a row opens in that order.
+    static LINE: std::sync::LazyLock<crate::queued::Line<Work>> = std::sync::LazyLock::new(|| {
+        crate::queued::Line::new("tisty-heard", |work: Work| {
+            let _ = crate::surviving::caught("heard", || {
+                work();
+                true
+            });
+        })
+    });
     let app = app.clone();
-    std::thread::spawn(move || work(&app));
+    let _ = LINE.hand(Box::new(move || work(&app)));
 }
 
 pub fn heard(app: &AppHandle, argv: &[String], cwd: Option<&Path>) -> bool {

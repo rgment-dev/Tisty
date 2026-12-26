@@ -490,13 +490,13 @@ pub fn agents_tisty_round(session: tauri::State<'_, Mutex<Session>>) -> Answer<T
 
 pub(super) fn shipped_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -> TistySkills {
     let bundled = bundled_here();
-    let seen = Aside::of(&held(session));
-    let data = seen.paths().data();
-    let mut ledger = Ledger::open(data, here);
+    let mut seen = Aside::of(&held(session));
+    let mut ledger = Ledger::open(seen.paths().data(), here);
     if !shipped_at_rest(&seen, homes, &ledger, &bundled) {
         let session = held(session);
-        ledger = Ledger::open(data, here);
+        ledger = Ledger::open(session.paths.data(), here);
         shipped_round(&session, homes, &mut ledger, &bundled);
+        seen = Aside::of(&session);
     }
     summed_from(&seen, homes, &ledger, &bundled)
 }

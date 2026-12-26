@@ -34,6 +34,17 @@ describe("asking the same thing many times", () => {
     expect(await later).toBe(2);
   });
 
+  it("joins the one behind when asked by whoever hears the first answer", async () => {
+    const { answers, ask } = slow();
+    const again = ask().then(() => ask());
+    const later = ask();
+    answers[0].then(1);
+    await new Promise((then) => setTimeout(then));
+    expect(answers).toHaveLength(2);
+    answers[1].then(2);
+    expect(await Promise.all([again, later])).toEqual([2, 2]);
+  });
+
   it("asks the one behind though the one out fails", async () => {
     const { answers, ask } = slow();
     const first = ask();
