@@ -11,8 +11,8 @@ use cards::{AgentCopy, AgentDoc, AgentLine};
 use hooks::{HookEvent, HookListed, HookLook, HookTools, HookTried};
 use meters::AgentsMeters;
 use rows::{
-    AgentMade, AgentRow, AgentSessions, AgentWhom, AgentsImported, AgentsReaders, AgentsState,
-    AgentsWaiting, SkillFolder,
+    AgentDraft, AgentMade, AgentRow, AgentSessions, AgentWhom, AgentsImported, AgentsReaders,
+    AgentsState, AgentsWaiting, SkillFolder,
 };
 
 pub const LONGEST_NAME: usize = 1_024;
@@ -388,6 +388,27 @@ pub struct AgentsOpenImport {}
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct AgentsListDrafts {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsResolveDraft {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the draft, as agents.listDrafts gives it.")
+    )]
+    pub id: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The print agents.listDrafts gave with it.")
+    )]
+    pub print: Text<LONGEST_NAME>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AgentsPlanSkill {
     #[cfg_attr(feature = "contract", schemars(description = "The name of the skill."))]
     pub name: Text<LONGEST_NAME>,
@@ -576,6 +597,16 @@ impl Call for AgentsGetWaiting {
 impl Call for AgentsMoveSkill {
     const NAME: &'static str = "agents.moveSkill";
     type Value = Answered;
+}
+
+impl Call for AgentsListDrafts {
+    const NAME: &'static str = "agents.listDrafts";
+    type Value = Listed<AgentDraft>;
+}
+
+impl Call for AgentsResolveDraft {
+    const NAME: &'static str = "agents.resolveDraft";
+    type Value = AgentMade;
 }
 
 impl Call for AgentsOpenImport {

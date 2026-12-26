@@ -203,12 +203,44 @@ fn shown(
     }
 }
 
+/// What a plugin is told of a draft: never its words, nor the files it would make.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Told {
+    id: String,
+    print: String,
+    kind: String,
+    name: String,
+    at: String,
+    via: Option<String>,
+}
+
+fn here_now(session: &impl Reads) -> impl Iterator<Item = (&DraftId, &Drafted)> {
+    let drafts = session.state().drafts.iter();
+    drafts.filter(|(_, one)| offered_here(session, one))
+}
+
+pub(crate) fn told(session: &Session) -> Vec<Told> {
+    here_now(session)
+        .filter(|(_, one)| agents::making_of(&one.made).is_some())
+        .map(|(id, one)| Told {
+            id: id.to_string(),
+            print: one.print.clone(),
+            kind: one.made.kind.clone(),
+            name: one.made.name.clone(),
+            at: one.at.to_string(),
+            via: one.via.as_deref().map(crate::plugin_journal::hand_named),
+        })
+        .collect()
+}
+
+pub(crate) fn draft_of(session: &Session, homes: Option<&Homes>, id: &str) -> Option<DraftShown> {
+    here_now(session)
+        .find(|(one, _)| one.to_string() == id)
+        .map(|(id, one)| shown(session, homes, id, one))
+}
+
 pub(crate) fn drafts_of(session: &impl Reads, homes: Option<&Homes>) -> Vec<DraftShown> {
-    session
-        .state()
-        .drafts
-        .iter()
-        .filter(|(_, one)| offered_here(session, one))
+    here_now(session)
         .map(|(id, one)| shown(session, homes, id, one))
         .collect()
 }
@@ -350,4 +382,4 @@ pub fn agent_draft_discard(
 
 #[cfg(test)]
 #[path = "agent_drafts_test.rs"]
-mod tests;
+pub(crate) mod tests;

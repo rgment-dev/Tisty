@@ -7,9 +7,9 @@ use serde_json::{Map, Value, json};
 use super::agents::{
     AgentsAddLead, AgentsCheck, AgentsCopyRule, AgentsCreateHook, AgentsCreateRule,
     AgentsCreateSkill, AgentsGet, AgentsGetCopy, AgentsGetDiff, AgentsGetHook, AgentsGetMeters,
-    AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListHooks,
-    AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill, AgentsRunHook,
-    AgentsSetHere, AgentsSetHook, AgentsSetHookEntry,
+    AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts, AgentsListHooks,
+    AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill, AgentsResolveDraft,
+    AgentsRunHook, AgentsSetHere, AgentsSetHook, AgentsSetHookEntry,
 };
 use super::asks::{NoticesShow, ProcessesRun};
 use super::block::{
@@ -635,6 +635,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsGetMeters>()?;
     made.method::<AgentsKeep>()?;
     made.method::<AgentsList>()?;
+    made.method::<AgentsListDrafts>()?;
     made.method::<AgentsListHooks>()?;
     made.method::<AgentsGetReaders>()?;
     made.method::<AgentsListSessions>()?;
@@ -642,6 +643,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsMoveSkill>()?;
     made.method::<AgentsOpenImport>()?;
     made.method::<AgentsPlanSkill>()?;
+    made.method::<AgentsResolveDraft>()?;
     made.method::<AgentsRunHook>()?;
     made.method::<AgentsSetHere>()?;
     made.method::<AgentsSetHook>()?;

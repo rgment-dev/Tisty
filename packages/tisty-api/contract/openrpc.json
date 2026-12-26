@@ -421,6 +421,51 @@
         ],
         "type": "object"
       },
+      "AgentDraft": {
+        "description": "A rule, a skill, a hook or a memory an assistant proposed, with no document until the person approves it.",
+        "properties": {
+          "at": {
+            "description": "When it was proposed.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Its id.",
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentKind"
+              }
+            ],
+            "description": "What it would be."
+          },
+          "name": {
+            "description": "The name the assistant gave it.",
+            "type": "string"
+          },
+          "print": {
+            "description": "What it says now: agents.resolveDraft asks for it.",
+            "type": "string"
+          },
+          "via": {
+            "description": "Who proposed it, or null when nobody can tell.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "print",
+          "kind",
+          "name",
+          "at",
+          "via"
+        ],
+        "type": "object"
+      },
       "AgentField": {
         "description": "A property a file of an assistant opens with.",
         "properties": {
@@ -1712,6 +1757,10 @@
         },
         "type": "object"
       },
+      "AgentsListDraftsArgs": {
+        "additionalProperties": false,
+        "type": "object"
+      },
       "AgentsListHooksArgs": {
         "additionalProperties": false,
         "properties": {
@@ -1837,6 +1886,28 @@
         "required": [
           "readers",
           "short"
+        ],
+        "type": "object"
+      },
+      "AgentsResolveDraftArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The id of the draft, as agents.listDrafts gives it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print agents.listDrafts gave with it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print"
         ],
         "type": "object"
       },
@@ -6330,6 +6401,30 @@
           "name",
           "color",
           "archived"
+        ],
+        "type": "object"
+      },
+      "ListOfAgentDraft": {
+        "description": "One page of a list that can be read to its end.",
+        "properties": {
+          "items": {
+            "description": "What this page holds.",
+            "items": {
+              "$ref": "#/components/schemas/AgentDraft"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "What to send back as after for the page that follows, or null when this is the last. A call that takes no after gives its whole list, and this is null. If one ever comes in pages, it will be only for a plugin that asks for them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
         ],
         "type": "object"
       },
@@ -12162,6 +12257,79 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "A draft is no document yet, so agents.list does not tell it. Its words are shown only by Tisty, when the person opens it with agents.resolveDraft.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A skill Claude Code proposed",
+          "params": [],
+          "result": {
+            "name": "drafts",
+            "value": {
+              "items": [
+                {
+                  "at": "2026-12-26T14:05:00Z",
+                  "id": "01KDDV4Q8ZC7R2M5T9XBWN3HFA",
+                  "kind": "skill",
+                  "name": "release-notes",
+                  "print": "5f1d7a84db00d2fce00b31a7fc73224f",
+                  "via": "Claude Code"
+                }
+              ],
+              "next": null
+            }
+          }
+        }
+      ],
+      "name": "agents.listDrafts",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "drafts",
+        "schema": {
+          "$ref": "#/components/schemas/ListOfAgentDraft"
+        }
+      },
+      "summary": "Lists what the assistants of this computer proposed to make and waits for the person.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsListDraftsArgs"
+      },
+      "x-tisty-errors": {
+        "denied": "The plugin lacks the permission, or docs.read over the AGENTS folder."
+      },
+      "x-tisty-limits": {
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.read",
+            "risk": "medium"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "One of Tisty whose document docs.read does not reach is left out.",
       "errors": [
         {
@@ -12823,6 +12991,130 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "Tisty shows all it would make and whom it would be for, and they choose. Approving makes its documents, and none runs or is registered with it. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "The person approved it",
+          "params": [
+            {
+              "name": "id",
+              "value": "01KDDV4Q8ZC7R2M5T9XBWN3HFA"
+            },
+            {
+              "name": "print",
+              "value": "5f1d7a84db00d2fce00b31a7fc73224f"
+            }
+          ],
+          "result": {
+            "name": "made",
+            "value": {
+              "answer": "done",
+              "id": "2026-12-02-release-notes.md"
+            }
+          }
+        },
+        {
+          "name": "They discarded it, or closed it for later",
+          "params": [
+            {
+              "name": "id",
+              "value": "01KDDV4Q8ZC7R2M5T9XBWN3HFA"
+            },
+            {
+              "name": "print",
+              "value": "5f1d7a84db00d2fce00b31a7fc73224f"
+            }
+          ],
+          "result": {
+            "name": "made",
+            "value": {
+              "answer": "declined",
+              "id": null
+            }
+          }
+        }
+      ],
+      "name": "agents.resolveDraft",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the draft, as agents.listDrafts gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print agents.listDrafts gave with it.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "made",
+        "schema": {
+          "$ref": "#/components/schemas/AgentMade"
+        }
+      },
+      "summary": "Opens a draft of an assistant for the person to approve or discard it.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsResolveDraftArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "changed": "The draft says something else now.",
+        "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+        "invalid": "The id or the print is missing.",
+        "missing": "There is no such draft on this computer, or the person settled it already."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "It registers nothing. They read the script to its end every time, a notice with a button stops it while it runs, and it ends with the call. In a distribution, which starts if it was stopped, what it runs may last until its time is up even so. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",

@@ -4,11 +4,13 @@ use serde_json::Value;
 use tisty_plugin::calls::agents::cards::AgentDoc;
 use tisty_plugin::calls::agents::meters::{HookMeter, SkillMeter};
 use tisty_plugin::calls::agents::rows::{
-    AgentRow, AgentsState, SkillFolder, SkillReader, SkillShort,
+    AgentDraft, AgentRow, AgentsState, SkillFolder, SkillReader, SkillShort,
 };
 
 use super::hooks::kebab;
-use crate::answers::{agent_docs, agent_rows, agent_skills, agents_readers, user_hooks};
+use crate::answers::{
+    agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, user_hooks,
+};
 use crate::plugin_bridge::{Refused, json as said};
 use crate::plugin_journal::hand_named;
 use crate::wiring::shared_skills;
@@ -54,6 +56,10 @@ pub fn rows(all: &[agent_rows::Row]) -> Result<Vec<AgentRow>, Refused> {
         renamed(one, &[("file", "id")]);
         shared(one);
     })
+}
+
+pub fn drafts(all: &[agent_drafts::Told]) -> Result<Vec<AgentDraft>, Refused> {
+    each(all, |_| ())
 }
 
 // Every level kept in the folder several assistants read is one to a plugin, whichever the document names.

@@ -17,6 +17,7 @@ import {
   notKept,
 } from "./captures";
 import { openedWith } from "./carrying";
+import { settlesDrafts } from "./draftsAsking";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { type Gesture, handOf, oneGesture } from "./gesture";
 import { hearsFalls, reopened, stopAll } from "./health";
@@ -345,6 +346,7 @@ export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups 
             ...proposes(plugin, hand),
             ...writesAgents(plugin, hand),
             ...writesHooks(plugin, hand),
+            ...settlesDrafts(plugin, hand),
             ...importsAgents(plugin, hand),
             ...runs(plugin, hand),
             ...rounds(plugin.id, commanded),

@@ -6,6 +6,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "../plugins/agentsImporting";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
 import type { Methods } from "../plugins/bridge";
+import { settlesDrafts } from "../plugins/draftsAsking";
 import type { Hand } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
 import { proposes } from "../plugins/linkedProposing";
@@ -37,6 +38,7 @@ const GIVEN: Record<string, Methods> = {
     hand,
     () => "",
   ),
+  settlesDrafts: settlesDrafts(plugin, hand),
   writesAgents: writesAgents(plugin, hand),
   writesHooks: writesHooks(plugin, hand),
 };

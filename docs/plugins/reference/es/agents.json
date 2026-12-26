@@ -242,6 +242,17 @@
         "invalid": "`only` contiene más de 500 identificadores."
       }
     },
+    "agents.listDrafts": {
+      "does": "Obtiene las reglas, skills, hooks y memorias que propusieron los agentes de este equipo y que la persona todavía no aprueba ni descarta.",
+      "notes": [
+        "Una propuesta todavía no es un documento, así que `agents.list` no la incluye.",
+        "Indica qué es cada una y quién la propuso, sin su contenido. Para mostrarla a la persona, usa `agents.resolveDraft`."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "El plugin no tiene el permiso, o `docs.read` no alcanza la carpeta Agentes."
+      }
+    },
     "agents.listHooks": {
       "does": "Obtiene los hooks que guarda Tisty, o los que encontró en los archivos de los agentes.",
       "notes": [
@@ -339,6 +350,25 @@
       "errors": {
         "denied": "El plugin no tiene el permiso, o `docs.read` no alcanza la carpeta Agentes.",
         "invalid": "Falta el nombre, o el valor de `to` o `from` no es válido."
+      }
+    },
+    "agents.resolveDraft": {
+      "does": "Abre una propuesta de un agente para que la persona la apruebe o la descarte.",
+      "notes": [
+        "Tisty muestra todo lo que crearía la propuesta y para quién sería. La persona elige para quién es y responde.",
+        "Aprobarla crea sus documentos. No escribe ningún archivo de los agentes, ni registra o ejecuta ningún hook.",
+        "La llamada responde `declined` si la persona descarta la propuesta o la cierra para decidir después. En el segundo caso, `agents.listDrafts` la sigue entregando.",
+        "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más."
+      ],
+      "params": {
+        "id": "Identificador de la propuesta, tal como lo entrega `agents.listDrafts`.",
+        "print": "El `print` que `agents.listDrafts` entregó con ella."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso, o la llamada no responde a una acción reciente de la persona.",
+        "invalid": "Falta `id` o `print`.",
+        "missing": "Esa propuesta no existe en este equipo, o la persona ya la respondió.",
+        "changed": "La propuesta cambió desde que la entregó `agents.listDrafts`."
       }
     },
     "agents.runHook": {
@@ -462,6 +492,27 @@
         "answer": "`done` si la persona aceptó y se creó; `declined` si no aceptó; `failed` si aceptó, pero no se pudo crear.",
         "id": "Identificador del documento creado o modificado. Es `null` si no se creó nada, o si `docs.read` no alcanza ese documento."
       }
+    },
+    "ListOfAgentDraft": {
+      "is": "Lista de propuestas de los agentes.",
+      "fields": {
+        "items": "Propuestas de la lista.",
+        "next": "Siempre es `null`: esta llamada devuelve la lista completa. Si en el futuro se pagina, será solo para los plugins que lo pidan."
+      }
+    },
+    "AgentDraft": {
+      "is": "Regla, skill, hook o memoria que propuso un agente, sin documento hasta que la persona la apruebe.",
+      "fields": {
+        "at": "Fecha y hora en que se propuso.",
+        "id": "Identificador de la propuesta.",
+        "kind": "Tipo de contenido: regla, skill, memoria o hook.",
+        "name": "Nombre que le dio el agente.",
+        "print": "Identifica su contenido actual. `agents.resolveDraft` lo pide.",
+        "via": "Nombre de quien la propuso, o `null` si no se sabe."
+      }
+    },
+    "AgentsListDraftsArgs": {
+      "is": "Parámetros de `agents.listDrafts`."
     },
     "AgentsCopyRuleArgs": {
       "is": "Parámetros de `agents.copyRule`.",
@@ -1388,6 +1439,13 @@
     },
     "AgentsOpenImportArgs": {
       "is": "Parámetros de `agents.openImport`."
+    },
+    "AgentsResolveDraftArgs": {
+      "is": "Parámetros de `agents.resolveDraft`.",
+      "fields": {
+        "id": "Identificador de la propuesta, tal como lo entrega `agents.listDrafts`.",
+        "print": "El `print` que `agents.listDrafts` entregó con ella."
+      }
     },
     "ListOfSkillFolder": {
       "is": "Lista de carpetas de una skill.",

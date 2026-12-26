@@ -132,6 +132,8 @@ export interface AgentsListArgs {
   readonly only?: readonly string[];
 }
 
+export type AgentsListDraftsArgs = Record<string, never>;
+
 export interface AgentsListHooksArgs {
   /** Which hooks to list. */
   readonly kind: HookKind;
@@ -158,6 +160,13 @@ export interface AgentsPlanSkillArgs {
   readonly to: AgentWhom;
   /** Whom it is for now. Left out, it is a new one. */
   readonly from?: AgentWhom;
+}
+
+export interface AgentsResolveDraftArgs {
+  /** The id of the draft, as agents.listDrafts gives it. */
+  readonly id: string;
+  /** The print agents.listDrafts gave with it. */
+  readonly print: string;
 }
 
 export interface AgentsRunHookArgs {

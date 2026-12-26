@@ -11,6 +11,7 @@ import type {
   AgentsWaiting,
   HookLook,
   HookTried,
+  ListOfAgentDraft,
   ListOfAgentRow,
   ListOfHookListed,
   ListOfSkillFolder,
@@ -32,11 +33,13 @@ import type {
   AgentsGetWaitingArgs,
   AgentsKeepArgs,
   AgentsListArgs,
+  AgentsListDraftsArgs,
   AgentsListHooksArgs,
   AgentsListSessionsArgs,
   AgentsMoveSkillArgs,
   AgentsOpenImportArgs,
   AgentsPlanSkillArgs,
+  AgentsResolveDraftArgs,
   AgentsRunHookArgs,
   AgentsSetHereArgs,
   AgentsSetHookArgs,
@@ -299,6 +302,13 @@ export interface TistyMethods {
    */
   "agents.list": { args: AgentsListArgs; value: ListOfAgentRow };
   /**
+   * Lists what the assistants of this computer proposed to make and waits for the person. A draft
+   * is no document yet, so agents.list does not tell it. Its words are shown only by Tisty, when
+   * the person opens it with agents.resolveDraft. Permission `agents.read` (medium) and `docs.read`
+   * (minimal). Since 1.1.
+   */
+  "agents.listDrafts": { args: AgentsListDraftsArgs; value: ListOfAgentDraft };
+  /**
    * Lists the hooks of Tisty, or the ones found in the files of the assistants. One of Tisty whose
    * document docs.read does not reach is left out. Permission `agents.hooks` (critical) and
    * `docs.read` (minimal). Since 1.0.
@@ -342,6 +352,14 @@ export interface TistyMethods {
    * Permission `agents.read` (medium) and `docs.read` (minimal). Since 1.0.
    */
   "agents.planSkill": { args: AgentsPlanSkillArgs; value: ListOfSkillFolder };
+  /**
+   * Opens a draft of an assistant for the person to approve or discard it. Tisty shows all it would
+   * make and whom it would be for, and they choose. Approving makes its documents, and none runs or
+   * is registered with it. Once for a click or a key in the view that asks, within a second, or
+   * while one of its commands runs; a yes makes room for one more. Permission `agents.write`
+   * (critical) and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.resolveDraft": { args: AgentsResolveDraftArgs; value: AgentMade };
   /**
    * Asks the person to run a hook once for real, with a sample of what an assistant would send. It
    * registers nothing. They read the script to its end every time, a notice with a button stops it
