@@ -33,7 +33,7 @@ const drawnIn = async (source: string, dark: boolean, name: string): Promise<str
   room.remove();
   if (!flat) throw new Error(`draws nothing:\n${source}`);
   const kind = live.getAttribute("aria-roledescription");
-  return flat.replace(/^<svg\b/, `<svg aria-roledescription="${kind}"`).replaceAll(/font-family="[^"]*"/g, `font-family="${SHOWN_IN}"`);
+  return flat.replace(/^<svg\b/, `<svg data-print="${printOf(source)}" aria-roledescription="${kind}"`).replaceAll(/font-family="[^"]*"/g, `font-family="${SHOWN_IN}"`);
 };
 
 /** Draws each diagram of the guide and the help, one at a time. Only `scripts/guide-pictures.mjs` loads this. */

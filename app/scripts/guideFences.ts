@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printOf } from "../src/guide/picturePrint.ts";
@@ -47,11 +47,20 @@ export const diagramsOpened = (): number =>
       .flatMap((one) => readFileSync(join(root, folder, one), "utf8").match(OPENS) ?? []),
   ).length;
 
-/** The diagrams whose picture is missing or was drawn from other words, and the pictures of none. */
+const printIn = (name: string, look: string): string | undefined => {
+  const at = join(PICTURES, `${name}.${look}.svg`);
+  return existsSync(at) ? /^<svg data-print="(\w+)"/.exec(readFileSync(at, "utf8"))?.[1] : undefined;
+};
+
+/** The diagrams with a picture missing or drawn from other words, in either look, and the pictures of none. */
 export const oldPictures = (fences = guideFences()): string[] => {
-  const drawn: Record<string, string> = JSON.parse(readFileSync(join(PICTURES, "prints.json"), "utf8"));
+  const listed: Record<string, string> = JSON.parse(
+    readFileSync(join(PICTURES, "prints.json"), "utf8"),
+  );
   const now = new Map(fences.map(({ name, source }) => [name, printOf(source)]));
-  return [...new Set([...now.keys(), ...Object.keys(drawn)])].filter(
-    (name) => now.get(name) !== drawn[name],
+  return [...new Set([...now.keys(), ...Object.keys(listed)])].filter((name) =>
+    [listed[name], printIn(name, "light"), printIn(name, "dark")].some(
+      (print) => print === undefined || print !== now.get(name),
+    ),
   );
 };
