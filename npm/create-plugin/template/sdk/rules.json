@@ -257,6 +257,9 @@
     "agents.runHook": [
       "agents.hooks"
     ],
+    "agents.setHeader": [
+      "agents.write"
+    ],
     "agents.setHere": [
       "agents.write"
     ],
@@ -294,6 +297,9 @@
       "ui.cards"
     ],
     "card.resize": [
+      "ui.cards"
+    ],
+    "card.setEditing": [
       "ui.cards"
     ],
     "docs.addEntry": [
@@ -536,6 +542,9 @@
     "agents.runHook": [
       "docs.read"
     ],
+    "agents.setHeader": [
+      "docs.read"
+    ],
     "agents.setHere": [
       "docs.read"
     ],
@@ -582,6 +591,9 @@
     ],
     "agents.runHook": [
       "platform.wsl"
+    ],
+    "agents.setHeader": [
+      "agents.hooks"
     ],
     "agents.setHook": [
       "platform.wsl"
@@ -1060,6 +1072,51 @@
         "unfit"
       ]
     },
+    "agents.setHeader": {
+      "limits": {
+        "aboutCharacters": 2000,
+        "agents": 32,
+        "timeoutSecondsMost": 600
+      },
+      "arguments": {
+        "about": {
+          "maxLength": 2000,
+          "minLength": 1
+        },
+        "agents": {
+          "maxItems": 32
+        },
+        "agents[]": {
+          "maxLength": 1024,
+          "minLength": 1
+        },
+        "id": {
+          "maxLength": 1024,
+          "minLength": 1
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1
+        },
+        "print": {
+          "maxLength": 1024,
+          "minLength": 1
+        },
+        "timeoutSeconds": {
+          "maximum": 600,
+          "minimum": 1
+        }
+      },
+      "refusals": [
+        "agents-off",
+        "changed",
+        "denied",
+        "invalid",
+        "locked",
+        "missing",
+        "unfit"
+      ]
+    },
     "agents.setHere": {
       "limits": {},
       "arguments": {
@@ -1298,6 +1355,16 @@
       "refusals": [
         "denied",
         "invalid"
+      ]
+    },
+    "card.setEditing": {
+      "limits": {
+        "timeoutMs": 10000
+      },
+      "refusals": [
+        "denied",
+        "invalid",
+        "locked"
       ]
     },
     "command.run": {

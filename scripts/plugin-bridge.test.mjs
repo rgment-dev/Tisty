@@ -508,7 +508,7 @@ test("the last one a page holds is asked again when Tisty was busy for it", asyn
 
 test("each call is read, written, shown in order, replaced by the next, or one that may be asked again", () => {
   const asks = (name) => !isRead(name) && !isWrite(name) && !isInOrder(name) && !isReplaced(name) && patienceFor(name) !== null;
-  assert.deepEqual(Object.keys(RULES.methods).filter(asks).sort(), ["block.open", "card.copyPath", "card.openMenu", "docs.openLink", "notices.show", "sync.run", "ui.copy", "ui.leave", "ui.open"]);
+  assert.deepEqual(Object.keys(RULES.methods).filter(asks).sort(), ["block.open", "card.copyPath", "card.openMenu", "card.setEditing", "docs.openLink", "notices.show", "sync.run", "ui.copy", "ui.leave", "ui.open"]);
   assert.deepEqual(Object.keys(RULES.methods).filter(isReplaced).sort(), [
     "block.hold",
     "block.propose",

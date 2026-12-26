@@ -135,31 +135,6 @@ fn taken(session: &Session, name: &str, computer: Option<&DeviceId>) -> bool {
         })
 }
 
-const YAML_WORDS: [&str; 9] = ["y", "n", "yes", "no", "true", "false", "on", "off", "null"];
-
-fn scalar(said: &str) -> String {
-    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
-    let plain = said.starts_with(char::is_alphabetic)
-        && !YAML_WORDS
-            .iter()
-            .any(|word| said.eq_ignore_ascii_case(word))
-        && !said.contains([
-            ':', '#', '"', '\'', '\\', '[', ']', '{', '}', '&', '*', '!', '|', '>', '%', '@', '`',
-        ]);
-    match plain {
-        true => said,
-        false => format!("'{}'", said.replace('\'', "''")),
-    }
-}
-
-fn skeleton(name: &str, about: &str) -> String {
-    format!(
-        "---\nname: {}\ndescription: {}\n---\n",
-        scalar(name),
-        scalar(about)
-    )
-}
-
 pub(crate) fn seeded(
     session: &Session,
     name: &str,
@@ -176,7 +151,7 @@ pub(crate) fn seeded(
     if taken(session, name, computer) {
         return Err(Refusal::about("agentSkillTaken", name.to_string()));
     }
-    let file = skeleton(name, about);
+    let file = agents::skill_header(name, about);
     agents::doc_of(
         level,
         Kind::Skill,

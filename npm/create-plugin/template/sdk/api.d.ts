@@ -674,6 +674,19 @@ export interface HookAgent {
   readonly name: string;
 }
 
+/** When a hook runs. */
+export type HookEvent =
+  /** When a session starts. */
+  | "start"
+  /** When the person sends something. */
+  | "prompt"
+  /** Before the assistant uses a tool. */
+  | "before-tool"
+  /** After it did. */
+  | "after-tool"
+  /** When it finishes its turn. */
+  | "stop";
+
 /** How often a hook ran in the last month, and how it went. */
 export interface HookMeter {
   /** How many times it stopped a call or sent a turn back. */
@@ -725,6 +738,17 @@ export interface HookMeter {
   /** What is amiss, or null. */
   readonly warning: MeterWarning | null;
 }
+
+/** Which tools a hook runs around. Other than any, only with the two moments around a tool. */
+export type HookTools =
+  /** Every tool, or a moment that is around none. */
+  | "any"
+  /** The ones that run commands. */
+  | "shell"
+  /** The ones that write files. */
+  | "write"
+  /** The ones of an MCP server. */
+  | "mcp";
 
 /** One page of a list that can be read to its end. */
 export interface ListOfAgentDraft {
@@ -1322,6 +1346,25 @@ export interface AgentsRunHookArgs {
   readonly distro?: string;
 }
 
+export interface AgentsSetHeaderArgs {
+  /** The id of the document, as agents.list or agents.listHooks gives it. */
+  readonly id: string;
+  /** What names its words, as print of agents.get. */
+  readonly print: string;
+  /** What a skill is for. It is written on one line. */
+  readonly about?: string;
+  /** The ids of the assistants a hook is for. */
+  readonly agents?: readonly string[];
+  /** When a hook runs. */
+  readonly event?: HookEvent;
+  /** The name of a skill: lowercase letters, digits and dashes. */
+  readonly name?: string;
+  /** How many seconds a hook may take. */
+  readonly timeoutSeconds?: number;
+  /** Which tools a hook runs around. Only any when it runs around none. */
+  readonly tools?: HookTools;
+}
+
 export interface AgentsSetHereArgs {
   /** Whether it applies on this computer. */
   readonly here: boolean;
@@ -1457,6 +1500,11 @@ export interface CardResizeArgs {
    * say.
    */
   readonly height: number;
+}
+
+export interface CardSetEditingArgs {
+  /** Whether the person writes in the document, or only reads it. */
+  readonly on: boolean;
 }
 
 export interface CommandRunArgs {
@@ -3126,6 +3174,17 @@ export interface TistyMethods {
    */
   "agents.setHere": { args: AgentsSetHereArgs; value: Answered };
   /**
+   * Asks the person to change the name of a skill or what it is for, or when a hook runs. What is
+   * left out stays as it is, and so does the rest of the document. A header of a skill that is
+   * missing or cannot be read is written again with what the call says. A hook goes on running as
+   * each computer registered it until the person registers it again. Tisty shows the person the
+   * lines and every file that would change, and only their yes does it, for what was shown alone.
+   * Once for a click or a key in the view that asks, within a second, or while one of its commands
+   * runs; a yes makes room for one more. Permission `agents.write` (critical) and `docs.read`
+   * (minimal). Part of it needs `agents.hooks` (critical) too. Since 1.1.
+   */
+  "agents.setHeader": { args: AgentsSetHeaderArgs; value: Answered };
+  /**
    * Asks the person to register a hook in the assistants it names, or to take it out of them. It
    * registers what its document says now. Taken out, the person says whether the entries it was
    * brought from go back. In a distribution, which starts if it was stopped, it does so there. Once
@@ -3357,6 +3416,13 @@ export interface TistyMethods {
    * so the next time. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.resize": { args: CardResizeArgs; value: null };
+  /**
+   * Opens the document under the card for the person to write in it, or leaves it for reading. Once
+   * for a click or a key in the card, within a second, and never out of the card. What is written
+   * stays with Tisty: the card is told in card.changed whether the person is writing. Permission
+   * `ui.cards` (minimal). Since 1.1.
+   */
+  "card.setEditing": { args: CardSetEditingArgs; value: null };
   /**
    * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
    * itself. A redirect is followed only to another approved host, and with a secret only to its
@@ -4019,19 +4085,6 @@ export type HookEntryState =
   /** The file lies behind a link. */
   | "link";
 
-/** When a hook runs. */
-export type HookEvent =
-  /** When a session starts. */
-  | "start"
-  /** When the person sends something. */
-  | "prompt"
-  /** Before the assistant uses a tool. */
-  | "before-tool"
-  /** After it did. */
-  | "after-tool"
-  /** When it finishes its turn. */
-  | "stop";
-
 /** Which hooks to list. */
 export type HookKind =
   /** The ones Tisty holds. */
@@ -4234,17 +4287,6 @@ export type HookState =
   | "elsewhere"
   /** Agents does not carry it. */
   | "away";
-
-/** Which tools a hook runs around. Other than any, only with the two moments around a tool. */
-export type HookTools =
-  /** Every tool, or a moment that is around none. */
-  | "any"
-  /** The ones that run commands. */
-  | "shell"
-  /** The ones that write files. */
-  | "write"
-  /** The ones of an MCP server. */
-  | "mcp";
 
 /** How a try of a hook ended. */
 export interface HookTried {

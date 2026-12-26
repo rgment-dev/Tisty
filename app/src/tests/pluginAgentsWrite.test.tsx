@@ -121,6 +121,8 @@ const METHODS = [
   { method: "agents.copyRule", does: "copies", yes: "pluginAgentsCopiesYes", made: true },
   { method: "agents.createSkill", does: "starts", yes: "pluginAgentsStartsYes", made: true },
   { method: "agents.moveSkill", does: "moves", yes: "pluginAgentsMovesYes", made: false },
+  { method: "agents.setHeader", does: "heads", yes: "skillHeadKeep", made: false },
+  { method: "agents.setHeader", does: "retimes", yes: "agentHookWhenRunsKeep", made: false },
 ] as const;
 
 describe("a plugin asks to change what Agents writes", () => {
@@ -232,6 +234,7 @@ describe("a plugin asks to change what Agents writes", () => {
       "agents.copyRule",
       "agents.createSkill",
       "agents.moveSkill",
+      "agents.setHeader",
     ]);
     for (const one of Object.values(methods)) {
       expect(one.permission).toBe("agents.write");
@@ -796,6 +799,8 @@ const WORDS = [
   "pluginAgentsReplacesTitle",
   "pluginAgentsReplaces",
   "pluginAgentsReplacesYes",
+  "pluginAgentsHeadsTitle",
+  "pluginAgentsRetimesTitle",
   "pluginAgentsAll",
   "pluginAgentsLoses",
   "pluginAgentsEverywhere",

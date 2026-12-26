@@ -334,7 +334,7 @@ fn new(asked: AgentsCreateHook) -> Result<NewHook, Fault> {
     })
 }
 
-const fn event_of(asked: HookEvent) -> Event {
+pub(super) const fn event_of(asked: HookEvent) -> Event {
     match asked {
         HookEvent::Start => Event::Start,
         HookEvent::Prompt => Event::Prompt,
@@ -344,7 +344,7 @@ const fn event_of(asked: HookEvent) -> Event {
     }
 }
 
-const fn tools_of(asked: HookTools) -> Tools {
+pub(super) const fn tools_of(asked: HookTools) -> Tools {
     match asked {
         HookTools::Any => Tools::Any,
         HookTools::Shell => Tools::Shell,
@@ -353,7 +353,7 @@ const fn tools_of(asked: HookTools) -> Tools {
     }
 }
 
-fn known_agent(id: &str) -> bool {
+pub(super) fn known_agent(id: &str) -> bool {
     let home = |one: &str| {
         !one.is_empty()
             && one

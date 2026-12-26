@@ -699,6 +699,7 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.resolveChange",
             "agents.runHook",
             "agents.setHere",
+            "agents.setHeader",
             "agents.setHook",
             "agents.setHookEntry",
             "linked.ask",

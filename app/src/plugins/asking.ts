@@ -105,7 +105,9 @@ export interface AgentsAsked {
     | "copies"
     | "starts"
     | "moves"
-    | "replaces";
+    | "replaces"
+    | "heads"
+    | "retimes";
   readonly title: string | null;
   // The assistant a rule or a skill is for; null for all of them.
   readonly to: string | null;

@@ -19,6 +19,7 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
 use super::form::Blank;
+use super::header::{self, Header};
 use super::level;
 use crate::answers::agent_docs::{global_folder, rule_for_all, rule_made};
 use crate::answers::agent_rule_copy::{self, copying};
@@ -28,7 +29,7 @@ use crate::answers::agents_drop;
 use crate::answers::agents_foreseen::{self as foreseeing, Aside, Expected, Left, Touched};
 use crate::answers::agents_homes::Rooms;
 use crate::answers::agents_readers::Written as Laid;
-use crate::answers::agents_sync::{self, bodies, gated};
+use crate::answers::agents_sync::{self, bodies, gated, rewritten_by};
 use crate::answers::papers::writable;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part, asked_whole};
 use crate::plugin_bridge::why::because;
@@ -63,6 +64,7 @@ enum Wish {
         file: String,
         to: String,
     },
+    Header(Header),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,6 +146,7 @@ impl Wish {
             Self::Copy { .. } => "copies",
             Self::Skill { .. } => "starts",
             Self::Move { .. } => "moves",
+            Self::Header(_) => "heads",
         }
     }
 
@@ -155,6 +158,7 @@ impl Wish {
             Self::Copy { .. } => Method::AgentsCopyRule,
             Self::Skill { .. } => Method::AgentsCreateSkill,
             Self::Move { .. } => Method::AgentsMoveSkill,
+            Self::Header(_) => Method::AgentsSetHeader,
         }
     }
 }
@@ -168,6 +172,7 @@ pub const fn answers(method: Method) -> bool {
             | Method::AgentsCopyRule
             | Method::AgentsCreateSkill
             | Method::AgentsMoveSkill
+            | Method::AgentsSetHeader
     )
 }
 
@@ -272,6 +277,7 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
                 to: level(to).to_owned(),
             }
         }
+        Method::AgentsSetHeader => Wish::Header(Header::asked(args)?),
         _ => return Err(Refused::Unknown.into()),
     })
 }
@@ -336,7 +342,10 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         .collect();
     let rule = match &change.rule {
         Some(rule) => {
-            let words = |body: &str| agents::rendered(body).map_err(|_| Refused::Unfit);
+            let words = |body: &str| match Card::of(body).filter(|card| card.kind == Kind::Hook) {
+                Some(card) => Ok(header::runs(&card).into_bytes()),
+                None => agents::rendered(body).map_err(|_| Refused::Unfit),
+            };
             let (was, now) = (words(&rule.was)?, words(&rule.now)?);
             let sides = (Some(was.as_slice()), Some(now.as_slice()));
             Some(asked_whole(ticket, "takes", Path::new(""), None, sides))
@@ -347,9 +356,10 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
     Ok(Question {
         ticket: ticket.to_owned(),
         print,
-        does: match change.quits.is_empty() {
-            true => change.wish.does(),
-            false => "quits",
+        does: match (&change.rule, change.quits.is_empty()) {
+            (_, false) => "quits",
+            (Some(rule), _) if is_hook(&rule.now) => "retimes",
+            _ => change.wish.does(),
         },
         title: change.title.clone(),
         to: change.to.clone(),
@@ -411,6 +421,7 @@ impl<'a> Desk<'a> {
                 everyone,
             } => Some(self.skill(wish, &name, &about, &to, everyone)?),
             Wish::Move { file, to } => self.moved(wish, &file, &to)?,
+            Wish::Header(asked) => self.headed(wish, &asked)?,
         })
     }
 
@@ -643,6 +654,41 @@ impl<'a> Desk<'a> {
         Ok(Some(change))
     }
 
+    fn headed(&self, wish: Wish, asked: &Header) -> Result<Option<Change>, Fault> {
+        let file = asked.file.as_str();
+        let card = self.carried(file)?;
+        writable(&self.session.state, file).map_err(|_| Refused::Locked)?;
+        let runs = matches!(
+            self.gate.seen(file),
+            Some(Seen::HookWaiting | Seen::HookRegistered)
+        );
+        if !runs {
+            self.free(file)?;
+        }
+        let was = docs::read(&self.session.paths.docs(), file).map_err(|_| Refused::Failed)?;
+        if docs::print_of_text(&was) != asked.print {
+            return Err(Refused::Changed.into());
+        }
+        let now = asked.over(self.record, &card, &was)?;
+        if now == was {
+            return Ok(None);
+        }
+        let one = self.expected(&Drafts::over(self.session).rewritten(file, &now));
+        let untouched = self.untouched(&one, &[file]);
+        let mut change = self.over_files(wish, Some(self.titled(file)), None, one)?;
+        change.untouched = untouched;
+        change
+            .prints
+            .insert(file.to_owned(), docs::print_of_text(&was));
+        change.everywhere = card.computer.is_none();
+        change.rule = Some(Rule {
+            into: Some(file.to_owned()),
+            was,
+            now,
+        });
+        Ok(Some(change))
+    }
+
     fn untouched(&self, expected: &Expected, docs: &[&str]) -> Vec<Untouched> {
         let of_them = |file: &String| docs.contains(&file.as_str());
         expected
@@ -842,8 +888,12 @@ pub(super) fn seeded(
     }
 }
 
+fn is_hook(body: &str) -> bool {
+    Card::of(body).is_some_and(|card| card.kind == Kind::Hook)
+}
+
 // Tisty ships skills under these names, and takes back its own.
-fn own(name: &str) -> bool {
+pub(super) fn own(name: &str) -> bool {
     let name = name.to_lowercase();
     name == OWN
         || name
@@ -972,6 +1022,14 @@ fn done(
         }
         Wish::Move { file, to } => {
             agent_skills::whom_changed(session, file, to).map_err(failed)?;
+            (
+                None,
+                foreseeing::caught_up(session, homes, here, &shown.touched),
+            )
+        }
+        Wish::Header(asked) => {
+            let rule = shown.rule.as_ref().ok_or(Refused::Failed)?;
+            rewritten_by(session, &asked.file, &rule.now, None).map_err(failed)?;
             (
                 None,
                 foreseeing::caught_up(session, homes, here, &shown.touched),

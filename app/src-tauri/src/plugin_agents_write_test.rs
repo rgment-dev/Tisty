@@ -18,6 +18,9 @@ use tisty_core::agents::{Event, GLOBAL, Tools, Trigger, hook_doc};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::trust::Provenance;
 
+#[path = "plugin_agents_header_test.rs"]
+mod header_tests;
+
 const CLAUDE: &str = ".claude/CLAUDE.md";
 const CODEX: &str = ".codex/AGENTS.md";
 const MEMORY: &str = ".gemini/GEMINI.md";
@@ -248,6 +251,7 @@ fn every_call() -> (Room, Vec<(Method, Value)>) {
     room.bring(&[CODEX]);
     let file = global_rule(&mut room);
     let skill = doc_here(&mut room, "codex", Kind::Skill, "x/SKILL.md", "Body.\n");
+    let print = docs::print_of_text(&docs::read(&room.session.paths.docs(), &skill).unwrap());
     let calls = vec![
         (Method::AgentsSetHere, here(&file, true)),
         (Method::AgentsAddLead, json!({})),
@@ -260,6 +264,10 @@ fn every_call() -> (Room, Vec<(Method, Value)>) {
         (
             Method::AgentsMoveSkill,
             json!({ "id": skill, "to": "claude" }),
+        ),
+        (
+            Method::AgentsSetHeader,
+            json!({ "id": skill, "print": print, "name": "x", "about": "Reads PDF files." }),
         ),
     ];
     (room, calls)
@@ -326,7 +334,7 @@ fn an_unknown_argument_or_agent_is_refused_and_a_spent_ticket_writes_nothing() {
 }
 
 #[test]
-fn asking_any_of_the_six_changes_writes_nothing_at_all() {
+fn asking_any_of_the_changes_writes_nothing_at_all() {
     let (room, calls) = every_call();
     let lab = lab("asks-only", room);
     let before = lab.all();

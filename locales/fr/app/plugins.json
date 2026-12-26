@@ -562,5 +562,7 @@
   "pluginWriteYesTheirs": "La garder",
   "pluginAgentsReplacesTitle": "{{name}} veut écrire la skill « {{other}} » par-dessus celle que l'agent avait déjà",
   "pluginAgentsReplaces": "Les fichiers que {{name}} avait dans ce dossier changent ou sont retirés. Tisty garde d'abord une sauvegarde de chacun.",
-  "pluginAgentsReplacesYes": "Écrire celle de Tisty"
+  "pluginAgentsReplacesYes": "Écrire celle de Tisty",
+  "pluginAgentsHeadsTitle": "{{name}} veut modifier l'en-tête de la skill « {{other}} »",
+  "pluginAgentsRetimesTitle": "{{name}} veut changer quand le hook « {{other}} » s'exécute"
 }

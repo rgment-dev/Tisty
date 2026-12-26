@@ -1,7 +1,14 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type { AgentKeep, AgentLeaning, AgentWaits, AgentWhom } from "./agentCards";
+import type {
+  AgentKeep,
+  AgentLeaning,
+  AgentWaits,
+  AgentWhom,
+  HookEvent,
+  HookTools,
+} from "./agentCards";
 import type { EntryGoes, TaskStatus } from "./cards";
-import type { HookEntryDo, HookEvent, HookKind, HookSource, HookTools } from "./hookCards";
+import type { HookEntryDo, HookKind, HookSource } from "./hookCards";
 import type {
   BlockAnswer,
   CardThing,
@@ -190,6 +197,25 @@ export interface AgentsRunHookArgs {
   readonly distro?: string;
 }
 
+export interface AgentsSetHeaderArgs {
+  /** The id of the document, as agents.list or agents.listHooks gives it. */
+  readonly id: string;
+  /** What names its words, as print of agents.get. */
+  readonly print: string;
+  /** What a skill is for. It is written on one line. */
+  readonly about?: string;
+  /** The ids of the assistants a hook is for. */
+  readonly agents?: readonly string[];
+  /** When a hook runs. */
+  readonly event?: HookEvent;
+  /** The name of a skill: lowercase letters, digits and dashes. */
+  readonly name?: string;
+  /** How many seconds a hook may take. */
+  readonly timeoutSeconds?: number;
+  /** Which tools a hook runs around. Only any when it runs around none. */
+  readonly tools?: HookTools;
+}
+
 export interface AgentsSetHereArgs {
   /** Whether it applies on this computer. */
   readonly here: boolean;
@@ -325,6 +351,11 @@ export interface CardResizeArgs {
    * say.
    */
   readonly height: number;
+}
+
+export interface CardSetEditingArgs {
+  /** Whether the person writes in the document, or only reads it. */
+  readonly on: boolean;
 }
 
 export interface CommandRunArgs {

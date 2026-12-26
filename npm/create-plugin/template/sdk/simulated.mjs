@@ -95,6 +95,7 @@ export const ANSWERS = {
   "agents.resolveDraft": { answer: "done", id: "simulated" },
   "agents.listHooks": { items: [], next: null },
   "agents.createHook": { answer: "done", id: "simulated" },
+  "agents.setHeader": { answer: "done" },
   "agents.setHook": { answer: "done" },
   "agents.runHook": {
     answer: "done",
@@ -127,6 +128,7 @@ export const ANSWERS = {
   "card.resize": null,
   "card.openMenu": null,
   "card.copyPath": null,
+  "card.setEditing": null,
 };
 
 /// What a plugin keeps under store.own, for as long as the test lasts.
@@ -166,6 +168,7 @@ export const PAGES = {
   "agents.moveSkill": ASKING,
   "agents.resolveDraft": ASKING,
   "agents.createHook": ASKING,
+  "agents.setHeader": ASKING,
   "agents.setHook": ASKING,
   "agents.setHookEntry": ASKING,
   "agents.runHook": ASKING,
@@ -185,6 +188,7 @@ export const PAGES = {
   "card.resize": ["card"],
   "card.openMenu": ["card"],
   "card.copyPath": ["card"],
+  "card.setEditing": ["card"],
 };
 const LAYOUTS = { "sheet.hold": "own", "sheet.resize": "days" };
 const hasCall = (method, page, entry, contributes) =>
