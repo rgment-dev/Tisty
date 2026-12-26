@@ -33,6 +33,10 @@ export const callToken = (): string =>
 export const pluginCall = (id: string, method: string, args: unknown, call: string = callToken()) =>
   invoke<unknown>("plugin_call", { id, call, method, args: args ?? null });
 
+/** Where the link of a document a plugin names leads, for the window alone. */
+export const pluginLink = (id: string, args: unknown): Promise<string> =>
+  invoke("plugin_link", { id, args: args ?? null });
+
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
 

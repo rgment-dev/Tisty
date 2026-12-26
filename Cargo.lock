@@ -5833,6 +5833,7 @@ dependencies = [
  "directories",
  "getrandom 0.4.4",
  "machine-uid",
+ "roxmltree",
  "same-file",
  "serde_json",
  "sys-locale",

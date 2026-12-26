@@ -1,7 +1,7 @@
 // The document's bar, not pinned, shows while the cursor is in the sheet and holds still while it is used.
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
-import { byId, driving, inSheet, keyed, newPage, savedMarkdown, sheet, SLOW, welcomed, written } from "./session.mjs";
+import { byId, driving, inSheet, keyed, newPage, savedMarkdown, SLOW, welcomed, written } from "./session.mjs";
 
 const run = driving("toolbar-with-the-cursor");
 const BAR = '[role="toolbar"][aria-label="Barra de herramientas"]';
@@ -166,16 +166,15 @@ describe("the bar and the cursor in the sheet", { concurrency: false }, () => {
     await clicked("naranja");
     await run.browser.keys(["End"]);
     for (let at = 0; at < 3; at += 1) await run.browser.keys(["ArrowLeft"]);
-    const before = await sheet(run.browser);
+    const before = await savedMarkdown(run.home, "Cursor en la hoja");
+    assert.match(before.text, /^naranja \*\*verde\*\*$/m);
     await run.browser.keys(["Control", "F1"]);
     await run.browser.waitUntil(async () => (await state()).holdsKeys, { timeout: SLOW, timeoutMsg: "Ctrl+F1 did not reach the bar" });
     await run.browser.keys(["Escape"]);
     await run.browser.pause(600);
     assert.equal((await state()).holdsKeys, false, "Escape left the keys in the bar");
     await keyed(run.browser, "Q");
-    await run.browser.pause(500);
-    const after = await sheet(run.browser);
-    assert.notEqual(after, before, "the key was written nowhere");
-    assert.equal(after.replace("Q", ""), before, "the key was not written where the cursor was");
+    const after = await savedMarkdown(run.home, "Cursor en la hoja", { held: (text) => text.includes("Q") });
+    assert.equal(after.text, before.text.replace("**verde**", "**veQrde**"), "the key was not written where the cursor was");
   });
 });

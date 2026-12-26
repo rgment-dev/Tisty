@@ -38,6 +38,8 @@ export interface CardHere {
   readonly mounted: MountedCard | null;
   // Until it is known, what a plugin would take the place of is not drawn, so it never comes and goes.
   readonly waiting: boolean;
+  /** Whether it is known who draws it, or that nobody does. */
+  readonly known: boolean;
   /** Its page failed, and it is not drawn until the person asks for it `again`. */
   readonly fell: boolean;
   readonly failed: () => void;
@@ -72,6 +74,7 @@ export function useCardHere(file: string, stamp: string): CardHere {
   return {
     mounted: any && answered && !down ? held.mounted : null,
     waiting: taken && !answered && !down,
+    known: !any || answered || down,
     fell: down,
     failed,
     again,

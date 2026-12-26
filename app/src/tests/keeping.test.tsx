@@ -1984,14 +1984,64 @@ describe("the first-run assistant", () => {
     ).toBeTruthy();
   });
 
-  it("offers what it found and turns away what it did not", async () => {
+  it("offers what it found and keeps the rest behind «see more»", async () => {
     render(<Welcome onDone={vi.fn()} />);
     await spoken();
 
     const drive = await screen.findByRole("button", { name: /google drive/i });
+    const more = screen.getByRole("button", { name: t("keepersMore") });
 
     expect(drive.hasAttribute("disabled")).toBe(false);
-    expect(screen.getByRole("button", { name: /dropbox/i }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: /another folder/i })).toBeTruthy();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Dropbox")).toBeNull();
+  });
+
+  it("opens and shuts «see more» with the mouse and with the keyboard", async () => {
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+    const more = await screen.findByRole("button", { name: t("keepersMore") });
+
+    await userEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    const rest = document.getElementById(more.getAttribute("aria-controls") ?? "");
+    expect(within(rest as HTMLElement).getByText(t("keepersMissing"))).toBeTruthy();
+    expect(within(rest as HTMLElement).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("Dropbox")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /dropbox/i })).toBeNull();
+
+    more.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Dropbox")).toBeNull();
+    await userEvent.keyboard(" ");
+    expect(screen.getByText("Dropbox")).toBeTruthy();
+  });
+
+  it("leaves only another folder and «see more» when no service is found", async () => {
+    holders.offers = holders.offers.map(({ key, named }) => ({ key, named }));
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+
+    expect(await screen.findByRole("button", { name: t("keepersMore") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /another folder/i })).toBeTruthy();
+    expect(screen.queryByText("Google Drive")).toBeNull();
+    expect(screen.queryByText(t("keepersHere"))).toBeNull();
+  });
+
+  it("shows every service found, in order, and no «see more» when none is missing", async () => {
+    holders.offers = [
+      { key: "drive", named: "Google Drive", at: "G:/My Drive", into: "G:/My Drive/Tisty" },
+      { key: "proton", named: "Proton Drive", at: "C:/Proton", into: "C:/Proton/Tisty" },
+    ];
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+
+    const drive = await screen.findByRole("button", { name: /google drive/i });
+    const proton = screen.getByRole("button", { name: /proton drive/i });
+
+    expect(drive.compareDocumentPosition(proton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("keepersMore") })).toBeNull();
   });
 
   it("takes «only here» as an answer, not as a blank", async () => {

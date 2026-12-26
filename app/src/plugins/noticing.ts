@@ -5,7 +5,7 @@ import type { Methods } from "./bridge";
 import { handOf } from "./gesture";
 import { openPlugins, viewOf } from "./host";
 import { called } from "./methods";
-import { opens } from "./opening";
+import { OPEN_METHOD, opens } from "./opening";
 
 export const NOTICE_METHOD = "notices.show";
 
@@ -33,12 +33,10 @@ export async function openPressed(
     if (viewOf(openPlugins(), plugin, open.id)) show(plugin, open.id);
     return;
   }
-  const [method] = Object.values(
-    opens(
-      plugin,
-      () => mine.granted.includes("ui.open"),
-      handOf(() => false),
-    ),
+  const { [OPEN_METHOD]: method } = opens(
+    plugin,
+    () => mine.granted.includes("ui.open"),
+    handOf(() => false),
   );
   await method.run({ kind: open.kind, id: open.id });
 }

@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../api/plugins", () => ({ pluginCall: vi.fn(), pluginSees: vi.fn() }));
-vi.mock("../api/app", () => ({ copied: vi.fn() }));
+vi.mock("../api/plugins", () => ({
+  pluginCall: vi.fn(),
+  pluginLink: vi.fn(),
+  pluginSees: vi.fn(),
+}));
+vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
-import { copied } from "../api/app";
+import { copied, openLink } from "../api/app";
 import { pluginConfigure } from "../api/pluginKeeping";
-import { pluginCall, pluginSees } from "../api/plugins";
+import { pluginCall, pluginLink, pluginSees } from "../api/plugins";
 import { BridgeRefusal, type Method } from "../plugins/bridge";
 import { handOf, oneGesture } from "../plugins/gesture";
 import {
@@ -16,6 +20,7 @@ import {
   copyAskedOf,
   type Found,
   LEAVE_METHOD,
+  LINK_METHOD,
   leaves,
   OPEN_METHOD,
   opens,
@@ -27,6 +32,8 @@ import {
 
 const call = vi.mocked(pluginCall);
 const copy = vi.mocked(copied);
+const link = vi.mocked(pluginLink);
+const browsed = vi.mocked(openLink);
 const configure = vi.mocked(pluginConfigure);
 const opened = vi.fn();
 // The window knows a doc by its id or by its file, and reads it in Rust by its id.
@@ -55,6 +62,8 @@ beforeEach(() => {
   opened.mockReset();
   configure.mockReset().mockResolvedValue(undefined);
   copy.mockReset().mockResolvedValue(undefined);
+  link.mockReset().mockResolvedValue("https://a.example/x");
+  browsed.mockReset().mockResolvedValue(undefined);
   opener.mockClear();
   setOpener(opener);
 });
@@ -67,6 +76,13 @@ describe("askedOf", () => {
       expect(askedOf({ kind, id: "one" })).toEqual({ kind, id: "one" });
     const longest = { kind: "task", id: "a".repeat(200) };
     expect(askedOf(longest)).toEqual(longest);
+  });
+
+  it("accepts the earlier versions of a document, and never with inFolder", () => {
+    const history = { kind: "history", id: "d1" };
+    expect(askedOf(history)).toEqual(history);
+    expect(askedOf({ ...history, inFolder: true })).toBeUndefined();
+    expect(askedOf({ kind: "history" })).toBeUndefined();
   });
 
   it("takes inFolder for a file alone, and only as a yes or a no", () => {
@@ -394,6 +410,29 @@ describe("opens", () => {
     expect(opened).toHaveBeenCalledOnce();
   });
 
+  it("opens earlier versions only right after a press, and only of a doc it reaches", async () => {
+    const hand = oneGesture();
+    const { [OPEN_METHOD]: open } = opens("my-plugin", () => true, hand);
+    const history = { kind: "history", id: "d1" };
+
+    await expect(open.run(history)).resolves.toBeNull();
+    expect(opener).not.toHaveBeenCalled();
+    expect(call).not.toHaveBeenCalled();
+
+    hand.made();
+    await open.run(history);
+    expect(call).toHaveBeenCalledExactlyOnceWith("my-plugin", "docs.get", { id: "d1" });
+    expect(opened).toHaveBeenCalledExactlyOnceWith(history);
+    await open.run(history);
+    expect(opened).toHaveBeenCalledOnce();
+
+    hand.made();
+    call.mockRejectedValueOnce({ code: 8, message: "denied" });
+    await expect(open.run(history)).resolves.toBeNull();
+    await open.run(history);
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
   it("answers null without opening when it cannot be read", async () => {
     call.mockRejectedValue(new Error("denied"));
     await expect(run(() => true, { kind: "task", id: "t1" })).resolves.toBeNull();
@@ -601,4 +640,106 @@ describe("what a move just made", () => {
     await open({ kind: "task", id: "made" });
     expect(opened).not.toHaveBeenCalled();
   });
+});
+
+const oneGestureMade = () => {
+  const hand = oneGesture();
+  hand.made();
+  return hand;
+};
+
+describe("docs.openLink", () => {
+  const asked = { id: "d1", print: "p1", link: 7 };
+  const pressed = (allowed: () => boolean = () => true) =>
+    opens(
+      "my-plugin",
+      allowed,
+      handOf(() => true),
+    )[LINK_METHOD];
+
+  it("is guarded by docs.read, or by the private type beside it", () => {
+    expect(pressed()).toMatchObject({ permission: "docs.read", beside: "docs.private" });
+  });
+
+  it("asks Rust nothing without a press, and one press opens one link", async () => {
+    const hand = oneGesture();
+    const { [LINK_METHOD]: follow } = opens("my-plugin", () => true, hand);
+
+    await expect(follow.run(asked)).rejects.toMatchObject({ code: "denied" });
+    expect(link).not.toHaveBeenCalled();
+
+    hand.made();
+    await expect(follow.run(asked)).resolves.toBeNull();
+    expect(link).toHaveBeenCalledExactlyOnceWith("my-plugin", asked);
+    await expect(follow.run(asked)).rejects.toMatchObject({ code: "denied" });
+    expect(link).toHaveBeenCalledOnce();
+    expect(browsed).toHaveBeenCalledOnce();
+  });
+
+  it.each(["https://a.example/x", "mailto:ana@example.com"])(
+    "hands an address to the browser: %s",
+    async (to) => {
+      link.mockResolvedValue(to);
+      await expect(pressed().run(asked)).resolves.toBeNull();
+      expect(browsed).toHaveBeenCalledExactlyOnceWith(to);
+      expect(opener).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["tisty:doc/dev_a-9#Plan", { kind: "doc", id: "dev_a-9" }],
+    ["tisty:task/t1", { kind: "task", id: "t1" }],
+    ["files/ticket.pdf", { kind: "file", id: "files/ticket.pdf" }],
+  ])("opens in Tisty what the link names: %s", async (to, thing) => {
+    link.mockResolvedValue(to);
+    await expect(pressed().run(asked)).resolves.toBeNull();
+    expect(opener).toHaveBeenCalledExactlyOnceWith(thing);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(thing);
+    expect(browsed).not.toHaveBeenCalled();
+  });
+
+  it("passes along the refusal of Rust with its code", async () => {
+    for (const code of ["denied", "missing", "changed", "invalid"]) {
+      link.mockRejectedValueOnce({ code: 8, message: code });
+      await expect(pressed().run(asked)).rejects.toMatchObject({ code });
+    }
+    expect(opener).not.toHaveBeenCalled();
+    expect(browsed).not.toHaveBeenCalled();
+  });
+
+  it("says missing for what the page would not open either", async () => {
+    link.mockResolvedValue("javascript:alert(1)");
+    await expect(pressed().run(asked)).rejects.toMatchObject({ code: "missing" });
+    expect(opener).not.toHaveBeenCalled();
+    expect(browsed).not.toHaveBeenCalled();
+  });
+
+  it("says failed when nothing on the computer takes the address", async () => {
+    browsed.mockRejectedValue(new Error("no handler"));
+    await expect(pressed().run(asked)).rejects.toMatchObject({ code: "failed" });
+  });
+
+  it("spends the press and asks nothing when not allowed", async () => {
+    let on = false;
+    const follow = opens("my-plugin", () => on, oneGestureMade())[LINK_METHOD];
+
+    await expect(follow.run(asked)).rejects.toMatchObject({ code: "denied" });
+    on = true;
+    await expect(follow.run(asked)).rejects.toMatchObject({ code: "denied" });
+    expect(link).not.toHaveBeenCalled();
+  });
+
+  it.each(["https://a.example/x", "tisty:task/t1"])(
+    "opens nothing once it stops being allowed while Rust reads: %s",
+    async (to) => {
+      let on = true;
+      link.mockImplementation(async () => {
+        on = false;
+        return to;
+      });
+      await expect(pressed(() => on).run(asked)).rejects.toMatchObject({ code: "stopped" });
+      expect(opener).not.toHaveBeenCalled();
+      expect(browsed).not.toHaveBeenCalled();
+    },
+  );
 });

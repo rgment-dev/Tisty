@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tisty_plugin::api;
 use tisty_plugin::archive::{LIMITS, weighed};
-use tisty_plugin::bridge::{FREE, LINKED, METHODS, WINDOW_METHODS, served};
+use tisty_plugin::bridge::{FREE, LINKED, METHODS, PRIVATE, READ, WINDOW_METHODS, served};
 use tisty_plugin::calls;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::trees;
@@ -280,6 +280,7 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
     });
     let shown = WINDOW_METHODS.iter().map(|(name, own)| match *own {
         sheets::OWN => (*name, vec![sheets::OWN, sheets::OTHERS]),
+        READ => (*name, vec![READ, PRIVATE]),
         own => (*name, vec![own]),
     });
     let free = FREE.iter().map(|name| (*name, vec![]));

@@ -704,7 +704,7 @@ Lo hice para el día en que un cambio, tuyo o de un agente, se llevó algo que t
 ### Ver una versión y volver a ella
 
 1. Abre el documento. En el panel junto a él, en **Datos**, la fila **Historial** dice **en este equipo**.
-2. Presiona **Ver el historial**. En la página de una tarea, el botón es **Versiones de esta página**.
+2. Presiona **Ver el historial**, o elige **Versiones anteriores** en el menú del documento. En la página de una tarea, el botón es **Versiones de esta página**.
 3. A la izquierda queda la lista, la más nueva primero. Cada fila dice:
    - cuándo se escribió esa versión (solo la hora si fue hoy),
    - quién la escribió (**tú**, **un agente** o el nombre de su programa, como **Claude Code**),
@@ -835,7 +835,7 @@ Y las poda con su propio plazo.
 
 - **Borrar un documento para siempre**, al vaciar la papelera o pasados sus 30 días, borra también sus versiones, en cada equipo. Si quieres conservar una, vuelve a ella o cópiala antes.
 - **Una página de tarea** tiene sus propias versiones, en **Versiones de esta página**. Volver a una trae sus palabras, nunca quita pasos (más arriba).
-- **El [Diario](#diario)** también guarda versiones en este equipo, que cuentan para lo que guarda tu equipo y tus respaldos, pero su vista no tiene la fila **Historial**: no se listan desde la ventana.
+- **El [Diario](#diario)** también guarda versiones en este equipo, que cuentan para lo que guarda tu equipo y tus respaldos, pero su vista no tiene la fila **Historial**: ábrelas con **Versiones anteriores**, en el menú de la página del mes.
 - **Un documento archivado o bloqueado, y la página de una tarea cerrada,** muestran sus versiones pero no ofrecen **Volver a esta versión**. Para volver a una:
   - desarchiva o desbloquea el documento (o su carpeta archivada, o el documento bloqueado del que es página),
   - o reabre la tarea con **Reabrir**.

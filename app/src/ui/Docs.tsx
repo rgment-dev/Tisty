@@ -57,11 +57,13 @@ import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
+import LaidCards from "../plugins/LaidCards";
 import { PluginOpening } from "../plugins/PluginAway";
 import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { type AsksBars, withBars } from "../plugins/pluginChoices";
 import { useSheetHere } from "../plugins/sheets";
+import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
 import { useWent } from "../plugins/went";
 import { writesIn } from "../plugins/writing";
 import { crowd } from "../previews";
@@ -77,6 +79,7 @@ import AgentCard, { AgentButtons, AgentCardLent, AgentTrail } from "./AgentCard"
 import { changedIn, MARK_FADES } from "./anchoring";
 import Beside, { trailed } from "./Beside";
 import Contents from "./Contents";
+import { type AgentAhead, agentAhead, cardAheadOf, leftBehind } from "./cardAhead";
 import { useCompactedLast } from "./compactedLast";
 import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
 import { diaryLoaded, type LoadedDiary } from "./diaryLoaded";
@@ -263,6 +266,17 @@ export default function Docs({
     ...{ onUnsaved, onSaved, onSent: sent, onWoven: wovenIn },
   });
   const turn = useRef(0);
+  const {
+    ahead,
+    held: preparing,
+    prepared,
+    drawn: cardDrawn,
+    settled: cardSettled,
+  } = useCardAhead<AgentAhead>(asked, open?.file);
+  const { over: overWords, pageShown } = useOverWords(open?.file, leftBehind);
+  const cardedIn = useRef((_: Filed): boolean => false);
+  const askedNow = useRef(asked);
+  askedNow.current = asked;
   const [room, setRoom] = useState(() => window.innerWidth);
   const [shown, setShown] = useState<boolean | null>(null);
   const side = useDress().rightBar;
@@ -420,8 +434,8 @@ export default function Docs({
     }
     setUnopened(null);
     const before = open?.file;
+    const leaving = known.find((one) => one.file === before);
     if (before && before !== asked) {
-      const leaving = known.find((one) => one.file === before);
       if (wanted.pageOf && leaving && wanted.pageOf === leaving.id) {
         from.current = { doc: before, page: asked };
       } else if (from.current?.doc !== asked) {
@@ -431,13 +445,27 @@ export default function Docs({
     flush();
     const mine = ++turn.current;
     const wrote_at = typed.current;
-    (lastWordsOf(wanted) ?? Promise.resolve())
+    const reading = (lastWordsOf(wanted) ?? Promise.resolve())
       .catch(() => {})
-      .then(() => Promise.all([opening(wanted.file), sheetLoaded()]))
+      .then(() => Promise.all([opening(wanted.file), sheetLoaded()]));
+    const withCard = before !== wanted.file && cardedIn.current(wanted);
+    const words = () => reading.then(([{ body }]) => body);
+    const card = () =>
+      prepared({
+        file: wanted.file,
+        read: () => agentAhead(wanted.file, words),
+        // Coming from one with no card the page is made anew, and the card is drawn while that lasts.
+        room: drawn.current !== null && leaving !== undefined && cardedIn.current(leaving),
+      });
+    (withCard ? Promise.all([reading, card()]).then(([read]) => read) : reading)
       .then(([{ body: text, print, left, base }, ready]) => {
-        if (turn.current !== mine) return;
-        // Somebody typed while this was in flight: reading it back over them would lose the words and drop the caret.
-        if (typed.current !== wrote_at) return;
+        if (turn.current !== mine || askedNow.current !== wanted.file) return;
+        if (typed.current !== wrote_at) {
+          // Somebody typed while this was in flight: reading it back over them would lose the words and drop the caret.
+          if (!withCard) return;
+          flush();
+        }
+        cardSettled();
         const last = lastRead.current.get(wanted.file);
         const changed = !left && last !== undefined && !sameTailless(last.text, text);
         const own = changed && ownSince(wanted.file, last.print, print);
@@ -476,6 +504,7 @@ export default function Docs({
       })
       .catch((e) => {
         if (turn.current !== mine) return;
+        cardSettled();
         const coming = (e as { code?: string })?.code === "docComing";
         setComing(coming);
         if (coming) {
@@ -485,7 +514,7 @@ export default function Docs({
         setUnopened(wanted.file);
         onError(saidPlainly(e));
       });
-  }, [asked, known, open, flush, hold, onError, fresh, behind, mark, visit]);
+  }, [asked, known, open, flush, hold, onError, fresh, behind, mark, visit, prepared, cardSettled]);
 
   useEffect(() => {
     onScreen.current = open?.file ?? null;
@@ -542,7 +571,7 @@ export default function Docs({
   const ownSheet = shows?.layout === "own";
   const inDiary = Boolean(own?.diary) && shows?.layout === "days";
   const agentsWent = useWent("agents");
-  const carded = useAgentDoc(open?.file ?? null, body);
+  const carded = useAgentDoc(open?.file ?? null, body, ahead);
   const agent = agentsWent ? uncarded(carded) : carded;
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
   const facts = useDocFacts(open?.file, saved);
@@ -552,6 +581,7 @@ export default function Docs({
   // An agent's file has its own card and no column: what the column told is on the card.
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
+  cardedIn.current = (one) => !agentsWent && agentsHold.has(one.folder ?? "");
   const agentShown = agent.doc !== null || (!agentsWent && agent.held && inAgents) || agent.writing;
   const shownTitle = agent.doc?.label || called;
 
@@ -799,7 +829,14 @@ export default function Docs({
   const agentCard = cardFor(agent, own, cardPage);
   // No other view of a document has room for its card, so there the proposal stands over it alone.
   const proposedOver = ownSheet || settling ? cardFor(carded, own, cardPage) : null;
+  const cardNext =
+    ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
   const leftHere = agentsWent && carded.doc ? cardFor(carded, own, cardPage) : null;
+  const over = overWords(
+    { placed, card: agentCard && { card: agentCard, body, onRewrite: rewrote } },
+    !inDiary && !ownSheet && !settling,
+  );
+  const main = useKeysBack(preparing);
   const wall = { maxWidth: `${across}px` };
   const sheetOf = useMemo(
     () => (sheets ? sheetFor(leaf, landscape, t("sheetsBreak")) : undefined),
@@ -919,7 +956,11 @@ export default function Docs({
   };
   const keptHere = keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file);
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk">
+    <main
+      ref={main}
+      inert={preparing}
+      className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk"
+    >
       <div data-tauri-drag-region className="h-strip shrink-0" />
       {open && !staged && !agentShown && !focused && (
         <SideTurn does={beside ? "hide" : "show"} onTurn={() => setShown(!beside)} />
@@ -1089,9 +1130,10 @@ export default function Docs({
                   sheet={sheetOf}
                   design={design}
                   lang={own?.lang}
-                  onPage={(page) => {
+                  onPage={(page, words) => {
                     drawn.current = page;
                     setPageNow(page?.document ?? null);
+                    pageShown(page && words === body.slice(head.length));
                   }}
                   file={open.file}
                   place={place}
@@ -1130,12 +1172,7 @@ export default function Docs({
                   agent={agentShown}
                   dated={viewing.markdown ? undefined : dated}
                   above={
-                    agentCard ? (
-                      <>
-                        {placed}
-                        <AgentCard card={agentCard} body={body} onRewrite={rewrote} />
-                      </>
-                    ) : leftHere ? (
+                    leftHere ? (
                       <>
                         {placed}
                         <div className="lent-above">
@@ -1144,45 +1181,58 @@ export default function Docs({
                         </div>
                       </>
                     ) : (
-                      placed
+                      (over.placed || over.card || over.next || cardNext) && (
+                        <>
+                          {over.placed}
+                          <LaidCards
+                            shown={over.card}
+                            unseen={[over.next, cardNext]}
+                            leaving={over.leaving}
+                            fileOf={(one) => one.card.file}
+                            draw={(one, unseen) => <AgentCard {...one} unseen={unseen} />}
+                          />
+                        </>
+                      )
                     )
                   }
                   belowFolds={!above && !agentCard}
                   below={
-                    agentCard ? (
-                      <AgentButtons card={agentCard} onEarlier={past.show} />
-                    ) : above ? (
-                      next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
-                    ) : (
-                      pages.length > 0 && (
-                        <Contents
-                          pages={pages}
-                          told={told}
-                          onOpen={(page) => onDoc?.(page.file)}
-                          onPut={
-                            still
-                              ? undefined
-                              : (page) => {
-                                  if (putting.current?.(page) === false) {
-                                    onError(t("leafNeedsTitle"));
-                                  }
-                                }
-                          }
-                          onMove={
-                            still
-                              ? undefined
-                              : (page, before) => {
-                                  const how = ordering.current?.(page.file, before);
-                                  const named = page.title || t("untitledDoc");
-                                  if (how === "held") onError(fill("leafStaysPut", named));
-                                  if (how === "unseen") onError(fill("leafInText", named));
-                                  if (how === "titled") onError(fill("leafWouldName", named));
-                                  return how;
-                                }
-                          }
-                        />
-                      )
-                    )
+                    agentCard
+                      ? over.card && (
+                          <div className="contents" inert={over.leaving}>
+                            <AgentButtons card={over.card.card} onEarlier={past.show} />
+                          </div>
+                        )
+                      : above
+                        ? next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
+                        : pages.length > 0 && (
+                            <Contents
+                              pages={pages}
+                              told={told}
+                              onOpen={(page) => onDoc?.(page.file)}
+                              onPut={
+                                still
+                                  ? undefined
+                                  : (page) => {
+                                      if (putting.current?.(page) === false) {
+                                        onError(t("leafNeedsTitle"));
+                                      }
+                                    }
+                              }
+                              onMove={
+                                still
+                                  ? undefined
+                                  : (page, before) => {
+                                      const how = ordering.current?.(page.file, before);
+                                      const named = page.title || t("untitledDoc");
+                                      if (how === "held") onError(fill("leafStaysPut", named));
+                                      if (how === "unseen") onError(fill("leafInText", named));
+                                      if (how === "titled") onError(fill("leafWouldName", named));
+                                      return how;
+                                    }
+                              }
+                            />
+                          )
                   }
                   onOpen={(reference) => opened(reference).catch((e) => onError(saidPlainly(e)))}
                   onWrite={head ? (text) => wrote(head + text) : wrote}
