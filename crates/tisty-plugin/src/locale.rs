@@ -49,6 +49,9 @@ pub struct Said {
     // A type of document is named by its kind.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub documents: BTreeMap<String, String>,
+    // The row of a sheet is named by the kind it shows.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sheets: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub settings: BTreeMap<String, SaidSetting>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -497,6 +500,8 @@ fn one(file: &str, bytes: &[u8], manifest: &Manifest) -> Result<Said, Refusal> {
         &said.documents,
         manifest.documents.iter().map(|one| one.kind.as_str()),
     )?;
+    let with_row = adds.sheets.iter().filter(|one| one.row.is_some());
+    titled(file, &said.sheets, with_row.map(|one| one.kind.as_str()))?;
     Ok(said)
 }
 

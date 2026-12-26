@@ -255,11 +255,11 @@ export interface InvalidData {
 
 /** What changes of one of the plugin's own entries. What is left out stays as it was. */
 export interface ItemChange {
-  /** Its id in the manifest. */
+  /** Its id in the manifest; for a row, the kind of its sheet. */
   readonly id: string;
   /**
    * view for its entry in the sidebar, bar for its option in a menu or its button in a block's
-   * window.
+   * window, row for the entry a type of document has in the sidebar.
    */
   readonly kind: ItemKind;
   /**
@@ -278,8 +278,11 @@ export interface ItemChange {
   readonly hidden?: boolean;
 }
 
-/** Where the plugin declares it: contributes.views or contributes.bars. */
-export type ItemKind = "view" | "bar";
+/**
+ * Where the plugin declares it: contributes.views, contributes.bars or the row of
+ * contributes.sheets.
+ */
+export type ItemKind = "view" | "bar" | "row";
 
 /** Whether a call would go through. */
 export interface Lacking {

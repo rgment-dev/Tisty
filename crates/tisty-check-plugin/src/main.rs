@@ -274,7 +274,9 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
         // Any linked permission opens what the least of them does.
         let opens = match own == LINKED[0] {
             true => LINKED.to_vec(),
-            false => std::iter::once(own).chain(method.beside()).collect(),
+            false => std::iter::once(own)
+                .chain(method.beside().iter().copied())
+                .collect(),
         };
         (*name, opens)
     });

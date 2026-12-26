@@ -435,11 +435,7 @@ impl Made {
             each.collect::<Result<Vec<_>, String>>()
         };
         let mut others = rules(C::OR)?;
-        others.extend(
-            Method::named(name)
-                .and_then(Method::beside)
-                .and_then(rule_of),
-        );
+        others.extend(rules(Method::named(name).map_or(&[][..], Method::beside))?);
         let mut also = rules(C::ALSO)?;
         also.extend(Method::named(name).and_then(Method::also).and_then(rule_of));
         let mut of = Vec::from_iter(permission(name)?);
