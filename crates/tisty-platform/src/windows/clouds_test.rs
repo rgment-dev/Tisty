@@ -3,8 +3,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::{
-    Drive, System, answered, asking, drive_of, lettered_at, only, resilio_shares, shallowest,
-    shared_as, stored_root, syncthing_folders,
+    Drive, System, answered, asking, drive_of, lettered_at, letters_for, only, resilio_shares,
+    shallowest, shared_as, stored_root, syncthing_folders,
 };
 use crate::CloudFolders;
 use crate::contracts::clouds::cloud::{
@@ -183,11 +183,20 @@ fn one_look_at_the_drives_tells_every_cloud_with_a_letter() {
 }
 
 #[test]
+fn who_keeps_a_folder_is_asked_only_of_the_drive_it_is_on() {
+    assert_eq!(letters_for(Some(Path::new(r"c:\Users\ana"))), *b"C");
+    assert_eq!(letters_for(Some(Path::new(r"\\?\T:\Tisty"))), *b"T");
+    assert!(letters_for(Some(Path::new(r"\\nas\tasks"))).is_empty());
+    assert!(letters_for(Some(Path::new(r"tasks"))).is_empty());
+    assert_eq!(letters_for(None).len(), 24);
+}
+
+#[test]
 fn asking_for_all_at_once_keeps_the_order_they_are_listed_in() {
     let room = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(room.path().join("iCloudDrive")).unwrap();
 
-    let all = System.all_found(room.path());
+    let all = System.all_found(room.path(), None);
     let listed: Vec<_> = all.iter().map(|(key, named, _)| (*key, *named)).collect();
     let icloud = all.iter().find(|(key, ..)| *key == ICLOUD);
 

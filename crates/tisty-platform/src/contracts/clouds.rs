@@ -53,8 +53,13 @@ pub trait CloudFolders {
         }
     }
 
-    /// Every cloud in order, each with its folder, in one look at this computer.
-    fn all_found(&self, home: &Path) -> Vec<(&'static str, &'static str, Option<PathBuf>)> {
+    /// Every cloud in order, each with its folder, in one look at this computer. With `around`, a
+    /// system may leave out the folders that cannot hold that path.
+    fn all_found(
+        &self,
+        home: &Path,
+        _around: Option<&Path>,
+    ) -> Vec<(&'static str, &'static str, Option<PathBuf>)> {
         self.ordered()
             .into_iter()
             .map(|(key, named)| (key, named, self.found(key, home)))

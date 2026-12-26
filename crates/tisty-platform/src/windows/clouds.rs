@@ -39,15 +39,19 @@ impl CloudFolders for System {
     }
 
     fn found(&self, key: &str, home: &Path) -> Option<PathBuf> {
-        folders_of(&[key], home).pop().flatten()
+        folders_of(&[key], home, None).pop().flatten()
     }
 
-    fn all_found(&self, home: &Path) -> Vec<(&'static str, &'static str, Option<PathBuf>)> {
+    fn all_found(
+        &self,
+        home: &Path,
+        around: Option<&Path>,
+    ) -> Vec<(&'static str, &'static str, Option<PathBuf>)> {
         let ordered = self.ordered();
         let keys: Vec<_> = ordered.iter().map(|(key, _)| *key).collect();
         ordered
             .into_iter()
-            .zip(folders_of(&keys, home))
+            .zip(folders_of(&keys, home, around))
             .map(|((key, named), at)| (key, named, at))
             .collect()
     }
@@ -58,14 +62,19 @@ impl CloudFolders for System {
     }
 }
 
-fn folders_of(keys: &[&str], home: &Path) -> Vec<Option<PathBuf>> {
+fn folders_of(keys: &[&str], home: &Path, around: Option<&Path>) -> Vec<Option<PathBuf>> {
     let until = Instant::now() + ANSWERS_WITHIN;
     let (lettered, settled): (Vec<&str>, Vec<&str>) =
         keys.iter().partition(|key| ON_A_LETTER.contains(key));
 
     let google = google_is_here();
-    let roots = (b'C'..=b'Z')
-        .filter(|_| !lettered.is_empty())
+    let letters = if lettered.is_empty() {
+        Vec::new()
+    } else {
+        letters_for(around)
+    };
+    let roots = letters
+        .into_iter()
         .map(|letter| PathBuf::from(format!("{}:\\", letter as char)));
     let drives = asking(roots.map(|root| move || drive_at(root, google)));
     let folders = asking(settled.into_iter().map(|key| {
@@ -80,6 +89,23 @@ fn folders_of(keys: &[&str], home: &Path) -> Vec<Option<PathBuf>> {
     keys.iter()
         .map(|key| lettered_at(key, &drives).or_else(|| folders.get(*key).cloned()))
         .collect()
+}
+
+// A drive that is gone cannot slow down the question of who keeps a folder on another one.
+pub(crate) fn letters_for(around: Option<&Path>) -> Vec<u8> {
+    let every = b'C'..=b'Z';
+    let Some(at) = around else {
+        return every.collect();
+    };
+    match at.components().next() {
+        Some(Component::Prefix(prefix)) => match prefix.kind() {
+            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => every
+                .filter(|one| letter.eq_ignore_ascii_case(one))
+                .collect(),
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
 }
 
 fn asking<T, Ask>(asks: impl Iterator<Item = Ask>) -> Receiver<T>
