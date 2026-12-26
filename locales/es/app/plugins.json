@@ -524,7 +524,7 @@
   "pluginSaidFull": "Este complemento llegó al límite de lo que puede guardar, o hacer en un día.",
   "pluginSaidAgentsOff": "Los agentes están apagados o en pausa, o ningún complemento encendido muestra su carpeta.",
   "pluginWentAgents": "El complemento Agentes no está encendido, así que Tisty no escribe en los archivos de tus agentes. Se enciende en Configuración › Complementos.",
-  "agentProposalsOff": "El complemento Agentes no está encendido. Puedes aprobar o descartar lo que ya esperaba, pero nada llega a los archivos de tus agentes hasta que lo enciendas en Configuración › Complementos.",
+  "agentProposalsOff": "Ningún complemento encendido muestra la carpeta Agentes. Puedes aprobar o descartar lo que ya esperaba, pero nada llega a los archivos de tus agentes hasta que enciendas uno en Configuración › Complementos.",
   "pluginSaidNotRunning": "Eso no está en marcha, y Tisty no lo inicia solo para leerlo.",
   "pluginSaidFailed": "No se pudo hacer. Inténtalo otra vez.",
   "pluginSaidStopped": "El complemento se detuvo antes de terminar.",

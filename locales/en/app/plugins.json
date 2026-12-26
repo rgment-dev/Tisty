@@ -524,7 +524,7 @@
   "pluginSaidFull": "This plugin reached the limit of what it may keep, or do in a day.",
   "pluginSaidAgentsOff": "Agents are turned off or paused, or no plugin that is turned on shows their folder.",
   "pluginWentAgents": "The Agents plugin is not turned on, so Tisty writes nothing in your agents' files. Turn it on in Settings › Plugins.",
-  "agentProposalsOff": "The Agents plugin is not turned on. You can still approve or discard what was already waiting, but nothing reaches your agents' files until you turn it on in Settings › Plugins.",
+  "agentProposalsOff": "No plugin that is turned on shows the Agents folder. You can still approve or discard what was already waiting, but nothing reaches your agents' files until you turn one on in Settings › Plugins.",
   "pluginSaidNotRunning": "That is not running, and Tisty does not start it only to read it.",
   "pluginSaidFailed": "It could not be done. Try again.",
   "pluginSaidStopped": "The plugin stopped before it finished.",
