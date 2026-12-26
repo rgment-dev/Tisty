@@ -78,13 +78,13 @@ What you can choose, and what each implies:
 With a folder, Tisty only ever reads and writes local paths. It has no network
 code for it and no credentials. To offer you that folder and name its provider,
 it looks on this computer for the folders your cloud programs keep: by name, in
-Dropbox's own settings and, on Windows, by drive, in the registry and in the
-settings of pCloud and Syncthing. It uses them only to find the folder, and what
-it reads stays on this computer. Whatever keeps that folder in step between your
-machines is software you already installed and already trust. Reaching your
-cloud account directly is the one way that changes this, and each provider is
-described in its own section below. Encrypting is offered only for those clouds,
-never for a folder.
+Dropbox's own settings and, on Windows, by drive, in the registry and in
+Syncthing's settings. It uses them only to find the folder, and what it reads
+stays on this computer. Whatever keeps that folder in step between your machines
+is software you already installed and already trust. Reaching your cloud account
+directly is the one way that changes this, and each provider is described in its
+own section below. Encrypting is offered only for those clouds, never for a
+folder.
 
 There is no option where Tisty hosts your store. There is no paid tier that
 changes this. **Nothing you keep reaches a server of ours unless you press Share

@@ -3,12 +3,12 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::{
-    Drive, System, answered, asking, drive_of, lettered_at, letters_for, only, resilio_shares,
-    shallowest, shared_as, stored_root, syncthing_folders,
+    Drive, System, answered, asking, lettered_at, letters_for, only, resilio_shares, shallowest,
+    shared_as, syncthing_folders,
 };
 use crate::CloudFolders;
 use crate::contracts::clouds::cloud::{
-    DRIVE, FILEN, ICLOUD, PCLOUD, PROTON, RESILIO, SYNC_COM, SYNCTHING, TRESORIT,
+    DRIVE, FILEN, ICLOUD, PROTON, RESILIO, SYNC_COM, SYNCTHING, TRESORIT,
 };
 
 #[test]
@@ -56,34 +56,8 @@ fn the_new_clouds_are_offered_after_the_known_ones() {
     let keys: Vec<_> = System.ordered().into_iter().map(|(key, _)| key).collect();
     assert_eq!(
         &keys[4..],
-        &[
-            PROTON, TRESORIT, FILEN, PCLOUD, SYNC_COM, SYNCTHING, RESILIO
-        ]
+        &[PROTON, TRESORIT, FILEN, SYNC_COM, SYNCTHING, RESILIO]
     );
-}
-
-#[test]
-fn pcloud_is_on_the_letter_it_stored_and_nowhere_else() {
-    assert_eq!(drive_of("Q:"), Some(PathBuf::from(r"Q:\")));
-    assert_eq!(drive_of("q:\\"), Some(PathBuf::from(r"Q:\")));
-    assert_eq!(drive_of(""), None);
-    assert_eq!(drive_of("pCloud Drive"), None);
-}
-
-#[test]
-fn pcloud_says_its_letter_in_its_own_settings() {
-    let room = tempfile::tempdir().unwrap();
-    let kept = room.path().join("data.db");
-    let made = rusqlite::Connection::open(&kept).unwrap();
-    made.execute_batch(
-        "CREATE TABLE setting (id VARCHAR(16) PRIMARY KEY, value TEXT);
-         INSERT INTO setting VALUES ('fsroot', 'R:');",
-    )
-    .unwrap();
-    drop(made);
-
-    assert_eq!(stored_root(&kept).as_deref(), Some("R:"));
-    assert_eq!(stored_root(&room.path().join("missing.db")), None);
 }
 
 #[test]
@@ -178,7 +152,7 @@ fn one_look_at_the_drives_tells_every_cloud_with_a_letter() {
     assert_eq!(lettered_at(DRIVE, &drives), Some(r"G:\My Drive".into()));
     assert_eq!(lettered_at(TRESORIT, &drives), Some(r"T:\".into()));
     assert_eq!(lettered_at(FILEN, &drives), Some(r"X:\".into()));
-    assert_eq!(lettered_at(PCLOUD, &drives), None);
+    assert_eq!(lettered_at(ICLOUD, &drives), None);
     assert_eq!(lettered_at(FILEN, &drives[..4]), None);
 }
 

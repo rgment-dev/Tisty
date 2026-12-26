@@ -9,7 +9,6 @@ pub mod cloud {
     pub const PROTON: &str = "proton";
     pub const TRESORIT: &str = "tresorit";
     pub const FILEN: &str = "filen";
-    pub const PCLOUD: &str = "pcloud";
     pub const SYNC_COM: &str = "synccom";
     pub const SYNCTHING: &str = "syncthing";
     pub const RESILIO: &str = "resilio";

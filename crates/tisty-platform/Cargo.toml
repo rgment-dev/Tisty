@@ -31,7 +31,6 @@ getrandom.workspace = true
 same-file.workspace = true
 winapi-util.workspace = true
 winreg.workspace = true
-rusqlite.workspace = true
 roxmltree.workspace = true
 
 [dev-dependencies]

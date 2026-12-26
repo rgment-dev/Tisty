@@ -10,7 +10,7 @@ use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
 use super::System;
 use crate::CloudFolders;
 use crate::contracts::clouds::cloud::{
-    DRIVE, DROPBOX, FILEN, ICLOUD, ONEDRIVE, PCLOUD, PROTON, RESILIO, SYNC_COM, SYNCTHING, TRESORIT,
+    DRIVE, DROPBOX, FILEN, ICLOUD, ONEDRIVE, PROTON, RESILIO, SYNC_COM, SYNCTHING, TRESORIT,
 };
 use crate::contracts::clouds::{here, mine, told_by};
 
@@ -31,7 +31,6 @@ impl CloudFolders for System {
             (PROTON, "Proton Drive"),
             (TRESORIT, "Tresorit"),
             (FILEN, "Filen"),
-            (PCLOUD, "pCloud"),
             (SYNC_COM, "Sync.com"),
             (SYNCTHING, "Syncthing"),
             (RESILIO, "Resilio Sync"),
@@ -191,12 +190,6 @@ fn settled_at(key: &str, home: &Path) -> Option<PathBuf> {
             .find_map(|at| told_by(&at)),
         ICLOUD => here(home.join("iCloudDrive")),
         PROTON => shallowest(synced_roots("ProtonDrive!")),
-        PCLOUD => {
-            let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-                .join("pCloud")
-                .join("data.db");
-            here(drive_of(&stored_root(&kept)?)?)
-        }
         SYNC_COM => shallowest(synced_roots("SyncCom!")),
         SYNCTHING => {
             let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
@@ -239,19 +232,6 @@ fn synced_roots(starting: &str) -> Vec<PathBuf> {
 // Other computers' backups sit deeper than the folder every machine shares.
 pub(crate) fn shallowest(roots: Vec<PathBuf>) -> Option<PathBuf> {
     roots.into_iter().min_by_key(|at| at.components().count())
-}
-
-pub(crate) fn stored_root(kept: &Path) -> Option<String> {
-    let opened = rusqlite::Connection::open_with_flags(
-        kept,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .ok()?;
-    opened
-        .query_row("SELECT value FROM setting WHERE id = 'fsroot'", [], |row| {
-            row.get(0)
-        })
-        .ok()
 }
 
 // These keep several folders, each shared with whoever the person chose: with more than one, only the person knows which.
@@ -300,17 +280,6 @@ pub(crate) fn resilio_shares(root: &Path) -> Vec<PathBuf> {
         .map(|one| one.path())
         .filter(|at| at.join(".sync").join("ID").is_file())
         .collect()
-}
-
-// Without a stored letter pCloud takes P:, but nothing tells its P: from another program's.
-pub(crate) fn drive_of(stored: &str) -> Option<PathBuf> {
-    let mut said = stored.chars();
-    match (said.next(), said.next()) {
-        (Some(letter), Some(':')) if letter.is_ascii_alphabetic() => {
-            Some(PathBuf::from(format!("{}:\\", letter.to_ascii_uppercase())))
-        }
-        _ => None,
-    }
 }
 
 pub(crate) fn shared_as(at: &Path) -> Option<(String, String)> {
