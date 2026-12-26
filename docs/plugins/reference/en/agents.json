@@ -493,6 +493,13 @@
         "id": "Identifier of the document created or changed. It is `null` if nothing was created, or if `docs.read` does not cover that document."
       }
     },
+    "ListOfAgentDraft": {
+      "is": "A list of proposals of the agents.",
+      "fields": {
+        "items": "Proposals in the list.",
+        "next": "Always `null`: this call returns the whole list. If it is ever paged, it will be only for plugins that ask for it."
+      }
+    },
     "AgentDraft": {
       "is": "A rule, skill, hook or memory proposed by an agent, with no document until the person approves it.",
       "fields": {
