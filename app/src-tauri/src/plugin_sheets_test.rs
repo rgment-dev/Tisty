@@ -1347,6 +1347,31 @@ fn a_document_whose_marks_nobody_read_yet_is_opened_and_no_second_one_is_made() 
 }
 
 #[test]
+fn a_document_of_a_type_still_in_the_cloud_is_the_one_opened() {
+    let room = room();
+    let first = begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    let at = docs::resolve(&held(&room.session).paths.docs(), &first).unwrap();
+    let name = at.file_name().unwrap().to_str().unwrap();
+    std::fs::rename(&at, at.with_file_name(format!(".{name}.icloud"))).unwrap();
+    assert_eq!(
+        begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap(),
+        first
+    );
+}
+
+#[test]
+fn a_document_nobody_read_yet_is_not_pulled_down_from_the_cloud_to_learn_its_type() {
+    let room = room();
+    let old = room.doc("---\nkind: notebook/page\n---\n\n# Old page\n");
+    let file = room.file(old);
+    let at = docs::resolve(&held(&room.session).paths.docs(), &file).unwrap();
+    let name = at.file_name().unwrap().to_str().unwrap();
+    std::fs::write(at.with_file_name(format!(".{name}.icloud")), "").unwrap();
+    let opened = begun(&mut held(&room.session), OWN_KIND, "Our pages").unwrap();
+    assert_ne!(opened, room.file(old));
+}
+
+#[test]
 fn an_archived_document_of_a_type_is_left_alone_and_a_new_one_is_made() {
     let room = room();
     let old = room.of_kind(OWN_KIND);

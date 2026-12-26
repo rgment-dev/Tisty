@@ -7,6 +7,7 @@ use tisty_core::State;
 use tisty_core::api::documents::kinds::{self, Mode};
 use tisty_core::api::documents::policy;
 use tisty_core::api::documents::{diary, docs};
+use tisty_core::api::syncing::holes;
 use tisty_core::model::Kept;
 use tisty_markdown::front;
 use tisty_plugin::bridge::{holds, unlocks};
@@ -389,23 +390,21 @@ fn begun(session: &mut Session, kind: &str, title: &str) -> Answer<String> {
     let root = session.paths.docs();
     let state = &session.state;
     let mine = |kept: &&Kept| kept.page_of.is_none() && !kept.guest && !state.held_away(kept);
-    let read = state
-        .papers()
-        .filter(mine)
-        .filter(|kept| kinds_of(state, kept).iter().any(|one| one == kind))
-        .filter(|kept| docs::read(&root, &kept.file).is_ok())
-        .min_by_key(|kept| kept.id);
-    // One whose marks nobody read yet may be of this type too: a second is never made beside it.
+    let away = |kept: &Kept| docs::resolve(&root, &kept.file).is_ok_and(|at| holes::a_hole(&at));
+    let mut papers: Vec<_> = state.papers().filter(mine).collect();
+    papers.sort_by_key(|kept| kept.id);
+    let read = papers.iter().find(|kept| {
+        kinds_of(state, kept).iter().any(|one| one == kind)
+            && (away(kept) || docs::read(&root, &kept.file).is_ok())
+    });
+    // One whose marks nobody read yet may be of this type too, but none is pulled down to find out.
     let unread = || {
-        let says = |kept: &&Kept| {
-            docs::read(&root, &kept.file)
-                .is_ok_and(|body| front::kinds(&body).iter().any(|one| one == kind))
-        };
-        let owing = state
-            .papers()
-            .filter(mine)
-            .filter(|kept| kept.kinds.is_none());
-        owing.filter(says).min_by_key(|kept| kept.id)
+        papers.iter().find(|kept| {
+            kept.kinds.is_none()
+                && !away(kept)
+                && docs::read(&root, &kept.file)
+                    .is_ok_and(|body| front::kinds(&body).iter().any(|one| one == kind))
+        })
     };
     if let Some(kept) = read.or_else(unread) {
         return Ok(kept.file.clone());
