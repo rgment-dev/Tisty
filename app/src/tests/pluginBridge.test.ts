@@ -129,7 +129,7 @@ describe("the bridge answering the plugin", () => {
 
   it("lets a call through by the other permission that opens it, and names the one that can still come", async () => {
     const methods = {
-      "docs.read": { permission: "docs.read", beside: "docs.private", run: async () => 1 },
+      "docs.read": { permission: "docs.read", beside: ["docs.private"], run: async () => 1 },
     };
     const given = granted([{ permission: "docs.private" }], [{ permission: "docs.private" }]);
     expect(await connect(methods, { grants: given }).call(1, "docs.read")).toEqual(result(1, 1));

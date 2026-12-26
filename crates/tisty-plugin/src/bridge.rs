@@ -1,5 +1,6 @@
 use crate::manifest::{DIARY, Reach, Root};
 use crate::record::{Grant, Installed};
+use crate::sheets;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
@@ -354,16 +355,16 @@ impl Method {
         }
     }
 
-    pub fn beside(self) -> Option<&'static str> {
+    pub fn beside(self) -> &'static [&'static str] {
         match self {
             Self::DocsList
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => Some(PRIVATE),
+            | Self::DocsListBlocks => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
-            Self::UiSetItems => Some("ui.views"),
-            _ => None,
+            Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
+            _ => &[],
         }
     }
 }

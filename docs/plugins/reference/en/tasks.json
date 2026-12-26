@@ -433,7 +433,7 @@
       }
     },
     "ui.setItems": {
-      "does": "Changes the state of the plugin's views and menu options: visible, disabled, marked or with a number.",
+      "does": "Changes the state of the plugin's views, rows and menu options: visible, disabled, marked or with a number.",
       "notes": [
         "Only items declared in the manifest can be changed. Their titles and reasons stay the same.",
         "Changes last while the plugin is on. When it starts, the plugin must apply them again.",
@@ -444,7 +444,7 @@
         "items": "Items to change, each one only once. If one is not valid, no change is applied."
       },
       "errors": {
-        "denied": "A permission is missing: `ui.views` for a view; `ui.bars` and `ui.commands` for a menu option; `ui.bars` and `ui.blocks` for a block's window.",
+        "denied": "A permission is missing: `ui.views` for a view; `ui.sheets` or `ui.sheets-others` for a row; `ui.bars` and `ui.commands` for a menu option; `ui.bars` and `ui.blocks` for a block's window.",
         "invalid": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, or the button of a block's window is changed from another page.",
         "missing": "The manifest does not declare that item.",
         "busy": "The plugin made the call more than 20 times in 10 seconds."
@@ -1043,15 +1043,16 @@
         "count": "Number shown beside the item. Up to 9,999; from 1,000 it appears as `999+`. With `0` or `null`, none is shown.",
         "disabled": "With `true`, the option stays visible, but cannot be used and shows the reason declared in the manifest. Only with `bar`, and if it declares `reason`.",
         "hidden": "With `true`, the item is not shown. If the person hid it, it stays hidden even if the plugin sends `false`.",
-        "id": "Id of the item in the manifest.",
-        "kind": "Type of item: `view` or `bar`."
+        "id": "Id of the item in the manifest. With `row`, the `kind` of its sheet.",
+        "kind": "Type of item: `view`, `row` or `bar`."
       }
     },
     "ItemKind": {
       "is": "Type of item, according to where the manifest declares it.",
       "values": {
         "view": "A view in the sidebar, declared in `contributes.views`.",
-        "bar": "A menu option or a button in a block's window, declared in `contributes.bars`."
+        "bar": "A menu option or a button in a block's window, declared in `contributes.bars`.",
+        "row": "The entry of a type of document in the sidebar, declared in the `row` of `contributes.sheets`. Since 1.1."
       }
     },
     "UiSetItemsArgs": {

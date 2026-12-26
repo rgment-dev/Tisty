@@ -5228,8 +5228,8 @@
             "type": "boolean"
           },
           "id": {
-            "description": "Its id in the manifest.",
-            "maxLength": 40,
+            "description": "Its id in the manifest; for a row, the kind of its sheet.",
+            "maxLength": 81,
             "minLength": 1,
             "type": "string"
           },
@@ -5239,7 +5239,7 @@
                 "$ref": "#/components/schemas/ItemKind"
               }
             ],
-            "description": "view for its entry in the sidebar, bar for its option in a menu or its button in a block's window."
+            "description": "view for its entry in the sidebar, bar for its option in a menu or its button in a block's window, row for the entry a type of document has in the sidebar."
           }
         },
         "required": [
@@ -5249,10 +5249,11 @@
         "type": "object"
       },
       "ItemKind": {
-        "description": "Where the plugin declares it: contributes.views or contributes.bars.",
+        "description": "Where the plugin declares it: contributes.views, contributes.bars or the row of contributes.sheets.",
         "enum": [
           "view",
-          "bar"
+          "bar",
+          "row"
         ],
         "type": "string"
       },
@@ -10495,7 +10496,7 @@
             "items": {
               "$ref": "#/components/schemas/ItemChange"
             },
-            "maxItems": 25,
+            "maxItems": 30,
             "type": "array"
           }
         },
@@ -21698,6 +21699,25 @@
           }
         },
         {
+          "name": "Two recipes wait to be tried",
+          "params": [
+            {
+              "name": "items",
+              "value": [
+                {
+                  "count": 2,
+                  "id": "cookbook/recipe",
+                  "kind": "row"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
           "name": "An option that cannot be chosen now",
           "params": [
             {
@@ -21728,7 +21748,7 @@
             "items": {
               "$ref": "#/components/schemas/ItemChange"
             },
-            "maxItems": 25,
+            "maxItems": 30,
             "type": "array"
           }
         }
@@ -21753,8 +21773,8 @@
       },
       "x-tisty-errors": {
         "busy": "It was called too many times in a while.",
-        "denied": "The plugin lacks ui.views for a view, ui.bars or ui.commands for a bar, or ui.bars or ui.blocks for one in a block's window.",
-        "invalid": "An entry is named twice, a count is too high, a view is disabled or marked, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
+        "denied": "The plugin lacks ui.views for a view, ui.sheets or ui.sheets-others for a row, ui.bars or ui.commands for a bar, or ui.bars or ui.blocks for one in a block's window.",
+        "invalid": "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
         "missing": "The manifest declares no such entry."
       },
       "x-tisty-limits": {
@@ -21783,6 +21803,16 @@
           {
             "id": "ui.views",
             "risk": "minimal"
+          },
+          {
+            "id": "ui.sheets",
+            "reach": "kind",
+            "risk": "medium"
+          },
+          {
+            "id": "ui.sheets-others",
+            "reach": "kind",
+            "risk": "risky"
           }
         ]
       },
@@ -22447,6 +22477,27 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "row": {
+                    "additionalProperties": false,
+                    "default": null,
+                    "description": "The entry a type has in the sidebar, in the words and the icon of whoever shows it.",
+                    "properties": {
+                      "icon": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "icon"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
                   }
                 },
                 "required": [

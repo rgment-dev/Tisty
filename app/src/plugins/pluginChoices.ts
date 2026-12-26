@@ -6,6 +6,7 @@ import { barOf, commandsOf, offered, openPlugins, runCommand } from "./host";
 import { countSaid, itemOf } from "./items";
 import { lackingSince } from "./lacking";
 import { wake } from "./onDemand";
+import { rowOf } from "./rows";
 import { notDone } from "./saying";
 import { holderOf } from "./sheets";
 
@@ -131,7 +132,8 @@ export const viewChoices = (plugin: string, view: string, failWith: FailWith): C
   );
 
 export const sheetChoices = (kind: string, failWith: FailWith): Choice[] => {
-  const plugin = openPlugins().find((one) => one.id === holderOf(kind));
+  const shows = holderOf(kind) ?? rowOf(kind)?.plugin.id;
+  const plugin = openPlugins().find((one) => one.id === shows);
   if (!plugin) return [];
   const { commands, sheets = [] } = offered(plugin);
   const menu = sheets.find((one) => one.kind === kind)?.menu ?? [];

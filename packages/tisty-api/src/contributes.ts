@@ -143,12 +143,22 @@ export interface PluginCapture {
 // "own" the page draws the document; with "days", for a type written by days, Tisty draws them and the page sits above
 // them and says its height with `sheet.resize`. Tisty always draws who shows it and a way out to the document as any other,
 // and opens it so when the plugin may not read it, or write it where the type is not its own.
-// `menu` names up to 3 of the plugin's commands for the entry the type has in the sidebar.
+// `row` gives the type an entry of its own in the sidebar and in the palette, drawn by Tisty while yours is the plugin
+// that shows it: pressing it opens the document of that type, made if there is none yet, or today's page of the diary.
+// The others of the type go under it, and its number changes with `ui.setItems`.
+// `menu` names up to 3 of the plugin's commands for that entry.
 export interface PluginSheet {
   readonly kind: string;
   readonly entry: string;
   readonly layout: "own" | "days";
+  readonly row?: PluginRow;
   readonly menu?: readonly string[];
+}
+
+export interface PluginRow {
+  readonly title: string;
+  // One of the icons a view takes.
+  readonly icon: string;
 }
 
 export interface PluginStart {
@@ -263,6 +273,8 @@ export interface PluginLocale {
   readonly cards?: Readonly<Record<string, string>>;
   // Keyed by the kind of a type of document the manifest declares. Settings shows it over the kind, never instead of it.
   readonly documents?: Readonly<Record<string, string>>;
+  // The title of the row a type has in the sidebar, by its kind.
+  readonly sheets?: Readonly<Record<string, string>>;
 }
 
 export interface PluginTheme {

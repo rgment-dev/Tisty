@@ -358,3 +358,37 @@ fn the_permission_a_kind_needs_depends_on_who_asks_for_it() {
     assert_eq!(owner_of("notebook/page"), Some("notebook"));
     assert_eq!(owner_of("diary"), None);
 }
+
+fn with_row(row: Value) -> Result<Vec<Sheet>, Refusal> {
+    let mut one = sheet("notebook/page");
+    one["row"] = row;
+    read_own(one)
+}
+
+#[test]
+fn a_type_may_have_a_row_with_its_words_and_its_icon() {
+    let row = with_row(json!({"title": "Pages", "icon": "book"})).unwrap()[0]
+        .row
+        .clone();
+    assert_eq!(
+        row,
+        Some(Row {
+            title: "Pages".to_owned(),
+            icon: "book".to_owned()
+        })
+    );
+    assert_eq!(read_own(sheet("notebook/page")).unwrap()[0].row, None);
+}
+
+#[test]
+fn a_row_with_words_or_an_icon_tisty_does_not_take_is_refused() {
+    for row in [
+        json!({"title": "Pages", "icon": "unicorn"}),
+        json!({"title": "", "icon": "book"}),
+        json!({"title": "x".repeat(61), "icon": "book"}),
+        json!({"title": "Pages"}),
+        json!({"title": "Pages", "icon": "book", "hue": "red"}),
+    ] {
+        assert!(with_row(row.clone()).is_err(), "{row}");
+    }
+}

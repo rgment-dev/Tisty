@@ -6,7 +6,8 @@ import { useGoing, useHiddenGoing } from "../dropLater";
 import { capped, exactly } from "../format";
 import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
-import { useCarried } from "../plugins/carried";
+import { type TypeRow, useRows } from "../plugins/rows";
+import { mainsOf } from "../plugins/typed";
 import { landedOn } from "../settingsRows";
 import { sifted } from "../sifting";
 import { shown } from "../tongues";
@@ -50,10 +51,8 @@ interface Props {
   onMove: (folder: string, parent?: string, before?: string) => void;
   onFile: (doc: string, folder?: string, before?: string) => void;
   onPage?: (doc: string, pageOf: string) => void;
-  onDiary?: () => void;
-  onIdeas?: () => void;
-  onDiaryMenu?: (at: { x: number; y: number }) => void;
-  onIdeasMenu?: (at: { x: number; y: number }) => void;
+  onRow?: (row: TypeRow) => void;
+  onRowMenu?: (row: TypeRow, at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
   onFolderMenu: (folder: Folded, at: { x: number; y: number }) => void;
   /** `first` goes at the head of the document's own choices: the library's, such as picking it. */
@@ -115,10 +114,8 @@ function Wide({
   onMove,
   onFile,
   onPage,
-  onDiary,
-  onIdeas,
-  onDiaryMenu,
-  onIdeasMenu,
+  onRow,
+  onRowMenu,
   onAgentsMenu,
   onFolderMenu,
   onDocMenu,
@@ -140,7 +137,11 @@ function Wide({
   const handed = useMemo(() => waiting.flatMap((one) => (one.moves ? [one.moves] : [])), [waiting]);
   const [query, setQuery] = useState("");
   const pinned = usePinned(papers);
-  const ideasAt = useCarried("ideas");
+  const { rows } = useRows();
+  const mains = useMemo(
+    () => mainsOf(papers.docs, rows, pinned?.file),
+    [papers.docs, rows, pinned?.file],
+  );
   const paneRef = useFades<HTMLDivElement>();
   const scrolled = useRef(0);
   useLayoutEffect(() => {
@@ -183,7 +184,7 @@ function Wide({
     if (picked.size) pick([]);
     // Picking is offered where every reader looks, so Ctrl+click is not the only way to find it.
     const picking: Choice[] =
-      acts && (doc.file !== pinned?.file || ideasAt === "none")
+      acts && ![...mains.values()].includes(doc.file)
         ? [{ key: "pick", icon: "☐", label: t("pickRow"), onPick: () => pick([doc.id]) }]
         : [];
     onDocMenu(doc, at, picking);
@@ -250,7 +251,7 @@ function Wide({
               papers={left}
               folds={folds}
               pinned={pinned?.file ?? null}
-              ideas={pinned?.ideas}
+              mains={mains}
               ideasMarked={pinned?.marked}
               reveal={revealing}
               unfolded={Boolean(asked)}
@@ -262,10 +263,8 @@ function Wide({
               onOpen={(doc) => onChoose({ named: "docs", doc: doc.file })}
               onFile={onFile}
               onPage={onPage}
-              onDiary={onDiary}
-              onIdeas={onIdeas}
-              onDiaryMenu={onDiaryMenu}
-              onIdeasMenu={onIdeasMenu}
+              onRow={onRow}
+              onRowMenu={onRowMenu}
               onAgentsMenu={onAgentsMenu}
               onFolderMenu={onFolderMenu}
               onHereMenu={onHereMenu}

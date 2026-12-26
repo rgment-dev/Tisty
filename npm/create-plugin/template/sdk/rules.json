@@ -452,7 +452,9 @@
     ],
     "ui.setItems": [
       "ui.bars",
-      "ui.views"
+      "ui.views",
+      "ui.sheets",
+      "ui.sheets-others"
     ]
   },
   "also": {
@@ -2290,14 +2292,14 @@
       },
       "arguments": {
         "items": {
-          "maxItems": 25
+          "maxItems": 30
         },
         "items[].count": {
           "maximum": 9999,
           "minimum": 0
         },
         "items[].id": {
-          "maxLength": 40,
+          "maxLength": 81,
           "minLength": 1
         }
       },

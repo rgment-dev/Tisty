@@ -10,10 +10,11 @@ export const allowedOf = <T extends { readonly method: string }>(
   grants: Grants,
   argsOf: (one: T) => unknown,
 ): Record<string, unknown> => {
-  const may = (permission?: string) => permission !== undefined && grants.has(permission);
+  const may = ({ permission, beside = [] }: Method) =>
+    [permission, ...beside].some((one) => grants.has(one));
   return Object.fromEntries(
     asks
-      .filter(({ method }) => may(methods[method]?.permission) || may(methods[method]?.beside))
+      .filter(({ method }) => methods[method] !== undefined && may(methods[method]))
       .map((one) => [one.method, argsOf(one)]),
   );
 };
