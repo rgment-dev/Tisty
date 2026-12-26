@@ -6,7 +6,7 @@ import { darkNow } from "../ui/theming";
 import { languageOf } from "./blocks";
 import { openPlugins } from "./host";
 import { lentIn } from "./lending";
-import { FILE, pixelsOf } from "./pictured";
+import { FILE, pixelsAt } from "./pictured";
 import { blockPictures, pages, pictureKey, WEB_ACROSS } from "./pictures";
 
 const LONGEST_PICTURE = 1_280;
@@ -39,15 +39,16 @@ const before = async <T>(until: number, work: () => Promise<T>): Promise<T | nul
 };
 
 const files = async (page: Document, room: Room, until: number) => {
-  const known = new Map<string, Promise<string | null>>();
+  const known = new Map<string, ReturnType<typeof pixelsAt>>();
   for (const image of page.querySelectorAll("img")) {
     const file = image.getAttribute("src") ?? "";
     if (!FILE.test(file)) continue;
-    const drawing = known.get(file) ?? before(until, () => pixelsOf(file, LONGEST_PICTURE));
+    const drawing = known.get(file) ?? before(until, () => pixelsAt(file, LONGEST_PICTURE));
     known.set(file, drawing);
-    const made = await drawing;
-    if (made && taken(room, made.length)) {
-      image.setAttribute("src", made);
+    const drawn = await drawing;
+    if (drawn && taken(room, drawn.made.length)) {
+      image.setAttribute("src", drawn.made);
+      image.setAttribute("width", String(drawn.wide));
       continue;
     }
     const words = page.createElement("span");

@@ -143,7 +143,7 @@ export const pages = (plugins: readonly OpenPlugin[]): Map<string, Pictured> =>
 const WORDS = 15;
 
 // A page drawing one block never asks for a document drawn, which may hold that very block and would open it again.
-const readsToDraw = (plugin: string) => {
+export const readsToDraw = (plugin: string) => {
   const { [DRAWS]: _, ...rest } = reads(plugin);
   return rest;
 };

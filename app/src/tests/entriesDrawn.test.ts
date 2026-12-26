@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const blockPictures = vi.hoisted(() => vi.fn());
 const lentIn = vi.hoisted(() => vi.fn());
-const pixelsOf = vi.hoisted(() => vi.fn());
+const pixelsAt = vi.hoisted(() => vi.fn());
 
 vi.mock("../plugins/pictures", async (real) => ({
   ...(await real<typeof import("../plugins/pictures")>()),
@@ -14,7 +14,7 @@ vi.mock("../plugins/lending", async (real) => ({
 }));
 vi.mock("../plugins/pictured", async (real) => ({
   ...(await real<typeof import("../plugins/pictured")>()),
-  pixelsOf,
+  pixelsAt,
 }));
 
 const { entriesDrawn } = await import("../plugins/entriesDrawn");
@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   lentIn.mockResolvedValue(() => []);
   blockPictures.mockResolvedValue(new Map());
-  pixelsOf.mockResolvedValue(null);
+  pixelsAt.mockResolvedValue(null);
 });
 
 describe("what Rust drew, finished by the window", () => {
@@ -75,7 +75,7 @@ describe("what Rust drew, finished by the window", () => {
     vi.useFakeTimers();
     try {
       lentIn.mockResolvedValue(() => [DRAWER]);
-      pixelsOf.mockReturnValue(new Promise(() => undefined));
+      pixelsAt.mockReturnValue(new Promise(() => undefined));
       const files = Array.from(
         { length: 12 },
         (_, n) => `<img src="data:image/avif;base64,A${n}" alt="p${n}">`,
@@ -83,7 +83,7 @@ describe("what Rust drew, finished by the window", () => {
       const html = only(files.join("") + FENCE);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(await html).toContain("<span>p11</span>");
-      expect(pixelsOf).toHaveBeenCalledOnce();
+      expect(pixelsAt).toHaveBeenCalledOnce();
       expect(blockPictures).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -91,21 +91,26 @@ describe("what Rust drew, finished by the window", () => {
   });
 
   it("draws a file written twice only once", async () => {
-    pixelsOf.mockResolvedValue("data:image/png;base64,BBBB");
+    pixelsAt.mockResolvedValue({ made: "data:image/png;base64,BBBB", wide: 218 });
     const image = '<img src="data:image/svg+xml;base64,AAAA" alt="A map">';
     await only(image + image);
-    expect(pixelsOf).toHaveBeenCalledOnce();
+    expect(pixelsAt).toHaveBeenCalledOnce();
   });
 
   it("gives the pixels of a file Rust cannot draw, and its words when there are none", async () => {
     const image = '<img src="data:image/svg+xml;base64,AAAA" alt="A map">';
-    pixelsOf.mockResolvedValueOnce("data:image/png;base64,BBBB");
-    expect(await only(image)).toBe('<img src="data:image/png;base64,BBBB" alt="A map">');
+    pixelsAt.mockResolvedValueOnce({ made: "data:image/png;base64,BBBB", wide: 218 });
+    expect(await only(image)).toBe(
+      '<img src="data:image/png;base64,BBBB" alt="A map" width="218">',
+    );
     expect(await only(image)).toBe("<span>A map</span>");
   });
 
   it("adds no more than what fits in the answer", async () => {
-    pixelsOf.mockResolvedValue(`data:image/png;base64,${"B".repeat(4_500_000)}`);
+    pixelsAt.mockResolvedValue({
+      made: `data:image/png;base64,${"B".repeat(4_500_000)}`,
+      wide: 4_000,
+    });
     const image = '<img src="data:image/avif;base64,AAAA" alt="big">';
     const html = await only(image + image);
     expect(html.length).toBeLessThan(5_000_000);

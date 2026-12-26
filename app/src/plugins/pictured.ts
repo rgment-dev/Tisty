@@ -12,6 +12,14 @@ const inTime = (work: Promise<void>): Promise<void> =>
 
 // An image runs no script and asks for nothing outside itself, and the file never joins the page.
 export async function pixelsOf(file: string, across: number): Promise<string | null> {
+  return (await pixelsAt(file, across))?.made ?? null;
+}
+
+/** The same, with how wide the file says it is. */
+export async function pixelsAt(
+  file: string,
+  across: number,
+): Promise<{ readonly made: string; readonly wide: number } | null> {
   const image = new Image();
   image.src = file;
   await inTime(image.decode());
@@ -28,7 +36,7 @@ export async function pixelsOf(file: string, across: number): Promise<string | n
   if (!brush) return null;
   brush.drawImage(image, 0, 0, canvas.width, canvas.height);
   const made = canvas.toDataURL("image/png");
-  return made.startsWith("data:image/png;base64,") ? made : null;
+  return made.startsWith("data:image/png;base64,") ? { made, wide } : null;
 }
 
 export async function drawnHere(said: unknown): Promise<unknown> {
