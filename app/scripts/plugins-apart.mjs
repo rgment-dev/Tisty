@@ -10,9 +10,6 @@ export const PLUGINS = {
   diary: /^(diary\.ts$|ui\/(DiaryHead|DiaryView)\.tsx$|ui\/(diaryLoaded|diaryPaging)\.ts$)/,
 };
 
-// What each plugin keeps in a package of its own: its files name it, and no one else does.
-export const PACKAGES = { "tisty-diagrams": "diagrams" };
-
 // The core opens a plugin only here.
 export const ENTRIES = new Set([
   "ui/AgentsKeeper.tsx",
@@ -116,12 +113,6 @@ export const amiss = (found, left) => [
     .map(([path, allowed]) => `${path} now reaches past app/src/api/ ${found[path] ?? 0} times: lower its count from ${allowed}`),
 ];
 
-export const packagesIn = (code, path) =>
-  [...code.matchAll(FROM)].filter(([, from]) => {
-    const owner = PACKAGES[from.split("/")[0]];
-    return owner && owner !== pluginOf(path);
-  }).length;
-
 const pathOf = (at) => relative(src, at).split(sep).join("/");
 
 const reachedIn = (code, at, exists) =>
@@ -147,12 +138,9 @@ export const crossing = () => {
   return files.flatMap((at) => {
     const [path, code] = [pathOf(at), readFileSync(at, "utf8")];
     const own = pluginOf(path);
-    return [
-      ...(packagesIn(code, path) > 0 ? [`${path} names the package of an official plugin, past its own files`] : []),
-      ...(own ? othersIn(code, at, (one) => known.has(one)) : []).map(
-        (other) => `${path} (${own}) leans on ${other} (${pluginOf(other)}): no official plugin takes another`,
-      ),
-    ];
+    return (own ? othersIn(code, at, (one) => known.has(one)) : []).map(
+      (other) => `${path} (${own}) leans on ${other} (${pluginOf(other)}): no official plugin takes another`,
+    );
   });
 };
 

@@ -2,14 +2,6 @@ import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: () => {},
-    render: async (_: string, source: string) => ({
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${source}</text></svg>`,
-    }),
-  },
-}));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async () => null,
   convertFileSrc: (path: string) => path,

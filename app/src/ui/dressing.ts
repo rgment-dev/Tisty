@@ -341,7 +341,6 @@ export const worn = (page: Document, live: () => boolean, reach?: Reaching): Wor
     locale: locale(),
     live,
     writable,
-    diagramsAsCode: true,
     pictures: picturesOf(reach),
     brought: () => {
       held = pictures(page, live, { more: Boolean(reach?.onMore) });

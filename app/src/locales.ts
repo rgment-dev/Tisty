@@ -1,6 +1,7 @@
 import type agents from "@locales/en/app/agents.json";
 import type app from "@locales/en/app/app.json";
 import type connected from "@locales/en/app/connected.json";
+import type diagrams from "@locales/en/app/diagrams.json";
 import type documentTypes from "@locales/en/app/documentTypes.json";
 import type editing from "@locales/en/app/editing.json";
 import type help from "@locales/en/app/help.json";
@@ -17,6 +18,7 @@ type Meta = { name?: string };
 export type Word = keyof (typeof app &
   typeof agents &
   typeof connected &
+  typeof diagrams &
   typeof documentTypes &
   typeof editing &
   typeof help &

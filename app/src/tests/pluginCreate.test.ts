@@ -1,10 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import type { PluginCreate } from "tisty-api";
-import { freshFence } from "tisty-diagrams/read";
 import { HUES } from "tisty-editor/read";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Folded, Papers } from "../core";
+import { freshFence } from "../diagrams";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
 import { t } from "../locales";
 import { draftedBy, placeOf } from "../making";

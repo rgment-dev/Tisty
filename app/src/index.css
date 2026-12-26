@@ -378,37 +378,6 @@ label:has(> input.sr-only:focus-visible) {
   margin: 14px 0;
   border-top: 1px solid var(--tisty-hair);
 }
-.prose figure.diagram svg {
-  display: block;
-  margin: 0 auto;
-  width: 100%;
-  height: auto;
-}
-.prose figure.diagram .diagram-sheet {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-}
-.prose figure.diagram .diagram-sheet > svg {
-  width: var(--diagram-wide, 100%);
-  max-width: none;
-}
-.prose
-  figure.diagram
-  .diagram-sheet
-  > svg:is(
-    [aria-roledescription="gantt"],
-    [aria-roledescription="xychart"],
-    [aria-roledescription="radar"],
-    [aria-roledescription="sankey"],
-    [aria-roledescription="pie"],
-    [aria-roledescription="quadrantChart"]
-  ) {
-  max-width: 100%;
-}
-.prose figure.diagram:not(.drawn, .unreadable) pre {
-  opacity: 0.5;
-}
 .prose img {
   display: block;
   margin: 10px auto;
@@ -1526,12 +1495,6 @@ label:has(> input.sr-only:focus-visible) {
   }
   main > div > div {
     max-width: none !important;
-  }
-  .prose figure.diagram .diagram-sheet {
-    overflow: visible;
-  }
-  .prose figure.diagram .diagram-sheet > svg {
-    max-width: 100%;
   }
   #root > div {
     display: block !important;

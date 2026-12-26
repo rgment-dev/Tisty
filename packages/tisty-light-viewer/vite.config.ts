@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vitest/config";
 
@@ -13,14 +13,10 @@ const inRepository = (path: string, from = here): string => {
   return above === from ? join(here, "../..", path) : inRepository(path, above);
 };
 const locales = dirname(dirname(inRepository("locales/en/meta.json")));
-const { fromShared }: typeof import("../../app/scripts/sharedLibraries") = await import(
-  pathToFileURL(inRepository("app/scripts/sharedLibraries.ts")).href
-);
-
 export default defineConfig(({ command }) => ({
   root: here,
   base: command === "serve" ? "/viewer/" : "./",
-  plugins: [solid(), fromShared()],
+  plugins: [solid()],
   resolve: { alias: { "@locales": locales } },
   build: {
     outDir: join(here, "../../app/dist/viewer"),

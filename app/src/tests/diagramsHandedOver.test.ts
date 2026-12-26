@@ -2,14 +2,6 @@ import { asCode, diagrams, finished } from "tisty-editor/read";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: () => {},
-    render: async (_: string, source: string) => ({
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${source}</text></svg>`,
-    }),
-  },
-}));
 const mounts = vi.hoisted(
   () => [] as { methods: Record<string, { run: (args?: unknown) => unknown }> }[],
 );
@@ -49,7 +41,12 @@ const pageWith = (html: string) => {
   document.body.innerHTML = `<div class="page">${html}</div>`;
   return document;
 };
-const drawnByTisty = () => diagrams(document, false, () => true);
+const PICTURES = {
+  has: () => true,
+  draw: async (source: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${source}</text></svg>`,
+};
+const drawnByTisty = () => diagrams(document, false, () => true, PICTURES);
 const figures = () =>
   Array.from(document.querySelectorAll("figure"), (one) => ({
     kind: one.className,
@@ -89,7 +86,7 @@ describe("a diagram of the page and the plugin of diagrams", () => {
     expect(await read(1)).toMatchObject({ language: "mmd", source: "pie title Gastos" });
   });
 
-  it("of Tisty's own guide is drawn by the engine alone, with no button on it", async () => {
+  it("of Tisty's own guide is drawn from its pictures alone, with no button on it", async () => {
     const page = pageWith(TWO);
     expect(pluginBlocks(page, [])).toEqual([]);
     await drawnByTisty();
