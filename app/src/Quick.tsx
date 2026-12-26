@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold, tellWindows } from "./api/events";
 import { pluginCapture, pluginCaptures } from "./api/plugins";
+import { doorUnheard } from "./api/settings";
 import { capture } from "./capturing";
 import { copied, type Priority, type Snapshot, shortcut, snapshot } from "./core";
 import { every, turnOf } from "./examples";
@@ -53,6 +54,8 @@ export default function Quick() {
   const [round, setRound] = useState(0);
   const [where, setWhere] = useState<Priority>("unset");
   const [chosen, setMode] = useState<Mode>("task");
+  // Until it is known what was asked for: words typed meanwhile would go to a task.
+  const [asking, setAsking] = useState(true);
   const [known, setKnown] = useState<readonly CaptureMode[]>([]);
   const held = useStored(unkept);
   const plugged = withUnkept(known, held);
@@ -107,7 +110,8 @@ export default function Quick() {
         // After the language is known, so each mode is said in it.
         .then(pluginCaptures)
         .then((open) => setKnown(modesOf(open)))
-        .catch(() => setKnown([]));
+        // The ones known stay: without its mode, what is being written would turn into a task.
+        .catch(() => undefined);
 
     const stop = window.onFocusChanged(({ payload: focused }) => {
       if (!focused) {
@@ -128,6 +132,7 @@ export default function Quick() {
     let presses = 0;
     const sown = onTold("sow", ({ payload }) => {
       presses++;
+      setAsking(false);
       setWhere(payload ?? "unset");
       setMode("task");
       setKept(undefined);
@@ -136,6 +141,7 @@ export default function Quick() {
     });
 
     const lands = (asked: Mode, again: boolean) => {
+      setAsking(false);
       if (again && modeNow.current === asked) return away();
       setMode(asked);
       setWhere("unset");
@@ -144,24 +150,39 @@ export default function Quick() {
       setRound((n) => n + 1);
     };
 
-    const opened = onTold("door", ({ payload: { door, again } }) => {
+    const nobody = () => {
+      setAsking(false);
+      away();
+    };
+
+    const pressed = (door: string, again: boolean) => {
       const press = ++presses;
       if (door === "task") return lands("task", again);
-      if (!isPluginMode(door)) return away();
+      if (!isPluginMode(door)) return nobody();
       if (modesNow.current.includes(door)) return lands(door, again);
       // Read anew: what was turned on since the last look counts, and what nobody takes never becomes a task.
+      setAsking(true);
       void pluginCaptures()
         .then((open) => {
           if (press !== presses) return;
           const fresh = modesOf(open);
-          if (!fresh.some((one) => one.key === door)) return away();
+          if (!fresh.some((one) => one.key === door)) return nobody();
           setKnown(fresh);
           lands(door, again);
         })
         .catch(() => {
-          if (press === presses) away();
+          if (press === presses) nobody();
         });
-    });
+    };
+    const opened = onTold("door", ({ payload }) => pressed(payload.door, payload.again));
+    void opened
+      .then(doorUnheard)
+      .then((door) => {
+        if (presses > 0) return;
+        if (door) pressed(door, false);
+        else setAsking(false);
+      })
+      .catch(() => setAsking(false));
 
     const leaving = (e: KeyboardEvent) => {
       if (e.key === "Escape") away();
@@ -213,11 +234,11 @@ export default function Quick() {
       );
   }, []);
 
-  if (!data) {
+  if (!data || asking) {
     return (
       <Frame>
         <p className="text-[21px] leading-snug -tracking-[0.011em] text-soft">
-          {error ?? t("addTask")}
+          {error ?? (data ? "…" : t("addTask"))}
         </p>
       </Frame>
     );

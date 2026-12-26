@@ -42,6 +42,9 @@ export const wakeFor = (wanted: boolean): Promise<Waking> => invoke("wake_for", 
 
 export type Door = "task" | `plugin:${string}/${string}`;
 
+/** The door pressed before the quick window listened for them, if any. */
+export const doorUnheard = (): Promise<string | null> => invoke("door_unheard");
+
 export const shortcut = (door: Door = "task"): Promise<string | null> =>
   invoke("shortcut", { door });
 

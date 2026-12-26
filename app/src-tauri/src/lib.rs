@@ -934,6 +934,7 @@ pub fn run() {
         .setup(settled)
         .on_window_event(window_event)
         .manage(OneAtATime::default())
+        .manage(tray::Unheard::default())
         .manage(answers::attaching::Keeping::default())
         .manage(answers::pasting::Uploads::default())
         .manage(answers::paging::Placing::default())

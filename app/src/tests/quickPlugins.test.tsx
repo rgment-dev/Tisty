@@ -22,6 +22,8 @@ const ipc = vi.hoisted(() => ({
   back: null as unknown[] | null,
   // Whether the words held are already where the plugin writes.
   written: false as boolean | "fail",
+  // The door pressed before the window listened, or what it takes to know.
+  unheard: null as string | null | Promise<string | null>,
   // The keys each door holds: none for the doors left out.
   keys: {} as Record<string, string>,
 }));
@@ -62,6 +64,8 @@ vi.mock("@tauri-apps/api/core", () => ({
         return ipc.written === "fail"
           ? Promise.reject(new Error("no"))
           : Promise.resolve(ipc.written);
+      case "door_unheard":
+        return Promise.resolve(ipc.unheard);
       case "shortcut":
         return Promise.resolve(ipc.keys[String(args?.door)] ?? null);
       case "read":
@@ -142,6 +146,7 @@ beforeEach(() => {
   ipc.waiting = [];
   ipc.back = null;
   ipc.written = false;
+  ipc.unheard = null;
   ipc.keys = { task: "Ctrl+Shift+Space" };
   clipboard.length = 0;
   win.hidden = 0;
@@ -703,6 +708,48 @@ describe("the shortcut of a mode", () => {
   const door = (named: string, again = false) =>
     act(() => win.heard.door?.({ payload: { door: named, again } }));
   const keyed = { ...note, shortcut: true };
+
+  it("pressed before the window listened opens it on that mode, with no field for a task until then", async () => {
+    let told = (_door: string) => {};
+    ipc.unheard = new Promise((done) => {
+      told = done;
+    });
+    render(<Quick />);
+    await waitFor(() => expect(sent("plugin_captures")).toHaveLength(1));
+    await act(async () => {});
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    await act(async () => told("plugin:notebook/note"));
+
+    expect(await screen.findByRole("textbox", { name: "Say it" })).toBeTruthy();
+    expect(pressed()).toEqual(["Jot"]);
+  });
+
+  it("shows no field for a task while it finds out who takes it", async () => {
+    ipc.modes = [];
+    render(<Quick />);
+    await screen.findByRole("textbox");
+    ipc.modes = [community()];
+
+    door("plugin:notebook/note");
+
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(await screen.findByRole("textbox", { name: "Say it" })).toBeTruthy();
+  });
+
+  it("stays on its mode when the plugins cannot be read again", async () => {
+    render(<Quick />);
+    await jotMode();
+    door("plugin:notebook/note");
+    await screen.findByRole("textbox", { name: "Say it" });
+    ipc.modes = "fail";
+
+    await act(async () => win.focus?.({ payload: true }));
+    await waitFor(() => expect(sent("plugin_captures")).toHaveLength(2));
+    await act(async () => {});
+
+    expect(pressed()).toEqual(["Jot"]);
+  });
 
   it("opens the capture on that mode, whoever's plugin it is", async () => {
     render(<Quick />);

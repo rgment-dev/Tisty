@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use tauri::{
     AppHandle, Manager, Runtime,
@@ -102,6 +102,37 @@ pub fn repaint<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// The door pressed before the quick window listened: told to it as soon as it does, or it would open on a task.
+#[derive(Default)]
+pub struct Unheard(Mutex<Hearing>);
+
+#[derive(Default)]
+struct Hearing {
+    listens: bool,
+    door: Option<Door>,
+}
+
+impl Unheard {
+    fn pressed(&self, door: &Door) {
+        let mut now = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if !now.listens {
+            now.door = Some(door.clone());
+        }
+    }
+
+    fn listened(&self) -> Option<Door> {
+        let mut now = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        now.listens = true;
+        now.door.take()
+    }
+}
+
+/// Asked once by the quick window, already listening for the next ones.
+#[tauri::command]
+pub fn door_unheard(unheard: tauri::State<'_, Unheard>) -> Option<String> {
+    unheard.listened().map(|door| door.named())
+}
+
 pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
     if let Door::Mode(mode) = door
         && !crate::plugin_capture::may_take(app, mode)
@@ -111,6 +142,7 @@ pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
+    app.state::<Unheard>().pressed(door);
     let again = window.is_visible().unwrap_or(false);
     if !again {
         Current.bring(&window);
@@ -168,6 +200,8 @@ pub fn surface<R: Runtime>(app: &AppHandle<R>) {
 
 #[cfg(test)]
 mod tests {
+    use super::{Door, Unheard};
+
     fn body(here: &'static str, way: &str) -> &'static str {
         here.split(way)
             .nth(1)
@@ -228,5 +262,29 @@ mod tests {
             started.find("window.show()"),
         );
         assert!(told.is_some() && told < shown);
+    }
+
+    fn mode() -> Door {
+        Door::Mode("notebook/jot".to_owned())
+    }
+
+    #[test]
+    fn the_last_door_pressed_before_the_window_listens_is_told_once() {
+        let unheard = Unheard::default();
+        unheard.pressed(&Door::Task);
+        unheard.pressed(&mode());
+
+        assert_eq!(unheard.listened(), Some(mode()));
+        assert_eq!(unheard.listened(), None);
+    }
+
+    #[test]
+    fn a_door_pressed_once_the_window_listens_is_not_kept() {
+        let unheard = Unheard::default();
+        assert_eq!(unheard.listened(), None);
+
+        unheard.pressed(&mode());
+
+        assert_eq!(unheard.listened(), None);
     }
 }

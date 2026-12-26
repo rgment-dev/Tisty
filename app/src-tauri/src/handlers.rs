@@ -1,6 +1,6 @@
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
-    linking, material, news, pieces, quick_keys, sealing, spelling, viewing,
+    linking, material, news, pieces, quick_keys, sealing, spelling, tray, viewing,
 };
 use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
@@ -181,6 +181,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         quick_keys::shortcut,
         quick_keys::keep_shortcut,
         quick_keys::shortcuts_offered,
+        tray::door_unheard,
         answers::storing::settle_in,
         command::reachable,
         answers::clouding::cloud_connect,
