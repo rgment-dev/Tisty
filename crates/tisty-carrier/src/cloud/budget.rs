@@ -461,6 +461,16 @@ impl Remote for Metered<'_> {
         }
         marked
     }
+
+    fn earlier_keys_emptied(&self) -> Result<usize, Hitch> {
+        self.allowed()?;
+        let gone = self.remote.earlier_keys_emptied();
+        if went_out(&gone) {
+            let files = gone.as_ref().map_or(0, |gone| *gone as u64);
+            self.charge(files.max(1), self.limits.costs.delete, 0);
+        }
+        gone
+    }
 }
 
 #[cfg(test)]

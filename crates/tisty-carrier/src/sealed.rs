@@ -1,15 +1,27 @@
 use std::io::Write;
 use std::path::Path;
 
-use tisty_share_proto::cloud::{CloudKey, Mark, Unsealed, mark, mark_says, open, seal};
+use tisty_share_proto::cloud::{
+    CloudKey, Mark, Unsealed, mark, mark_says, mark_turned, open, seal,
+};
 use tisty_sync::{MARKER, NAMED, STORE};
 
 use crate::{Changes, Expect, Hitch, Limits, Remote, Seen, Watch};
 
-pub(crate) const INSIDE: &str = "sealed";
+const INSIDE: &str = "sealed";
 
+/// The word of the place that a sealed root reads: the cloud, with the turn of its key once it has turned.
 pub(crate) fn reading(root: &str) -> Option<&str> {
     root.strip_prefix(INSIDE)?.strip_prefix(':')
+}
+
+/// Each key seals in a folder of its own, so the one before stays whole until the next holds everything.
+pub(crate) fn folder(turned: u32) -> String {
+    tisty_sync::sealed_word(INSIDE, turned)
+}
+
+pub(crate) fn is_folder(name: &str) -> bool {
+    tisty_sync::sealed_turn(name).0 == INSIDE
 }
 
 pub(crate) fn stays_plain(name: &str, folds: bool) -> bool {
@@ -30,6 +42,7 @@ pub struct Sealed<R> {
     inner: R,
     key: CloudKey,
     cloud: String,
+    folder: String,
     root: String,
 }
 
@@ -39,6 +52,7 @@ fn broke(e: impl ToString) -> Hitch {
 
 const MARK: &str = "sealed.mark";
 const MARK_AT_MOST: u64 = 512;
+const MARK_TRIES: usize = 3;
 fn named_back(hitch: Hitch, inner: &str, name: &str) -> Hitch {
     match hitch {
         Hitch::Missing(one) if one == inner => Hitch::Missing(name.to_string()),
@@ -71,17 +85,31 @@ pub(crate) fn plain_len(sealed: u64) -> Option<u64> {
 impl<R: Remote> Sealed<R> {
     /// Only with the key the signed log names for this cloud, so a phrase the log never chose cannot read or mark it.
     pub fn opened(inner: R, key: CloudKey, cloud: &str, named: &str) -> Option<Self> {
-        (key.named_for(cloud) == named).then(|| Self::new(inner, key, cloud))
+        // A word with a turn behind it is not a cloud's id, and the first key would be let in under it.
+        let bare = tisty_sync::sealed_turn(cloud).1 == 0;
+        (bare && key.named_for(cloud) == named).then(|| Self::new(inner, key, cloud))
     }
 
     pub(crate) fn new(inner: R, key: CloudKey, cloud: impl Into<String>) -> Self {
+        let turned = key.turned();
+        Self::at_turn(inner, key, cloud, turned)
+    }
+
+    /// Another key's folder, to list it and take it away: what is inside opens only with its own.
+    pub(crate) fn at_turn(inner: R, key: CloudKey, cloud: impl Into<String>, turned: u32) -> Self {
         let cloud = cloud.into();
+        let word = tisty_sync::sealed_word(&cloud, turned);
         Self {
             inner,
             key,
-            root: format!("{INSIDE}:{cloud}"),
+            folder: folder(turned),
+            root: format!("{INSIDE}:{word}"),
             cloud,
         }
+    }
+
+    fn mark_at(&self) -> String {
+        format!("{}/{MARK}", self.folder)
     }
 
     #[cfg(any(test, feature = "testing"))]
@@ -90,12 +118,11 @@ impl<R: Remote> Sealed<R> {
     }
 
     pub fn marked(&self) -> Result<Option<Mark>, Hitch> {
-        Ok(self.read_mark()?.map(|(said, _)| said))
+        Ok(self.read_mark(&self.mark_at())?.map(|(said, _)| said))
     }
 
-    fn read_mark(&self) -> Result<Option<(Mark, String)>, Hitch> {
-        let at = format!("{INSIDE}/{MARK}");
-        let there = match self.inner.about(&at)? {
+    fn read_mark(&self, at: &str) -> Result<Option<(Mark, String)>, Hitch> {
+        let there = match self.inner.about(at)? {
             None => return Ok(None),
             Some(there) if there.bytes > MARK_AT_MOST => {
                 return Ok(Some((Mark::Damaged, there.revision)));
@@ -103,7 +130,7 @@ impl<R: Remote> Sealed<R> {
             Some(there) => there,
         };
         let mut said = Vec::new();
-        match self.inner.fetch(&at, 0, &mut said) {
+        match self.inner.fetch(at, 0, &mut said) {
             Ok(_) => Ok(Some((
                 mark_says(&self.key, &self.cloud, &said),
                 there.revision,
@@ -113,8 +140,32 @@ impl<R: Remote> Sealed<R> {
         }
     }
 
+    /// Says for good that another key took over; the mark is changed and never missing, or a build with this key makes it again.
+    pub(crate) fn mark_turned(&self) -> Result<(), Hitch> {
+        self.turned_at(&self.mark_at())
+    }
+
+    fn turned_at(&self, at: &str) -> Result<(), Hitch> {
+        for _ in 0..MARK_TRIES {
+            let expect = match self.read_mark(at)? {
+                Some((Mark::Turned, _)) => return Ok(()),
+                Some((_, revision)) if revision.is_empty() => Expect::Any,
+                Some((_, revision)) => Expect::Revision(revision),
+                None => Expect::Absent,
+            };
+            match self.put_mark(at, &mark_turned(), expect) {
+                Ok(()) | Err(Hitch::Changed(_)) => {}
+                Err(other) => return Err(other),
+            }
+        }
+        match self.read_mark(at)? {
+            Some((Mark::Turned, _)) => Ok(()),
+            _ => Err(broke("the mark of a key left behind keeps changing")),
+        }
+    }
+
     pub fn unmark(&self) -> Result<(), Hitch> {
-        let at = format!("{INSIDE}/{MARK}");
+        let at = self.mark_at();
         let Some(there) = self.inner.about(&at)? else {
             return Ok(());
         };
@@ -126,7 +177,7 @@ impl<R: Remote> Sealed<R> {
 
     // A put that lost the race to another machine reads back whichever mark won.
     pub fn mark_it(&self) -> Result<(), Hitch> {
-        match self.read_mark()? {
+        match self.read_mark(&self.mark_at())? {
             None => {}
             Some((Mark::Damaged, revision)) => return self.mended(revision),
             Some((said, _)) => return self.mark_holds(Some(said)),
@@ -143,13 +194,15 @@ impl<R: Remote> Sealed<R> {
 
     fn written(&self, expect: Expect) -> Result<(), Hitch> {
         let said = mark(&self.key, &self.cloud).ok_or_else(|| broke("no way to mark the cloud"))?;
+        self.put_mark(&self.mark_at(), &said, expect)
+    }
+
+    fn put_mark(&self, at: &str, said: &[u8], expect: Expect) -> Result<(), Hitch> {
         let held = crate::temp::Temp::new();
         let mut file = held.create().map_err(broke)?;
-        file.write_all(&said).map_err(broke)?;
+        file.write_all(said).map_err(broke)?;
         drop(file);
-        self.inner
-            .put(&format!("{INSIDE}/{MARK}"), &held.0, expect)
-            .map(|_| ())
+        self.inner.put(at, &held.0, expect).map(|_| ())
     }
 
     // The app builds this only with the key the signed log names for this cloud, so a mark that says nothing is written again.
@@ -177,13 +230,14 @@ impl<R: Remote> Sealed<R> {
         match said {
             Some(Mark::Holds) => Ok(()),
             Some(Mark::OtherPhrase) => Err(Hitch::Barred(tisty_sync::Trouble::OtherPhrase(at()))),
+            Some(Mark::Turned) => Err(Hitch::Barred(tisty_sync::Trouble::Sealed(at()))),
             Some(Mark::Newer) => Err(Hitch::Barred(tisty_sync::Trouble::Shape(at()))),
             _ => Err(self.damaged()),
         }
     }
 
     pub(crate) fn is_mark(&self, name: &str) -> bool {
-        self.same(name, &format!("{INSIDE}/{MARK}"))
+        self.same(name, &self.mark_at())
     }
 
     fn folds(&self) -> bool {
@@ -208,7 +262,7 @@ impl<R: Remote> Sealed<R> {
     fn placed(&self, name: &str) -> String {
         match self.is_clear(name) {
             true => name.to_string(),
-            false => format!("{INSIDE}/{name}"),
+            false => format!("{}/{name}", self.folder),
         }
     }
 
@@ -221,7 +275,7 @@ impl<R: Remote> Sealed<R> {
             return Some(crate::remote::folded(name));
         }
         let (top, inside) = name.split_once('/')?;
-        (self.same(top, INSIDE)
+        (self.same(top, &self.folder)
             && !inside.is_empty()
             && !self.same(inside, MARK)
             && !self.is_clear(inside))
@@ -261,7 +315,7 @@ impl<R: Remote> Sealed<R> {
         if under.is_empty() {
             return Ok(self.listed(self.inner.list("")?));
         }
-        let mut seen = self.listed(self.inner.list(&format!("{INSIDE}/{under}"))?);
+        let mut seen = self.listed(self.inner.list(&format!("{}/{under}", self.folder))?);
         if under == STORE {
             let id = format!("{STORE}/{MARKER}");
             seen.extend(self.inner.about(&id)?.map(|one| {
@@ -421,6 +475,26 @@ impl<R: Remote> Remote for Sealed<R> {
 
     fn mark_up(&self) -> Result<(), Hitch> {
         self.mark_it()
+    }
+
+    // The marks stay, as they tell whoever comes back which keys are done with.
+    fn earlier_keys_emptied(&self) -> Result<usize, Hitch> {
+        let mut gone = 0;
+        for before in 0..self.key.turned() {
+            let folder = folder(before);
+            let mark = format!("{folder}/{MARK}");
+            self.turned_at(&mark)?;
+            for one in self.inner.list(&folder)? {
+                if self.same(&one.name, &mark) {
+                    continue;
+                }
+                match self.inner.delete(&one.name, None) {
+                    Ok(()) | Err(Hitch::Missing(_)) => gone += 1,
+                    Err(other) => return Err(other),
+                }
+            }
+        }
+        Ok(gone)
     }
 }
 

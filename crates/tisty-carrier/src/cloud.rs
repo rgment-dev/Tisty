@@ -139,6 +139,18 @@ impl Cloud {
         }
     }
 
+    // Whatever the provider shows, a machine that has used one key of a cloud never goes back to an earlier one.
+    fn not_turned_back(&self) -> Result<(), Trouble> {
+        let Some(word) = crate::sealed::reading(&self.root) else {
+            return Ok(());
+        };
+        let (cloud, turned) = tisty_sync::sealed_turn(word);
+        match turned < standing::key_turn(&self.home, cloud) {
+            true => Err(Trouble::Sealed(self.root.clone())),
+            false => Ok(()),
+        }
+    }
+
     fn tree(&self) -> PathBuf {
         standing::mirrored_at(&self.home)
     }
@@ -174,6 +186,11 @@ impl Cloud {
             return Ok(());
         }
         remote.mark_up()?;
+        if let Some(word) = crate::sealed::reading(&self.root) {
+            let (cloud, turned) = tisty_sync::sealed_turn(word);
+            standing::key_turned(&self.home, cloud, turned)
+                .map_err(|e| crate::Hitch::Broke(e.to_string()))?;
+        }
         self.marked.store(true, Ordering::Relaxed);
         Ok(())
     }
@@ -186,15 +203,19 @@ impl Cloud {
         tisty_sync::seal_word(tree, cloud).map_err(|e| crate::Hitch::Broke(e.to_string()))?;
         match tisty_sync::sealing_of(tree) {
             tisty_sync::Sealing::Sealed(said) if said == cloud => Ok(()),
-            tisty_sync::Sealing::Copying(tisty_sync::Turn::Off) => Ok(()),
+            tisty_sync::Sealing::Copying(tisty_sync::Turn::Off | tisty_sync::Turn::Rekey)
+                if tisty_sync::sealed_here(tree).is_some_and(|said| said == cloud) =>
+            {
+                Ok(())
+            }
             tisty_sync::Sealing::Copying(tisty_sync::Turn::On) | tisty_sync::Sealing::Closed => {
                 Err(crate::Hitch::Barred(Trouble::Sealing(
                     tree.display().to_string(),
                 )))
             }
-            tisty_sync::Sealing::Sealed(_) => Err(crate::Hitch::Barred(Trouble::Sealed(
-                tree.display().to_string(),
-            ))),
+            tisty_sync::Sealing::Sealed(_) | tisty_sync::Sealing::Copying(_) => Err(
+                crate::Hitch::Barred(Trouble::Sealed(tree.display().to_string())),
+            ),
             tisty_sync::Sealing::Plain | tisty_sync::Sealing::Unsaid => Err(crate::Hitch::Barred(
                 Trouble::Unsealed(tree.display().to_string()),
             )),
@@ -238,6 +259,7 @@ impl Cloud {
             Ok(None) => return Ok(Done::deferred(Reason::Busy, None, None)),
             Err(why) => return Err(Trouble::Broke(why.to_string())),
         };
+        self.not_turned_back()?;
         let mut noting = reading::Noting::new(&self.home);
         let told = along;
         let along = &mut |far: crate::Reached| {
@@ -1028,6 +1050,9 @@ impl Carrier for Cloud {
                 .collect();
             let mut gone = 0;
             along(gone, going.len());
+            let mut before = 0;
+            patiently(|| remote.earlier_keys_emptied().map(|gone| before += gone))
+                .map_err(stopped)?;
             let ended = wiping::deleted_all(
                 remote,
                 &going,
@@ -1043,7 +1068,7 @@ impl Carrier for Cloud {
                 },
             );
             ended.map_err(stopped)?;
-            Ok((gone, None))
+            Ok((before + gone, None))
         })?;
         let gone = done
             .value

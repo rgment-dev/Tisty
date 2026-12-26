@@ -618,3 +618,45 @@ fn a_read_begun_before_the_phrase_was_typed_never_hides_it() {
         Some(seed(7).root().person())
     );
 }
+
+// The provider shows the place as it was before the key turned: the first word, and nothing kept here says otherwise.
+const BEFORE_THE_TURN: &str = "shape = 3\nneeds = \"1.35.0\"\nsealed = \"cloud_one\"\n";
+
+#[test]
+fn a_log_that_names_the_turned_key_never_lets_the_phrase_s_first_key_read_the_old_place() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    begun(&mut held(&session), &seed(7)).unwrap();
+    held(&session)
+        .commit(Op::CloudSealed {
+            s: "cloud_one".into(),
+            k: Some(CloudKey::of_turn(&seed(7), 1).named_for("cloud_one")),
+        })
+        .unwrap();
+    word_here(&session, BEFORE_THE_TURN);
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(sealed_now(&session), None);
+    assert_eq!(
+        held(&session).carrying().err().map(|refusal| refusal.code),
+        Some("cloudSealed")
+    );
+}
+
+#[test]
+fn a_known_limit_with_no_log_heard_the_phrase_keys_the_place_as_it_was_before_the_turn() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    begun(&mut held(&session), &seed(7)).unwrap();
+    word_here(&session, BEFORE_THE_TURN);
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(
+        sealed_now(&session).map(|one| one.named),
+        Some(CloudKey::of(&seed(7)).named_for("cloud_one"))
+    );
+}

@@ -498,6 +498,8 @@ fn told_of(turning: &Turning, stepped: &Stepped) -> Told {
         Stepped::Copying { done, left } => ("copying", *done, *left),
         Stepped::Closed | Stepped::Settled => ("closed", 0, 0),
         Stepped::Settling { left } => ("settling", 0, *left),
+        Stepped::Switched => ("closed", 0, 0),
+        Stepped::Wiping { gone, left } => ("settling", *gone, *left),
         Stepped::Done | Stepped::GaveUp => ("done", 0, 0),
     };
     Told {
