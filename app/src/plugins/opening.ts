@@ -1,15 +1,17 @@
 import type { CommandRunArgs, TistyMethods, UiCopyArgs } from "tisty-api";
-import { copied } from "../api/app";
+import { copied, openLink } from "../api/app";
 import { pluginConfigure } from "../api/pluginKeeping";
-import { pluginCall, pluginCopy, pluginSees } from "../api/plugins";
+import { pluginCall, pluginCopy, pluginLink, pluginSees } from "../api/plugins";
 import { argued } from "./argued";
 import { BridgeRefusal, type Method, type Methods } from "./bridge";
 import { type Hand, handless } from "./gesture";
-import { refusalOf } from "./methods";
+import { ledTo } from "./leading";
+import { refusalOf, refused } from "./methods";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
 import { pictured } from "./pictures";
 
 export const OPEN_METHOD = "ui.open";
+export const LINK_METHOD = "docs.openLink";
 export const COPY_METHOD = "ui.copy";
 export const LEAVE_METHOD = "ui.leave";
 const MOVE = "docs.moveEntry" satisfies keyof TistyMethods;
@@ -30,7 +32,10 @@ export function setOpener(next: Finder | null) {
   finder = next;
 }
 
-const THINGS = ["task", "doc", "tag", "file"] as const;
+const THINGS = ["task", "doc", "tag", "file", "history"] as const;
+
+// A file leaves Tisty for an app of the computer, and earlier versions cover what is in front: only right after a press.
+const PRESSED: readonly string[] = ["file", "history"] satisfies Thing["kind"][];
 
 export interface Thing {
   readonly kind: (typeof THINGS)[number];
@@ -165,12 +170,35 @@ export function opens(
             await pluginConfigure(plugin).catch(() => undefined);
           return null;
         }
-        // A file leaves Tisty for an app of the computer, so only right after a press; read or not, it is spent.
-        const pressed = asked.kind !== "file" || (await hand.claim())?.();
+        // Read or not, the press is spent.
+        const pressed = !PRESSED.includes(asked.kind) || (await hand.claim())?.();
         const found = pressed && allowed() ? finder?.(asked) : undefined;
         const within =
           found && (went?.has(nameOf(found.read)) || (await reached(plugin, found.read)));
         if (within && allowed()) found.open();
+        return null;
+      },
+    },
+    ...follows(plugin, allowed, hand),
+  };
+}
+
+// The plugin names a link of a document it reads and never where it leads: Rust reads that, once the person pressed.
+function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
+  return {
+    [LINK_METHOD]: {
+      permission: "docs.read",
+      beside: "docs.private",
+      run: async (args) => {
+        if (!(await hand.claim())?.() || !allowed()) throw handless();
+        const led = ledTo(await pluginLink(plugin, args).catch(refused));
+        if (!led) throw new BridgeRefusal("missing");
+        if (!allowed()) throw new BridgeRefusal("stopped");
+        if (led.kind !== "web") finder?.(led)?.open();
+        else
+          await openLink(led.href).catch(() => {
+            throw new BridgeRefusal("failed");
+          });
         return null;
       },
     },

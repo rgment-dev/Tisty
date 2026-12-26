@@ -704,7 +704,7 @@ I made it for the day a change, yours or an agent's, took away something you sti
 ### Seeing a version and going back to it
 
 1. Open the document. In the panel beside it, under **Info**, the **History** row says **on this computer**.
-2. Click **See the history**. On a task's page the button is **Versions of this page**.
+2. Click **See the history**, or pick **Earlier versions** in the document's menu. On a task's page the button is **Versions of this page**.
 3. The list sits on the left, newest first. Each row says:
    - when that version was written (only the time if it was today),
    - who wrote it (**you**, **an agent** or its program's name, such as **Claude Code**),
@@ -835,7 +835,7 @@ And it prunes them with its own limit.
 
 - **Deleting a document for good**, by emptying the trash or after its 30 days, deletes its versions too, on every computer. To keep one, go back to it or copy it first.
 - **A task's page** has versions of its own, under **Versions of this page**. Going back to one brings its words and never removes steps (above).
-- **The [Diary](#diary)** keeps versions on this computer too, which count toward what your computer and your backups hold, but its view has no **History** row: they are not listed from the window.
+- **The [Diary](#diary)** keeps versions on this computer too, which count toward what your computer and your backups hold, but its view has no **History** row: open them with **Earlier versions**, in the menu of the month's page.
 - **An archived or locked document, and a closed task's page,** show their versions but do not offer **Go back to this version**. To go back to one:
   - unarchive or unlock the document (or its archived folder, or the locked document it is a page of),
   - or reopen the task with **Reopen**.

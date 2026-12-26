@@ -128,6 +128,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_items::plugin_items,
         plugin_items::plugin_items_forget,
         plugin_items::plugin_sees,
+        plugin_bridge::aimed::plugin_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,
         plugin_launch::plugin_loading,

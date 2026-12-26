@@ -9,11 +9,13 @@ vi.mock("../api/tasks", () => ({
 vi.mock("../desk", () => ({
   seeing: vi.fn((task: { id: string }) => ({ named: "task", id: task.id })),
 }));
+vi.mock("../historyAsked", () => ({ askHistory: vi.fn() }));
 vi.mock("../refusal", () => ({ saidPlainly: (e: unknown) => `said ${String(e)}` }));
 
 import { opened, shownInFolder } from "../api/attachments";
 import { docAddress } from "../api/documents";
 import { taskOf } from "../api/tasks";
+import { askHistory } from "../historyAsked";
 import { finderOf } from "../plugins/finding";
 
 const hands = () => ({
@@ -60,6 +62,18 @@ describe("finderOf", () => {
     const found = finder().find({ kind: "doc", id: "dev_a-12" });
     await expect(found?.address?.()).resolves.toBe("tisty://doc?file=x");
     expect(docAddress).toHaveBeenCalledWith("dev_a-12");
+  });
+
+  it("finds earlier versions by reading the doc, and asks for them before opening it", () => {
+    const { desk, find } = finder();
+    const found = find({ kind: "history", id: "dev_b-3" });
+    expect(found?.read).toEqual(["docs.get", "dev_b-3"]);
+    expect(found?.address).toBeUndefined();
+    expect(askHistory).not.toHaveBeenCalled();
+    found?.open();
+    expect(askHistory).toHaveBeenCalledExactlyOnceWith("dev_b-3");
+    expect(desk.openDoc).toHaveBeenCalledExactlyOnceWith("dev_b-3");
+    expect(vi.mocked(askHistory)).toHaveBeenCalledBefore(desk.openDoc);
   });
 
   it("reads a task through tasks.get and gives its address", async () => {

@@ -23,6 +23,7 @@ fn method_of(document: &Value, name: &str) -> Value {
 }
 
 const EITHER: &[(&str, &[&str])] = &[
+    ("docs.openLink", &["docs.private"]),
     (
         "linked.ask",
         &["linked.read", "linked.write", "linked.resolve"],
@@ -225,7 +226,7 @@ fn what_tisty_tells_a_plugin_is_open_to_more_fields_and_what_a_plugin_sends_is_n
 }
 
 #[test]
-fn listing_blocks_asks_for_reading_documents_one_way_or_another_and_for_drawing_blocks_too() {
+fn what_reads_a_document_one_way_or_another_asks_for_a_second_permission_too() {
     let document = document();
     let methods = document["methods"].as_array().unwrap();
     let ids = |of: &Value| -> Vec<String> {
@@ -235,10 +236,15 @@ fn listing_blocks_asks_for_reading_documents_one_way_or_another_and_for_drawing_
     };
     for method in methods {
         let asked = &method["x-tisty-permissions"];
-        if method["name"] == "docs.listBlocks" {
+        let second = match method["name"].as_str().unwrap() {
+            "docs.listBlocks" => Some("ui.blocks"),
+            "docs.openLink" => Some("ui.open"),
+            _ => None,
+        };
+        if let Some(second) = second {
             assert_eq!(asked["needs"], "any");
             assert_eq!(ids(&asked["of"]), ["docs.read", "docs.private"]);
-            assert_eq!(ids(&asked["also"]), ["ui.blocks"]);
+            assert_eq!(ids(&asked["also"]), [second]);
         } else {
             assert_eq!(asked.get("also"), None, "{}", method["name"]);
         }

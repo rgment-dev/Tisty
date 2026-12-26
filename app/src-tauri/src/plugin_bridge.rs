@@ -33,6 +33,8 @@ use tisty_plugin::record::{Installed, Standing};
 use crate::plugin_journal::hand_named;
 use crate::{Session, held};
 
+#[path = "plugin_bridge_aimed.rs"]
+pub mod aimed;
 #[path = "plugin_bridge_asked.rs"]
 mod asked;
 #[path = "plugin_bridge_blocks.rs"]
