@@ -1,9 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { guideFences, PICTURES } from "../../scripts/guideFences";
+import { diagramsOpened, guideFences, oldPictures, PICTURES } from "../../scripts/guideFences";
 import { PICTURED } from "../guide/pictured";
-import { printOf } from "../guide/picturePrint";
 
 const read = (name: string) => readFileSync(join(PICTURES, name), "utf8");
 const fences = guideFences();
@@ -11,9 +10,19 @@ const names = fences.map(({ name }) => name).sort();
 
 describe("the pictures of the guide", () => {
   it("were drawn from the words the guide says now: `node app/scripts/guide-pictures.mjs` draws them again", () => {
-    expect(JSON.parse(read("prints.json"))).toEqual(
-      Object.fromEntries(fences.map(({ name, source }) => [name, printOf(source)])),
-    );
+    expect(oldPictures()).toEqual([]);
+  });
+
+  it("are told apart when the guide says something else, or no longer has the diagram", () => {
+    const [first, second, ...rest] = fences;
+    expect(oldPictures([{ ...first, source: `${first.source}  X --> Y` }, ...rest])).toEqual([
+      first.name,
+      second.name,
+    ]);
+  });
+
+  it("leave no diagram of the guide or the help out", () => {
+    expect(diagramsOpened()).toBe(fences.length);
   });
 
   it("come in light and in dark, with none left over", () => {
@@ -54,6 +63,16 @@ describe("the pictures of the guide", () => {
     }
     expect(looks[0]).not.toBe(looks[1]);
     expect(PICTURED.has(source.replace(/\n/g, "\r\n"))).toBe(true);
+  });
+
+  it("can all be read as an image, whatever their words hold", async () => {
+    const words: Record<string, string> = JSON.parse(read("words.json"));
+    for (const { name, source } of fences) {
+      const svg = await PICTURED.draw(source, false);
+      const drawn = new DOMParser().parseFromString(svg ?? "", "image/svg+xml");
+      expect(drawn.querySelector("parsererror"), name).toBeNull();
+      expect(drawn.documentElement.getAttribute("aria-label")).toBe(words[name]);
+    }
   });
 
   it("are not shown for words that changed", async () => {

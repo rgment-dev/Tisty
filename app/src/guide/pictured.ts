@@ -17,6 +17,9 @@ export const PICTURED: Pictures = {
     const drawn = await import("./drawn").catch(() => null);
     if (!drawn) return null;
     const { svg, said } = drawn.drawnAs(name, dark);
-    return readable(svg.trim(), LETTERS).replace(/^<svg\b/, `<svg aria-label="${escaped(said)}"`);
+    return readable(svg.trim(), LETTERS).replace(
+      /^<svg\b/,
+      `<svg aria-label="${escaped(said).replace(/"/g, "&quot;")}"`,
+    );
   },
 };

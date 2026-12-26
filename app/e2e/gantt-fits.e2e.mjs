@@ -5,23 +5,23 @@ import { found } from "./plugins/page.mjs";
 import { driving, inSheet, SLOW, welcomed, written } from "./session.mjs";
 
 const run = driving("gantt-fits");
-// Tisty draws only the diagrams of its guide: on any other page a plugin does.
+// Only the guide comes with its diagrams drawn: on any other page a plugin draws them.
 const GUIDE_PAGE = "Uno de cada cosa";
 const NAMES = ["Control", "El otoño de Rina y Roger", "Paseos largos", "Refuerzo"];
 
 // The page is long, so its Gantt is brought into sight before it is waited for.
 const isDrawn = () => {
   const figures = [...document.querySelectorAll("figure.diagram")];
-  if (figures.some((one) => one.matches(".drawn") && one.querySelector("svg .titleText"))) return true;
+  if (figures.some((one) => one.matches(".drawn") && one.querySelector('svg[aria-roledescription="gantt"]'))) return true;
   figures.find((one) => /^\s*gantt\b/.test(one.querySelector("code")?.textContent ?? ""))?.scrollIntoView({ block: "center" });
   return false;
 };
 
-const measured = () => {
-  const room = document.querySelector("figure.diagram.drawn svg .titleText").closest(".diagram-sheet");
+const measured = (names) => {
+  const room = document.querySelector('figure.diagram.drawn svg[aria-roledescription="gantt"]').closest(".diagram-sheet");
   const box = room.getBoundingClientRect();
   // A name that does not fit its bar is drawn beside it, as taskTextOutsideRight or taskTextOutsideLeft.
-  const words = [...room.querySelectorAll('svg .titleText, svg text[class*="taskText"]')].map((one) => {
+  const words = [...room.querySelectorAll("svg text")].filter((one) => names.includes(one.textContent.trim())).map((one) => {
     const at = one.getBoundingClientRect();
     return { text: one.textContent.trim(), inside: at.left >= box.left - 1 && at.right <= box.right + 1 };
   });
@@ -33,7 +33,7 @@ const seenDrawn = async () => {
     timeout: SLOW,
     timeoutMsg: "the Gantt was never drawn",
   });
-  return run.browser.execute(measured);
+  return run.browser.execute(measured, NAMES);
 };
 
 describe("T19-38 a wide Gantt", { concurrency: false }, () => {

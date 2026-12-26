@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { printOf } from "../src/guide/picturePrint.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const PICTURES = join(root, "app", "src", "guide", "pictures");
@@ -24,6 +25,9 @@ const PAGES: Record<string, string> = {
 
 export type Fence = { readonly name: string; readonly source: string };
 
+const FOLDERS = [`${GUIDE}/en`, `${GUIDE}/es`, REFERENCE, HELP];
+const OPENS = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(?:`{3,}|~{3,})[ \t]*(?:mermaid|mmd)\b/gm;
+
 const FENCED = /^```(?:mermaid|mmd)[^\n]*\n([\s\S]*?)^```/gm;
 
 /** Every diagram the guide, the help and the Markdown reference hold, named by its page and its place in it. */
@@ -34,3 +38,20 @@ export const guideFences = (): Fence[] =>
       ([, source], at) => ({ name: `${page}-${at + 1}`, source }),
     ),
   );
+
+/** How many diagrams any page of those folders opens, however it is fenced, so none is left with no picture. */
+export const diagramsOpened = (): number =>
+  FOLDERS.flatMap((folder) =>
+    readdirSync(join(root, folder))
+      .filter((one) => one.endsWith(".md"))
+      .flatMap((one) => readFileSync(join(root, folder, one), "utf8").match(OPENS) ?? []),
+  ).length;
+
+/** The diagrams whose picture is missing or was drawn from other words, and the pictures of none. */
+export const oldPictures = (fences = guideFences()): string[] => {
+  const drawn: Record<string, string> = JSON.parse(readFileSync(join(PICTURES, "prints.json"), "utf8"));
+  const now = new Map(fences.map(({ name, source }) => [name, printOf(source)]));
+  return [...new Set([...now.keys(), ...Object.keys(drawn)])].filter(
+    (name) => now.get(name) !== drawn[name],
+  );
+};
