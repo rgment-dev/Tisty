@@ -49,8 +49,8 @@ vi.mock("@tauri-apps/api/core", () => ({
         });
       case "plugin_captures":
         return Promise.resolve([opens(diary), opens(ideas)]);
-      case "door_unheard":
-        return Promise.resolve("task");
+      case "quick_asked":
+        return Promise.resolve({ door: "task", priority: null });
       case "shortcut":
         return Promise.resolve("Ctrl+Shift+Space");
       case "capture":
@@ -77,6 +77,7 @@ vi.mock("@tauri-apps/api/window", () => ({
       win.hidden += 1;
       return Promise.resolve();
     },
+    isVisible: () => Promise.resolve(false),
     onFocusChanged: (fn: (state: { payload: boolean }) => void) => {
       win.focus = fn;
       return Promise.resolve(() => {});

@@ -181,7 +181,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         quick_keys::shortcut,
         quick_keys::keep_shortcut,
         quick_keys::shortcuts_offered,
-        tray::door_unheard,
+        tray::quick_asked,
         answers::storing::settle_in,
         command::reachable,
         answers::clouding::cloud_connect,

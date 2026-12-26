@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { heed } from "../chime";
+import type { Priority } from "./tasks";
 
 export type Holds = "everywhere" | "mine" | "shared";
 
@@ -42,8 +43,9 @@ export const wakeFor = (wanted: boolean): Promise<Waking> => invoke("wake_for", 
 
 export type Door = "task" | `plugin:${string}/${string}`;
 
-/** The door pressed before the quick window listened for them, if any. */
-export const doorUnheard = (): Promise<string | null> => invoke("door_unheard");
+/** What the quick window was last opened for, if it ever was. */
+export const quickAsked = (): Promise<{ door: string; priority: Priority | null } | null> =>
+  invoke("quick_asked");
 
 export const shortcut = (door: Door = "task"): Promise<string | null> =>
   invoke("shortcut", { door });

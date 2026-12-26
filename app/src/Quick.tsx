@@ -2,7 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold, tellWindows } from "./api/events";
 import { pluginCapture, pluginCaptures } from "./api/plugins";
-import { doorUnheard } from "./api/settings";
+import { quickAsked } from "./api/settings";
 import { capture } from "./capturing";
 import { copied, type Priority, type Snapshot, shortcut, snapshot } from "./core";
 import { every, turnOf } from "./examples";
@@ -46,6 +46,9 @@ const whyNotKept = (problem: unknown, mode: CaptureMode): string => {
 
 // The marks these two have in the capture; any other icon is drawn as in the rest of the window.
 const GLYPHS: Readonly<Record<string, string>> = { pencil: "✎", leaf: "❧" };
+
+// With no word by then of what it was opened for, it goes away: empty, it would swallow what is typed.
+const UNANSWERED_MS = 5000;
 
 export default function Quick() {
   const [data, setData] = useState<Snapshot | null>(null);
@@ -97,9 +100,20 @@ export default function Quick() {
 
   useEffect(() => {
     const window = getCurrentWindow();
+    let asked = true;
+    let patience: ReturnType<typeof setTimeout> | undefined;
+    const asks = (on: boolean) => {
+      asked = on;
+      setAsking(on);
+      clearTimeout(patience);
+    };
     const away = () => {
-      setAsking(true);
-      void window.hide();
+      asks(true);
+      return window.hide();
+    };
+    const wonders = () => {
+      asks(true);
+      patience = setTimeout(away, UNANSWERED_MS);
     };
 
     const look = (opened = false) =>
@@ -119,13 +133,18 @@ export default function Quick() {
     const stop = window.onFocusChanged(({ payload: focused }) => {
       if (!focused) {
         setWhere("unset");
-        away();
+        // Tisty coming forward right after the shortcut can leave it in sight, with no focus to come back to it.
+        void away()
+          .then(() => window.isVisible())
+          .then((still) => still && asked && wondersWhy())
+          .catch(() => undefined);
         return;
       }
       if (going.current) clearTimeout(going.current);
       setKept(undefined);
       setError(null);
       setRound((n) => n + 1);
+      wondersWhy();
       void look(true);
     });
 
@@ -133,55 +152,67 @@ export default function Quick() {
 
     // Each press counts, so an answer that comes late never takes the place of what was asked after it.
     let presses = 0;
-    const sown = onTold("sow", ({ payload }) => {
-      presses++;
-      setAsking(false);
-      setWhere(payload ?? "unset");
-      setMode("task");
+    const shows = (next: Mode, priority: Priority) => {
+      asks(false);
+      setMode(next);
+      setWhere(priority);
       setKept(undefined);
       setError(null);
       setRound((n) => n + 1);
-    });
+    };
 
-    const lands = (asked: Mode, again: boolean) => {
-      if (again && modeNow.current === asked) return away();
-      setAsking(false);
-      setMode(asked);
-      setWhere("unset");
-      setKept(undefined);
-      setError(null);
-      setRound((n) => n + 1);
+    const sows = (priority: Priority | null) => {
+      presses++;
+      shows("task", priority ?? "unset");
+    };
+    const sown = onTold("sow", ({ payload }) => sows(payload));
+
+    const lands = (next: Mode, again: boolean) => {
+      if (again && !asked && modeNow.current === next) return void away();
+      shows(next, "unset");
     };
 
     const pressed = (door: string, again: boolean) => {
       const press = ++presses;
       if (door === "task") return lands("task", again);
-      if (!isPluginMode(door)) return away();
+      if (!isPluginMode(door)) return void away();
       if (modesNow.current.includes(door)) return lands(door, again);
       // Read anew: what was turned on since the last look counts, and what nobody takes never becomes a task.
-      setAsking(true);
+      wonders();
       void pluginCaptures()
         .then((open) => {
           if (press !== presses) return;
           const fresh = modesOf(open);
-          if (!fresh.some((one) => one.key === door)) return away();
+          if (!fresh.some((one) => one.key === door)) return void away();
           setKnown(fresh);
           lands(door, again);
         })
         .catch(() => {
-          if (press === presses) away();
+          if (press === presses) void away();
         });
     };
     const opened = onTold("door", ({ payload }) => pressed(payload.door, payload.again));
-    void opened
-      .then(doorUnheard)
-      .then((door) => {
-        if (door && presses === 0) pressed(door, false);
-      })
-      .catch(() => setAsking(false));
+    const why = () => {
+      const press = presses;
+      return quickAsked()
+        .then((last) => {
+          // An event told it meanwhile.
+          if (!last || press !== presses) return;
+          if (last.priority) sows(last.priority);
+          else pressed(last.door, false);
+        })
+        .catch(() => {
+          if (press === presses) void away();
+        });
+    };
+    function wondersWhy() {
+      wonders();
+      void why();
+    }
+    void opened.then(why);
 
     const leaving = (e: KeyboardEvent) => {
-      if (e.key === "Escape") away();
+      if (e.key === "Escape") void away();
       if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
         setMode(turned(modesNow.current, modeNow.current, e.shiftKey));
@@ -196,6 +227,7 @@ export default function Quick() {
       void opened.then((off) => off());
       globalThis.removeEventListener("keydown", leaving);
       if (going.current) clearTimeout(going.current);
+      clearTimeout(patience);
     };
   }, []);
 

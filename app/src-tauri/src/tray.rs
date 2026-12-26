@@ -102,35 +102,35 @@ pub fn repaint<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// The door pressed before the quick window listened: told to it as soon as it does, or it would open on a task.
+/// What the quick window was last opened for: it asks each time it is in front, as the event that says so can be missed.
 #[derive(Default)]
-pub struct Unheard(Mutex<Hearing>);
+pub struct Asked(Mutex<Option<Opening>>);
 
-#[derive(Default)]
-struct Hearing {
-    listens: bool,
-    door: Option<Door>,
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Opening {
+    door: String,
+    priority: Option<String>,
 }
 
-impl Unheard {
-    fn pressed(&self, door: &Door) {
-        let mut now = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if !now.listens {
-            now.door = Some(door.clone());
-        }
+impl Asked {
+    fn keep(&self, door: &Door, priority: Option<String>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Opening {
+            door: door.named(),
+            priority,
+        });
     }
 
-    fn listened(&self) -> Option<Door> {
-        let mut now = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        now.listens = true;
-        now.door.take()
+    fn last(&self) -> Option<Opening> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 
-/// Asked once by the quick window, already listening for the next ones.
 #[tauri::command]
-pub fn door_unheard(unheard: tauri::State<'_, Unheard>) -> Option<String> {
-    unheard.listened().map(|door| door.named())
+pub fn quick_asked(asked: tauri::State<'_, Asked>) -> Option<Opening> {
+    asked.last()
 }
 
 pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
@@ -142,7 +142,7 @@ pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
-    app.state::<Unheard>().pressed(door);
+    app.state::<Asked>().keep(door, None);
     let again = window.is_visible().unwrap_or(false);
     if !again {
         Current.bring(&window);
@@ -158,7 +158,7 @@ pub fn sow<R: Runtime>(app: &AppHandle<R>, priority: Option<String>) {
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
-    app.state::<Unheard>().pressed(&Door::Task);
+    app.state::<Asked>().keep(&Door::Task, priority.clone());
     Current.bring(&window);
     let _ = ToWindow::Sow(priority).everywhere(&window);
 }
@@ -201,7 +201,7 @@ pub fn surface<R: Runtime>(app: &AppHandle<R>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Door, Unheard};
+    use super::{Asked, Door};
 
     fn body(here: &'static str, way: &str) -> &'static str {
         here.split(way)
@@ -265,27 +265,19 @@ mod tests {
         assert!(told.is_some() && told < shown);
     }
 
-    fn mode() -> Door {
-        Door::Mode("notebook/jot".to_owned())
-    }
-
     #[test]
-    fn the_last_door_pressed_before_the_window_listens_is_told_once() {
-        let unheard = Unheard::default();
-        unheard.pressed(&Door::Task);
-        unheard.pressed(&mode());
+    fn the_last_thing_the_window_was_opened_for_is_told_as_often_as_it_asks() {
+        let asked = Asked::default();
+        assert_eq!(asked.last(), None);
 
-        assert_eq!(unheard.listened(), Some(mode()));
-        assert_eq!(unheard.listened(), None);
-    }
+        asked.keep(&Door::Task, Some("do".to_owned()));
+        assert_eq!(asked.last().unwrap().priority.as_deref(), Some("do"));
 
-    #[test]
-    fn a_door_pressed_once_the_window_listens_is_not_kept() {
-        let unheard = Unheard::default();
-        assert_eq!(unheard.listened(), None);
-
-        unheard.pressed(&mode());
-
-        assert_eq!(unheard.listened(), None);
+        asked.keep(&Door::Mode("notebook/jot".to_owned()), None);
+        for _ in 0..2 {
+            let last = asked.last().unwrap();
+            assert_eq!(last.door, "plugin:notebook/jot");
+            assert_eq!(last.priority, None);
+        }
     }
 }
