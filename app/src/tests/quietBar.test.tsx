@@ -194,6 +194,16 @@ describe("showing the bar", () => {
     expect(bar()).not.toBeNull();
   });
 
+  it("opens on Ctrl+F1 inside a cell of a table", async () => {
+    mount();
+    const block = doc.createElement("div");
+    block.className = "table-input";
+    doc.body.append(block);
+    press("F1", { ctrlKey: true }, block);
+    await frames();
+    expect(bar()).not.toBeNull();
+  });
+
   it("does not open on Ctrl+F1 inside the page outside an editing block", async () => {
     mount();
     press("F1", { ctrlKey: true }, doc.body);

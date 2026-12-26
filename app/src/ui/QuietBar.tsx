@@ -218,7 +218,7 @@ export function QuietBar({
     };
   }, [able, page]);
 
-  // An open block keeps its keys from the window, so the shortcut is heard there too.
+  // An open block or a cell keeps its keys from the window, so the shortcut is heard there too.
   useEffect(() => {
     if (!able) return;
     const asked = (event: KeyboardEvent) => {
@@ -235,7 +235,7 @@ export function QuietBar({
       );
     };
     const inBlock = (event: KeyboardEvent) => {
-      if ((event.target as Element | null)?.closest?.(".editing")) asked(event);
+      if ((event.target as Element | null)?.closest?.(".editing, .table-input")) asked(event);
     };
     window.addEventListener("keydown", asked);
     page?.addEventListener("keydown", inBlock, true);
