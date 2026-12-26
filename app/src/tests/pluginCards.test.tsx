@@ -1256,6 +1256,7 @@ describe("the card drawn unseen before its document is shown", () => {
 
     expect(slotOf("first.md")?.hasAttribute("inert")).toBe(true);
     expect(slotOf("first.md")?.hasAttribute("aria-hidden")).toBe(false);
+    expect(slotOf("first.md")?.classList).toContain("card-leaving");
     expect(screen.getByRole("heading", { name: "First" })).toBeTruthy();
   });
 
