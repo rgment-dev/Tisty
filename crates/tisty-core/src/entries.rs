@@ -141,7 +141,7 @@ fn shaped(lines: &[&str]) -> Shape {
     }
     let line_of = |byte: usize| starts.partition_point(|one| *one <= byte).saturating_sub(1);
     let doc = tisty_markdown::read(&lines.join("\n"));
-    let heads = tisty_markdown::outline(&doc);
+    let mut heads = tisty_markdown::outline(&doc).into_iter().peekable();
     let mut shape = Shape {
         from: 0,
         headings: Vec::new(),
@@ -157,9 +157,11 @@ fn shaped(lines: &[&str]) -> Shape {
             }
             Kind::Heading(_) => {
                 opened = true;
-                let named = heads.iter().find(|one| one.at.start == block.at.start);
-                let said = named.map(|one| one.said.clone()).unwrap_or_default();
-                shape.headings.push((said, line_of(block.at.start)..end));
+                let start = block.at.start;
+                while heads.next_if(|one| one.at.start < start).is_some() {}
+                let named = heads.next_if(|one| one.at.start == start);
+                let said = named.map(|one| one.said).unwrap_or_default();
+                shape.headings.push((said, line_of(start)..end));
             }
             _ => opened = true,
         }
@@ -225,16 +227,29 @@ fn signed(lines: &[&str], at: Range<usize>) -> Piece {
 }
 
 fn note(lines: &[&str], at: Range<usize>) -> Piece {
-    let idea = brainstorm::idea_of(&lines[at.clone()]);
+    let said = &lines[at.clone()];
+    let idea = brainstorm::idea_of(said);
+    let head = tisty_markdown::idea_parts(&idea.heading);
+    let quoted = tisty_markdown::idea_words(said[0]).is_some();
+    let text = match quoted {
+        // What its first line says is its words when it names no date, colour or side, as the page draws it.
+        true if !head.says_any() => format!("{}\n{}", idea.heading, idea.text).trim().to_owned(),
+        true => idea.text.clone(),
+        false => between_colons(&said[1..]),
+    };
     Piece {
         kind: PieceKind::Note,
         via: None,
-        at: tisty_markdown::idea_parts(&idea.heading)
-            .when
-            .map(str::to_owned),
-        text: idea.text,
+        at: head.when.map(str::to_owned),
+        text,
         lines: at,
     }
+}
+
+fn between_colons(lines: &[&str]) -> String {
+    let closed = lines.last().is_some_and(|one| one.trim() == ":::");
+    let inside = &lines[..lines.len() - usize::from(closed)];
+    blank_free(trailed(inside)).join("\n")
 }
 
 #[cfg(test)]
