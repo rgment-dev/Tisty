@@ -43,14 +43,43 @@ const MOST_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The package last looked at, so installing takes exactly what the dialog judged.
 #[derive(Default)]
-pub struct Looking(Mutex<Option<Judged>>);
+pub struct Looking(Mutex<Looks>);
+
+#[derive(Default)]
+struct Looks {
+    asked: u64,
+    kept: u64,
+    judged: Option<Judged>,
+}
 
 impl Looking {
-    pub fn hold(&self, judged: Option<Judged>) {
-        *self
-            .0
+    fn looks(&self) -> std::sync::MutexGuard<'_, Looks> {
+        self.0
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = judged;
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub fn turn(&self) -> u64 {
+        let mut looks = self.looks();
+        looks.asked += 1;
+        looks.asked
+    }
+
+    /// A look that ends late, such as a download nobody waits for, never takes the place of a later one.
+    pub fn hold(&self, turn: u64, judged: Option<Judged>) {
+        let mut looks = self.looks();
+        if turn >= looks.kept {
+            looks.kept = turn;
+            looks.judged = judged;
+        }
+    }
+
+    pub fn take(&self) -> Option<Judged> {
+        self.looks().judged.take()
+    }
+
+    fn give_back(&self, judged: Judged) {
+        self.looks().judged = Some(judged);
     }
 }
 
@@ -595,6 +624,7 @@ pub async fn plugin_look_own(
         .resource_dir()
         .map_err(|_| Refusal::of("unreadable"))?;
     let cache = held(&session).paths.plugins();
+    let turn = looking.turn();
     let (looked, judged) = elsewhere(move || {
         let mut judged = None;
         let looked = match copy_of(&resources, &id) {
@@ -604,7 +634,7 @@ pub async fn plugin_look_own(
         (looked, judged)
     })
     .await?;
-    looking.hold(judged);
+    looking.hold(turn, judged);
     Ok(looked)
 }
 
@@ -628,11 +658,9 @@ pub async fn plugin_look(
         (community_on(&now), now.paths.plugins())
     };
     let at = PathBuf::from(at);
+    let turn = looking.turn();
     let (looked, judged) = elsewhere(move || looked_at(&at, community, &cache)).await?;
-    *looking
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = judged;
+    looking.hold(turn, judged);
     Ok(looked)
 }
 
@@ -769,10 +797,7 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
 /// Closing the dialog without installing lets go of what it judged.
 #[tauri::command]
 pub fn plugin_forget(looking: tauri::State<'_, Looking>) {
-    *looking
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    looking.take();
 }
 
 #[tauri::command]
@@ -783,9 +808,6 @@ pub async fn plugin_install(
     looking: tauri::State<'_, Looking>,
 ) -> Answer<String> {
     let judged = looking
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
         .filter(|kept| kept.admission.print() == print)
         .ok_or_else(|| Refusal::of("lookAgain"))?;
@@ -798,10 +820,7 @@ pub async fn plugin_install(
     let record = match chosen {
         Ok(record) => record,
         Err(refusal) => {
-            *looking
-                .0
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(judged);
+            looking.give_back(judged);
             return Err(refusal);
         }
     };

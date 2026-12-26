@@ -227,6 +227,7 @@ export default function Plugins({ tell, fail }: Props) {
     <div className="tisty-own contents" data-testid="plugins-own">
       {exploring && (
         <PluginExplorer
+          waits={card !== null}
           onClose={() => {
             setExploring(false);
             look();
@@ -236,10 +237,7 @@ export default function Plugins({ tell, fail }: Props) {
               .catch(() => undefined)
               .finally(look)
           }
-          onCard={(found) => {
-            setExploring(false);
-            setCard(found);
-          }}
+          onCard={setCard}
         />
       )}
       {card && (
@@ -255,6 +253,7 @@ export default function Plugins({ tell, fail }: Props) {
           }}
           onInstalled={(name) => {
             setCard(null);
+            setExploring(false);
             const said = card.replaces
               ? fill("pluginUpdated", name, card.version)
               : fill("pluginInstalled", name);

@@ -725,6 +725,7 @@ pub async fn directory_install(
         Ok(release) => release,
         Err(refused) => return Ok(refused),
     };
+    let turn = looking.turn();
     let (looked, judged) = elsewhere(move || {
         let both = fetched(&release.zip, release.size, PATIENCE_FOR_A_PACKAGE).and_then(|bytes| {
             fetched(&seal_of(&release.zip), SEAL_AT_MOST as u64, PATIENCE).map(|seal| (bytes, seal))
@@ -739,7 +740,7 @@ pub async fn directory_install(
         }
     })
     .await?;
-    looking.hold(judged);
+    looking.hold(turn, judged);
     let directory = browsing
         .0
         .lock()
