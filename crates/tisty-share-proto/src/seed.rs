@@ -7,6 +7,7 @@ use crate::identity::Root;
 const SALT: [u8; 13] = *b"tisty.seed.v1";
 const ROOT: &[u8] = b"tisty.root.v1";
 const CLOUD: &[u8] = b"tisty.cloud.v1";
+const CLOUD_TURNED: &[u8] = b"tisty.cloud.turned.v1";
 
 /// Every key comes out under its own label, so a new use never needs a new phrase.
 pub struct Seed(Zeroizing<[u8; 32]>);
@@ -32,6 +33,14 @@ impl Seed {
     /// The key for a person's own cloud, never sent anywhere.
     pub fn cloud(&self) -> Zeroizing<[u8; 32]> {
         self.derived(CLOUD)
+    }
+
+    /// The key that took the place of the first one after so many turns; none turned is the first one itself.
+    pub fn cloud_turned(&self, turned: u32) -> Zeroizing<[u8; 32]> {
+        match turned {
+            0 => self.cloud(),
+            turned => self.derived(&[CLOUD_TURNED, &turned.to_be_bytes()].concat()),
+        }
     }
 
     /// HKDF-SHA256 for one block, written out because the `hkdf` crate cannot wipe what it holds.

@@ -3,6 +3,9 @@ use crate::seed::Seed;
 
 const CLOUD: &str = "01JSTORE";
 
+#[path = "handing_frozen_test.rs"]
+mod frozen;
+
 fn machine(n: u8) -> SigningKey {
     SigningKey::from_bytes(&[n; 32])
 }
@@ -577,4 +580,98 @@ fn the_kem_key_of_a_seed_is_the_one_nist_publishes_for_it() {
         Sha256::digest(key.as_slice()).as_slice(),
         unhexed(ACVP_EK_SHA256).as_slice()
     );
+}
+
+fn turned_key(turned: u32) -> CloudKey {
+    CloudKey::of_turn(&Seed::from_bytes(&[9; 32]), turned)
+}
+
+// An answer as a build could forge it: X25519 alone, signed, with whatever it chose to seal.
+fn answered_classically(ask: &Ask, said: &[u8]) -> Handed {
+    let mine = fixed(31, 32, 33);
+    let public = mine.public();
+    let point = shared(&mine.secret, decoded::<32>(&ask.one_use).unwrap()).unwrap();
+    let digest = ask.digest();
+    let mut sealed = said.to_vec();
+    cipher(&point, &digest, &public)
+        .encrypt_in_place(&NONCE.into(), &digest, &mut sealed)
+        .unwrap();
+    signed_again(
+        Handed {
+            v: SAID,
+            by: "dev_a".into(),
+            key: coded(machine(1).verifying_key().as_bytes()),
+            from: coded(&public),
+            sealed: coded(&sealed),
+            sig: String::new(),
+            vouched: None,
+        },
+        ask,
+    )
+}
+
+#[test]
+fn a_turned_key_is_never_sealed_for_an_ask_without_ml_kem() {
+    let ask = asked(&fixed(11, 12, 13));
+    let classic = resigned(
+        Ask {
+            one_use: unmarked(&ask),
+            ..ask.clone()
+        },
+        None,
+    );
+    assert!(classic.holds());
+    assert!(handed(&classic, &turned_key(0), "dev_a", &machine(1)).is_some());
+
+    assert!(handed(&classic, &turned_key(1), "dev_a", &machine(1)).is_none());
+    assert!(handed(&ask, &turned_key(1), "dev_a", &machine(1)).is_some());
+}
+
+#[test]
+fn an_answer_with_x25519_alone_never_opens_as_a_turned_key() {
+    let one_use = fixed(11, 12, 13);
+    let ask = asked(&one_use);
+    let key = turned_key(1);
+    let first = key.to_bytes().to_vec();
+    let turned = [first.as_slice(), &1u32.to_be_bytes()].concat();
+    assert_eq!(turned.len(), 36);
+
+    assert!(
+        answered_classically(&ask, &first)
+            .opened(&ask, &one_use)
+            .is_some()
+    );
+    assert!(
+        answered_classically(&ask, &turned)
+            .opened(&ask, &one_use)
+            .is_none()
+    );
+}
+
+#[test]
+fn a_turned_key_handed_over_the_hybrid_keeps_its_bytes_and_its_turn() {
+    let one_use = fixed(11, 12, 13);
+    let ask = asked(&one_use);
+    for turned in [1, 2] {
+        let key = turned_key(turned);
+
+        let got = handed(&ask, &key, "dev_a", &machine(1))
+            .unwrap()
+            .opened(&ask, &one_use)
+            .unwrap();
+
+        assert_eq!(got.turned(), turned);
+        assert_eq!(*got.to_bytes(), *key.to_bytes());
+    }
+}
+
+#[test]
+fn a_build_from_before_turns_refuses_an_answer_that_carries_one() {
+    let one_use = fixed(11, 12, 13);
+    let ask = asked(&one_use);
+    let answer = |turned| handed(&ask, &turned_key(turned), "dev_a", &machine(1)).unwrap();
+
+    assert!(answer(0).opened_before_turns(&ask, &one_use).is_some());
+    assert!(answer(1).opened_before_turns(&ask, &one_use).is_none());
+    assert!(answer(1).opened(&ask, &one_use).is_some());
 }
