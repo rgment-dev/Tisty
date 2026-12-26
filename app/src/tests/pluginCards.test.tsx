@@ -1260,15 +1260,6 @@ describe("the card drawn unseen before its document is shown", () => {
     expect(screen.getByRole("heading", { name: "First" })).toBeTruthy();
   });
 
-  it("leaves the room of the page alone where the next document has no card", async () => {
-    const { rerender } = await drawnUnseen();
-
-    rerender(<Laid shown={first} unseen={[null, null]} leaving />);
-
-    expect(slotOf("first.md")?.hasAttribute("inert")).toBe(true);
-    expect(slotOf("first.md")?.classList).not.toContain("card-leaving");
-  });
-
   it("lays the one left behind only once when it is asked for again", async () => {
     const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { rerender } = await drawnUnseen();

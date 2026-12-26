@@ -82,7 +82,7 @@ interface Stands<C> extends Over<C> {
   readonly leaving: boolean;
 }
 
-/** What stands over the words of a document stays over them until the page shows those of the next one. */
+/** What stands over the words of a document stays over them until the page shows those of the next one with a card. */
 export function useOverWords<C>(open: string | undefined, left: (card: C) => C) {
   const [page, setPage] = useState<string | null>(null);
   const stood = useRef<{ readonly file: string; readonly over: Over<C> } | null>(null);
@@ -95,7 +95,7 @@ export function useOverWords<C>(open: string | undefined, left: (card: C) => C) 
   /** `laid` is whether the document is on the sheet, the only place where a card lies over the words. */
   const over = (now: Over<C>, laid: boolean): Stands<C> => {
     const was = stood.current;
-    if (laid && behind && was?.file === page && (was.over.card || now.card)) {
+    if (laid && behind && now.card && was?.file === page) {
       const { placed, card } = was.over;
       return { placed, card: card && left(card), next: now.card, leaving: true };
     }

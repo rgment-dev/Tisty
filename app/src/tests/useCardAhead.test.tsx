@@ -330,8 +330,11 @@ describe("what stands over the words while the page still shows the last ones", 
     expect(a.onRewrite).not.toHaveBeenCalled();
   });
 
-  it("holds nothing between two documents with no card", () => {
-    const view = standing({ open: "a.md", card: null, placed: "over a" });
+  it.each([
+    ["with no card", null],
+    ["with a card", a.card],
+  ])("holds nothing from a document %s to one with none", (_what, card) => {
+    const view = standing({ open: "a.md", card, placed: "over a" });
 
     view.rerender({ open: "b.md", card: null, placed: "over b" });
 
