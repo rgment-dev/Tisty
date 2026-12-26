@@ -33,7 +33,7 @@ The blue **Official** mark beside a name says Tisty made it.
 
 1. Press **Update the directory** to bring the list. It is downloaded only when you press that button.
 2. Search by name, keyword or author, and open one to see what it does and what it asks for.
-3. Press **Install**, look over its permissions and confirm.
+3. Press **Choose permissions**, look them over and confirm the installation.
 
 The directory shows only Tisty's own until you turn on **Allow community plugins**, in **Settings › Plugins**. It is off by default.
 

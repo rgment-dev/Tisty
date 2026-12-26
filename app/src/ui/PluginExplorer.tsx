@@ -79,7 +79,7 @@ export default function PluginExplorer({ onClose, onCard, onPaused }: Props) {
       .finally(() => setBusy(false));
   };
 
-  const install = (entry: Shelved) => {
+  const look = (entry: Shelved) => {
     setBusy(true);
     setTrouble(undefined);
     (entry.carried ? pluginLookOwn : directoryInstall)(entry.id)
@@ -102,7 +102,7 @@ export default function PluginExplorer({ onClose, onCard, onPaused }: Props) {
             setChosen(null);
             setTrouble(undefined);
           }}
-          onInstall={install}
+          onLook={look}
           onKeyword={(keyword) => {
             setChosen(null);
             setTrouble(undefined);
@@ -241,12 +241,12 @@ interface ChosenProps {
   entry: Shelved;
   busy: boolean;
   onBack: () => void;
-  onInstall: (entry: Shelved) => void;
+  onLook: (entry: Shelved) => void;
   onKeyword: (keyword: string) => void;
   trouble?: string;
 }
 
-function Chosen({ entry, busy, onBack, onInstall, onKeyword, trouble }: ChosenProps) {
+function Chosen({ entry, busy, onBack, onLook, onKeyword, trouble }: ChosenProps) {
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), []);
   return (
@@ -308,12 +308,12 @@ function Chosen({ entry, busy, onBack, onInstall, onKeyword, trouble }: ChosenPr
       <div className="mt-4 flex justify-end">
         <button
           type="button"
-          onClick={() => onInstall(entry)}
+          onClick={() => onLook(entry)}
           disabled={busy || entry.installed !== null || entry.another !== null || !entry.opens}
           className={strong}
         >
           {entry.installed === null
-            ? t("pluginInstallGo")
+            ? t(entry.permissions.length > 0 ? "explorerChoose" : "explorerContinue")
             : fill("explorerInstalledAt", entry.installed)}
         </button>
       </div>
@@ -341,17 +341,10 @@ function Entries({ entries, onChoose }: EntriesProps) {
             <span className="flex items-baseline gap-2">
               <span className="min-w-0 truncate text-[13px] font-semibold">{entry.name}</span>
               <PluginMark official={entry.official} from="listed" />
-              {entry.installed !== null ? (
+              {entry.installed !== null && (
                 <span className="ml-auto shrink-0 text-[11.5px] text-faint">
                   {fill("explorerInstalledAt", entry.installed)}
                 </span>
-              ) : (
-                entry.opens &&
-                entry.another === null && (
-                  <span className="ml-auto shrink-0 text-[12.5px] font-medium text-accent">
-                    {t("pluginInstallGo")}
-                  </span>
-                )
               )}
             </span>
             {entry.description && (

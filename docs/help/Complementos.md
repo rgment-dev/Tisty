@@ -33,7 +33,7 @@ La marca azul **Oficial** junto a un nombre dice que lo hizo Tisty.
 
 1. Presiona **Actualizar el directorio** para traer la lista. Solo se descarga cuando presionas ese botón.
 2. Busca por nombre, palabra clave o autor, y abre uno para ver qué hace y qué pide.
-3. Presiona **Instalar**, revisa sus permisos y confirma.
+3. Presiona **Elegir permisos**, revísalos y confirma la instalación.
 
 El directorio muestra solo los de Tisty hasta que enciendas **Permitir complementos de la comunidad**, en **Configuración › Complementos**. Viene apagado.
 
