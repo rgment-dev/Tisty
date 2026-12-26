@@ -65,45 +65,30 @@ export function useDrafts(active: boolean): [Drafted[], () => void] {
   return [drafts, () => setTick((one) => one + 1)];
 }
 
-function DraftCard({ draft, onDone }: { draft: Drafted; onDone: () => void }) {
-  const minute = useMinute();
-  const desk = useDeskActsIfAny();
+/** Which of the ones a draft may be for is chosen: the one its assistant meant, until the person picks another. */
+export function useWhom(draft: Drafted) {
   const first = draft.whoms.findIndex((one) => one.suggested);
-  const [picked, setPicked] = useState(Math.max(first, 0));
-  const [trouble, setTrouble] = useState<string | null>(null);
+  const [picked, pick] = useState(Math.max(first, 0));
   const whom = draft.whoms[picked];
+  const may = draft.fits && whom !== undefined && !whom.blocked;
+  return { whom, picked, pick, may };
+}
+
+export const draftSaid = (draft: Drafted): string => {
   const what = fill(KIND_WORD[draft.kind], draft.name);
+  return draft.via ? fill("agentDraftBy", draft.via, what) : fill("agentDraftSomeone", what);
+};
+
+/** All a draft would make, and for whom: what the person reads before they answer. */
+export function DraftFacts({
+  draft,
+  chosen,
+}: Readonly<{ draft: Drafted; chosen: ReturnType<typeof useWhom> }>) {
+  const { whom, picked, pick } = chosen;
   const hook = draft.kind === "hook";
-  const failed = (e: unknown) => setTrouble(saidPlainly(e));
-  const approve = () => {
-    if (!whom) return;
-    void sure(t(hook ? "agentDraftApproveSureHook" : "agentDraftApproveSure"))
-      .then((yes) =>
-        yes
-          ? draftApprove(draft, whom).then(() => {
-              desk?.papersChanged();
-              onDone();
-            })
-          : undefined,
-      )
-      .catch(failed);
-  };
-  const discard = () =>
-    void sure(t("agentDraftDiscardSure"))
-      .then((yes) => (yes ? draftDiscard(draft).then(onDone) : undefined))
-      .catch(failed);
-  const files = whom?.files ?? draft.files;
   const blocked = whom ? blockedSaid(whom) : null;
   return (
-    <section
-      aria-label={what}
-      className="mt-3 rounded-[10px] bg-hue-purple/10 px-3.5 py-2.5 text-[12.5px] text-ink"
-    >
-      <p className="flex items-center gap-1.5 font-medium text-hue-purple">
-        <Glyph name="pencil" className="h-[14px] w-[14px] shrink-0" />
-        {draft.via ? fill("agentDraftBy", draft.via, what) : fill("agentDraftSomeone", what)}
-        <span className="font-normal text-faint">· {stamped(draft.at, minute)}</span>
-      </p>
+    <>
       <p className="mt-1 text-soft">{t(hook ? "agentDraftHookLead" : "agentDraftLead")}</p>
       {!draft.fits && <p className="mt-1 text-hue-amber">{t("agentDraftUnfitSaid")}</p>}
       {hook && draft.hook && (
@@ -124,7 +109,7 @@ function DraftCard({ draft, onDone }: { draft: Drafted; onDone: () => void }) {
           <span className="font-medium">{t("agentDraftWhom")}</span>
           <select
             value={picked}
-            onChange={(e) => setPicked(Number(e.target.value))}
+            onChange={(e) => pick(Number(e.target.value))}
             className="rounded-md border border-line bg-paper px-2 py-0.5"
           >
             {draft.whoms.map((one, at) => (
@@ -142,7 +127,7 @@ function DraftCard({ draft, onDone }: { draft: Drafted; onDone: () => void }) {
         </p>
       )}
       {blocked && <p className="mt-1 text-hue-amber">{blocked}</p>}
-      {files.map((one) => (
+      {(whom?.files ?? draft.files).map((one) => (
         <div key={one.path} className="mt-2">
           <p className="font-mono text-[11.5px] text-faint">{one.path}</p>
           <pre className="mt-0.5 max-h-80 overflow-auto rounded-md bg-paper px-2.5 py-1.5 font-mono text-[11.5px] whitespace-pre-wrap">
@@ -150,11 +135,49 @@ function DraftCard({ draft, onDone }: { draft: Drafted; onDone: () => void }) {
           </pre>
         </div>
       ))}
+    </>
+  );
+}
+
+function DraftCard({ draft, onDone }: { draft: Drafted; onDone: () => void }) {
+  const minute = useMinute();
+  const desk = useDeskActsIfAny();
+  const chosen = useWhom(draft);
+  const { whom, may } = chosen;
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const hook = draft.kind === "hook";
+  const failed = (e: unknown) => setTrouble(saidPlainly(e));
+  const approve = () => {
+    if (!whom) return;
+    void sure(t(hook ? "agentDraftApproveSureHook" : "agentDraftApproveSure"))
+      .then((yes) =>
+        yes
+          ? draftApprove(draft, whom).then(() => {
+              desk?.papersChanged();
+              onDone();
+            })
+          : undefined,
+      )
+      .catch(failed);
+  };
+  const discard = () =>
+    void sure(t("agentDraftDiscardSure"))
+      .then((yes) => (yes ? draftDiscard(draft).then(onDone) : undefined))
+      .catch(failed);
+  return (
+    <section
+      aria-label={fill(KIND_WORD[draft.kind], draft.name)}
+      className="mt-3 rounded-[10px] bg-hue-purple/10 px-3.5 py-2.5 text-[12.5px] text-ink"
+    >
+      <p className="flex items-center gap-1.5 font-medium text-hue-purple">
+        <Glyph name="pencil" className="h-[14px] w-[14px] shrink-0" />
+        {draftSaid(draft)}
+        <span className="font-normal text-faint">· {stamped(draft.at, minute)}</span>
+      </p>
+      <DraftFacts draft={draft} chosen={chosen} />
       {trouble && <p className="mt-1 text-hue-red">{trouble}</p>}
       <div className="mt-2.5 flex flex-wrap gap-2">
-        {draft.fits && whom && !blocked && (
-          <Action glyph="done" label={t("agentDraftApprove")} onClick={approve} />
-        )}
+        {may && <Action glyph="done" label={t("agentDraftApprove")} onClick={approve} />}
         <Action glyph="close" label={t("agentDiscardChange")} onClick={discard} />
       </div>
     </section>

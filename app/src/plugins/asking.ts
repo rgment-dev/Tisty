@@ -7,7 +7,7 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
-import type { Line } from "../api/linkedFiles";
+import type { Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { FormMade, FormSaved } from "../api/plugins";
 import { BridgeRefusal } from "./bridge";
@@ -159,6 +159,14 @@ export interface EntryAsked {
   readonly codex: boolean;
 }
 
+/** What an assistant proposed to make: the person approves it for somebody, discards it, or leaves it for later. */
+export interface DraftAsked {
+  readonly kind: "draft";
+  readonly plugin: string;
+  readonly draft: Drafted;
+  settle(whom: DraftWhom | null): Promise<void>;
+}
+
 // Tisty's own dialog to bring what the agents have; `brought` hears how many came in: none when it could not be done.
 export interface ImportAsked {
   readonly kind: "import";
@@ -195,6 +203,7 @@ export type Asked = AskedBy &
     | HookAsked
     | FormAsked
     | EntryAsked
+    | DraftAsked
     | ImportAsked
   );
 

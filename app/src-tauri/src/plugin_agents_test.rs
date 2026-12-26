@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::answers::agent_drafts::tests::{
+    agent_hosted_by, opened, proposed as drafted, rule, said_by,
+};
 use crate::answers::agents_readers::reader_let;
 use crate::answers::agents_sync::round_here;
 use crate::answers::agents_sync::tests::{
@@ -1273,6 +1276,7 @@ fn an_argument_no_method_takes_is_named() {
         Method::AgentsGetCopy,
         Method::AgentsKeep,
         Method::AgentsOpenImport,
+        Method::AgentsListDrafts,
         Method::AgentsSetHere,
         Method::AgentsAddLead,
         Method::AgentsCreateRule,
@@ -1282,6 +1286,82 @@ fn an_argument_no_method_takes_is_named() {
     ] {
         let said = answered(&lent.session, &status(), &lent.homes, HERE, method, &args);
         assert_eq!(said, Err(Fault::invalid("more")), "{method:?}");
+    }
+}
+
+#[test]
+fn drafts_are_told_without_their_words_and_only_those_of_this_computer() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish and secret.\n");
+    let (id, print) = drafted(&mut room, &made);
+    let far = DeviceId(tisty_core::config::new_device_id());
+    let hosted = agent_hosted_by(&mut room, &far);
+    let theirs = rule(&room, "claude", "Far.\n");
+    said_by(&mut room, &hosted, &theirs);
+    let lent = lend(room);
+
+    let said = lent.said(Method::AgentsListDrafts, json!({}));
+
+    let drafts = said["items"].as_array().unwrap();
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(drafts[0]["id"], id);
+    assert_eq!(drafts[0]["print"], print);
+    assert_eq!(drafts[0]["kind"], "rule");
+    assert_eq!(drafts[0]["name"], "style");
+    let mut told: Vec<&str> = drafts[0]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    told.sort_unstable();
+    assert_eq!(told, ["at", "id", "kind", "name", "print", "via"]);
+    assert!(!said.to_string().contains("secret"));
+}
+
+#[test]
+fn a_draft_is_opened_only_as_it_was_told_and_settles_nothing_by_itself() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, print) = drafted(&mut room, &made);
+    let lent = lend(room);
+    let open = |id: &str, print: &str| {
+        let args = json!({ "id": id, "print": print });
+        lent.ask(&in_agents(), Method::AgentsResolveDraft, args)
+    };
+
+    let said = open(&id, &print).unwrap();
+
+    assert!(
+        said["whoms"][0]["files"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Spanish.")
+    );
+    assert_eq!(open(&id, "another"), Err(Refused::Changed));
+    assert_eq!(
+        open("01KDDV4Q8ZC7R2M5T9XBWN3HFA", &print),
+        Err(Refused::Missing)
+    );
+    assert_eq!(held(&lent.session).state.drafts.len(), 1);
+}
+
+#[test]
+fn drafts_are_told_only_to_who_reads_the_agents_folder() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, print) = drafted(&mut room, &made);
+    let lent = lend(room);
+    let args = json!({ "id": id, "print": print });
+    for (method, args) in [
+        (Method::AgentsListDrafts, json!({})),
+        (Method::AgentsResolveDraft, args),
+    ] {
+        let said = lent.ask(&status(), method, args);
+        assert!(
+            matches!(said, Err(Refused::Lacks(_) | Refused::Denied)),
+            "{said:?}"
+        );
     }
 }
 

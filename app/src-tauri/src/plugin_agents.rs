@@ -10,15 +10,15 @@ use tisty_plugin::calls::agents::meters::AgentsMeters;
 use tisty_plugin::calls::agents::rows::{AgentWhom, AgentsReaders, AgentsWaiting};
 use tisty_plugin::calls::agents::{
     AgentsCheck, AgentsGet, AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsList,
-    AgentsOpenImport, AgentsPlanSkill,
+    AgentsListDrafts, AgentsOpenImport, AgentsPlanSkill, AgentsResolveDraft,
 };
 use tisty_plugin::calls::{Fault, Listed, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
 use crate::answers::{
-    agent_docs, agent_rows, agent_skills, agents_readers, agents_sync, agents_takeable,
-    skill_meter, user_hooks,
+    agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, agents_sync,
+    agents_takeable, skill_meter, user_hooks,
 };
 use crate::plugin_bridge::{Refused, doc_reached, json, lacks};
 use crate::wiring::agents::Homes;
@@ -60,6 +60,8 @@ pub const fn answers(method: Method) -> bool {
                 | Method::AgentsGetCopy
                 | Method::AgentsKeep
                 | Method::AgentsOpenImport
+                | Method::AgentsListDrafts
+                | Method::AgentsResolveDraft
         )
 }
 
@@ -193,6 +195,25 @@ fn answered(
         }
         Method::AgentsGetDiff | Method::AgentsGetCopy | Method::AgentsKeep => {
             resolve::answered(session, record, homes, here, method, args)?
+        }
+        Method::AgentsListDrafts => {
+            let AgentsListDrafts {} = read(args)?;
+            let mut session = held(session);
+            files_told(&session, record)?;
+            session.reload().map_err(|_| Refused::Failed)?;
+            json(&Listed::whole(told::drafts(&agent_drafts::told(&session))?))?
+        }
+        Method::AgentsResolveDraft => {
+            let AgentsResolveDraft { id, print } = read(args)?;
+            let mut session = held(session);
+            files_told(&session, record)?;
+            session.reload().map_err(|_| Refused::Failed)?;
+            let draft = agent_drafts::draft_of(&session, Some(homes), id.as_str())
+                .ok_or(Refused::Missing)?;
+            if draft.print != print.as_str() {
+                return Err(Refused::Changed.into());
+            }
+            json(&draft)?
         }
         Method::AgentsOpenImport => importing(&held(session), here, args)?,
         one if write::answers(one) => write::answered(session, record, homes, here, one, args)?,

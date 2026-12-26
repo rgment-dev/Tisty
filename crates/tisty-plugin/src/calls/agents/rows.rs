@@ -296,6 +296,38 @@ pub struct SkillFolder {
     pub change: SkillChange,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(
+        description = "A rule, a skill, a hook or a memory an assistant proposed, with no document until the person approves it."
+    )
+)]
+pub struct AgentDraft {
+    #[cfg_attr(feature = "contract", schemars(description = "Its id."))]
+    pub id: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What it says now: agents.resolveDraft asks for it.")
+    )]
+    pub print: String,
+    #[cfg_attr(feature = "contract", schemars(description = "What it would be."))]
+    pub kind: AgentKind,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The name the assistant gave it.")
+    )]
+    pub name: String,
+    #[cfg_attr(feature = "contract", schemars(description = "When it was proposed."))]
+    pub at: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Who proposed it, or null when nobody can tell.")
+    )]
+    pub via: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(
     feature = "contract",
