@@ -3,16 +3,19 @@ use serde::Deserialize;
 use super::{Call, Id, Listed, Mark, Maybe, Text};
 
 pub mod cards;
+pub mod entries;
 
 pub use cards::{
     Body, DocCard, DocRead, DocWritten, EntryGoes, EntryMoved, FolderCard, IdeaInstead, IdeaMark,
     IdeaReason, InsteadKind, MarkedIdea,
 };
+pub use entries::{DocEntries, DocEntry, DocPiece, PieceKind};
 
 pub const LONGEST_BODY: usize = 200_000;
 pub const MOST_BYTES: u64 = 500 * 1024;
 pub const LONGEST_DOC_ID: usize = 200;
 pub const LONGEST_NAME: usize = 200;
+pub const MOST_ENTRIES: usize = 200;
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -47,6 +50,23 @@ pub struct DocsGet {
     #[cfg_attr(
         feature = "contract",
         schemars(description = "What next said, to go on from where the last answer was cut.")
+    )]
+    pub after: Maybe<Mark>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DocsListEntries {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as docs.list gives it.")
+    )]
+    pub id: Text<LONGEST_DOC_ID>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What next said, for the entries that follow.")
     )]
     pub after: Maybe<Mark>,
 }
@@ -243,6 +263,11 @@ impl Call for DocsList {
 impl Call for DocsGet {
     const NAME: &'static str = "docs.get";
     type Value = DocRead;
+}
+
+impl Call for DocsListEntries {
+    const NAME: &'static str = "docs.listEntries";
+    type Value = DocEntries;
 }
 
 impl Call for DocsListFolders {

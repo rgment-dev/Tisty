@@ -34,6 +34,26 @@
         "too-big": "The document is larger than Tisty can open."
       }
     },
+    "docs.listEntries": {
+      "does": "Returns the entries of a document: the days of a diary, the notes of the ideas sheet, or the sections of any other.",
+      "notes": [
+        "In a type written by days, each entry is one day. In the ideas sheet, or in a document seen as notes, each entry is one note. In any other document, it runs from a heading to the next one, whatever their levels.",
+        "The title of the document and its fields at the top are not included.",
+        "Each response holds up to 200 entries and 200,000 characters. To get the following ones, repeat the call with the value of `next` in `after`. If `print` changes between two responses, the document changed: start again.",
+        "A locked or archived document can be read only with `docs.locked`."
+      ],
+      "params": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "after": "Value of `next` from the previous response. Used to get the following entries."
+      },
+      "errors": {
+        "denied": "The plugin has neither `docs.read` nor `docs.private`.",
+        "behind": "The content of the document has not been downloaded to this computer yet.",
+        "invalid": "`id` is missing, empty or too long, or `after` is not a value returned in `next`.",
+        "missing": "The document does not exist, is outside the plugin's reach, or its content is not on this computer.",
+        "too-big": "The document is larger than Tisty can open."
+      }
+    },
     "docs.listFolders": {
       "does": "Returns the document folders the plugin can read.",
       "notes": [
@@ -1075,6 +1095,48 @@
       "is": "Parameters of `links.getPreview`.",
       "fields": {
         "id": "Id of the file, as returned by `links.getNetwork`."
+      }
+    },
+    "DocEntries": {
+      "is": "Entries of a document, in the order they appear in it.",
+      "fields": {
+        "items": "Entries in this response.",
+        "next": "Value to send in `after` to get the following entries. It is `null` if there are no more.",
+        "print": "Fingerprint of the whole content of the document, the same one `docs.get` returns."
+      }
+    },
+    "DocEntry": {
+      "is": "An entry of a document.",
+      "fields": {
+        "entry": "Identifies the entry while `print` does not change.",
+        "heading": "Heading of the entry. It is `null` in the text before the first heading.",
+        "day": "Day of the entry, such as `2026-12-21`, in a type written by days. It is `null` in any other type, or if the heading is not a date of that month. Two entries can have the same day.",
+        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading."
+      }
+    },
+    "DocPiece": {
+      "is": "A part of an entry.",
+      "fields": {
+        "entry": "Identifies the part while `print` does not change.",
+        "kind": "Type of content.",
+        "text": "Content, in Markdown. In a signed part, it starts with the line of the signature. A note comes without the marks that make it one.",
+        "via": "Who signed the part. It is `null` if it is not signed.",
+        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none."
+      }
+    },
+    "PieceKind": {
+      "is": "Type of a part of an entry.",
+      "values": {
+        "words": "Text of the document.",
+        "signed": "Text an agent or a plugin signed, in a type written by days. It runs to the next signature, the next note or the end of the day.",
+        "note": "A short note."
+      }
+    },
+    "DocsListEntriesArgs": {
+      "is": "Parameters of `docs.listEntries`.",
+      "fields": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "after": "Value of `next` from the previous response. Used to get the following entries."
       }
     }
   }

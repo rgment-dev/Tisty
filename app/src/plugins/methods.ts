@@ -13,6 +13,7 @@ export const READS = {
   "docs.list": "docs.read",
   "docs.listFolders": "docs.read",
   "docs.get": "docs.read",
+  "docs.listEntries": "docs.read",
   "tasks.search": "tasks.read",
   "docs.search": "docs.read",
   "docs.listBlocks": "docs.read",
@@ -50,6 +51,7 @@ const LONGEST_ANSWER: Readonly<Record<string, number>> = {
 const BESIDE: Readonly<Record<string, string>> = {
   "docs.list": "docs.private",
   "docs.get": "docs.private",
+  "docs.listEntries": "docs.private",
   "docs.listFolders": "docs.private",
   "docs.search": "docs.private",
   "docs.listBlocks": "docs.private",
