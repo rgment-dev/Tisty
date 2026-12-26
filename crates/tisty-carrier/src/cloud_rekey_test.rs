@@ -116,7 +116,7 @@ fn a_rekey_seals_everything_again_under_the_next_key_and_leaves_only_the_old_mar
     assert_eq!(crate::key_turn(&home_of(&setting, "dev_a"), CLOUD), 1);
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed("store_one.1".into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of("store_one", 1))
     );
     only_the_turned_mark_stays(&fake);
     opens_only_with(&fake, 1);
@@ -169,7 +169,7 @@ fn giving_up_a_rekey_leaves_the_old_copy_whole_and_takes_the_new_away() {
 
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
     assert!(!word(&fake).contains("sealing"), "{}", word(&fake));
     assert!(names_under(&fake, "sealed.1").is_empty());
@@ -199,7 +199,7 @@ fn a_rekey_another_machine_abandoned_is_given_up_by_one_holding_only_the_old_key
     assert_eq!(given.unwrap(), Some(Turn::Rekey));
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
     assert!(
         names_under(&fake, "sealed.1").is_empty(),
@@ -273,7 +273,7 @@ fn a_rekey_cut_at_any_call_is_taken_up_again_and_loses_nothing() {
 
         assert_eq!(
             tisty_sync::sealing_in(&word(&fake)),
-            tisty_sync::Sealing::Sealed("store_one.1".into()),
+            tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of("store_one", 1)),
             "cut {cut}"
         );
         only_the_turned_mark_stays(&fake);
@@ -502,7 +502,7 @@ fn a_cloud_turned_off_from_a_turned_key_is_sealed_again_only_with_that_key_or_a_
     let again = word(&fake);
     assert_eq!(
         tisty_sync::sealing_in(&again),
-        tisty_sync::Sealing::Sealed("store_one.1".into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of("store_one", 1))
     );
     assert!(again.contains("rekey:resting"), "{again}");
     let two = reading_at(&setting, &fake, "dev_b", &one, 1);
@@ -556,7 +556,7 @@ fn turning_a_turned_cloud_off_and_on_survives_a_cut_at_any_call_and_never_rests_
 
         assert_eq!(
             tisty_sync::sealing_in(&word(&fake)),
-            tisty_sync::Sealing::Sealed("store_one.1".into()),
+            tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of("store_one", 1)),
             "cut {cut}"
         );
         let two = reading_at(&setting, &fake, "dev_b", &one, 1);
@@ -689,7 +689,7 @@ fn a_second_rekey_takes_the_cloud_on_to_the_third_key() {
 
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed("store_one.2".into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of("store_one", 2))
     );
     opens_only_with(&fake, 2);
     only_the_turned_mark_stays(&fake);
@@ -717,7 +717,7 @@ fn a_journal_written_before_keys_turned_is_still_taken_up() {
 
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
 }
 
@@ -773,7 +773,7 @@ fn an_emptied_cloud_is_sealed_again_only_with_the_key_its_marks_tell() {
     assert!(matches!(on(0), Err(Hitch::Barred(Trouble::Sealed(_)))));
     assert_eq!(word(&fake), plain, "refused before anything is claimed");
     assert_eq!(Turning::left(&home), None);
-    let turn = crate::turn_to_seal(&*fake, &home, &keyed(0), CLOUD);
+    let turn = crate::turn_to_seal(&*fake, &home, CLOUD);
     assert_eq!(turn.unwrap(), 1);
 
     to_the_end(&mut on(1).unwrap());
@@ -806,7 +806,7 @@ fn a_cloud_turned_off_and_then_emptied_still_tells_which_keys_are_done_with() {
     let back = desk(&setting, "dev_c");
     back.round(Way::Both);
     let home = home_of(&setting, "dev_c");
-    let turn = crate::turn_to_seal(&*fake, &home, &keyed(0), CLOUD);
+    let turn = crate::turn_to_seal(&*fake, &home, CLOUD);
     assert_eq!(turn.unwrap(), 1);
 }
 
@@ -838,7 +838,7 @@ fn a_turn_past_any_a_person_makes_is_refused_without_asking_for_its_marks() {
     let remote = Cutting::over(&fake);
     let home = home_of(&setting, "dev_a");
 
-    let turn = crate::turn_to_seal(&*remote, &home, &keyed(0), CLOUD);
+    let turn = crate::turn_to_seal(&*remote, &home, CLOUD);
 
     assert!(matches!(turn, Err(Hitch::Barred(Trouble::Shape(_)))));
     assert!(remote.calls() < 10, "{} calls", remote.calls());
@@ -903,4 +903,111 @@ fn a_cloud_turned_off_before_the_old_copy_went_still_tells_which_keys_are_done_w
     one.carrier.wipe().unwrap();
 
     only_the_turned_mark_stays(&fake);
+}
+
+#[test]
+fn a_key_done_with_opens_nothing_from_the_switch_on_even_before_the_old_copy_goes() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let home = home_of(&setting, "dev_b");
+    let opens = |turned| crate::knock::opens(&*fake, &home, &keyed(turned), CLOUD).unwrap();
+    assert!(opens(0));
+
+    drop(switched_over(&setting, &fake));
+
+    assert!(opens(1), "the key in use");
+    assert!(!opens(0), "nobody hands or takes a key done with");
+}
+
+#[test]
+fn a_word_from_before_the_switch_never_makes_a_rekey_forget_the_old_copy() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let home = home_of(&setting, "dev_a");
+    let remote = Cutting::over(&fake);
+    let mut turning = rekeying(remote.clone(), &setting, "dev_a", 0).unwrap();
+    while turning.step().unwrap() != Stepped::Switched {}
+    remote.word_behind(1);
+
+    let stepped = turning.step();
+
+    assert!(!matches!(stepped, Ok(Stepped::GaveUp)), "{stepped:?}");
+    assert!(Turning::left(&home).is_some_and(|left| left.switched));
+    let mut turning = Turning::resume(remote, &home, keyed(1)).unwrap();
+    to_the_end(&mut turning);
+    only_the_turned_mark_stays(&fake);
+}
+
+// The machine went down after the place switched and before it wrote so down, then its person gives the rekey up.
+#[test]
+fn giving_up_on_the_word_from_before_a_rekey_never_takes_the_new_copy_away() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let home = home_of(&setting, "dev_a");
+    let remote = Cutting::over(&fake);
+    let mut turning = rekeying(remote.clone(), &setting, "dev_a", 0).unwrap();
+    while turning.step().unwrap() != Stepped::Settled {}
+    let settled = std::fs::read(home.join("sealing.json")).unwrap();
+    assert_eq!(turning.step().unwrap(), Stepped::Switched);
+    std::fs::write(home.join("sealing.json"), settled).unwrap();
+    let there = names_under(&fake, "sealed.1");
+    let turning = Turning::resume_rekey(remote.clone(), &home, (keyed(0), keyed(1))).unwrap();
+    remote.word_from(3, usize::MAX);
+
+    let gave_up = turning.abort(|| Ok(()));
+
+    assert!(matches!(gave_up, Err(Hitch::Changed(_))), "{gave_up:?}");
+    assert_eq!(names_under(&fake, "sealed.1"), there);
+    remote.word_behind(0);
+    let mut turning = Turning::resume(remote, &home, keyed(1)).unwrap();
+    assert_eq!(turning.step().unwrap(), Stepped::Switched);
+    to_the_end(&mut turning);
+    only_the_turned_mark_stays(&fake);
+    opens_only_with(&fake, 1);
+}
+
+#[test]
+fn a_key_the_word_does_not_name_yet_is_waited_for_and_never_judged_wrong() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let home = home_of(&setting, "dev_b");
+    let remote = Cutting::over(&fake);
+    to_the_end(&mut rekeying(remote.clone(), &setting, "dev_a", 0).unwrap());
+    remote.word_behind(1);
+
+    let opens = || crate::knock::opens(&*remote, &home, &keyed(1), CLOUD);
+
+    assert!(matches!(opens(), Err(Hitch::Barred(_))));
+    assert!(opens().unwrap(), "the word caught up");
+}
+
+#[test]
+fn what_was_left_behind_is_never_wiped_on_an_older_word() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let home = home_of(&setting, "dev_a");
+    let remote = Cutting::over(&fake);
+    let mut off =
+        Turning::begin(remote.clone(), &home, keyed(0), CLOUD, "dev_a", Turn::Off).unwrap();
+    to_the_end(&mut off);
+    let there = names_under(&fake, "");
+    remote.word_from(3, usize::MAX);
+
+    let wiped = crate::wipe_behind(remote.clone(), &home, keyed(0), CLOUD);
+
+    assert!(wiped.is_err(), "{wiped:?}");
+    assert_eq!(names_under(&fake, ""), there);
+}
+
+#[test]
+fn the_keys_done_with_are_said_so_in_the_very_step_that_switches() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+
+    drop(switched_over(&setting, &fake));
+
+    assert_eq!(
+        body(&fake, MARK_AT),
+        tisty_share_proto::cloud::mark_turned()
+    );
 }

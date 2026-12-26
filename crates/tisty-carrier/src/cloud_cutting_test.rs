@@ -17,6 +17,9 @@ pub(super) struct Cutting {
     calls: std::sync::atomic::AtomicUsize,
     most: std::sync::atomic::AtomicUsize,
     watching: Option<Watching>,
+    // The words there were, and how many reads still get which of them, counted back from the last.
+    words_before: std::sync::Mutex<Vec<(Vec<u8>, crate::Seen)>>,
+    behind: std::sync::Mutex<(usize, usize)>,
 }
 
 impl Cutting {
@@ -35,6 +38,8 @@ impl Cutting {
             calls: Default::default(),
             most: usize::MAX.into(),
             watching,
+            words_before: Default::default(),
+            behind: Default::default(),
         })
     }
 
@@ -42,6 +47,36 @@ impl Cutting {
         let mut left = self.left.lock().unwrap();
         left.extend(std::iter::repeat_n(false, passing));
         left.push_back(true);
+    }
+
+    // As a provider that answers from a copy not yet up to date.
+    pub(super) fn word_behind(&self, reads: usize) {
+        self.word_from(1, reads);
+    }
+
+    pub(super) fn word_from(&self, changes_ago: usize, reads: usize) {
+        *self.behind.lock().unwrap() = (changes_ago, reads);
+    }
+
+    fn stale(&self, name: &str) -> Option<(Vec<u8>, crate::Seen)> {
+        if name != tisty_sync::NAMED {
+            return None;
+        }
+        let mut behind = self.behind.lock().unwrap();
+        let words = self.words_before.lock().unwrap();
+        let before = words.get(words.len().checked_sub(behind.0)?)?.clone();
+        behind.1 = behind.1.checked_sub(1)?;
+        Some(before)
+    }
+
+    fn word_going(&self, name: &str) {
+        if name != tisty_sync::NAMED {
+            return;
+        }
+        let mut held = Vec::new();
+        if let Ok(seen) = self.fake.fetch(name, 0, &mut held) {
+            self.words_before.lock().unwrap().push((held, seen));
+        }
     }
 
     // Past this many calls a machine is taken for one that never ends.
@@ -91,11 +126,17 @@ impl Remote for Cutting {
         into: &mut dyn std::io::Write,
     ) -> Result<crate::Seen, Hitch> {
         self.gate()?;
+        if let Some((body, seen)) = self.stale(name) {
+            into.write_all(&body)
+                .map_err(|e| Hitch::Broke(e.to_string()))?;
+            return Ok(seen);
+        }
         self.fake.fetch(name, from, into)
     }
 
     fn put(&self, name: &str, from: &Path, expect: Expect) -> Result<crate::Seen, Hitch> {
         self.gate()?;
+        self.word_going(name);
         let seen = self.fake.put(name, from, expect)?;
         self.show(Did::Put(name));
         Ok(seen)
@@ -103,6 +144,7 @@ impl Remote for Cutting {
 
     fn delete(&self, name: &str, expect: Option<&str>) -> Result<(), Hitch> {
         self.gate()?;
+        self.word_going(name);
         let mut held = Vec::new();
         let _ = self.fake.fetch(name, 0, &mut held);
         self.fake.delete(name, expect)?;
@@ -123,6 +165,9 @@ impl Remote for Cutting {
 
     fn about(&self, name: &str) -> Result<Option<crate::Seen>, Hitch> {
         self.gate()?;
+        if let Some((_, seen)) = self.stale(name) {
+            return Ok(Some(seen));
+        }
         self.fake.about(name)
     }
 

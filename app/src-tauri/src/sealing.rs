@@ -127,11 +127,11 @@ pub fn sealing_shown(
     let ours = Turning::left(&home);
     let state = match (tisty_carrier::sealing_in(&word), &ours) {
         (_, Some(_)) => "turning",
-        (Sealing::Sealed(cloud), None)
+        (Sealing::Sealed(said), None)
             if session
                 .reach
                 .keyed()
-                .is_none_or(|keyed| keyed.locked.cloud != *cloud) =>
+                .is_none_or(|keyed| !keyed.reads(&said)) =>
         {
             "locked"
         }
@@ -154,7 +154,7 @@ pub fn sealing_shown(
         orphan,
         wiping: turns.wiping.load(Ordering::Acquire),
         plain_left: match tisty_carrier::sealing_in(&word) {
-            Sealing::Sealed(cloud) => plain_left(&home, &cloud),
+            Sealing::Sealed(said) => plain_left(&home, &said.cloud),
             _ => false,
         },
         reading: tisty_carrier::reading(&home),
@@ -231,7 +231,7 @@ fn chosen_cloud(session: &Session, on: bool) -> Answer<String> {
     let (_, home) = turned_at(session).ok_or_else(|| Refusal::of("sealingNoCloud"))?;
     match (on, tisty_carrier::sealing_in(&word_here(&home))) {
         (true, _) => tisty_core::store::peek_identity(session.paths.store()),
-        (false, Sealing::Sealed(cloud)) => Some(cloud),
+        (false, Sealing::Sealed(said)) => Some(said.cloud),
         (false, _) => None,
     }
     .ok_or_else(|| Refusal::of("sealingNoCloud"))
@@ -398,7 +398,7 @@ pub async fn sealing_wipe(
 async fn wiped_behind(session: &Mutex<Session>) -> Answer<usize> {
     let (plain, home, at) = plain_of(session)?;
     let cloud = match tisty_carrier::sealing_in(&word_here(&home)) {
-        Sealing::Sealed(cloud) => cloud,
+        Sealing::Sealed(said) => said.cloud,
         _ => return Err(Refusal::of("sealingNoCloud")),
     };
     let key = key_of(session, &cloud)?;

@@ -4,12 +4,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tisty_share_proto::cloud::{CloudKey, Mark};
-use tisty_sync::{NAMED, Sealing, Trouble, Turn};
+use tisty_share_proto::cloud::CloudKey;
+use tisty_sync::{NAMED, SealedAs, Sealing, Trouble, Turn};
 
 use super::budget::{Class, Metered};
 use super::lock::{Held, SEALING};
 use super::policy::now;
+use super::ruling::{self, Rules, Ruling};
 use crate::{Expect, Hitch, Remote, Seen};
 
 const JOURNAL: &str = "sealing.json";
@@ -143,31 +144,19 @@ fn locked(home: &Path) -> Result<Held, Hitch> {
 }
 
 fn word(remote: &dyn Remote) -> Result<(String, String), Hitch> {
-    let mut said = Vec::new();
-    let seen = remote.fetch(NAMED, 0, &mut said)?;
-    let text = String::from_utf8(said).map_err(broke)?;
-    Ok((text, seen.revision))
+    ruling::word(remote)?
+        .map(|(text, seen)| (text, seen.revision))
+        .ok_or_else(|| Hitch::Missing(NAMED.to_string()))
 }
 
-/// The turn the place says it has reached, to empty it: one no person makes says nothing, and never stops the emptying.
-pub(super) fn turned_up_to(remote: &dyn Remote) -> Result<u32, Hitch> {
-    let mut said = Vec::new();
-    match remote.fetch(NAMED, 0, &mut said) {
-        Ok(_) => {}
-        Err(Hitch::Missing(_)) => return Ok(0),
-        Err(other) => return Err(other),
-    }
-    let turned = tisty_sync::key_turn_in(&String::from_utf8_lossy(&said));
-    Ok(crate::marks::within(NAMED, turned).map_or(0, |()| turned))
-}
-
-fn rewrite(remote: &dyn Remote, text: &str, revision: &str) -> Result<(), Hitch> {
+// Only the word that stands can be written over, so writing it just as it was read also proves it is no older one.
+fn rewrite(remote: &dyn Remote, text: &str, revision: &str) -> Result<String, Hitch> {
     let held = crate::temp::Temp::new();
     let mut file = held.create().map_err(broke)?;
     file.write_all(text.as_bytes()).map_err(broke)?;
     drop(file);
-    remote.put(NAMED, &held.0, Expect::Revision(revision.to_string()))?;
-    Ok(())
+    let seen = remote.put(NAMED, &held.0, Expect::Revision(revision.to_string()))?;
+    Ok(seen.revision)
 }
 
 fn sealed_over<'a>(
@@ -226,19 +215,19 @@ impl Journal {
     }
 
     /// What the word says before the turn, or none for a place in the clear.
-    fn before(&self) -> Option<String> {
+    fn before(&self) -> Option<SealedAs> {
         match self.turn() {
             Turn::On => None,
-            Turn::Off => Some(tisty_sync::sealed_word(&self.cloud, self.turned)),
-            Turn::Rekey => Some(tisty_sync::sealed_word(
-                &self.cloud,
+            Turn::Off => Some(SealedAs::of(self.cloud.as_str(), self.turned)),
+            Turn::Rekey => Some(SealedAs::of(
+                self.cloud.as_str(),
                 self.turned.saturating_sub(1),
             )),
         }
     }
 
-    fn after(&self) -> Option<String> {
-        (self.turn() != Turn::Off).then(|| tisty_sync::sealed_word(&self.cloud, self.turned))
+    fn after(&self) -> Option<SealedAs> {
+        (self.turn() != Turn::Off).then(|| SealedAs::of(self.cloud.as_str(), self.turned))
     }
 
     fn save(&mut self, home: &Path) -> Result<(), Hitch> {
@@ -289,15 +278,6 @@ impl Owed {
     }
 }
 
-fn mark_holds(said: Option<Mark>, cloud: &str) -> Result<(), Hitch> {
-    match said {
-        Some(Mark::Holds) => Ok(()),
-        Some(Mark::OtherPhrase) => Err(Hitch::Barred(Trouble::OtherPhrase(cloud.to_string()))),
-        Some(Mark::Turned) => Err(Hitch::Barred(Trouble::Sealed(cloud.to_string()))),
-        _ => Err(Hitch::Barred(Trouble::MarkDamaged(cloud.to_string()))),
-    }
-}
-
 impl Turning {
     pub fn begin(
         plain: Arc<dyn Remote>,
@@ -341,10 +321,12 @@ impl Turning {
                 )));
             }
             let (text, _) = word(&metered)?;
-            let floor = match turn {
-                Turn::On => turned_up_there(&*plain, home, &key, cloud, &text)?,
-                _ => tisty_sync::key_turn_in(&text).max(super::standing::key_turn(home, cloud)),
-            };
+            if matches!(
+                tisty_sync::sealing_in(&text),
+                Sealing::Copying(_) | Sealing::Closed
+            ) {
+                return Err(turned_away(cloud));
+            }
             let reads = match turn {
                 Turn::On => None,
                 Turn::Off => Some(&key),
@@ -355,23 +337,16 @@ impl Turning {
                     .as_ref()
                     .is_some_and(|was| was.turned().checked_add(1) == Some(key.turned()));
             crate::marks::within(cloud, key.turned())?;
-            if !follows || reads.unwrap_or(&key).turned() < floor {
-                return Err(Hitch::Barred(Trouble::Sealed(cloud.to_string())));
-            }
-            match (turn, tisty_sync::sealing_in(&text)) {
-                (Turn::On, Sealing::Plain | Sealing::Unsaid) => {}
-                (Turn::Off | Turn::Rekey, Sealing::Sealed(said)) if says(&said, cloud, reads) => {
-                    let sealed = sealed_over(&*plain, home, reads.unwrap_or(&key).clone(), cloud);
-                    mark_holds(sealed.marked()?, cloud)?;
+            let ruling = Ruling::over(&metered, home, cloud);
+            match (reads, ruling.rules(&text)?) {
+                (None, Rules::NoKey { next }) if key.turned() >= next => {}
+                (Some(reads), Rules::Key(turned)) if follows && reads.turned() == turned => {
+                    ruling.holds(reads)?;
                 }
-                (_, Sealing::Copying(_) | Sealing::Closed) => return Err(turned_away(cloud)),
-                (Turn::Rekey, Sealing::Plain | Sealing::Unsaid) => {
+                (Some(_), Rules::NoKey { .. }) => {
                     return Err(Hitch::Barred(Trouble::Unsealed(cloud.to_string())));
                 }
-                (Turn::On | Turn::Rekey, _) => {
-                    return Err(Hitch::Barred(Trouble::Sealed(cloud.to_string())));
-                }
-                (Turn::Off, _) => return Err(Hitch::Barred(Trouble::Unsealed(cloud.to_string()))),
+                _ => return Err(Hitch::Barred(Trouble::Sealed(cloud.to_string()))),
             }
         }
         let nonce = std::time::SystemTime::now()
@@ -471,7 +446,6 @@ impl Turning {
         }
         let metered = Metered::over(&*plain, home, Class::Sealing);
         let (text, _) = word(&metered)?;
-        drop(metered);
         let Some(claim) = tisty_sync::claim_in(&text) else {
             return Ok(None);
         };
@@ -481,12 +455,13 @@ impl Turning {
         if idle_for(&text).is_none_or(|idle| idle < idle_after) {
             return Ok(None);
         }
-        let there = tisty_sync::key_turn_in(&text);
-        let turned = match turn {
-            Turn::On => there.max(key.turned()),
-            Turn::Off => there,
-            Turn::Rekey => there.checked_add(1).ok_or_else(|| turned_away(cloud))?,
+        let turned = match (turn, Ruling::over(&metered, home, cloud).rules(&text)?) {
+            (Turn::On, Rules::NoKey { next }) => next.max(key.turned()),
+            (Turn::Off, Rules::Key(turned)) => turned,
+            (Turn::Rekey, Rules::Key(turned)) => turned + 1,
+            _ => return Err(turned_away(cloud)),
         };
+        drop(metered);
         before(turn)?;
         let mut turning = Self {
             plain,
@@ -553,6 +528,10 @@ impl Turning {
         if self.journal.phase == Phase::GivingUp {
             return self.given_up();
         }
+        // Once the place switched the journal is what counts, whatever the word shows.
+        if self.journal.phase == Phase::Switched {
+            return self.swept();
+        }
         let metered = Metered::over(&*plain, &home, Class::Sealing);
         let (text, revision) = word(&metered)?;
         let claim = self.journal.claim();
@@ -561,12 +540,6 @@ impl Turning {
         let (before, after) = (self.journal.before(), self.journal.after());
         let ours = tisty_sync::claimed_by(&text, &claim);
         match (self.journal.phase, tisty_sync::sealing_in(&text)) {
-            // Someone emptied the cloud since, and there is no old copy left to take away.
-            (Phase::Switched, _) if tisty_sync::key_turn_in(&text) < self.journal.turned => {
-                forget(&self.home);
-                return Ok(Stepped::GaveUp);
-            }
-            (Phase::Switched, _) => return self.swept(&text),
             (_, Sealing::Sealed(said)) if after.as_ref() == Some(&said) => {
                 return self.arrived();
             }
@@ -647,7 +620,7 @@ impl Turning {
                 left => Ok(Stepped::Settling { left }),
             },
             Phase::Settled => {
-                let switched = tisty_sync::switched(&text, &claim, after.as_deref())
+                let switched = tisty_sync::switched(&text, &claim, after.as_ref())
                     .ok_or_else(|| turned_away(&cloud))?;
                 rewrite(&metered, &switched, &revision)?;
                 if way != Turn::Off {
@@ -663,8 +636,8 @@ impl Turning {
 
     // The word names the key, so from here on this machine never uses an earlier one.
     fn arrived(&mut self) -> Result<Stepped, Hitch> {
-        super::standing::key_turned(&self.home, &self.journal.cloud, self.journal.turned)
-            .map_err(broke)?;
+        let now = SealedAs::of(self.journal.cloud.as_str(), self.journal.turned);
+        ruling::used(&self.home, &now)?;
         if self.turn() != Turn::Rekey {
             forget(&self.home);
             return Ok(Stepped::Done);
@@ -672,19 +645,16 @@ impl Turning {
         self.pending = None;
         self.journal.phase = Phase::Switched;
         self.journal.save(&self.home)?;
+        self.past().marked()?;
         Ok(Stepped::Switched)
     }
 
-    fn swept(&mut self, text: &str) -> Result<Stepped, Hitch> {
+    fn swept(&mut self) -> Result<Stepped, Hitch> {
         let begun = self.sweep.take();
         let past = self.past();
         let mut sweep = match begun {
             Some(sweep) => sweep,
             None => {
-                past.still(text)?;
-                if says(&word_sealed(text), past.cloud, Some(&self.key)) {
-                    mark_holds(self.sealed().marked()?, past.cloud)?;
-                }
                 past.marked()?;
                 past.dead(&twins(&self.home), false)?
             }
@@ -741,7 +711,7 @@ impl Turning {
         let claimed =
             tisty_sync::claimed(text, &phase).ok_or_else(|| turned_away(&self.journal.cloud))?;
         match rewrite(metered, &claimed, revision) {
-            Ok(()) => self.held_claim(metered),
+            Ok(_) => self.held_claim(metered),
             Err(Hitch::Changed(_)) => Err(turned_away(&self.journal.cloud)),
             Err(other) => Err(other),
         }
@@ -789,25 +759,33 @@ impl Turning {
             self.journal.phase = Phase::GivingUp;
             self.journal.save(&self.home)?;
         }
-        self.given_up().map(|_| true)
+        self.given_up().map(|reached| reached == Stepped::GaveUp)
     }
 
     // Kept in the journal before anything is undone, so a cut half way is undone the rest of the way next time.
-    fn given_up(&self) -> Result<Stepped, Hitch> {
+    fn given_up(&mut self) -> Result<Stepped, Hitch> {
         let metered = Metered::over(&*self.plain, &self.home, Class::Sealing);
         let (text, revision) = word(&metered)?;
-        if let Some(back) = tisty_sync::dropped(&text, &self.journal.claim()) {
-            rewrite(&metered, &back, &revision)?;
+        let dropped = tisty_sync::dropped(&text, &self.journal.claim());
+        let now = dropped.as_deref().unwrap_or(&text);
+        // The place had switched all the same, and the copy before is still owed its clean-up.
+        if self.journal.rekey
+            && !self.journal.orphan
+            && matches!(tisty_sync::sealing_in(now), Sealing::Sealed(said) if self.journal.after().as_ref() == Some(&said))
+        {
+            return self.arrived();
         }
-        let (now, _) = word(&metered)?;
         // What another machine claimed or switched to since is theirs, and nothing of it is undone here.
-        let left_as_it_was = match (self.journal.before(), tisty_sync::sealing_in(&now)) {
+        let left_as_it_was = match (self.journal.before(), tisty_sync::sealing_in(now)) {
             (None, Sealing::Plain | Sealing::Unsaid) => true,
             (Some(before), Sealing::Sealed(said)) => said == before,
             _ => false,
         };
         let off = self.turn() == Turn::Off;
-        let (_, read) = word(&metered)?;
+        let read = match dropped.is_some() || left_as_it_was {
+            true => rewrite(&metered, now, &revision)?,
+            false => revision,
+        };
         let still = |done: usize| -> Result<bool, Hitch> {
             Ok(!done.is_multiple_of(WIPED_BETWEEN_LOOKS) || word(&metered)?.1 == read)
         };
@@ -962,13 +940,21 @@ pub fn wipe_behind(
     let _held = locked(home)?;
     let metered = Metered::over(&*plain, home, Class::Sealing);
     let (text, revision) = word(&metered)?;
-    let word_to_be = tisty_sync::sealed_word(cloud, key.turned());
+    if matches!(
+        tisty_sync::sealing_in(&text),
+        Sealing::Copying(_) | Sealing::Closed
+    ) {
+        return Err(turned_away(cloud));
+    }
+    let rules = Ruling::over(&metered, home, cloud).rules(&text)?;
+    let turned = key.turned();
     let sealed = sealed_over(&*plain, home, key, cloud);
-    let (behind, kept): (&dyn Remote, &dyn Remote) = match tisty_sync::sealing_in(&text) {
-        Sealing::Sealed(said) if said == word_to_be => (&metered, &sealed),
-        Sealing::Plain | Sealing::Unsaid => (&sealed, &metered),
-        _ => return Err(turned_away(cloud)),
+    let (behind, kept): (&dyn Remote, &dyn Remote) = match rules {
+        Rules::Key(now) if now == turned => (&metered, &sealed),
+        Rules::NoKey { .. } => (&sealed, &metered),
+        Rules::Key(_) => return Err(turned_away(cloud)),
     };
+    let revision = rewrite(&metered, &text, &revision)?;
     let mut gone: usize = 0;
     let (twins, left) = twins_and_rest(behind, kept)?;
     for name in twins {
@@ -1020,40 +1006,13 @@ pub fn rekey_size(plain: &dyn Remote, turned: u32) -> Result<u64, Hitch> {
         .sum())
 }
 
-fn says(said: &str, cloud: &str, key: Option<&CloudKey>) -> bool {
-    key.is_some_and(|key| said == tisty_sync::sealed_word(cloud, key.turned()))
-}
-
 /// The turn of the key a cloud in the clear has to be sealed with: none before it is taken there again.
-pub fn turn_to_seal(
-    plain: &dyn Remote,
-    home: &Path,
-    key: &CloudKey,
-    cloud: &str,
-) -> Result<u32, Hitch> {
-    let (text, _) = word(&Metered::over(plain, home, Class::Sealing))?;
-    turned_up_there(plain, home, key, cloud, &text)
-}
-
-// An emptied cloud says no turn in its word and this machine keeps none, but the marks of the keys done with stay.
-fn turned_up_there(
-    plain: &dyn Remote,
-    home: &Path,
-    key: &CloudKey,
-    cloud: &str,
-    text: &str,
-) -> Result<u32, Hitch> {
-    let mut turned = tisty_sync::key_turn_in(text).max(super::standing::key_turn(home, cloud));
-    loop {
-        crate::marks::within(cloud, turned)?;
-        let metered = Metered::over(plain, home, Class::Sealing);
-        let sealed = crate::Sealed::at_turn(metered, key.clone(), cloud, turned);
-        match sealed.marked()? {
-            Some(Mark::Turned) => {
-                turned = turned.checked_add(1).ok_or_else(|| turned_away(cloud))?;
-            }
-            _ => return Ok(turned),
-        }
+pub fn turn_to_seal(plain: &dyn Remote, home: &Path, cloud: &str) -> Result<u32, Hitch> {
+    let metered = Metered::over(plain, home, Class::Sealing);
+    let (text, _) = word(&metered)?;
+    match Ruling::over(&metered, home, cloud).rules(&text)? {
+        Rules::NoKey { next } => Ok(next),
+        Rules::Key(turned) => Ok(turned),
     }
 }
 
@@ -1062,12 +1021,13 @@ fn turned_up_there(
 pub fn stands(plain: &dyn Remote, home: &Path, key: &CloudKey, cloud: &str) -> Result<bool, Hitch> {
     let metered = Metered::over(plain, home, Class::Sealing);
     let (text, _) = word(&metered)?;
-    match tisty_sync::sealing_in(&text) {
-        Sealing::Sealed(said) if says(&said, cloud, Some(key)) => {
-            let sealed = sealed_over(plain, home, key.clone(), cloud);
-            Ok(matches!(sealed.marked()?, Some(Mark::Holds)))
-        }
-        _ => Ok(false),
+    if !matches!(tisty_sync::sealing_in(&text), Sealing::Sealed(_)) {
+        return Ok(false);
+    }
+    let ruling = Ruling::over(&metered, home, cloud);
+    match ruling.rules(&text)? == Rules::Key(key.turned()) {
+        true => ruling.opens(key, Some(&text)),
+        false => Ok(false),
     }
 }
 
@@ -1084,7 +1044,7 @@ pub fn finish_rekey(
     if Journal::load(home).is_some() || !stands(&*plain, home, key, cloud)? {
         return Err(turned_away(cloud));
     }
-    super::standing::key_turned(home, cloud, key.turned()).map_err(broke)?;
+    ruling::used(home, &SealedAs::of(cloud, key.turned()))?;
     let past = Past {
         plain: &*plain,
         home,
@@ -1099,13 +1059,6 @@ pub fn finish_rekey(
         gone: sweep.gone,
         left: sweep.left,
     })
-}
-
-fn word_sealed(text: &str) -> String {
-    match tisty_sync::sealing_in(text) {
-        Sealing::Sealed(said) => said,
-        _ => String::new(),
-    }
 }
 
 /// The folders of the keys that came before, once the place is past them.
@@ -1128,16 +1081,17 @@ impl Past<'_> {
         )
     }
 
-    fn still(&self, text: &str) -> Result<(), Hitch> {
-        match tisty_sync::key_turn_in(text) >= self.turned {
-            true => Ok(()),
-            false => Err(turned_away(self.cloud)),
-        }
+    fn still(&self) -> Result<(), Hitch> {
+        let metered = Metered::over(self.plain, self.home, Class::Sealing);
+        let past = ruling::word(&metered)?.is_some_and(|(text, _)| {
+            Ruling::over(&metered, self.home, self.cloud).past(self.turned, &text)
+        });
+        past.then_some(()).ok_or_else(|| turned_away(self.cloud))
     }
 
     fn marked(&self) -> Result<(), Hitch> {
         let metered = Metered::over(self.plain, self.home, Class::Sealing);
-        crate::marks::retired(&metered, self.cloud, self.turned)
+        Ruling::over(&metered, self.home, self.cloud).retired(self.turned)
     }
 
     // Dead is what a twin says was copied from here just as it is, or, with no twin, what stands in the new copy with the same size.
@@ -1177,11 +1131,10 @@ impl Past<'_> {
     }
 
     fn buried(&self, sweep: &mut Sweep, most: usize) -> Result<(), Hitch> {
-        let metered = Metered::over(self.plain, self.home, Class::Sealing);
         let some = sweep.dead.len().min(most);
         for (at, one) in sweep.dead.drain(..some).enumerate() {
             if at.is_multiple_of(WIPED_BETWEEN_LOOKS) {
-                self.still(&word(&metered)?.0)?;
+                self.still()?;
             }
             let as_seen = Some(one.revision.as_str()).filter(|revision| !revision.is_empty());
             match self.folder(one.turned).delete(&one.name, as_seen) {

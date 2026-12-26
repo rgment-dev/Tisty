@@ -161,7 +161,9 @@ pub(crate) fn barred(
         index
             .tree
             .contains_key(NAMED)
-            .then(|| tisty_sync::sealed_against(tree, crate::sealed::reading(remote.root())))
+            .then(|| {
+                tisty_sync::sealed_against(tree, crate::sealed::reading(remote.root()).as_ref())
+            })
             .flatten()
     })
 }

@@ -2,25 +2,27 @@ use std::io::Write;
 use std::path::Path;
 
 use tisty_share_proto::cloud::{CloudKey, Mark, Unsealed, mark, mark_says, open, seal};
-use tisty_sync::{MARKER, NAMED, STORE};
+use tisty_sync::{MARKER, NAMED, STORE, SealedAs};
 
 use crate::marks::{self, Found, MARK};
 use crate::{Changes, Expect, Hitch, Limits, Remote, Seen, Watch};
 
 const INSIDE: &str = "sealed";
 
-/// The word of the place that a sealed root reads: the cloud, with the turn of its key once it has turned.
-pub(crate) fn reading(root: &str) -> Option<&str> {
-    root.strip_prefix(INSIDE)?.strip_prefix(':')
+/// What a sealed root reads, or none for one in the clear.
+pub(crate) fn reading(root: &str) -> Option<SealedAs> {
+    root.strip_prefix(INSIDE)?
+        .strip_prefix(':')
+        .map(SealedAs::read)
 }
 
 /// Each key seals in a folder of its own, so the one before stays whole until the next holds everything.
 pub(crate) fn folder(turned: u32) -> String {
-    tisty_sync::sealed_word(INSIDE, turned)
+    SealedAs::of(INSIDE, turned).word()
 }
 
 pub(crate) fn is_folder(name: &str) -> bool {
-    tisty_sync::sealed_turn(name).0 == INSIDE
+    SealedAs::read(name).cloud == INSIDE
 }
 
 pub(crate) fn stays_plain(name: &str, folds: bool) -> bool {
@@ -83,7 +85,7 @@ impl<R: Remote> Sealed<R> {
     /// Only with the key the signed log names for this cloud, so a phrase the log never chose cannot read or mark it.
     pub fn opened(inner: R, key: CloudKey, cloud: &str, named: &str) -> Option<Self> {
         // A word with a turn behind it is not a cloud's id, and the first key would be let in under it.
-        let bare = tisty_sync::sealed_turn(cloud).1 == 0;
+        let bare = SealedAs::read(cloud).turned == 0;
         (bare && key.named_for(cloud) == named).then(|| Self::new(inner, key, cloud))
     }
 
@@ -95,7 +97,7 @@ impl<R: Remote> Sealed<R> {
     /// Another key's folder, to list it and take it away: what is inside opens only with its own.
     pub(crate) fn at_turn(inner: R, key: CloudKey, cloud: impl Into<String>, turned: u32) -> Self {
         let cloud = cloud.into();
-        let word = tisty_sync::sealed_word(&cloud, turned);
+        let word = SealedAs::of(cloud.as_str(), turned).word();
         Self {
             inner,
             key,

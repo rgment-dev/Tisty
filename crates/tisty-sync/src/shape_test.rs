@@ -493,7 +493,7 @@ fn a_place_says_whether_it_is_plain_being_sealed_closed_or_sealed() {
     assert_eq!(says(""), Sealing::Plain);
     assert_eq!(
         says("sealed = \"store_one\"\nbroken = = =\n"),
-        Sealing::Sealed("store_one".into())
+        Sealing::Sealed(SealedAs::of("store_one", 0))
     );
     assert_eq!(
         says("sealing = \"copying:seal:dev_a:n1\"\n"),
@@ -511,7 +511,7 @@ fn a_place_says_whether_it_is_plain_being_sealed_closed_or_sealed() {
     assert_eq!(says("sealing = \"closed:dev_a:n1\"\n"), Sealing::Closed);
     assert_eq!(
         says("sealed = \"store_one\"\n"),
-        Sealing::Sealed("store_one".into())
+        Sealing::Sealed(SealedAs::of("store_one", 0))
     );
     assert_eq!(
         says("sealed = \"store_one\"\nsealing = \"closed:dev_a:n2\"\n"),
@@ -525,10 +525,13 @@ fn a_reader_stops_where_the_place_is_sealed_another_way_and_never_writes_in_the_
     let (_room, _data, dest) = a_place();
     let against = |word: &str, reading: Option<&str>| {
         std::fs::write(dest.join(NAMED), format!("shape = 3\n{word}")).unwrap();
-        sealed_against(&dest, reading).map(|trouble| trouble.code())
+        sealed_against(&dest, reading.map(SealedAs::read).as_ref()).map(|trouble| trouble.code())
     };
 
-    assert_eq!(sealed_against(&dest, Some("store_one")), None);
+    assert_eq!(
+        sealed_against(&dest, Some(&SealedAs::of("store_one", 0))),
+        None
+    );
     assert_eq!(against("", None), None);
     assert_eq!(against("", Some("store_one")), Some("unsealed"));
     assert_eq!(against("sealed = \"store_one\"\n", None), Some("sealed"));
@@ -571,14 +574,17 @@ fn a_reader_stops_where_the_place_is_sealed_another_way_and_never_writes_in_the_
 #[test]
 fn a_word_written_for_a_sealed_place_says_so_once_raises_needs_and_keeps_the_rest() {
     let (_room, _data, dest) = a_place();
-    seal_word(&dest, "store_one").unwrap();
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
     assert!(
         !dest.join(NAMED).exists(),
         "a word was made up where none was said"
     );
     std::fs::write(dest.join(NAMED), "shape = 03\nneeds = 1.30.0\n").unwrap();
-    seal_word(&dest, "store_one").unwrap();
-    assert_eq!(sealing_of(&dest), Sealing::Sealed("store_one".into()));
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
+    assert_eq!(
+        sealing_of(&dest),
+        Sealing::Sealed(SealedAs::of("store_one", 0))
+    );
     assert!(matches!(
         told(&dest),
         Told::Shape {
@@ -593,13 +599,16 @@ fn a_word_written_for_a_sealed_place_says_so_once_raises_needs_and_keeps_the_res
     )
     .unwrap();
 
-    seal_word(&dest, "store_one").unwrap();
-    seal_word(&dest, "store_two").unwrap();
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
+    seal_word(&dest, &SealedAs::of("store_two", 0)).unwrap();
 
     let said = std::fs::read_to_string(dest.join(NAMED)).unwrap();
     assert!(said.contains("kept = 1"), "{said}");
     assert!(said.contains(&format!("needs = \"{SEALS}\"")), "{said}");
-    assert_eq!(sealing_of(&dest), Sealing::Sealed("store_one".into()));
+    assert_eq!(
+        sealing_of(&dest),
+        Sealing::Sealed(SealedAs::of("store_one", 0))
+    );
 }
 
 #[test]
@@ -624,7 +633,7 @@ fn a_word_read_only_line_by_line_that_already_seals_is_left_as_it_is() {
     let said = "shape = 3\nsealing = \"copying:dev_b:n1\"\nbroken = = =\n";
     std::fs::write(dest.join(NAMED), said).unwrap();
 
-    seal_word(&dest, "store_one").unwrap();
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
 
     assert_eq!(std::fs::read_to_string(dest.join(NAMED)).unwrap(), said);
 }
@@ -643,14 +652,24 @@ fn a_turn_is_claimed_closed_and_switched_only_by_the_machine_that_claimed_it() {
     assert_eq!(sealing_in(&closed_word), Sealing::Closed);
     assert!(closed_word.contains("needs = \"1.36.0\""));
 
-    let sealed_word = switched(&closed_word, "dev_a:n1", Some("store_one")).unwrap();
+    let sealed_word = switched(
+        &closed_word,
+        "dev_a:n1",
+        Some(&SealedAs::of("store_one", 0)),
+    )
+    .unwrap();
     assert_eq!(
         sealing_in(&sealed_word),
-        Sealing::Sealed("store_one".into())
+        Sealing::Sealed(SealedAs::of("store_one", 0))
     );
     assert!(sealed_word.contains("unknown = \"kept\""));
     assert!(
-        switched(&claimed_word, "dev_a:n1", Some("store_one")).is_none(),
+        switched(
+            &claimed_word,
+            "dev_a:n1",
+            Some(&SealedAs::of("store_one", 0))
+        )
+        .is_none(),
         "switched before it closed"
     );
 }
@@ -698,7 +717,12 @@ fn a_turn_stirs_only_its_own_claim_and_the_stir_goes_with_it() {
     let back = dropped(&stirred_word, "dev_a:n1").unwrap();
     assert_eq!(stirred_in(&back), None);
     let closed_word = closed(&stirred_word, "dev_a:n1").unwrap();
-    let sealed_word = switched(&closed_word, "dev_a:n1", Some("store_one")).unwrap();
+    let sealed_word = switched(
+        &closed_word,
+        "dev_a:n1",
+        Some(&SealedAs::of("store_one", 0)),
+    )
+    .unwrap();
     assert_eq!(stirred_in(&sealed_word), None);
 }
 
@@ -744,7 +768,7 @@ fn words_of_a_turned_key() -> Vec<(&'static str, String)> {
     let plain = "shape = 3\nneeds = \"1.35.0\"\nsealed = \"store_one\"\n";
     let copying = claimed(plain, &phase(Turn::Rekey, "dev_a", "n1")).unwrap();
     let shut = closed(&copying, TURNED_CLAIM).unwrap();
-    let done = switched(&shut, TURNED_CLAIM, Some("store_one.1")).unwrap();
+    let done = switched(&shut, TURNED_CLAIM, Some(&SealedAs::of("store_one", 1))).unwrap();
     let off = claimed(&done, &phase(Turn::Off, "dev_a", "n1")).unwrap();
     let off_shut = closed(&off, TURNED_CLAIM).unwrap();
     vec![
@@ -821,7 +845,7 @@ fn turning_a_turned_cloud_off_keeps_the_turn_and_drops_resting_with_sealed() {
     assert!(dropped.contains("rekey:resting"), "{dropped}");
     assert_eq!(
         sealing_in(&dropped),
-        Sealing::Sealed("store_one.1".into()),
+        Sealing::Sealed(SealedAs::of("store_one", 1)),
         "{dropped}"
     );
 

@@ -194,7 +194,7 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
     // Only a copy still being sealed, here or up there, is read plain on the log's word; a place that says plain never is.
     let said = match tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home)) {
         _ if sealing_here => None,
-        tisty_carrier::Sealing::Sealed(cloud) => Some(Some(cloud)),
+        tisty_carrier::Sealing::Sealed(said) => Some(Some(said.cloud)),
         tisty_carrier::Sealing::Copying(tisty_carrier::Turn::On) => None,
         _ => Some(None),
     };

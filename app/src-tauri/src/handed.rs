@@ -83,7 +83,7 @@ pub(crate) fn place_now(
             session.reach.keyed(),
         )
     };
-    let Sealing::Sealed(cloud) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
+    let Sealing::Sealed(sealed) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
     else {
         return Err("the cloud is not sealed".into());
     };
@@ -91,7 +91,7 @@ pub(crate) fn place_now(
     let here = Here {
         paths,
         device,
-        cloud,
+        cloud: sealed.cloud,
         plain,
         home,
     };
@@ -146,14 +146,11 @@ fn tended(app: &AppHandle, knocking: &Knocking) {
             session.state.sealed.clone(),
         )
     };
-    let Sealing::Sealed(cloud) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
+    let Sealing::Sealed(sealed) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
     else {
         return;
     };
-    let every = match keyed
-        .as_ref()
-        .is_some_and(|keyed| keyed.locked.cloud == cloud)
-    {
+    let every = match keyed.as_ref().is_some_and(|keyed| keyed.reads(&sealed)) {
         true => ANSWERED_EVERY,
         false => ASKED_EVERY,
     };

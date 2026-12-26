@@ -56,6 +56,12 @@ pub struct Keyed {
     pub key: tisty_share_proto::cloud::CloudKey,
 }
 
+impl Keyed {
+    pub fn reads(&self, sealed: &tisty_carrier::SealedAs) -> bool {
+        self.locked.cloud == sealed.cloud && self.key.turned() == sealed.turned
+    }
+}
+
 struct Built {
     at: CloudAt,
     sealed: Option<Locked>,

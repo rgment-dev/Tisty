@@ -9,7 +9,6 @@ use crate::{BYTES_A_DAY, UNITS_A_DAY};
 pub const OWED_BACK: &str = "owed-back.json";
 pub(super) const LAST_ROUND: &str = "last-round.json";
 pub const CARRIED: &str = "carried-here";
-const KEY_TURN: &str = "key-turn";
 
 /// How the last round ended, in the words the window already reads: `ok`, a refusal's code, or `deferred-<reason>`.
 #[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -160,27 +159,6 @@ pub(super) fn last_round(home: &Path) -> Option<LastRound> {
     std::fs::read(home.join(LAST_ROUND))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-}
-
-/// The last turn of this cloud's key that this machine used, kept apart from the index, which starts over now and then.
-pub fn key_turn(home: &Path, cloud: &str) -> u32 {
-    std::fs::read_to_string(home.join(KEY_TURN))
-        .ok()
-        .and_then(|said| {
-            let (whose, turned) = tisty_sync::sealed_turn(said.trim());
-            (whose == cloud).then_some(turned)
-        })
-        .unwrap_or(0)
-}
-
-pub(crate) fn key_turned(home: &Path, cloud: &str, turned: u32) -> std::io::Result<()> {
-    if turned <= key_turn(home, cloud) {
-        return Ok(());
-    }
-    std::fs::create_dir_all(home)?;
-    let said = tisty_sync::sealed_word(cloud, turned);
-    tisty_core::store::write_atomic(&home.join(KEY_TURN), said.as_bytes())
-        .map_err(std::io::Error::other)
 }
 
 #[cfg(test)]

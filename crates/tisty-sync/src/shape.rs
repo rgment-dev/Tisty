@@ -252,26 +252,41 @@ pub enum Sealing {
     Plain,
     Copying(Turn),
     Closed,
-    /// The cloud as the word says it, with the turn of its key behind when it has turned: see `sealed_turn`.
-    Sealed(String),
+    Sealed(SealedAs),
 }
 
-/// How a place, a root and a reader name the cloud a key seals; the first key leaves the id as it is.
-pub fn sealed_word(cloud: &str, turned: u32) -> String {
-    match turned {
-        0 => cloud.to_string(),
-        turned => format!("{cloud}.{turned}"),
+/// A cloud and which of its keys seals it, counted from the first at 0. Its id alone never says the key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SealedAs {
+    pub cloud: String,
+    pub turned: u32,
+}
+
+impl SealedAs {
+    pub fn of(cloud: impl Into<String>, turned: u32) -> Self {
+        Self {
+            cloud: cloud.into(),
+            turned,
+        }
     }
-}
 
-pub fn sealed_turn(word: &str) -> (&str, u32) {
-    let turned = |said: &str| {
-        let turned = said.parse::<u32>().ok().filter(|one| *one > 0)?;
-        (turned.to_string() == said).then_some(turned)
-    };
-    word.rsplit_once('.')
-        .and_then(|(cloud, said)| Some((cloud, turned(said)?)))
-        .unwrap_or((word, 0))
+    /// As the word of a place says it: the first key leaves the id as it is.
+    pub fn word(&self) -> String {
+        match self.turned {
+            0 => self.cloud.clone(),
+            turned => format!("{}.{turned}", self.cloud),
+        }
+    }
+
+    pub fn read(word: &str) -> Self {
+        let turned = |said: &str| {
+            let turned = said.parse::<u32>().ok().filter(|one| *one > 0)?;
+            (turned.to_string() == said).then_some(turned)
+        };
+        word.rsplit_once('.')
+            .and_then(|(cloud, said)| Some(Self::of(cloud, turned(said)?)))
+            .unwrap_or_else(|| Self::of(word, 0))
+    }
 }
 
 /// The last turn the place says its key took, kept through a time in the clear so no earlier key seals it again.
@@ -284,7 +299,7 @@ fn turned_of(said: &toml_edit::DocumentMut) -> u32 {
     let sealed = said
         .get(SEALED)
         .and_then(toml_edit::Item::as_str)
-        .map_or(0, |word| sealed_turn(word).1);
+        .map_or(0, |word| SealedAs::read(word).turned);
     let kept = said
         .get(KEY_TURN)
         .and_then(toml_edit::Item::as_integer)
@@ -311,12 +326,12 @@ pub fn sealing_in(text: &str) -> Sealing {
         None => text.lines().find_map(|line| said_in(line, key)),
     };
     match (word(SEALING), word(SEALED)) {
-        (Some(phase), Some(cloud)) if phase == RESTING => Sealing::Sealed(cloud),
+        (Some(phase), Some(cloud)) if phase == RESTING => Sealing::Sealed(SealedAs::read(&cloud)),
         (Some(phase), _) => WAYS
             .iter()
             .find(|way| phase.starts_with(way.copying))
             .map_or(Sealing::Closed, |way| Sealing::Copying(way.turn)),
-        (None, Some(cloud)) => Sealing::Sealed(cloud),
+        (None, Some(cloud)) => Sealing::Sealed(SealedAs::read(&cloud)),
         (None, None) => Sealing::Plain,
     }
 }
@@ -334,30 +349,30 @@ pub fn turn_in(text: &str) -> Option<Turn> {
     way_of(phase).map(|(way, _)| way.turn)
 }
 
-pub fn sealed_against(dest: &Path, reading: Option<&str>) -> Option<Trouble> {
+pub fn sealed_against(dest: &Path, reading: Option<&SealedAs>) -> Option<Trouble> {
     let at = || dest.display().to_string();
     match (sealing_of(dest), reading) {
         (Sealing::Closed, _) => Some(Trouble::Sealing(at())),
         (Sealing::Copying(Turn::On), Some(_))
         | (Sealing::Copying(Turn::Off | Turn::Rekey), None) => Some(Trouble::Sealing(at())),
         (Sealing::Copying(Turn::Off | Turn::Rekey), Some(ours))
-            if sealed_here(dest).is_some_and(|cloud| cloud != ours) =>
+            if sealed_here(dest).is_some_and(|said| said != *ours) =>
         {
             Some(Trouble::Sealed(at()))
         }
         (Sealing::Unsaid | Sealing::Copying(_), _) | (Sealing::Plain, None) => None,
-        (Sealing::Sealed(cloud), Some(ours)) if cloud == ours => None,
+        (Sealing::Sealed(said), Some(ours)) if said == *ours => None,
         (Sealing::Sealed(_), _) => Some(Trouble::Sealed(at())),
         (Sealing::Plain, Some(_)) => Some(Trouble::Unsealed(at())),
     }
 }
 
 /// The cloud the place names, even while a turn is under way.
-pub fn sealed_here(dest: &Path) -> Option<String> {
+pub fn sealed_here(dest: &Path) -> Option<SealedAs> {
     sealed_in(&std::fs::read_to_string(dest.join(NAMED)).ok()?)
 }
 
-pub fn seal_word(dest: &Path, cloud: &str) -> std::io::Result<()> {
+pub fn seal_word(dest: &Path, sealed: &SealedAs) -> std::io::Result<()> {
     let mut said = match told(dest) {
         Told::Shape {
             said: Some(said), ..
@@ -378,11 +393,11 @@ pub fn seal_word(dest: &Path, cloud: &str) -> std::io::Result<()> {
         }
         _ => return Ok(()),
     };
-    let turned = sealed_turn(cloud).1;
+    let turned = sealed.turned;
     if said.contains_key(SEALED) || said.contains_key(SEALING) || turned_of(&said) > turned {
         return Ok(());
     }
-    said[SEALED] = toml_edit::value(cloud);
+    said[SEALED] = toml_edit::value(sealed.word());
     rested(&mut said);
     raise_needs(&mut said, if turned > 0 { REKEYS } else { SEALS });
     tisty_core::store::write_atomic(&dest.join(NAMED), said.to_string().as_bytes())
@@ -422,7 +437,7 @@ fn rested(said: &mut toml_edit::DocumentMut) {
     let turned = said
         .get(SEALED)
         .and_then(toml_edit::Item::as_str)
-        .is_some_and(|word| sealed_turn(word).1 > 0);
+        .is_some_and(|word| SealedAs::read(word).turned > 0);
     match turned {
         true => said[SEALING] = toml_edit::value(RESTING),
         false => {
@@ -438,11 +453,11 @@ fn ours(said: &toml_edit::DocumentMut, claim: &str) -> bool {
         .is_some_and(|held| held == claim)
 }
 
-pub fn sealed_in(text: &str) -> Option<String> {
+pub fn sealed_in(text: &str) -> Option<SealedAs> {
     let said = text.parse::<toml_edit::DocumentMut>().ok()?;
     said.get(SEALED)
         .and_then(toml_edit::Item::as_str)
-        .map(str::to_string)
+        .map(SealedAs::read)
 }
 
 pub fn claim_in(text: &str) -> Option<String> {
@@ -505,7 +520,7 @@ pub fn closed(text: &str, claim: &str) -> Option<String> {
     Some(said.to_string())
 }
 
-pub fn switched(text: &str, claim: &str, sealed: Option<&str>) -> Option<String> {
+pub fn switched(text: &str, claim: &str, sealed: Option<&SealedAs>) -> Option<String> {
     let mut said = text.parse::<toml_edit::DocumentMut>().ok()?;
     let shut = phase_of(&said)
         .is_some_and(|phase| way_of(phase).is_some_and(|(way, _)| phase.starts_with(way.closed)));
@@ -514,10 +529,10 @@ pub fn switched(text: &str, claim: &str, sealed: Option<&str>) -> Option<String>
     }
     let turned = turned_of(&said);
     match sealed {
-        Some(cloud) => {
-            said[SEALED] = toml_edit::value(cloud);
+        Some(sealed) => {
+            said[SEALED] = toml_edit::value(sealed.word());
             said.remove(KEY_TURN);
-            if sealed_turn(cloud).1 > 0 {
+            if sealed.turned > 0 {
                 raise_needs(&mut said, REKEYS);
             }
         }

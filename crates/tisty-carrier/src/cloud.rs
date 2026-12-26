@@ -24,6 +24,7 @@ mod pace;
 pub mod policy;
 pub mod reading;
 mod resting;
+pub(crate) mod ruling;
 pub mod sealing;
 mod shelf;
 pub mod standing;
@@ -139,15 +140,12 @@ impl Cloud {
         }
     }
 
-    // Whatever the provider shows, a machine that has used one key of a cloud never goes back to an earlier one.
     fn not_turned_back(&self) -> Result<(), Trouble> {
-        let Some(word) = crate::sealed::reading(&self.root) else {
-            return Ok(());
-        };
-        let (cloud, turned) = tisty_sync::sealed_turn(word);
-        match turned < standing::key_turn(&self.home, cloud) {
-            true => Err(Trouble::Sealed(self.root.clone())),
-            false => Ok(()),
+        match crate::sealed::reading(&self.root) {
+            Some(sealed) if !ruling::may_use(&self.home, &sealed) => {
+                Err(Trouble::Sealed(self.root.clone()))
+            }
+            _ => Ok(()),
         }
     }
 
@@ -182,29 +180,28 @@ impl Cloud {
 
     // Asked again whenever the mirror starts over, so a machine with another phrase never sends into this cloud.
     fn marked_up(&self, remote: &dyn Remote) -> Result<(), crate::Hitch> {
-        if crate::sealed::reading(&self.root).is_none() || self.marked.load(Ordering::Relaxed) {
+        let Some(sealed) = crate::sealed::reading(&self.root) else {
+            return Ok(());
+        };
+        if self.marked.load(Ordering::Relaxed) {
             return Ok(());
         }
         remote.mark_up()?;
-        if let Some(word) = crate::sealed::reading(&self.root) {
-            let (cloud, turned) = tisty_sync::sealed_turn(word);
-            standing::key_turned(&self.home, cloud, turned)
-                .map_err(|e| crate::Hitch::Broke(e.to_string()))?;
-        }
+        ruling::used(&self.home, &sealed)?;
         self.marked.store(true, Ordering::Relaxed);
         Ok(())
     }
 
     fn announced(&self, remote: &dyn Remote, tree: &Path) -> Result<(), crate::Hitch> {
-        let Some(cloud) = crate::sealed::reading(&self.root) else {
+        let Some(sealed) = crate::sealed::reading(&self.root) else {
             return Ok(());
         };
         self.marked_up(remote)?;
-        tisty_sync::seal_word(tree, cloud).map_err(|e| crate::Hitch::Broke(e.to_string()))?;
+        tisty_sync::seal_word(tree, &sealed).map_err(|e| crate::Hitch::Broke(e.to_string()))?;
         match tisty_sync::sealing_of(tree) {
-            tisty_sync::Sealing::Sealed(said) if said == cloud => Ok(()),
+            tisty_sync::Sealing::Sealed(said) if said == sealed => Ok(()),
             tisty_sync::Sealing::Copying(tisty_sync::Turn::Off | tisty_sync::Turn::Rekey)
-                if tisty_sync::sealed_here(tree).is_some_and(|said| said == cloud) =>
+                if tisty_sync::sealed_here(tree).is_some_and(|said| said == sealed) =>
             {
                 Ok(())
             }
@@ -1057,7 +1054,7 @@ impl Carrier for Cloud {
             let mut before = 0;
             // Said before anything goes, or an emptied cloud would be sealed again with a key done with.
             patiently(|| {
-                let turned = sealing::turned_up_to(remote)?;
+                let turned = ruling::reached(remote)?;
                 if crate::sealed::reading(&self.root).is_some() {
                     before += remote.other_keys_emptied(turned)?;
                     return Ok(());

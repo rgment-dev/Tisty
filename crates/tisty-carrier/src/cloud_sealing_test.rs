@@ -71,7 +71,7 @@ fn a_cloud_turned_on_holds_everything_sealed_and_says_so() {
 
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
     assert!(
         !fake.list("store").unwrap().is_empty(),
@@ -250,7 +250,7 @@ fn turning_off_given_up_leaves_the_cloud_sealed() {
 
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
 }
 
@@ -596,7 +596,7 @@ fn another_machine_s_turn_off_given_up_takes_away_the_plain_copies_it_wrote() {
     assert_eq!(told, Some(Turn::Off));
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
     let left: Vec<String> = fake
         .list("")
@@ -626,7 +626,7 @@ fn giving_up_refused_before_it_starts_leaves_the_turn_going() {
     to_the_end(&mut Turning::resume(plain, &home, key()).unwrap());
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
 }
 
@@ -643,7 +643,7 @@ fn giving_up_a_turn_that_already_switched_says_so_and_undoes_nothing() {
     assert!(!late.abort(|| panic!("nothing is undone")).unwrap());
     assert_eq!(
         tisty_sync::sealing_in(&word(&fake)),
-        tisty_sync::Sealing::Sealed(CLOUD.into())
+        tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, 0))
     );
 }
 

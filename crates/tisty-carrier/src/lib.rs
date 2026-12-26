@@ -9,9 +9,9 @@ use tisty_core::signing::SigningKey;
 pub use tisty_core::turned;
 pub use tisty_sync::{
     Cause, Deferred, Holding, Keep, Kin, LAID_OUT, LetGo, Moved, NAMED, NEEDS, REKEYS, Reached,
-    Reason, SEALS, SHAPE, STORE, Sealing, Signed, Stage, Stitched, TURNS, Trouble, Turn, Undecided,
-    Way, claim_in, claimed, let_in, phase, raised, raised_told, refuses, seal_word, sealed_turn,
-    sealed_word, sealing_in, sealing_of,
+    Reason, SEALS, SHAPE, STORE, SealedAs, Sealing, Signed, Stage, Stitched, TURNS, Trouble, Turn,
+    Undecided, Way, claim_in, claimed, let_in, phase, raised, raised_told, refuses, seal_word,
+    sealing_in, sealing_of,
 };
 
 // Folio keeps what Tisty reads on branches of its own repository, so a move there is a move here, in one place.
@@ -57,12 +57,13 @@ pub mod uploads;
 
 pub use cloud::budget::Tally;
 pub use cloud::reading::{Reading, reading};
+pub use cloud::ruling::key_turn;
 pub use cloud::sealing::{
     Left, Stepped, Turning, Wiped, finish_rekey, idle_for, rekey_size, stands, turn_of, turn_size,
     turn_to_seal, wipe_behind,
 };
 pub use cloud::standing::{
-    CARRIED, LastRound, OWED_BACK, Standing, cloud_joined, key_turn, kin_mirrored, mirrored_at,
+    CARRIED, LastRound, OWED_BACK, Standing, cloud_joined, kin_mirrored, mirrored_at,
     round_forgotten, round_noted, standing,
 };
 pub use cloud::{Cloud, forgotten_later, knock, only_up_there, pause_for, policy};

@@ -353,7 +353,7 @@ fn sealed_in_turn(word: &str, needs: &str, said_by_this_build: impl FnOnce(&Path
 #[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
 fn an_earlier_release_stops_at_a_place_sealed_to_a_cloud_and_leaves_it_as_it_was() {
     sealed_in_turn("sealed", tisty_carrier::SEALS, |shared| {
-        tisty_carrier::seal_word(shared, "store_one").unwrap();
+        tisty_carrier::seal_word(shared, &tisty_carrier::SealedAs::of("store_one", 0)).unwrap();
     });
 }
 
@@ -383,7 +383,7 @@ fn claiming_a_rekey(said: &str) -> String {
 #[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
 fn an_earlier_release_stops_at_a_place_whose_key_is_turning_and_leaves_it_as_it_was() {
     sealed_in_turn("rekey:", tisty_carrier::REKEYS, |shared| {
-        tisty_carrier::seal_word(shared, "store_one").unwrap();
+        tisty_carrier::seal_word(shared, &tisty_carrier::SealedAs::of("store_one", 0)).unwrap();
         said_again(shared, claiming_a_rekey);
     });
 }
@@ -392,7 +392,7 @@ fn an_earlier_release_stops_at_a_place_whose_key_is_turning_and_leaves_it_as_it_
 #[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
 fn an_earlier_release_stops_at_a_place_whose_key_has_turned_and_leaves_it_as_it_was() {
     sealed_in_turn("rekey:resting", tisty_carrier::REKEYS, |shared| {
-        tisty_carrier::seal_word(shared, "store_one.1").unwrap();
+        tisty_carrier::seal_word(shared, &tisty_carrier::SealedAs::of("store_one", 1)).unwrap();
         let said = std::fs::read_to_string(shared.join(tisty_carrier::NAMED)).unwrap();
         assert!(said.contains("rekey:resting"), "{said}");
     });
