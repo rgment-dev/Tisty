@@ -1,11 +1,10 @@
 use std::io::Write;
 use std::path::Path;
 
-use tisty_share_proto::cloud::{
-    CloudKey, Mark, Unsealed, mark, mark_says, mark_turned, open, seal,
-};
+use tisty_share_proto::cloud::{CloudKey, Mark, Unsealed, mark, mark_says, open, seal};
 use tisty_sync::{MARKER, NAMED, STORE};
 
+use crate::marks::{self, Found, MARK};
 use crate::{Changes, Expect, Hitch, Limits, Remote, Seen, Watch};
 
 const INSIDE: &str = "sealed";
@@ -22,33 +21,6 @@ pub(crate) fn folder(turned: u32) -> String {
 
 pub(crate) fn is_folder(name: &str) -> bool {
     tisty_sync::sealed_turn(name).0 == INSIDE
-}
-
-// A provider may say any turn it likes, and each one costs a mark to read or to leave.
-const MOST_TURNS: u32 = 64;
-
-pub(crate) fn within_turns(cloud: &str, turned: u32) -> Result<(), Hitch> {
-    match turned <= MOST_TURNS {
-        true => Ok(()),
-        false => Err(Hitch::Barred(tisty_sync::Trouble::Shape(cloud.to_string()))),
-    }
-}
-
-pub(crate) fn is_mark_of_any(name: &str) -> bool {
-    name.split_once('/')
-        .is_some_and(|(top, inside)| is_folder(top) && inside == MARK)
-}
-
-pub(crate) fn says_turned(remote: &dyn Remote, at: &str) -> Result<bool, Hitch> {
-    if remote.about(at)?.is_none_or(|one| one.bytes > MARK_AT_MOST) {
-        return Ok(false);
-    }
-    let mut said = Vec::new();
-    match remote.fetch(at, 0, &mut said) {
-        Ok(_) => Ok(said == mark_turned()),
-        Err(Hitch::Missing(_)) => Ok(false),
-        Err(other) => Err(other),
-    }
 }
 
 pub(crate) fn stays_plain(name: &str, folds: bool) -> bool {
@@ -69,6 +41,7 @@ pub struct Sealed<R> {
     inner: R,
     key: CloudKey,
     cloud: String,
+    turned: u32,
     folder: String,
     root: String,
 }
@@ -77,9 +50,6 @@ fn broke(e: impl ToString) -> Hitch {
     Hitch::Broke(e.to_string())
 }
 
-const MARK: &str = "sealed.mark";
-const MARK_AT_MOST: u64 = 512;
-const MARK_TRIES: usize = 3;
 fn named_back(hitch: Hitch, inner: &str, name: &str) -> Hitch {
     match hitch {
         Hitch::Missing(one) if one == inner => Hitch::Missing(name.to_string()),
@@ -129,6 +99,7 @@ impl<R: Remote> Sealed<R> {
         Self {
             inner,
             key,
+            turned,
             folder: folder(turned),
             root: format!("{INSIDE}:{word}"),
             cloud,
@@ -136,7 +107,7 @@ impl<R: Remote> Sealed<R> {
     }
 
     fn mark_at(&self) -> String {
-        format!("{}/{MARK}", self.folder)
+        marks::at(self.turned)
     }
 
     #[cfg(any(test, feature = "testing"))]
@@ -145,106 +116,37 @@ impl<R: Remote> Sealed<R> {
     }
 
     pub fn marked(&self) -> Result<Option<Mark>, Hitch> {
-        Ok(self.read_mark(&self.mark_at())?.map(|(said, _)| said))
+        let found = marks::read(&self.inner, &self.mark_at())?;
+        Ok(found.map(|found| self.says(&found)))
     }
 
-    fn read_mark(&self, at: &str) -> Result<Option<(Mark, String)>, Hitch> {
-        let there = match self.inner.about(at)? {
-            None => return Ok(None),
-            Some(there) if there.bytes > MARK_AT_MOST => {
-                return Ok(Some((Mark::Damaged, there.revision)));
-            }
-            Some(there) => there,
-        };
-        let mut said = Vec::new();
-        match self.inner.fetch(at, 0, &mut said) {
-            Ok(_) => Ok(Some((
-                mark_says(&self.key, &self.cloud, &said),
-                there.revision,
-            ))),
-            Err(Hitch::Missing(_)) => Ok(None),
-            Err(other) => Err(other),
-        }
-    }
-
-    /// Says for good that another key took over; the mark is changed and never missing, or a build with this key makes it again.
-    pub(crate) fn mark_turned(&self) -> Result<(), Hitch> {
-        self.turned_at(&self.mark_at())
-    }
-
-    fn turned_at(&self, at: &str) -> Result<(), Hitch> {
-        for _ in 0..MARK_TRIES {
-            let expect = match self.read_mark(at)? {
-                Some((Mark::Turned, _)) => return Ok(()),
-                Some((_, revision)) if revision.is_empty() => Expect::Any,
-                Some((_, revision)) => Expect::Revision(revision),
-                None => Expect::Absent,
-            };
-            match self.put_mark(at, &mark_turned(), expect) {
-                Ok(()) | Err(Hitch::Changed(_)) => {}
-                Err(other) => return Err(other),
-            }
-        }
-        match self.read_mark(at)? {
-            Some((Mark::Turned, _)) => Ok(()),
-            _ => Err(broke("the mark of a key left behind keeps changing")),
+    fn says(&self, found: &Found) -> Mark {
+        match &found.said {
+            Some(said) => mark_says(&self.key, &self.cloud, said),
+            None => Mark::Damaged,
         }
     }
 
     pub fn unmark(&self) -> Result<(), Hitch> {
-        let at = self.mark_at();
-        let revision = match self.read_mark(&at)? {
-            None | Some((Mark::Turned, _)) => return Ok(()),
-            Some((_, revision)) => revision,
-        };
-        match self.inner.delete(&at, Some(&revision)) {
-            Ok(()) | Err(Hitch::Missing(_)) => Ok(()),
-            Err(other) => Err(other),
-        }
+        marks::taken_down(&self.inner, &self.mark_at()).map(|_| ())
     }
 
     // A put that lost the race to another machine reads back whichever mark won.
-    pub fn mark_it(&self) -> Result<(), Hitch> {
-        match self.read_mark(&self.mark_at())? {
-            None => {}
-            Some((Mark::Damaged, revision)) => return self.mended(revision),
-            Some((said, _)) => return self.mark_holds(Some(said)),
-        }
-        match self.written(Expect::Absent) {
-            Ok(()) | Err(Hitch::Changed(_)) => {}
-            Err(other) => return Err(other),
-        }
-        match self.marked()? {
-            None => Err(broke("the mark could not be read back")),
-            said => self.mark_holds(said),
-        }
-    }
-
-    fn written(&self, expect: Expect) -> Result<(), Hitch> {
-        let said = mark(&self.key, &self.cloud).ok_or_else(|| broke("no way to mark the cloud"))?;
-        self.put_mark(&self.mark_at(), &said, expect)
-    }
-
-    fn put_mark(&self, at: &str, said: &[u8], expect: Expect) -> Result<(), Hitch> {
-        let held = crate::temp::Temp::new();
-        let mut file = held.create().map_err(broke)?;
-        file.write_all(said).map_err(broke)?;
-        drop(file);
-        self.inner.put(at, &held.0, expect).map(|_| ())
-    }
-
     // The app builds this only with the key the signed log names for this cloud, so a mark that says nothing is written again.
-    fn mended(&self, revision: String) -> Result<(), Hitch> {
-        let expect = match revision.is_empty() {
-            true => Expect::Any,
-            false => Expect::Revision(revision),
-        };
-        match self.written(expect) {
+    pub fn mark_it(&self) -> Result<(), Hitch> {
+        let at = self.mark_at();
+        let found = marks::read(&self.inner, &at)?;
+        let said = found.as_ref().map(|found| self.says(found));
+        if !matches!(said, None | Some(Mark::Damaged)) {
+            return self.mark_holds(said);
+        }
+        let mark = mark(&self.key, &self.cloud).ok_or_else(|| broke("no way to mark the cloud"))?;
+        match marks::changed(&self.inner, &at, found.as_ref(), Some(&mark)) {
             Ok(()) | Err(Hitch::Changed(_)) => {}
             Err(other) => return Err(other),
         }
         match self.marked()? {
-            Some(Mark::Damaged) | None => Err(self.damaged()),
+            None if found.is_none() => Err(broke("the mark could not be read back")),
             said => self.mark_holds(said),
         }
     }
@@ -505,19 +407,19 @@ impl<R: Remote> Remote for Sealed<R> {
         self.mark_it()
     }
 
-    // The marks stay, as they tell whoever comes back which keys are done with.
-    fn other_keys_emptied(&self) -> Result<usize, Hitch> {
-        within_turns(&self.cloud, self.key.turned())?;
-        for before in 0..self.key.turned() {
-            self.turned_at(&format!("{}/{MARK}", folder(before)))?;
-        }
+    fn other_keys_emptied(&self, turned: u32) -> Result<usize, Hitch> {
+        marks::retired(&self.inner, &self.cloud, turned.max(self.key.turned()))?;
         let mut gone = 0;
         for one in self.inner.list("")? {
             let others = one
                 .name
                 .split_once('/')
                 .is_some_and(|(top, _)| is_folder(top) && !self.same(top, &self.folder));
-            if !others || (is_mark_of_any(&one.name) && says_turned(&self.inner, &one.name)?) {
+            if !others {
+                continue;
+            }
+            if marks::is_one(&one.name) {
+                gone += usize::from(marks::taken_down(&self.inner, &one.name)?);
                 continue;
             }
             match self.inner.delete(&one.name, None) {

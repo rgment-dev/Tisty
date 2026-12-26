@@ -1,37 +1,76 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Mutex, MutexGuard};
 
 use proptest::prelude::*;
-use tisty_share_proto::cloud::CloudKey;
+use tisty_share_proto::cloud::{CloudKey, mark_turned};
 use tisty_share_proto::seed::Seed;
 use tisty_sync::{Sealing, Turn};
 
-use super::sealing::Cutting;
+use super::cutting::{Cutting, Did};
 use super::*;
 use crate::{Stepped, Turning};
 
 const CLOUD: &str = "store_one";
-const SETTLING: usize = 40;
+const SETTLING: usize = 60;
+const MOST_CALLS: usize = 5_000;
+const A_LIE: u32 = 1_000_000;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Until {
+    OneStep,
+    Copying,
+    Closed,
+    Switched,
+    Done,
+}
+
+#[derive(Debug, Clone, Copy)]
 enum Step {
     Wrote(usize),
     Round(usize),
-    Turned,
-    Rekeyed,
+    /// Turned on, or off when the place is sealed.
+    Turned(usize, Until),
+    Rekeyed(usize, Until),
     Cut(usize),
-    Crashed,
-    GaveUp,
+    Crashed(usize),
+    GaveUp(usize),
+    Orphaned(usize),
+    Finished(usize, Asked),
+    WipedBehind(usize),
+    Emptied(usize),
+    /// An upload that left before the place closed lands in the old copy after the switch.
+    Late,
+    /// The provider says a turn no person makes.
+    Lied(usize),
 }
 
+type Asked = bool;
+
 fn steps() -> impl Strategy<Value = Vec<Step>> {
+    let who = || 0usize..2;
+    let until = || {
+        prop_oneof![
+            3 => Just(Until::OneStep),
+            1 => Just(Until::Copying),
+            1 => Just(Until::Closed),
+            2 => Just(Until::Switched),
+            3 => Just(Until::Done),
+        ]
+    };
     let step = prop_oneof![
-        3 => (0usize..2).prop_map(Step::Wrote),
-        3 => (0usize..2).prop_map(Step::Round),
-        4 => Just(Step::Turned),
-        3 => Just(Step::Rekeyed),
-        1 => (0usize..8).prop_map(Step::Cut),
-        1 => Just(Step::Crashed),
-        1 => Just(Step::GaveUp),
+        3 => who().prop_map(Step::Wrote),
+        3 => who().prop_map(Step::Round),
+        5 => (who(), until()).prop_map(|(at, until)| Step::Turned(at, until)),
+        5 => (who(), until()).prop_map(|(at, until)| Step::Rekeyed(at, until)),
+        3 => (0usize..24).prop_map(Step::Cut),
+        1 => who().prop_map(Step::Crashed),
+        2 => who().prop_map(Step::GaveUp),
+        1 => who().prop_map(Step::Orphaned),
+        2 => (who(), any::<bool>()).prop_map(|(at, asked)| Step::Finished(at, asked)),
+        1 => who().prop_map(Step::WipedBehind),
+        2 => who().prop_map(Step::Emptied),
+        1 => Just(Step::Late),
+        1 => who().prop_map(Step::Lied),
     ];
     proptest::collection::vec(step, 1..28)
 }
@@ -40,13 +79,227 @@ fn key(turned: u32) -> CloudKey {
     CloudKey::of_turn(&Seed::from_bytes(&[7; 32]), turned)
 }
 
+/// A side of the cloud: the folder of one key, or none for what is in the clear.
+type Side = Option<u32>;
+
+fn said_by(fake: &Fake) -> String {
+    let mut said = Vec::new();
+    match fake.fetch(tisty_sync::NAMED, 0, &mut said) {
+        Ok(_) => String::from_utf8_lossy(&said).into_owned(),
+        Err(_) => String::new(),
+    }
+}
+
+fn named_in(said: &str) -> u32 {
+    tisty_sync::sealed_in(said).map_or(0, |word| tisty_sync::sealed_turn(&word).1)
+}
+
+// The copy that counts: the one the word tells every machine to read.
+fn in_force(said: &str) -> Side {
+    match tisty_sync::sealing_in(said) {
+        Sealing::Plain | Sealing::Unsaid | Sealing::Copying(Turn::On) => None,
+        _ => tisty_sync::sealed_in(said).map(|word| tisty_sync::sealed_turn(&word).1),
+    }
+}
+
+fn split(name: &str) -> (Side, &str) {
+    match name.split_once('/') {
+        Some((top, inside)) if crate::sealed::is_folder(top) => {
+            (Some(tisty_sync::sealed_turn(top).1), inside)
+        }
+        _ => (None, name),
+    }
+}
+
+fn placed(side: Side, name: &str) -> String {
+    match side {
+        Some(turned) => format!("{}/{name}", crate::sealed::folder(turned)),
+        None => name.to_string(),
+    }
+}
+
+fn holds_data(name: &str) -> bool {
+    let (_, inside) = split(name);
+    (super::super::mirror::mirrored(inside) || super::super::index::on_shelf(inside))
+        && !crate::sealed::stays_plain(inside, false)
+}
+
+fn read(side: Side, name: &str, body: &[u8]) -> Vec<u8> {
+    let Some(turned) = side else {
+        return body.to_vec();
+    };
+    let mut clear = Vec::new();
+    let opened =
+        tisty_share_proto::cloud::open(&key(turned), CLOUD, name, &mut &body[..], &mut clear);
+    assert!(opened.is_ok(), "{name} of turn {turned} does not open");
+    clear
+}
+
+fn raw(fake: &Fake, name: &str) -> Option<Vec<u8>> {
+    let mut said = Vec::new();
+    fake.fetch(name, 0, &mut said).ok().map(|_| said)
+}
+
+fn held_by(fake: &Fake, side: Side) -> BTreeMap<String, Vec<u8>> {
+    let mut held = BTreeMap::new();
+    for one in fake.list("").unwrap() {
+        let (of, inside) = split(&one.name);
+        if of == side
+            && holds_data(&one.name)
+            && let Some(body) = raw(fake, &one.name)
+        {
+            held.insert(inside.to_string(), read(side, inside, &body));
+        }
+    }
+    held
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Doing {
+    #[default]
+    Round,
+    Turning,
+    /// Takes away what the copy in force also holds with the same size: it was not the one that copied, so it knows no more.
+    BySize,
+    /// The person said yes, so whatever is left goes.
+    Asked,
+    Emptying,
+}
+
+// What a person was promised, looked at on every write and every deletion rather than once a step is over.
+#[derive(Default)]
+struct Watch {
+    doing: Doing,
+    side: Side,
+    highest: u32,
+    done_with: BTreeSet<u32>,
+    // Every content a name had in the copy in force: what a machine may take away elsewhere.
+    known: BTreeMap<String, BTreeSet<Vec<u8>>>,
+    wrong: Vec<String>,
+}
+
+impl Watch {
+    fn learn(&mut self, held: BTreeMap<String, Vec<u8>>) {
+        for (name, body) in held {
+            self.known.entry(name).or_default().insert(body);
+        }
+    }
+
+    fn saw(&mut self, fake: &Fake, did: Did<'_>) {
+        match did {
+            Did::Put(name) if name == tisty_sync::NAMED => self.reworded(fake),
+            Did::Deleted(name, _) if name == tisty_sync::NAMED => self.side = None,
+            Did::Put(name) if crate::marks::is_one(name) => self.marked(fake, name),
+            Did::Deleted(name, _) if crate::marks::is_one(name) => {
+                let turned = split(name).0.unwrap();
+                if turned < self.highest || self.done_with.contains(&turned) {
+                    self.wrong.push(format!("the mark {name} was taken down"));
+                }
+            }
+            Did::Put(name) if holds_data(name) => self.wrote(fake, name),
+            Did::Deleted(name, held) if holds_data(name) => self.deleted(fake, name, &held),
+            _ => {}
+        }
+        for before in 0..self.highest {
+            if fake.copies_of(&crate::marks::at(before)) != 1 {
+                self.wrong.push(format!("no mark tells of key {before}"));
+            }
+        }
+    }
+
+    fn reworded(&mut self, fake: &Fake) {
+        let said = said_by(fake);
+        let turned = tisty_sync::key_turn_in(&said);
+        if turned > A_LIE {
+            self.wrong
+                .push("a turn no person makes was taken up".into());
+            return;
+        }
+        self.highest = self.highest.max(turned);
+        let side = in_force(&said);
+        if side == self.side {
+            return;
+        }
+        let (was, now) = (held_by(fake, self.side), held_by(fake, side));
+        for (name, body) in &was {
+            if now.get(name) != Some(body) {
+                self.wrong
+                    .push(format!("{name} did not come along to {side:?}"));
+            }
+        }
+        // In the clear the word is all that says how far the keys went, so the marks have to say it by themselves.
+        if side.is_none() && !(0..self.highest).all(|before| self.done_with.contains(&before)) {
+            self.wrong
+                .push("in the clear, and an earlier key is not said done with".into());
+        }
+        self.side = side;
+        self.learn(now);
+    }
+
+    fn marked(&mut self, fake: &Fake, name: &str) {
+        let turned = split(name).0.unwrap();
+        if raw(fake, name) == Some(mark_turned()) {
+            self.done_with.insert(turned);
+        } else if turned < self.highest || self.done_with.contains(&turned) {
+            self.wrong
+                .push(format!("{name} is again the mark of a key done with"));
+        }
+    }
+
+    fn wrote(&mut self, fake: &Fake, name: &str) {
+        let (side, inside) = split(name);
+        if side.is_some_and(|turned| turned < self.highest) {
+            self.wrong.push(format!(
+                "{name} was written once key {} was in use",
+                self.highest
+            ));
+        }
+        let said = said_by(fake);
+        let stays_sealed = matches!(tisty_sync::sealing_in(&said), Sealing::Sealed(_))
+            || tisty_sync::turn_in(&said) == Some(Turn::Rekey);
+        if side.is_none() && stays_sealed {
+            self.wrong.push(format!("{name} came in the clear"));
+        }
+        if side == self.side
+            && let Some(body) = raw(fake, name)
+        {
+            self.learn([(inside.to_string(), read(side, inside, &body))].into());
+        }
+    }
+
+    fn deleted(&mut self, fake: &Fake, name: &str, held: &[u8]) {
+        if matches!(self.doing, Doing::Round | Doing::Asked | Doing::Emptying) {
+            return;
+        }
+        let (side, inside) = split(name);
+        if side == self.side {
+            self.wrong
+                .push(format!("{name} was taken from the copy in force"));
+            return;
+        }
+        let body = read(side, inside, held);
+        let known = self
+            .known
+            .get(inside)
+            .is_some_and(|known| known.contains(&body));
+        let same_size = raw(fake, &placed(self.side, inside))
+            .is_some_and(|there| read(self.side, inside, &there).len() == body.len());
+        if !known && !(self.doing == Doing::BySize && same_size) {
+            self.wrong
+                .push(format!("{name} went and the copy in force never held it"));
+        }
+    }
+}
+
 struct World {
     setting: Setting,
     fake: Arc<Fake>,
     // What the machines go through, so a cut never lands on the test's own reads.
     cutting: Arc<Cutting>,
+    watch: Arc<Mutex<Watch>>,
     devices: [String; 2],
-    turning: Option<Turning>,
+    turning: [Option<Turning>; 2],
+    emptied: bool,
 }
 
 impl World {
@@ -56,13 +309,33 @@ impl World {
         let (one, two) = (desk(&setting, &devices[0]), desk(&setting, &devices[1]));
         one.vouches_for(&two);
         two.vouches_for(&one);
+        let watch = Arc::new(Mutex::new(Watch::default()));
+        let watched = watch.clone();
+        let looked = move |fake: &Fake, did: Did<'_>| {
+            watched
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .saw(fake, did);
+        };
         Self {
             setting,
-            cutting: Cutting::over(&fake),
+            cutting: Cutting::watched_by(&fake, Box::new(looked)),
             fake,
+            watch,
             devices,
-            turning: None,
+            turning: [None, None],
+            emptied: false,
         }
+    }
+
+    fn watch(&self) -> MutexGuard<'_, Watch> {
+        self.watch
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn doing(&self, doing: Doing) {
+        self.watch().doing = doing;
     }
 
     fn plain(&self) -> Arc<dyn Remote> {
@@ -70,11 +343,7 @@ impl World {
     }
 
     fn said(&self) -> String {
-        let mut said = Vec::new();
-        match self.fake.fetch(tisty_sync::NAMED, 0, &mut said) {
-            Ok(_) => String::from_utf8_lossy(&said).into_owned(),
-            Err(_) => String::new(),
-        }
+        said_by(&self.fake)
     }
 
     fn word(&self) -> Sealing {
@@ -84,105 +353,214 @@ impl World {
         }
     }
 
-    // The turn of the key the word names, even mid turn.
-    fn turn_named(&self) -> u32 {
-        tisty_sync::sealed_in(&self.said()).map_or(0, |word| tisty_sync::sealed_turn(&word).1)
+    fn home(&self, at: usize) -> PathBuf {
+        home_of(&self.setting, &self.devices[at])
     }
 
-    // A machine reads the cloud the way its word says, as the app's `seal_the_cloud` does.
+    // A machine reads the cloud the way the word it last heard says, as the app does, so it may be behind the place,
+    // but never goes back to a key before the last it used.
     fn desk(&self, at: usize) -> Desk {
         let base = desk(&self.setting, &self.devices[at]);
-        let remote: Arc<dyn Remote> = match self.word() {
-            Sealing::Sealed(_) | Sealing::Copying(Turn::Off | Turn::Rekey) => Arc::new(
-                crate::Sealed::new(self.plain(), key(self.turn_named()), CLOUD),
-            ),
-            _ => self.plain(),
+        let heard = crate::mirrored_at(&self.home(at)).join(tisty_sync::NAMED);
+        let said = std::fs::read_to_string(heard).unwrap_or_else(|_| self.said());
+        let remote: Arc<dyn Remote> = match in_force(&said) {
+            Some(turned) => {
+                let turned = turned.max(crate::key_turn(&self.home(at), CLOUD));
+                Arc::new(crate::Sealed::new(self.plain(), key(turned), CLOUD))
+            }
+            None => self.plain(),
         };
         Desk {
             here: base.here,
-            carrier: Arc::new(Cloud::over(
-                remote,
-                home_of(&self.setting, &self.devices[at]),
-            )),
+            carrier: Arc::new(Cloud::over(remote, self.home(at))),
         }
     }
 
-    fn home(&self) -> PathBuf {
-        home_of(&self.setting, &self.devices[0])
-    }
-
     // The journal names its key only by what it opens, so every turn a run can reach is tried.
-    fn resumed(&self) -> Option<Turning> {
-        Turning::left(&self.home())?;
+    fn resumed(&self, at: usize) -> Option<Turning> {
+        let home = self.home(at);
+        Turning::left(&home)?;
         (0..32).find_map(|turned| {
-            Turning::resume(self.plain(), &self.home(), key(turned)).or_else(|| {
+            Turning::resume(self.plain(), &home, key(turned)).or_else(|| {
                 let keys = (key(turned), key(turned + 1));
-                Turning::resume_rekey(self.plain(), &self.home(), keys)
+                Turning::resume_rekey(self.plain(), &home, keys)
             })
         })
     }
 
-    fn turned(&mut self) {
+    fn turned(&mut self, at: usize, until: Until) {
         let way = match self.word() {
             Sealing::Sealed(_) => Turn::Off,
             _ => Turn::On,
         };
-        let turned = tisty_sync::key_turn_in(&self.said());
-        self.stepped(|world| {
-            Turning::begin(
-                world.plain(),
-                &world.home(),
-                key(turned),
-                CLOUD,
-                &world.devices[0],
-                way,
-            )
+        let turned = match way {
+            Turn::On => crate::turn_to_seal(&*self.plain(), &self.home(at), &key(0), CLOUD).ok(),
+            _ => Some(named_in(&self.said())),
+        };
+        self.stepped(at, until, |world| {
+            let key = key(turned.ok_or(Hitch::Busy {
+                wait: std::time::Duration::ZERO,
+            })?);
+            let device = &world.devices[at];
+            Turning::begin(world.plain(), &world.home(at), key, CLOUD, device, way)
         });
     }
 
-    fn rekeyed(&mut self) {
-        let from = self.turn_named();
-        self.stepped(|world| {
-            Turning::rekey(
-                world.plain(),
-                &world.home(),
-                (key(from), key(from + 1)),
-                CLOUD,
-                &world.devices[0],
-            )
+    fn rekeyed(&mut self, at: usize, until: Until) {
+        let from = named_in(&self.said());
+        self.stepped(at, until, |world| {
+            let keys = (key(from), key(from + 1));
+            let device = &world.devices[at];
+            Turning::rekey(world.plain(), &world.home(at), keys, CLOUD, device)
         });
     }
 
-    fn stepped(&mut self, begin: impl FnOnce(&Self) -> Result<Turning, Hitch>) {
-        let Some(mut turning) = self
-            .turning
-            .take()
-            .or_else(|| self.resumed())
-            .or_else(|| begin(self).ok())
-        else {
+    fn stepped(
+        &mut self,
+        at: usize,
+        until: Until,
+        begin: impl FnOnce(&Self) -> Result<Turning, Hitch>,
+    ) {
+        self.doing(Doing::Turning);
+        let held = self.turning[at].take().or_else(|| self.resumed(at));
+        let Some(mut turning) = held.or_else(|| begin(self).ok()) else {
             return;
         };
-        match turning.step() {
-            Ok(Stepped::Done | Stepped::GaveUp) => {}
-            _ => self.turning = Some(turning),
+        for _ in 0..SETTLING {
+            let reached = match turning.step() {
+                Ok(Stepped::Done | Stepped::GaveUp) => return,
+                Ok(Stepped::Copying { .. }) => until == Until::Copying,
+                Ok(Stepped::Closed) => until == Until::Closed,
+                Ok(Stepped::Switched) => until == Until::Switched,
+                Ok(_) => false,
+                Err(_) => true,
+            };
+            if reached || until == Until::OneStep {
+                break;
+            }
         }
+        self.turning[at] = Some(turning);
     }
 
-    fn gave_up(&mut self) {
-        let turning = self.turning.take().or_else(|| self.resumed());
+    fn gave_up(&mut self, at: usize) {
+        self.doing(Doing::Turning);
+        let turning = self.turning[at].take().or_else(|| self.resumed(at));
         if let Some(turning) = turning {
             let _ = turning.abort(|| Ok(()));
         }
     }
 
-    fn settled(&mut self) -> bool {
-        for _ in 0..SETTLING {
-            if self.turning.is_none() && Turning::left(&self.home()).is_none() {
-                return true;
-            }
-            self.turned();
+    fn orphaned(&self, at: usize) {
+        self.doing(Doing::BySize);
+        let home = self.home(at);
+        let held = crate::turn_to_seal(&*self.plain(), &home, &key(0), CLOUD).unwrap_or(0);
+        let _ = Turning::orphaned(self.plain(), &home, key(held), CLOUD, 0, |_| Ok(()));
+    }
+
+    fn finished(&self, at: usize, asked: Asked) {
+        self.doing(if asked { Doing::Asked } else { Doing::BySize });
+        let held = key(named_in(&self.said()));
+        let _ = crate::finish_rekey(self.plain(), &self.home(at), &held, CLOUD, asked);
+    }
+
+    fn wiped_behind(&self, at: usize) {
+        self.doing(Doing::BySize);
+        let held = key(tisty_sync::key_turn_in(&self.said()));
+        let _ = crate::wipe_behind(self.plain(), &self.home(at), held, CLOUD);
+    }
+
+    // Everyone left, and one of them empties it; then the same people come back to it.
+    fn emptied(&mut self, at: usize) -> Result<(), TestCaseError> {
+        self.doing(Doing::Emptying);
+        self.planted(tisty_core::moved::NAMED, b"{}");
+        let there = self.files();
+        let sealed = in_force(&self.said()).is_some();
+        if self.desk(at).carrier.wipe().is_err() {
+            return Ok(());
         }
-        false
+        // The copy from before the cloud was first sealed is not emptied with it yet: known, mended apart, and tidied here.
+        for name in there.iter().filter(|name| sealed && holds_data(name)) {
+            if split(name).0.is_none() {
+                let _ = self.fake.delete(name, None);
+            }
+        }
+        let left: Vec<String> = self
+            .files()
+            .into_iter()
+            .filter(|name| name != tisty_core::moved::NAMED && !crate::marks::is_one(name))
+            .collect();
+        prop_assert!(left.is_empty(), "emptied, and still there: {left:?}");
+        let watch = self.watch();
+        for before in 0..watch.highest {
+            prop_assert!(
+                watch.done_with.contains(&before),
+                "emptied, and nothing says key {before} is done with"
+            );
+        }
+        drop(watch);
+        self.turning[at] = None;
+        self.emptied = true;
+        self.fake
+            .delete(tisty_core::moved::NAMED, None)
+            .map_err(|e| TestCaseError::fail(format!("{e:?}")))
+    }
+
+    fn late(&self) {
+        let said = self.said();
+        let Sealing::Sealed(_) = tisty_sync::sealing_in(&said) else {
+            return;
+        };
+        let Some(before) = named_in(&said).checked_sub(1) else {
+            return;
+        };
+        let Some((name, mut body)) = held_by(&self.fake, Some(before)).pop_first() else {
+            return;
+        };
+        let Some(last) = body.last_mut() else {
+            return;
+        };
+        *last ^= 1;
+        let mut sealed = Vec::new();
+        tisty_share_proto::cloud::seal(&key(before), CLOUD, &name, &mut &body[..], &mut sealed)
+            .unwrap();
+        self.planted(&placed(Some(before), &name), &sealed);
+    }
+
+    fn lied(&self, at: usize) -> Result<(), TestCaseError> {
+        let said = self.said();
+        if !matches!(tisty_sync::sealing_in(&said), Sealing::Plain) || said.is_empty() {
+            return Ok(());
+        }
+        self.doing(Doing::Turning);
+        let lie = format!("{said}\nkey_turn = 4000000000\n");
+        let lie = match said.contains("key_turn") {
+            true => said.replace("key_turn = ", "key_turn = 400000000"),
+            false => lie,
+        };
+        self.planted(tisty_sync::NAMED, lie.as_bytes());
+        let home = self.home(at);
+        let far = tisty_sync::key_turn_in(&lie);
+        prop_assert!(far > A_LIE, "the lie does not read: {lie}");
+        let begun = Turning::left(&home).is_none()
+            && Turning::begin(
+                self.plain(),
+                &home,
+                key(far),
+                CLOUD,
+                &self.devices[at],
+                Turn::On,
+            )
+            .is_ok();
+        prop_assert!(!begun, "a turn no person makes was taken up");
+        self.planted(tisty_sync::NAMED, said.as_bytes());
+        Ok(())
+    }
+
+    fn planted(&self, name: &str, body: &[u8]) {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path().join("planted");
+        std::fs::write(&at, body).unwrap();
+        self.fake.put(name, &at, Expect::Any).unwrap();
     }
 
     fn files(&self) -> Vec<String> {
@@ -194,90 +572,117 @@ impl World {
             .collect()
     }
 
-    fn in_the_clear(&self) -> BTreeSet<String> {
-        self.files()
-            .into_iter()
-            .filter(|name| !sealed_away(name) && !crate::sealed::stays_plain(name, false))
-            .collect()
-    }
-
-    // Whether the word says the place is sealed, or is going from one key to the next.
-    fn kept_sealed(&self) -> bool {
-        let said = self.said();
-        matches!(self.word(), Sealing::Sealed(_)) || tisty_sync::turn_in(&said) == Some(Turn::Rekey)
-    }
-
-    fn looked_at(&self, clear: &BTreeSet<String>, at: usize) -> Result<(), TestCaseError> {
-        for name in self.files().iter().filter(|name| sealed_away(name)) {
-            if name.ends_with("/sealed.mark") {
+    fn settled(&mut self) -> Result<bool, TestCaseError> {
+        for turn in 0..SETTLING {
+            let mut waits = false;
+            for at in 0..2 {
+                if self.turning[at].is_none() && Turning::left(&self.home(at)).is_none() {
+                    continue;
+                }
+                waits = true;
+                match turn < SETTLING / 2 {
+                    true => self.rekeyed(at, Until::Done),
+                    false => self.gave_up(at),
+                }
+            }
+            if waits {
+                if self.said().is_empty() {
+                    self.round(0);
+                    self.round(1);
+                }
                 continue;
             }
-            let mut said = Vec::new();
-            self.fake.fetch(name, 0, &mut said).unwrap();
-            prop_assert!(
-                tisty_share_proto::cloud::is_sealed(&said),
-                "step {at}: {name} is not sealed"
-            );
+            if self
+                .files()
+                .iter()
+                .any(|name| name == tisty_core::moved::NAMED)
+            {
+                self.orphaned(0);
+                self.emptied(0)?;
+                continue;
+            }
+            match self.word() {
+                Sealing::Copying(_) | Sealing::Closed => self.orphaned(0),
+                _ => return Ok(true),
+            }
         }
-        if self.kept_sealed() {
-            let came: Vec<String> = self.in_the_clear().difference(clear).cloned().collect();
-            prop_assert!(came.is_empty(), "step {at}: came in the clear: {came:?}");
+        Ok(false)
+    }
+
+    fn round(&self, at: usize) {
+        self.doing(Doing::Round);
+        let _ = self.desk(at).carry(Way::Both, Holds::Everywhere);
+    }
+
+    fn takes(&mut self, step: Step, at: usize) -> Result<Option<String>, TestCaseError> {
+        let mut wrote = None;
+        match step {
+            Step::Wrote(on) => {
+                let title = format!("lo escrito en el paso {at}");
+                self.desk(on).wrote(&title);
+                wrote = Some(title);
+            }
+            Step::Round(on) => self.round(on),
+            Step::Turned(on, until) => self.turned(on, until),
+            Step::Rekeyed(on, until) => self.rekeyed(on, until),
+            Step::Cut(after) => self.cutting.cut_after(after),
+            Step::Crashed(on) => self.turning[on] = None,
+            Step::GaveUp(on) => self.gave_up(on),
+            Step::Orphaned(on) => self.orphaned(on),
+            Step::Finished(on, asked) => self.finished(on, asked),
+            Step::WipedBehind(on) => self.wiped_behind(on),
+            Step::Emptied(on) => self.emptied(on)?,
+            Step::Late => self.late(),
+            Step::Lied(on) => self.lied(on)?,
         }
-        if tisty_sync::key_turn_in(&self.said()) > 0 {
+        Ok(wrote)
+    }
+
+    fn looked_at(&self, said: &str) -> Result<(), TestCaseError> {
+        let wrong = std::mem::take(&mut self.watch().wrong);
+        prop_assert!(wrong.is_empty(), "{said}: {wrong:?}");
+        for name in self.files().iter().filter(|name| split(name).0.is_some()) {
+            let body = raw(&self.fake, name).unwrap();
             prop_assert!(
-                self.fake.copies_of("sealed/sealed.mark") == 1,
-                "step {at}: the mark of the first key is gone"
+                crate::marks::is_one(name) || tisty_share_proto::cloud::is_sealed(&body),
+                "{said}: {name} is not sealed"
             );
         }
         Ok(())
     }
 }
 
-fn sealed_away(name: &str) -> bool {
-    name.split_once('/')
-        .is_some_and(|(top, _)| crate::sealed::is_folder(top))
-}
-
-fn holds(steps: &[Step]) -> Result<(), TestCaseError> {
+fn holds(steps: &[Step]) -> Result<World, TestCaseError> {
     let mut world = World::new();
+    world.cutting.at_most(MOST_CALLS * (steps.len() + 1));
     let mut written = BTreeSet::from(["lo que abrio el almacen".to_string()]);
     let first = world.desk(0);
     first.wrote("lo que abrio el almacen");
     prop_assert!(first.carry(Way::Both, Holds::Everywhere).is_ok());
     prop_assert!(world.desk(1).carry(Way::Both, Holds::Everywhere).is_ok());
     for (at, step) in steps.iter().enumerate() {
-        let clear = world.in_the_clear();
-        match step {
-            Step::Wrote(on) => {
-                let title = format!("lo escrito en el paso {at}");
-                world.desk(*on).wrote(&title);
-                written.insert(title);
-            }
-            Step::Round(on) => {
-                let _ = world.desk(*on).carry(Way::Both, Holds::Everywhere);
-            }
-            Step::Turned => world.turned(),
-            Step::Rekeyed => world.rekeyed(),
-            Step::Cut(after) => world.cutting.cut_after(*after),
-            Step::Crashed => world.turning = None,
-            Step::GaveUp => world.gave_up(),
-        }
-        world.looked_at(&clear, at)?;
+        written.extend(world.takes(*step, at)?);
+        world.looked_at(&format!("step {at}, {step:?}"))?;
     }
-    prop_assert!(world.settled(), "a turning never ended: {:?}", world.word());
-    prop_assert!(
-        matches!(
-            world.word(),
-            Sealing::Plain | Sealing::Unsaid | Sealing::Sealed(_)
-        ),
-        "the place was left mid turn: {:?}",
-        world.word()
-    );
-    for _ in 0..4 {
+    let settled = world.settled()?;
+    world.looked_at("settling")?;
+    prop_assert!(settled, "a turning never ended: {}", world.said());
+    if world.emptied {
         for at in 0..2 {
-            let done = world.desk(at).carry(Way::Both, Holds::Everywhere);
-            prop_assert!(done.is_ok(), "a round failed once settled: {done:?}");
+            let _ = std::fs::remove_dir_all(world.home(at));
         }
+    }
+    let mut last = Vec::new();
+    for _ in 0..6 {
+        last.clear();
+        for at in 0..2 {
+            world.doing(Doing::Round);
+            last.push(world.desk(at).carry(Way::Both, Holds::Everywhere));
+        }
+    }
+    world.looked_at("the last rounds")?;
+    for done in last {
+        prop_assert!(done.is_ok(), "a round failed once settled: {done:?}");
     }
     let written: Vec<String> = written.into_iter().collect();
     for at in 0..2 {
@@ -288,7 +693,82 @@ fn holds(steps: &[Step]) -> Result<(), TestCaseError> {
             world.devices[at]
         );
     }
-    Ok(())
+    Ok(world)
+}
+
+fn told(steps: &[Step]) -> World {
+    match holds(steps) {
+        Ok(world) => world,
+        Err(why) => panic!("{why}\n{steps:?}"),
+    }
+}
+
+const ON: Step = Step::Turned(0, Until::Done);
+
+#[test]
+fn a_cloud_back_in_the_clear_and_emptied_keeps_the_marks_of_keys_done_with() {
+    let rekey = Step::Rekeyed(0, Until::Done);
+    let off = Step::Turned(0, Until::Done);
+    let world = told(&[ON, rekey, off, Step::WipedBehind(0), Step::Emptied(0), ON]);
+    assert!(world.emptied);
+}
+
+#[test]
+fn a_cloud_turned_off_elsewhere_before_the_old_copy_went_keeps_them_too() {
+    let switched = Step::Rekeyed(0, Until::Switched);
+    let off = Step::Turned(1, Until::Done);
+    let world = told(&[ON, switched, off, Step::WipedBehind(1), Step::Emptied(1)]);
+    assert!(world.emptied);
+}
+
+#[test]
+fn a_cloud_emptied_before_the_old_copy_went_says_its_key_is_done_with() {
+    let switched = Step::Rekeyed(0, Until::Switched);
+    let world = told(&[
+        ON,
+        switched,
+        Step::Round(1),
+        Step::Round(1),
+        Step::Emptied(1),
+    ]);
+    assert!(world.emptied);
+}
+
+#[test]
+fn a_turn_no_person_makes_is_never_taken_up() {
+    told(&[Step::Lied(0), ON]);
+}
+
+#[test]
+fn giving_up_taken_up_late_never_takes_the_mark_of_a_key_done_with() {
+    for cut in 0..12 {
+        told(&[
+            Step::Turned(0, Until::Copying),
+            Step::Cut(cut),
+            Step::GaveUp(0),
+            Step::Crashed(0),
+            Step::Orphaned(1),
+            Step::Turned(1, Until::Done),
+            Step::Rekeyed(1, Until::Done),
+            Step::Turned(1, Until::Done),
+            Step::GaveUp(0),
+        ]);
+    }
+}
+
+#[test]
+fn a_cloud_emptied_while_its_key_turns_keeps_nothing_of_either_copy() {
+    for until in [Until::OneStep, Until::Copying] {
+        let heard = [ON, Step::Round(1), Step::Round(1)];
+        let emptied = [Step::Rekeyed(0, until), Step::Emptied(1)];
+        assert!(told(&[&heard[..], &emptied].concat()).emptied);
+    }
+}
+
+#[test]
+fn a_late_upload_of_the_same_size_is_never_swept_by_the_machine_that_copied() {
+    let switched = Step::Rekeyed(0, Until::Switched);
+    told(&[ON, switched, Step::Late, Step::Rekeyed(0, Until::Done)]);
 }
 
 fn cases() -> u32 {
@@ -302,7 +782,7 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: cases(), ..ProptestConfig::default() })]
 
     #[test]
-    fn writing_rounds_turns_rekeys_cuts_crashes_and_giving_up_never_lose_or_invent_a_task(steps in steps()) {
+    fn whatever_order_a_cloud_is_turned_emptied_cut_and_given_up_in_it_keeps_its_word(steps in steps()) {
         holds(&steps)?;
     }
 }

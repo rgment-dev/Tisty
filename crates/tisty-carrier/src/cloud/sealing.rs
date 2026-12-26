@@ -149,6 +149,18 @@ fn word(remote: &dyn Remote) -> Result<(String, String), Hitch> {
     Ok((text, seen.revision))
 }
 
+/// The turn the place says it has reached, to empty it: one no person makes says nothing, and never stops the emptying.
+pub(super) fn turned_up_to(remote: &dyn Remote) -> Result<u32, Hitch> {
+    let mut said = Vec::new();
+    match remote.fetch(NAMED, 0, &mut said) {
+        Ok(_) => {}
+        Err(Hitch::Missing(_)) => return Ok(0),
+        Err(other) => return Err(other),
+    }
+    let turned = tisty_sync::key_turn_in(&String::from_utf8_lossy(&said));
+    Ok(crate::marks::within(NAMED, turned).map_or(0, |()| turned))
+}
+
 fn rewrite(remote: &dyn Remote, text: &str, revision: &str) -> Result<(), Hitch> {
     let held = crate::temp::Temp::new();
     let mut file = held.create().map_err(broke)?;
@@ -342,7 +354,7 @@ impl Turning {
                 || was
                     .as_ref()
                     .is_some_and(|was| was.turned().checked_add(1) == Some(key.turned()));
-            crate::sealed::within_turns(cloud, key.turned())?;
+            crate::marks::within(cloud, key.turned())?;
             if !follows || reads.unwrap_or(&key).turned() < floor {
                 return Err(Hitch::Barred(Trouble::Sealed(cloud.to_string())));
             }
@@ -549,6 +561,11 @@ impl Turning {
         let (before, after) = (self.journal.before(), self.journal.after());
         let ours = tisty_sync::claimed_by(&text, &claim);
         match (self.journal.phase, tisty_sync::sealing_in(&text)) {
+            // Someone emptied the cloud since, and there is no old copy left to take away.
+            (Phase::Switched, _) if tisty_sync::key_turn_in(&text) < self.journal.turned => {
+                forget(&self.home);
+                return Ok(Stepped::GaveUp);
+            }
             (Phase::Switched, _) => return self.swept(&text),
             (_, Sealing::Sealed(said)) if after.as_ref() == Some(&said) => {
                 return self.arrived();
@@ -1028,7 +1045,7 @@ fn turned_up_there(
 ) -> Result<u32, Hitch> {
     let mut turned = tisty_sync::key_turn_in(text).max(super::standing::key_turn(home, cloud));
     loop {
-        crate::sealed::within_turns(cloud, turned)?;
+        crate::marks::within(cloud, turned)?;
         let metered = Metered::over(plain, home, Class::Sealing);
         let sealed = crate::Sealed::at_turn(metered, key.clone(), cloud, turned);
         match sealed.marked()? {
@@ -1119,8 +1136,8 @@ impl Past<'_> {
     }
 
     fn marked(&self) -> Result<(), Hitch> {
-        crate::sealed::within_turns(self.cloud, self.turned)?;
-        (0..self.turned).try_for_each(|before| self.folder(before).mark_turned())
+        let metered = Metered::over(self.plain, self.home, Class::Sealing);
+        crate::marks::retired(&metered, self.cloud, self.turned)
     }
 
     // Dead is what a twin says was copied from here just as it is, or, with no twin, what stands in the new copy with the same size.

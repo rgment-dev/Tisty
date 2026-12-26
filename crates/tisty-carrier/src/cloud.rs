@@ -997,7 +997,7 @@ impl Carrier for Cloud {
         self.remote.list("").is_ok_and(|all| {
             let mut left = all
                 .iter()
-                .filter(|one| !crate::sealed::is_mark_of_any(&one.name))
+                .filter(|one| !crate::marks::is_one(&one.name))
                 .peekable();
             left.peek().is_some() && left.all(|one| one.name == tisty_core::moved::NAMED)
         })
@@ -1048,26 +1048,27 @@ impl Carrier for Cloud {
             if !all.iter().any(|one| one.name == tisty_core::moved::NAMED) {
                 return Err(Trouble::NotThere(tisty_core::moved::NAMED.to_string()));
             }
-            let mut going = Vec::new();
-            for one in &all {
-                // The mark of a key done with stays, or the cloud would be sealed again with that very key.
-                let mut stays = one.name == tisty_core::moved::NAMED;
-                if crate::sealed::is_mark_of_any(&one.name) {
-                    patiently(|| {
-                        stays = crate::sealed::says_turned(remote, &one.name)?;
-                        Ok(())
-                    })
-                    .map_err(stopped)?;
-                }
-                if !stays {
-                    going.push(one);
-                }
-            }
+            let (marks, going): (Vec<&Seen>, Vec<&Seen>) = all
+                .iter()
+                .filter(|one| one.name != tisty_core::moved::NAMED)
+                .partition(|one| crate::marks::is_one(&one.name));
             let mut gone = 0;
             along(gone, going.len());
             let mut before = 0;
-            patiently(|| remote.other_keys_emptied().map(|gone| before += gone))
-                .map_err(stopped)?;
+            // Said before anything goes, or an emptied cloud would be sealed again with a key done with.
+            patiently(|| {
+                let turned = sealing::turned_up_to(remote)?;
+                if crate::sealed::reading(&self.root).is_some() {
+                    before += remote.other_keys_emptied(turned)?;
+                    return Ok(());
+                }
+                crate::marks::retired(remote, &self.root, turned)?;
+                for one in &marks {
+                    before += usize::from(crate::marks::taken_down(remote, &one.name)?);
+                }
+                Ok(())
+            })
+            .map_err(stopped)?;
             let ended = wiping::deleted_all(
                 remote,
                 &going,
