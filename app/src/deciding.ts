@@ -204,4 +204,10 @@ const subscribe = (change: () => void) => {
   };
 };
 
-export const useLeftForLater = (): number => useSyncExternalStore(subscribe, () => later.size);
+const laterSaid = (): string => [...later].join("\n");
+
+/** The documents put off, by name: one string, so a draw that finds the same ones changes nothing. */
+export const useLeftForLater = (): string[] => {
+  const said = useSyncExternalStore(subscribe, laterSaid);
+  return said ? said.split("\n") : [];
+};

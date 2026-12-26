@@ -1,16 +1,22 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { attention, type Item, type Known } from "../attention";
 import { cloudStanding, storageOf } from "../cloudState";
 import { ended, unstuck } from "../coming";
 import type { Carrying, CloudStatus } from "../core";
+import { causes, footing, type Seen } from "../footing";
 import { adopt, fill, t } from "../locales";
+import { parted, skippedHere } from "../skipped";
+import { useStored } from "../stored";
 
 import Choosing from "../ui/Choosing";
 import Clouded from "../ui/Clouded";
 import Coming from "../ui/Coming";
 import FreeSpace from "../ui/FreeSpace";
+import Heeding from "../ui/Heeding";
 import Raised from "../ui/Raised";
+import { HeedContext } from "../ui/RowNotes";
 import { IDLE } from "../ui/working";
 
 const ipc = vi.hoisted(() => ({
@@ -772,5 +778,112 @@ describe("a WebDAV server", () => {
     expect(cloudStanding(status({ ...full, provider: "webdav" }))?.exit).toBeUndefined();
     expect(cloudStanding(status({ ...full, provider: "webdav" }))?.said).toBe("stateFull");
     expect(cloudStanding(status(full))?.exit).toBe("storage");
+  });
+});
+
+function SkippableCard({ items, state }: { items: Item[] | null; state: Carrying }) {
+  const apart = parted(items, useStored(skippedHere));
+  return (
+    <HeedContext.Provider value={apart.items}>
+      <Heeding page="sync" skipped={apart.skipped}>
+        <Clouded
+          state={state}
+          busy={IDLE}
+          run={() => {}}
+          fail={() => {}}
+          carry={() => {}}
+          onMove={() => {}}
+        />
+      </Heeding>
+    </HeedContext.Provider>
+  );
+}
+
+describe("skipping what the cloud's card says", () => {
+  const WEEK = /^Remind me in a week · /;
+
+  beforeEach(() => skippedHere.put({}));
+
+  const skippable = (over: Partial<CloudStatus>, state = carrying(), more: Partial<Seen> = {}) => {
+    const now = status(over);
+    ipc.answers.cloud_status = () => Promise.resolve(now);
+    const seen: Seen = {
+      state,
+      status: now,
+      coming: null,
+      mine: false,
+      offline: false,
+      knocked: false,
+      putOff: 0,
+      stuck: null,
+      ...more,
+    };
+    const foot = footing(seen);
+    const items = attention({
+      state,
+      foot,
+      causes: causes(seen, foot),
+      build: null,
+      kept: null,
+      keys: undefined,
+      alias: undefined,
+      ready: null,
+      checked: null,
+      wired: null,
+    } satisfies Known);
+    render(<SkippableCard items={items} state={state} />);
+  };
+
+  const box = async (said: string) =>
+    (await screen.findByText(said)).closest('[role="status"]') as HTMLElement;
+  const notes = () => [...document.querySelectorAll('[data-note="warn"]')];
+  const amber = () => document.querySelectorAll('[class*="border-hue-amber"]');
+
+  it.each([
+    ["lost access", { last: round("cloudLost") }, "stateReconnect", "stateReconnectDo"],
+    ["a pause", { pausedHere: true }, "stateOff", "cloudTurnOn"],
+    ["a full drive", { last: round("cloudFull") }, "stateFull", "stateFullDo"],
+  ] as const)("keeps the box and its action once %s is skipped", async (_, over, said, act) => {
+    skippable(over);
+    const standing = await box(t(said));
+    expect(standing.className).toContain("border-hue-amber");
+    expect(screen.getAllByRole("button", { name: WEEK })).toHaveLength(1);
+
+    await userEvent.click(within(standing).getByRole("button", { name: WEEK }));
+
+    expect(screen.queryByRole("button", { name: WEEK })).toBeNull();
+    expect(standing.className).not.toContain("border-hue-amber");
+    expect(within(standing).getByRole("button", { name: t(act) })).toBeTruthy();
+    expect(notes()).toHaveLength(0);
+  });
+
+  it("offers no way out of a standing that only waits, whatever else asks", async () => {
+    skippable({ last: round("deferred-offline") }, carrying(), {
+      knocked: true,
+      asking: ["knock|a|aa"],
+    });
+    const standing = await box(t("stateOffline"));
+
+    expect(within(standing).queryByRole("button", { name: WEEK })).toBeNull();
+    expect(within(notes()[0] as HTMLElement).getByRole("button", { name: WEEK })).toBeTruthy();
+  });
+
+  it("says a cloud this build does not offer once, on the card with its way out", async () => {
+    skippable({ lost: true, last: round("ok") }, carrying({ clouds: ["webdav"] }));
+    const standing = await box(t("stateFailed"));
+
+    expect(within(standing).getByRole("button", { name: WEEK })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: WEEK })).toHaveLength(1);
+    expect(notes()).toHaveLength(0);
+    expect(amber()).toHaveLength(1);
+  });
+
+  it("leaves the way out to the notice below while the cloud is halted for everyone", async () => {
+    skippable({ haltedUntil: Math.floor(Date.now() / 1000) + 3600, last: round("cloudFull") });
+    const standing = await box(t("stateHalted"));
+
+    expect(within(standing).queryByRole("button", { name: WEEK })).toBeNull();
+    expect(notes()).toHaveLength(1);
+    expect(within(notes()[0] as HTMLElement).getByRole("button", { name: WEEK })).toBeTruthy();
   });
 });

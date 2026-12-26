@@ -13,6 +13,7 @@ import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { settingAt } from "../settingsRows";
 import { type Run, type Word, working } from "./Card";
+import { useSkipped } from "./Heeding";
 import { waiting } from "./Keys";
 import Leftovers, { lookAt, printsOf } from "./Leftovers";
 import { ReportOpen } from "./Reporting";
@@ -117,6 +118,7 @@ export default function Upkeep({
 
   const many = audit && seen ? checkedOf(audit, seen).many : -1;
   const missed = seen?.missed;
+  const skipped = useSkipped().some((one) => one.key === "health");
   const health =
     !audit || !at
       ? t("reviewWhat")
@@ -132,7 +134,9 @@ export default function Upkeep({
       ? ["bg-hair", "text-faint"]
       : many === 0 && !missed
         ? ["bg-hue-green", "text-hue-green"]
-        : ["bg-hue-amber", "text-hue-amber"];
+        : skipped && !missed
+          ? ["bg-line", "text-soft"]
+          : ["bg-hue-amber", "text-hue-amber"];
   const shown = { busy, run, tell, fail };
 
   return (
