@@ -8,10 +8,14 @@ An agent can read these resources directly:
 
 | Resource | Content |
 | :-- | :-- |
-| [`docs/plugins/en`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/en) | This guide, in Markdown |
-| [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json) | The API specification in [OpenRPC](https://open-rpc.org) format |
+| [`llms.txt`](https://plugins.tisty.app/llms.txt) | The index of the guide, with a summary of each page |
+| [`llms-full.txt`](https://plugins.tisty.app/llms-full.txt) | The whole guide in one file, with the API reference |
+| Any page with `.md` at the end of its address | That page in Markdown, such as [`rules.md`](https://plugins.tisty.app/rules.md) |
+| [`openrpc.json`](https://plugins.tisty.app/openrpc.json) | The API specification in [OpenRPC](https://open-rpc.org) format |
 | `sdk/README.md` | The manual of the SDK, included in every project |
 | `sdk/api.d.ts` | The types of every call, included in every project |
+
+In the web guide, each page also has the button **Copy as Markdown**, to paste it into a conversation.
 
 ## How to start
 
@@ -21,7 +25,8 @@ An agent can read these resources directly:
 
    ```text
    Read README.md and sdk/README.md of this project, and the rules at
-   https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/en/rules.md
+   https://plugins.tisty.app/rules.md
+   The rest of the guide is in https://plugins.tisty.app/llms.txt
    I want a plugin that shows the overdue tasks grouped by list.
    Ask only for the permissions it needs. Write the tests and run
    npm run check until it ends without errors.

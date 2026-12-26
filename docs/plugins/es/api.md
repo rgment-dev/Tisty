@@ -4,7 +4,7 @@ La API tiene 100 llamadas, agrupadas por tema. La mayoría las hace el plugin a 
 
 <!-- reference:groups -->
 
-La tabla de temas se muestra en la guía web, y se genera a partir de [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json). En el repositorio, los textos de cada llamada están en [`reference/es`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/es).
+La tabla de temas se muestra en la [guía web](https://plugins.tisty.app/es/api), y se genera a partir de [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json). En el repositorio, los textos de cada llamada están en [`reference/es`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/es).
 
 ## Cómo leer una ficha
 
@@ -27,4 +27,4 @@ Cada llamada indica:
 
 ## Especificación OpenRPC
 
-La API completa está disponible en formato [OpenRPC](https://open-rpc.org), para generar código o usarla con otras herramientas: [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json).
+La API completa está disponible en formato [OpenRPC](https://open-rpc.org), para generar código o usarla con otras herramientas: [`openrpc.json`](https://plugins.tisty.app/openrpc.json).

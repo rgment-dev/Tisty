@@ -6,11 +6,11 @@ repository.
 
 | To… | Read |
 | :-- | :-- |
-| Create a plugin | [Create your first plugin](../docs/plugins/en/first-plugin.md) |
-| Know what is accepted | [Rules for plugins](../docs/plugins/en/rules.md) |
-| Publish yours | [Propose your plugin](../docs/plugins/en/propose.md) |
-| Follow its review | [Review](../docs/plugins/en/review.md) |
-| Update or withdraw it | [New versions and withdrawal](../docs/plugins/en/versions.md) |
+| Create a plugin | [Create your first plugin](https://plugins.tisty.app/first-plugin) |
+| Know what is accepted | [Rules for plugins](https://plugins.tisty.app/rules) |
+| Publish yours | [Propose your plugin](https://plugins.tisty.app/propose) |
+| Follow its review | [Review](https://plugins.tisty.app/review) |
+| Update or withdraw it | [New versions and withdrawal](https://plugins.tisty.app/versions) |
 
 If a plugin causes harm or does something other than what it says, write to
 <rgdevment@tisty.app> with `[PLUGIN]` in the subject. Do not open a public issue.

@@ -4,7 +4,7 @@ The API has 100 calls, grouped by topic. Most of them are made by the plugin to 
 
 <!-- reference:groups -->
 
-The table of topics is shown in the web guide, and is generated from [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json). In the repository, the texts of each call are in [`reference/en`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/en).
+The table of topics is shown in the [web guide](https://plugins.tisty.app/api), and is generated from [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json). In the repository, the texts of each call are in [`reference/en`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/en).
 
 ## How to read an entry
 
@@ -27,4 +27,4 @@ Each call states:
 
 ## OpenRPC specification
 
-The whole API is available in [OpenRPC](https://open-rpc.org) format, to generate code or use it with other tools: [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json).
+The whole API is available in [OpenRPC](https://open-rpc.org) format, to generate code or use it with other tools: [`openrpc.json`](https://plugins.tisty.app/openrpc.json).

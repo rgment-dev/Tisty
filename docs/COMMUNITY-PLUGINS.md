@@ -2,7 +2,7 @@
 
 For whoever maintains [`community-plugins/`](../community-plugins/README.md):
 how a pull request there is read, checked and merged. To publish a plugin, follow
-the [guide](plugins/en/propose.md).
+the [guide](https://plugins.tisty.app/propose).
 
 `scripts/community.mjs` reads each pull request through GitHub's API and never
 checks one out.

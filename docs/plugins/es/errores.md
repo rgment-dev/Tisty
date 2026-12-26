@@ -6,7 +6,7 @@ Cuando Tisty rechaza una llamada, el SDK lanza un error `Refused`. Su propiedad 
 
 <!-- reference:errors -->
 
-La tabla se muestra en la guía web. En el repositorio, los motivos están en [`errors.json`](https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/reference/es/errors.json) y sus códigos, en [`rules.json`](https://github.com/rgment-dev/Tisty/blob/main/npm/create-plugin/template/sdk/rules.json).
+La tabla se muestra en la [guía web](https://plugins.tisty.app/es/errores). En el repositorio, los motivos están en [`errors.json`](https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/reference/es/errors.json) y sus códigos, en [`rules.json`](https://github.com/rgment-dev/Tisty/blob/main/npm/create-plugin/template/sdk/rules.json).
 
 ## Límites generales
 

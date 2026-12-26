@@ -23,10 +23,10 @@ community plugins**, press **Install it from its folder** and choose `package/`.
 
 ## Learn more
 
-- [Create your first plugin](https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/en/first-plugin.md)
-- [What a plugin can add](https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/en/what-it-can-add.md)
-- [API reference](https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/en/api.md)
-- [Publish it](https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/en/prepare.md)
+- [Create your first plugin](https://plugins.tisty.app/first-plugin)
+- [What a plugin can add](https://plugins.tisty.app/what-it-can-add)
+- [API reference](https://plugins.tisty.app/api)
+- [Publish it](https://plugins.tisty.app/prepare)
 
 ## Licence
 

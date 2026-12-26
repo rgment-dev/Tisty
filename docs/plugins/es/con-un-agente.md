@@ -8,10 +8,14 @@ Un agente puede leer estos recursos directamente:
 
 | Recurso | Contenido |
 | :-- | :-- |
-| [`docs/plugins/es`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/es) | Esta guía, en Markdown |
-| [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json) | La especificación de la API en formato [OpenRPC](https://open-rpc.org) |
+| [`llms.txt`](https://plugins.tisty.app/llms.txt) | El índice de la guía, con un resumen de cada página |
+| [`llms-full.txt`](https://plugins.tisty.app/es/llms-full.txt) | La guía completa en un archivo, con la referencia de la API |
+| Cualquier página con `.md` al final de su dirección | Esa página en Markdown, como [`reglas.md`](https://plugins.tisty.app/es/reglas.md) |
+| [`openrpc.json`](https://plugins.tisty.app/openrpc.json) | La especificación de la API en formato [OpenRPC](https://open-rpc.org) |
 | `sdk/README.md` | El manual del SDK, incluido en cada proyecto |
 | `sdk/api.d.ts` | Los tipos de todas las llamadas, incluidos en cada proyecto |
+
+En la guía web, cada página tiene además el botón **Copiar en Markdown**, para pegarla en una conversación.
 
 ## Cómo empezar
 
@@ -21,7 +25,8 @@ Un agente puede leer estos recursos directamente:
 
    ```text
    Lee README.md y sdk/README.md de este proyecto, y las reglas de
-   https://github.com/rgment-dev/Tisty/blob/main/docs/plugins/es/reglas.md
+   https://plugins.tisty.app/es/reglas.md
+   El resto de la guía está en https://plugins.tisty.app/llms.txt
    Quiero un plugin que muestre las tareas vencidas agrupadas por lista.
    Pide solo los permisos necesarios. Escribe las pruebas y ejecuta
    npm run check hasta que termine sin errores.
