@@ -134,9 +134,6 @@ pub async fn plugin_update(
 ) -> Answer<()> {
     use tauri::Manager;
     let judged = looking
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
         .filter(|kept| kept.admission.print() == print && kept.replaces.is_some())
         .ok_or_else(|| Refusal::of("lookAgain"))?;
@@ -154,7 +151,7 @@ pub async fn plugin_update(
     })
     .await?;
     if let Err(refusal) = done {
-        looking.hold(Some(judged));
+        looking.give_back(judged);
         return Err(refusal);
     }
     plugin_setup::tell_replaced(&app, window.label(), &id);

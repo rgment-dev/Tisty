@@ -63,6 +63,21 @@ fn judged_listed(permissions: &[String]) -> (tempfile::TempDir, Judged) {
     (folder, judged)
 }
 
+#[test]
+fn a_look_that_ends_late_never_takes_the_place_of_a_later_one() {
+    let looking = Looking::default();
+    let (_left, late) = judged_loose(&[perm("tasks.read", true)]);
+    let (_right, wanted) = judged_loose(&[perm("docs.read", true)]);
+    let print = wanted.admission.print().to_owned();
+    let (first, second) = (looking.turn(), looking.turn());
+
+    looking.hold(second, Some(wanted));
+    looking.hold(first, Some(late));
+
+    assert_eq!(looking.take().unwrap().admission.print(), print);
+    assert!(looking.take().is_none());
+}
+
 fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),

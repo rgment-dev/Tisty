@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type Card,
   directoryAbout,
@@ -21,6 +21,8 @@ import { mild, off, strong } from "./Rows";
 import { searchField } from "./searchField";
 
 interface Props {
+  /** What it brought is being answered: it waits unseen, to go on where it was if that is cancelled. */
+  waits: boolean;
   onClose: () => void;
   onCard: (card: Card) => void;
   onPaused: () => void;
@@ -44,11 +46,12 @@ const TONE: Record<Shelved["permissions"][number]["class"], string> = {
   critical: "text-urgent",
 };
 
-export default function PluginExplorer({ onClose, onCard, onPaused }: Props) {
+export default function PluginExplorer({ waits, onClose, onCard, onPaused }: Props) {
   const [shelf, setShelf] = useState<Shelf | null>(null);
   const [sought, setSought] = useState(NOTHING_SOUGHT);
   const [chosen, setChosen] = useState<Shelved | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bringing, setBringing] = useState(false);
   const [trouble, setTrouble] = useState<string>();
   const [refreshed, setRefreshed] = useState<Word>();
 
@@ -79,36 +82,73 @@ export default function PluginExplorer({ onClose, onCard, onPaused }: Props) {
       .finally(() => setBusy(false));
   };
 
+  const go = useRef<HTMLButtonElement>(null);
+  const awaited = useRef<Shelved | null>(null);
+  const drop = useCallback(() => {
+    awaited.current = null;
+    setBringing(false);
+  }, []);
+  useEffect(() => drop, [drop]);
+
   const look = (entry: Shelved) => {
-    setBusy(true);
+    if (awaited.current) return;
+    // Each press is an answer of its own, so one that was dropped is told from the next for the same plugin.
+    const asked = { ...entry };
+    awaited.current = asked;
+    setBringing(true);
     setTrouble(undefined);
+    const answered = (then: () => void) => {
+      if (awaited.current !== asked) return;
+      drop();
+      then();
+    };
     (entry.carried ? pluginLookOwn : directoryInstall)(entry.id)
       .then((looked) =>
-        looked.kind === "card" ? onCard(looked) : setTrouble(refusedAs(looked.code, looked.about)),
+        answered(() =>
+          looked.kind === "card"
+            ? onCard(looked)
+            : setTrouble(refusedAs(looked.code, looked.about)),
+        ),
       )
-      .catch((problem) => setTrouble(troubleOf(problem)))
-      .finally(() => setBusy(false));
+      .catch((problem) => answered(() => setTrouble(troubleOf(problem))));
+  };
+
+  const choose = (entry: Shelved | null) => {
+    drop();
+    setTrouble(undefined);
+    setChosen(entry);
   };
 
   const said = refreshed ?? (shelf && STANDING[shelf.standing]);
   const found = shelf ? shelvedFor(shelf.entries, sought) : [];
+  if (waits) return null;
   return (
-    <Modal title={t("pluginsExplore")} wide="page" onClose={onClose} closable>
+    <Modal
+      title={t("pluginsExplore")}
+      wide="page"
+      first={go}
+      onClose={onClose}
+      closable
+      foot={
+        chosen && (
+          <ChosenFoot
+            entry={chosen}
+            go={go}
+            bringing={bringing}
+            onLook={() => look(chosen)}
+            trouble={trouble}
+          />
+        )
+      }
+    >
       {chosen ? (
         <Chosen
           entry={chosen}
-          busy={busy}
-          onBack={() => {
-            setChosen(null);
-            setTrouble(undefined);
-          }}
-          onLook={look}
+          onBack={() => choose(null)}
           onKeyword={(keyword) => {
-            setChosen(null);
-            setTrouble(undefined);
+            choose(null);
             setSought({ ...NOTHING_SOUGHT, asked: keyword });
           }}
-          trouble={trouble}
         />
       ) : (
         <>
@@ -155,21 +195,21 @@ export default function PluginExplorer({ onClose, onCard, onPaused }: Props) {
           {(sought.asked.trim() || sought.category) && found.length === 0 && (
             <p className="mt-4 text-[13px] text-faint">{t("explorerNone")}</p>
           )}
-          <Entries entries={found} onChoose={setChosen} />
+          <Entries entries={found} onChoose={choose} />
           {shelf && !shelf.community && shelf.standing === "ready" && (
             <p className="mt-4 text-[12.5px] text-faint">{t("explorerCommunityOff")}</p>
           )}
         </>
       )}
-      {!chosen && <Trouble said={trouble} />}
+      {!chosen && <Trouble said={trouble} className="mt-3" />}
     </Modal>
   );
 }
 
-function Trouble({ said }: { said?: string }) {
+function Trouble({ said, className }: { said?: string; className: string }) {
   if (!said) return null;
   return (
-    <p role="alert" className="mt-3 text-[12.5px] text-urgent [overflow-wrap:anywhere]">
+    <p role="alert" className={`${className} text-[12.5px] text-urgent [overflow-wrap:anywhere]`}>
       {said}
     </p>
   );
@@ -237,16 +277,44 @@ function Newest({ entry, newest }: { entry: Shelved; newest: NonNullable<Shelved
   );
 }
 
-interface ChosenProps {
+interface ChosenFootProps {
   entry: Shelved;
-  busy: boolean;
-  onBack: () => void;
-  onLook: (entry: Shelved) => void;
-  onKeyword: (keyword: string) => void;
+  go: React.RefObject<HTMLButtonElement | null>;
+  bringing: boolean;
+  onLook: () => void;
   trouble?: string;
 }
 
-function Chosen({ entry, busy, onBack, onLook, onKeyword, trouble }: ChosenProps) {
+function ChosenFoot({ entry, go, bringing, onLook, trouble }: ChosenFootProps) {
+  const step = entry.permissions.length > 0 ? "pluginChoose" : "pluginContinue";
+  return (
+    <>
+      <Trouble said={trouble} className="mb-2.5" />
+      <div className="flex justify-end">
+        <button
+          ref={go}
+          type="button"
+          onClick={onLook}
+          disabled={entry.installed !== null || entry.another !== null || !entry.opens}
+          aria-busy={bringing}
+          className={`${strong} ${bringing ? "motion-safe:animate-pulse" : ""}`}
+        >
+          {entry.installed === null
+            ? t(bringing && !entry.carried ? "helpPicturesBringing" : step)
+            : fill("explorerInstalledAt", entry.installed)}
+        </button>
+      </div>
+    </>
+  );
+}
+
+interface ChosenProps {
+  entry: Shelved;
+  onBack: () => void;
+  onKeyword: (keyword: string) => void;
+}
+
+function Chosen({ entry, onBack, onKeyword }: ChosenProps) {
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), []);
   return (
@@ -303,20 +371,9 @@ function Chosen({ entry, busy, onBack, onLook, onKeyword, trouble }: ChosenProps
           </ul>
         </>
       )}
-      <p className="mt-3 text-[11.5px] text-faint">{t("explorerAsksNote")}</p>
-      <Trouble said={trouble} />
-      <div className="mt-4 flex justify-end">
-        <button
-          type="button"
-          onClick={() => onLook(entry)}
-          disabled={busy || entry.installed !== null || entry.another !== null || !entry.opens}
-          className={strong}
-        >
-          {entry.installed === null
-            ? t(entry.permissions.length > 0 ? "pluginChoose" : "pluginContinue")
-            : fill("explorerInstalledAt", entry.installed)}
-        </button>
-      </div>
+      {entry.installed === null && (
+        <p className="mt-3 text-[11.5px] text-faint">{t("explorerAsksNote")}</p>
+      )}
     </div>
   );
 }

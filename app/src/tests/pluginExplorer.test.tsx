@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Card, Looked, Shelf, Shelved } from "../api/pluginKeeping";
@@ -72,9 +72,19 @@ const mount = async (opened: Shelf) => {
   const onCard = vi.fn();
   const onClose = vi.fn();
   const onPaused = vi.fn();
-  render(<PluginExplorer onCard={onCard} onClose={onClose} onPaused={onPaused} />);
+  const { unmount } = render(
+    <PluginExplorer waits={false} onCard={onCard} onClose={onClose} onPaused={onPaused} />,
+  );
   await waitFor(() => expect(called("directory_open")).toHaveLength(1));
-  return { onCard, onClose, onPaused };
+  return { onCard, onClose, onPaused, unmount };
+};
+
+const downloading = () => {
+  let arrive: (looked: Looked) => void = () => {};
+  ipc.install = new Promise<Looked>((resolve) => {
+    arrive = resolve;
+  });
+  return (looked: Looked) => act(async () => arrive(looked));
 };
 
 const choose = async (name: string) => {
@@ -380,6 +390,73 @@ describe("The plugin explorer", () => {
 
     await waitFor(() => expect(onCard).toHaveBeenCalledWith(card));
     expect(called("directory_install")[0].args).toEqual({ id: "kanban-board" });
+  });
+
+  it("says it is downloading on the button, which asks for it only once", async () => {
+    const arrive = downloading();
+    const { onCard } = await mount(shelf([entry()]));
+    await choose("Kanban Board");
+    await userEvent.click(screen.getByRole("button", { name: t("pluginChoose") }));
+
+    const go = screen.getByRole("button", { name: t("helpPicturesBringing") });
+    expect(go.getAttribute("aria-busy")).toBe("true");
+    expect(document.activeElement).toBe(go);
+    await userEvent.click(go);
+    expect(called("directory_install")).toHaveLength(1);
+
+    await arrive(card);
+    expect(onCard).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: t("pluginChoose") })).toBeTruthy();
+  });
+
+  it("asks for no permissions when it was closed before the download ended", async () => {
+    const arrive = downloading();
+    const { onCard, unmount } = await mount(shelf([entry()]));
+    await choose("Kanban Board");
+    await userEvent.click(screen.getByRole("button", { name: t("pluginChoose") }));
+
+    unmount();
+    await arrive(card);
+
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it("takes only the answer of the last one asked for, after going back to the list", async () => {
+    const arriveLate = downloading();
+    const { onCard } = await mount(shelf([entry(), entry({ id: "mood", name: "Mood" })]));
+    await choose("Kanban Board");
+    await userEvent.click(screen.getByRole("button", { name: t("pluginChoose") }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(t("explorerBack")) }));
+    const arrive = downloading();
+    await choose("Mood");
+    await userEvent.click(screen.getByRole("button", { name: t("pluginChoose") }));
+
+    await arriveLate({ kind: "refused", code: "notDelivered", about: null });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: t("helpPicturesBringing") })).toBeTruthy();
+    const mood = { ...card, id: "mood" };
+    await arrive(mood);
+
+    expect(onCard.mock.calls).toEqual([[mood]]);
+  });
+
+  it("says what comes before installing only on one that is not installed", async () => {
+    await mount(shelf([entry(), entry({ id: "mood", name: "Mood", installed: "1.0.0" })]));
+    await choose("Kanban Board");
+    expect(screen.getByText(t("explorerAsksNote"))).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(t("explorerBack")) }));
+    await choose("Mood");
+    expect(screen.queryByText(t("explorerAsksNote"))).toBeNull();
+  });
+
+  it("keeps the button of the details out of what scrolls", async () => {
+    await mount(shelf([entry()]));
+    await choose("Kanban Board");
+
+    const go = screen.getByRole("button", { name: t("pluginChoose") });
+    expect(go.closest(".scroller")).toBeNull();
+    expect(screen.getByText(t("explorerAsks")).closest(".scroller")).toBeTruthy();
   });
 
   it("shows why a download was refused", async () => {

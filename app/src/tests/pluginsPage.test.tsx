@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Asked, Listed, Looked, Row } from "../api/pluginKeeping";
+import type { Asked, Listed, Looked, Row, Shelved } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt, fill, t } from "../locales";
 import { held } from "../plugins/health";
@@ -18,6 +18,7 @@ const ipc = vi.hoisted(() => ({
   asked: [] as unknown[],
   places: { lists: [], folders: [] } as unknown,
   away: [] as unknown,
+  shelf: null as unknown,
   stopped: [] as string[],
   open: [] as unknown,
   ahead: [] as unknown,
@@ -53,6 +54,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "plugins_community") return Promise.resolve(ipc.stopped);
     if (cmd === "plugins_open") return Promise.resolve(ipc.open);
     if (cmd === "plugins_ahead") return Promise.resolve(ipc.ahead);
+    if (cmd === "directory_open") return Promise.resolve(ipc.shelf);
     if (cmd === "directory_install") return Promise.resolve(ipc.delivered);
     if (cmd === "directory_refresh")
       return ipc.renewed instanceof Function ? ipc.renewed() : Promise.resolve(ipc.renewed);
@@ -652,6 +654,82 @@ describe("Settings > Plugins", () => {
     expect(screen.getByRole("button", { name: t("pluginsExplore") })).toBeTruthy();
     for (const word of ["pluginsInstallZip", "pluginsInstall"] as const)
       expect(screen.queryByRole("button", { name: t(word) })).toBeNull();
+  });
+
+  describe("installing from the explorer", () => {
+    const listed = {
+      id: "acme.tidy",
+      name: "Tidy Helper",
+      version: "1.0.0",
+      description: "Tidies the board.",
+      on: "2026-12-10",
+      author: "ana",
+      categories: [],
+      keywords: [],
+      also: [],
+      official: false,
+      carried: false,
+      permissions: [{ id: "tasks.read", required: false, class: "medium" }],
+      installed: null,
+      another: null,
+      opens: true,
+      newest: null,
+    } satisfies Shelved;
+    const open = async () => {
+      ipc.shelf = { standing: "ready", community: true, issued: 5, entries: [listed] };
+      ipc.delivered = {
+        kind: "card",
+        print: "p1",
+        id: "acme.tidy",
+        name: "Tidy Helper",
+        version: "1.0.0",
+        description: "Tidies the board.",
+        author: "Ana Rojas",
+        provenance: "listed",
+        official: false,
+        required: [],
+        optional: [],
+        withheld: [],
+        warnedRequired: null,
+        linked: [],
+        documents: [],
+      } satisfies Looked;
+      await mount(listing([]));
+      const explore = screen.getByRole("button", { name: t("pluginsExplore") });
+      await waitFor(() => expect(explore.hasAttribute("disabled")).toBe(false));
+      await userEvent.click(explore);
+      await userEvent.type(await screen.findByRole("searchbox"), "tidy");
+      await userEvent.click(await screen.findByText("Tidy Helper"));
+      await userEvent.click(screen.getByRole("button", { name: t("pluginChoose") }));
+      return within(await screen.findByRole("dialog", { name: "Install Tidy Helper" }));
+    };
+
+    it.each(["button", "Escape"])(
+      "goes back to the details, on their button, when the permissions are cancelled with %s",
+      async (how) => {
+        const asking = await open();
+        expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+        if (how === "Escape") await userEvent.keyboard("{Escape}");
+        else await userEvent.click(asking.getByRole("button", { name: t("cancel") }));
+
+        const go = await screen.findByRole("button", { name: t("pluginChoose") });
+        expect(document.activeElement).toBe(go);
+        expect(called("plugin_forget")).toHaveLength(1);
+        await userEvent.click(screen.getByRole("button", { name: new RegExp(t("explorerBack")) }));
+        expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("tidy");
+        expect(called("directory_open")).toHaveLength(1);
+      },
+    );
+
+    it("leaves the explorer once it is installed", async () => {
+      const asking = await open();
+
+      await userEvent.click(asking.getByRole("button", { name: t("pluginInstallGo") }));
+
+      await waitFor(() => expect(called("plugin_install")).toHaveLength(1));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
   });
 
   it("puts the community first, and says nothing is missing while it is on", async () => {
