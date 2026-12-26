@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fill, t } from "../locales";
 import { unkept } from "../plugins/captures";
-import { tellWent } from "../plugins/went";
 import Quick from "../Quick";
 
 interface Waiting {
@@ -15,8 +14,6 @@ interface Waiting {
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   locale: "en",
-  went: [] as string[],
-  run: true,
   modes: [] as unknown[] | Promise<unknown[]> | "fail",
   // What `plugin_capture` does: answer at once, or wait to be settled by hand.
   capture: "ok" as "ok" | "wait" | { rejects: unknown },
@@ -46,10 +43,6 @@ vi.mock("@tauri-apps/api/core", () => ({
           counts: {},
           locale: ipc.locale,
         });
-      case "officials_went":
-        return Promise.resolve(ipc.went);
-      case "plugins_run":
-        return Promise.resolve(ipc.run);
       case "plugin_captures":
         return ipc.modes === "fail" ? Promise.reject(new Error("no")) : Promise.resolve(ipc.modes);
       case "plugin_capture": {
@@ -138,12 +131,9 @@ const official = () => ({
 });
 
 beforeEach(() => {
-  tellWent([]);
-  ipc.went = [];
-  ipc.run = true;
   ipc.calls = [];
   ipc.locale = "en";
-  ipc.modes = [community(), official()];
+  ipc.modes = [official(), community()];
   ipc.capture = "ok";
   ipc.waiting = [];
   ipc.back = null;
@@ -180,14 +170,14 @@ async function inJot() {
 }
 
 describe("the modes plugins add to the quick capture", () => {
-  it("come after Task, Idea and Diary, and Tab goes through them and comes round", async () => {
+  it("come after Task in the order given, and Tab goes through them and comes round", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
     await jotMode();
 
-    expect(names()).toEqual(["Task", "Idea", "Diary", "Jot"]);
+    expect(names()).toEqual(["Task", "Diary", "Jot"]);
     expect(pressed()).toEqual(["Task"]);
-    for (const next of ["Idea", "Diary", "Jot", "Task"]) {
+    for (const next of ["Diary", "Jot", "Task"]) {
       await userEvent.keyboard("{Tab}");
       expect(pressed()).toEqual([next]);
     }
@@ -227,24 +217,24 @@ describe("the modes plugins add to the quick capture", () => {
     expect(screen.queryByText(/Notebook ·/)).toBeNull();
   });
 
-  it("are the three of today when no plugin adds one", async () => {
+  it("are only Task when no plugin adds one", async () => {
     ipc.modes = [];
 
     render(<Quick />);
     await screen.findByRole("textbox");
 
     await waitFor(() => expect(sent("plugin_captures").length).toBe(1));
-    expect(names()).toEqual(["Task", "Idea", "Diary"]);
+    expect(names()).toEqual(["Task"]);
   });
 
-  it("are the three of today when the plugins cannot be asked", async () => {
+  it("are only Task when the plugins cannot be asked", async () => {
     ipc.modes = "fail";
 
     render(<Quick />);
     await screen.findByRole("textbox");
 
     await waitFor(() => expect(sent("plugin_captures").length).toBe(1));
-    expect(names()).toEqual(["Task", "Idea", "Diary"]);
+    expect(names()).toEqual(["Task"]);
   });
 });
 
@@ -256,11 +246,11 @@ describe("keeping words in a plugin's mode", () => {
     const coming = () => win.told.filter(([word]) => word === "capturing");
 
     expect(coming()).toEqual([]);
-    await userEvent.keyboard("{Tab}{Tab}{Tab}");
-    expect(coming().map(([, plugin]) => plugin)).toEqual(["ideas", "diary", "notebook"]);
+    await userEvent.keyboard("{Tab}{Tab}");
+    expect(coming().map(([, plugin]) => plugin)).toEqual(["diary", "notebook"]);
 
     await act(async () => win.focus?.({ payload: true }));
-    await waitFor(() => expect(coming()).toHaveLength(4));
+    await waitFor(() => expect(coming()).toHaveLength(3));
   });
 
   it("hands them to that plugin and shows them kept", async () => {
@@ -325,7 +315,7 @@ describe("keeping words in a plugin's mode", () => {
     await screen.findByText(t("captureFailed"));
 
     // Round the modes and back to this one.
-    await userEvent.keyboard("{Tab}{Tab}{Tab}{Tab}");
+    await userEvent.keyboard("{Tab}{Tab}{Tab}");
     expect(pressed()).toEqual(["Jot"]);
     expect(screen.getByText(t("captureHeld"))).toBeTruthy();
     ipc.capture = "ok";
@@ -409,7 +399,7 @@ describe("keeping words in a plugin's mode", () => {
     await userEvent.type(field, "for the plugin{Enter}");
     await waitFor(() => expect(ipc.waiting.length).toBe(1));
 
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Shift>}{Tab}{/Shift}{Shift>}{Tab}{/Shift}");
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Shift>}{Tab}{/Shift}");
     expect(pressed()).toEqual(["Task"]);
     await userEvent.type(screen.getByRole("textbox"), "buy milk");
     await act(async () => ipc.waiting[0].resolve());
@@ -505,7 +495,6 @@ describe("the modes of Ideas and the Diary", () => {
     community({ plugin: "diary", name: "Diary", official: true, captures: [day] });
   const door = (named: string, again = false) =>
     act(() => win.heard.door?.({ payload: { door: named, again } }));
-  const opened = () => act(() => win.focus?.({ payload: true }));
   const asked = (times: number) =>
     waitFor(() => expect(sent("plugin_captures").length).toBe(times));
 
@@ -517,10 +506,10 @@ describe("the modes of Ideas and the Diary", () => {
     render(<Quick />);
     await jotMode();
 
-    expect(names()).toEqual(["Task", "Idea", "Diary", "Jot"]);
+    expect(names()).toEqual(["Task", "Diary", "Idea", "Jot"]);
     for (const [name, hint] of [
-      ["Idea", "Its idea"],
       ["Diary", "Its day"],
+      ["Idea", "Its idea"],
     ]) {
       await userEvent.keyboard("{Tab}");
       expect(pressed()).toEqual([name]);
@@ -546,16 +535,18 @@ describe("the modes of Ideas and the Diary", () => {
     expect(sent("plugin_capture")[0].args).toMatchObject({ plugin: "ideas", mode: "idea" });
   });
 
+  // Ideas is open when the capture looks, and closed by the time the words are kept.
   const inIdeas = async (words: string) => {
+    ipc.modes = [ideas()];
     render(<Quick />);
-    await asked(1);
+    await screen.findByRole("button", { name: "Idea" });
     door("idea");
-    const field = await screen.findByRole("textbox", { name: t("jotIdea") });
+    const field = await screen.findByRole("textbox", { name: "Its idea" });
+    ipc.modes = [];
     await userEvent.type(field, `${words}{Enter}`);
   };
 
-  it("stay while their plugins are not open, and Enter has the plugin back before it hands the words", async () => {
-    ipc.modes = [];
+  it("has a plugin closed since the last look opened again before it hands the words", async () => {
     ipc.back = [ideas()];
     await inIdeas("mine");
 
@@ -568,11 +559,10 @@ describe("the modes of Ideas and the Diary", () => {
   });
 
   it("keep the words and say the plugin did not open, and Enter tries again", async () => {
-    ipc.modes = [];
     await inIdeas("mine");
 
-    expect(await screen.findByText(fill("captureShut", t("welcomePluginIdeas")))).toBeTruthy();
-    const field = screen.getByRole("textbox", { name: t("jotIdea") }) as HTMLInputElement;
+    expect(await screen.findByText(fill("captureShut", "Ideas"))).toBeTruthy();
+    const field = screen.getByRole("textbox", { name: "Its idea" }) as HTMLInputElement;
     expect(field.value).toBe("mine");
     expect(heldNow()["plugin:ideas/idea"].text).toBe("mine");
     expect(pressed()).toEqual(["Idea"]);
@@ -595,36 +585,66 @@ describe("the modes of Ideas and the Diary", () => {
     expect(win.told.some(([word]) => word === "pluginWanted")).toBe(false);
   });
 
-  it("do not lose what is being typed when the plugin comes in meanwhile", async () => {
+  it("land on Idea from its shortcut right after start, when the open plugin is not known yet", async () => {
     ipc.modes = [];
     render(<Quick />);
     await screen.findByRole("textbox");
     await asked(1);
-    let come: (modes: unknown[]) => void = () => undefined;
-    ipc.modes = new Promise<unknown[]>((done) => {
-      come = done;
-    });
-    opened();
+    expect(names()).toEqual(["Task"]);
+    ipc.modes = [ideas()];
+
     door("idea");
-    await userEvent.type(await screen.findByRole("textbox", { name: t("jotIdea") }), "half");
-    await asked(2);
 
-    await act(async () => come([ideas()]));
-
-    const field = await screen.findByRole("textbox", { name: "Its idea" });
-    expect((field as HTMLInputElement).value).toBe("half");
-    expect(names()).toEqual(["Task", "Idea", "Diary"]);
+    expect(await screen.findByRole("textbox", { name: "Its idea" })).toBeTruthy();
+    expect(pressed()).toEqual(["Idea"]);
+    expect(sent("plugin_captures")).toHaveLength(2);
   });
 
-  it("are not taken by a plugin that is not Tisty's, whatever its name", async () => {
-    ipc.modes = [ideas({ official: false }), community()];
+  it("leave a task asked for after the idea in front, though the answer comes later", async () => {
+    ipc.modes = [];
     render(<Quick />);
-    await jotMode();
-    expect(names()).toEqual(["Task", "Idea", "Diary", "Jot"]);
+    await screen.findByRole("textbox");
+    await asked(1);
+    ipc.modes = [ideas()];
+
+    door("idea");
+    door("task");
+
+    await asked(2);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(pressed()).toEqual(["Task"]);
+  });
+
+  it.each([
+    ["no plugin takes ideas", [] as unknown[]],
+    ["the plugins cannot be asked", "fail" as const],
+  ])("hide from the idea shortcut, and file no task, when %s", async (_, modes) => {
+    ipc.modes = modes;
+    render(<Quick />);
+    await screen.findByRole("textbox");
+    await asked(1);
+    win.hidden = 0;
 
     door("idea");
 
-    expect(await screen.findByRole("textbox", { name: t("jotIdea") })).toBeTruthy();
+    await waitFor(() => expect(win.hidden).toBe(1));
+    expect(pressed()).toEqual(["Task"]);
+    expect(sent("capture")).toEqual([]);
+    expect(sent("plugin_capture")).toEqual([]);
+  });
+
+  it("land on the words held for an idea, though the plugin is gone", async () => {
+    ipc.modes = [];
+    heldAs("kept");
+    render(<Quick />);
+    const left = fill("captureUnsaved", "Idea");
+    await screen.findByRole("button", { name: left });
+    win.hidden = 0;
+
+    door("idea");
+
+    await waitFor(() => expect(pressed()).toEqual([left]));
+    expect(win.hidden).toBe(0);
   });
 
   const heldAs = (text: string, over: Record<string, unknown> = {}) => {
@@ -689,53 +709,30 @@ describe("the modes of Ideas and the Diary", () => {
   });
 });
 
-describe("a mode whose official the person turned off or removed", () => {
+describe("a mode whose plugin is gone", () => {
   const idea = { id: "idea", title: "Idea", icon: "pencil", hint: "An idea", to: "the ideas" };
   const ideas = { plugin: "ideas", name: "Ideas", official: true, captures: [idea], locales: {} };
-  const door = (named: string, again = false) =>
-    act(() => win.heard.door?.({ payload: { door: named, again } }));
 
   it("goes with it, one or both, and is there again when it is back on", async () => {
-    ipc.modes = [];
-    ipc.went = ["ideas"];
+    ipc.modes = [official(), ideas];
     render(<Quick />);
+    await waitFor(() => expect(names()).toEqual(["Task", "Diary", "Idea"]));
+
+    ipc.modes = [official()];
+    act(() => win.focus?.({ payload: true }));
     await waitFor(() => expect(names()).toEqual(["Task", "Diary"]));
 
-    ipc.went = ["ideas", "diary"];
+    ipc.modes = [];
     act(() => win.focus?.({ payload: true }));
     await waitFor(() => expect(names()).toEqual(["Task"]));
 
-    ipc.went = [];
-    ipc.modes = [ideas];
+    ipc.modes = [official(), ideas];
     act(() => win.focus?.({ payload: true }));
-    await waitFor(() => expect(names()).toEqual(["Task", "Idea", "Diary"]));
+    await waitFor(() => expect(names()).toEqual(["Task", "Diary", "Idea"]));
   });
 
-  it("goes too where no plugin runs on this computer", async () => {
+  it("is still offered for the words it had not written, to be copied out", async () => {
     ipc.modes = [];
-    ipc.run = false;
-    render(<Quick />);
-    await waitFor(() => expect(names()).toEqual(["Task"]));
-
-    door("idea");
-    expect(pressed()).toEqual(["Task"]);
-  });
-
-  it("lands on a task when its own keys are pressed, and those keys put it away again", async () => {
-    ipc.modes = [];
-    ipc.went = ["ideas"];
-    render(<Quick />);
-    await waitFor(() => expect(names()).toEqual(["Task", "Diary"]));
-
-    door("idea");
-    expect(pressed()).toEqual(["Task"]);
-    door("idea", true);
-    expect(win.hidden).toBe(1);
-  });
-
-  it("keeps the words it had not written, to be taken from the capture", async () => {
-    ipc.modes = [];
-    ipc.went = ["ideas"];
     const mode = {
       ...idea,
       key: "plugin:ideas/idea",
@@ -746,7 +743,7 @@ describe("a mode whose official the person turned off or removed", () => {
     unkept.put({ [mode.key]: { text: "once upon a time", mode } } as never);
     render(<Quick />);
     const left = fill("captureUnsaved", "Idea");
-    await waitFor(() => expect(names()).toEqual(["Task", "Diary", left]));
+    await waitFor(() => expect(names()).toEqual(["Task", left]));
 
     await userEvent.click(screen.getByRole("button", { name: left }));
     await userEvent.click(screen.getByRole("button", { name: t("copyIt") }));

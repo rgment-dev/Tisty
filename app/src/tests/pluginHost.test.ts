@@ -2,9 +2,7 @@ import type { CommandRunArgs } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
 import {
-  BRAIN_PLUGIN,
   barOf,
-  brainViewOf,
   commandsOf,
   grantsOf,
   offered,
@@ -187,23 +185,6 @@ describe("the lists the window shows", () => {
       "second-one:main",
     ]);
     expect(viewsOf([plugin(["ui.commands"])])).toEqual([]);
-  });
-
-  it("brainViewOf names the brain plugin's own view, or nothing", () => {
-    const brain = plugin(["ui.views"], BRAIN_PLUGIN);
-    expect(brainViewOf([plugins[0], brain])?.plugin).toBe(brain);
-    expect(brainViewOf([plugins[0], brain])?.item.id).toBe("main");
-    expect(brainViewOf(plugins)).toBeUndefined();
-    expect(brainViewOf([plugin(["ui.commands"], BRAIN_PLUGIN)])).toBeUndefined();
-  });
-
-  it("lists the brain plugin's view among the others, by the entry it declares", () => {
-    const brain = plugin(["ui.views"], BRAIN_PLUGIN);
-    expect(viewsOf([...plugins, brain]).map((one) => one.plugin.id)).toEqual([
-      "first-one",
-      "second-one",
-      BRAIN_PLUGIN,
-    ]);
   });
 
   it("viewOf finds one view by plugin and id, or nothing", () => {

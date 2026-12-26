@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Kept } from "../api/pluginKeeping";
+import { setOpen } from "../plugins/host";
+import { missingFor } from "../plugins/missing";
+import { askedFor, diaryOpen, keptStopped, sheetsOpen } from "./carriedOpen";
+import { diagramsOpen } from "./diagramsOpen";
+
+const core = vi.hoisted(() => ({ installed: [] as Kept[] }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string, args?: { id: string }) => {
+    if (cmd === "plugins_listed")
+      return Promise.resolve({ plugins: core.installed.map((one) => one.row) });
+    return Promise.resolve(core.installed.find((one) => one.row.id === args?.id) ?? null);
+  },
+}));
+
+const DIARY = { kind: "diary" };
+const journal = sheetsOpen("acme", "diary");
+
+const found = async (...installed: Kept[]) => {
+  core.installed = installed;
+  return (await missingFor(DIARY))?.row.id ?? null;
+};
+
+beforeEach(() => setOpen([]));
+afterEach(() => setOpen(null));
+
+describe("the one installed that would draw what nobody open draws", () => {
+  it("is none when nothing installed draws it", async () => {
+    expect(await found()).toBeNull();
+    expect(await found(keptStopped("acme", {}, sheetsOpen("acme", "ideas")))).toBeNull();
+  });
+
+  it("is one that stopped", async () => {
+    expect(await found(keptStopped("acme", {}, journal))).toBe("acme");
+  });
+
+  it("is one short of what it needs", async () => {
+    const off = [askedFor("ui.sheets-others")];
+    const short = { standing: "short" as const, stopped: false, off };
+
+    expect(await found(keptStopped("acme", short, journal))).toBe("acme");
+  });
+
+  it("is never one the person turned off", async () => {
+    expect(await found(keptStopped("acme", { turnedOff: true }, journal))).toBeNull();
+  });
+
+  it("is never one that nothing keeps shut", async () => {
+    expect(await found(keptStopped("acme", { stopped: false }, journal))).toBeNull();
+  });
+
+  it("is none for a plugin already open", async () => {
+    setOpen([diaryOpen]);
+
+    expect(await found(keptStopped("diary", {}, journal))).toBeNull();
+  });
+
+  it("is judged by the reach it was granted when its package says nothing", async () => {
+    const granted = [askedFor("ui.sheets-others", { type: "diary" })];
+    const other = [askedFor("ui.sheets-others", { type: "ideas" })];
+
+    expect(await found(keptStopped("acme", { granted }))).toBe("acme");
+    expect(await found(keptStopped("acme", { granted: other }))).toBeNull();
+  });
+
+  it("is one that draws the diagrams, by its mermaid block or its grant", async () => {
+    for (const kept of [
+      keptStopped("acme", {}, { ...diagramsOpen, id: "acme" }),
+      keptStopped("acme", { granted: [askedFor("ui.blocks")] }),
+    ]) {
+      core.installed = [kept];
+      expect((await missingFor("diagrams"))?.row.id).toBe("acme");
+    }
+  });
+});

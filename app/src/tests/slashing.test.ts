@@ -46,6 +46,13 @@ const asked = (doc: string): CompletionResult | null => {
   return offered()(new CompletionContext(state, doc.length, false));
 };
 
+const drawing = (doc: string, drawn: boolean): CompletionResult | null => {
+  const state = EditorState.create({ doc, extensions: [hosted.of(HOST), markdown()] });
+  return offered(() => ({ kinds: [], ask: () => {}, drawn }))(
+    new CompletionContext(state, doc.length, false),
+  );
+};
+
 const typed = (doc: string, key: string) => {
   const editor = view(doc);
   const slash = doc.lastIndexOf("/");
@@ -169,7 +176,8 @@ describe("the / menu in a block", () => {
   it("is asked for only at the start of a word, and never inside code", () => {
     // A step is offered only on a page that has some, and this one has none.
     const plain = SLASHED.filter(
-      (one) => !("ask" in one.put) && one.key !== "step" && !("wrap" in one.put),
+      (one) =>
+        !("ask" in one.put) && one.key !== "step" && one.key !== "mermaid" && !("wrap" in one.put),
     );
     expect(asked("/")?.options).toHaveLength(plain.length);
     expect(asked("ver /ti")?.from).toBe(4);
@@ -296,8 +304,13 @@ describe("the / menu in a block", () => {
   });
 
   it("narrows by what follows the slash, by label or by key, and says so when nothing fits", () => {
-    expect(asked("/mermaid")?.options.map((one) => one.detail)).toEqual(["```mermaid"]);
+    expect(drawing("/mermaid", true)?.options.map((one) => one.detail)).toEqual(["```mermaid"]);
     expect(asked("/zzzz")).toBeNull();
+  });
+
+  it("offers a diagram only where somebody draws it", () => {
+    expect(drawing("/mermaid", false)).toBeNull();
+    expect(asked("/mermaid")).toBeNull();
   });
 
   it("formats what is selected with the keys the menu names", () => {

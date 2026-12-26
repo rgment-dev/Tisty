@@ -59,7 +59,7 @@ fn a_client_without_its_own_way_is_named_and_said_in_words() {
 
 #[test]
 fn a_tip_that_is_not_a_skill_never_names_an_agent() {
-    for id in ["earlier", "quick-capture", "natural", "palette", "brainsty"] {
+    for id in ["earlier", "quick-capture", "natural", "palette"] {
         let tip = said(id, &through(Some("codex")));
 
         assert_eq!(tip.id, id);

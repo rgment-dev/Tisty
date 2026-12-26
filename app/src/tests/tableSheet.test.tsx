@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setOpen } from "../plugins/host";
 import type { TableWent } from "../ui/paging";
 import { rowsShown, tabled } from "../ui/tabled";
 import { useTables } from "../ui/tableSheet";
 import { WORDS_BACK } from "../ui/wordsBack";
+import { openDiagrams } from "./carriedOpen";
 
 const core = vi.hoisted(() => ({
   edit: vi.fn<(body: string, at: [number, number], ...edits: unknown[]) => Promise<string>>(),
@@ -128,6 +130,9 @@ beforeEach(() => {
     ],
   });
 });
+
+beforeEach(() => openDiagrams());
+afterEach(() => setOpen(null));
 
 describe("a table written in place", () => {
   it("lays a bar over the table while a cell is written, whose presses mark the whole cell", async () => {
@@ -269,6 +274,16 @@ describe("a table written in place", () => {
       column: 1,
       said: "Costo",
     });
+  });
+
+  it("offers no chart of the table while no plugin draws diagrams", async () => {
+    setOpen([]);
+    const { seen } = made();
+    seen.onTable(asked("column", -1, 1));
+    await settle();
+
+    expect(screen.getByRole("menuitem", { name: /Width/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Chart this table/ })).toBeNull();
   });
 
   it("widens a column by rewriting its rule through the page, and charts it under the table", async () => {

@@ -64,11 +64,11 @@ describe("who makes a diagram", () => {
     expect(kinds()).toEqual(["diagram", "diagramFrom"]);
   });
 
-  it("is still asked for while the plugin is wanted and shut", () => {
+  it("is nobody while the plugin is not open", () => {
     setOpen([]);
 
     expect(offered()).toEqual([]);
-    expect(kinds()).toEqual(["diagram", "diagramFrom"]);
+    expect(kinds()).toEqual([]);
     expect(makesDiagrams([])).toBe(false);
   });
 
@@ -83,14 +83,5 @@ describe("who makes a diagram", () => {
     expect(makesDiagrams([other])).toBe(true);
     expect(offered()).toEqual(["create:mermaid/flow"]);
     expect(kinds()).toEqual(["diagram", "diagramFrom"]);
-  });
-
-  it("is nobody once the person turned the plugin off", () => {
-    setOpen([]);
-    tellWent(["diagrams"]);
-
-    expect(offered()).toEqual([]);
-    expect(kinds()).toEqual([]);
-    expect(makesDiagrams([])).toBe(false);
   });
 });

@@ -14,7 +14,6 @@ import { useAgentsWork } from "./plugins/agentsWork";
 import { finderOf } from "./plugins/finding";
 import PluginHost from "./plugins/PluginHost";
 import { seeWent } from "./plugins/went";
-import { useBrainRow } from "./plugins/whereabouts";
 import { saidPlainly } from "./refusal";
 import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
@@ -59,7 +58,6 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
   const { data, error } = held;
   const shown = data ? deskOf(held, data) : null;
   const acting = useDeskActsHeld(held, shown);
-  const brainRow = useBrainRow();
   const agentsWork = useAgentsWork();
   const offered = useOffered(shown?.ready ?? null);
   if (!data || !shown) {
@@ -238,7 +236,6 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             onPage={(doc, pageOf) => hangIt(doc, pageOf)}
             onDiary={toDiary}
             onIdeas={toIdeas}
-            onBrainsty={brainRow ? desk.toBrain : undefined}
             onDiaryMenu={diaryMenu}
             onIdeasMenu={ideasMenu}
             onAgentsMenu={agentsMenu}

@@ -56,23 +56,11 @@ interface Props {
   readonly plugin?: string;
   readonly view?: string;
   readonly near?: string;
-  // Whether the person was already seeing a wait before the view was known.
-  readonly waited?: boolean;
   readonly onGone: () => void;
   readonly onLeave?: () => void;
-  // Whether Escape leaves it from anywhere in the window, and not only from inside its page.
-  readonly escapes?: boolean;
 }
 
-export default function PluginStage({
-  plugin,
-  view,
-  near: asked,
-  waited = false,
-  onGone,
-  onLeave,
-  escapes = false,
-}: Props) {
+export default function PluginStage({ plugin, view, near: asked, onGone, onLeave }: Props) {
   const into = useRef<HTMLDivElement>(null);
   const [covered, setCovered] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -96,8 +84,9 @@ export default function PluginStage({
 
   const seen = shown !== undefined;
   useEffect(() => {
-    if (!escapes || !seen) return;
-    // Heard after the rest of the window, so a menu or a dialog open over the view shuts first.
+    if (!seen) return;
+    // Escape leaves it from anywhere in the window, not only from inside its page. Heard after the rest of the window,
+    // so a menu or a dialog open over the view shuts first.
     const leave = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || inAField(e.target)) return;
       e.preventDefault();
@@ -106,7 +95,7 @@ export default function PluginStage({
     };
     window.addEventListener("keydown", leave);
     return () => window.removeEventListener("keydown", leave);
-  }, [escapes, seen]);
+  }, [seen]);
 
   const owner = shown?.plugin;
   const { known, near } = useBeside(owner?.id, asked);
@@ -227,14 +216,8 @@ export default function PluginStage({
       )}
       <div className={stopped ? "hidden" : "relative min-h-0 flex-1"}>
         <div ref={into} className="h-full" />
-        <ViewLoading
-          key={`${owner?.id}/${entry}/${times}`}
-          busy={busy}
-          waited={waited && opening === "tisty"}
-        />
-        {covered && opening === "until-asked" && (
-          <ViewCover view={shown.item} header={ownHeader} waited={waited} />
-        )}
+        <ViewLoading key={`${owner?.id}/${entry}/${times}`} busy={busy} />
+        {covered && opening === "until-asked" && <ViewCover view={shown.item} header={ownHeader} />}
       </div>
     </section>
   );

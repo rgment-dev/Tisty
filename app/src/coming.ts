@@ -19,7 +19,8 @@ export interface Sum {
 }
 
 let now: Coming | null = null;
-let stuck: unknown = null;
+// Left undefined until the first round ends, since what stopped the last one is not known before.
+let stuck: unknown;
 let carded: string | null = null;
 let aside: string | null = null;
 let choosing = false;

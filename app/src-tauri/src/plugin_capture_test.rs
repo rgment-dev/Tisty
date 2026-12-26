@@ -524,3 +524,40 @@ fn the_words_on_their_way_are_sent_with_their_ticket_plugin_mode_and_text() {
         serde_json::json!({"ticket":"t","plugin":"alpha","mode":"note","text":"hi"})
     );
 }
+
+fn taking_ideas(id: &str, capture: &str, granted: &[&str]) -> (Installed, Opened) {
+    (
+        record(id, Provenance::ReviewedToChangeTisty, granted),
+        opened(id, vec![mode(capture, None)]),
+    )
+}
+
+#[test]
+fn ideas_are_taken_by_the_ideas_plugin_open_and_allowed() {
+    let (captures, approved) = kept_in(&[taking_ideas("ideas", "idea", &[PERMISSION])]);
+
+    assert!(captures.takes_ideas(&approved));
+}
+
+#[test]
+fn ideas_are_taken_by_no_other_plugin_or_mode_and_not_without_the_permission() {
+    for all in [
+        vec![],
+        vec![taking_ideas("ideas", "idea", &[])],
+        vec![taking_ideas("ideas", "note", &[PERMISSION])],
+        vec![taking_ideas("notebook", "idea", &[PERMISSION])],
+    ] {
+        let (captures, approved) = kept_in(&all);
+
+        assert!(!captures.takes_ideas(&approved));
+    }
+}
+
+#[test]
+fn ideas_stop_being_taken_once_the_plugin_is_closed() {
+    let (captures, approved) = kept_in(&[taking_ideas("ideas", "idea", &[PERMISSION])]);
+
+    approved.keep([]);
+
+    assert!(!captures.takes_ideas(&approved));
+}

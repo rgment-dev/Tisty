@@ -11,7 +11,7 @@ import { layoutOf } from "./layout";
 import { type ListHands, listChoices } from "./listMenus";
 import { t } from "./locales";
 import { docPlace, placeOf } from "./places";
-import { BRAIN_PLUGIN, type Shown, viewNames } from "./plugins/host";
+import { type Shown, viewNames } from "./plugins/host";
 import { sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
 import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
@@ -336,12 +336,7 @@ export function deskOf(state: State, data: Snapshot) {
     });
   };
 
-  const toBrain = () => {
-    if (chosen.named !== "brainsty") besideThis({ named: "brainsty" });
-  };
-
   const toPlugin = (next: Chosen) => {
-    if (next.plugin === BRAIN_PLUGIN) return toBrain();
     const there = chosen.named === "plugin" && chosen.plugin === next.plugin;
     if (!there || chosen.view !== next.view) besideThis(next);
   };
@@ -393,7 +388,6 @@ export function deskOf(state: State, data: Snapshot) {
     detailing,
     opening,
     choose,
-    toBrain,
     toDiary,
     toIdeas,
   };

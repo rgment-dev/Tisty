@@ -3,6 +3,7 @@ import type { Item } from "../attention";
 import { fill, t } from "../locales";
 import type { RowId } from "../settingsRows";
 import { type Heard, NAMED, type Which } from "./Card";
+import { SkipHere } from "./Heeding";
 import { mild } from "./Rows";
 import { holder, IDLE, type Working } from "./working";
 
@@ -68,7 +69,7 @@ export function Note({
         {title && <span className="block font-semibold text-ink">{title}</span>}
         {children}
       </span>
-      {act && <span className="ml-auto flex shrink-0 flex-wrap gap-2">{act}</span>}
+      {act && <span className="ml-auto flex shrink-0 flex-wrap gap-2 empty:hidden">{act}</span>}
     </div>
   );
 }
@@ -174,7 +175,7 @@ export function Heeded({ row }: { row: RowId }) {
   return (
     <>
       {here.map((one) => (
-        <Note key={one.key} kind="warn" title={one.why && one.said}>
+        <Note key={one.key} kind="warn" title={one.why && one.said} act={<SkipHere item={one} />}>
           {one.why ?? one.said}
         </Note>
       ))}

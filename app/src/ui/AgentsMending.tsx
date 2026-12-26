@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   type Extras,
   extrasIds,
@@ -17,10 +17,13 @@ import type { TistySkills } from "../agentsSync";
 import type { Wired } from "../api/mcp";
 import type { KnownAgents } from "../knownAgents";
 import { fill, perCount, t, type Word } from "../locales";
+import { LOST, SKILLS } from "../skipped";
 import { useStored } from "../stored";
 import type { Run } from "./Card";
+import { SkipHere, useSkipped } from "./Heeding";
 import HooksAmiss from "./HooksAmiss";
 import { ExtrasTicks, Files, PluginSaid } from "./MendAsk";
+import { HeedContext } from "./RowNotes";
 import { mild, strong } from "./Rows";
 import { agentsTaught, foldersBehind } from "./TistySkills";
 import { useExtras } from "./useExtras";
@@ -45,9 +48,11 @@ export default function AgentsMending({ known, busy, quietly, sentAt, onDoc }: R
   const quiet = useStored(hushedHere).said;
   const held = isHeld(busy, "wiring");
   const open = known.agent?.on === true;
-  const lost = open ? inState(known.everywhere, "lost") : [];
+  const skipped = useSkipped();
+  const heeds = (key: string) => open && !skipped.some((one) => one.key === key);
+  const lost = heeds(LOST) ? inState(known.everywhere, "lost") : [];
   const elsewhere = open ? unheeded(known.everywhere, "elsewhere", quiet) : [];
-  const behind = open && skillsBehind(known.skills) ? known.skills : null;
+  const behind = heeds(SKILLS) && skillsBehind(known.skills) ? known.skills : null;
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!sentAt || !top.current?.childElementCount) return;
@@ -132,6 +137,8 @@ function Broken({
   held,
   onFix,
 }: Readonly<{ lost: Wired[]; behind: TistySkills | null; held: boolean; onFix: () => void }>) {
+  const items = useContext(HeedContext);
+  const item = (key: string) => items?.find((one) => one.key === key);
   const some = perCount("mendMany", lost.length);
   const title = lost.length > 0 ? some : t("mendSkillsTitle");
   return (
@@ -139,17 +146,26 @@ function Broken({
       aria-label={title}
       className="mt-3 rounded-[10px] border border-hue-amber/40 bg-hue-amber/10 px-3 py-2.5"
     >
-      <h3 className="flex min-w-0 items-center gap-2 text-[13px] font-semibold">
-        <span aria-hidden="true" className="size-[7px] shrink-0 rounded-full bg-hue-amber" />
-        {title}
-      </h3>
+      <div className="flex items-start gap-3">
+        <h3 className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-semibold">
+          <span aria-hidden="true" className="size-[7px] shrink-0 rounded-full bg-hue-amber" />
+          {title}
+        </h3>
+        <SkipHere item={item(lost.length > 0 ? LOST : SKILLS)} />
+      </div>
       <ul className="mt-1.5 flex flex-col gap-1.5 text-[12.5px] text-soft">
         {lost.map((one) => (
           <Lost key={one.id} one={one} />
         ))}
         {behind && (
           <li>
-            <span className="font-medium text-ink">{t("tistySkills")}</span> · {t("mendSkillsWhy")}
+            <span className="flex items-start gap-2">
+              <span className="min-w-0 flex-1">
+                <span className="font-medium text-ink">{t("tistySkills")}</span> ·{" "}
+                {t("mendSkillsWhy")}
+              </span>
+              {lost.length > 0 && <SkipHere item={item(SKILLS)} />}
+            </span>
             <span className="block">{t("mendWrites")}</span>
             <Files files={foldersBehind(behind)} />
           </li>

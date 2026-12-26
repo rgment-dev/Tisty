@@ -18,12 +18,17 @@ import {
 import { mendOne } from "../agentsMending";
 import { offered, offeredHere, SKILLS_DECLINED } from "../agentsOffered";
 import { AGENTS_CHANGED } from "../agentsSync";
+import { attention } from "../attention";
 import type { Wired } from "../core";
 import { showAll } from "../hiding";
 import { type KnownAgents, useKnownAgents } from "../knownAgents";
 import { adopt, t } from "../locales";
+import { parted, skippedHere } from "../skipped";
+import { useStored } from "../stored";
 import AgentsAmiss, { useUnheeded } from "../ui/AgentsAmiss";
 import AgentsMending from "../ui/AgentsMending";
+import Heeding from "../ui/Heeding";
+import { HeedContext } from "../ui/RowNotes";
 import { TistySkillsCard } from "../ui/TistySkills";
 import { useExtras } from "../ui/useExtras";
 import { IDLE } from "../ui/working";
@@ -789,5 +794,64 @@ describe("what the window knows of the agents", () => {
       result.current.decline();
     });
     expect(result.current.extras).toBeNull();
+  });
+});
+
+function SkippableBox({ known, agents }: Readonly<{ known: KnownAgents; agents: Wired[] }>) {
+  const skips = useStored(skippedHere);
+  useStored(hushedHere);
+  const all = attention({
+    state: { mode: "alone" },
+    foot: null,
+    build: null,
+    kept: null,
+    keys: undefined,
+    alias: undefined,
+    ready: null,
+    checked: null,
+    wired: agents,
+    skills: known.skills,
+    door: true,
+  } as unknown as Parameters<typeof attention>[0]);
+  const apart = parted(all, skips);
+  return (
+    <HeedContext.Provider value={apart.items}>
+      <Heeding page="agents" skipped={apart.skipped}>
+        <Page known={known} />
+      </Heeding>
+    </HeedContext.Provider>
+  );
+}
+
+describe("skipping what the box holds", () => {
+  const SKIP_LOST = /^Skip · .*no longer exists/;
+  const SKIP_SKILLS = /^Skip · Tisty's skills/;
+  const agents = [lostOne("codex")];
+  const known = knownFor({ agent: open, agents, skills: skillsHere({ on: true }) });
+
+  const exit = (name: RegExp) => screen.queryByRole("button", { name });
+
+  beforeEach(() => skippedHere.put({}));
+
+  it.each([
+    ["the lost agents", SKIP_LOST, SKIP_SKILLS],
+    ["the skills behind", SKIP_SKILLS, SKIP_LOST],
+  ])("gives each its own way out: skipping %s leaves the other", async (_, gone, left) => {
+    render(<SkippableBox known={known} agents={agents} />);
+    expect(screen.getByRole("button", { name: t("mendAll") })).toBeTruthy();
+    expect(exit(SKIP_LOST)).toBeTruthy();
+    expect(exit(SKIP_SKILLS)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: gone }));
+
+    expect(exit(gone)).toBeNull();
+    expect(document.activeElement).toBe(exit(left));
+    expect(screen.getByRole("button", { name: t("wiringFix") })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: left }));
+    expect(exit(left)).toBeNull();
+    expect(screen.queryByRole("button", { name: t("wiringFix") })).toBeNull();
+    expect(screen.queryByRole("button", { name: t("mendAll") })).toBeNull();
+    expect(screen.queryByRole("region", { name: t("mendSkillsTitle") })).toBeNull();
+    expect(screen.queryByText(t("mendSkillsWhy"), { exact: false })).toBeNull();
   });
 });

@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Papers } from "../core";
 import { t } from "../locales";
+import { setOpen } from "../plugins/host";
 import DiaryHead from "../ui/DiaryHead";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
@@ -60,6 +62,9 @@ const papers: Papers = {
     },
   ],
 };
+
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
 
 describe("the diary in the library", () => {
   it("opens today from its own row and keeps its years and months under it", async () => {

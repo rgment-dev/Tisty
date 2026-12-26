@@ -38,7 +38,15 @@ import {
 import { freshFence } from "../diagrams";
 import type { Today } from "../diary";
 import { draftTyped, keepDraftsOf } from "../drafts";
-import { notedIn, withDesign, withField, withLandscape, withPaper, withSheets } from "../front";
+import {
+  notedIn,
+  typeIn,
+  withDesign,
+  withField,
+  withLandscape,
+  withPaper,
+  withSheets,
+} from "../front";
 import { setAsideToo } from "../keptAside";
 import { caretFor, caretLeft } from "../lastDoc";
 import { asideRoom, docFrom } from "../layout";
@@ -47,13 +55,14 @@ import { widens } from "../measureMenu";
 import { ownSince } from "../ownWrites";
 import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
+import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
-import PluginAway from "../plugins/PluginAway";
+import { PluginOpening } from "../plugins/PluginAway";
+import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { type AsksBars, withBars } from "../plugins/pluginChoices";
 import { useSheetHere } from "../plugins/sheets";
 import { useWent } from "../plugins/went";
-import { standsIn, useWhereabouts } from "../plugins/whereabouts";
 import { writesIn } from "../plugins/writing";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
@@ -146,6 +155,9 @@ const lastWordsOf = ({ file, id }: Filed): Promise<unknown> | undefined => {
 
 const NO_TAGS: readonly string[] = [];
 const LANDING_MS = 3000;
+// As the core reads it: a type of its own comes before being seen as notes.
+const shownAs = (body: string): string | null => typeIn(body) ?? (notedIn(body) ? "ideas" : null);
+
 const NOTES_ROOM = { maxWidth: "95%" };
 const FREE_ROOM = {};
 
@@ -528,11 +540,7 @@ export default function Docs({
   const stays = own?.diary && sheetHere.before?.layout === "days" ? sheetHere.before : null;
   const shows = sheetHere.plain ? null : (sheetHere.mounted ?? stays);
   const ownSheet = shows?.layout === "own";
-  // Turned off or removed, their plugin leaves the diary and the ideas as documents like any other.
-  const diaryAt = useWhereabouts("diary");
-  const ideasAt = useWhereabouts("ideas");
-  const byDays = shows?.layout === "days" || sheetHere.waiting || standsIn(diaryAt);
-  const inDiary = Boolean(own?.diary) && !sheetHere.plain && !ownSheet && byDays;
+  const inDiary = Boolean(own?.diary) && shows?.layout === "days";
   const agentsWent = useWent("agents");
   const carded = useAgentDoc(open?.file ?? null, body);
   const agent = agentsWent ? uncarded(carded) : carded;
@@ -685,11 +693,12 @@ export default function Docs({
   const at = inOrder.findIndex((one) => one.file === own?.file);
   const next = at < 0 ? undefined : inOrder[at + 1];
 
-  const noted = Boolean(open) && notedIn(body);
-  const notesAt = noted && !ofAgent && !sheetHere.plain && !shows ? ideasAt : "open";
-  const opensNotes = notesAt === "opening";
-  const staged = inDiary || ownSheet || opensNotes;
-  const unsure = sheetHere.waiting && !stays && (inDiary || noted);
+  // With no plugin to draw its type, it is a document like any other.
+  const kind = own?.diary ? "diary" : open && !ofAgent ? shownAs(body) : null;
+  const drawnAt = useCarried(kind ?? "");
+  const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting && !stays);
+  const settling = kind !== null && !sheetHere.plain && awaited;
+  const staged = inDiary || ownSheet || settling;
   const focused = useFocusMode(Boolean(open) && !staged);
   const laid = useMemo(() => laidIn(body), [body]);
   const design = above ? (aboveWears ?? "tisty") : laid.design;
@@ -789,7 +798,7 @@ export default function Docs({
   const cardPage = { locked: bolted, flush, held, reread, onError };
   const agentCard = cardFor(agent, own, cardPage);
   // No other view of a document has room for its card, so there the proposal stands over it alone.
-  const proposedOver = ownSheet || opensNotes ? cardFor(carded, own, cardPage) : null;
+  const proposedOver = ownSheet || settling ? cardFor(carded, own, cardPage) : null;
   const leftHere = agentsWent && carded.doc ? cardFor(carded, own, cardPage) : null;
   const wall = { maxWidth: `${across}px` };
   const sheetOf = useMemo(
@@ -1026,17 +1035,18 @@ export default function Docs({
                 onTurn={turnSheet}
               />
             )}
-            {notesAt === "shut" && (
-              <div className="px-4 pb-2">
-                <PluginAway plugin="ideas" at="shut" rest={t("ideasAsMarkdown")} />
-              </div>
-            )}
+            <PluginMissing
+              undrawn={kind !== null && !shows && drawnAt === "none" ? { kind } : null}
+              className="px-4 pb-2"
+            />
             {proposedOver && (
               <div className="lent-above">
                 <ProposalLeft card={proposedOver} went={agentsWent} />
               </div>
             )}
-            {unsure ? null : shows && ownSheet ? (
+            {settling ? (
+              <PluginOpening key={open.file} />
+            ) : shows && ownSheet ? (
               <PluginSheet
                 key={open.file}
                 file={open.file}
@@ -1046,9 +1056,7 @@ export default function Docs({
                 saved={saved}
                 onFailed={sheetFailed}
               />
-            ) : opensNotes ? (
-              <PluginAway plugin="ideas" at="opening" />
-            ) : inDiary ? (
+            ) : shows && inDiary ? (
               Diary && (
                 <Diary
                   file={open.file}
@@ -1058,16 +1066,12 @@ export default function Docs({
                   fresh={fresh}
                   writable={!bolted}
                   above={
-                    shows ? (
-                      <PluginSheet
-                        file={open.file}
-                        mounted={shows}
-                        body={body}
-                        onFailed={sheetFailed}
-                      />
-                    ) : (
-                      <PluginAway plugin="diary" at={diaryAt} rest={t("diaryStillReads")} />
-                    )
+                    <PluginSheet
+                      file={open.file}
+                      mounted={shows}
+                      body={body}
+                      onFailed={sheetFailed}
+                    />
                   }
                   onDoc={(file) => onDoc?.(file)}
                   onTask={seeTask}

@@ -112,6 +112,36 @@ describe("a view Tisty stopped", () => {
   });
 });
 
+describe("Escape in a plugin's view", () => {
+  const stage = () => {
+    const onLeave = vi.fn();
+    render(<PluginStage plugin="viewer" view="main" onGone={() => {}} onLeave={onLeave} />);
+    return onLeave;
+  };
+
+  it("leaves it from anywhere in the window", () => {
+    const onLeave = stage();
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not leave it from a field, nor when something else took the key", () => {
+    const onLeave = stage();
+    const field = document.body.appendChild(document.createElement("input"));
+
+    fireEvent.keyDown(field, { key: "Escape" });
+    const taken = (e: Event) => e.preventDefault();
+    document.body.addEventListener("keydown", taken);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    document.body.removeEventListener("keydown", taken);
+    field.remove();
+
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+});
+
 describe("PluginStage hands", () => {
   it("calls onLeave when the view asks to leave", async () => {
     const onLeave = vi.fn();
@@ -274,20 +304,23 @@ describe("PluginStage hands", () => {
   });
 
   it("covers any view that asks for it until its page has asked for all of it", async () => {
+    vi.useFakeTimers();
     setOpen([
       asking({
         opening: "until-asked",
         ahead: [{ method: "links.getNetwork" }, { method: "store.get", args: { key: "sift" } }],
       }),
     ]);
-    const view = render(<PluginStage plugin="viewer" view="main" waited onGone={() => {}} />);
+    const view = render(<PluginStage plugin="viewer" view="main" onGone={() => {}} />);
     const covered = () => view.queryByText(t("viewOpening")) !== null;
+    await act(() => vi.advanceTimersByTimeAsync(QUIET_WAIT_MS));
     expect(covered()).toBe(true);
 
     await act(async () => void (await last()?.methods["links.getNetwork"].run({})));
     expect(covered()).toBe(true);
     await act(async () => void (await last()?.methods["store.get"].run({ key: "sift" })));
     expect(covered()).toBe(false);
+    vi.useRealTimers();
   });
 
   it("asks ahead for nothing the person did not allow, nor for a view that does not say it", () => {

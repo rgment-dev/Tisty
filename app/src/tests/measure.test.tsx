@@ -13,7 +13,9 @@ import type { Filed } from "../core";
 import { t } from "../locales";
 import { MEASURE_WORDS, measureChoice, widens } from "../measureMenu";
 import type { Place } from "../places";
+import { setOpen } from "../plugins/host";
 import { LivelyBelow } from "../ui/liveSheet";
+import { openCarriers } from "./carriedOpen";
 import { inTheRepo } from "./repo";
 
 const groups = import.meta.glob<Record<string, string>>("@locales/*/app/*.json", {
@@ -234,11 +236,16 @@ describe("what hangs below the whole-document page", () => {
 describe("where the text width can be chosen", () => {
   it.each([
     ["plain", true],
-    ["ideas", false],
-    ["diary", false],
     ["agents", false],
   ] as [Place, boolean][])("says %s widens: %s", (place, widened) => {
     expect(widens(place)).toBe(widened);
+  });
+
+  it.each(["ideas", "diary"] as Place[])("widens %s only while no plugin draws it", (place) => {
+    expect(widens(place)).toBe(true);
+    openCarriers();
+    expect(widens(place)).toBe(false);
+    setOpen(null);
   });
 
   it("names every width with a word of its own", () => {
