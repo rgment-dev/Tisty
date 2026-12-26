@@ -598,7 +598,7 @@
   "agentProposalSee": "Voir la modification",
   "agentUnagreedTitle": "Approuver le texte de ce document",
   "agentUnagreedLead": "Si tu l'approuves, il arrive dans les fichiers de tes agents sur chaque ordinateur où Agents synchronise et où tu l'as appliqué.",
-  "agentApartTitle": "Utiliser l'ordinateur de son dossier",
+  "agentApartTitle": "L'écrire sur l'ordinateur de son dossier",
   "agentApproveOnly": "Approuver seulement",
   "agentRegistersToo": "Si tu l'enregistres aussi ici :",
   "agentUnregisteredHere": "Impossible de l'enregistrer sur cet ordinateur. {{name}}",

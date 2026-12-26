@@ -598,7 +598,7 @@
   "agentProposalSee": "See the change",
   "agentUnagreedTitle": "Approve the text of this document",
   "agentUnagreedLead": "If you approve it, it reaches your agents' files on every computer where Agents syncs and you applied it.",
-  "agentApartTitle": "Use the computer of its folder",
+  "agentApartTitle": "Write it on the computer of its folder",
   "agentApproveOnly": "Approve only",
   "agentRegistersToo": "If you register it here too:",
   "agentUnregisteredHere": "It can't be registered on this computer. {{name}}",

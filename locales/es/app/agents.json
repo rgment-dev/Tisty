@@ -598,7 +598,7 @@
   "agentProposalSee": "Ver el cambio",
   "agentUnagreedTitle": "Aprobar el texto de este documento",
   "agentUnagreedLead": "Si lo apruebas, llega a los archivos de tus agentes en cada equipo donde Agentes sincroniza y lo aplicaste.",
-  "agentApartTitle": "Usar el equipo de su carpeta",
+  "agentApartTitle": "Escribirlo en el equipo de su carpeta",
   "agentApproveOnly": "Solo aprobar",
   "agentRegistersToo": "Si además lo registras aquí:",
   "agentUnregisteredHere": "No se puede registrar en este equipo. {{name}}",

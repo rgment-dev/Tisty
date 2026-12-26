@@ -55,6 +55,7 @@ import { widens } from "../measureMenu";
 import { ownSince } from "../ownWrites";
 import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
+import { useAgentsWork } from "../plugins/agentsWork";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import LaidCards from "../plugins/LaidCards";
@@ -572,6 +573,7 @@ export default function Docs({
   const ownSheet = shows?.layout === "own";
   const inDiary = Boolean(own?.diary) && shows?.layout === "days";
   const agentsWent = useWent("agents");
+  const agentsWork = useAgentsWork();
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
   const agent = agentsWent ? uncarded(carded) : carded;
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
@@ -1397,7 +1399,7 @@ export default function Docs({
             key={waits.file}
             card={waits}
             carded={proposedOver === null}
-            went={agentsWent}
+            went={!agentsWork}
             style={wall}
           />
         )}
