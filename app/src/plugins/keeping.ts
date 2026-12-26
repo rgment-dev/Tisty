@@ -44,7 +44,7 @@ interface Made {
 
 /** Who made it: the account it was published from, and beside it the name its author gives, which nobody checked. */
 export const madeBy = ({ official, author, account }: Made): string => {
-  if (official) return fill("pluginBy", author);
+  if (official) return fill("pluginBy", account ?? author);
   const goesBy = fill("pluginGoesBy", author);
   if (!account) return capital(goesBy);
   const same = account.toLowerCase() === author.toLowerCase();

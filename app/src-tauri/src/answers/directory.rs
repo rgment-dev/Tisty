@@ -7,6 +7,7 @@ use serde::Serialize;
 use tisty_core::api::documents::guide_seal::DIRECTORY_URL;
 use tisty_plugin::abouts::{self, Abouts};
 use tisty_plugin::archive::{self, LIMITS};
+use tisty_plugin::bundled::OFFICIAL_ACCOUNT;
 use tisty_plugin::directory::{
     Back, Directory, Entry, Fault, MOST_BYTES, Newer, Offer, Release, delivered, read, seal_of,
     served_from,
@@ -200,7 +201,7 @@ fn own(resources: &Path, tongue: &str, cache: &Path) -> Vec<Shelved> {
             version: manifest.version.to_string(),
             on: None,
             description: described.or_else(|| Some(manifest.description.clone())),
-            author: manifest.author.name.clone(),
+            author: OFFICIAL_ACCOUNT.to_owned(),
             keywords: locale::keywords(&locales, &manifest.keywords, tongue).to_vec(),
             also: also(&manifest, &locales),
             categories: manifest.categories,
