@@ -1,18 +1,26 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Kept } from "../api/pluginKeeping";
 import { fill, t } from "../locales";
 import { guideFiles } from "../plugins/handed";
 import { setOpen } from "../plugins/host";
-import { tellWent } from "../plugins/went";
 import Composed from "../ui/Composed";
 import Sheet from "../ui/Sheet";
+import { askedFor, keptStopped } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 
-const core = vi.hoisted(() => ({ asked: [] as string[], drew: 0 }));
+const core = vi.hoisted(() => ({
+  asked: [] as string[],
+  drew: 0,
+  installed: null as Kept | null,
+}));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
     core.asked.push(cmd);
+    if (cmd === "plugins_listed")
+      return Promise.resolve({ plugins: core.installed ? [core.installed.row] : [] });
+    if (cmd === "plugin_kept") return Promise.resolve(core.installed);
     return Promise.resolve(null);
   },
   convertFileSrc: (path: string) => path,
@@ -34,7 +42,8 @@ vi.mock("../plugins/pictures", async (real) => {
   };
 });
 
-const NAME = t("welcomePluginDiagrams");
+const NAME = "Acme Charts";
+const drawer = () => keptStopped("acme-charts", { name: NAME, granted: [askedFor("ui.blocks")] });
 const said = () => screen.queryByText(fill("pluginNotOpen", NAME));
 const sheet = (value: string, file = "a.md") => (
   <Sheet onAside={() => {}} file={file} value={value} label="A" onWrite={() => {}} wholeable />
@@ -46,10 +55,10 @@ const HTML =
 beforeEach(() => {
   core.asked = [];
   core.drew = 0;
+  core.installed = drawer();
 });
 afterEach(() => {
   setOpen(null);
-  tellWent([]);
   guideFiles([]);
 });
 
@@ -59,25 +68,45 @@ describe("a document with a diagram whose plugin is not open", () => {
     act(() => setOpen([]));
 
     await waitFor(() => expect(said()).toBeTruthy());
-    expect(screen.getByRole("status").textContent).toContain(t("diagramsAsCode"));
+    expect(screen.getByRole("status").textContent).toContain(t("pluginStoppedWhy"));
     core.asked = [];
-    await userEvent.click(screen.getByRole("button", { name: t("tryAgain") }));
-    await waitFor(() => expect(core.asked).toContain("plugins_open"));
+    await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOn") }));
+    await waitFor(() => expect(core.asked).toContain("plugin_turn_on"));
+  });
+
+  it("says nothing where no plugin that draws them is installed", async () => {
+    core.installed = null;
+    render(sheet(WITH));
+    act(() => setOpen([]));
+    await waitFor(() => expect(core.asked).toContain("plugins_listed"));
+    await act(async () => {});
+
+    expect(said()).toBeNull();
+  });
+
+  it("says nothing where the person turned the one installed off", async () => {
+    core.installed = keptStopped("acme-charts", {
+      name: NAME,
+      turnedOff: true,
+      granted: [askedFor("ui.blocks")],
+    });
+    render(sheet(WITH));
+    act(() => setOpen([]));
+    await waitFor(() => expect(core.asked).toContain("plugins_listed"));
+    await act(async () => {});
+
+    expect(said()).toBeNull();
   });
 
   it.each([
-    ["the document has none", "# A\n\n```js\na\n```\n", "a.md", [], []],
-    ["its plugin is open", WITH, "a.md", [diagramsOpen], []],
-    ["another plugin draws them", WITH, "a.md", [{ ...diagramsOpen, id: "acme" }], []],
-    ["the person turned it off or removed it", WITH, "a.md", [], ["diagrams" as const]],
-    ["it is Tisty's own guide, which Tisty draws", WITH, "guide.md", [], []],
-  ])("says nothing where %s", async (_, value, file, open, went) => {
+    ["the document has none", "# A\n\n```js\na\n```\n", "a.md", []],
+    ["its plugin is open", WITH, "a.md", [diagramsOpen]],
+    ["another plugin draws them", WITH, "a.md", [{ ...diagramsOpen, id: "acme" }]],
+    ["it is Tisty's own guide, which Tisty draws", WITH, "guide.md", []],
+  ])("says nothing where %s", async (_, value, file, open) => {
     guideFiles(["guide.md"]);
     render(sheet(value, file));
-    act(() => {
-      tellWent(went);
-      setOpen(open);
-    });
+    act(() => setOpen(open));
     await act(async () => {});
 
     expect(said()).toBeNull();

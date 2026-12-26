@@ -123,7 +123,10 @@ export default function Quick() {
 
     void look();
 
+    // Each press counts, so an answer that comes late never takes the place of what was asked after it.
+    let presses = 0;
     const sown = onTold("sow", ({ payload }) => {
+      presses++;
       setWhere(payload ?? "unset");
       setMode("task");
       setKept(undefined);
@@ -141,17 +144,21 @@ export default function Quick() {
     };
 
     const opened = onTold("door", ({ payload }) => {
+      const press = ++presses;
       if (payload.door !== "idea") return lands("task", payload.again);
       if (modesNow.current.includes(IDEA_MODE)) return lands(IDEA_MODE, payload.again);
       // Read anew: what opened since the last look counts, and an idea nobody takes never becomes a task.
       void pluginCaptures()
         .then((open) => {
+          if (press !== presses) return;
           const fresh = modesOf(open);
           if (!fresh.some((one) => one.key === IDEA_MODE)) return away();
           setKnown(fresh);
           lands(IDEA_MODE, payload.again);
         })
-        .catch(away);
+        .catch(() => {
+          if (press === presses) away();
+        });
     });
 
     const leaving = (e: KeyboardEvent) => {

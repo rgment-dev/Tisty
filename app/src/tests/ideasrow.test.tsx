@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Papers } from "../core";
 import { BRAINSTORM, hide } from "../hiding";
 import { t } from "../locales";
+import { setOpen } from "../plugins/host";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve(null) }));
 
@@ -20,6 +22,9 @@ const empty: Papers = { folders: [], docs: [] };
 const ideas = () => screen.queryAllByRole("button", { name: t("brainstorm") });
 
 beforeEach(() => localStorage.clear());
+
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
 
 describe("Ideas in the library before any idea is written", () => {
   it("stands first with its own mark, holds the tab stop, and opens on a press", async () => {

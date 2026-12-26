@@ -1,9 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import type { Filed, List, Snapshot, Task } from "../core";
+import { setOpen } from "../plugins/host";
 import type { Reviewing } from "../reviewing";
+import { diaryOpen, ideasOpen } from "./carriedOpen";
 
 const DAY = 86_400;
 
@@ -14,11 +16,13 @@ const ipc = vi.hoisted(() => ({
   forgotten: [] as unknown[],
   ideas: 0,
   discardFails: false,
+  drawing: true,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
-    if (["plugins_open", "officials_went", "plugin_captures", "plugin_runs"].includes(cmd))
+    if (cmd === "plugins_open") return Promise.resolve(ipc.drawing ? [diaryOpen, ideasOpen] : []);
+    if (["officials_went", "plugin_captures", "plugin_runs", "plugin_sheet_ways"].includes(cmd))
       return Promise.resolve([]);
     ipc.calls.push({ cmd, args });
     switch (cmd) {
@@ -129,7 +133,10 @@ beforeEach(() => {
   ipc.forgotten = [];
   ipc.discardFails = false;
   ipc.ideas = 0;
+  ipc.drawing = true;
 });
+
+afterEach(() => setOpen(null));
 
 describe("the weekly review", () => {
   it("walks what waits to be decided, what was marked as past and what was forgotten", async () => {
@@ -154,6 +161,18 @@ describe("the weekly review", () => {
     expect(
       await within(forgotten).findByRole("button", { name: "Grandma's recipes" }),
     ).toBeTruthy();
+  });
+
+  it("says nothing of the ideas waiting while no plugin draws them", async () => {
+    ipc.drawing = false;
+    ipc.ideas = 2;
+    await openReview();
+
+    await waitFor(() => expect(asked("brainstorm_of")).not.toEqual([]));
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Open Ideas, 2 waiting" })).toBeNull();
+    const decide = screen.getByRole("region", { name: "To decide" });
+    expect(within(decide).getByRole("img", { name: "Nothing waits" })).toBeTruthy();
   });
 
   it("marks a stop with nothing in it as done", async () => {

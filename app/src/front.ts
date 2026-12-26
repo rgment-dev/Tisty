@@ -27,8 +27,10 @@ const A_PLUGINS = /^[a-z0-9-]+\/[a-z0-9-]+$/;
 
 /** The type of a plugin a body says it is, the first where it says several, as the core reads them. */
 export const typeIn = (body: string): string | undefined =>
-  valuesIn(body, "kind")
-    ?.map((one) => one.toLowerCase())
+  fields(body)
+    .filter((one) => /^kind$/i.test(one.key))
+    .flatMap((one) => one.values)
+    .map((one) => one.toLowerCase())
     .filter((one) => A_PLUGINS.test(one))
     .sort()[0];
 

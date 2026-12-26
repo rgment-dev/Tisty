@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import diary from "../../../fixtures/officials/diary/manifest.json";
 import ideas from "../../../fixtures/officials/ideas/manifest.json";
 import { BridgeRefusal } from "../plugins/bridge";
 import {
   type CaptureModes,
-  DIARY_MODE,
   endedAs,
   holdWords,
   IDEA_MODE,
@@ -12,8 +10,8 @@ import {
   letWordsGo,
   modesOf,
   notKept,
+  takesIdeas,
   unkept,
-  withOfficials,
   withUnkept,
 } from "../plugins/captures";
 
@@ -192,20 +190,29 @@ describe("how the plugin ended", () => {
   });
 });
 
-describe("the modes of Ideas and the Diary while their plugins do not run", () => {
-  it.each([
-    [ideas, IDEA_MODE],
-    [diary, DIARY_MODE],
-  ])("are the ones each brings once it is open", ({ id, contributes }, key) => {
-    const [one] = contributes.captures;
-    const mode = withOfficials([], []).find((mode) => mode.key === key);
-
-    expect(key).toBe(`plugin:${id}/${one.id}`);
-    expect(mode).toMatchObject({ id: one.id, icon: one.icon, title: one.title, hint: one.hint });
-    expect(mode?.most).toBe("most" in one ? one.most : undefined);
+describe("whether an open plugin takes ideas", () => {
+  const plugin = (
+    id: string,
+    granted: string[],
+    captures: (typeof note)[] = ideas.contributes.captures,
+  ) => ({
+    id,
+    name: id,
+    contributes: { commands: [], views: [], bars: [], blocks: [], captures },
+    granted,
   });
 
-  it("go with the plugin the person turned off", () => {
-    expect(withOfficials([], ["ideas"]).map((one) => one.key)).toEqual([DIARY_MODE]);
+  it("is so with Ideas open and allowed to capture", () => {
+    const open = [plugin("ideas", ["ui.capture"])];
+
+    expect(takesIdeas(open)).toBe(true);
+    expect(IDEA_MODE).toBe(`plugin:${ideas.id}/${ideas.contributes.captures[0].id}`);
+  });
+
+  it("is not so with nothing open, without the permission, or with another plugin or mode", () => {
+    expect(takesIdeas([])).toBe(false);
+    expect(takesIdeas([plugin("ideas", [])])).toBe(false);
+    expect(takesIdeas([plugin("notebook", ["ui.capture"])])).toBe(false);
+    expect(takesIdeas([plugin("ideas", ["ui.capture"], [note])])).toBe(false);
   });
 });

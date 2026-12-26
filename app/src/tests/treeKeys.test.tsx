@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
 import { fill, t } from "../locales";
 import { placesRules } from "../places";
+import { setOpen } from "../plugins/host";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 const ruling = vi.hoisted(() => {
   const open = { makes: ["doc"], pages: true, moves: true, copies: true };
@@ -69,6 +71,9 @@ const draw = (given: Papers = papers, props: Partial<Parameters<typeof Tree>[0]>
   render(<Tree papers={given} unfolded onOpen={vi.fn()} onFile={vi.fn()} {...props} />);
 
 const row = (name: string | RegExp) => screen.getByRole("button", { name });
+
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
 
 describe("the keys of the tree", () => {
   it("renames with F2 a plain folder, and not the one of Agents", () => {
