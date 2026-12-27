@@ -101,6 +101,7 @@ export function deskOf(state: State, data: Snapshot) {
     asking,
     marking,
     load,
+    tasksChanged,
     act,
     dropping,
   } = state;
@@ -281,7 +282,7 @@ export function deskOf(state: State, data: Snapshot) {
     edit: setEditingList,
     gone: (list) => {
       if (chosen.list === list) setChosen({ named: "lists" });
-      load();
+      tasksChanged();
     },
     fail: (e) => setError(saidPlainly(e)),
   };

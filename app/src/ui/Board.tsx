@@ -42,12 +42,11 @@ export default function Board() {
     byList,
     cameFrom,
     captured,
-    carries,
     chosen,
     data,
     found,
     further,
-    load,
+    tasksChanged,
     marking,
     dropping,
     openDoc,
@@ -282,8 +281,7 @@ export default function Board() {
                       (task) => {
                         say(fill("saidFiled", task.title));
                         setCaptured(task);
-                        load();
-                        carries.current?.changed();
+                        tasksChanged();
                         return task;
                       },
                     );

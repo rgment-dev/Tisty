@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import type { Snapshot, Task } from "../core";
+import type { Filed, List, Snapshot, Task } from "../core";
 import Quick from "../Quick";
 import QuickLine from "../ui/QuickLine";
 import TaskMaking from "../ui/TaskMaking";
@@ -14,6 +14,8 @@ const ipc = vi.hoisted(() => ({
   refuses: false,
   waiting: [] as string[],
   taken: { made: 0, missed: 0 },
+  lists: [] as unknown[],
+  docs: [] as unknown[],
 }));
 const bus = vi.hoisted(() => ({
   heard: new Map<string, Set<(said: { payload: unknown }) => void>>(),
@@ -26,7 +28,7 @@ vi.mock("@tauri-apps/api/core", async () => ({
       case "settle_in":
         return Promise.resolve({ ran: false, brought: false, agrees: true });
       case "docs":
-        return Promise.resolve({ folders: [], docs: [] });
+        return Promise.resolve({ folders: [], docs: ipc.docs });
       case "sync_state":
         return Promise.resolve({ asked: true, mode: "folder", chosen: "D:/Shared" });
       case "sync_now":
@@ -45,6 +47,12 @@ vi.mock("@tauri-apps/api/core", async () => ({
           : Promise.resolve(task("01N", String(args?.text)));
       case "complete":
         return Promise.resolve({ ...task("01Z", "water the garden"), status: "done" });
+      case "review_of":
+        return Promise.resolve({ routine: null, unlisted: [] });
+      case "docs_forgotten":
+      case "icons":
+      case "families":
+        return Promise.resolve([]);
       case "ics_waiting":
         return Promise.resolve(ipc.waiting.splice(0));
       case "ics_read":
@@ -109,7 +117,8 @@ const shot = (): Snapshot => ({
   soonest: {},
   ahead: [],
   routines: [],
-  lists: [],
+  lists: (ipc.lists as List[]).filter((one) => !one.archived),
+  shelved: (ipc.lists as List[]).filter((one) => one.archived),
   tags: [],
   counts: {},
   locale: "en",
@@ -156,6 +165,8 @@ beforeEach(() => {
   ipc.calls = [];
   ipc.refuses = false;
   ipc.waiting = [];
+  ipc.lists = [];
+  ipc.docs = [];
 });
 
 afterEach(() => {
@@ -222,6 +233,77 @@ describe("a task just made is carried to the other computers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Complete water the garden" }));
     await pass(60_000);
 
+    expect(pushes()).toHaveLength(1);
+  });
+});
+
+// The page and what opens over it come after the sidebar, which has an «Archive» of its own.
+const press = async (name: string | RegExp) => {
+  fireEvent.click(screen.getAllByRole("button", { name }).slice(-1)[0]);
+  await pass(0);
+};
+const home: List = { id: "01L", name: "Home", order: "a" };
+const paper: Filed = {
+  id: "01D",
+  file: "a-0001",
+  title: "Old plan",
+  folder: null,
+  archived: false,
+  away: false,
+  flagged: { at: "2026-06-11T10:00:00Z", said: "nobody reads it" },
+};
+
+describe("what is done to a list or in the weekly review is carried once too", () => {
+  const LISTS: [string, string, List[], () => Promise<void>][] = [
+    [
+      "made",
+      "list_add",
+      [],
+      async () => {
+        await press("New list");
+        const field = screen.getByRole("textbox", { name: "Name of the list" });
+        fireEvent.change(field, { target: { value: "Garden" } });
+        await press("Create");
+      },
+    ],
+    ["restored", "list_unarchive", [{ ...home, archived: true }], () => press("Restore Home")],
+    [
+      "archived",
+      "list_archive",
+      [home],
+      async () => {
+        await press("Icon of Home");
+        await press("Archive");
+      },
+    ],
+  ];
+  it.each(LISTS)("a list %s", async (_, cmd, lists, does) => {
+    ipc.lists = lists;
+    await opened();
+    await press(/^Lists/);
+
+    await does();
+    await pass(60_000);
+
+    expect(asked(cmd)).toHaveLength(1);
+    expect(pushes()).toHaveLength(1);
+  });
+
+  const REVIEW: [string, string, string][] = [
+    ["the weekly reminder", "review_remind", "Remind me every week"],
+    ["a document put away", "doc_away", "Archive"],
+    ["a document no longer marked", "doc_unflag", "Remove the mark"],
+  ];
+  it.each(REVIEW)("%s", async (_, cmd, name) => {
+    ipc.lists = [home];
+    ipc.docs = [paper];
+    await opened();
+    await press(/^Weekly review/);
+
+    await press(name);
+    await pass(60_000);
+
+    expect(asked(cmd)).toHaveLength(1);
     expect(pushes()).toHaveLength(1);
   });
 });

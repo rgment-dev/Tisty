@@ -89,6 +89,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
     greet,
     leaving,
     load,
+    tasksChanged,
     lookAgain,
     listHands,
     lookPapers,
@@ -353,7 +354,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
           list={editingList}
           held={data.counts[editingList.id] ?? 0}
           onClose={() => setEditingList(null)}
-          onChanged={load}
+          onChanged={tasksChanged}
           onGone={listHands.gone}
           onError={listHands.fail}
         />
