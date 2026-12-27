@@ -152,7 +152,7 @@ export const PAGES = {
   "ui.copy": ["view", "block", "block-window", "sheet", "card", "folder"],
   "ui.save": ["view", "block", "block-window", "folder"],
   "ui.leave": ["view"],
-  "docs.draw": ["main", "view", "block", "block-window", "sheet", "card"],
+  "docs.draw": ["main", "view", "block", "block-window", "sheet", "card", "folder"],
   "linked.ask": BEHIND,
   "linked.check": ["main", "view", "block", "block-window", "block-picture", "folder"],
   "linked.propose": ASKING,
