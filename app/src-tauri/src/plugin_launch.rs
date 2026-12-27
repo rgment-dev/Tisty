@@ -44,6 +44,12 @@ fn kept(at: &Path, launches: &Launches) -> std::io::Result<()> {
     std::fs::rename(incoming, at)
 }
 
+impl Spared {
+    pub fn leaves_all_out(&self) -> bool {
+        self.safe.as_ref().is_some_and(|safe| safe.all)
+    }
+}
+
 impl Launch {
     fn now(&self) -> MutexGuard<'_, Option<Start>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -156,11 +162,12 @@ pub fn plugin_loaded(launch: tauri::State<'_, Launch>) -> Answer<()> {
     launch.loaded().map_err(|_| Refusal::of("unwritable"))
 }
 
-/// The window finished opening its plugins, or found none to open.
+/// The window finished opening its plugins, or found none to open. Says whether this start left every one of them out.
 #[tauri::command]
-pub fn plugins_opened(app: tauri::AppHandle, launch: tauri::State<'_, Launch>) -> Answer<()> {
+pub fn plugins_opened(app: tauri::AppHandle, launch: tauri::State<'_, Launch>) -> Answer<bool> {
     crate::plugin_watch::begin(&app);
-    launch.opened().map_err(|_| Refusal::of("unwritable"))
+    launch.opened().map_err(|_| Refusal::of("unwritable"))?;
+    Ok(launch.spared().leaves_all_out())
 }
 
 /// The person asks for what a failed start left out: the next list brings it back.

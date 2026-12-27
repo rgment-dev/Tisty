@@ -16,6 +16,7 @@ fn two_starts_that_never_finished_leave_community_plugins_out_and_name_the_one_l
     launch.begin(home.path(), true);
 
     assert!(launch.spared().safe.is_some());
+    assert!(!launch.spared().leaves_all_out());
     let safe = read(home.path()).safe().cloned().unwrap();
     assert_eq!(safe.suspect.as_deref(), Some("calendar-view"));
 }
@@ -174,7 +175,8 @@ fn a_window_held_after_it_opened_twice_in_a_row_leaves_every_plugin_out() {
     let launch = Launch::default();
     launch.begin(home.path(), true);
 
-    assert!(launch.spared().safe.unwrap().all);
+    launch.opened().unwrap();
+    assert!(launch.spared().leaves_all_out());
     assert!(read(home.path()).failed("kanban-board"));
 }
 

@@ -5,7 +5,8 @@ export const pluginLoading = (id: string): Promise<void> => invoke("plugin_loadi
 
 export const pluginLoaded = (): Promise<void> => invoke("plugin_loaded");
 
-export const pluginsOpened = (): Promise<void> => invoke("plugins_opened");
+// Says whether this start left every plugin out, after two that ended frozen.
+export const pluginsOpened = (): Promise<boolean> => invoke("plugins_opened");
 
 // What a failed start left out comes back with the next list.
 export const pluginsResume = (): Promise<void> => invoke("plugins_resume");
