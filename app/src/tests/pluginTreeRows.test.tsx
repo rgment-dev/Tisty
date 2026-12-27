@@ -602,6 +602,32 @@ describe("the note of a group", () => {
     expect(skill.textContent).toContain("only Claude");
     expect(skill.textContent).not.toContain("2 files");
   });
+
+  const solo = (rows: TreeRow[]): TreeRow[] => [
+    {
+      kind: "section",
+      id: "skills",
+      rows: [{ kind: "group", name: "solo", note: { id: "only", name: "Claude" }, rows }],
+    },
+  ];
+
+  const soloRow = async () => (await screen.findByRole("button", { name: /^solo/ })).textContent;
+
+  it("goes to the row of the document over a skill of one file", async () => {
+    await show(solo([d("s1")]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect(await soloRow()).toContain("only Claude");
+    expect(screen.getAllByText("only Claude")).toHaveLength(1);
+  });
+
+  it("gives way to the note of that document", async () => {
+    await show(solo([{ kind: "doc", id: "f-s1", note: { id: "all" } }]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect(await soloRow()).toContain("all");
+    expect(screen.queryByText("only Claude")).toBeNull();
+  });
 });
 
 describe("the folder of the agents before what its files are is known", () => {

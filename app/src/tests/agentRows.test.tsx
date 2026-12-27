@@ -12,7 +12,7 @@ import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { setOpen } from "../plugins/host";
 import { readTrees } from "../plugins/trees";
-import { inSkill, useAgentRows } from "../ui/agentRows";
+import { inSkill, UNREAD_ROWS, useAgentRows } from "../ui/agentRows";
 import Tree from "../ui/Tree";
 import { keeperPlugin, standingOf } from "./agentsHosted";
 
@@ -115,6 +115,24 @@ describe("asking for the rows", () => {
     expect(ipc.rows).toBe(2);
     expect(ipc.only[1]).toEqual(["d-7"]);
     expect(result.current.get("d-1")?.label).toBe("Horario laboral");
+  });
+
+  it("is unread until the first answer, and never again once the folder was there with nothing in it", async () => {
+    ipc.answer = () => new Promise(() => {});
+    const full = renderHook(() => useAgentRows(PAPERS));
+    expect(full.result.current).toBe(UNREAD_ROWS);
+
+    const { result, rerender } = renderHook(({ papers }) => useAgentRows(papers), {
+      initialProps: { papers: { ...PAPERS, folders: [], docs: [] } as typeof PAPERS },
+    });
+    rerender({ papers: PAPERS });
+    expect(result.current).toBe(UNREAD_ROWS);
+
+    const bare = renderHook(({ papers }) => useAgentRows(papers), {
+      initialProps: { papers: { ...PAPERS, docs: [] } as typeof PAPERS },
+    });
+    bare.rerender({ papers: PAPERS });
+    expect(bare.result.current).not.toBe(UNREAD_ROWS);
   });
 
   it("forgets a document that left AGENTS at once, and one whose card is gone once asked", async () => {

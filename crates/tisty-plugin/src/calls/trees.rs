@@ -383,7 +383,7 @@ mod told {
                 (Refused::Missing, "The manifest declares no such tree."),
                 (
                     Refused::Invalid,
-                    "A row names what the manifest does not declare, a document or a folder comes twice, or a name does not fit on one line.",
+                    "A row names what the manifest does not declare, a document or a folder comes twice, an action row comes twice in one place, or a name does not fit on one line.",
                 ),
                 (
                     Refused::TooBig,

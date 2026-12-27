@@ -8,7 +8,7 @@ use crate::sheets;
 
 pub const MOST_ITEMS: usize = bars::MOST + MOST_VIEWS + sheets::MOST;
 pub const HIGHEST_COUNT: u32 = 9_999;
-pub const LONGEST_COUNT_TITLE: usize = 200;
+pub const LONGEST_COUNT_LABEL: usize = 200;
 pub const MOST_AT_A_TIME: usize = 20;
 pub const A_WHILE_MS: u64 = 10_000;
 // A type goes by its plugin, a slash and a name.
@@ -84,14 +84,14 @@ pub struct ItemChange {
         )
     )]
     pub count: Change<u32>,
-    #[serde(default)]
+    #[serde(default, rename = "countLabel")]
     #[cfg_attr(
         feature = "contract",
         schemars(
             description = "What the number says, on one line, for who rests the pointer on it or hears the entry read: 3 ideas wait to be sorted. Only for a view or a row, and only while it shows a number. null takes it away."
         )
     )]
-    pub title: Change<Text<LONGEST_COUNT_TITLE>>,
+    pub count_label: Change<Text<LONGEST_COUNT_LABEL>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -135,7 +135,7 @@ mod told {
                 ),
                 (
                     Refused::Invalid,
-                    "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar is given a title or a title is more than one line, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
+                    "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar is given a countLabel or it takes more than one line, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
                 ),
                 (Refused::Missing, "The manifest declares no such entry."),
                 (Refused::Busy, "It was called too many times in a while."),
@@ -155,7 +155,7 @@ mod told {
                 },
                 Example {
                     name: "Two recipes wait to be tried",
-                    args: json!({ "items": [{ "kind": "row", "id": "cookbook/recipe", "count": 2, "title": "2 recipes wait to be tried" }] }),
+                    args: json!({ "items": [{ "kind": "row", "id": "cookbook/recipe", "count": 2, "countLabel": "2 recipes wait to be tried" }] }),
                     value: (),
                 },
                 Example {

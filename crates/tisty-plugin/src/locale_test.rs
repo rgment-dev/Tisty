@@ -808,7 +808,7 @@ fn a_worded_title_of_an_assistant_folder_names_the_assistant_once() {
     let said = MANIFEST
         .replace(
             r#"{"id":"ui.commands","#,
-            r#"{"id":"ui.bars","why":"It needs it.","required":true},{"id":"ui.commands","#,
+            r#"{"id":"ui.bars","why":"It needs it.","required":true},{"id":"agents.read","why":"It needs it.","required":true},{"id":"ui.commands","#,
         )
         .replace(
             r#""commands":[{"id":"sort","title":"Sort"}]"#,

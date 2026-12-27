@@ -54,6 +54,7 @@ fn plugin_frames_keep_their_contract() {
     use crate::platform::PluginFrames;
     conformance::plugin_frames(&Current);
     assert!(Current.frames_ask_the_window());
+    assert!(!Current.frames_play_files());
     let scheme = crate::plugin_frame::SCHEME;
     assert_eq!(
         Current.scheme_origin_at(scheme, "demo"),

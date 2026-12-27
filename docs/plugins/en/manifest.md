@@ -101,7 +101,7 @@ They have only `id` and `title`. The code that runs them is registered with `onC
 | `menu` | In `block`, says that the button opens a menu. |
 | `reason` | Text that explains why it is disabled. |
 
-In `folder`, `"agents": "root"` shows the option only in the **Agents** folder, and `"agents": "assistant"` only in the folders of an agent of this computer. In that case, `{name}` in the title is replaced by the name of the agent. `syncs` can only be used together with `agents`: with `true`, the option appears while the folder, or that agent, syncs; with `false`, while it is paused. If the whole folder is paused, no option of an agent with `syncs` appears.
+In `folder`, `agents` needs the `agents.read` permission: `"agents": "root"` shows the option only in the **Agents** folder, and `"agents": "assistant"` only in the folders of an agent of this computer. In that case, `{name}` in the title is replaced by the name of the agent. `syncs` can only be used together with `agents`: with `true`, the option appears while the folder, or that agent, syncs; with `false`, while it is paused. If the whole folder is paused, no option of an agent with `syncs` appears.
 
 ### blocks
 

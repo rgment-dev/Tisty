@@ -4,12 +4,13 @@ use std::sync::Mutex;
 
 use tauri::http::{Request, Response, StatusCode, header};
 use tisty_core::api::documents::attach;
+use tisty_core::holes;
 
 use tisty_envelope::pictures;
 
 use crate::drawn;
 use crate::platform::{Current, PluginFrames};
-use crate::plugin_bridge::files::lies_here;
+use crate::plugin_bridge::files::{ends_in_heic, lies_here};
 use crate::plugin_frame::Live;
 use crate::{Session, held};
 
@@ -93,6 +94,9 @@ pub fn plugin_media(
             if picture && std::fs::metadata(&at).ok()?.len() > PICTURE_AT_MOST {
                 return None;
             }
+            if ends_in_heic(name) && !drawn::draws_heic() {
+                return None;
+            }
             let across = picture.then(|| pictures::measured(&at)).flatten();
             let ticket = live.plays(&plugin, Shown::new(at, &cache))?;
             Some(Lent {
@@ -146,6 +150,10 @@ impl Shown {
 
     /// The file, for a page to show or play and no more: with no word of who may read it, a page never gets its bytes.
     pub fn lent(self, request: &Request<Vec<u8>>) -> Option<Response<Vec<u8>>> {
+        // The system may have let go of it since: read now, it would come down with nobody asking.
+        if holes::a_hole(&self.at) {
+            return None;
+        }
         match kind_in(PLAYED, &self.at) {
             Some(mime) => stretch(&self.at, mime, request),
             None => picture(self),
@@ -158,6 +166,8 @@ fn answer(mime: &str) -> tauri::http::response::Builder {
         .header(header::CONTENT_TYPE, mime)
         .header("X-Content-Type-Options", "nosniff")
         .header("Cross-Origin-Resource-Policy", "cross-origin")
+        // Nothing of it stays in the engine once the plugin closes.
+        .header(header::CACHE_CONTROL, "no-store")
 }
 
 // Read when the page comes to show it, away from the window: a file of the store never changes under its name.
@@ -166,7 +176,6 @@ fn picture(shown: Shown) -> Option<Response<Vec<u8>>> {
     let mime = kind_in(PICTURES, &at)?;
     answer(mime)
         .header(header::CONTENT_SECURITY_POLICY, STILL)
-        .header(header::CACHE_CONTROL, "private, max-age=86400, immutable")
         .body(std::fs::read(&at).ok()?)
         .ok()
 }
@@ -176,7 +185,7 @@ fn stretch(at: &Path, mime: &str, request: &Request<Vec<u8>>) -> Option<Response
     let range = request.headers().get(header::RANGE);
     let range = range.and_then(|one| one.to_str().ok());
     let Some((from, to)) = asked_for(range, long) else {
-        return Response::builder()
+        return answer(mime)
             .status(StatusCode::RANGE_NOT_SATISFIABLE)
             .header(header::CONTENT_RANGE, format!("bytes */{long}"))
             .body(Vec::new())
@@ -184,9 +193,7 @@ fn stretch(at: &Path, mime: &str, request: &Request<Vec<u8>>) -> Option<Response
     };
     let body = read(at, from, to).ok()?;
     let whole = range.is_none() && to + 1 == long;
-    let reply = answer(mime)
-        .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CACHE_CONTROL, "no-store");
+    let reply = answer(mime).header(header::ACCEPT_RANGES, "bytes");
     match whole {
         true => reply.status(StatusCode::OK),
         false => reply

@@ -900,7 +900,7 @@ impl Described for AgentsResolveShort {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Words = Words {
         summary: "Settles the skills for every assistant that only some of those found here read.",
-        description: "To give them, Tisty asks the person once for all of them, with their names and every file that would change, and only their yes does it, for what was shown alone. To leave them, it asks nothing and writes in no file: left says so from then on in agents.getReaders. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        description: "To give them, Tisty asks the person once for all of them, with their names and every file that would change, and only their yes does it, for what was shown alone. To leave them, it asks nothing and writes in no file: left says so from then on in agents.getReaders, and no call takes it back, though they can still be given. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
         since: "1.0",
         result: "answered",

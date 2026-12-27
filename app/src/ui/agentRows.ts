@@ -64,6 +64,11 @@ export function useAgentRows(papers: Papers): ReadonlyMap<string, AgentRow> {
   hereNow.current = here;
   const asked = useRef(new Map<string, string>());
   const [held, setHeld] = useState<ReadonlyMap<string, AgentRow>>(UNREAD_ROWS);
+  // Nothing to read in it: its first document must not close what is already open.
+  const bare = useMemo(() => !print && agentsTree(papers.folders).size > 0, [print, papers]);
+  useEffect(() => {
+    if (bare) setHeld((was) => (was === UNREAD_ROWS ? NO_ROWS : was));
+  }, [bare]);
   useEffect(() => {
     if (!print) return;
     const now = hereNow.current;

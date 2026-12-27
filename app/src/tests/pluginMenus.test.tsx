@@ -46,7 +46,7 @@ const plugin = (id: string, more: Partial<Contributes> = {}): OpenPlugin => ({
     blocks: [],
     ...more,
   },
-  granted: ["ui.commands", "ui.bars", "ui.views"],
+  granted: ["ui.commands", "ui.bars", "ui.views", "agents.read"],
 });
 
 const BOARD = { id: "main", title: "Board", icon: "kanban", entry: "board.html" };
@@ -249,11 +249,11 @@ describe("the entry of a plugin in the sidebar", () => {
   it("says what its number means, and nothing of it without a number", async () => {
     setOpen([plugin("alpha", { views: [BOARD] })]);
     render(<SidePluginViews chosen={{ named: "tasks" }} onChoose={() => {}} />);
-    await say(said("main", { count: 3, title: "3 ideas wait" }, "view"));
+    await say(said("main", { count: 3, countLabel: "3 ideas wait" }, "view"));
     expect(screen.getByRole("button", { name: /^Board ?3 ideas wait$/ })).toBeTruthy();
     expect(screen.getByTitle("Board · Name alpha · 3 ideas wait")).toBeTruthy();
 
-    await say(said("main", { title: "3 ideas wait" }, "view"));
+    await say(said("main", { countLabel: "3 ideas wait" }, "view"));
     expect(screen.getByRole("button").textContent?.trim()).toBe("Board");
     expect(screen.getByTitle("Board · Name alpha")).toBeTruthy();
   });

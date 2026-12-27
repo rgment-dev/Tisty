@@ -147,7 +147,13 @@ export function layRows(
       const inside = lay(row.rows, folder);
       if (row.kind === "group") {
         const skill = skillOver(row.name, noted(row.note), inside, agentRows);
-        if (skill) return skill.docs.length === 1 ? inside : [{ is: "skill", skill }];
+        if (skill && skill.docs.length > 1) return [{ is: "skill", skill }];
+        if (skill) {
+          const [{ id }] = skill.docs;
+          const words = said.get(id);
+          if (words) said.set(id, { ...words, note: words.note ?? skill.note });
+          return inside;
+        }
         if (inside.length === 0) return [];
         const nth = (names.get(row.name) ?? 0) + 1;
         names.set(row.name, nth);

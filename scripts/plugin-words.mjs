@@ -6,7 +6,7 @@ const SCOPE = ":where(.tisty-words)";
 
 // What docs.draw writes, and nothing of the page it is lifted from: its paper, its editor and the cards of tasks stay behind.
 const CLASSES =
-  /^(?:blank|callout|card(?:-blurb|-go|-meta|-name|-tile)?|check|code|doc-card|fn-label|fnref|footnote|glyph|hljs-[\w-]+|html-source|ico(?:-[a-z]+)?|is-(?:audio|file|video)|kind|math|media(?:-name|-state)?|plugin-block|ref|refdef(?:-label|-to)?|signer|solid|sticky-pin|table|tag|task|whole)$/;
+  /^(?:blank|callout|card(?:-blurb|-go|-meta|-name|-tile)?|check|code|doc-card|fn-label|fnref|footnote|glyph|hljs-[\w-]+|html-source|ico(?:-[a-z]+)?|is-(?:audio|file|video)|kind|math|media(?:-name|-player|-state)?|plugin-block|ref|refdef(?:-label|-to)?|signer|solid|sticky-pin|table|tag|task|whole)$/;
 const OTHERS = /(?<![\w.#:"=-])(?:html|body|button|iframe|input|textarea)(?![\w-])|:root|::selection|:focus|\[(?:data-(?:at|designed|change|too-many)|aria-sort|hidden)/;
 
 // What only the HTML of a pin asks for, in its own styles.

@@ -101,7 +101,7 @@ Solo tiene `id` y `title`. El código que lo ejecuta se registra con `onCommands
 | `menu` | En `block`, indica que el botón abre un menú. |
 | `reason` | Texto que explica por qué está desactivada. |
 
-En `folder`, `"agents": "root"` muestra la opción solo en la carpeta **Agentes**, y `"agents": "assistant"`, solo en las carpetas de un agente de este equipo. En ese caso, `{name}` en el título se reemplaza por el nombre del agente. `syncs` solo se puede usar junto a `agents`: con `true`, la opción aparece mientras la carpeta, o ese agente, sincroniza; con `false`, mientras está en pausa. Si toda la carpeta está en pausa, no aparece ninguna opción de un agente con `syncs`.
+En `folder`, `agents` requiere el permiso `agents.read`: `"agents": "root"` muestra la opción solo en la carpeta **Agentes**, y `"agents": "assistant"`, solo en las carpetas de un agente de este equipo. En ese caso, `{name}` en el título se reemplaza por el nombre del agente. `syncs` solo se puede usar junto a `agents`: con `true`, la opción aparece mientras la carpeta, o ese agente, sincroniza; con `false`, mientras está en pausa. Si toda la carpeta está en pausa, no aparece ninguna opción de un agente con `syncs`.
 
 ### blocks
 

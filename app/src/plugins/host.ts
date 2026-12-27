@@ -41,7 +41,11 @@ export function offered(plugin: OpenPlugin): Contributes {
     commands: has("ui.commands") ? commands : [],
     views: has("ui.views") ? views : [],
     bars: has("ui.bars")
-      ? bars.filter((one) => has(one.where === "block" ? "ui.blocks" : "ui.commands"))
+      ? bars.filter(
+          (one) =>
+            has(one.where === "block" ? "ui.blocks" : "ui.commands") &&
+            (one.when?.agents === undefined || has("agents.read")),
+        )
       : [],
     blocks: has("ui.blocks") ? blocks : [],
     settings: has("settings.own") ? settings : [],

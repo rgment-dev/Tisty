@@ -115,7 +115,7 @@ describe("the row of a type a plugin brings", () => {
   });
 
   it("says what its number means to the pointer and reads it in place of the number", async () => {
-    await saying({ count: 3, title: "3 recipes wait" });
+    await saying({ count: 3, countLabel: "3 recipes wait" });
     drawn({ papers: { folders: [], docs: [] } });
 
     const counted = screen.getByTitle("3 recipes wait");
@@ -124,7 +124,7 @@ describe("the row of a type a plugin brings", () => {
   });
 
   it("reads what its number means on a row its main document opens too", async () => {
-    await saying({ count: 3, title: "3 recipes wait" });
+    await saying({ count: 3, countLabel: "3 recipes wait" });
     drawn();
 
     expect(screen.getByRole("button", { name: /3 recipes wait/ })).toBeTruthy();

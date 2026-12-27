@@ -5919,6 +5919,15 @@
               "null"
             ]
           },
+          "countLabel": {
+            "description": "What the number says, on one line, for who rests the pointer on it or hears the entry read: 3 ideas wait to be sorted. Only for a view or a row, and only while it shows a number. null takes it away.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "disabled": {
             "description": "Whether the option stays in its place and only says the reason the manifest gives. Only for a bar that declares a reason.",
             "type": "boolean"
@@ -5940,15 +5949,6 @@
               }
             ],
             "description": "view for its entry in the sidebar, bar for its option in a menu or its button in a block's window, row for the entry a type of document has in the sidebar."
-          },
-          "title": {
-            "description": "What the number says, on one line, for who rests the pointer on it or hears the entry read: 3 ideas wait to be sorted. Only for a view or a row, and only while it shows a number. null takes it away.",
-            "maxLength": 200,
-            "minLength": 1,
-            "type": [
-              "string",
-              "null"
-            ]
           }
         },
         "required": [
@@ -13789,7 +13789,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "To give them, Tisty asks the person once for all of them, with their names and every file that would change, and only their yes does it, for what was shown alone. To leave them, it asks nothing and writes in no file: left says so from then on in agents.getReaders. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "description": "To give them, Tisty asks the person once for all of them, with their names and every file that would change, and only their yes does it, for what was shown alone. To leave them, it asks nothing and writes in no file: left says so from then on in agents.getReaders, and no call takes it back, though they can still be given. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -16530,7 +16530,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures from an address of the plugin that Tisty serves as the page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time. A task or a document it cites shows the words written in the document. On Windows a sound and a film play in place, from an address like those; on macOS each is a card. Each address lasts until the plugin closes, and no page may read its bytes. A file on a line of its own is a card, and so is a picture only the cloud holds. In a sentence they are links, and so is a picture from the internet: nothing is asked of it. A widget is a card that docs.openLink opens in the viewer of Tisty. A note among the words of a day keeps its paper, its color, its tilt and its pin or tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+      "description": "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures from an address of the plugin that Tisty serves as the page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time. A task or a document it cites shows the words written in the document. A sound and a film play in place or are a card that opens them, by the computer, and a page never counts on which element brings them. Put it on the page as it comes: with its elements or their attributes taken out or changed, a sound, a film or the preview of a link may stop working. Each address lasts until the plugin closes. A page shows or plays what is there and learns how large and how long it is, but may not read its bytes. A file on a line of its own is a card, and so is a picture only the cloud holds. In a sentence they are links, and so is a picture from the internet: nothing is asked of it. A widget is a card too. docs.openLink opens what a card stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -23555,7 +23555,7 @@
       "x-tisty-errors": {
         "busy": "It was called too many times in a second.",
         "denied": "The plugin lacks the permission.",
-        "invalid": "A row names what the manifest does not declare, a document or a folder comes twice, or a name does not fit on one line.",
+        "invalid": "A row names what the manifest does not declare, a document or a folder comes twice, an action row comes twice in one place, or a name does not fit on one line.",
         "missing": "The manifest declares no such tree.",
         "too-big": "It has too many rows or levels, or weighs too much."
       },
@@ -24145,9 +24145,9 @@
               "value": [
                 {
                   "count": 2,
+                  "countLabel": "2 recipes wait to be tried",
                   "id": "cookbook/recipe",
-                  "kind": "row",
-                  "title": "2 recipes wait to be tried"
+                  "kind": "row"
                 }
               ]
             }
@@ -24214,7 +24214,7 @@
       "x-tisty-errors": {
         "busy": "It was called too many times in a while.",
         "denied": "The plugin lacks ui.views for a view, ui.sheets or ui.sheets-others for a row, ui.bars or ui.commands for a bar, or ui.bars or ui.blocks for one in a block's window.",
-        "invalid": "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar is given a title or a title is more than one line, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
+        "invalid": "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar is given a countLabel or it takes more than one line, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
         "missing": "The manifest declares no such entry."
       },
       "x-tisty-limits": {

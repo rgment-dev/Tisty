@@ -100,6 +100,7 @@ const played = (
   box.dataset.name = img.getAttribute("alt") ?? "";
   const player = page.createElement(as);
   player.controls = true;
+  player.className = "media-player";
   player.preload = as === "video" ? "metadata" : "none";
   player.setAttribute("aria-label", name);
   const said = piece(page, "media-name", name);

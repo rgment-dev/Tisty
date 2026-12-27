@@ -410,7 +410,7 @@
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.trees`.",
         "missing": "El manifiesto no declara ese identificador en `trees`.",
-        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, o un nombre no cabe en una línea.",
+        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea.",
         "too-big": "Hay demasiadas filas o niveles, o los datos ocupan demasiado.",
         "busy": "Se hicieron demasiadas llamadas en un segundo."
       }

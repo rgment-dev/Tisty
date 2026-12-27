@@ -17,7 +17,7 @@ import { placeOf, rulesOf, useRuling } from "../places";
 import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
-import { countOf, countTitleOf, type TypeRow } from "../plugins/rows";
+import { countLabelOf, countOf, type TypeRow } from "../plugins/rows";
 import { runAdd, useTree } from "../plugins/trees";
 import { type Gathered, useTyped } from "../plugins/typed";
 import { compactedBy } from "../tidying";
@@ -737,7 +737,7 @@ export default function Tree({
     const moves = rules.moves && !holds(doc);
     const row = page ? undefined : agentRows.get(doc.file);
     const opens = page ? undefined : rowOpenedBy.get(doc.id);
-    const counted = opens && countTitleOf(opens.row, items);
+    const counted = opens && countLabelOf(opens.row, items);
     const said = laid?.said.get(doc.id);
     const whom = said?.note;
     const name = row
@@ -889,7 +889,7 @@ export default function Tree({
                 {doc.guest || t("guestNone")}
               </span>
             )}
-            {opens && <RowCount count={countOf(opens.row, items)} title={counted} />}
+            {opens && <RowCount count={countOf(opens.row, items)} label={counted} />}
             {pages.length > 0 && (
               <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">
                 {perCount("pagesHeld", pages.length)}
@@ -985,7 +985,7 @@ export default function Tree({
         id={key}
         button={rowOf(key)}
         count={countOf(row, items)}
-        countTitle={countTitleOf(row, items)}
+        countLabel={countLabelOf(row, items)}
         open={unfolded || spread.has(key)}
         spine={SPINE}
         onTurn={() => unfold(key)}

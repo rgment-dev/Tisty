@@ -270,18 +270,18 @@ export interface ItemChange {
   /** The number beside it, up to 9,999. 0 or null shows none. */
   readonly count?: number | null;
   /**
+   * What the number says, on one line, for who rests the pointer on it or hears the entry read: 3
+   * ideas wait to be sorted. Only for a view or a row, and only while it shows a number. null takes
+   * it away.
+   */
+  readonly countLabel?: string | null;
+  /**
    * Whether the option stays in its place and only says the reason the manifest gives. Only for a
    * bar that declares a reason.
    */
   readonly disabled?: boolean;
   /** Whether it is out of sight. The person can hide it too, and theirs wins. */
   readonly hidden?: boolean;
-  /**
-   * What the number says, on one line, for who rests the pointer on it or hears the entry read: 3
-   * ideas wait to be sorted. Only for a view or a row, and only while it shows a number. null takes
-   * it away.
-   */
-  readonly title?: string | null;
 }
 
 /**

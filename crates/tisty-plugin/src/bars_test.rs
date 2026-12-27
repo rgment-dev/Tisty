@@ -2,7 +2,7 @@ use super::*;
 use crate::manifest;
 
 fn read_with(bar: &str, documents: &str) -> Result<BarItem, Refusal> {
-    let asked = ["ui.commands", "ui.bars"]
+    let asked = ["ui.commands", "ui.bars", "agents.read"]
         .map(|id| format!(r#"{{"id":"{id}","why":"It needs it.","required":true}}"#))
         .join(",");
     let bytes = format!(
@@ -379,8 +379,14 @@ fn only_a_title_of_an_assistant_folder_names_the_assistant_once() {
 const BRACES: &str = "its title takes {document} once in a block's window, {name} once in the menu of an assistant's folder, and no other braces";
 
 fn read_with_bar(bar: &str) -> Result<BarItem, Refusal> {
-    let asked = ["ui.commands", "ui.bars"]
+    read_asking(&["ui.commands", "ui.bars", "agents.read"], bar)
+}
+
+fn read_asking(permissions: &[&str], bar: &str) -> Result<BarItem, Refusal> {
+    let asked = permissions
+        .iter()
         .map(|id| format!(r#"{{"id":"{id}","why":"It needs it.","required":true}}"#))
+        .collect::<Vec<_>>()
         .join(",");
     let bytes = format!(
         r#"{{"id":"kanban","name":"Kanban","version":"1.0.0","api":"1.0.0","description":"A board.",
@@ -409,4 +415,29 @@ fn a_plugin_of_anyone_waits_for_agents_as_the_one_that_keeps_them_does() {
         );
         assert!(read_with_bar(&bar).is_ok(), "{icon}");
     }
+}
+
+#[test]
+fn an_option_that_waits_for_agents_is_refused_without_the_permission_to_read_them() {
+    for when in [
+        r#"{"agents":"root"}"#,
+        r#"{"agents":"assistant","syncs":true}"#,
+    ] {
+        let bar = format!(
+            r#"{{"id":"send","title":"Send","where":"folder","command":"go","when":{when}}}"#
+        );
+        assert_eq!(
+            why(read_asking(&["ui.commands", "ui.bars"], &bar)),
+            "its `when` waits for agents and the plugin does not ask for agents.read",
+            "{when}"
+        );
+        assert!(read_with_bar(&bar).is_ok(), "{when}");
+    }
+}
+
+#[test]
+fn an_option_that_waits_for_no_agents_needs_no_permission_to_read_them() {
+    let bar =
+        r#"{"id":"send","title":"Send","where":"folder","command":"go","when":{"archived":false}}"#;
+    assert!(read_asking(&["ui.commands", "ui.bars"], bar).is_ok());
 }
