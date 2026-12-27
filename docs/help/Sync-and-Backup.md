@@ -518,7 +518,7 @@ Tisty checks your phrase, the room in the cloud and that your computers are up t
 - Your phrase is the same, and there is nothing to write down.
 - Your provider may have kept copies of what you already had there. Those stay with the previous key, and this does not protect them.
 - While it encrypts, your cloud takes twice the room.
-- At the end, your other computers wait a few minutes and bring the whole cloud again.
+- At the end, your other computers take the new key and bring the whole cloud again. If nobody is using them, it can take up to half an hour. Press **Sync now** on them to make it quicker.
 - Afterwards you cannot decrypt this cloud from here. If you do not want it encrypted, you will have to [move](#moving-to-another-place) to a folder on your computer: your data is not encrypted there.
 
 **While it goes on**
