@@ -29,6 +29,9 @@ export const turned = (): SaveTurn => {
   return { hand, n: turns };
 };
 
+/** The turn this window holds already: whoever opens a page with it takes the page and calls off no save on its way. */
+export const turnHeld = (): SaveTurn => ({ hand, n: 0 });
+
 const lineOf = (id: string): Line => {
   const line = lines.get(id) ?? { last: Promise.resolve(), era: 0 };
   lines.set(id, line);

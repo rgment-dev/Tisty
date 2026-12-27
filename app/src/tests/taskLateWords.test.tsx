@@ -10,6 +10,7 @@ import { cut, leftUnsaved } from "../saving";
 import { asksSure } from "../sure";
 import type { Seat } from "../ui/pageWriter";
 import TaskWords from "../ui/TaskWords";
+import { laidOver } from "../ui/tableMeanwhile";
 
 const KEY = "task:one";
 const FILE = "t_one-0001";
@@ -27,15 +28,25 @@ const disk = vi.hoisted(() => ({
   body: "",
   held: false,
   unread: false,
+  landed: undefined as number | undefined,
+  hand: "",
+  sent: 0,
+  woven: 0,
+  wovenOver: "",
   opening: null as Promise<void> | null,
   saving: null as Promise<void> | null,
+  answering: null as Promise<void> | null,
   sheets: [] as Sheeted[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (cmd: string, args: Record<string, string>) => {
+  invoke: async (
+    cmd: string,
+    args: Record<string, string> & { turn: { hand: string; n: number } },
+  ) => {
     if (cmd === "task_doc_open") {
-      const read = { file: disk.file, body: disk.body, held: disk.held };
+      disk.hand = args.turn.hand;
+      const read = { file: disk.file, body: disk.body, held: disk.held, print: disk.body };
       await disk.opening;
       if (disk.unread) throw { code: "storeBusy" };
       return read;
@@ -48,8 +59,22 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (cmd === "doc_write") {
       await disk.saving;
+      if (disk.hand !== args.turn.hand) throw { code: "saveLate", name: FILE };
+      disk.sent += 1;
+      if (args.since !== undefined && args.since !== disk.body)
+        throw { code: "documentMoved", name: FILE, landed: disk.landed };
       disk.body = args.body;
-      return null;
+      disk.landed = args.turn.n;
+      const print = disk.body;
+      await disk.answering;
+      return { id: FILE, title: "", print };
+    }
+    if (cmd === "task_doc_merge") {
+      disk.woven += 1;
+      disk.wovenOver = args.base;
+      const woven = laidOver(args.base, args.mine, disk.body);
+      if (woven !== null) disk.body = woven;
+      return woven !== null;
     }
     return null;
   },
@@ -102,14 +127,19 @@ beforeEach(() => {
     body: WAS,
     held: false,
     unread: false,
+    landed: undefined,
+    sent: 0,
+    woven: 0,
     opening: null,
     saving: null,
+    answering: null,
   });
   disk.sheets = [];
   told.length = 0;
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   cut(KEY);
   letDraftGo(KEY);
@@ -190,7 +220,7 @@ const readLater = () => {
   return () => act(async () => read());
 };
 
-it("are saved, and shown by the page still being read, which would not say them", async () => {
+it("are saved while the page is still being read, and go with whatever is typed on it next", async () => {
   const view = await opened();
   const { onKeep } = last();
   view.unmount();
@@ -200,8 +230,12 @@ it("are saved, and shown by the page still being read, which would not say them"
   onKeep(LATE, WAS);
   await rests();
   await read();
-  expect((await screen.findByTestId("sheet")).textContent).toBe(LATE);
+  await screen.findByTestId("sheet");
   expect(disk.body).toBe(LATE);
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
   expect(asideWords(`${KEY}\n`)).toBeUndefined();
   expect(told).toEqual([]);
 });
@@ -387,4 +421,140 @@ it.each([
   expect(disk.body).toBe(now);
   expect(asideWords(`${KEY}\n`)).toBe(LATE);
   expect(told).toHaveLength(1);
+});
+
+const savesLater = () => {
+  let save: () => void = () => undefined;
+  disk.saving = new Promise((done) => {
+    save = done;
+  });
+  return () =>
+    act(async () => {
+      disk.saving = null;
+      save();
+    });
+};
+const clash = () => screen.queryByText(t("clashSave"));
+
+it("that land once a page with the older ones is shown stay under what is typed on it", async () => {
+  const first = await opened();
+  const { onKeep } = last();
+  const save = savesLater();
+  first.unmount();
+  onKeep(LATE, WAS);
+  render(<TaskWords task={task} onError={(e) => told.push(e)} />);
+  await screen.findByTestId("sheet", {}, { timeout: 4500 });
+  expect(last().value).toBe(WAS);
+  await save();
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("given up on after a while, that land under a page opened since, stay there too", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+  const first = await opened();
+  const { onKeep } = last();
+  const save = savesLater();
+  first.unmount();
+  onKeep(LATE, WAS);
+  render(<TaskWords task={task} onError={(e) => told.push(e)} />);
+  await act(() => vi.advanceTimersByTimeAsync(4000));
+  await screen.findByTestId("sheet");
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  await save();
+  await typed(NEWER);
+  await rests();
+  expect(disk.wovenOver).toBe(WAS);
+  expect(disk.body).toBe(BOTH);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("given up on after a while are what the next ones go over once they are there, answered or not", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+  await opened();
+  let answer: () => void = () => undefined;
+  disk.answering = new Promise((done) => {
+    answer = done;
+  });
+  await typed(LATE);
+  await rests();
+  expect(disk.body).toBe(LATE);
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  disk.answering = null;
+  const now = LATE.replace("x^3", "x^3 + 1");
+  await typed(now);
+  await rests();
+  expect(disk.wovenOver).toBe(LATE);
+  expect(disk.body).toBe(now);
+  await act(async () => answer());
+  await typed(`${now}\nsal\n`);
+  await rests();
+  expect(disk.body).toBe(`${now}\nsal\n`);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("typed while their page is read again are never written over by the next key", async () => {
+  const view = await opened();
+  const read = readLater();
+  view.rerender(<TaskWords task={DONE} onError={(e) => told.push(e)} />);
+  view.rerender(<TaskWords task={task} onError={(e) => told.push(e)} />);
+  await typed(LATE);
+  await read();
+  await rests();
+  expect(disk.body).toBe(LATE);
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(clash()).toBeNull();
+});
+
+it("typed without a pause over slow saves are each saved over the last, with nothing to weave", async () => {
+  await opened();
+  let words = WAS;
+  for (let one = 0; one < 12; one += 1) {
+    const save = savesLater();
+    words = `${words}\n${one}\n`;
+    await typed(words);
+    await act(async () => void window.dispatchEvent(new Event("blur")));
+    words = `${words}y\n`;
+    await typed(words);
+    await act(async () => void window.dispatchEvent(new Event("blur")));
+    await save();
+  }
+  await rests();
+  expect(disk.body).toBe(words);
+  expect(disk.sent).toBeGreaterThan(12);
+  expect(disk.woven).toBe(0);
+  expect(clash()).toBeNull();
+});
+
+it("typed over a page someone else wrote on meanwhile are woven into it", async () => {
+  await opened();
+  disk.body = LATE;
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
+  await typed(`${BOTH}\nsal\n`);
+  await rests();
+  expect(disk.body).toBe(`${BOTH}\nsal\n`);
+  expect(disk.woven).toBe(1);
+  expect(clash()).toBeNull();
+});
+
+it("are saved all the same once another window has taken the page, which is taken back", async () => {
+  await opened();
+  disk.hand = "another";
+  disk.body = LATE;
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  await typed(`${BOTH}\nsal\n`);
+  await rests();
+  expect(disk.body).toBe(`${BOTH}\nsal\n`);
+  expect(disk.woven).toBe(1);
+  expect(told).toEqual([]);
 });

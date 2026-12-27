@@ -146,7 +146,7 @@ pub fn doc_opened(
     })?
 }
 
-fn read_minded(session: &Mutex<Session>, id: String) -> Answer<String> {
+pub(crate) fn read_minded(session: &Mutex<Session>, id: String) -> Answer<String> {
     let root = held(session).paths.docs();
     let read = tisty_session::reading::doc(&root, &id, || still_coming(session, &id));
     if let Ok(body) = &read {

@@ -45,7 +45,7 @@ vi.mock("@tauri-apps/api/core", () => ({
         if (ipc.refuses) throw { code: ipc.refuses };
         if (ipc.moved) throw { code: "documentMoved", name: ipc.file };
         ipc.disk = String(args.body);
-        return null;
+        return { id: ipc.file, title: "", print: "p" };
       case "task_doc_merge":
         if (ipc.clashes && args.prefer !== "mine") return false;
         ipc.moved = false;

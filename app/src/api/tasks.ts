@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Dated } from "../deadlines";
+import type { SaveTurn } from "../saving";
 import type { Story } from "../trailPages";
 import type { Settings, Waking } from "./settings";
 
@@ -253,9 +254,15 @@ export interface Change {
 export const patch = (id: string, change: Change): Promise<Task> =>
   invoke("patch", { id, change, locale: navigator.language });
 
-export type TaskDoc = { readonly file: string; readonly body: string; readonly held: boolean };
+export type TaskDoc = {
+  readonly file: string;
+  readonly body: string;
+  readonly held: boolean;
+  readonly print?: string;
+};
 
-export const taskDocOpen = (id: string): Promise<TaskDoc | null> => invoke("task_doc_open", { id });
+export const taskDocOpen = (id: string, turn?: SaveTurn): Promise<TaskDoc | null> =>
+  invoke("task_doc_open", { id, turn });
 
 export const taskDocMake = (id: string, body?: string): Promise<string> =>
   invoke("task_doc_make", { id, body });

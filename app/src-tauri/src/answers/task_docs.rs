@@ -20,6 +20,8 @@ pub struct Opened {
     pub file: String,
     pub body: String,
     pub held: bool,
+    /// Of the body the disk holds, before the task's own ticks are laid on it.
+    pub print: String,
 }
 
 fn file_of(session: &Session, id: TaskId) -> Option<String> {
@@ -46,11 +48,16 @@ fn open_task(session: &Session, id: TaskId) -> Answer<Task> {
 pub fn task_doc_open(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
+    turn: Option<super::turns::Turn>,
 ) -> Answer<Option<Opened>> {
-    caught("task_doc_open", || opening(&session, id))?
+    caught("task_doc_open", || opening(&session, id, turn))?
 }
 
-fn opening(session: &tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Option<Opened>> {
+fn opening(
+    session: &Mutex<Session>,
+    id: String,
+    turn: Option<super::turns::Turn>,
+) -> Answer<Option<Opened>> {
     let id = task_id(&id)?;
     let file = {
         let session = held(session);
@@ -67,16 +74,21 @@ fn opening(session: &tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Opt
                     file: String::new(),
                     body: task_docs::opened(&session.state, id, template),
                     held: !task.is_open(),
+                    print: String::new(),
                 }));
             }
         }
     };
-    let body = super::papers::doc_read(session.clone(), file.clone())?;
+    if let Some(turn) = &turn {
+        held(session).turns.opened(&file, turn);
+    }
+    let body = super::papers::read_minded(session, file.clone())?;
     let session = held(session);
     let task = answered(&session, id)?;
     Ok(Some(Opened {
         body: stages::ticked(&task, &body),
         held: writable(&session.state, &file).is_err() || !task.is_open(),
+        print: docs::print_of_text(&body),
         file,
     }))
 }
@@ -430,3 +442,7 @@ mod merge_mine_tests;
 #[cfg(test)]
 #[path = "task_docs_make_test.rs"]
 mod make_tests;
+
+#[cfg(test)]
+#[path = "task_docs_open_test.rs"]
+mod open_tests;

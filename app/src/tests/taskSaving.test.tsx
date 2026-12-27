@@ -54,7 +54,7 @@ vi.mock("@tauri-apps/api/core", () => ({
         );
       if (ipc.refuse) return Promise.reject({ code: ipc.refuse });
       ipc.doc = { ...(ipc.doc as object), body: args.body };
-      return Promise.resolve(null);
+      return Promise.resolve({ id: "t_one-0001", title: "", print: "p" });
     }
     if (cmd === "task_doc_merge") {
       const hook = ipc.weaving;
