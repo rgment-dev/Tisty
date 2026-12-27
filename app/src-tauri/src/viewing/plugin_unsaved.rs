@@ -1,11 +1,13 @@
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, TryLockError};
 use std::time::{Duration, Instant};
 
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::plugin_window::open_one;
 use crate::plugin_bridge::Approved;
+use crate::plugin_bundled::backs_at;
+use crate::plugin_open::listed;
 use crate::to_window::ToWindow;
 use crate::viewing::{self, Shown, Views};
 use crate::{Session, native};
@@ -36,6 +38,7 @@ pub(crate) enum LastWords {
 }
 
 const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
+const KNOWN_WITHIN: Duration = Duration::from_millis(300);
 
 fn drawn_by(views: &Views, label: &str) -> Option<String> {
     match viewing::shown_in(views, label) {
@@ -214,29 +217,70 @@ fn asks_first<R: Runtime>(
     if !asking(&views, label, leaving) {
         return true;
     }
-    let lang = viewing::lang_of(app);
-    let named = open_one(&app.state::<Mutex<Session>>(), &plugin)
-        .ok()
-        .map(|open| open.named_in(lang).to_owned())
-        .or_else(|| Some(app.state::<Approved>().record(&plugin)?.name))
-        .unwrap_or(plugin);
-    let (question, yes) = leaving.words(silent);
-    let leave = native::text(lang, yes);
-    let dialog = AsyncMessageDialog::new()
-        .set_title("Tisty")
-        .set_description(native::with(lang, question, &[("name", &named)]))
-        .set_level(MessageLevel::Warning)
-        .set_buttons(choices(native::text(lang, "pluginUnsavedStay"), leave))
-        .set_parent(&window);
     let (here, label) = (app.clone(), label.to_owned());
-    let _ = app.run_on_main_thread(move || {
-        let chosen = dialog.show();
-        std::thread::spawn(move || {
-            let chosen = tauri::async_runtime::block_on(chosen);
-            answered(&here, &label, leaves(&chosen, leave));
+    // A window closes on the thread that draws them all, and the plugin's name is read apart from it.
+    std::thread::spawn(move || {
+        let known = known_soon(&here.state::<Mutex<Session>>(), KNOWN_WITHIN);
+        let lang = known
+            .as_ref()
+            .map_or_else(native::own_lang, |(lang, _)| *lang);
+        let home = known.map(|(_, home)| home);
+        let named = named_in(&here.state::<Approved>(), home.as_deref(), plugin, lang);
+        let shown = here.clone();
+        let _ = here.run_on_main_thread(move || {
+            question(shown, &window, label, (leaving, silent), (lang, &named))
         });
     });
     true
+}
+
+/// The language and where the plugins are. A round can hold the session for minutes, and whoever closes a window is owed the question now.
+fn known_soon(session: &Mutex<Session>, within: Duration) -> Option<(&'static str, PathBuf)> {
+    let until = Instant::now() + within;
+    loop {
+        let now = match session.try_lock() {
+            Ok(now) => now,
+            Err(TryLockError::Poisoned(now)) => now.into_inner(),
+            Err(TryLockError::WouldBlock) if Instant::now() < until => {
+                std::thread::sleep(Duration::from_millis(20));
+                continue;
+            }
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        return Some((native::lang(now.locale.as_deref()), now.paths.plugins()));
+    }
+}
+
+fn named_in(approved: &Approved, home: Option<&Path>, plugin: String, lang: &str) -> String {
+    home.and_then(|home| {
+        let all = listed(home, &backs_at(home));
+        let (_, open) = all.into_iter().find(|(_, one)| one.id == plugin)?;
+        Some(open.named_in(lang).to_owned())
+    })
+    .or_else(|| Some(approved.record(&plugin)?.name))
+    .unwrap_or(plugin)
+}
+
+fn question<R: Runtime>(
+    here: AppHandle<R>,
+    window: &tauri::WebviewWindow<R>,
+    label: String,
+    (leaving, silent): (Leaving, bool),
+    (lang, named): (&'static str, &str),
+) {
+    let (question, yes) = leaving.words(silent);
+    let leave = native::text(lang, yes);
+    let chosen = AsyncMessageDialog::new()
+        .set_title("Tisty")
+        .set_description(native::with(lang, question, &[("name", named)]))
+        .set_level(MessageLevel::Warning)
+        .set_buttons(choices(native::text(lang, "pluginUnsavedStay"), leave))
+        .set_parent(window)
+        .show();
+    std::thread::spawn(move || {
+        let chosen = tauri::async_runtime::block_on(chosen);
+        answered(&here, &label, leaves(&chosen, leave));
+    });
 }
 
 // Enter presses the first one on every system.

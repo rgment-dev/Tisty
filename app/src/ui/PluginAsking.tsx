@@ -31,6 +31,8 @@ import {
   useFolded,
   WholeChange,
 } from "./AskingParts";
+import ChangeAsking from "./ChangeAsking";
+import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
 import FormAsking from "./FormAsking";
 import Modal, { UnderTitle } from "./Modal";
@@ -51,6 +53,7 @@ const WRITE_TITLE = {
   restores: "pluginWriteRestoresTitle",
   adopts: "pluginWriteAdoptsTitle",
   keeps: "pluginWriteKeepsTitle",
+  theirs: "pluginWriteTheirsTitle",
 } as const;
 
 const WRITE_YES = {
@@ -61,6 +64,7 @@ const WRITE_YES = {
   restores: "pluginWriteYesRestores",
   adopts: "pluginWriteYesAdopts",
   keeps: "pluginWriteYesKeeps",
+  theirs: "pluginWriteYesTheirs",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -475,7 +479,9 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "hook") return <PluginHookAsking asked={asked} question={question} />;
   if (asked.kind === "form") return <FormAsking asked={asked} question={question} />;
   if (asked.kind === "entry") return <EntryAsking asked={asked} question={question} />;
+  if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
+  if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }

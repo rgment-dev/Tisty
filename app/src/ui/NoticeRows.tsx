@@ -59,10 +59,12 @@ export function Exits({
   exits,
   said,
   onExit,
+  ink = quietly,
 }: {
   exits: Exit[];
   said: string;
   onExit: (how: Exit, from: HTMLElement) => void;
+  ink?: string;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<Anchor | null>(null);
@@ -79,11 +81,12 @@ export function Exits({
       <button
         ref={button}
         type="button"
+        data-exit=""
         aria-label={`${label} · ${said}`}
         aria-haspopup={several ? "menu" : undefined}
         aria-expanded={several ? at !== null : undefined}
         onClick={() => (several ? open() : leave(only))}
-        className={`flex items-center gap-1 ${quietly}`}
+        className={`flex items-center gap-1 ${ink}`}
       >
         {label}
         {several && <Glyph name="chevron" className="h-[11px] w-[11px]" />}
@@ -151,26 +154,53 @@ export function Skipped({
   );
 }
 
-/** What is pressed goes with its row, so the focus moves on to the next one, or to `back`, the row it brings back, and the change is said. */
-export function useLeaving() {
-  const top = useRef<HTMLDivElement>(null);
-  const [told, setTold] = useState("");
-  const leave = (from: HTMLElement, said: string, act: () => void, back?: string) => {
-    const row = from.closest("li");
-    const rows = [...(row?.parentElement?.children ?? [])];
-    const at = row ? rows.indexOf(row) : -1;
-    flushSync(() => {
-      act();
-      setTold(said);
-    });
+type Lands = (
+  from: HTMLElement,
+  top: HTMLElement | null,
+  back?: string,
+) => () => Element | null | undefined;
+
+const alongRows: Lands = (from, top, back) => {
+  const row = from.closest("li");
+  const rows = [...(row?.parentElement?.children ?? [])];
+  const at = row ? rows.indexOf(row) : -1;
+  return () => {
     const near = [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse()];
-    const all = [...(top.current?.querySelectorAll("li") ?? [])];
+    const all = [...(top?.querySelectorAll("li") ?? [])];
     const next =
       near.find((one) => one.isConnected) ??
       all.find((one) => back && one.dataset.overview === back) ??
       all[0];
-    const to = next?.querySelector("button") ?? top.current?.querySelector("[data-skipped]");
+    return next?.querySelector("button") ?? top?.querySelector("[data-skipped]");
+  };
+};
+
+/** On a page the focus goes to the way out of the next notice, or stays in the setting the notice was about. */
+export const alongPage: Lands = (from, top) => {
+  const exits = [...(top?.querySelectorAll("[data-exit]") ?? [])];
+  const at = exits.indexOf(from);
+  const home = from.closest("[data-setting]") ?? from.closest('[tabindex="-1"]');
+  return () => {
+    const near = [...exits.slice(at + 1), ...exits.slice(0, Math.max(at, 0)).reverse()];
+    const to = near.find((one) => one.isConnected) ?? home?.querySelector("button:enabled");
+    // A setting at work has every button off, and a plain element takes no focus by itself.
+    if (!to) home?.setAttribute("tabindex", "-1");
+    return to ?? home;
+  };
+};
+
+/** What is pressed goes with its row, so the focus moves on to the next one, or to `back`, the row it brings back, and the change is said. */
+export function useLeaving(lands = alongRows) {
+  const top = useRef<HTMLDivElement>(null);
+  const [told, setTold] = useState("");
+  const leave = (from: HTMLElement, said: string, act: () => void, back?: string) => {
+    const next = lands(from, top.current, back);
+    flushSync(() => {
+      act();
+      setTold(said);
+    });
+    const to = next();
     if (to instanceof HTMLElement) to.focus();
   };
-  return { top, told, leave };
+  return { top, told, setTold, leave };
 }

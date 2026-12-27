@@ -11,6 +11,8 @@ import { type Ahead, allAhead, allowedOf } from "./ahead";
 import { sized } from "./blocks";
 import { type Bridge, BridgeRefusal, type Method, ungranted } from "./bridge";
 import { heightOf, keepHeight } from "./cards";
+import { settlesChanges } from "./changesAsking";
+import { settlesDrafts } from "./draftsAsking";
 import { mountPlugin } from "./frame";
 import { type Hand, handless, handWhile, oneGesture } from "./gesture";
 import { ownPlace } from "./homes";
@@ -47,6 +49,8 @@ interface Props {
   readonly places: readonly string[];
   readonly onMenu: (place: string, at: Anchor) => void;
   readonly onFailed: () => void;
+  /** Once it said how tall it is, and each time it says so again. */
+  readonly onDrawn?: (() => void) | undefined;
 }
 
 const done = (said: unknown): boolean => (said as { answer?: unknown } | null)?.answer === "done";
@@ -139,8 +143,10 @@ export default function PluginCard(props: Props) {
     }
     const asks = {
       ...proposes(owner, asking),
+      ...settlesChanges(owner, asking),
       ...writesAgents(owner, asking),
       ...writesHooks(owner, asking),
+      ...settlesDrafts(owner, asking),
     };
     // A try writes nothing, so what the card shows still stands after it.
     methods[TRY_METHOD] = runs(owner, asking)[TRY_METHOD];
@@ -160,6 +166,7 @@ export default function PluginCard(props: Props) {
         const height = Number.parseFloat(mount.frame.style.height) || 0;
         stood(height);
         keepHeight(whose, file, height);
+        if (here) now.current.onDrawn?.();
         return sized;
       },
     };

@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const TABLES = join(here, "../../crates/tisty-plugin/src/libraries");
 const ENTRY = "library.js";
 
-// Each library the installer carries once: the window, the light viewer and the plugins that declare it load the same files.
+// Each library the installer carries once: the window and the plugins that declare it load the same files.
 const SHARED = ["mermaid"];
 
 const installed = (name: string): string => {

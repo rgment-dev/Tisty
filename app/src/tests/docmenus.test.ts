@@ -6,10 +6,10 @@ import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { fill, t } from "../locales";
 import { placesRules, type Ruling } from "../places";
 import { setOpen } from "../plugins/host";
-import { tellWent } from "../plugins/went";
 import { asksSure } from "../sure";
 import { TRASH_OPEN } from "../trashing";
 import type { Choice } from "../ui/Menu";
+import { openCarriers } from "./carriedOpen";
 
 const calls: { cmd: string; args: Record<string, unknown> }[] = [];
 
@@ -141,6 +141,7 @@ const hands = () => {
     dropDoc: vi.fn(),
     bringBack: vi.fn(),
     hangIt: vi.fn(),
+    history: vi.fn(),
   };
   return h as typeof h & Hands;
 };
@@ -156,6 +157,7 @@ const flush = () => new Promise((ready) => setTimeout(ready, 0));
 const sent = () => calls.map((one) => one.cmd);
 
 beforeEach(() => {
+  setOpen(null);
   calls.length = 0;
   agentsAnswer.refuses = false;
   movingAnswer.now = null;
@@ -184,26 +186,10 @@ describe("the menu of the documents themselves", () => {
     expect(h.parcels.packUp).toHaveBeenCalledWith([], "tisty");
   });
 
-  it("keeps the choice of a new diagram while its plugin is shut, and says why when it does not open", async () => {
+  it("has no choice of a new diagram while no plugin makes one", () => {
     setOpen([]);
-    const h = hands();
-    const shut = pick(hereChoices(h, "f1"), "diagramShut");
-    expect(shut.label).toBe(t("newDiagram"));
-
-    shut.onPick?.();
-
-    await vi.waitFor(() => expect(h.failWith).toHaveBeenCalled());
-    expect(h.failWith.mock.calls[0][0]).toContain(
-      fill("pluginNotOpen", t("welcomePluginDiagrams")),
-    );
-    expect(h.newFrom).not.toHaveBeenCalled();
-  });
-
-  it("has no choice of a new diagram once the person turned its plugin off", () => {
-    setOpen([]);
-    tellWent(["diagrams"]);
-    expect(hereChoices(hands()).some((one) => one.key === "diagramShut")).toBe(false);
-    tellWent([]);
+    const keys = hereChoices(hands(), "f1").map((one) => one.key);
+    expect(keys.filter((key) => key.startsWith("create:") || /diagram/i.test(key))).toEqual([]);
   });
 
   it("makes a new diagram with whichever other plugin draws them", () => {
@@ -225,7 +211,6 @@ describe("the menu of the documents themselves", () => {
     const choices = hereChoices(h, "f1");
     setOpen([]);
 
-    expect(choices.some((one) => one.key === "diagramShut")).toBe(false);
     const made = pick(choices, "create:mermaid/flow");
     expect(made.mark).toBeUndefined();
     made.onPick?.();
@@ -588,6 +573,16 @@ describe("the menu of a document", () => {
     );
   });
 
+  it("shows the earlier versions of that document, by its file and whatever its state", () => {
+    for (const one of [doc, { ...doc, locked: true }, { ...doc, away: true, archived: true }]) {
+      const h = hands();
+      const choice = pick(docChoices(one as Filed, h), "history");
+      expect(choice.label).toBe(t("earlierList"));
+      choice.onPick?.();
+      expect(h.history).toHaveBeenCalledExactlyOnceWith("dev_a-0001");
+    }
+  });
+
   it("copies the link of that document and says so", async () => {
     const h = hands();
 
@@ -631,10 +626,34 @@ describe("the menu of a document", () => {
     expect(here.hint).toBeUndefined();
   });
 
+  it("leaves out what the one that draws it hides, and nothing that keeps the words", () => {
+    const every = ["new-page", "move", "duplicate", "languages", "width"] as const;
+    const whole = docChoices(doc, hands());
+    const left = docChoices(doc, hands(), false, false, every);
+
+    expect(left.map((one) => one.key)).toEqual([
+      "copyAs",
+      "exportAs",
+      "history",
+      "lock",
+      "away",
+      "drop",
+    ]);
+    expect(left[0]?.apart).toBeFalsy();
+    const copies = pick(left, "copyAs").into?.choices ?? [];
+    expect(copies.map((one) => one.key)).toEqual(["asPlain", "asLink"]);
+    expect(copies[0]?.apart).toBeFalsy();
+    expect(pick(whole, "copyAs").into?.choices.map((one) => one.key)).toContain("copy");
+    expect(docChoices(doc, hands(), false, true, every).map((one) => one.key)).toEqual(
+      whole.map((one) => one.key),
+    );
+  });
+
   it("offers the idea board only its shelving, hiding it and its deletion", () => {
+    openCarriers();
     const board = docChoices(doc, hands(), true);
 
-    expect(board.map((one) => one.key)).toEqual(["away", "hide", "drop"]);
+    expect(board.map((one) => one.key)).toEqual(["history", "away", "hide", "drop"]);
     expect(board[0]?.apart).toBe(false);
   });
 });
@@ -710,7 +729,7 @@ describe("the menus of the folders and documents of the computers in Agents", ()
   it("offers on a document of another computer only to move, copy as text or link and take out", () => {
     const h = inComputers();
     const choices = docChoices(theirRule, h);
-    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut"]);
+    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut", "history"]);
     const copies = pick(choices, "copyAs").into?.choices ?? [];
     expect(keys(copies)).toEqual(["asPlain", "asLink"]);
     expect(copies[0]?.apart).toBeFalsy();
@@ -720,7 +739,7 @@ describe("the menus of the folders and documents of the computers in Agents", ()
   it("offers on a document of this computer to move, copy as text or link, take out, archive and delete", () => {
     const h = inComputers();
     const choices = docChoices(mineRule, h);
-    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut", "away", "drop"]);
+    expect(keys(choices)).toEqual(["move", "copyAs", "takeOut", "history", "away", "drop"]);
     const copies = pick(choices, "copyAs").into?.choices ?? [];
     expect(keys(copies)).toEqual(["asPlain", "asLink"]);
     expect(copies[0]?.apart).toBeFalsy();
@@ -733,6 +752,7 @@ describe("the menus of the folders and documents of the computers in Agents", ()
       "move",
       "copyAs",
       "takeOut",
+      "history",
       "lock",
       "away",
       "drop",
@@ -770,11 +790,17 @@ describe("the menus of the folders and documents of the computers in Agents", ()
 
   it("leaves an agent's file as it was while it is not told to be common", () => {
     const h = inComputers();
-    expect(keys(docChoices(theirRule, h, false, false))).toEqual(["move", "copyAs", "takeOut"]);
+    expect(keys(docChoices(theirRule, h, false, false))).toEqual([
+      "move",
+      "copyAs",
+      "takeOut",
+      "history",
+    ]);
     expect(keys(docChoices(mineRule, h, false, false))).toEqual([
       "move",
       "copyAs",
       "takeOut",
+      "history",
       "away",
       "drop",
     ]);
@@ -908,15 +934,17 @@ describe("the one shape of the menus", () => {
   });
 
   it("keeps a diary book to copy, export and archive, and Ideas to archive, hide and delete", () => {
+    openCarriers();
     const h = hands();
     const book = { ...doc, id: "b1", file: "dev_a-0003", diary: true } as unknown as Filed;
     h.papers = { folders: [folder], docs: [doc, book] } as unknown as Papers;
 
-    expect(keysOf(docChoices(book, h))).toEqual(["copyAs", "exportAs", "away"]);
-    expect(keysOf(docChoices(doc, h, true))).toEqual(["away", "hide", "drop"]);
+    expect(keysOf(docChoices(book, h))).toEqual(["copyAs", "exportAs", "history", "away"]);
+    expect(keysOf(docChoices(doc, h, true))).toEqual(["history", "away", "hide", "drop"]);
   });
 
   it("keeps Ideas to archive and delete in the menu, with why they refuse, and refuses on pick", async () => {
+    openCarriers();
     await placesRules();
     const h = hands();
     const board = docChoices(doc, h, true);
@@ -933,6 +961,7 @@ describe("the one shape of the menus", () => {
   });
 
   it("says why a diary book is not duplicated, by the code its type declares", async () => {
+    openCarriers();
     await placesRules();
     const h = hands();
     const book = { ...doc, id: "b1", file: "dev_a-0003", diary: true } as unknown as Filed;
@@ -954,6 +983,50 @@ describe("the one shape of the menus", () => {
     const h = hands();
     const back = pick(docChoices({ ...doc, archived: true, away: true } as Filed, h, true), "away");
     expect(back.hint).toBeUndefined();
+  });
+});
+
+describe("the menu of a book or of the Ideas sheet that nobody draws", () => {
+  const keysOf = (choices: Choice[]) => choices.map((one) => one.key);
+
+  it("is the one of any document", async () => {
+    await placesRules();
+    setOpen([]);
+    const h = hands();
+    const book = { ...doc, id: "b1", file: "dev_a-0003", diary: true } as unknown as Filed;
+    h.papers = { folders: [folder], docs: [doc, book] } as unknown as Papers;
+    const plain = keysOf(docChoices(other, h));
+
+    expect(keysOf(docChoices(book, h))).toEqual(plain);
+    expect(keysOf(docChoices(doc, h, true))).toEqual(keysOf(docChoices(doc, h)));
+  });
+
+  it("still refuses what the rules of its place refuse, with why", async () => {
+    await placesRules();
+    setOpen([]);
+    const h = hands();
+    const book = { ...doc, id: "b1", file: "dev_a-0003", diary: true } as unknown as Filed;
+    h.papers = { folders: [folder], docs: [doc, book] } as unknown as Papers;
+
+    expect(into(docChoices(book, h), "copyAs", "copy").hint).toBe(t("diaryIsOne"));
+    expect(pick(docChoices(doc, h, true), "drop").hint).toBe(t("ideasStay"));
+  });
+});
+
+describe("the lock of a book or of the Ideas sheet that a plugin draws", () => {
+  const book = { ...doc, id: "b1", file: "dev_a-0003", diary: true } as unknown as Filed;
+
+  it.each([
+    ["a diary book", book, false],
+    ["the Ideas sheet", doc, true],
+  ] as [string, Filed, boolean][])("is offered on %s only while it is locked", (_, one, board) => {
+    openCarriers();
+    const h = hands();
+    h.papers = { folders: [folder], docs: [doc, book] } as unknown as Papers;
+    const locked = { ...one, locked: true } as Filed;
+
+    expect(docChoices(one, h, board).map((choice) => choice.key)).not.toContain("lock");
+    expect(docChoices(locked, h, board).map((choice) => choice.key)).toContain("lock");
   });
 });
 

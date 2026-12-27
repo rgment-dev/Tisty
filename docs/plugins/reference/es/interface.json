@@ -180,6 +180,18 @@
         "rowsAbove": "Indica si Tisty muestra filas propias encima, en un recuadro abierto por abajo que la tarjeta debe continuar: su primer recuadro va sin margen superior ni esquinas superiores redondeadas. Si se omite, no hay filas."
       }
     },
+    "folder.changed": {
+      "does": "Avisa a la página de una carpeta de que puede haber cambiado lo que muestra.",
+      "notes": [
+        "Llega cuando la carpeta se crea o se quita, cuando cambia lo que espera a la persona, como una propuesta de un agente, cuando se pausa o se reanuda un agente, después de cada sincronización, cuando la persona vuelve a la ventana, y cuando el plugin llama a `ui.open` con `page`.",
+        "No indica qué cambió: vuelve a leer los datos de la página.",
+        "Los valores iniciales llegan en el campo `folder` de `hello`, el mensaje con el que empieza la página."
+      ],
+      "params": {
+        "folder": "Identificador de la carpeta, o `null` si todavía no se ha creado.",
+        "open": "Identificador que el plugin pasó a `ui.open`, uno de los declarados en `opens`. Llega una sola vez. Es `null` si no se pidió nada."
+      }
+    },
     "card.copyPath": {
       "does": "Copia al portapapeles la ruta completa de un archivo del documento, para que la persona pueda abrirlo.",
       "notes": [
@@ -539,6 +551,13 @@
         "rowsAbove": "Indica si Tisty muestra filas propias encima, en un recuadro abierto por abajo que la tarjeta debe continuar: su primer recuadro va sin margen superior ni esquinas superiores redondeadas. Si se omite, no hay filas."
       }
     },
+    "FolderChangedArgs": {
+      "is": "Parámetros de `folder.changed`. También llegan en el campo `folder` de `hello`.",
+      "fields": {
+        "folder": "Identificador de la carpeta, o `null` si todavía no se ha creado.",
+        "open": "Identificador que el plugin pasó a `ui.open`, uno de los declarados en `opens`. Llega una sola vez. Es `null` si no se pidió nada."
+      }
+    },
     "CardThing": {
       "is": "Tipo de elemento al que se refiere una tarjeta.",
       "values": {
@@ -715,6 +734,7 @@
         "rows": "Filas que contiene. En `folder`, lo que la carpeta contiene y no se nombra aparece después, dibujado por Tisty.",
         "name": "Nombre de un agente o de una skill, en una línea. Si el grupo reúne los archivos de una sola skill, se puede plegar. Solo en filas `group`.",
         "note": "Texto breve a la derecha del documento. Solo en filas `doc`.",
+        "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
         "state": "Identificador de un estado declarado en el manifiesto. Si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc`.",
         "row": "Fila propia de Tisty que se muestra, sin repetirla en el mismo nivel. Solo en filas `tisty`."
       }

@@ -1,14 +1,7 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type {
-  AgentKeep,
-  AgentWhom,
-  HookEntryDo,
-  HookEvent,
-  HookKind,
-  HookSource,
-  HookTools,
-} from "./agentCards";
+import type { AgentKeep, AgentLeaning, AgentWaits, AgentWhom } from "./agentCards";
 import type { EntryGoes, TaskStatus } from "./cards";
+import type { HookEntryDo, HookEvent, HookKind, HookSource, HookTools } from "./hookCards";
 import type {
   BlockAnswer,
   CardThing,
@@ -82,6 +75,11 @@ export interface AgentsGetArgs {
   readonly id: string;
 }
 
+export interface AgentsGetChangesArgs {
+  /** The id of the document, as agents.list gives it. */
+  readonly id: string;
+}
+
 export interface AgentsGetCopyArgs {
   /** The id of the document, as agents.list or agents.listHooks gives it. */
   readonly id: string;
@@ -132,6 +130,8 @@ export interface AgentsListArgs {
   readonly only?: readonly string[];
 }
 
+export type AgentsListDraftsArgs = Record<string, never>;
+
 export interface AgentsListHooksArgs {
   /** Which hooks to list. */
   readonly kind: HookKind;
@@ -158,6 +158,28 @@ export interface AgentsPlanSkillArgs {
   readonly to: AgentWhom;
   /** Whom it is for now. Left out, it is a new one. */
   readonly from?: AgentWhom;
+}
+
+export interface AgentsResolveChangeArgs {
+  /** The id of the document, as agents.list gives it. */
+  readonly id: string;
+  /** What the person is asked about. */
+  readonly kind: AgentWaits;
+  /**
+   * What names the words: print of what agents.getChanges gave, or print of agents.get for apart.
+   */
+  readonly print: string;
+  /** The button the person pressed, which stands out in the window of Tisty. It answers nothing. */
+  readonly leaning?: AgentLeaning;
+}
+
+export interface AgentsResolveDraftArgs {
+  /** The id of the draft, as agents.listDrafts gives it. */
+  readonly id: string;
+  /** The print agents.listDrafts gave with it. */
+  readonly print: string;
+  /** The button the person pressed, which stands out in the window of Tisty. It answers nothing. */
+  readonly leaning?: AgentLeaning;
 }
 
 export interface AgentsRunHookArgs {
@@ -408,6 +430,18 @@ export interface DocsMoveEntryArgs {
   readonly to?: string;
 }
 
+export interface DocsOpenLinkArgs {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /** The number docs.draw gave the link, valid while print is. */
+  readonly link: number;
+  /**
+   * The print docs.draw or docs.get gave: the link opens only while it still names what the
+   * document says.
+   */
+  readonly print: string;
+}
+
 export interface DocsSearchArgs {
   /**
    * The words to find, every one of them, with a "quoted phrase" whole. Blank, it finds nothing.
@@ -450,6 +484,16 @@ export interface EventsChangedArgs {
   readonly more: boolean;
 }
 
+export interface FolderChangedArgs {
+  /** The id of the folder the page is of, or null while it is not made yet. */
+  readonly folder: string | null;
+  /**
+   * What to open at: the id the plugin asked the page to open at, one of those its manifest
+   * declares in opens. It comes once, and it is null when nothing was asked for.
+   */
+  readonly open: string | null;
+}
+
 /**
  * What Tisty says once to a page as it loads, by postMessage, with the only port it ever gives.
  * Every call goes through that port, as a text in JSON-RPC 2.0.
@@ -467,6 +511,8 @@ export interface Hello {
   readonly permissions: readonly string[];
   /** The document a card is over. Only in a card. */
   readonly card?: CardChangedArgs;
+  /** The folder the page is of, and what to open at. Only in the page of a folder. */
+  readonly folder?: FolderChangedArgs;
   /**
    * The task or the document the person had open, named as links.getCard takes it. Only in a view,
    * and only when the plugin may read it.
@@ -813,8 +859,9 @@ export interface UiOpenArgs {
   /** What to open. */
   readonly kind: OpenKind;
   /**
-   * The id of the task, of the document or of the file, as Tisty gives it, or the name of the tag
-   * without its #. Every kind needs it but settings, which takes none.
+   * The id of the task, of the document, also for its earlier versions, or of the file, as Tisty
+   * gives it, or the name of the tag without its #. For page, one of the ids in opens of the
+   * manifest, and it may be left out. Settings takes none.
    */
   readonly id?: string;
   /** Whether to open the folder that holds the file instead of the file. Only for a file. */

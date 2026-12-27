@@ -6,6 +6,7 @@ use serde_json::Value;
 #[cfg(feature = "contract")]
 use super::Maybe;
 use super::{Call, Fault, Refused, Text, read};
+use crate::contributes::ICONS;
 use crate::manifest::hidden_or_reordering;
 use crate::trees::{Tree, takes_a_name};
 
@@ -184,6 +185,15 @@ pub enum TreeRow {
             schemars(with = "Maybe<TreeNote>", description = "The few words at its right.")
         )]
         note: Option<TreeNote>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(
+            feature = "contract",
+            schemars(
+                with = "Maybe<String>",
+                description = "One of the icons the manifest may name, in place of the one Tisty gives it."
+            )
+        )]
+        icon: Option<String>,
     },
     Tisty {
         #[cfg_attr(
@@ -294,12 +304,18 @@ impl Seen {
                     id.len() <= LONGEST_ID && self.folders.insert(id.clone())
                 }
                 TreeRow::Group { name, .. } => line(name, LONGEST_NAME),
-                TreeRow::Doc { id, state, note } => {
+                TreeRow::Doc {
+                    id,
+                    state,
+                    note,
+                    icon,
+                } => {
                     let stated = |id: &String| tree.states.iter().any(|one| one.id == *id);
                     id.len() <= LONGEST_ID
                         && self.docs.insert(id.clone())
                         && state.as_ref().is_none_or(stated)
                         && note.as_ref().is_none_or(|note| noted(tree, note))
+                        && icon.as_deref().is_none_or(|icon| ICONS.contains(&icon))
                 }
                 TreeRow::Tisty { row } => tistys.insert(*row),
             };

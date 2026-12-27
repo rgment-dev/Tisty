@@ -2,16 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useAgentsWork } from "../plugins/agentsWork";
 import { setOpen } from "../plugins/host";
-import { type Official, tellWent, useWent } from "../plugins/went";
-import { useBrainRow } from "../plugins/whereabouts";
-
-const tistysOwn: Partial<Record<Official, () => boolean>> = {
-  agents: useAgentsWork,
-  brainsty: useBrainRow,
-  diary: () => !useWent("diary"),
-  ideas: () => !useWent("ideas"),
-};
-const officials = Object.keys(tistysOwn) as Official[];
+import { tellWent } from "../plugins/went";
 
 beforeEach(() => setOpen(null));
 afterEach(() => {
@@ -19,22 +10,22 @@ afterEach(() => {
   setOpen(null);
 });
 
-describe.each(officials)("what %s does", (id) => {
+describe("what agents does", () => {
   it("goes on by Tisty where its plugin cannot run, stopped or waits for an answer", () => {
-    const { result } = renderHook(tistysOwn[id] as () => boolean);
+    const { result } = renderHook(useAgentsWork);
     act(() => setOpen([]));
     expect(result.current).toBe(true);
   });
 
   it("goes with its plugin once the person turned it off, and only then", () => {
-    const { result } = renderHook(tistysOwn[id] as () => boolean);
+    const { result } = renderHook(useAgentsWork);
     act(() => {
-      tellWent([id]);
+      tellWent(["agents"]);
       setOpen([]);
     });
     expect(result.current).toBe(false);
 
-    act(() => tellWent(officials.filter((one) => one !== id)));
+    act(() => tellWent(["brainsty", "diary", "ideas"]));
     expect(result.current).toBe(true);
   });
 });

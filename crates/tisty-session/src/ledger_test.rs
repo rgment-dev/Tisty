@@ -104,3 +104,75 @@ fn the_config_can_be_changed_in_place() {
 
     assert_eq!(desk.config().called.as_deref(), Some("Desk"));
 }
+
+fn whole(paths: &Paths) -> State {
+    State::replay(&tisty_core::store::read_all(paths.store()).unwrap())
+}
+
+/// A window that writes while a line of another computer lands, just before its own or just after.
+fn both_at_once(theirs_first: bool) -> (tempfile::TempDir, Paths, Ledger) {
+    let room = tempfile::tempdir().unwrap();
+    let paths = paths_in(&room);
+    let other = tisty_core::DeviceId("dev_b".into());
+    let mut theirs = Store::open(paths.store(), other).unwrap();
+    theirs.append(add("from before")).unwrap();
+    let mut desk = Ledger::open(paths.clone()).unwrap();
+    desk.commit(add("mine")).unwrap();
+
+    desk.behind |= desk.stale();
+    let mut lands = || theirs.append(add("landed meanwhile")).unwrap();
+    if theirs_first {
+        lands();
+    }
+    let event = desk.store.write_one(add("mine, meanwhile")).unwrap();
+    if !theirs_first {
+        lands();
+    }
+    desk.written(std::slice::from_ref(&event));
+    (room, paths, desk)
+}
+
+#[test]
+fn what_another_computer_writes_during_a_write_reaches_the_window() {
+    for theirs_first in [true, false] {
+        let (_room, paths, mut desk) = both_at_once(theirs_first);
+
+        assert!(desk.stale(), "the window took it for read");
+        desk.reload().unwrap();
+
+        assert_eq!(*desk.state(), whole(&paths));
+    }
+}
+
+#[test]
+fn what_another_computer_writes_during_a_write_is_there_after_restarting() {
+    for theirs_first in [true, false] {
+        let (_room, paths, desk) = both_at_once(theirs_first);
+        drop(desk);
+
+        let again = Ledger::open(paths.clone()).unwrap();
+
+        assert_eq!(*again.state(), whole(&paths));
+    }
+}
+
+#[test]
+fn a_cache_older_than_the_window_is_never_called_current_by_a_write() {
+    let room = tempfile::tempdir().unwrap();
+    let paths = paths_in(&room);
+    let other = tisty_core::DeviceId("dev_b".into());
+    let mut theirs = Store::open(paths.store(), other).unwrap();
+    theirs.append(add("from before")).unwrap();
+    let mut desk = Ledger::open(paths.clone()).unwrap();
+    desk.commit(add("mine")).unwrap();
+    theirs.append(add("theirs")).unwrap();
+    // As when the cache was busy: the window read their line and could not write it down.
+    desk.state = whole(&paths);
+    desk.print = tisty_core::cache::fingerprint(&paths.store());
+
+    desk.commit(add("mine again")).unwrap();
+    drop(desk);
+
+    let again = Ledger::open(paths.clone()).unwrap();
+    assert_eq!(*again.state(), whole(&paths));
+}

@@ -20,7 +20,8 @@ describe("who made a plugin", () => {
     expect(madeBy({ official: false, author: "Tisty", account: null })).toBe("Goes by Tisty");
   });
 
-  it("is told plainly for one of Tisty's own", () => {
-    expect(madeBy({ official: true, author: "Mario Hidalgo" })).toBe("By Mario Hidalgo");
+  it("is only the account for one of Tisty's own, as the explorer says it", () => {
+    const made = { official: true, author: "Mario Hidalgo", account: "rgment-dev" };
+    expect(madeBy(made)).toBe("By rgment-dev");
   });
 });

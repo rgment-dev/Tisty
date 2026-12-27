@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Folded, Papers } from "../core";
 import { BRAINSTORM, DIARY, hide, hideChoice, isHidden, show, showAll } from "../hiding";
+import { setOpen } from "../plugins/host";
 import SideRail from "../ui/SideRail";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve([]) }));
 
@@ -41,7 +43,7 @@ const drawn = (props: Partial<React.ComponentProps<typeof Tree>> = {}) =>
       pinned="f2"
       onOpen={vi.fn()}
       onFile={vi.fn()}
-      onDiary={vi.fn()}
+      onRow={vi.fn()}
       onHere={vi.fn()}
       {...props}
     />,
@@ -53,6 +55,9 @@ const rowStops = () =>
     (one) => one.tabIndex === 0,
   );
 const hiddenList = () => screen.queryByRole("list", { name: "Hidden" });
+
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
 
 describe("hiding rows from the sidebar", () => {
   beforeEach(() => showAll());
@@ -124,14 +129,14 @@ describe("hiding rows from the sidebar", () => {
   });
 
   it("opens the diary's menu from a right click and from Shift+F10", () => {
-    const onDiaryMenu = vi.fn();
-    drawn({ onDiaryMenu });
+    const onRowMenu = vi.fn();
+    drawn({ onRowMenu });
     const diary = within(tree()).getByRole("button", { name: "Diary" });
 
     fireEvent.contextMenu(diary);
     fireEvent.keyDown(diary, { key: "F10", shiftKey: true });
 
-    expect(onDiaryMenu).toHaveBeenCalledTimes(2);
+    expect(onRowMenu).toHaveBeenCalledTimes(2);
   });
 
   it("keeps a hidden folder inside the archived one that holds it, where it can still be reached", () => {

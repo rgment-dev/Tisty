@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { heard, toldAside } from "../coming";
 import { credit } from "../crediting";
@@ -9,7 +9,6 @@ import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, fill, perCount, t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { seeWays } from "../plugins/sheets";
-import { tellWent } from "../plugins/went";
 import {
   offered,
   ROW_IDS,
@@ -1985,14 +1984,64 @@ describe("the first-run assistant", () => {
     ).toBeTruthy();
   });
 
-  it("offers what it found and turns away what it did not", async () => {
+  it("offers what it found and keeps the rest behind «see more»", async () => {
     render(<Welcome onDone={vi.fn()} />);
     await spoken();
 
     const drive = await screen.findByRole("button", { name: /google drive/i });
+    const more = screen.getByRole("button", { name: t("keepersMore") });
 
     expect(drive.hasAttribute("disabled")).toBe(false);
-    expect(screen.getByRole("button", { name: /dropbox/i }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: /another folder/i })).toBeTruthy();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Dropbox")).toBeNull();
+  });
+
+  it("opens and shuts «see more» with the mouse and with the keyboard", async () => {
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+    const more = await screen.findByRole("button", { name: t("keepersMore") });
+
+    await userEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    const rest = document.getElementById(more.getAttribute("aria-controls") ?? "");
+    expect(within(rest as HTMLElement).getByText(t("keepersMissing"))).toBeTruthy();
+    expect(within(rest as HTMLElement).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("Dropbox")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /dropbox/i })).toBeNull();
+
+    more.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Dropbox")).toBeNull();
+    await userEvent.keyboard(" ");
+    expect(screen.getByText("Dropbox")).toBeTruthy();
+  });
+
+  it("leaves only another folder and «see more» when no service is found", async () => {
+    holders.offers = holders.offers.map(({ key, named }) => ({ key, named }));
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+
+    expect(await screen.findByRole("button", { name: t("keepersMore") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /another folder/i })).toBeTruthy();
+    expect(screen.queryByText("Google Drive")).toBeNull();
+    expect(screen.queryByText(t("keepersHere"))).toBeNull();
+  });
+
+  it("shows every service found, in order, and no «see more» when none is missing", async () => {
+    holders.offers = [
+      { key: "drive", named: "Google Drive", at: "G:/My Drive", into: "G:/My Drive/Tisty" },
+      { key: "proton", named: "Proton Drive", at: "C:/Proton", into: "C:/Proton/Tisty" },
+    ];
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+
+    const drive = await screen.findByRole("button", { name: /google drive/i });
+    const proton = screen.getByRole("button", { name: /proton drive/i });
+
+    expect(drive.compareDocumentPosition(proton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("keepersMore") })).toBeNull();
   });
 
   it("takes «only here» as an answer, not as a blank", async () => {
@@ -3111,17 +3160,33 @@ describe("the first-run assistant", () => {
 });
 
 describe("the quick capture shortcut", () => {
-  const shown = (keep: (keys: string) => Promise<unknown>) => {
+  const ideasOpen: OpenPlugin = {
+    id: "ideas",
+    name: "Ideas",
+    contributes: {
+      commands: [],
+      views: [],
+      bars: [],
+      blocks: [],
+      captures: [{ id: "idea", title: "Idea", icon: "pencil", hint: "Jot", to: "Ideas" }],
+    },
+    granted: ["ui.capture"],
+  };
+  afterEach(() => setOpen(null));
+
+  const shown = (keep: (keys: string) => Promise<unknown>, ideaKeys: string | null = null) => {
     let bound: string | null = "Ctrl+Shift+Space";
+    let idle = ideaKeys;
     const otherwise = ipc.answer;
     ipc.answer = (cmd, args) => {
       const idea = args?.door === "idea";
       if (cmd === "shortcuts_offered")
         return Promise.resolve(idea ? ["Ctrl+Alt+I"] : ["Ctrl+Shift+Space", "Ctrl+Shift+T"]);
-      if (cmd === "shortcut") return Promise.resolve(idea ? "Ctrl+Alt+I" : bound);
+      if (cmd === "shortcut") return Promise.resolve(idea ? idle : bound);
       if (cmd === "keep_shortcut")
         return keep(String(args?.keys)).then((now) => {
-          bound = now as string | null;
+          if (idea) idle = now as string | null;
+          else bound = now as string | null;
           return now;
         });
       return otherwise(cmd, args);
@@ -3159,17 +3224,36 @@ describe("the quick capture shortcut", () => {
     expect((picker as HTMLSelectElement).value).toBe("Ctrl+Shift+Space");
   });
 
-  it("says what the shortcut of an idea does once the person turned Ideas off", async () => {
-    tellWent(["ideas"]);
-    shown((keys) => Promise.resolve(keys));
+  const ideaLine = () => screen.queryByRole("combobox", { name: t("quickIdeaKeys") });
 
-    expect(await screen.findByText(t("quickIdeaGone"))).toBeTruthy();
-    act(() => tellWent([]));
-    await waitFor(() => expect(screen.queryByText(t("quickIdeaGone"))).toBeNull());
+  it("shows the line of an idea only while a plugin takes ideas, with no keys taken", async () => {
+    shown((keys) => Promise.resolve(keys));
+    await screen.findByRole("combobox", { name: t("quickKeys") });
+    expect(ideaLine()).toBeNull();
+
+    act(() => setOpen([ideasOpen]));
+    expect(await screen.findByRole("combobox", { name: t("quickIdeaKeys") })).toBeTruthy();
+
+    act(() => setOpen([]));
+    await waitFor(() => expect(ideaLine()).toBeNull());
+  });
+
+  it("keeps the line of an idea while its keys are taken, so they can be let go", async () => {
+    setOpen([]);
+    shown(() => Promise.resolve(null), "Ctrl+Alt+I");
+    const picker = await screen.findByRole("combobox", { name: t("quickIdeaKeys") });
+
+    await userEvent.selectOptions(picker, "off");
+
+    await waitFor(() =>
+      expect(sent("keep_shortcut")[0]?.args).toEqual({ keys: "off", door: "idea" }),
+    );
+    await waitFor(() => expect(ideaLine()).toBeNull());
   });
 
   it("keeps a shortcut of its own for an idea, beside the one for a task", async () => {
-    shown((keys) => Promise.resolve(keys));
+    setOpen([ideasOpen]);
+    shown((keys) => Promise.resolve(keys), "Ctrl+Alt+I");
     const picker = await screen.findByRole("combobox", { name: t("quickIdeaKeys") });
     await waitFor(() => expect((picker as HTMLSelectElement).value).toBe("Ctrl+Alt+I"));
 

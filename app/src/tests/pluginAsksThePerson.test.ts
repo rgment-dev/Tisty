@@ -6,6 +6,8 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "../plugins/agentsImporting";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
 import type { Methods, Wiring } from "../plugins/bridge";
+import { settlesChanges } from "../plugins/changesAsking";
+import { settlesDrafts } from "../plugins/draftsAsking";
 import { handOf } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
 import { proposes } from "../plugins/linkedProposing";
@@ -30,6 +32,8 @@ const hand = handOf(() => true);
 const tables: Methods[] = [
   asksTargets(plugin, hand),
   proposes(plugin, hand),
+  settlesDrafts(plugin, hand),
+  settlesChanges(plugin, hand),
   asksPermissions(plugin.id, { methods: {} } as unknown as Wiring),
   runs(plugin, hand),
   saves(

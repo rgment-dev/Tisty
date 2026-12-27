@@ -335,6 +335,26 @@ describe("Reading while an attachment comes", () => {
       URL.createObjectURL = original;
     }
   });
+
+  it("reads a diagram as the code it is written in", async () => {
+    const sim = simulate({ pace: 0 });
+    use((async (name, args) => {
+      const answer = await sim.bridge(name, args);
+      if (name !== "phone_doc") return answer;
+      const doc = answer as Drawn;
+      const fence =
+        '<figure class="diagram"><pre><code class="language-mermaid">flowchart TD\nA --&gt; B</code></pre></figure>';
+      return { ...doc, pieces: [...doc.pieces, fence] };
+    }) as Bridge);
+    const { view } = await open();
+    const frame = await frameOf(view);
+
+    await waitFor(() =>
+      expect(frame.contentDocument?.querySelector("figure.code")?.textContent).toContain("A --> B"),
+    );
+    expect(frame.contentDocument?.querySelector("figure.diagram, svg[data-theme]")).toBeNull();
+  });
+
   describe("a picture past the bound", () => {
     const BIG = 20 * 1024 * 1024;
 

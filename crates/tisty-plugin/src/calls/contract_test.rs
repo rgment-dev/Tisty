@@ -23,6 +23,7 @@ fn method_of(document: &Value, name: &str) -> Value {
 }
 
 const EITHER: &[(&str, &[&str])] = &[
+    ("docs.openLink", &["docs.private"]),
     (
         "linked.ask",
         &["linked.read", "linked.write", "linked.resolve"],
@@ -225,7 +226,7 @@ fn what_tisty_tells_a_plugin_is_open_to_more_fields_and_what_a_plugin_sends_is_n
 }
 
 #[test]
-fn listing_blocks_asks_for_reading_documents_one_way_or_another_and_for_drawing_blocks_too() {
+fn what_reads_a_document_one_way_or_another_asks_for_a_second_permission_too() {
     let document = document();
     let methods = document["methods"].as_array().unwrap();
     let ids = |of: &Value| -> Vec<String> {
@@ -235,10 +236,15 @@ fn listing_blocks_asks_for_reading_documents_one_way_or_another_and_for_drawing_
     };
     for method in methods {
         let asked = &method["x-tisty-permissions"];
-        if method["name"] == "docs.listBlocks" {
+        let second = match method["name"].as_str().unwrap() {
+            "docs.listBlocks" => Some("ui.blocks"),
+            "docs.openLink" => Some("ui.open"),
+            _ => None,
+        };
+        if let Some(second) = second {
             assert_eq!(asked["needs"], "any");
             assert_eq!(ids(&asked["of"]), ["docs.read", "docs.private"]);
-            assert_eq!(ids(&asked["also"]), ["ui.blocks"]);
+            assert_eq!(ids(&asked["also"]), [second]);
         } else {
             assert_eq!(asked.get("also"), None, "{}", method["name"]);
         }
@@ -283,13 +289,13 @@ fn the_permission_and_risk_told_match_the_bridge_and_the_table() {
             continue;
         };
         let rule = rule_of(id).unwrap();
-        let beside = Method::named(name).and_then(Method::beside);
+        let beside = Method::named(name).map_or(&[][..], Method::beside);
         let either = EITHER.iter().find(|(one, _)| *one == name);
         let others: Vec<&str> = either
             .map_or(&[][..], |(_, others)| others)
             .iter()
-            .copied()
             .chain(beside)
+            .copied()
             .collect();
         assert_eq!(
             told["needs"],
@@ -548,6 +554,7 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
         "agents.getMeters",
         "agents.getReaders",
         "agents.getWaiting",
+        "agents.listDrafts",
         "agents.openImport",
         "block.get",
         "docs.listFolders",
@@ -688,6 +695,8 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.keep",
             "agents.moveSkill",
             "agents.openImport",
+            "agents.resolveDraft",
+            "agents.resolveChange",
             "agents.runHook",
             "agents.setHere",
             "agents.setHook",
@@ -872,7 +881,8 @@ fn the_greeting_is_declared_with_every_page_a_plugin_has() {
             "block-window",
             "block-picture",
             "sheet",
-            "card"
+            "card",
+            "folder"
         ]
     );
 }

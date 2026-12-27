@@ -81,10 +81,7 @@ export function usePapers({
   const chosenNow = useRef(chosen);
   chosenNow.current = chosen;
   useEffect(() => {
-    const guides = new Set(
-      papers.folders.filter((one) => one.icon === "guide").map((one) => one.id),
-    );
-    guideFiles(papers.docs.filter((one) => guides.has(one.folder ?? "")).map((one) => one.file));
+    guideFiles(papers.docs.filter((one) => one.guide).map((one) => one.file));
   }, [papers]);
 
   const newDoc = (folder?: string, pageOf?: string) =>

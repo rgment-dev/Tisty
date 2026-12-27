@@ -198,9 +198,6 @@
   "pluginCardUnreadWhy": "Il lui manque une autorisation, ou tu lui as caché ce type de document : on ne voit donc pas ici quels agents l'utilisent ni si leurs fichiers ont changé en dehors.",
   "agentsStillSynced": "En attendant, Tisty continue de synchroniser tes agents, et tu peux lire et modifier leurs documents.",
   "agentsInFolders": "En attendant, les documents s'affichent dans leurs dossiers.",
-  "ideasAsMarkdown": "En attendant, tes idées s'affichent en Markdown, et tu peux y écrire.",
-  "diaryStillReads": "En attendant, tu peux lire tes journées, et appuyer sur l'une d'elles pour y écrire.",
-  "diagramsAsCode": "En attendant, les diagrammes s'affichent sous forme de code.",
   "pluginNoWarningUnread": "Lis d'abord ce qu'elle peut faire et coche la case.",
   "pluginNoUnverified": "Elle n'est pas vérifiée : confirme d'abord que tu veux l'installer.",
   "pluginNoAlreadyInstalled": "{{name}} est déjà installée.",
@@ -559,5 +556,11 @@
   "welcomePluginDiagrams": "Diagrammes",
   "welcomePluginDiagramsWhy": "Dessine des diagrammes Mermaid dans tes documents et modifie-les dans leur propre fenêtre.",
   "welcomePluginAgents": "Agents",
-  "welcomePluginAgentsWhy": "Garde les règles, skills et hooks de tes assistants IA. Tisty les écrit dans les fichiers de chacun seulement si tu les approuves."
+  "welcomePluginAgentsWhy": "Garde les règles, skills et hooks de tes assistants IA. Tisty les écrit dans les fichiers de chacun seulement si tu les approuves.",
+  "pluginWriteTheirsTitle": "{{name}} veut garder la skill que l'agent avait déjà",
+  "pluginWriteTheirs": "Tisty n'écrira pas la sienne dans ce dossier. Les fichiers restent tels quels, et tu pourras changer d'avis plus tard.",
+  "pluginWriteYesTheirs": "La garder",
+  "pluginAgentsReplacesTitle": "{{name}} veut écrire la skill « {{other}} » par-dessus celle que l'agent avait déjà",
+  "pluginAgentsReplaces": "Les fichiers que {{name}} avait dans ce dossier changent ou sont retirés. Tisty garde d'abord une sauvegarde de chacun.",
+  "pluginAgentsReplacesYes": "Écrire celle de Tisty"
 }

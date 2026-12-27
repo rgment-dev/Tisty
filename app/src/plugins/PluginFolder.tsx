@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState } from "react";
+import type { FolderChangedArgs } from "tisty-api";
+import { AGENTS_CHANGED } from "../agentsSync";
+import { onFocused } from "../api/events";
+import { fill } from "../locales";
+import type { Bridge } from "./bridge";
+import {
+  type FolderKept,
+  type FolderRoot,
+  openAsked,
+  pageOf,
+  pageStands,
+  takeOpen,
+  useOpenAsked,
+} from "./folders";
+import { mountPlugin, type PluginFrame } from "./frame";
+import { handWhile, oneGesture } from "./gesture";
+import { PING_METHOD } from "./health";
+import { ownPlace } from "./homes";
+import { grantsOf, official } from "./host";
+import { reads } from "./methods";
+import { OPENS_WITHIN_MS } from "./PluginStage";
+import { pageMethods } from "./pageMethods";
+import { settling } from "./settling";
+import ViewLoading from "./ViewLoading";
+import WhoseView from "./WhoseView";
+
+export const FOLDER_CHANGED = "folder.changed";
+const TOLD_TIMEOUT_MS = 2_000;
+
+/** What the window says when something in that folder changes and no document of it does. */
+const CHANGES: Readonly<Record<FolderRoot, string>> = { agents: AGENTS_CHANGED };
+
+interface Props {
+  readonly root: FolderRoot;
+  readonly kept: FolderKept;
+  /** Its id, or null while it is not made. */
+  readonly folder: string | null;
+  readonly onFailed: () => void;
+}
+
+const tell = (bridge: Bridge, told: FolderChangedArgs) => {
+  if (!bridge.stopped)
+    void bridge.call(FOLDER_CHANGED, told, TOLD_TIMEOUT_MS).catch(() => undefined);
+};
+
+/** What shows on opening a folder of Tisty's own that a plugin keeps with a page. */
+export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
+  const { plugin, tree } = kept;
+  const into = useRef<HTMLDivElement>(null);
+  const mounted = useRef<PluginFrame | null>(null);
+  const [busy, setBusy] = useState(true);
+  const at = useRef(folder);
+  at.current = folder;
+  const owner = useRef(plugin);
+  owner.current = plugin;
+  const fails = useRef(onFailed);
+  fails.current = onFailed;
+  const entry = tree.page;
+  const runsAs = JSON.stringify([
+    plugin.id,
+    plugin.print,
+    plugin.granted,
+    plugin.off,
+    plugin.hears,
+    ownPlace(plugin.id),
+  ]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the plugin that only changed its words keeps its page
+  useEffect(() => {
+    const room = into.current;
+    if (!entry || !room) return;
+    const mine = owner.current;
+    const page = pageOf({ plugin: mine, tree });
+    let here = true;
+    const gesture = oneGesture();
+    const hand = handWhile(() => here, gesture);
+    setBusy(true);
+    const settled = settling(reads(mine.id), () => {
+      pageStands(root, page, true);
+      setBusy(false);
+    });
+    const late = setTimeout(() => setBusy(false), OPENS_WITHIN_MS);
+    const falls = () => {
+      pageStands(root, page, false);
+      fails.current();
+    };
+    const mount = mountPlugin(
+      room,
+      {
+        id: mine.id,
+        page: "folder",
+        entry,
+        hears: mine.hears,
+        folder: () => ({ folder: at.current, open: takeOpen(root) }),
+      },
+      {
+        methods: { ...settled.methods, ...pageMethods(mine, () => here, hand) },
+        grants: grantsOf(mine),
+        off: mine.off,
+        acting: () => here && gesture.recent(),
+        hand,
+        onActed: gesture.made,
+        onStopped: (fault) => {
+          if (here && fault) falls();
+        },
+      },
+    );
+    mounted.current = mount;
+    mount.frame.className = "h-full w-full border-0";
+    // As a title it would float over the whole page.
+    mount.frame.setAttribute("aria-label", tree.folder?.title ?? mine.name);
+    const stands = () => {
+      if (here) settled.loaded();
+    };
+    // A page whose code broke as it started says nothing, not even that: any answer, a refusal too, means it is there.
+    const greeted = () =>
+      void mount.bridge.call(PING_METHOD, null, OPENS_WITHIN_MS).then(stands, () => {
+        if (mount.bridge.heard) stands();
+        else if (here && !mount.bridge.stopped) falls();
+      });
+    mount.frame.addEventListener("load", greeted, { once: true });
+    return () => {
+      here = false;
+      mounted.current = null;
+      clearTimeout(late);
+      settled.stop();
+      mount.stop();
+    };
+  }, [runsAs, entry, root]);
+
+  // Before its page is there, all of it goes with the hello.
+  const again = useRef(() => {});
+  again.current = () => {
+    if (mounted.current?.loaded)
+      tell(mounted.current.bridge, { folder: at.current, open: takeOpen(root) });
+  };
+
+  const first = useRef(true);
+  // Made or gone, the page is told.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    again.current();
+  }, [folder]);
+
+  const asked = useOpenAsked(root);
+  useEffect(() => {
+    if (asked !== null && openAsked(root) !== null) again.current();
+  }, [asked, root]);
+
+  useEffect(() => {
+    const changed = () => again.current();
+    window.addEventListener(CHANGES[root], changed);
+    const back = onFocused(changed);
+    return () => {
+      window.removeEventListener(CHANGES[root], changed);
+      void back.then((off) => off()).catch(() => undefined);
+    };
+  }, [root]);
+
+  // Left before it was told, it is not opened at that the next time. Not at once: React may put it straight back.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      queueMicrotask(() => {
+        if (left.current) takeOpen(root);
+      });
+    };
+  }, [root]);
+
+  return (
+    <section
+      aria-label={tree.folder?.title ?? plugin.name}
+      className="relative flex h-full min-h-0 flex-col"
+    >
+      <div
+        data-tauri-drag-region
+        className="absolute inset-x-0 top-0 z-10 flex h-11 items-center justify-end pr-[120px] pl-4"
+      >
+        {!official(plugin) && <WhoseView said={fill("pluginSheetBy", plugin.name)} />}
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <div ref={into} className="h-full" />
+        <ViewLoading busy={busy} />
+      </div>
+    </section>
+  );
+}

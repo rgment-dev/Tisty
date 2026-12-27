@@ -3,17 +3,14 @@ import { widgetsDrawn } from "tisty-sheet";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../core", () => ({ copiedHtml: () => Promise.resolve() }));
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: () => {},
-    render: async () => ({
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>Dibujo</text></svg>`,
-    }),
-  },
-}));
 
 import { chosenContents, chosenWhole, copiedAs } from "../ui/copying";
 
+const PICTURES = {
+  has: () => true,
+  draw: async () =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>Dibujo</text></svg>`,
+};
 const DIAGRAM = (source: string) =>
   `<figure class="diagram"><pre><code class="language-mermaid">${source}</code></pre></figure>`;
 const WIDGET = (source: string) =>
@@ -31,7 +28,7 @@ const pageWith = (html: string): HTMLElement => {
 // What the page does on screen: diagrams and widgets replace their code with a drawing.
 const drawnPage = async (html: string): Promise<HTMLElement> => {
   const page = pageWith(html);
-  await diagrams(page, false, () => true);
+  await diagrams(page, false, () => true, PICTURES);
   widgetsDrawn(document, {
     refused: () => null,
     lent: () => ({ retheme() {}, shade() {}, drop() {} }),

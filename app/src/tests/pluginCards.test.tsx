@@ -145,13 +145,13 @@ import { AGENTS_CHANGED } from "../agentsSync";
 import { adopt, fill, t } from "../locales";
 import { heightOf, keepHeight } from "../plugins/cards";
 import { setOpen } from "../plugins/host";
+import LaidCards from "../plugins/LaidCards";
 import { seeWays } from "../plugins/sheets";
 import { tellWent } from "../plugins/went";
 import AgentCard, { AgentButtons } from "../ui/AgentCard";
 import { whenRow } from "../ui/agentFile";
-import { askHookRegister } from "../ui/HookRegister";
 import * as keys from "../ui/menuKeys";
-import type { HookLook } from "../userHooks";
+import type { CardShown } from "../ui/useProposal";
 
 const FILE = "claude-rule.md";
 const AT = "/home/me/.claude/CLAUDE.md";
@@ -319,9 +319,10 @@ describe("the card of a plugin over an agents document", () => {
     const { container } = await opened({ one: doc({ here: "waiting", proposal }) });
 
     expect(screen.getByText(t("agentHereWaiting"))).toBeTruthy();
-    const approve = screen.getByRole("button", { name: t("agentApproveChange") });
+    const here = screen.getByText(t("agentHereWaiting"));
     const card = container.querySelector("[data-card]") as HTMLElement;
-    expect(card.compareDocumentPosition(approve)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(card.compareDocumentPosition(here)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.queryByRole("button", { name: t("agentApproveChange") })).toBeNull();
   });
 
   it("still says when a hook runs, and changes it, since no call of a plugin does", async () => {
@@ -369,28 +370,6 @@ describe("the card of a plugin over an agents document", () => {
 
     await resize(60);
     expect(screen.getByText(fill("pluginSheetBy", "Board"))).toBeTruthy();
-  });
-
-  it("keeps the proposal and its buttons as Tisty's own under a card of any other plugin", async () => {
-    ipc.card = mounted();
-    setOpen([plugin()]);
-    const proposal = {
-      print: "p2",
-      lines: [],
-      signals: [],
-      by: null,
-      at: null,
-      against: null,
-    } as unknown as AgentDoc["proposal"];
-    const { container } = await opened({ one: doc({ here: "waiting", proposal }) });
-
-    expect(screen.getByText(t("agentHereWaiting"))).toBeTruthy();
-    const card = container.querySelector("[data-card]") as HTMLElement;
-    for (const name of [t("agentApproveChange"), t("agentDiscardChange")]) {
-      const button = screen.getByRole("button", { name });
-      expect(card.contains(button)).toBe(false);
-      expect(card.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    }
   });
 
   it("leaves neither card nor signature when the card of any other plugin fails", async () => {
@@ -1088,94 +1067,157 @@ describe("the heights kept", () => {
   });
 });
 
-describe("approving and registering a hook on a card an official draws", () => {
-  const look: HookLook = {
-    file: "claude-rule.md",
-    name: "guard.sh",
-    script: "echo guarded\nexit 2\n",
-    event: "before-tool",
-    tools: "shell",
-    timeout: 10,
-    agents: ["claude-code"],
-    print: "print-2",
-    state: "changed",
-    door: true,
-    kept: true,
-    here: [
-      {
-        agent: "claude-code",
-        name: "Claude Code",
-        at: "/home/me/.claude/settings.json",
-        takes: true,
-        installed: true,
-        present: false,
-        here: false,
-        apart: false,
-        unread: false,
-        trustedByHand: false,
-        stuck: null,
-      },
-    ],
-    distros: [],
-    missing: null,
-    came: null,
+const pageCard = (file: string, one = doc()): CardShown => ({
+  card: { doc: one, file, id: file, editing: false, locked: false, ...hands },
+  body: "---\nagent: claude/rule/CLAUDE.md\n---\n",
+});
+
+const Laid = (props: {
+  shown: CardShown | null;
+  unseen: readonly (CardShown | null)[];
+  leaving?: boolean;
+}) => (
+  <LaidCards {...props} fileOf={(one) => one.card.file} draw={(one) => <AgentCard {...one} />} />
+);
+
+const pageFor = (file: string) => {
+  const found = made.find((one) => (one.plugin.card as { doc: string }).doc === file);
+  if (!found) throw new Error(`no page for ${file}`);
+  return found;
+};
+
+const slotOf = (file: string) => pageFor(file).frame.closest("section")?.parentElement;
+
+describe("the card drawn unseen before its document is shown", () => {
+  const first = pageCard("first.md", doc({ label: "First" }));
+  const second = pageCard("second.md", doc({ label: "Second" }));
+
+  const drawnUnseen = async () => {
+    const view = render(<Laid shown={first} unseen={[null, second]} />);
+    await waitFor(() => expect(made).toHaveLength(2));
+    return view;
   };
-  const proposal: AgentDoc["proposal"] = {
-    print: "q1",
-    via: "Claude Code",
-    at: "2026-11-19T10:42:00Z",
-    stale: false,
-    unfit: null,
-    against: "registered",
-    signals: [],
-    lines: [{ side: "file", text: "exit 2" }],
-  };
-  const sent = (cmd: string) => ipc.sent.filter((one) => one.cmd === cmd);
-  const press = (name: string) => act(async () => screen.getByRole("button", { name }).click());
-  const approved = async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh", proposal }) });
-    await press(t("agentApproveRegister"));
-    return screen.findByRole("dialog");
-  };
-  beforeEach(() => {
-    ipc.replies = {
-      agent_hook_look: () => Promise.resolve(look),
-      agent_hook_register: () => Promise.resolve({ ...look, state: "registered" }),
-    };
+
+  it("is out of reach and out of the reading while unseen, unlike the one shown", async () => {
+    await drawnUnseen();
+
+    expect(slotOf("second.md")?.hasAttribute("inert")).toBe(true);
+    expect(slotOf("second.md")?.getAttribute("aria-hidden")).toBe("true");
+    expect(slotOf("first.md")?.hasAttribute("inert")).toBe(false);
+    expect(slotOf("first.md")?.hasAttribute("aria-hidden")).toBe(false);
+    expect(screen.queryByRole("heading", { name: "Second" })).toBeNull();
   });
 
-  it("asks with the new script, registers on the yes and tells the card again", async () => {
-    const dialog = await approved();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(dialog.querySelector("pre")?.textContent).toBe(look.script);
-    expect(sent("agent_hook_register")).toEqual([]);
+  it("is shown on the very page it was drawn in, never taken out nor told to look again", async () => {
+    const { container, rerender } = await drawnUnseen();
+    const [one, next] = [pageFor("first.md"), pageFor("second.md")];
+    const slot = slotOf("second.md") as HTMLElement;
+    const moved = new MutationObserver(() => undefined);
+    moved.observe(container, { childList: true, subtree: true });
 
-    last().call.mockClear();
-    await press(t("agentHookAskYes"));
+    rerender(<Laid shown={first} unseen={[second, null]} />);
+    rerender(<Laid shown={second} unseen={[null, null]} />);
+    await act(async () => undefined);
 
-    expect(sent("agent_hook_register").map((one) => one.args)).toEqual([
-      { file: FILE, print: "print-2", distro: null },
-    ]);
-    await waitFor(() =>
-      expect(last().call).toHaveBeenCalledWith("card.changed", told({ rowsAbove: true }), 2000),
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(hands.onError).not.toHaveBeenCalled();
+    const removed = moved.takeRecords().flatMap((record) => [...record.removedNodes]);
+    moved.disconnect();
+    expect(removed.some((node) => node.contains(next.frame))).toBe(false);
+    expect(made).toHaveLength(2);
+    expect(document.querySelector("iframe")).toBe(next.frame);
+    expect(next.stop).not.toHaveBeenCalled();
+    expect(next.call).not.toHaveBeenCalledWith("card.changed", expect.anything(), 2000);
+    expect(one.stop).toHaveBeenCalled();
+    expect(slot.hasAttribute("inert")).toBe(false);
+    expect(slot.hasAttribute("aria-hidden")).toBe(false);
   });
 
-  it("tells in plain words why it could not be registered", async () => {
-    ipc.replies.agent_hook_register = () => Promise.reject({ code: "agentHookChangedSince" });
-    await approved();
-    await press(t("agentHookAskYes"));
+  it("puts the one left behind out of reach, still in sight and read aloud", async () => {
+    const { rerender } = await drawnUnseen();
 
-    await waitFor(() => expect(hands.onError).toHaveBeenCalledWith(t("agentHookChangedSince")));
+    rerender(<Laid shown={first} unseen={[second, null]} leaving />);
+
+    expect(slotOf("first.md")?.hasAttribute("inert")).toBe(true);
+    expect(slotOf("first.md")?.hasAttribute("aria-hidden")).toBe(false);
+    expect(slotOf("first.md")?.classList).toContain("card-leaving");
+    expect(screen.getByRole("heading", { name: "First" })).toBeTruthy();
   });
 
-  it("opens nothing for the request of another file", async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh" }) });
-    await act(async () => askHookRegister("other.md"));
+  it("lays the one left behind only once when it is asked for again", async () => {
+    const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { rerender } = await drawnUnseen();
+    const { frame } = pageFor("first.md");
 
-    expect(sent("agent_hook_look")).toEqual([]);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(<Laid shown={first} unseen={[second, { ...first }]} leaving />);
+    rerender(<Laid shown={first} unseen={[null, null]} />);
+
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+    expect([...document.querySelectorAll("iframe")]).toEqual([frame]);
+    expect(made).toHaveLength(2);
+  });
+
+  it("takes no room over the page while unseen", async () => {
+    await drawnUnseen();
+
+    const said = [...(slotOf("second.md")?.classList ?? [])];
+    const tall = said.find((one) => one.startsWith("h-"));
+    expect(said).toContain(`-mb-${tall?.slice(2)}`);
+    expect(said).toContain("overflow-clip");
+  });
+});
+
+describe("a card that says it is drawn", () => {
+  const drawnBy = async (onDrawn: () => void) => {
+    render(<Laid shown={null} unseen={[{ ...pageCard(FILE), onDrawn }]} />);
+    await act(async () => undefined);
+  };
+  const sizedTo = (height: number) =>
+    act(async () => void (await last().methods["card.resize"].run({ height })));
+
+  it.each([120, 0])("waits for its page to say it is %i tall", async (height) => {
+    const onDrawn = vi.fn();
+    await drawnBy(onDrawn);
+    await waitFor(() => expect(made).toHaveLength(1));
+    expect(onDrawn).not.toHaveBeenCalled();
+
+    await sizedTo(height);
+
+    expect(onDrawn).toHaveBeenCalled();
+  });
+
+  it("says so where it turns out that no plugin draws it", async () => {
+    let answer: () => void = () => undefined;
+    ipc.hold = new Promise((done) => {
+      answer = done;
+    });
+    ipc.card = null;
+    const onDrawn = vi.fn();
+    await drawnBy(onDrawn);
+    expect(onDrawn).not.toHaveBeenCalled();
+
+    await act(async () => answer());
+
+    expect(onDrawn).toHaveBeenCalled();
+    expect(made).toHaveLength(0);
+  });
+
+  it("says so where no open plugin brings a card at all", async () => {
+    setOpen([plugin({ granted: ["docs.read"] })]);
+    const onDrawn = vi.fn();
+    await drawnBy(onDrawn);
+
+    expect(onDrawn).toHaveBeenCalled();
+    expect(ipc.calls).not.toContain("plugin_card");
+  });
+
+  it("says so where its page stops before saying anything", async () => {
+    const onDrawn = vi.fn();
+    await drawnBy(onDrawn);
+    await waitFor(() => expect(made).toHaveLength(1));
+    expect(onDrawn).not.toHaveBeenCalled();
+
+    await act(async () => last().stopped(true));
+
+    expect(onDrawn).toHaveBeenCalled();
   });
 });

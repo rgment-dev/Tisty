@@ -180,6 +180,18 @@
         "rowsAbove": "Whether Tisty shows rows of its own above, in a box left open at the bottom that the card must continue: its first box has no top margin and no rounded top corners. If omitted, there are no rows."
       }
     },
+    "folder.changed": {
+      "does": "Tells the page of a folder that what it shows may have changed.",
+      "notes": [
+        "Sent when the folder is created or removed, when what is waiting for the person changes, such as a proposal of an agent, when an agent is paused or resumed, after each sync, when the person returns to the window, and when the plugin calls `ui.open` with `page`.",
+        "It does not say what changed: read the data of the page again.",
+        "The initial values come in the `folder` field of `hello`, the message each page starts with."
+      ],
+      "params": {
+        "folder": "Id of the folder, or `null` if it has not been created yet.",
+        "open": "Id that the plugin passed to `ui.open`, one of those declared in `opens`. It arrives only once. It is `null` if nothing was requested."
+      }
+    },
     "card.copyPath": {
       "does": "Copies the full path of one of the document's files to the clipboard, so the person can open it.",
       "notes": [
@@ -539,6 +551,13 @@
         "rowsAbove": "Whether Tisty shows rows of its own above, in a box left open at the bottom that the card must continue: its first box has no top margin and no rounded top corners. If omitted, there are no rows."
       }
     },
+    "FolderChangedArgs": {
+      "is": "Parameters of `folder.changed`. They also come in the `folder` field of `hello`.",
+      "fields": {
+        "folder": "Id of the folder, or `null` if it has not been created yet.",
+        "open": "Id that the plugin passed to `ui.open`, one of those declared in `opens`. It arrives only once. It is `null` if nothing was requested."
+      }
+    },
     "CardThing": {
       "is": "Kind of item a card refers to.",
       "values": {
@@ -715,6 +734,7 @@
         "rows": "Rows it contains. In `folder`, anything in the folder that is not named appears afterwards, drawn by Tisty.",
         "name": "Name of an agent or a skill, on one line. If the group holds the files of a single skill, it can be collapsed. Only in `group` rows.",
         "note": "Short text to the right of the document. Only in `doc` rows.",
+        "icon": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` rows.",
         "state": "Id of a state declared in the manifest. If the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` rows.",
         "row": "Which of Tisty's own rows is shown, not repeated at the same level. Only in `tisty` rows."
       }

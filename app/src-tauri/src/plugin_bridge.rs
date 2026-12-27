@@ -33,6 +33,8 @@ use tisty_plugin::record::{Installed, Standing};
 use crate::plugin_journal::hand_named;
 use crate::{Session, held};
 
+#[path = "plugin_bridge_aimed.rs"]
+pub mod aimed;
 #[path = "plugin_bridge_asked.rs"]
 mod asked;
 #[path = "plugin_bridge_blocks.rs"]
@@ -173,7 +175,7 @@ impl Approved {
                 Method::LinkedAsk | Method::LinkedCheck => LINKED.contains(&it.id.as_str()),
                 _ => {
                     it.id == method.permission()
-                        || method.beside() == Some(it.id.as_str())
+                        || method.beside().contains(&it.id.as_str())
                         || method.also() == Some(it.id.as_str())
                         || (method == Method::DocsMoveEntry
                             && it.id == crate::plugin_tasks::PERMISSION)
@@ -843,6 +845,8 @@ fn planned(
         | Method::AgentsGetDiff
         | Method::AgentsGetCopy
         | Method::AgentsKeep
+        | Method::AgentsGetChanges
+        | Method::AgentsResolveChange
         | Method::AgentsSetHere
         | Method::AgentsAddLead
         | Method::AgentsCreateRule
@@ -855,6 +859,8 @@ fn planned(
         | Method::AgentsSetHook
         | Method::AgentsRunHook
         | Method::AgentsSetHookEntry
+        | Method::AgentsListDrafts
+        | Method::AgentsResolveDraft
         | Method::AgentsOpenImport => Err(Refused::Unknown.into()),
         Method::TasksCreate | Method::TasksAddNote => Err(Refused::Unknown.into()),
         Method::DocsUpdate
@@ -1084,22 +1090,8 @@ pub fn sync_state(session: &Session, record: &Installed) -> Result<SyncState, Re
     })
 }
 
-// Read again with the lock let go, so a plugin that writes never holds the window's commands behind it.
 pub(crate) fn caught_up(session: &Mutex<Session>) -> Result<(), Fault> {
-    let (stale, paths, writes) = {
-        let session = held(session);
-        (session.stale(), session.paths.clone(), session.writes())
-    };
-    if stale {
-        let fresh = crate::session::projected(&paths, writes).map_err(why::unread)?;
-        let mut session = held(session);
-        session.adopt(fresh);
-        // What this window saved during that reading is not in it, though the session already held it.
-        if session.writes() != writes {
-            session.reproject().map_err(why::unread)?;
-        }
-    }
-    Ok(())
+    crate::session::caught_up(session).map_err(why::unread)
 }
 
 // The session lock is held only to take the state's snapshot; the snapshot is dropped before any file or index is read.

@@ -42,6 +42,8 @@ export type Linkable = {
 
 export type Asking = {
   readonly kinds: readonly Asked[];
+  /** Whether anybody draws the diagrams written here, without whom none is offered as text. */
+  readonly drawn?: boolean;
   readonly tags?: readonly string[];
   readonly pasted?: (files: readonly File[]) => Promise<string>;
   readonly lost?: (notice?: string) => void;
@@ -472,6 +474,7 @@ export const offered =
         !("wrap" in one.put) &&
         (!oneLine || inLine(one.put)) &&
         (!("ask" in one.put) || asking?.()?.kinds.includes(one.put.ask)) &&
+        (one.key !== "mermaid" || asking?.()?.drawn === true) &&
         (one.key !== "step" || (asking?.()?.steps?.().length ?? 0) > 0) &&
         (!word || matched(say(one.label), word) || matched(one.key, word)),
     );

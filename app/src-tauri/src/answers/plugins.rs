@@ -7,7 +7,7 @@ use tisty_core::config::COMMUNITY_PLUGINS;
 use tisty_plugin::approved::is_turned_off;
 use tisty_plugin::archive::{self, LIMITS, weighed};
 use tisty_plugin::backing::{self, Against, Backing, Backs, backs};
-use tisty_plugin::bundled::{Prints, carried};
+use tisty_plugin::bundled::{OFFICIAL_ACCOUNT, Prints, carried};
 use tisty_plugin::documents::{DocumentType, Maker, Mode, Rewrite};
 use tisty_plugin::install;
 use tisty_plugin::locale::Locales;
@@ -115,7 +115,7 @@ pub struct Card {
     pub description: String,
     /// What its author wrote as their own name, which nobody checked.
     pub author: String,
-    /// Whose it is in the signed directory, when it came from there.
+    /// Whose it is in the signed directory, when it came from there; Tisty's for one of its own.
     pub account: Option<String>,
     pub provenance: &'static str,
     pub official: bool,
@@ -506,7 +506,7 @@ fn card_of(admission: &Admission) -> Card {
         version: manifest.version.to_string(),
         description: manifest.description.clone(),
         author: manifest.author.name.clone(),
-        account: None,
+        account: official.then(|| OFFICIAL_ACCOUNT.to_owned()),
         provenance: provenance_name(admission.provenance()),
         official,
         required: admission.required().map(asked).collect(),
@@ -1233,7 +1233,7 @@ pub fn plugin_linked_approve(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_linked_approved(
     id: String,
     session: tauri::State<'_, Mutex<Session>>,
@@ -1350,7 +1350,7 @@ fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> Stri
 }
 
 /// The lists and folders a permission can be narrowed to, by their names now and their ids for keeps.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places> {
     let now = held(&session);
     let mut lists: Vec<Place> = now

@@ -1,4 +1,5 @@
 import { open as pick } from "@tauri-apps/plugin-dialog";
+import type { PluginDocOption, PluginFolderOption } from "tisty-api";
 import { agentsHideChoice } from "./agentsHiding";
 import { movedOnceSure } from "./agentsMoving";
 import {
@@ -38,10 +39,12 @@ import { fill, perCount, t, type Word } from "./locales";
 import { measureChoice, widens } from "./measureMenu";
 import { folderPlace, type Place, placeOf, type Rule, rulesOf } from "./places";
 import { agentsWork } from "./plugins/agentsWork";
+import { carriedNow } from "./plugins/carried";
 import { askedAs, type Creating } from "./plugins/creating";
+import { folderHides } from "./plugins/folders";
 import { createsOf, isDiagram, openPlugins } from "./plugins/host";
+import { rowOf } from "./plugins/rows";
 import { hasWent } from "./plugins/went";
-import { diagramsAt, diagramsOpenedOrWhy, standsIn } from "./plugins/whereabouts";
 import { plainly } from "./refusal";
 import { tongueChoices } from "./tongueMenus";
 import { openTrash } from "./trashing";
@@ -65,6 +68,7 @@ export interface Hands {
   failWith: (text: string) => void;
   noted: (text: string) => void;
   open: (doc: string) => void;
+  history: (doc: string) => void;
   dropFolder: (folder: Folded) => void;
   dropDoc: (doc: Filed) => void;
   bringBack: (doc: Filed) => void;
@@ -92,9 +96,8 @@ const placeWhy = (place: Place, rule: Rule): string | null => {
   return code ? plainly({ code }) : t("notHereSaid");
 };
 
-const creates = (h: Hands, folder?: string): Choice[] => {
-  const all = createsOf(openPlugins());
-  const made = all.map((one) => ({
+const creates = (h: Hands, folder?: string): Choice[] =>
+  createsOf(openPlugins()).map((one) => ({
     key: askedAs(one),
     icon: "+",
     label: one.item.title,
@@ -102,20 +105,6 @@ const creates = (h: Hands, folder?: string): Choice[] => {
     mark: isDiagram(one) ? undefined : one.plugin.name,
     onPick: () => h.newFrom(one, folder),
   }));
-  if (!standsIn(diagramsAt())) return made;
-  return [
-    { key: "diagramShut", icon: "+", label: t("newDiagram"), onPick: () => diagramBack(h, folder) },
-    ...made,
-  ];
-};
-
-// Wanted and nobody open to make it, the choice stays in its place: picked, it opens who does, or says why it could not.
-const diagramBack = async (h: Hands, folder?: string): Promise<void> => {
-  const why = await diagramsOpenedOrWhy();
-  const one = why === null ? createsOf(openPlugins()).find(isDiagram) : undefined;
-  if (one) return h.newFrom(one, folder);
-  if (why) h.failWith(why);
-};
 
 const moreToMake = (h: Hands, folder?: string, off: string | null = null): Choice =>
   unless(
@@ -135,6 +124,30 @@ const moreToMake = (h: Hands, folder?: string, off: string | null = null): Choic
     off,
   );
 
+const opening = (choices: Choice[]): Choice[] =>
+  choices.map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
+
+const FOLDER_HIDES: Readonly<Record<PluginFolderOption, string>> = {
+  "new-doc": "newDoc",
+  "new-folder": "newFolder",
+  import: "agentsMore",
+  rename: "rename",
+  move: "move",
+  pack: "packFolder",
+};
+
+// Only of a folder that a plugin keeps: any other has all of it.
+const folderWithout = (choices: Choice[]): Choice[] => {
+  const gone = new Set(folderHides("agents").map((one) => FOLDER_HIDES[one]));
+  return gone.size === 0 ? choices : opening(choices.filter((one) => !gone.has(one.key)));
+};
+
+/** Where the shortcut and the button make a new document: in no folder where the plugin that keeps it leaves that out. */
+export const newDocAt = (here: string | null | undefined, papers: Papers): string | undefined =>
+  inAgents(here, papers.folders) && folderHides("agents").includes("new-doc")
+    ? undefined
+    : (here ?? undefined);
+
 const newDocChoice = (h: Hands, folder: string | undefined, label: Word = "newDoc"): Choice => ({
   key: "newDoc",
   icon: "+",
@@ -153,7 +166,11 @@ const agentsHere = (h: Hands, folder: string | undefined, off = false): Choice[]
 ];
 
 export const hereChoices = (h: Hands, folder?: string): Choice[] => {
-  if (folderPlace(folder, h.papers) === "agents") return agentsHere(h, folder);
+  if (folderPlace(folder, h.papers) === "agents") {
+    const left = folderWithout(agentsHere(h, folder));
+    // With nothing left to make in it, what is offered goes in no folder.
+    return left.length > 0 ? left : hereChoices(h);
+  }
   return [
     newDocChoice(h, folder),
     { key: "newFolder", icon: "+", label: t("newFolder"), onPick: () => h.makeFolderIn(folder) },
@@ -332,8 +349,10 @@ export const folderChoices = (
   stage: AgentsStage | null = null,
   state: AgentsState | null = null,
 ): Choice[] => {
-  if (agentsRoot(h.papers.folders)?.id === folder.id) return agentsRootChoices(folder, h, stage);
-  if (inAgents(folder.id, h.papers.folders)) return agentsFolderChoices(folder, h, stage, state);
+  if (agentsRoot(h.papers.folders)?.id === folder.id)
+    return folderWithout(agentsRootChoices(folder, h, stage));
+  if (inAgents(folder.id, h.papers.folders))
+    return folderWithout(agentsFolderChoices(folder, h, stage, state));
   const shelved = folder.away ? t("inArchiveSaid") : null;
   const full = deep(h.papers.folders, folder.id) >= DEEPEST ? t("tooDeepSaid") : null;
   const files = filesUnder(folder.id, h.papers);
@@ -584,6 +603,12 @@ const everyChoice = (doc: Filed, h: Hands, place: Place): Choice[] => [
   exportChoice(doc, h),
   languagesChoice(doc, h, place),
   measureChoice(doc),
+  {
+    key: "history",
+    icon: "↺",
+    label: t("earlierList"),
+    onPick: () => h.history(doc.file),
+  },
   unless(
     h,
     {
@@ -624,20 +649,17 @@ const everyChoice = (doc: Filed, h: Hands, place: Place): Choice[] => [
   ),
 ];
 
-// Ideas is Tisty's own page of ideas, and a diary keeps its days: each shows only what it takes.
+// Drawn by a plugin, Ideas and the diary show only what they take; with none, their menu is that of any document.
 const OWN_MENUS: Partial<Record<Place, Set<string>>> = {
-  ideas: new Set(["away", "drop"]),
-  diary: new Set(["copyAs", "exportAs", "away"]),
+  ideas: new Set(["history", "away", "drop"]),
+  diary: new Set(["copyAs", "exportAs", "history", "away"]),
 };
 
 // Another computer's agent file is read, moved and taken out here; what it says and whether it stands is that computer's.
-const OF_ANOTHER = new Set(["move", "copyAs", "takeOut"]);
+const OF_ANOTHER = new Set(["move", "copyAs", "takeOut", "history"]);
 
 // An agent reads its one file as it stands: a page, a language, a second copy or a printed form of it reaches no agent.
-const FOR_AGENTS = new Set(["move", "copyAs", "away", "drop"]);
-
-const opening = (choices: Choice[]): Choice[] =>
-  choices.map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
+const FOR_AGENTS = new Set(["move", "copyAs", "history", "away", "drop"]);
 
 const forAgents = (all: Choice[], doc: Filed): Choice[] =>
   all.flatMap((one): Choice[] => {
@@ -652,19 +674,47 @@ const forAgents = (all: Choice[], doc: Filed): Choice[] =>
     return FOR_AGENTS.has(one.key) ? [one] : [];
   });
 
+const HIDES: Readonly<Record<PluginDocOption, string>> = {
+  "new-page": "newPage",
+  move: "move",
+  duplicate: "copy",
+  languages: "languages",
+  width: "measure",
+};
+
+const without = (all: Choice[], hides: readonly PluginDocOption[]): Choice[] => {
+  if (hides.length === 0) return all;
+  const gone = new Set(hides.map((one) => HIDES[one]));
+  const left = (choices: Choice[]) => opening(choices.filter((one) => !gone.has(one.key)));
+  return left(all).map((one) =>
+    one.key === "copyAs" && one.into
+      ? { ...one, into: { ...one.into, choices: left(one.into.choices) } }
+      : one,
+  );
+};
+
 /** `common` is a document in Agents that is no agent's file: it offers what any other does. */
-export const docChoices = (doc: Filed, h: Hands, board = false, common = false): Choice[] => {
+export const docChoices = (
+  doc: Filed,
+  h: Hands,
+  board = false,
+  common = false,
+  hides: readonly PluginDocOption[] = [],
+): Choice[] => without(choicesOf(doc, h, board, common), common ? [] : hides);
+
+const choicesOf = (doc: Filed, h: Hands, board: boolean, common: boolean): Choice[] => {
   const place = board ? "ideas" : common ? "plain" : placeOf(doc, h.papers);
   const every = everyChoice(doc, h, place).filter((one) => one.key !== "measure" || widens(place));
   const all = place === "agents" ? forAgents(every, doc) : every;
   if (!common && ofAnother(h.papers.folders.find((one) => one.id === doc.folder)))
     return all.filter((one) => OF_ANOTHER.has(one.key));
-  const own = OWN_MENUS[place];
+  const own = carriedNow(place) ? OWN_MENUS[place] : undefined;
   if (!own) return all;
   const kept = all
-    .filter((one) => own.has(one.key))
+    // A lock set while no plugin drew it can still be lifted.
+    .filter((one) => own.has(one.key) || (one.key === "lock" && doc.locked))
     .map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
-  return board
+  return board && rowOf("ideas")
     ? [
         ...kept.filter((one) => one.key !== "drop"),
         hideChoice(BRAINSTORM),

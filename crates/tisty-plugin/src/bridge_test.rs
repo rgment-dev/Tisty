@@ -267,8 +267,10 @@ fn the_locked_grant_does_not_widen_the_reach_of_the_folder() {
 fn every_permission_has_a_place() {
     let served: Vec<&str> = METHODS
         .iter()
-        .flat_map(|(_, method)| [Some(method.permission()), method.beside()])
-        .flatten()
+        .flat_map(|(_, method)| {
+            let beside = method.beside().iter().copied();
+            std::iter::once(method.permission()).chain(beside)
+        })
         .collect();
     let missing: Vec<&str> = TABLE
         .iter()
@@ -611,11 +613,11 @@ fn the_root_is_looked_for_only_under_the_permission_granted_with_it() {
 }
 
 #[test]
-fn only_reading_documents_and_ones_own_entries_open_with_one_of_two() {
+fn only_reading_documents_and_ones_own_entries_open_with_one_of_several() {
     let beside: Vec<Method> = METHODS
         .iter()
         .map(|(_, method)| *method)
-        .filter(|method| method.beside().is_some())
+        .filter(|method| !method.beside().is_empty())
         .collect();
     assert_eq!(
         beside,
@@ -628,8 +630,11 @@ fn only_reading_documents_and_ones_own_entries_open_with_one_of_two() {
             Method::UiSetItems
         ]
     );
-    assert_eq!(Method::DocsGet.beside(), Some(PRIVATE));
-    assert_eq!(Method::UiSetItems.beside(), Some("ui.views"));
+    assert_eq!(Method::DocsGet.beside(), [PRIVATE]);
+    assert_eq!(
+        Method::UiSetItems.beside(),
+        ["ui.views", "ui.sheets", "ui.sheets-others"]
+    );
 }
 
 #[test]
@@ -675,6 +680,8 @@ fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
         Method::AgentsGetDiff,
         Method::AgentsGetCopy,
         Method::AgentsKeep,
+        Method::AgentsGetChanges,
+        Method::AgentsResolveChange,
         Method::AgentsSetHere,
         Method::AgentsAddLead,
         Method::AgentsCreateRule,
@@ -688,6 +695,8 @@ fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
         Method::AgentsRunHook,
         Method::AgentsSetHookEntry,
         Method::AgentsOpenImport,
+        Method::AgentsListDrafts,
+        Method::AgentsResolveDraft,
         Method::DocsUpdate,
         Method::DocsAddEntry,
         Method::DocsAppend,
@@ -976,11 +985,13 @@ fn the_agents_methods_are_named_served_and_ask_for_agents_status() {
     assert!(!ELSEWHERE.contains(&"agents.read"));
 }
 
-const AGENTS_FILES: [(&str, Method); 4] = [
+const AGENTS_FILES: [(&str, Method); 6] = [
     ("agents.get", Method::AgentsGet),
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
     ("agents.keep", Method::AgentsKeep),
+    ("agents.getChanges", Method::AgentsGetChanges),
+    ("agents.resolveChange", Method::AgentsResolveChange),
 ];
 
 #[test]

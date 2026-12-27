@@ -53,6 +53,8 @@ export interface Filed {
   wrote?: string | null;
   folder: string | null;
   pageOf?: string | null;
+  /// Written by Tisty as its own guide.
+  guide?: boolean;
   /// The document's own mark, which is what its own menu can answer for.
   archived: boolean;
   /// What the archive holds, the folder above it counted in.
@@ -71,6 +73,8 @@ export interface Filed {
   tongue?: [string, number] | null;
   /// Joined to a group whose language it says is kept by another, so it shows on its own.
   tongueApart?: boolean;
+  /// The types it is one of, by whoever declares them.
+  kinds?: readonly string[];
 }
 
 export interface Papers {

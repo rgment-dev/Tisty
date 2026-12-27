@@ -10,10 +10,6 @@ vi.mock("tisty-sheet/code.css", () => {
   loaded.push("code");
   return {};
 });
-vi.mock("tisty-sheet/diagrams.css", () => {
-  loaded.push("diagrams");
-  return {};
-});
 vi.mock("tisty-sheet/tables.css", () => {
   throw new Error("this sheet could not be read");
 });
@@ -34,15 +30,11 @@ describe("the looks a page's blocks bring", () => {
       ]),
     ).resolves.toBeDefined();
     expect(loaded).toEqual(["callouts"]);
+  });
 
-    await styledFor([
-      '<figure class="code"><pre><code>x</code></pre></figure>',
-      '<figure class="diagram"></figure>',
-    ]);
-    expect([...loaded].sort((one, other) => one.localeCompare(other))).toEqual([
-      "callouts",
-      "code",
-      "diagrams",
-    ]);
+  it("dresses a diagram as the code it reads as", async () => {
+    loaded.length = 0;
+    await styledFor(['<figure class="diagram"></figure>']);
+    expect(loaded).toEqual(["code"]);
   });
 });

@@ -11,6 +11,7 @@ use super::agent_docs::{global_made, named};
 use super::agent_rewrite::{approved, put_back};
 use super::agents_homes::Rooms;
 use super::agents_sync::{bodies, here, homes, joined_here, rewritten, root_of, round_now};
+use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes, Readers};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held};
@@ -442,11 +443,11 @@ pub struct Short {
     pub readers: Vec<String>,
 }
 
-pub(crate) fn short_of_claude(session: &Session, homes: &Homes) -> Vec<Short> {
+pub(crate) fn short_of_claude(session: &impl Reads, homes: &Homes) -> Vec<Short> {
     if !homes.detected().iter().any(|one| one.id == "claude") {
         return Vec::new();
     }
-    let me = session.store.device().clone();
+    let me = session.device().clone();
     let cards: Vec<(String, Card)> = bodies(session)
         .into_iter()
         .filter_map(|(file, body)| Some((file, Card::of(&body)?)))
@@ -487,14 +488,15 @@ pub(crate) fn short_of_claude(session: &Session, homes: &Homes) -> Vec<Short> {
         .collect()
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agents_skills_short(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Short>> {
     let homes = homes()?;
-    Ok(short_here(&held(&session), &homes, &here()))
+    let seen = Aside::of(&held(&session));
+    Ok(short_here(&seen, &homes, &here()))
 }
 
-pub(crate) fn short_here(session: &Session, homes: &Homes, here: &str) -> Vec<Short> {
-    if !Ledger::open(session.paths.data(), here).consented() {
+pub(crate) fn short_here(session: &impl Reads, homes: &Homes, here: &str) -> Vec<Short> {
+    if !Ledger::open(session.paths().data(), here).consented() {
         return Vec::new();
     }
     short_of_claude(session, homes)

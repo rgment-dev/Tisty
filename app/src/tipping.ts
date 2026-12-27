@@ -4,7 +4,7 @@ import { shortcut } from "./ui/macKeys";
 
 export type Part = { text: string } | { code: string } | { keys: string[] };
 
-export type Going = "notices" | "brainsty";
+export type Going = "notices";
 
 export interface Example {
   label: string;
@@ -35,12 +35,10 @@ const STEMS: Record<string, string> = {
   "quick-capture": "Quick",
   natural: "Natural",
   palette: "Palette",
-  brainsty: "Brainsty",
 };
 
 const GOING: Record<string, { label: Word; to: Going }> = {
   "quick-capture": { label: "tipQuickGo", to: "notices" },
-  brainsty: { label: "tipBrainstyGo", to: "brainsty" },
 };
 
 const PREFIX: Record<Exclude<Calling, "said">, string> = { slash: "/", dollar: "$", at: "@" };

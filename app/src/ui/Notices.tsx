@@ -3,7 +3,8 @@ import { platform } from "tisty-platform";
 import { type CalendarChoice, keepCalendar, offered } from "../calendaring";
 import { type Settings, shortcut } from "../core";
 import { fill, t } from "../locales";
-import { useWent } from "../plugins/went";
+import { takesIdeas } from "../plugins/captures";
+import { useHosted } from "../plugins/host";
 import { tipsAgain } from "../tipCalls";
 import { QUIET } from "../tipOffer";
 import type { Run, Which, Word } from "./Card";
@@ -25,8 +26,9 @@ interface Props {
 
 export default function Notices({ kept, amend, keys, setKeys, busy, run, tell, remember }: Props) {
   const chosenOff = kept?.quickKeys === "off";
-  const ideasWent = useWent("ideas");
   const [ideaKeys, setIdeaKeys] = useState<string | null>(null);
+  // Keys still taken can always be let go, though nothing takes the idea now.
+  const ideas = takesIdeas(useHosted().plugins) || ideaKeys !== null;
   useEffect(() => {
     shortcut("idea")
       .then(setIdeaKeys)
@@ -51,27 +53,23 @@ export default function Notices({ kept, amend, keys, setKeys, busy, run, tell, r
           onKeys={setKeys}
           onChosen={(wanted) => amend((was) => ({ ...was, quickKeys: wanted }))}
         />
-        <ShortcutLine
-          door="idea"
-          which="jot"
-          row="idea"
-          why={
-            ideasWent
-              ? t("quickIdeaGone")
-              : ideaKeys
-                ? fill("quickIdeaOn", ideaKeys)
-                : t("quickIdeaOff")
-          }
-          label={t("quickIdeaKeys")}
-          ready={Boolean(kept)}
-          keys={ideaKeys}
-          chosen={kept?.ideaKeys}
-          held={held(busy, "jot")}
-          run={run}
-          tell={tell}
-          onKeys={setIdeaKeys}
-          onChosen={(wanted) => amend((was) => ({ ...was, ideaKeys: wanted }))}
-        />
+        {ideas && (
+          <ShortcutLine
+            door="idea"
+            which="jot"
+            row="idea"
+            why={ideaKeys ? fill("quickIdeaOn", ideaKeys) : t("quickIdeaOff")}
+            label={t("quickIdeaKeys")}
+            ready={Boolean(kept)}
+            keys={ideaKeys}
+            chosen={kept?.ideaKeys}
+            held={held(busy, "jot")}
+            run={run}
+            tell={tell}
+            onKeys={setIdeaKeys}
+            onChosen={(wanted) => amend((was) => ({ ...was, ideaKeys: wanted }))}
+          />
+        )}
       </div>
 
       <Band label={t("bandNotices")} />

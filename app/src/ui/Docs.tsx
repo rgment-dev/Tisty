@@ -38,7 +38,15 @@ import {
 import { freshFence } from "../diagrams";
 import type { Today } from "../diary";
 import { draftTyped, keepDraftsOf } from "../drafts";
-import { notedIn, withDesign, withField, withLandscape, withPaper, withSheets } from "../front";
+import {
+  notedIn,
+  typeIn,
+  withDesign,
+  withField,
+  withLandscape,
+  withPaper,
+  withSheets,
+} from "../front";
 import { setAsideToo } from "../keptAside";
 import { caretFor, caretLeft } from "../lastDoc";
 import { asideRoom, docFrom } from "../layout";
@@ -47,13 +55,19 @@ import { widens } from "../measureMenu";
 import { ownSince } from "../ownWrites";
 import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
+import { useAgentsWork } from "../plugins/agentsWork";
+import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
+import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
-import PluginAway from "../plugins/PluginAway";
+import { useHosted } from "../plugins/host";
+import LaidCards from "../plugins/LaidCards";
+import { PluginOpening } from "../plugins/PluginAway";
+import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { type AsksBars, withBars } from "../plugins/pluginChoices";
-import { useSheetHere } from "../plugins/sheets";
+import { useSheetHere, useSheetWays } from "../plugins/sheets";
+import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
 import { useWent } from "../plugins/went";
-import { standsIn, useWhereabouts } from "../plugins/whereabouts";
 import { writesIn } from "../plugins/writing";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
@@ -68,6 +82,7 @@ import AgentCard, { AgentButtons, AgentCardLent, AgentTrail } from "./AgentCard"
 import { changedIn, MARK_FADES } from "./anchoring";
 import Beside, { trailed } from "./Beside";
 import Contents from "./Contents";
+import { type AgentAhead, agentAhead, cardAheadOf, leftBehind } from "./cardAhead";
 import { useCompactedLast } from "./compactedLast";
 import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
 import { diaryLoaded, type LoadedDiary } from "./diaryLoaded";
@@ -78,7 +93,8 @@ import LastWords from "./LastWords";
 import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
-import { ProposalLeft } from "./ProposalAsk";
+import ProposalBar from "./ProposalBar";
+import ProposalLeft from "./ProposalLeft";
 import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
@@ -145,7 +161,11 @@ const lastWordsOf = ({ file, id }: Filed): Promise<unknown> | undefined => {
 };
 
 const NO_TAGS: readonly string[] = [];
+const NO_HEADS: Head[] = [];
 const LANDING_MS = 3000;
+// As the core reads it: a type of its own comes before being seen as notes.
+const shownAs = (body: string): string | null => typeIn(body) ?? (notedIn(body) ? "ideas" : null);
+
 const NOTES_ROOM = { maxWidth: "95%" };
 const FREE_ROOM = {};
 
@@ -251,6 +271,17 @@ export default function Docs({
     ...{ onUnsaved, onSaved, onSent: sent, onWoven: wovenIn },
   });
   const turn = useRef(0);
+  const {
+    ahead,
+    held: preparing,
+    prepared,
+    drawn: cardDrawn,
+    settled: cardSettled,
+  } = useCardAhead<AgentAhead>(asked, open?.file);
+  const { over: overWords, pageShown } = useOverWords(open?.file, leftBehind);
+  const cardedIn = useRef((_: Filed): boolean => false);
+  const askedNow = useRef(asked);
+  askedNow.current = asked;
   const [room, setRoom] = useState(() => window.innerWidth);
   const [shown, setShown] = useState<boolean | null>(null);
   const side = useDress().rightBar;
@@ -408,8 +439,8 @@ export default function Docs({
     }
     setUnopened(null);
     const before = open?.file;
+    const leaving = known.find((one) => one.file === before);
     if (before && before !== asked) {
-      const leaving = known.find((one) => one.file === before);
       if (wanted.pageOf && leaving && wanted.pageOf === leaving.id) {
         from.current = { doc: before, page: asked };
       } else if (from.current?.doc !== asked) {
@@ -419,13 +450,27 @@ export default function Docs({
     flush();
     const mine = ++turn.current;
     const wrote_at = typed.current;
-    (lastWordsOf(wanted) ?? Promise.resolve())
+    const reading = (lastWordsOf(wanted) ?? Promise.resolve())
       .catch(() => {})
-      .then(() => Promise.all([opening(wanted.file), sheetLoaded()]))
+      .then(() => Promise.all([opening(wanted.file), sheetLoaded()]));
+    const withCard = before !== wanted.file && cardedIn.current(wanted);
+    const words = () => reading.then(([{ body }]) => body);
+    const card = () =>
+      prepared({
+        file: wanted.file,
+        read: () => agentAhead(wanted.file, words),
+        // Coming from one with no card the page is made anew, and the card is drawn while that lasts.
+        room: drawn.current !== null && leaving !== undefined && cardedIn.current(leaving),
+      });
+    (withCard ? Promise.all([reading, card()]).then(([read]) => read) : reading)
       .then(([{ body: text, print, left, base }, ready]) => {
-        if (turn.current !== mine) return;
-        // Somebody typed while this was in flight: reading it back over them would lose the words and drop the caret.
-        if (typed.current !== wrote_at) return;
+        if (turn.current !== mine || askedNow.current !== wanted.file) return;
+        if (typed.current !== wrote_at) {
+          // Somebody typed while this was in flight: reading it back over them would lose the words and drop the caret.
+          if (!withCard) return;
+          flush();
+        }
+        cardSettled();
         const last = lastRead.current.get(wanted.file);
         const changed = !left && last !== undefined && !sameTailless(last.text, text);
         const own = changed && ownSince(wanted.file, last.print, print);
@@ -464,6 +509,7 @@ export default function Docs({
       })
       .catch((e) => {
         if (turn.current !== mine) return;
+        cardSettled();
         const coming = (e as { code?: string })?.code === "docComing";
         setComing(coming);
         if (coming) {
@@ -473,7 +519,7 @@ export default function Docs({
         setUnopened(wanted.file);
         onError(saidPlainly(e));
       });
-  }, [asked, known, open, flush, hold, onError, fresh, behind, mark, visit]);
+  }, [asked, known, open, flush, hold, onError, fresh, behind, mark, visit, prepared, cardSettled]);
 
   useEffect(() => {
     onScreen.current = open?.file ?? null;
@@ -528,13 +574,10 @@ export default function Docs({
   const stays = own?.diary && sheetHere.before?.layout === "days" ? sheetHere.before : null;
   const shows = sheetHere.plain ? null : (sheetHere.mounted ?? stays);
   const ownSheet = shows?.layout === "own";
-  // Turned off or removed, their plugin leaves the diary and the ideas as documents like any other.
-  const diaryAt = useWhereabouts("diary");
-  const ideasAt = useWhereabouts("ideas");
-  const byDays = shows?.layout === "days" || sheetHere.waiting || standsIn(diaryAt);
-  const inDiary = Boolean(own?.diary) && !sheetHere.plain && !ownSheet && byDays;
+  const inDiary = Boolean(own?.diary) && shows?.layout === "days";
   const agentsWent = useWent("agents");
-  const carded = useAgentDoc(open?.file ?? null, body);
+  const agentsWork = useAgentsWork();
+  const carded = useAgentDoc(open?.file ?? null, body, ahead);
   const agent = agentsWent ? uncarded(carded) : carded;
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
   const facts = useDocFacts(open?.file, saved);
@@ -544,6 +587,7 @@ export default function Docs({
   // An agent's file has its own card and no column: what the column told is on the card.
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
+  cardedIn.current = (one) => !agentsWent && agentsHold.has(one.folder ?? "");
   const agentShown = agent.doc !== null || (!agentsWent && agent.held && inAgents) || agent.writing;
   const shownTitle = agent.doc?.label || called;
 
@@ -685,16 +729,25 @@ export default function Docs({
   const at = inOrder.findIndex((one) => one.file === own?.file);
   const next = at < 0 ? undefined : inOrder[at + 1];
 
-  const noted = Boolean(open) && notedIn(body);
-  const notesAt = noted && !ofAgent && !sheetHere.plain && !shows ? ideasAt : "open";
-  const opensNotes = notesAt === "opening";
-  const staged = inDiary || ownSheet || opensNotes;
-  const unsure = sheetHere.waiting && !stays && (inDiary || noted);
+  // With no plugin to draw its type, it is a document like any other.
+  const kind = own?.diary ? "diary" : open && !ofAgent ? shownAs(body) : null;
+  const drawnAt = useCarried(kind ?? "");
+  const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting && !stays);
+  const settling = kind !== null && !sheetHere.plain && awaited;
+  const staged = inDiary || ownSheet || settling;
+  const { plugins } = useHosted();
+  const ways = useSheetWays();
+  const cardDown = useCardFell(open?.file);
+  const ofCard = agentShown || (agentsWent && carded.doc !== null);
+  const around = shows ? aroundSheet(shows, plugins) : ofCard ? aroundCard(plugins, ways) : null;
+  const panelled = around ? around.panel || (ofCard && cardDown) : !settling && !agentShown;
+  // Whoever draws the words lays them out too, so the paper is only how this computer shows them.
+  const unlaid = laidHere || staged;
   const focused = useFocusMode(Boolean(open) && !staged);
   const laid = useMemo(() => laidIn(body), [body]);
   const design = above ? (aboveWears ?? "tisty") : laid.design;
   const leaf =
-    (open && (laidHere ? (sized[open.file] ?? laid.paper) : (laid.paper ?? sized[open.file]))) ||
+    (open && (unlaid ? (sized[open.file] ?? laid.paper) : (laid.paper ?? sized[open.file]))) ||
     "a4";
   const sheets = Boolean(open) && laid.sheets;
   const landscape = Boolean(open) && laid.landscape;
@@ -705,7 +758,7 @@ export default function Docs({
     if (fits && shown === true) setShown(null);
   }, [fits, shown]);
 
-  const beside = Boolean(open) && !staged && !agentShown && !focused && (shown ?? fits);
+  const beside = Boolean(open) && panelled && !focused && (shown ?? fits);
   const forced = Math.max(least, Math.min(least + aside, room - RAIL - GUTTER));
   const need = !open ? 0 : beside ? (fits ? least + aside : forced) : least;
   useLayoutEffect(() => onRoom?.(need), [need, onRoom]);
@@ -789,8 +842,16 @@ export default function Docs({
   const cardPage = { locked: bolted, flush, held, reread, onError };
   const agentCard = cardFor(agent, own, cardPage);
   // No other view of a document has room for its card, so there the proposal stands over it alone.
-  const proposedOver = ownSheet || opensNotes ? cardFor(carded, own, cardPage) : null;
+  const proposedOver = ownSheet || settling ? cardFor(carded, own, cardPage) : null;
+  const cardNext =
+    ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
+  const waits = cardFor(carded, own, cardPage);
   const leftHere = agentsWent && carded.doc ? cardFor(carded, own, cardPage) : null;
+  const over = overWords(
+    { placed, card: agentCard && { card: agentCard, body, onRewrite: rewrote } },
+    !inDiary && !ownSheet && !settling,
+  );
+  const main = useKeysBack(preparing);
   const wall = { maxWidth: `${across}px` };
   const sheetOf = useMemo(
     () => (sheets ? sheetFor(leaf, landscape, t("sheetsBreak")) : undefined),
@@ -812,14 +873,14 @@ export default function Docs({
     dressAll(own, tongues.length, now, (e) => onError(saidPlainly(e)), design);
 
   const reshape = (made: (now: string) => string, design?: Design) => {
-    if (!open || laidHere) return;
+    if (!open || unlaid) return;
     const now = made(held.current?.id === open.file ? held.current.body : body);
     wrote(now);
     dressAlike(now, design);
   };
 
   const dressIn =
-    laidHere || above ? undefined : (one: Design) => reshape((now) => withDesign(now, one), one);
+    unlaid || above ? undefined : (one: Design) => reshape((now) => withDesign(now, one), one);
 
   const keptBeside = () => {
     if (beside) setShown(true);
@@ -838,9 +899,9 @@ export default function Docs({
   // Picking a paper lays the document on it, except where nothing may be written and it only changes how it is seen.
   const resize = (paper: Paper) => {
     if (!open) return;
-    if (sheets || !laidHere) keptBeside();
+    if (sheets || !unlaid) keptBeside();
     const { [open.file]: _, ...others } = sized;
-    const now = laidHere ? { ...others, [open.file]: paper } : others;
+    const now = unlaid ? { ...others, [open.file]: paper } : others;
     sizedPapers.put(now);
     reshape((latest) => withPaper(withSheets(latest, true), paper));
   };
@@ -874,16 +935,18 @@ export default function Docs({
     !staged && !agentShown && !!own && widens(placeOf(own, { docs: known, folders }));
   const docReachNow = useRef<() => DocReach | null>(() => null);
   docReachNow.current = () =>
-    open && !staged && !agentShown
-      ? {
-          id: open.id,
-          history: past.show,
-          design: dressIn && { now: design, set: dressIn },
-          sheets: laidHere ? undefined : { on: sheets, set: (on) => turnSheets(on) },
-          landscape: laidHere || !sheets ? undefined : { on: landscape, set: turnLandscape },
-          widens: widensHere,
-        }
-      : null;
+    open && (staged || agentShown)
+      ? { id: open.id, history: past.show }
+      : open
+        ? {
+            id: open.id,
+            history: past.show,
+            design: dressIn && { now: design, set: dressIn },
+            sheets: laidHere ? undefined : { on: sheets, set: (on) => turnSheets(on) },
+            landscape: laidHere || !sheets ? undefined : { on: landscape, set: turnLandscape },
+            widens: widensHere,
+          }
+        : null;
   useDocReach(docReachNow);
   const listed = useRef(known);
   listed.current = known;
@@ -910,9 +973,13 @@ export default function Docs({
   };
   const keptHere = keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file);
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk">
+    <main
+      ref={main}
+      inert={preparing}
+      className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk"
+    >
       <div data-tauri-drag-region className="h-strip shrink-0" />
-      {open && !staged && !agentShown && !focused && (
+      {open && panelled && !focused && (
         <SideTurn does={beside ? "hide" : "show"} onTurn={() => setShown(!beside)} />
       )}
       {beside && open && (
@@ -927,7 +994,7 @@ export default function Docs({
           onKeep={flush}
           onEarlier={past.show}
           withTask={known.find((one) => one.file === open.file)?.withTask}
-          namesTask={!laidHere && known.find((one) => one.file === open.file)?.namesTask}
+          namesTask={!unlaid && known.find((one) => one.file === open.file)?.namesTask}
           onTask={seeTask}
           onMother={(task) => reshape((now) => withField(now, "with_task", task))}
           onBack={
@@ -954,7 +1021,7 @@ export default function Docs({
           bodies={pdf.bodies}
           tags={known.find((one) => one.file === open.file)?.tags ?? NO_TAGS}
           kept={saved}
-          heads={heads}
+          heads={staged ? NO_HEADS : heads}
           pages={above ? sisters : pages}
           up={above}
           onPage={(one) => onDoc?.(one.file)}
@@ -963,8 +1030,8 @@ export default function Docs({
           onLeaf={resize}
           sheets={sheets}
           landscape={landscape}
-          onSheets={laidHere ? undefined : turnSheets}
-          onLandscape={laidHere ? undefined : turnLandscape}
+          onSheets={unlaid ? undefined : turnSheets}
+          onLandscape={unlaid ? undefined : turnLandscape}
           design={design}
           onDesign={dressIn}
           measure={measure}
@@ -1026,17 +1093,18 @@ export default function Docs({
                 onTurn={turnSheet}
               />
             )}
-            {notesAt === "shut" && (
-              <div className="px-4 pb-2">
-                <PluginAway plugin="ideas" at="shut" rest={t("ideasAsMarkdown")} />
-              </div>
-            )}
+            <PluginMissing
+              undrawn={kind !== null && !shows && drawnAt === "none" ? { kind } : null}
+              className="px-4 pb-2"
+            />
             {proposedOver && (
               <div className="lent-above">
-                <ProposalLeft card={proposedOver} went={agentsWent} />
+                <ProposalLeft card={proposedOver} />
               </div>
             )}
-            {unsure ? null : shows && ownSheet ? (
+            {settling ? (
+              <PluginOpening key={open.file} />
+            ) : shows && ownSheet ? (
               <PluginSheet
                 key={open.file}
                 file={open.file}
@@ -1046,9 +1114,7 @@ export default function Docs({
                 saved={saved}
                 onFailed={sheetFailed}
               />
-            ) : opensNotes ? (
-              <PluginAway plugin="ideas" at="opening" />
-            ) : inDiary ? (
+            ) : shows && inDiary ? (
               Diary && (
                 <Diary
                   file={open.file}
@@ -1058,16 +1124,12 @@ export default function Docs({
                   fresh={fresh}
                   writable={!bolted}
                   above={
-                    shows ? (
-                      <PluginSheet
-                        file={open.file}
-                        mounted={shows}
-                        body={body}
-                        onFailed={sheetFailed}
-                      />
-                    ) : (
-                      <PluginAway plugin="diary" at={diaryAt} rest={t("diaryStillReads")} />
-                    )
+                    <PluginSheet
+                      file={open.file}
+                      mounted={shows}
+                      body={body}
+                      onFailed={sheetFailed}
+                    />
                   }
                   onDoc={(file) => onDoc?.(file)}
                   onTask={seeTask}
@@ -1085,9 +1147,10 @@ export default function Docs({
                   sheet={sheetOf}
                   design={design}
                   lang={own?.lang}
-                  onPage={(page) => {
+                  onPage={(page, words) => {
                     drawn.current = page;
                     setPageNow(page?.document ?? null);
+                    pageShown(page && words === body.slice(head.length));
                   }}
                   file={open.file}
                   place={place}
@@ -1126,59 +1189,67 @@ export default function Docs({
                   agent={agentShown}
                   dated={viewing.markdown ? undefined : dated}
                   above={
-                    agentCard ? (
-                      <>
-                        {placed}
-                        <AgentCard card={agentCard} body={body} onRewrite={rewrote} />
-                      </>
-                    ) : leftHere ? (
+                    leftHere ? (
                       <>
                         {placed}
                         <div className="lent-above">
-                          <ProposalLeft card={leftHere} went />
+                          <ProposalLeft card={leftHere} />
                           <AgentCardLent card={leftHere} />
                         </div>
                       </>
                     ) : (
-                      placed
+                      (over.placed || over.card || over.next || cardNext) && (
+                        <>
+                          {over.placed}
+                          <LaidCards
+                            shown={over.card}
+                            unseen={[over.next, cardNext]}
+                            leaving={over.leaving}
+                            fileOf={(one) => one.card.file}
+                            draw={(one) => <AgentCard {...one} />}
+                          />
+                        </>
+                      )
                     )
                   }
                   belowFolds={!above && !agentCard}
                   below={
-                    agentCard ? (
-                      <AgentButtons card={agentCard} onEarlier={past.show} />
-                    ) : above ? (
-                      next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
-                    ) : (
-                      pages.length > 0 && (
-                        <Contents
-                          pages={pages}
-                          told={told}
-                          onOpen={(page) => onDoc?.(page.file)}
-                          onPut={
-                            still
-                              ? undefined
-                              : (page) => {
-                                  if (putting.current?.(page) === false) {
-                                    onError(t("leafNeedsTitle"));
-                                  }
-                                }
-                          }
-                          onMove={
-                            still
-                              ? undefined
-                              : (page, before) => {
-                                  const how = ordering.current?.(page.file, before);
-                                  const named = page.title || t("untitledDoc");
-                                  if (how === "held") onError(fill("leafStaysPut", named));
-                                  if (how === "unseen") onError(fill("leafInText", named));
-                                  if (how === "titled") onError(fill("leafWouldName", named));
-                                  return how;
-                                }
-                          }
-                        />
-                      )
-                    )
+                    agentCard
+                      ? over.card && (
+                          <div className="contents" inert={over.leaving}>
+                            <AgentButtons card={over.card.card} onEarlier={past.show} />
+                          </div>
+                        )
+                      : above
+                        ? next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
+                        : pages.length > 0 && (
+                            <Contents
+                              pages={pages}
+                              told={told}
+                              onOpen={(page) => onDoc?.(page.file)}
+                              onPut={
+                                still
+                                  ? undefined
+                                  : (page) => {
+                                      if (putting.current?.(page) === false) {
+                                        onError(t("leafNeedsTitle"));
+                                      }
+                                    }
+                              }
+                              onMove={
+                                still
+                                  ? undefined
+                                  : (page, before) => {
+                                      const how = ordering.current?.(page.file, before);
+                                      const named = page.title || t("untitledDoc");
+                                      if (how === "held") onError(fill("leafStaysPut", named));
+                                      if (how === "unseen") onError(fill("leafInText", named));
+                                      if (how === "titled") onError(fill("leafWouldName", named));
+                                      return how;
+                                    }
+                              }
+                            />
+                          )
                   }
                   onOpen={(reference) => opened(reference).catch((e) => onError(saidPlainly(e)))}
                   onWrite={head ? (text) => wrote(head + text) : wrote}
@@ -1334,6 +1405,15 @@ export default function Docs({
             onDropAll={onDropAll}
             onDoc={onDoc}
             onTask={onTask}
+          />
+        )}
+        {waits && (
+          <ProposalBar
+            key={waits.file}
+            card={waits}
+            carded={proposedOver === null}
+            went={!agentsWork}
+            style={wall}
           />
         )}
         {bolted && !shelved && open && (

@@ -7,6 +7,7 @@ use tisty_core::model::{Folder, FolderId, Kept};
 use tisty_core::{Op, State};
 
 use super::agents_sync::{docs_in, gated, refused, rewritten, root_of, tree};
+use crate::session::Reads;
 use crate::wiring::agents::{self as places, GLOBAL_FOLDER, Homes};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, signing};
@@ -106,19 +107,24 @@ impl Rooms {
 }
 
 pub(crate) fn subfolders_made(session: &mut Session, homes: &Homes, ledger: &Ledger) -> Answer<()> {
-    let Some(root) = root_of(&session.state).filter(|_| ledger.consented()) else {
-        return Ok(());
+    let ops = subfolders_unmade(session, homes, ledger);
+    committed(session, ops)
+}
+
+fn subfolders_unmade(session: &impl Reads, homes: &Homes, ledger: &Ledger) -> Vec<Op> {
+    let Some(root) = root_of(session.state()).filter(|_| ledger.consented()) else {
+        return Vec::new();
     };
-    let state = &session.state;
+    let state = session.state();
     let mut ops = agents::sub_folders(state, root, &[GLOBAL_FOLDER]);
     let detected = homes.detected();
     if !detected.is_empty() {
-        let rooms = Rooms::of(state, root, session.store.device());
+        let rooms = Rooms::of(state, root, session.device());
         let names: Vec<&str> = detected.iter().map(|one| one.name).collect();
         ops.extend(rooms.ops);
         ops.extend(agents::sub_folders(state, rooms.own, &names));
     }
-    committed(session, ops)
+    ops
 }
 
 fn committed(session: &mut Session, ops: Vec<Op>) -> Answer<()> {
@@ -163,8 +169,8 @@ pub(crate) fn kept_of<'a>(session: &'a Session, file: &str) -> Option<&'a Kept> 
     session.state.docs.values().find(|one| one.file == file)
 }
 
-pub(crate) fn read(session: &Session, file: &str) -> Answer<String> {
-    docs::read(&session.paths.docs(), file).map_err(cannot)
+pub(crate) fn read(session: &impl Reads, file: &str) -> Answer<String> {
+    docs::read(&session.paths().docs(), file).map_err(cannot)
 }
 
 // Changing whom it is for approves nothing: the words stay approved only if they were.
@@ -302,19 +308,19 @@ pub(crate) fn under(state: &State, folder: FolderId) -> Vec<String> {
 }
 
 /// The other computers on a Tisty before 1.50.2; one on this very build reads what it writes the same way, whatever its number.
-pub(crate) fn earlier_elsewhere(session: &Session) -> Vec<DeviceId> {
-    let me = session.store.device();
+pub(crate) fn earlier_elsewhere(session: &impl Reads) -> Vec<DeviceId> {
+    let me = session.device();
     let mine = tisty_core::called::cleaned(tisty_core::VERSION);
     session
-        .state
+        .state()
         .not_yet_on(SINCE)
         .into_iter()
-        .filter(|one| one != me && session.state.runs.get(one) != Some(&mine))
+        .filter(|one| one != me && session.state().runs.get(one) != Some(&mine))
         .collect()
 }
 
 // An earlier Tisty elsewhere would read the move as documents leaving and touch that computer's files.
-fn all_read_computers(session: &Session) -> bool {
+fn all_read_computers(session: &impl Reads) -> bool {
     earlier_elsewhere(session).is_empty()
 }
 
@@ -443,6 +449,16 @@ pub(crate) fn files_kept(session: &mut Session, homes: &Homes, ledger: &mut Ledg
     Ok(())
 }
 
+/// Whether nothing an earlier Tisty left waits to go where it belongs, and no folder is still to be made.
+pub(crate) fn settled(session: &impl Reads, homes: &Homes, ledger: &Ledger, gate: &Gate) -> bool {
+    if !ledger.consented() || root_of(session.state()).is_none() {
+        return true;
+    }
+    let home = ledger.homed() || (ledger.homing().is_some() && !all_read_computers(session));
+    home && subfolders_unmade(session, homes, ledger).is_empty()
+        && orphans(session, homes, ledger, gate).is_empty()
+}
+
 struct Orphan {
     at: PathBuf,
     bytes: Vec<u8>,
@@ -452,7 +468,7 @@ struct Orphan {
     mixed: bool,
 }
 
-fn orphans(session: &Session, homes: &Homes, ledger: &Ledger, gate: &Gate) -> Vec<Orphan> {
+fn orphans(session: &impl Reads, homes: &Homes, ledger: &Ledger, gate: &Gate) -> Vec<Orphan> {
     ledger
         .written_files()
         .filter(|(at, _)| !agents::shipped_copy(ledger, at) && !ledger.stays(at))
@@ -477,7 +493,7 @@ fn orphans(session: &Session, homes: &Homes, ledger: &Ledger, gate: &Gate) -> Ve
 
 // Joined files wait until what they are made of went home; another computer's document is gone at once.
 fn stands_no_more(
-    session: &Session,
+    session: &impl Reads,
     homes: &Homes,
     ledger: &Ledger,
     gate: &Gate,
@@ -493,7 +509,7 @@ fn stands_no_more(
     })
 }
 
-fn global_rule(session: &Session, homes: &Homes, file: &str, at: &Path) -> bool {
+fn global_rule(session: &impl Reads, homes: &Homes, file: &str, at: &Path) -> bool {
     read(session, file)
         .ok()
         .and_then(|body| Card::of(&body))

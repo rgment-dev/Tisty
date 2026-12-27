@@ -14,6 +14,7 @@ use tisty_plugin::calls::items::{
 use tisty_plugin::calls::{Change, Fault, Refused, read};
 use tisty_plugin::contributes::{Bar, Contributes};
 use tisty_plugin::record::Installed;
+use tisty_plugin::sheets::{may_show, permission_for};
 
 use crate::plugin_bridge::{Approved, cards, doc_named, doc_reached, lacks, task_reached};
 use crate::to_window::ToWindow;
@@ -93,6 +94,7 @@ fn judged(
             ItemKind::View => &["ui.views"],
             ItemKind::Bar if in_block => &["ui.bars", "ui.blocks"],
             ItemKind::Bar => &["ui.bars", "ui.commands"],
+            ItemKind::Row => &[permission_for(&record.id, &named.1)],
         };
         if let Some(lacking) = needs.iter().find(|permission| !holds(record, permission)) {
             return Err(lacks::of(record, lacking).into());
@@ -101,6 +103,13 @@ fn judged(
             ItemKind::View => {
                 let view = adds.views.iter().find(|view| view.id == named.1);
                 view.ok_or(Refused::Missing)?;
+                !marks
+            }
+            ItemKind::Row => {
+                let sheet = adds.sheets.iter().find(|sheet| sheet.kind == named.1);
+                sheet
+                    .filter(|sheet| sheet.row.is_some() && may_show(record, &sheet.kind))
+                    .ok_or(Refused::Missing)?;
                 !marks
             }
             ItemKind::Bar => {

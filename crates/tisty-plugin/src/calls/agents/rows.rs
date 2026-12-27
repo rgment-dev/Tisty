@@ -82,6 +82,29 @@ pub struct AgentFound {
 #[cfg_attr(
     feature = "contract",
     derive(schemars::JsonSchema),
+    schemars(description = "An assistant that runs hooks.")
+)]
+pub struct HookAgent {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Its id, as agents of a hook names it.")
+    )]
+    pub id: String,
+    #[cfg_attr(feature = "contract", schemars(description = "Its name."))]
+    pub name: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether it is connected to Tisty on this computer. Always false until the person says yes to Agents here."
+        )
+    )]
+    pub connected: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
     schemars(
         description = "Whether Agents is on in this computer, and which assistants it found."
     )
@@ -117,6 +140,11 @@ pub struct AgentsState {
     pub door_open: bool,
     #[cfg_attr(feature = "contract", schemars(description = "The assistants found."))]
     pub agents: Vec<AgentFound>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The assistants that run hooks, found here or not.")
+    )]
+    pub hook_agents: Vec<HookAgent>,
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -294,6 +322,38 @@ pub struct SkillFolder {
     pub readers: Vec<String>,
     #[cfg_attr(feature = "contract", schemars(description = "What happens to it."))]
     pub change: SkillChange,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(
+        description = "A rule, a skill, a hook or a memory an assistant proposed, with no document until the person approves it."
+    )
+)]
+pub struct AgentDraft {
+    #[cfg_attr(feature = "contract", schemars(description = "Its id."))]
+    pub id: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What it says now: agents.resolveDraft asks for it.")
+    )]
+    pub print: String,
+    #[cfg_attr(feature = "contract", schemars(description = "What it would be."))]
+    pub kind: AgentKind,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The name the assistant gave it.")
+    )]
+    pub name: String,
+    #[cfg_attr(feature = "contract", schemars(description = "When it was proposed."))]
+    pub at: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Who proposed it, or null when nobody can tell.")
+    )]
+    pub via: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

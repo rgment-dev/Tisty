@@ -15,7 +15,7 @@ import { foldsRestored, foldsWatched } from "../foldsKept";
 import { pluginBlocksAgain } from "../plugins/blocks";
 import { lentAnywhere } from "../plugins/lending";
 import { unnavigated } from "../unnavigated";
-import { fitted, languaged, ownDiagrams, type Reaching, type Worn, wired, worn } from "./dressing";
+import { fitted, languaged, picturesOf, type Reaching, type Worn, wired, worn } from "./dressing";
 import { dressedAsWindow, framed } from "./framed";
 import { wornLaid } from "./pageDressing";
 import { followTheme } from "./theming";
@@ -130,17 +130,17 @@ export default function Frame(props: Readonly<Props>) {
     };
     const diagramsDrawn = (page: Document) => {
       const { onLanguage, ...reach } = said.current.reach();
-      if (!ownDiagrams(reach)) {
-        asCode(page);
-        if (onLanguage) languaged(page);
-        return;
-      }
-      asDiagrams(page);
+      const pictures = picturesOf(reach);
+      if (pictures) asDiagrams(page);
+      asCode(page, pictures);
+      if (onLanguage) languaged(page);
+      if (!pictures) return;
       const mine = drawing;
       void diagrams(
         page,
         page.documentElement.classList.contains("dark"),
         () => live && drawing === mine,
+        pictures,
       );
     };
     const retheme = () => {

@@ -83,9 +83,5 @@
   "tipPaletteHow1": "Press {{name}} and type part of the name.",
   "tipPaletteHow2": "Start with «>» to see actions.",
   "tipPaletteHow3": "Enter opens what you picked.",
-  "tipPaletteWhy": "You see it because you already keep many documents.",
-  "tipBrainstyTitle": "See how everything you keep connects",
-  "tipBrainstyBody": "Brainsty draws your documents, tasks and tags as a network, and shows you what was left loose.",
-  "tipBrainstyGo": "Open Brainsty",
-  "tipBrainstyWhy": "You see it because you already keep many documents."
+  "tipPaletteWhy": "You see it because you already keep many documents."
 }

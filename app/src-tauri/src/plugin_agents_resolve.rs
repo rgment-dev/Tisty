@@ -16,8 +16,10 @@ use tisty_plugin::calls::{Cause, Fault, Partly, read};
 use tisty_plugin::record::Installed;
 
 use super::named_places::place_named;
+use super::tickets::Tickets;
 use super::told::as_declared;
 use crate::answers::agent_docs::{self, Brought, Spot, as_brought};
+use crate::answers::agents_readers::{TheirsForeseen, theirs_chosen, theirs_foreseen};
 use crate::answers::agents_sync::{self, Line, compared, too_long};
 use crate::answers::papers::writable;
 use crate::plugin_bridge::lacks;
@@ -31,6 +33,7 @@ enum Side {
     File,
     Tisty,
     Copy(u64),
+    Theirs,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,10 +60,21 @@ impl Change {
             Side::Tisty if self.was == self.will => "keeps",
             Side::Tisty => "changes",
             Side::Copy(_) => "restores",
+            Side::Theirs => THEIRS_STAYS,
         }
     }
 }
 
+const THEIRS_STAYS: &str = "theirs";
+
+/// A skill the assistant already had where one of Tisty's would go, which stays or is written over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct OverTheirs {
+    asked: Asked,
+    foreseen: TheirsForeseen,
+}
+
+static WAITING_THEIRS: Tickets<OverTheirs> = Tickets::new();
 static WAITING: Mutex<BTreeMap<String, (String, Change)>> = Mutex::new(BTreeMap::new());
 
 pub fn answered(
@@ -90,7 +104,14 @@ pub fn answered(
                 side: side(keep, copy.0)?,
             };
             let session = fresh()?;
-            said(&look(&session, record, homes, here, asked)?)?
+            match over_theirs(&session, record, homes, here, &asked)? {
+                Some(change) => ask_theirs(&session, record, change)?,
+                None => {
+                    let looked = look(&session, record, homes, here, asked)?;
+                    WAITING_THEIRS.drop(&record.id);
+                    said(&looked)?
+                }
+            }
         }
         Method::AgentsGetDiff => {
             let AgentsGetDiff { id, path } = read(args)?;
@@ -119,6 +140,7 @@ fn side(keep: AgentKeep, copy: Option<u64>) -> Result<Side, Fault> {
     match (keep, copy) {
         (AgentKeep::File, None) => Ok(Side::File),
         (AgentKeep::Tisty, None) => Ok(Side::Tisty),
+        (AgentKeep::Theirs, None) => Ok(Side::Theirs),
         (AgentKeep::Copy, Some(n)) => Ok(Side::Copy(n)),
         _ => Err(Fault::invalid("copy")),
     }
@@ -279,7 +301,7 @@ fn look(
     let title = match change.asked.side {
         Side::File => Some(spot.taken_into.clone()),
         Side::Tisty => Some(spot.title.clone()),
-        Side::Copy(_) => None,
+        Side::Copy(_) | Side::Theirs => None,
     };
     let shown = match change.asked.side {
         Side::File => without_card(&change),
@@ -291,14 +313,70 @@ fn look(
     // The person sees all that comes in from outside Tisty. What a file loses, its backup keeps.
     let looked = match change.asked.side {
         Side::File if !spot.alone => asked_for(&ticket, does, at, title, sides)?,
-        Side::File | Side::Copy(_) => asked_whole(&ticket, does, at, title, sides),
-        Side::Tisty => asked_in_part(&ticket, does, at, title, sides),
+        Side::File => asked_whole(&ticket, does, at, title, sides),
+        Side::Copy(_) => asked_whole(&ticket, does, at, title, sides).with_veils(),
+        Side::Tisty | Side::Theirs => asked_in_part(&ticket, does, at, title, sides).with_veils(),
     };
     WAITING
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .insert(record.id.clone(), (ticket, change));
     Ok(looked)
+}
+
+fn over_theirs(
+    session: &Session,
+    record: &Installed,
+    homes: &Homes,
+    here: &str,
+    asked: &Asked,
+) -> Result<Option<OverTheirs>, Refused> {
+    if !matches!(asked.side, Side::Tisty | Side::Theirs) {
+        return Ok(None);
+    }
+    let place = (asked.file.as_str(), asked.at.as_str());
+    let spot = spot(session, record, homes, here, place, Tells::Nothing)?;
+    let keep = asked.side == Side::Theirs;
+    let foreseen = theirs_foreseen(session, homes, here, &spot.target.at, keep);
+    let Some(foreseen) = foreseen.map_err(|_| Refused::Unfit)? else {
+        return Ok(None);
+    };
+    let all = |held: fn(&Session, &Installed, &str) -> bool| {
+        foreseen.docs.iter().all(|file| held(session, record, file))
+    };
+    if !all(reached) {
+        return Err(Refused::Missing);
+    }
+    if writable(&session.state, &asked.file).is_err()
+        || !all(|session, _, file| writable(&session.state, file).is_ok())
+    {
+        return Err(Refused::Unfit);
+    }
+    Ok(Some(OverTheirs {
+        asked: asked.clone(),
+        foreseen,
+    }))
+}
+
+fn ask_theirs(session: &Session, record: &Installed, change: OverTheirs) -> Result<Value, Refused> {
+    let title = agent_docs::titled(&session.state, &change.asked.file);
+    let foreseen = change.foreseen.clone();
+    let stays = change.asked.side == Side::Theirs;
+    let ticket = WAITING_THEIRS.put(&record.id, change);
+    drop_waiting(&record.id);
+    match stays {
+        true => {
+            let none = (Some(&[][..]), Some(&[][..]));
+            let at = &foreseen.folder;
+            said(&asked_in_part(&ticket, THEIRS_STAYS, at, None, none))
+        }
+        false => said(&super::write::replacing(
+            &ticket,
+            &title,
+            &foreseen.assistant,
+            &foreseen.files,
+        )),
+    }
 }
 
 fn without_card(change: &Change) -> Option<(Vec<u8>, Vec<u8>)> {
@@ -316,7 +394,7 @@ fn worked_out(
 ) -> Result<(Spot, Change), Refused> {
     let tells = match asked.side {
         Side::File => Tells::File,
-        Side::Tisty | Side::Copy(_) => Tells::Nothing,
+        Side::Tisty | Side::Copy(_) | Side::Theirs => Tells::Nothing,
     };
     let place = (asked.file.as_str(), asked.at.as_str());
     let spot = spot(session, record, homes, here, place, tells)?;
@@ -402,6 +480,13 @@ fn keep(
     }
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
+    if let Ok(shown) = WAITING_THEIRS.of(&record.id, ticket) {
+        let done = done_theirs(&session, record, homes, here, &shown);
+        if done != Err(Refused::Failed) {
+            WAITING_THEIRS.drop(&record.id);
+        }
+        return done.map(|()| false);
+    }
     let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
     let shown = waiting()
         .get(&record.id)
@@ -413,6 +498,23 @@ fn keep(
         waiting().remove(&record.id);
     }
     done
+}
+
+fn done_theirs(
+    session: &Session,
+    record: &Installed,
+    homes: &Homes,
+    here: &str,
+    shown: &OverTheirs,
+) -> Result<(), Refused> {
+    let now = over_theirs(session, record, homes, here, &shown.asked)?;
+    let Some(now) = now.filter(|now| now == shown) else {
+        return Err(Refused::Changed);
+    };
+    let place = (now.asked.file.as_str(), now.asked.at.as_str());
+    let at = spot(session, record, homes, here, place, Tells::Nothing)?;
+    let keep = now.asked.side == Side::Theirs;
+    theirs_chosen(session, homes, here, &at.target.at, keep).map_err(|_| Refused::Failed)
 }
 
 fn done(
@@ -450,10 +552,16 @@ fn done(
                 .map_err(|_| Refused::Failed)?;
             Ok(false)
         }
+        Side::Theirs => Err(Refused::Unfit),
     }
 }
 
 pub fn disown(plugin: &str) {
+    WAITING_THEIRS.drop(plugin);
+    drop_waiting(plugin);
+}
+
+fn drop_waiting(plugin: &str) {
     WAITING
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

@@ -33,6 +33,10 @@ export const callToken = (): string =>
 export const pluginCall = (id: string, method: string, args: unknown, call: string = callToken()) =>
   invoke<unknown>("plugin_call", { id, call, method, args: args ?? null });
 
+/** Where the link of a document a plugin names leads, for the window alone. */
+export const pluginLink = (id: string, args: unknown): Promise<string> =>
+  invoke("plugin_link", { id, args: args ?? null });
+
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
 
@@ -228,7 +232,7 @@ export const pluginWorked = (id: string): Promise<void> => invoke("plugin_worked
 /** What a plugin changed of one of its own entries; one it left as declared is not listed. */
 export interface ItemNow {
   readonly plugin: string;
-  readonly kind: "view" | "bar";
+  readonly kind: "view" | "bar" | "row";
   readonly id: string;
   readonly hidden: boolean;
   readonly disabled: boolean;

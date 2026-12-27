@@ -198,9 +198,6 @@
   "pluginCardUnreadWhy": "It lacks a permission, or you hid this type of document from it, so which agents use it and whether their files changed outside are not shown here.",
   "agentsStillSynced": "Meanwhile Tisty keeps your agents in sync, and you can read and edit their documents.",
   "agentsInFolders": "Meanwhile the documents are shown in their folders.",
-  "ideasAsMarkdown": "Meanwhile your ideas are shown as Markdown, and you can write in them.",
-  "diaryStillReads": "Meanwhile you can read your days, and press one to write in it.",
-  "diagramsAsCode": "Until then its diagrams are shown as code.",
   "pluginNoWarningUnread": "Read what it can do and tick the box first.",
   "pluginNoUnverified": "It is unverified: confirm first that you want to install it.",
   "pluginNoAlreadyInstalled": "{{name}} is already installed.",
@@ -559,5 +556,11 @@
   "welcomePluginDiagrams": "Diagrams",
   "welcomePluginDiagramsWhy": "Draw Mermaid diagrams in your documents and edit them in their own window.",
   "welcomePluginAgents": "Agents",
-  "welcomePluginAgentsWhy": "Keep the rules, skills and hooks of your AI assistants. Tisty writes them to each one's files only if you approve them."
+  "welcomePluginAgentsWhy": "Keep the rules, skills and hooks of your AI assistants. Tisty writes them to each one's files only if you approve them.",
+  "pluginWriteTheirsTitle": "{{name}} wants to keep the skill the agent already had",
+  "pluginWriteTheirs": "Tisty won't write its own in this folder. The files stay as they are, and you can change it later.",
+  "pluginWriteYesTheirs": "Keep it",
+  "pluginAgentsReplacesTitle": "{{name}} wants to write the skill “{{other}}” over the one the agent already had",
+  "pluginAgentsReplaces": "The files {{name}} had in that folder change or are removed. Tisty keeps a backup of each one first.",
+  "pluginAgentsReplacesYes": "Write Tisty's"
 }

@@ -6,12 +6,15 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "../plugins/agentsImporting";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
 import type { Methods } from "../plugins/bridge";
+import { settlesChanges } from "../plugins/changesAsking";
+import { settlesDrafts } from "../plugins/draftsAsking";
 import type { Hand } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
 import { proposes } from "../plugins/linkedProposing";
 import { checks, reads } from "../plugins/methods";
 import { notices } from "../plugins/noticing";
 import { copies, leaves, opens } from "../plugins/opening";
+import { pageMethods } from "../plugins/pageMethods";
 import { runs, TRY_METHOD } from "../plugins/processAsking";
 import { rounds } from "../plugins/rounds";
 import { saves } from "../plugins/saving";
@@ -28,7 +31,9 @@ const GIVEN: Record<string, Methods> = {
   leaves: leaves(undefined, () => true),
   notices: notices(plugin.id),
   opens: opens(plugin.id, () => true, hand),
+  pageMethods: pageMethods(plugin, () => true, hand),
   proposes: proposes(plugin, hand),
+  settlesChanges: settlesChanges(plugin, hand),
   rounds: rounds(plugin.id, () => true),
   runs: runs(plugin, hand),
   saves: saves(
@@ -37,6 +42,7 @@ const GIVEN: Record<string, Methods> = {
     hand,
     () => "",
   ),
+  settlesDrafts: settlesDrafts(plugin, hand),
   writesAgents: writesAgents(plugin, hand),
   writesHooks: writesHooks(plugin, hand),
 };
@@ -48,6 +54,7 @@ const FILES: Record<string, string> = {
   "block-picture": "pictures.ts",
   sheet: "PluginSheet.tsx",
   card: "PluginCard.tsx",
+  folder: "PluginFolder.tsx",
 };
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), "src/plugins", name), "utf8");

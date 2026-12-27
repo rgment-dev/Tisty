@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold } from "../api/events";
 import {
   type Ahead,
@@ -44,6 +44,7 @@ import { PluginsSifted } from "./PluginRows";
 import { Feedback, Note, NoteButton } from "./RowNotes";
 import { Knob, Line, mild, strong } from "./Rows";
 import SettingsBand from "./SettingsBand";
+import StillAsking from "./StillAsking";
 
 interface Props {
   tell: (word?: Word) => void;
@@ -61,6 +62,7 @@ interface Refusal {
 
 export default function Plugins({ tell, fail }: Props) {
   const [listed, setListed] = useState<Listed | null>(null);
+  const [lost, setLost] = useState(false);
   const [away, setAway] = useState<Away[]>([]);
   const [paused, setPaused] = useState<PausedUpdate[]>([]);
   const [ahead, setAhead] = useState<Ahead[]>([]);
@@ -72,24 +74,48 @@ export default function Plugins({ tell, fail }: Props) {
   const [bringing, setBringing] = useState<string | null>(null);
   const [renewing, setRenewing] = useState(false);
 
+  // Answers may come back in another order than they were asked in: only the last one asked for is shown.
+  const turn = useRef(0);
   const look = useCallback(() => {
+    turn.current += 1;
+    const mine = turn.current;
+    const last =
+      <T,>(then: (answer: T) => void) =>
+      (answer: T) => {
+        if (mine === turn.current) then(answer);
+      };
+    setLost(false);
     pluginsListed()
-      .then(setListed)
-      .catch((problem) => fail({ card: "plugins", text: troubleOf(problem) }));
+      .then(last(setListed))
+      .catch(
+        last((problem) => {
+          setLost(true);
+          const again = () => {
+            fail();
+            look();
+          };
+          fail({ card: "plugins", text: troubleOf(problem), again });
+        }),
+      );
     pluginPlaces()
-      .then(setPlaces)
+      .then(last(setPlaces))
       .catch(() => {});
     pluginsAway()
-      .then((all) => setAway(all ?? []))
-      .catch(() => setAway([]));
+      .then(last((all) => setAway(all ?? [])))
+      .catch(last(() => setAway([])));
     pluginsPaused()
-      .then((all) => setPaused(all ?? []))
-      .catch(() => setPaused([]));
+      .then(last((all) => setPaused(all ?? [])))
+      .catch(last(() => setPaused([])));
     pluginsAhead()
-      .then((all) => setAhead(all ?? []))
-      .catch(() => setAhead([]));
+      .then(last((all) => setAhead(all ?? [])))
+      .catch(last(() => setAhead([])));
   }, [fail]);
-  useEffect(look, [look]);
+  useEffect(() => {
+    look();
+    return () => {
+      turn.current += 1;
+    };
+  }, [look]);
   useEffect(() => {
     const heard = onTold("pluginsChanged", look);
     return () => void heard.then((off) => off()).catch(() => undefined);
@@ -192,7 +218,7 @@ export default function Plugins({ tell, fail }: Props) {
     pluginTurnOff(id)
       .then(() => letGo(id))
       .then(reopened);
-  const turn = (row: Row, on: boolean) => {
+  const turned = (row: Row, on: boolean) => {
     const start = () => (row.failed ? pluginsResume() : pluginTurnOn(row.id)).then(reopened);
     doing("plugins", on ? start() : stop(row.id));
   };
@@ -204,6 +230,7 @@ export default function Plugins({ tell, fail }: Props) {
     doing("plugins", pluginRemove(row.id).then(reopened), fill("pluginRemoved", row.name));
   };
 
+  const asking = !listed && !lost && <StillAsking again={look} />;
   const community = listed?.community ?? false;
   const rows = (listed?.plugins ?? [])
     .map(spoken)
@@ -217,7 +244,7 @@ export default function Plugins({ tell, fail }: Props) {
     bringing,
     working,
     community,
-    onTurn: turn,
+    onTurn: turned,
     onConfigure: configure,
     onRemove: (row: Row) => void remove(row),
     onUpdate: update,
@@ -303,15 +330,19 @@ export default function Plugins({ tell, fail }: Props) {
         <div className="border-t border-hair">
           <Line
             row="pluginsCommunity"
-            why={t(community ? "pluginsCommunityWhy" : "pluginsCommunityOff")}
+            why={listed && t(community ? "pluginsCommunityWhy" : "pluginsCommunityOff")}
             which="pluginsCommunity"
           >
-            <Knob
-              on={community}
-              label={t("pluginsCommunity")}
-              disabled={!listed || working}
-              onPress={() => doing("pluginsCommunity", allow(!community))}
-            />
+            {listed ? (
+              <Knob
+                on={community}
+                label={t("pluginsCommunity")}
+                disabled={working}
+                onPress={() => doing("pluginsCommunity", allow(!community))}
+              />
+            ) : (
+              asking
+            )}
           </Line>
         </div>
       )}
@@ -334,6 +365,7 @@ export default function Plugins({ tell, fail }: Props) {
           fill("pluginsCount", String(rows.filter(running).length), String(rows.length))
         }
       >
+        {asking}
         {listed && rows.length === 0 && (
           <p className="ml-1 text-[12.5px] text-faint">{t("pluginsNone")}</p>
         )}

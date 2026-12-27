@@ -3,6 +3,8 @@ import { materialHere } from "./backing";
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "./featureFlags";
 import { t } from "./locales";
 import { agentsWork } from "./plugins/agentsWork";
+import { takesIdeas } from "./plugins/captures";
+import { openPlugins } from "./plugins/host";
 import { anySheetWay } from "./plugins/sheets";
 import { GROUPS, pageOf } from "./settingsPages";
 import type { Chosen, Tab } from "./views";
@@ -138,6 +140,7 @@ export const offered = (id: RowId, types = anyDocumentType()): boolean => {
   if (id === "windowTone" && !toneOf(dressNow())) return false;
   if (id === "pluginSheets" && !anySheetWay()) return false;
   if (id === "docTypes" && !types) return false;
+  if (id === "idea" && !takesIdeas(openPlugins())) return false;
   if (id === "rightBar" && !OFFERED.rightBar) return false;
   const shelf = ROWS[id].shelf;
   return shelf === undefined || shelfOffered(shelf);

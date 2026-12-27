@@ -1,10 +1,11 @@
 import type { Asked } from "tisty-editor/edit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { type InsertAsked, insertChoices } from "../ui/InsertMenu";
 import type { Choice } from "../ui/Menu";
+import { openDiagrams } from "./carriedOpen";
 
 const ALL: Asked[] = [
   "newPage",
@@ -33,6 +34,9 @@ const every = (list: Choice[]): Choice[] =>
   list.flatMap((one) => [one, ...every(one.into?.choices ?? [])]);
 
 describe("the rows of the Insert menu", () => {
+  beforeEach(openDiagrams);
+  afterEach(() => setOpen(null));
+
   it("come in four groups, in order, each one a single run", () => {
     const groups = rows().map((one) => one.group);
 
@@ -270,6 +274,15 @@ describe("the plugin blocks in the Insert menu", () => {
 
     const added = rows().filter((one) => one.key.startsWith("plugin "));
     expect(added.map((one) => one.key)).toEqual(["plugin mermaid"]);
+  });
+
+  it("offer no diagram entry while no plugin draws them", () => {
+    for (const open of [null, []]) {
+      setOpen(open);
+      expect(keys(every(rows()))).not.toContain("mermaid");
+    }
+    openDiagrams();
+    expect(keys(every(rows()))).toContain("mermaid");
   });
 
   it("leave the 21 rows when no plugin is open or none may draw blocks", () => {

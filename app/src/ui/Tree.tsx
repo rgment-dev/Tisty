@@ -3,6 +3,8 @@ import { platform } from "tisty-platform";
 import type { AgentKind } from "../agentDocs";
 import {
   agentsDrawn,
+  agentsIcon,
+  agentsNamed,
   agentsPaint,
   askAgents,
   folderShown,
@@ -11,16 +13,19 @@ import {
 } from "../agentsSync";
 import { DEEPEST, type Filed, type Folded, type Papers, type Wired } from "../core";
 import { wallFor } from "../folders";
-import { AGENTS, agentsHidden, BRAINSTORM, DIARY, useHidden } from "../hiding";
+import { AGENTS, agentsHidden, rowKey, useHidden } from "../hiding";
 import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
-import { OFFICIAL_ICONS } from "../officialIcons";
 import { placeOf, rulesOf, useRuling } from "../places";
 import AgentsAway from "../plugins/AgentsAway";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
+import { useItems } from "../plugins/items";
+import { countOf, type TypeRow } from "../plugins/rows";
 import { runAdd, useTree } from "../plugins/trees";
+import { type Gathered, useTyped } from "../plugins/typed";
 import { useWent } from "../plugins/went";
 import { standsIn, useWhereabouts } from "../plugins/whereabouts";
 import { compactedBy } from "../tidying";
@@ -61,6 +66,7 @@ import Grip from "./TreeGrip";
 import TreeSection, { type Sections, sectionKey } from "./TreeSection";
 import TreeStandIn from "./TreeStandIn";
 import TraceRow, { type Shelf, shelvesOf } from "./TreeTrace";
+import TreeTypeRow, { RowCount, RowGlyph } from "./TreeTypeRow";
 import { pagesIn, remembered, standingIn, treeIndex } from "./treeIndex";
 import { type LaidRow, layRows } from "./treeLaying";
 
@@ -80,8 +86,6 @@ const KIND_WORD = {
   memory: "agentsKindMemory",
   hook: "agentsKindHook",
 } as const;
-
-const yearOf = (book: Filed): number => Number(book.title.match(/[0-9]{4}/)?.[0] ?? 0);
 
 const guestSaid = (doc: Filed) => {
   if (doc.editing && doc.guest) return fill("guestEditing", doc.guest);
@@ -103,7 +107,8 @@ interface Props {
   papers: Papers;
   folds?: Folds;
   pinned?: string | null;
-  ideas?: number;
+  /// The document each row of a type opens, read from the whole library when a filter hides part of it.
+  mains?: ReadonlyMap<string, string>;
   ideasMarked?: number;
   unfolded?: boolean;
   reveal?: { folder: string; at: number } | null;
@@ -112,14 +117,14 @@ interface Props {
   /// The row whose menu is open, so a right click says which one it landed on.
   acting?: string | null;
   onOpen: (doc: Filed) => void;
-  onDiary?: () => void;
-  onIdeas?: () => void;
-  onDiaryMenu?: (at: { x: number; y: number }) => void;
-  onIdeasMenu?: (at: { x: number; y: number }) => void;
+  onRow?: (row: TypeRow) => void;
+  onRowMenu?: (row: TypeRow, at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
   onFile: (doc: string, folder?: string, before?: string) => void;
   onPage?: (doc: string, pageOf: string) => void;
   onHere?: (folder?: string) => void;
+  /// The page of a folder not made yet, which only the plugin that keeps it can show.
+  onRoot?: (root: FolderRoot) => void;
   onMove?: (folder: string, parent?: string, before?: string) => void;
   onFolderMenu?: (folder: Folded, at: { x: number; y: number }) => void;
   onHereMenu?: (at: { x: number; y: number }) => void;
@@ -140,7 +145,7 @@ export default function Tree({
   papers,
   folds,
   pinned,
-  ideas,
+  mains,
   ideasMarked,
   unfolded = false,
   reveal,
@@ -148,14 +153,13 @@ export default function Tree({
   here,
   acting,
   onOpen,
-  onDiary,
-  onIdeas,
-  onDiaryMenu,
-  onIdeasMenu,
+  onRow,
+  onRowMenu,
   onAgentsMenu,
   onFile,
   onPage,
   onHere,
+  onRoot,
   onMove,
   onFolderMenu,
   onHereMenu,
@@ -173,6 +177,8 @@ export default function Tree({
   const works = useAgentsWork();
   const went = useWent("agents");
   const at = useWhereabouts("agents");
+  const { gathered, holds, opening } = useTyped(papers.docs, pinned, mains);
+  const items = useItems();
   const { root, stage: seen, stance } = useAgentsStage(papers);
   const stage = went ? null : seen;
   const waiting = useMemoryWaiting(!!root);
@@ -182,7 +188,10 @@ export default function Tree({
   const veiled = (key: string) => !unfolded && hidden.includes(key);
   const agentsVeiled = !unfolded && agentsHidden(hidden, root);
   // Without its plugin nobody answers askAgents(), so the grey row that only asks stays out.
-  const unborn = works && !root && !agentsVeiled && !unfolded;
+  const keeper = useFolderKept("agents");
+  const paged = keeper?.tree.page !== undefined;
+  const look = folderLook("agents", keeper);
+  const unborn = (works || paged) && !root && !agentsVeiled && !unfolded;
   const read = useAgentRows(papers);
   // Without their plugin the documents of AGENTS are drawn in their folders like any other.
   const agentRows = went ? NO_ROWS : read;
@@ -248,13 +257,17 @@ export default function Tree({
     return 1 + Math.max(0, ...kids.map((one) => tallOf(one.id)));
   };
 
+  const stays = (folder: string) =>
+    inAgents(folder, papers.folders) && folderHides("agents").includes("move");
+
   const grab = (e: React.PointerEvent, id: string, kind: Kind) => {
     if (e.button !== 0 || e.ctrlKey) return;
+    took.current = false;
+    setLifted(null);
+    if (kind === "folder" && stays(id)) return;
     const tall = kind === "folder" ? tallOf(id) : 0;
     const walled = kind === "folder" ? wallFor(papers.folders, id) : undefined;
     holding.current = { id, kind, tall, walled, x: e.clientX, y: e.clientY, on: false };
-    took.current = false;
-    setLifted(null);
   };
 
   const tapped = (go: (e: React.MouseEvent) => void) => (e: React.MouseEvent) => {
@@ -452,12 +465,15 @@ export default function Tree({
     if (!open || shownOpen.current === open) return;
     const doc = papers.docs.find((one) => one.file === open);
     if (!doc) return;
-    shownOpen.current = open;
     const up = doc.pageOf ? papers.docs.find((one) => one.id === doc.pageOf) : undefined;
+    // Until it is known who draws its type, nobody knows which row holds it.
+    if (opening && holds(up ?? doc)) return;
+    shownOpen.current = open;
+    const kept = gathered.find(({ under: held }) => held.includes(up ?? doc));
     const row = agentRows.get(doc.file);
     const holders = [
       up?.id,
-      doc.diary || up?.diary ? DIARY : undefined,
+      kept && (kept.main?.id ?? rowKey(kept.row.kind)),
       row?.skill ? `skill:${doc.folder ?? ""}:${row.level}:${row.skill}` : undefined,
     ].filter((one): one is string => Boolean(one));
     if (holders.length) setSpread((were) => new Set([...were, ...holders]));
@@ -559,11 +575,13 @@ export default function Tree({
       modKey(e) &&
       letterOf(e) === "x" &&
       row.id !== "unfiled" &&
+      !(row.kind === "folder" && stays(row.id)) &&
       !papers.docs.some(
         (one) =>
           one.id === row.id &&
           (one.pageOf ||
             (one.away && !one.archived) ||
+            holds(one) ||
             !rulesOf(placeOf(one, papers, pinned)).moves),
       )
     ) {
@@ -574,7 +592,8 @@ export default function Tree({
       e.preventDefault();
       return land(place);
     }
-    if (row.kind === "doc" && pagesOf(row.id).length > 0) {
+    const unfolds = pagesOf(row.id).length > 0 || rowOpenedBy.get(row.id)?.under.length;
+    if (row.kind === "doc" && unfolds) {
       if (e.key === "ArrowRight" && !spread.has(row.id)) {
         e.preventDefault();
         return unfold(row.id);
@@ -642,9 +661,13 @@ export default function Tree({
   const under = (parent: string | null) =>
     papers.folders.filter((one) => one.parent === parent && one.away === shelved(parent));
 
-  const pin = papers.docs.find((one) => one.file === pinned && !one.away && !one.pageOf);
-  const pinShown = pin && !veiled(BRAINSTORM) ? pin : undefined;
-  const ideasUnborn = !pin && Boolean(onIdeas) && !unfolded && !veiled(BRAINSTORM);
+  const rowsShown = gathered.filter(
+    ({ row, main, under: held }) =>
+      !veiled(rowKey(row.kind)) &&
+      Boolean(main || onRow) &&
+      (!unfolded || Boolean(main) || held.length > 0),
+  );
+  const rowOpenedBy = new Map(gathered.flatMap((one) => (one.main ? [[one.main.id, one]] : [])));
 
   const drawnUnder = (parent: string | null) =>
     agentsDrawn(under(parent), papers.folders, root).filter(
@@ -653,24 +676,16 @@ export default function Tree({
         (!veiled(one.id) && !(one.id === root && agentsVeiled) && !laid?.folders.has(one.id)),
     );
 
-  const gathered = (one: Filed) => Boolean(onDiary && one.diary && !one.pageOf && !one.away);
-  const diaries = papers.docs
-    .filter(gathered)
-    .sort((one, two) => yearOf(two) - yearOf(one) || two.title.localeCompare(one.title));
-  const diaryShown = Boolean(onDiary) && (!unfolded || diaries.length > 0) && !veiled(DIARY);
   // Only a row the tree draws can hold the tab stop: a page or a book folded away never would.
   const first =
-    pinShown?.id ??
-    (ideasUnborn ? BRAINSTORM : undefined) ??
-    (diaryShown ? DIARY : undefined) ??
+    (rowsShown[0] && (rowsShown[0].main?.id ?? rowKey(rowsShown[0].row.kind))) ??
     drawnUnder(null)[0]?.id ??
     (unborn ? AGENTS : undefined) ??
     "unfiled";
 
   const inside = remembered((folder: string | null) =>
     standingIn(index, folder).filter(
-      (one) =>
-        one !== pin && !gathered(one) && !projected.has(one.id) && one.away === shelved(folder),
+      (one) => !holds(one) && !projected.has(one.id) && one.away === shelved(folder),
     ),
   );
 
@@ -757,50 +772,42 @@ export default function Tree({
     trail: ReactNode = null,
   ) => {
     const rules = rulesOf(placeOf(doc, papers, pinned));
+    // Drawn under its row and not in its folder, it neither leaves it by hand nor has neighbours there.
+    const moves = rules.moves && !holds(doc);
     const row = page ? undefined : agentRows.get(doc.file);
+    const opens = page ? undefined : rowOpenedBy.get(doc.id);
     const said = laid?.said.get(doc.id);
     const whom = said ? said.note : row?.kind === "skill" && !inGroup ? whomOf(row) : undefined;
     const name = row
       ? inGroup
         ? inSkill(row)
         : row.label
-      : doc === pin
-        ? t("brainstorm")
+      : opens
+        ? opens.row.title
         : doc.title || t("untitledDoc");
-    const worn = page ? { mark: null, rest: name } : led(name);
+    const worn = page || opens ? { mark: null, rest: name } : led(name);
     const pages = pagesOf(doc.id);
+    const kin = opens?.under ?? [];
+    const holdsSome = pages.length > 0 || kin.length > 0;
     const closed = !unfolded && !spread.has(doc.id);
     const mark = worn.mark ? (
       <span className="text-[12.5px] leading-none">{worn.mark}</span>
+    ) : opens ? (
+      <RowGlyph row={opens.row} />
     ) : (
       <Glyph
         name={
-          row
-            ? KIND_GLYPH[row.kind]
-            : page
-              ? doc.archived
-                ? "archive"
-                : "alignleft"
-              : doc === pin
-                ? "idea"
-                : "page"
+          (page ? undefined : said?.icon) ??
+          (row ? KIND_GLYPH[row.kind] : page ? (doc.archived ? "archive" : "alignleft") : "page")
         }
-        className={
-          page
-            ? "h-[11px] w-[11px] opacity-70"
-            : doc === pin
-              ? "brainstorm-mark h-[14px] w-[14px]"
-              : "h-[13px] w-[13px]"
-        }
+        className={page ? "h-[11px] w-[11px] opacity-70" : "h-[13px] w-[13px]"}
       />
     );
     return (
       <li key={doc.id} className="relative">
         <div
           data-drop={
-            page || inGroup || projected.has(doc.id) || doc.away || !rules.moves
-              ? undefined
-              : doc.id
+            page || inGroup || projected.has(doc.id) || doc.away || !moves ? undefined : doc.id
           }
           data-drop-kind="doc"
           data-drop-parent={doc.folder ?? ""}
@@ -824,7 +831,7 @@ export default function Tree({
             onDocMenu(doc, { x: e.clientX, y: e.clientY });
           }}
         >
-          {pages.length > 0 ? (
+          {holdsSome ? (
             <Grip
               at={8 + depth * STEP}
               open={!closed}
@@ -845,7 +852,7 @@ export default function Tree({
           )}
           <button
             type="button"
-            onPointerDown={(e) => !page && rules.moves && grab(e, doc.id, "doc")}
+            onPointerDown={(e) => !page && moves && grab(e, doc.id, "doc")}
             data-row={doc.id}
             tabIndex={stops(doc.id) ? 0 : -1}
             onFocus={() => setReached(doc.id)}
@@ -900,7 +907,7 @@ export default function Tree({
                 ◆
               </span>
             )}
-            {doc === pin && ideasMarked !== undefined && ideasMarked > 0 && (
+            {opens?.row.kind === "ideas" && ideasMarked !== undefined && ideasMarked > 0 && (
               <span
                 title={perCount("ideasMarked", ideasMarked)}
                 className="shrink-0 text-[9px] text-hue-teal"
@@ -918,14 +925,7 @@ export default function Tree({
                 {doc.guest || t("guestNone")}
               </span>
             )}
-            {doc === pin && ideas !== undefined && ideas > 0 && (
-              <span
-                title={fill("ideasWaiting", String(ideas))}
-                className="ml-auto shrink-0 rounded-full bg-hover px-1.5 text-[10.5px] text-soft"
-              >
-                {ideas}
-              </span>
-            )}
+            {opens && <RowCount count={countOf(opens.row, items)} />}
             {pages.length > 0 && (
               <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">
                 {perCount("pagesHeld", pages.length)}
@@ -934,15 +934,18 @@ export default function Tree({
           </button>
           {trail ?? (said?.dot && <RowDot {...said.dot} />)}
         </div>
-        {pages.length > 0 && !closed && (
+        {holdsSome && !closed && (
           <span
             aria-hidden="true"
             className="absolute bottom-1 w-px bg-hair"
             style={{ left: `${SPINE + depth * STEP}px`, top: "26px" }}
           />
         )}
-        {pages.length > 0 && !closed && (
-          <ul id={`pages-${doc.id}`}>{pages.map((one) => paper(one, depth + 1, true))}</ul>
+        {holdsSome && !closed && (
+          <ul id={`pages-${doc.id}`}>
+            {pages.map((one) => paper(one, depth + 1, true))}
+            {kin.map((one) => paper(one, depth + 1))}
+          </ul>
         )}
       </li>
     );
@@ -1032,87 +1035,25 @@ export default function Tree({
     ));
   };
 
-  // With no idea written yet, Ideas still stands in the library, and opening it makes the sheet.
-  const ideasRow = () => (
-    <TreeStandIn
-      key={BRAINSTORM}
-      row={rowOf(BRAINSTORM)}
-      name={t("brainstorm")}
-      glyph={OFFICIAL_ICONS.ideas}
-      glyphLook="brainstorm-mark h-[14px] w-[14px]"
-      markLook="text-faint"
-      look="rounded-md pr-2 text-soft hover:bg-hover"
-      onOpen={onIdeas}
-      onMenu={onIdeasMenu}
-      onWalk={(by) => walk(BRAINSTORM, by)}
-    />
-  );
-
-  const diary = (onToday: () => void) => {
-    const closed = !unfolded && !spread.has(DIARY);
-    const mark = <Glyph name={OFFICIAL_ICONS.diary} className="diary-mark h-[14px] w-[14px]" />;
+  const typeRow = ({ row, main, under: held }: Gathered) => {
+    if (main) return paper(main, 0);
+    const key = rowKey(row.kind);
     return (
-      <li key={DIARY} className="relative">
-        <div
-          className="group/row relative flex items-center rounded-md has-[:focus-visible]:bg-hover"
-          onContextMenu={(e) => {
-            if (!onDiaryMenu) return;
-            e.preventDefault();
-            onDiaryMenu({ x: e.clientX, y: e.clientY });
-          }}
-        >
-          {diaries.length > 0 ? (
-            <Grip
-              at={8}
-              open={!closed}
-              label={fill(closed ? "showPages" : "hidePages", t("diary"))}
-              controls="pages-diary"
-              onPress={() => unfold(DIARY)}
-            >
-              {mark}
-            </Grip>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="ml-2 grid h-5 w-[18px] shrink-0 place-items-center text-faint"
-            >
-              {mark}
-            </span>
-          )}
-          <button
-            type="button"
-            data-row={DIARY}
-            tabIndex={stops(DIARY) ? 0 : -1}
-            onFocus={() => setReached(DIARY)}
-            onKeyDown={(e) => {
-              if (onDiaryMenu && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
-                e.preventDefault();
-                const box = e.currentTarget.getBoundingClientRect();
-                return onDiaryMenu({ x: box.left + 24, y: box.bottom });
-              }
-              if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-              e.preventDefault();
-              walk(DIARY, e.key === "ArrowDown" ? 1 : -1);
-            }}
-            aria-keyshortcuts={onDiaryMenu ? "Shift+F10" : undefined}
-            onClick={onToday}
-            title={t("diaryOpenToday")}
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pl-1.5 pr-2 text-left text-[13px] text-soft hover:bg-hover"
-          >
-            <span className="truncate">{t("diary")}</span>
-          </button>
-        </div>
-        {diaries.length > 0 && !closed && (
-          <span
-            aria-hidden="true"
-            className="absolute bottom-1 w-px bg-hair"
-            style={{ left: `${SPINE}px`, top: "26px" }}
-          />
-        )}
-        {diaries.length > 0 && !closed && (
-          <ul id="pages-diary">{diaries.map((book) => paper(book, 1))}</ul>
-        )}
-      </li>
+      <TreeTypeRow
+        key={key}
+        row={row}
+        id={key}
+        button={rowOf(key)}
+        count={countOf(row, items)}
+        open={unfolded || spread.has(key)}
+        spine={SPINE}
+        onTurn={() => unfold(key)}
+        onOpen={() => onRow?.(row)}
+        onMenu={onRowMenu && ((at) => onRowMenu(row, at))}
+        onWalk={(by) => walk(key, by)}
+      >
+        {held.length > 0 ? held.map((one) => paper(one, 1)) : undefined}
+      </TreeTypeRow>
     );
   };
 
@@ -1186,7 +1127,7 @@ export default function Tree({
               onPress={() => fold(folder.id)}
             >
               <span
-                className={`flex items-center ${isRoot ? agentsPaint(stage) : painted(folder.color)}`}
+                className={`flex items-center ${isRoot ? agentsPaint(stage, look) : painted(folder.color)}`}
               >
                 <FolderMark
                   folder={folder}
@@ -1203,7 +1144,7 @@ export default function Tree({
               onKeyDown={(e) => typed(e, { id: folder.id, kind: "folder", name: shown }, folder.id)}
               aria-keyshortcuts={shortcuts("folder")}
               onPointerDown={(e) => grab(e, folder.id, "folder")}
-              onClick={tapped(() => (dim ? askAgents() : onHere?.(folder.id)))}
+              onClick={tapped(() => (dim && !paged ? askAgents() : onHere?.(folder.id)))}
               aria-label={folderSaid(folder)}
               aria-current={here === folder.id ? "true" : undefined}
               className={`flex min-w-0 flex-1 items-center gap-1.5 py-1 pl-1.5 text-left text-[13px] ${
@@ -1261,6 +1202,7 @@ export default function Tree({
             {rest()}
             {!agentsDrawn(under(folder.id), papers.folders, root).length &&
               !papersIn.length &&
+              !standingIn(index, folder.id).some(holds) &&
               !given?.length && (
                 <li
                   className="py-0.5 text-[11.5px] text-faint italic"
@@ -1296,13 +1238,13 @@ export default function Tree({
     <TreeStandIn
       key={AGENTS}
       row={rowOf(AGENTS)}
-      name={t("agentsName")}
-      said={`${t("agentsName")} — ${t("agentsUnbroughtSaid")}`}
-      glyph={OFFICIAL_ICONS.agents}
+      name={agentsNamed(look)}
+      said={`${agentsNamed(look)} — ${t("agentsUnbroughtSaid")}`}
+      glyph={agentsIcon(look)}
       glyphLook="h-[15px] w-[15px]"
-      markLook={agentsPaint("unbrought")}
+      markLook={agentsPaint("unbrought", look)}
       look="text-faint"
-      onOpen={askAgents}
+      onOpen={paged ? () => onRoot?.("agents") : askAgents}
       onMenu={onAgentsMenu}
       onWalk={(by) => walk(AGENTS, by)}
     />
@@ -1310,8 +1252,7 @@ export default function Tree({
 
   const loose = papers.docs.filter(
     (one) =>
-      one !== pin &&
-      !gathered(one) &&
+      !holds(one) &&
       !one.away &&
       !one.pageOf &&
       (one.folder === null || !papers.folders.some((at) => at.id === one.folder)),
@@ -1331,9 +1272,7 @@ export default function Tree({
           {fill("liftedHint", lifted.name, shortcut("V"))}
         </li>
       )}
-      {pinShown && paper(pinShown, 0)}
-      {ideasUnborn && ideasRow()}
-      {onDiary && diaryShown && diary(onDiary)}
+      {rowsShown.map(typeRow)}
       {drawnUnder(null).flatMap((folder) => [branch(folder, 0)])}
       {unborn && unbornRow()}
 

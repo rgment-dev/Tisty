@@ -1,21 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { agentsRoot } from "../agentsSync";
 import { taskStepMarked } from "../citing";
 import { discard, patch, sow } from "../core";
 import { seeing, useDesk } from "../desk";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { useRounds } from "../freshness";
 import { cameFrom as helpFrom } from "../guide/help";
-import { fill, t } from "../locales";
-import { BRAIN_PLUGIN, brainViewOf, useHosted } from "../plugins/host";
-import PluginAway from "../plugins/PluginAway";
+import { fill } from "../locales";
+import FolderPage from "../plugins/FolderPage";
+import { useFolderKept } from "../plugins/folders";
 import PluginStage from "../plugins/PluginStage";
-import { useQuiet, useWhereabouts } from "../plugins/whereabouts";
 import { saidPlainly } from "../refusal";
 import { afterMove } from "../relocation";
 import type { Article } from "../settingsPages";
 import { landedOn } from "../settingsRows";
 import { sure } from "../sure";
-import { tipUsed } from "../tipCalls";
 import { shown } from "../tongues";
 import { usePinned } from "../usePinned";
 import { title } from "../views";
@@ -93,9 +92,6 @@ export default function Stage() {
     if (chosen.named !== "spread") spreadDay.current = null;
   }, [chosen.named]);
   const pinned = usePinned(papers);
-  // A tip or a kept place that asks for the brain lands on the plugin's view while it draws one.
-  const brainView = brainViewOf(useHosted().plugins);
-  const brainAt = useWhereabouts(BRAIN_PLUGIN);
   const rounds = useRounds(carried);
   const refreshed = () => {
     load();
@@ -123,55 +119,34 @@ export default function Stage() {
     fresh.current = refreshed;
   });
   useEffect(() => afterMove(() => fresh.current()), []);
-  const brainPlugged =
-    brainView !== undefined &&
-    (chosen.named === "brainsty" ||
-      (chosen.named === "plugin" && chosen.plugin === brainView.plugin.id));
-  const quiet = useQuiet(chosen.named === "brainsty" || brainPlugged);
-  useEffect(() => {
-    if (brainPlugged) tipUsed("brainsty").catch(() => {});
-  }, [brainPlugged]);
-  const brainGone = chosen.named === "brainsty" && brainAt === "gone";
   const leaveView = () => {
     setChosen(chosen.before ?? { named: "tasks" });
     if (chosen.besideTask) setSelected(chosen.besideTask);
   };
-  return chosen.named === "help" ? (
-    <Help
-      topic={chosen.topic}
-      article={chosen.article}
-      heading={chosen.heading}
-      from={chosen.from}
-    />
-  ) : (brainPlugged && brainView) || brainGone ? (
-    <PluginStage
-      plugin={BRAIN_PLUGIN}
-      view={brainView?.item.id}
-      near={chosen.near}
-      waited={!quiet}
-      onGone={() => setChosen({ named: "tasks" })}
-      onLeave={leaveView}
-      escapes
-    />
-  ) : chosen.named === "brainsty" ? (
-    <section aria-label={t("brainsty")} className="grid min-h-0 min-w-0 place-items-center">
-      <PluginAway plugin={BRAIN_PLUGIN} at={brainAt === "open" ? "shut" : brainAt} whole />
-    </section>
-  ) : chosen.named === "plugin" ? (
-    <PluginStage
-      plugin={chosen.plugin}
-      view={chosen.view}
-      near={chosen.near}
-      onGone={() => setChosen({ named: "tasks" })}
-      onLeave={leaveView}
-    />
-  ) : chosen.named === "docs" && !chosen.doc && here !== undefined ? (
+  const root = agentsRoot(papers.folders)?.id;
+  const atRoot = root !== undefined && standing?.id === root;
+  const paged = useFolderKept("agents")?.tree.page !== undefined;
+  const rootAt =
+    paged && chosen.named === "docs" && !chosen.doc
+      ? (chosen.root ?? (atRoot ? "agents" : null))
+      : null;
+  // Opened before it was made, its row is the one lit from then on.
+  const standAt = useCallback(
+    (folder: string) => {
+      if (chosen.root) setHere(folder);
+    },
+    [chosen.root, setHere],
+  );
+  const folderView = (
     <Folder
       folder={standing ?? null}
       folders={papers.folders}
       docs={shown(papers.docs)}
       onOpen={(doc) => setChosen({ named: "docs", doc: doc.file })}
-      onHere={(folder) => setHere(folder ?? null)}
+      onHere={(folder) => {
+        setHere(folder ?? null);
+        if (chosen.root) setChosen({ named: "docs" });
+      }}
       onMenu={folderMenu}
       onHereMenu={hereMenu}
       onDocMenu={docMenu}
@@ -179,7 +154,8 @@ export default function Stage() {
       known={settingsDesk.agents}
       onHooks={() => setChosen(landedOn({ page: "agents", shelf: "wired" }))}
     />
-  ) : chosen.named === "docs" ? (
+  );
+  const library = (
     <Docs
       open={chosen.doc}
       visit={chosen}
@@ -221,6 +197,35 @@ export default function Stage() {
       onRoom={setDocRoom}
       fresh={rounds}
     />
+  );
+  return chosen.named === "help" ? (
+    <Help
+      topic={chosen.topic}
+      article={chosen.article}
+      heading={chosen.heading}
+      from={chosen.from}
+    />
+  ) : chosen.named === "plugin" ? (
+    <PluginStage
+      plugin={chosen.plugin}
+      view={chosen.view}
+      near={chosen.near}
+      onGone={() => setChosen({ named: "tasks" })}
+      onLeave={leaveView}
+    />
+  ) : rootAt ? (
+    <FolderPage
+      root={rootAt}
+      folder={root ?? null}
+      otherwise={here === undefined ? library : folderView}
+      onMade={standAt}
+    />
+  ) : chosen.named === "docs" ? (
+    chosen.doc || here === undefined ? (
+      library
+    ) : (
+      folderView
+    )
   ) : chosen.named === "lists" && !chosen.list && !sheet ? (
     <Lists
       lists={data.every ?? data.lists}

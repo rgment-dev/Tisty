@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { Asking } from "tisty-editor/edit";
 import { MARKED_FOR } from "tisty-editor/edit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Kept, Row } from "../api/pluginKeeping";
 import type { Filed } from "../core";
 import { focused, focusTo } from "../focusing";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
@@ -12,6 +13,7 @@ import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import { cut, leftUnsaved, PATIENCE, type SaveTurn, settled, unansweredWords } from "../saving";
 import Docs from "../ui/Docs";
+import { keptStopped, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 
 const store = vi.hoisted(() => ({
@@ -43,7 +45,13 @@ const store = vi.hoisted(() => ({
   started: [] as Record<string, unknown>[],
   captured: [] as Record<string, unknown>[],
   agent: null as unknown,
+  agentAsked: [] as string[],
+  agentOf: {} as Record<string, () => Promise<unknown>>,
   hookLook: null as unknown,
+  onPage: null as ((page: Window | null, words: string) => void) | null,
+  installed: null as Kept | null,
+  turnedOn: [] as string[],
+  listed: 0,
 }));
 
 vi.mock("../desk", async (real) => ({
@@ -66,6 +74,14 @@ vi.mock("@tauri-apps/api/core", async () => ({
       options?: { headers: Record<string, string> },
     ) => {
       switch (cmd) {
+        case "plugins_listed":
+          store.listed += 1;
+          return Promise.resolve({ plugins: store.installed ? [store.installed.row] : [] });
+        case "plugin_kept":
+          return Promise.resolve(store.installed);
+        case "plugin_turn_on":
+          store.turnedOn.push(String(args?.id));
+          return Promise.resolve(null);
         case "doc_lock":
           store.locks.push({ id: String(args?.id), shut: Boolean(args?.shut) });
           return Promise.resolve(null);
@@ -136,8 +152,11 @@ vi.mock("@tauri-apps/api/core", async () => ({
         case "capture":
           store.captured.push(args ?? {});
           return Promise.resolve({ id: "01T", title: "Comprar pan", status: "open" });
-        case "agent_doc":
-          return Promise.resolve(store.agent);
+        case "agent_doc": {
+          const file = String(args?.file);
+          store.agentAsked.push(file);
+          return store.agentOf[file]?.() ?? Promise.resolve(store.agent);
+        }
         case "agent_hook_look":
           return Promise.resolve(store.hookLook);
         case "agent_hook_look_wsl":
@@ -184,6 +203,7 @@ vi.mock("../ui/Sheet", () => ({
     onSeen,
     asking,
     view,
+    onPage,
   }: {
     value: string;
     onWrite: (text: string) => void;
@@ -196,7 +216,9 @@ vi.mock("../ui/Sheet", () => ({
     onSeen?: (at: number) => void;
     asking?: Asking;
     view?: { markdown: boolean; textOnly?: boolean };
+    onPage?: (page: Window | null, words: string) => void;
   }) => {
+    store.onPage = onPage ?? null;
     store.asking = asking ?? null;
     // Stripped until nothing changes, so a tag rebuilt by the first pass is stripped too.
     let untagged = value;
@@ -228,6 +250,9 @@ vi.mock("../ui/Sheet", () => ({
 }));
 
 beforeEach(() => {
+  store.installed = null;
+  store.turnedOn = [];
+  store.listed = 0;
   tellWent([]);
   store.stood = [];
   for (const file of ["a3f1-0001", "a3f1-0002", "a3f1-0003"]) {
@@ -304,29 +329,39 @@ describe("the document being written", () => {
 
   const NOTES =
     "---\nview: notes\nbrainstorm: on\n---\n\n# Lluvia\n\n> [!IDEA] uno\n> erase una vez";
-  const notOpen = () => screen.queryByText(fill("pluginNotOpen", t("welcomePluginIdeas")));
+  const installed = (row: Partial<Row> = {}) =>
+    keptStopped("acme-notes", { name: "Acme Notes", ...row }, sheetsOpen("acme-notes", "ideas"));
+  const notOpen = () => screen.queryByText(fill("pluginNotOpen", "Acme Notes"));
 
-  it("shows the ideas as Markdown, with why and a way back, while their plugin is shut", async () => {
+  it("says once that the one installed to draw the ideas is shut, and opens it again", async () => {
     store.bodies["a3f1-0002"] = NOTES;
+    store.installed = installed();
     setOpen([]);
     show("a3f1-0002");
 
     expect(await screen.findByLabelText("editor")).toBeTruthy();
     await waitFor(() => expect(notOpen()).toBeTruthy());
-    expect(screen.getByRole("button", { name: t("tryAgain") })).toBeTruthy();
+    expect(screen.getAllByRole("status").filter((one) => one.dataset.away)).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOn") }));
+    await waitFor(() => expect(store.turnedOn).toEqual(["acme-notes"]));
     expect(store.bodies["a3f1-0002"]).toBe(NOTES);
   });
 
-  it("shows the ideas as any other document once the person turned them off", async () => {
+  it.each([
+    ["nothing installed draws them", () => null],
+    ["the person turned it off", () => installed({ turnedOff: true, stopped: false })],
+  ])("shows the ideas as any other document, with no notice, where %s", async (_, kept) => {
     store.bodies["a3f1-0002"] = NOTES;
+    store.installed = kept();
     setOpen([]);
-    tellWent(["ideas"]);
     show("a3f1-0002");
 
     expect(await screen.findByLabelText("editor")).toBeTruthy();
+    await waitFor(() => expect(store.listed).toBeGreaterThan(0));
+    await act(async () => {});
     expect(notOpen()).toBeNull();
+    expect(document.querySelector("[data-away]")).toBeNull();
     expect(store.writes).toEqual([]);
-    act(() => tellWent([]));
   });
 
   it("takes the side panel and its button away in focus mode, and brings them back", async () => {
@@ -1971,6 +2006,203 @@ describe("an agent's document", () => {
     await new Promise((done) => setTimeout(done, 50));
     expect(screen.getByTestId("sheet").hasAttribute("data-agent")).toBe(false);
   });
+});
+
+describe("going from one document to another of the agents", () => {
+  const paper = (id: string, file: string, folder: string | null): Filed => ({
+    id,
+    file,
+    title: "",
+    folder,
+    archived: false,
+    away: false,
+  });
+  const [A, B, C, PLAIN] = ["a3f1-0009", "a3f1-0010", "a3f1-0011", "a3f1-0012"];
+  const papers = [
+    paper("01A", A, "01C"),
+    paper("01B", B, "01C"),
+    paper("01D", C, "01C"),
+    paper("01E", PLAIN, null),
+  ];
+  const folder = (id: string, name: string, parent: string | null, icon: string | null) => ({
+    id,
+    name,
+    parent,
+    icon,
+    holds: 0,
+    archived: false,
+    away: false,
+  });
+  const folders = [folder("01R", "AGENTS", null, "robot"), folder("01C", "Claude", "01R", null)];
+  const ruled = (name: string) => `---\nagent: claude/rule/${name}.md\n---\n# ${name}\n`;
+  const carded = (label: string) => ({
+    kind: "rule",
+    level: "claude",
+    named: "Claude",
+    name: `${label}.md`,
+    label,
+    code: false,
+    folderOff: false,
+    here: "applied",
+    print: "p1",
+    proposal: null,
+    places: [],
+    own: { about: null, fields: [], raw: null },
+    missed: [],
+  });
+
+  beforeEach(() => {
+    for (const file of [A, B, C, PLAIN]) {
+      cut(file);
+      letAsideGo(file);
+    }
+    store.bodies = {
+      [A]: ruled("Alpha"),
+      [B]: ruled("Bravo"),
+      [C]: ruled("Charlie"),
+      [PLAIN]: "# Plain\n",
+      "a3f1-0001": "# Compras\n",
+      "a3f1-0002": "# Notas\n",
+    };
+    store.writes = [];
+    store.delays = [];
+    store.woven = null;
+    store.shape = null;
+    store.mute = false;
+    store.clash = false;
+    store.coming = false;
+    store.refuse = null;
+    store.agent = null;
+    store.agentAsked = [];
+    store.agentOf = {
+      [A]: () => Promise.resolve(carded("Alpha")),
+      [B]: () => Promise.resolve(carded("Bravo")),
+      [C]: () => Promise.resolve(carded("Charlie")),
+    };
+  });
+
+  const at = (open: string, among = papers) => (
+    <Docs open={open} known={among} folders={folders as never} onKept={vi.fn()} onError={vi.fn()} />
+  );
+  const card = (name: string) => screen.findByRole("heading", { name }, { timeout: 3000 });
+  const anyCard = (name: string) => screen.queryByRole("heading", { name, hidden: true });
+  const held = () => screen.getByRole("main").hasAttribute("inert");
+  const editor = () => screen.getByLabelText("editor") as HTMLTextAreaElement;
+  const later = () => act(() => new Promise<void>((done) => setTimeout(done, 250)));
+  const slowBravo = () => {
+    let answer: () => void = () => undefined;
+    const asked = new Promise((done) => {
+      answer = () => done(carded("Bravo"));
+    });
+    store.agentOf[B] = () => asked;
+    return () => act(async () => answer());
+  };
+
+  it("opens one with no card without asking about it first nor holding anything", async () => {
+    const view = render(at("a3f1-0001", known));
+    await waitFor(() => expect(editor().value).toContain("Compras"));
+
+    view.rerender(at("a3f1-0002", known));
+
+    expect(held()).toBe(false);
+    await waitFor(() => expect(editor().value).toContain("Notas"));
+    expect(store.agentAsked).toEqual([]);
+  });
+
+  it("keeps the last one whole and out of reach until the next card is known", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const release = slowBravo();
+
+    view.rerender(at(B));
+
+    expect(held()).toBe(true);
+    expect(anyCard("Alpha")).toBeTruthy();
+    expect(editor().value).toContain("Alpha");
+    await release();
+    await card("Bravo");
+    expect(anyCard("Alpha")).toBeNull();
+    expect(held()).toBe(false);
+  });
+
+  it("keeps the title and the buttons of the last one, out of reach, until the new words are drawn", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const drawn = () => act(async () => store.onPage?.(window, editor().value));
+    const buttons = () => screen.getByRole("navigation", { name: t("agentCardActions") });
+    await drawn();
+
+    view.rerender(at(B));
+    await waitFor(() => expect(editor().value).toContain("Bravo"));
+
+    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Bravo" })).toBeNull();
+    expect(buttons().closest("[inert]")).not.toBeNull();
+    await act(async () => store.onPage?.(window, "# Alpha\n"));
+    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeTruthy();
+
+    await drawn();
+
+    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Bravo" })).toBeTruthy();
+    expect(buttons().closest("[inert]")).toBeNull();
+  });
+
+  it("opens the third where the second was still on its way, and drops its card", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const release = slowBravo();
+
+    view.rerender(at(B));
+    expect(held()).toBe(true);
+    await act(() => new Promise<void>((done) => setTimeout(done, 20)));
+    view.rerender(at(C));
+    await card("Charlie");
+    await release();
+    await later();
+
+    expect(anyCard("Bravo")).toBeNull();
+    expect(anyCard("Charlie")).toBeTruthy();
+    expect(editor().value).toContain("Charlie");
+    expect(held()).toBe(false);
+  });
+
+  it("stays on the first where the person goes back before the second is ready", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const release = slowBravo();
+
+    view.rerender(at(B));
+    expect(held()).toBe(true);
+    view.rerender(at(A));
+    await release();
+    await later();
+
+    expect(anyCard("Bravo")).toBeNull();
+    expect(anyCard("Alpha")).toBeTruthy();
+    expect(editor().value).toContain("Alpha");
+    expect(held()).toBe(false);
+  });
+
+  it.each(["just before the jump", "while the next one is on its way"])(
+    "saves words typed %s in the one they were typed in, and still opens the next",
+    async (when) => {
+      const view = render(at(PLAIN));
+      await waitFor(() => expect(editor().value).toContain("Plain"));
+      const release = slowBravo();
+      const typed = () => fireEvent.change(editor(), { target: { value: "# Plain\n\nmore\n" } });
+
+      if (when === "just before the jump") typed();
+      view.rerender(at(B));
+      if (when !== "just before the jump") typed();
+      await release();
+
+      await card("Bravo");
+      await waitFor(() => expect(store.bodies[PLAIN]).toBe("# Plain\n\nmore\n"));
+      expect(store.writes.map((one) => one.id)).not.toContain(B);
+      expect(store.bodies[B]).toBe(ruled("Bravo"));
+    },
+  );
 });
 
 describe("the sheet a document opens on", () => {

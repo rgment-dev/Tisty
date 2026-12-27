@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold, tellWindows } from "./api/events";
-import { pluginCapture, pluginCaptures, pluginsRun } from "./api/plugins";
+import { pluginCapture, pluginCaptures } from "./api/plugins";
 import { capture } from "./capturing";
 import { copied, type Priority, type Snapshot, shortcut, snapshot } from "./core";
 import { every, turnOf } from "./examples";
@@ -15,11 +15,9 @@ import {
   type ModeKey,
   modesOf,
   unkept,
-  withOfficials,
   withUnkept,
 } from "./plugins/captures";
 import { openedFor } from "./plugins/wanting";
-import { seeWent, useAllWent } from "./plugins/went";
 import { said } from "./quadrants";
 import { type Refusal, saidPlainly } from "./refusal";
 import { useStored } from "./stored";
@@ -32,12 +30,6 @@ import { winksNow } from "./wink";
 const invited = (): string => (winksNow() ? t("taskWink") : turnOf(every(), Math.random()));
 
 type Mode = "task" | ModeKey;
-
-const runsHere = (): Promise<boolean> =>
-  pluginsRun().then(
-    (runs) => runs !== false,
-    () => true,
-  );
 
 const turned = (modes: readonly Mode[], was: Mode, back: boolean): Mode =>
   modes[(modes.indexOf(was) + (back ? modes.length - 1 : 1)) % modes.length] ?? "task";
@@ -61,12 +53,8 @@ export default function Quick() {
   const [round, setRound] = useState(0);
   const [where, setWhere] = useState<Priority>("unset");
   const [chosen, setMode] = useState<Mode>("task");
-  const [added, setAdded] = useState<readonly CaptureMode[]>([]);
+  const [known, setKnown] = useState<readonly CaptureMode[]>([]);
   const held = useStored(unkept);
-  const [run, setRun] = useState(true);
-  const went = useAllWent();
-  // Where no plugin runs nothing could take the words, so only a task is offered.
-  const known = run ? withOfficials(added, went) : [];
   const plugged = withUnkept(known, held);
   const modes: readonly Mode[] = ["task", ...plugged.map((one) => one.key)];
   const modesNow = useRef(modes);
@@ -116,12 +104,9 @@ export default function Quick() {
         })
         .catch((e) => setError(saidPlainly(e)))
         // After the language is known, so each mode is said in it.
-        .then(() => Promise.all([pluginCaptures(), runsHere(), seeWent()]))
-        .then(([open, runs]) => {
-          setRun(runs);
-          setAdded(modesOf(open));
-        })
-        .catch(() => setAdded([]));
+        .then(pluginCaptures)
+        .then((open) => setKnown(modesOf(open)))
+        .catch(() => setKnown([]));
 
     const stop = window.onFocusChanged(({ payload: focused }) => {
       if (!focused) {
@@ -138,7 +123,10 @@ export default function Quick() {
 
     void look();
 
+    // Each press counts, so an answer that comes late never takes the place of what was asked after it.
+    let presses = 0;
     const sown = onTold("sow", ({ payload }) => {
+      presses++;
       setWhere(payload ?? "unset");
       setMode("task");
       setKept(undefined);
@@ -146,18 +134,31 @@ export default function Quick() {
       setRound((n) => n + 1);
     });
 
-    const opened = onTold("door", ({ payload }) => {
-      const asked: Mode = payload.door === "idea" ? IDEA_MODE : "task";
-      const lands = modesNow.current.includes(asked) ? asked : "task";
-      if (payload.again && modeNow.current === lands) {
-        away();
-        return;
-      }
-      setMode(lands);
+    const lands = (asked: Mode, again: boolean) => {
+      if (again && modeNow.current === asked) return away();
+      setMode(asked);
       setWhere("unset");
       setKept(undefined);
       setError(null);
       setRound((n) => n + 1);
+    };
+
+    const opened = onTold("door", ({ payload }) => {
+      const press = ++presses;
+      if (payload.door !== "idea") return lands("task", payload.again);
+      if (modesNow.current.includes(IDEA_MODE)) return lands(IDEA_MODE, payload.again);
+      // Read anew: what opened since the last look counts, and an idea nobody takes never becomes a task.
+      void pluginCaptures()
+        .then((open) => {
+          if (press !== presses) return;
+          const fresh = modesOf(open);
+          if (!fresh.some((one) => one.key === IDEA_MODE)) return away();
+          setKnown(fresh);
+          lands(IDEA_MODE, payload.again);
+        })
+        .catch(() => {
+          if (press === presses) away();
+        });
     });
 
     const leaving = (e: KeyboardEvent) => {
@@ -186,7 +187,7 @@ export default function Quick() {
     const here = () => roundNow.current === began && modeNow.current === to.key;
     holdWords(to, text, true);
     setHanding((was) => new Set(was).add(to.key));
-    const open = wanted ? openedFor(to).then(setAdded) : Promise.resolve();
+    const open = wanted ? openedFor(to).then(setKnown) : Promise.resolve();
     return open
       .then(() => pluginCapture(to.plugin, to.id, text))
       .then(

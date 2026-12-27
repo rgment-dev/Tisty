@@ -7,12 +7,12 @@ pub mod hooks;
 pub mod meters;
 pub mod rows;
 
-use cards::{AgentCopy, AgentDoc, AgentLine};
+use cards::{AgentChanges, AgentCopy, AgentDoc, AgentLine};
 use hooks::{HookEvent, HookListed, HookLook, HookTools, HookTried};
 use meters::AgentsMeters;
 use rows::{
-    AgentMade, AgentRow, AgentSessions, AgentWhom, AgentsImported, AgentsReaders, AgentsState,
-    AgentsWaiting, SkillFolder,
+    AgentDraft, AgentMade, AgentRow, AgentSessions, AgentWhom, AgentsImported, AgentsReaders,
+    AgentsState, AgentsWaiting, SkillFolder,
 };
 
 pub const LONGEST_NAME: usize = 1_024;
@@ -45,6 +45,58 @@ pub enum AgentKeep {
         schemars(description = "A copy kept of the file goes back over it.")
     )]
     Copy,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The skill the assistant already had there stays, and Tisty writes none over it."
+        )
+    )]
+    Theirs,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "What waits for a yes of the person.")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentWaits {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The change an assistant proposed, as proposal of agents.getChanges tells it."
+        )
+    )]
+    Proposal,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The words the person has not approved, as unagreed of agents.getChanges tells them. They approve them or close the window."
+        )
+    )]
+    Unagreed,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "A document that sits in the folder of another computer than the one it names, when here of agents.get is apart. They leave it to the folder it is in or close the window."
+        )
+    )]
+    Apart,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "The button of the plugin the person pressed.")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentLeaning {
+    #[cfg_attr(feature = "contract", schemars(description = "The one to approve."))]
+    Approve,
+    #[cfg_attr(feature = "contract", schemars(description = "The one to discard."))]
+    Discard,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -301,6 +353,48 @@ pub struct AgentsGetMeters {}
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct AgentsGetChanges {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as agents.list gives it.")
+    )]
+    pub id: Text<LONGEST_NAME>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsResolveChange {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as agents.list gives it.")
+    )]
+    pub id: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What the person is asked about.")
+    )]
+    pub kind: AgentWaits,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What names the words: print of what agents.getChanges gave, or print of agents.get for apart."
+        )
+    )]
+    pub print: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
+        )
+    )]
+    #[serde(default)]
+    pub leaning: Maybe<AgentLeaning>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AgentsKeep {
     #[cfg_attr(
         feature = "contract",
@@ -384,6 +478,35 @@ pub struct AgentsMoveSkill {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct AgentsOpenImport {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsListDrafts {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsResolveDraft {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the draft, as agents.listDrafts gives it.")
+    )]
+    pub id: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The print agents.listDrafts gave with it.")
+    )]
+    pub print: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
+        )
+    )]
+    #[serde(default)]
+    pub leaning: Maybe<AgentLeaning>,
+}
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -543,6 +666,16 @@ impl Call for AgentsGetMeters {
     type Value = AgentsMeters;
 }
 
+impl Call for AgentsGetChanges {
+    const NAME: &'static str = "agents.getChanges";
+    type Value = AgentChanges;
+}
+
+impl Call for AgentsResolveChange {
+    const NAME: &'static str = "agents.resolveChange";
+    type Value = Answered;
+}
+
 impl Call for AgentsKeep {
     const NAME: &'static str = "agents.keep";
     type Value = Answered;
@@ -576,6 +709,16 @@ impl Call for AgentsGetWaiting {
 impl Call for AgentsMoveSkill {
     const NAME: &'static str = "agents.moveSkill";
     type Value = Answered;
+}
+
+impl Call for AgentsListDrafts {
+    const NAME: &'static str = "agents.listDrafts";
+    type Value = Listed<AgentDraft>;
+}
+
+impl Call for AgentsResolveDraft {
+    const NAME: &'static str = "agents.resolveDraft";
+    type Value = AgentMade;
 }
 
 impl Call for AgentsOpenImport {

@@ -67,7 +67,7 @@ export type SheetProps = {
   readonly design?: Design;
   readonly lang?: string | null;
   /** The page as it is drawn, for whoever prints it the way it is seen. */
-  readonly onPage?: (page: Window | null) => void;
+  readonly onPage?: (page: Window | null, words?: string) => void;
   readonly lately?: readonly [number, number] | null;
   readonly looking?: number;
   // Only a document is written whole; a task's page keeps the sections of its template.

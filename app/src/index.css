@@ -378,37 +378,6 @@ label:has(> input.sr-only:focus-visible) {
   margin: 14px 0;
   border-top: 1px solid var(--tisty-hair);
 }
-.prose figure.diagram svg {
-  display: block;
-  margin: 0 auto;
-  width: 100%;
-  height: auto;
-}
-.prose figure.diagram .diagram-sheet {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-}
-.prose figure.diagram .diagram-sheet > svg {
-  width: var(--diagram-wide, 100%);
-  max-width: none;
-}
-.prose
-  figure.diagram
-  .diagram-sheet
-  > svg:is(
-    [aria-roledescription="gantt"],
-    [aria-roledescription="xychart"],
-    [aria-roledescription="radar"],
-    [aria-roledescription="sankey"],
-    [aria-roledescription="pie"],
-    [aria-roledescription="quadrantChart"]
-  ) {
-  max-width: 100%;
-}
-.prose figure.diagram:not(.drawn, .unreadable) pre {
-  opacity: 0.5;
-}
 .prose img {
   display: block;
   margin: 10px auto;
@@ -596,43 +565,10 @@ label:has(> input.sr-only:focus-visible) {
 .lent-above:empty {
   display: none;
 }
-/* Only the compared lines of a proposal scroll; with no room left for them its box does, and its buttons stay at the foot. */
-.lent-above > .proposal-left,
-.proposal-left > section,
-.proposal-left > section > :nth-last-child(2) {
-  display: flex;
-  flex-direction: column;
-}
-.lent-above > .proposal-left {
-  overflow: hidden;
-}
-.proposal-left > *,
-.proposal-left > section > * {
-  flex: none;
-}
-.proposal-left > :is([role="status"], section) {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-.proposal-left > section > :nth-last-child(2) {
-  flex: 0 1 auto;
-  min-height: 84px;
-}
-.proposal-left > section > :last-child {
-  position: sticky;
-  bottom: -10px;
-  margin-bottom: -10px;
-  padding-block: 10px;
-  background: color-mix(in srgb, var(--tisty-hue-purple) 10%, var(--tisty-bg));
-}
-/* A card under it gives way first, and the lines leave it some room. */
+/* A card under the words still to approve gives way first. */
 .proposal-left + * {
   flex-shrink: 9999;
   min-height: 48px;
-}
-.proposal-left:not(:last-child) > section > :nth-last-child(2) {
-  max-height: 160px;
 }
 /* An agent's ribbon is the top of its card: as wide, framed the same, and its folders always shown. */
 .ribbon.agent-ribbon {
@@ -671,9 +607,14 @@ label:has(> input.sr-only:focus-visible) {
   border-start-start-radius: 10px;
   border-start-end-radius: 10px;
 }
-.ribbon + .tisty-sheet {
+.ribbon + .tisty-sheet,
+.ribbon + .card-ahead + .tisty-sheet {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
+}
+/* Its words are still the ones before, so it does not grow yet to the room of the next. */
+.card-leaving ~ .tisty-sheet {
+  min-height: 0 !important;
 }
 .tongues {
   display: flex;
@@ -1521,12 +1462,6 @@ label:has(> input.sr-only:focus-visible) {
   }
   main > div > div {
     max-width: none !important;
-  }
-  .prose figure.diagram .diagram-sheet {
-    overflow: visible;
-  }
-  .prose figure.diagram .diagram-sheet > svg {
-    max-width: 100%;
   }
   #root > div {
     display: block !important;

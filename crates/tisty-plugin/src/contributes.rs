@@ -54,6 +54,11 @@ pub const ICONS: &[&str] = &[
     "idea",
     "book-heart",
     "graph",
+    "wand",
+    "hook",
+    "list-check",
+    "brain",
+    "shapes",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +127,7 @@ impl Contributes {
             .chain(self.views.iter().map(|one| one.entry.as_str()))
             .chain(self.sheets.iter().map(|one| one.entry.as_str()))
             .chain(self.cards.iter().map(|one| one.entry.as_str()))
+            .chain(self.trees.iter().filter_map(|one| one.page.as_deref()))
             .chain(self.blocks.iter().map(|one| one.entry.as_str()))
             .chain(self.blocks.iter().filter_map(|one| one.window.as_deref()))
             .chain(self.blocks.iter().filter_map(|one| one.picture.as_deref()))
