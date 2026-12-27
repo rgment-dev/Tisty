@@ -1,4 +1,4 @@
-use crate::{Block, Mark, Span, nowhere, read};
+use crate::{Block, Kind, Mark, Span, nowhere, read};
 
 /// Where the link that starts at a byte of the text leads, told by the reading that draws the page.
 /// A picture or a card leads to what it names; a place within the same page leads nowhere else.
@@ -19,7 +19,9 @@ fn links_in(blocks: &[Block], address: &str) -> bool {
             Mark::Link { to } | Mark::Image { src: to } => to.trim() == address,
             _ => false,
         };
-        one.spans.iter().any(here) || links_in(&one.inner, address)
+        // A label defined twice reads as the first in the whole text, and as its own in a part of it drawn alone.
+        let defined = matches!(&one.kind, Kind::Definition { to, .. } if to.trim() == address);
+        defined || one.spans.iter().any(here) || links_in(&one.inner, address)
     })
 }
 
