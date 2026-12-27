@@ -4,8 +4,6 @@ use tisty_plugin::approved;
 
 use crate::platform::{Current, PluginFrames};
 
-pub const AGENTS: &str = "agents";
-
 /// Where no frame is held apart from the window no plugin opens, and none counts as gone.
 pub fn plugins_run_here() -> bool {
     Current.frames_held_apart()

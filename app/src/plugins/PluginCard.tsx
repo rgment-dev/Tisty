@@ -7,6 +7,7 @@ import { pluginCopy } from "../api/plugins";
 import { fill } from "../locales";
 import type { Anchor } from "../ui/menuKeys";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
 import { type Ahead, allAhead, allowedOf } from "./ahead";
 import { sized } from "./blocks";
 import { type Bridge, BridgeRefusal, type Method, ungranted } from "./bridge";
@@ -147,6 +148,7 @@ export default function PluginCard(props: Props) {
       ...writesAgents(owner, asking),
       ...writesHooks(owner, asking),
       ...settlesDrafts(owner, asking),
+      ...syncsAgents(owner, asking),
     };
     // A try writes nothing, so what the card shows still stands after it.
     methods[TRY_METHOD] = runs(owner, asking)[TRY_METHOD];

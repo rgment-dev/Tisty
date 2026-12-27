@@ -870,7 +870,9 @@ fn planned(
         | Method::AgentsSetHookEntry
         | Method::AgentsListDrafts
         | Method::AgentsResolveDraft
-        | Method::AgentsOpenImport => Err(Refused::Unknown.into()),
+        | Method::AgentsOpenImport
+        | Method::AgentsRunSync
+        | Method::AgentsSetSync => Err(Refused::Unknown.into()),
         Method::TasksCreate | Method::TasksAddNote => Err(Refused::Unknown.into()),
         Method::DocsUpdate
         | Method::DocsAddEntry
@@ -1168,7 +1170,7 @@ pub async fn plugin_call(
     if let Some(lacks) = lacks::nowhere(method).or_else(|| lacks::person(&record, method)) {
         return Err(Refused::Lacks(lacks).into());
     }
-    let until = calls::patience(&record, method);
+    let until = calls::patience(method);
     let app = window.app_handle();
     let (record, asked) = (Arc::new(record), Arc::new((args, hand)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {

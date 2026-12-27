@@ -77,6 +77,23 @@ pub fn record(cache: &Path, id: &str) -> Option<Installed> {
     (record.id == id).then_some(record)
 }
 
+/// All that is installed here, whether or not it may open.
+pub fn installed(cache: &Path) -> Vec<Installed> {
+    let Ok(entries) = std::fs::read_dir(cache.join(RECORDS)) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let stem = path.file_stem()?.to_str()?.to_owned();
+            let record: Installed = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
+            (path.extension()? == "json" && record.id == stem && id_well_formed(&record.id))
+                .then_some(record)
+        })
+        .collect()
+}
+
 /// The file that says the person turned this one off, or none for an id no plugin can have.
 pub fn off_mark(cache: &Path, id: &str) -> Option<PathBuf> {
     names_a_file(id).then(|| cache.join(TURNED_OFF).join(id))

@@ -23,6 +23,7 @@ use tisty_plugin::calls::docs::{
     DocsUpdate, DocsUpdateEntry, EntryGoes, EntryMoved,
 };
 use tisty_plugin::calls::{Fault, Lacks, read};
+use tisty_plugin::keeping::Chosen;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
@@ -36,7 +37,7 @@ use crate::plugin_bridge::{
     json, linked_to, own_kinds,
 };
 use crate::plugin_capture::Captures;
-use crate::plugin_sheets::{Chosen, Sheets};
+use crate::plugin_sheets::Sheets;
 use crate::to_window::ToWindow;
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};

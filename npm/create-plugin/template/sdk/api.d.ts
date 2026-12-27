@@ -1324,6 +1324,8 @@ export interface AgentsRunHookArgs {
   readonly distro?: string;
 }
 
+export type AgentsRunSyncArgs = Record<string, never>;
+
 export interface AgentsSetHereArgs {
   /** Whether it applies on this computer. */
   readonly here: boolean;
@@ -1352,6 +1354,13 @@ export interface AgentsSetHookEntryArgs {
   readonly id: string;
   /** The file, as agents.getHook tells it. */
   readonly path: string;
+}
+
+export interface AgentsSetSyncArgs {
+  /** Whether it syncs. With false it is paused. */
+  readonly on: boolean;
+  /** The id of an assistant, as agents.check gives it. Left out, the whole folder. */
+  readonly agent?: string;
 }
 
 export interface BlockChangedArgs {
@@ -3281,6 +3290,17 @@ export interface TistyMethods {
    */
   "agents.runHook": { args: AgentsRunHookArgs; value: HookTried };
   /**
+   * Looks at the files of the assistants again and writes in them what is missing. It writes only
+   * what the person approved before, and changes no switch: what is paused stays paused, and a file
+   * the person changed or deleted themselves stays so. Where they have not said yes to Agents on
+   * this computer, it opens the first dialog of Agents, and done says that the folder syncs once it
+   * closes. A file that changed on both sides, or was left with no document, is asked about in a
+   * dialog of Tisty. Once for a click or a key in the view that asks, within a second, or while one
+   * of its commands runs; a yes makes room for one more. Permission `agents.write` (critical) and
+   * `docs.read` (minimal). Since 1.1.
+   */
+  "agents.runSync": { args: AgentsRunSyncArgs; value: Answered };
+  /**
    * Asks the person whether a rule or a skill applies on this computer. With false the file of a
    * rule stays as it is, and a skill that applied goes with all its documents: the copies nobody
    * changed are deleted, with a backup. Tisty shows the person every document and file that would
@@ -3305,6 +3325,16 @@ export interface TistyMethods {
    * `docs.read` (minimal). Since 1.0.
    */
   "agents.setHookEntry": { args: AgentsSetHookEntryArgs; value: Answered };
+  /**
+   * Pauses the sync with an assistant on this computer, or with all of them, and resumes it. It
+   * asks for no confirmation. Pausing touches no file: they stay as they are. Resuming writes what
+   * the person approved before, and a file that changed on both sides is left to agents.runSync.
+   * Where they have not said yes to Agents on this computer, to resume opens the first dialog of
+   * Agents, and done says that it syncs once it closes. Once for a click or a key in the frame that
+   * asks, within a second, or while one of its commands runs. Permission `agents.write` (critical)
+   * and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.setSync": { args: AgentsSetSyncArgs; value: Answered };
   /**
    * Gives the block this page draws, or this window works on. In its window it says the words the
    * window last knew: those it opened with, those written from it, or those block.update was
@@ -4008,6 +4038,7 @@ export type PluginSetting = {
 // A mode of the quick capture, beside Tisty's own, under ui.capture. The window, its keys and the field are Tisty's:
 // the plugin hears nothing until the person keeps the words, and then only those kept in its own mode, sent to its main
 // page as a `capture.keep` call. `to` tells the person where they go. `most` holds them to that many characters.
+// With `shortcut`, Settings lets the person pick the keys that open the capture in this mode; until then it has none.
 export interface PluginCapture {
   readonly id: string;
   readonly title: string;
@@ -4015,6 +4046,7 @@ export interface PluginCapture {
   readonly hint: string;
   readonly to: string;
   readonly most?: number;
+  readonly shortcut?: boolean;
 }
 
 // What a plugin may take out of the menu of a document it draws. What keeps the words with the person never goes: copy,

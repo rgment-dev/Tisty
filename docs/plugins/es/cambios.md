@@ -6,6 +6,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 
 - El manifiesto admite `icon`, el icono del plugin.
 - Una sección de un árbol y un documento enviado con `tree.show` pueden llevar `icon`.
+- Un modo de captura admite `shortcut`: la persona elige las teclas que lo abren.
 - Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
 - `ui.open` admite `history`, que abre las versiones anteriores de un documento.
 - `docs.openLink` abre un enlace de un documento, justo después de un clic de la persona.
@@ -21,6 +22,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - `agents.keep` admite `theirs`, que deja la skill que el agente ya tenía, y `tisty` ahora escribe sobre ella.
 - `agents.check` entrega `hookAgents`, los agentes que admiten hooks.
 - Una tarjeta indica en `shows` que dibuja el cambio que espera, y puede pedir `agents.getChanges` por adelantado.
+- `agents.runSync` vuelve a sincronizar los archivos de los agentes, y `agents.setSync` pausa o reanuda la sincronización.
 - `docs.updateEntry` cambia el texto de una de esas entradas y `docs.deleteEntry` pide a la persona quitarla. Las dos sirven también en el diario.
 - Lo que un plugin escribe en el diario o en las ideas queda a nombre de la persona si hizo clic o tecleó en su hoja justo antes, o si es exactamente lo que escribió en la captura rápida. La regla es la misma para todos los plugins.
 

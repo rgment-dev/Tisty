@@ -546,6 +546,11 @@ pub struct AgentsRunHook {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct AgentsRunSync {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AgentsSetHere {
     #[cfg_attr(
         feature = "contract",
@@ -609,6 +614,25 @@ pub struct AgentsSetHookEntry {
         schemars(description = "What to do with the entry.")
     )]
     pub r#do: HookEntryDo,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsSetSync {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Whether it syncs. With false it is paused.")
+    )]
+    pub on: bool,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The id of an assistant, as agents.check gives it. Left out, the whole folder."
+        )
+    )]
+    pub agent: Maybe<Text<LONGEST_NAME>>,
 }
 
 impl Call for AgentsAddLead {
@@ -736,6 +760,11 @@ impl Call for AgentsRunHook {
     type Value = HookTried;
 }
 
+impl Call for AgentsRunSync {
+    const NAME: &'static str = "agents.runSync";
+    type Value = Answered;
+}
+
 impl Call for AgentsSetHere {
     const NAME: &'static str = "agents.setHere";
     type Value = Answered;
@@ -751,5 +780,12 @@ impl Call for AgentsSetHookEntry {
     type Value = Answered;
 }
 
+impl Call for AgentsSetSync {
+    const NAME: &'static str = "agents.setSync";
+    type Value = Answered;
+}
+
 #[cfg(feature = "contract")]
 mod told;
+#[cfg(feature = "contract")]
+mod told_sync;

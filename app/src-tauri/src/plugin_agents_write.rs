@@ -396,6 +396,7 @@ impl<'a> Desk<'a> {
     }
 
     fn worked_out(&self, wish: Wish) -> Result<Option<Change>, Fault> {
+        super::kept_up(self.session)?;
         if !self.ledger.consented() {
             return Err(Refused::AgentsOff.into());
         }

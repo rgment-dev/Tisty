@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { fill, t } from "../locales";
+import { tellAgentsWork } from "../plugins/agentsWork";
 import { cardFell } from "../plugins/around";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
@@ -128,11 +129,13 @@ beforeEach(() => {
   ipc.asked = 0;
   ipc.settled = [];
   tellWent(["agents"]);
+  tellAgentsWork(false);
 });
 afterEach(() => {
   cleanup();
   setOpen(null);
   tellWent([]);
+  tellAgentsWork(true);
 });
 
 const board: OpenPlugin = {
@@ -167,10 +170,32 @@ describe("an agent's document with a proposal while Agents is off", () => {
     expect(screen.queryByRole("heading", { name: "Reglas" })).toBeNull();
     expect(screen.queryByRole("region", { name: t("agentCard") })).toBeNull();
 
-    act(() => tellWent([]));
+    act(() => {
+      tellWent([]);
+      tellAgentsWork(true);
+    });
     expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
     expect(screen.getByRole("status", proposal)).toBeTruthy();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+
+  it("gives no notice once another plugin keeps the folder, since what is approved reaches the files", async () => {
+    tellAgentsWork(true);
+    render(docs());
+
+    const proposal = { name: t("agentProposalLabel") };
+    expect(await screen.findByRole("status", proposal, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+
+  it("gives the notice on Tisty's own card too, where Agents was never installed", async () => {
+    tellWent([]);
+    setOpen([]);
+    render(docs());
+
+    expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
+    expect(screen.getByText(t("agentProposalsOff"))).toBeTruthy();
+    expect(document.body.textContent).not.toContain(t("agentsStillSynced"));
   });
 });
 

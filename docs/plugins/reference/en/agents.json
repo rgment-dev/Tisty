@@ -222,6 +222,7 @@
       "errors": {
         "denied": "The plugin does not have the permission, or the call does not follow a recent action by the person.",
         "invalid": "The identifier or the path is missing, or `copy` does not match the value of `keep`.",
+        "agents-off": "No enabled plugin shows the Agents folder, or a saved copy was to be restored and the person has not authorized Agents on this computer.",
         "missing": "The document is not written to that file, the copy does not exist, or `docs.read` does not cover every document the text came from.",
         "unfit": "That version cannot be kept: there is no change to take, or the document or the file does not allow it.",
         "too-big": "The file is larger than Tisty accepts.",
@@ -394,6 +395,21 @@
         "changed": "The hook changed while the person was reviewing it, and it was not run."
       }
     },
+    "agents.runSync": {
+      "does": "Checks the agents' files again and writes whatever is missing.",
+      "notes": [
+        "It writes only text the person already approved. It does not resume anything that is paused, nor touch a file the person changed or deleted outside Tisty.",
+        "If the person has not authorized Agents on this computer yet, Tisty opens its first-time dialog. In that case, `done` means that the folder syncs after closing it.",
+        "If a file and its document both changed, or a file was left without a document, Tisty asks the person what to do in its own dialog. The result is `done` even if they leave it for later.",
+        "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "The plugin does not have the permission, `docs.read` does not cover the Agents folder, or the call does not follow a recent action by the person.",
+        "agents-off": "Syncing the whole folder is paused on this computer, or no enabled plugin shows the Agents folder.",
+        "busy": "Tisty is showing the person another question."
+      }
+    },
     "agents.setHere": {
       "does": "Asks the person to confirm whether a rule or a skill applies on this computer.",
       "notes": [
@@ -434,6 +450,7 @@
       "errors": {
         "denied": "The plugin does not have the permission, it lacks `platform.wsl` to use a distribution, or the call does not follow a recent action by the person.",
         "invalid": "`id` or `on` is missing.",
+        "agents-off": "The hook was to be registered and no enabled plugin shows the Agents folder. Removing it is always possible.",
         "missing": "The document is not a hook, the distribution does not exist, or `docs.read` does not cover the document.",
         "unfit": "The hook has text the person has not approved, belongs to another computer, or contains line breaks that would not be visible when reviewing it.",
         "changed": "Something changed while the person was reviewing, and nothing was written."
@@ -455,9 +472,32 @@
       "errors": {
         "denied": "The plugin does not have the permission, or the call does not follow a recent action by the person.",
         "invalid": "One of the details of the entry is missing.",
+        "agents-off": "No enabled plugin shows the Agents folder.",
         "missing": "The document is not a hook, it was not brought in from that file, or `docs.read` does not cover every document involved.",
         "unfit": "The entry's current status does not allow that action. `agents.getHook` gives it in `originals`.",
         "changed": "Something changed while the person was reviewing, and nothing was written."
+      }
+    },
+    "agents.setSync": {
+      "does": "Pauses or resumes syncing with one agent, or with all of them, on this computer.",
+      "notes": [
+        "It does not ask the person for confirmation.",
+        "Pausing does not change any file.",
+        "Resuming writes the text the person already approved. If a file and its document both changed, neither is modified; use `agents.runSync` for the person to decide.",
+        "If the person has not authorized Agents on this computer yet, resuming opens Tisty's first-time dialog. In that case, `done` means that it syncs after closing it. Pausing returns `done` without doing anything.",
+        "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one call.",
+        "If syncing is already as requested, it returns `done` without doing anything."
+      ],
+      "params": {
+        "on": "`true` to resume syncing; `false` to pause it.",
+        "agent": "Identifier of the agent, as returned by `agents.check`. If omitted, it applies to the whole folder."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission, `docs.read` does not cover the Agents folder, or the call does not follow a recent action by the person.",
+        "invalid": "`on` is missing.",
+        "agents-off": "It was to be resumed and no enabled plugin shows the Agents folder, or `agent` was given while the whole folder is paused.",
+        "missing": "That agent is not on this computer.",
+        "busy": "Tisty is showing the person another question."
       }
     },
     "agents.getChanges": {
@@ -1539,6 +1579,9 @@
         "distro": "Identifier of the WSL distribution to run it in, as returned by `platform.listWsl`. Requires `platform.wsl`. If omitted, it runs on this computer."
       }
     },
+    "AgentsRunSyncArgs": {
+      "is": "Parameters of `agents.runSync`."
+    },
     "AgentsSetHereArgs": {
       "is": "Parameters of `agents.setHere`.",
       "fields": {
@@ -1569,6 +1612,13 @@
         "do": "What to do with the entry: remove it, restore it or leave it out permanently.",
         "id": "Identifier of the hook's document.",
         "path": "Path of the file that contains the entry, as given in `originals` of `agents.getHook`."
+      }
+    },
+    "AgentsSetSyncArgs": {
+      "is": "Parameters of `agents.setSync`.",
+      "fields": {
+        "agent": "Identifier of the agent, as returned by `agents.check`. If omitted, it applies to the whole folder.",
+        "on": "`true` to resume syncing; `false` to pause it."
       }
     },
     "AgentsGetChangesArgs": {
