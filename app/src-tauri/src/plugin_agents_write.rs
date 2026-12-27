@@ -459,7 +459,7 @@ impl<'a> Desk<'a> {
         if already && one.touched.is_empty() {
             return Ok(None);
         }
-        let title = Some(self.called(file));
+        let title = Some(agent_skills::whole_called(self.session, file));
         let one = one.into();
         let untouched = match here {
             true => self.untouched(&one, &[file]),
@@ -481,7 +481,7 @@ impl<'a> Desk<'a> {
         let after = one.after().clone();
         let freed = agents_drop::freed_by(session, homes, &after, &mine);
         let stays = agents_drop::staying(session, homes, &after, &mine, &freed);
-        let title = Some(self.called(file));
+        let title = Some(agent_skills::whole_called(self.session, file));
         let mut change = self.over_files(wish, title, None, one.into())?;
         for doc in &mine {
             change.prints.insert(doc.clone(), self.print_of(doc)?);
@@ -652,7 +652,7 @@ impl<'a> Desk<'a> {
         let expected = self.expected(&drafts);
         let docs: Vec<&str> = one.docs.iter().map(|(doc, _)| doc.as_str()).collect();
         let untouched = self.untouched(&expected, &docs);
-        let title = Some(self.called(file));
+        let title = Some(agent_skills::whole_called(self.session, file));
         let mut change = self.over_files(wish, title, level, expected)?;
         change.untouched = untouched;
         for (doc, _) in &one.docs {
