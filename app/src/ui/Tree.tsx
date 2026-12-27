@@ -25,7 +25,7 @@ import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";
 import { useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
-import { inSkill, NO_ROWS, type SkillGroup, useAgentRows } from "./agentRows";
+import { inSkill, NO_ROWS, type SkillGroup, UNREAD_ROWS, useAgentRows } from "./agentRows";
 import {
   type Carried,
   fits,
@@ -155,6 +155,8 @@ export default function Tree({
   const hosted = useTree("agents", papers);
   // With no plugin that draws them, the documents of AGENTS stand in their folders like any other.
   const agentRows = hosted ? read : NO_ROWS;
+  // The files of a skill would show loose for a moment and then fold under its name.
+  const gathering = agentRows === UNREAD_ROWS;
   const laid = useMemo(
     () => (root && hosted ? layRows(hosted, papers, agentRows, root) : null),
     [papers, agentRows, root, hosted],
@@ -1106,7 +1108,7 @@ export default function Tree({
             style={{ left: `${SPINE + depth * STEP}px`, top: "26px" }}
           />
         )}
-        {!closed && (
+        {!closed && !(isRoot && gathering) && (
           <ul id={`holds-${folder.id}`}>
             {hosted && given && folder.id === root && !official(hosted.plugin) && (
               <li
