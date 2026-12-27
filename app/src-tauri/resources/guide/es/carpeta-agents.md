@@ -57,7 +57,7 @@ Agentes no lleva ninguna palabra al lado: su página te dice cómo está.
 
 El coral es solo de Agentes: el morado es de los diagramas.
 Lo que espera tu decisión, como un archivo cambiado por fuera o una propuesta de tu agente, no aparece en la barra.
-La página de Agentes lo nombra en **Esperan por ti**, con un enlace a la ficha de cada documento. Los archivos por decidir están también en **Configuración › Agentes › Carpeta Agentes**.
+Mientras sincroniza, la página de Agentes lo nombra en **Esperan por ti**, con un enlace a la ficha de cada documento. Los archivos por decidir están también en **Configuración › Agentes › Carpeta Agentes**.
 
 El botón derecho de Agentes misma no tiene ninguna otra acción de carpeta.
 Sus subcarpetas, como **Agentes › Este equipo · Casa › Claude**, tienen un menú solo de agentes:
@@ -74,12 +74,11 @@ La carpeta de otro equipo solo ofrece **Ocultar de la barra**.
 No se puede meter dentro de otra carpeta, cambiarle el nombre, darle otro icono ni archivarla.
 Y mientras tenga algo adentro, tampoco se puede borrar: ni desde la ventana, ni por un agente, ni desde otro equipo.
 Por dentro se guarda como `AGENTS`. Así la encuentran las versiones anteriores de Tisty y tus agentes por MCP.
-Si lo intentas, por ejemplo arrastrándola dentro de otra carpeta, Tisty te dice «Agentes se queda arriba, con su nombre y su robot, para seguir cuidando las reglas de tus agentes. Su color y su lugar entre tus carpetas sí los cambias».
+En la barra lateral, ni siquiera se deja arrastrar.
 
 **Lo de Agentes se queda en Agentes.**
-Una carpeta de adentro, como **Claude** o una tuya dentro de ella, se mueve solo dentro de Agentes, donde la lee su agente.
-Al arrastrarla o con **Mover a**, ninguna carpeta de afuera la recibe, ni **Sin carpeta**.
-Al revés tampoco: una carpeta tuya no entra.
+Una carpeta de adentro, como **Claude** o una tuya dentro de ella, no se mueve: ahí la lee su agente. Sus documentos sí, con **Mover a**.
+Una carpeta tuya de afuera tampoco entra.
 Un documento de otra carpeta tampoco entra, ni siquiera como página de uno de Agentes. La única excepción es un documento que ya es el archivo de un agente, con su línea `agent:`.
 Lo que quieras sumar a tus agentes lo traes con **Traer otro archivo** o lo escribes con **Documento nuevo**.
 Sacar una regla de Agentes sí se puede, como cuenta **Sacar una regla y su archivo**.
@@ -587,7 +586,7 @@ Una regla de **Todos tus equipos** de esa época se queda ahí para que la leas,
 
 Dos avisos más que puedes ver en una ficha:
 
-- **«Su texto aún no tiene tu aprobación, así que no llega a ningún agente hasta que lo apruebes.»**: un aviso ámbar, no una etiqueta. El texto del documento cambió sin pasar por tus manos, por ejemplo con un paquete importado. Antes del botón **Aprobar este texto**, el aviso te dice quién lo escribió, como «Se escribió en otro equipo.» o «Cambió fuera de Tisty.». También muestra qué cambió: las líneas comparadas, en rojo con `−` lo **Aprobado** y en verde con `+` lo de **Ahora**. Si nunca se aprobó, dice «Nunca se aprobó: léelo entero antes de aprobarlo.». Si lo último aprobado no está en este equipo, dice que no hay con qué compararlo y que lo leas entero. El botón abre una ventana con ese texto, y ahí lo apruebas. Si el texto cambió entre que se mostró y tu clic, no aprueba nada. Si ese documento ya se escribía en un archivo, el archivo queda **En espera**, como estaba.
+- **«Su texto aún no tiene tu aprobación, así que no llega a ningún agente hasta que lo apruebes.»**: un recuadro morado, no una etiqueta. El texto del documento cambió sin pasar por tus manos, por ejemplo con un paquete importado. Antes del botón **Aprobar este texto**, el aviso te dice quién lo escribió, como «Se escribió en otro equipo.» o «Cambió fuera de Tisty.». También muestra qué cambió: las líneas comparadas, en rojo con `−` lo **Aprobado** y en verde con `+` lo de **Ahora**. Si nunca se aprobó, dice «Nunca se aprobó: léelo entero antes de aprobarlo.». Si lo último aprobado no está en este equipo, dice que no hay con qué compararlo y que lo leas entero. El botón abre una ventana con ese texto, y ahí lo apruebas. Si el texto cambió entre que se mostró y tu clic, no aprueba nada. Si ese documento ya se escribía en un archivo, el archivo queda **En espera**, como estaba.
 - **Escrito por un Tisty anterior**: una versión anterior de Tisty escribió el archivo, y hoy no dice lo mismo que tus documentos. La ficha muestra lo que dice ahora y, si te quedas con el documento, presiona **Descartar**.
 
 **WSL.**

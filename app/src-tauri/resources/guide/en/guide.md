@@ -479,7 +479,7 @@ A day you wrote nothing on never shows: nobody keeps count.
 Or without leaving this guide: open the quick capture, press `Tab` until **Diary** and write it there.
 
 - **Stick a note**, the button beside the box, turns it into a short sticky note, 140 characters at most: `Enter` keeps it, with the minute it came.
-- A click on what you wrote corrects that day, and the × of an entry an agent signed deletes it.
+- A click on what you wrote corrects that day, and the × of a note, or of an entry an agent signed, deletes it.
 - Inside, it isn't 365 loose notes: it's a book per year, with a page per month and a section per day, in Markdown like everything else.
 
 ### Only yours

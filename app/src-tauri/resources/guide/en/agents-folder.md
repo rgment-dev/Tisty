@@ -57,7 +57,7 @@ Agents has no word beside it: its page tells you how it stands.
 
 Coral belongs only to Agents: purple belongs to diagrams.
 What waits for your decision, such as a file changed outside or a proposal from your agent, doesn't show in the sidebar.
-The page of Agents names it under **Waiting for you**, with a link to each document's card. The files to decide on are also in **Settings › Agents › Agents folder**.
+While it syncs, the page of Agents names it under **Waiting for you**, with a link to each document's card. The files to decide on are also in **Settings › Agents › Agents folder**.
 
 The right-click on Agents itself has no other folder action.
 Its subfolders, such as **Agents › This computer · Home › Claude**, have a menu for agents only:
@@ -74,12 +74,11 @@ Another computer's folder offers only **Hide from the sidebar**.
 You can't put it inside another folder, rename it, give it another icon or archive it.
 And while it holds anything, it can't be deleted either: not from the window, not by an agent, not from another computer.
 Inside, it's kept as `AGENTS`. That's how earlier versions of Tisty, and your agents through MCP, find it.
-If you try, for example by dragging it into another folder, Tisty tells you «Agents stays at the top, with its name and its robot, so it keeps guarding your agents' rules. Its color and its place among your folders are yours to change».
+In the sidebar, it can't even be dragged.
 
 **What is in Agents stays in Agents.**
-A folder inside it, such as **Claude** or one of yours within it, moves only inside Agents, where its agent reads it.
-When you drag it or use **Move to**, no folder outside takes it, and neither does **Unfiled**.
-Nor the other way round: a folder of yours doesn't go in.
+A folder inside it, such as **Claude** or one of yours within it, doesn't move: that's where its agent reads it. Its documents do, with **Move to**.
+A folder of yours from outside doesn't go in either.
 A document from another folder doesn't go in either, not even as a page of one in Agents. The only exception is a document that's already an agent's file, with its `agent:` line.
 What you want to add for your agents, you bring with **Bring another file** or write with **New document**.
 Taking a rule out of Agents is possible, as **Taking a rule and its file out** tells.
@@ -587,7 +586,7 @@ A rule in **All your computers** from that time stays there for you to read, cop
 
 Two more notices you may see on a card:
 
-- **«Its text does not have your approval yet, so it reaches no agent until you approve it.»**: an amber notice, not a label. The document's text changed without going through your hands, for example through an imported parcel. Before the **Approve this text** button, the notice tells you whose hand wrote it, such as «Written on another computer.» or «Changed outside Tisty.». It also shows what changed: the compared lines, in red with `−` what was **Approved** and in green with `+` what it says **Now**. If it was never approved, it says «Never approved: read all of it before approving it.». If the words last approved aren't on this computer, it says there's nothing to compare them with, and that you should read all of it. The button opens a window with those words, and you approve them there. If the text changed between being shown and your click, it approves nothing. If that document was already written to a file, the file stays **On hold**, as it was.
+- **«Its text does not have your approval yet, so it reaches no agent until you approve it.»**: a purple box, not a label. The document's text changed without going through your hands, for example through an imported parcel. Before the **Approve this text** button, the notice tells you whose hand wrote it, such as «Written on another computer.» or «Changed outside Tisty.». It also shows what changed: the compared lines, in red with `−` what was **Approved** and in green with `+` what it says **Now**. If it was never approved, it says «Never approved: read all of it before approving it.». If the words last approved aren't on this computer, it says there's nothing to compare them with, and that you should read all of it. The button opens a window with those words, and you approve them there. If the text changed between being shown and your click, it approves nothing. If that document was already written to a file, the file stays **On hold**, as it was.
 - **Written by an earlier Tisty**: an earlier version of Tisty wrote the file, and today it doesn't say what your documents say. The card shows what it says now and, if you keep the document, press **Discard**.
 
 **WSL.**

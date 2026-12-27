@@ -479,7 +479,7 @@ Un día en el que no escribiste no aparece: nadie te lleva la cuenta.
 O sin salir de esta guía: abre la captura rápida, presiona `Tab` hasta **Diario** y escríbela ahí.
 
 - **Pegar nota**, el botón junto al cuadro, lo vuelve una nota adhesiva corta, de 140 caracteres como máximo: `Enter` la guarda, con el minuto en que llegó.
-- Un clic en lo que escribiste corrige ese día, y la × de una entrada que firmó un agente la borra.
+- Un clic en lo que escribiste corrige ese día, y la × de una nota, o de una entrada que firmó un agente, la borra.
 - Por dentro no son 365 notas sueltas: es un libro por año, con una página por mes y una sección por día, en Markdown como todo lo demás.
 
 ### Solo tuyo
