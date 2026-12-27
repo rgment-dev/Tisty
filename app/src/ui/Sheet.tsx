@@ -81,7 +81,7 @@ import { seatedChoices, useSeated } from "./seated";
 import { ASIDE_MARGIN, settles } from "./seeking";
 import { editorAsking } from "./sheetAsking";
 import { caretPlaced, pageHeard, useCaretWish, useWordsBackHere } from "./sheetCaret";
-import { asideTold, type Home, homeHands, keptHome } from "./sheetHome";
+import { asideTold, homeHands, homeOf, keptHome, leftBehind } from "./sheetHome";
 import { cameInto, cameTo, caretHeadIn, caretTopIn, openedAt } from "./sheetMarkdown";
 import { pageMenuOf } from "./sheetPageMenu";
 import type { SheetProps as Props } from "./sheetProps";
@@ -194,12 +194,14 @@ export default function Sheet(props: Readonly<Props>) {
     return inner ? (inner.document.scrollingElement as HTMLElement | null) : room.current;
   };
   const latest = useRef(value);
-  const home = useRef<Home>({ file, keep: props.onKeep });
-  if (home.current.file === file) home.current.keep = props.onKeep;
-  else {
-    home.current.last = latest.current;
-    home.current = { file, keep: props.onKeep };
+  const [first] = useState(() => homeOf(file));
+  const home = useRef(first);
+  const keeper = useRef(props.onKeep);
+  if (home.current.file !== file) {
+    leftBehind(home.current, latest.current, keeper.current);
+    home.current = homeOf(file);
   }
+  keeper.current = home.current.keep = props.onKeep;
   const echoes = useRef<string[]>([]);
   const shown = useRef<Window | null>(null);
   const putting = useRef(-1);
@@ -779,6 +781,16 @@ export default function Sheet(props: Readonly<Props>) {
     return true;
   };
   const seated = useSeated(file, props.seat, lateLanded);
+  useLayoutEffect(() => {
+    const at = home.current;
+    const seat = seated.current;
+    if (!seat || at.file !== file) return;
+    at.seats.add(seat);
+    return () => {
+      if (home.current === at) leftBehind(at, latest.current, keeper.current);
+      at.seats.delete(seat);
+    };
+  }, [file, seated]);
 
   useImperativeHandle(props.putsBack, () => (words) => {
     if (reading) return false;
