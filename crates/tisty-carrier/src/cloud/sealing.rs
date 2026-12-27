@@ -184,6 +184,27 @@ fn sealed_inside(name: &str) -> Option<&str> {
     crate::sealed::is_folder(top).then_some(inside)
 }
 
+/// Fails where the key opens none of what is there, tried from the lightest. With nothing there it has nothing to prove.
+pub(super) fn opens_any(sealed: &dyn Remote, all: &[&Seen]) -> Result<(), Hitch> {
+    let mut lightest: Vec<&&Seen> = all.iter().collect();
+    lightest.sort_by_key(|one| one.bytes);
+    let mut unread = false;
+    for one in lightest {
+        match sealed.fetch(&one.name, 0, &mut std::io::sink()) {
+            Ok(_) => return Ok(()),
+            Err(Hitch::Broke(_)) => unread = true,
+            Err(Hitch::Missing(_)) => {}
+            Err(other) => return Err(other),
+        }
+    }
+    match unread {
+        true => Err(Hitch::Barred(Trouble::OtherPhrase(
+            sealed.root().to_string(),
+        ))),
+        false => Ok(()),
+    }
+}
+
 /// Whether any of these is a file some key seals. Marks alone are what an emptied cloud keeps, and tell of nothing left.
 pub(super) fn sealed_in_sight(all: &[Seen], folds: bool) -> bool {
     all.iter()

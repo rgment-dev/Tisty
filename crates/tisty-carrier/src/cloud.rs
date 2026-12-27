@@ -1141,6 +1141,10 @@ impl Carrier for Cloud {
             let (saying, going): (Vec<&Seen>, Vec<&Seen>) = ours
                 .into_iter()
                 .partition(|one| crate::sealed::stays_plain(&one.name, folds));
+            // A mark proves the phrase, and only a file that opens proves that what goes was read with this key.
+            if crate::sealed::reading(&self.root).is_some() {
+                patiently(|| sealing::opens_any(remote, &going)).map_err(stopped)?;
+            }
             let left_plain = match &beneath {
                 Some(plain) => sealing::left_plain_for_sure(plain, known),
                 None => Ok(sealing::InTheClear::default()),

@@ -877,6 +877,42 @@ fn a_cloud_said_to_be_past_the_key_its_files_are_sealed_with_is_not_emptied() {
 }
 
 #[test]
+fn a_cloud_none_of_whose_files_open_is_not_emptied_though_its_mark_is_gone() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    fake.delete(MARK_AT, None).unwrap();
+    left_behind(&fake);
+    let other = CloudKey::of_turn(&Seed::from_bytes(&[9; 32]), 0);
+    let there = names_under(&fake, "");
+    let sealed: Arc<dyn Remote> = Arc::new(crate::Sealed::new(fake.clone(), other, CLOUD));
+    let last = Cloud::over(sealed, home_of(&setting, "dev_b"));
+
+    let refused = last.wipe();
+
+    assert!(refused.is_err(), "{refused:?}");
+    let now = names_under(&fake, "");
+    assert!(there.iter().all(|name| now.contains(name)), "{now:?}");
+    drop(one);
+}
+
+#[test]
+fn one_damaged_file_never_keeps_a_cloud_from_being_emptied() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    planted_as(&fake, "sealed/docs/dev_a-0009.md", "x");
+    left_behind(&fake);
+    let last = reading_at(&setting, &fake, "dev_b", &one, 0);
+
+    last.carrier.wipe().unwrap();
+
+    assert!(
+        names_under(&fake, "")
+            .iter()
+            .all(|name| !name.contains("docs/"))
+    );
+}
+
+#[test]
 fn a_document_left_in_the_clear_goes_with_the_next_key_as_it_would_with_the_first() {
     let at = paper_deleted_under_the_seal();
     let (setting, fake, data) = &at;
