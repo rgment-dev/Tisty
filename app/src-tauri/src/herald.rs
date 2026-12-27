@@ -702,14 +702,17 @@ fn planned<R: tauri::Runtime>(
 }
 
 const LEAVING_WAITS: std::time::Duration = std::time::Duration::from_secs(3);
+// Whoever holds the session is likely reading it all, and then this reading would take as long.
+const READ_ANEW_WAITS: std::time::Duration = std::time::Duration::from_secs(1);
 
 // Quitting runs on the window's thread, so the system is told from another and waited on for a short while only.
-pub fn book_before_leaving<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+// While another holds the session they are read from the store, so one just written down still rings.
+pub fn book_before_leaving<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    known: Option<std::sync::Arc<tisty_core::State>>,
+) {
     let now = jiff::Timestamp::now();
-    let Some(session) = app.try_state::<std::sync::Mutex<crate::Session>>() else {
-        return;
-    };
-    let Some(wanted) = planned(app, &crate::held(&session).state, now) else {
+    let Some(state) = known.or_else(read_anew) else {
         return;
     };
     let (done, finished) = std::sync::mpsc::channel();
@@ -717,9 +720,7 @@ pub fn book_before_leaving<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     std::thread::spawn(move || {
         survived(
             || {
-                if let Some(booking) = app.try_state::<crate::booking::Booking>() {
-                    booking.keep(&wanted, now);
-                }
+                booked(&app, &state, now);
             },
             channel::HERALD,
             "the reminders could not be booked on the way out",
@@ -728,6 +729,16 @@ pub fn book_before_leaving<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         let _ = done.send(());
     });
     let _ = finished.recv_timeout(LEAVING_WAITS);
+}
+
+fn read_anew() -> Option<std::sync::Arc<tisty_core::State>> {
+    let (hand, read) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let state = tisty_core::Paths::resolve()
+            .and_then(|paths| tisty_core::cache::summarised(&paths.store(), paths.cache()));
+        let _ = hand.send(state.ok().map(std::sync::Arc::new));
+    });
+    read.recv_timeout(READ_ANEW_WAITS).ok().flatten()
 }
 
 fn unheld(

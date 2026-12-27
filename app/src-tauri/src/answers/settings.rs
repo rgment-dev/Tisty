@@ -108,7 +108,9 @@ use tauri::Manager;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, Shop};
-use crate::{Answer, HERE, Refusal, Session, desktop, held, herald, language, update};
+use crate::{
+    Answer, HERE, Refusal, Session, desktop, held, held_to_read, herald, language, update,
+};
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -182,7 +184,7 @@ pub struct Settings {
 
 #[tauri::command]
 pub fn settings(session: tauri::State<'_, Mutex<Session>>) -> Answer<Settings> {
-    let session = held(&session);
+    let session = held_to_read(&session);
     Ok(as_settings(&session))
 }
 

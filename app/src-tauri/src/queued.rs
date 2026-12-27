@@ -4,6 +4,7 @@ use std::sync::mpsc::{Sender, channel};
 use tauri::{Wry, ipc::Invoke};
 
 use crate::surviving::caught;
+use crate::unfinished::{Asked, UNFINISHED, only_reads};
 
 // They ran one after another on the window's thread, so two writes sent unawaited still land in that order.
 pub const IN_LINE: &[&str] = &[
@@ -135,6 +136,25 @@ pub const AGENTS: &[&str] = &[
     "agents_tisty_skills",
 ];
 
+// Of those in a line, the ones that only ask or keep a trace: leaving Tisty waits for all the others. The drafts are not
+// waited for here either: the page gives them two seconds, so a disk that hangs never keeps Tisty open.
+const ASKS: &[&str] = &[
+    "agent_hook_meters",
+    "agent_skill_meters",
+    "agents_rows",
+    "agents_skill_readers",
+    "agents_tisty_skills",
+    "archive_shape",
+    "note_trouble",
+    "owed",
+    "repeated_lists",
+    "routines",
+    "settings",
+    "signed",
+    "view_facts",
+    "wsl_distros",
+];
+
 pub struct Line<T: Send + 'static>(Sender<T>);
 
 impl<T: Send + 'static> Line<T> {
@@ -181,27 +201,39 @@ where
         } else {
             return handler(invoke);
         };
-        match line.hand(invoke) {
+        let asked = waited_for(command).then(|| UNFINISHED.asked());
+        match line.hand((invoke, asked)) {
             Ok(()) => true,
-            Err(back) => handler(back),
+            Err((back, _asked)) => handler(back),
         }
     }
 }
 
-fn line_of<H>(name: &str, handler: &Arc<H>) -> Line<Invoke<Wry>>
+fn waited_for(command: &str) -> bool {
+    !ASKS.contains(&command) && !drafts_named(command)
+}
+
+fn line_of<H>(name: &str, handler: &Arc<H>) -> Line<(Invoke<Wry>, Option<Asked<'static>>)>
 where
     H: Fn(Invoke<Wry>) -> bool + Send + Sync + 'static,
 {
     let worker = Arc::clone(handler);
-    Line::new(name, move |invoke: Invoke<Wry>| {
-        let resolver = invoke.resolver.clone();
-        let command = invoke.message.command().to_string();
-        match caught("in_line", || worker(invoke)) {
-            Ok(true) => {}
-            Ok(false) => resolver.reject(format!("command {command} not found")),
-            Err(refused) => resolver.reject(refused),
-        }
-    })
+    Line::new(
+        name,
+        move |(invoke, asked): (Invoke<Wry>, Option<Asked>)| {
+            let resolver = invoke.resolver.clone();
+            let command = invoke.message.command().to_string();
+            let work = || match asked.is_some() {
+                true => worker(invoke),
+                false => only_reads(|| worker(invoke)),
+            };
+            match caught("in_line", work) {
+                Ok(true) => {}
+                Ok(false) => resolver.reject(format!("command {command} not found")),
+                Err(refused) => resolver.reject(refused),
+            }
+        },
+    )
 }
 
 pub fn in_line_named(command: &str) -> bool {

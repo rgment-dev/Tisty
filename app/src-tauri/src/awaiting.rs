@@ -119,11 +119,15 @@ fn keep(paths: &tisty_core::Paths, said: &Said, bytes: &[u8]) -> Result<(), Stri
     written
 }
 
-pub fn on_leaving<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some(session) = app.try_state::<Mutex<Session>>() else {
-        return;
-    };
-    installs(app, &mut held(&session), When::Leaving);
+// Without the session it is installed at the next opening.
+pub fn on_leaving<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    session: &Mutex<Session>,
+    within: std::time::Duration,
+) {
+    if let Some(mut session) = crate::unfinished::soon(session, within) {
+        installs(app, &mut session, When::Leaving);
+    }
 }
 
 pub fn installs<R: tauri::Runtime>(

@@ -1180,13 +1180,15 @@ pub async fn plugin_call(
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
             let (args, hand) = &*asked;
-            answered(
-                &app,
-                &label,
-                &record,
-                (method, args, hand.as_deref()),
-                &ticket,
-            )
+            crate::UNFINISHED.of_window(&label, || {
+                answered(
+                    &app,
+                    &label,
+                    &record,
+                    (method, args, hand.as_deref()),
+                    &ticket,
+                )
+            })
         });
         async { work.await.map_err(|_| Refused::Failed)? }
     })
@@ -1220,6 +1222,11 @@ fn answered(
     if method == Method::TreeShow {
         return crate::plugin_trees::call(app, record, args, &stopped).map_err(ended);
     }
+    let writes = crate::plugin_docs::answers(method)
+        || crate::plugin_tasks::answers(method)
+        || matches!(method, Method::StoreSet | Method::StoreDelete);
+    // It reads and writes with the session free too, so it is counted from end to end.
+    let _asked = writes.then(|| crate::UNFINISHED.after());
     if crate::plugin_docs::answers(method) {
         let hand = crate::plugin_docs::handed(app, record, hand);
         if method == Method::DocsDeleteEntry {
@@ -1413,6 +1420,7 @@ async fn said_yes<T: Send + 'static>(
         .ok_or_else(|| crate::Refusal::of("gone"))?;
     let window = app.clone();
     let (moved, done) = crate::elsewhere(move || {
+        let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
         write(&session, &record)
     })

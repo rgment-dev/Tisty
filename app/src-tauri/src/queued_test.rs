@@ -49,6 +49,30 @@ fn a_write_that_breaks_leaves_the_line_to_the_next_one() {
 }
 
 #[test]
+fn leaving_waits_for_everything_in_line_but_what_only_asks() {
+    for asks in super::ASKS {
+        assert!(in_line_named(asks) || agents_named(asks), "{asks}");
+        assert!(!super::waited_for(asks), "{asks}");
+    }
+    for write in [
+        "capture",
+        "complete",
+        "patch",
+        "keep_settings",
+        "agents_round",
+    ] {
+        assert!(super::waited_for(write), "{write}");
+    }
+}
+
+#[test]
+fn a_draft_the_disk_never_takes_does_not_keep_tisty_open() {
+    for draft in super::DRAFTS {
+        assert!(!super::waited_for(draft), "{draft}");
+    }
+}
+
+#[test]
 fn the_writes_a_tick_makes_go_in_line_and_the_reads_that_never_waited_do_not() {
     for write in [
         "complete",
@@ -167,6 +191,7 @@ const ON_THE_WINDOW: &[(&str, &[&str])] = &[
             "link_question_standing",
             "material_laid",
             "news",
+            "parted",
             "parting_stays",
             "plugin_cancel",
             "plugin_captured",
@@ -200,6 +225,7 @@ const ON_THE_WINDOW: &[(&str, &[&str])] = &[
             "urgent_offered",
             "wake_for",
             "waking",
+            "window_closes",
         ],
     ),
     (

@@ -8,12 +8,16 @@ import { asksSure } from "../sure";
 const ipc = vi.hoisted(() => ({
   calls: [] as string[],
   keeping: undefined as Promise<null> | undefined,
+  inLine: undefined as Promise<null> | undefined,
+  unsaved: undefined as boolean | undefined,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: (cmd: string) => {
+  invoke: (cmd: string, args?: { unsaved?: boolean }) => {
     ipc.calls.push(cmd);
+    if (cmd === "parted") ipc.unsaved = args?.unsaved;
     if (cmd === "draft_keep" && ipc.keeping) return ipc.keeping;
+    if (cmd === "note_trouble" && ipc.inLine) return ipc.inLine;
     return Promise.resolve(null);
   },
 }));
@@ -33,6 +37,8 @@ afterEach(() => {
   asksSure(null);
   ipc.calls.length = 0;
   ipc.keeping = undefined;
+  ipc.inLine = undefined;
+  ipc.unsaved = undefined;
 });
 
 describe("closing Tisty", () => {
@@ -42,6 +48,7 @@ describe("closing Tisty", () => {
     await departing();
 
     expect(ipc.calls).toEqual(["parted"]);
+    expect(ipc.unsaved).toBe(false);
   });
 
   it("puts the words of an open field in its document before it saves and leaves", async () => {
@@ -69,6 +76,18 @@ describe("closing Tisty", () => {
 
     expect(steps).toEqual(["field", "saved"]);
     expect(ipc.calls).toEqual(["parting_waits", "parted"]);
+  });
+
+  it("leaves once the person says so, though the trace of it waits in line", async () => {
+    answering(true);
+    ipc.inLine = never();
+    const page = holds(() => {}, { holding: () => true });
+
+    await departing();
+    page();
+
+    expect(ipc.calls[ipc.calls.length - 1]).toBe("parted");
+    expect(ipc.unsaved).toBe(true);
   });
 
   it("asks before leaving words of an open field that found no place", async () => {

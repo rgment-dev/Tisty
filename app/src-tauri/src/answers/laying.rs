@@ -2,7 +2,7 @@ use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
 use super::papers::{Kept, book_of, named_anew, renaming, unwritten, writable};
-use crate::{Answer, Refusal, Session, held, signing};
+use crate::{Answer, Refusal, Session, UNFINISHED, held, signing};
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
 
@@ -14,6 +14,7 @@ pub(crate) fn saved(
     since: Option<String>,
     turn: Option<super::turns::Turn>,
 ) -> Answer<Kept> {
+    let _asked = UNFINISHED.after();
     let (mut now, alone) = held_alone(session)?;
     let file = id.clone();
     let turn = turn.as_ref();
@@ -23,6 +24,8 @@ pub(crate) fn saved(
         Ok(ready) => ready,
         Err(refused) => return super::turns::ended(&mut now, &file, turn, Err(refused), |_| true),
     };
+    // From here on the disk changes, so it is seen through though the person leaves its window.
+    let _begun = UNFINISHED.asked();
     let (root, data) = (now.paths.docs(), now.paths.data().to_path_buf());
     // The disk is written with the session free: only the commit that tells of it needs the session.
     drop(now);
@@ -57,9 +60,10 @@ enum Back {
 
 // Never waited for with the documents' lock in hand: whoever holds the session may be waiting on that lock.
 fn taken_back(session: &Mutex<Session>, alone: docs::Alone) -> (MutexGuard<'_, Session>, Back) {
+    let _asked = UNFINISHED.after();
     match session.try_lock() {
-        Ok(now) => (now, Back::Held(alone)),
-        Err(TryLockError::Poisoned(now)) => (now.into_inner(), Back::Held(alone)),
+        Ok(now) => (counted(now), Back::Held(alone)),
+        Err(TryLockError::Poisoned(now)) => (counted(now.into_inner()), Back::Held(alone)),
         Err(TryLockError::WouldBlock) => {
             drop(alone);
             match held_alone(session) {
@@ -80,18 +84,24 @@ fn still_as_laid(root: &std::path::Path, id: &str, laid: &Laid) -> bool {
     }
 }
 
+fn counted(now: MutexGuard<'_, Session>) -> MutexGuard<'_, Session> {
+    UNFINISHED.taken();
+    now
+}
+
 // The lock is waited for with the session free, and the session is never waited for with the lock in hand.
 pub(crate) fn held_alone(
     session: &Mutex<Session>,
 ) -> Answer<(MutexGuard<'_, Session>, docs::Alone)> {
+    let _asked = UNFINISHED.after();
     let root = held(session).paths.docs();
     let until = Instant::now() + docs::LOCK_WAIT;
     loop {
         let alone = docs::hold_by(&root, until)
             .ok_or_else(|| unwritten(tisty_core::Error::AlreadyRunning))?;
         match session.try_lock() {
-            Ok(now) => return Ok((now, alone)),
-            Err(TryLockError::Poisoned(now)) => return Ok((now.into_inner(), alone)),
+            Ok(now) => return Ok((counted(now), alone)),
+            Err(TryLockError::Poisoned(now)) => return Ok((counted(now.into_inner()), alone)),
             Err(TryLockError::WouldBlock) => drop(alone),
         }
         let now = held(session);

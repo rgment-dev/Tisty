@@ -57,3 +57,11 @@ fn a_window_larger_than_the_room_ends_at_the_start() {
 fn a_tall_window_on_a_screen_with_a_taskbar_moves_up_into_the_work_area() {
     assert_eq!(within(72, 820, 0, 852), 32);
 }
+
+#[test]
+fn leaving_and_closing_never_take_a_shared_thread() {
+    let here = include_str!("desktop.rs").replace("\r\n", "\n");
+    for way in ["pub fn parted(", "pub fn window_closes("] {
+        assert!(here.contains(&format!("#[tauri::command]\n{way}")), "{way}");
+    }
+}
