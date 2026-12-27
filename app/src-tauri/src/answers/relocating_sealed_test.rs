@@ -1074,3 +1074,48 @@ fn a_long_move_stops_when_another_machine_begins_to_seal_the_cloud_it_leaves() {
     assert_eq!(why_stopped(stopped).code, "moveWhileSealing");
     assert_eq!(in_the_clear(&new), Vec::<String>::new());
 }
+
+#[test]
+fn the_phrase_typed_later_seals_a_cloud_chosen_from_this_computer_alone() {
+    let (old, chosen) = (Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+    moved(&one, &Toward::Alone);
+    syncing(&one, Sync::cloud(chosen.at.clone()));
+    assert_eq!(tried_round(&one).as_deref(), Some("cloudSealed"));
+
+    phrase(&one, 7);
+    held(&one).reach.tried_for(None);
+    a_round(&one);
+
+    all_sealed(&chosen);
+}
+
+#[test]
+fn a_cloud_decrypted_before_this_machine_followed_there_is_still_synced_in_the_clear() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let cloud = store_of(&one);
+    let long_ago = |one: &Mutex<Session>| {
+        let mut session = held(one);
+        let paths = session.paths.clone();
+        let state = std::sync::Arc::make_mut(&mut session.state);
+        state
+            .sealed_at
+            .insert(cloud.clone(), crate::keying::now() - 3600);
+        crate::keying::let_be_plain(&paths, &cloud);
+    };
+    long_ago(&one);
+    decrypted_there(&one, &new, &cloud);
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert!(end.opened.unsealed.is_some());
+
+    moved_in(&mut held(&one), &end.way, end.to, end.opened, end.joins)
+        .unwrap()
+        .done();
+    a_round(&one);
+
+    assert!(!in_the_clear(&new).is_empty());
+}
