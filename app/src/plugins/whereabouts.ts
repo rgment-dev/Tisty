@@ -36,7 +36,6 @@ export const wayBack = (plugin: string, { row, paused }: Kept): WayBack => {
 const mayReopen = ({ row, paused }: Kept): boolean =>
   stoppedNow(row, paused) && row.turnedOff !== true && !row.withdrawn;
 
-/** Opens it once more for whoever waits for it, but never one the person turned off, nor one the directory withdrew. */
 export const backAgain = async (plugin: string): Promise<void> => {
   const kept = await pluginKept(plugin).catch(() => null);
   if (kept && mayReopen(kept)) await pluginTurnOn(plugin);

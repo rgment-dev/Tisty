@@ -38,6 +38,13 @@ test("so is giving way to who an official is, however it is asked", () => {
   assert.deepEqual(hits("if record.is_official() {", "crates/a.rs"), [1]);
   assert.deepEqual(hits("let first = admission.official();", "crates/a.rs"), [1]);
   assert.deepEqual(hits("if (row.official) first();"), [1]);
+  assert.deepEqual(hits("{!official(plugin) && <Whose />}"), [1]);
+  assert.deepEqual(hits("if (official(plugin)) first();"), [1]);
+  assert.deepEqual(hits("const rank = official ? 0 : 1;"), [1]);
+  assert.deepEqual(hits('if (provenance !== "loose") open();'), [1]);
+  assert.deepEqual(hits("if provenance >= Provenance::Reviewed {", "crates/a.rs"), [1]);
+  assert.deepEqual(hits("match provenance {", "crates/a.rs"), [1]);
+  assert.deepEqual(hits("matches!(found, Provenance::Listed)", "crates/a.rs"), [1]);
   assert.deepEqual(hits("if (!official) return;"), [1]);
   assert.deepEqual(hits("if (kept.row.provenance === wanted) on();"), [1]);
   assert.deepEqual(hits("if admission.provenance() < least {", "crates/a.rs"), [1]);
@@ -51,6 +58,9 @@ test("where each of these is made is not", () => {
   assert.deepEqual(hits("pub fn is_official(&self) -> bool {", "crates/a.rs"), []);
   assert.deepEqual(hits("let together: BTreeSet<String> = files.collect();", "crates/a.rs"), []);
   assert.deepEqual(hits("    together: &BTreeSet<String>,", "crates/a.rs"), []);
+  assert.deepEqual(hits("export const official = ({ provenance }: Open): boolean =>"), []);
+  assert.deepEqual(hits("interface Made { official?: boolean }"), []);
+  assert.deepEqual(hits("(_, false) => Provenance::Reviewed,", "crates/a.rs"), []);
   assert.deepEqual(hits("export const hasWent = (official: Official): boolean => went.includes(official);"), []);
   assert.deepEqual(hits("pub fn came_with_tisty(&self) -> bool {", "crates/a.rs"), []);
   assert.deepEqual(hits("export const OFFICIAL_ICONS = {"), []);
