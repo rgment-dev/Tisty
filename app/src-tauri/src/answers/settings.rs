@@ -277,15 +277,7 @@ fn told_ready(app: &tauri::AppHandle, doc: &docs::Doc) {
 }
 
 /// A guide still on its way when the app closed is finished in the background at the next start, and told.
-pub(crate) fn owed(app: &tauri::AppHandle) {
-    if held(&app.state::<Mutex<Session>>())
-        .config
-        .guide_sowing
-        .is_none()
-    {
-        return;
-    }
-    let app = app.clone();
+pub(crate) fn finish_guide(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let (session, alone) = (
             app.state::<Mutex<Session>>(),

@@ -51,7 +51,7 @@ it("keeps the words in their own document once the sheet shows another", () => {
   const { write, late, written, kept, aside } = homed({ here: false, ours: false });
   write("dos\n");
   late("uno\n", "tres\n");
-  expect(kept.mock.calls).toEqual([["dos\n"]]);
+  expect(kept.mock.calls).toEqual([["dos\n", "uno\n"]]);
   expect(aside.mock.calls).toEqual([["tres\n"]]);
   expect(written).not.toHaveBeenCalled();
 });
@@ -81,14 +81,17 @@ it("lands on the sheet that shows the same document by now, over its newer words
 it("keeps what was typed on the document after the late words were asked for", () => {
   const { late, kept } = homed({ here: false, last: "antes\n\nuno\n" });
   late("uno\n", "uno más\n");
-  expect(kept.mock.calls).toEqual([["antes\n\nuno más\n"]]);
+  expect(kept.mock.calls.map(([words]) => words)).toEqual(["antes\n\nuno más\n"]);
 });
 
 it("lays late words over the late words before them, whose sheet is gone", () => {
   const { late, kept } = homed({ here: false, last: "uno\n" });
   late("uno\n", "uno\ndos\n");
   late("uno\ndos\n", "uno\ndos\ntres\n");
-  expect(kept.mock.calls).toEqual([["uno\ndos\n"], ["uno\ndos\ntres\n"]]);
+  expect(kept.mock.calls).toEqual([
+    ["uno\ndos\n", "uno\n"],
+    ["uno\ndos\ntres\n", "uno\ndos\n"],
+  ]);
 });
 
 it("saves nothing over a document left saying something else, and keeps the words aside", () => {

@@ -6,7 +6,7 @@ import { laidOver } from "./tableMeanwhile";
 export type Home = {
   readonly file?: string;
   readonly seats: Set<Seat>;
-  keep?: (words: string) => void;
+  keep?: (words: string, over?: string) => void;
   last?: string;
 };
 
@@ -31,9 +31,10 @@ export const leftBehind = (home: Home, words: string, keep: Home["keep"]) => {
 export const keptHome = (home: Home, now: string, was: string, next: string): boolean => {
   const shown = [...home.seats].reverse().find((one) => one.current);
   if (shown) return shown.current?.((there) => laidOver(was, next, there)) ?? false;
-  const laid = home.keep ? laidOver(was, next, home.last ?? now) : null;
+  const over = home.last ?? now;
+  const laid = home.keep ? laidOver(was, next, over) : null;
   if (laid === null) return false;
-  home.keep?.(laid);
+  home.keep?.(laid, over);
   home.last = laid;
   return true;
 };

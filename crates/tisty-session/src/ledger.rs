@@ -53,16 +53,12 @@ pub fn advanced(
     behind: &mut bool,
 ) -> String {
     let now = tisty_core::cache::fingerprint(at);
-    let overtaken = store.overtaken();
-    let alone = store
+    *behind |= !store
         .left()
         .is_some_and(|(_, before, after)| tisty_core::cache::grew_alone(was, &now, before, after));
-    let cache = match *behind || !(alone || overtaken) {
-        true => None,
-        false => cache,
-    };
-    tisty_core::cache::advance_from(cache, state, events, (was, now.clone()), overtaken);
-    *behind |= !alone;
+    if !*behind {
+        tisty_core::cache::advance(cache, state, events, was, &now);
+    }
     now
 }
 
