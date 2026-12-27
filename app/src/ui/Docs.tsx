@@ -94,7 +94,6 @@ import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
 import ProposalBar from "./ProposalBar";
-import ProposalLeft from "./ProposalLeft";
 import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
@@ -841,8 +840,8 @@ export default function Docs({
   );
   const cardPage = { locked: bolted, flush, held, reread, onError };
   const agentCard = cardFor(agent, own, cardPage);
-  // No other view of a document has room for its card, so there the proposal stands over it alone.
-  const proposedOver = ownSheet || settling ? cardFor(carded, own, cardPage) : null;
+  // No other view of a document has room for its card.
+  const roomForCard = !ownSheet && !settling;
   const cardNext =
     ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
   const waits = cardFor(carded, own, cardPage);
@@ -1097,11 +1096,6 @@ export default function Docs({
               undrawn={kind !== null && !shows && drawnAt === "none" ? { kind } : null}
               className="px-4 pb-2"
             />
-            {proposedOver && (
-              <div className="lent-above">
-                <ProposalLeft card={proposedOver} />
-              </div>
-            )}
             {settling ? (
               <PluginOpening key={open.file} />
             ) : shows && ownSheet ? (
@@ -1193,7 +1187,6 @@ export default function Docs({
                       <>
                         {placed}
                         <div className="lent-above">
-                          <ProposalLeft card={leftHere} />
                           <AgentCardLent card={leftHere} />
                         </div>
                       </>
@@ -1411,7 +1404,7 @@ export default function Docs({
           <ProposalBar
             key={waits.file}
             card={waits}
-            carded={proposedOver === null}
+            carded={roomForCard}
             went={!agentsWork}
             style={wall}
           />

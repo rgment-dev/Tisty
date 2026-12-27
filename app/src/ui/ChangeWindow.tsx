@@ -8,7 +8,6 @@ import { saidPlainly } from "../refusal";
 import { useMinute } from "../today";
 import { Trouble } from "./AskingParts";
 import ComparedLines from "./ComparedLines";
-import { HAND_SAID } from "./HereNote";
 import Modal from "./Modal";
 import { HookFiles, HookIdles, hookWarnings } from "./PluginHookAsking";
 import { mild, strong } from "./Rows";
@@ -28,6 +27,14 @@ interface Props {
   readonly onSaid: (said: ChangeSaid) => void;
   readonly onClose: () => void;
 }
+
+const HAND_SAID = {
+  here: "agentHandHere",
+  elsewhere: "agentHandElsewhere",
+  agent: "agentHandAgent",
+  earlier: "agentHandEarlier",
+  outside: "agentHandOutside",
+} as const;
 
 export const proposedBy = (via: string | null): string =>
   via ? fill("agentProposalBy", plainToSee(via)) : t("agentProposalSomeone");

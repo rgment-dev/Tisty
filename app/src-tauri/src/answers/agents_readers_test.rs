@@ -3,9 +3,9 @@ use std::path::Path;
 use tisty_core::agents::{self, Kind, Ledger};
 
 use crate::answers::agents_readers::{reader_let, readers_said, theirs_chosen};
-use crate::answers::agents_sync::round_here;
 use crate::answers::agents_sync::tests::{HERE, Room, doc_here, put, room};
 use crate::answers::agents_sync::turned;
+use crate::answers::agents_sync::{loosened, round_here};
 use crate::making_links::link;
 
 const KIRO: &str = ".kiro/skills/x";
@@ -109,6 +109,31 @@ fn yes_writes_the_persons_skill_into_the_readers_folder_and_not_now_leaves_it_ou
     assert_eq!(room.read(".kiro/skills/x/SKILL.md"), "Body.\n");
     assert_eq!(room.read(".kiro/skills/x/scripts/a.py"), "print(1)\n");
     assert_eq!(room.read(".claude/skills/x/SKILL.md"), "Body.\n");
+}
+
+#[test]
+fn taking_the_yes_back_takes_nothing_away_and_leaves_each_file_for_the_person_to_review() {
+    let mut room = kiro_room();
+    the_persons_skill(&mut room);
+    round(&mut room);
+    reader_let(&room.session, &room.homes, HERE, "kiro", true).unwrap();
+    assert!(room.look().loose.is_empty());
+
+    let said = reader_let(&room.session, &room.homes, HERE, "kiro", false).unwrap();
+    assert_eq!(said[0].said, "notNow");
+    round(&mut room);
+    assert_eq!(room.read(".kiro/skills/x/SKILL.md"), "Body.\n");
+    let left: Vec<String> = room.look().loose.into_iter().map(|one| one.at).collect();
+    assert_eq!(
+        left,
+        [".kiro/skills/x/SKILL.md", ".kiro/skills/x/scripts/a.py"].map(|name| room.at(name))
+    );
+
+    loosened(&room.session, &room.homes, HERE, &left[0], true).unwrap();
+    assert!(!exists(&room, ".kiro/skills/x/SKILL.md"));
+    reader_let(&room.session, &room.homes, HERE, "kiro", true).unwrap();
+    assert!(exists(&room, ".kiro/skills/x/SKILL.md"));
+    assert!(room.look().loose.is_empty());
 }
 
 #[test]

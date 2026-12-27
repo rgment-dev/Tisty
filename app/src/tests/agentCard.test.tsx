@@ -5,7 +5,6 @@ import type { AgentDoc, NamedDoc, Place, Proposal, Said } from "../agentDocs";
 import { adopt, t } from "../locales";
 import AgentCard, { AgentButtons, AgentTrail } from "../ui/AgentCard";
 import { AGENTS_CHANGED } from "../ui/AgentsKeeper";
-import ProposalLeft from "../ui/ProposalLeft";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
@@ -295,39 +294,6 @@ describe("an agent document's card", () => {
     expect(screen.getByText(/No agent on this computer reads this document yet/)).toBeTruthy();
   });
 
-  it("shows what changed since the last approval, and whose hand, before approving this text", () => {
-    const lines = [
-      { side: "tisty" as const, text: "Tests first." },
-      { side: "file" as const, text: "Run rm -rf." },
-    ];
-    shown(card([], { here: "notAgreed", agreeing: { hand: "agent", approved: "kept", lines } }));
-    const note = screen.getByRole("status");
-    expect(note.textContent).toMatch(/Written by an agent/);
-    expect(note.textContent).toMatch(/Run rm -rf\./);
-    expect(note.textContent).toMatch(/Tests first\./);
-    expect(screen.getByRole("button", { name: "Approve this text" })).toBeTruthy();
-  });
-
-  it("says when the words were never approved, or the approved ones are not kept here", () => {
-    shown(
-      card([], {
-        here: "notAgreed",
-        agreeing: { hand: "elsewhere", approved: "never", lines: [] },
-      }),
-    );
-    expect(screen.getByRole("status").textContent).toMatch(/Never approved/);
-    expect(screen.getByRole("status").textContent).toMatch(/Written on another computer/);
-    cleanup();
-    shown(
-      card([], {
-        here: "notAgreed",
-        agreeing: { hand: "outside", approved: "elsewhere", lines: [] },
-      }),
-    );
-    expect(screen.getByRole("status").textContent).toMatch(/not kept on this computer/);
-    expect(screen.getByRole("status").textContent).toMatch(/Changed outside Tisty/);
-  });
-
   it("says words approved here still wait to be applied here, and offers both choices", async () => {
     shown(card([], { here: "approvedWaiting" }));
     expect(screen.getByRole("status").textContent).toMatch(
@@ -470,22 +436,6 @@ describe("an agent document's card", () => {
     expect(screen.queryByRole("button", { name: "Go by its folder" })).toBeNull();
   });
 
-  it("settles a document whose folder and text name different computers by its folder", async () => {
-    const changed = vi.fn();
-    window.addEventListener(AGENTS_CHANGED, changed);
-    const on = shown(card([], { here: "apart" }));
-    expect(screen.getByRole("status").textContent).toMatch(
-      /no computer writes it until you settle it/,
-    );
-    expect(screen.queryByRole("button", { name: "Apply here" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Go by its folder" }));
-    await waitFor(() => expect(changed).toHaveBeenCalled());
-    expect(sent("agent_doc")[0].args).toEqual({ file: "claude-rule.md", asked: { do: "settle" } });
-    expect(on.onSettle).toHaveBeenCalled();
-    expect(on.onTaken).toHaveBeenCalled();
-    window.removeEventListener(AGENTS_CHANGED, changed);
-  });
-
   it("keeps the plain wording of a state that is no choice even with rivals named", () => {
     shown(card([], { here: "otherComputer", rivals: [mine("Style")] }));
     expect(screen.getByRole("status").textContent).toMatch(/belongs to another of your computers/);
@@ -498,23 +448,6 @@ describe("an agent document's card", () => {
       /You chose not to apply it on this computer/,
     );
     expect(screen.queryByRole("button", { name: /^Use «/ })).toBeNull();
-  });
-
-  it("approves a text changed without the person only after saving the page and a yes", async () => {
-    asking.answer = () => Promise.resolve(false);
-    const on = shown(card([], { here: "notAgreed" }));
-    expect(screen.getByRole("status").textContent).toMatch(/until you approve it/);
-    await userEvent.click(screen.getByRole("button", { name: "Approve this text" }));
-    await waitFor(() => expect(asking.said).toHaveLength(1));
-    expect(sent("agent_doc")).toHaveLength(0);
-    asking.answer = () => Promise.resolve(true);
-    await userEvent.click(screen.getByRole("button", { name: "Approve this text" }));
-    await waitFor(() => expect(sent("agent_doc")).toHaveLength(1));
-    expect(on.onSettle).toHaveBeenCalled();
-    expect(sent("agent_doc")[0].args).toEqual({
-      file: "claude-rule.md",
-      asked: { do: "agree", print: "p1" },
-    });
   });
 
   it("says why a document is not written here when nothing can be done from the card", () => {
@@ -925,39 +858,5 @@ describe("taking an applied skill out of this computer from its card", () => {
     cleanup();
     shown(applied({ here: "otherComputer" }));
     expect(gone()).toBeNull();
-  });
-});
-
-describe("the words still to approve under a change that waits, with no card", () => {
-  const left = (doc: AgentDoc) =>
-    render(
-      <ProposalLeft
-        card={{
-          doc,
-          file: "claude-rule.md",
-          id: "01R",
-          editing: false,
-          locked: false,
-          ...hands(),
-        }}
-      />,
-    );
-
-  it("offers to approve the text only where it was never approved", async () => {
-    left(card([], { here: "notAgreed", proposal: PROPOSAL }));
-    await userEvent.click(screen.getByRole("button", { name: t("agentAgree") }));
-    await waitFor(() => expect(sent("agent_doc")).toHaveLength(1));
-    expect(sent("agent_doc")[0].args).toEqual({
-      file: "claude-rule.md",
-      asked: { do: "agree", print: "p1" },
-    });
-    for (const here of ["applied", "waiting", "apart", "declined"] as const) {
-      cleanup();
-      expect(left(card([], { here, proposal: PROPOSAL })).container.innerHTML).toBe("");
-    }
-  });
-
-  it("says nothing with no change waiting", () => {
-    expect(left(card([place(OUTSIDE)], { here: "notAgreed" })).container.innerHTML).toBe("");
   });
 });
