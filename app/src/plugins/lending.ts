@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginBlocksLent } from "../api/plugins";
-import { blocksOf, openPlugins, useHosted } from "./host";
+import { blocksOf, isMermaid, openPlugins, useHosted } from "./host";
 
 export const LENDING_CHANGED = "tisty:lending-changed";
 // A page waits this long for the answer before it is shown; past it, its blocks read as code.
@@ -14,21 +14,37 @@ const NOBODY: readonly string[] = [];
 
 const everywhere = (one: Everywhere) => one.lentEverywhere === true;
 
-const lentTo = (plugins: readonly OpenPlugin[], ids: readonly string[] = NOBODY) =>
-  plugins.filter((one) => everywhere(one) || ids.includes(one.id));
+const others = ({ contributes }: OpenPlugin) =>
+  contributes.blocks.some(({ language }) => !isMermaid(language));
 
-/** The plugins whose blocks are drawn whatever the page is: Tisty's own. */
+const alone = new WeakMap<OpenPlugin, OpenPlugin>();
+
+// Each plugin is one object for as long as it is open, and so is what is left of it.
+const mermaidAlone = (one: OpenPlugin): OpenPlugin => {
+  if (!others(one)) return one;
+  const blocks = one.contributes.blocks.filter(({ language }) => isMermaid(language));
+  const left = alone.get(one) ?? { ...one, contributes: { ...one.contributes, blocks } };
+  alone.set(one, left);
+  return left;
+};
+
+const lentTo = (plugins: readonly OpenPlugin[], ids: readonly string[] = NOBODY) =>
+  plugins
+    .filter((one) => everywhere(one) || ids.includes(one.id))
+    .map((one) => (ids.includes(one.id) ? one : mermaidAlone(one)));
+
+/** The one that draws the diagrams whatever the page is, with no other block of its own. */
 export const lentAnywhere = (plugins = openPlugins()): readonly OpenPlugin[] => lentTo(plugins);
 
 /** The plugins the blocks of each page of a book go to, in the order of its pages. */
 export type LentPages = readonly (readonly OpenPlugin[])[];
 
-/** Of `plugins`, those Rust named for one page, and Tisty's own. */
+/** Of `plugins`, those Rust named for one page, and the one of the diagrams. */
 export const lentAmong = (plugins: readonly OpenPlugin[], ids: readonly string[]) =>
   lentTo(plugins, ids);
 
 const mustAsk = (plugins: readonly OpenPlugin[]) =>
-  blocksOf(plugins.filter((one) => !everywhere(one))).length > 0;
+  blocksOf(plugins.filter((one) => !everywhere(one) || others(one))).length > 0;
 
 const answered = (files: readonly string[]): Promise<Lent> =>
   pluginBlocksLent(files)

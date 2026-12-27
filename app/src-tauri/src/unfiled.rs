@@ -40,6 +40,7 @@ pub fn leaves() {
 /// as another window comes in front, so that one is filed now and its field starts over.
 pub fn stayed<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     LEAVING.store(false, Ordering::SeqCst);
+    crate::refused_leaving::who_stays();
     let app = app.clone();
     std::thread::spawn(move || {
         let Some(session) = app.try_state::<Mutex<Session>>() else {
@@ -93,12 +94,13 @@ fn kept(private: &Path) -> Vec<(PathBuf, Unfiled)> {
         .collect()
 }
 
-fn write(at: &Path, one: &Unfiled) {
+fn write(at: &Path, one: &Unfiled) -> bool {
     let wrote = serde_json::to_vec(one)
         .map_err(|why| why.to_string())
         .and_then(|bytes| {
             tisty_core::store::write_atomic(at, &bytes).map_err(|why| why.to_string())
         });
+    let kept = wrote.is_ok();
     if let Err(why) = wrote {
         witness::error(
             channel::WINDOW,
@@ -106,6 +108,7 @@ fn write(at: &Path, one: &Unfiled) {
             &[("why", Fact::Why(why))],
         );
     }
+    kept
 }
 
 // One left behind is only looked at again: its task is already there by its own id.
@@ -126,7 +129,9 @@ pub fn keep(private: &Path, window: &str, text: &str, ops: Vec<Op>) {
         ops,
         refused: false,
     };
-    write(&at, &one);
+    if write(&at, &one) {
+        crate::refused_leaving::kept();
+    }
 }
 
 /// The same words sent again from the same window: what was kept of them before no longer counts.

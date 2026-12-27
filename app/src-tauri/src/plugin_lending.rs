@@ -5,6 +5,7 @@ use tisty_core::State;
 use tisty_core::api::documents::policy::{self, Plugins};
 use tisty_core::model::Kept;
 use tisty_plugin::bridge::holds;
+use tisty_plugin::fences;
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::{Approved, shut_to_plugins};
@@ -12,15 +13,36 @@ use crate::{Answer, Refusal, Session, held};
 
 const DRAWS: &str = "ui.blocks";
 
-// A trust, not a power another could ask for: it draws with the code Tisty comes with, and is handed only its own fence.
-pub(crate) fn everywhere(record: &Installed) -> bool {
-    record.came_with_tisty() && holds(record, DRAWS)
+// What none of these does is let the words of a block out, or into anything but that block, without the person's hand.
+// Whatever is not here keeps a plugin out, what the API gains later too.
+const KEEPS_THE_WORDS_IN: &[&str] = &[
+    DRAWS,
+    "ui.bars",
+    "blocks.write",
+    "ui.copy",
+    "ui.save",
+    "libraries.bundled",
+];
+
+/// Which plugin draws the mermaid fences here, and the language of the block at hand.
+pub(crate) type Drawn<'a> = (Option<&'a str>, &'a str);
+
+/// Whether it draws the mermaid fences in a document closed to plugins too, whoever made it. What it may still ask for
+/// counts as given: it would come with the words already read.
+pub(crate) fn everywhere(record: &Installed, drawer: Option<&str>) -> bool {
+    drawer == Some(record.id.as_str())
+        && holds(record, DRAWS)
+        && record
+            .declared
+            .iter()
+            .chain(&record.granted)
+            .all(|grant| KEEPS_THE_WORDS_IN.contains(&grant.id.as_str()))
 }
 
 // A block is handed only its own fence, so what a plugin may read decides nothing here: only a document closed to
 // plugins keeps it as code.
 pub(crate) fn lends(state: &State, record: &Installed, kept: &Kept) -> bool {
-    everywhere(record) || (holds(record, DRAWS) && !closed(state, kept))
+    holds(record, DRAWS) && !closed(state, kept)
 }
 
 fn closed(state: &State, kept: &Kept) -> bool {
@@ -28,13 +50,17 @@ fn closed(state: &State, kept: &Kept) -> bool {
     policy::marked::held_unread(state, kept, class).plugins == Plugins::Hidden
 }
 
-// The diary draws its blocks and offers no window over them, to Tisty's own neither.
-pub(crate) fn opens_window(state: &State, record: &Installed, kept: &Kept) -> bool {
-    let shut = match record.came_with_tisty() {
-        true => policy::class_unread(state, kept) == policy::DIARY,
-        false => shut_to_plugins(state, &record.id, kept),
-    };
-    !shut && lends(state, record, kept)
+// The diary draws its blocks and offers no window over them, to nobody.
+pub(crate) fn opens_window(
+    state: &State,
+    record: &Installed,
+    kept: &Kept,
+    (drawer, language): Drawn,
+) -> bool {
+    if fences::is_mermaid(language) && everywhere(record, drawer) {
+        return policy::class_unread(state, kept) != policy::DIARY;
+    }
+    !shut_to_plugins(state, &record.id, kept) && lends(state, record, kept)
 }
 
 fn lent(state: &State, records: &[Installed], files: &[String]) -> BTreeMap<String, Vec<String>> {
@@ -62,7 +88,7 @@ fn lent_as_shared(state: &State, records: &[Installed], name: &str) -> Vec<Strin
         .split_once('/')
         .map_or((name, false), |(file, _)| (file, true));
     let Some(whole) = state.docs.values().find(|kept| kept.file == file) else {
-        return named(records, |record| everywhere(record));
+        return Vec::new();
     };
     let pages: Vec<&Kept> = state
         .docs

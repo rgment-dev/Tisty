@@ -62,7 +62,7 @@ pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     std::thread::spawn(move || {
         std::thread::sleep(WINDOW_ANSWERS_WITHIN);
         if handle.state::<Parting>().leaves_alone(round) {
-            leave(&handle);
+            leave(&handle, false);
         }
     });
 }
@@ -147,7 +147,9 @@ pub fn parting_stays(app: tauri::AppHandle) {
 /// The window answers in milliseconds and the timer above is only there for the window that
 /// never answers, so the second of the two reaches an event loop that is already gone — and
 /// tao panics rather than ignore it.
-pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+///
+/// `anyway` is the person's answer, given with the window and its reasons in sight.
+pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>, anyway: bool) {
     use tauri::Manager;
 
     if app
@@ -159,6 +161,9 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     }
     if let Some(session) = app.try_state::<std::sync::Mutex<crate::Session>>() {
         crate::UNFINISHED.ended(&session);
+        if let Some(window) = crate::refused_leaving::who_stays().filter(|_| !anyway) {
+            return stays_with(app, &window);
+        }
         // The reminders and an update can wait for the next time Tisty opens; the person who leaves cannot.
         let known =
             crate::unfinished::soon(&session, KNOWN_WITHIN).map(|session| session.state.clone());
@@ -171,6 +176,21 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     app.exit(0);
 }
 
+// Its page already says why, and nobody had time to read it.
+fn stays_with<R: tauri::Runtime>(app: &tauri::AppHandle<R>, window: &str) {
+    use std::sync::atomic::Ordering::SeqCst;
+    use tauri::Manager;
+
+    app.state::<Parting>().hold();
+    app.state::<Leaving>().0.store(false, SeqCst);
+    app.state::<Departed>().0.store(false, SeqCst);
+    crate::unfiled::stayed(app);
+    match app.get_webview_window(window).filter(|_| window != "main") {
+        Some(window) => crate::viewing::brought(&window),
+        None => crate::tray::surface(app),
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Leaving(pub(crate) std::sync::atomic::AtomicBool);
 
@@ -180,10 +200,11 @@ pub(crate) struct Departed(std::sync::atomic::AtomicBool);
 // On a thread of its own: every shared one may be waiting for the session.
 #[tauri::command]
 pub fn parted(window: tauri::WebviewWindow, app: tauri::AppHandle, unsaved: Option<bool>) {
-    if unsaved == Some(true) {
+    let anyway = unsaved == Some(true);
+    if anyway {
         crate::UNFINISHED.let_go(window.label());
     }
-    std::thread::spawn(move || leave(&app));
+    std::thread::spawn(move || leave(&app, anyway));
 }
 
 /// The menu's paste without formatting: the page asked first, and the window pastes for it as its own Edit menu would.

@@ -224,8 +224,9 @@ where
         move |(invoke, asked): (Invoke<Wry>, Option<Asked>)| {
             let resolver = invoke.resolver.clone();
             let command = invoke.message.command().to_string();
+            let window = invoke.message.webview_ref().label().to_string();
             let work = || match asked.is_some() {
-                true => worker(invoke),
+                true => crate::refused_leaving::asked_by(&window, || worker(invoke)),
                 false => only_reads(|| worker(invoke)),
             };
             match caught("in_line", work) {

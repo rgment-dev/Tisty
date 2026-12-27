@@ -42,7 +42,7 @@ pub struct Opened {
     // It may draw the mermaid fences: only the one that does keeps them in `contributes`, the rest are offered to the person.
     #[serde(rename = "drawsMermaid", skip_serializing_if = "std::ops::Not::not")]
     pub draws_mermaid: bool,
-    // Its blocks are drawn in every document, whatever is kept from plugins there: Tisty's own only.
+    // Its mermaid blocks are drawn in every document, whatever is kept from plugins there: only the one that draws them.
     #[serde(rename = "lentEverywhere", skip_serializing_if = "std::ops::Not::not")]
     pub lent_everywhere: bool,
     // Its page out of sight closes while nobody uses it, unless its manifest keeps it awake.
@@ -213,7 +213,7 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
     Some(Opened {
         locales,
         draws_mermaid,
-        lent_everywhere: crate::plugin_lending::everywhere(record),
+        lent_everywhere: false,
         together: record.came_with_tisty(),
         id: record.id.clone(),
         print: record.print.clone(),
@@ -271,7 +271,8 @@ fn drawn_by_one(
     let drawer = fences::drawer(&claimants, chosen, |id| may_draw_mermaid(cache, id, backs))
         .filter(|one| chosen == Some(*one) || keep(one))
         .map(str::to_owned);
-    for (_, one) in all {
+    for (record, one) in all {
+        one.lent_everywhere = crate::plugin_lending::everywhere(record, drawer.as_deref());
         if drawer.as_deref() != Some(one.id.as_str()) {
             fences::withheld(&mut one.contributes);
         }
