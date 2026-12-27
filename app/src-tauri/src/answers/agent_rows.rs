@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tisty_core::api::syncing::agents::{self, Shown};
 
 use super::agents_sync::{docs_in, root_of, tree};
+use crate::session::Reads;
 use crate::{Answer, Session, held};
 use tisty_core::api::documents::docs;
 
@@ -19,21 +20,21 @@ pub struct Row {
 }
 
 /// The files under AGENTS, taken while the session is held; their words are read after it is let go.
-pub(crate) fn listed(session: &Session) -> (PathBuf, Vec<String>) {
-    let files = root_of(&session.state)
+pub(crate) fn listed(session: &impl Reads) -> (PathBuf, Vec<String>) {
+    let files = root_of(session.state())
         .map(|root| {
-            let mut all = docs_in(&session.state, &tree(&session.state, root));
+            let mut all = docs_in(session.state(), &tree(session.state(), root));
             // As the person left them in the sidebar.
             all.sort_by(|a, b| a.order.cmp(&b.order).then(a.id.cmp(&b.id)));
             all.into_iter().map(|one| one.file.clone()).collect()
         })
         .unwrap_or_default();
-    (session.paths.docs(), files)
+    (session.paths().docs(), files)
 }
 
 /// The files under AGENTS that sit in no computer's own folder.
-pub(crate) fn shared(session: &Session) -> BTreeSet<String> {
-    let state = &session.state;
+pub(crate) fn shared(session: &impl Reads) -> BTreeSet<String> {
+    let state = session.state();
     root_of(state)
         .map(|root| {
             docs_in(state, &tree(state, root))
@@ -66,7 +67,7 @@ pub(crate) fn asked_for(files: Vec<String>, only: Option<Vec<String>>) -> Vec<St
     }
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agents_rows(
     session: tauri::State<'_, Mutex<Session>>,
     only: Option<Vec<String>>,

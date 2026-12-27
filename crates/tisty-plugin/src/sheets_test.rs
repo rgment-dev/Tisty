@@ -130,6 +130,32 @@ fn a_sheet_for_the_diary_is_read_when_the_others_permission_names_it() {
 }
 
 #[test]
+fn a_sheet_says_what_stands_around_it_and_tisty_keeps_the_panel_away_when_it_does_not() {
+    let plain = read_own(sheet("notebook/page")).unwrap();
+    assert_eq!((plain[0].panel, plain[0].hides.len()), (Panel::Hidden, 0));
+    let told = serde_json::to_value(&plain[0]).unwrap();
+    assert!(told.get("panel").is_none() && told.get("hides").is_none());
+
+    let every = json!(["new-page", "move", "duplicate", "languages", "width"]);
+    let one = read_own(with("hides", every)).unwrap();
+    assert_eq!(one[0].hides.len(), 5);
+    let shown = read_own(with("panel", json!("shown"))).unwrap();
+    assert_eq!(shown[0].panel, Panel::Shown);
+}
+
+#[test]
+fn a_sheet_that_would_keep_the_words_from_the_person_is_refused() {
+    for option in [
+        "copy", "export", "lock", "archive", "delete", "restore", "history", "markdown", "remove",
+    ] {
+        let got = read_own(with("hides", json!([option])));
+        assert!(matches!(got, Err(Refusal::Unreadable(_))), "{option}");
+    }
+    let got = read_own(with("panel", json!("always")));
+    assert!(matches!(got, Err(Refusal::Unreadable(_))));
+}
+
+#[test]
 fn a_sheet_for_the_ideas_is_read_when_the_others_permission_names_it() {
     let got = read_sheets(&[others("ideas")], &[sheet("ideas")], &[]).unwrap();
 

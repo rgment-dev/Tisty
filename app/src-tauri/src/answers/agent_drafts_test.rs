@@ -373,6 +373,26 @@ fn a_draft_from_this_computers_assistant_is_listed_with_its_whoms_and_the_sugges
 }
 
 #[test]
+fn a_draft_is_signed_with_the_name_of_its_client_and_a_plugin_keeps_its_mark() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, _) = proposed(&mut room, &made);
+    for (via, shown) in [
+        ("claude-code", "Claude Code"),
+        ("plugin:board", "plugin:board"),
+    ] {
+        let id: DraftId = id.parse().unwrap();
+        std::sync::Arc::make_mut(&mut room.session.state)
+            .drafts
+            .get_mut(&id)
+            .unwrap()
+            .via = Some(via.into());
+        let listed = drafts_of(&room.session, homes(&room));
+        assert_eq!(listed[0].via.as_deref(), Some(shown));
+    }
+}
+
+#[test]
 fn a_gemini_memory_lands_after_apply_here_and_adds_its_line_to_gemini_md() {
     let mut room = crate::answers::agents_sync::tests::gemini_only_room();
     consenting(&room);

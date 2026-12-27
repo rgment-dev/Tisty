@@ -9,7 +9,9 @@ use tisty_core::witness::{self, Fact, channel};
 use super::pasting::asked_of_the_focus;
 use crate::platform::{Current, Lifecycle};
 use crate::to_window::ToWindow;
-use crate::viewing::{Views, docs_named, show, to_docs, told_of_edits, told_of_tasks, wanted};
+use crate::viewing::{
+    Views, apart, docs_named, show, to_docs, told_of_edits, told_of_tasks, wanted,
+};
 use crate::{Session, held, worded};
 
 impl Lifecycle for Current {
@@ -35,7 +37,8 @@ impl Lifecycle for Current {
             crate::tray::surface(app);
         }
         if let RunEvent::Opened { urls } = event {
-            heard_links(app, urls);
+            let links = urls.clone();
+            apart(app, move |app| heard_links(app, &links));
         }
     }
 

@@ -144,6 +144,10 @@ They have no `id` or `title`.
 | `layout` | `own`, if the plugin draws the whole document, or `days`, if Tisty draws the days. |
 | `row` | Entry of the type in the sidebar and in the command palette, with its `title` and its [`icon`](#icons). Tisty draws it while your plugin shows the type. It opens the document of that type and creates it if there is none; for the diary, it opens today's page. Its title is translated in `sheets`, by `kind`. Since 1.1. |
 | `menu` | Up to 3 commands for the menu of that entry. |
+| `panel` | `shown`, to keep the panel at the right of the document, or `hidden` (default). |
+| `hides` | Options left out of the menu of the document: `new-page`, `move`, `duplicate`, `languages` and `width`. |
+
+No plugin can hide the options that keep what is written with the person: copy, export, lock, archive, delete, the earlier versions and seeing the document as Markdown. If the plugin fails, is turned off or removed, or the person asks to see the document as Markdown, everything comes back.
 
 ### create
 
@@ -155,7 +159,20 @@ They have no `id` or `title`.
 
 ### cards and trees
 
-They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional.
+They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional. A card also takes `panel` and `hides`, as a [sheet](#sheets) does.
+
+A tree also sets how the folder looks and what opens with it. All of it is optional.
+
+| Field | Content |
+| :-- | :-- |
+| `folder` | Name (`title`), `icon` and color (`hue`) of the folder, as in `create`. Without `icon` or `hue`, it keeps the ones Tisty gives it. The color shows while the folder syncs. |
+| `page` | HTML file the person sees when they open the folder. |
+| `opens` | Ids of what the page can be asked to open, such as a form. A command opens it with [`ui.open`](api.md) and `page`. |
+| `hides` | Options left out of the menus of the folder: `new-doc`, `new-folder`, `import`, `rename`, `move` and `pack`. |
+
+With `page`, the folder appears in the sidebar even before it is created. The page knows what to open from [`folder.changed`](api.md). The top 44 pixels move the window, as in a view with its own header. If the page breaks its connection with Tisty or does not answer within 10 seconds, or the plugin is turned off or removed, the folder opens as any other one. The `sdk` folder of the template answers for the page even when your own code failed, so tell the person there what went wrong.
+
+No plugin can hide the options to hide, archive or delete the folder.
 
 ## Icons
 

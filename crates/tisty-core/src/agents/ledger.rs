@@ -199,10 +199,14 @@ impl Ledger {
 
     fn read(data: &Path, file: &str) -> Option<Self> {
         let at = super::folder(data).join(file);
-        std::fs::metadata(&at)
+        // Read while another thread puts the new one in its place, it must not look like a computer that never said yes.
+        let weighed = || match std::fs::metadata(&at)?.len() {
+            0..=READ_AT_MOST => std::fs::read(&at).map(Some),
+            _ => Ok(None),
+        };
+        crate::store::again(weighed, crate::store::for_a_moment)
             .ok()
-            .filter(|meta| meta.len() <= READ_AT_MOST)
-            .and_then(|_| std::fs::read(&at).ok())
+            .flatten()
             .and_then(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
     }
 

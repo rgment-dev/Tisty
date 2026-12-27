@@ -215,6 +215,8 @@ fn page(kind: &str, layout: Layout) -> Sheet {
         layout,
         menu: vec![],
         row: None,
+        panel: Default::default(),
+        hides: vec![],
     }
 }
 

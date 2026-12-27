@@ -326,7 +326,7 @@ export default function Clouded({ state, busy, run, fail, carry, onMove, lead, c
           >
             {carrying && !signing ? syncingSaid(running) : t("syncNow")}
           </button>
-          {standing?.exit !== "turnOn" && (
+          {status && standing?.exit !== "turnOn" && (
             <button type="button" disabled={held} onClick={() => switched(paused)} className={mild}>
               {paused ? t("cloudTurnOn") : t("cloudTurnOff")}
             </button>

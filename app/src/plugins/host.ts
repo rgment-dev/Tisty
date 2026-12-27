@@ -112,7 +112,7 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
       })),
       trees: trees.map((one) => {
         const inTongue = <T extends PluginChoice>(
-          kind: keyof PluginTreeWords,
+          kind: Exclude<keyof PluginTreeWords, "folder">,
           all?: readonly T[],
         ) =>
           all?.map((it) => ({
@@ -121,6 +121,10 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
           }));
         return {
           ...one,
+          folder: one.folder && {
+            ...one.folder,
+            title: word((l) => l.trees?.[one.id]?.folder, one.folder.title),
+          },
           sections: inTongue("sections", one.sections),
           states: inTongue("states", one.states),
           notes: inTongue("notes", one.notes),

@@ -156,6 +156,14 @@ pub fn client(state: &State, by: Option<&DeviceId>, via: Option<&str>) -> Option
     }
 }
 
+/// For the window, which knows the names of the plugins that are open and not those of the clients.
+pub(crate) fn hand_shown(via: &str) -> String {
+    match from_a_plugin(via) {
+        true => via.to_owned(),
+        false => client_named(via),
+    }
+}
+
 pub(crate) fn hand_named(via: &str) -> String {
     match via.split_once(':') {
         Some((_, id)) if from_a_plugin(via) => id.to_owned(),

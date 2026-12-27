@@ -1,15 +1,23 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Snapshot } from "../core";
 import { deskOf } from "../desk";
+import { setOpen } from "../plugins/host";
 import { withBars } from "../plugins/pluginChoices";
 import type { Choice } from "../ui/Menu";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve(null) }));
+const rust = vi.hoisted(() => ({ sheet: null as unknown }));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string) => Promise.resolve(cmd === "plugin_sheet" ? rust.sheet : null),
+}));
 vi.mock("../plugins/pluginChoices", () => ({
   viewChoices: () => [],
+  dropWaiting: () => () => last.now,
   withBars: vi.fn((...[, , , , open]: Parameters<typeof withBars>) => open(theirs)),
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+
+const last = vi.hoisted(() => ({ now: true }));
 
 const theirs: Choice[] = [{ key: "plugin:p:send", label: "Enviar", group: "P" }];
 
@@ -69,6 +77,56 @@ const opened = (first?: Choice[]) => {
     on: string;
   };
 };
+
+describe("the menu of a document a plugin draws", () => {
+  const PAGE = { kind: "notebook/page", entry: "p.html", layout: "own" } as const;
+  const asked = async () => {
+    const held = stand();
+    const desk = deskOf(
+      held as unknown as Parameters<typeof deskOf>[0],
+      { tasks: [] } as unknown as Snapshot,
+    );
+    desk.docMenu(one, { x: 1, y: 2 });
+    await new Promise((done) => setTimeout(done, 0));
+    const [menu] = (held.setMenu as ReturnType<typeof vi.fn>).mock.calls;
+    return (menu?.[0] as { choices: Choice[] } | undefined)?.choices.map((each) => each.key);
+  };
+
+  beforeEach(() => {
+    last.now = true;
+    rust.sheet = { plugin: "notebook", ...PAGE };
+    setOpen([
+      {
+        id: "notebook",
+        name: "Notebook",
+        provenance: "listed",
+        granted: ["ui.sheets"],
+        contributes: {
+          commands: [],
+          views: [],
+          bars: [],
+          blocks: [],
+          sheets: [{ ...PAGE, hides: ["move", "languages"] }],
+        },
+      },
+    ]);
+  });
+  afterEach(() => setOpen(null));
+
+  it("leaves out what that plugin hides, and only over what it draws", async () => {
+    const drawn = await asked();
+    rust.sheet = null;
+    const plain = await asked();
+
+    expect(plain).toEqual(expect.arrayContaining(["move", "languages"]));
+    expect(drawn).toEqual(plain?.filter((key) => key !== "move" && key !== "languages"));
+  });
+
+  it("does not open over another menu asked while it waited", async () => {
+    last.now = false;
+    expect(await asked()).toBeUndefined();
+  });
+});
 
 describe("the menu of a document", () => {
   it("opens on its own choices alone when given nothing first", () => {

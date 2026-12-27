@@ -1,4 +1,4 @@
-import { agentsRoot } from "../agentsSync";
+import { agentsNamed, agentsRoot } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Papers } from "../core";
 import { trail } from "../folders";
@@ -40,7 +40,7 @@ export const hiddenRows = (
   };
   const drawn = hidden.map(shelf).filter((one): one is Row => one !== null);
   return agentsHidden(hidden, root)
-    ? [{ keys: agentsKeys(root), name: t("agentsName"), agents: true }, ...drawn]
+    ? [{ keys: agentsKeys(root), name: agentsNamed(), agents: true }, ...drawn]
     : drawn;
 };
 

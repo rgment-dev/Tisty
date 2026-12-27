@@ -73,6 +73,7 @@ import type {
   DocsUnflagArgs,
   DocsUpdateArgs,
   EventsChangedArgs,
+  FolderChangedArgs,
   LinkedAskArgs,
   LinkedCheckArgs,
   LinkedGetArgs,
@@ -797,11 +798,11 @@ export interface TistyMethods {
    */
   "ui.leave": { args: UiLeaveArgs; value: null };
   /**
-   * Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in
-   * Tisty. It answers the same whether or not there is such a thing, so a plugin learns nothing it
-   * could not read. A file, the earlier versions of a document and the plugin's own settings open
-   * only right after the person presses something in the page. Permission `ui.open` (minimal).
-   * Since 1.0.
+   * Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the
+   * page of its folder in Tisty. It answers the same whether or not there is such a thing, so a
+   * plugin learns nothing it could not read. A file, the earlier versions of a document and the
+   * plugin's own settings open only right after the person presses something in the page.
+   * Permission `ui.open` (minimal). Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
   /**
@@ -867,6 +868,14 @@ export interface PluginMethods {
    * `ui.cards` (minimal). Since 1.0.
    */
   "card.changed": { args: CardChangedArgs; value: null };
+  /**
+   * Tells the page of a folder that something it shows may be another now. It comes when the folder
+   * is made or goes, when what waits for the person changes, such as a draft, when an assistant is
+   * paused or resumed, after each round, when the window gets the focus back, and when the plugin
+   * asks for something to open while the page is there. The page reads again what it shows.
+   * Permission `ui.trees` (minimal). Since 1.1.
+   */
+  "folder.changed": { args: FolderChangedArgs; value: null };
   /**
    * Runs one of the plugin's commands, which the person chose. Answer when it is done, with null
    * unless it opened a menu. If it fails, Tisty tells the person that the plugin did not do it.

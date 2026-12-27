@@ -396,19 +396,20 @@
       }
     },
     "ui.open": {
-      "does": "Opens a task, a document, its earlier versions, a tag, a file or the plugin's settings in Tisty.",
+      "does": "Opens a task, a document, its earlier versions, a tag, a file, the plugin's settings or the page of its folder in Tisty.",
       "notes": [
         "The response is the same even if nothing was opened. This way, the plugin cannot find out whether something it cannot read exists.",
-        "A file, the earlier versions of a document and the plugin's settings open only if the person clicked or pressed a key in the page within the last second. The earlier versions and the settings also open from a running command."
+        "A file, the earlier versions of a document and the plugin's settings open only if the person clicked or pressed a key in the page within the last second. The earlier versions and the settings also open from a running command.",
+        "The page of the folder opens only while the person has that plugin showing it. Its `id` arrives once, in `folder.changed` or in `hello`."
       ],
       "params": {
         "kind": "Type of item to open.",
-        "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it.",
+        "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`."
       },
       "errors": {
         "denied": "The plugin does not have the permission `ui.open`.",
-        "invalid": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, or `inFolder` was sent for something other than a file."
+        "invalid": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, `inFolder` was sent for something other than a file, or the manifest does not declare that page or that `id` in `opens`."
       }
     },
     "ui.save": {
@@ -1000,13 +1001,14 @@
         "tag": "The tasks and documents with a tag.",
         "file": "A file, in the program that opens it on this computer.",
         "history": "The earlier versions of a document, next to the document. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
-        "settings": "The plugin's own settings window. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens."
+        "settings": "The plugin's own settings window. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
+        "page": "The page of the folder the plugin shows, declared in `trees` with `page`."
       }
     },
     "UiOpenArgs": {
       "is": "Parameters of `ui.open`.",
       "fields": {
-        "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it.",
+        "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
         "kind": "Type of item to open."
       }
@@ -1114,7 +1116,8 @@
         "near": "Task or document the person had open, with the id `links.getCard` uses. Included only in a view, and if the plugin can read it.",
         "page": "Type of page of the plugin.",
         "permissions": "Permissions the person gave the plugin.",
-        "sheet": "Document the sheet shows. Included only in a sheet."
+        "sheet": "Document the sheet shows. Included only in a sheet.",
+        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder."
       }
     },
     "InvalidData": {
@@ -1144,7 +1147,8 @@
         "block-window": "The block's own window.",
         "block-picture": "A block being turned into an image, without appearing on screen.",
         "sheet": "A sheet: the full interface of a type of document.",
-        "card": "A card over a document in the AGENTS folder. It does not appear in other folders."
+        "card": "A card over a document in the AGENTS folder. It does not appear in other folders.",
+        "folder": "The page of a folder: what the person sees when they open it."
       }
     },
     "Refusal": {

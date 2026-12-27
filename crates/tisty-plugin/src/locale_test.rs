@@ -737,7 +737,7 @@ fn a_worded_title_takes_no_braces_but_the_document_in_a_block_window() {
 const ROWS: &str = r#"{"id":"kanban-board","name":"Board","version":"1.0.0","api":"1.0.0",
 "description":"A board.","author":{"name":"Ana","url":"https://example.com"},"repository":"https://example.com/kanban","license":"MIT","tisty":">=1.0.0","platforms":["windows","macos","linux"],
 "permissions":[{"id":"ui.trees","why":"It needs it.","required":true}],
-"contributes":{"trees":[{"id":"agents","root":"agents","sections":[{"id":"rules","title":"Rules"}],
+"contributes":{"trees":[{"id":"agents","root":"agents","folder":{"title":"Helpers"},"sections":[{"id":"rules","title":"Rules"}],
 "states":[{"id":"synced","title":"Up to date","tone":"ok"}],"notes":[{"id":"only","title":"Only {name}"}]}]}}"#;
 
 fn worded_rows(said: &str) -> Result<Admission, Refusal> {
@@ -749,7 +749,7 @@ fn worded_rows(said: &str) -> Result<Admission, Refusal> {
 #[test]
 fn the_words_of_the_rows_in_the_sidebar_are_read_in_each_language() {
     let admission = worded_rows(
-        r#"{"trees":{"agents":{"sections":{"rules":"Reglas"},"states":{"synced":"Al día"},"notes":{"only":"Solo {name}"}}}}"#,
+        r#"{"trees":{"agents":{"folder":"Ayudantes","sections":{"rules":"Reglas"},"states":{"synced":"Al día"},"notes":{"only":"Solo {name}"}}}}"#,
     )
     .unwrap();
     let words = &admission.locales()["es"].trees["agents"];
@@ -762,6 +762,8 @@ fn the_words_of_the_rows_in_the_sidebar_are_read_in_each_language() {
 fn words_for_a_row_the_manifest_does_not_add_or_a_note_that_loses_its_name_are_refused() {
     for said in [
         r#"{"trees":{"other":{}}}"#,
+        r#"{"trees":{"agents":{"folder":"a/b"}}}"#,
+        r#"{"trees":{"agents":{"folder":""}}}"#,
         r#"{"trees":{"agents":{"sections":{"hooks":"Hooks"}}}}"#,
         r#"{"trees":{"agents":{"actions":{"new":"Nuevo"}}}}"#,
         r#"{"trees":{"agents":{"notes":{"only":"Solo"}}}}"#,
