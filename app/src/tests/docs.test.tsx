@@ -77,6 +77,8 @@ vi.mock("@tauri-apps/api/core", async () => ({
         case "plugins_listed":
           store.listed += 1;
           return Promise.resolve({ plugins: store.installed ? [store.installed.row] : [] });
+        case "officials_carried":
+          return Promise.resolve(["agents"]);
         case "plugin_kept":
           return Promise.resolve(store.installed);
         case "plugin_turn_on":

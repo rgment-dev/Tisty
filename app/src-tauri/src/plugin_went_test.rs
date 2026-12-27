@@ -99,3 +99,28 @@ fn an_id_no_plugin_can_have_never_went_whatever_lies_where_it_points() {
         assert!(!went_where(true, plugins.path(), id), "{id}");
     }
 }
+
+#[test]
+fn only_what_this_copy_carries_and_the_person_kept_on_is_told_as_carried() {
+    let all = crate::plugin_bundled::OFFICIALS;
+    let five = all.map(|id| (id, "print"));
+    let plugins = tempfile::tempdir().unwrap();
+
+    assert!(carried_and_kept(&[], plugins.path()).is_empty());
+    assert_eq!(
+        carried_and_kept(&[("agents", "print")], plugins.path()),
+        ["agents"]
+    );
+    assert_eq!(
+        carried_and_kept(&[("kanban-board", "print")], plugins.path()),
+        Vec::<&str>::new()
+    );
+    assert_eq!(carried_and_kept(&five, plugins.path()), all);
+
+    marked(plugins.path(), TURNED_OFF, "diary");
+    marked(plugins.path(), REMOVED, "ideas");
+    assert_eq!(
+        carried_and_kept(&five, plugins.path()),
+        ["agents", "brainsty", "diagrams"]
+    );
+}
