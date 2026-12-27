@@ -96,7 +96,7 @@ export function mountPlugin(
   let unfollowed = () => {};
   let unheld = () => {};
   let unkept = () => {};
-  const glance = glancesOver(frame);
+  const glance = glancesOver(frame, plugin.id);
   let failing = false;
   // Taken now: once Tisty stops it, it is in no list any more.
   const from = plugin.from ?? openPlugins().find((one) => one.id === plugin.id);

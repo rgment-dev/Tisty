@@ -1,9 +1,8 @@
 import { zoomOf } from "tisty-editor/read";
 import { docGlance, type Glance } from "../citing";
 import { docAimed } from "../markdown";
-import { GLANCE_AFTER } from "./restTime";
+import { GLANCE_AFTER, GLANCE_STAYS } from "./restTime";
 
-const SHUTS_AFTER = 200;
 const MARGIN = 12;
 
 const aimedAt = (link: Element | null) => {
@@ -97,7 +96,7 @@ export const glancing = (page: Document, look = docGlance) => {
     const into = event.relatedTarget;
     if (within(over, into)) return;
     clearTimeout(shutting);
-    shutting = setTimeout(shut, SHUTS_AFTER);
+    shutting = setTimeout(shut, GLANCE_STAYS);
   });
   for (const ends of ["mousedown", "keydown", "scroll"] as const)
     page.addEventListener(ends, shut, true);

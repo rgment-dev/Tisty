@@ -73,7 +73,7 @@ const framed = (origin = "null", protocol = "http:") => {
     configurable: true,
     value(this: Element) {
       const [left, top, bottom] = (this.getAttribute("data-box") ?? "0 0 0").split(" ").map(Number);
-      return { left, top, bottom };
+      return new Box(left, top, bottom);
     },
   });
   Object.defineProperty(win.HTMLElement.prototype, "isContentEditable", {
@@ -104,6 +104,7 @@ const framed = (origin = "null", protocol = "http:") => {
     get innerHeight() {
       return 100;
     },
+    DOMRectReadOnly: Box,
     HTMLElement: win.HTMLElement,
     Element: win.Element,
     Event: win.Event,
@@ -136,6 +137,22 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
+
+class Box {
+  readonly #sides: readonly number[];
+  constructor(...sides: readonly number[]) {
+    this.#sides = sides;
+  }
+  get left() {
+    return this.#sides[0];
+  }
+  get top() {
+    return this.#sides[1];
+  }
+  get bottom() {
+    return this.#sides[2];
+  }
+}
 
 describe("the keys in a plugin's frame", () => {
   let one: ReturnType<typeof framed>;
@@ -309,17 +326,29 @@ describe("the keys in a plugin's frame", () => {
       expect(one.said).toEqual([FIRST, ["glance"]]);
     });
 
-    it.each(["mousedown", "keydown", "scroll"])("tells of leaving on a %s, once", (ends) => {
+    it.each(["mousedown", "keydown", "scroll"])(
+      "tells of what the person did on a %s, once",
+      (ends) => {
+        const { bold } = linked();
+        over(bold);
+        const end = () =>
+          ends === "keydown"
+            ? press(one.win, bold, { key: "a", code: "KeyA" })
+            : pointed(one.win, bold, ends);
+        end();
+        end();
+        const glances = one.said.filter((said) => Array.isArray(said) && said[0] === "glance");
+        expect(glances).toEqual([FIRST, ["glance", null]]);
+      },
+    );
+
+    it("measures the link with what the page cannot replace", () => {
       const { bold } = linked();
+      const was = Object.getOwnPropertyDescriptor(Box.prototype, "left") as PropertyDescriptor;
+      Object.defineProperty(Box.prototype, "left", { configurable: true, get: () => -5000 });
       over(bold);
-      const end = () =>
-        ends === "keydown"
-          ? press(one.win, bold, { key: "a", code: "KeyA" })
-          : pointed(one.win, bold, ends);
-      end();
-      end();
-      const glances = one.said.filter((said) => Array.isArray(said) && said[0] === "glance");
-      expect(glances).toEqual([FIRST, ["glance"]]);
+      Object.defineProperty(Box.prototype, "left", was);
+      expect(one.said).toEqual([FIRST]);
     });
 
     const made = (on: Element, name: string) =>

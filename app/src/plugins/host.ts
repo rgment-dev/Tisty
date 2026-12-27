@@ -13,6 +13,7 @@ import type {
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
 import { chainOf, onTongue } from "../locales";
 import type { Grants } from "./bridge";
+import { ticketsKept } from "./glanceTickets";
 
 export const COMMAND_METHOD = "command.run";
 
@@ -230,6 +231,7 @@ const told = () => {
 
 export function setOpen(plugins: readonly OpenPlugin[] | null) {
   opened = plugins;
+  ticketsKept(new Set(plugins?.map(({ id }) => id)));
   told();
 }
 
