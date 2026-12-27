@@ -77,6 +77,19 @@ fn entered(
 ) -> Answer<()> {
     let key = CloudKey::of_turn(seed, turned);
     checked(here, &key).map_err(|refusal| named(session, refusal))?;
+    if !crate::handed::follows_the_log(session, &here.cloud, &key) {
+        // The very phrase, and a place that shows a key the log already left behind: nothing is taken from it.
+        let behind = held(session)
+            .state
+            .sealed
+            .get(&here.cloud)
+            .and_then(|logged| CloudKey::of_named(seed, &here.cloud, logged))
+            .is_some();
+        return Err(Refusal::of(match behind {
+            true => "cloudNotNow",
+            false => "phraseNotThisCloud",
+        }));
+    }
     {
         // Checked and signed under one hold, so a round in between never meets a second person.
         let mut session = held(session);

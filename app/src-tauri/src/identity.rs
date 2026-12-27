@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use base64::Engine;
@@ -9,7 +9,6 @@ use tisty_core::config::CloudAt;
 use tisty_core::event::DeviceId;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Paths, api::syncing::person};
-use tisty_session::past_key;
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::identity::Person;
 use tisty_share_proto::phrase::{self, Words};
@@ -252,7 +251,7 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
         let keyed_already = session
             .reach
             .keyed()
-            .is_some_and(|now| still_reads(&now, &locked, turned, &home));
+            .is_some_and(|now| still_reads(&now, &locked, turned));
         if keyed_already || session.reach.tried().as_ref() == Some(&looked) {
             return;
         }
@@ -293,9 +292,7 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
     };
     let fits = |key: &CloudKey| {
         turned.is_none_or(|turned| key.turned() == turned)
-            && (locked.named.is_empty()
-                || key.named_for(&locked.cloud) == locked.named
-                || past_key::is_past(&plain_at.0, &locked.named))
+            && (locked.named.is_empty() || key.follows(&locked.cloud, &locked.named))
     };
     // A handed key opened this cloud's mark when it came, while a phrase is only a guess until the log names its key.
     let from_handed = match handed.as_deref() == Some(locked.cloud.as_str()) {
@@ -365,13 +362,11 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
     }
 }
 
-fn still_reads(now: &Keyed, wanted: &Locked, turned: Option<u32>, home: &Path) -> bool {
+fn still_reads(now: &Keyed, wanted: &Locked, turned: Option<u32>) -> bool {
     now.locked.at.same_account(&wanted.at)
         && now.locked.cloud == wanted.cloud
         && turned.is_none_or(|turned| now.key.turned() == turned)
-        && (wanted.named.is_empty()
-            || wanted.named == now.locked.named
-            || past_key::is_past(home, &wanted.named))
+        && (wanted.named.is_empty() || now.key.follows(&wanted.cloud, &wanted.named))
 }
 
 enum Picked {

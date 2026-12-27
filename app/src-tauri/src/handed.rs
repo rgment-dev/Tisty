@@ -271,6 +271,10 @@ pub(crate) fn asking(
     let Some(key) = judged else {
         return Ok(false);
     };
+    if !follows_the_log(session, &here.cloud, &key) {
+        knock::unanswered(&*here.plain, &here.home, &here.device.0)?;
+        return Err("the key handed here comes before the one the log names".into());
+    }
     took(session, here, &key)?;
     *asked = None;
     *knocking
@@ -278,6 +282,12 @@ pub(crate) fn asking(
         .lock()
         .unwrap_or_else(PoisonError::into_inner) = None;
     Ok(true)
+}
+
+/// A key the signed log says is done with is never taken, whoever hands it and whatever the place shows.
+pub(crate) fn follows_the_log(session: &Mutex<Session>, cloud: &str, key: &CloudKey) -> bool {
+    let logged = held(session).state.sealed.get(cloud).cloned();
+    logged.is_none_or(|named| key.follows(cloud, &named))
 }
 
 // Fetched once a key, and a mark that could not be fetched is a hitch, never a wrong key.
@@ -307,18 +317,9 @@ pub(crate) fn kept_for(
     cloud: &str,
     key: &CloudKey,
 ) -> Result<(), String> {
-    let was = kept(cloud).ok().flatten();
     keep(cloud, key)?;
     let was = {
         let mut session = held(session);
-        if let Some(was) = was
-            && let Some(at) = tisty_carrier::cloud_of(session.config.sync.as_ref())
-        {
-            let home = session.reach.home_of(at);
-            let logged = session.state.sealed.get(cloud).map(String::as_str);
-            tisty_session::past_key::went_on(&home, cloud, logged, (&was, key))
-                .map_err(|e| e.to_string())?;
-        }
         let was = session.config.key_handed.clone();
         let named = cloud.to_string();
         session

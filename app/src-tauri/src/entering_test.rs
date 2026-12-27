@@ -1,5 +1,5 @@
 use super::*;
-use crate::handed::tests::{Shut, Two, key, sealed_with, syncing_with_onedrive, two};
+use crate::handed::tests::{Shut, Two, key, sealed_with, syncing_with_onedrive, turned_on, two};
 use tisty_core::Op;
 
 fn seed(n: u8) -> Seed {
@@ -146,4 +146,42 @@ fn a_phrase_typed_while_the_cloud_is_out_of_reach_is_still_one_to_try_later() {
         refused_by(|| tisty_carrier::Hitch::Unreachable(None, "no answer".into()));
 
     assert_eq!(refused.code, "cloudNotNow");
+}
+
+#[test]
+fn a_phrase_typed_into_a_cloud_gone_on_keeps_the_next_key_and_never_the_one_before() {
+    let two = two();
+    sealed_with(&two, &key(7));
+    turned_on(&two, &CloudKey::of_turn(&seed(7), 1));
+
+    let refused = entered(&two.asker, &Knocking::default(), &two.asking, (&seed(7), 0));
+    assert!(refused.is_err());
+    assert!(crate::handed::kept(&two.cloud).unwrap().is_none());
+
+    entered(&two.asker, &Knocking::default(), &two.asking, (&seed(7), 1)).unwrap();
+
+    assert_eq!(
+        crate::handed::kept(&two.cloud)
+            .unwrap()
+            .map(|one| one.named_for(&two.cloud)),
+        Some(CloudKey::of_turn(&seed(7), 1).named_for(&two.cloud))
+    );
+}
+
+#[test]
+fn a_phrase_typed_while_the_place_shows_a_key_the_log_left_behind_keeps_nothing() {
+    let two = two();
+    turned_on(&two, &CloudKey::of_turn(&seed(7), 1));
+    held(&two.asker)
+        .commit(Op::CloudSealed {
+            s: two.cloud.clone(),
+            k: Some(CloudKey::of_turn(&seed(7), 2).named_for(&two.cloud)),
+        })
+        .unwrap();
+
+    let refused =
+        entered(&two.asker, &Knocking::default(), &two.asking, (&seed(7), 1)).unwrap_err();
+
+    assert_eq!(refused.code, "cloudNotNow");
+    assert!(crate::handed::kept(&two.cloud).unwrap().is_none());
 }

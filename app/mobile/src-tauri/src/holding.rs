@@ -5,9 +5,9 @@ use tisty_carrier::{Hitch, Reached, Secrets, Tokens, Way};
 use tisty_core::config::{CloudAt, Config, Sync, WEBDAV};
 use tisty_core::witness;
 use tisty_core::{Paths, State};
-use tisty_session::past_key;
 use tisty_session::round::Settled;
 use tisty_session::{Desk, Ledger, Refusal, phone};
+use tisty_share_proto::cloud::CloudKey;
 
 use crate::consenting::Consenting;
 use crate::joining::Pending;
@@ -108,23 +108,23 @@ fn opened() -> Result<Ledger, String> {
     Ok(ledger)
 }
 
-// The log's word wins, unless this phone already left the key it names for a later one; before it names the cloud, the
-// key a computer handed this phone opens it.
+// The log's word wins, unless a computer already handed this phone a later key: the log names that one only once read.
+pub(crate) fn opened_with(cloud: &str, logged: &str, kept: Option<&CloudKey>) -> String {
+    kept.filter(|key| key.follows(cloud, logged))
+        .map_or_else(|| logged.to_string(), |key| key.named_for(cloud))
+}
+
+// Before the log names the cloud, the key a computer handed this phone opens it.
 pub(crate) fn sealed_of(
     state: &State,
     config: &Config,
     paths: &Paths,
 ) -> Result<Option<(String, String)>, String> {
     if let Some((cloud, named)) = state.sealed_cloud() {
-        let past = tisty_carrier::cloud_of(config.sync.as_ref())
-            .is_some_and(|at| past_key::is_past(&reaching::home_of(paths, at), named));
-        let later = past
-            .then(|| reaching::kept_key(paths, cloud))
-            .flatten()
-            .map(|key| key.named_for(cloud));
+        let kept = reaching::kept_key(paths, cloud);
         return Ok(Some((
             cloud.to_string(),
-            later.unwrap_or_else(|| named.to_string()),
+            opened_with(cloud, named, kept.as_ref()),
         )));
     }
     let Some(cloud) = config.key_handed.as_deref() else {

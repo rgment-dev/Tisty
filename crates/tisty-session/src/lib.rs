@@ -8,7 +8,6 @@ pub mod booking;
 pub mod finding;
 pub mod knock;
 pub mod ledger;
-pub mod past_key;
 pub mod phone;
 pub mod photo;
 pub mod reach;
