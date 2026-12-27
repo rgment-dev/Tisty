@@ -770,6 +770,35 @@ fn a_newer_one_from_the_directory_is_told_and_takes_the_place_of_the_one_install
 }
 
 #[test]
+fn one_closed_for_its_api_is_still_told_of_the_newer_one_that_opens() {
+    let cache = tempfile::tempdir().unwrap();
+    laid_here(cache.path(), "0.9.0", "Ana");
+    let at = cache
+        .path()
+        .join(tisty_plugin::record::RECORDS)
+        .join("kanban-board.json");
+    let ahead = std::fs::read_to_string(&at)
+        .unwrap()
+        .replace(r#""api":"1.0.0""#, r#""api":"1.999.0""#);
+    std::fs::write(&at, ahead).unwrap();
+    let kept = &super::super::plugins::installed(cache.path())[0];
+    assert!(matches!(
+        kept.standing(tisty_plugin::api::SERVED),
+        tisty_plugin::record::Standing::Disabled(tisty_plugin::Refusal::ApiAhead(_))
+    ));
+    let bytes = package("kanban-board", "1.0.0");
+    let directory = directory_of(vec![entry_of("kanban-board", vec![release_for(&bytes)])]);
+
+    let told = newest(cache.path(), &directory, true, &Here::now());
+
+    assert_eq!(told[0].version, "1.0.0");
+    assert_eq!(
+        said(&delivered_over(cache.path(), "listed"))["replaces"],
+        "0.9.0"
+    );
+}
+
+#[test]
 fn one_from_the_directory_never_takes_the_place_of_one_from_a_file_with_the_same_id() {
     let cache = tempfile::tempdir().unwrap();
     let records = cache.path().join(tisty_plugin::record::RECORDS);

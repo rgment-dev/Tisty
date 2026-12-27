@@ -409,6 +409,17 @@ describe("Settings > Plugins", () => {
     expect(status.textContent).toContain("2.0.0");
   });
 
+  it("says to update one that asks for an API this version does not have, and offers its newer version", async () => {
+    ipc.ahead = [{ id: "acme.tidy", version: "1.3.0", asks: false }];
+    await mount(listing([row({ standing: "disabled", why: "apiAhead", about: "1.1.0" })]));
+
+    const [why, newer] = plugin("acme.tidy").getAllByRole("status");
+    expect(why.textContent).toBe(`${t("pluginPaused")} · ${t("pluginAheadHereWhy")}`);
+    expect(newer.textContent).toContain(fill("pluginAhead", "1.3.0"));
+    const button = fill("pluginUpdateNamed", "Tidy Helper");
+    expect(plugin("acme.tidy").getByRole("button", { name: button })).toBeTruthy();
+  });
+
   it("opens the page of one that does not open, and says its data stays", async () => {
     const at = "https://example.com/tidy";
     await mount(
