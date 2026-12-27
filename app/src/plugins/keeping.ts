@@ -1,3 +1,4 @@
+import { platform } from "tisty-platform";
 import type {
   Asked,
   Card,
@@ -21,6 +22,10 @@ export const canOf = (id: string): string => {
   const key = keyOf("pluginCan", id.split(/[.-]/));
   return known(key) ? t(key) : id;
 };
+
+/** Whether that permission reaches anything on this computer. */
+export const meansHere = ({ id }: Pick<Asked, "id">): boolean =>
+  id !== "platform.wsl" || platform.abilities.distros;
 
 const diaryOnly = ({ reach }: Pick<Asked, "reach">): boolean =>
   reach === "diary" || (typeof reach === "object" && "type" in reach && reach.type === "diary");

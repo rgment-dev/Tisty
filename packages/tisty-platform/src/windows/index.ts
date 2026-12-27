@@ -24,6 +24,7 @@ export const windows: Platform = {
     clickAsksFrame: 1,
     clickFocusesButton: true,
     startupSettings: "ms-settings:startupapps",
+    distros: true,
     // WebView2 serves a scheme of the app's behind `http://<scheme>.localhost`.
     schemeOrigin: (scheme, place) =>
       place ? `http://${scheme}.${place}.addons.localhost` : `http://${scheme}.localhost`,

@@ -26,6 +26,7 @@ describe("what each system can do", () => {
       clickAsksFrame: 2,
       clickFocusesButton: false,
       startupSettings: null,
+      distros: false,
       schemeOrigin: expect.any(Function),
     });
   });
@@ -41,6 +42,7 @@ describe("what each system can do", () => {
       clickAsksFrame: 1,
       clickFocusesButton: true,
       startupSettings: "ms-settings:startupapps",
+      distros: true,
       schemeOrigin: expect.any(Function),
     });
   });
@@ -51,6 +53,7 @@ describe("what each system can do", () => {
       pasteByKeys: true,
       nativeTyping: false,
       hookExt: "sh",
+      distros: false,
       schemeOrigin: expect.any(Function),
     });
   });
