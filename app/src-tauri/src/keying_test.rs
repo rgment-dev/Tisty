@@ -137,6 +137,50 @@ fn a_cloud_is_never_written_down_as_sealed_earlier_nor_with_less_of_a_name() {
     assert_eq!((one.named.as_str(), one.at), ("its-key", 300));
 }
 
+fn logged(session: &mut Session, cloud: &str, named: &str) {
+    session
+        .commit(tisty_core::Op::CloudSealed {
+            s: cloud.to_string(),
+            k: Some(named.to_string()),
+        })
+        .unwrap();
+}
+
+#[test]
+fn between_the_log_and_what_is_written_down_here_the_later_key_is_the_one_known() {
+    for (log, here, known) in [
+        ("its-key", "1.its-key", "1.its-key"),
+        ("1.its-key", "2.its-key", "2.its-key"),
+        ("2.its-key", "1.its-key", "2.its-key"),
+        ("its-key", "another", "its-key"),
+        ("1.its-key", "1.another", "1.its-key"),
+    ] {
+        let (_home, mut session) = a_session();
+        let cloud = ours(&session);
+        logged(&mut session, &cloud, log);
+        noted(&session.paths, &cloud, here, 100);
+
+        assert_eq!(said_of(&session, &cloud).unwrap().0, known, "{log} {here}");
+        assert_eq!(expected(&session).unwrap().named, known, "{log} {here}");
+        let turned = turn_named(known).unwrap();
+        assert_eq!(turn_known(&session, &cloud), turned);
+    }
+}
+
+#[test]
+fn a_cloud_is_never_written_down_with_a_key_from_before() {
+    let (_home, session) = a_session();
+    let cloud = ours(&session);
+    noted(&session.paths, &cloud, "1.its-key", 100);
+    noted(&session.paths, &cloud, "its-key", 200);
+
+    let one = expected(&session).unwrap();
+    assert_eq!((one.named.as_str(), one.at), ("1.its-key", 200));
+
+    noted(&session.paths, &cloud, "2.its-key", 150);
+    assert_eq!(expected(&session).unwrap().named, "2.its-key");
+}
+
 #[test]
 fn a_leave_covers_only_the_account_it_was_given_for() {
     let (_home, session) = a_session();

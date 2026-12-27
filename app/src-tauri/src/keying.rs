@@ -116,11 +116,22 @@ pub(crate) fn said_of(session: &Session, cloud: &str) -> Option<(String, i64)> {
     let seen = noted.as_ref().map_or(i64::MIN, |one| one.at);
     if let Some(named) = session.state.sealed.get(cloud) {
         let at = session.state.sealed_at.get(cloud).copied();
-        return Some((named.clone(), at.unwrap_or_default().max(seen)));
+        let named = match noted {
+            Some(one) if comes_later(&one.named, named) => one.named,
+            _ => named.clone(),
+        };
+        return Some((named, at.unwrap_or_default().max(seen)));
     }
     noted
         .filter(|one| !one.named.is_empty())
         .map(|one| (one.named, one.at))
+}
+
+// A backup put back brings the log it had, which may name a key this machine already saw done with.
+fn comes_later(named: &str, than: &str) -> bool {
+    turn_named(named)
+        .zip(turn_named(than))
+        .is_some_and(|(named, than)| named > than)
 }
 
 fn noted_of(session: &Session, cloud: &str) -> Option<Known> {
@@ -200,10 +211,12 @@ fn known(session: &Session, notice: Option<&Unsealed>) -> Vec<Known> {
     let of_ours = |cloud: &str| ours.as_deref() == Some(cloud) || state.forebears.contains(cloud);
     let mut all: BTreeMap<String, Known> = BTreeMap::new();
     let mut knows = |one: Known| {
-        let (at, left) = (one.at, one.left);
-        let was = all.entry(one.cloud.clone()).or_insert(one);
-        was.at = was.at.max(at);
-        was.left = was.left.max(left);
+        let was = all.entry(one.cloud.clone()).or_insert_with(|| one.clone());
+        was.at = was.at.max(one.at);
+        was.left = was.left.max(one.left);
+        if comes_later(&one.named, &was.named) {
+            was.named = one.named;
+        }
     };
     for (cloud, named) in &state.sealed {
         let at = state.sealed_at.get(cloud).copied();
@@ -287,12 +300,12 @@ pub(crate) fn written_down(paths: &Paths, one: Known) -> tisty_core::Result<()> 
     rewritten(paths, |all| {
         let was = all.iter().position(|was| was.cloud == one.cloud);
         match was {
-            // Never named less nor said earlier than it was.
+            // Never named less, nor by a key from before, nor said earlier than it was.
             Some(was) => {
                 let was = &mut all[was];
                 was.at = was.at.max(one.at);
                 was.left = was.left.max(one.left);
-                if !one.named.is_empty() {
+                if !one.named.is_empty() && !comes_later(&was.named, &one.named) {
                     was.named = one.named;
                 }
             }

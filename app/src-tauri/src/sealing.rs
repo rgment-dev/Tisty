@@ -353,9 +353,9 @@ pub async fn sealing_begin(
     let (plain, home, at) = plain_of(&session)?;
     let turned = match on {
         true => {
-            let logged = held(&session).state.sealed.get(&cloud).cloned();
+            let known = crate::keying::said_of(&held(&session), &cloud);
             let asked = (plain.clone(), home.clone(), cloud.clone());
-            let past = logged.and_then(|named| CloudKey::of_named(&seed, &cloud, &named));
+            let past = known.and_then(|(named, _)| CloudKey::of_named(&seed, &cloud, &named));
             elsewhere(move || turn_to_seal(asked, past.as_ref()))
                 .await?
                 .map_err(|hitch| refused_by(hitch, &at.provider))?

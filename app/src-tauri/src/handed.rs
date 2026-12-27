@@ -284,10 +284,13 @@ pub(crate) fn asking(
     Ok(true)
 }
 
-/// A key the signed log says is done with is never taken, whoever hands it and whatever the place shows.
+/// A key the signed log says is done with, or this machine saw done with, is never taken, whoever hands it and whatever
+/// the place shows.
 pub(crate) fn follows_the_log(session: &Mutex<Session>, cloud: &str, key: &CloudKey) -> bool {
-    let logged = held(session).state.sealed.get(cloud).cloned();
-    logged.is_none_or(|named| key.follows(cloud, &named))
+    let session = held(session);
+    let logged = session.state.sealed.get(cloud);
+    logged.is_none_or(|named| key.follows(cloud, named))
+        && key.turned() >= crate::keying::turn_known(&session, cloud)
 }
 
 // Fetched once a key, and a mark that could not be fetched is a hitch, never a wrong key.

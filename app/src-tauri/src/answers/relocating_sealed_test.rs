@@ -2,7 +2,7 @@ use base64::Engine;
 use tisty_carrier::{Consumer, Round, Shift, Syncing, Way};
 use tisty_core::Op;
 use tisty_core::config::Holds;
-use tisty_share_proto::cloud::CloudKey;
+use tisty_share_proto::cloud::{CloudKey, turn_named};
 use tisty_share_proto::seed::Seed;
 
 use super::super::*;
@@ -1783,4 +1783,27 @@ fn a_computer_that_missed_the_change_never_seals_with_the_key_before_where_the_w
         "{:?}",
         stored.keys().collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn a_backup_from_before_the_key_changed_never_has_a_new_cloud_sealed_with_the_key_before() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    let paths = held(&one).paths.clone();
+    let backup = tisty_core::backup::before_a_change(&paths, jiff::Timestamp::now()).unwrap();
+    log_turned(&one, 7, 1);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    sealed_at_turn(&first, &store_of(&one), 1);
+    moved(&one, &Toward::Alone);
+
+    tisty_core::backup::read(&paths, &backup).unwrap();
+    *held(&one) = Session::at(paths).unwrap();
+    let cloud = store_of(&one);
+    let logged = held(&one).state.sealed.get(&cloud).cloned();
+    assert_eq!(logged.as_deref().and_then(turn_named), Some(0));
+    moved(&one, &toward_cloud(&second.at));
+
+    sealed_at_turn(&second, &cloud, 1);
 }
