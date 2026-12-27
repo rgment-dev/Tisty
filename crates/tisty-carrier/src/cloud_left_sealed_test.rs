@@ -68,6 +68,48 @@ fn emptied(setting: &Setting, one: &Desk, remote: Arc<dyn Remote>) -> Result<usi
     }
 }
 
+fn wiped(setting: &Setting, one: &Desk, remote: Arc<dyn Remote>) -> crate::Wiped {
+    waited_out(setting, "dev_a");
+    let carrier = sealed_carrier(setting, remote);
+    assert_eq!(crate::all_home(&carrier, &one.here, &[]), Ok(true));
+    carrier.wipe_along(&mut |_, _| {}).unwrap()
+}
+
+struct Away {
+    one: Desk,
+    name: String,
+    body: Vec<u8>,
+    at: std::path::PathBuf,
+}
+
+/// An attachment the log knows, missing here and standing only in the clear.
+fn only_in_the_clear(setting: &Setting, fake: &Arc<Fake>) -> Away {
+    let one = left_sealed(setting, fake);
+    let kept = one.kept("lenta.mov", b"subida que termino despues de cifrar");
+    one.store()
+        .append(kept.told(tisty_core::attach::Via::Window))
+        .unwrap();
+    let at = tisty_core::attach::resolve(&kept.at, &one.here.data).unwrap();
+    let body = std::fs::read(&at).unwrap();
+    put(fake, &kept.at, &body);
+    std::fs::remove_file(&at).unwrap();
+    Away {
+        one,
+        name: kept.at,
+        body,
+        at,
+    }
+}
+
+fn beside(at: &std::path::Path) -> Vec<std::ffi::OsString> {
+    let mut all: Vec<std::ffi::OsString> = std::fs::read_dir(at.parent().unwrap())
+        .unwrap()
+        .map(|one| one.unwrap().file_name())
+        .collect();
+    all.sort();
+    all
+}
+
 #[test]
 fn a_sealed_cloud_read_in_the_clear_is_refused_and_keeps_every_copy() {
     for (setting, fake) in each_kind(|fake| fake) {
@@ -166,26 +208,189 @@ fn a_document_left_in_the_clear_goes_though_the_history_beside_it_already_went()
 }
 
 #[test]
-fn an_attachment_only_in_the_clear_holds_the_emptying_back_until_it_is_home() {
-    let (setting, fake) = drive();
-    let one = left_sealed(&setting, &fake);
-    let kept = one.kept("lenta.mov", b"subida que termino despues de cifrar");
-    one.store()
-        .append(kept.told(tisty_core::attach::Via::Window))
-        .unwrap();
-    let at = tisty_core::attach::resolve(&kept.at, &one.here.data).unwrap();
-    let body = std::fs::read(&at).unwrap();
-    put(&fake, &kept.at, &body);
-    std::fs::remove_file(&at).unwrap();
-    let before = names(&fake);
+fn an_attachment_only_in_the_clear_is_brought_home_and_then_the_cloud_is_emptied() {
+    for (setting, fake) in each_kind(|fake| fake) {
+        let who = &setting.name;
+        let away = only_in_the_clear(&setting, &fake);
 
-    let held = emptied(&setting, &one, fake.clone());
+        emptied(&setting, &away.one, fake.clone()).unwrap();
 
-    assert!(matches!(held, Err(Trouble::NotNow(_))), "{held:?}");
-    assert_eq!(names(&fake), before);
-    std::fs::write(&at, &body).unwrap();
-    emptied(&setting, &one, fake.clone()).unwrap();
-    assert!(in_the_clear(&fake).is_empty());
+        assert_eq!(away.one.held(&away.name), Some(away.body), "{who}");
+        assert!(in_the_clear(&fake).is_empty(), "{who}");
+    }
+}
+
+#[test]
+fn an_attachment_whose_clear_copy_holds_other_bytes_holds_the_emptying_back() {
+    for (setting, fake) in each_kind(|fake| fake) {
+        let who = &setting.name;
+        let away = only_in_the_clear(&setting, &fake);
+        fake.delete(&away.name, None).unwrap();
+        put(&fake, &away.name, &vec![b'x'; away.body.len()]);
+        let before = names(&fake);
+        let here = beside(&away.at);
+
+        let held = emptied(&setting, &away.one, fake.clone());
+
+        assert!(matches!(held, Err(Trouble::NotNow(_))), "{who}: {held:?}");
+        assert_eq!(names(&fake), before, "{who}");
+        assert_eq!(away.one.held(&away.name), None, "{who}");
+        assert_eq!(beside(&away.at), here, "{who}");
+    }
+}
+
+#[test]
+fn a_provider_failing_anywhere_never_costs_an_attachment_that_is_not_home_yet() {
+    for at in 0..3 {
+        let calls = {
+            let (setting, fake) = each_kind(|fake| fake).remove(at);
+            let away = only_in_the_clear(&setting, &fake);
+            let before = fake.counts().requests;
+            emptied(&setting, &away.one, fake.clone()).unwrap();
+            fake.counts().requests - before
+        };
+        for cut in 0..calls as usize {
+            let (setting, fake) = each_kind(|fake| fake).remove(at);
+            let who = format!("{} cut at {cut}", setting.name);
+            let away = only_in_the_clear(&setting, &fake);
+            let clear = in_the_clear(&fake);
+            fake.fail_after(
+                cut,
+                Hitch::Limited {
+                    wait: Duration::from_secs(61),
+                },
+            );
+
+            let first = emptied(&setting, &away.one, fake.clone());
+
+            if away.one.held(&away.name).as_ref() != Some(&away.body) {
+                assert_eq!(in_the_clear(&fake), clear, "{who}: {first:?}");
+            }
+            if first.is_err() {
+                emptied(&setting, &away.one, fake.clone())
+                    .unwrap_or_else(|why| panic!("{who}: {why:?}"));
+            }
+            assert_eq!(away.one.held(&away.name), Some(away.body), "{who}");
+            assert!(in_the_clear(&fake).is_empty(), "{who}");
+        }
+    }
+}
+
+/// Bytes whose stamp happens to be all digits, so it reads like a date.
+fn stamped_like_a_date() -> (String, Vec<u8>) {
+    use sha2::{Digest, Sha256};
+    (0u32..)
+        .find_map(|turn| {
+            let body = format!("foto {turn}").into_bytes();
+            let said: String = Sha256::digest(&body)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            let stamp = &said[2..10];
+            stamp
+                .bytes()
+                .all(|one| one.is_ascii_digit())
+                .then(|| (format!("attachments/x-{stamp}.jpg"), body))
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_date_in_a_name_is_only_tistys_stamp_when_the_bytes_say_so() {
+    for (setting, fake) in each_kind(|fake| fake) {
+        let who = &setting.name;
+        let one = left_sealed(&setting, &fake);
+        let theirs = "attachments/fiesta-20240101.jpg";
+        let (ours, body) = stamped_like_a_date();
+        put(&fake, theirs, b"de la persona");
+        put(&fake, &ours, &body);
+
+        let done = wiped(&setting, &one, fake.clone());
+
+        assert_eq!(done.left, 1, "{who}");
+        assert_eq!(in_the_clear(&fake), [theirs], "{who}");
+    }
+}
+
+#[test]
+fn what_was_said_at_the_door_goes_and_the_rest_in_that_folder_stays() {
+    for (setting, fake) in each_kind(|fake| fake) {
+        let who = &setting.name;
+        let one = left_sealed(&setting, &fake);
+        for name in [
+            "knock/dev_z.ask",
+            "knock/dev_z.key",
+            "knock/dev_z.giver",
+            "knock/dev_z.open",
+            "knock/unsealed.json",
+            "knock/notas.txt",
+            "knock/dentro/dev_z.ask",
+        ] {
+            put(&fake, name, b"{}");
+        }
+
+        let done = wiped(&setting, &one, fake.clone());
+
+        let mut left = in_the_clear(&fake);
+        left.sort();
+        assert_eq!(left, ["knock/dentro/dev_z.ask", "knock/notas.txt"], "{who}");
+        assert_eq!(done.left, 2, "{who}");
+    }
+}
+
+#[test]
+fn a_conflict_copy_the_provider_made_stays_and_is_counted() {
+    for (setting, fake) in each_kind(|fake| fake) {
+        let who = &setting.name;
+        let one = left_sealed(&setting, &fake);
+        let real = in_the_clear(&fake)
+            .into_iter()
+            .find(|name| name.starts_with("attachments/"))
+            .unwrap();
+        let copy = real.replace(".jpg", " (1).jpg");
+        assert_ne!(copy, real, "{who}");
+        put(&fake, &copy, &one.held(&real).unwrap());
+
+        let done = wiped(&setting, &one, fake.clone());
+
+        assert_eq!(in_the_clear(&fake), [copy], "{who}");
+        assert_eq!(done.left, 1, "{who}");
+    }
+}
+
+#[test]
+fn an_emptying_says_how_many_files_it_did_not_know_and_never_counts_its_own_marks() {
+    for theirs in [&ALIEN[..0], &ALIEN[..]] {
+        for (setting, fake) in each_kind(|fake| fake) {
+            let who = format!("{} with {}", setting.name, theirs.len());
+            let one = left_sealed(&setting, &fake);
+            for name in theirs {
+                put(&fake, name, b"de la persona");
+            }
+            for mark in [tisty_core::moved::NAMED, "sealed/sealed.mark"] {
+                assert!(names(&fake).iter().any(|name| name == mark), "{who}");
+            }
+
+            let done = wiped(&setting, &one, fake.clone());
+
+            assert_eq!(done.left, theirs.len(), "{who}");
+        }
+    }
+}
+
+#[test]
+fn a_cloud_never_encrypted_leaves_nothing_it_did_not_know() {
+    for (setting, _fake) in each_kind(|fake| fake) {
+        let who = &setting.name;
+        let one = written(&setting);
+        one.carrier.leave_word("se fue").unwrap();
+        assert_eq!(crate::all_home(&*one.carrier, &one.here, &[]), Ok(true));
+
+        let done = one.carrier.wipe_along(&mut |_, _| {}).unwrap();
+
+        assert!(done.gone > 0, "{who}");
+        assert_eq!(done.left, 0, "{who}");
+    }
 }
 
 #[test]
@@ -229,7 +434,8 @@ fn a_sealed_cloud_says_how_far_its_emptying_went_over_both_copies() {
     let gone = one
         .carrier
         .wipe_along(&mut |gone, of| told.push((gone, of)))
-        .unwrap();
+        .unwrap()
+        .gone;
 
     assert_eq!(gone, before - names(&fake).len());
     let whole: Vec<(usize, usize)> = (0..=gone).map(|one| (one, gone)).collect();

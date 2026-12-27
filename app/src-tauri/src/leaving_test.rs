@@ -11,7 +11,7 @@ fn wiped(
     alive: &[String],
 ) -> crate::Answer<usize> {
     crate::answers::relocating::all_home(carrier, here, alive)?;
-    crate::answers::relocating::emptied(carrier, &mut |_, _| {})
+    crate::answers::relocating::emptied(carrier, &mut |_, _| {}).map(|wiped| wiped.gone)
 }
 
 fn machine(room: &Path, named: &str) -> Session {
@@ -525,8 +525,10 @@ impl tisty_carrier::Carrier for Refusing {
     fn wipe_along(
         &self,
         _along: &mut dyn FnMut(usize, usize),
-    ) -> Result<usize, tisty_carrier::Trouble> {
-        self.wiping.clone()
+    ) -> Result<tisty_carrier::Wiped, tisty_carrier::Trouble> {
+        self.wiping
+            .clone()
+            .map(|gone| tisty_carrier::Wiped { gone, left: 0 })
     }
 }
 

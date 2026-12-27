@@ -561,7 +561,7 @@ pub async fn cloud_wipe(
     account: String,
     email: String,
     provider: Option<String>,
-) -> Answer<usize> {
+) -> Answer<tisty_carrier::Wiped> {
     let _erasing = erasing
         .claim(&account)
         .ok_or_else(|| Refusal::of("wipeGoing"))?;
@@ -604,7 +604,7 @@ pub async fn cloud_wipe(
     home?;
     // Emptying touches only the cloud left behind, whose own lock keeps it apart, so rounds here go on meanwhile.
     drop(done);
-    let gone = tauri::async_runtime::spawn_blocking(move || {
+    let wiped = tauri::async_runtime::spawn_blocking(move || {
         let mut told = None;
         emptied(&*carrier, &mut |gone, of| {
             // Told by the hundredth, so thousands of copies do not mean thousands of redraws.
@@ -618,7 +618,7 @@ pub async fn cloud_wipe(
     .await
     .map_err(|_| Refusal::of("internal"))??;
     super::clouding::let_go_of(&at);
-    Ok(gone)
+    Ok(wiped)
 }
 
 /// A cloud left sealed opens only with its key: read in the clear it is refused, and every copy would stay there.
@@ -669,16 +669,20 @@ pub(crate) fn all_home(
 pub(crate) fn emptied(
     carrier: &dyn tisty_carrier::Carrier,
     along: &mut dyn FnMut(usize, usize),
-) -> Answer<usize> {
+) -> Answer<tisty_carrier::Wiped> {
     use tisty_core::witness::{self, Fact};
     let began = std::time::Instant::now();
-    let gone = carrier.wipe_along(along);
+    let wiped = carrier.wipe_along(along);
     let secs = Fact::Count(usize::try_from(began.elapsed().as_secs()).unwrap_or(usize::MAX));
-    match &gone {
-        Ok(gone) => witness::note(
+    match &wiped {
+        Ok(wiped) => witness::note(
             channel::SYNC,
             "a cloud left behind was emptied",
-            &[("gone", Fact::Count(*gone)), ("secs", secs)],
+            &[
+                ("gone", Fact::Count(wiped.gone)),
+                ("left", Fact::Count(wiped.left)),
+                ("secs", secs),
+            ],
         ),
         Err(trouble) => witness::warn(
             channel::SYNC,
@@ -686,7 +690,7 @@ pub(crate) fn emptied(
             &[("why", Fact::Why(format!("{trouble:?}"))), ("secs", secs)],
         ),
     }
-    gone.map_err(|trouble| match trouble {
+    wiped.map_err(|trouble| match trouble {
         tisty_carrier::Trouble::NotThere(name) if name == moved::NAMED => Refusal::of("wipeUntold"),
         tisty_carrier::Trouble::NotNow(_) => Refusal::of("wipeStopped"),
         other => said(other),

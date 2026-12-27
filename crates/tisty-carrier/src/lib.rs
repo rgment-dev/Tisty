@@ -193,17 +193,17 @@ pub trait Carrier: Send + std::marker::Sync {
     fn later(&self) -> Option<Trouble> {
         self.place().and_then(tisty_sync::later)
     }
-    /// Attachments left in the clear beside a sealed place, which `shelf` does not show and emptying it takes away.
-    fn shelf_in_the_clear(&self) -> Result<std::collections::BTreeMap<String, u64>, Trouble> {
-        Ok(std::collections::BTreeMap::new())
+    /// Brings what stands only in the clear beside a sealed place, which no round reads; false while some is still not here.
+    fn home_from_the_clear(&self, _here: &Here) -> Result<bool, Trouble> {
+        Ok(true)
     }
     /// Never overridden: a carrier that empties itself does so in `wipe_along`.
     fn wipe(&self) -> Result<usize, Trouble> {
-        self.wipe_along(&mut |_, _| {})
+        self.wipe_along(&mut |_, _| {}).map(|wiped| wiped.gone)
     }
-    /// Says how many are gone of how many as it goes.
-    fn wipe_along(&self, _along: &mut dyn FnMut(usize, usize)) -> Result<usize, Trouble> {
-        Ok(0)
+    /// Says how many are gone of how many as it goes, and at the end how many files it did not know and left.
+    fn wipe_along(&self, _along: &mut dyn FnMut(usize, usize)) -> Result<Wiped, Trouble> {
+        Ok(Wiped { gone: 0, left: 0 })
     }
     /// Bytes the place can still take, where it says; a folder's disk is never asked.
     fn room(&self) -> Option<u64> {

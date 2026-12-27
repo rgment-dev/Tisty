@@ -1024,19 +1024,33 @@ impl Carrier for Cloud {
             .map(|seen| seen.is_some())
     }
 
-    fn shelf_in_the_clear(&self) -> Result<BTreeMap<String, u64>, Trouble> {
+    fn home_from_the_clear(&self, here: &Here) -> Result<bool, Trouble> {
         let Some(plain) = self.beneath() else {
-            return Ok(BTreeMap::new());
+            return Ok(true);
         };
-        let left = sealing::left_plain(&plain).map_err(|hitch| self.stopped(hitch))?;
-        Ok(left
+        let shelf: BTreeMap<String, u64> = sealing::left_plain(&plain)
+            .map_err(|hitch| self.stopped(hitch))?
+            .ours
             .into_iter()
             .filter(|one| index::on_shelf(&one.name))
             .map(|one| (one.name, one.bytes))
-            .collect())
+            .collect();
+        let away = crate::shift::not_home(&shelf, here);
+        if away.is_empty() {
+            return Ok(true);
+        }
+        let kept = crate::shift::logged(here).kept;
+        for reference in &away {
+            let logged = kept.get(reference).map(|(sha256, _)| sha256.as_str());
+            match shelf::brought(&plain, &here.data, reference, logged) {
+                Ok(_) | Err(crate::Hitch::Missing(_) | crate::Hitch::Broke(_)) => {}
+                Err(hitch) => return Err(self.stopped(hitch)),
+            }
+        }
+        Ok(crate::shift::not_home(&shelf, here).is_empty())
     }
 
-    fn wipe_along(&self, along: &mut dyn FnMut(usize, usize)) -> Result<usize, Trouble> {
+    fn wipe_along(&self, along: &mut dyn FnMut(usize, usize)) -> Result<sealing::Wiped, Trouble> {
         let stopped = |hitch| self.stopped(hitch);
         let beneath = self.beneath();
         let done = self.with_mirror(None, BINNING, |_, index, remote| {
@@ -1050,11 +1064,11 @@ impl Carrier for Cloud {
                 .filter(|one| one.name != tisty_core::moved::NAMED)
                 .partition(|one| crate::sealed::stays_plain(&one.name, folds));
             let left_plain = match &beneath {
-                Some(plain) => sealing::left_plain(plain),
-                None => Ok(Vec::new()),
+                Some(plain) => sealing::left_plain_for_sure(plain),
+                None => Ok(sealing::InTheClear::default()),
             }
             .map_err(stopped)?;
-            let many = left_plain.len() + going.len() + saying.len();
+            let many = left_plain.ours.len() + going.len() + saying.len();
             let mut gone = 0;
             along(gone, many);
             let once = |remote: &dyn Remote, one: &Seen| match patiently(|| {
@@ -1065,12 +1079,12 @@ impl Carrier for Cloud {
             };
             // Before what is sealed, so a wipe cut short never leaves only what the provider can read.
             if let Some(plain) = &beneath {
-                let left_plain: Vec<&Seen> = left_plain.iter().collect();
+                let ours: Vec<&Seen> = left_plain.ours.iter().collect();
                 let mut told = |_: &str| {
                     gone += 1;
                     along(gone, many);
                 };
-                wiping::deleted_all(plain, &left_plain, &mut told, once).map_err(stopped)?;
+                wiping::deleted_all(plain, &ours, &mut told, once).map_err(stopped)?;
             }
             let mut told = |name: &str| {
                 index.tree.remove(name);
@@ -1082,13 +1096,14 @@ impl Carrier for Cloud {
             for some in [&going, &saying] {
                 wiping::deleted_all(remote, some, &mut told, once).map_err(stopped)?;
             }
-            Ok((gone, None))
+            let left = left_plain.theirs;
+            Ok((sealing::Wiped { gone, left }, None))
         })?;
-        let gone = done
+        let wiped = done
             .value
             .ok_or_else(|| Trouble::NotNow(unavailable(done.deferred)))?;
         let _ = std::fs::remove_dir_all(&self.home);
-        Ok(gone)
+        Ok(wiped)
     }
 
     fn forget_paper(&self, id: &str) {

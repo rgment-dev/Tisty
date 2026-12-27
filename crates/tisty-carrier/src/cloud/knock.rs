@@ -44,6 +44,19 @@ fn named(device: &str, end: &str) -> Result<String, Hitch> {
     }
 }
 
+pub(super) fn is_ours(name: &str) -> bool {
+    name == UNSEALED
+        || name
+            .strip_prefix(KNOCK)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .is_some_and(|leaf| {
+                [ASK, KEY, GIVER, OPEN]
+                    .iter()
+                    .filter_map(|end| leaf.strip_suffix(end))
+                    .any(plain_name)
+            })
+}
+
 // Stops the download at the cap and remembers why, so a file too large reads as unreadable, not as a failed fetch.
 #[derive(Default)]
 struct Bounded {

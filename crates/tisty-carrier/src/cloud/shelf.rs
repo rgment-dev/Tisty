@@ -678,6 +678,27 @@ pub(super) fn ours_by_name(name: &str) -> bool {
         || flat_name(name).is_some()
 }
 
+/// A date written at the end of a person's own file reads like the stamp Tisty gives.
+pub(super) fn may_be_a_date(name: &str) -> bool {
+    attach::stamped_by(name)
+        .bytes()
+        .all(|one| one.is_ascii_digit())
+}
+
+pub(super) fn holds_what_its_name_says(remote: &dyn Remote, name: &str) -> Result<bool, Hitch> {
+    let part = crate::temp::Temp::new();
+    let mut file = part.create()?;
+    match remote.fetch(name, 0, &mut file) {
+        Ok(_) => {}
+        Err(Hitch::Missing(_)) => return Ok(false),
+        Err(other) => return Err(other),
+    }
+    drop(file);
+    let (sha256, _) = attach::hashed(&part.0).map_err(|e| Hitch::Broke(e.to_string()))?;
+    let leaf = name.rsplit('/').next().unwrap_or(name);
+    Ok(attach::vouched(leaf, &sha256))
+}
+
 fn flat_name(name: &str) -> Option<String> {
     let rest = name.strip_prefix(&format!("{HELD}/"))?;
     let (shelf, leaf) = rest.split_once('/')?;

@@ -704,7 +704,7 @@ impl Turning {
 }
 
 // Only a name whose twin stands with the same size goes, and the word is read again every batch in case a turn began.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Wiped {
     pub gone: usize,
     pub left: usize,
@@ -757,15 +757,45 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>
     Ok((twins.into_iter().map(|one| one.name).collect(), rest.len()))
 }
 
+#[derive(Default)]
+pub(super) struct InTheClear {
+    pub ours: Vec<Seen>,
+    /// Files Tisty does not know for its own, which stay where the person left them.
+    pub theirs: usize,
+}
+
 /// What Tisty wrote in the clear before the place was sealed, never a file the person keeps in the same folders.
-pub(super) fn left_plain(beneath: &dyn Remote) -> Result<Vec<Seen>, Hitch> {
+pub(super) fn left_plain(beneath: &dyn Remote) -> Result<InTheClear, Hitch> {
     let folds = beneath.limits().folds_case;
     let all = beneath.list("")?;
     let writers: BTreeSet<String> = all.iter().filter_map(|one| writer_of(&one.name)).collect();
-    Ok(all
+    let sealed = format!("{}/", crate::sealed::INSIDE);
+    let (ours, rest): (Vec<Seen>, Vec<Seen>) = all
         .into_iter()
-        .filter(|one| ours_to_turn(&one.name, folds) && backed(&one.name, &writers))
-        .collect())
+        .filter(|one| !one.name.starts_with(&sealed))
+        .filter(|one| !crate::sealed::stays_plain(&one.name, folds))
+        .partition(|one| {
+            super::knock::is_ours(&one.name)
+                || ours_to_turn(&one.name, folds) && backed(&one.name, &writers)
+        });
+    Ok(InTheClear {
+        ours,
+        theirs: rest.len(),
+    })
+}
+
+/// The same, with every name that may only look like Tisty's read before anything goes.
+pub(super) fn left_plain_for_sure(beneath: &dyn Remote) -> Result<InTheClear, Hitch> {
+    let InTheClear { ours, mut theirs } = left_plain(beneath)?;
+    let mut sure = Vec::with_capacity(ours.len());
+    for one in ours {
+        let doubtful = super::index::on_shelf(&one.name) && super::shelf::may_be_a_date(&one.name);
+        match doubtful && !super::shelf::holds_what_its_name_says(beneath, &one.name)? {
+            true => theirs += 1,
+            false => sure.push(one),
+        }
+    }
+    Ok(InTheClear { ours: sure, theirs })
 }
 
 // Read from the sealed history too, since the one in the clear may have gone before a wipe was cut short.

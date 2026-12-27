@@ -202,14 +202,14 @@ describe("a move from Google Drive down to a folder, seen through the window", (
     expect((await screen.findByRole("alert")).textContent).toBe(t("wipeStopped"));
     expect(screen.queryByText(t("moveWiping"))).toBeNull();
 
-    let finish: (gone: number) => void = () => undefined;
+    let finish: (wiped: { gone: number; left: number }) => void = () => undefined;
     ipc.answers.cloud_wipe = () => new Promise((done) => (finish = done));
     await userEvent.click(screen.getByRole("button", { name: t("moveWipe") }));
     expect(await screen.findByText(t("moveWiping"))).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
 
     await act(async () => {
-      finish(1);
+      finish({ gone: 1, left: 0 });
     });
     expect(await screen.findByText(t("moveWipedOne"))).toBeTruthy();
     expect(screen.queryByText(t("moveWiping"))).toBeNull();
