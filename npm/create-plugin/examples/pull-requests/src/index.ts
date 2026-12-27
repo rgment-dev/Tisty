@@ -21,4 +21,5 @@ onAsked("settings.changed", lookNow);
 onAsked("permissions.changed", lookNow);
 // Tisty keeps this page open, as the manifest says `awake`. A computer that slept catches up here.
 setInterval(look, LOOK_MS);
-look();
+// It opens with Tisty, and again when the person gives back a permission.
+lookNow();

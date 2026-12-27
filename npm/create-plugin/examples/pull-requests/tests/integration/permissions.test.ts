@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eventually, tisty } from "../../sdk/simulated.mjs";
+import { eventually, refuses, tisty } from "../../sdk/simulated.mjs";
 import { failing, pull, SETTINGS, says } from "../github.ts";
-import { looked } from "../looks.ts";
+import { looked, marks } from "../looks.ts";
 
 const answers = { "settings.get": SETTINGS, "network.fetch": says([pull(1, "Fix the gate")]) };
+const DONE = { id: "task-1", created: true };
 const DENIED = "What Tisty says of denied";
 
 for (const [permission, method] of [
@@ -21,6 +22,20 @@ for (const [permission, method] of [
     await view.getByRole("alert").getByText(DENIED).waitFor();
   });
 }
+
+test("a permission given back resumes the checks at once, as Tisty opens the page again", async (t) => {
+  let isGiven = false;
+  const mine = await tisty(t, {
+    answers: { ...answers, "tasks.create": () => (isGiven ? DONE : refuses("denied")()) },
+  });
+  const index = await mine.open("index.html");
+  await looked(mine, 1);
+  await index.page().close();
+  isGiven = true;
+  await mine.open("index.html");
+  await looked(mine, 2);
+  assert.deepEqual(marks(mine), [1, 0]);
+});
 
 test("store.get and store.set denied: the page still remembers how long GitHub asked to wait", async (t) => {
   const mine = await tisty(t, {

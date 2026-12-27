@@ -22,7 +22,7 @@ export function status(into: Element, { checkNow, openSettings }: Actions) {
   const why = made("p", { className: "trouble", role: "alert" });
   const check = made("button", { type: "button", className: "main", onclick: checkNow });
   const settings = made("button", { type: "button", onclick: openSettings });
-  const buttons = made("p", {}, check, " ", settings);
+  const buttons = made("div", { className: "actions" }, check, settings);
 
   return ({ state, isChecking }: Status, words: Words): void => {
     const trouble = state && troubleOf(state, words);
