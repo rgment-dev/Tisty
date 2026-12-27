@@ -190,7 +190,7 @@ export default function PluginInstall({
             warning={risk}
             read={accepted.includes(one.key)}
             onRead={(yes) => setAccepted((was) => toggled(was, one.key, yes))}
-            alone
+            alone={canSaid(one)}
           />
         )}
       </>

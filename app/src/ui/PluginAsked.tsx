@@ -1,6 +1,6 @@
 import type { Asked, Places, Warning } from "../api/pluginKeeping";
 import { fill, inTongue, t } from "../locales";
-import { CLASS_WORD, canOf, canSaid, mustPick, reachSaid, warnSaid } from "../plugins/keeping";
+import { CLASS_WORD, canSaid, mustPick, reachSaid, warnSaid } from "../plugins/keeping";
 
 const TONE: Record<Asked["class"], string> = {
   minimal: "text-faint",
@@ -113,7 +113,8 @@ interface WarnedProps {
   warning: Warning;
   read: boolean;
   onRead: (read: boolean) => void;
-  alone?: boolean;
+  /** The one permission accepted here, as the list names it. */
+  alone?: string;
 }
 
 export function PluginWarned({ warning, read, onRead, alone }: WarnedProps) {
@@ -127,7 +128,7 @@ export function PluginWarned({ warning, read, onRead, alone }: WarnedProps) {
       <span className="block text-soft">{t(warnSaid(warning))}</span>
       <label className="mt-2 flex items-center gap-2 text-[13px]">
         <input type="checkbox" checked={read} onChange={(event) => onRead(event.target.checked)} />
-        {alone ? fill("pluginWarnAccept", warning.ids.map(canOf).join(" · ")) : t("pluginWarnRead")}
+        {alone ? fill("pluginWarnAccept", alone) : t("pluginWarnRead")}
       </label>
     </div>
   );
