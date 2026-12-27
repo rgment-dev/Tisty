@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use sha2::{Digest, Sha256};
+
 use super::{ACTIVE, Everything, NEWLINE, segments_in};
 use crate::event::Op;
 use crate::model::TaskId;
@@ -40,14 +42,58 @@ impl Doubt {
     }
 }
 
-/// Enough to hold the last event, whose id and moment no other line repeats.
-const LAST_BYTES: u64 = 512;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Stood {
     length: u64,
     written: Option<std::time::SystemTime>,
-    ends_in: Vec<u8>,
+    /// All a live segment held up to its length: the only one that grows.
+    held: Option<Print>,
+}
+
+impl Stood {
+    // Its length alone never says that a file was written over.
+    fn unmoved(&self, was: &Stood) -> bool {
+        self.length == was.length && self.written.is_some() && self.written == was.written
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Print {
+    of: [u8; 32],
+    ends_a_line: bool,
+}
+
+#[derive(Default)]
+struct Printing {
+    fed: Sha256,
+    last: Option<u8>,
+}
+
+impl Printing {
+    /// Whether the file still held that many bytes more.
+    fn on(&mut self, mut file: &std::fs::File, bytes: u64) -> std::io::Result<bool> {
+        use std::io::Read;
+        let mut left = bytes;
+        let mut piece = vec![0; 64 * 1024];
+        while left > 0 {
+            let most = piece.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+            let read = file.read(&mut piece[..most])?;
+            if read == 0 {
+                return Ok(false);
+            }
+            self.fed.update(&piece[..read]);
+            self.last = Some(piece[read - 1]);
+            left -= read as u64;
+        }
+        Ok(true)
+    }
+
+    fn print(&self) -> Print {
+        Print {
+            of: self.fed.clone().finalize().into(),
+            ends_a_line: self.last == Some(NEWLINE),
+        }
+    }
 }
 
 type Marks = BTreeMap<PathBuf, Stood>;
@@ -88,20 +134,18 @@ pub(super) fn caught_up(root: &Path) -> std::result::Result<Known, Doubt> {
         .ok()
         .and_then(|all| all.get(root).cloned())
         .ok_or(Doubt::First)?;
-    let now = marks(root).map_err(|_| Doubt::Unread)?;
+    let mut now = marks(root, false).map_err(|_| Doubt::Unread)?;
     if !now.keys().eq(known.stood.keys()) {
         return Err(Doubt::Files);
     }
     let mut fresh = Vec::new();
-    for ((at, now), was) in now.iter().zip(known.stood.values()) {
-        if now.length == was.length {
-            // Its length alone never says that a file was written over.
-            match now.written.is_some() && now == was {
-                true => continue,
-                false => return Err(Doubt::Rewritten),
-            }
+    for ((at, now), was) in now.iter_mut().zip(known.stood.values()) {
+        if now.unmoved(was) {
+            now.held.clone_from(&was.held);
+            continue;
         }
-        if !grew(at, was, now).map_err(|_| Doubt::Unread)? {
+        now.held = grown(at, was, now).map_err(|_| Doubt::Unread)?;
+        if now.held.is_none() {
             return Err(Doubt::Rewritten);
         }
         crate::cache::seam("measured");
@@ -125,7 +169,7 @@ pub(super) fn caught_up(root: &Path) -> std::result::Result<Known, Doubt> {
 
 /// The whole history, known to this process from here on only when all of it could be read.
 pub(super) fn read_whole(root: &Path) -> Result<Vec<Event>> {
-    let before = marks(root);
+    let before = marks(root, true);
     let read = super::read_all_to(root);
     let known = match (&read, before) {
         (Ok(Everything { events, ends }), Ok(stood)) if covers(ends, &stood) => {
@@ -157,21 +201,20 @@ fn covers(ends: &[(PathBuf, u64)], stood: &Marks) -> bool {
             .all(|(at, reached)| stood.get(at).is_some_and(|one| *reached >= one.length))
 }
 
-/// Only a live segment grows, and one that did still says at the old end what it said there.
-fn grew(at: &Path, was: &Stood, now: &Stood) -> std::io::Result<bool> {
-    Ok(is_live(at)
-        && now.length > was.length
-        && was.ends_in.last() == Some(&NEWLINE)
-        && ending(&std::fs::File::open(at)?, was.length)? == was.ends_in)
-}
-
-fn ending(mut file: &std::fs::File, length: u64) -> std::io::Result<Vec<u8>> {
-    use std::io::{Read, Seek};
-    let window = length.min(LAST_BYTES);
-    file.seek(std::io::SeekFrom::Start(length - window))?;
-    let mut read = Vec::new();
-    file.take(window).read_to_end(&mut read)?;
-    Ok(read)
+/// Only a live segment grows, and one that did still holds, byte for byte, all that was read of it.
+fn grown(at: &Path, was: &Stood, now: &Stood) -> std::io::Result<Option<Print>> {
+    let Some(held) = was.held.as_ref().filter(|held| held.ends_a_line) else {
+        return Ok(None);
+    };
+    if now.length <= was.length {
+        return Ok(None);
+    }
+    let file = std::fs::File::open(at)?;
+    let mut printing = Printing::default();
+    let stands = printing.on(&file, was.length)?
+        && printing.print() == *held
+        && printing.on(&file, now.length - was.length)?;
+    Ok(stands.then(|| printing.print()))
 }
 
 fn is_live(at: &Path) -> bool {
@@ -184,7 +227,7 @@ fn is_count(at: &Path) -> bool {
 
 /// Each segment is opened to be measured: a listing lags one another process still holds open, and
 /// one that cannot be opened stops a write as reading it would.
-fn marks(root: &Path) -> std::io::Result<Marks> {
+fn marks(root: &Path, printed: bool) -> std::io::Result<Marks> {
     let mut found = Marks::new();
     for device in std::fs::read_dir(root)? {
         let device = device?;
@@ -195,28 +238,32 @@ fn marks(root: &Path) -> std::io::Result<Marks> {
             if !is_live(&at) {
                 let count = at.with_extension("count");
                 match std::fs::metadata(&count) {
-                    Ok(meta) => found.insert(count, stands(&meta, Vec::new())),
+                    Ok(meta) => found.insert(count, stands(&meta, None)),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
                     Err(e) => return Err(e),
                 };
             }
             let file = std::fs::File::open(&at)?;
             let meta = file.metadata()?;
-            let ends_in = match is_live(&at) {
-                true => ending(&file, meta.len())?,
-                false => Vec::new(),
+            let mut printing = Printing::default();
+            let held = match printed && is_live(&at) {
+                true if !printing.on(&file, meta.len())? => {
+                    return Err(std::io::ErrorKind::UnexpectedEof.into());
+                }
+                true => Some(printing.print()),
+                false => None,
             };
-            found.insert(at, stands(&meta, ends_in));
+            found.insert(at, stands(&meta, held));
         }
     }
     Ok(found)
 }
 
-fn stands(meta: &std::fs::Metadata, ends_in: Vec<u8>) -> Stood {
+fn stands(meta: &std::fs::Metadata, held: Option<Print>) -> Stood {
     Stood {
         length: meta.len(),
         written: meta.modified().ok(),
-        ends_in,
+        held,
     }
 }
 

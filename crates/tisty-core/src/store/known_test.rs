@@ -1068,3 +1068,128 @@ fn four_processes_of_one_device_checking_and_writing_at_once_lose_and_revive_not
         );
     }
 }
+
+fn long(rig: &Rig, device: &str) {
+    for _ in 0..3 {
+        open(&rig.root, device)
+            .append(added(Ulid::generate(), &"sort the shelves ".repeat(20)))
+            .unwrap();
+    }
+}
+
+fn line_of(device: &str, at: jiff::Timestamp, op: Op) -> String {
+    serde_json::to_string(&Event::new(DeviceId(device.into()), at, op)).unwrap()
+}
+
+fn overwritten(at: &Path, nth: usize, with: &str) {
+    let whole = std::fs::read_to_string(at).unwrap();
+    let mut lines: Vec<String> = whole.lines().map(str::to_owned).collect();
+    let width = lines[nth].len();
+    assert!(with.len() <= width);
+    lines[nth] = format!("{with:<width$}");
+    let changed = lines.join("\n") + "\n";
+    assert_eq!(changed.len(), whole.len());
+    let date = dated(at);
+    std::fs::write(at, changed).unwrap();
+    set_date(at, date + Duration::from_secs(5));
+}
+
+fn one_more(rig: &Rig, device: &str) {
+    open(&rig.root, device)
+        .append(added(Ulid::generate(), "one more"))
+        .unwrap();
+}
+
+#[test]
+fn an_erasure_written_over_an_early_line_of_a_file_that_then_grew_is_heard() {
+    for device in [THEIRS, MINE] {
+        let rig = rig();
+        long(&rig, device);
+        rig.warmed();
+        let mut store = rig.store();
+        let now = jiff::Timestamp::now();
+        overwritten(
+            &rig.file(device),
+            1,
+            &line_of(device, now, erased(rig.shared)),
+        );
+        one_more(&rig, device);
+
+        let written = store
+            .append_batch_on(vec![noted(rig.shared)], rig.shared)
+            .unwrap();
+
+        assert!(written.is_none(), "{device}");
+        assert_eq!(store.doubted(), Some(Doubt::Rewritten), "{device}");
+    }
+}
+
+#[test]
+fn an_early_line_damaged_in_a_file_that_then_grew_stops_the_write() {
+    let rig = rig();
+    long(&rig, THEIRS);
+    rig.warmed();
+    let mut store = rig.store();
+    overwritten(&rig.file(THEIRS), 1, "\0\0\0\0");
+    one_more(&rig, THEIRS);
+
+    assert!(store.append_batch_last(vec![noted(rig.shared)]).is_err());
+}
+
+#[test]
+fn an_event_an_hour_ahead_written_over_an_early_line_of_a_file_that_then_grew_is_still_the_newest()
+{
+    let rig = rig();
+    long(&rig, THEIRS);
+    rig.warmed();
+    let mut store = rig.store();
+    let ahead = hours(1);
+    overwritten(
+        &rig.file(THEIRS),
+        1,
+        &line_of(THEIRS, ahead, noted(rig.other)),
+    );
+    let now = line_of(
+        THEIRS,
+        jiff::Timestamp::now(),
+        added(Ulid::generate(), "one more"),
+    );
+    OpenOptions::new()
+        .append(true)
+        .open(rig.file(THEIRS))
+        .unwrap()
+        .write_all(format!("{now}\n").as_bytes())
+        .unwrap();
+
+    let written = store.append_batch_last(vec![noted(rig.shared)]).unwrap();
+
+    assert!(written[0].timestamp > ahead);
+}
+
+#[test]
+fn a_last_line_read_without_its_newline_is_read_again_once_more_follows() {
+    let rig = rig();
+    let line = line_of(
+        THEIRS,
+        jiff::Timestamp::now(),
+        added(Ulid::generate(), "no newline"),
+    );
+    OpenOptions::new()
+        .append(true)
+        .open(rig.file(THEIRS))
+        .unwrap()
+        .write_all(line.as_bytes())
+        .unwrap();
+    let mut store = rig.store();
+    store
+        .append_batch_on(vec![noted(rig.shared)], rig.shared)
+        .unwrap();
+    open(&rig.root, THEIRS).append(erased(rig.shared)).unwrap();
+
+    let written = store
+        .append_batch_on(vec![noted(rig.shared)], rig.shared)
+        .unwrap();
+
+    assert!(written.is_none());
+    assert_eq!(store.doubted(), Some(Doubt::Rewritten));
+}
