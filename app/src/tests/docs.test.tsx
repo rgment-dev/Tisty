@@ -52,6 +52,7 @@ const store = vi.hoisted(() => ({
   hookLook: null as unknown,
   onPage: null as ((page: Window | null, words: string) => void) | null,
   onWrite: null as ((text: string, from?: string) => void) | null,
+  onKeep: null as ((words: string, over?: string) => void) | null,
   installed: null as Kept | null,
   turnedOn: [] as string[],
   listed: 0,
@@ -240,6 +241,7 @@ vi.mock("../ui/Sheet", () => ({
   default: ({
     value,
     onWrite,
+    onKeep,
     onShaped,
     reading,
     above,
@@ -254,6 +256,7 @@ vi.mock("../ui/Sheet", () => ({
   }: {
     value: string;
     onWrite: (text: string) => void;
+    onKeep?: (words: string, over?: string) => void;
     onShaped?: (text: string) => void;
     reading?: boolean;
     above?: React.ReactNode;
@@ -268,6 +271,7 @@ vi.mock("../ui/Sheet", () => ({
   }) => {
     store.onPage = onPage ?? null;
     store.onWrite = onWrite;
+    store.onKeep = onKeep ?? null;
     store.asking = asking ?? null;
     // Stripped until nothing changes, so a tag rebuilt by the first pass is stripped too.
     let untagged = value;
@@ -2587,6 +2591,34 @@ describe("words that land while another document comes in", () => {
     expect(editor().value).toContain("Notas");
     await waitFor(() => expect(store.bodies[FIRST]).toBe("# Compras\n\npan\n"));
     expect(store.writes.some((one) => one.id === NEXT)).toBe(false);
+  });
+
+  it.each([
+    ["are laid over newer ones when their document is open again", "leche\n", "leche fría\n", null],
+    [
+      "are kept aside when the newer ones took their place",
+      "leche\n",
+      "todo nuevo\n",
+      "leche fría",
+    ],
+  ])("%s", async (_how, was, next, aside) => {
+    store.bodies[FIRST] = `# Compras\n\n${was}\npan\n`;
+    const view = render(at(FIRST));
+    await waitFor(() => expect(editor().value).toContain("pan"));
+    const keep = store.onKeep;
+    view.rerender(at(NEXT));
+    await waitFor(() => expect(editor().value).toContain("Notas"));
+    view.rerender(at(FIRST));
+    await waitFor(() => expect(editor().value).toContain("pan"));
+    typed(aside ? "# Compras\n\nhuevos\n" : `# Compras\n\n${was}\npan y sal\n`);
+
+    act(() => keep?.(`# Compras\n\nleche fría\n\npan\n`, `# Compras\n\n${was}\npan\n`));
+
+    expect(editor().value).toBe(
+      aside ? "# Compras\n\nhuevos\n" : `# Compras\n\n${next}\npan y sal\n`,
+    );
+    if (aside) expect(asideWords(`${FIRST}\n`)).toContain(aside);
+    await waitFor(() => expect(store.bodies[FIRST]).toBe(editor().value), { timeout: 4000 });
   });
 
   it("never come from a step back of the one before, answered once the next one is open", async () => {

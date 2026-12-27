@@ -107,6 +107,7 @@ import { useSlashAsks } from "./slashAsks";
 import { SweepLine } from "./sweepLine";
 import { CompactBar, MarkBar, StirredBar } from "./Tidied";
 import Tongues, { standingHead } from "./Tongues";
+import { laidOver } from "./tableMeanwhile";
 import { sameTailless } from "./tails";
 import { uncarded, useAgentDoc } from "./useAgentDoc";
 import { useCardsShown } from "./useCardsShown";
@@ -540,6 +541,9 @@ export default function Docs({
     if (!open || !from || bolted) return;
     // Words are only ever saved in the document they were written on, whichever one is open when they land.
     if (from !== open.file || from !== onScreen.current) return keptLate(from, text);
+    takes(from, text);
+  };
+  const takes = (file: string, text: string) => {
     typed.current = Date.now();
     // Words typed since move what the mark spoke of, so it cannot be shown again either.
     mark(null);
@@ -547,23 +551,28 @@ export default function Docs({
     setCompacted(false);
     setBody(text);
     shaped.current = text;
-    const last = busy(open.file) ? undefined : lastRead.current.get(open.file);
+    const last = busy(file) ? undefined : lastRead.current.get(file);
     const back = last !== undefined && !last.unwoven && sameTailless(last.text, text);
     if (back) {
       // A chapter moved and moved back inside the beat would otherwise be written in the order it passed through.
       setWaiting(false);
-      caughtUp(open.file);
-      cut(open.file);
-      if (held.current?.id === open.file) drop();
+      caughtUp(file);
+      cut(file);
+      if (held.current?.id === file) drop();
       return;
     }
     // The save waits for a pause; the draft does not, so a crash before the save still keeps the key.
-    draftTyped(open.file, text, lastRead.current.get(open.file)?.text ?? "");
-    hold({ id: open.file, body: text });
+    draftTyped(file, text, lastRead.current.get(file)?.text ?? "");
+    hold({ id: file, body: text });
   };
 
   // Words of a document already left are saved in it at once, over any still waiting there.
-  const keptLate = (file: string, words: string) => {
+  const keptLate = (file: string, words: string, over = lastRead.current.get(file)?.text ?? "") => {
+    if (file === onScreen.current) {
+      // Open again by now: laid over what it says, which may hold newer words than these.
+      const laid = laidOver(over, words, shaped.current);
+      return laid === null ? setAsideToo(file, words) : takes(file, laid);
+    }
     if (held.current?.id === file) drop();
     draftTyped(file, words, lastRead.current.get(file)?.text ?? "");
     keep(file, words);
@@ -1234,7 +1243,9 @@ export default function Docs({
                     )
                   }
                   putsBack={inPage}
-                  onKeep={(words) => keptLate(open.file, head + words)}
+                  onKeep={(words, over) =>
+                    keptLate(open.file, head + words, over === undefined ? undefined : head + over)
+                  }
                   onAside={(words) => setAsideToo(open.file, head + words)}
                   onOutline={setHeads}
                   onInsert={(put) => {
