@@ -62,15 +62,14 @@ export default function SealExits({
   return (
     <ZoneButtons
       exits={[
-        !shown.turned &&
-          (Boolean(shown.plainLeft) || wiping) && {
-            row: "sealWipe",
-            which: "sealWipe",
-            why: t("sealWipeWhy"),
-            label: t("sealWipe"),
-            onPress: () => void wipe(),
-            disabled: held || wiping,
-          },
+        (Boolean(shown.plainLeft) || (wiping && !shown.turned)) && {
+          row: "sealWipe",
+          which: "sealWipe",
+          why: t("sealWipeWhy"),
+          label: t("sealWipe"),
+          onPress: () => void wipe(),
+          disabled: held || wiping,
+        },
         Boolean(keyLeft) && {
           row: "rekeyWipe",
           which: "rekeyWipe",

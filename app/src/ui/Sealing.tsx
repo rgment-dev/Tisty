@@ -308,6 +308,7 @@ export default function Sealing({
             provider={provider}
             held={held}
             wiping={wipingNow}
+            rekeyWiping={busy.has("rekeyWipe")}
             onLetIn={() => setLetting("them")}
             onRekey={() => setAsking("rekeying")}
           />
@@ -426,6 +427,7 @@ function Sealed({
   provider,
   held,
   wiping,
+  rekeyWiping,
   onLetIn,
   onRekey,
 }: Readonly<{
@@ -433,17 +435,20 @@ function Sealed({
   provider: string;
   held: boolean;
   wiping: boolean;
+  rekeyWiping: boolean;
   onLetIn: () => void;
   onRekey: () => void;
 }>) {
-  const { reading, turned, plainLeft, rekey } = shown;
+  const { reading, plainLeft, rekey } = shown;
+  const turned = Boolean(shown.turned);
+  const wipingKey = rekeyWiping || (turned && !plainLeft);
   return (
     <>
       <p className="text-[13px] font-semibold">{t("sealSealed")}</p>
       {turned && (
         <p className="mt-0.5 text-[12.5px] leading-relaxed text-soft">{t("rekeyTurned")}</p>
       )}
-      {plainLeft && !turned && (
+      {plainLeft && (
         <p className="mt-0.5 text-[12.5px] leading-relaxed text-soft">
           {fill("sealOldCopy", provider)}
         </p>
@@ -455,7 +460,7 @@ function Sealed({
       )}
       {wiping && (
         <p role="status" className="mt-2 text-[12.5px] text-soft motion-safe:animate-pulse">
-          {fill(turned ? "rekeyWiping" : "sealWiping", provider)}
+          {fill(wipingKey ? "rekeyWiping" : "sealWiping", provider)}
         </p>
       )}
       <div className="mt-3 flex flex-wrap justify-end gap-2">

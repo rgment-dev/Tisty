@@ -46,12 +46,16 @@ export default function SealProgress({
   const going = !told.stopped && !told.waiting;
   const switched = told.step === "wiping";
 
+  const intact = told.turn === "rekey" ? "rekeyIntact" : "sealIntact";
+  const footSaid = switched ? "rekeySwitched" : intact;
+
   const copied = () => {
     if (told.step === "copying" && told.done + told.left > 0)
       return fill("sealStepCopied", String(told.done), String(told.left));
     return at === 0 && going ? t("sealStepCounting") : undefined;
   };
   const settled = () => {
+    if (at > 1) return undefined;
     if (told.step === "settling" && told.left > 0)
       return fill("sealStepSettlingLeft", String(told.left));
     return t(at === 1 && going ? "sealStepSettling" : "sealStepCloseWhy");
@@ -98,9 +102,7 @@ export default function SealProgress({
           {told.why ? plainly({ code: told.why }) : t("sealStopped")}
         </p>
       )}
-      <p className="mt-3 text-[11.5px] text-faint">
-        {t(switched ? "rekeySwitched" : "sealIntact")}
-      </p>
+      <p className="mt-3 text-[11.5px] text-faint">{t(footSaid)}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2 empty:hidden">
         {!switched && (
           <button type="button" className={mild} onClick={onCancel}>
