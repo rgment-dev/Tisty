@@ -56,8 +56,8 @@ Agents has no word beside it: its page tells you how it stands.
 3. **Syncing**: in the sidebar it looks the same. On its page, the robot is in **coral**, and **Stop syncing** is there. Its right-click offers **Hide from the sidebar**, which first asks you to stop syncing.
 
 Coral belongs only to Agents: purple belongs to diagrams.
-What waits for your decision doesn't show in the sidebar, such as a file changed outside or a proposal from your agent.
-You see it on each document's card, and in **Settings › Agents › Agents folder**.
+What waits for your decision, such as a file changed outside or a proposal from your agent, doesn't show in the sidebar.
+The page of Agents names it under **Waiting for you**, with a link to each document's card. The files to decide on are also in **Settings › Agents › Agents folder**.
 
 The right-click on Agents itself has no other folder action.
 Its subfolders, such as **Agents › This computer · Home › Claude**, have a menu for agents only:
@@ -138,7 +138,7 @@ What you bring goes to this computer's folder. Each agent Tisty found here has i
 A loose agent folder at the root, such as **Codex**, shows only if you moved or made something there. It's for all your computers.
 **All your computers** has a blue globe. Each agent has a symbol of its own, in its label's colour: an orange chat bubble for Claude, a teal terminal for Codex, indigo braces for Copilot, a green compass for Gemini and a brown pointer for Cursor.
 A subfolder you delete doesn't come back.
-Each document shows with its name, in its section: skills, rules and hooks in **All your computers**, and skills, rules and memory in this computer's folder.
+Each document shows with its name, in its section: skills, rules and hooks in **All your computers**, and skills, rules and memory in this computer's folder, with the hooks that are only for it.
 Hover over one and you see which file it is.
 
 ![The sidebar with the Agents folder open: inside, All your computers with its blue globe and its sections Skills, Rules and Hooks, and this computer's folder with Skills and Rules and memory; there, Claude with its orange chat bubble and the rule Rules, picked](agents-sidebar.png)
@@ -309,7 +309,7 @@ A document in Agents doesn't look like one more document.
 It opens for reading, on a single **card** of the **Agents** plugin, with no column beside it.
 From top to bottom you see:
 
-- **the labels**: **Rule**, **Skill** or **Agent memory**; **All your agents**, **All your agents but…** or the agent, except on a skill; and the standing, such as **In sync**;
+- **the labels**: **Rule**, **Skill**, **Hook** or **Agent memory**; **All your agents**, **All your agents but Codex** or the agent, except on a skill; and the standing, such as **In sync**. A hook says which computer it is for;
 - **the name**, **How I work**. On a skill, its `description` sits under it, in grey;
 - **the file's facts box**: **Read by**; **Written to**, with its button to copy the path, and one row per file on a skill in **All your computers**; **Size**; **File copies** with **See**, such as «1 on this computer, with the original · See»; **Format**; **Last written**; **Syncs on this computer**, with **Pause Claude**; and, in small rows, the file's other properties, such as `disable-model-invocation`;
 - **the agent's text**, just as you wrote it, on its own sheet. Tisty imposes no sections on it. The file stays the same, byte for byte;

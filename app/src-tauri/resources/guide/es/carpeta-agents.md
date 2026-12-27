@@ -56,8 +56,8 @@ Agentes no lleva ninguna palabra al lado: su página te dice cómo está.
 3. **Sincronizando**: en la barra se ve igual. En su página, el robot va en **coral**, y ahí está **Dejar de sincronizar**. Su botón derecho ofrece **Ocultar de la barra**, que antes te pide dejar de sincronizar.
 
 El coral es solo de Agentes: el morado es de los diagramas.
-Lo que espera tu decisión no aparece en la barra, como un archivo cambiado por fuera o una propuesta de tu agente.
-Lo ves en la ficha de cada documento, y en **Configuración › Agentes › Carpeta Agentes**.
+Lo que espera tu decisión, como un archivo cambiado por fuera o una propuesta de tu agente, no aparece en la barra.
+La página de Agentes lo nombra en **Esperan por ti**, con un enlace a la ficha de cada documento. Los archivos por decidir están también en **Configuración › Agentes › Carpeta Agentes**.
 
 El botón derecho de Agentes misma no tiene ninguna otra acción de carpeta.
 Sus subcarpetas, como **Agentes › Este equipo · Casa › Claude**, tienen un menú solo de agentes:
@@ -138,7 +138,7 @@ Lo que traes va a la carpeta de este equipo. Cada agente que Tisty encontró aqu
 Una carpeta de agente suelta en la raíz, como **Codex**, solo aparece si moviste o creaste algo ahí. Es para todos tus equipos.
 **Todos tus equipos** lleva un globo azul. Cada agente lleva un símbolo propio, en el color de su etiqueta: un globo de conversación naranja para Claude, una terminal verde azulado para Codex, unas llaves índigo para Copilot, una brújula verde para Gemini y un puntero café para Cursor.
 Una subcarpeta que borras no vuelve a aparecer.
-Cada documento se ve con su nombre, en su sección: skills, reglas y hooks en **Todos tus equipos**, y skills, reglas y memoria en la carpeta de este equipo.
+Cada documento se ve con su nombre, en su sección: skills, reglas y hooks en **Todos tus equipos**, y skills, reglas y memoria en la carpeta de este equipo, con los hooks que son solo de él.
 Pasa el puntero sobre uno y ves de qué archivo es.
 
 ![La barra lateral con la carpeta Agentes abierta: dentro, Todos tus equipos con su globo azul y sus secciones Skills, Reglas y Hooks, y la carpeta de este equipo con Skills y Reglas y memoria; ahí, Claude con su globo de conversación naranja y la regla Reglas, elegida](agents-barra.png)
@@ -309,7 +309,7 @@ Un documento de Agentes no se ve como un documento más.
 Se abre para leer, en una sola **ficha** del complemento **Agentes**, sin columna al lado.
 De arriba abajo ves:
 
-- **las etiquetas**: **Regla**, **Skill** o **Memoria del agente**; **Todos tus agentes**, **Todos menos…** o el agente, salvo en una skill; y el estado, como **Al día**;
+- **las etiquetas**: **Regla**, **Skill**, **Hook** o **Memoria del agente**; **Todos tus agentes**, **Todos menos Codex** o el agente, salvo en una skill; y el estado, como **Al día**. Un hook dice de qué equipo es;
 - **el nombre**, **Cómo trabajo**. En una skill, su `description` va debajo, en gris;
 - **el cuadro de datos del archivo**: **Lo lee**; **Se escribe en**, con su botón para copiar la ruta, y una fila por archivo en una skill de **Todos tus equipos**; **Tamaño**; **Copias del archivo** con **Ver**, como «1 en este equipo, con el original · Ver»; **Formato**; **Última escritura**; **Sincroniza en este equipo**, con **Pausar Claude**; y, en filas chicas, las demás propiedades del archivo, como `disable-model-invocation`;
 - **el texto del agente**, tal como lo escribiste, en su propia hoja. Tisty no le impone secciones. El archivo sigue siendo el mismo, byte a byte;

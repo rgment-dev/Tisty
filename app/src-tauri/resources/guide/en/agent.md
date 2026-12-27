@@ -204,7 +204,7 @@ A hook of yours is a script your agent runs at a moment you choose.
    Give it a name and the kind of script (`.ps1`, `.sh`, `.py` or `.js`).
    Pick the moment: when a session starts, when you send a message, before or after a tool, or when a turn ends.
    Then pick the tools and the agents.
-   It starts as **Only this computer**.
+   It starts as **Only this computer**, in this computer's folder.
 2. On its page, press **Edit** and write the script.
 3. Press **Register**. It shows you the whole script and the files it will touch.
    **Yes, register** puts it in each chosen agent.
