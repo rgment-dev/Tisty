@@ -180,3 +180,14 @@ fn a_sound_and_a_film_are_lent_only_where_a_page_may_play_them() {
         assert!(lent.is_none_or(|one| window_keeps(&one.src)), "{name}");
     }
 }
+
+#[test]
+fn a_photo_no_page_can_draw_is_lent_only_where_this_computer_draws_it() {
+    let room = tempfile::tempdir().unwrap();
+    let live = Live::default();
+    assert!(live.open("diary", room.path().to_path_buf()));
+    let at = room.path().join("lake-0a1b2c3d.HEIC");
+    std::fs::write(&at, [7; 10]).unwrap();
+    let lent = lent_to(&live, "diary", at, room.path());
+    assert_eq!(lent.is_some(), drawn::draws_heic());
+}

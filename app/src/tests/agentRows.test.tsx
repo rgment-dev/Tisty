@@ -135,6 +135,34 @@ describe("asking for the rows", () => {
     expect(bare.result.current).not.toBe(UNREAD_ROWS);
   });
 
+  it("waits only a moment for an answer, however many times its files change meanwhile", async () => {
+    vi.useFakeTimers();
+    ipc.answer = () => new Promise(() => {});
+    const { result, rerender } = renderHook(({ papers }) => useAgentRows(papers), {
+      initialProps: { papers: PAPERS },
+    });
+    for (const nth of [1, 2, 3]) {
+      act(() => vi.advanceTimersByTime(250));
+      rerender({ papers: { ...PAPERS, docs: [...DOCS, doc(`d-${nth + 10}`, "x")] } });
+    }
+    expect(result.current).toBe(UNREAD_ROWS);
+    act(() => vi.advanceTimersByTime(50));
+    expect(result.current).not.toBe(UNREAD_ROWS);
+    vi.useRealTimers();
+  });
+
+  it("takes the answer that comes after the wait", async () => {
+    vi.useFakeTimers();
+    const slow: { give?: (rows: AgentRow[]) => void } = {};
+    ipc.answer = () => new Promise((give) => (slow.give = give));
+    const { result } = renderHook(() => useAgentRows(PAPERS));
+    act(() => vi.advanceTimersByTime(900));
+    expect(result.current.size).toBe(0);
+    await act(async () => slow.give?.(ROWS));
+    expect(result.current.get("d-1")?.label).toBe("Horario laboral");
+    vi.useRealTimers();
+  });
+
   it("forgets a document that left AGENTS at once, and one whose card is gone once asked", async () => {
     const { result, rerender } = renderHook(({ papers }) => useAgentRows(papers), {
       initialProps: { papers: PAPERS },

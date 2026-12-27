@@ -21,6 +21,9 @@ export const inSkill = (row: AgentRow): string =>
     : row.name;
 
 export const NO_ROWS: ReadonlyMap<string, AgentRow> = new Map();
+/** How long the folder waits to know what its files are: past it they are drawn as they stand. */
+const LONGEST_WAIT_MS = 800;
+
 /** What stands until the first answer comes: with it, which documents are one skill is not known yet. */
 export const UNREAD_ROWS: ReadonlyMap<string, AgentRow> = new Map();
 
@@ -69,6 +72,15 @@ export function useAgentRows(papers: Papers): ReadonlyMap<string, AgentRow> {
   useEffect(() => {
     if (bare) setHeld((was) => (was === UNREAD_ROWS ? NO_ROWS : was));
   }, [bare]);
+  const waits = held === UNREAD_ROWS && print !== "";
+  useEffect(() => {
+    if (!waits) return;
+    const late = setTimeout(
+      () => setHeld((was) => (was === UNREAD_ROWS ? NO_ROWS : was)),
+      LONGEST_WAIT_MS,
+    );
+    return () => clearTimeout(late);
+  }, [waits]);
   useEffect(() => {
     if (!print) return;
     const now = hereNow.current;
