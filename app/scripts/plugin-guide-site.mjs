@@ -112,7 +112,7 @@ export const linkedTo = (at, { from, pages, waiting }) => {
 };
 
 const ATTRIBUTES = /\s(href|src|id)="([^"]*)"/g;
-const unescaped = (said) => said.replace(/&amp;/g, "&").replace(/&quot;/g, '"');
+const unescaped = (said) => said.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 /** The links of the pages that lead nowhere: `files` are the paths that go out, and `html` what each page says. */
 export const brokenIn = (files, html) => {

@@ -52,6 +52,14 @@ test("a link to a page, a heading or a file that is not there is told", () => {
   assert.deepEqual(brokenIn(["es/a.html", "es/b.html", "es/index.html", "images/x.png"], html), ["es/b.html → ../c", "es/b.html → a#otro"]);
 });
 
+test("an address that spells an escape out is read once, not twice", () => {
+  const html = new Map([
+    ["a.html", '<h2 id="x&amp;quot;y">x</h2>'],
+    ["b.html", '<a href="a#x&amp;quot;y">1</a><a href="a#x&quot;y">2</a>'],
+  ]);
+  assert.deepEqual(brokenIn(["a.html", "b.html"], html), ['b.html → a#x"y']);
+});
+
 const page = (at, part, slug) => ({ at, part, slug, title: slug, label: slug, subs: [], said: "What it says.", html: "<article></article>", plain: true });
 const built = new Map([
   ["en", [page(0, "Start", "index"), page(1, "Create", "permissions"), page(2, "Create", "tests")]],
