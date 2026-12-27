@@ -70,6 +70,7 @@ pub const IN_LINE: &[&str] = &[
     "owner_seen",
     "patch",
     "place_raised_told",
+    "plugin_answered",
     "plugin_failed",
     "plugin_linked_withdraw",
     "plugin_remove",

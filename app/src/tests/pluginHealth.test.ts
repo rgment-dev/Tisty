@@ -3,13 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
 vi.mock("../api/plugins", () => ({
+  pluginAnswered: vi.fn(async () => undefined),
   pluginFailed: vi.fn(),
   pluginWorked: vi.fn(async () => undefined),
   pluginsOpen: vi.fn(async () => []),
   officialsWent: vi.fn(async () => []),
 }));
 
-import { officialsWent, pluginFailed, pluginsOpen, pluginWorked } from "../api/plugins";
+import {
+  officialsWent,
+  pluginAnswered,
+  pluginFailed,
+  pluginsOpen,
+  pluginWorked,
+} from "../api/plugins";
 import { type Bridge, BridgeRefusal } from "../plugins/bridge";
 import {
   counted,
@@ -36,6 +43,7 @@ const told = vi.mocked(pluginFailed);
 beforeEach(() => {
   told.mockReset();
   vi.mocked(pluginWorked).mockClear();
+  vi.mocked(pluginAnswered).mockClear();
   setOpen([plugin("kanban-board"), plugin("calendar-view")]);
 });
 
@@ -99,7 +107,7 @@ describe("failed", () => {
   it("leaves the window as it was when Rust cannot be told", async () => {
     told.mockRejectedValue("denied");
 
-    await expect(failed("kanban-board", "flooded")).resolves.toBeUndefined();
+    await expect(failed("kanban-board", "flooded")).resolves.toBe(false);
     expect(openPlugins()).toHaveLength(2);
   });
 });
@@ -196,8 +204,8 @@ describe("watched", () => {
 
     await vi.advanceTimersByTimeAsync(1_000);
 
-    expect(call).toHaveBeenCalledWith(PING_METHOD, null, 500);
-    expect(told).toHaveBeenCalledWith("kanban-board", "silent");
+    expect(call).toHaveBeenCalledWith(PING_METHOD, null, 500, expect.any(Function));
+    expect(told).toHaveBeenCalledWith("kanban-board", "missed");
     stop();
   });
 
@@ -213,20 +221,37 @@ describe("watched", () => {
     stop();
   });
 
-  it("does not count a ping whose wait the computer slept through", async () => {
+  it("takes back the pings it missed once the frame answers one, and only once", async () => {
     vi.useFakeTimers();
-    const { bridge } = bridgeThat(
-      () =>
-        new Promise((_, refuse) => {
-          vi.setSystemTime(Date.now() + 60_000);
-          refuse(new BridgeRefusal("timeout"));
-        }),
+    told.mockResolvedValue("again");
+    let there = false;
+    const { bridge } = bridgeThat(() =>
+      there ? Promise.resolve(null) : Promise.reject(new BridgeRefusal("timeout")),
     );
     const stop = watched("kanban-board", bridge, 1_000, 500);
 
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(pluginAnswered).not.toHaveBeenCalled();
+    there = true;
+    await vi.advanceTimersByTimeAsync(3_000);
 
-    expect(told).not.toHaveBeenCalled();
+    expect(pluginAnswered).toHaveBeenCalledExactlyOnceWith("kanban-board", 2);
+    expect(pluginWorked).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("takes back a ping whose answer came late, before the next one is due", async () => {
+    vi.useFakeTimers();
+    told.mockResolvedValue("again");
+    const { bridge, call } = bridgeThat(() => Promise.reject(new BridgeRefusal("timeout")));
+    const stop = watched("kanban-board", bridge, 1_000, 500);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    const [, , , late] = call.mock.calls[0] as unknown as Parameters<Bridge["call"]>;
+    late?.();
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(pluginAnswered).toHaveBeenCalledExactlyOnceWith("kanban-board", 1);
     stop();
   });
 
@@ -278,39 +303,21 @@ describe("counted", () => {
   });
 
   it("counts silence and garbage from a frame that talks", () => {
-    expect(counted(talking(), new BridgeRefusal("timeout"), Date.now(), 500)).toBe("silent");
-    expect(counted(talking(), new BridgeRefusal("invalid"), Date.now(), 500)).toBe("unreadable");
+    expect(counted(talking(), new BridgeRefusal("timeout"))).toBe("silent");
+    expect(counted(talking(), new BridgeRefusal("invalid"))).toBe("unreadable");
   });
 
   it("counts nothing Tisty refused or the plugin answered", () => {
     for (const code of ["denied", "unknown", "busy", "failed", "stopped"] as const) {
-      expect(counted(talking(), new BridgeRefusal(code), Date.now(), 500), code).toBeUndefined();
+      expect(counted(talking(), new BridgeRefusal(code)), code).toBeUndefined();
     }
-    expect(counted(talking(), new Error("boom"), Date.now(), 500)).toBeUndefined();
-    expect(counted(talking(), null, Date.now(), 500)).toBeUndefined();
+    expect(counted(talking(), new Error("boom"))).toBeUndefined();
+    expect(counted(talking(), null)).toBeUndefined();
   });
 
   it("counts nothing from a frame that never talked or one the window let go", () => {
-    expect(counted(talking(false, false), new BridgeRefusal("timeout"), Date.now(), 500)).toBe(
-      undefined,
-    );
-    expect(counted(talking(true), new BridgeRefusal("timeout"), Date.now(), 500)).toBeUndefined();
-  });
-
-  it("does not count a wait far past its limit, and counts one only a little past it", () => {
-    vi.useFakeTimers();
-    const asked = Date.now();
-    vi.setSystemTime(asked + 700);
-    expect(counted(talking(), new BridgeRefusal("timeout"), asked, 500)).toBe("silent");
-    vi.setSystemTime(asked + 1_001);
-    expect(counted(talking(), new BridgeRefusal("timeout"), asked, 500)).toBeUndefined();
-  });
-
-  it("counts garbage even when the wait was long", () => {
-    vi.useFakeTimers();
-    const asked = Date.now();
-    vi.setSystemTime(asked + 60_000);
-    expect(counted(talking(), new BridgeRefusal("invalid"), asked, 500)).toBe("unreadable");
+    expect(counted(talking(false, false), new BridgeRefusal("timeout"))).toBe(undefined);
+    expect(counted(talking(true), new BridgeRefusal("timeout"))).toBeUndefined();
   });
 });
 
@@ -335,6 +342,7 @@ describe("watched answered", () => {
 
     expect(told).toHaveBeenCalledTimes(1);
     expect(told).toHaveBeenCalledWith("kanban-board", "unreadable");
+    expect(pluginAnswered).not.toHaveBeenCalled();
     expect(pluginWorked).not.toHaveBeenCalled();
     stop();
   });

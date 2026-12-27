@@ -1,65 +1,51 @@
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{Sender, channel};
+use std::time::Duration;
 
 use super::{AGENTS, DRAFTS, IN_LINE, Line, agents_named, drafts_named, in_line_named};
 
-fn until_all(done: &Mutex<Vec<u32>>, count: usize) -> Vec<u32> {
-    let began = Instant::now();
-    while done.lock().unwrap().len() < count && began.elapsed() < Duration::from_secs(5) {
-        std::thread::sleep(Duration::from_millis(2));
+// Once let go, the line ends when its last write does, so nothing here waits by the clock.
+fn landed(work: impl Fn(u32, &Sender<u32>) + Send + 'static, writes: u32) -> Vec<u32> {
+    let (tell, told) = channel();
+    let line = Line::new("tisty-test", move |one: u32| work(one, &tell));
+    for one in 0..writes {
+        line.hand(one).unwrap();
     }
-    done.lock().unwrap().clone()
+    drop(line);
+    told.iter().collect()
 }
 
 #[test]
 fn two_writes_sent_without_waiting_land_in_the_order_they_were_sent() {
-    let done = Arc::new(Mutex::new(Vec::new()));
-    let landed = Arc::clone(&done);
-    let line = Line::new("tisty-test", move |one: u32| {
+    let slow_first = |one: u32, tell: &Sender<u32>| {
         if one == 0 {
             std::thread::sleep(Duration::from_millis(60));
         }
-        landed.lock().unwrap().push(one);
-    });
+        tell.send(one).unwrap();
+    };
 
-    line.hand(0).unwrap();
-    line.hand(1).unwrap();
-
-    assert_eq!(until_all(&done, 2), vec![0, 1]);
+    assert_eq!(landed(slow_first, 2), vec![0, 1]);
 }
 
 #[test]
 fn a_long_run_of_writes_keeps_its_order() {
-    let done = Arc::new(Mutex::new(Vec::new()));
-    let landed = Arc::clone(&done);
-    let line = Line::new("tisty-test", move |one: u32| {
+    let uneven = |one: u32, tell: &Sender<u32>| {
         std::thread::sleep(Duration::from_micros(u64::from(one % 7) * 100));
-        landed.lock().unwrap().push(one);
-    });
+        tell.send(one).unwrap();
+    };
 
-    for one in 0..200 {
-        line.hand(one).unwrap();
-    }
-
-    assert_eq!(until_all(&done, 200), (0..200).collect::<Vec<_>>());
+    assert_eq!(landed(uneven, 200), (0..200).collect::<Vec<_>>());
 }
 
 #[test]
 fn a_write_that_breaks_leaves_the_line_to_the_next_one() {
-    let done = Arc::new(Mutex::new(Vec::new()));
-    let landed = Arc::clone(&done);
-    let line = Line::new("tisty-test", move |one: u32| {
+    let breaks = |one: u32, tell: &Sender<u32>| {
         let _ = crate::surviving::caught("in_line", || {
             assert_ne!(one, 1, "the second write breaks");
-            landed.lock().unwrap().push(one);
+            tell.send(one).unwrap();
         });
-    });
+    };
 
-    for one in 0..3 {
-        line.hand(one).unwrap();
-    }
-
-    assert_eq!(until_all(&done, 2), vec![0, 2]);
+    assert_eq!(landed(breaks, 3), vec![0, 2]);
 }
 
 #[test]
@@ -74,6 +60,7 @@ fn the_writes_a_tick_makes_go_in_line_and_the_reads_that_never_waited_do_not() {
         "steps_said",
         "keep_locale",
         "keep_shortcut",
+        "plugin_answered",
         "plugin_failed",
         "plugin_turn_off",
         "plugin_turn_on",
