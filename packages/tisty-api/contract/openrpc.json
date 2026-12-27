@@ -16991,6 +16991,9 @@
         },
         {
           "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
         }
       ],
       "examples": [
@@ -17075,6 +17078,7 @@
         "busy": "The document is being written by someone else right now.",
         "changed": "The document says something else than print names. What it says now is in data.print.",
         "denied": "The plugin lacks the permission, or no click or key of the person in its sheet is behind the call.",
+        "invalid": "The entry is not named as docs.listEntries names them.",
         "locked": "The document, or what holds it, is locked or archived.",
         "missing": "There is no such document, it is out of the reach of the plugin, or it has no such entry.",
         "unfit": "The document also lives outside Tisty, is of an assistant, waits for the person to keep a shorter version, or would turn into another type; or the words leave something open that takes in what follows them, as code or a comment."

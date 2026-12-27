@@ -659,7 +659,19 @@ impl Described for DocsDeleteEntry {
         who: Who::Window,
         since: "1.1",
         result: "deleted",
-        refusals: BY_ENTRIES,
+        refusals: &[
+            BY_ENTRIES[0],
+            BY_ENTRIES[1],
+            BY_ENTRIES[2],
+            BY_ENTRIES[3],
+            BY_ENTRIES[4],
+            BY_ENTRIES[5],
+            BY_ENTRIES[6],
+            (
+                Refused::Invalid,
+                "The entry is not named as docs.listEntries names them.",
+            ),
+        ],
         limits: &[],
     };
 
