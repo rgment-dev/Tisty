@@ -1053,13 +1053,7 @@ impl Carrier for Cloud {
     }
 
     fn only_word_left(&self) -> bool {
-        self.remote.list("").is_ok_and(|all| {
-            let mut left = all
-                .iter()
-                .filter(|one| !crate::marks::is_one(&one.name))
-                .peekable();
-            left.peek().is_some() && left.all(|one| one.name == tisty_core::moved::NAMED)
-        })
+        only_word_in(&*self.remote)
     }
 
     // Read after a pull, so a machine stops before the round that would write there alone.
@@ -1231,6 +1225,17 @@ impl Carrier for Cloud {
             self.forget_asked(&self.tree());
         }
     }
+}
+
+/// Whether a cloud was emptied once everyone had left: only their word stays, and the marks of its keys.
+pub fn only_word_in(remote: &dyn Remote) -> bool {
+    remote.list("").is_ok_and(|all| {
+        let mut left = all
+            .iter()
+            .filter(|one| !crate::marks::is_one(&one.name))
+            .peekable();
+        left.peek().is_some() && left.all(|one| one.name == tisty_core::moved::NAMED)
+    })
 }
 
 pub(crate) fn spent_by(home: &Path, by: Consumer) -> budget::Tally {

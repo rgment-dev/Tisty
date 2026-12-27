@@ -18,6 +18,7 @@ use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::moved;
 
 const PENDING: &str = "moving.json";
+const WORD_FOUND: &str = "word-found";
 const WAITED: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -230,17 +231,47 @@ fn ends(session: &Mutex<Session>, toward: &Toward) -> Result<Ends, Halted> {
         )
     };
     let Some((restored, to)) = restored.zip(end.to.clone()) else {
-        return Ok(end);
+        return Ok(coming_back(session, end));
     };
     if went_back_on(Some(&restored), || to.theirs()) {
         return Err(Refusal::about("restoredApart", towards(toward)).into());
     }
     // The answer may have taken as long as a whole history, so the rest is read as it stands now.
     let end = ends_now(&mut held(session), &way, opened)?;
-    Ok(Ends {
-        to: Some(to),
-        ..end
-    })
+    Ok(coming_back(
+        session,
+        Ends {
+            to: Some(to),
+            ..end
+        },
+    ))
+}
+
+/// Emptying a cloud takes away here what tells that this machine was ever in it, so the word that the others moved would
+/// stop whoever comes back.
+fn coming_back(session: &Mutex<Session>, mut end: Ends) -> Ends {
+    if let Some(at) = tisty_carrier::cloud_of(Some(&end.way)).filter(|_| !end.joins.rejoined) {
+        let home = held(session).reach.home_of(at);
+        end.joins.rejoined =
+            crate::reaching::looked_at(&home, at).is_ok_and(|there| emptied_there(&home, &*there));
+    }
+    end
+}
+
+// Which word it was is kept beside the mirror, as a move that goes on after a cut finds its own copies there.
+fn emptied_there(home: &std::path::Path, there: &dyn tisty_carrier::Remote) -> bool {
+    let mut word = Vec::new();
+    if there.fetch(moved::NAMED, 0, &mut word).is_err() {
+        return false;
+    }
+    let kept = home.join(WORD_FOUND);
+    if tisty_carrier::only_word_in(there) {
+        let _ = std::fs::create_dir_all(home).and_then(|()| {
+            tisty_core::store::write_atomic(&kept, &word).map_err(std::io::Error::other)
+        });
+        return true;
+    }
+    std::fs::read(&kept).is_ok_and(|was| was == word)
 }
 
 fn elsewhere_than(now: Option<&Sync>, way: &Sync) -> Answer<()> {

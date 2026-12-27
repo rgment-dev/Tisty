@@ -1606,3 +1606,127 @@ fn a_provider_showing_a_cloud_left_as_it_was_before_its_key_changed_gets_nothing
     assert_eq!(refused, Some("cloudSealed"));
     assert_eq!(dav.stored(), shown);
 }
+
+fn stopped_by_a_word(one: &Mutex<Session>, at: &CloudAt) -> Option<&'static str> {
+    let (carrier, data, me) = {
+        let session = held(one);
+        (
+            session.carrying().unwrap(),
+            session.paths.data().to_path_buf(),
+            session.config.device_id.clone(),
+        )
+    };
+    let place = moved::place_of(&Sync::cloud(at.clone()));
+    crate::leaving::heeded(carrier.word_left().as_deref(), &data, &me, &place).map(|one| one.code)
+}
+
+fn has_a_word(dav: &Dav) -> bool {
+    left_there(dav).contains(&tisty_core::moved::NAMED.to_string())
+}
+
+// Two computers in one cloud, the last to leave it being the second, and the first empties it.
+fn all_left_and_emptied(dav: &Dav, folder: &Toward) -> (Machine, Machine) {
+    let (one, two) = both_in(dav);
+    for each in [&one, &two] {
+        moved(each, folder);
+    }
+    wiped(&one, &dav.at);
+    a_round(&one);
+    assert!(has_a_word(dav));
+    (one, two)
+}
+
+fn both_in(dav: &Dav) -> (Machine, Machine) {
+    let (one, two) = (sealed_machine(7), machine());
+    of_one_store(&one, &two);
+    phrase(&two, 7);
+    log_sealed(&two, 7);
+    vouches_for(&one, &two);
+    vouches_for(&two, &one);
+    filled(&one);
+    for each in [&one, &two] {
+        moved(each, &toward_cloud(&dav.at));
+        a_round(each);
+    }
+    a_round(&one);
+    (one, two)
+}
+
+fn toward_folder(room: &tempfile::TempDir) -> Toward {
+    Toward::Folder {
+        at: room.path().display().to_string(),
+    }
+}
+
+#[test]
+fn a_cloud_all_left_and_one_emptied_is_come_back_to_without_the_word_of_the_others_in_the_way() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+
+    moved_but(&one, &toward_cloud(&dav.at), || {
+        assert!(has_a_word(&dav), "it goes only once the move ends");
+    });
+
+    assert_eq!(stopped_by_a_word(&one, &dav.at), None);
+    assert!(!has_a_word(&dav));
+    a_round(&one);
+}
+
+#[test]
+fn a_move_back_cut_halfway_leaves_the_word_and_takes_it_away_once_it_goes_on_and_ends() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    let word = dav.stored()[tisty_core::moved::NAMED].clone();
+    let end = ends(&one, &toward_cloud(&dav.at)).ok().unwrap();
+    assert_eq!(halfway(&end, None, end.to.clone()), Ok(Shift::Ready));
+    drop(end);
+    assert_eq!(dav.stored()[tisty_core::moved::NAMED], word);
+    a_round(&one);
+
+    moved(&one, &toward_cloud(&dav.at));
+
+    assert!(!has_a_word(&dav));
+    a_round(&one);
+}
+
+#[test]
+fn a_word_found_beside_anything_else_or_a_later_one_still_stops_whoever_was_never_there() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    let goes = || {
+        let end = ends(&one, &toward_cloud(&dav.at)).ok().unwrap();
+        end.joins.rejoined
+    };
+
+    dav.put("notas.txt", b"a list");
+    assert!(!goes(), "something else is there");
+    dav.gone("notas.txt");
+    assert!(goes());
+
+    dav.put("notas.txt", b"a list");
+    assert!(goes(), "the word it found when only that was there");
+    dav.put(tisty_core::moved::NAMED, b"a later word");
+    assert!(!goes(), "another word was left since");
+}
+
+#[test]
+fn a_computer_that_never_left_syncs_again_with_whoever_came_back_and_keeps_what_it_had_not_sent() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, two) = both_in(&dav);
+    wrote(&two, "never sent");
+    moved(&one, &toward_folder(&room));
+    assert!(stopped_by_a_word(&two, &dav.at).is_some());
+    wiped(&one, &dav.at);
+    a_round(&one);
+    wrote(&one, "while it was away");
+    moved(&one, &toward_cloud(&dav.at));
+
+    assert_eq!(stopped_by_a_word(&two, &dav.at), None);
+    a_round(&two);
+    a_round(&one);
+
+    let all = ["never sent", "water the plants", "while it was away"];
+    assert_eq!(titles(&two), all);
+    assert_eq!(titles(&one), all);
+    all_sealed(&dav);
+}
