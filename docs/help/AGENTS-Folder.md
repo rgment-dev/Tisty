@@ -18,7 +18,7 @@ The **Agents** folder gathers those files in Tisty, as documents, so you can rea
 >
 > Before writing over a file, Tisty keeps what it held. A change made outside is never written over. And an agent does not write your rules: it proposes the change, and only you approve it.
 
-![Agents the first time, in English: the box Your agents, in one place, with the X to close it at the top right, the line Tisty looks for the rules, skills and memory of your agents and brings them here as documents, to read and arrange. Bring only copies them; Bring and sync also makes what you change in Agents reach your agents by itself., its three lines with a padlock, arrows and copies (It stays in your Tisty…, If you sync, it reaches Claude, Codex, Copilot, Gemini by itself., Before changing an agent's file, Tisty keeps a backup on this computer.), and below it This is what I found. Choose what to bring:, the line Gemini: no rules, skills or memory yet. It gets what you write in Global or in its folder., and three folded rows, Claude · 2 rules · 29 skills · 49 memories, Codex · 1 rule · 4 skills and Copilot · 1 rule; at the bottom right, only two buttons, Bring and Bring and sync, the latter highlighted](https://raw.githubusercontent.com/rgment-dev/Tisty/main/assets/screens/help/agents/en-01-first-run.png)
+![Agents the first time, in English: the box Your agents, in one place, with the X to close it at the top right, the line Tisty looks for the rules, skills and memory of your agents and brings them here as documents, to read and arrange. Bring only copies them; Bring and sync also makes what you change in Agents reach your agents by itself., its three lines with a padlock, arrows and copies (It stays in your Tisty…, If you sync, it reaches Claude, Codex, Copilot, Gemini by itself., Before changing an agent's file, Tisty keeps a backup on this computer.), and below it This is what I found. Choose what to bring:, the line Gemini: no rules, skills or memory yet. It gets what you write in All your computers or in its folder., and three folded rows, Claude · 2 rules · 29 skills · 49 memories, Codex · 1 rule · 4 skills and Copilot · 1 rule; at the bottom right, only two buttons, Bring and Bring and sync, the latter highlighted](https://raw.githubusercontent.com/rgment-dev/Tisty/main/assets/screens/help/agents/en-01-first-run.png)
 
 ## What it is and when it helps
 
@@ -223,7 +223,7 @@ What does not show, and why:
 
 It is not left out as if it were not there. Tisty names it on a line of its own, above the list.
 
-For example, you installed Gemini yesterday and have not asked it to remember anything yet. You see «Gemini: no rules, skills or memory yet. It gets what you write in Global or in its folder.».
+For example, you installed Gemini yesterday and have not asked it to remember anything yet. You see «Gemini: no rules, skills or memory yet. It gets what you write in All your computers or in its folder.».
 
 **Bring another file** and its switch in **Settings › Agents › Agents folder** say the same.
 
@@ -255,7 +255,7 @@ After bringing, a ticked file may stay out. The box tells you why:
 
 The box says «I found no agent files on this computer. You can still sync: Agents fills up as you write your rules.».
 
-Below it, each agent it found with no files has its line, such as «Codex: no rules, skills or memory yet. It gets what you write in Global or in its folder.».
+Below it, each agent it found with no files has its line, such as «Codex: no rules, skills or memory yet. It gets what you write in All your computers or in its folder.».
 
 1. **Bring** stays greyed out, since there is nothing to bring.
 2. **Bring and sync** is still there. Press it.
@@ -1499,7 +1499,7 @@ Below, by state:
 A few details:
 
 - With Agents syncing and one agent not synced, its switch says «Not synced: its files stay as they are, and nothing in Tisty is deleted.».
-- An agent that syncs but has no file yet says so under its switch: «Gemini: no rules, skills or memory yet. It gets what you write in Global or in its folder.».
+- An agent that syncs but has no file yet says so under its switch: «Gemini: no rules, skills or memory yet. It gets what you write in All your computers or in its folder.».
 - If Tisty finds no agent on this computer, the card says «No agents found on this computer.».
 - **Hide** shows in all three states while it is not hidden already. While syncing, it first asks you to stop syncing, with the same warning as the sidebar.
 

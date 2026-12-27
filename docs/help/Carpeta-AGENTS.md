@@ -18,7 +18,7 @@ La carpeta **Agentes** junta esos archivos en Tisty, como documentos, para que l
 >
 > Antes de sobrescribir un archivo, Tisty guarda lo que tenía. Un cambio hecho por fuera nunca se pisa. Y un agente no escribe tus reglas: te propone el cambio, y solo tú lo apruebas.
 
-![La primera vez de Agentes en español: el aviso Tus agentes, en un solo lugar, con la X para cerrar arriba a la derecha, la línea Tisty busca las reglas, skills y memoria de tus agentes y las trae aquí como documentos, para leerlas y ordenarlas. Traer solo las copia; Traer y sincronizar además hace que lo que cambies en Agentes llegue solo a tus agentes., sus tres líneas con candado, flechas y copias (Queda en tu Tisty…, Si sincronizas, llega solo a Claude, Codex, Copilot, Gemini., Antes de cambiar un archivo de un agente, Tisty guarda un respaldo en este equipo.), y debajo Encontré esto. Elige qué traer:, la línea Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta., y tres filas plegadas, Claude · 2 reglas · 29 skills · 49 memorias, Codex · 1 regla · 4 skills y Copilot · 1 regla; abajo a la derecha, solo dos botones, Traer y Traer y sincronizar, este destacado](https://raw.githubusercontent.com/rgment-dev/Tisty/main/assets/screens/help/agents/es-01-primera-vez.png)
+![La primera vez de Agentes en español: el aviso Tus agentes, en un solo lugar, con la X para cerrar arriba a la derecha, la línea Tisty busca las reglas, skills y memoria de tus agentes y las trae aquí como documentos, para leerlas y ordenarlas. Traer solo las copia; Traer y sincronizar además hace que lo que cambies en Agentes llegue solo a tus agentes., sus tres líneas con candado, flechas y copias (Queda en tu Tisty…, Si sincronizas, llega solo a Claude, Codex, Copilot, Gemini., Antes de cambiar un archivo de un agente, Tisty guarda un respaldo en este equipo.), y debajo Encontré esto. Elige qué traer:, la línea Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta., y tres filas plegadas, Claude · 2 reglas · 29 skills · 49 memorias, Codex · 1 regla · 4 skills y Copilot · 1 regla; abajo a la derecha, solo dos botones, Traer y Traer y sincronizar, este destacado](https://raw.githubusercontent.com/rgment-dev/Tisty/main/assets/screens/help/agents/es-01-primera-vez.png)
 
 ## Qué es y cuándo te sirve
 
@@ -223,7 +223,7 @@ Lo que no aparece, y por qué:
 
 No queda fuera, como si no estuviera. Tisty lo nombra en su propia línea, sobre la lista.
 
-Por ejemplo, instalaste Gemini ayer y aún no le pediste que recuerde nada. Ves «Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.».
+Por ejemplo, instalaste Gemini ayer y aún no le pediste que recuerde nada. Ves «Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.».
 
 Lo mismo dicen **Traer otro archivo** y su interruptor en **Configuración › Agentes › Carpeta Agentes**.
 
@@ -255,7 +255,7 @@ Después de traer, un archivo que marcaste puede quedar fuera. El aviso te dice 
 
 El aviso dice «No encontré archivos de agentes en este equipo. Igual puedes sincronizar: Agentes se llena a medida que escribes tus reglas.».
 
-Debajo, cada agente que encontró sin archivos tiene su línea, como «Codex: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.».
+Debajo, cada agente que encontró sin archivos tiene su línea, como «Codex: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.».
 
 1. **Traer** queda desactivado, porque no hay nada que traer.
 2. **Traer y sincronizar** sigue disponible. Púlsalo.
@@ -1499,7 +1499,7 @@ Debajo, según el estado:
 Algunos detalles:
 
 - Con Agentes sincronizando y un agente sin sincronizar, su interruptor dice «Sin sincronizar: sus archivos quedan como están y no se borra nada en Tisty.».
-- Un agente que sincroniza pero todavía no tiene ningún archivo lo dice bajo su interruptor: «Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.».
+- Un agente que sincroniza pero todavía no tiene ningún archivo lo dice bajo su interruptor: «Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.».
 - Si Tisty no encuentra ningún agente en este equipo, la tarjeta dice «No encontré agentes en este equipo.».
 - **Ocultar** aparece en los tres estados mientras no está oculta ya. Sincronizando, antes te pide dejar de sincronizar, con el mismo aviso de la barra.
 
