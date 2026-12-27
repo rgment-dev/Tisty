@@ -35,6 +35,7 @@ use crate::plugin_bridge::proposed::{Looked, asked_in_part, asked_whole};
 use crate::plugin_bridge::why::because;
 use crate::plugin_bridge::{Refused, admitted, doc_reached, folders_up, json as said};
 use crate::wiring::agents::{self as places, Homes, Stance};
+use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
 
 const DOCS: &str = "docs.read";
@@ -398,7 +399,11 @@ fn printed(homes: &Homes, change: &Change) -> String {
 }
 
 fn called(id: &str) -> String {
-    places::assistant(id).map_or_else(|| id.to_owned(), |one| one.name.to_owned())
+    places::assistant(id)
+        .map(|one| one.name)
+        .or_else(|| skill_readers::reader_name(id))
+        .unwrap_or(id)
+        .to_owned()
 }
 
 impl<'a> Desk<'a> {
