@@ -21,6 +21,8 @@ import {
   taskOf,
   unmark,
 } from "./core";
+import { letDraftGo, taskKey } from "./drafts";
+import { asideForgotten } from "./keptAside";
 import { fill } from "./locales";
 import { type AsksBars, withBars } from "./plugins/pluginChoices";
 import { queued } from "./saving";
@@ -133,7 +135,11 @@ export const erasing = (
     .then((yes) => {
       if (!yes) return;
       h.clear();
-      return erase(task.id).then(h.gone);
+      return erase(task.id).then(() => {
+        letDraftGo(taskKey(task.id));
+        asideForgotten(taskKey(task.id));
+        h.gone();
+      });
     })
     .catch(h.fail);
 };

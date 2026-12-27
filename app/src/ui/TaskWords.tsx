@@ -53,7 +53,7 @@ import type { PutsBack } from "./sheetProps";
 import { StirredBar } from "./Tidied";
 import { laidOver } from "./tableMeanwhile";
 import { useTaskAsks } from "./taskAsking";
-import { openedAgain, roundOf, takenLate, takesLate } from "./taskLate";
+import { lateSaves, roundOf, savedLate, shownAgain, takenLate, takesLate } from "./taskLate";
 import { useEarlier } from "./useEarlier";
 import { AT_MOST, SETTLES } from "./useKeeping";
 import { useWholeKeys } from "./wholeKeys";
@@ -86,8 +86,7 @@ const keptAside = (key: string, words: string, told: Told) => {
 };
 
 // A save on its way is read once it lands, but one that hangs does not keep the page from opening.
-const quieted = async (key: string) => {
-  const until = Date.now() + LANDING_MS;
+const quieted = async (key: string, until: number) => {
   for (let line = busy(key); line && Date.now() < until; line = busy(key))
     await within(line, until - Date.now()).catch(() => {});
 };
@@ -181,6 +180,7 @@ export default function TaskWords({
     };
   }, [task.id, steps]);
 
+  const told = useAsideTold(onError);
   // While the page is read again, the one still shown is about to go with whatever it is given.
   const reading = useRef(true);
   useLayoutEffect(
@@ -200,28 +200,38 @@ export default function TaskWords({
   useEffect(() => {
     let live = true;
     const key = taskKey(task.id);
-    openedAgain(key);
+    const until = Date.now() + LANDING_MS;
     reading.current = true;
     const read = () => taskDocOpen(task.id).then(real);
-    Promise.all([busy(key) ? quieted(key).then(read) : read(), sheetLoaded(), fromDisk()])
-      .then(([found, ready]) => {
-        if (!live) return;
-        if (found) holding.current?.(found.held);
-        // A closed task's page takes no more words, so a draft left for it is let go.
-        if (!open) letDraftGo(taskKey(task.id));
-        setSheet(() => ready);
-        setDoc(found);
-        setSeen((one) => one + 1);
-      })
-      .catch((e) => {
-        if (!live) return;
-        reading.current = false;
-        failed.current?.(e);
-      });
+    const load = async (): Promise<void> => {
+      const before = lateSaves(key);
+      const [found, ready] = await Promise.all([
+        busy(key) ? quieted(key, until).then(read) : read(),
+        sheetLoaded(),
+        fromDisk(),
+      ]);
+      if (!live) return;
+      if (before !== lateSaves(key) && Date.now() < until) return load();
+      if (found) holding.current?.(found.held);
+      // A closed task's page takes no more words, so what a draft left for it says of its own is kept aside.
+      const left = open ? undefined : draftOf(key);
+      if (left && left.words.trimEnd() !== found?.body.trimEnd())
+        keptAside(key, left.words, told.current);
+      if (!open) letDraftGo(key);
+      shownAgain(key);
+      setSheet(() => ready);
+      setDoc(found);
+      setSeen((one) => one + 1);
+    };
+    load().catch((e) => {
+      if (!live) return;
+      reading.current = false;
+      failed.current?.(e);
+    });
     return () => {
       live = false;
     };
-  }, [task.id, open, turn]);
+  }, [task.id, open, turn, told]);
 
   const [wentBackTo, setWentBackTo] = useState<string | null>(null);
   useEffect(() => setWentBackTo(null), [task.id]);
@@ -710,6 +720,7 @@ function Written({
     }
     const next = laidOver(over, words, typed.current);
     if (next === null) return keptAside(key, words, told.current);
+    savedLate(key);
     typed.current = next;
     waiting.current = next;
     const stays = live.current;
