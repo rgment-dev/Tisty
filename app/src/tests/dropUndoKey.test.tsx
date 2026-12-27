@@ -1,6 +1,7 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dropLater, fireAll } from "../dropLater";
+import { answersKeys, hearsKeys, KEYS_SAID } from "../plugins/keyed";
 import DropUndo from "../ui/DropUndo";
 
 const waiting = () => {
@@ -77,6 +78,39 @@ describe("the undo key after a delete", () => {
     fireAll();
 
     await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+  });
+
+  it("brings back a delete when the key is pressed inside a plugin's frame", () => {
+    const { container } = render(<DropUndo />);
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    answersKeys(true);
+    const letGo = hearsKeys(frame, "view");
+    const port = {
+      postMessage: vi.fn(),
+      close: vi.fn(),
+      onmessage: null as ((event: { data: unknown }) => void) | null,
+    };
+    const hello = new MessageEvent("message", { data: KEYS_SAID, origin: "null" });
+    Object.defineProperties(hello, {
+      source: { value: frame.contentWindow },
+      ports: { value: [port] },
+    });
+    window.dispatchEvent(hello);
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(frame);
+    const front = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const run = waiting();
+
+    act(() => port.onmessage?.({ data: "undo" }));
+    fireAll();
+
+    expect(container.querySelector("output")).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    active.mockRestore();
+    front.mockRestore();
+    letGo();
+    answersKeys(false);
+    frame.remove();
   });
 
   it("does nothing with nothing waiting", () => {

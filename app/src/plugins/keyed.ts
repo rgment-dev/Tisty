@@ -1,4 +1,5 @@
 import type { PageKind } from "tisty-api";
+import { goingNow, onGoing } from "../dropLater";
 import { modKey } from "../ui/macKeys";
 
 export const KEYS_SAID = "tisty-keys";
@@ -52,10 +53,18 @@ export const SHORTCUTS: readonly Shortcut[] = [
   letter("reader", "r", { shift: true, only: "sheet" }),
 ];
 
+// An editor of a block undoes its own words.
+const BLOCKS: ReadonlySet<PageKind> = new Set(["block", "block-window"]);
+
+// Taken from a page only while a delete waits: the rest of the time what it undoes is its own.
+const UNDO = letter("undo", "z", { keeps: "fields" });
+
 const ctrlCommands = modKey({ ctrlKey: true, metaKey: false });
 
 const heardIn = (kind: PageKind, whole: boolean) =>
-  SHORTCUTS.filter(({ only }) => (only ? only === kind : whole));
+  [...SHORTCUTS, ...(goingNow() && !BLOCKS.has(kind) ? [UNDO] : [])].filter(({ only }) =>
+    only ? only === kind : whole,
+  );
 
 export const told = (kind: PageKind = "view", whole = true) =>
   heardIn(kind, whole).map(({ name, key, alike, code, shift, command, keeps }) => ({
@@ -129,13 +138,15 @@ export function hearsKeys(
   const page = frame.ownerDocument;
   const window = page.defaultView;
   let port: MessagePort | undefined;
+  let unheard: (() => void) | undefined;
   const met = (event: MessageEvent) => {
     if (!event.source || event.source !== frame.contentWindow) return;
     window?.removeEventListener("message", met);
     if (event.origin !== SEALED_ORIGIN) return;
     if (event.data !== KEYS_SAID || !event.ports[0]) return;
     port = event.ports[0];
-    const heard = heardIn(kind, answering);
+    const whole = answering;
+    const tells = () => port?.postMessage(told(kind, whole));
     const menus = kind === "block";
     port.onmessage = ({ data }) => {
       if (data === ACTED || data === STEPPED) return onActed?.(data === STEPPED);
@@ -144,12 +155,13 @@ export function hearsKeys(
       if (data === TURNED) return onTurned?.();
       if (Array.isArray(data) && data[0] === MENU)
         return menus ? asksMenu(frame, data[1], data[2]) : undefined;
-      const one = heard.find(({ name }) => name === data);
+      const one = heardIn(kind, whole).find(({ name }) => name === data);
       if (one && page.activeElement === frame && page.hasFocus())
         document.body.dispatchEvent(pressed(one));
     };
     if (menus) port.postMessage(MENU);
-    if (heard.length) port.postMessage(told(kind, answering));
+    if (heardIn(kind, whole).length) tells();
+    if (whole && !BLOCKS.has(kind)) unheard = onGoing(tells);
   };
   const points = (event: Event) =>
     port?.postMessage((event as CustomEvent<boolean>).detail ? OVER : AWAY);
@@ -165,6 +177,7 @@ export function hearsKeys(
     frame.removeEventListener(POINTED, points);
     frame.removeEventListener(ESCAPES, escapes);
     window?.removeEventListener("message", met);
+    unheard?.();
     port?.close();
   };
 }

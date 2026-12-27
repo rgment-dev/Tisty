@@ -58,14 +58,17 @@ export const undo = (key: string) => {
   taken(key);
 };
 
-const subscribe = (change: () => void) => {
+/** Whether a delete still waits, for who tells the keys to a frame. */
+export const goingNow = (): boolean => waiting.length > 0;
+
+export const onGoing = (change: () => void) => {
   told.add(change);
   return () => {
     told.delete(change);
   };
 };
 
-export const useGoing = (): readonly Going[] => useSyncExternalStore(subscribe, () => waiting);
+export const useGoing = (): readonly Going[] => useSyncExternalStore(onGoing, () => waiting);
 
 const NONE: ReadonlySet<string> = new Set();
 let hiddenOf: { from: readonly Going[]; ids: ReadonlySet<string> } = { from: [], ids: NONE };

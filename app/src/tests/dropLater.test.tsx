@@ -1,6 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dropLater, fireAll, UNDO_FOR, undo, useGoing, useHiddenGoing } from "../dropLater";
+import {
+  dropLater,
+  fireAll,
+  goingNow,
+  onGoing,
+  UNDO_FOR,
+  undo,
+  useGoing,
+  useHiddenGoing,
+} from "../dropLater";
 import { settled, unsettled } from "../saving";
 
 const going = (hides: string[], run: () => Promise<void> = () => Promise.resolve()) =>
@@ -17,6 +26,20 @@ afterEach(async () => {
 });
 
 describe("a delete that waits", () => {
+  it("tells who listens as a wait starts and ends, until they stop listening", () => {
+    const heard: boolean[] = [];
+    const stop = onGoing(() => heard.push(goingNow()));
+    expect(goingNow()).toBe(false);
+
+    undo(going(["d1"]));
+    going(["d2"]);
+    vi.advanceTimersByTime(UNDO_FOR);
+    stop();
+    undo(going(["d3"]));
+
+    expect(heard).toEqual([true, false, true, false]);
+  });
+
   it("hides what goes at once and runs nothing yet", () => {
     const run = vi.fn(() => Promise.resolve());
     const hidden = renderHook(() => useHiddenGoing());
