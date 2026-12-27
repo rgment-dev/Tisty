@@ -10,6 +10,10 @@ import {
   openBridge,
   type Wiring,
 } from "../plugins/bridge";
+import { CAPTURE_METHOD } from "../plugins/captures";
+import { EVENTS_METHOD } from "../plugins/events";
+import { PING_METHOD } from "../plugins/health";
+import { COMMAND_METHOD } from "../plugins/host";
 import { wordsOf } from "../plugins/saying";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -843,15 +847,30 @@ describe("the clock of what Tisty awaits from the plugin", () => {
     read: { permission: "read", run: () => nap(ms).then(() => "read") },
   });
 
-  it("stops while Tisty owes it an answer, which it may need to give its own", async () => {
-    const { bridge, say, settled } = connect(reading(160), { timeoutMs: 200 });
-    const command = bridge.call("command.run", null);
-    say({ id: 1, method: "read" });
-    const [asked] = await settled(2);
-    await nap(120);
-    say({ id: asked?.id, result: "done" });
-    await expect(command).resolves.toBe("done");
-  });
+  it.each([COMMAND_METHOD, CAPTURE_METHOD, EVENTS_METHOD])(
+    "stops for %s while Tisty owes it an answer, which it may need to give its own",
+    async (work) => {
+      const { bridge, say, settled } = connect(reading(160), { timeoutMs: 200 });
+      const command = bridge.call(work, null);
+      say({ id: 1, method: "read" });
+      const [asked] = await settled(2);
+      await nap(120);
+      say({ id: asked?.id, result: "done" });
+      await expect(command).resolves.toBe("done");
+    },
+  );
+
+  it.each([PING_METHOD, "block.draw"])(
+    "runs on for %s, which whoever asks waits only so long",
+    async (other) => {
+      const { bridge, say } = connect(reading(300), { timeoutMs: 1_000 });
+      const began = performance.now();
+      const asked = bridge.call(other, null, 60);
+      say({ id: 1, method: "read" });
+      await expect(asked).rejects.toMatchObject({ code: "timeout" });
+      expect(performance.now() - began).toBeLessThan(250);
+    },
+  );
 
   it("still runs out on a plugin that always has something asked", async () => {
     const { bridge, plugin, say } = connect(reading(20), { timeoutMs: 40, mostOwedMs: 100 });

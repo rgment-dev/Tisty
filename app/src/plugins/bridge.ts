@@ -8,7 +8,10 @@ import { type Reason, wordsOf } from "./saying";
 export const PAGE_GONE = "page gone";
 export const CALL_TIMEOUT_MS = 10_000;
 export const TURN_TIMEOUT_MS = 20_000;
-// What one call of Tisty's may wait beyond its limit for answers Tisty owed the plugin, so one that always asks is still watched.
+// What a plugin does at its own pace and may need Tisty for: silence there counts against it, so it is given the time
+// Tisty owed it. Whoever asks for anything else, a ping or a picture, waits what it said it would.
+const WORK: ReadonlySet<string> = new Set(["capture.keep", "command.run", "events.changed"]);
+// The most one call is given that way, so a plugin that always has something asked is still watched.
 export const MOST_OWED_MS = 60_000;
 // A clock this late is this window's own, held up or asleep: the answer may be in line right behind it.
 const BEHIND_MS = 1_000;
@@ -445,7 +448,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
         return Promise.reject(error);
       }
       return new Promise((done, refuse) => {
-        let lends = mostOwedMs;
+        let lends = WORK.has(method) ? mostOwedMs : 0;
         let excused = false;
         let owedBefore = 0;
         let due = { ran: 0, clock: 0 };
