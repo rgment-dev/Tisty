@@ -84,6 +84,7 @@ import { editorAsking } from "./sheetAsking";
 import { caretPlaced, pageHeard, useCaretWish, useWordsBackHere } from "./sheetCaret";
 import {
   asideTold,
+  type Home,
   homeHands,
   homeOf,
   keptHome,
@@ -210,8 +211,8 @@ export default function Sheet(props: Readonly<Props>) {
   const [first] = useState(() => homeOf(file));
   const home = useRef(first);
   const keeper = useRef(props.onKeep);
-  // Whose page is in sight, which goes on being its document's until the next one is drawn.
-  const homeShown = useRef(first);
+  // Whose page is in sight until the next one is drawn; null when it came once its document was already left.
+  const homeShown = useRef<Home | null>(first);
   const arrival = useRef(0);
   if (home.current.file !== file) {
     if (!sameDocument(home.current.file, file)) arrival.current += 1;
@@ -845,6 +846,7 @@ export default function Sheet(props: Readonly<Props>) {
     // A file let go over a page is of the document in sight, and enters there however late it is kept.
     return takesFiles(box, (at) => {
       const own = shown.current ? homeShown.current : home.current;
+      if (!own) return () => false;
       const seat = own === home.current ? seated.current : null;
       if (!seat && onlyRead.current) return () => false;
       return (text) => {
@@ -1347,7 +1349,10 @@ export default function Sheet(props: Readonly<Props>) {
           onShown={(page, body, failed, drawnWith, theirs) => {
             shown.current = page;
             if (page) pageHeard(page.document, () => pageWriter.current, onFile, said, unwritten);
-            if (theirs) return stilled(page);
+            if (theirs) {
+              homeShown.current = null;
+              return stilled(page);
+            }
             shownFile.current = file;
             homeShown.current = home.current;
             showing.current = drawn;

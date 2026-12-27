@@ -302,6 +302,7 @@ describe("the page of a document already left, in sight until the next one is dr
 
   it("is of no document when it is drawn just as the next one is asked for", async () => {
     const { heard, sheet, view, page } = await shown("# Zeta\n\nuno\n");
+    const room = view.container.firstElementChild as HTMLElement;
     let draw: () => void = () => undefined;
     core.held.set(
       A,
@@ -311,7 +312,7 @@ describe("the page of a document already left, in sight until the next one is dr
     );
     view.rerender(sheet("a.md", A));
     await rests();
-    drawnLater(B);
+    const next = drawnLater(B);
     await act(async () => {
       draw();
       for (let turn = 0; turn < 60; turn++) await Promise.resolve();
@@ -321,8 +322,14 @@ describe("the page of a document already left, in sight until the next one is dr
     expect(pageOf(page).textContent).toBe("Alfaleche");
     expect(pageOf(page).hasAttribute("inert")).toBe(true);
     typed(page, "x");
+    const landing = caughtBy(room);
+    act(() => expect(caughtBy(room)?.("![](foto.png)")).toBe(false));
     await rests();
     expect(heard).toEqual(NOTHING);
+    await next();
+    await written(page);
+    act(() => expect(landing?.("![](foto.png)")).toBe(false));
+    expect(heard).toEqual({ ...NOTHING, told: [LOST] });
   });
 
   it("writes again only on its own new page when the person comes back before the next is drawn", async () => {
