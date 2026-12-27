@@ -91,7 +91,8 @@
       "does": "Comprueba que una página del plugin sigue respondiendo.",
       "notes": [
         "Tisty hace esta llamada, y cualquier respuesta es válida. La página tiene 10 segundos para responder.",
-        "Si la página no responde, Tisty la detiene y avisa a la persona."
+        "Si la página no responde, Tisty la detiene y avisa a la persona.",
+        "Si la página de una carpeta responde `failed` al abrirse, Tisty muestra la carpeta sin ella. La carpeta `sdk` de la plantilla responde así cuando un error dejó la página vacía."
       ],
       "params": {}
     },
