@@ -187,8 +187,10 @@ fn a_key_turns_only_once_every_computer_knows_how_and_the_plain_copy_is_wiped() 
     std::fs::write(home.join("plain-wiped"), "cloud_two").unwrap();
     assert_eq!(asked(), Err("sealingPlainFirst"));
 
-    std::fs::write(home.join("plain-wiped"), "cloud_one").unwrap();
-    assert_eq!(asked(), Ok(SealedAs::of("cloud_one", 0)));
+    for said in ["cloud_one", "cloud_one\n3"] {
+        std::fs::write(home.join("plain-wiped"), said).unwrap();
+        assert_eq!(asked(), Ok(SealedAs::of("cloud_one", 0)), "{said}");
+    }
 }
 
 #[test]

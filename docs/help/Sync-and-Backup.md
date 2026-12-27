@@ -513,7 +513,7 @@ In **Settings › Security**, under **Your cloud is encrypted**, press **Encrypt
 
 **Before it starts**
 
-Tisty checks your phrase, the room in the cloud and that your computers are up to date. If the old unencrypted copy is still there, delete it first with **Delete the unencrypted copy**.
+Tisty checks your phrase, the room in the cloud and that your computers are up to date. If the old unencrypted copy is still there, delete it first with **Delete the unencrypted copy**. If some file has to stay unencrypted, Tisty says how many there are: another key does not protect them.
 
 - Your phrase is the same, and there is nothing to write down.
 - Your provider may have kept copies of what you already had there. Those stay with the previous key, and this does not protect them.

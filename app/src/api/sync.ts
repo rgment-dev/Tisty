@@ -428,6 +428,8 @@ export interface SealShown {
   wiping?: boolean;
   orphan: boolean;
   plainLeft?: boolean;
+  /** Files still unencrypted after a wipe no computer has to finish; null until one ends so. */
+  plainKept?: number | null;
   /** How many times the key of this cloud changed. */
   turned?: number;
   /** The computers too old to follow another key, or null where changing it is not offered. */

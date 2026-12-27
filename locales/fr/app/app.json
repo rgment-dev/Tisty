@@ -2760,6 +2760,7 @@
   "rekeyGo": "Chiffrer de nouveau",
   "rekeyPlainFirst": "Supprime d'abord la copie non chiffrée qui reste dans {{name}}",
   "rekeyPlainFirstWhy": "Le bouton est sur cette même page, sous « À manier avec soin ».",
+  "rekeyKnowPlain": "Fichiers encore non chiffrés dans {{name}} : {{other}}. {{name}} peut les lire, et une autre clé ne les protège pas.",
   "rekeyKnowPhrase": "Ta phrase est la même, et tu n'as rien à noter.",
   "rekeyKnowKept": "{{name}} a pu garder des copies de ce que tu y avais déjà : elles restent avec l'ancienne clé, et ceci ne les protège pas.",
   "rekeyKnowRoom": "Pendant le chiffrement, ton cloud prend deux fois plus de place.",

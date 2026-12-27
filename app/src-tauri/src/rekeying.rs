@@ -10,7 +10,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_share_proto::cloud::CloudKey;
 
 use crate::sealing::{
-    Room, Turns, key_of, others_called, plain_left, plain_of, refused_by, word_here,
+    Room, Turns, key_of, others_called, plain_kept, plain_of, refused_by, word_here,
 };
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
@@ -60,15 +60,16 @@ pub(crate) fn behind_a_rekey(session: &Session) -> Vec<String> {
     others_called(session, behind)
 }
 
-/// The cloud, what is asked of it, and whether anything of the plain copy may still be there.
+/// The cloud, once every computer knows how to follow and none has to sync what it wrote late in the clear. What stays
+/// readable there for any other reason holds nothing back: a key is turned from what is sealed to what is sealed.
 fn turning_from(session: &Session, home: &Path) -> Answer<SealedAs> {
     if !behind_a_rekey(session).is_empty() {
         return Err(Refusal::of("sealingBehind"));
     }
     let now = sealed_now(home)?;
-    match plain_left(home, &now.cloud) {
-        true => Err(Refusal::of("sealingPlainFirst")),
-        false => Ok(now),
+    match plain_kept(home, &now.cloud) {
+        None => Err(Refusal::of("sealingPlainFirst")),
+        Some(_) => Ok(now),
     }
 }
 

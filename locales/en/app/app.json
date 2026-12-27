@@ -2760,6 +2760,7 @@
   "rekeyGo": "Encrypt again",
   "rekeyPlainFirst": "Delete first the unencrypted copy that is still in {{name}}",
   "rekeyPlainFirstWhy": "The button is on this same page, under «Handle with care».",
+  "rekeyKnowPlain": "Files still unencrypted in {{name}}: {{other}}. {{name}} can read them, and another key does not protect them.",
   "rekeyKnowPhrase": "Your phrase is the same, and there is nothing to write down.",
   "rekeyKnowKept": "{{name}} may have kept copies of what you already had there: those stay with the previous key, and this does not protect them.",
   "rekeyKnowRoom": "While it encrypts, your cloud takes twice the room.",

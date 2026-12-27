@@ -60,6 +60,8 @@ pub struct Shown {
     pub orphan: bool,
     pub wiping: bool,
     pub plain_left: bool,
+    /// Files still unencrypted after a wipe that no computer has to finish; null until one ends so.
+    pub plain_kept: Option<usize>,
     pub reading: Option<tisty_carrier::Reading>,
     pub turned: u32,
     /// The other computers whose Tisty does not know how a key turns, or none where turning it is not offered.
@@ -136,6 +138,7 @@ pub fn sealing_shown(
             orphan: false,
             wiping: false,
             plain_left: false,
+            plain_kept: None,
             reading: None,
             turned: 0,
             rekey: None,
@@ -143,6 +146,10 @@ pub fn sealing_shown(
         });
     };
     let word = word_here(&home);
+    let sealed_as = match tisty_carrier::sealing_in(&word) {
+        Sealing::Sealed(said) => Some(said),
+        _ => None,
+    };
     let ours = Turning::left(&home);
     let state = match (tisty_carrier::sealing_in(&word), &ours) {
         (_, Some(_)) => "turning",
@@ -177,10 +184,10 @@ pub fn sealing_shown(
         turning,
         orphan,
         wiping: turns.wiping.load(Ordering::Acquire),
-        plain_left: match tisty_carrier::sealing_in(&word) {
-            Sealing::Sealed(said) => plain_left(&home, &said.cloud),
-            _ => false,
-        },
+        plain_left: sealed_as
+            .as_ref()
+            .is_some_and(|said| plain_left(&home, &said.cloud)),
+        plain_kept: sealed_as.and_then(|said| plain_kept(&home, &said.cloud)),
         reading: tisty_carrier::reading(&home),
         turned,
         rekey,
@@ -479,13 +486,17 @@ async fn wiped_behind(session: &Mutex<Session>) -> Answer<usize> {
         .await?
         .map_err(|hitch| refused_by(hitch, &at.provider))?;
     if wiped.left == 0 {
-        let _ = elsewhere(move || mark_wiped(&marked.0, &marked.1)).await;
+        let _ = elsewhere(move || mark_wiped(&marked.0, &marked.1, wiped.left)).await;
     }
     Ok(wiped.gone)
 }
 
-fn mark_wiped(at: &Path, cloud: &str) {
-    let _ = std::fs::write(at, cloud);
+fn mark_wiped(at: &Path, cloud: &str, left: usize) {
+    let said = match left {
+        0 => cloud.to_string(),
+        left => format!("{cloud}\n{left}"),
+    };
+    let _ = std::fs::write(at, said);
 }
 
 fn unmark_wiped(home: &Path) {
@@ -494,7 +505,17 @@ fn unmark_wiped(home: &Path) {
 
 // Asking the provider whether old files are left would list the whole cloud, so this computer remembers it wiped them.
 pub(crate) fn plain_left(home: &Path, cloud: &str) -> bool {
-    std::fs::read_to_string(home.join(PLAIN_WIPED)).map_or(true, |said| said.trim() != cloud)
+    plain_kept(home, cloud) != Some(0)
+}
+
+/// How much stayed when this computer wiped it, or none where it did not or another one has to sync first.
+pub(crate) fn plain_kept(home: &Path, cloud: &str) -> Option<usize> {
+    let said = std::fs::read_to_string(home.join(PLAIN_WIPED)).ok()?;
+    let mut lines = said.lines();
+    lines.next().filter(|said| said.trim() == cloud)?;
+    lines
+        .next()
+        .map_or(Some(0), |left| left.trim().parse().ok())
 }
 
 fn told(app: &AppHandle, turns: &Turns, said: Option<Told>) {

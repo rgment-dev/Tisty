@@ -72,6 +72,26 @@ fn an_old_copy_is_left_until_this_computer_wiped_it_for_this_cloud() {
     std::fs::write(home.path().join(PLAIN_WIPED), "cloud-a").unwrap();
     assert!(!plain_left(home.path(), "cloud-a"));
     assert!(plain_left(home.path(), "cloud-b"));
+    assert_eq!(plain_kept(home.path(), "cloud-b"), None);
+}
+
+#[test]
+fn a_wipe_remembers_how_much_it_had_to_leave_unencrypted() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join(PLAIN_WIPED);
+    assert_eq!(plain_kept(home.path(), "cloud-a"), None);
+
+    mark_wiped(&at, "cloud-a", 3);
+    assert_eq!(plain_kept(home.path(), "cloud-a"), Some(3));
+    assert!(plain_left(home.path(), "cloud-a"));
+    assert_eq!(plain_kept(home.path(), "cloud-b"), None);
+
+    mark_wiped(&at, "cloud-a", 0);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), "cloud-a");
+    assert!(!plain_left(home.path(), "cloud-a"));
+
+    std::fs::write(&at, "cloud-a\nmany").unwrap();
+    assert_eq!(plain_kept(home.path(), "cloud-a"), None);
 }
 
 #[test]

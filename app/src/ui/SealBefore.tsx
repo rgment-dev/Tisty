@@ -1,5 +1,6 @@
 import { rekeyRoom, type SealShown, sealingRoom } from "../core";
 import { PHONE_JOINING } from "../featureFlags";
+import { numbered } from "../format";
 import { fill, t } from "../locales";
 import { mild } from "./Rows";
 import { BeforeTurn, BehindCheck, Check, RoomCheck, useRoom } from "./SealChecks";
@@ -78,7 +79,8 @@ export function BeforeRekeying({
   onGo,
 }: Readonly<Props>) {
   const { room, roomy } = useRoom(rekeyRoom);
-  const plainGone = !shown.plainLeft;
+  const kept = shown.plainKept ?? 0;
+  const plainDone = !shown.plainLeft || kept > 0;
   const behind = shown.rekey ?? [];
   return (
     <BeforeTurn
@@ -87,7 +89,7 @@ export function BeforeRekeying({
       checks={
         <>
           <PhraseCheck shown={shown} onCreate={onCreate} onConfirm={onConfirm} />
-          {!plainGone && (
+          {!plainDone && (
             <Check ok={false} why={t("rekeyPlainFirstWhy")}>
               {fill("rekeyPlainFirst", provider)}
             </Check>
@@ -98,6 +100,11 @@ export function BeforeRekeying({
       }
       know={
         <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-[12.5px] leading-relaxed text-soft">
+          {kept > 0 && (
+            <li className="font-medium text-ink">
+              {fill("rekeyKnowPlain", provider, numbered(kept))}
+            </li>
+          )}
           <li>{t("rekeyKnowPhrase")}</li>
           <li>{fill("rekeyKnowKept", provider)}</li>
           <li>{t("rekeyKnowRoom")}</li>
@@ -107,7 +114,7 @@ export function BeforeRekeying({
         </ul>
       }
       go={t("rekeyGo")}
-      ready={phraseReady(shown) && plainGone && behind.length === 0 && roomy}
+      ready={phraseReady(shown) && plainDone && behind.length === 0 && roomy}
       onClose={onClose}
       onGo={onGo}
     />

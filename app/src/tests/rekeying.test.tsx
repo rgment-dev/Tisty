@@ -238,6 +238,26 @@ describe("before encrypting again", () => {
     expect(isOff("Encrypt again")).toBe(true);
   });
 
+  it("begins with files left unencrypted for good, and says how many another key does not protect", async () => {
+    ipc.shown = { ...sealed, plainLeft: true, plainKept: 3 };
+    render(<Shell />);
+    const dialog = await openBefore();
+
+    await within(dialog).findByText("There is room in OneDrive");
+    expect(within(dialog).getByText(/Files still unencrypted in OneDrive: 3\./)).toBeTruthy();
+    expect(within(dialog).queryByText(/Delete first the unencrypted copy/)).toBeNull();
+    expect(isOff("Encrypt again")).toBe(false);
+  });
+
+  it("names no file left unencrypted when there is none", async () => {
+    ipc.shown = { ...sealed, plainLeft: false, plainKept: 0 };
+    render(<Shell />);
+    const dialog = await openBefore();
+
+    await within(dialog).findByText("There is room in OneDrive");
+    expect(within(dialog).queryByText(/still unencrypted/)).toBeNull();
+  });
+
   it("stops being ready if the phrase is no longer confirmed while it is open", async () => {
     const { rerender } = render(<Shell round="12:30" />);
     const dialog = await openBefore();

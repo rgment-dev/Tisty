@@ -723,16 +723,19 @@ neither, you can type your 24 words instead. The mark is checked first, the
 identity signs for that computer once, and only the cloud's key is kept, in
 the keychain or the sealed folder; the phrase is not.
 
-**Another key, if you ask for it.** Since 1.61, *Encrypt again with another
-key* copies the cloud from one sealed folder to the next, `sealed.1/`, never
+**Another key, if you ask for it.** Since 1.61, *Encrypt again with another key*
+copies the cloud from one sealed folder to the next, `sealed.1/`, never
 unencrypted on the way. The new key comes from the same phrase, by HKDF-SHA256
 under a label of its own that carries its number, so there is nothing new to
 write down. It is handed over only with both exchanges: a computer that knows
 X25519 alone is neither given it nor believed when it offers one. Tisty asks
-first that the unencrypted copy be gone and that every computer be on 1.61. The
-one that copies deletes what it knows came along; anything else left with the
-earlier key is deleted only when you say so, from any computer that reads the
-cloud, and until then the cloud cannot be emptied.
+first that you delete the unencrypted copy and that every computer be on 1.61.
+If a computer wrote late to that copy, the change waits until it syncs. A file
+that stays unencrypted for another reason, such as one too big to encrypt, does
+not stop it: Tisty says how many there are, and another key does not protect
+them. The one that copies deletes what it knows came along; anything else left
+with the earlier key is deleted only when you say so, from any computer that
+reads the cloud, and until then the cloud cannot be emptied.
 
 A computer goes on to the new key only after the mark in the new folder opens
 with it, and the signed log then names that key for the others. Each one also

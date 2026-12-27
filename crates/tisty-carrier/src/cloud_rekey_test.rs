@@ -157,6 +157,40 @@ fn a_machine_on_the_old_key_reads_and_writes_while_the_copy_goes_and_nothing_is_
     assert_eq!(three.titles(), written);
 }
 
+fn unsealed_there(fake: &Fake) -> Vec<(String, Vec<u8>)> {
+    let mut all: Vec<_> = names_under(fake, "")
+        .into_iter()
+        .filter(|name| !name.starts_with("sealed") && name != tisty_sync::NAMED)
+        .map(|name| (name.clone(), body(fake, &name)))
+        .collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn what_stays_unencrypted_is_never_touched_by_a_rekey_nor_by_giving_it_up_nor_by_ending_it() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let before = unsealed_there(&fake);
+    assert!(
+        before.iter().any(|(name, _)| *name == doc_name()),
+        "{before:?}"
+    );
+
+    let mut turning = rekeying(fake.clone(), &setting, "dev_a", 0).unwrap();
+    turning.step().unwrap();
+    assert!(turning.abort(|| Ok(())).unwrap());
+    assert_eq!(unsealed_there(&fake), before, "giving it up");
+
+    rekeyed(&setting, &fake, 0);
+    assert_eq!(unsealed_there(&fake), before, "the change");
+
+    let home = home_of(&setting, "dev_b");
+    std::fs::create_dir_all(&home).unwrap();
+    crate::finish_rekey(fake.clone(), &home, &keyed(1), CLOUD, true).unwrap();
+    assert_eq!(unsealed_there(&fake), before, "ending it");
+}
+
 #[test]
 fn giving_up_a_rekey_leaves_the_old_copy_whole_and_takes_the_new_away() {
     let (setting, fake) = drive();

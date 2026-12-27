@@ -513,7 +513,7 @@ En **Configuración › Seguridad**, bajo **Tu nube está cifrada**, presiona **
 
 **Antes de empezar**
 
-Tisty revisa tu frase, el espacio en la nube y que tus equipos estén al día. Si la copia antigua sin cifrar sigue ahí, bórrala primero con **Borrar la copia sin cifrar**.
+Tisty revisa tu frase, el espacio en la nube y que tus equipos estén al día. Si la copia antigua sin cifrar sigue ahí, bórrala primero con **Borrar la copia sin cifrar**. Si algún archivo tiene que quedarse sin cifrar, Tisty te dice cuántos son: otra llave no los protege.
 
 - Tu frase es la misma y no tienes que anotar nada.
 - Tu proveedor pudo guardar copias de lo que ya tenías ahí. Esas siguen con la llave anterior y esto no las protege.
