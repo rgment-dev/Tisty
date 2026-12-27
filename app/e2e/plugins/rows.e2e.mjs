@@ -87,9 +87,10 @@ describe("the row of a type of document", { concurrency: false }, () => {
   });
 
   it("opens the page of today from the row of the diary, in the words of its plugin", async () => {
+    const month = async () => (await invoke("docs")).docs.some((one) => one.diary && one.pageOf);
+    assert.equal(await month(), false);
     await press(await row("Bitacora"));
-    const today = () => invoke("diary_of");
-    await run.browser.waitUntil(async () => Boolean((await today()).page), { timeout: SLOW, timeoutMsg: "no page of today was made" });
+    await run.browser.waitUntil(month, { timeout: SLOW, timeoutMsg: "no page of today was made" });
   });
 
   it("keeps the other documents of its type under it", async () => {
