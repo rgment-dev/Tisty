@@ -221,10 +221,8 @@ fn answered(
         }
         Method::AgentsListDrafts => {
             let AgentsListDrafts {} = read(args)?;
-            let mut session = held(session);
-            files_told(&session, record)?;
-            session.reload().map_err(|_| Refused::Failed)?;
-            json(&Listed::whole(told::drafts(&agent_drafts::told(&session))?))?
+            let seen = caught_up_for(session, record)?;
+            json(&Listed::whole(told::drafts(&agent_drafts::told(&seen))?))?
         }
         Method::AgentsResolveDraft => {
             let AgentsResolveDraft {
@@ -232,11 +230,9 @@ fn answered(
                 print,
                 leaning: _,
             } = read(args)?;
-            let mut session = held(session);
-            files_told(&session, record)?;
-            session.reload().map_err(|_| Refused::Failed)?;
-            let draft = agent_drafts::draft_of(&session, Some(homes), id.as_str())
-                .ok_or(Refused::Missing)?;
+            let seen = caught_up_for(session, record)?;
+            let draft =
+                agent_drafts::draft_of(&seen, Some(homes), id.as_str()).ok_or(Refused::Missing)?;
             if draft.print != print.as_str() {
                 return Err(Refused::Changed.into());
             }
@@ -339,6 +335,12 @@ fn files_told(session: &impl Reads, record: &Installed) -> Result<(), Refused> {
         true => Ok(()),
         false => Err(lacks::of(record, "docs.read")),
     }
+}
+
+fn caught_up_for(session: &Mutex<Session>, record: &Installed) -> Result<Aside, Refused> {
+    files_told(&held(session), record)?;
+    crate::session::caught_up(session).map_err(|_| Refused::Failed)?;
+    Ok(Aside::of(&held(session)))
 }
 
 // The first yes to Agents is Tisty's own to ask for: a plugin only opens the dialog that comes after it.
