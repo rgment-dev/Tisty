@@ -254,6 +254,17 @@ const paper: Filed = {
 };
 
 describe("what is done to a list or in the weekly review is carried once too", () => {
+  it("and the guide, once it is written", async () => {
+    await opened();
+
+    act(() => {
+      for (const fn of bus.heard.get("guideReady") ?? []) fn({ payload: "a-0002" });
+    });
+    await pass(60_000);
+
+    expect(pushes()).toHaveLength(1);
+  });
+
   const LISTS: [string, string, List[], () => Promise<void>][] = [
     [
       "made",
