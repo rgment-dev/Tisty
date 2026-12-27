@@ -1345,8 +1345,9 @@ Tisty's own and for theirs.
   as its code, also when you print, export or share. Only the plugin that draws
   your Mermaid diagrams still draws them there, and only while none of its
   permissions lets it reach the internet, change anything else in Tisty, or keep
-  its words for later. It can copy them or save them to a file only when you
-  click to.
+  its words for later. It can copy them only after you click or press a key
+  inside the diagram, and save them to a file only through your computer's own
+  dialog.
 - **What was written on your tasks.** With `tasks.journal`, a plugin sees the
   pull requests, issues, pending items and notes of the tasks it may also read,
   when each was written, and whether by you, by an assistant or by a plugin,
