@@ -204,7 +204,7 @@ Your phrase, though, is yours on all of them. On a computer that does not keep i
 
 1. Click **Search a setting** and type, for example, «shortcut».
 2. The page shows «shortcut» as its title and how many it found, **2 settings**.
-3. You see one row for each with its page on the right: **Quick capture** · Tasks and reminders and **Quick idea** · Tasks and reminders.
+3. You see one row for each with its page on the right: **Quick capture** · Tasks and reminders and **Quick capture of plugins** · Tasks and reminders.
 4. Press a row: its page opens and the row is highlighted for a moment in the middle.
 
 **Some examples**
@@ -216,7 +216,7 @@ Results come in the order of the column, from **Look and window** to **Help and 
 | backup | **Save a copy** and **Documents from another Tisty**, in Copies |
 | language | **Language**, in Look and window, and **The welcome**, in Help and about |
 | encrypt | **Your identity** and **Encrypt my data in the cloud**, in Security, among others |
-| keyboard | **Quick capture** and **Quick idea**, in Tasks and reminders |
+| keyboard | **Quick capture** and **Quick capture of plugins**, in Tasks and reminders |
 | folder | **Hidden folders**, **Where it syncs** and **Turn syncing off**, among others |
 
 **When nothing matches**
@@ -290,9 +290,11 @@ The folders you took out of the sidebar on this computer.
 **Quick capture**
 
 - **Quick capture**: a shortcut that opens a small field over whatever you are doing. By default it is `Ctrl` + `Shift` + `Space`; here you pick another. What you type goes to Tasks, with no list.
-- **Quick idea**: another shortcut, to jot straight into [Ideas](Documents#ideas). With no shortcut, `Tab` in the quick capture still turns it into an idea.
+- **Idea · Ideas**: another shortcut, to jot straight into [Ideas](Documents#ideas). With no shortcut, `Tab` in the quick capture takes you to the idea.
 
-If another program already uses your shortcut, Tisty takes another one and says so on that same row. If it is left with none, **Overview** asks you with **Quick capture was left without a shortcut**.
+Each plugin that offers it adds a row here, with the name of its mode and its own. It starts with no shortcut, and one that another row uses is not offered. Turn the plugin off and its row goes, leaving the shortcut free; turn it on and the one you picked is back.
+
+If another program already uses the shortcut of **Quick capture**, Tisty takes another one and says so on that same row. If it is left with none, **Overview** asks you with **Quick capture was left without a shortcut**.
 
 **Notices**
 

@@ -48,6 +48,14 @@ fn mode(id: &str, most: Option<usize>) -> Capture {
         hint: "Say it".to_owned(),
         to: "the notebook".to_owned(),
         most,
+        shortcut: false,
+    }
+}
+
+fn keyed(id: &str) -> Capture {
+    Capture {
+        shortcut: true,
+        ..mode(id, None)
     }
 }
 
@@ -134,11 +142,11 @@ fn only_plugins_open_and_allowed_are_offered_and_tisty_own_come_first() {
     let (captures, approved) = kept_in(&all);
 
     assert_eq!(
-        plugins(&captures.offered(&approved)),
+        plugins(&captures.offered(&approved, |_| None)),
         ["diary", "alpha", "zeta"]
     );
-    assert!(captures.offered(&approved)[0].official);
-    assert!(!captures.offered(&approved)[1].official);
+    assert!(captures.offered(&approved, |_| None)[0].official);
+    assert!(!captures.offered(&approved, |_| None)[1].official);
 }
 
 #[test]
@@ -153,7 +161,7 @@ fn a_plugin_that_is_not_open_or_has_no_modes_is_not_offered() {
     captures.keep(all.iter().map(|(record, opened)| (record, opened)));
     assert!(approved.open(all[1].0.clone()));
 
-    assert!(captures.offered(&approved).is_empty());
+    assert!(captures.offered(&approved, |_| None).is_empty());
 }
 
 #[test]
@@ -169,20 +177,26 @@ fn a_plugin_without_the_permission_is_not_offered() {
     let all = [community("alpha"), without, loose];
     let (captures, approved) = kept_in(&all);
 
-    assert_eq!(plugins(&captures.offered(&approved)), ["alpha", "loose"]);
+    assert_eq!(
+        plugins(&captures.offered(&approved, |_| None)),
+        ["alpha", "loose"]
+    );
 }
 
 #[test]
 fn it_stops_offering_as_soon_as_the_plugin_is_closed_or_loses_the_permission() {
     let all = [community("alpha"), community("beta")];
     let (captures, approved) = kept_in(&all);
-    assert_eq!(plugins(&captures.offered(&approved)), ["alpha", "beta"]);
+    assert_eq!(
+        plugins(&captures.offered(&approved, |_| None)),
+        ["alpha", "beta"]
+    );
 
     approved.keep([all[1].0.clone()]);
-    assert_eq!(plugins(&captures.offered(&approved)), ["beta"]);
+    assert_eq!(plugins(&captures.offered(&approved, |_| None)), ["beta"]);
 
     approved.renew(record("beta", Provenance::Listed, &[]));
-    assert!(captures.offered(&approved).is_empty());
+    assert!(captures.offered(&approved, |_| None).is_empty());
 }
 
 #[test]
@@ -193,7 +207,7 @@ fn a_fresh_reading_replaces_the_modes_kept_before() {
     captures.keep(beta.iter().map(|(record, opened)| (record, opened)));
     assert!(approved.open(beta[0].0.clone()));
 
-    assert_eq!(plugins(&captures.offered(&approved)), ["beta"]);
+    assert_eq!(plugins(&captures.offered(&approved, |_| None)), ["beta"]);
 }
 
 #[test]
@@ -213,7 +227,7 @@ fn what_is_offered_carries_the_name_the_modes_and_their_words_by_language() {
     opened.locales.insert("es".to_owned(), said);
     let (captures, approved) = kept_in(&[(record, opened)]);
 
-    let offered = captures.offered(&approved);
+    let offered = captures.offered(&approved, |_| None);
 
     assert_eq!(offered[0].name, "Name of alpha");
     assert_eq!(offered[0].captures, vec![mode("note", None)]);
@@ -525,39 +539,117 @@ fn the_words_on_their_way_are_sent_with_their_ticket_plugin_mode_and_text() {
     );
 }
 
-fn taking_ideas(id: &str, capture: &str, granted: &[&str]) -> (Installed, Opened) {
-    (
-        record(id, Provenance::ReviewedToChangeTisty, granted),
-        opened(id, vec![mode(capture, None)]),
-    )
-}
-
-#[test]
-fn ideas_are_taken_by_the_ideas_plugin_open_and_allowed() {
-    let (captures, approved) = kept_in(&[taking_ideas("ideas", "idea", &[PERMISSION])]);
-
-    assert!(captures.takes_ideas(&approved));
-}
-
-#[test]
-fn ideas_are_taken_by_no_other_plugin_or_mode_and_not_without_the_permission() {
-    for all in [
-        vec![],
-        vec![taking_ideas("ideas", "idea", &[])],
-        vec![taking_ideas("ideas", "note", &[PERMISSION])],
-        vec![taking_ideas("notebook", "idea", &[PERMISSION])],
-    ] {
-        let (captures, approved) = kept_in(&all);
-
-        assert!(!captures.takes_ideas(&approved));
+// What `wanted` says of those the person left on, open or not.
+fn left_on<'a>(all: &'a [(Installed, Opened)]) -> impl Fn(&str) -> Option<Installed> + 'a {
+    |id| {
+        all.iter()
+            .find(|(record, _)| record.id == id)
+            .map(|(record, _)| record.clone())
     }
 }
 
 #[test]
-fn ideas_stop_being_taken_once_the_plugin_is_closed() {
-    let (captures, approved) = kept_in(&[taking_ideas("ideas", "idea", &[PERMISSION])]);
+fn a_shut_plugin_the_person_wants_on_keeps_its_modes_and_says_it_is_shut() {
+    let all = [community("alpha"), community("beta")];
+    let (captures, approved) = kept_in(&all);
+    approved.keep([all[1].0.clone()]);
 
+    let offered = captures.offered(&approved, left_on(&all));
+
+    assert_eq!(plugins(&offered), ["alpha", "beta"]);
+    assert_eq!([offered[0].open, offered[1].open], [false, true]);
+    assert_eq!(serde_json::to_value(&offered[0]).unwrap()["open"], false);
+}
+
+#[test]
+fn a_shut_plugin_the_person_does_not_want_offers_nothing() {
+    let all = [community("alpha"), community("beta")];
+    let (captures, approved) = kept_in(&all);
     approved.keep([]);
 
-    assert!(!captures.takes_ideas(&approved));
+    let offered = captures.offered(&approved, left_on(&all[1..]));
+
+    assert_eq!(plugins(&offered), ["beta"]);
+}
+
+#[test]
+fn a_shut_plugin_wanted_without_the_permission_offers_nothing() {
+    let all = [community("alpha")];
+    let (captures, approved) = kept_in(&all);
+    approved.keep([]);
+
+    let offered = captures.offered(&approved, |id| Some(record(id, Provenance::Listed, &[])));
+
+    assert!(offered.is_empty());
+}
+
+#[test]
+fn only_the_modes_that_say_so_may_have_a_shortcut() {
+    let alpha = (
+        record("alpha", Provenance::Listed, &[PERMISSION]),
+        opened("alpha", vec![mode("note", None), keyed("jot")]),
+    );
+    let beta = community("beta");
+    let captures = Captures::default();
+    assert!(captures.with_shortcut().is_empty());
+
+    captures.keep([&alpha, &beta].into_iter().map(|(one, two)| (one, two)));
+
+    assert_eq!(captures.with_shortcut(), ["alpha/jot"]);
+}
+
+#[test]
+fn what_is_read_before_the_window_opens_any_is_offered() {
+    let captures = Captures::default();
+
+    captures.begin(|| vec![community("alpha")]);
+
+    let offered = captures.offered(&Approved::default(), |id| Some(community(id).0));
+    assert_eq!(plugins(&offered), ["alpha"]);
+}
+
+#[test]
+fn an_early_read_never_replaces_what_the_window_opened() {
+    let (captures, approved) = kept_in(&[community("alpha")]);
+    let read = Cell::new(false);
+
+    captures.begin(|| {
+        read.set(true);
+        vec![community("beta")]
+    });
+
+    assert!(!read.get());
+    assert_eq!(plugins(&captures.offered(&approved, |_| None)), ["alpha"]);
+}
+
+#[test]
+fn an_early_read_that_ends_late_leaves_what_the_window_opened() {
+    let approved = Approved::default();
+    let fresh = Captures::default();
+    let opened_meanwhile = [community("alpha")];
+
+    fresh.begin(|| {
+        fresh.keep(opened_meanwhile.iter().map(|(one, two)| (one, two)));
+        vec![community("beta")]
+    });
+    assert!(approved.open(opened_meanwhile[0].0.clone()));
+
+    assert_eq!(plugins(&fresh.offered(&approved, |_| None)), ["alpha"]);
+}
+
+#[test]
+fn words_for_a_shut_plugin_the_person_wants_on_are_still_refused() {
+    let all = [community("alpha")];
+    let (captures, approved) = kept_in(&all);
+    approved.keep([]);
+    assert!(!captures.offered(&approved, left_on(&all))[0].open);
+    let called = Cell::new(false);
+
+    let answer = captures.deliver(&approved, "alpha", "note", "hi", SOON, |_| {
+        called.set(true);
+        true
+    });
+
+    assert_eq!(refused(answer), ("captureOff", None));
+    assert!(!called.get());
 }
