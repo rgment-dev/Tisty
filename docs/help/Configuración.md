@@ -204,7 +204,7 @@ La frase, en cambio, es tuya en todos. En un equipo que no la guarda, porque la 
 
 1. Haz clic en **Buscar un ajuste** y escribe, por ejemplo, «atajo».
 2. La página muestra «atajo» como título y cuántos encontró, **2 ajustes**.
-3. Ves una fila por cada uno con su página a la derecha: **Captura rápida** · Tareas y avisos y **Idea rápida** · Tareas y avisos.
+3. Ves una fila por cada uno con su página a la derecha: **Captura rápida** · Tareas y avisos y **Captura rápida de los complementos** · Tareas y avisos.
 4. Presiona una fila: se abre su página y la fila se resalta un momento en el centro.
 
 **Algunos ejemplos**
@@ -216,7 +216,7 @@ Los resultados van en el orden de la columna, de **Aspecto y ventana** a **Ayuda
 | respaldo | **Guardar una copia** y **Documentos de otro Tisty**, en Copias |
 | idioma | **Idioma**, en Aspecto y ventana, y **La bienvenida**, en Ayuda y acerca de |
 | cifrar | **Cifrar mis datos en la nube**, en Seguridad, entre otros |
-| teclado | **Captura rápida** e **Idea rápida**, en Tareas y avisos |
+| teclado | **Captura rápida** y **Captura rápida de los complementos**, en Tareas y avisos |
 | carpeta | **Carpetas ocultas**, **Dónde se sincroniza**, **Desactivar la sincronización** y **Tu carpeta**, entre otros |
 
 **Si nada coincide**
@@ -290,9 +290,11 @@ Las carpetas que sacaste de la barra lateral en este equipo.
 **Captura rápida**
 
 - **Captura rápida**: un atajo que abre un campo pequeño encima de lo que estés haciendo. Por defecto es `Ctrl` + `Shift` + `Space`; aquí eliges otro. Lo que escribes va a Tareas, sin lista.
-- **Idea rápida**: otro atajo, para anotar directo en [Ideas](Documentos#ideas). Sin atajo, `Tab` en la captura rápida igual la cambia a idea.
+- **Idea · Ideas**: otro atajo, para anotar directo en [Ideas](Documentos#ideas). Sin atajo, llegas a la idea con `Tab` en la captura rápida.
 
-Si otro programa ya usa tu atajo, Tisty toma otro y lo dice en esta misma fila. Si se queda sin ninguno, **Resumen** te lo pide con **La captura rápida se quedó sin atajo**.
+Cada complemento que lo ofrece agrega aquí una fila, con el nombre de su modo y el suyo. Empieza sin atajo, y un atajo que ya usa otra fila no se ofrece. Si apagas el complemento, su fila desaparece y su atajo queda libre; al encenderlo, vuelve el que elegiste.
+
+Si otro programa ya usa el atajo de **Captura rápida**, Tisty toma otro y lo dice en esta misma fila. Si se queda sin ninguno, **Resumen** te lo pide con **La captura rápida se quedó sin atajo**.
 
 **Avisos**
 

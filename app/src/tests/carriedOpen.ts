@@ -37,7 +37,15 @@ export const ideasOpen = sheetsOpen("ideas", "ideas", {
   contributes: {
     ...sheetsOpen("ideas", "ideas").contributes,
     captures: [
-      { id: "idea", title: "Idea", icon: "pencil", hint: "Jot down", to: "Ideas", most: 140 },
+      {
+        id: "idea",
+        title: "Idea",
+        icon: "pencil",
+        hint: "Jot down",
+        to: "Ideas",
+        most: 140,
+        shortcut: true,
+      },
     ],
   },
 });

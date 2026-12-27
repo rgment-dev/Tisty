@@ -22848,6 +22848,11 @@
                       "null"
                     ]
                   },
+                  "shortcut": {
+                    "default": false,
+                    "type": "boolean",
+                    "x-tisty-since": "1.1"
+                  },
                   "title": {
                     "type": "string"
                   },

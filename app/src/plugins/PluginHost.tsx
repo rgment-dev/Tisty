@@ -202,7 +202,10 @@ export default function PluginHost({
   // It is no command: it moves the window, asks or syncs nothing.
   useEffect(() => {
     const handed = async ({ plugin, mode, text }: CaptureHanded): Promise<CaptureEnded> => {
-      if (!openPlugins().some((one) => one.id === plugin)) return { how: "off" };
+      const here = () => openPlugins().some((one) => one.id === plugin);
+      // It is open, or its words would not be here: this window still has to read the list that says so.
+      if (!here()) await reopened().catch(() => undefined);
+      if (!here()) return { how: "off" };
       const release = hold(plugin);
       try {
         const frame = (await placed(plugin))?.frame;
