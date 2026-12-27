@@ -39,10 +39,13 @@ const NAMES: Record<string, string> = {
   antigravity: "Antigravity",
 };
 
+/** The name people know an agent by, one that only reads skills too. */
+export const agentNamed = (id: string): string => NAMES[id] ?? id;
+
 const shared = (one: TistyLanding): boolean => one.readers.length > 1;
 
 const readersName = (one: TistyLanding): string =>
-  (shared(one) ? one.readers : [one.assistant]).map((id) => NAMES[id] ?? id).join(" · ");
+  (shared(one) ? one.readers : [one.assistant]).map(agentNamed).join(" · ");
 
 const skillSaid = (name: string, about: string | null): string => {
   const key = `tistySkill_${name}` as Word;
@@ -302,7 +305,7 @@ function alsoReading(agent: string, skills: TistySkills): string | undefined {
         .flatMap((one) => one.readers)
         .filter((id) => id !== agent),
     ),
-  ].map((id) => NAMES[id] ?? id);
+  ].map(agentNamed);
   if (others.length === 0) return undefined;
   if (others.length <= ALSO_SHOWN) return fill("wiredSkillsAlso", others.join(", "));
   return fill(

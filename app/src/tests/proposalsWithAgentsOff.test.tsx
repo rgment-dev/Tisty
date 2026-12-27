@@ -22,6 +22,7 @@ vi.mock("../desk", async (real) => ({
 const ipc = vi.hoisted(() => ({
   card: null as unknown,
   proposed: true,
+  here: "applied",
   asked: 0,
   settled: [] as string[],
 }));
@@ -84,7 +85,7 @@ vi.mock("@tauri-apps/api/core", async () => ({
             label: "Reglas",
             code: false,
             folderOff: false,
-            here: "applied",
+            here: ipc.here,
             print: "p1",
             proposal: ipc.proposed
               ? {
@@ -140,6 +141,7 @@ const folders = [folder("01R", "AGENTS", null), folder("01C", "Claude", "01R")];
 beforeEach(() => {
   ipc.card = null;
   ipc.proposed = true;
+  ipc.here = "applied";
   ipc.asked = 0;
   ipc.settled = [];
   tellWent(["agents"]);
@@ -346,6 +348,19 @@ describe("an agent's document with a proposal, whatever becomes of the plugins",
     await act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
     await act(async () => screen.getByRole("button", { name: t("agentApproveChange") }).click());
     await waitFor(() => expect(ipc.settled).toEqual(["approve"]));
+  });
+
+  it.each(states)("tells a text not approved once, with %s", async (...state) => {
+    const [, went, open, card] = state;
+    ipc.card = card;
+    ipc.proposed = false;
+    ipc.here = "notAgreed";
+    tellWent(went);
+    setOpen(open);
+    render(docs());
+    const button = { name: t("agentsSettingsReview") };
+    expect(await screen.findByRole("button", button, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getAllByText(t("agentHereNotAgreed"))).toHaveLength(1);
   });
 
   const telling = (shows?: readonly "proposal"[], granted = ["agents.resolve"]): OpenPlugin => ({

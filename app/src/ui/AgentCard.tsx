@@ -126,15 +126,7 @@ function Notices({
         <p className="mt-3 text-[12.5px] text-soft">{t("agentNowhere")}</p>
       )}
       {doc.folderOff && <p className="mt-3 text-[12.5px] text-soft">{t("agentFolderOff")}</p>}
-      <HereNote
-        here={doc.here}
-        called={doc.called}
-        rivals={doc.rivals}
-        agreeing={doc.agreeing}
-        onTake={hands.take}
-        onAgree={hands.agree}
-        onSettle={hands.settle}
-      />
+      <HereNote here={doc.here} called={doc.called} rivals={doc.rivals} onTake={hands.take} />
       {!hands.takes && doc.places.some(touched) && (
         <p className="mt-3 text-[12.5px] text-hue-amber">{t("agentLockedActs")}</p>
       )}
