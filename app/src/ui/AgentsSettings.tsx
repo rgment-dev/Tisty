@@ -20,7 +20,9 @@ import { agentsHidden, agentsKeys, show, useHidden } from "../hiding";
 import { fill, perCount, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { measureSkills, useMeasuring } from "../skillMeter";
+import { letReader, type SkillReader, useSkillReaders } from "../skillReaders";
 import { AgentsFound } from "./AgentsFound";
+import { button, primary } from "./AgentsReview";
 import { AssistantMark } from "./AssistantMark";
 import Card, { type Run, type Word } from "./Card";
 import { Knob, Line } from "./Rows";
@@ -150,8 +152,62 @@ export default function AgentsSettings({
           }
         />
       )}
+      {state?.consented && <Readers quietly={quietly} />}
       {state?.consented && <Measuring quietly={quietly} />}
     </Card>
+  );
+}
+
+// Writing in the folder of another program is the person's to allow, so it is asked here and by no plugin.
+function Readers({ quietly }: Readonly<{ quietly: Run }>) {
+  const [readers, setReaders] = useSkillReaders();
+  if (readers.length === 0) return null;
+  const answer = (one: SkillReader, yes: boolean) =>
+    quietly("wiring", () => letReader(one.id, yes), setReaders);
+  return (
+    <div className="mt-3">
+      <Line row="readers" why={t("skillReadersWhy")} which="wiring" />
+      {readers.map((one) => (
+        <Line
+          item
+          key={one.id}
+          title={
+            <span className="flex items-center gap-2">
+              <AssistantMark id={one.id} className="h-[14px] w-[14px]" />
+              {fill("skillReaderLater", one.named)}
+            </span>
+          }
+          why={
+            <>
+              <span className="block break-all">{one.folder}</span>
+              {one.clashes.length > 0 && (
+                <span className="block text-hue-amber">
+                  {fill("skillReaderClashes", one.clashes.join(", "))}
+                </span>
+              )}
+            </>
+          }
+          which="wiring"
+        >
+          {one.said === "unasked" ? (
+            <>
+              <button type="button" onClick={() => answer(one, false)} className={button}>
+                {t("agentsNotNow")}
+              </button>
+              <button type="button" onClick={() => answer(one, true)} className={primary}>
+                {t("skillReaderYes")}
+              </button>
+            </>
+          ) : (
+            <Knob
+              on={one.said === "yes"}
+              label={fill("skillReaderLater", one.named)}
+              onPress={() => answer(one, one.said !== "yes")}
+            />
+          )}
+        </Line>
+      ))}
+    </div>
   );
 }
 
