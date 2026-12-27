@@ -2,7 +2,7 @@ use crate::agent::{
     A_CREDENTIAL, KNOWN_STARTS, SHORTEST_KNOWN, a_key_named, a_link_with_a_password,
     holds_a_secret, links_in, opens_a_private_key, secrets_in, written_with,
 };
-use crate::record_link::{secret_params, without_params};
+use crate::record_link::without_secrets;
 
 pub const REMOVED: &str = "[secret removed]";
 const KEY_REMOVED: &str = "[private key removed]";
@@ -179,18 +179,11 @@ fn link_cut(link: &str, hooks: bool, dropped: &mut Vec<String>) -> String {
         out = format!("{scheme}://{host}{after}");
         note(dropped, "the password of a link".into());
     }
-    let names: Vec<String> = secret_params(&out)
-        .into_iter()
-        .filter(|one| holds_a_secret(one))
-        .map(|one| one.split('=').next().unwrap_or_default().to_string())
-        .collect();
-    if names.is_empty() {
-        return out;
-    }
+    let (clean, names) = without_secrets(&out, holds_a_secret, |_| false);
     for name in names {
         note(dropped, format!("the `{name}` parameter of a link"));
     }
-    without_params(&out, holds_a_secret)
+    clean
 }
 
 fn keys_cut(line: &str, dropped: &mut Vec<String>) -> String {

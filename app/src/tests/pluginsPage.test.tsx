@@ -104,7 +104,12 @@ const row = (over: Partial<Row> = {}): Row => ({
   ...over,
 });
 
-const listing = (plugins: Row[], community = true): Listed => ({ community, safe: null, plugins });
+const listing = (plugins: Row[], community = true): Listed => ({
+  community,
+  safe: null,
+  mermaid: null,
+  plugins,
+});
 
 const called = (cmd: string) => ipc.calls.filter((one) => one.cmd === cmd);
 
@@ -407,6 +412,17 @@ describe("Settings > Plugins", () => {
     const status = plugin("acme.tidy").getByRole("status");
     expect(status.textContent).toBe(`${t("pluginPaused")} · ${refusedAs("apiOther", "2.0.0")}`);
     expect(status.textContent).toContain("2.0.0");
+  });
+
+  it("says to update one that asks for an API this version does not have, and offers its newer version", async () => {
+    ipc.ahead = [{ id: "acme.tidy", version: "1.3.0", asks: false }];
+    await mount(listing([row({ standing: "disabled", why: "apiAhead", about: "1.1.0" })]));
+
+    const [why, newer] = plugin("acme.tidy").getAllByRole("status");
+    expect(why.textContent).toBe(`${t("pluginPaused")} · ${t("pluginAheadHereWhy")}`);
+    expect(newer.textContent).toContain(fill("pluginAhead", "1.3.0"));
+    const button = fill("pluginUpdateNamed", "Tidy Helper");
+    expect(plugin("acme.tidy").getByRole("button", { name: button })).toBeTruthy();
   });
 
   it("opens the page of one that does not open, and says its data stays", async () => {

@@ -104,7 +104,19 @@ pub fn repaint<R: Runtime>(app: &AppHandle<R>) {
 
 /// What the quick window was last opened for: it asks each time it is in front, as the event that says so can be missed.
 #[derive(Default)]
-pub struct Asked(Mutex<Option<Opening>>);
+pub struct Asked {
+    last: Mutex<Option<Opening>>,
+    page: Mutex<Page>,
+}
+
+#[derive(Default, PartialEq, Eq)]
+enum Page {
+    #[default]
+    Loading,
+    /// Loading, with somebody waiting for it.
+    Awaited,
+    Ready,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Opening {
@@ -114,17 +126,42 @@ pub struct Opening {
 
 impl Asked {
     fn keep(&self, door: &Door, priority: Option<String>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Opening {
+        *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(Opening {
             door: door.named(),
             priority,
         });
     }
 
     fn last(&self) -> Option<Opening> {
-        self.0
+        self.last
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    // Shown before its page can take a letter, the window would lose all that is typed until then.
+    fn takes_words(&self) -> bool {
+        let mut page = self.page.lock().unwrap_or_else(PoisonError::into_inner);
+        if *page == Page::Ready {
+            return true;
+        }
+        *page = Page::Awaited;
+        false
+    }
+
+    fn is_ready(&self) -> bool {
+        let mut page = self.page.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *page, Page::Ready) == Page::Awaited
+    }
+}
+
+/// The page of the quick window can take what is typed: it comes in front if it was asked for meanwhile.
+#[tauri::command]
+pub fn quick_ready(app: tauri::AppHandle, asked: tauri::State<'_, Asked>) {
+    if asked.is_ready()
+        && let Some(window) = app.get_webview_window("quick")
+    {
+        Current.bring(&window);
     }
 }
 
@@ -142,7 +179,11 @@ pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
-    app.state::<Asked>().keep(door, None);
+    let asked = app.state::<Asked>();
+    asked.keep(door, None);
+    if !asked.takes_words() {
+        return;
+    }
     let again = window.is_visible().unwrap_or(false);
     if !again {
         Current.bring(&window);
@@ -158,7 +199,11 @@ pub fn sow<R: Runtime>(app: &AppHandle<R>, priority: Option<String>) {
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
-    app.state::<Asked>().keep(&Door::Task, priority.clone());
+    let asked = app.state::<Asked>();
+    asked.keep(&Door::Task, priority.clone());
+    if !asked.takes_words() {
+        return;
+    }
     Current.bring(&window);
     let _ = ToWindow::Sow(priority).everywhere(&window);
 }
@@ -214,6 +259,20 @@ mod tests {
                 .next()
             })
             .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_quick_window_waits_for_its_page_and_comes_once_for_whoever_asked() {
+        let asked = Asked::default();
+        assert!(!asked.takes_words());
+        assert!(!asked.takes_words());
+        assert!(asked.is_ready());
+        assert!(asked.takes_words());
+        assert!(!asked.is_ready());
+
+        let unasked = Asked::default();
+        assert!(!unasked.is_ready());
+        assert!(unasked.takes_words());
     }
 
     #[test]

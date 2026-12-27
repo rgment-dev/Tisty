@@ -1,8 +1,8 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onTold, tellWindows } from "./api/events";
 import { pluginCapture, pluginCaptures } from "./api/plugins";
-import { quickAsked } from "./api/settings";
+import { quickAsked, quickReady } from "./api/settings";
 import { capture } from "./capturing";
 import { copied, type Priority, type Snapshot, shortcut, snapshot } from "./core";
 import { every, turnOf } from "./examples";
@@ -24,6 +24,7 @@ import { type Refusal, saidPlainly } from "./refusal";
 import { useStored } from "./stored";
 import { tipUsed } from "./tipCalls";
 import CaptureField from "./ui/CaptureField";
+import Field from "./ui/Field";
 import Glyph from "./ui/Glyph";
 import QuickField from "./ui/QuickField";
 import { winksNow } from "./wink";
@@ -59,6 +60,12 @@ export default function Quick() {
   const [chosen, setMode] = useState<Mode>("task");
   // From being put away until a door or a priority opens it: words typed before it is known which would go to a task.
   const [asking, setAsking] = useState(true);
+  // Typed while there was no field yet: the first one there is takes it.
+  const [early, setEarly] = useState("");
+  const waits = !data || asking;
+  useEffect(() => {
+    if (!waits) setEarly("");
+  }, [waits]);
   const [known, setKnown] = useState<readonly CaptureMode[]>([]);
   const held = useStored(unkept);
   const plugged = withUnkept(known, held);
@@ -99,6 +106,10 @@ export default function Quick() {
     };
   }, [mode, ownKeys, round]);
   const [example, setExample] = useState(() => t("addTask"));
+  // Before the next key is heard, so none falls between one field and the one that takes its place.
+  useLayoutEffect(() => {
+    document.querySelector<HTMLInputElement>("[data-field] input")?.focus();
+  }, [waits, mode, round]);
 
   useEffect(() => {
     // Once, as Tisty opens: what was held until now is what may already be written.
@@ -119,6 +130,7 @@ export default function Quick() {
     const away = () => {
       presses++;
       asks(true);
+      setEarly("");
       return window.hide();
     };
     const wonders = () => {
@@ -150,11 +162,13 @@ export default function Quick() {
         return;
       }
       if (going.current) clearTimeout(going.current);
-      setKept(undefined);
-      setError(null);
-      setRound((n) => n + 1);
-      // The event may have come first: asking again would take away the field that is being written in.
-      if (asked) wondersWhy();
+      // The event may have come first: starting over would take away the field that is being written in.
+      if (asked) {
+        setKept(undefined);
+        setError(null);
+        setRound((n) => n + 1);
+        wondersWhy();
+      }
       void look(true);
     });
 
@@ -176,7 +190,8 @@ export default function Quick() {
     const sown = onTold("sow", ({ payload }) => sows(payload));
 
     const lands = (next: Mode, again: boolean) => {
-      if (again && !asked && modeNow.current === next) return void away();
+      // Already there and not pressed again: the event only came after the answer to the same press.
+      if (!asked && modeNow.current === next) return again ? void away() : undefined;
       shows(next, "unset");
     };
 
@@ -216,7 +231,11 @@ export default function Quick() {
     const wondersInSight = async () => {
       if ((await window.isVisible()) && asked) wondersWhy();
     };
-    void opened.then(wondersInSight).catch(() => undefined);
+    // One that could not be set never keeps the capture shut: what it was opened for is asked anyway.
+    void Promise.allSettled([stop, sown, opened])
+      .then(quickReady)
+      .then(wondersInSight)
+      .catch(() => undefined);
 
     const leaving = (e: KeyboardEvent) => {
       if (e.key === "Escape") void away();
@@ -229,9 +248,7 @@ export default function Quick() {
     globalThis.addEventListener("keydown", leaving);
 
     return () => {
-      void stop.then((off) => off());
-      void sown.then((off) => off());
-      void opened.then((off) => off());
+      for (const one of [stop, sown, opened]) void one.then((off) => off()).catch(() => undefined);
       globalThis.removeEventListener("keydown", leaving);
       if (going.current) clearTimeout(going.current);
       clearTimeout(patience);
@@ -269,12 +286,14 @@ export default function Quick() {
       );
   }, []);
 
-  if (!data || asking) {
+  if (waits) {
     return (
       <Frame>
-        <p className="text-[21px] leading-snug -tracking-[0.011em] text-soft">
-          {error ?? (asking ? "" : t("addTask"))}
-        </p>
+        {/* Named for a screen reader alone: most times it is gone before a word of it could be read. */}
+        <div className="[&_input]:placeholder:text-transparent">
+          <Field icon="" value={early} hint={t("viewOpening")} onChange={setEarly} />
+        </div>
+        {error && <p className="pt-1 text-[11.5px] text-urgent">{error}</p>}
       </Frame>
     );
   }
@@ -320,7 +339,7 @@ export default function Quick() {
           icon={GLYPHS[plugin.icon] ?? <Glyph name={plugin.icon} />}
           hint={plugin.hint}
           most={plugin.most}
-          start={held[plugin.key]?.text}
+          start={[held[plugin.key]?.text, early].filter(Boolean).join(" ")}
           onTyped={(text) => {
             if (!held[plugin.key]) return;
             if (text) holdWords(plugin, text, held[plugin.key].at);
@@ -335,6 +354,7 @@ export default function Quick() {
       ) : (
         <CaptureField
           key={round}
+          start={early}
           invite={where === "unset" ? example : fill("addTo", said(where))}
           lists={data.lists}
           tags={data.tags}

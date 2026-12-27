@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::collections::HashSet;
+
 use crate::model::{RecordId, Task, TaskId};
 
 const PULLS: [&str; 4] = ["pull", "pulls", "merge_requests", "pull-requests"];
@@ -130,6 +133,7 @@ pub fn names_someone(url: &str) -> bool {
     });
     let (_, query, fragment) = cut(url);
     before_host
+        || secrets_said(url).next().is_some()
         || [query, fragment]
             .into_iter()
             .flatten()
@@ -162,12 +166,44 @@ pub fn without_someone(url: &str) -> String {
             out.push_str(&kept);
         }
     }
-    out
+    swept(out, |_| true)
 }
 
 /// The link with every parameter `drop` names taken out of its query and fragment; the rest stays
 /// as written, and a link that loses nothing comes back untouched.
 pub fn without_params(url: &str, drop: impl Fn(&str) -> bool) -> String {
+    let mut out = first_look(url, &drop);
+    // With a secret gone, the first look reads more of the link: once more, or a second pass would give another one.
+    loop {
+        let clean = swept(out.clone(), &drop);
+        if clean == out {
+            return out;
+        }
+        out = first_look(&clean, &drop);
+    }
+}
+
+/// The link without what `secret` or `other` names, and the name of each secret taken out, once.
+pub(crate) fn without_secrets(
+    url: &str,
+    secret: impl Fn(&str) -> bool,
+    other: impl Fn(&str) -> bool,
+) -> (String, Vec<String>) {
+    let names = RefCell::new(Vec::new());
+    let clean = without_params(url, |param| {
+        let is_secret = secret(param);
+        if is_secret {
+            let name = param.split('=').next().unwrap_or_default().to_string();
+            names.borrow_mut().push(name);
+        }
+        is_secret || other(param)
+    });
+    let (mut names, mut seen) = (names.into_inner(), HashSet::new());
+    names.retain(|one| seen.insert(one.clone()));
+    (clean, names)
+}
+
+fn first_look(url: &str, drop: impl Fn(&str) -> bool) -> String {
     let (path, query, fragment) = cut(url);
     if ![query, fragment]
         .into_iter()
@@ -195,12 +231,103 @@ pub fn without_params(url: &str, drop: impl Fn(&str) -> bool) -> String {
 /// The parameters of a link's query and fragment whose name says they hold a secret, as written.
 pub fn secret_params(url: &str) -> Vec<&str> {
     let (_, query, fragment) = cut(url);
-    [query, fragment]
+    let mut all: Vec<&str> = [query, fragment]
         .into_iter()
         .flatten()
         .flat_map(|part| routed(part).1.split('&'))
         .filter(|one| secret_named(one))
-        .collect()
+        .collect();
+    let mut seen: HashSet<&str> = all.iter().copied().collect();
+    all.extend(secrets_said(url).filter(|one| seen.insert(one)));
+    all
+}
+
+// Each parameter that holds a secret, on its own and also in an address written inside another one.
+fn secrets_said(url: &str) -> impl Iterator<Item = &str> {
+    let from = url.find(['?', '#']).map_or(url.len(), |mark| mark + 1);
+    url[from..]
+        .split(['?', '&', '#'])
+        .filter(|piece| says_a_secret(piece))
+}
+
+fn says_a_secret(piece: &str) -> bool {
+    crate::agent::holds_a_secret(piece) && !is_plain_address(piece)
+}
+
+// Read at each layer it is encoded in, and only one address: whatever hides below that is taken for a secret.
+fn is_plain_address(param: &str) -> bool {
+    const LAYERS: usize = 4;
+    let mut value = param.split_once('=').map_or("", |(_, one)| one).to_string();
+    for _ in 0..LAYERS {
+        if tells_a_secret(&value) {
+            return false;
+        }
+        let next = decoded(&value);
+        if next == value {
+            return crate::agent::only_a_link(&value) && !has_someone(&value);
+        }
+        value = next;
+    }
+    false
+}
+
+fn tells_a_secret(value: &str) -> bool {
+    use crate::agent::{carries_a_prefix, holds_a_secret};
+    carries_a_prefix(value)
+        || value.split(['/', '?', '&', '#', '=']).any(carries_a_prefix)
+        || value.split(['?', '&', '#']).any(holds_a_secret)
+}
+
+fn has_someone(value: &str) -> bool {
+    value.split("://").skip(1).any(|rest| {
+        rest.split(['/', '?', '#'])
+            .next()
+            .unwrap_or_default()
+            .contains('@')
+    })
+}
+
+// What the first look left, read once from end to end. A secret goes up to the next `&` or `#`, since a `?` may be part of it.
+fn swept(url: String, is_one: impl Fn(&str) -> bool) -> String {
+    let next =
+        |from: usize, marks: &[char]| url[from..].find(marks).map_or(url.len(), |at| from + at);
+    let mut mark = next(0, &['?', '#']);
+    let mut out = url[..mark].to_string();
+    // Whether the link's own fragment has begun, and whether the parameters of the part being read have.
+    let (mut in_fragment, mut asked) = (false, false);
+    while let Some(sign) = url[mark..].chars().next() {
+        let opens = match sign {
+            '#' => !in_fragment,
+            '?' => !asked,
+            _ => false,
+        };
+        let mut from = mark + 1;
+        let mut to = next(from, &['?', '&', '#']);
+        let mut stays = true;
+        while says_a_secret(&url[from..to]) && is_one(&url[from..to]) {
+            to = next(from, &['&', '#']);
+            if opens && url[to..].starts_with('&') {
+                from = to + 1;
+                to = next(from, &['?', '&', '#']);
+                continue;
+            }
+            // The route before it stays as the first look leaves it, with its `?`.
+            stays = opens && in_fragment;
+            from = to;
+            break;
+        }
+        if stays {
+            out.push(sign);
+            out.push_str(&url[from..to]);
+            match sign {
+                '#' if !in_fragment => (in_fragment, asked) = (true, false),
+                '?' => asked = true,
+                _ => {}
+            }
+        }
+        mark = to;
+    }
+    out
 }
 
 // A fragment such as `#/settings?tab=1` is a route of its own before its parameters.
@@ -479,3 +606,7 @@ fn without_port(host: &str) -> &str {
 #[cfg(test)]
 #[path = "record_link_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "record_link_secrets_test.rs"]
+mod secrets_tests;

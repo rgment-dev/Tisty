@@ -190,6 +190,9 @@ const WITHDRAWN = {
   terms: "pluginWithdrawnTerms",
 } as const satisfies Record<NonNullable<Row["withdrawn"]>["reason"], Word>;
 
+// It may ask for a version of the API that no Tisty ever had, so a newer Tisty is not the first thing to try.
+const AHEAD = "apiAhead";
+
 export const lackedBy = (row: Row): Asked[] =>
   row.standing === "short" ? row.off.filter((one) => one.required) : [];
 
@@ -199,7 +202,7 @@ export const shutFor = (row: Row, paused: PausedUpdate | null): Shut[] => {
   const waits = (why: string): Shut => ({ state: "pluginPaused", urgent: false, why });
   return [
     ...(row.standing === "disabled" && row.why && !paused
-      ? [waits(refusedAs(row.why, row.about))]
+      ? [waits(row.why === AHEAD ? t("pluginAheadHereWhy") : refusedAs(row.why, row.about))]
       : []),
     ...(row.standing === "short" && !paused
       ? [waits(fill("pluginShortWhy", lackedBy(row).map(canSaid).join(" · ")))]
