@@ -22,13 +22,14 @@ import { saidPlainly } from "../refusal";
 import { measureSkills, useMeasuring } from "../skillMeter";
 import { letReader, type SkillReader, useSkillReaders } from "../skillReaders";
 import { AgentsFound } from "./AgentsFound";
-import { button, primary } from "./AgentsReview";
 import { AssistantMark } from "./AssistantMark";
 import Card, { type Run, type Word } from "./Card";
 import { Knob, Line } from "./Rows";
 
-const small =
-  "mt-2 self-start rounded-md border border-line px-2.5 py-0.5 text-[12.5px] text-soft hover:border-accent hover:text-accent";
+const plain =
+  "rounded-md border border-line px-2.5 py-0.5 text-[12.5px] text-soft hover:border-accent hover:text-accent";
+const small = `mt-2 self-start ${plain}`;
+const yes = "rounded-md border border-accent px-2.5 py-0.5 text-[12.5px] text-accent";
 
 const whyOf = (look: AgentsLook, one: AssistantSeen): string | undefined => {
   if (!one.on) return t("agentsSettingsOff");
@@ -191,10 +192,10 @@ function Readers({ quietly }: Readonly<{ quietly: Run }>) {
         >
           {one.said === "unasked" ? (
             <>
-              <button type="button" onClick={() => answer(one, false)} className={button}>
+              <button type="button" onClick={() => answer(one, false)} className={plain}>
                 {t("agentsNotNow")}
               </button>
-              <button type="button" onClick={() => answer(one, true)} className={primary}>
+              <button type="button" onClick={() => answer(one, true)} className={yes}>
                 {t("skillReaderYes")}
               </button>
             </>
