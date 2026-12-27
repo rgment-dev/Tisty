@@ -10,7 +10,7 @@ export const steps = ({ quick, bash }) => [
   ["the count of what the official plugins reach does what its tests say", "node", ["--test", "scripts/plugins-apart.test.mjs"], "app"],
   ["the official plugins reach the core through app/src/api/", "node", ["scripts/plugins-apart.mjs"], "app"],
   ["the light viewer stays light, with no React, and the app has no Solid", "node", ["scripts/light-viewer.mjs"], "app"],
-  ["the plugin template is linted", "pnpm", ["exec", "biome", "check", "--config-path=biome.template.json", "npm/create-plugin/template"]],
+  ["the plugin template is linted", "pnpm", ["exec", "biome", "check", "--config-path=biome.template.json", "npm/create-plugin/template", "npm/create-plugin/examples"]],
   ["the writers of the plugin contract do what their tests say", "node", ["--test", "scripts/plugin-contract.test.mjs", "scripts/plugin-contract-version.test.mjs", "scripts/contract-apart.test.mjs"]],
   ["the plugin contract keeps what its last version promised", "node", ["scripts/plugin-contract-version.mjs"]],
   ["no program of Tisty carries what writes the contract", "node", ["scripts/contract-apart.mjs"]],

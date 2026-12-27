@@ -28,7 +28,9 @@ function run(what, cwd) {
 
 run(`npm pack --silent --pack-destination "${room}"`, CREATOR);
 const packed = join(room, readdirSync(room).find((name) => name.endsWith(".tgz")) ?? "nothing.tgz");
-run(`npm exec --yes --package="${packed}" -- create-tisty-plugin first-plugin --author Ana --github ana`, mine);
+const create = (id, more = "") => run(`npm exec --yes --package="${packed}" -- create-tisty-plugin ${id} --author Ana --github ana${more}`, mine);
+create("first-plugin");
+create("from-example", " --example pull-requests");
 
 async function checks(id) {
   const own = join(mine, id);
@@ -38,10 +40,10 @@ async function checks(id) {
   console.log(`${stdout}${stderr}`);
   return code === 0 && stdout.includes("Not checked, and Tisty may still refuse it") ? [] : [`${id} does not check out of Tisty's repository`];
 }
-const wrong = await checks("first-plugin");
+const wrong = [...(await checks("first-plugin")), ...(await checks("from-example"))];
 rmSync(room, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 if (wrong.length > 0) {
   for (const one of wrong) console.error(`x  ${one}`);
   process.exit(1);
 }
-console.log(`ok a plugin just created, from the template, installs, builds and checks in a folder of its own, and says what it could not check`);
+console.log(`ok a plugin just created, from the template or from its example, installs, builds and checks in a folder of its own, and says what it could not check`);

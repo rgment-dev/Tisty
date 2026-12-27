@@ -16,5 +16,5 @@
   "bin": {
     "create-tisty-plugin": "create.mjs"
   },
-  "files": ["create.mjs", "template", "template/.gitignore"]
+  "files": ["create.mjs", "examples", "template", "template/.gitignore"]
 }

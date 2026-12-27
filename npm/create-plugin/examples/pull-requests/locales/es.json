@@ -1,0 +1,27 @@
+{
+  "name": "Pull requests",
+  "description": "Crea una tarea por cada pull request abierto en GitHub con la etiqueta que elijas.",
+  "keywords": ["github", "pull requests", "revisión"],
+  "about": "Mira un repositorio de GitHub cada 15 minutos y crea una tarea por cada pull request abierto con la etiqueta que elijas, en la lista que elijas. Un pull request crea una sola tarea, aunque la completes.\n\nSolo se conecta a api.github.com, con un token que guardas en sus ajustes. El token lo envía Tisty, y el complemento nunca lo lee.",
+  "permissions": {
+    "network.fetch": "Pedir a GitHub los pull requests abiertos con tu etiqueta.",
+    "settings.own": "Conocer tu repositorio, tu etiqueta y tu lista.",
+    "store.own": "Recordar cuándo volver a preguntar a GitHub.",
+    "tasks.write": "Crear una tarea por cada pull request.",
+    "ui.open": "Abrir estos ajustes desde su vista.",
+    "ui.views": "Mostrar cómo fue la última comprobación."
+  },
+  "views": { "status": "Pull requests" },
+  "settings": {
+    "repository": {
+      "title": "Repositorio",
+      "hint": "Su dueño y su nombre, como en dueño/nombre."
+    },
+    "label": { "title": "Etiqueta", "hint": "Solo crean tarea los pull requests que la tienen." },
+    "token": {
+      "title": "Token de GitHub",
+      "hint": "Le basta con leer los pull requests de ese repositorio."
+    },
+    "list": { "title": "Lista", "hint": "Dónde van las tareas. Si no eliges, quedan sin lista." }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Pull requests",
+  "description": "Adds a task for each open pull request on GitHub that has the label you choose.",
+  "permissions": {
+    "network.fetch": "Ask GitHub for the open pull requests that have your label.",
+    "settings.own": "Know your repository, label and list.",
+    "store.own": "Remember when to ask GitHub again.",
+    "tasks.write": "Add a task for each pull request.",
+    "ui.open": "Open these settings from its view.",
+    "ui.views": "Show how the last check went."
+  },
+  "views": { "status": "Pull requests" },
+  "settings": {
+    "repository": { "title": "Repository", "hint": "Its owner and its name, as in owner/name." },
+    "label": { "title": "Label", "hint": "Only the pull requests that have it make a task." },
+    "token": {
+      "title": "GitHub token",
+      "hint": "It only needs to read the pull requests of that repository."
+    },
+    "list": { "title": "List", "hint": "Where the tasks go. Without one, they go in no list." }
+  }
+}

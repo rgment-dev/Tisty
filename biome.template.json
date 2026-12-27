@@ -4,6 +4,10 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "includes": [
+      "npm/create-plugin/examples/*/src/**",
+      "npm/create-plugin/examples/*/tests/**",
+      "npm/create-plugin/examples/*/locales/*.json",
+      "npm/create-plugin/examples/*/*.json",
       "npm/create-plugin/template/src/**",
       "npm/create-plugin/template/tests/**",
       "npm/create-plugin/template/sdk/*.ts",
