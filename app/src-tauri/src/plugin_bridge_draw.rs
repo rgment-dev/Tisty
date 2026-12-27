@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tisty_core::State;
+use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::api::documents::entries::{self, By, Entry, Piece, PieceKind};
-use tisty_core::attach;
 use tisty_markdown::{Doc, Pictures, Stretch};
 use tisty_plugin::calls::docs::{
     DocDrawn, DocsDraw, DrawnEntry, LONGEST_PICTURE, MOST_DRAWN, MOST_DRAWN_CHARACTERS,
