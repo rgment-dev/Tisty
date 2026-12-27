@@ -72,7 +72,7 @@ pub use remote::{
     named_well, renamed_by_copy,
 };
 pub use sealed::Sealed;
-pub use shift::{Owed, Shift, all_home, filling, homing, homing_up_to, shift};
+pub use shift::{Owed, Shift, all_home, filling, homing, homing_up_to, shift, vouched_for};
 pub use syncing::{Consumer, Syncing, spent_by};
 pub use temp::{largest_in_flight, temps_in};
 pub use tokens::{Renew, Renewed, Secrets, Tokens};
@@ -193,13 +193,23 @@ pub trait Carrier: Send + std::marker::Sync {
     fn later(&self) -> Option<Trouble> {
         self.place().and_then(tisty_sync::later)
     }
+    /// Brings what stands only in the clear beside a sealed place, which no round reads, and names what could not come.
+    fn home_from_the_clear(&self, _here: &Here) -> Result<Vec<String>, Trouble> {
+        Ok(Vec::new())
+    }
     /// Never overridden: a carrier that empties itself does so in `wipe_along`.
     fn wipe(&self) -> Result<usize, Trouble> {
-        self.wipe_along(&mut |_, _| {})
+        self.wipe_along(&std::collections::BTreeSet::new(), &mut |_, _| {})
+            .map(|wiped| wiped.gone)
     }
-    /// Says how many are gone of how many as it goes.
-    fn wipe_along(&self, _along: &mut dyn FnMut(usize, usize)) -> Result<usize, Trouble> {
-        Ok(0)
+    /// Says how many are gone of how many as it goes, and at the end how many files it did not know and left.
+    /// `known` are the attachments the log vouches for; any other is taken for Tisty's only once its bytes say so.
+    fn wipe_along(
+        &self,
+        _known: &std::collections::BTreeSet<String>,
+        _along: &mut dyn FnMut(usize, usize),
+    ) -> Result<Wiped, Trouble> {
+        Ok(Wiped { gone: 0, left: 0 })
     }
     /// Bytes the place can still take, where it says; a folder's disk is never asked.
     fn room(&self) -> Option<u64> {

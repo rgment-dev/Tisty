@@ -9,7 +9,7 @@ use ulid::Ulid;
 
 use crate::folder_backed::FolderBacked;
 use crate::{Carrier, Cloud, Here, Keep, Kin, Moved, Round, STORE, Stitched, Trouble, Way};
-use tisty_sync::MARKER;
+use tisty_sync::{Holding, MARKER, unclaimed};
 
 const PAPERS: &str = "docs";
 
@@ -43,6 +43,10 @@ impl Shared {
             device: device.to_string(),
         };
         (Cloud::over(self.remote.clone(), home.join("cloud")), here)
+    }
+
+    fn aside(&self, who: &Machine) -> PathBuf {
+        self.cloud(&who.device, &who.data).1.aside
     }
 
     fn carry(&self, who: &Machine, way: Way, alive: &[String]) -> Result<Moved, Trouble> {

@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use tauri::Manager;
+use tisty_carrier::Sealing;
 use tisty_core::config::{CloudAt, Leaving, Sync};
 use tisty_core::witness::channel;
 
@@ -8,7 +9,7 @@ use super::choosing::{folder_way, restored_store, went_back_on};
 use super::storing::{
     After, Joins, Telling, catching_up, changed_with, cloud_joined, forget_word_in, joined_on,
 };
-use crate::reaching::GOOGLE;
+use crate::reaching::{GOOGLE, Keyed, Locked};
 use crate::to_window::ToWindow;
 use crate::{Answer, Erasing, OneAtATime, Refusal, Session, elsewhere, held, said};
 use tisty_core::api::documents::attach;
@@ -560,7 +561,7 @@ pub async fn cloud_wipe(
     account: String,
     email: String,
     provider: Option<String>,
-) -> Answer<usize> {
+) -> Answer<tisty_carrier::Wiped> {
     let _erasing = erasing
         .claim(&account)
         .ok_or_else(|| Refusal::of("wipeGoing"))?;
@@ -570,15 +571,16 @@ pub async fn cloud_wipe(
         account,
         email,
     };
+    if tisty_carrier::cloud_of(held(&session).config.sync.as_ref())
+        .is_some_and(|now| now.provider == at.provider && now.account == at.account)
+    {
+        return Err(Refusal::of("wipeChosen"));
+    }
+    let keyed = key_left(&session, &at)?;
     let (carrier, paths, here, alive) = {
         let session = held(&session);
-        if tisty_carrier::cloud_of(session.config.sync.as_ref())
-            .is_some_and(|now| now.provider == at.provider && now.account == at.account)
-        {
-            return Err(Refusal::of("wipeChosen"));
-        }
         (
-            session.reach.apart(&at),
+            session.reach.apart_with(&at, keyed.as_ref()),
             session.paths.clone(),
             session.here(),
             session.alive(),
@@ -589,9 +591,11 @@ pub async fn cloud_wipe(
         return Err(Refusal::of("wipeUntold"));
     }
     let checking = carrier.clone();
-    let home = tauri::async_runtime::spawn_blocking(move || all_home(&*checking, &here, &alive))
-        .await
-        .map_err(|_| Refusal::of("internal"))?;
+    let home = tauri::async_runtime::spawn_blocking(move || {
+        all_home(&*checking, &here, &alive).map(|()| tisty_carrier::vouched_for(&here))
+    })
+    .await
+    .map_err(|_| Refusal::of("internal"))?;
     catching_up(
         &session,
         &paths,
@@ -599,12 +603,12 @@ pub async fn cloud_wipe(
         channel::SYNC,
     )
     .await?;
-    home?;
+    let known = home?;
     // Emptying touches only the cloud left behind, whose own lock keeps it apart, so rounds here go on meanwhile.
     drop(done);
-    let gone = tauri::async_runtime::spawn_blocking(move || {
+    let wiped = tauri::async_runtime::spawn_blocking(move || {
         let mut told = None;
-        emptied(&*carrier, &mut |gone, of| {
+        emptied(&*carrier, &known, &mut |gone, of| {
             // Told by the hundredth, so thousands of copies do not mean thousands of redraws.
             let now = (gone * 100).checked_div(of);
             if now != told {
@@ -616,7 +620,35 @@ pub async fn cloud_wipe(
     .await
     .map_err(|_| Refusal::of("internal"))??;
     super::clouding::let_go_of(&at);
-    Ok(gone)
+    Ok(wiped)
+}
+
+/// A cloud left sealed opens only with its key: read in the clear it is refused, and every copy would stay there.
+fn key_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<Keyed>> {
+    let home = held(session).reach.home_of(at);
+    let Sealing::Sealed(cloud) = tisty_carrier::sealing_in(&crate::sealing::word_here(&home))
+    else {
+        return Ok(None);
+    };
+    let key =
+        crate::identity::cloud_key(session, &cloud)?.ok_or_else(|| Refusal::of("cloudSealed"))?;
+    let named = key.named_for(&cloud);
+    if held(session)
+        .state
+        .sealed
+        .get(&cloud)
+        .is_some_and(|said| *said != named)
+    {
+        return Err(Refusal::of("cloudOtherPhrase"));
+    }
+    Ok(Some(Keyed {
+        locked: Locked {
+            at: at.clone(),
+            cloud,
+            named,
+        },
+        key,
+    }))
 }
 
 /// Asked of the cloud itself, never of the mirror here: emptied only once all is home and the word is up there.
@@ -632,23 +664,42 @@ pub(crate) fn all_home(
     );
     match tisty_carrier::all_home(carrier, here, alive).map_err(said)? {
         true => Ok(()),
-        false => Err(Refusal::of("wipeNotHome")),
+        false => Err(damaged(&carrier.home_from_the_clear(here).map_err(said)?)),
     }
+}
+
+const DAMAGED_SHOWN: usize = 3;
+
+fn damaged(names: &[String]) -> Refusal {
+    if names.is_empty() {
+        return Refusal::of("wipeNotHome");
+    }
+    let leaves: Vec<&str> = names
+        .iter()
+        .take(DAMAGED_SHOWN)
+        .filter_map(|one| one.rsplit('/').next())
+        .collect();
+    Refusal::about("wipeDamaged", leaves.join(", "))
 }
 
 pub(crate) fn emptied(
     carrier: &dyn tisty_carrier::Carrier,
+    known: &std::collections::BTreeSet<String>,
     along: &mut dyn FnMut(usize, usize),
-) -> Answer<usize> {
+) -> Answer<tisty_carrier::Wiped> {
     use tisty_core::witness::{self, Fact};
     let began = std::time::Instant::now();
-    let gone = carrier.wipe_along(along);
+    let wiped = carrier.wipe_along(known, along);
     let secs = Fact::Count(usize::try_from(began.elapsed().as_secs()).unwrap_or(usize::MAX));
-    match &gone {
-        Ok(gone) => witness::note(
+    match &wiped {
+        Ok(wiped) => witness::note(
             channel::SYNC,
             "a cloud left behind was emptied",
-            &[("gone", Fact::Count(*gone)), ("secs", secs)],
+            &[
+                ("gone", Fact::Count(wiped.gone)),
+                ("left", Fact::Count(wiped.left)),
+                ("secs", secs),
+            ],
         ),
         Err(trouble) => witness::warn(
             channel::SYNC,
@@ -656,7 +707,7 @@ pub(crate) fn emptied(
             &[("why", Fact::Why(format!("{trouble:?}"))), ("secs", secs)],
         ),
     }
-    gone.map_err(|trouble| match trouble {
+    wiped.map_err(|trouble| match trouble {
         tisty_carrier::Trouble::NotThere(name) if name == moved::NAMED => Refusal::of("wipeUntold"),
         tisty_carrier::Trouble::NotNow(_) => Refusal::of("wipeStopped"),
         other => said(other),

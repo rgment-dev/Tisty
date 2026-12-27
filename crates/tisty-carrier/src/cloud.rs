@@ -143,6 +143,19 @@ impl Cloud {
         standing::mirrored_at(&self.home)
     }
 
+    fn beneath(&self) -> Option<Metered<'_>> {
+        self.remote.beneath().map(|plain| {
+            Metered::over(plain, &self.home, Class::Attachments).asked_by(Consumer::Person)
+        })
+    }
+
+    fn stopped(&self, hitch: crate::Hitch) -> Trouble {
+        match judge(hitch, self.remote.limits().provider) {
+            Judged::Pause(reason, ..) => Trouble::NotNow(format!("{reason:?}")),
+            Judged::Stop(trouble) => trouble,
+        }
+    }
+
     // Unconfirmed again, the next round forgets the shape and the marks it left here and runs as a first one.
     // A new root asks for the mirror again, but this machine has still carried to this cloud and is no newcomer.
     fn started_over(&self, why: &'static str, carried_stays: bool) -> Result<(), Trouble> {
@@ -754,7 +767,7 @@ impl Carrier for Cloud {
             return Ok(if gone { Brought::Gone } else { Brought::Later });
         }
         let metered = Metered::over(&*self.remote, &self.home, Class::Asked);
-        match shelf::brought(&metered, &here.data, reference, logged) {
+        match shelf::brought(&metered, &here.data, reference, reference, logged) {
             Ok(Some((at, None))) => Ok(Brought::At(at)),
             Ok(Some((at, Some((sha256, bytes))))) => Ok(Brought::Unvouched { at, sha256, bytes }),
             Ok(None) => Ok(Brought::Absent),
@@ -1011,45 +1024,96 @@ impl Carrier for Cloud {
             .map(|seen| seen.is_some())
     }
 
-    fn wipe_along(&self, along: &mut dyn FnMut(usize, usize)) -> Result<usize, Trouble> {
-        let provider = self.remote.limits().provider;
-        let stopped = |hitch| match judge(hitch, provider) {
-            Judged::Pause(reason, ..) => Trouble::NotNow(format!("{reason:?}")),
-            Judged::Stop(trouble) => trouble,
+    fn home_from_the_clear(&self, here: &Here) -> Result<Vec<String>, Trouble> {
+        let Some(plain) = self.beneath() else {
+            return Ok(Vec::new());
         };
+        // The log names each by one flat name, and an older version laid some in folders up there.
+        let up_there: BTreeMap<String, Seen> = sealing::left_plain(&plain)
+            .map_err(|hitch| self.stopped(hitch))?
+            .ours
+            .into_iter()
+            .filter(|one| index::on_shelf(&one.name))
+            .filter_map(|one| Some((tisty_core::attach::canonical(&one.name)?, one)))
+            .collect();
+        let shelf = up_there
+            .iter()
+            .map(|(flat, one)| (flat.clone(), one.bytes))
+            .collect();
+        let away = crate::shift::not_home(&shelf, here);
+        if away.is_empty() {
+            return Ok(away);
+        }
+        let kept = crate::shift::logged(here).kept;
+        for reference in &away {
+            let logged = kept.get(reference).map(|(sha256, _)| sha256.as_str());
+            let name = &up_there[reference].name;
+            match shelf::brought(&plain, &here.data, name, reference, logged) {
+                Ok(_) | Err(crate::Hitch::Missing(_) | crate::Hitch::Broke(_)) => {}
+                Err(hitch) => return Err(self.stopped(hitch)),
+            }
+        }
+        Ok(crate::shift::not_home(&shelf, here))
+    }
+
+    fn wipe_along(
+        &self,
+        known: &std::collections::BTreeSet<String>,
+        along: &mut dyn FnMut(usize, usize),
+    ) -> Result<sealing::Wiped, Trouble> {
+        let stopped = |hitch| self.stopped(hitch);
+        let beneath = self.beneath();
         let done = self.with_mirror(None, BINNING, |_, index, remote| {
             let all = remote.list("").map_err(stopped)?;
             if !all.iter().any(|one| one.name == tisty_core::moved::NAMED) {
                 return Err(Trouble::NotThere(tisty_core::moved::NAMED.to_string()));
             }
-            let going: Vec<&Seen> = all
+            let folds = remote.limits().folds_case;
+            let (saying, going): (Vec<&Seen>, Vec<&Seen>) = all
                 .iter()
                 .filter(|one| one.name != tisty_core::moved::NAMED)
-                .collect();
+                .partition(|one| crate::sealed::stays_plain(&one.name, folds));
+            let left_plain = match &beneath {
+                Some(plain) => sealing::left_plain_for_sure(plain, known),
+                None => Ok(sealing::InTheClear::default()),
+            }
+            .map_err(stopped)?;
+            let many = left_plain.ours.len() + going.len() + saying.len();
             let mut gone = 0;
-            along(gone, going.len());
-            let ended = wiping::deleted_all(
-                remote,
-                &going,
-                &mut |name| {
-                    index.tree.remove(name);
-                    index.shelf.remove(name);
+            along(gone, many);
+            let once = |remote: &dyn Remote, one: &Seen| match patiently(|| {
+                remote.delete(&one.name, Some(&one.revision))
+            }) {
+                Ok(()) | Err(crate::Hitch::Missing(_)) => Ok(()),
+                Err(hitch) => Err(hitch),
+            };
+            // Before what is sealed, so a wipe cut short never leaves only what the provider can read.
+            if let Some(plain) = &beneath {
+                let ours: Vec<&Seen> = left_plain.ours.iter().collect();
+                let mut told = |_: &str| {
                     gone += 1;
-                    along(gone, going.len());
-                },
-                |remote, one| match patiently(|| remote.delete(&one.name, Some(&one.revision))) {
-                    Ok(()) | Err(crate::Hitch::Missing(_)) => Ok(()),
-                    Err(hitch) => Err(hitch),
-                },
-            );
-            ended.map_err(stopped)?;
-            Ok((gone, None))
+                    along(gone, many);
+                };
+                wiping::deleted_all(plain, &ours, &mut told, once).map_err(stopped)?;
+            }
+            let mut told = |name: &str| {
+                index.tree.remove(name);
+                index.shelf.remove(name);
+                gone += 1;
+                along(gone, many);
+            };
+            // What says whose place this is goes last: without it a wipe closed half way could never be taken up again.
+            for some in [&going, &saying] {
+                wiping::deleted_all(remote, some, &mut told, once).map_err(stopped)?;
+            }
+            let left = left_plain.theirs;
+            Ok((sealing::Wiped { gone, left }, None))
         })?;
-        let gone = done
+        let wiped = done
             .value
             .ok_or_else(|| Trouble::NotNow(unavailable(done.deferred)))?;
         let _ = std::fs::remove_dir_all(&self.home);
-        Ok(gone)
+        Ok(wiped)
     }
 
     fn forget_paper(&self, id: &str) {

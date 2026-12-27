@@ -53,6 +53,7 @@ export default function Stage() {
     here,
     hereMenu,
     load,
+    tasksChanged,
     lookPapers,
     markingAway,
     noted,
@@ -231,7 +232,7 @@ export default function Stage() {
       soonest={data.soonest}
       standings={data.standings}
       onOpen={(id) => setChosen({ named: "lists", list: id })}
-      onChanged={load}
+      onChanged={tasksChanged}
       onError={(e) => setError(saidPlainly(e))}
     />
   ) : chosen.named === "quadrants" && !sheet ? (

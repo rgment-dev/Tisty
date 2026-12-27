@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heard } from "../coming";
 import type { Carrying } from "../core";
 import { forgetErasing } from "../erasing";
-import { adopt, fill, t } from "../locales";
+import { adopt, cloudNamed, fill, perCount, t } from "../locales";
 import { afterMove, endMove, startMove, useMove } from "../relocation";
 import MoveNotice from "../ui/MoveNotice";
 import Relocating from "../ui/Relocating";
@@ -288,7 +288,7 @@ describe("moving to another place", () => {
 
   it("deletes the copies left in the cloud for good once the person is sure, then closes", async () => {
     ipc.answers.move_to = () => Promise.resolve({ state: "done", told: true, leftCloud: ANA });
-    ipc.answers.cloud_wipe = () => Promise.resolve(12);
+    ipc.answers.cloud_wipe = () => Promise.resolve({ gone: 12, left: 0 });
     const { moved } = opened();
     await agreedAndMoved();
     await userEvent.click(await screen.findByRole("button", { name: t("moveWipe") }));
@@ -301,6 +301,37 @@ describe("moving to another place", () => {
     expect(sent("cloud_forget")).toHaveLength(0);
   });
 
+  it.each([
+    ["several", 3],
+    ["one", 1],
+  ])("says what it left untouched in the cloud, for %s", async (_, left) => {
+    ipc.answers.move_to = () => Promise.resolve({ state: "done", told: true, leftCloud: ANA });
+    ipc.answers.cloud_wipe = () => Promise.resolve({ gone: 12, left });
+    opened();
+    await agreedAndMoved();
+    await userEvent.click(await screen.findByRole("button", { name: t("moveWipe") }));
+
+    const cloudName = cloudNamed(ANA.provider);
+    const untouched = perCount("moveWipedLeft", left, { cloud: cloudName });
+    expect(await screen.findByText(untouched)).toBeTruthy();
+    expect(untouched).toContain(cloudName);
+    expect(untouched.startsWith(`${left} `)).toBe(true);
+  });
+
+  it("says nothing of untouched files when none were left", async () => {
+    ipc.answers.move_to = () => Promise.resolve({ state: "done", told: true, leftCloud: ANA });
+    ipc.answers.cloud_wipe = () => Promise.resolve({ gone: 12, left: 0 });
+    opened();
+    await agreedAndMoved();
+    await userEvent.click(await screen.findByRole("button", { name: t("moveWipe") }));
+
+    expect(await screen.findByText(fill("moveWiped", "12"))).toBeTruthy();
+    const cloudName = cloudNamed(ANA.provider);
+    for (const left of [0, 1, 3]) {
+      expect(screen.queryByText(perCount("moveWipedLeft", left, { cloud: cloudName }))).toBeNull();
+    }
+  });
+
   it("clears a stopped deletion's message and shows it working when pressed again", async () => {
     ipc.answers.move_to = () => Promise.resolve({ state: "done", told: true, leftCloud: ANA });
     ipc.answers.cloud_wipe = () => Promise.reject({ code: "wipeStopped" });
@@ -309,13 +340,13 @@ describe("moving to another place", () => {
     await userEvent.click(await screen.findByRole("button", { name: t("moveWipe") }));
     expect((await screen.findByRole("alert")).textContent).toBe(t("wipeStopped"));
 
-    let finish: (gone: number) => void = () => undefined;
+    let finish: (wiped: { gone: number; left: number }) => void = () => undefined;
     ipc.answers.cloud_wipe = () => new Promise((done) => (finish = done));
     await userEvent.click(screen.getByRole("button", { name: t("moveWipe") }));
 
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe(t("moveWiping"));
-    finish(30);
+    finish({ gone: 30, left: 0 });
     expect(await screen.findByText(fill("moveWiped", "30"))).toBeTruthy();
   });
 

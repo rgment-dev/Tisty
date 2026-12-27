@@ -11,7 +11,8 @@ fn wiped(
     alive: &[String],
 ) -> crate::Answer<usize> {
     crate::answers::relocating::all_home(carrier, here, alive)?;
-    crate::answers::relocating::emptied(carrier, &mut |_, _| {})
+    crate::answers::relocating::emptied(carrier, &tisty_carrier::vouched_for(here), &mut |_, _| {})
+        .map(|wiped| wiped.gone)
 }
 
 fn machine(room: &Path, named: &str) -> Session {
@@ -384,6 +385,7 @@ fn a_word_kept_in_the_cache_by_an_older_build_is_read_once_and_kept_beside_the_s
 struct Refusing {
     said: tisty_carrier::Trouble,
     brought: usize,
+    damaged: Vec<String>,
     wiping: Result<usize, tisty_carrier::Trouble>,
     owed_at: PathBuf,
     owed_first: std::sync::atomic::AtomicBool,
@@ -394,6 +396,7 @@ impl Refusing {
         Self {
             said,
             brought: 0,
+            damaged: Vec::new(),
             wiping: Err(tisty_carrier::Trouble::NotThere(
                 tisty_core::moved::NAMED.to_string(),
             )),
@@ -522,11 +525,20 @@ impl tisty_carrier::Carrier for Refusing {
             .store(self.owed_at.is_file(), std::sync::atomic::Ordering::Relaxed);
         Err(self.said.clone())
     }
+    fn home_from_the_clear(
+        &self,
+        _here: &tisty_carrier::Here,
+    ) -> Result<Vec<String>, tisty_carrier::Trouble> {
+        Ok(self.damaged.clone())
+    }
     fn wipe_along(
         &self,
+        _known: &std::collections::BTreeSet<String>,
         _along: &mut dyn FnMut(usize, usize),
-    ) -> Result<usize, tisty_carrier::Trouble> {
-        self.wiping.clone()
+    ) -> Result<tisty_carrier::Wiped, tisty_carrier::Trouble> {
+        self.wiping
+            .clone()
+            .map(|gone| tisty_carrier::Wiped { gone, left: 0 })
     }
 }
 
@@ -772,4 +784,20 @@ fn words_owed_from_many_threads_at_once_are_all_kept() {
     });
 
     assert_eq!(owed_all(&paths).len(), places.len());
+}
+
+#[test]
+fn a_cloud_with_the_only_copy_of_a_file_damaged_names_it_and_is_not_emptied() {
+    let room = tempfile::tempdir().unwrap();
+    let one = machine(room.path(), "one");
+    let mut refusing = Refusing::with(tisty_carrier::Trouble::NotNow("busy".into()), &one.paths);
+    refusing.damaged = vec!["attachments/lenta-0123abcd.mov".into()];
+    refusing.wiping = Ok(5);
+
+    let wiped = wiped(&refusing, &one.here(), &[]);
+
+    assert_eq!(
+        refused(wiped),
+        Err(("wipeDamaged", Some("lenta-0123abcd.mov".into())))
+    );
 }

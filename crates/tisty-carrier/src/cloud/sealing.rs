@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -704,7 +704,7 @@ impl Turning {
 }
 
 // Only a name whose twin stands with the same size goes, and the word is read again every batch in case a turn began.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Wiped {
     pub gone: usize,
     pub left: usize,
@@ -755,6 +755,85 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>
         .filter(|one| ours_to_turn(&one.name, folds))
         .partition(|one| standing.get(&one.name) == Some(&one.bytes));
     Ok((twins.into_iter().map(|one| one.name).collect(), rest.len()))
+}
+
+#[derive(Default)]
+pub(super) struct InTheClear {
+    pub ours: Vec<Seen>,
+    /// Files Tisty does not know for its own, which stay where the person left them.
+    pub theirs: usize,
+}
+
+/// What Tisty wrote in the clear before the place was sealed, never a file the person keeps in the same folders.
+pub(super) fn left_plain(beneath: &dyn Remote) -> Result<InTheClear, Hitch> {
+    let folds = beneath.limits().folds_case;
+    let all = beneath.list("")?;
+    let writers: BTreeSet<String> = all.iter().filter_map(|one| writer_of(&one.name)).collect();
+    let sealed = format!("{}/", crate::sealed::INSIDE);
+    let (ours, rest): (Vec<Seen>, Vec<Seen>) = all
+        .into_iter()
+        .filter(|one| !one.name.starts_with(&sealed))
+        .filter(|one| !crate::sealed::stays_plain(&one.name, folds))
+        .partition(|one| {
+            super::knock::is_ours(&one.name)
+                || ours_to_turn(&one.name, folds) && backed(&one.name, &writers)
+        });
+    Ok(InTheClear {
+        ours,
+        theirs: rest.len(),
+    })
+}
+
+/// The same, with every attachment the log does not know read before anything goes, since a name can only look like Tisty's.
+pub(super) fn left_plain_for_sure(
+    beneath: &dyn Remote,
+    known: &BTreeSet<String>,
+) -> Result<InTheClear, Hitch> {
+    let InTheClear { ours, mut theirs } = left_plain(beneath)?;
+    let vouched = |name: &str| {
+        !super::index::on_shelf(name)
+            || tisty_core::attach::canonical(name).is_some_and(|flat| known.contains(&flat))
+    };
+    let mut sure = Vec::with_capacity(ours.len());
+    for one in ours {
+        match vouched(&one.name) || super::shelf::holds_what_its_name_says(beneath, &one.name)? {
+            true => sure.push(one),
+            false => theirs += 1,
+        }
+    }
+    Ok(InTheClear { ours: sure, theirs })
+}
+
+// Read from the sealed history too, since the one in the clear may have gone before a wipe was cut short.
+fn writer_of(name: &str) -> Option<String> {
+    let name = name
+        .strip_prefix(crate::sealed::INSIDE)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .unwrap_or(name);
+    let (device, leaf) = name
+        .strip_prefix(tisty_sync::STORE)?
+        .strip_prefix('/')?
+        .split_once('/')?;
+    (tisty_core::store::is_device_name(device) && tisty_core::store::is_segment(leaf))
+        .then(|| device.to_string())
+}
+
+fn backed(name: &str, writers: &BTreeSet<String>) -> bool {
+    if super::index::on_shelf(name) {
+        return super::shelf::ours_by_name(name);
+    }
+    let Some((top, rest)) = name.split_once('/') else {
+        return false;
+    };
+    match top == tisty_sync::STORE {
+        true => rest
+            .split_once('/')
+            .is_some_and(|(device, _)| writers.contains(device)),
+        // A document is named after its computer, without the start every computer's name shares.
+        false => rest.rsplit_once('-').is_some_and(|(device, _)| {
+            writers.contains(device) || writers.contains(&format!("dev_{device}"))
+        }),
+    }
 }
 
 pub fn turn_size(plain: &dyn Remote) -> Result<u64, Hitch> {

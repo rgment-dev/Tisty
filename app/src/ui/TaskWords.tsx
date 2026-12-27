@@ -13,6 +13,7 @@ import {
   taskDocOpen,
 } from "../core";
 import { useSigning } from "../crediting";
+import { useDeskActsIfAny } from "../desk";
 import { WROTE } from "../detailing";
 import { type Draft, draftOf, fromDisk, keepDraft, letDraftGo, taskKey } from "../drafts";
 import { stamped } from "../format";
@@ -344,6 +345,8 @@ function Written({
   const signing = useSigning("inside");
   const key = taskKey(task.id);
   const [text, setText] = useState(left?.words ?? doc.body);
+  const desk = useDeskActsIfAny();
+  const landed = useCallback(() => desk?.carries.current?.changed(), [desk]);
   const waiting = useRef<string | null>(null);
   const failed = useRef(onError);
   failed.current = onError;
@@ -389,6 +392,7 @@ function Written({
       let from = base;
       let mine = typed.current;
       while (await taskDocMerge(task.id, from, mine).catch(() => false)) {
+        landed();
         if (typed.current === mine) {
           const found = await taskDocOpen(task.id)
             .then(real)
@@ -401,7 +405,7 @@ function Written({
       }
       return false;
     },
-    [task.id],
+    [task.id, landed],
   );
 
   // The woven page replaces the words where they changed: the sheet stays, and so do its caret and focus.
@@ -524,6 +528,7 @@ function Written({
       const first = !file.current && !made.current;
       const into = await ensure(next);
       if (!first) await docWrite(into, next);
+      landed();
       known.current = next;
       letDraftGo(key);
       retry.reset();
@@ -544,7 +549,7 @@ function Written({
         heldSaid.current = true;
       }
     });
-  }, [key, ensure, clashed, retry, pace]);
+  }, [key, ensure, clashed, retry, pace, landed]);
   flushing.current = flush;
 
   // Leaving the app, or the page, settles what the view still held: the Markdown view tells its boxes only when it closes.
@@ -654,6 +659,7 @@ function Written({
     ensure(mine)
       .then(() => taskDocMerge(task.id, known.current, mine, "mine"))
       .then(() => {
+        landed();
         known.current = mine;
         settled(learnt.current, mine);
         return line.current;

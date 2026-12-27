@@ -142,11 +142,10 @@ pub fn all_home(from: &dyn Carrier, here: &Here, alive: &[String]) -> Result<boo
     let Some(moved) = settled(moved)? else {
         return Ok(false);
     };
-    Ok(
-        moved.brought == 0
-            && holding_back(moved.deferred).is_none()
-            && homing(from, here).nothing(),
-    )
+    Ok(moved.brought == 0
+        && holding_back(moved.deferred).is_none()
+        && homing(from, here).nothing()
+        && from.home_from_the_clear(here)?.is_empty())
 }
 
 // What can never go up, too big for the cloud, is already left out of what is owed, so it holds no move back.
@@ -174,6 +173,18 @@ pub(crate) fn owed_against(
                 && there.is_none_or(|there| there.get(reference) == Some(bytes))
         })
         .fold(Owed::default(), |owed, (_, bytes)| owed.add(bytes))
+}
+
+pub(crate) fn not_home(
+    there: &std::collections::BTreeMap<String, u64>,
+    here: &Here,
+) -> Vec<String> {
+    known(here)
+        .filter(|(reference, bytes)| {
+            !at_home(here, reference, *bytes) && there.get(reference) == Some(bytes)
+        })
+        .map(|(reference, _)| reference)
+        .collect()
 }
 
 /// What is owed home apart, and what the folder's own program can still bring down to this disk.
@@ -254,6 +265,11 @@ pub(crate) fn logged(here: &Here) -> tisty_core::State {
                 .map(|events| tisty_core::State::replay(&events))
         })
         .unwrap_or_default()
+}
+
+/// The attachments the log vouches for, by the one name each has.
+pub fn vouched_for(here: &Here) -> std::collections::BTreeSet<String> {
+    logged(here).kept.into_keys().collect()
 }
 
 fn known(here: &Here) -> impl Iterator<Item = (String, u64)> {

@@ -271,6 +271,7 @@ pub type Fetched = (PathBuf, Option<(String, u64)>);
 pub fn brought(
     remote: &dyn Remote,
     data: &Path,
+    up_there: &str,
     reference: &str,
     logged: Option<&str>,
 ) -> Result<Option<Fetched>, Hitch> {
@@ -294,7 +295,7 @@ pub fn brought(
     {
         return Ok(Some((target, unvouched(read))));
     }
-    let part = match fetched_part(remote, reference, &target) {
+    let part = match fetched_part(remote, up_there, &target) {
         Ok(part) => part,
         Err(Hitch::Missing(_)) => return Ok(None),
         Err(hitch) => return Err(hitch),
@@ -670,6 +671,27 @@ pub fn let_go(remote: &dyn Remote, index: &Index, data: &Path, letting: Letting)
 #[cfg(test)]
 #[path = "shelf_test.rs"]
 mod tests;
+
+/// Named as Tisty names what it keeps, since the person may leave files of their own in the same folder.
+pub(super) fn ours_by_name(name: &str) -> bool {
+    name.strip_prefix(&format!("{HELD}/"))
+        .is_some_and(attach::stamped)
+        || flat_name(name).is_some()
+}
+
+pub(super) fn holds_what_its_name_says(remote: &dyn Remote, name: &str) -> Result<bool, Hitch> {
+    let part = crate::temp::Temp::new();
+    let mut file = part.create()?;
+    match remote.fetch(name, 0, &mut file) {
+        Ok(_) => {}
+        Err(Hitch::Missing(_)) => return Ok(false),
+        Err(other) => return Err(other),
+    }
+    drop(file);
+    let (sha256, _) = attach::hashed(&part.0).map_err(|e| Hitch::Broke(e.to_string()))?;
+    let leaf = name.rsplit('/').next().unwrap_or(name);
+    Ok(attach::vouched(leaf, &sha256))
+}
 
 fn flat_name(name: &str) -> Option<String> {
     let rest = name.strip_prefix(&format!("{HELD}/"))?;
