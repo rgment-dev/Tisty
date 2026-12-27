@@ -104,7 +104,12 @@ const row = (over: Partial<Row> = {}): Row => ({
   ...over,
 });
 
-const listing = (plugins: Row[], community = true): Listed => ({ community, safe: null, plugins });
+const listing = (plugins: Row[], community = true): Listed => ({
+  community,
+  safe: null,
+  mermaid: null,
+  plugins,
+});
 
 const called = (cmd: string) => ipc.calls.filter((one) => one.cmd === cmd);
 
