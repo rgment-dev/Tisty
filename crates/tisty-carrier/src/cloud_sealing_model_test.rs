@@ -22,6 +22,7 @@ const OLDER: usize = 3;
 const MACHINES: usize = 4;
 const SETTLING: usize = 60;
 const MOST_CALLS: usize = 5_000;
+const A_WEEK: u64 = 7 * 24 * 60 * 60;
 const A_LIE: u32 = 1_000_000;
 const STRAY: &str = "desktop.ini";
 
@@ -718,12 +719,40 @@ impl World {
         self.looked_at("the newcomer's rounds")
     }
 
-    fn orphaned(&self, at: usize) {
+    // Whoever turns the place was away all along, so it takes its turn up again from what it wrote down.
+    fn a_week_goes_by(&mut self) {
         self.time_goes_by();
+        let said = self.said();
+        let Some(claim) = tisty_sync::claim_in(&said) else {
+            return;
+        };
+        let (device, nonce) = claim.split_once(':').unwrap();
+        let before = nonce.parse::<u128>().unwrap() - 2 * u128::from(A_WEEK) * 1_000_000_000;
+        let aged = |text: &str| text.replace(nonce, &before.to_string());
+        let mut word = aged(&said);
+        if let Some(stirred) = tisty_sync::stirred_in(&said) {
+            let claim = format!("{device}:{before}");
+            word = tisty_sync::stirred(&word, &claim, stirred - 2 * A_WEEK).unwrap();
+        }
+        self.planted(tisty_sync::NAMED, word.as_bytes());
+        for at in 0..2 {
+            let journal = self.home(at).join("sealing.json");
+            if let Ok(kept) = std::fs::read_to_string(&journal)
+                && kept.contains(nonce)
+            {
+                std::fs::write(&journal, aged(&kept)).unwrap();
+                self.turning[at] = None;
+            }
+        }
+        caught_up(&self.fake);
+    }
+
+    fn orphaned(&mut self, at: usize) {
+        self.a_week_goes_by();
         self.doing(Doing::PlainBySize);
         let home = self.home(at);
         let held = crate::turn_to_seal(&*self.plain(at), &home, CLOUD).unwrap_or(0);
-        let _ = Turning::orphaned(self.plain(at), &home, key(held), CLOUD, 0, |_| Ok(()));
+        let _ = Turning::orphaned(self.plain(at), &home, key(held), CLOUD, A_WEEK, |_| Ok(()));
     }
 
     fn finished(&self, at: usize, asked: Asked) {
@@ -747,8 +776,8 @@ impl World {
         let there = self.files();
         let sealed = in_force(&self.said()).is_some();
         if self.desk(at).carrier.wipe().is_err() {
-            // One another machine emptied before is refused, with nothing left there but the word of who left.
-            if crate::only_word_in(&*self.fake) {
+            // One emptied before is refused to whoever never left it, as nobody does in the app: the word put here goes.
+            if self.said().is_empty() && !self.files().iter().any(|name| holds_data(name)) {
                 let _ = self.fake.delete(tisty_core::moved::NAMED, None);
             }
             return Ok(());
@@ -998,6 +1027,21 @@ fn holds(lag: u64, steps: &[Step]) -> Result<World, TestCaseError> {
     Ok(world)
 }
 
+const IN_THE_CLEAR: &str = "store/dev_a/active.tisty";
+
+// Only as far as the steps go, with the machines still where they left them.
+fn told_of(steps: &[Step]) -> World {
+    let mut world = World::new(0);
+    let first = world.desk(0);
+    first.wrote("lo que abrio el almacen");
+    first.carry(Way::Both, Holds::Everywhere).unwrap();
+    for (at, step) in steps.iter().enumerate() {
+        world.takes(*step, at).unwrap();
+        world.looked_at(&format!("step {at}, {step:?}")).unwrap();
+    }
+    world
+}
+
 fn told(steps: &[Step]) -> World {
     match holds(0, steps) {
         Ok(world) => world,
@@ -1199,6 +1243,56 @@ fn a_cloud_another_machine_emptied_already_is_come_back_to_all_the_same() {
     for before in [vec![ON], vec![ON, Step::Rekeyed(0, Until::Done)]] {
         assert!(told(&[&before[..], &hears, &twice].concat()).emptied);
     }
+    // Someone may still be asking for its key.
+    let asked = [Step::Emptied(1), Step::Asked, Step::Emptied(0), ON];
+    assert!(told(&[&[ON], &hears[..], &asked].concat()).emptied);
+}
+
+#[test]
+fn a_turn_given_up_by_another_copies_nothing_in_the_clear_on_the_word_from_before() {
+    for reads in 1..4 {
+        let mut world = told_of(&[
+            ON,
+            Step::Round(1),
+            Step::Round(1),
+            Step::Turned(1, Until::OneStep),
+            Step::Orphaned(0),
+        ]);
+        assert_eq!(in_force(&world.said()), Some(0));
+        assert!(!world.files().contains(&IN_THE_CLEAR.to_string()));
+
+        world.takes(Step::Stale(1, 1, reads), 0).unwrap();
+        world.takes(Step::Turned(1, Until::Copying), 0).unwrap();
+
+        assert!(!world.files().contains(&IN_THE_CLEAR.to_string()));
+        world.looked_at("on the word from before").unwrap();
+    }
+    let turned = Step::Turned(1, Until::OneStep);
+    let resumed = [Step::Stale(1, 1, 1), Step::Rekeyed(1, Until::Done)];
+    let given_up = [
+        ON,
+        Step::Round(1),
+        Step::Round(1),
+        turned,
+        Step::Orphaned(0),
+    ];
+    told(&[&given_up[..], &resumed].concat());
+}
+
+#[test]
+fn a_cloud_sealed_again_with_a_later_key_is_emptied_twice_and_still_ends() {
+    let switched = Step::Rekeyed(0, Until::Switched);
+    let turned = [ON, Step::Round(1), Step::Round(1), switched, switched];
+    let again = [Step::Rekeyed(0, Until::Done), Step::Wrote(0), switched];
+    let hears = [1, 0, 0].map(Step::Round);
+    let empties = [
+        Step::Emptied(0),
+        Step::Round(0),
+        ON,
+        Step::Emptied(1),
+        Step::Emptied(0),
+    ];
+    assert!(told(&[&turned[..], &again, &hears, &empties].concat()).emptied);
 }
 
 const CASES: u32 = 24;
