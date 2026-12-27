@@ -1226,6 +1226,7 @@ pub(crate) fn named_anew(
 }
 
 pub(crate) fn unwritten(e: tisty_core::Error) -> Refusal {
+    crate::refused_leaving::noted();
     match e {
         tisty_core::Error::DocumentTooBig { limit, .. } => {
             Refusal::about("documentTooLong", weighed(limit))
