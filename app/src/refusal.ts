@@ -215,6 +215,9 @@ const KNOWN = [
   "sealingNoCloud",
   "sealingPhrase",
   "sealingBehind",
+  "sealingTurned",
+  "sealingPlainFirst",
+  "cloudKeyLeft",
   "admitNotNow",
   "admitGone",
   "admitTaken",
@@ -484,6 +487,12 @@ export const offerMoved = (problem: unknown): boolean =>
 /** The cloud's door is shut, and only signing in again opens it. */
 export const doorShut = (problem: unknown): boolean =>
   ["cloudLost", "cloudElsewhere"].includes((problem as Refusal | undefined)?.code ?? "");
+
+/** Trying again changes nothing until something else is done first, and the words say what. */
+export const firstElse = (problem: unknown): boolean =>
+  ["cloudKeyLeft", "sealingPlainFirst", "sealingTurned"].includes(
+    (problem as Refusal | undefined)?.code ?? "",
+  );
 
 /** The others moved away, so the way out is choosing again in Settings. */
 export const leftBehind = (problem: unknown): boolean =>

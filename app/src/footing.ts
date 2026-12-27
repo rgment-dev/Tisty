@@ -1,6 +1,6 @@
 import { accessGone } from "./cloudState";
 import { choiceWaits } from "./coming";
-import type { Carrying, CloudStatus } from "./core";
+import type { Carrying, CloudStatus, SealTurn } from "./core";
 
 export type Footing =
   | { kind: "ok" }
@@ -13,7 +13,7 @@ export type Footing =
   | { kind: "paused" }
   | { kind: "look"; putOff: boolean }
   | { kind: "first" }
-  | { kind: "sealing"; turn: "on" | "off" };
+  | { kind: "sealing"; turn: SealTurn };
 
 export interface Seen {
   state: Carrying | null;

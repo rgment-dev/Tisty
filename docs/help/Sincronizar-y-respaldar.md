@@ -505,6 +505,30 @@ Los dos piden las mismas 24 palabras, y hacen cosas distintas:
 5. Como ese portátil es el que usa para todo, va a **Seguridad › Tu identidad** y presiona **Guardar mi frase en este equipo**.
 6. La escribe otra vez y lee «Este equipo ya guarda tu frase.».
 
+### Cifrarla otra vez con otra llave
+
+Si un equipo le pasó a otro la llave de tu nube con un Tisty anterior, tu proveedor pudo guardar ese mensaje. Un computador cuántico futuro podría abrirlo y sacar la llave. Puedes cifrar la nube otra vez con otra llave, que sale de las mismas 24 palabras.
+
+En **Configuración › Seguridad**, bajo **Tu nube está cifrada**, presiona **Cifrar otra vez…**. Aparece solo si has tenido más de un equipo y este guarda tu frase confirmada.
+
+**Antes de empezar**
+
+Tisty revisa tu frase, el espacio en la nube y que tus equipos estén al día. Si la copia antigua sin cifrar sigue ahí, bórrala primero con **Borrar la copia sin cifrar**.
+
+- Tu frase es la misma y no tienes que anotar nada.
+- Tu proveedor pudo guardar copias de lo que ya tenías ahí. Esas siguen con la llave anterior y esto no las protege.
+- Mientras se cifra, tu nube ocupa el doble.
+- Al final, tus otros equipos esperan unos minutos y vuelven a traer la nube entera.
+- Después no podrás descifrar esta nube desde aquí. Si no la quieres cifrada, tendrás que [mudarte](#mudarte-a-otro-lugar) a una carpeta de tu equipo.
+
+**Mientras avanza**
+
+Puedes seguir trabajando, o cerrar Tisty y que siga donde quedó. Puedes cancelar hasta que cambia a la llave nueva. Desde ahí solo le falta borrar la copia con la llave anterior.
+
+**Si queda una copia con la llave anterior**
+
+La **Zona delicada** muestra **Borrar la copia con la llave anterior**, y su botón dice cuántos archivos quedan. Puedes pulsarlo desde cualquiera de tus equipos que lea la nube. Hasta que lo hagas, no puedes vaciar esa nube ni volver a cifrarla.
+
 ### Lo que no oculta
 
 - Tu proveedor guarda un tiempo versiones anteriores sin cifrar, en su historial y su papelera.
@@ -523,6 +547,8 @@ Nunca pasa por las manos de nadie, así que nadie te la puede devolver. Sin ella
 **Descifrar mi nube**, en el mismo lugar, vuelve a copiar todo sin cifrar y borra la copia cifrada.
 
 Tus otros equipos se dan cuenta y siguen sincronizando sin que hagas nada en cada uno. Tu frase sigue siendo tuya.
+
+Si la [cifraste otra vez con otra llave](#cifrarla-otra-vez-con-otra-llave), esa nube no se puede descifrar desde aquí: **Descifrar mi nube** lo explica y te lleva a Sincronización, para mudarte a una carpeta de tu equipo.
 
 ## Mudarte a otro lugar
 
