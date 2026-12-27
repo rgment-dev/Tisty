@@ -53,7 +53,7 @@ Agents has no word beside it: its page tells you how it stands.
 
 1. **Nothing brought yet**: the robot and the name in grey. A click opens its page, and there **Bring** opens the first-time box. Its right-click offers **Hide from the sidebar**.
 2. **Brought, not synced**: the robot and the name like any folder. When you hover over it, you see how many documents it holds, like any folder. A click opens its page. There, one line says «Not synced with your agents · Sync», where **Sync** is a link. Its right-click offers **Hide from the sidebar**, nothing else.
-3. **Syncing**: in the sidebar it looks the same. On its page, the robot is in **coral**, and **Files of your agents on this computer** offers **Stop syncing**. Its right-click offers **Hide from the sidebar**, which first asks you to stop syncing.
+3. **Syncing**: in the sidebar it looks the same. On its page, the robot is in **coral**, and **Stop syncing** is there. Its right-click offers **Hide from the sidebar**, which first asks you to stop syncing.
 
 Coral belongs only to Agents: purple belongs to diagrams.
 What waits for your decision doesn't show in the sidebar, such as a file changed outside or a proposal from your agent.
@@ -138,7 +138,7 @@ What you bring goes to this computer's folder. Each agent Tisty found here has i
 A loose agent folder at the root, such as **Codex**, shows only if you moved or made something there. It's for all your computers.
 **Global** has a blue globe. Each agent has a symbol of its own, in its label's colour: an orange chat bubble for Claude, a teal terminal for Codex, indigo braces for Copilot, a green compass for Gemini and a brown pointer for Cursor.
 A subfolder you delete doesn't come back.
-Each document shows with its name, in its section: **Skills**, **Rules** and **Hooks** in Global, and **Skills** and **Rules and memory** in this computer's folder.
+Each document shows with its name, in its section: skills, rules and hooks in Global, and skills, rules and memory in this computer's folder.
 Hover over one and you see which file it is.
 
 ![The sidebar with the Agents folder open: inside, Global with its blue globe and its sections Skills, Rules and Hooks, and this computer's folder with Skills and Rules and memory; there, Claude with its orange chat bubble and the rule Rules, picked](agents-sidebar.png)
@@ -322,7 +322,7 @@ Past it, it turns red. That's the time to move the long part into a skill.
 
 ![The card of the rule Rules with no column beside it: at the top the labels Rule, Claude and In sync and, to their right, the buttons Edit, History and Copy link; the name in large type; the facts box with Read by Claude, Written to with the path of CLAUDE.md and its copy button, Size, File copies with 1 on this computer, with the original · See, Format Markdown · LF, Last written and Syncs on this computer Yes, with Pause Claude; below, the rule's text with compact headings and no separate sheet; in the sidebar, Agents open, with Global, this computer's folder, Claude and the rule](agents-card.png)
 
-## A change made outside: approve or discard
+## A change made outside: bring it in or overwrite
 
 You can keep editing your agents' files in your editor, or let the agent change them.
 While syncing, Tisty never writes over those changes.
@@ -330,10 +330,10 @@ Brought but not synced, it neither writes those files nor asks you to decide any
 
 **An example.**
 You open `~/.claude/CLAUDE.md` in your editor and add «- Run the tests before every commit.».
-The next time Tisty looks, the card of **How I work** says **Changed outside**. It compares the lines, in red with `−` those **In Tisty** and in green with `+` those **In the file**, and gives you two options:
+The next time Tisty looks, the card of **How I work** says **Changed outside**. It compares the lines, in red with `−` those of Tisty and in green with `+` those of the file, and gives you two options:
 
-- **Approve the change** writes it into the document. What it said before stays in its history: **History**, at the top of the card, shows it and lets you go back.
-- **Discard** asks first, and writes the file again from the document. What the file held is kept as a copy.
+- **Approve the change** asks first, and writes it into the document. What it said before stays in its history: **History**, at the top of the card, shows it and lets you go back.
+- **Discard** also asks first, and writes the file again from the document. What the file held is kept as a copy.
 
 Until you choose, Tisty doesn't write that file.
 
@@ -362,8 +362,8 @@ The comparison with what is **Approved** reads from those versions. If you empty
 To put a copy back:
 
 1. On the card, press **See** on the **File copies** row of its facts box, beside «3 on this computer, with the original».
-2. Pick a copy, such as «copy #2» or «the original, before Tisty», and press **See**. The whole file shows below it.
-3. **Put back in the file** opens a window of Tisty. Say yes with **Put the copy back**. What the file holds now is kept as another copy.
+2. Pick a copy, or the original, and press **See**. The whole file shows below it.
+3. **Put back in the file** opens a window of Tisty. Say yes. What the file holds now is kept as another copy.
 4. The file says what the copy says again, and the card turns to **Changed outside**: your document didn't change. **Approve the change** makes it match the copy. **Discard**, if you changed your mind.
 
 That way you never lose either side.
@@ -374,8 +374,8 @@ Maybe one day you want Tisty to leave Claude's files alone, for example while yo
 You can pause it in three places:
 
 - in **Settings › Agents › Agents folder**, on the **Agents** card: turn off the **Sync Claude** switch;
-- on a document's card, under **Syncs on this computer**: **Pause Claude**;
-- on the Agents page, under **Files of your agents on this computer**: **Pause Claude**. While paused, the same place offers **Resume Claude**. This choice shows only while Agents syncs: when it doesn't sync, there's nothing to pause.
+- on a document's card: **Pause Claude**;
+- on the Agents page: **Pause Claude**. While paused, the same place offers **Resume Claude**. This choice shows only while Agents syncs: when it doesn't sync, there's nothing to pause.
 
 To stop them all at once, use **Stop syncing**, as the next section tells.
 
@@ -441,7 +441,7 @@ You write a new rule for Claude Code in your editor:
 - Run the tests before every commit.
 ```
 
-1. Open **Agents** and press **Bring another file**, under **Waiting for you**. And it's always in **Settings › Agents › Agents folder**, on the **Agents** card. It doesn't change whether Agents syncs: brought but not synced, your agent's file stays as it is.
+1. Open **Agents** and press **Bring another file**, if there is something to bring in. And it's always in **Settings › Agents › Agents folder**, on the **Agents** card. It doesn't change whether Agents syncs: brought but not synced, your agent's file stays as it is.
 2. The box says «These are the agent files on this computer that are not in Agents yet. Choose what to bring:». This time **nothing comes ticked**. What already has a document says **already in Agents**. **Not now** closes it without bringing anything.
 3. Tick `rules/tests.md` and press **Bring**. **Tests** shows up in **Agents › Home (this computer) › Claude**. From then on, you read it and change it in Tisty.
 
@@ -449,8 +449,8 @@ You write a new rule for Claude Code in your editor:
 Maybe you installed an agent, or your agent made new files.
 Open **Agents** and, while it syncs, press **Look again**, at the top.
 Tisty looks for your agents on this computer again and makes the subfolder of any that is missing.
-If there are files to bring in, the page says so, such as «2 files of your agents are not in Agents yet.», with **Bring another file**.
-On a computer that hasn't given permission yet, the page offers **Bring** instead, which opens the first-time box, with its names and sizes. It opens no file and makes no folder before your yes.
+If there are files to bring in, the page says so, with **Bring another file**.
+On a computer that hasn't given permission yet, the page offers **Sync** instead, which opens the first-time box, with its names and sizes. It opens no file and makes no folder before your yes.
 
 Tisty also checks by itself, without opening any file.
 When you open Agents, it counts the names in your agents' rules and skills folders. It does this only once this computer gave permission.
@@ -645,7 +645,7 @@ It does so only when you ask it to. Until you approve it, it isn't a document: i
 You ask your agent «make a skill to open a PR».
 
 1. The agent proposes it to Tisty with `doc_create` and its `agent` field. Tisty keeps it apart and answers that it waits for you.
-2. Open the **Agents** folder. At the top, **Waiting for you** shows a purple box for each one: «An agent (Claude Code) proposes to make the skill “open-pr”».
+2. Open the **Agents** folder. At the top, there is a purple box for each one: «An agent (Claude Code) proposes to make the skill “open-pr”».
 3. **Approve** opens a window of Tisty. There, read every file whole. In **For whom** you choose whom it is for: this computer or all your computers and, depending on the kind, which agent. The agent only suggests; the suggested option says so.
 4. In that window, **Approve** makes the document in Agents, in the folder it belongs in. It waits: it reaches no agent until you press **Apply here** on each computer. **Discard** removes it and makes nothing.
 

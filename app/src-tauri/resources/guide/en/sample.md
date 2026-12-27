@@ -58,7 +58,7 @@ It only counts inside the **Agents** folder, and it's only written while it sync
 On this sheet, as on any other, it's one more property, and nothing is written.
 Inside Agents:
 
-- **In the sidebar**, the document goes by its first heading, or by its skill's `name`, and sits in its section, such as **Skills** or **Rules and memory**.
+- **In the sidebar**, the document goes by its first heading, or by its skill's `name`, and sits in its section: skills, rules, hooks or memory.
   A skill's files go together in one single row.
 - **When you make it** with **New document** inside an agent's folder on your computer, it already starts with its `agent:` line in place.
   You only write the rule.

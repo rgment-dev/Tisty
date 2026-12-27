@@ -58,7 +58,7 @@ Solo vale dentro de la carpeta **Agentes**, y solo se escribe mientras sincroniz
 En esta hoja, como en cualquier otra, es una propiedad más, y nada se escribe.
 Dentro de Agentes:
 
-- **En la barra lateral**, el documento se llama por su primer título, o por el `name` de su skill, y va en su sección, como **Skills** o **Reglas y memoria**.
+- **En la barra lateral**, el documento se llama por su primer título, o por el `name` de su skill, y va en su sección: skills, reglas, hooks o memoria.
   Los archivos de una skill van juntos en una sola fila.
 - **Al crearlo** con **Documento nuevo** dentro de la carpeta de un agente de tu equipo, ya empieza con su línea `agent:` puesta.
   Tú solo escribes la regla.
