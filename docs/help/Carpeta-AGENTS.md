@@ -984,6 +984,7 @@ Es buen momento para pasar las reglas largas a una skill.
 Está debajo de la ficha, en su propia hoja. Es lo que escribiste, tal cual, sin secciones ni plantilla impuestas.
 
 - Tisty lo dibuja como el de cualquier documento, con su primera línea como título.
+- El encabezado del archivo no se repite ahí, porque ya está en el cuadro de datos.
 - Lo que lee tu agente no cambia: el archivo sigue siendo el mismo, byte a byte.
 
 **Los botones, arriba**

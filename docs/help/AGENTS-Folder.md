@@ -984,6 +984,7 @@ It is a good moment to move long rules into a skill.
 It sits below the card, on its own sheet. It is what you wrote, as is, with no sections or template imposed.
 
 - Tisty draws it like any document's, with its first line as the title.
+- The file's heading is not repeated there, since the facts box already has it.
 - What your agent reads does not change: the file stays the same, byte for byte.
 
 **The buttons, at the top**
