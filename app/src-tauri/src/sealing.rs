@@ -6,9 +6,9 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tisty_carrier::{Hitch, Left, Remote, SealedAs, Sealing, Stepped, Turn, Turning};
-use tisty_core::Op;
 use tisty_core::config::CloudAt;
 use tisty_core::witness::{self, Fact, channel};
+use tisty_core::{DeviceId, Op};
 use tisty_share_proto::cloud::CloudKey;
 
 use crate::to_window::ToWindow;
@@ -86,10 +86,12 @@ pub(crate) fn word_here(home: &Path) -> String {
 
 // This machine runs a build that knows how a cloud turns, so only the others are waited for.
 pub(crate) fn behind(session: &Session, release: &str) -> Vec<String> {
+    others_called(session, session.state.not_yet_on(release))
+}
+
+pub(crate) fn others_called(session: &Session, devices: Vec<DeviceId>) -> Vec<String> {
     let here = &session.config.device_id;
-    session
-        .state
-        .not_yet_on(release)
+    devices
         .into_iter()
         .filter(|device| device != here)
         .map(|device| session.state.called(&device))
@@ -163,7 +165,7 @@ pub fn sealing_shown(
     let named = tisty_carrier::sealed_in(&word);
     let turned = named.as_ref().map_or(0, |said| said.turned);
     let rekey = (state == "sealed" && turned == 0 && crate::rekeying::worth_it(&session))
-        .then(|| behind(&session, tisty_carrier::REKEYS));
+        .then(|| crate::rekeying::behind_a_rekey(&session));
     Ok(Shown {
         cloud: Some(at.provider),
         state,

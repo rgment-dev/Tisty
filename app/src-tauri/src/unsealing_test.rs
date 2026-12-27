@@ -139,7 +139,7 @@ fn a_notice_believed_before_a_later_seal_counts_for_nothing() {
 }
 
 const TURNED: &str =
-    "shape = 3\nneeds = \"1.62.0\"\nsealed = \"store_one.1\"\nsealing = \"rekey:resting\"\n";
+    "shape = 3\nneeds = \"1.61.0\"\nsealed = \"store_one.1\"\nsealing = \"rekey:resting\"\n";
 
 fn locked_out(word: &str) -> (Here, std::path::PathBuf, Knocking) {
     let here = sealed_here();

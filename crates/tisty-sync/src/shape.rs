@@ -27,7 +27,7 @@ pub const SEALS: &str = "1.35.0";
 pub const TURNS: &str = "1.36.0";
 
 /// The release that may meet a cloud whose key was turned: said here and nowhere else.
-pub const REKEYS: &str = "1.62.0";
+pub const REKEYS: &str = "1.61.0";
 
 struct Way {
     turn: Turn,

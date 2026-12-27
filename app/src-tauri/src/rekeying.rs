@@ -4,11 +4,14 @@ use std::sync::{Arc, Mutex};
 
 use tauri::AppHandle;
 use tisty_carrier::{Remote, SealedAs, Sealing, Turn, Turning, Wiped};
+use tisty_core::DeviceId;
 use tisty_core::config::CloudAt;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_share_proto::cloud::CloudKey;
 
-use crate::sealing::{Room, Turns, behind, key_of, plain_left, plain_of, refused_by, word_here};
+use crate::sealing::{
+    Room, Turns, key_of, others_called, plain_left, plain_of, refused_by, word_here,
+};
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
 /// Only a cloud more than one computer was let into may have had its key handed over without ML-KEM.
@@ -38,9 +41,28 @@ fn sealed_now(home: &Path) -> Answer<SealedAs> {
     }
 }
 
+/// These take themselves for the release that turns a key and know nothing of it: they would only wait for ever.
+const TOO_EARLY: [&str; 2] = ["1.61.0-rc.1", "1.61.0-rc.2"];
+
+/// The other computers that have to be updated before the key of this cloud is turned.
+pub(crate) fn behind_a_rekey(session: &Session) -> Vec<String> {
+    let state = &session.state;
+    let too_early = |device: &&DeviceId| {
+        state
+            .runs
+            .get(*device)
+            .and_then(|runs| runs.split('+').next())
+            .is_some_and(|runs| TOO_EARLY.contains(&runs))
+    };
+    let mut behind = state.not_yet_on(tisty_carrier::REKEYS);
+    let machines = state.devices.difference(&state.assistants);
+    behind.extend(machines.filter(too_early).cloned());
+    others_called(session, behind)
+}
+
 /// The cloud, what is asked of it, and whether anything of the plain copy may still be there.
 fn turning_from(session: &Session, home: &Path) -> Answer<SealedAs> {
-    if !behind(session, tisty_carrier::REKEYS).is_empty() {
+    if !behind_a_rekey(session).is_empty() {
         return Err(Refusal::of("sealingBehind"));
     }
     let now = sealed_now(home)?;

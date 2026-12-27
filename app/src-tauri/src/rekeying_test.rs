@@ -178,7 +178,7 @@ fn a_key_turns_only_once_every_computer_knows_how_and_the_plain_copy_is_wiped() 
     };
     let asked = || turning_from(&held(&session), &home).map_err(|refusal| refusal.code);
 
-    runs("1.61.0");
+    runs("1.60.0");
     assert_eq!(asked(), Err("sealingBehind"));
 
     runs(tisty_carrier::REKEYS);
@@ -189,6 +189,35 @@ fn a_key_turns_only_once_every_computer_knows_how_and_the_plain_copy_is_wiped() 
 
     std::fs::write(home.join("plain-wiped"), "cloud_one").unwrap();
     assert_eq!(asked(), Ok(SealedAs::of("cloud_one", 0)));
+}
+
+#[test]
+fn a_candidate_from_before_keys_turned_is_behind_though_its_numbers_are_those_of_the_release() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let other = joined(&session, "dev_zz");
+    let assistant = assisted(&session, "agent_aa");
+    let behind = |release: &str| {
+        let mut session = held(&session);
+        let here = session.config.device_id.clone();
+        for device in [&other, &assistant, &here] {
+            Arc::make_mut(&mut session.state)
+                .runs
+                .insert(device.clone(), release.to_string());
+        }
+        (
+            behind_a_rekey(&session),
+            crate::sealing::behind(&session, tisty_carrier::TURNS),
+        )
+    };
+    let named = vec![held(&session).state.called(&other)];
+
+    for early in ["1.60.0", "1.61.0-rc.1", "1.61.0-rc.2", "1.61.0-rc.2+abc"] {
+        assert_eq!(behind(early), (named.clone(), Vec::new()), "{early}");
+    }
+    for able in ["1.61.0-rc.3", "1.61.0-rc.10", "1.61.0", "1.62.0-rc.1"] {
+        assert_eq!(behind(able), (Vec::new(), Vec::new()), "{able}");
+    }
 }
 
 #[test]

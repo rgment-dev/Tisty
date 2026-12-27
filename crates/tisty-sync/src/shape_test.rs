@@ -756,7 +756,7 @@ const BEFORE_TURNS: [Build; 2] = [
         later: frozen::v1_60::needs_later,
     },
     Build {
-        named: "1.61.0",
+        named: "1.61.0-rc.2",
         against: frozen::rc2::sealed_against,
         claim: frozen::rc2::claim_in,
         later: frozen::rc2::needs_later,
@@ -811,14 +811,15 @@ fn a_build_from_before_turns_stops_at_every_word_of_one_even_without_needs() {
     }
 }
 
+// The candidate takes itself for the release that turns keys, so only the word stops it: the test above is all it has.
 #[test]
-fn a_build_from_before_turns_takes_the_needs_of_a_turned_word_for_later() {
-    for build in &BEFORE_TURNS {
-        for (which, word) in words_of_a_turned_key() {
-            let needs = word.lines().find_map(needs_in).unwrap();
-            assert_eq!(needs, REKEYS, "{which}");
-            assert!((build.later)(&needs), "{} {which}", build.named);
-        }
+fn the_needs_of_a_turned_word_are_later_for_the_release_before_but_not_for_the_candidate() {
+    let [released, candidate] = &BEFORE_TURNS;
+    for (which, word) in words_of_a_turned_key() {
+        let needs = word.lines().find_map(needs_in).unwrap();
+        assert_eq!(needs, REKEYS, "{which}");
+        assert!((released.later)(&needs), "{} {which}", released.named);
+        assert!(!(candidate.later)(&needs), "{} {which}", candidate.named);
     }
 }
 
