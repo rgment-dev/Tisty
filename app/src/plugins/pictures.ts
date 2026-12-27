@@ -3,7 +3,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { lit } from "../ui/lit";
 import { mountPlugin } from "./frame";
 import { blocksOf, grantsOf } from "./host";
-import { checks, reads } from "./methods";
+import { checks, DRAWS, reads } from "./methods";
 
 export type BlockSource = Pick<BlockDrawArgs, "language" | "source">;
 
@@ -142,6 +142,12 @@ export const pages = (plugins: readonly OpenPlugin[]): Map<string, Pictured> =>
 // The size of the words on paper and on the web, which a page not drawn on the screen has no other way to know.
 const WORDS = 15;
 
+// A page drawing one block never asks for a document drawn, which may hold that very block and would open it again.
+export const readsToDraw = (plugin: string) => {
+  const { [DRAWS]: _, ...rest } = reads(plugin);
+  return rest;
+};
+
 // In the window but unseen: a frame outside it, or one not displayed, is never told to draw.
 const roomFor = (width: number, dark: boolean): HTMLElement => {
   const room = document.createElement("div");
@@ -174,7 +180,7 @@ export const drawer = (
       room,
       { id: plugin.id, page: "block-picture", entry: page },
       {
-        methods: { ...reads(plugin.id), ...checks(plugin) },
+        methods: { ...readsToDraw(plugin.id), ...checks(plugin) },
         grants: grantsOf(plugin),
         off: plugin.off,
       },
@@ -214,8 +220,9 @@ const drawnBy = async (
   width: number,
   dark: boolean,
   found: Map<string, Picture>,
+  within: number,
 ) => {
-  const until = Date.now() + PICTURES_WITHIN_MS + asked.length * EACH_PICTURE_MS;
+  const until = Date.now() + within;
   let one: Drawer | undefined;
   try {
     one = drawer(by, width, dark);
@@ -238,6 +245,7 @@ export const blockPictures = async (
   width: number,
   plugins: readonly OpenPlugin[],
   dark = false,
+  within = Number.POSITIVE_INFINITY,
 ): Promise<ReadonlyMap<string, Picture>> => {
   const known = pages(plugins);
   const work = new Map<string, { by: Pictured; blocks: Map<string, BlockSource> }>();
@@ -251,9 +259,11 @@ export const blockPictures = async (
   }
   const found = new Map<string, Picture>();
   await Promise.all(
-    Array.from(work.values(), ({ by, blocks }) =>
-      drawnBy(by, Array.from(blocks.values()), Math.round(width), dark, found),
-    ),
+    Array.from(work.values(), ({ by, blocks }) => {
+      const share = PICTURES_WITHIN_MS + blocks.size * EACH_PICTURE_MS;
+      const asked = Array.from(blocks.values());
+      return drawnBy(by, asked, Math.round(width), dark, found, Math.min(within, share));
+    }),
   );
   return found;
 };

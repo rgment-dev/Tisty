@@ -25,6 +25,8 @@ Basic HTML elements are already styled: headings, paragraphs, links, buttons, fi
 
 Your styles always take priority over those in `look.css`.
 
+To show what `docs.draw` returns, link `words.css` too and put the HTML inside an element of class `tisty-words`. It does not change anything outside that element, and a class of yours takes priority over its styles.
+
 ## Use the colours
 
 Use the `--tisty-*` variables instead of fixed colours:

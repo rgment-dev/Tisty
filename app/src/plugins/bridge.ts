@@ -72,6 +72,8 @@ export interface Method {
   // Written however long it takes: a page told it failed, when it lands later, would write it twice.
   lasting?: true;
   longestAnswer?: number;
+  /** How long it may take, when its work is longer than any other call's. */
+  within?: number;
   // Aborted when the call runs out of time or the bridge stops, so the work behind it can stop too. What is run
   // through `waiting` holds the clock of whatever Tisty awaits from the plugin: only a question on screen does.
   run(args: unknown, signal?: AbortSignal, waiting?: Waiting): Promise<unknown>;
@@ -256,12 +258,12 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     id: number,
     work: Promise<unknown>,
     halt: AbortController,
-    { patient, lasting, longestAnswer }: Method,
+    { patient, lasting, longestAnswer, within = timeoutMs }: Method,
     turn?: Promise<void>,
   ): Promise<Reply> => {
     try {
       if (turn && !lasting) await cutOff(Promise.race([turn, work]), turnMs);
-      const result = await (patient || lasting ? work : cutOff(work, timeoutMs));
+      const result = await (patient || lasting ? work : cutOff(work, within));
       return { text: written({ id, result: result ?? null }, longestAnswer) };
     } catch (error) {
       if (error instanceof BridgeRefusal && error.code === "timeout") halt.abort();

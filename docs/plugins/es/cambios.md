@@ -10,9 +10,11 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
 - `ui.open` admite `history`, que abre las versiones anteriores de un documento.
 - `docs.openLink` abre un enlace de un documento, justo después de un clic de la persona.
+- `docs.listEntries` devuelve un documento por sus entradas: los días de un diario, las notas de la hoja de ideas o las secciones de cualquier otro.
 - Una hoja o una tarjeta indica con `panel` si el panel lateral del documento se muestra, y con `hides` qué opciones no lleva su menú.
 - Un árbol define el nombre, el icono y el color de su carpeta con `folder`, la página que se abre con ella con `page` y `opens`, y con `hides` qué opciones no llevan sus menús. La página recibe los cambios con `folder.changed`, y `ui.open` la abre con `page`.
 - Llamadas nuevas: `agents.listDrafts` y `agents.resolveDraft`, para lo que propusieron los agentes y la persona todavía no responde.
+- `docs.draw` devuelve esas entradas dibujadas en HTML, con las imágenes, las fórmulas y los diagramas dentro, y `words.css`, del SDK, les da el aspecto de Tisty.
 - Una hoja admite `row`, la entrada de su tipo en la barra lateral y en la paleta de comandos.
 - `ui.setItems` admite `row` como `kind`, para el número de esa entrada o para ocultarla. También funciona con `ui.sheets` o `ui.sheets-others`.
 - El `menu` de una hoja funciona en cualquier tipo de documento.

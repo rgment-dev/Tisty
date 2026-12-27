@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
 import { indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { wordsIn } from "./plugin-words.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const API = join(ROOT, "packages", "tisty-api");
@@ -90,6 +91,7 @@ function made() {
     "patience.ts": waitsOf(contract),
     "rules.json": told("--rules"),
     "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugin_seal.js"), "utf8").replaceAll("\r\n", "\n"),
+    "words.css": wordsIn(ROOT),
   };
   kit[LIST] = `${JSON.stringify({ api: contract.info.version, files: printsOf(KIT, kit) }, null, 2)}\n`;
   return {

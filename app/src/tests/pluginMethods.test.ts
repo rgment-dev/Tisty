@@ -72,6 +72,8 @@ describe("reads", () => {
     const methods = reads("kanban-board");
     expect(methods["tasks.search"].permission).toBe("tasks.read");
     expect(methods["docs.search"].permission).toBe("docs.read");
+    expect(methods["docs.listEntries"].permission).toBe("docs.read");
+    expect(methods["docs.draw"].permission).toBe("docs.read");
   });
 
   it("asks tasks.read for tasks.listLists and docs.read for docs.listFolders", () => {
@@ -339,9 +341,18 @@ describe("reads", () => {
     expect((error as BridgeRefusal).code).not.toBe("failed");
   });
 
+  it("gives a longer while only to what draws a document", () => {
+    const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
+    expect(slow.map(([name, one]) => [name, one.within])).toEqual([["docs.draw", 30_000]]);
+  });
+
   it("gives room past a plugin's own cap only to the network and the pictures", () => {
     const roomy = Object.entries(reads("p")).filter(([, one]) => one.longestAnswer !== undefined);
-    expect(roomy.map(([name]) => name)).toEqual(["links.getNetwork", "links.getPreview"]);
+    expect(roomy.map(([name]) => name)).toEqual([
+      "docs.draw",
+      "links.getNetwork",
+      "links.getPreview",
+    ]);
     const whole = {
       nodes: Array.from({ length: 12_000 }, (_, n) => ({
         id: "01MA3F818YAEZ1G0TK7S7D4CRV",
