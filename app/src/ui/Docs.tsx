@@ -953,7 +953,7 @@ export default function Docs({
       .then(() => {
         const now = lastRead.current.get(file)?.text ?? "";
         const fresh = freshFence(before, now, source, create.item.language);
-        if (!fresh) return;
+        if (!fresh || own?.diary) return;
         const paper = { id: "", file, title: called, place };
         return openedIn(create, paper, fresh.fence.at, fresh.nth, source);
       })
@@ -1169,6 +1169,7 @@ export default function Docs({
                   file={open.file}
                   place={place}
                   wholeable
+                  windowless={own?.diary}
                   left={{ caret: caretFor(open.file), onCaret: caretLeft }}
                   view={viewing}
                   more={!sheets && pageMore}

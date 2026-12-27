@@ -161,7 +161,7 @@ export default function Sheet(props: Readonly<Props>) {
       .catch((e) => said.current.onFail?.(e));
   const blocks: BlockReach = {
     still: fixed,
-    open: reading || fixed || !props.wholeable ? undefined : block,
+    open: reading || fixed || props.windowless || !props.wholeable ? undefined : block,
     title: () => said.current.label,
   };
   const [drawn, setDrawn] = useState(value);
