@@ -152,6 +152,9 @@ export const pluginLinkedWithdraw = (id: string, pattern: string): Promise<void>
 
 export const pluginsInForce = (): Promise<OpenPlugin[]> => invoke("plugins_in_force");
 
+// Whether some plugin keeps the folder of the agents, so Tisty keeps their files up to date.
+export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
+
 // The yes to the script that ticket showed, which runs now; `call` names the run, so the window can stop it.
 export const pluginProcessYes = (id: string, ticket: string, call: string): Promise<ProcessRan> =>
   invoke("plugin_process_yes", { id, ticket, call });
@@ -202,9 +205,6 @@ export const pluginsOpen = (): Promise<OpenPlugin[]> => invoke("plugins_open");
 
 // The officials the person turned off or removed, where plugins can run.
 export const officialsWent = (): Promise<readonly Official[]> => invoke("officials_went");
-
-// Whether some plugin keeps the folder of the agents, so Tisty keeps their files up to date.
-export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
 
 // Whether this computer can run any plugin at all.
 export const pluginsRun = (): Promise<boolean> => invoke("plugins_run");
