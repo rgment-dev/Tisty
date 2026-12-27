@@ -1,7 +1,7 @@
 import { docGlance } from "../citing";
 import { covered } from "../ui/finding";
+import type { Place } from "../ui/glanceDrawn";
 import { GLANCE_AFTER, GLANCE_STAYS } from "../ui/restTime";
-import type { Place } from "./glanceDrawn";
 import { aimOf } from "./glanceTickets";
 
 const placed = (said: readonly unknown[]): Place | null => {
@@ -78,7 +78,7 @@ export const glancesOver = (frame: HTMLIFrameElement, plugin: string, look = doc
     opening = setTimeout(() => {
       look(aimed.file, aimed.heading)
         .then(async (told) => {
-          const { glanceDrawn } = await import("./glanceDrawn");
+          const { glanceDrawn } = await import("../ui/glanceDrawn");
           if (mine === asked && frame.isConnected && !covered())
             shown = glanceDrawn(frame, told, at);
         })

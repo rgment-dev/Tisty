@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Glance } from "../citing";
 import { mountPlugin } from "../plugins/frame";
 import { glancesOver } from "../plugins/frameGlance";
-import { glanceDrawn, type Place } from "../plugins/glanceDrawn";
 import { aimOf, glanceTicket, ticketsKept } from "../plugins/glanceTickets";
 import { KEYS_SAID } from "../plugins/keyed";
+import { glanceDrawn, type Place } from "../ui/glanceDrawn";
 
 const invoked = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invoked }));

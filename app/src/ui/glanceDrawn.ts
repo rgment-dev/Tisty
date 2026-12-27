@@ -1,8 +1,8 @@
 import { zoomOf } from "tisty-editor/read";
 import type { Glance } from "../citing";
-import { dressedAsWindow, framed } from "../ui/framed";
-import { glanceBox } from "../ui/glancing";
-import { darkNow } from "../ui/theming";
+import { dressedAsWindow, framed } from "./framed";
+import { glanceBox } from "./glancing";
+import { darkNow } from "./theming";
 
 // Room round the box for its shadow, inside a frame that cuts what leaves it.
 const ROOM = 24;
