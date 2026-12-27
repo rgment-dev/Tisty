@@ -764,10 +764,10 @@ Tisty no escribe enlaces: cada agente recibe una copia real. Así, un cambio en 
 
 Tisty escribe ahí tus skills de Global solo después de que dices que sí para ese agente en este equipo.
 
-La primera vez que uno de ellos está aquí, **Skills** de Global pregunta «Kiro también lee skills, en ~/.kiro/skills. ¿Le escribo ahí tus skills para todos tus agentes?»:
+La primera vez que uno de ellos está aquí, **Configuración › Agentes › Carpeta Agentes** lo muestra en **Tus skills en otros agentes**, como **Dar tus skills a Kiro**, con su carpeta:
 
 - **Sí, escríbelas** es ese sí.
-- **Ahora no** no vuelve a preguntar solo. En el mismo lugar queda un botón **Dar tus skills a Kiro**, por si cambias de idea.
+- **Ahora no** no vuelve a preguntar solo. En el mismo lugar queda un interruptor, por si cambias de idea.
 
 Una vez encendido, a Kiro lo pausas desde la ficha de la skill, como a cualquier agente.
 
@@ -775,7 +775,7 @@ Una vez encendido, a Kiro lo pausas desde la ficha de la skill, como a cualquier
 
 Puede que esa carpeta ya tenga una skill propia del agente con el mismo nombre, que Tisty no escribió. Entonces Tisty no escribe ahí ninguno de sus archivos.
 
-La pregunta ya te avisa: «Ya tiene skills propias con estos nombres: commit, pr. Esas quedan como están hasta que elijas.».
+Esa fila ya te avisa: «Ya tiene skills propias con estos nombres: commit, pr. Esas quedan como están hasta que elijas.».
 
 La ficha de la skill dice «Kiro ya tiene una skill propia en esta carpeta, que Tisty no escribió. Aquí no se escribe nada hasta que elijas.». Te da dos salidas:
 

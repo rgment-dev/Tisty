@@ -764,10 +764,10 @@ Tisty writes no links: each agent gets a real copy. So a change in one never rea
 
 Tisty writes your Global skills there only once you say yes for that agent on this computer.
 
-The first time one of them is here, Global's **Skills** asks «Kiro reads skills too, in ~/.kiro/skills. Write your skills for all your agents there as well?»:
+The first time one of them is here, **Settings › Agents › Agents folder** shows it under **Your skills in other agents**, as **Give your skills to Kiro**, with its folder:
 
 - **Yes, write them** is that yes.
-- **Not now** does not ask again by itself. A **Give your skills to Kiro** button stays in the same place for when you change your mind.
+- **Not now** does not ask again by itself. A switch stays in the same place for when you change your mind.
 
 Once it is on, you pause Kiro from the skill's card, as any agent.
 
@@ -775,7 +775,7 @@ Once it is on, you pause Kiro from the skill's card, as any agent.
 
 That folder may already hold a skill of the agent's own with the same name, one Tisty did not write. Then Tisty writes none of its files there.
 
-The question already warns you: «It already has skills of its own named commit, pr: those stay as they are until you choose.».
+That row already warns you: «It already has skills of its own named commit, pr: those stay as they are until you choose.».
 
 The skill's card says «Kiro already has a skill of its own in this folder, which Tisty did not write. Nothing is written here until you choose.». It gives you two ways out:
 
