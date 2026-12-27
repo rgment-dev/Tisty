@@ -33,10 +33,6 @@ pub mod doubled {
     pub use crate::doubled::{Repeated, doubled, repeated};
 }
 
-pub mod entries {
-    pub use crate::entries::{By, Entry, Piece, PieceKind, bytes, entries};
-}
-
 pub mod dressing {
     pub use crate::dressing::dressed;
 }

@@ -19,7 +19,6 @@ pub mod grid;
 mod html;
 mod inline;
 pub mod kept;
-mod lent;
 mod linked;
 #[cfg(any(feature = "tags", feature = "refs"))]
 mod marks;
@@ -57,7 +56,6 @@ mod writing;
 
 pub use compared::{Compared, compared};
 pub use inline::{escaped, filed};
-pub use lent::{Pictures, Stretch};
 pub use linked::link_at;
 #[cfg(feature = "outline")]
 pub use outline::{Head, outline, sections};

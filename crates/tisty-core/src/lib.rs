@@ -32,7 +32,6 @@ pub mod docs;
 mod door;
 pub(crate) mod doubled;
 pub(crate) mod dressing;
-pub(crate) mod entries;
 pub mod event;
 pub(crate) mod forgotten;
 mod growing;
