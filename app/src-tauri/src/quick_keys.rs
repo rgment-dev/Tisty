@@ -5,6 +5,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 use tisty_core::witness::{self, channel};
 
 use crate::platform::{Current, GlobalShortcut};
+use crate::plugin_capture::Captures;
 use crate::{Answer, Refusal, Session, held};
 
 pub(crate) const OFF: &str = "off";
@@ -155,7 +156,7 @@ fn owed(
 
 /// The keys of the modes follow the plugins: one turned off lets go of its own, and has them back once it is on.
 /// Never on the window's thread: a key is taken and let go there, so whoever holds these waits for it.
-pub(crate) fn follow<R: tauri::Runtime>(app: &tauri::AppHandle<R>, modes: &[String]) {
+pub(crate) fn follow<R: tauri::Runtime>(app: &tauri::AppHandle<R>, captures: &Captures) {
     use tauri::Manager;
     let Some(bound) = app.try_state::<Bound>() else {
         return;
@@ -165,7 +166,8 @@ pub(crate) fn follow<R: tauri::Runtime>(app: &tauri::AppHandle<R>, modes: &[Stri
     let session = held(&kept);
     let picked = session.config.mode_keys();
     let mut now = bound.now();
-    let (gone, fresh) = owed(&now, modes, &picked);
+    // Read under both: of two that follow at once, the last one has the newest.
+    let (gone, fresh) = owed(&now, &captures.with_shortcut(), &picked);
     for door in gone {
         if let Some(combo) = now.remove(&door).and_then(|keys| door.combo(&keys)) {
             let _ = app.global_shortcut().unregister(combo);

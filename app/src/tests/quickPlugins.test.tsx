@@ -27,7 +27,7 @@ const ipc = vi.hoisted(() => ({
   asked: "task" as string | null | Promise<string> | "fail",
   priority: null as string | null,
   // The keys each door holds: none for the doors left out.
-  keys: {} as Record<string, string>,
+  keys: {} as Record<string, string | Promise<string>>,
 }));
 
 const win = vi.hoisted(() => ({
@@ -764,6 +764,26 @@ describe("the shortcut of a mode", () => {
     act(() => win.focus?.({ payload: true }));
 
     expect(await screen.findByRole("textbox", { name: "Say it" })).toBeTruthy();
+  });
+
+  it("never shows the keys of the mode it was on, though they come last", async () => {
+    let late = (_keys: string) => {};
+    ipc.keys = {
+      task: new Promise<string>((done) => {
+        late = done;
+      }),
+      "plugin:notebook/note": "Ctrl+Alt+J",
+    };
+    ipc.modes = [community({ captures: [keyed] })];
+    render(<Quick />);
+    await jotMode();
+    door("plugin:notebook/note");
+    await screen.findByText("Ctrl+Alt+J");
+
+    await act(async () => late("Ctrl+Shift+Space"));
+
+    expect(screen.queryByText("Ctrl+Shift+Space")).toBeNull();
+    expect(screen.getByText("Ctrl+Alt+J")).toBeTruthy();
   });
 
   it("keeps the field that is being written in when the focus comes after the event", async () => {

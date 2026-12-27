@@ -87,9 +87,16 @@ export default function Quick() {
   useEffect(() => {
     if (round < 0) return;
     if (mode !== "task" && !ownKeys) return setKeys(null);
+    let live = true;
+    const says = (now: string | null) => {
+      if (live) setKeys(now);
+    };
     shortcut(mode)
-      .then(setKeys)
-      .catch(() => setKeys(null));
+      .then(says)
+      .catch(() => says(null));
+    return () => {
+      live = false;
+    };
   }, [mode, ownKeys, round]);
   const [example, setExample] = useState(() => t("addTask"));
 

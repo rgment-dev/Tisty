@@ -454,7 +454,7 @@ pub fn plugins_open(
         (record.id.clone(), served)
     }));
     drop(now);
-    crate::quick_keys::follow(&app, &captures.with_shortcut());
+    crate::quick_keys::follow(&app, &captures);
     crate::viewing::plugin_setup::tell_open(&app, all.iter().map(|(record, _)| record.id.as_str()));
     all.into_iter().map(|(_, one)| one).collect()
 }
