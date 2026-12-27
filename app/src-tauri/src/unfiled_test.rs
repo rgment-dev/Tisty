@@ -19,6 +19,13 @@ fn adding(title: &str) -> (tisty_core::TaskId, Vec<Op>) {
     (id, vec![Op::TaskAdd { id, d }])
 }
 
+fn saying(private: &Path, text: &str) -> (PathBuf, Unfiled) {
+    kept(private)
+        .into_iter()
+        .find(|(_, one)| one.text == text)
+        .unwrap()
+}
+
 #[test]
 fn a_capture_kept_on_the_way_out_is_filed_at_the_next_start_as_it_was_read() {
     let room = tempfile::tempdir().unwrap();
@@ -121,7 +128,7 @@ fn one_refused_for_good_is_put_to_the_person_and_goes_once_they_send_it() {
     keep(private, "quick", " pagar la luz ", adding("pagar la luz").1);
     keep(private, "quick", "llamar a Ana", adding("llamar a Ana").1);
     assert_eq!(asked(private), None);
-    let (at, mut one) = kept(private).remove(0);
+    let (at, mut one) = saying(private, "pagar la luz");
     one.refused = true;
     write(&at, &one);
 
@@ -147,12 +154,13 @@ fn what_a_field_still_has_is_not_filed_for_the_person_who_stayed() {
     keep(&private, "quick", "de la captura rápida", ops);
     let (before, ops) = adding("de otra vez");
     keep(&private, "main", "de otra vez", ops);
-    let (at, mut one) = kept(&private).pop().unwrap();
+    let (at, mut one) = saying(&private, "de otra vez");
     one.run = ulid::Ulid::generate();
     write(&at, &one);
 
     back_in_their_fields(&private);
-    let said = filed(&mut session);
+    let mut said = filed(&mut session);
+    said.sort();
 
     let mut there: Vec<_> = session.state.tasks.keys().copied().collect();
     there.sort();
