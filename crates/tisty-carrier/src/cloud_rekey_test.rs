@@ -1048,3 +1048,38 @@ fn the_keys_done_with_are_said_so_in_the_very_step_that_switches() {
         tisty_share_proto::cloud::mark_turned()
     );
 }
+
+#[test]
+fn an_empty_place_opened_with_the_key_of_a_cloud_is_born_sealed_with_that_very_key() {
+    for turned in [0, 1] {
+        let (setting, fake) = drive();
+        let one = sealed_on(&setting, &fake);
+        if turned == 1 {
+            crate::wipe_behind(fake.clone(), &home_of(&setting, "dev_a"), key(), CLOUD).unwrap();
+            rekeyed(&setting, &fake, 0);
+        }
+        let two = reading_at(&setting, &fake, "dev_b", &one, turned);
+        two.round(Way::Both);
+        let (elsewhere, empty) = drive();
+        let sealed: Arc<dyn Remote> =
+            Arc::new(crate::Sealed::new(empty.clone(), keyed(turned), CLOUD));
+        let there = Desk {
+            here: Here {
+                data: two.here.data.clone(),
+                aside: two.here.aside.clone(),
+                device: two.here.device.clone(),
+            },
+            carrier: Arc::new(Cloud::over(sealed, home_of(&elsewhere, "dev_b"))),
+        };
+
+        there.round(Way::Both);
+
+        let said = tisty_sync::sealing_in(&word(&empty));
+        let ours = tisty_sync::SealedAs::of(CLOUD, turned);
+        assert_eq!(said, tisty_sync::Sealing::Sealed(ours));
+        let three = reading_at(&elsewhere, &empty, "dev_e", &there, turned);
+        three.vouches_for(&one);
+        three.round(Way::Both);
+        assert_eq!(three.titles(), two.titles());
+    }
+}

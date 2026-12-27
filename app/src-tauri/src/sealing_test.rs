@@ -1,5 +1,8 @@
 use super::*;
+use crate::handed::tests::Shelf;
+use tisty_core::config::Sync;
 use tisty_core::paths::Paths;
+use tisty_share_proto::seed::Seed;
 
 fn claimed_at(secs_ago: u64) -> String {
     let at = tisty_carrier::policy::now().saturating_sub(secs_ago) as u128 * 1_000_000_000;
@@ -69,4 +72,65 @@ fn an_old_copy_is_left_until_this_computer_wiped_it_for_this_cloud() {
     std::fs::write(home.path().join(PLAIN_WIPED), "cloud-a").unwrap();
     assert!(!plain_left(home.path(), "cloud-a"));
     assert!(plain_left(home.path(), "cloud-b"));
+}
+
+#[test]
+fn a_cloud_sealed_again_never_takes_a_turn_before_the_one_the_log_names() {
+    let asked = |logged: Option<&CloudKey>| {
+        let home = tempfile::tempdir().unwrap();
+        let plain: Arc<dyn Remote> = Arc::new(Shelf::default());
+        let word = home.path().join("word");
+        std::fs::write(&word, "shape = 3\n").unwrap();
+        plain
+            .put(tisty_carrier::NAMED, &word, tisty_carrier::Expect::Any)
+            .unwrap();
+        turn_to_seal((plain, home.path().to_path_buf(), "cloud-a".into()), logged).unwrap()
+    };
+
+    assert_eq!(asked(None), 0);
+    let logged = CloudKey::of_turn(&Seed::from_bytes(&[7; 32]), 1);
+    assert_eq!(asked(Some(&logged)), 1);
+}
+
+#[test]
+fn a_cloud_that_took_another_key_is_never_turned_back_to_the_clear() {
+    let kept = tempfile::tempdir().unwrap();
+    let paths = Paths::new(kept.path().join("data"), kept.path().join("config"));
+    let mut session = Session::at(paths).unwrap();
+    session.config.sync = Some(Sync::Cloud(CloudAt {
+        provider: tisty_core::config::WEBDAV.into(),
+        account: "https://ana@cloud.example.com/dav/Tisty/".into(),
+        email: "ana@cloud.example.com".into(),
+    }));
+    let (_, home) = turned_at(&session).unwrap();
+    let tree = tisty_carrier::mirrored_at(&home);
+    std::fs::create_dir_all(&tree).unwrap();
+    let chosen = |sealed: &str| {
+        std::fs::write(
+            tree.join("tisty.toml"),
+            format!("shape = 3\nsealed = \"{sealed}\"\n"),
+        )
+        .unwrap();
+        chosen_cloud(&session, false).map_err(|refusal| refusal.code)
+    };
+
+    assert_eq!(chosen("cloud-a"), Ok("cloud-a".to_string()));
+    assert_eq!(chosen("cloud-a.1"), Err("sealingTurned"));
+}
+
+#[test]
+fn a_rekey_that_already_switched_reads_as_wiping_what_is_left() {
+    let told = standing_of(&Left {
+        on: true,
+        turn: Turn::Rekey,
+        turned: 1,
+        switched: true,
+        cloud: "cloud-a".into(),
+        named: "key".into(),
+        moved: 0,
+        closed: true,
+        giving_up: false,
+    });
+
+    assert_eq!((told.turn, told.step), ("rekey", "wiping"));
 }
