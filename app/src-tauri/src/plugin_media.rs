@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use tauri::http::{Request, Response, StatusCode, header};
 use tisty_core::api::documents::attach;
-use tisty_core::holes;
+use tisty_core::api::syncing::holes;
 
 use tisty_envelope::pictures;
 
