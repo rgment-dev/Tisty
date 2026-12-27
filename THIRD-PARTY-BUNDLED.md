@@ -109,7 +109,7 @@ written once with the crates that carry it.
 | `style-mod` | 4.1.5 | MIT |
 | `w3c-keyname` | 2.2.8 | MIT |
 
-## In the core (371 crates)
+## In the core (378 crates)
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -160,7 +160,7 @@ written once with the crates that carry it.
 | `core-graphics` | 0.25.0 | MIT OR Apache-2.0 |
 | `core-graphics-types` | 0.2.0 | MIT OR Apache-2.0 |
 | `cpubits` | 0.1.1 | MIT OR Apache-2.0 |
-| `cpufeatures` | 0.3.1 | MIT OR Apache-2.0 |
+| `cpufeatures` | 0.3.2 | MIT OR Apache-2.0 |
 | `crc32fast` | 1.5.6 | MIT OR Apache-2.0 |
 | `crossbeam-channel` | 0.5.17 | MIT OR Apache-2.0 |
 | `crossbeam-utils` | 0.8.23 | MIT OR Apache-2.0 |
@@ -262,6 +262,8 @@ written once with the crates that carry it.
 | `jiff-tzdb-platform` | 1.0.0 | Unlicense OR MIT |
 | `json-patch` | 5.0.0 | MIT/Apache-2.0 |
 | `jsonptr` | 0.8.2 | MIT OR Apache-2.0 |
+| `keccak` | 0.2.4 | Apache-2.0 OR MIT |
+| `kem` | 0.3.0 | Apache-2.0 OR MIT |
 | `keyboard-types` | 0.7.0 | MIT OR Apache-2.0 |
 | `keyboard-types` | 0.8.3 | MIT OR Apache-2.0 |
 | `keyring-core` | 1.1.0 | MIT OR Apache-2.0 |
@@ -283,6 +285,8 @@ written once with the crates that carry it.
 | `miniz_oxide` | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | `miniz_oxide` | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | `mio` | 1.2.5 | MIT |
+| `ml-kem` | 0.3.8 | Apache-2.0 OR MIT |
+| `module-lattice` | 0.2.7 | Apache-2.0 OR MIT |
 | `moxcms` | 0.8.1 | BSD-3-Clause OR Apache-2.0 |
 | `muda` | 0.22.2 | Apache-2.0 OR MIT |
 | `new_debug_unreachable` | 1.0.6 | MIT |
@@ -366,6 +370,8 @@ written once with the crates that carry it.
 | `serde-untagged` | 0.1.9 | MIT OR Apache-2.0 |
 | `serialize-to-javascript` | 0.1.2 | MIT OR Apache-2.0 |
 | `sha2` | 0.11.3 | MIT OR Apache-2.0 |
+| `sha3` | 0.12.0 | MIT OR Apache-2.0 |
+| `shake` | 0.1.0 | MIT OR Apache-2.0 |
 | `signature` | 3.0.0 | Apache-2.0 OR MIT |
 | `simd-adler32` | 0.3.10 | MIT |
 | `simdutf8` | 0.1.5 | MIT OR Apache-2.0 |
@@ -373,6 +379,7 @@ written once with the crates that carry it.
 | `slab` | 0.4.12 | MIT |
 | `smallvec` | 1.16.6 | MIT OR Apache-2.0 |
 | `socket2` | 0.6.5 | MIT OR Apache-2.0 |
+| `sponge-cursor` | 0.1.0 | MIT OR Apache-2.0 |
 | `stable_deref_trait` | 1.2.1 | MIT OR Apache-2.0 |
 | `stable-arena` | 0.3.0 | Apache-2.0 OR MIT |
 | `static_assertions` | 1.1.0 | MIT OR Apache-2.0 |

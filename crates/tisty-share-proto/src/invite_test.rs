@@ -310,3 +310,51 @@ fn a_proof_does_not_change_what_the_ask_signed() {
     assert!(proved.holds());
     assert_eq!(proved.sig, plain.sig);
 }
+
+#[test]
+fn a_proved_ask_whose_kem_or_mark_was_touched_is_refused() {
+    let invite = invite();
+    let proved = proved(&invite, ask());
+    let mut one_use = decoded::<32>(&proved.one_use).unwrap();
+    one_use[31] &= 0x7F;
+    let changes = [
+        Ask {
+            kem: None,
+            ..proved.clone()
+        },
+        Ask {
+            kem: ask().kem,
+            ..proved.clone()
+        },
+        Ask {
+            one_use: coded(&one_use),
+            ..proved.clone()
+        },
+        Ask {
+            one_use: coded(&one_use),
+            kem: None,
+            ..proved.clone()
+        },
+    ];
+
+    assert!(invite.proves(&proved));
+    for changed in changes {
+        assert!(!invite.proves(&changed), "{changed:?}");
+    }
+}
+
+#[test]
+fn an_answer_whose_from_was_changed_is_not_taken_as_answered() {
+    let invite = invite();
+    let ask = proved(&invite, ask());
+    let answer = handed(&ask, &cloud_key(9), "dev_a", &machine(1)).unwrap();
+    let mut from = URL_SAFE_NO_PAD.decode(&answer.from).unwrap();
+    from[0] ^= 1;
+    let changed = Handed {
+        from: coded(&from),
+        ..answer.clone()
+    };
+
+    assert!(invite.answered_by(&answer, &ask));
+    assert!(!invite.answered_by(&changed, &ask));
+}
