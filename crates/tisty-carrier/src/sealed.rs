@@ -256,6 +256,13 @@ impl<R: Remote> Sealed<R> {
             .collect()
     }
 
+    /// Everything here but what no sealed file could weigh, and those apart: a damaged one stands for nothing.
+    pub(crate) fn list_sound(&self) -> Result<(Vec<Seen>, Vec<Seen>), Hitch> {
+        let sound = |one: &Seen| self.is_clear(&one.name) || plain_len(one.bytes).is_some();
+        let (sound, damaged): (Vec<_>, Vec<_>) = self.inner.list("")?.into_iter().partition(sound);
+        Ok((self.listed(sound), self.listed(damaged)))
+    }
+
     fn within(&self, under: &str) -> Result<Vec<Seen>, Hitch> {
         let under = under.trim_matches('/');
         if under.is_empty() {
@@ -421,6 +428,10 @@ impl<R: Remote> Remote for Sealed<R> {
 
     fn mark_up(&self) -> Result<(), Hitch> {
         self.mark_it()
+    }
+
+    fn beneath(&self) -> Option<&dyn Remote> {
+        Some(&self.inner)
     }
 }
 

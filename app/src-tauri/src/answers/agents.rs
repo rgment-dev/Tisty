@@ -4,7 +4,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Event, Op};
 
 use crate::platform::{CommandReach, Current};
-use crate::{Answer, Session, blamed, held, wiring};
+use crate::{Answer, Session, blamed, held, held_to_read, wiring};
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -123,7 +123,7 @@ pub fn hands(
 
 #[tauri::command(async)]
 pub fn agent(session: tauri::State<'_, Mutex<Session>>) -> Answer<Agent> {
-    let mut session = held(&session);
+    let mut session = held_to_read(&session);
     session.reload()?;
     // Read here so a voice turned in the other copy reaches the PATH too, not only a turn in this one.
     let paths = session.paths.clone();

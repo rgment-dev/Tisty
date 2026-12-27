@@ -234,11 +234,22 @@ export const opened = async (page, url) => {
   if ((await page.evaluate(() => history.length)) !== 1) throw new Error("the page has a page behind it, which the app window does not");
 };
 
+const offItsMac = (type) => type.name() === "webkit" && process.platform === "win32";
+
+// Playwright's WebKit calls itself a Mac on Windows too, where no Mac key does anything.
+const saidOf = async (browser, type) => {
+  if (!offItsMac(type)) return {};
+  const probe = await browser.newPage();
+  const agent = await probe.evaluate(() => navigator.userAgent);
+  await probe.close();
+  return { userAgent: agent.replace(/Macintosh[^)]*/, "Windows NT 10.0; Win64; x64") };
+};
+
 // With `native` the page lets the browser write plain words itself, as the switch does in the app.
 export const launched = async (type, url, launch = {}, native = false) => {
   const browser = await type.launch({ headless: true, ...launch });
   try {
-    const page = await browser.newPage({ viewport: { width: 1000, height: 1400 } });
+    const page = await browser.newPage({ viewport: { width: 1000, height: 1400 }, ...(await saidOf(browser, type)) });
     await page.addInitScript((said) => localStorage.setItem("tisty.nativeTyping", said), native ? "everywhere" : "off");
     await opened(page, url);
     return { browser, page };
@@ -251,5 +262,9 @@ export const launched = async (type, url, launch = {}, native = false) => {
 export const sheetOf = async (page, doc, inline, shaping) => {
   await page.evaluate(([one, task, shaped]) => window.engines.open(one, task, shaped), [doc, Boolean(inline), Boolean(shaping)]);
   // The plugin that draws the diagrams has a frame of its own beside the sheet.
-  return page.frames().find((other) => other !== page.mainFrame() && !other.isDetached() && !other.url().includes("/plugin/"));
+  const frame = page.frames().find((other) => other !== page.mainFrame() && !other.isDetached() && !other.url().includes("/plugin/"));
+  // The sheet draws every block on Apple's WebKit; without that, one still unpainted is left out of a selection typed over.
+  if (offItsMac(page.context().browser().browserType()))
+    await frame.addStyleTag({ content: ".page > * { content-visibility: visible }" });
+  return frame;
 };

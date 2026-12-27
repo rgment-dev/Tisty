@@ -56,9 +56,9 @@ const draftsWritten = async (): Promise<void> => {
   await Promise.race([onDisk(), gaveUp]).finally(() => clearTimeout(late));
 };
 
-const partedOnceWritten = async (): Promise<void> => {
+const partedOnceWritten = async (unsaved: boolean): Promise<void> => {
   await draftsWritten();
-  return parted();
+  return parted(unsaved);
 };
 
 const unsavedSaid = (plugins: readonly string[]): string => {
@@ -85,12 +85,13 @@ const asked = async (): Promise<void> => {
   }
   const unsaved = await asking.finally(() => clearTimeout(shown));
   const plugins = losses();
-  if (!unsaved && !plugins.length) return partedOnceWritten();
+  if (!unsaved && !plugins.length) return partedOnceWritten(false);
   await partingWaits(true).catch(() => {});
   const back = heldPlace();
   if (await sure(unsavedSaid(plugins))) {
-    await noteTrouble("saveStuck").catch(() => {});
-    return partedOnceWritten();
+    // It waits in line behind whatever is stuck, and the person already said to leave.
+    void noteTrouble("saveStuck").catch(() => {});
+    return partedOnceWritten(true);
   }
   back();
   return partingStays();

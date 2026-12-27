@@ -5,14 +5,36 @@ import { laidOver } from "./tableMeanwhile";
 /** The document a sheet shows, and who keeps its words once the sheet shows another. */
 export type Home = {
   readonly file?: string;
-  keep?: (words: string) => void;
+  readonly seats: Set<Seat>;
+  keep?: (words: string, over?: string) => void;
   last?: string;
 };
 
+// Weak, so a document's home is let go once no sheet shows it and no answer is on its way to it.
+const homes = new Map<string, WeakRef<Home>>();
+
+/** The one home of a document, whichever sheet shows it, so a late answer finds where it is shown now. */
+export const homeOf = (file: string | undefined): Home => {
+  const known = file === undefined ? undefined : homes.get(file)?.deref();
+  if (known) return known;
+  const made: Home = { file, seats: new Set() };
+  if (file !== undefined) homes.set(file, new WeakRef(made));
+  return made;
+};
+
+/** The words a sheet leaves and who keeps them go together: another sheet may hand its keeper a different text. */
+export const leftBehind = (home: Home, words: string, keep: Home["keep"]) => {
+  home.last = words;
+  home.keep = keep;
+};
+
 export const keptHome = (home: Home, now: string, was: string, next: string): boolean => {
-  const laid = home.keep ? laidOver(was, next, home.last ?? now) : null;
+  const shown = [...home.seats].reverse().find((one) => one.current);
+  if (shown) return shown.current?.((there) => laidOver(was, next, there)) ?? false;
+  const over = home.last ?? now;
+  const laid = home.keep ? laidOver(was, next, over) : null;
   if (laid === null) return false;
-  home.keep?.(laid);
+  home.keep?.(laid, over);
   home.last = laid;
   return true;
 };

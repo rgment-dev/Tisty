@@ -178,7 +178,7 @@
   "agentsCountHooks_other": "{{count}} hooks",
   "agentsFirstHeld": "ya está en Agentes",
   "agentsFirstAllHeld": "{{name}} · ya está en Agentes",
-  "agentsNothingYet": "{{name}}: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.",
+  "agentsNothingYet": "{{name}}: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.",
   "agentsRescanNone": "No encontré nada nuevo. Esto es lo que hay en cada agente:",
   "agentsFirstAllHere": "Todo lo que encontré ya está en Agentes. Sincroniza este equipo para mantenerlo al día:",
   "agentsBroughtMany": "Entraron {{name}} documentos a Agentes, y desde ahora Tisty los mantiene al día.",

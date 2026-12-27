@@ -183,8 +183,6 @@ const AS_TODAY: TreeRow[] = [
         rows: [
           { kind: "doc", id: "f-s1", note: { id: "all" } },
           { kind: "group", name: "pr", rows: [d("s2"), d("s3")] },
-          { kind: "tisty", row: "skill-readers" },
-          { kind: "tisty", row: "skills-short" },
         ],
       },
       {
@@ -196,7 +194,6 @@ const AS_TODAY: TreeRow[] = [
         ],
       },
       { kind: "section", id: "hooks", rows: [d("h1")] },
-      { kind: "tisty", row: "tisty-own" },
     ],
   },
   {
@@ -207,10 +204,7 @@ const AS_TODAY: TreeRow[] = [
         kind: "section",
         id: "skills",
         add: { action: "new-skill" },
-        rows: [
-          { kind: "tisty", row: "skills-unused" },
-          { kind: "doc", id: "f-m3", note: { id: "only", name: "Claude" } },
-        ],
+        rows: [{ kind: "doc", id: "f-m3", note: { id: "only", name: "Claude" } }],
       },
       {
         kind: "section",

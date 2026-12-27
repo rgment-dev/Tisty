@@ -69,6 +69,17 @@ pub struct Session {
 use tisty_session::ledger::set_aside_here;
 pub use tisty_session::ledger::{Projected, projected};
 
+struct InUse<'a> {
+    reach: &'a crate::reaching::Reaching,
+    clear: Option<crate::keying::InTheClear>,
+}
+
+impl tisty_carrier::Reach for InUse<'_> {
+    fn cloud(&self, at: &tisty_core::config::CloudAt) -> Option<tisty_carrier::Shared> {
+        self.reach.chosen(at, self.clear.clone())
+    }
+}
+
 impl Session {
     pub fn open() -> tisty_core::Result<Self> {
         let settled = tisty_core::paths::settle_home();
@@ -381,7 +392,15 @@ impl Session {
     }
 
     pub fn keeping(&self) -> tisty_carrier::Keeping {
-        let mut keeping = tisty_carrier::chosen_with(self.config.sync.as_ref(), Some(&self.reach));
+        let sync = self.config.sync.as_ref();
+        let clear = tisty_carrier::cloud_of(sync)
+            .filter(|at| self.reach.keyed_at(at).is_none())
+            .and_then(|at| crate::keying::in_the_clear(self, at, None));
+        let reach = InUse {
+            reach: &self.reach,
+            clear,
+        };
+        let mut keeping = tisty_carrier::chosen_with(sync, Some(&reach));
         // The signed log said sealed and no key here opens it: what the plain word says now never makes it plain.
         if keeping.chosen == tisty_carrier::Chosen::Cloud && self.reach.tried().is_some() {
             keeping.carrier = None;

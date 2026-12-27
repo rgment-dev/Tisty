@@ -130,4 +130,61 @@ describe("an agent's words woven into a save while the page keeps typing", () =>
     expect(disk.text).toBe(edited);
     expect(given.setClashed).not.toHaveBeenCalledWith(expect.objectContaining({ torn: 1 }));
   });
+
+  it("stay when the page was left with a newer save already waiting behind the one that wove them", async () => {
+    const given = hands();
+    const { result } = renderHook(() => useKeeping(given as never));
+    stamped(TYPED.replace(PLAIN, AGENT));
+    given.onScreen.current = "b.md";
+    const first = TYPED.replace("Primero vivo", "Primero vivo uno");
+    const second = first.replace("uno", "uno dos");
+
+    await act(async () => {
+      await Promise.all([result.current.keep("a.md", first), result.current.keep("a.md", second)]);
+    });
+
+    expect(disk.text).toBe(second.replace(PLAIN, AGENT));
+  });
+
+  it("stay when the very same words are sent twice", async () => {
+    const given = hands();
+    const { result } = renderHook(() => useKeeping(given as never));
+    stamped(TYPED.replace(PLAIN, AGENT));
+    given.onScreen.current = "b.md";
+    const mine = TYPED.replace("Primero vivo", "Primero vivo uno");
+
+    await act(async () => {
+      await Promise.all([result.current.keep("a.md", mine), result.current.keep("a.md", mine)]);
+    });
+
+    expect(disk.text).toBe(mine.replace(PLAIN, AGENT));
+  });
+});
+
+describe("choosing the words of here over a clash", () => {
+  it("never sends those of the document that has just taken the screen", async () => {
+    const given = hands();
+    const { result } = renderHook(() => useKeeping(given as never));
+    given.onScreen.current = "b.md";
+    given.shaped.current = "# Otro\n";
+
+    await act(async () => {
+      await result.current.mineStands("a.md");
+    });
+
+    expect(disk.writes).toEqual([]);
+  });
+
+  it("sends what waits of another document as its own before holding the next one's", async () => {
+    const given = hands();
+    const { result } = renderHook(() => useKeeping(given as never));
+    const mine = TYPED.replace("Primero vivo", "Primero vivo uno");
+
+    await act(async () => {
+      result.current.hold({ id: "a.md", body: mine });
+      result.current.hold({ id: "b.md", body: "# Otro\n" });
+    });
+
+    expect(disk.text).toBe(mine);
+  });
 });

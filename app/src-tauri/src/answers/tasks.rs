@@ -7,8 +7,8 @@ use tisty_core::{Config, Op, Tag, Task};
 use crate::clocking::Clock;
 use crate::{
     Answer, Asking, Change, DoorDue, Filter, Refusal, Scope, Session, Snapshot, View, ahead,
-    asking, dated_field, erasing, finding, held, herald, knocking, language, offering, recalled,
-    refusal_code, repeated, tagged, tags_in_use, today, weighed, wiring, zone,
+    asking, dated_field, erasing, finding, held, held_to_read, herald, knocking, language,
+    offering, recalled, refusal_code, repeated, tagged, tags_in_use, today, weighed, wiring, zone,
 };
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::attach;
@@ -264,14 +264,14 @@ pub fn task_series(
 
 #[tauri::command]
 pub fn routines(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<series::Series>> {
-    let mut session = held(&session);
+    let mut session = held_to_read(&session);
     session.reload()?;
     Ok(series::routines(&session.state))
 }
 
 #[tauri::command]
 pub fn archive_shape(session: tauri::State<'_, Mutex<Session>>) -> Answer<shape::Shape> {
-    let mut session = held(&session);
+    let mut session = held_to_read(&session);
     session.reload()?;
     let now = jiff::ZonedDateTime::now();
     Ok(shape::shape(
@@ -290,7 +290,7 @@ pub async fn snapshot(
 ) -> Answer<Snapshot> {
     let mut clock = Clock::start("snapshot");
     let (stale, paths) = {
-        let session = clock.held(&session);
+        let session = clock.held_to_read(&session);
         (session.stale(), session.paths.clone())
     };
     if stale {
@@ -322,7 +322,7 @@ pub(crate) fn photographed(
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     });
     let (state, paths, config, locale) = {
-        let mut session = clock.held(session);
+        let mut session = clock.held_to_read(session);
         session.reload()?;
         (
             session.state.clone(),
@@ -339,7 +339,7 @@ pub(crate) fn photographed(
     let changed = match spoken == locale {
         true => None,
         false => {
-            let mut session = clock.held(session);
+            let mut session = clock.held_to_read(session);
             let changed = session.locale != spoken;
             session.locale = spoken.clone();
             changed.then(|| spoken.clone())

@@ -206,10 +206,11 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
             Some(Some(cloud)) if unsealed.as_deref() == Some(cloud.as_str()) => Some(None),
             other => other,
         };
+        let says_sealed = matches!(said, Some(Some(_)));
         let wanted = match said {
             // A machine that never read `cloud.sealed` tries its own phrase, and the mark says whether it is this cloud's.
-            Some(Some(cloud)) => match session.state.sealed.get(&cloud) {
-                Some(named) => Some((cloud, named.clone())),
+            Some(Some(cloud)) => match crate::keying::said_of(&session, &cloud) {
+                Some((named, _)) => Some((cloud, named)),
                 None if handed.as_deref() == Some(cloud.as_str())
                     || session.state.persons.names_a_person() =>
                 {
@@ -217,11 +218,7 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
                 }
                 None => None,
             },
-            Some(None) => session
-                .state
-                .sealed_cloud()
-                .filter(|(cloud, _)| unsealed.as_deref() != Some(*cloud))
-                .map(|(cloud, named)| (cloud.to_string(), named.to_string())),
+            Some(None) => crate::keying::expected(&session).map(|one| (one.cloud, one.named)),
             None => None,
         }
         .map(|(cloud, named)| Locked {
@@ -245,6 +242,16 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
             session.reach.seal_with(None);
             return;
         };
+        // A place that says nothing of a seal is never sealed with a key only guessed at.
+        if locked.named.is_empty()
+            && !says_sealed
+            && handed.as_deref() != Some(&*locked.cloud)
+            && !session.state.persons.names_a_person()
+        {
+            session.reach.tried_for(looked);
+            session.reach.seal_with(None);
+            return;
+        }
         if wanted == session.reach.sealed()
             || keyed_already
             || (looked.is_some() && looked == session.reach.tried())
@@ -296,6 +303,7 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
     match key {
         Some(key) => {
             let named = key.named_for(&locked.cloud);
+            crate::keying::named_now(&session, &locked.cloud, &named);
             session.reach.tried_for(None);
             session.reach.seal_with(Some(Keyed {
                 locked: Locked { named, ..locked },

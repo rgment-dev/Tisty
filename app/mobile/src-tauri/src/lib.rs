@@ -11,6 +11,9 @@ mod reminders;
 mod tending;
 
 #[cfg(test)]
+#[path = "commands_test.rs"]
+mod commands_test;
+#[cfg(test)]
 #[path = "store_test.rs"]
 mod store_test;
 
@@ -40,6 +43,8 @@ async fn phone_standing(phone: Held<'_>) -> Result<Standing, String> {
     away(&phone, Phone::standing).await
 }
 
+// Lets a phone in with no key and no code read off a computer, so a release build never carries it.
+#[cfg(debug_assertions)]
 #[tauri::command]
 async fn phone_connect(
     phone: Held<'_>,
@@ -220,6 +225,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             phone_standing,
+            #[cfg(debug_assertions)]
             phone_connect,
             phone_scan,
             phone_join,

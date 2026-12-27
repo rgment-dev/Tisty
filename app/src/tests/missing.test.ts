@@ -5,11 +5,14 @@ import { missingFor } from "../plugins/missing";
 import { askedFor, diaryOpen, keptStopped, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 
-const core = vi.hoisted(() => ({ installed: [] as Kept[] }));
+const core = vi.hoisted(() => ({ installed: [] as Kept[], mermaid: null as string | null }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: { id: string }) => {
     if (cmd === "plugins_listed")
-      return Promise.resolve({ plugins: core.installed.map((one) => one.row) });
+      return Promise.resolve({
+        plugins: core.installed.map((one) => one.row),
+        mermaid: core.mermaid,
+      });
     return Promise.resolve(core.installed.find((one) => one.row.id === args?.id) ?? null);
   },
 }));
@@ -22,7 +25,10 @@ const found = async (...installed: Kept[]) => {
   return (await missingFor(DIARY))?.row.id ?? null;
 };
 
-beforeEach(() => setOpen([]));
+beforeEach(() => {
+  setOpen([]);
+  core.mermaid = null;
+});
 afterEach(() => setOpen(null));
 
 describe("the one installed that would draw what nobody open draws", () => {
@@ -64,6 +70,14 @@ describe("the one installed that would draw what nobody open draws", () => {
     expect(await found(keptStopped("acme", { granted: other }))).toBeNull();
   });
 
+  it("is the one of the diagrams while it lacks the permission to draw them", async () => {
+    const off = [askedFor("ui.blocks")];
+    const short = { standing: "short" as const, stopped: false, off };
+    core.installed = [keptStopped("acme", short, { ...diagramsOpen, id: "acme", granted: [] })];
+
+    expect((await missingFor("diagrams"))?.row.id).toBe("acme");
+  });
+
   it("is one that draws the diagrams, by its mermaid block or its grant", async () => {
     for (const kept of [
       keptStopped("acme", {}, { ...diagramsOpen, id: "acme" }),
@@ -72,5 +86,16 @@ describe("the one installed that would draw what nobody open draws", () => {
       core.installed = [kept];
       expect((await missingFor("diagrams"))?.row.id).toBe("acme");
     }
+  });
+
+  it("is the one chosen for the diagrams, wherever it is listed, and any other once it is off", async () => {
+    const draws = (id: string, over = {}) => keptStopped(id, over, { ...diagramsOpen, id });
+    core.mermaid = "charts";
+
+    core.installed = [draws("acme"), draws("charts")];
+    expect((await missingFor("diagrams"))?.row.id).toBe("charts");
+
+    core.installed = [draws("acme"), draws("charts", { turnedOff: true })];
+    expect((await missingFor("diagrams"))?.row.id).toBe("acme");
   });
 });

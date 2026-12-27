@@ -331,6 +331,7 @@ export default function Sealing({
       {sealedNow && (
         <SealedExits
           provider={provider}
+          hidden={shown.cloud === "google"}
           held={held}
           wiping={wipingNow}
           plainLeft={Boolean(shown.plainLeft)}
@@ -402,8 +403,16 @@ function Locked({
   );
 }
 
+// Google keeps these files where a person cannot reach them, so what is left goes another way there.
+const wipedSaid = (left: number, late: boolean, hidden: boolean) => {
+  if (left === 0) return "sealWiped";
+  if (late) return "sealWipedLate";
+  return hidden ? "sealWipedLeftHidden" : "sealWipedLeft";
+};
+
 function SealedExits({
   provider,
+  hidden,
   held,
   wiping,
   plainLeft,
@@ -415,6 +424,7 @@ function SealedExits({
   ask,
 }: {
   provider: string;
+  hidden: boolean;
   held: boolean;
   wiping: boolean;
   plainLeft: boolean;
@@ -436,7 +446,9 @@ function SealedExits({
           look();
         });
       },
-      (gone) => tell({ card, text: fill("sealWiped", String(gone)) }),
+      ({ gone, left, late }) => {
+        tell({ card, text: fill(wipedSaid(left, late, hidden), String(gone), String(left)) });
+      },
     );
   };
   const unseal = async () => {

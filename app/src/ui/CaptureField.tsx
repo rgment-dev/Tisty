@@ -11,6 +11,8 @@ import SlashMenu from "./SlashMenu";
 
 interface Props {
   invite: string;
+  // Words typed before the field was there.
+  start?: string;
   lists: List[];
   tags: Counted[];
   onCapture: (text: string, edits: Edits, carried?: Carried) => Promise<Task>;
@@ -37,6 +39,7 @@ interface Read {
 
 export default function CaptureField({
   invite,
+  start = "",
   lists,
   tags,
   onCapture,
@@ -49,7 +52,7 @@ export default function CaptureField({
   const box = useRef<HTMLDivElement>(null);
   const files = useHeldFiles(holdsFiles, box, onError);
   const sending = useRef(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(start);
   const typing = useRef(onTyped);
   typing.current = onTyped;
   useEffect(() => typing.current?.(text), [text]);

@@ -284,6 +284,9 @@ export function Plan({
           {bringing && plan.fromCloud && <li>{fill("moveDown", weigh(plan.down.bytes))}</li>}
           {bringing && !plan.fromCloud && <li>{t("moveHomeFirst")}</li>}
           {plan.toCloud && plan.up.files > 0 && <li>{fill("moveUp", weigh(plan.up.bytes))}</li>}
+          {plan.sealing === "kept" && <li>{t("moveStaysSealed")}</li>}
+          {plan.sealing === "lost" && <li className="text-ink">{t("moveNotSealed")}</li>}
+          {plan.sealing === "opened" && <li className="text-ink">{t("moveToDecrypted")}</li>}
           {plan.toCloud && <li>{sayFor(toward)("moveOnDemand")}</li>}
           {plan.toCloud && state.mode === "folder" && (
             <li>{sayFor(toward)("moveOldFolderSpace")}</li>
@@ -408,6 +411,7 @@ export function Done({
   toward,
   untold,
   wiped,
+  untouched,
   wiping,
   erased,
   offersWipe,
@@ -420,6 +424,7 @@ export function Done({
   toward: Toward;
   untold: boolean;
   wiped?: string;
+  untouched?: string;
   wiping?: boolean;
   erased?: Erased;
   offersWipe: boolean;
@@ -436,6 +441,7 @@ export function Done({
         {t(untold ? "moveUntold" : "moveDoneWhy")}
       </p>
       {wiped && <p className="text-[11.5px] text-faint">{wiped}</p>}
+      {untouched && <p className="text-[11.5px] text-soft">{untouched}</p>}
       {wiping && (
         <div className="flex flex-col gap-2">
           <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full bg-line">

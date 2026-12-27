@@ -208,7 +208,7 @@ impl Described for CardSetEditing {
         summary: "Opens the document under the card for the person to write in it, or leaves it for reading.",
         description: "Once for a click or a key in the card, within a second, and never out of the card. What is written stays with Tisty: the card is told in card.changed whether the person is writing.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "nothing",
         refusals: &[
             (

@@ -20,10 +20,13 @@ pub use identity::guarded as keys_guarded;
 pub mod introduced;
 mod sealing;
 mod torn;
+mod whole;
 pub use torn::{
     TORN_KEPT_DAYS, Tended, emptied, forget_old_tail, forget_old_tails, tend, tend_each, tend_own,
 };
 use torn::{ends_whole, mend, mended};
+pub use whole::read_all;
+pub(crate) use whole::{Everything, in_order, read_all_to};
 
 pub use identity::{
     KEEP, MARKER, brought_home, displaced, identity, kept_at, kept_before_the_store_goes,
@@ -609,36 +612,6 @@ impl Store {
     pub fn read_all(&self) -> Result<Vec<Event>> {
         read_all(&self.root)
     }
-}
-
-pub fn read_all(store_root: impl AsRef<Path>) -> Result<Vec<Event>> {
-    let root = store_root.as_ref();
-    let mut events = Vec::new();
-
-    let devices = match std::fs::read_dir(root) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(events),
-        Err(e) => return Err(Error::Io(e)),
-    };
-
-    for device in devices {
-        let device = device?;
-        if !device.file_type()?.is_dir() {
-            continue;
-        }
-
-        let segments = segments_in(&device.path())?;
-        contiguous(&segments)?;
-
-        for segment in segments {
-            let read = read_segment(&segment, &mut events)?;
-            whole(&segment, &read)?;
-        }
-    }
-
-    events.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-    events.dedup_by(|a, b| a.sort_key() == b.sort_key());
-    Ok(events)
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]

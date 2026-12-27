@@ -81,7 +81,7 @@ import { seatedChoices, useSeated } from "./seated";
 import { ASIDE_MARGIN, settles } from "./seeking";
 import { editorAsking } from "./sheetAsking";
 import { caretPlaced, pageHeard, useCaretWish, useWordsBackHere } from "./sheetCaret";
-import { asideTold, type Home, homeHands, keptHome } from "./sheetHome";
+import { asideTold, homeHands, homeOf, keptHome, leftBehind } from "./sheetHome";
 import { cameInto, cameTo, caretHeadIn, caretTopIn, openedAt } from "./sheetMarkdown";
 import { pageMenuOf } from "./sheetPageMenu";
 import type { SheetProps as Props } from "./sheetProps";
@@ -194,12 +194,14 @@ export default function Sheet(props: Readonly<Props>) {
     return inner ? (inner.document.scrollingElement as HTMLElement | null) : room.current;
   };
   const latest = useRef(value);
-  const home = useRef<Home>({ file, keep: props.onKeep });
-  if (home.current.file === file) home.current.keep = props.onKeep;
-  else {
-    home.current.last = latest.current;
-    home.current = { file, keep: props.onKeep };
+  const [first] = useState(() => homeOf(file));
+  const home = useRef(first);
+  const keeper = useRef(props.onKeep);
+  if (home.current.file !== file) {
+    leftBehind(home.current, latest.current, keeper.current);
+    home.current = homeOf(file);
   }
+  keeper.current = home.current.keep = props.onKeep;
   const echoes = useRef<string[]>([]);
   const shown = useRef<Window | null>(null);
   const putting = useRef(-1);
@@ -247,7 +249,7 @@ export default function Sheet(props: Readonly<Props>) {
   const written = useCallback((text: string) => {
     latest.current = text;
     echoes.current.push(text);
-    said.current.onWrite(text);
+    said.current.onWrite(text, home.current.file);
   }, []);
 
   // Every change told is weighed against the last one told, so words written between them are never skipped.
@@ -388,7 +390,7 @@ export default function Sheet(props: Readonly<Props>) {
     if (open.current) return left();
     if (reading || showing.current !== latest.current) return;
     const tail = latest.current.slice(feedsFrom(latest.current));
-    const home = onFile.current;
+    const own = home.current;
     let end = latest.current.length;
     let mine = latest.current;
     const spliced = (text: string) => {
@@ -400,7 +402,15 @@ export default function Sheet(props: Readonly<Props>) {
     open.current = edited(
       element,
       latest.current,
-      (text) => written(spliced(text)),
+      (text) => {
+        const over = mine;
+        const next = spliced(text);
+        // Its last keys are told as it closes, and by then the sheet may already show another file.
+        if (own === home.current || !own.keep) return written(next);
+        own.keep(next, over);
+        // An answer of the core still on its way is laid over these words, not over those before them.
+        own.last = next;
+      },
       (_, renamed, caret) => {
         leftAt.current = caret?.head ?? null;
         open.current = null;
@@ -408,7 +418,7 @@ export default function Sheet(props: Readonly<Props>) {
         veiled.current?.();
         veiled.current = null;
         // Only words left by the person are told: text from outside or another file is not its own.
-        const ours = home === onFile.current && latest.current === mine;
+        const ours = own === home.current && latest.current === mine;
         setDrawn(latest.current);
         if (ours) settled(latest.current, renamed);
       },
@@ -779,6 +789,16 @@ export default function Sheet(props: Readonly<Props>) {
     return true;
   };
   const seated = useSeated(file, props.seat, lateLanded);
+  useLayoutEffect(() => {
+    const at = home.current;
+    const seat = seated.current;
+    if (!seat || at.file !== file) return;
+    at.seats.add(seat);
+    return () => {
+      if (home.current === at) leftBehind(at, latest.current, keeper.current);
+      at.seats.delete(seat);
+    };
+  }, [file, seated]);
 
   useImperativeHandle(props.putsBack, () => (words) => {
     if (reading) return false;
@@ -1008,7 +1028,7 @@ export default function Sheet(props: Readonly<Props>) {
       ...{ home: home.current, seat, ours, written, lost, aside: blockAside(props) },
       here: () => seated.current === seat,
       text: () => latest.current,
-      told: (words) => said.current.onWrite(words),
+      told: (words) => said.current.onWrite(words, file),
     });
     pageWriter.current ??= {
       page,

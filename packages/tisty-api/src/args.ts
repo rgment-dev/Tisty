@@ -944,8 +944,8 @@ export interface UiOpenArgs {
   /** Whether to open the folder that holds the file instead of the file. Only for a file. */
   readonly inFolder?: boolean;
   /**
-   * Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for
-   * settings, and under the same rule of the click. In 1.0 it is refused as invalid.
+   * A page of the settings of Tisty instead of the plugin's own window. Only for settings, and
+   * under the same rule of the click.
    */
   readonly section?: SettingsSection;
 }

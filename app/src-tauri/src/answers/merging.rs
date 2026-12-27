@@ -2,12 +2,12 @@ use std::sync::Mutex;
 
 use tisty_core::witness::{self, Fact, channel};
 
-use crate::{Answer, Session, blamed, held};
+use crate::{Answer, Session, blamed, held, held_to_read};
 use tisty_core::api::documents::doubled;
 
 #[tauri::command]
 pub fn repeated_lists(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<doubled::Repeated>> {
-    Ok(doubled::repeated(&held(&session).state))
+    Ok(doubled::repeated(&held_to_read(&session).state))
 }
 
 /// Run after the round that brought the other side in: before it, nothing is twice yet.

@@ -44,6 +44,21 @@ fn named(device: &str, end: &str) -> Result<String, Hitch> {
     }
 }
 
+pub(super) fn is_ours(name: &str) -> bool {
+    name == UNSEALED
+        || name
+            .strip_prefix(KNOCK)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .is_some_and(|leaf| {
+                [ASK, KEY, GIVER, OPEN]
+                    .iter()
+                    .filter_map(|end| leaf.strip_suffix(end))
+                    .any(|device| {
+                        device.starts_with("dev_") && tisty_core::store::is_device_name(device)
+                    })
+            })
+}
+
 // Stops the download at the cap and remembers why, so a file too large reads as unreadable, not as a failed fetch.
 #[derive(Default)]
 struct Bounded {
@@ -256,6 +271,11 @@ pub fn said_unsealed(
     notice: &tisty_share_proto::notice::Unsealed,
 ) -> Result<(), Hitch> {
     written(&boxed(plain, home), UNSEALED, notice, Expect::Any)
+}
+
+/// A cloud sealed again leaves no word that it is plain, which a clock ahead would have made outlive the new seal.
+pub(super) fn sealed_again(metered: &dyn Remote) -> Result<(), Hitch> {
+    gone(metered, UNSEALED)
 }
 
 pub fn unsealed_of(

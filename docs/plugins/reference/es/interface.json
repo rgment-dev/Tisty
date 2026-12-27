@@ -731,13 +731,12 @@
       "fields": {
         "add": "Botón + de la sección. Solo en filas `section`.",
         "id": "En `section`, identificador de una sección declarada en el manifiesto, sin repetirla en el mismo nivel. En `folder` y `doc`, identificador de una carpeta o un documento de la carpeta de agentes, una sola vez en todas las filas.",
-        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `tisty`, retirada desde la 1.1.0: se acepta y no muestra nada.",
+        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento.",
         "rows": "Filas que contiene. En `folder`, lo que la carpeta contiene y no se nombra aparece después, dibujado por Tisty.",
         "name": "Nombre de un agente o de una skill, en una línea. Si el grupo reúne los archivos de una sola skill, se puede plegar. Solo en filas `group`.",
         "note": "Texto breve a la derecha del documento. Solo en filas `doc`.",
         "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
-        "state": "Identificador de un estado declarado en el manifiesto. Si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc`.",
-        "row": "Fila que Tisty dibujaba por su cuenta, sin repetirla en el mismo nivel. Solo en filas `tisty`, que ya no muestran nada."
+        "state": "Identificador de un estado declarado en el manifiesto. Si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc`."
       }
     },
     "TreeAdd": {
@@ -759,15 +758,6 @@
       "fields": {
         "id": "Identificador de una nota declarada en `trees`, en el manifiesto.",
         "name": "Texto que reemplaza a `{name}` en la nota. Es obligatorio si la nota contiene `{name}`, y no se admite si no lo contiene."
-      }
-    },
-    "TistyRow": {
-      "is": "Filas de la carpeta de agentes que Tisty dibujaba por su cuenta. Retiradas desde la 1.1.0: se aceptan y no muestran nada.",
-      "values": {
-        "skill-readers": "Preguntaba a la persona si Tisty debía escribir sus skills también en la carpeta de otro agente que las lee.",
-        "skills-short": "Skills que no llegan a algunos agentes.",
-        "skills-unused": "Línea que filtraba la sección para mostrar solo las skills sin uso reciente.",
-        "tisty-own": "Sección con las skills y los hooks propios de Tisty."
       }
     },
     "TreeShowArgs": {

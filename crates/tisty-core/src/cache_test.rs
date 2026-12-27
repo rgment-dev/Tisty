@@ -1,6 +1,7 @@
+use super::catching_up::{grown, keyed};
 use super::*;
 use crate::event::{DeviceId, LogAdd, StepAdd, TaskAdd};
-use crate::{Op, Store};
+use crate::{Event, Op, Store};
 use ulid::Ulid;
 
 struct Fixture {
@@ -8,6 +9,19 @@ struct Fixture {
     store_root: std::path::PathBuf,
     cache_dir: std::path::PathBuf,
     task: Ulid,
+}
+
+/// A write carried over the cache it was read from, as a session does it.
+fn step_over(
+    cache: Option<&mut Cache>,
+    state: &State,
+    events: &[crate::Event],
+    store_root: &std::path::Path,
+) -> String {
+    let now = fingerprint(store_root);
+    let was = cache.as_ref().and_then(|one| one.meta("fingerprint"));
+    advance(cache, state, events, &was.unwrap_or_default(), &now);
+    now
 }
 
 fn loaded() -> Fixture {
@@ -64,11 +78,11 @@ fn a_word_about_a_machine_never_leaves_the_cache_claiming_to_be_current() {
             d: crate::DeviceId("win1".into()),
         },
     );
-    advance(Some(&mut cache), &state, &[said], dir.path(), false);
+    advance(Some(&mut cache), &state, &[said], "before", "after");
 
     assert!(
-        cache.load("before", true).is_none(),
-        "the cache still says it holds what it never saw"
+        cache.load("after", true).is_none(),
+        "the cache says it holds what it never saw"
     );
 }
 
@@ -171,7 +185,7 @@ fn shelving_a_folder_needs_no_rebuild_because_no_documents_row_changes() {
     let mut cache = Cache::open(&f.cache_dir).unwrap();
     let away = store.append(Op::FolderArchive { id: shelf }).unwrap();
     state.apply(&away);
-    advance(cache.as_mut(), &state, &[away], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[away], &f.store_root);
 
     // The mark lives on the folder, so the documents rows are untouched and the row this
     // does rewrite carries it: reading it back has to agree with replaying the whole log.
@@ -220,7 +234,7 @@ fn deleting_a_document_with_pages_leaves_no_page_behind_in_the_cache() {
     let mut cache = Cache::open(&f.cache_dir).unwrap();
     let gone = store.append(Op::DocDelete { id: doc }).unwrap();
     state.apply(&gone);
-    advance(cache.as_mut(), &state, &[gone], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[gone], &f.store_root);
 
     let again = project(&f.store_root, &f.cache_dir).unwrap();
 
@@ -800,12 +814,11 @@ fn advancing_leaves_the_cache_current_after_a_write() {
         .unwrap();
     state.apply(&event);
 
-    let print = advance(
+    let print = step_over(
         cache.as_mut(),
         &state,
         std::slice::from_ref(&event),
         &f.store_root,
-        false,
     );
 
     assert_eq!(print, fingerprint(&f.store_root));
@@ -834,12 +847,11 @@ fn a_summary_that_writes_never_erases_the_bodies_it_left_behind() {
         })
         .unwrap();
     light.apply(&event);
-    advance(
+    step_over(
         cache.as_mut(),
         &light,
         std::slice::from_ref(&event),
         &f.store_root,
-        false,
     );
 
     let whole = project(&f.store_root, &f.cache_dir).unwrap();
@@ -1098,35 +1110,6 @@ fn a_write_that_is_not_carried_leaves_the_cache_behind() {
 }
 
 #[test]
-fn a_state_that_was_overtaken_is_thrown_away_instead_of_carried() {
-    let f = loaded();
-    let state = project(&f.store_root, &f.cache_dir).unwrap();
-
-    let mut theirs = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
-    let event = theirs
-        .append(Op::TaskDone {
-            id: f.task,
-            filled: false,
-        })
-        .unwrap();
-
-    let mut cache = Cache::open(&f.cache_dir).unwrap();
-    advance(
-        cache.as_mut(),
-        &state,
-        std::slice::from_ref(&event),
-        &f.store_root,
-        true,
-    );
-
-    let fresh = Cache::open(&f.cache_dir).unwrap().unwrap();
-    assert!(
-        fresh.load(&fingerprint(&f.store_root), true).is_none(),
-        "a cache written from an overtaken state must not answer as fresh"
-    );
-}
-
-#[test]
 fn one_file_growing_is_told_apart_on_either_platform() {
     let mac = |n: u64, m: u64| {
         format!(
@@ -1263,7 +1246,7 @@ fn a_write_another_process_finishes_meanwhile_does_not_cost_the_cache_its_rows()
         std::thread::sleep(std::time::Duration::from_millis(300));
         other.execute_batch("COMMIT").unwrap();
     });
-    let print = advance(cache.as_mut(), &state, &[said], &f.store_root, false);
+    let print = step_over(cache.as_mut(), &state, &[said], &f.store_root);
     finishing.join().unwrap();
 
     let cache = cache.unwrap();
@@ -1311,7 +1294,7 @@ fn an_empty_step_never_calls_a_cache_current_that_fell_behind() {
         })
         .unwrap();
 
-    advance(cache.as_mut(), &state, &[], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[], &f.store_root);
 
     assert_eq!(cache.unwrap().meta("fingerprint"), was);
 }
@@ -1374,7 +1357,7 @@ fn a_cache_carried_forward_one_event_at_a_time_still_agrees_on_when_each_machine
         .unwrap();
     state.apply(&later);
 
-    advance(cache.as_mut(), &state, &[later], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[later], &f.store_root);
 
     assert!(
         matches!(
@@ -1391,6 +1374,7 @@ fn when_each_cloud_was_said_sealed_comes_back_from_the_cache() {
     let mut cache = Cache::open(dir.path()).unwrap().expect("a cache opens");
     let mut state = State::default();
     state.sealed_at.insert("store_one".into(), 1_761_400_000);
+    state.unsealed_at.insert("store_two".into(), 1_761_500_000);
 
     cache.store(&state, "print").unwrap();
     let back = cache.load("print", true).expect("the cache had it");
@@ -1399,6 +1383,7 @@ fn when_each_cloud_was_said_sealed_comes_back_from_the_cache() {
         back.sealed_at, state.sealed_at,
         "when the cloud was sealed was lost"
     );
+    assert_eq!(back.unsealed_at, state.unsealed_at);
 }
 
 #[test]
@@ -1418,13 +1403,7 @@ fn the_diary_s_door_survives_the_cache_whether_built_whole_or_advanced_by_a_writ
             .unwrap();
         state.apply(&door);
         state.apply(&beside);
-        advance(
-            cache.as_mut(),
-            &state,
-            &[door, beside],
-            &f.store_root,
-            false,
-        );
+        step_over(cache.as_mut(), &state, &[door, beside], &f.store_root);
         let opened = project(&f.store_root, &f.cache_dir).unwrap();
         assert_eq!(opened.diary_open, open, "the cache kept an old door");
     }
@@ -1449,7 +1428,7 @@ fn the_policies_survive_the_cache_whether_built_whole_or_advanced_by_a_write() {
         );
         store.append_event(&word).unwrap();
         state.apply(&word);
-        advance(cache.as_mut(), &state, &[word], &f.store_root, false);
+        step_over(cache.as_mut(), &state, &[word], &f.store_root);
         let opened = project(&f.store_root, &f.cache_dir).unwrap();
         assert_eq!(
             opened.policies, state.policies,
@@ -1509,7 +1488,7 @@ fn an_agent_s_note_survives_the_cache_whether_built_whole_or_advanced_by_a_write
     let mut state = whole;
     let note = store.append(said("advanced by a write")).unwrap();
     state.apply(&note);
-    advance(cache.as_mut(), &state, &[note], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[note], &f.store_root);
 
     let advanced = project(&f.store_root, &f.cache_dir).unwrap();
     assert_eq!(advanced.agent_notes[&doc].summary, "advanced by a write");
@@ -1553,7 +1532,7 @@ fn a_proposal_survives_the_cache_and_a_settled_one_leaves_no_row() {
         ))
         .unwrap();
     state.apply(&settled);
-    advance(cache.as_mut(), &state, &[settled], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[settled], &f.store_root);
 
     let advanced = project(&f.store_root, &f.cache_dir).unwrap();
     assert!(advanced.proposals.is_empty());
@@ -1598,7 +1577,7 @@ fn where_an_approved_text_came_from_survives_the_cache_whether_built_whole_or_ad
         .unwrap();
     state.apply(&settled);
     assert_eq!(state.came.len(), 1);
-    advance(cache.as_mut(), &state, &[settled], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[settled], &f.store_root);
 
     let opened = project(&f.store_root, &f.cache_dir).unwrap();
     assert_eq!(opened.came, state.came);
@@ -1639,13 +1618,7 @@ fn what_the_person_passed_in_pick_up_survives_the_cache_whether_built_whole_or_a
             .unwrap();
         state.apply(&pass);
         state.apply(&beside);
-        advance(
-            cache.as_mut(),
-            &state,
-            &[pass, beside],
-            &f.store_root,
-            false,
-        );
+        step_over(cache.as_mut(), &state, &[pass, beside], &f.store_root);
         let opened = project(&f.store_root, &f.cache_dir).unwrap();
         assert!(
             opened.relay_passed.contains_key(&task),
@@ -1721,7 +1694,7 @@ fn a_document_put_away_with_its_task_reads_back_from_the_cache_as_the_log_has_it
         let step = format!("{op:?}");
         let event = store.append(op).unwrap();
         state.apply(&event);
-        advance(cache.as_mut(), &state, &[event], &f.store_root, false);
+        step_over(cache.as_mut(), &state, &[event], &f.store_root);
 
         // Agreeing with the log proves nothing about the rows unless they were the ones read.
         let held = Cache::open(&f.cache_dir).unwrap().unwrap();
@@ -2022,7 +1995,13 @@ fn a_rebuild_that_read_past_its_fingerprint_is_not_caught_up_twice() {
     step_in("stored", move || {
         project(&store_root, &cache_dir).unwrap();
     });
+    rereads();
     project(&f.store_root, &f.cache_dir).unwrap();
+    assert_eq!(
+        rereads(),
+        [Reread::Thrown],
+        "a rebuild sent the next reader to the whole log again"
+    );
 
     let again = project(&f.store_root, &f.cache_dir).unwrap();
     assert_eq!(
@@ -2030,6 +2009,61 @@ fn a_rebuild_that_read_past_its_fingerprint_is_not_caught_up_twice() {
         as_the_log_says(&f),
         "the cache keeps a note twice"
     );
+}
+
+#[test]
+fn what_two_computers_write_during_a_whole_reading_is_held_and_costs_no_other_one() {
+    let f = loaded();
+    another(&f, "dev_b")
+        .append(Op::TaskLog {
+            id: f.task,
+            d: LogAdd::new(Ulid::generate(), "theirs"),
+        })
+        .unwrap();
+    let store_root = f.store_root.clone();
+    let task = f.task;
+    step_in("read", move || {
+        for who in ["dev_a", "dev_b", "dev_a"] {
+            Store::open(&store_root, DeviceId(who.into()))
+                .unwrap()
+                .append(Op::TaskLog {
+                    id: task,
+                    d: LogAdd::new(Ulid::generate(), "landed while it was read"),
+                })
+                .unwrap();
+        }
+    });
+    rereads();
+
+    let seen = project(&f.store_root, &f.cache_dir).unwrap();
+    let whole = State::replay(&store::read_all(&f.store_root).unwrap());
+    assert_eq!(seen, whole);
+
+    let (again, how) = project_telling(&f.store_root, &f.cache_dir).unwrap();
+    assert_eq!((again, how), (whole, Read::Fresh));
+    assert_eq!(rereads(), [Reread::Thrown]);
+}
+
+#[test]
+fn a_cache_another_process_left_further_on_costs_no_whole_reading() {
+    for light in [false, true] {
+        let f = loaded();
+        project(&f.store_root, &f.cache_dir).unwrap();
+        noted(&f.store_root, f.task, "written before this reader looked");
+        let (store_root, cache_dir, task) = (f.store_root.clone(), f.cache_dir.clone(), f.task);
+        step_in("looked", move || {
+            noted(&store_root, task, "written and read by another just after");
+            project(&store_root, &cache_dir).unwrap();
+        });
+        rereads();
+
+        let (seen, _) = projected(&f.store_root, &f.cache_dir, !light).unwrap();
+
+        assert_eq!(rereads(), []);
+        let whole = State::replay(&store::read_all(&f.store_root).unwrap());
+        assert_eq!(seen.tasks.len(), whole.tasks.len());
+        assert_eq!(project(&f.store_root, &f.cache_dir).unwrap(), whole);
+    }
 }
 
 #[test]
@@ -2092,7 +2126,7 @@ fn a_word_about_a_trashed_document_reaches_the_row_the_cache_keeps_of_it() {
         })
         .unwrap();
     state.apply(&said);
-    advance(cache.as_mut(), &state, &[said], &f.store_root, false);
+    step_over(cache.as_mut(), &state, &[said], &f.store_root);
 
     let again = project(&f.store_root, &f.cache_dir).unwrap();
 
@@ -2174,9 +2208,10 @@ fn the_asks_survive_the_cache_whether_built_whole_or_advanced_by_a_write() {
             false => store.append_event(&word).unwrap(),
         }
         state.apply(&word);
-        advance(cache.as_mut(), &state, &[word], &f.store_root, false);
+        step_over(cache.as_mut(), &state, &[word], &f.store_root);
         let opened = project(&f.store_root, &f.cache_dir).unwrap();
         assert_eq!(opened.asks, state.asks, "the cache kept old asks at {n}");
+        assert_eq!(opened, state, "the cache lost something else at {n}");
     }
     assert!(state.asks.asked[&id].spent);
     cache.as_mut().unwrap().invalidate();
@@ -2185,4 +2220,325 @@ fn the_asks_survive_the_cache_whether_built_whole_or_advanced_by_a_write() {
         whole.asks, state.asks,
         "a whole rebuild read them otherwise"
     );
+}
+
+fn another(f: &Fixture, who: &str) -> Store {
+    Store::open(&f.store_root, DeviceId(who.into())).unwrap()
+}
+
+/// What the readers after `write` read again whole, each of them landing where the whole log does.
+fn read_again_after(write: impl Fn(&Fixture), bodies: bool) -> Vec<Reread> {
+    let f = loaded();
+    project(&f.store_root, &f.cache_dir).unwrap();
+    write(&f);
+    rereads();
+    projected(&f.store_root, &f.cache_dir, bodies).unwrap();
+    let whole = State::replay(&store::read_all(&f.store_root).unwrap());
+    for _ in 0..2 {
+        assert_eq!(project(&f.store_root, &f.cache_dir).unwrap(), whole);
+    }
+    rereads()
+}
+
+#[test]
+fn a_write_of_another_process_is_added_and_nothing_is_read_again() {
+    let writes = |f: &Fixture| {
+        another(f, "dev_a")
+            .append(Op::TaskLog {
+                id: f.task,
+                d: LogAdd::new(Ulid::generate(), "written by an assistant"),
+            })
+            .unwrap();
+    };
+
+    assert_eq!(read_again_after(writes, true), []);
+    assert_eq!(
+        read_again_after(writes, false),
+        [],
+        "the summary the reminders ask for"
+    );
+}
+
+#[test]
+fn what_goes_past_its_own_row_is_added_too_and_nothing_is_read_again() {
+    let page = |f: &Fixture, id: Ulid| {
+        another(f, "dev_a")
+            .append(Op::DocAdd {
+                id,
+                d: crate::event::DocAdd {
+                    file: "dev_a-0001".into(),
+                    order: "a0".into(),
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+    };
+    for last in [
+        |id| Op::DocArchive { id },
+        |id| Op::DocTrash { id, with: None },
+        |id| Op::DocDelete { id },
+        |id| Op::ListDelete { id },
+    ] {
+        let writes = |f: &Fixture| {
+            let id = Ulid::generate();
+            page(f, id);
+            another(f, "dev_a").append(last(id)).unwrap();
+        };
+        assert_eq!(read_again_after(writes, true), []);
+        assert_eq!(read_again_after(writes, false), []);
+    }
+}
+
+#[test]
+fn what_names_no_row_of_its_own_is_added_too_and_nothing_is_read_again() {
+    let draft = crate::event::Draft {
+        made: Some(crate::event::DraftMade {
+            kind: "rule".into(),
+            name: "short answers".into(),
+            whom: "everyone".into(),
+            assistant: None,
+            computer: DeviceId("dev_a".into()),
+            files: Vec::new(),
+            hook: None,
+        }),
+        ..Default::default()
+    };
+    let seen = jiff::Timestamp::from_second(1_760_000_100).unwrap();
+    let words = |task| {
+        [
+            Op::RelayPass { task, seen },
+            Op::RelayShow { task },
+            Op::AgentDraft {
+                id: Ulid::generate(),
+                d: draft.clone(),
+            },
+        ]
+    };
+    for n in 0..3 {
+        let writes = |f: &Fixture| {
+            let word = words(f.task)[n].clone();
+            another(f, "dev_a").append(word).unwrap();
+        };
+        assert_eq!(read_again_after(writes, true), []);
+    }
+
+    let f = loaded();
+    let mut state = project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap();
+    rereads();
+    for word in words(f.task) {
+        let event = another(&f, "dev_a").append(word).unwrap();
+        state.apply(&event);
+        step_over(cache.as_mut(), &state, &[event], &f.store_root);
+        let (seen, how) = project_telling(&f.store_root, &f.cache_dir).unwrap();
+        assert_eq!((seen, how), (state.clone(), Read::Fresh));
+    }
+    assert_eq!(rereads(), []);
+}
+
+#[test]
+fn a_write_of_its_own_that_goes_past_its_row_costs_no_whole_reading() {
+    let f = loaded();
+    let mut state = project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap();
+    let mut mine = another(&f, "dev_a");
+    rereads();
+    for op in [
+        Op::ListDelete {
+            id: Ulid::generate(),
+        },
+        Op::TaskDone {
+            id: f.task,
+            filled: false,
+        },
+    ] {
+        let was = fingerprint(&f.store_root);
+        let event = mine.append(op).unwrap();
+        state.apply(&event);
+        let now = fingerprint(&f.store_root);
+        advance(cache.as_mut(), &state, &[event], &was, &now);
+        assert!(
+            cache.as_ref().unwrap().load(&now, true).is_none(),
+            "a cache left behind called itself current"
+        );
+    }
+    let (seen, how) = project_telling(&f.store_root, &f.cache_dir).unwrap();
+    assert_eq!((seen, how), (state, Read::CaughtUp));
+    assert_eq!(rereads(), []);
+}
+
+#[test]
+fn the_first_write_of_a_new_store_is_never_called_read_without_its_row() {
+    let room = tempfile::tempdir().unwrap();
+    let (at, kept) = (room.path().join("store"), room.path().join("cache"));
+    let mut mine = Store::open(&at, DeviceId("dev_a".into())).unwrap();
+    let mut state = project(&at, &kept).unwrap();
+    let mut cache = Cache::open(&kept).unwrap();
+    let event = mine
+        .append(Op::TaskAdd {
+            id: Ulid::generate(),
+            d: TaskAdd::new("the very first", "a0"),
+        })
+        .unwrap();
+    state.apply(&event);
+
+    step_over(cache.as_mut(), &state, &[event], &at);
+
+    assert_eq!(project(&at, &kept).unwrap(), state);
+}
+
+#[test]
+fn a_store_that_grew_by_more_than_one_folders_step_is_told() {
+    let was = "s/dev_a/active.tisty:10|s/dev_b/active.tisty:20";
+    let mine = ("s/dev_a/active.tisty:10", "s/dev_a/active.tisty:15");
+    let alone = |now: &str| grew_alone(was, now, mine.0, mine.1);
+
+    assert!(alone("s/dev_a/active.tisty:15|s/dev_b/active.tisty:20"));
+    assert!(!alone("s/dev_a/active.tisty:15|s/dev_b/active.tisty:21"));
+    assert!(!alone("s/dev_a/active.tisty:16|s/dev_b/active.tisty:20"));
+    assert!(!alone(
+        "s/dev_a/active.tisty:15|s/dev_b/active.tisty:20|s/dev_c/active.tisty:1"
+    ));
+    assert!(!grew_alone(
+        "s/dev_a/active.tisty:9|s/dev_b/active.tisty:20",
+        "s/dev_a/active.tisty:15|s/dev_b/active.tisty:20",
+        mine.0,
+        mine.1
+    ));
+    assert!(grew_alone(
+        "",
+        "s/dev_a/active.tisty:5",
+        "",
+        "s/dev_a/active.tisty:5"
+    ));
+}
+
+#[test]
+fn what_belongs_earlier_is_still_read_whole() {
+    let writes = |f: &Fixture| {
+        let mut late = crate::Event::new(
+            DeviceId("dev_a".into()),
+            "2020-01-01T00:00:00Z".parse().unwrap(),
+            Op::TaskDone {
+                id: f.task,
+                filled: false,
+            },
+        );
+        late.seq = 9;
+        another(f, "dev_a").append_event(&late).unwrap();
+    };
+
+    assert_eq!(read_again_after(writes, true), [Reread::Earlier]);
+    assert_eq!(read_again_after(writes, false), [Reread::Earlier]);
+}
+
+#[test]
+fn a_cache_that_moved_on_is_never_written_over_whole() {
+    let f = loaded();
+    let old = project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+    let stood = fingerprint(&f.store_root);
+    a_canary_task(&f, "written by another process");
+    project(&f.store_root, &f.cache_dir).unwrap();
+
+    cache
+        .store_through(&old, "a print of its own", None, Some(&stood))
+        .unwrap();
+
+    assert_eq!(cache.meta("fingerprint"), Some(fingerprint(&f.store_root)));
+    assert!(matches!(
+        audit(&f.store_root, &f.cache_dir).unwrap(),
+        Audit::Agrees { .. }
+    ));
+}
+
+/// The same numbers every run, so a mix that fails can be read again.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, sides: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % sides
+    }
+}
+
+fn anything(dice: &mut Dice, tasks: &mut Vec<Ulid>, docs: &mut Vec<Ulid>) -> Op {
+    let task = tasks[dice.roll(tasks.len() as u64) as usize];
+    let doc = docs[dice.roll(docs.len() as u64) as usize];
+    match dice.roll(13) {
+        0 | 1 => {
+            tasks.push(Ulid::generate());
+            Op::TaskAdd {
+                id: tasks[tasks.len() - 1],
+                d: TaskAdd::new("another", "a0"),
+            }
+        }
+        2 | 3 => Op::TaskLog {
+            id: task,
+            d: LogAdd::new(Ulid::generate(), "a note"),
+        },
+        4 => Op::TaskDone {
+            id: task,
+            filled: false,
+        },
+        5 | 6 => {
+            docs.push(Ulid::generate());
+            Op::DocAdd {
+                id: docs[docs.len() - 1],
+                d: crate::event::DocAdd {
+                    file: format!("dev_a-{:04}", docs.len()),
+                    order: "a0".into(),
+                    ..Default::default()
+                },
+            }
+        }
+        7 => Op::DocArchive { id: doc },
+        8 => Op::DocUnarchive { id: doc },
+        9 => Op::DocTrash {
+            id: doc,
+            with: None,
+        },
+        10 => Op::DocDelete { id: doc },
+        11 => Op::RelayPass {
+            task,
+            seen: jiff::Timestamp::from_second(1_760_000_100).unwrap(),
+        },
+        _ => Op::TaskDelete { id: task },
+    }
+}
+
+#[test]
+fn whatever_two_computers_write_and_however_it_is_read_the_cache_says_what_the_log_says() {
+    for seed in 1..=12 {
+        let mut dice = Dice(0x9E37_79B9_7F4A_7C15 ^ seed);
+        let f = loaded();
+        let (mut tasks, mut docs) = (vec![f.task], vec![Ulid::generate()]);
+        another(&f, "dev_b")
+            .append(Op::TaskDone {
+                id: f.task,
+                filled: false,
+            })
+            .unwrap();
+        project(&f.store_root, &f.cache_dir).unwrap();
+        rereads();
+        for step in 0..40 {
+            for _ in 0..=dice.roll(3) {
+                std::thread::sleep(std::time::Duration::from_micros(200));
+                let who = ["dev_a", "dev_b"][dice.roll(2) as usize];
+                let op = anything(&mut dice, &mut tasks, &mut docs);
+                another(&f, who).append(op).unwrap();
+            }
+            let whole = State::replay(&store::read_all(&f.store_root).unwrap());
+            if dice.roll(2) == 0 {
+                let light = summarised(&f.store_root, &f.cache_dir).unwrap();
+                assert_eq!(light.docs, whole.docs, "seed {seed}, step {step}");
+                assert_eq!(light.tasks.len(), whole.tasks.len());
+            }
+            let seen = project(&f.store_root, &f.cache_dir).unwrap();
+            assert_eq!(seen, whole, "seed {seed}, step {step}");
+        }
+        assert_eq!(rereads(), [], "seed {seed}: something was read again whole");
+    }
 }

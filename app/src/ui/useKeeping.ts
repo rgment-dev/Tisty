@@ -80,6 +80,7 @@ export function useKeeping(hands: Hands) {
   const standing = useRef(new Set<string>());
   const retrying = useRef(new Set<string>());
   const failing = useRef(new Set<string>());
+  const lastSent = useRef(new Map<string, number>());
   const asideOn = useRef(new Map<string, number>());
   const caughtUp = useCallback(
     (id: string) => {
@@ -151,6 +152,8 @@ export function useKeeping(hands: Hands) {
       if (mineStands) standing.current.add(id);
       const byRetry = retrying.current.has(id);
       const wrote_at = typed.current;
+      const nth = (lastSent.current.get(id) ?? 0) + 1;
+      lastSent.current.set(id, nth);
       const newest = () =>
         typed.current === wrote_at || (held.current?.id === id && held.current.body === text);
       const mine = savedOnce(id, text, mineStands, () => lastRead.current.get(id))
@@ -174,7 +177,7 @@ export function useKeeping(hands: Hands) {
           wroteHere(id, woven.seen, woven.print);
           tellKept({ id, title: woven.title }, id);
           // Words typed since are woven by their own save, over what this one sent; the old print keeps it refused.
-          if (typed.current !== wrote_at) {
+          if (typed.current !== wrote_at || lastSent.current.get(id) !== nth) {
             const was = lastRead.current.get(id)?.print;
             remembered(lastRead.current, id, { text, print: was, unwoven: true });
             return;
@@ -301,6 +304,8 @@ export function useKeeping(hands: Hands) {
 
   const hold = useCallback(
     (one: Held) => {
+      // Words of another document still waiting go out as its own before these take their place.
+      if (held.current && held.current.id !== one.id) flushing.current();
       held.current = one;
       setWaiting(true);
       pace.soon();
@@ -325,9 +330,12 @@ export function useKeeping(hands: Hands) {
     (file: string) => {
       pace.stop();
       const waiting = held.current;
-      keep(file, waiting?.id === file ? waiting.body : shaped.current, true);
+      if (waiting?.id === file) return keep(file, waiting.body, true);
+      // The words on screen are this file's only while it is the one there.
+      const words = onScreen.current === file ? shaped.current : unansweredWords(file);
+      return words === undefined ? undefined : keep(file, words, true);
     },
-    [keep, pace, shaped, held],
+    [keep, pace, shaped, held, onScreen],
   );
 
   return {

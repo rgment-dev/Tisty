@@ -36,9 +36,12 @@ pub fn say(session: &Mutex<Session>, plain: &dyn Remote, home: &Path, cloud: &st
     }
 }
 
-// Believed only from a machine the log seats, retiring the very key the log names, and later than the log's own word that it was sealed.
-fn believed(session: &Session, notice: &Unsealed) -> bool {
+// Believed only from a machine the log seats, retiring the very key the log names, and later than the word here that it was sealed.
+pub(crate) fn believed(session: &Session, notice: &Unsealed) -> bool {
     let state = &session.state;
+    let Some((named, at)) = crate::keying::said_of(session, &notice.cloud) else {
+        return false;
+    };
     let by = DeviceId(notice.by.clone());
     notice.holds()
         && state.devices.contains(&by)
@@ -46,28 +49,33 @@ fn believed(session: &Session, notice: &Unsealed) -> bool {
         && notice
             .key()
             .is_some_and(|key| state.keys.get(&by) == Some(&tisty_core::signing::shown_of(&key)))
-        && state.sealed.get(&notice.cloud) == Some(&notice.named)
-        && state
-            .sealed_at
-            .get(&notice.cloud)
-            .is_some_and(|at| notice.at > *at)
+        && named == notice.named
+        && notice.at > at
 }
 
 pub fn believed_now(session: &Session) -> Option<String> {
     let (cloud, at) = session.reach.unsealed()?;
-    let later = session
-        .state
-        .sealed_at
-        .get(&cloud)
-        .is_some_and(|sealed| at > *sealed);
+    let later = crate::keying::said_of(session, &cloud).is_some_and(|(_, sealed)| at > sealed);
     later.then_some(cloud)
+}
+
+pub(crate) fn heard(session: &Session, notice: &Unsealed) -> bool {
+    let took = believed(session, notice);
+    if took {
+        session
+            .reach
+            .unsealed_is(Some((notice.cloud.clone(), notice.at)));
+        crate::keying::heard_plain(&session.paths, &notice.cloud);
+        session.reach.tried_for(None);
+    }
+    took
 }
 
 fn hears(session: &Session) -> bool {
     let Some(at) = tisty_carrier::cloud_of(session.config.sync.as_ref()) else {
         return false;
     };
-    if session.state.sealed_cloud().is_none() || believed_now(session).is_some() {
+    if believed_now(session).is_some() || !crate::keying::knows_a_seal(session) {
         return false;
     }
     let home = session.reach.home_of(at);
@@ -112,17 +120,7 @@ pub fn looked_for(app: &AppHandle, session: &Mutex<Session>, knocking: &Knocking
             return true;
         }
     };
-    let took = {
-        let session = held(session);
-        let took = believed(&session, &notice);
-        if took {
-            session
-                .reach
-                .unsealed_is(Some((notice.cloud.clone(), notice.at)));
-            session.reach.tried_for(None);
-        }
-        took
-    };
+    let took = heard(&held(session), &notice);
     if took {
         tauri::async_runtime::block_on(crate::identity::seal_the_cloud(session));
         let _ = ToWindow::Stirred(None).everywhere(app);

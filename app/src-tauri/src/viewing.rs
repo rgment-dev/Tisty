@@ -21,6 +21,8 @@ pub(crate) mod plugin_setup;
 pub(crate) mod plugin_unsaved;
 pub(crate) mod plugin_window;
 
+// How the label of every window of this module begins.
+pub(crate) const VIEWER: &str = "view-";
 const OPENS: [&str; 5] = ["md", "markdown", "txt", "ics", "ical"];
 
 /// Prints as `doc_opened` gives them, so the main window reads this write back as its own.
@@ -713,7 +715,7 @@ fn look_of(shown: &Shown) -> Look {
 pub(crate) fn open(app: &AppHandle, shown: Shown) {
     let views = app.state::<Views>();
     let lang = lang_of(app);
-    let label = format!("view-{}", views.made.fetch_add(1, Ordering::Relaxed));
+    let label = format!("{VIEWER}{}", views.made.fetch_add(1, Ordering::Relaxed));
     let title = match &shown {
         Shown::File(at) => named(at),
         Shown::Doc(paper) => paper.title.clone(),

@@ -34,7 +34,7 @@ const ODD: Record<IcsOdd, Parameters<typeof t>[0]> = {
 
 // A file opened while Tisty was starting waits for the window, so nothing is lost on the way in.
 export default function Calendars() {
-  const { data, load, setError } = useDesk();
+  const { data, load, tasksChanged, setError } = useDesk();
   const [queue, setQueue] = useState<{ key: number; path: string }[]>([]);
   const [carried, setCarried] = useState(false);
   const counted = useRef(0);
@@ -76,7 +76,7 @@ export default function Calendars() {
       lists={data.lists.filter((one) => !one.archived)}
       onDone={(made, missed = 0) => {
         setQueue((was) => was.slice(1));
-        if (made > 0) load();
+        if (made > 0) tasksChanged();
         if (missed > 0) setError(fill("icsMissed", String(missed)));
       }}
       fail={(e) => {

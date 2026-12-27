@@ -538,6 +538,7 @@ pub fn carry_through(
             again,
             been_here,
             taking,
+            giving,
             flowing,
             saying,
         )?;
@@ -582,7 +583,10 @@ pub fn carry_through(
     {
         shape::mark_raised(data);
     }
-    note_carried(aside, dest, device);
+    // An empty place only read from holds nothing to miss: noted, the next round would take it for emptied.
+    if giving || holds_our_store(&store, dest) {
+        note_carried(aside, dest, device);
+    }
     Ok(moved)
 }
 

@@ -1,0 +1,1262 @@
+use base64::Engine;
+use tisty_carrier::{Consumer, Round, Shift, Syncing, Way};
+use tisty_core::Op;
+use tisty_core::config::Holds;
+use tisty_share_proto::cloud::CloudKey;
+use tisty_share_proto::seed::Seed;
+
+use super::super::*;
+use super::{syncing, toward_cloud};
+use crate::answers::carried_cloud::{Dav, a_session};
+use crate::leaving::{owed_to, owing};
+use crate::reaching::{Locked, seed_secrets};
+
+struct Machine {
+    session: std::sync::Arc<Mutex<Session>>,
+    _home: tempfile::TempDir,
+}
+
+impl std::ops::Deref for Machine {
+    type Target = Mutex<Session>;
+    fn deref(&self) -> &Self::Target {
+        &self.session
+    }
+}
+
+fn machine() -> Machine {
+    let home = tempfile::tempdir().unwrap();
+    let session = a_session(home.path());
+    syncing(&session, Sync::alone());
+    held(&session).take_a_seat().unwrap();
+    Machine {
+        session,
+        _home: home,
+    }
+}
+
+fn store_of(one: &Mutex<Session>) -> String {
+    tisty_core::store::identity(held(one).paths.store()).unwrap()
+}
+
+fn seed(n: u8) -> Seed {
+    Seed::from_bytes(&[n; 32])
+}
+
+fn named(one: &Mutex<Session>, n: u8) -> String {
+    CloudKey::of(&seed(n)).named_for(&store_of(one))
+}
+
+fn seed_scope(one: &Mutex<Session>) -> String {
+    format!("identity-{}", store_of(one))
+}
+
+fn phrase(one: &Mutex<Session>, n: u8) {
+    let said = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(seed(n).to_bytes().as_ref());
+    seed_secrets(&seed_scope(one))
+        .unwrap()
+        .write("seed", &said)
+        .unwrap();
+    crate::identity::begun(&mut held(one), &seed(n)).unwrap();
+}
+
+fn phrase_gone(one: &Mutex<Session>) {
+    seed_secrets(&seed_scope(one))
+        .unwrap()
+        .forget("seed")
+        .unwrap();
+}
+
+fn log_sealed(one: &Mutex<Session>, n: u8) {
+    let (cloud, key) = (store_of(one), named(one, n));
+    held(one)
+        .commit(Op::CloudSealed {
+            s: cloud,
+            k: Some(key),
+        })
+        .unwrap();
+}
+
+fn sealed_machine(n: u8) -> Machine {
+    let one = machine();
+    phrase(&one, n);
+    log_sealed(&one, n);
+    one
+}
+
+fn wrote(one: &Mutex<Session>, title: &str) {
+    held(one)
+        .commit(Op::TaskAdd {
+            id: tisty_core::model::TaskId::generate(),
+            d: tisty_core::event::TaskAdd::new(title, "a0"),
+        })
+        .unwrap();
+}
+
+fn filled(one: &Mutex<Session>) {
+    wrote(one, "water the plants");
+    crate::answers::papers::doc_made(&mut held(one), None, None, false).unwrap();
+    let data = held(one).paths.data().to_path_buf();
+    let source = data.join("source-note.txt");
+    std::fs::write(&source, b"invented bytes").unwrap();
+    let kept = tisty_core::attach::keep(&source, &data, tisty_core::attach::COPIED_IN_DOC).unwrap();
+    held(one)
+        .commit(kept.told(tisty_core::attach::Via::Window))
+        .unwrap();
+}
+
+fn titles(one: &Mutex<Session>) -> Vec<String> {
+    let mut session = held(one);
+    session.reload().unwrap();
+    let mut all: Vec<String> = session
+        .state
+        .tasks
+        .values()
+        .map(|task| task.title.clone())
+        .collect();
+    all.sort();
+    all
+}
+
+fn halfway(
+    end: &Ends,
+    from: Option<tisty_carrier::Shared>,
+    to: Option<tisty_carrier::Shared>,
+) -> Result<Shift, tisty_carrier::Trouble> {
+    tisty_carrier::shift(
+        from.as_deref(),
+        to.as_deref(),
+        &end.here,
+        &end.alive,
+        &mut |_| {},
+    )
+}
+
+fn shifted(end: &Ends) -> Result<Shift, tisty_carrier::Trouble> {
+    halfway(end, end.from.clone(), end.to.clone())
+}
+
+// The steps of `moving` that need no window, up to all being home and across.
+fn across(one: &Mutex<Session>, toward: &Toward) -> Result<Ends, Refusal> {
+    let mut end = ends(one, toward).map_err(Refusal::from)?;
+    let mut from = end.from.clone();
+    if from.is_some() && end.to.is_some() {
+        assert_eq!(halfway(&end, from.take(), None), Ok(Shift::Ready));
+        held(one).reload().unwrap();
+        end = ends(one, toward).map_err(Refusal::from)?;
+    }
+    assert_eq!(halfway(&end, from, end.to.clone()), Ok(Shift::Ready));
+    held(one).reload().unwrap();
+    Ok(end)
+}
+
+// `before_telling` runs once all is home and across.
+fn moved_but(one: &Mutex<Session>, toward: &Toward, before_telling: impl FnOnce()) -> bool {
+    let end = across(one, toward).unwrap();
+    before_telling();
+    let Ends {
+        from,
+        to,
+        way,
+        opened,
+        joins,
+        ..
+    } = end;
+    let after = moved_in(&mut held(one), &way, to, opened, joins).unwrap();
+    let paths = held(one).paths.clone();
+    delivered(&paths, after, from)
+}
+
+fn moved(one: &Mutex<Session>, toward: &Toward) {
+    assert!(moved_but(one, toward, || {}));
+}
+
+fn vouches_for(by: &Mutex<Session>, of: &Mutex<Session>) {
+    let (key, device) = {
+        let of = held(of);
+        let device = of.config.device_id.clone();
+        (
+            tisty_core::signing::mine(&of.paths, &device).unwrap(),
+            device,
+        )
+    };
+    let data = held(by).paths.data().to_path_buf();
+    tisty_core::vouched::confirm(&data, &device, &tisty_core::signing::shown(&key));
+}
+
+fn a_round(one: &Mutex<Session>) {
+    let refused = tried_round(one);
+    assert_eq!(refused, None);
+}
+
+// What keeps a round from going through, whether it is refused at the door or by the place itself.
+fn tried_round(one: &Mutex<Session>) -> Option<String> {
+    tauri::async_runtime::block_on(crate::identity::seal_the_cloud(one));
+    let (carrier, here, alive) = {
+        let session = held(one);
+        let carrier = match session.carrying() {
+            Ok(carrier) => carrier,
+            Err(refused) => return Some(refused.code.to_string()),
+        };
+        (carrier, session.here(), session.alive())
+    };
+    let done = Syncing::by(carrier, Consumer::Person).round(
+        &here,
+        Round {
+            way: Way::Both,
+            alive: &alive,
+            holds: Holds::Everywhere,
+            saying: &mut |_| {},
+        },
+    );
+    match done {
+        Ok(moved) => moved.refused.map(|trouble| trouble.code().to_string()),
+        Err(trouble) => Some(trouble.code().to_string()),
+    }
+}
+
+fn in_the_clear(dav: &Dav) -> Vec<String> {
+    dav.stored()
+        .into_keys()
+        .filter(|name| {
+            name.starts_with("docs/")
+                || name.starts_with("attachments/")
+                || name
+                    .strip_prefix("store/")
+                    .is_some_and(|rest| rest.contains('/'))
+        })
+        .collect()
+}
+
+fn all_sealed(dav: &Dav) {
+    let stored = dav.stored();
+    let clear = in_the_clear(dav);
+    assert!(clear.is_empty(), "copies in the clear: {clear:?}");
+    for top in ["sealed/docs/", "sealed/store/", "sealed/attachments/"] {
+        assert!(
+            stored.keys().any(|name| name.starts_with(top)),
+            "nothing under {top}: {:?}",
+            stored.keys().collect::<Vec<_>>()
+        );
+    }
+    let word = String::from_utf8(stored[tisty_carrier::NAMED].clone()).unwrap();
+    assert!(word.contains("sealed = "), "{word}");
+}
+
+fn refusal(one: &Mutex<Session>, toward: &Toward) -> Option<&'static str> {
+    ends(one, toward)
+        .err()
+        .map(|halted| Refusal::from(halted).code)
+}
+
+#[test]
+fn a_sealed_store_with_no_key_here_is_not_moved_and_nothing_is_copied() {
+    let dav = Dav::serving();
+    let one = machine();
+    filled(&one);
+    log_sealed(&one, 7);
+
+    assert_eq!(refusal(&one, &toward_cloud(&dav.at)), Some("moveNeedsKey"));
+
+    assert!(dav.stored().is_empty());
+}
+
+#[test]
+fn the_key_in_use_in_the_cloud_being_left_seals_the_next_one() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    phrase_gone(&one);
+
+    let end = ends(&one, &toward_cloud(&new.at)).ok().unwrap();
+
+    let keyed = end
+        .opened
+        .how
+        .keyed()
+        .expect("the new cloud was opened with no key");
+    assert_eq!(keyed.locked.at, new.at);
+    assert_eq!(keyed.locked.named, named(&one, 7));
+}
+
+#[test]
+fn the_phrase_gives_the_key_to_a_store_leaving_a_folder_or_syncing_nowhere() {
+    let dav = Dav::serving();
+    let room = tempfile::tempdir().unwrap();
+    let one = sealed_machine(7);
+
+    for way in [Sync::alone(), Sync::folder(room.path())] {
+        syncing(&one, way.clone());
+
+        let end = ends(&one, &toward_cloud(&dav.at)).ok().unwrap();
+
+        let keyed = end
+            .opened
+            .how
+            .keyed()
+            .expect("the new cloud was opened with no key");
+        assert_eq!(keyed.locked.named, named(&one, 7), "{way:?}");
+    }
+}
+
+#[test]
+fn a_phrase_the_log_does_not_name_moves_nothing() {
+    let dav = Dav::serving();
+    let one = machine();
+    phrase(&one, 8);
+    log_sealed(&one, 7);
+
+    assert_eq!(
+        refusal(&one, &toward_cloud(&dav.at)),
+        Some("cloudOtherPhrase")
+    );
+
+    assert!(dav.stored().is_empty());
+}
+
+#[test]
+fn an_empty_cloud_ends_sealed_and_the_next_round_goes_through() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+
+    moved(&one, &toward_cloud(&dav.at));
+
+    all_sealed(&dav);
+    wrote(&one, "after the move");
+    a_round(&one);
+    all_sealed(&dav);
+}
+
+// What `cloud_wipe` does to a cloud left behind.
+fn wiped(one: &Mutex<Session>, at: &CloudAt) {
+    let opening = crate::keying::opening_left(one, at).unwrap();
+    let (carrier, here, alive) = {
+        let session = held(one);
+        (
+            session.reach.apart(at, &opening).unwrap(),
+            session.here(),
+            session.alive(),
+        )
+    };
+    all_home(&*carrier, &here, &alive).unwrap();
+    emptied(
+        &*carrier,
+        &tisty_carrier::vouched_for(&here),
+        &mut |_, _| {},
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_cloud_holding_only_the_word_and_the_mark_ends_sealed_and_loses_the_word() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    moved(&one, &Toward::Alone);
+    wiped(&one, &dav.at);
+    // As the next round does: a computer syncing nowhere holds no key.
+    tauri::async_runtime::block_on(crate::identity::seal_the_cloud(&one));
+    assert_eq!(
+        dav.stored().keys().collect::<Vec<_>>(),
+        [tisty_core::moved::NAMED, "sealed/sealed.mark"]
+    );
+
+    moved(&one, &toward_cloud(&dav.at));
+
+    assert!(
+        !dav.stored().contains_key(tisty_core::moved::NAMED),
+        "the word that everyone moved away stayed"
+    );
+    all_sealed(&dav);
+}
+
+#[test]
+fn a_cloud_already_sealed_with_this_key_goes_on() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    moved(&one, &Toward::Alone);
+    wrote(&one, "while away");
+
+    moved(&one, &toward_cloud(&dav.at));
+
+    all_sealed(&dav);
+}
+
+#[test]
+fn a_cloud_sealed_with_another_phrase_is_refused_and_left_as_it_was() {
+    let dav = Dav::serving();
+    let theirs = sealed_machine(8);
+    filled(&theirs);
+    moved(&theirs, &toward_cloud(&dav.at));
+    let before = dav.stored();
+    let one = machine();
+    std::fs::write(
+        held(&one).paths.store().join(tisty_core::store::MARKER),
+        store_of(&theirs),
+    )
+    .unwrap();
+    phrase(&one, 7);
+    log_sealed(&one, 7);
+    filled(&one);
+
+    let end = ends(&one, &toward_cloud(&dav.at)).ok().unwrap();
+
+    let refused = shifted(&end);
+
+    assert!(
+        matches!(refused, Err(tisty_carrier::Trouble::OtherPhrase(_))),
+        "{refused:?}"
+    );
+    assert_eq!(dav.stored(), before);
+}
+
+fn refused_as_clear(files: &[(&str, &[u8])]) {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    let device = held(&one).config.device_id.0.clone();
+    let mine = device.strip_prefix("dev_").unwrap();
+    for (name, body) in files {
+        dav.put(&name.replace("{me}", mine), body);
+    }
+    let before = dav.stored();
+
+    let refused = ends(&one, &toward_cloud(&dav.at))
+        .err()
+        .map(Refusal::from)
+        .expect("the move went on beside copies in the clear");
+
+    assert_eq!(
+        (refused.code, refused.name),
+        ("moveToClear", Some(dav.at.shown().to_string()))
+    );
+    assert_eq!(dav.stored(), before);
+}
+
+#[test]
+fn a_cloud_that_says_it_is_plain_is_not_moved_to() {
+    refused_as_clear(&[
+        (tisty_carrier::NAMED, b"shape = 3\n"),
+        ("docs/{me}-0001.md", b"# Old plan\n"),
+    ]);
+}
+
+#[test]
+fn a_cloud_with_no_word_but_a_document_of_ours_is_not_moved_to() {
+    refused_as_clear(&[("docs/{me}-0001.md", b"# Old plan\n")]);
+}
+
+#[test]
+fn a_cloud_with_only_the_person_s_own_files_is_moved_to() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    dav.put("docs/carta.pdf", b"a letter");
+    dav.put("notas.txt", b"a list");
+
+    assert_eq!(refusal(&one, &toward_cloud(&dav.at)), None);
+}
+
+#[test]
+fn a_second_machine_with_the_same_phrase_joins_the_cloud_the_first_one_filled() {
+    let dav = Dav::serving();
+    let (one, two) = (machine(), machine());
+    std::fs::write(
+        held(&two).paths.store().join(tisty_core::store::MARKER),
+        store_of(&one),
+    )
+    .unwrap();
+    for each in [&one, &two] {
+        phrase(each, 7);
+        log_sealed(each, 7);
+    }
+    vouches_for(&one, &two);
+    vouches_for(&two, &one);
+    wrote(&one, "from the first");
+    wrote(&two, "from the second");
+    moved(&one, &toward_cloud(&dav.at));
+
+    moved(&two, &toward_cloud(&dav.at));
+
+    a_round(&two);
+    a_round(&one);
+    let both = ["from the first", "from the second"];
+    assert_eq!(titles(&one), both);
+    assert_eq!(titles(&two), both);
+}
+
+#[test]
+fn a_word_owed_to_a_sealed_cloud_lands_on_the_retry() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    let told = moved_but(&one, &Toward::Alone, || dav.down(true));
+    let paths = held(&one).paths.clone();
+    assert!(!told && owed_to(&paths, &dav.at.account));
+    dav.down(false);
+
+    let owed = {
+        let session = held(&one);
+        owing(&session.paths, &session.reach, session.config.sync.as_ref())
+    };
+    let landed: Vec<bool> = owed
+        .into_iter()
+        .map(|owed| owed.opened(&one).delivered())
+        .collect();
+
+    assert_eq!(landed, [true]);
+    assert!(!owed_to(&paths, &dav.at.account));
+}
+
+#[test]
+fn the_new_account_is_read_with_the_key_as_soon_as_the_move_ends() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+
+    moved(&one, &toward_cloud(&new.at));
+
+    let expected = Locked {
+        at: new.at.clone(),
+        cloud: store_of(&one),
+        named: named(&one, 7),
+    };
+    assert_eq!(held(&one).reach.sealed(), Some(expected));
+}
+
+// Copies in the clear, and the signed word of a machine the log seats that `cloud` went back to plain.
+fn decrypted_there(one: &Mutex<Session>, dav: &Dav, cloud: &str) {
+    dav.put(tisty_carrier::NAMED, b"shape = 3\n");
+    let mut session = held(one);
+    let device = session.config.device_id.clone();
+    let signer = tisty_core::signing::mine(&session.paths, &device).unwrap();
+    std::sync::Arc::make_mut(&mut session.state).keys.insert(
+        device.clone(),
+        tisty_core::signing::shown_of(&signer.verifying_key()),
+    );
+    let at = session.state.sealed_at[cloud] + 60;
+    let key = session.state.sealed[cloud].clone();
+    let notice = Unsealed::signed(cloud, &key, &device.0, &signer, at);
+    let home = session.reach.home_of(&dav.at);
+    let plain = crate::reaching::plain_at(&home, &dav.at).unwrap();
+    tisty_carrier::knock::said_unsealed(&*plain, &home, &notice).unwrap();
+}
+
+#[test]
+fn a_cloud_another_machine_turned_back_to_plain_is_moved_to_in_the_clear() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    decrypted_there(&one, &new, &store_of(&one));
+
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+
+    assert!(end.opened.how.keyed().is_none());
+    assert_eq!(sealing_after(&held(&one), &end), Some("opened"));
+    moved(&one, &toward_cloud(&new.at));
+    wrote(&one, "after the move");
+    a_round(&one);
+    assert!(!new.stored().keys().any(|name| name.starts_with("sealed/")));
+}
+
+#[test]
+fn looking_at_a_move_to_a_decrypted_cloud_leaves_the_key_of_the_one_in_use() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    decrypted_there(&one, &new, &store_of(&one));
+
+    ends(&one, &toward_cloud(&new.at)).unwrap();
+
+    assert_eq!(held(&one).reach.unsealed(), None);
+    wrote(&one, "still here");
+    a_round(&one);
+    all_sealed(&old);
+}
+
+#[test]
+fn a_notice_about_another_cloud_opens_no_move_in_the_clear() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    held(&one)
+        .commit(Op::CloudSealed {
+            s: "store_taken_in".into(),
+            k: Some("its-key".into()),
+        })
+        .unwrap();
+    decrypted_there(&one, &dav, "store_taken_in");
+
+    assert_eq!(refusal(&one, &toward_cloud(&dav.at)), Some("moveToClear"));
+}
+
+fn unnamed_in_the_log(one: &Mutex<Session>) {
+    let mut session = held(one);
+    let state = std::sync::Arc::make_mut(&mut session.state);
+    state.sealed.clear();
+    state.sealed_at.clear();
+}
+
+#[test]
+fn a_sealed_cloud_the_log_does_not_name_here_still_seals_the_next_one() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    unnamed_in_the_log(&one);
+
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+
+    assert_eq!(end.opened.how.keyed().unwrap().locked.named, named(&one, 7));
+
+    held(&one).reach.seal_with(None);
+    phrase_gone(&one);
+    assert_eq!(refusal(&one, &toward_cloud(&new.at)), Some("moveNeedsKey"));
+}
+
+#[test]
+fn a_new_place_that_does_not_answer_for_now_puts_the_move_off() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    let toward = toward_cloud(&dav.at);
+    dav.down(true);
+
+    let halted = ends(&one, &toward).err().unwrap();
+    let paths = held(&one).paths.clone();
+
+    assert!(matches!(
+        put_off(&paths, &toward, halted).ok().unwrap(),
+        Moving::Waiting {
+            reason: Some("troubled"),
+            ..
+        }
+    ));
+    assert!(pending_cloud(&paths).is_some_and(|at| at.account == dav.at.account));
+}
+
+#[test]
+fn the_cloud_in_use_is_named_as_such_and_never_as_one_to_empty() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    dav.put(tisty_carrier::NAMED, b"shape = 3\n");
+    syncing(&one, Sync::cloud(dav.at.clone()));
+
+    assert_eq!(refusal(&one, &toward_cloud(&dav.at)), Some("moveSamePlace"));
+}
+
+#[test]
+fn a_plan_says_copies_stay_sealed_in_a_cloud_and_not_in_a_folder() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let folder = Toward::Folder {
+        at: room.path().display().to_string(),
+    };
+    let said = |one: &Mutex<Session>, toward: &Toward| {
+        let end = ends(one, toward).unwrap();
+        sealing_after(&held(one), &end)
+    };
+    let (sealed, plain) = (sealed_machine(7), machine());
+
+    assert_eq!(said(&sealed, &toward_cloud(&dav.at)), Some("kept"));
+    assert_eq!(said(&sealed, &folder), Some("lost"));
+    assert_eq!(said(&plain, &toward_cloud(&dav.at)), None);
+    assert_eq!(said(&plain, &folder), None);
+}
+
+#[test]
+fn a_store_the_log_never_sealed_moves_in_the_clear() {
+    let dav = Dav::serving();
+    let one = machine();
+    phrase(&one, 7);
+    filled(&one);
+
+    let end = ends(&one, &toward_cloud(&dav.at)).ok().unwrap();
+    assert!(end.opened.how.keyed().is_none());
+    assert_eq!(shifted(&end), Ok(Shift::Ready));
+
+    let stored = dav.stored();
+    assert!(!stored.keys().any(|name| name.starts_with("sealed/")));
+    for top in ["docs/", "store/", "attachments/"] {
+        assert!(stored.keys().any(|name| name.starts_with(top)), "{top}");
+    }
+}
+
+fn of_one_store(one: &Mutex<Session>, two: &Mutex<Session>) {
+    std::fs::write(
+        held(two).paths.store().join(tisty_core::store::MARKER),
+        store_of(one),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_cloud_that_began_to_be_sealed_before_the_move_heard_of_it_is_left_for_a_sealed_one() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let (one, two) = (machine(), machine());
+    of_one_store(&one, &two);
+    phrase(&one, 7);
+    phrase(&two, 7);
+    vouches_for(&one, &two);
+    vouches_for(&two, &one);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    moved(&two, &toward_cloud(&old.at));
+    a_round(&one);
+    old.put(
+        tisty_carrier::NAMED,
+        b"shape = 3\nsealing = \"copying:seal:dev_b:1\"\n",
+    );
+    a_round(&two);
+    log_sealed(&two, 7);
+    a_round(&two);
+    assert!(held(&one).state.sealed.is_empty());
+
+    moved(&one, &toward_cloud(&new.at));
+
+    all_sealed(&new);
+    a_round(&one);
+    all_sealed(&new);
+}
+
+#[test]
+fn a_new_cloud_chosen_with_two_sealed_ones_in_the_log_is_sealed_with_the_store_s_own_key() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    held(&one)
+        .commit(Op::CloudSealed {
+            s: "a_store_taken_in".into(),
+            k: Some("its-key".into()),
+        })
+        .unwrap();
+    syncing(&one, Sync::cloud(dav.at.clone()));
+
+    a_round(&one);
+
+    all_sealed(&dav);
+}
+
+// What `of` writes waits at `by`, as when it joined later and nobody has answered for it yet.
+fn held_back(by: &Mutex<Session>, of: &Mutex<Session>) {
+    let device = held(of).config.device_id.clone();
+    let mut session = held(by);
+    std::fs::remove_file(session.paths.data().join(".keys-confirmed")).unwrap();
+    std::fs::remove_dir_all(session.paths.store().join(&device.0)).unwrap();
+    session.reload().unwrap();
+}
+
+// A new machine is handed the key while whoever sealed the cloud is still not confirmed there, so its log names no seal.
+#[test]
+fn a_sealed_cloud_the_log_never_named_is_remembered_once_it_is_left() {
+    let (old, new, chosen, last) = (
+        Dav::serving(),
+        Dav::serving(),
+        Dav::serving(),
+        Dav::serving(),
+    );
+    let (one, two) = (sealed_machine(7), machine());
+    of_one_store(&one, &two);
+    filled(&one);
+    filled(&two);
+    moved(&one, &toward_cloud(&old.at));
+    syncing(&two, Sync::cloud(old.at.clone()));
+    tried_round(&two);
+    let cloud = store_of(&one);
+    crate::handed::kept_for(&two, &cloud, &CloudKey::of(&seed(7))).unwrap();
+    a_round(&two);
+    held_back(&two, &one);
+    assert!(held(&two).state.sealed.is_empty());
+
+    moved(&two, &Toward::Alone);
+    assert!(held(&two).state.sealed.is_empty());
+    moved(&two, &toward_cloud(&new.at));
+    all_sealed(&new);
+
+    moved(&two, &Toward::Alone);
+    syncing(&two, Sync::cloud(chosen.at.clone()));
+    a_round(&two);
+    all_sealed(&chosen);
+
+    moved(&two, &Toward::Alone);
+    held(&two).keep(|config| config.key_handed = None).unwrap();
+    crate::handed::forget(&cloud);
+    phrase_gone(&one);
+    tauri::async_runtime::block_on(crate::identity::seal_the_cloud(&two));
+    assert_eq!(refusal(&two, &toward_cloud(&last.at)), Some("moveNeedsKey"));
+    syncing(&two, Sync::cloud(last.at.clone()));
+    assert_eq!(tried_round(&two).as_deref(), Some("cloudSealed"));
+    assert!(last.stored().is_empty());
+}
+
+#[test]
+fn a_sealed_cloud_read_with_the_phrase_alone_is_remembered_once_it_is_left() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    let known = held(&one).paths.private().join("sealed.json");
+    let _ = std::fs::remove_file(&known);
+
+    moved_but(&one, &Toward::Alone, || unnamed_in_the_log(&one));
+
+    assert!(known.is_file());
+    assert!(held(&one).state.sealed.is_empty());
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert!(end.opened.how.keyed().is_some());
+}
+
+#[test]
+fn a_cloud_a_machine_got_stuck_in_unsealed_is_written_again_while_it_is_sealed_where_it_stands() {
+    use tisty_carrier::{Turn, Turning};
+    let dav = Dav::serving();
+    let one = machine();
+    phrase(&one, 7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    log_sealed(&one, 7);
+    assert_eq!(tried_round(&one).as_deref(), Some("unsealed"));
+    let (home, device) = {
+        let session = held(&one);
+        let device = session.config.device_id.0.clone();
+        (session.reach.home_of(&dav.at), device)
+    };
+    let plain = crate::reaching::plain_at(&home, &dav.at).unwrap();
+    let key = CloudKey::of(&seed(7));
+
+    let turning = Turning::begin(plain, &home, key, &store_of(&one), &device, Turn::On);
+
+    assert!(turning.is_ok());
+    wrote(&one, "while it is being sealed");
+    a_round(&one);
+    let new = Dav::serving();
+    assert!(
+        ends(&one, &toward_cloud(&new.at))
+            .unwrap()
+            .opened
+            .how
+            .keyed()
+            .is_some()
+    );
+}
+
+type Into = (&'static str, fn(&Mutex<Session>, &Dav));
+
+// Every way the window has into a cloud that ends with this machine writing there.
+const WAYS: [Into; 5] = [
+    ("chosen while syncing nowhere", |one, dav| {
+        syncing(one, Sync::cloud(dav.at.clone()));
+        tried_round(one);
+    }),
+    ("moved to from this computer alone", |one, dav| {
+        carried_to(one, dav);
+    }),
+    ("moved to from a folder", |one, dav| {
+        let room = tempfile::tempdir().unwrap();
+        syncing(one, Sync::folder(room.path()));
+        carried_to(one, dav);
+    }),
+    ("moved to from another cloud", |one, dav| {
+        let before = Dav::serving();
+        carried_to(one, &before);
+        carried_to(one, dav);
+        assert_eq!(in_the_clear(&before).is_empty(), knows(one));
+    }),
+    ("taken up again after a while alone", |one, dav| {
+        carried_to(one, dav);
+        syncing(one, Sync::alone());
+        wrote(one, "while alone");
+        syncing(one, Sync::cloud(dav.at.clone()));
+        tried_round(one);
+    }),
+];
+
+fn knows(one: &Mutex<Session>) -> bool {
+    crate::keying::knows_a_seal(&held(one))
+}
+
+fn carried_to(one: &Mutex<Session>, dav: &Dav) {
+    if ends(one, &toward_cloud(&dav.at)).is_ok() {
+        moved(one, &toward_cloud(&dav.at));
+    }
+    tried_round(one);
+}
+
+#[test]
+fn no_way_into_a_cloud_sends_a_sealed_store_there_in_the_clear() {
+    for (said, way) in WAYS {
+        let dav = Dav::serving();
+        let one = sealed_machine(7);
+        filled(&one);
+
+        way(&one, &dav);
+
+        assert_eq!(in_the_clear(&dav), Vec::<String>::new(), "{said}");
+        assert!(
+            dav.stored()
+                .keys()
+                .any(|name| name.starts_with("sealed/store/")),
+            "{said}: nothing went up"
+        );
+    }
+}
+
+#[test]
+fn no_way_into_a_cloud_sends_a_sealed_store_there_without_its_key() {
+    for (said, way) in WAYS {
+        let dav = Dav::serving();
+        let one = machine();
+        filled(&one);
+        log_sealed(&one, 7);
+
+        way(&one, &dav);
+
+        assert_eq!(in_the_clear(&dav), Vec::<String>::new(), "{said}");
+    }
+}
+
+#[test]
+fn whoever_never_sealed_syncs_in_the_clear_by_every_way() {
+    for (said, way) in WAYS {
+        for with_a_phrase in [false, true] {
+            let dav = Dav::serving();
+            let one = machine();
+            if with_a_phrase {
+                phrase(&one, 7);
+            }
+            filled(&one);
+
+            way(&one, &dav);
+            wrote(&one, "one more");
+            a_round(&one);
+
+            let stored = dav.stored();
+            for top in ["docs/", "store/dev_", "attachments/"] {
+                assert!(
+                    stored.keys().any(|name| name.starts_with(top)),
+                    "{said}: {top}"
+                );
+            }
+            assert!(
+                !stored.keys().any(|name| name.starts_with("sealed/")),
+                "{said}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_store_decrypted_on_purpose_syncs_in_the_clear_again() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    moved(&one, &Toward::Alone);
+    let cloud = store_of(&one);
+
+    held(&one)
+        .commit(Op::CloudSealed { s: cloud, k: None })
+        .unwrap();
+    syncing(&one, Sync::cloud(new.at.clone()));
+    a_round(&one);
+
+    assert!(!in_the_clear(&new).is_empty());
+}
+
+const COPYING: &[u8] = b"shape = 3\nsealing = \"copying:seal:dev_b:1\"\n";
+const CLOSED: &[u8] = b"shape = 3\nsealing = \"closed:dev_b:1\"\n";
+
+// A cloud in use, plain so far, whose word another machine changed and whose log still says nothing of it.
+fn turning_unheard(old: &Dav, word: &[u8]) -> Machine {
+    let one = machine();
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    old.put(tisty_carrier::NAMED, word);
+    tried_round(&one);
+    assert!(held(&one).state.sealed.is_empty());
+    one
+}
+
+#[test]
+fn no_move_goes_in_the_clear_while_the_cloud_in_use_turns() {
+    for word in [COPYING, CLOSED] {
+        let (old, new) = (Dav::serving(), Dav::serving());
+        let one = turning_unheard(&old, word);
+
+        assert_eq!(
+            refusal(&one, &toward_cloud(&new.at)),
+            Some("moveWhileSealing")
+        );
+        assert!(new.stored().is_empty());
+
+        old.put(tisty_carrier::NAMED, b"shape = 3\n");
+        a_round(&one);
+        moved(&one, &toward_cloud(&new.at));
+        assert!(!in_the_clear(&new).is_empty(), "held back for good");
+    }
+}
+
+#[test]
+fn a_cloud_left_while_it_was_being_sealed_is_remembered_as_sealed() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+
+    moved(&one, &Toward::Alone);
+    syncing(&one, Sync::cloud(new.at.clone()));
+
+    assert_eq!(tried_round(&one).as_deref(), Some("cloudSealed"));
+    assert!(new.stored().is_empty());
+}
+
+#[test]
+fn a_seal_seen_as_the_cloud_was_left_outlives_a_word_that_it_was_plain_before() {
+    for ahead in [0, 3600] {
+        let (old, new) = (Dav::serving(), Dav::serving());
+        let one = sealed_machine(7);
+        filled(&one);
+        moved(&one, &toward_cloud(&old.at));
+        a_round(&one);
+        let cloud = store_of(&one);
+
+        moved_but(&one, &Toward::Alone, || {
+            unnamed_in_the_log(&one);
+            let mut session = held(&one);
+            std::sync::Arc::make_mut(&mut session.state)
+                .unsealed_at
+                .insert(cloud, crate::keying::now() + ahead);
+        });
+
+        let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+        assert!(end.opened.how.keyed().is_some(), "{ahead} s ahead");
+        syncing(&one, Sync::cloud(new.at.clone()));
+        a_round(&one);
+        all_sealed(&new);
+    }
+}
+
+#[test]
+fn the_phrase_typed_later_seals_the_next_cloud_when_the_key_of_the_one_left_had_no_name() {
+    let (old, new, chosen) = (Dav::serving(), Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+    moved(&one, &Toward::Alone);
+    assert_eq!(refusal(&one, &toward_cloud(&new.at)), Some("moveNeedsKey"));
+
+    phrase(&one, 7);
+    held(&one).reach.tried_for(None);
+
+    moved(&one, &toward_cloud(&new.at));
+    all_sealed(&new);
+    moved(&one, &Toward::Alone);
+    syncing(&one, Sync::cloud(chosen.at.clone()));
+    a_round(&one);
+    all_sealed(&chosen);
+}
+
+#[test]
+fn a_long_move_stops_when_another_machine_begins_to_seal_the_cloud_it_leaves() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = machine();
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert!(end.opened.how.keyed().is_none());
+
+    old.put(tisty_carrier::NAMED, COPYING);
+    let stopped = halfway(&end, None, end.to.clone()).unwrap_err();
+
+    assert_eq!(why_ended(&one, &end, stopped), ("moveWhileSealing", None));
+    assert_eq!(in_the_clear(&new), Vec::<String>::new());
+}
+
+fn why_ended(
+    one: &Mutex<Session>,
+    end: &Ends,
+    trouble: tisty_carrier::Trouble,
+) -> (&'static str, Option<String>) {
+    let sent = end.sent.load(Ordering::Acquire);
+    let refusal = why_stopped(one, &end.way, trouble, sent);
+    (refusal.code, refusal.name)
+}
+
+#[test]
+fn a_move_stopped_after_copies_went_says_where_they_stayed_in_the_clear() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = machine();
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let toward = toward_cloud(&new.at);
+    let end = ends(&one, &toward).unwrap();
+    let device = held(&one).config.device_id.0.clone();
+    let may = still_plain(&held(&one), &old.at, end.sent.clone()).unwrap();
+    may().unwrap();
+    let page = format!("docs/{}-0009.md", device.trim_start_matches("dev_"));
+    new.put(&page, b"already sent");
+
+    old.put(tisty_carrier::NAMED, COPYING);
+    let stopped = halfway(&end, None, end.to.clone()).unwrap_err();
+
+    let named = Some(new.at.shown().to_string());
+    assert_eq!(
+        why_ended(&one, &end, stopped),
+        ("moveStoppedSealing", named)
+    );
+
+    tried_round(&one);
+    let paths = held(&one).paths.clone();
+    assert_eq!(refusal(&one, &toward), Some("moveWhileSealing"));
+    pending_kept(&paths, Some(&toward));
+    assert_eq!(refusal(&one, &toward), Some("moveStoppedSealing"));
+}
+
+#[test]
+fn a_new_cloud_that_does_not_answer_is_said_to_hold_what_a_stopped_move_sent() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+    let toward = toward_cloud(&new.at);
+    let paths = held(&one).paths.clone();
+    pending_kept(&paths, Some(&toward));
+    assert_eq!(refusal(&one, &toward), Some("moveWhileSealing"));
+
+    new.down(true);
+
+    assert_eq!(refusal(&one, &toward), Some("moveStoppedSealing"));
+    let unreachable = CloudAt {
+        provider: GOOGLE.into(),
+        ..new.at.clone()
+    };
+    assert_eq!(
+        while_turning(&one, &unreachable, true).code,
+        "moveStoppedSealingHidden"
+    );
+    assert_eq!(
+        while_turning(&one, &unreachable, false).code,
+        "moveWhileSealing"
+    );
+}
+
+#[test]
+fn a_move_in_the_clear_is_refused_where_the_cloud_it_leaves_cannot_be_watched() {
+    let one = machine();
+    let unknown = CloudAt {
+        provider: "dropbox".into(),
+        account: "1".into(),
+        email: "ana@example.com".into(),
+    };
+
+    let watched = still_plain(&held(&one), &unknown, Arc::default());
+
+    assert_eq!(watched.err().unwrap().code, "moveFromUnreachable");
+}
+
+// Sealed and left for this computer alone, and only then taken to a cloud the other machines had decrypted before that.
+fn alone_after(old: &Dav, new: &Dav) -> Machine {
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let cloud = store_of(&one);
+    sealed_long_ago(&one, &cloud);
+    decrypted_there(&one, new, &cloud);
+    moved_in(
+        &mut held(&one),
+        &Sync::alone(),
+        None,
+        Opened::by(Opening::Withheld),
+        JOINS,
+    )
+    .unwrap()
+    .done();
+    one
+}
+
+const JOINS: Joins = Joins {
+    rejoined: false,
+    left: true,
+};
+
+fn sealed_long_ago(one: &Mutex<Session>, cloud: &str) {
+    let mut session = held(one);
+    crate::keying::let_be_plain(&session.paths, cloud);
+    let long_ago = crate::keying::now() - 3600;
+    std::sync::Arc::make_mut(&mut session.state)
+        .sealed_at
+        .insert(cloud.to_string(), long_ago);
+}
+
+#[test]
+fn a_cloud_decrypted_before_this_machine_went_alone_is_moved_to_in_the_clear() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = alone_after(&old, &new);
+
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert_eq!(sealing_after(&held(&one), &end), Some("opened"));
+    moved_in(&mut held(&one), &end.way, end.to, end.opened, end.joins)
+        .unwrap()
+        .done();
+
+    a_round(&one);
+    assert!(!in_the_clear(&new).is_empty());
+}
+
+#[test]
+fn a_cloud_decrypted_before_this_machine_went_alone_is_chosen_in_the_clear_once_its_notice_is_read()
+{
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = alone_after(&old, &new);
+    syncing(&one, Sync::cloud(new.at.clone()));
+    assert!(tried_round(&one).is_some());
+
+    let home = held(&one).reach.home_of(&new.at);
+    let plain = crate::reaching::plain_at(&home, &new.at).unwrap();
+    let notice = tisty_carrier::knock::unsealed_of(&*plain, &home)
+        .unwrap()
+        .unwrap();
+    assert!(crate::unsealing::heard(&held(&one), &notice));
+
+    a_round(&one);
+    assert!(!in_the_clear(&new).is_empty());
+}
+
+#[test]
+fn the_phrase_typed_later_seals_a_cloud_chosen_from_this_computer_alone() {
+    let (old, chosen) = (Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+    moved(&one, &Toward::Alone);
+    syncing(&one, Sync::cloud(chosen.at.clone()));
+    assert_eq!(tried_round(&one).as_deref(), Some("cloudSealed"));
+
+    phrase(&one, 7);
+    held(&one).reach.tried_for(None);
+    a_round(&one);
+
+    all_sealed(&chosen);
+}
+
+#[test]
+fn a_cloud_decrypted_before_this_machine_followed_there_is_still_synced_in_the_clear() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let cloud = store_of(&one);
+    sealed_long_ago(&one, &cloud);
+    decrypted_there(&one, &new, &cloud);
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert!(end.opened.unsealed.is_some());
+
+    moved_in(&mut held(&one), &end.way, end.to, end.opened, end.joins)
+        .unwrap()
+        .done();
+    a_round(&one);
+
+    assert!(!in_the_clear(&new).is_empty());
+}

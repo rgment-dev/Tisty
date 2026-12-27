@@ -796,17 +796,21 @@ fn a_reviewed_plugin_that_is_installed_may_draw_it_and_one_that_is_not_may_not()
 }
 
 #[test]
-fn a_reviewed_plugin_without_its_blocks_granted_does_not_draw_it() {
+fn a_reviewed_plugin_without_its_blocks_granted_does_not_draw_it_and_still_says_it_would() {
     let tmp = tempfile::tempdir().unwrap();
     let mut record = install_drawing(tmp.path(), "diagrams-one", Provenance::Reviewed);
     record.declared[0].required = false;
     record.granted.clear();
     write_record(tmp.path(), "diagrams-one", &record);
 
-    let all = opened_ones(tmp.path());
+    let mut all = opened_ones(tmp.path());
 
     assert!(!all[0].1.draws_mermaid);
-    assert!(all[0].1.contributes.blocks.is_empty());
+    assert_eq!(languages_of(&all[0].1), ["mermaid", "mmd"]);
+    for chosen in [None, Some("diagrams-one")] {
+        assert!(drawn_keeping(tmp.path(), &mut all, chosen).is_empty());
+        assert!(all[0].1.contributes.blocks.is_empty(), "{chosen:?}");
+    }
 }
 
 fn two_drawing(cache: &Path) -> Vec<(Installed, Opened)> {

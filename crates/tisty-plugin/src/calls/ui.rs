@@ -64,7 +64,7 @@ pub struct UiOpen {
     pub in_folder: Maybe<bool>,
     #[serde(default)]
     #[schemars(
-        description = "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid."
+        description = "A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click."
     )]
     pub section: Maybe<SettingsSection>,
 }

@@ -89,6 +89,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
     greet,
     leaving,
     load,
+    tasksChanged,
     lookAgain,
     listHands,
     lookPapers,
@@ -277,7 +278,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
 
       <Passing settling={settling} error={Boolean(error)} note={note} afoot={afoot} />
       <Raised />
-      <GuideReady onReady={lookPapers} onOpen={openDoc} />
+      <GuideReady onReady={papersChanged} onOpen={openDoc} />
 
       {leaving && (
         <Closing onDismiss={() => setLeaving(false)} onError={(e) => setError(saidPlainly(e))} />
@@ -353,7 +354,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
           list={editingList}
           held={data.counts[editingList.id] ?? 0}
           onClose={() => setEditingList(null)}
-          onChanged={load}
+          onChanged={tasksChanged}
           onGone={listHands.gone}
           onError={listHands.fail}
         />

@@ -10765,16 +10765,6 @@
         ],
         "type": "object"
       },
-      "TistyRow": {
-        "description": "Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers, whether an agent may read another's skills; skills-short, the skills some agents do not reach; skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.",
-        "enum": [
-          "skill-readers",
-          "skills-short",
-          "skills-unused",
-          "tisty-own"
-        ],
-        "type": "string"
-      },
       "Tongue": {
         "description": "The same document in another language.",
         "properties": {
@@ -10857,7 +10847,7 @@
         "type": "object"
       },
       "TreeRow": {
-        "description": "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or a retired one that draws nothing.",
+        "description": "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, or a document.",
         "oneOf": [
           {
             "additionalProperties": false,
@@ -10980,28 +10970,6 @@
               "id"
             ],
             "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "kind": {
-                "const": "tisty",
-                "type": "string"
-              },
-              "row": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/TistyRow"
-                  }
-                ],
-                "description": "Which one, once in each place."
-              }
-            },
-            "required": [
-              "kind",
-              "row"
-            ],
-            "type": "object"
           }
         ]
       },
@@ -11115,7 +11083,7 @@
           },
           "section": {
             "$ref": "#/components/schemas/SettingsSection",
-            "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid."
+            "description": "A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click."
           }
         },
         "required": [
@@ -11241,7 +11209,7 @@
       "name": "MIT"
     },
     "title": "Tisty plugin API",
-    "version": "1.1.0"
+    "version": "1.0.0"
   },
   "methods": [
     {
@@ -12276,7 +12244,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "Nothing with a password or a key Tisty knows is given. A copy remembers the documents its words came from, and docs.read must reach them all. When nobody can tell which, as for one an earlier Tisty kept, or one of them was deleted for good, it takes docs.locked. Such a copy may hold words of a kind plugins are not shown.",
@@ -13145,7 +13113,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "One of Tisty whose document docs.read does not reach is left out.",
@@ -13944,7 +13912,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "Tisty shows the lines and they choose there: no plugin answers for them. A proposal is approved or discarded, and one over a hook can be registered on this computer with the same yes. The rest is approved or left for later. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
@@ -14102,7 +14070,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "It registers nothing. They read the script to its end every time, a notice with a button stops it while it runs, and it ends with the call. In a distribution, which starts if it was stopped, what it runs may last until its time is up even so. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
@@ -14308,7 +14276,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "With false the file of a rule stays as it is, and a skill that applied goes with all its documents: the copies nobody changed are deleted, with a backup. Tisty shows the person every document and file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
@@ -14638,7 +14606,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "It registers what its document says now. Taken out, the person says whether the entries it was brought from go back. In a distribution, which starts if it was stopped, it does so there. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
@@ -15020,7 +14988,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "It comes while the words are written in place, and once more with the saved ones when they are left as they were.",
@@ -16224,7 +16192,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time; a picture too big or too slow for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. A note among the words of a day keeps its paper and its color. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
@@ -16380,7 +16348,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "In the person's order. With docs.private alone, the ones that hold a document of its type.",
@@ -16584,7 +16552,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "Only while print names what it says now. Tisty keeps what it said before in its history, and tells the person unless the entry is their own.",
@@ -17519,7 +17487,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
@@ -17647,7 +17615,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "It looks in titles and words with Tisty's own search, and never says that something out of reach matched. A locked or archived document is found only with docs.locked.",
@@ -19389,7 +19357,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "Once for a click or a key in the card, within a second, and never out of the card. Tisty puts the person's own folder where the plugin sees {home}, and the plugin never receives the whole path.",
@@ -19770,7 +19738,7 @@
           }
         ]
       },
-      "x-tisty-since": "1.1"
+      "x-tisty-since": "1.0"
     },
     {
       "description": "Answer when it is done, with null unless it opened a menu. If it fails, Tisty tells the person that the plugin did not do it. When it failed because Tisty refused one of its calls meanwhile, answer with the code and the message of that refusal, and Tisty tells them why in its own words; it shows no words of the plugin. Until then the plugin may open and ask what a click of the person lets it.",
@@ -23597,7 +23565,7 @@
           }
         },
         {
-          "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid.",
+          "description": "A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click.",
           "name": "section",
           "required": false,
           "schema": {
@@ -24322,8 +24290,7 @@
                   },
                   "shortcut": {
                     "default": false,
-                    "type": "boolean",
-                    "x-tisty-since": "1.1"
+                    "type": "boolean"
                   },
                   "title": {
                     "type": "string"

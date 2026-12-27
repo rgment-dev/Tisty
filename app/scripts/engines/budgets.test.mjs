@@ -119,3 +119,66 @@ test("a frame p95 one frame over its base passes, and a frame and more fails", (
   assert.equal(at(71.6).length, 0);
   assert.equal(at(74).length, 1);
 });
+
+const HELD = {
+  "short every key: work": 5.1,
+  "short enter: work": 5.7,
+  "mid enter: work": 14.6,
+  "guide enter: work": 37,
+  "guide letter: frame p95": 64.4,
+  "mid open": 257.1,
+  "guide over short: work": 3,
+};
+const unitOf = (name) => (name.includes(" over ") ? "ratio" : name.endsWith("p95") ? "frame" : name.endsWith("open") ? "act" : "key");
+const heldOn = (measured) =>
+  againstBase(
+    "Chromium",
+    Object.entries({ ...HELD, ...measured }).map(([name, value]) => ({ name, value, unit: unitOf(name) })),
+    { Chromium: HELD },
+  );
+const overOn = (measured) => heldOn(measured).over.map((one) => one.said.split(":")[0]);
+
+test("a slow machine, as those that failed with the same code, passes", () => {
+  assert.deepEqual(overOn({ "short every key: work": 6.4, "mid enter: work": 18.7, "guide enter: work": 39.5 }), []);
+  assert.deepEqual(overOn({ "short every key: work": 6.5, "mid enter: work": 18.5, "guide enter: work": 39.5 }), []);
+});
+
+test("a key slower on the long pages alone fails on a slow, a usual and a fast machine", () => {
+  for (const [short, enter] of [[6.4, 18.7], [5.6, 13.8], [4.2, 10.6]])
+    assert.deepEqual(overOn({ "short every key: work": short, "mid enter: work": enter * 1.6, "guide enter: work": 20 }), ["Chromium mid enter"]);
+});
+
+test("a key slower on every page fails on the short one, which no machine excuses", () => {
+  assert.deepEqual(overOn({ "short every key: work": 7.3, "mid enter: work": 18.7 }), ["Chromium short every key"]);
+});
+
+test("only the work of a key goes by the machine", () => {
+  const slow = { "short every key: work": 6.4 };
+  assert.deepEqual(overOn({ ...slow, "mid open": 340 }), ["Chromium mid open"]);
+  assert.deepEqual(overOn({ ...slow, "short enter: work": 8 }), ["Chromium short enter"]);
+  assert.deepEqual(overOn({ ...slow, "guide letter: frame p95": 84 }), ["Chromium guide letter"]);
+  assert.deepEqual(overOn({ ...slow, "guide over short: work": 4 }), ["Chromium guide over short"]);
+});
+
+test("a key that got 2 ms better on every page fails nothing", () => {
+  assert.deepEqual(overOn({ "short every key: work": 3, "short enter: work": 3.7, "mid enter: work": 11.8, "guide enter: work": 28.6 }), []);
+});
+
+test("a slow machine is no reason to bring a base down", () => {
+  assert.deepEqual(heldOn({ "short every key: work": 6.8, "guide enter: work": 38.6 }).lower, []);
+});
+
+test("without the short page measured the base is held as written", () => {
+  const { over } = againstBase("Chromium", [{ name: "mid enter: work", unit: "key", value: 18.7 }], { Chromium: { "mid enter: work": 14.6 } });
+  assert.equal(over.length, 1);
+});
+
+test("what is over its base says the one of this machine too", () => {
+  const measured = [
+    { name: "short every key: work", unit: "key", value: 6 },
+    { name: "mid enter: work", unit: "key", value: 40 },
+  ];
+  const base = { Chromium: { "short every key: work": 5, "mid enter: work": 15 } };
+  const [{ said }] = againstBase("Chromium", measured, base).over;
+  assert.equal(said, "Chromium mid enter: work: 40, over its base 15, 18 on this machine, and the 25 % margin");
+});

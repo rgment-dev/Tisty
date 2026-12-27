@@ -261,6 +261,8 @@ export interface MovePlan {
   others: number;
   free: number | null;
   short: number;
+  /** What becomes of copies that are encrypted now. */
+  sealing?: "kept" | "lost" | "opened";
 }
 
 export type Moving =
@@ -286,7 +288,13 @@ export const movePending = (): Promise<Toward | null> => invoke("move_pending");
 
 export const moveDropped = (): Promise<void> => invoke("move_dropped");
 
-export const cloudWipe = (account: string, email: string, provider?: string): Promise<number> =>
+/// How many copies went, and how many files Tisty did not know for its own and left there.
+export interface Wiped {
+  gone: number;
+  left: number;
+}
+
+export const cloudWipe = (account: string, email: string, provider?: string): Promise<Wiped> =>
   invoke("cloud_wipe", { account, email, provider });
 
 export const cloudStranded = (): Promise<Weight> => invoke("cloud_stranded");
@@ -442,7 +450,13 @@ export const sealingBegin = (on: boolean): Promise<void> => invoke("sealing_begi
 
 export const sealingCancel = (): Promise<void> => invoke("sealing_cancel");
 
-export const sealingWipe = (): Promise<number> => invoke("sealing_wipe");
+export interface Cleared {
+  gone: number;
+  left: number;
+  late: boolean;
+}
+
+export const sealingWipe = (): Promise<Cleared> => invoke("sealing_wipe");
 
 export const sealingResume = (): Promise<void> => invoke("sealing_resume");
 

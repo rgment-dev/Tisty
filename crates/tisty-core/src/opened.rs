@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::State;
-use crate::cache::Read;
+use crate::cache::{Read, Reread};
 use crate::event::SCHEMA_VERSION;
 use crate::witness::{self, Fact, channel};
 
@@ -37,7 +37,7 @@ pub fn told(store_root: &Path, cache_dir: &Path, state: &State, read: Read, took
     );
 }
 
-pub(crate) fn replayed(read: Read, events: usize, took: Duration) {
+pub(crate) fn replayed(read: Read, why: Reread, events: usize, took: Duration) {
     if took < SLOW_REPLAY {
         return;
     }
@@ -46,6 +46,7 @@ pub(crate) fn replayed(read: Read, events: usize, took: Duration) {
         "the whole history was read again, slowly",
         &[
             ("cache", Fact::Code(read.code())),
+            ("why", Fact::Code(why.code())),
             ("events", Fact::Count(events)),
             ("ms", Fact::Count(coarse(took))),
         ],

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::Session;
+use crate::unfinished::only_reads;
 
 const SLOW: Duration = Duration::from_millis(250);
 
@@ -25,6 +26,13 @@ impl Clock {
 
     pub(crate) fn held<'a>(&mut self, session: &'a Mutex<Session>) -> MutexGuard<'a, Session> {
         self.waiting(|| crate::held(session))
+    }
+
+    pub(crate) fn held_to_read<'a>(
+        &mut self,
+        session: &'a Mutex<Session>,
+    ) -> MutexGuard<'a, Session> {
+        only_reads(|| self.held(session))
     }
 
     pub(crate) fn waiting<T>(&mut self, wait: impl FnOnce() -> T) -> T {

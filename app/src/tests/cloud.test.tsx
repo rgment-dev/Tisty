@@ -773,6 +773,26 @@ describe("a WebDAV server", () => {
     expect(google.hasAttribute("disabled")).toBe(true);
   });
 
+  it("sends a cloud that stopped being encrypted to Security", async () => {
+    ipc.answers.cloud_status = () => Promise.resolve(status({ last: round("cloudUnsealed") }));
+    const onSecurity = vi.fn();
+    render(
+      <Clouded
+        state={carrying()}
+        busy={IDLE}
+        run={() => {}}
+        fail={() => {}}
+        carry={() => {}}
+        onMove={() => {}}
+        onSecurity={onSecurity}
+      />,
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: t("seeInSecurity") }));
+
+    expect(onSecurity).toHaveBeenCalledOnce();
+  });
+
   it("says a full server is full without a button that goes nowhere", () => {
     const full = { last: round("cloudFull") };
     expect(cloudStanding(status({ ...full, provider: "webdav" }))?.exit).toBeUndefined();

@@ -407,7 +407,7 @@
         "kind": "Type of item to open.",
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`. Since 1.1.0: in 1.0.0 it is refused as `invalid`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
       },
       "errors": {
         "denied": "The plugin does not have the permission `ui.open`.",
@@ -1013,7 +1013,7 @@
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
         "kind": "Type of item to open.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`. Since 1.1.0: in 1.0.0 it is refused as `invalid`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
       }
     },
     "SettingsSection": {
@@ -1063,7 +1063,7 @@
       "values": {
         "view": "A view in the sidebar, declared in `contributes.views`.",
         "bar": "A menu option or a button in a block's window, declared in `contributes.bars`.",
-        "row": "The entry of a type of document in the sidebar, declared in the `row` of `contributes.sheets`. Since 1.1."
+        "row": "The entry of a type of document in the sidebar, declared in the `row` of `contributes.sheets`."
       }
     },
     "UiSetItemsArgs": {

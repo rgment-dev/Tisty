@@ -330,3 +330,23 @@ fn capitals_here_and_there_are_no_title_neither_in_a_weak_name_nor_after_the_sta
         assert_eq!(page(titled).as_deref(), Some(titled));
     }
 }
+
+#[test]
+fn every_secret_taken_out_is_told_also_one_seen_only_once_another_is_gone() {
+    let said = "https://e.com/a?password=correcthorse&token=Abc123XyZ987qRs456TuVwX789yZ?v=2&tab=1";
+    let (one, dropped) = kept(said);
+    assert_eq!(one, "https://e.com/a?tab=1");
+    assert_eq!(
+        dropped,
+        [
+            "the `token` parameter of `source`",
+            "the `password` parameter of `source`"
+        ]
+    );
+}
+
+#[test]
+fn an_address_under_a_name_that_says_secret_stays_in_an_address_inside_another() {
+    let said = "https://e.com/setup?token_endpoint=https://oauth2.example.com/token?v=2&tab=1";
+    assert_eq!(kept(said), (said.to_string(), Vec::new()));
+}

@@ -708,6 +708,25 @@ const WAYS_OUT = {
     await page.keyboard.press("Escape");
     await goneToTheOther(page);
   },
+  // Its words come back from the core once the other document is read and before it is drawn.
+  ...Object.fromEntries(
+    [5, 10, 20].map((ms) => [
+      `AsAnotherComesInAndItsWordsLand${ms}msLate`,
+      async ({ page }) => {
+        const late = async (route) => {
+          if (route.request().postDataJSON().cmd === "piece_put_back") await new Promise((done) => setTimeout(done, ms));
+          await route.continue();
+        };
+        await page.route("**/bridge", late);
+        try {
+          await page.keyboard.press("Escape");
+          await goneToTheOther(page);
+        } finally {
+          await page.unroute("**/bridge", late);
+        }
+      },
+    ]),
+  ),
   AsTheDocumentsAreLeft: async ({ page }) => {
     await page.evaluate(() => window.engines.shut());
     await page.waitForTimeout(1500);
@@ -751,6 +770,29 @@ const FIELDS_LEFT_OPEN = [
       await WAYS_OUT[way](hands);
     },
     want: "Antes\n\n```widget\n<b>42</b>\n```\n\nluego\n",
+  })),
+  // The Markdown view hands its keys a moment later, so another document may come in before the last ones are told.
+  ...[0, 10, 60, 140].map((ms) => ({
+    name: `markdownKeysAreSavedInTheirDocumentAsAnotherComesInAfter${ms}ms`,
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page, frame, clickAt, press, command }) => {
+      await clickAt("Antes", true);
+      await press("End");
+      await command("e");
+      await frame.waitForSelector(".cm-content");
+      await page.waitForTimeout(400);
+      await page.keyboard.type("x");
+      await page.waitForTimeout(ms);
+      await goneToTheOther(page);
+      await frame.locator("p", { hasText: "Lo del otro" }).click();
+      await page.keyboard.press("End");
+      await page.keyboard.type("y");
+      await page.waitForTimeout(3000);
+      const other = await page.evaluate(() => window.engines.other());
+      if (!other.startsWith("# Otro\n\nLo del otro.")) throw new Error(`the other document was written over: ${JSON.stringify(other)}`);
+    },
+    want: /^(xAntes|Antesx)\n\nluego\n$/,
   })),
   {
     name: "openFormulaIsSavedOverWordsFromOutside",

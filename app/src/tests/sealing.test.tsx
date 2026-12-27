@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SealShown, SealTold } from "../core";
-import { t } from "../locales";
+import { fill, t } from "../locales";
 import { asksSure } from "../sure";
 import { RowsContext } from "../ui/RowNotes";
 import Sealing from "../ui/Sealing";
@@ -16,6 +16,7 @@ const ipc = vi.hoisted(() => ({
   room: { free: 10_000_000_000, needed: 2_000_000 } as unknown,
   refuse: null as string | null,
   slow: false,
+  wiped: { gone: 12, left: 0, late: false },
 }));
 
 const bus = vi.hoisted(() => ({
@@ -29,7 +30,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "sealing_begin" && ipc.slow) return new Promise(() => {});
     if (cmd === "sealing_shown") return Promise.resolve(ipc.shown);
     if (cmd === "sealing_room") return Promise.resolve(ipc.room);
-    if (cmd === "sealing_wipe") return Promise.resolve(12);
+    if (cmd === "sealing_wipe") return Promise.resolve(ipc.wiped);
     if (cmd === "sealing_heard") return Promise.resolve([]);
     if (cmd === "identity_begin" || cmd === "identity_phrase") return Promise.resolve(WORDS);
     if (cmd === "identity_shown")
@@ -97,6 +98,7 @@ const heard = (told: SealTold | null) =>
   });
 
 beforeEach(() => {
+  ipc.wiped = { gone: 12, left: 0, late: false };
   ipc.calls.length = 0;
   ipc.shown = plain;
   ipc.room = { free: 10_000_000_000, needed: 2_000_000 };
@@ -355,6 +357,28 @@ describe("an encrypted cloud", () => {
     await userEvent.click(unsealing.getByRole("button", { name: t("carefulUnsealGo") }));
     await waitFor(() => expect(sent("sealing_begin")[0]?.args.on).toBe(false));
   });
+
+  it.each([
+    [true, "google", "sealWipedLate"],
+    [false, "google", "sealWipedLeftHidden"],
+    [false, "webdav", "sealWipedLeft"],
+  ] as const)(
+    "tells what is left unencrypted and why (late: %s, %s)",
+    async (late, cloud, said) => {
+      ipc.shown = { ...plain, cloud, state: "sealed", plainLeft: true };
+      ipc.wiped = { gone: 12, left: 3, late };
+      render(<Shell />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Delete the unencrypted copy" }),
+      );
+      const wiping = within(await screen.findByRole("dialog"));
+      await userEvent.click(wiping.getByLabelText(t("carefulUndone")));
+      await userEvent.click(wiping.getByRole("button", { name: t("carefulWipeGo") }));
+
+      expect(await screen.findByText(fill(said, "12", "3"))).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Delete the unencrypted copy" })).toBeTruthy();
+    },
+  );
 
   it("leaves another machine's turn alone until it has stood still for a week", async () => {
     ipc.shown = { ...plain, state: "elsewhere" };

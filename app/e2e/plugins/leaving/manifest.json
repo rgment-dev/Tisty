@@ -21,7 +21,7 @@
     "blocks": [
       { "language": "leaving-words:note", "title": "Leaving note", "entry": "block.html", "window": "window.html" }
     ],
-    "sheets": [{ "kind": "leaving-words/page", "entry": "sheet.html", "layout": "own" }]
+    "sheets": [{ "kind": "leaving-words/page", "entry": "sheet.html" }]
   },
   "documents": [
     {

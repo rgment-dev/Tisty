@@ -25,10 +25,12 @@ const drew = (kept: Kept, undrawn: Undrawn): boolean => {
     : given(kept, /^ui\.sheets(-others)?$/).some((one) => reaches(one, kind));
 };
 
-/** The one installed that would draw it and that something keeps shut, never one the person turned off or does not have. */
+/** The one installed that would draw it and that something keeps shut, the one chosen for the diagrams first, never one the person turned off or does not have. */
 export async function missingFor(undrawn: Undrawn): Promise<Kept | null> {
-  const { plugins } = await pluginsListed();
-  for (const { id } of plugins) {
+  const { plugins, mermaid } = await pluginsListed();
+  const chosen = undrawn === "diagrams" ? mermaid : null;
+  const chosenFirst = [...plugins].sort((a, b) => +(b.id === chosen) - +(a.id === chosen));
+  for (const { id } of chosenFirst) {
     if (openPlugins().some((one) => one.id === id)) continue;
     const kept = await pluginKept(id).catch(() => null);
     if (!kept || kept.row.turnedOff) continue;

@@ -77,7 +77,7 @@ export default function Notices({ kept, amend, keys, setKeys, busy, run, tell, r
               door={mode.key}
               which="modeKeys"
               row={at === 0 ? "modeKeys" : undefined}
-              title={`${mode.title} · ${mode.name}`}
+              title={mode.title === mode.name ? mode.title : `${mode.title} · ${mode.name}`}
               why={modeWhy(mode, picked)}
               label={fill("quickModeKeys", mode.title)}
               ready={Boolean(kept)}

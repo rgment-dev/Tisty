@@ -21,23 +21,6 @@ const LONGEST_VALUE: usize = 100;
 const MOST_CHOICES: usize = 30;
 const ROWS: &str = "rows";
 
-/// A row Tisty draws and answers for by itself: a plugin only says where it goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(
-    feature = "contract",
-    derive(schemars::JsonSchema),
-    schemars(
-        description = "Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers, whether an agent may read another's skills; skills-short, the skills some agents do not reach; skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks."
-    )
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum TistyRow {
-    SkillReaders,
-    SkillsShort,
-    SkillsUnused,
-    TistyOwn,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "contract",
@@ -114,7 +97,7 @@ pub struct TreeNote {
     feature = "contract",
     derive(schemars::JsonSchema),
     schemars(
-        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or a retired one that draws nothing."
+        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, or a document."
     )
 )]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
@@ -195,13 +178,6 @@ pub enum TreeRow {
         )]
         icon: Option<String>,
     },
-    Tisty {
-        #[cfg_attr(
-            feature = "contract",
-            schemars(description = "Which one, once in each place.")
-        )]
-        row: TistyRow,
-    },
 }
 
 impl TreeRow {
@@ -210,7 +186,7 @@ impl TreeRow {
             Self::Section { rows, .. } | Self::Folder { rows, .. } | Self::Group { rows, .. } => {
                 rows
             }
-            Self::Doc { .. } | Self::Tisty { .. } => &[],
+            Self::Doc { .. } => &[],
         }
     }
 }
@@ -292,7 +268,6 @@ struct Seen {
 impl Seen {
     fn fit(&mut self, tree: &Tree, rows: &[TreeRow]) -> bool {
         let mut sections = BTreeSet::new();
-        let mut tistys = BTreeSet::new();
         rows.iter().all(|row| {
             let own = match row {
                 TreeRow::Section { id, add, .. } => {
@@ -317,7 +292,6 @@ impl Seen {
                         && note.as_ref().is_none_or(|note| noted(tree, note))
                         && icon.as_deref().is_none_or(|icon| ICONS.contains(&icon))
                 }
-                TreeRow::Tisty { row } => tistys.insert(*row),
             };
             own && self.fit(tree, row.rows())
         })

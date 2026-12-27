@@ -27,12 +27,13 @@ export type SheetProps = {
   readonly below?: ReactNode;
   readonly belowFolds?: boolean;
   readonly onSeen?: (at: number) => void;
-  readonly onWrite: (text: string) => void;
+  /** `from` is the file the words were written on, for whoever shows more than one in the same sheet. */
+  readonly onWrite: (text: string, from?: string) => void;
   readonly onSettle?: (before: string, now: string, renamed?: readonly [string, string][]) => void;
   readonly onOwn?: (file: string) => void;
   readonly onFail?: (problem: unknown) => void;
-  /** Keeps the words of this file even after the sheet has gone on to another one. */
-  readonly onKeep?: (words: string) => void;
+  /** Keeps the words of this file even after the sheet has gone on to another one; `over` is what they were written over. */
+  readonly onKeep?: (words: string, over?: string) => void;
   /** Keeps aside words this file has no place for: whoever shows a sheet offers them back too. */
   readonly onAside: (words: string) => void;
   /** Puts words over the page as a step of the person's own, so Ctrl+Z gives back whatever was written since. */

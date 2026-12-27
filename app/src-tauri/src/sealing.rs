@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -66,6 +67,15 @@ pub struct Shown {
 pub struct Room {
     pub free: Option<u64>,
     pub needed: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cleared {
+    pub gone: usize,
+    pub left: usize,
+    /// Whether what is left waits on a computer that wrote unencrypted after the cloud was encrypted.
+    pub late: bool,
 }
 
 fn turned_at(session: &Session) -> Option<(CloudAt, PathBuf)> {
@@ -244,7 +254,10 @@ fn claim_keyed(app: &AppHandle, home: &Path, cloud: &str, named: &str) {
     if !Turning::left(home).is_some_and(|left| left.on && !left.giving_up) {
         return;
     }
-    if let Err(why) = keyed(&app.state::<Mutex<Session>>(), cloud, named) {
+    let session = app.state::<Mutex<Session>>();
+    let paths = held(&session).paths.clone();
+    crate::keying::noted(&paths, cloud, named, crate::keying::now());
+    if let Err(why) = keyed(&session, cloud, named) {
         witness::warn(
             channel::CLOUD,
             "the key of a cloud being sealed could not be named yet",
@@ -318,7 +331,10 @@ fn given_up(
         said_sealed(&session, cloud.to_string(), None).map_err(|refusal| {
             refused = Some(refusal);
             Hitch::Broke("the key could not be taken back".into())
-        })
+        })?;
+        let paths = held(&session).paths.clone();
+        crate::keying::let_be_plain(&paths, cloud);
+        Ok(())
     };
     let done = match Turning::left(home) {
         Some(left) => match Turning::resume(plain, home, key) {
@@ -367,9 +383,10 @@ async fn cancelled(app: &AppHandle, session: &Mutex<Session>) -> Answer<bool> {
 
 #[tauri::command(async)]
 pub async fn sealing_wipe(
+    app: AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     turns: tauri::State<'_, Turns>,
-) -> Answer<usize> {
+) -> Answer<Cleared> {
     if turns.wiping.swap(true, Ordering::AcqRel) {
         return Err(Refusal::of("sealingWiping"));
     }
@@ -378,13 +395,16 @@ pub async fn sealing_wipe(
         "deleting the old unencrypted copy began",
         &[],
     );
-    let wiped = wiped_behind(&session).await;
+    let wiped = wiped_behind(app, &session).await;
     turns.wiping.store(false, Ordering::Release);
     match &wiped {
-        Ok(gone) => witness::note(
+        Ok(cleared) => witness::note(
             channel::CLOUD,
             "the old unencrypted copy was deleted",
-            &[("gone", Fact::Count(*gone))],
+            &[
+                ("gone", Fact::Count(cleared.gone)),
+                ("left", Fact::Count(cleared.left)),
+            ],
         ),
         Err(refusal) => witness::warn(
             channel::CLOUD,
@@ -395,7 +415,73 @@ pub async fn sealing_wipe(
     wiped
 }
 
-async fn wiped_behind(session: &Mutex<Session>) -> Answer<usize> {
+/// The documents the log says were deleted for good and nothing names any more, or none where it was not read whole.
+pub(crate) fn deleted_for_good(session: &Mutex<Session>) -> Option<BTreeSet<String>> {
+    let (state, store) = {
+        let mut session = held(session);
+        session.reload().ok()?;
+        if session.set_aside || session.stale() {
+            return None;
+        }
+        (session.state.clone(), session.paths.store())
+    };
+    let named = |file: &String| {
+        tisty_core::api::documents::trash::holds_file(&state, file)
+            || state.docs.values().any(|one| one.file == *file)
+    };
+    let gone: BTreeSet<String> = state
+        .shed
+        .iter()
+        .filter(|file| !named(file))
+        .cloned()
+        .collect();
+    (gone.is_empty() || understood_whole(&store).unwrap_or(false)).then_some(gone)
+}
+
+// An optional event of a later Tisty is skipped as the log is read, and it could be what names a document again.
+fn understood_whole(store: &Path) -> std::io::Result<bool> {
+    use std::io::BufRead;
+    use tisty_core::event::{KNOWN_OPS, RETIRED_OPS};
+    #[derive(serde::Deserialize)]
+    struct Said {
+        #[serde(default)]
+        op: String,
+    }
+    let known = |line: &str| {
+        line.trim().is_empty()
+            || !matches!(
+                tisty_core::seal::read(line.as_bytes()),
+                tisty_core::seal::Line::Other
+            )
+            || serde_json::from_str::<Said>(line).is_ok_and(|said| {
+                KNOWN_OPS.contains(&said.op.as_str()) || RETIRED_OPS.contains(&said.op.as_str())
+            })
+    };
+    for device in std::fs::read_dir(store)? {
+        let device = device?;
+        if !device.file_type()?.is_dir() {
+            continue;
+        }
+        for one in std::fs::read_dir(device.path())? {
+            let one = one?;
+            if !one
+                .file_name()
+                .to_str()
+                .is_some_and(tisty_core::store::is_segment)
+            {
+                continue;
+            }
+            for line in std::io::BufReader::new(std::fs::File::open(one.path())?).lines() {
+                if !known(&line?) {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+    Ok(true)
+}
+
+async fn wiped_behind(app: AppHandle, session: &Mutex<Session>) -> Answer<Cleared> {
     let (plain, home, at) = plain_of(session)?;
     let cloud = match tisty_carrier::sealing_in(&word_here(&home)) {
         Sealing::Sealed(cloud) => cloud,
@@ -403,13 +489,25 @@ async fn wiped_behind(session: &Mutex<Session>) -> Answer<usize> {
     };
     let key = key_of(session, &cloud)?;
     let marked = (home.join(PLAIN_WIPED), cloud.clone());
-    let wiped = elsewhere(move || tisty_carrier::wipe_behind(plain, &home, key, &cloud))
-        .await?
-        .map_err(|hitch| refused_by(hitch, &at.provider))?;
+    let data = held(session).paths.data().to_path_buf();
+    let wiped = elsewhere(move || {
+        let said = || deleted_for_good(&app.state::<Mutex<Session>>());
+        let deleted = tisty_carrier::Deleted {
+            data: &data,
+            said: &said,
+        };
+        tisty_carrier::wipe_behind_knowing(plain, &home, key, &cloud, &deleted)
+    })
+    .await?
+    .map_err(|hitch| refused_by(hitch, &at.provider))?;
     if wiped.left == 0 {
         let _ = elsewhere(move || mark_wiped(&marked.0, &marked.1)).await;
     }
-    Ok(wiped.gone)
+    Ok(Cleared {
+        gone: wiped.gone,
+        left: wiped.left,
+        late: wiped.late,
+    })
 }
 
 fn mark_wiped(at: &Path, cloud: &str) {
@@ -645,6 +743,7 @@ fn ended(
             );
         }
         let session = held(session);
+        crate::keying::noted(&session.paths, &cloud, &named, crate::keying::now());
         session.reach.tried_for(None);
         session.reach.seal_with(Some(crate::reaching::Keyed {
             locked: crate::reaching::Locked { at, cloud, named },
@@ -662,6 +761,7 @@ fn ended(
     crate::unsealing::say(session, &*plain, home, &cloud, &named);
     {
         let session = held(session);
+        crate::keying::let_be_plain(&session.paths, &cloud);
         session.reach.tried_for(None);
         session.reach.seal_with(None);
     }

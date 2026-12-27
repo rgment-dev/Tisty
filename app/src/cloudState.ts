@@ -8,7 +8,7 @@ import { lastingCause } from "./syncSaid";
 
 type Key = Parameters<typeof t>[0];
 
-export type Exit = "reconnect" | "storage" | "turnOn" | "again" | "choose";
+export type Exit = "reconnect" | "storage" | "turnOn" | "again" | "choose" | "security";
 
 export interface Standing {
   said: Key;
@@ -72,7 +72,13 @@ const BY_CODE: Record<string, Standing> = {
   cloudSealingHere: { said: "stateSealingHere", why: "stateSealingHereWhy" },
   cloudSealingStopped: { said: "stateSealingStopped", why: "stateSealingStoppedWhy", urgent: true },
   cloudOtherPhrase: { said: "stateOtherPhrase", why: "stateOtherPhraseWhy", urgent: true },
-  cloudUnsealed: { said: "stateUnsealed", why: "stateUnsealedWhy", urgent: true },
+  cloudUnsealed: {
+    said: "stateUnsealed",
+    why: "stateUnsealedWhy",
+    exit: "security",
+    exitSaid: "seeInSecurity",
+    urgent: true,
+  },
   cloudMarkDamaged: { said: "stateMarkDamaged", why: "stateMarkDamagedWhy", urgent: true },
 };
 

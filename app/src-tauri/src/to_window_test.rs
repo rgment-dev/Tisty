@@ -324,3 +324,26 @@ fn the_scripts_running_are_sent_as_plugin_runs_with_their_run_plugin_and_script(
     );
     assert_eq!(payload(&ToWindow::PluginRuns(Vec::new())), json!([]));
 }
+
+#[test]
+fn what_a_plugin_or_a_window_of_its_own_writes_is_always_carried_too() {
+    let mut files = Vec::new();
+    sources(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    let told_alone: Vec<_> = files
+        .iter()
+        .filter(|path| {
+            let name = path.file_name().unwrap().to_string_lossy();
+            let writes = name.starts_with("plugin_") || name == "pieces.rs";
+            writes && !name.ends_with("_test.rs")
+        })
+        .filter(|path| {
+            std::fs::read_to_string(path)
+                .unwrap()
+                .contains("ToWindow::Stirred(")
+        })
+        .collect();
+    assert!(told_alone.is_empty(), "{told_alone:?}");
+}

@@ -821,7 +821,7 @@ describe("what Settings offers once this computer said yes", () => {
     );
     expect(
       await screen.findByText(
-        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.",
+        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.",
       ),
     ).toBeTruthy();
   });
@@ -925,7 +925,7 @@ describe("looking again, and an assistant with no files yet", () => {
     render(<AgentsFirst onClose={() => {}} onChanged={() => {}} />);
     expect(
       await screen.findByText(
-        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.",
+        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.",
       ),
     ).toBeTruthy();
   });
@@ -961,7 +961,7 @@ describe("looking again, and an assistant with no files yet", () => {
     expect(screen.getByText("Codex · ya está en Agentes")).toBeTruthy();
     expect(
       screen.getByText(
-        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.",
+        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.",
       ),
     ).toBeTruthy();
   });

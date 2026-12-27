@@ -29,6 +29,7 @@ mod herald;
 #[cfg(test)]
 mod housed;
 mod identity;
+mod keying;
 mod leaving;
 mod light_view;
 mod linking;
@@ -93,6 +94,7 @@ mod surviving;
 mod sync_trouble;
 mod to_window;
 mod tray;
+mod unfinished;
 mod unsealing;
 mod update;
 mod viewing;
@@ -124,6 +126,7 @@ pub(crate) use summing::{coming, recurring};
 use surviving::caught;
 pub(crate) use sync_trouble::{said, said_carrying};
 use tisty_session::photo::Snapshot;
+pub(crate) use unfinished::UNFINISHED;
 pub(crate) use weighing::weighed;
 
 use tisty_core::{
@@ -140,9 +143,17 @@ fn held(session: &Mutex<Session>) -> std::sync::MutexGuard<'_, Session> {
         !starting::on_the_windows_thread(),
         "the window stops drawing while its thread waits for the session"
     );
-    session
+    let _asked = UNFINISHED.after();
+    let now = session
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    UNFINISHED.taken();
+    now
+}
+
+/// Leaving never waits for one of these: nothing the person wrote depends on it.
+fn held_to_read(session: &Mutex<Session>) -> std::sync::MutexGuard<'_, Session> {
+    unfinished::only_reads(|| held(session))
 }
 
 /// Disk work that grows with the store belongs on a thread of its own: a command that is an
@@ -618,15 +629,17 @@ pub(crate) fn as_asked_for(at: &std::path::Path) -> std::path::PathBuf {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 fn settled(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let done = settling(app);
+    // The move answers the pages itself once it is over: until then there is no store to answer from.
+    let moves = tisty_core::paths::home_moves();
+    let done = settling(app, moves);
+    if moves {
+        return done;
+    }
     // What the pages asked meanwhile is answered once setup has returned, never inside it.
     let handle = app.handle().clone();
     if app
         .handle()
-        .run_on_main_thread(move || {
-            handle.state::<starting::Starting>().finish();
-            starting::over_on_the_windows_thread();
-        })
+        .run_on_main_thread(move || starting::answer(&handle))
         .is_err()
     {
         app.state::<starting::Starting>().finish();
@@ -634,7 +647,7 @@ fn settled(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     done
 }
 
-fn settling(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+fn settling(app: &mut tauri::App, moves: bool) -> Result<(), Box<dyn std::error::Error>> {
     std::thread::spawn(|| answers::printing::swept(&std::env::temp_dir()));
     let argv = waking::said();
     let here = std::env::current_dir().ok();
@@ -642,7 +655,8 @@ fn settling(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.state::<viewing::Views>().started(&mut wanted);
     app.manage(booking::here(app.handle()));
     let docs = viewing::docs_asked(app.handle(), &argv);
-    if tisty_core::paths::home_moves() {
+    if moves {
+        app.state::<starting::Starting>().moves();
         moving::begin(app.handle().clone(), docs);
         viewing::show(app.handle(), wanted);
         return Ok(());
@@ -807,6 +821,7 @@ pub(crate) fn opened(
     }
     // Read before anything else can hold the session: from here on the window's thread never waits for it.
     let translucent = session.config.translucent();
+    let guide_owed = session.config.guide_sowing.is_some();
     // Its attachments and no more of it: the rest of that folder is not ours to read.
     let shown_from: Vec<_> = [session.paths.attachments(), session.paths.docs()]
         .into_iter()
@@ -827,7 +842,9 @@ pub(crate) fn opened(
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());
     answers::papers::marks_once(app.clone());
-    answers::settings::owed(app);
+    if guide_owed {
+        answers::settings::finish_guide(app.clone());
+    }
 
     app.manage(answers::freeing::Stopping::default());
     Current.follow_bar(app.clone());
@@ -907,7 +924,7 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     api.prevent_close();
     let (app, window) = (app.clone(), window.clone());
     std::thread::spawn(move || {
-        let how = held(&app.state::<Mutex<Session>>()).config.on_close;
+        let how = desktop::how_it_closes(&app.state::<Mutex<Session>>());
         desktop::closed_as(&window, how);
     });
 }

@@ -51,17 +51,6 @@ pub(crate) struct SaidSheet {
     panel: Panel,
     #[serde(default)]
     hides: Vec<DocOption>,
-    // What was made before every plugin drew its whole sheet still says it, and still installs.
-    #[serde(default)]
-    #[cfg_attr(feature = "contract", schemars(skip))]
-    layout: Option<Layout>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Layout {
-    Own,
-    Days,
 }
 
 pub fn owner_of(kind: &str) -> Option<&str> {
@@ -106,12 +95,7 @@ pub(crate) fn read(
     if let Some(why) = asked_for_nothing(plugin, &said, permissions) {
         return Err(why);
     }
-    let half: Vec<String> = said
-        .iter()
-        .filter(|one| one.layout == Some(Layout::Days))
-        .map(|one| one.kind.clone())
-        .collect();
-    let read = keyed(said, KIND, MOST, |one| {
+    keyed(said, KIND, MOST, |one| {
         if !type_well_formed(&one.kind) {
             return Err(bad(KIND, &one.kind, "its kind is not the name of a type"));
         }
@@ -156,12 +140,7 @@ pub(crate) fn read(
                 menu: one.menu,
             },
         ))
-    })?;
-    // A page made to go over days Tisty drew would hide them, so its type is seen as any other document.
-    Ok(read
-        .into_iter()
-        .filter(|one| !half.contains(&one.kind))
-        .collect())
+    })
 }
 
 fn row_of(said: Row, kind: &str) -> Result<Row, Refusal> {

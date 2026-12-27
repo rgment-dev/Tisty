@@ -1,3 +1,6 @@
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+
 use super::Session;
 use tisty_core::{Op, Paths};
 
@@ -688,4 +691,72 @@ fn a_document_cannot_be_restored_past_its_thirty_days() {
     assert_eq!(refused.unwrap_err().code, "notInTrash");
     assert!(session.state.trash.contains_key(&id));
     assert!(there(&desk, &file));
+}
+
+#[test]
+fn only_a_document_purged_and_named_by_nothing_is_said_deleted_for_good() {
+    let desk = desk();
+    let session = Mutex::new(Session::at(desk.paths.clone()).unwrap());
+    let said = || crate::sealing::deleted_for_good(&session);
+    let (kept, thrown) = {
+        let mut session = session.lock().unwrap();
+        (
+            a_page_under(&mut session, None),
+            a_page_under(&mut session, None),
+        )
+    };
+    ledgered(&desk, &[&kept, &thrown]);
+    assert_eq!(said(), Some(BTreeSet::new()));
+
+    let id = named(&session.lock().unwrap(), &thrown);
+    session.lock().unwrap().drop_doc(&id.to_string()).unwrap();
+    assert_eq!(said(), Some(BTreeSet::new()), "it waits in the trash");
+
+    let row = session.lock().unwrap().state.trash[&id].clone();
+    session.lock().unwrap().purge_doc(&id.to_string()).unwrap();
+    assert_eq!(said(), Some(BTreeSet::from([thrown.clone()])));
+
+    let naming = |change: &dyn Fn(&mut tisty_core::State)| {
+        let mut session = session.lock().unwrap();
+        change(std::sync::Arc::make_mut(&mut session.state));
+    };
+    naming(&|state| drop(state.docs.insert(id, row.kept.clone())));
+    assert_eq!(said(), Some(BTreeSet::new()), "another row names its file");
+    naming(&|state| {
+        state.docs.remove(&id);
+        state.trash.insert(id, row.clone());
+    });
+    assert_eq!(said(), Some(BTreeSet::new()), "the trash names its file");
+}
+
+#[test]
+fn nothing_is_said_deleted_for_good_from_a_history_that_does_not_read_whole() {
+    let desk = desk();
+    let session = Mutex::new(Session::at(desk.paths.clone()).unwrap());
+    let thrown = {
+        let mut session = session.lock().unwrap();
+        let thrown = a_page_under(&mut session, None);
+        ledgered(&desk, &[&thrown]);
+        let id = named(&session, &thrown).to_string();
+        session.drop_doc(&id).unwrap();
+        session.purge_doc(&id).unwrap();
+        thrown
+    };
+    let said = || crate::sealing::deleted_for_good(&session);
+    assert_eq!(said(), Some(BTreeSet::from([thrown])));
+
+    session.lock().unwrap().set_aside = true;
+    assert_eq!(said(), None, "a segment was set aside");
+    session.lock().unwrap().set_aside = false;
+
+    let theirs = desk.paths.store().join("dev_zz");
+    std::fs::create_dir_all(&theirs).unwrap();
+    for opt in ["", "\"opt\":true,"] {
+        let later =
+            format!("{{\"v\":9999,{opt}\"op\":\"doc.brought\",\"ts\":\"2026-12-27T00:00:00Z\"}}\n");
+        std::fs::write(theirs.join("active.tisty"), later).unwrap();
+        assert_eq!(said(), None, "a later Tisty wrote there: {opt}");
+    }
+    std::fs::remove_dir_all(theirs).unwrap();
+    assert!(said().is_some());
 }

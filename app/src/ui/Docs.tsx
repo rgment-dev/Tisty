@@ -107,6 +107,7 @@ import { useSlashAsks } from "./slashAsks";
 import { SweepLine } from "./sweepLine";
 import { CompactBar, MarkBar, StirredBar } from "./Tidied";
 import Tongues, { standingHead } from "./Tongues";
+import { laidOver } from "./tableMeanwhile";
 import { sameTailless } from "./tails";
 import { uncarded, useAgentDoc } from "./useAgentDoc";
 import { useCardsShown } from "./useCardsShown";
@@ -329,10 +330,12 @@ export default function Docs({
   const reread = useCallback(async (file: string) => {
     const { body: text, print } = await docOpened(file, turned());
     remembered(lastRead.current, file, { text, print });
+    if (onScreen.current !== file) return false;
     pageRead.current += 1;
     shaped.current = text;
     setBody(text);
     setPacked(crowd(text));
+    return true;
   }, []);
 
   const heldAgain = useCallback((file: string) => {
@@ -349,9 +352,10 @@ export default function Docs({
     cut(open.file);
     try {
       const said = await docBack(open.file, turned());
-      await reread(open.file);
-      setStirred(false);
-      setBackable(false);
+      if (await reread(open.file)) {
+        setStirred(false);
+        setBackable(false);
+      }
       onKept(said);
     } catch (e) {
       heldAgain(open.file);
@@ -365,7 +369,8 @@ export default function Docs({
     drop();
     cut(open.file);
     reread(open.file)
-      .then(() => {
+      .then((here) => {
+        if (!here) return;
         setClashed(null);
         setStirred(false);
       })
@@ -465,7 +470,7 @@ export default function Docs({
         if (turn.current !== mine || askedNow.current !== wanted.file) return;
         if (typed.current !== wrote_at) {
           // Somebody typed while this was in flight: reading it back over them would lose the words and drop the caret.
-          if (!withCard) return;
+          if (before === wanted.file) return;
           flush();
         }
         cardSettled();
@@ -490,6 +495,8 @@ export default function Docs({
         setStirred((was) => astir || (was && before === wanted.file));
         if (astir) mark(changedIn(last.text, text));
         setSheet(() => ready);
+        // Said before it is drawn: what comes meanwhile is still of the one on its way out.
+        onScreen.current = wanted.file;
         setOpen((was) => (was ? steady(was, wanted) : wanted));
         setClashed(null);
         if (!same) {
@@ -530,8 +537,13 @@ export default function Docs({
   const putBack = (words: string) => {
     if (!words.startsWith(head) || !inPage.current?.(words.slice(head.length))) wrote(words);
   };
-  const wrote = (text: string) => {
-    if (!open || bolted) return;
+  const wrote = (text: string, from = open?.file) => {
+    if (!open || !from || bolted) return;
+    // Words are only ever saved in the document they were written on, whichever one is open when they land.
+    if (from !== open.file || from !== onScreen.current) return keptLate(from, text);
+    takes(from, text);
+  };
+  const takes = (file: string, text: string) => {
     typed.current = Date.now();
     // Words typed since move what the mark spoke of, so it cannot be shown again either.
     mark(null);
@@ -539,24 +551,30 @@ export default function Docs({
     setCompacted(false);
     setBody(text);
     shaped.current = text;
-    const last = busy(open.file) ? undefined : lastRead.current.get(open.file);
+    const last = busy(file) ? undefined : lastRead.current.get(file);
     const back = last !== undefined && !last.unwoven && sameTailless(last.text, text);
     if (back) {
       // A chapter moved and moved back inside the beat would otherwise be written in the order it passed through.
       setWaiting(false);
-      caughtUp(open.file);
-      cut(open.file);
-      if (held.current?.id === open.file) drop();
+      caughtUp(file);
+      cut(file);
+      if (held.current?.id === file) drop();
       return;
     }
     // The save waits for a pause; the draft does not, so a crash before the save still keeps the key.
-    draftTyped(open.file, text, lastRead.current.get(open.file)?.text ?? "");
-    hold({ id: open.file, body: text });
+    draftTyped(file, text, lastRead.current.get(file)?.text ?? "");
+    hold({ id: file, body: text });
   };
 
   // Words of a document already left are saved in it at once, over any still waiting there.
-  const keptLate = (file: string, words: string) => {
+  const keptLate = (file: string, words: string, over = lastRead.current.get(file)?.text ?? "") => {
+    if (file === onScreen.current) {
+      // Open again by now: laid over what it says, which may hold newer words than these.
+      const laid = laidOver(over, words, shaped.current);
+      return laid === null ? setAsideToo(file, words) : takes(file, laid);
+    }
     if (held.current?.id === file) drop();
+    draftTyped(file, words, lastRead.current.get(file)?.text ?? "");
     keep(file, words);
   };
 
@@ -701,12 +719,13 @@ export default function Docs({
       if (held.current) return Promise.reject({ code: "unsavedStays" });
     },
     onWentBack: async (said, when) => {
-      drop();
-      await reread(said.id);
-      mark(null);
-      setWentBackTo(when);
-      setStirred(true);
-      setBackable(true);
+      if (held.current?.id === said.id) drop();
+      if (await reread(said.id)) {
+        mark(null);
+        setWentBackTo(when);
+        setStirred(true);
+        setBackable(true);
+      }
       onKept(said);
     },
     onEmptied: () => setBackable(false),
@@ -774,12 +793,14 @@ export default function Docs({
   }
   // A card that comes or goes changes which words the page holds, so it starts over rather than keep some under another head.
   const parted = useRef({ file: "", headed: false, turns: 0 });
+  const headOf = useRef(new Map<string, string>());
   const asHeaded = { file: open?.file ?? "", headed: head !== "" };
   const partedNow =
     parted.current.turns +
     Number(parted.current.file === asHeaded.file && parted.current.headed !== asHeaded.headed);
   useLayoutEffect(() => {
     parted.current = { ...asHeaded, turns: partedNow };
+    if (open) headOf.current.set(open.file, head);
   });
   const viewing: Viewing = plain
     ? { markdown: true, onTurn: () => undefined }
@@ -1214,9 +1235,17 @@ export default function Docs({
                         )
                   }
                   onOpen={(reference) => opened(reference).catch((e) => onError(saidPlainly(e)))}
-                  onWrite={head ? (text) => wrote(head + text) : wrote}
+                  onWrite={(text, from = open.file) =>
+                    // Each document's words go under its own header, never under that of the one on screen.
+                    wrote(
+                      (from === open.file ? head : (headOf.current.get(from) ?? "")) + text,
+                      from,
+                    )
+                  }
                   putsBack={inPage}
-                  onKeep={(words) => keptLate(open.file, head + words)}
+                  onKeep={(words, over) =>
+                    keptLate(open.file, head + words, over === undefined ? undefined : head + over)
+                  }
                   onAside={(words) => setAsideToo(open.file, head + words)}
                   onOutline={setHeads}
                   onInsert={(put) => {

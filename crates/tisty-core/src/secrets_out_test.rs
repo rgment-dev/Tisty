@@ -357,3 +357,19 @@ fn a_short_last_line_right_under_a_long_one_goes_and_a_short_word_after_a_blank_
         "[private key removed]\n\nshort\n"
     );
 }
+
+#[test]
+fn a_link_cut_says_each_parameter_it_lost_also_one_seen_only_once_another_is_gone() {
+    let said = "https://e.com/a?token_url=https://id2.e.com/T&token=Abc123XyZ987qRs456TuVwX789yZ?v=2&tab=1";
+
+    let cut = all_cut(said);
+
+    assert_eq!(cut.text, "https://e.com/a?tab=1");
+    assert_eq!(
+        cut.dropped,
+        [
+            "the `token` parameter of a link",
+            "the `token_url` parameter of a link"
+        ]
+    );
+}
