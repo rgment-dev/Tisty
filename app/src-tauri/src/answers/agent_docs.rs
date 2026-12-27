@@ -74,7 +74,7 @@ pub struct TheirsSaid {
 #[derive(serde::Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentDoc {
-    kind: &'static str,
+    pub(crate) kind: &'static str,
     level: String,
     named: Option<String>,
     name: String,
@@ -86,14 +86,14 @@ pub struct AgentDoc {
     /// Documents that would write the same file here: the person chooses which one does.
     rivals: Vec<Named>,
     /// Whether this computer writes it, and if not, why: the person's choice or approval waits.
-    here: &'static str,
+    pub(crate) here: &'static str,
     /// The words the card was drawn from, so an approval names the text the person saw.
-    print: String,
+    pub(crate) print: String,
     places: Vec<Place>,
     /// An assistant's change waiting beside the approved text, shown as a comparison.
-    proposal: Option<Box<super::agent_proposals::Proposal>>,
+    pub(crate) proposal: Option<Box<super::agent_proposals::Proposal>>,
     /// Words waiting for the person's approval: what changed since the last approval, and whose hand wrote them.
-    agreeing: Option<Box<Agreeing>>,
+    pub(crate) agreeing: Option<Box<Agreeing>>,
     /// When the file and the document both changed: whose hand wrote the document's side, and through which agent.
     wrote: Option<Wrote>,
     own: agents::OwnFront,
@@ -107,9 +107,19 @@ pub struct AgentDoc {
 #[derive(serde::Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Agreeing {
-    hand: agents::Hand,
-    approved: &'static str,
+    pub(crate) hand: agents::Hand,
+    pub(crate) approved: &'static str,
     lines: Vec<super::agents_sync::Line>,
+}
+
+/// The words the person approved last, when this computer keeps them.
+pub(crate) fn approved_of(session: &Session, file: &str, body: &str) -> Option<String> {
+    let (state, data) = (&session.state, session.paths.data());
+    let kept = state.docs.values().find(|one| one.file == file)?;
+    match agents::agreeing(state, data, kept, body, session.store.device()).approved {
+        agents::Approved::Kept(was) => Some(was),
+        _ => None,
+    }
 }
 
 fn agreeing_of(session: &Session, file: &str, body: &str) -> Option<Box<Agreeing>> {

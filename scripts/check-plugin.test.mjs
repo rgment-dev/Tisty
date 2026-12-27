@@ -572,6 +572,7 @@ for (const [name, one, text] of [
   ["an icon Tisty does not draw", { manifest: { contributes: { views: [{ ...MANIFEST.contributes.views[0], icon: "rocket" }] } } }, /the icon of \S+ of views is "rocket"/],
   ["an icon of its own that Tisty does not draw", { manifest: { icon: "rocket" } }, /its icon is "rocket"/],
   ["a section with an icon that is none of Tisty's", { manifest: { permissions: [IN_AGENTS, ...asks("ui.trees")], contributes: { trees: [{ id: "agents", root: "agents", sections: [{ id: "rules", title: "Rules", icon: "rocket" }] }] } } }, /the icon of rules of sections is "rocket"/],
+  ["a card that shows what is none of Tisty's", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, shows: ["draft"] }] } } }, /what file of cards shows is "draft"/],
   ["a folder in a colour that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "leaf", hue: "beige" } }]), /the hue of the folder of chart is "beige"/],
   ["a row with an icon Tisty does not draw", { manifest: { contributes: { ...MANIFEST.contributes, sheets: [{ kind: "kanban/card", entry: "board.html", layout: "own", row: { title: "Cards", icon: "rocket" } }] } } }, /the icon of the row of kanban\/card is "rocket"/],
   ["a folder with an icon that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "rocket", hue: "teal" } }]), /the icon of the folder of chart is "rocket"/],

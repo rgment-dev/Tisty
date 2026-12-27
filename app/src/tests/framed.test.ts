@@ -87,7 +87,7 @@ describe("what only reads", () => {
 
   const fileOf = (from: string, said: string): string | undefined => {
     const [spec] = said.split("?");
-    const door = /^(tisty-editor|tisty-diagrams)\/(.+)$/.exec(spec);
+    const door = /^(tisty-editor)\/(.+)$/.exec(spec);
     const at = door ? join(PACKAGES, door[1], "src", door[2]) : resolve(dirname(from), spec);
     return [`${at}.ts`, `${at}.tsx`, at].find(existsSync);
   };

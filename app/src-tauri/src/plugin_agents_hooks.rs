@@ -64,7 +64,7 @@ enum Wish {
 /// All the person is shown, so a yes is only for this.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Shown {
+pub(crate) struct Shown {
     does: &'static str,
     name: String,
     script: Option<String>,
@@ -81,6 +81,16 @@ struct Shown {
     door: bool,
     files: Vec<Reached>,
     idle: Vec<Idle>,
+}
+
+impl Shown {
+    /// For a window that shows the script by itself.
+    pub(crate) fn without_script(self) -> Self {
+        Self {
+            script: None,
+            ..self
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -728,6 +738,16 @@ fn mine(session: &Session, record: &Installed) -> Result<(), Refused> {
 }
 
 fn turned(wish: Wish, on: bool, distro: Option<String>, coming: Coming) -> Change {
+    let print = coming.look.print.clone();
+    Change {
+        wish,
+        print,
+        shown: shown(on, distro, coming),
+    }
+}
+
+/// What the person is shown before a hook is registered, or taken out of the agents.
+pub(crate) fn shown(on: bool, distro: Option<String>, coming: Coming) -> Shown {
     let Coming {
         look,
         rows,
@@ -755,34 +775,30 @@ fn turned(wish: Wish, on: bool, distro: Option<String>, coming: Coming) -> Chang
         does: "returns",
         raw: Some(seen(&one.raw)),
     }));
-    Change {
-        wish,
-        print: look.print,
-        shown: Shown {
-            does: if on { "registers" } else { "unregisters" },
-            name: look.name,
-            script: on.then(|| seen(&look.script)),
-            event: look.event,
-            tools: look.tools,
-            seconds: look.timeout,
-            agents: look.agents.iter().map(|id| called(id)).collect(),
-            source: None,
-            needs: look.missing.filter(|_| on && distro.is_none()),
-            distro,
-            came: look.came.filter(|_| on),
-            warns: Vec::new(),
-            everywhere: false,
-            door: look.door,
-            files,
-            idle: rows
-                .iter()
-                .filter(|row| !writes(row))
-                .map(|row| Idle {
-                    agent: row.name.clone(),
-                    why: idles(row),
-                })
-                .collect(),
-        },
+    Shown {
+        does: if on { "registers" } else { "unregisters" },
+        name: look.name,
+        script: on.then(|| seen(&look.script)),
+        event: look.event,
+        tools: look.tools,
+        seconds: look.timeout,
+        agents: look.agents.iter().map(|id| called(id)).collect(),
+        source: None,
+        needs: look.missing.filter(|_| on && distro.is_none()),
+        distro,
+        came: look.came.filter(|_| on),
+        warns: Vec::new(),
+        everywhere: false,
+        door: look.door,
+        files,
+        idle: rows
+            .iter()
+            .filter(|row| !writes(row))
+            .map(|row| Idle {
+                agent: row.name.clone(),
+                why: idles(row),
+            })
+            .collect(),
     }
 }
 

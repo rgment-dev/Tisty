@@ -696,6 +696,7 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.moveSkill",
             "agents.openImport",
             "agents.resolveDraft",
+            "agents.resolveChange",
             "agents.runHook",
             "agents.setHere",
             "agents.setHook",

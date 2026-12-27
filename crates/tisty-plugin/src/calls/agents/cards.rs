@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::meters::MeterSignal;
 use super::rows::AgentKind;
 use crate::calls::docs::Body;
 
@@ -431,7 +432,7 @@ pub struct AgentRetimed {
     feature = "contract",
     derive(schemars::JsonSchema),
     schemars(
-        description = "A change of an assistant that waits for the person. What it says only Tisty shows."
+        description = "A change of an assistant that waits for the person. What it says agents.getChanges tells."
     )
 )]
 pub struct AgentProposal {
@@ -468,6 +469,64 @@ pub struct AgentProposal {
         )
     )]
     pub retimed: Option<AgentRetimed>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(
+        description = "Words that wait for the person, beside the ones they are read against."
+    )
+)]
+pub struct AgentWords {
+    #[cfg_attr(feature = "contract", schemars(description = "What names them."))]
+    pub print: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The lines of both, tisty for the ones before and file for the ones that wait. A line that holds a password or a key Tisty knows comes veiled."
+        )
+    )]
+    pub lines: Vec<AgentLine>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Whether either is longer than the lines compared.")
+    )]
+    pub more: bool,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "On a proposal over a hook, what it is compared with. Null otherwise."
+        )
+    )]
+    pub against: Option<AgentAgainst>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "On a hook, what its script would start doing that is worth a look. An empty list does not say it is safe."
+        )
+    )]
+    pub signals: Vec<MeterSignal>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "What waits for a yes of the person in a document.")
+)]
+pub struct AgentChanges {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The change an assistant proposed, or null.")
+    )]
+    pub proposal: Option<AgentWords>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The words the person has not approved, or null.")
+    )]
+    pub unagreed: Option<AgentWords>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
@@ -532,7 +591,7 @@ pub enum AgentApproved {
     feature = "contract",
     derive(schemars::JsonSchema),
     schemars(
-        description = "Words that wait for the person to approve them. What they say only Tisty shows."
+        description = "Words that wait for the person to approve them. What they say agents.getChanges tells."
     )
 )]
 pub struct AgentAgreeing {

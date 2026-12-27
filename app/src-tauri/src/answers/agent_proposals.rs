@@ -4,6 +4,7 @@ use tisty_core::event::{Op, Proposal as Settled};
 
 use super::agents_sync::{Line, compared};
 use super::hook_signals;
+use crate::plugin_journal::hand_named;
 use crate::{Answer, Refusal, Session};
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::agents;
@@ -11,18 +12,38 @@ use tisty_core::api::syncing::agents;
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Proposal {
-    print: String,
-    via: Option<String>,
-    at: String,
-    stale: bool,
-    unfit: Option<&'static str>,
+    pub(crate) print: String,
+    pub(crate) via: Option<String>,
+    pub(crate) at: String,
+    pub(crate) stale: bool,
+    pub(crate) unfit: Option<&'static str>,
     lines: Vec<Line>,
     /// On a hook, what the lines are compared against: the script registered here, or the approved text.
-    against: Option<&'static str>,
+    pub(crate) against: Option<&'static str>,
     /// On a hook, the script signals the proposal adds over what it is compared against; never a clean bill.
-    signals: Vec<Signal>,
+    pub(crate) signals: Vec<Signal>,
     /// On a hook whose trigger the proposal changes: when it ran and when it would run.
-    retimed: Option<(String, String)>,
+    pub(crate) retimed: Option<(String, String)>,
+}
+
+/// What a proposal is read against, what it would leave there, and all its words.
+pub(crate) struct Sides {
+    pub(crate) was: Vec<u8>,
+    pub(crate) now: Vec<u8>,
+    pub(crate) words: String,
+}
+
+pub(crate) fn sides(session: &Session, file: &str, approved: &str) -> Option<Sides> {
+    let waiting = session.state.proposals.get(&id_of(session, file)?)?;
+    let (was, now) = is_hook(approved)
+        .then(|| over_registered(session, file, &waiting.body))
+        .flatten()
+        .unwrap_or_else(|| (approved.into(), waiting.body.clone().into_bytes()));
+    Some(Sides {
+        was,
+        now,
+        words: waiting.body.clone(),
+    })
 }
 
 fn id_of(session: &Session, file: &str) -> Option<tisty_core::model::DocId> {
@@ -47,7 +68,7 @@ pub(crate) fn proposal_of(session: &Session, file: &str, approved: &str) -> Opti
     };
     Some(Proposal {
         print: waiting.print.clone(),
-        via: waiting.via.clone(),
+        via: waiting.via.as_deref().map(hand_named),
         at: waiting.at.to_string(),
         stale: waiting.base.as_ref().is_some_and(|base| *base != print),
         unfit: fits(approved, &waiting.body).err(),
@@ -75,14 +96,19 @@ fn registered_here(session: &Session, file: &str) -> Option<Vec<u8>> {
     agents::script_kept(&ledger.scripts(session.paths.data()), yes)
 }
 
+fn over_registered(session: &Session, file: &str, proposed: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+    let script = agents::rendered(proposed).ok()?;
+    Some((registered_here(session, file)?, script))
+}
+
 type HookRead = (Vec<Line>, Option<&'static str>, Vec<Signal>);
 
 fn hook_read(session: &Session, file: &str, approved: &str, proposed: &str) -> HookRead {
-    let script = agents::rendered(proposed).ok();
-    if let (Some(registered), Some(script)) = (registered_here(session, file), script.as_deref()) {
-        let signals = hook_signals::added(&registered, script);
-        return (compared(&registered, script), Some("registered"), signals);
+    if let Some((registered, script)) = over_registered(session, file, proposed) {
+        let signals = hook_signals::added(&registered, &script);
+        return (compared(&registered, &script), Some("registered"), signals);
     }
+    let script = agents::rendered(proposed).ok();
     // An approved text with no script to read counts as empty, so all the proposal brings reads as added.
     let before = agents::rendered(approved).unwrap_or_default();
     let signals = script.map_or_else(Vec::new, |after| hook_signals::added(&before, &after));

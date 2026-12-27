@@ -853,6 +853,8 @@ fn planned(
         | Method::AgentsGetDiff
         | Method::AgentsGetCopy
         | Method::AgentsKeep
+        | Method::AgentsGetChanges
+        | Method::AgentsResolveChange
         | Method::AgentsSetHere
         | Method::AgentsAddLead
         | Method::AgentsCreateRule

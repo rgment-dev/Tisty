@@ -82,6 +82,29 @@ pub struct AgentFound {
 #[cfg_attr(
     feature = "contract",
     derive(schemars::JsonSchema),
+    schemars(description = "An assistant that runs hooks.")
+)]
+pub struct HookAgent {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Its id, as agents of a hook names it.")
+    )]
+    pub id: String,
+    #[cfg_attr(feature = "contract", schemars(description = "Its name."))]
+    pub name: String,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether it is connected to Tisty on this computer. Always false until the person says yes to Agents here."
+        )
+    )]
+    pub connected: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
     schemars(
         description = "Whether Agents is on in this computer, and which assistants it found."
     )
@@ -117,6 +140,11 @@ pub struct AgentsState {
     pub door_open: bool,
     #[cfg_attr(feature = "contract", schemars(description = "The assistants found."))]
     pub agents: Vec<AgentFound>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The assistants that run hooks, found here or not.")
+    )]
+    pub hook_agents: Vec<HookAgent>,
     #[cfg_attr(
         feature = "contract",
         schemars(

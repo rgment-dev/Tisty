@@ -1480,7 +1480,7 @@ Agents leaves the sidebar on this computer without a trace.
 
 - It writes none of your agents' files, and nothing from those files waits for your decision.
 - Your documents are still there: search and **Move to** find them.
-- If an agent proposes a change, the proposal stays on its document's card until you approve or discard it.
+- If an agent proposes a change, the proposal waits on its document until you approve or discard it.
 
 **If in the earlier version you had hidden it while it wrote your agents' files**, you now find it in the sidebar again, syncing. From there, if you would rather not see it, **Stop syncing** and **Hide from the sidebar**.
 
@@ -1709,7 +1709,7 @@ On a computer where a document waits, only the second writes it.
 
 Jaime has **How I work** at the root. On the work computer it still waits for his **Apply here**. Meanwhile, Claude Code proposes changing it. Since Jaime is at work, he approves it right there:
 
-1. **Approve the change** asks «Approve this change? It is written to the document, and reaches your agents' files on each computer where Agents syncs and you applied it.». With your yes, the document says the new thing on all your computers.
+1. **Approve the change** writes it to the document, which says the new thing on all your computers.
 2. At home, which already applied it, Tisty writes the change to its files as usual, with its backup first.
 3. At work nothing is written yet.
    - The card changes its amber notice to «You approved its words on this computer, but applying it here is a separate choice. Apply it to the agents on this one?».
@@ -1904,12 +1904,14 @@ It uses `doc_edit` (`mode: "patch"`, `"append"`, or `"rewrite"` with `print` and
 
 **2. You see it in Tisty.**
 
-Open the document. The card gains the label **Proposal** and, below, a purple box with:
+Open the document. At its foot it says «An agent (Claude Code) proposes a change», and the card gains the label **Proposal**. Press **See the change** and a window opens with:
 
-- «An agent (Claude Code) proposes a change», with when it proposed it;
+- who proposed it, and when;
 - «Nothing of it reaches your agents' files until you approve it. What it changes in the approved text:»;
 - the compared lines: in red, with `−`, what is **Approved** and goes; in green, with `+`, what is **Proposed** and comes;
 - the buttons **Approve the change** and **Discard**.
+
+A line with a password or a key Tisty recognizes is shown covered, and **Show** uncovers it: you cannot approve without seeing it. If you close the window, the proposal keeps waiting.
 
 If Tisty is open while the agent proposes, the proposal shows by itself within a second or two. Even when the window is not in front.
 
@@ -1917,22 +1919,20 @@ If Tisty is open while the agent proposes, the proposal shows by itself within a
 
 **If you approve**
 
-1. Press **Approve the change**. Tisty asks «Approve this change? It is written to the document, and reaches your agents' files on each computer where Agents syncs and you applied it.».
-2. Say yes. The document says what was proposed, with your approval.
-3. On each computer where Agents syncs and that document applies, Tisty writes it to `~/.claude/CLAUDE.md`. It does so like any change of yours, with its backup first.
+1. Press **Approve the change**. The document says what was proposed, with your approval.
+2. On each computer where Agents syncs and that document applies, Tisty writes it to `~/.claude/CLAUDE.md`. It does so like any change of yours, with its backup first.
 
 What it said before stays in its history.
 
 **If you discard**
 
-1. Press **Discard**. Tisty asks «Discard this proposal? The document stays as you approved it.».
-2. Say yes. The proposal goes and nothing else changes.
+Press **Discard**. The proposal goes, and the document stays as you approved it.
 
-**Each button acts only on what the card showed you**
+**Each button acts only on what the window showed you**
 
-- If the agent wrote again while you were looking, Tisty does not choose for you: «The proposal changed since the card showed it. Look at it again before choosing.».
-- While you edit the document, **Approve the change** is still there. Before approving, it saves what you wrote and closes the editing. If you changed the text, the card is drawn again and you choose once more.
-- If the document is locked or archived, the card says so. You cannot approve, bring in or overwrite until you unlock it or bring it back from the archive.
+- If the agent wrote again while you were looking, Tisty does not choose for you: «The proposal changed since you saw it. Look at it again before choosing.».
+- While you edit the document, **See the change** is still there. Before opening the window, Tisty saves what you wrote; approving closes the editing.
+- If the document is locked or archived, the window says so. You cannot approve, bring in or overwrite until you unlock it or bring it back from the archive.
 - A proposal and a change made outside can wait at the same time. You approve the proposal, and it reaches the copies that are in sync. The copy that changed outside stays at **Changed on both sides**, with **Keep the file's version** and **Overwrite with Tisty**.
 
 **Good to know:**
@@ -1940,8 +1940,8 @@ What it said before stays in its history.
 - **Properties an agent would break are quoted.** If the agent writes a value in the file's own properties that your agents' YAML would read wrong, such as a `: ` inside it, a ` #` inside a `description`, or a start with `` ` ``, `@` or an unclosed quote, Tisty puts it in single quotes before proposing it, and tells the agent which. A line there that isn't `key: value` is refused, and nothing is proposed.
 - **One proposal per document.** If the agent writes again, its change goes on top of its own proposal. `workspace_read` hands it back apart from the approved text, in `proposal`. If it writes the approved text back, it withdraws it.
 - **Approved text keeps reaching your agents** while a proposal waits. A proposal on one rule holds back nothing else. The card's facts box says so: «Yes · an agent's change waits for your approval».
-- **If the approved text changed since**, the card warns «It was proposed over an earlier version, so approving it may undo a change made since.». Look closely at the lines before approving.
-- **If the document's text [waits for your approval](#to-approve)**, you first approve its text with **Approve this text**, and then the proposal. The card says: «This document's text does not have your approval yet. Approve it first, then the proposal.».
+- **If the approved text changed since**, the window warns «It was proposed over an earlier version, so approving it may undo a change made since.». Look closely at the lines before approving.
+- **If the document's text [waits for your approval](#to-approve)**, you first approve its text with **Approve this text**, and then the proposal. Tisty says: «This document's text does not have your approval yet. Approve it first, then the proposal.».
 - **`#words` in an agent document are not Tisty tags.** A rule that says «use #rust» does not show under that tag.
 
 ### Something new your agent proposes
@@ -2101,7 +2101,7 @@ Your agents keep reading what Tisty wrote last time, and your documents stay in 
 
 **Can my agent propose a change while Agents is hidden or not synced?**
 
-Yes. The proposal stays on its document's card, and you approve or discard it there.
+Yes. The proposal waits on its document: at its foot, **See the change** opens it for you to approve or discard.
 
 Approved, it changes the document. It reaches your agents' files when Agents syncs.
 

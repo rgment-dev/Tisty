@@ -46,6 +46,8 @@ pub enum Method {
     AgentsGetDiff,
     AgentsGetCopy,
     AgentsKeep,
+    AgentsGetChanges,
+    AgentsResolveChange,
     AgentsSetHere,
     AgentsAddLead,
     AgentsCreateRule,
@@ -118,6 +120,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
     ("agents.keep", Method::AgentsKeep),
+    ("agents.getChanges", Method::AgentsGetChanges),
+    ("agents.resolveChange", Method::AgentsResolveChange),
     ("agents.setHere", Method::AgentsSetHere),
     ("agents.addLead", Method::AgentsAddLead),
     ("agents.createRule", Method::AgentsCreateRule),
@@ -298,7 +302,11 @@ impl Method {
             | Self::AgentsGetMeters
             | Self::AgentsListDrafts
             | Self::AgentsGet => "agents.read",
-            Self::AgentsGetDiff | Self::AgentsGetCopy | Self::AgentsKeep => "agents.resolve",
+            Self::AgentsGetDiff
+            | Self::AgentsGetCopy
+            | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange => "agents.resolve",
             Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule
@@ -342,6 +350,8 @@ impl Method {
             | Self::AgentsGetDiff
             | Self::AgentsGetCopy
             | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange
             | Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule

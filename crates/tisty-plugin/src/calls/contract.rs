@@ -6,10 +6,11 @@ use serde_json::{Map, Value, json};
 
 use super::agents::{
     AgentsAddLead, AgentsCheck, AgentsCopyRule, AgentsCreateHook, AgentsCreateRule,
-    AgentsCreateSkill, AgentsGet, AgentsGetCopy, AgentsGetDiff, AgentsGetHook, AgentsGetMeters,
-    AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts, AgentsListHooks,
-    AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill, AgentsResolveDraft,
-    AgentsRunHook, AgentsSetHere, AgentsSetHook, AgentsSetHookEntry,
+    AgentsCreateSkill, AgentsGet, AgentsGetChanges, AgentsGetCopy, AgentsGetDiff, AgentsGetHook,
+    AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts,
+    AgentsListHooks, AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill,
+    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsSetHere, AgentsSetHook,
+    AgentsSetHookEntry,
 };
 use super::asks::{NoticesShow, ProcessesRun};
 use super::block::{
@@ -625,6 +626,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsCreateRule>()?;
     made.method::<AgentsCreateSkill>()?;
     made.method::<AgentsGet>()?;
+    made.method::<AgentsGetChanges>()?;
     made.method::<AgentsGetCopy>()?;
     made.method::<AgentsGetDiff>()?;
     made.method::<AgentsGetHook>()?;
@@ -640,6 +642,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsOpenImport>()?;
     made.method::<AgentsPlanSkill>()?;
     made.method::<AgentsResolveDraft>()?;
+    made.method::<AgentsResolveChange>()?;
     made.method::<AgentsRunHook>()?;
     made.method::<AgentsSetHere>()?;
     made.method::<AgentsSetHook>()?;
