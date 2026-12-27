@@ -372,7 +372,7 @@ function agentsTile({ build, wired, skills }: Known): Tile | null {
 
 // What was looked at can be in order while nothing reaches the other computers, and saying only the first hides it.
 export const syncStands = (items: Item[] | null | undefined): boolean =>
-  Boolean(items?.some((one) => one.key === "sync" && !one.prints?.includes("paused")));
+  Boolean(items?.some((one) => one.key === "sync" && one.prints?.[0] !== "paused"));
 
 function healthTile({ checked, foot }: Known, now: Date): Tile {
   if (!checked) return tile("health", "off", t("tileHealthUnknown"), t("tileHealthUnknownWhy"));

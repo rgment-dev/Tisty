@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::BTreeSet;
 
 const ALIEN: [&str; 10] = [
     "docs/informe-2024.md",
@@ -588,4 +589,32 @@ fn an_emptying_whose_tisty_was_closed_half_way_is_taken_up_again() {
             "cut {cut}: {again:?}"
         );
     }
+}
+
+fn holding(files: &[(&str, &str)]) -> bool {
+    let (_setting, fake) = drive();
+    for (name, body) in files {
+        put(&fake, name, body.as_bytes());
+    }
+    let machines = BTreeSet::from(["dev_a".to_string()]);
+    crate::clear_copies_in(&*fake, &machines).unwrap()
+}
+
+#[test]
+fn a_place_holds_clear_copies_by_its_plain_word_or_by_what_this_store_wrote_there() {
+    let plain = (tisty_sync::NAMED, "shape = 3\n");
+    let sealed = (tisty_sync::NAMED, "shape = 3\nsealed = \"store_one\"\n");
+    let turning = (
+        tisty_sync::NAMED,
+        "shape = 3\nsealing = \"copying:seal:dev_b:1\"\n",
+    );
+    let ours = ("docs/a-0001.md", "# Plan\n");
+    let theirs = [("docs/carta.pdf", "a letter"), ("notas.txt", "a list")];
+
+    assert!(!holding(&[]), "an empty place");
+    assert!(holding(&[plain]), "a plain word");
+    assert!(!holding(&[sealed, ours]), "a sealed word");
+    assert!(!holding(&[turning, ours]), "a word half way");
+    assert!(holding(&[ours]), "a loose document of ours");
+    assert!(!holding(&theirs), "only the person's files");
 }

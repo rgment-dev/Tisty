@@ -173,6 +173,19 @@ describe("moving to another place", () => {
     expect(screen.getByRole("button", { name: t("moveGo") }).hasAttribute("disabled")).toBe(true);
   });
 
+  it.each([
+    ["kept", "moveStaysSealed"],
+    ["lost", "moveNotSealed"],
+    [undefined, null],
+  ] as const)("says what becomes of encrypted copies when they are %s", async (sealing, said) => {
+    ipc.answers.move_plan = () => Promise.resolve({ ...plan, sealing });
+    opened();
+    await screen.findByRole("button", { name: t("moveGo") });
+
+    for (const key of ["moveStaysSealed", "moveNotSealed"] as const)
+      expect(screen.queryByText(t(key)) !== null).toBe(key === said);
+  });
+
   it("moves only once the person says they understand", async () => {
     ipc.answers.move_to = () => Promise.resolve({ state: "done", told: true, leftCloud: null });
     opened();

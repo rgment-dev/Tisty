@@ -9,11 +9,12 @@ import {
   QUIET_DAYS,
   spotOf,
   stepsShown,
+  syncStands,
   tiles,
   whole,
 } from "../attention";
 import type { About, Carrying, Settings, Standing, Wired } from "../core";
-import { adopt } from "../locales";
+import { adopt, t } from "../locales";
 import { lostOne, skillsFor } from "./knownFor";
 
 const NOW = new Date(2026, 10, 21, 10, 0, 0);
@@ -373,6 +374,24 @@ describe("the status tiles", () => {
     });
   });
 
+  it.each([
+    ["lost", "warn", "healthSyncStands"],
+    ["paused", "ok", "tileHealthOk"],
+    ["ok", "ok", "tileHealthOk"],
+  ] as const)("say whether a %s sync stands beside a clean review", (kind, dot, head) => {
+    const shown = tiles(
+      known({
+        state: carrying({ mode: "folder", chosen: "C:/OneDrive/Tisty" }),
+        foot: { kind },
+        checked: { many: 0, prints: [], at: daysAgo(0), waiting: [] },
+      }),
+      sync,
+      NOW,
+    );
+
+    expect(shown.health).toMatchObject({ dot, head: t(head) });
+  });
+
   it("read each page's state", () => {
     const shown = tiles(
       known({
@@ -598,4 +617,13 @@ describe("the tiles once their notices are skipped", () => {
   ] as const)("keeps %s warning for what no notice says", (page, from) => {
     expect(tiles(from, sync, NOW, held(page))[page]?.dot).toBe("warn");
   });
+});
+
+it("says syncing stands still by what waits first, however much more waits behind it", () => {
+  const item = { key: "sync", spot: { page: "sync", row: "syncing" }, said: "", act: "" } as const;
+  const waits = (prints: string[]) => syncStands([{ ...item, exits: ["week"], prints } as never]);
+
+  expect(waits(["lost", "paused"])).toBe(true);
+  expect(waits(["paused", "cloudUnsealed"])).toBe(false);
+  expect(syncStands([])).toBe(false);
 });

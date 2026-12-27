@@ -2,6 +2,8 @@ use super::*;
 use crate::answers::carried_cloud::{
     a_session, carried_cloud, cloud_that, forgotten, holding_our_store, restored,
 };
+use crate::keying::key_left;
+use crate::reaching::Locked;
 
 fn config_with(sync: Option<Sync>) -> (tempfile::TempDir, tisty_core::Config) {
     let home = tempfile::tempdir().unwrap();
@@ -311,3 +313,6 @@ fn a_cloud_left_sealed_is_not_emptied_without_its_key_nor_with_another() {
     assert_eq!(refusal(), Some("cloudOtherPhrase"));
     forgotten(&at);
 }
+
+#[path = "relocating_sealed_test.rs"]
+mod sealed;
