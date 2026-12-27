@@ -132,6 +132,7 @@ They have no `id`.
 | `hint` | Help text of the field. |
 | `to` | Text that says where what is written goes. |
 | `most` | Maximum number of characters. |
+| `shortcut` | `true` if the mode can have a shortcut of its own. The person picks the keys in Settings; until then it has none. |
 
 ### sheets
 

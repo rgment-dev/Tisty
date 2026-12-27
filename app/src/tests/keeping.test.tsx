@@ -3160,33 +3160,43 @@ describe("the first-run assistant", () => {
 });
 
 describe("the quick capture shortcut", () => {
-  const ideasOpen: OpenPlugin = {
-    id: "ideas",
-    name: "Ideas",
-    contributes: {
-      commands: [],
-      views: [],
-      bars: [],
-      blocks: [],
-      captures: [{ id: "idea", title: "Idea", icon: "pencil", hint: "Jot", to: "Ideas" }],
-    },
-    granted: ["ui.capture"],
-  };
+  const jot = { id: "jot", title: "Jot", icon: "pencil", hint: "Say it", to: "the notebook" };
+  const line = { ...jot, id: "line", title: "Line" };
+  const plain = { ...jot, id: "plain", title: "Plain" };
+  const plugin = (id: string, name: string, captures: (typeof jot & { shortcut?: boolean })[]) => ({
+    plugin: id,
+    name,
+    official: false,
+    open: true,
+    captures,
+    locales: {},
+  });
+  const both = [
+    plugin("ledger", "Ledger", [{ ...line, shortcut: true }]),
+    plugin("notebook", "Notebook", [{ ...jot, shortcut: true }, plain]),
+  ];
   afterEach(() => setOpen(null));
 
-  const shown = (keep: (keys: string) => Promise<unknown>, ideaKeys: string | null = null) => {
-    let bound: string | null = "Ctrl+Shift+Space";
-    let idle = ideaKeys;
+  const shown = (
+    keep: (keys: string) => Promise<unknown>,
+    modes: unknown[] = [],
+    picked: Record<string, string> = {},
+  ) => {
+    const held: Record<string, string | null> = { task: "Ctrl+Shift+Space" };
     const otherwise = ipc.answer;
     ipc.answer = (cmd, args) => {
-      const idea = args?.door === "idea";
+      const door = String(args?.door);
+      if (cmd === "plugin_captures") return Promise.resolve(modes);
+      if (cmd === "settings")
+        return otherwise(cmd, args).then((all) => ({ ...(all as object), modeKeys: picked }));
       if (cmd === "shortcuts_offered")
-        return Promise.resolve(idea ? ["Ctrl+Alt+I"] : ["Ctrl+Shift+Space", "Ctrl+Shift+T"]);
-      if (cmd === "shortcut") return Promise.resolve(idea ? idle : bound);
+        return Promise.resolve(
+          door === "task" ? ["Ctrl+Shift+Space", "Ctrl+Shift+T"] : ["Ctrl+Alt+J", "Ctrl+Alt+K"],
+        );
+      if (cmd === "shortcut") return Promise.resolve(held[door] ?? null);
       if (cmd === "keep_shortcut")
         return keep(String(args?.keys)).then((now) => {
-          if (idea) idle = now as string | null;
-          else bound = now as string | null;
+          held[door] = now as string | null;
           return now;
         });
       return otherwise(cmd, args);
@@ -3224,44 +3234,100 @@ describe("the quick capture shortcut", () => {
     expect((picker as HTMLSelectElement).value).toBe("Ctrl+Shift+Space");
   });
 
-  const ideaLine = () => screen.queryByRole("combobox", { name: t("quickIdeaKeys") });
+  const pickerOf = (title: string) =>
+    screen.findByRole("combobox", { name: fill("quickModeKeys", title) });
+  const value = (picker: HTMLElement) => (picker as HTMLSelectElement).value;
 
-  it("shows the line of an idea only while a plugin takes ideas, with no keys taken", async () => {
-    shown((keys) => Promise.resolve(keys));
+  it("shows one line for each mode that may have a shortcut, with none taken", async () => {
+    shown((keys) => Promise.resolve(keys), both);
+
+    expect(value(await pickerOf("Jot"))).toBe("off");
+    expect(value(await pickerOf("Line"))).toBe("off");
+    expect(screen.getByText("Jot · Notebook")).toBeTruthy();
+    expect(screen.getByText("Line · Ledger")).toBeTruthy();
+    expect(screen.getByText(fill("quickModeOff", "Jot"))).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: fill("quickModeKeys", "Plain") })).toBeNull();
+  });
+
+  it("keeps the keys picked for one mode, and says so on its line alone", async () => {
+    shown((keys) => Promise.resolve(keys), both);
+    const picker = await pickerOf("Jot");
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Ctrl+Alt+J" })).toHaveLength(2),
+    );
+
+    await userEvent.selectOptions(picker, "Ctrl+Alt+J");
+
+    await waitFor(() =>
+      expect(sent("keep_shortcut")[0]?.args).toEqual({
+        keys: "Ctrl+Alt+J",
+        door: "plugin:notebook/jot",
+      }),
+    );
+    expect(await screen.findByText(fill("quickModeOn", "Ctrl+Alt+J", "Jot"))).toBeTruthy();
+    expect(value(picker)).toBe("Ctrl+Alt+J");
+    expect(value(await pickerOf("Line"))).toBe("off");
+    expect(screen.getAllByText(t("settingsKept"))).toHaveLength(1);
+  });
+
+  it("asks again what a line offers once another takes keys", async () => {
+    shown((keys) => Promise.resolve(keys), both);
+    const picker = await pickerOf("Jot");
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Ctrl+Alt+J" })).toHaveLength(2),
+    );
+    const asked = () =>
+      sent("shortcuts_offered").filter((one) => one.args.door === "plugin:ledger/line").length;
+    const before = asked();
+
+    await userEvent.selectOptions(picker, "Ctrl+Alt+J");
+
+    await waitFor(() => expect(asked()).toBeGreaterThan(before));
+  });
+
+  it("says a mode's keys could not be taken on its line alone", async () => {
+    shown((keys) => Promise.reject({ code: "keysTaken", name: keys }), both);
+    const picker = await pickerOf("Jot");
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Ctrl+Alt+K" })).toHaveLength(2),
+    );
+
+    await userEvent.selectOptions(picker, "Ctrl+Alt+K");
+
+    expect(await screen.findByText(fill("keysTaken", "Ctrl+Alt+K"))).toBeTruthy();
+    expect(screen.getAllByText(fill("keysTaken", "Ctrl+Alt+K"))).toHaveLength(1);
+    expect(value(picker)).toBe("off");
+  });
+
+  it("says who holds the keys picked for a mode that does not have them", async () => {
+    shown((keys) => Promise.resolve(keys), both, { "notebook/jot": "Ctrl+Alt+J" });
+
+    const picker = await pickerOf("Jot");
+
+    expect(await screen.findByText(fill("keysTaken", "Ctrl+Alt+J"))).toBeTruthy();
+    expect(value(picker)).toBe("");
+  });
+
+  it("shows no line for the modes while no plugin adds one", async () => {
+    shown((keys) => Promise.resolve(keys), [plugin("notebook", "Notebook", [plain])]);
     await screen.findByRole("combobox", { name: t("quickKeys") });
-    expect(ideaLine()).toBeNull();
+    await waitFor(() => expect(sent("plugin_captures").length).toBeGreaterThan(0));
+    await act(async () => {});
 
-    act(() => setOpen([ideasOpen]));
-    expect(await screen.findByRole("combobox", { name: t("quickIdeaKeys") })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: fill("quickModeKeys", "Plain") })).toBeNull();
+    expect(screen.queryByText("Plain · Notebook")).toBeNull();
+  });
 
+  it("reads the modes again as the plugins change", async () => {
+    const modes: unknown[] = [];
+    shown((keys) => Promise.resolve(keys), modes);
+    await screen.findByRole("combobox", { name: t("quickKeys") });
+    expect(screen.queryByText("Jot · Notebook")).toBeNull();
+
+    modes.push(...both);
     act(() => setOpen([]));
-    await waitFor(() => expect(ideaLine()).toBeNull());
-  });
 
-  it("keeps the line of an idea while its keys are taken, so they can be let go", async () => {
-    setOpen([]);
-    shown(() => Promise.resolve(null), "Ctrl+Alt+I");
-    const picker = await screen.findByRole("combobox", { name: t("quickIdeaKeys") });
-
-    await userEvent.selectOptions(picker, "off");
-
-    await waitFor(() =>
-      expect(sent("keep_shortcut")[0]?.args).toEqual({ keys: "off", door: "idea" }),
-    );
-    await waitFor(() => expect(ideaLine()).toBeNull());
-  });
-
-  it("keeps a shortcut of its own for an idea, beside the one for a task", async () => {
-    setOpen([ideasOpen]);
-    shown((keys) => Promise.resolve(keys), "Ctrl+Alt+I");
-    const picker = await screen.findByRole("combobox", { name: t("quickIdeaKeys") });
-    await waitFor(() => expect((picker as HTMLSelectElement).value).toBe("Ctrl+Alt+I"));
-
-    await userEvent.selectOptions(picker, "off");
-
-    await waitFor(() =>
-      expect(sent("keep_shortcut")[0]?.args).toEqual({ keys: "off", door: "idea" }),
-    );
+    expect(await pickerOf("Jot")).toBeTruthy();
   });
 });
 

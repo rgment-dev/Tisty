@@ -516,6 +516,9 @@
   float: left;
   margin: 4px 20px 12px 0;
 }
+:where(.tisty-words) blockquote[data-callout="idea"]:not([data-side]) {
+  display: flow-root;
+}
 :where(.tisty-words) figure.code {
   border: 1px solid var(--tisty-hair);
   border-radius: 10px;

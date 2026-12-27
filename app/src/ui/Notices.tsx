@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { platform } from "tisty-platform";
+import { pluginCaptures } from "../api/plugins";
 import { type CalendarChoice, keepCalendar, offered } from "../calendaring";
 import { type Settings, shortcut } from "../core";
 import { fill, t } from "../locales";
-import { takesIdeas } from "../plugins/captures";
+import { type CaptureMode, type ModeKey, modesOf, pickedAs } from "../plugins/captures";
 import { useHosted } from "../plugins/host";
 import { tipsAgain } from "../tipCalls";
 import { QUIET } from "../tipOffer";
@@ -26,14 +27,29 @@ interface Props {
 
 export default function Notices({ kept, amend, keys, setKeys, busy, run, tell, remember }: Props) {
   const chosenOff = kept?.quickKeys === "off";
-  const [ideaKeys, setIdeaKeys] = useState<string | null>(null);
-  // Keys still taken can always be let go, though nothing takes the idea now.
-  const ideas = takesIdeas(useHosted().plugins) || ideaKeys !== null;
+  const { plugins } = useHosted();
+  const [modes, setModes] = useState<readonly CaptureMode[]>([]);
+  const [modeKeys, setModeKeys] = useState<Readonly<Record<string, string | null>>>({});
+  const [touched, setTouched] = useState<ModeKey>();
   useEffect(() => {
-    shortcut("idea")
-      .then(setIdeaKeys)
-      .catch(() => {});
-  }, []);
+    let live = true;
+    const read = async () => {
+      const all = modesOf(await pluginCaptures()).filter((one) => one.shortcut);
+      const taken = await Promise.all(all.map(async ({ key }) => [key, await shortcut(key)]));
+      if (!live) return;
+      setModeKeys(Object.fromEntries(taken));
+      setModes(all);
+    };
+    read().catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [plugins]);
+  const modeWhy = ({ key, title }: CaptureMode, picked: string): string => {
+    const now = modeKeys[key];
+    if (now) return fill("quickModeOn", now, title);
+    return picked === "off" ? fill("quickModeOff", title) : fill("keysTaken", picked);
+  };
   return (
     <>
       <Band label={t("quick")} />
@@ -53,23 +69,39 @@ export default function Notices({ kept, amend, keys, setKeys, busy, run, tell, r
           onKeys={setKeys}
           onChosen={(wanted) => amend((was) => ({ ...was, quickKeys: wanted }))}
         />
-        {ideas && (
-          <ShortcutLine
-            door="idea"
-            which="jot"
-            row="idea"
-            why={ideaKeys ? fill("quickIdeaOn", ideaKeys) : t("quickIdeaOff")}
-            label={t("quickIdeaKeys")}
-            ready={Boolean(kept)}
-            keys={ideaKeys}
-            chosen={kept?.ideaKeys}
-            held={held(busy, "jot")}
-            run={run}
-            tell={tell}
-            onKeys={setIdeaKeys}
-            onChosen={(wanted) => amend((was) => ({ ...was, ideaKeys: wanted }))}
-          />
-        )}
+        {modes.map((mode, at) => {
+          const picked = kept?.modeKeys?.[pickedAs(mode)] ?? "off";
+          return (
+            <ShortcutLine
+              key={mode.key}
+              door={mode.key}
+              which="modeKeys"
+              row={at === 0 ? "modeKeys" : undefined}
+              title={`${mode.title} · ${mode.name}`}
+              why={modeWhy(mode, picked)}
+              label={fill("quickModeKeys", mode.title)}
+              ready={Boolean(kept)}
+              keys={modeKeys[mode.key] ?? null}
+              beside={Object.values(modeKeys).join()}
+              chosen={picked}
+              held={held(busy, "modeKeys")}
+              hushed={touched !== mode.key}
+              run={(...asked) => {
+                setTouched(mode.key);
+                run(...asked);
+              }}
+              tell={tell}
+              onKeys={(now) => setModeKeys((was) => ({ ...was, [mode.key]: now }))}
+              onChosen={(wanted) => {
+                setModeKeys((was) => ({ ...was, [mode.key]: wanted === "off" ? null : wanted }));
+                amend((was) => ({
+                  ...was,
+                  modeKeys: { ...was.modeKeys, [pickedAs(mode)]: wanted },
+                }));
+              }}
+            />
+          );
+        })}
       </div>
 
       <Band label={t("bandNotices")} />

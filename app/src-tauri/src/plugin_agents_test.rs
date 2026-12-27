@@ -1322,6 +1322,40 @@ fn drafts_are_told_without_their_words_and_only_those_of_this_computer() {
 }
 
 #[test]
+fn drafts_are_read_with_the_session_free_and_as_another_hand_left_them() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, print) = drafted(&mut room, &made);
+    let store = room.session.paths.store();
+    let agent = room.session.state.agents.first().unwrap().clone();
+    let lent = lend(room);
+    let told = || lent.said(Method::AgentsListDrafts, json!({}))["items"].clone();
+    assert_eq!(told()[0]["id"], id);
+
+    let settles = tisty_core::event::Draft {
+        made: None,
+        settles: Some(print),
+        taken: false,
+    };
+    tisty_core::Store::open(&store, agent)
+        .unwrap()
+        .append(Op::AgentDraft {
+            id: id.parse().unwrap(),
+            d: settles,
+        })
+        .unwrap();
+
+    assert_eq!(told(), json!([]));
+    let source = include_str!("plugin_agents.rs").replace("\r\n", "\n");
+    let (_, after) = source.split_once("\nfn answered(").unwrap();
+    let body = after.split("\n}\n").next().unwrap();
+    assert!(
+        !body.contains(".reload()"),
+        "a whole history is read with the session held"
+    );
+}
+
+#[test]
 fn a_draft_is_opened_only_as_it_was_told_and_settles_nothing_by_itself() {
     let mut room = opened();
     let made = rule(&room, "claude", "Spanish.\n");

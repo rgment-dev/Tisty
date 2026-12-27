@@ -12,6 +12,7 @@ const opens = ({ id, name, contributes }: typeof ideas | typeof diary) => ({
   plugin: id,
   name,
   official: true,
+  open: true,
   captures: contributes.captures,
   locales: {},
 });
@@ -48,6 +49,8 @@ vi.mock("@tauri-apps/api/core", () => ({
         });
       case "plugin_captures":
         return Promise.resolve([opens(diary), opens(ideas)]);
+      case "quick_asked":
+        return Promise.resolve({ door: "task", priority: null });
       case "shortcut":
         return Promise.resolve("Ctrl+Shift+Space");
       case "capture":
@@ -74,6 +77,7 @@ vi.mock("@tauri-apps/api/window", () => ({
       win.hidden += 1;
       return Promise.resolve();
     },
+    isVisible: () => Promise.resolve(win.hidden === 0),
     onFocusChanged: (fn: (state: { payload: boolean }) => void) => {
       win.focus = fn;
       return Promise.resolve(() => {});
@@ -257,18 +261,18 @@ describe("capturing without the window", () => {
     render(<Quick />);
     await screen.findByRole("textbox");
 
-    act(() => win.heard.door?.({ payload: { door: "idea", again: false } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: false } }));
     expect(await screen.findByRole("button", { name: "Idea", pressed: true })).toBeTruthy();
     win.hidden = 0;
 
-    act(() => win.heard.door?.({ payload: { door: "idea", again: true } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: true } }));
     await waitFor(() => expect(win.hidden).toBeGreaterThan(0));
   });
 
   it("switches to a task, without closing, when the task shortcut comes while an idea is open", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
-    act(() => win.heard.door?.({ payload: { door: "idea", again: false } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: false } }));
     await screen.findByRole("button", { name: "Idea", pressed: true });
     win.hidden = 0;
 

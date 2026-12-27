@@ -39,7 +39,7 @@ pub fn tip_due(
         (facts, session.paths.docs(), sheets(&session.state))
     };
     facts.skills = skills;
-    facts.quick_off = bound.held(Door::Task).is_none();
+    facts.quick_off = bound.held(&Door::Task).is_none();
     if let Some((body, by_agent)) = sheet_read(&root, &sheets) {
         facts.ideas = brainstorm::ideas(&body);
         facts.ideas_by_agent = by_agent;

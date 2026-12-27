@@ -174,8 +174,8 @@ pub struct Settings {
     calendar: Option<tisty_core::config::Calendar>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quick_keys: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    idea_keys: Option<String>,
+    #[serde(default)]
+    mode_keys: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     history_days: u32,
 }
@@ -199,7 +199,7 @@ fn as_settings(session: &Session) -> Settings {
         on_close: session.config.on_close,
         calendar: session.config.calendar,
         quick_keys: session.config.quick_keys.clone(),
-        idea_keys: session.config.idea_keys.clone(),
+        mode_keys: session.config.mode_keys(),
         history_days: session.config.history_days(),
     }
 }

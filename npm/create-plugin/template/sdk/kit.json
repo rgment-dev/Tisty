@@ -2,7 +2,7 @@
   "api": "1.1.0",
   "files": {
     "README.md": "774e2e59a7a587d1ca8ece6503b20968d3dab7ac09cdb19b85682bc23a5b2800",
-    "api.d.ts": "935cc3c161ecdebc74050898b3f2138b2dda15ced64820d8db58dd4ce56781f1",
+    "api.d.ts": "e0f43c503c3c3527d24fbc93ca5955bdf680aecd129e7216d9a6f8bdfc7b40a4",
     "base.mjs": "7f39e3fd69b21cc9fd6560b76c766fb1306dd1f13fcbc3ecefd05c933f29d88b",
     "bridge.ts": "ca08680e7af50e39dcdf5210a0db00394906e1d36b96731c62476169381d402b",
     "changes.mjs": "dba4f8fec62b71c82b4e4f30004922a264bc9c0019495d4afb34900f907ab6b4",
@@ -27,6 +27,6 @@
     "simulated.mjs": "62e3cdbc8e40d15bfab77294b4d885524cd8a7b8b732cbad6ae2afb23f283f8a",
     "testing.mjs": "7aa58ce8857afe4bd0f891c61d7aed501eda3c81d023d5991ad0e461d10ec705",
     "update.mjs": "c90ed4be8714841bf1dde1e2e72b2f0083051c61d8d89a827b8b188b58dd7c01",
-    "words.css": "9b4ca14679493a59dfb4934de169c82084f802adcd9733aef4896c383e103f99"
+    "words.css": "7bb4bc6bac10fa33b37adcadf95bffa6cb0ba114a4592d8270ef713aa6b88f53"
   }
 }

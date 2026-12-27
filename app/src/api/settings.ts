@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { heed } from "../chime";
+import type { Priority } from "./tasks";
 
 export type Holds = "everywhere" | "mine" | "shared";
 
@@ -17,7 +18,8 @@ export interface Settings {
   onClose?: "hide" | "quit";
   calendar?: "google" | "outlook" | "outlook-work" | "apple";
   quickKeys?: string;
-  ideaKeys?: string;
+  /** By `plugin/mode`, what the person picked for each mode of the quick capture. */
+  modeKeys?: Readonly<Record<string, string>>;
   historyDays: number;
 }
 
@@ -39,7 +41,11 @@ export const waking = (): Promise<Waking> => invoke("waking");
 
 export const wakeFor = (wanted: boolean): Promise<Waking> => invoke("wake_for", { wanted });
 
-export type Door = "task" | "idea";
+export type Door = "task" | `plugin:${string}/${string}`;
+
+/** What the quick window was last opened for, if it ever was. */
+export const quickAsked = (): Promise<{ door: string; priority: Priority | null } | null> =>
+  invoke("quick_asked");
 
 export const shortcut = (door: Door = "task"): Promise<string | null> =>
   invoke("shortcut", { door });
