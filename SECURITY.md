@@ -668,6 +668,13 @@ and tells you. That notice, `knock/unsealed.json`, is believed only from a
 machine the log seats, signed with the key the log knows for it, naming the key
 the log names, and later than the log's word that the cloud was sealed.
 
+If the file is missing while encrypted files are still there, no computer writes
+beside them unencrypted, not even one that has just arrived. A computer that
+holds the key puts the file back, once the mark shows that its key is still the
+one in use. A provider that hides the encrypted files as well shows what looks
+like an empty place, and a computer that never heard of that cloud cannot tell
+it from a new one.
+
 **How the key reaches your other computers.** It travels only inside the
 cloud, in the plain `knock/` folder, and never as itself. A computer that needs
 it puts up an ask signed with its own Ed25519 key, carrying two one-use keys
