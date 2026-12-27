@@ -256,14 +256,17 @@ fn home_and_machines(
 /// The cloud in use began to turn. What this move had sent by then is in the clear at the new one, and the person is told.
 fn while_turning(session: &Mutex<Session>, at: &CloudAt, halfway: bool) -> Refusal {
     let (home, machines) = home_and_machines(session, at);
-    let sent = halfway
-        .then(|| crate::reaching::looked_at(&home, at).ok())
-        .flatten()
-        .and_then(|there| tisty_carrier::clear_copies_in(&*there, &machines).ok());
-    match sent {
-        Some(true) if at.provider == GOOGLE => Refusal::of("moveStoppedSealingHidden"),
-        Some(true) => Refusal::about("moveStoppedSealing", at.shown().to_string()),
-        _ => Refusal::of("moveWhileSealing"),
+    let nothing_there = || {
+        crate::reaching::looked_at(&home, at)
+            .ok()
+            .and_then(|there| tisty_carrier::clear_copies_in(&*there, &machines).ok())
+            == Some(false)
+    };
+    // A place that does not answer may well hold some, so that is what is said.
+    match halfway && !nothing_there() {
+        true if at.provider == GOOGLE => Refusal::of("moveStoppedSealingHidden"),
+        true => Refusal::about("moveStoppedSealing", at.shown().to_string()),
+        false => Refusal::of("moveWhileSealing"),
     }
 }
 

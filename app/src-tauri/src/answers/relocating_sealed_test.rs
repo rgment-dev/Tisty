@@ -1117,6 +1117,32 @@ fn a_move_stopped_after_copies_went_says_where_they_stayed_in_the_clear() {
 }
 
 #[test]
+fn a_new_cloud_that_does_not_answer_is_said_to_hold_what_a_stopped_move_sent() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+    let toward = toward_cloud(&new.at);
+    let paths = held(&one).paths.clone();
+    pending_kept(&paths, Some(&toward));
+    assert_eq!(refusal(&one, &toward), Some("moveWhileSealing"));
+
+    new.down(true);
+
+    assert_eq!(refusal(&one, &toward), Some("moveStoppedSealing"));
+    let unreachable = CloudAt {
+        provider: GOOGLE.into(),
+        ..new.at.clone()
+    };
+    assert_eq!(
+        while_turning(&one, &unreachable, true).code,
+        "moveStoppedSealingHidden"
+    );
+    assert_eq!(
+        while_turning(&one, &unreachable, false).code,
+        "moveWhileSealing"
+    );
+}
+
+#[test]
 fn a_move_in_the_clear_is_refused_where_the_cloud_it_leaves_cannot_be_watched() {
     let one = machine();
     let unknown = CloudAt {
