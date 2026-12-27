@@ -86,32 +86,6 @@
   "overrides": [
     {
       "includes": [
-        "src/**",
-        "!src/tests/**",
-        "!src/diagrams.ts",
-        "!src/ui/DiagramFinder.tsx",
-        "!src/ui/DiagramMaking.tsx"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["tisty-diagrams", "tisty-diagrams/**"],
-                    "message": "Only Diagrams' own files name its package; the rest goes through src/diagrams.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
         "src/diagrams.ts",
         "src/ui/DiagramFinder.tsx",
         "src/ui/DiagramMaking.tsx"
@@ -158,10 +132,6 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["tisty-diagrams", "tisty-diagrams/**"],
-                    "message": "Only Diagrams' own files name its package; the rest goes through src/diagrams.ts."
-                  },
-                  {
                     "group": [
                       "**/diagrams",
                       "**/Diagram*",
@@ -186,10 +156,6 @@
               "level": "error",
               "options": {
                 "patterns": [
-                  {
-                    "group": ["tisty-diagrams", "tisty-diagrams/**"],
-                    "message": "Only Diagrams' own files name its package; the rest goes through src/diagrams.ts."
-                  },
                   {
                     "group": [
                       "**/diagrams",

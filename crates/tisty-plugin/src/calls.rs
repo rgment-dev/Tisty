@@ -20,6 +20,8 @@ pub mod docs;
 pub mod events;
 pub mod fault;
 #[cfg(feature = "contract")]
+pub mod folder;
+#[cfg(feature = "contract")]
 pub mod heard;
 mod held;
 pub mod items;

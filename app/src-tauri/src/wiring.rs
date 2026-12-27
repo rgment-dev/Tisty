@@ -175,6 +175,20 @@ pub fn known() -> Vec<Seen> {
         .collect()
 }
 
+/// The assistants that run hooks, by id and name. Only when it may `look` does it tell which are connected.
+pub(crate) fn hook_agents(look: bool) -> Vec<(String, String, bool)> {
+    let seen = if look { known() } else { Vec::new() };
+    let wired = |id: &str| seen.iter().any(|one| one.id == id && one.wired);
+    catalog::all()
+        .into_iter()
+        .filter(|client| hooks::kind(&client.id).is_some())
+        .map(|client| {
+            let connected = wired(&client.id);
+            (client.id, client.name, connected)
+        })
+        .collect()
+}
+
 pub fn distros() -> Vec<String> {
     places::distros()
         .into_iter()

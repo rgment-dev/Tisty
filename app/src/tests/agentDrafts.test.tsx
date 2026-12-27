@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Drafted } from "../draftSettling";
 import { adopt } from "../locales";
 import AgentDrafts from "../ui/AgentDrafts";
+import { knowAgents } from "../who";
 
 const ipc = vi.hoisted(() => ({
   drafts: [] as unknown[],
@@ -52,6 +53,15 @@ describe("AgentDrafts", () => {
     render(<AgentDrafts active />);
     await waitFor(() => expect(ipc.calls.some((one) => one.cmd === "agents_drafts")).toBe(true));
     expect(screen.queryByText(/New proposals/)).toBeNull();
+  });
+
+  it("names_the_assistant_as_the_rest_of_tisty_does", async () => {
+    knowAgents({}, { clients: { "claude-code": "Claude Code" } });
+    ipc.drafts = [draft()];
+    render(<AgentDrafts active />);
+    expect(await screen.findByText(/Claude Code/)).toBeTruthy();
+    expect(screen.queryByText(/claude-code/)).toBeNull();
+    knowAgents({});
   });
 
   it("asks_for_nothing_while_the_folder_is_not_agents", () => {

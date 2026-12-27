@@ -58,7 +58,7 @@ export const dress = async (page: HTMLElement, words: Words, own = false): Promi
   const brought = owned ? () => void owned.drawnOwn(document, words, isDark, heic) : undefined;
   const reading = { say: words.sayToSheet, locale: words.locale, live: () => true };
   cards?.();
-  await readAs(document, { ...reading, sites, brought, diagramsAsCode: true }).drawn;
+  await readAs(document, { ...reading, sites, brought }).drawn;
 };
 
 const shaded = (dark: boolean): void => {

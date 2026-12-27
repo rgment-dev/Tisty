@@ -138,15 +138,38 @@ export interface PluginCapture {
   readonly most?: number;
 }
 
+// What a plugin may take out of the menu of a document it draws. What keeps the words with the person never goes: copy,
+// export, lock, archive, delete, the earlier versions, and seeing it as any other document.
+export type PluginDocOption = "new-page" | "move" | "duplicate" | "languages" | "width";
+
+// What stands around a document while the plugin draws it. All of it comes back when the plugin fails, is turned off or
+// removed, or the person asks to see the document as Markdown.
+export interface PluginAround {
+  // The panel at the right of the document. Hidden when left out.
+  readonly panel?: "shown" | "hidden";
+  // Each option once.
+  readonly hides?: readonly PluginDocOption[];
+}
+
 // The page that shows the documents of a type: one the plugin declares, under ui.sheets, or one it does not, under the
 // risky ui.sheets-others. Each kind is asked for by a permission of its own. The page draws
 // the whole document. Tisty always draws who shows it and a way out to the document as any other,
 // and opens it so when the plugin may not read it, or write it where the type is not its own.
-// `menu` names up to 3 of the plugin's commands for the entry the type has in the sidebar.
-export interface PluginSheet {
+// `row` gives the type an entry of its own in the sidebar and in the palette, drawn by Tisty while yours is the plugin
+// that shows it: pressing it opens the document of that type, made if there is none yet, or today's page of the diary.
+// The others of the type go under it, and its number changes with `ui.setItems`.
+// `menu` names up to 3 of the plugin's commands for that entry.
+export interface PluginSheet extends PluginAround {
   readonly kind: string;
   readonly entry: string;
+  readonly row?: PluginRow;
   readonly menu?: readonly string[];
+}
+
+export interface PluginRow {
+  readonly title: string;
+  // One of the icons a view takes.
+  readonly icon: string;
 }
 
 export interface PluginStart {
@@ -155,12 +178,21 @@ export interface PluginStart {
   readonly source: string;
 }
 
+export interface PluginFolder {
+  readonly title: string;
+  readonly icon?: string;
+  readonly hue?: string;
+}
+
+// What a plugin may take out of the menus of a folder it keeps. Hiding, archiving and deleting it never go.
+export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename" | "move" | "pack";
+
 export interface PluginCreate {
   readonly id: string;
   readonly title: string;
   readonly language: string;
   // The icon and the hue are Tisty's own; the contract lists them as folderIcons and folderHues.
-  readonly folder?: { readonly title: string; readonly icon?: string; readonly hue?: string };
+  readonly folder?: PluginFolder;
   readonly starts: readonly PluginStart[];
 }
 
@@ -171,6 +203,17 @@ export interface PluginCreate {
 export interface PluginTree {
   readonly id: string;
   readonly root: "agents";
+  // The name, the icon and the hue of the folder, in place of Tisty's own. The contract lists them as folderIcons and
+  // folderHues, and what is left out stays as Tisty has it. The hue shows while the folder syncs.
+  readonly folder?: PluginFolder;
+  // The page that opens with the folder, over the whole view. Tisty keeps the strip on top that moves the window, 44 px
+  // high, and says there which plugin shows it, unless it is one of its own. Without it, or when it fails, the folder
+  // opens as any other. The row of the folder shows before the folder is made, and opens the page too.
+  readonly page?: string;
+  // What `ui.open` with `page` may ask it to open at, told in `folder.changed`. Up to ten names of your own.
+  readonly opens?: readonly string[];
+  // What goes from the menus of the folder and of those in it. Each option once.
+  readonly hides?: readonly PluginFolderOption[];
   readonly sections?: readonly PluginTreeSection[];
   readonly states?: readonly PluginTreeState[];
   readonly notes?: readonly PluginChoice[];
@@ -194,7 +237,7 @@ export interface PluginTreeAction extends PluginChoice {
 }
 
 // The reads a card may have made ahead, of the document it is of.
-export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get";
+export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get" | "agents.getChanges";
 
 // As `PluginAhead`, but its arguments are never said: Tisty gives the `id` of the document. Let go after 1 s.
 export interface PluginCardAhead {
@@ -202,15 +245,16 @@ export interface PluginCardAhead {
 }
 
 // A card over the text of each document in a folder Tisty itself knows, under ui.cards, for a plugin that reads that folder.
-// Tisty always draws above it what the document is, whose, how it stands and all the person approves, and under the text its
-// own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
-export interface PluginCard {
+// Tisty always draws above it what the document is, whose and how it stands, and under the text its own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
+export interface PluginCard extends PluginAround {
   readonly id: string;
   readonly title: string;
   readonly root: "agents";
   readonly entry: string;
   // Up to three, each method once.
   readonly ahead?: readonly PluginCardAhead[];
+  // What the card draws by itself. With "proposal", it says that a change of an assistant waits, and Tisty no longer does.
+  readonly shows?: readonly "proposal"[];
 }
 
 export interface PluginSettingWords {
@@ -232,6 +276,8 @@ export interface PluginCreateWords {
 }
 
 export interface PluginTreeWords {
+  // The name of the folder.
+  readonly folder?: string;
   readonly sections?: Readonly<Record<string, string>>;
   readonly states?: Readonly<Record<string, string>>;
   readonly notes?: Readonly<Record<string, string>>;
@@ -261,6 +307,8 @@ export interface PluginLocale {
   readonly cards?: Readonly<Record<string, string>>;
   // Keyed by the kind of a type of document the manifest declares. Settings shows it over the kind, never instead of it.
   readonly documents?: Readonly<Record<string, string>>;
+  // The title of the row a type has in the sidebar, by its kind.
+  readonly sheets?: Readonly<Record<string, string>>;
 }
 
 export interface PluginTheme {

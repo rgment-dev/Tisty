@@ -18,6 +18,7 @@ use super::led::{self, Book};
 use super::linked::{linked_on_the_way, with_bases_here};
 use super::words::Words;
 use super::{Refused, text_arg};
+use crate::answers::agent_changes;
 use crate::answers::agents_sync::{Line, compared, too_long};
 
 /// What a plugin asks for, of one file. Never the bytes.
@@ -112,7 +113,31 @@ pub enum Looked {
         /// All that would come in, where the comparison could not show it.
         #[serde(skip_serializing_if = "Option::is_none")]
         whole: Option<String>,
+        /// A line that carries a secret is shown with a veil over it.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        veiled: bool,
     },
+}
+
+impl Looked {
+    /// The same question, with a veil over each line that carries a secret.
+    pub fn with_veils(mut self) -> Self {
+        if let Self::Ask {
+            lines,
+            whole,
+            veiled,
+            ..
+        } = &mut self
+        {
+            (*lines, *veiled) = agent_changes::veiled(std::mem::take(lines));
+            if let Some(text) = whole {
+                let shown = agent_changes::veiled_text(text);
+                *veiled |= shown != *text;
+                *text = shown;
+            }
+        }
+        self
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -339,6 +364,7 @@ pub fn asked_in_part(
         lines: compared(&plain_to_see(was), &plain_to_see(will)),
         cut: too_long(was) || too_long(will),
         whole: None,
+        veiled: false,
     }
 }
 

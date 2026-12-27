@@ -1,15 +1,6 @@
 import { useEffect, useRef } from "react";
-import {
-  type AgentDoc,
-  agentAgree,
-  agentApprove,
-  agentDiscard,
-  agentSettle,
-  agentTake,
-  type Proposal,
-} from "../agentDocs";
+import { type AgentDoc, agentAgree, agentSettle, agentTake } from "../agentDocs";
 import { AGENTS_CHANGED } from "../agentsSync";
-import { useDeskActs } from "../desk";
 import { t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { sure } from "../sure";
@@ -26,8 +17,6 @@ export interface CardProps {
   readonly id?: string;
   readonly onKeep?: () => Promise<unknown> | undefined;
 }
-
-export type ProposalHands = ReturnType<typeof useProposal>;
 
 export interface CardShown {
   readonly card: CardProps;
@@ -76,10 +65,9 @@ export const cardFor = (agent: Opened, paper: Paper | undefined, page: Page): Ca
       }
     : null;
 
-/** What the person says yes or no to over a document of the agents. Tisty's own, so it takes nothing of any plugin. */
+/** What the person says yes to over a document of the agents. Tisty's own, so it takes nothing of any plugin. */
 export function useProposal(props: CardProps) {
   const { doc, file, editing, locked, onEdit, onSettle, onTaken, onError } = props;
-  const { papersChanged } = useDeskActs();
   const showing = useRef<string | null>(file);
   useEffect(() => {
     showing.current = file;
@@ -98,17 +86,6 @@ export function useProposal(props: CardProps) {
     sure(said)
       .then((yes) => (yes ? then() : undefined))
       .catch(failed);
-  const settling = useRef(false);
-  // The card stays up while an answer is saved, and a second one would be refused as an old proposal.
-  const answer = (said: string, then: () => Promise<unknown>) =>
-    settling.current
-      ? Promise.resolve()
-      : asked(said, () => {
-          settling.current = true;
-          return then().finally(() => {
-            settling.current = false;
-          });
-        });
   return {
     props,
     takes: !locked,
@@ -130,16 +107,5 @@ export function useProposal(props: CardProps) {
           .then(() => agentAgree(file, doc.print))
           .finally(done),
       ),
-    approve: (proposal: Proposal, then?: () => void) =>
-      answer(t(proposal.against ? "agentApproveSureHook" : "agentApproveSure"), () =>
-        settled()
-          .then(() => agentApprove(file, proposal.print, doc.print))
-          .then(reread)
-          .then(papersChanged)
-          .then(then)
-          .finally(done),
-      ),
-    discard: (proposal: Proposal) =>
-      answer(t("agentDiscardSure"), () => agentDiscard(file, proposal.print).finally(done)),
   };
 }

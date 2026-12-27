@@ -121,7 +121,7 @@
         ]
       },
       "AgentAgreeing": {
-        "description": "Words that wait for the person to approve them. What they say only Tisty shows.",
+        "description": "Words that wait for the person to approve them. What they say agents.getChanges tells.",
         "properties": {
           "approved": {
             "allOf": [
@@ -190,6 +190,38 @@
           "copy",
           "bytes",
           "pinned"
+        ],
+        "type": "object"
+      },
+      "AgentChanges": {
+        "description": "What waits for a yes of the person in a document.",
+        "properties": {
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentWords"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The change an assistant proposed, or null."
+          },
+          "unagreed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentWords"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words the person has not approved, or null."
+          }
+        },
+        "required": [
+          "proposal",
+          "unagreed"
         ],
         "type": "object"
       },
@@ -666,6 +698,11 @@
             "const": "copy",
             "description": "A copy kept of the file goes back over it.",
             "type": "string"
+          },
+          {
+            "const": "theirs",
+            "description": "The skill the assistant already had there stays, and Tisty writes none over it.",
+            "type": "string"
           }
         ]
       },
@@ -701,6 +738,21 @@
           "leading"
         ],
         "type": "object"
+      },
+      "AgentLeaning": {
+        "description": "The button of the plugin the person pressed.",
+        "oneOf": [
+          {
+            "const": "approve",
+            "description": "The one to approve.",
+            "type": "string"
+          },
+          {
+            "const": "discard",
+            "description": "The one to discard.",
+            "type": "string"
+          }
+        ]
       },
       "AgentLine": {
         "description": "A line of a file set beside its document.",
@@ -1189,7 +1241,7 @@
         ]
       },
       "AgentProposal": {
-        "description": "A change of an assistant that waits for the person. What it says only Tisty shows.",
+        "description": "A change of an assistant that waits for the person. What it says agents.getChanges tells.",
         "properties": {
           "against": {
             "anyOf": [
@@ -1412,6 +1464,26 @@
           }
         ]
       },
+      "AgentWaits": {
+        "description": "What waits for a yes of the person.",
+        "oneOf": [
+          {
+            "const": "proposal",
+            "description": "The change an assistant proposed, as proposal of agents.getChanges tells it.",
+            "type": "string"
+          },
+          {
+            "const": "unagreed",
+            "description": "The words the person has not approved, as unagreed of agents.getChanges tells them. They approve them or close the window.",
+            "type": "string"
+          },
+          {
+            "const": "apart",
+            "description": "A document that sits in the folder of another computer than the one it names, when here of agents.get is apart. They leave it to the folder it is in or close the window.",
+            "type": "string"
+          }
+        ]
+      },
       "AgentWhom": {
         "description": "Whom a skill is for.",
         "oneOf": [
@@ -1431,6 +1503,52 @@
             "type": "string"
           }
         ]
+      },
+      "AgentWords": {
+        "description": "Words that wait for the person, beside the ones they are read against.",
+        "properties": {
+          "against": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentAgainst"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a proposal over a hook, what it is compared with. Null otherwise."
+          },
+          "lines": {
+            "description": "The lines of both, tisty for the ones before and file for the ones that wait. A line that holds a password or a key Tisty knows comes veiled.",
+            "items": {
+              "$ref": "#/components/schemas/AgentLine"
+            },
+            "type": "array"
+          },
+          "more": {
+            "description": "Whether either is longer than the lines compared.",
+            "type": "boolean"
+          },
+          "print": {
+            "description": "What names them.",
+            "type": "string"
+          },
+          "signals": {
+            "description": "On a hook, what its script would start doing that is worth a look. An empty list does not say it is safe.",
+            "items": {
+              "$ref": "#/components/schemas/MeterSignal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "print",
+          "lines",
+          "more",
+          "against",
+          "signals"
+        ],
+        "type": "object"
       },
       "AgentWrote": {
         "description": "Who wrote the side of the document when the file changed too.",
@@ -1593,6 +1711,21 @@
         "properties": {
           "id": {
             "description": "The id of the document, as agents.list or agents.listHooks gives it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "AgentsGetChangesArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The id of the document, as agents.list gives it.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
@@ -1889,6 +2022,37 @@
         ],
         "type": "object"
       },
+      "AgentsResolveChangeArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The id of the document, as agents.list gives it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AgentWaits",
+            "description": "What the person is asked about."
+          },
+          "leaning": {
+            "$ref": "#/components/schemas/AgentLeaning",
+            "description": "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
+          },
+          "print": {
+            "description": "What names the words: print of what agents.getChanges gave, or print of agents.get for apart.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "print"
+        ],
+        "type": "object"
+      },
       "AgentsResolveDraftArgs": {
         "additionalProperties": false,
         "properties": {
@@ -1897,6 +2061,10 @@
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
+          },
+          "leaning": {
+            "$ref": "#/components/schemas/AgentLeaning",
+            "description": "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
           },
           "print": {
             "description": "The print agents.listDrafts gave with it.",
@@ -2053,6 +2221,13 @@
               "string",
               "null"
             ]
+          },
+          "hookAgents": {
+            "description": "The assistants that run hooks, found here or not.",
+            "items": {
+              "$ref": "#/components/schemas/HookAgent"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -2062,6 +2237,7 @@
           "allOn",
           "doorOpen",
           "agents",
+          "hookAgents",
           "home"
         ],
         "type": "object"
@@ -3956,6 +4132,29 @@
         ],
         "type": "object"
       },
+      "FolderChangedArgs": {
+        "properties": {
+          "folder": {
+            "description": "The id of the folder the page is of, or null while it is not made yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "What to open at: the id the plugin asked the page to open at, one of those its manifest declares in opens. It comes once, and it is null when nothing was asked for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "folder",
+          "open"
+        ],
+        "type": "object"
+      },
       "FullData": {
         "description": "What a plugin tells when a limit keeps it from sharing.",
         "properties": {
@@ -4125,6 +4324,14 @@
             ],
             "description": "The document a card is over. Only in a card."
           },
+          "folder": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FolderChangedArgs"
+              }
+            ],
+            "description": "The folder the page is of, and what to open at. Only in the page of a folder."
+          },
           "kind": {
             "const": "hello",
             "description": "It is always hello.",
@@ -4172,6 +4379,29 @@
           "page",
           "permissions",
           "look"
+        ],
+        "type": "object"
+      },
+      "HookAgent": {
+        "description": "An assistant that runs hooks.",
+        "properties": {
+          "connected": {
+            "description": "Whether it is connected to Tisty on this computer. Always false until the person says yes to Agents here.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Its id, as agents of a hook names it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "connected"
         ],
         "type": "object"
       },
@@ -5531,8 +5761,8 @@
             "type": "boolean"
           },
           "id": {
-            "description": "Its id in the manifest.",
-            "maxLength": 40,
+            "description": "Its id in the manifest; for a row, the kind of its sheet.",
+            "maxLength": 81,
             "minLength": 1,
             "type": "string"
           },
@@ -5542,7 +5772,7 @@
                 "$ref": "#/components/schemas/ItemKind"
               }
             ],
-            "description": "view for its entry in the sidebar, bar for its option in a menu or its button in a block's window."
+            "description": "view for its entry in the sidebar, bar for its option in a menu or its button in a block's window, row for the entry a type of document has in the sidebar."
           }
         },
         "required": [
@@ -5552,10 +5782,11 @@
         "type": "object"
       },
       "ItemKind": {
-        "description": "Where the plugin declares it: contributes.views or contributes.bars.",
+        "description": "Where the plugin declares it: contributes.views, contributes.bars or the row of contributes.sheets.",
         "enum": [
           "view",
-          "bar"
+          "bar",
+          "row"
         ],
         "type": "string"
       },
@@ -8387,6 +8618,11 @@
             "const": "settings",
             "description": "The plugin's own window where the person sets it up, and never another plugin's. It opens once for a click or a key in the frame that asks, within a second, or once for a command they ran while it runs; otherwise nothing opens.",
             "type": "string"
+          },
+          {
+            "const": "page",
+            "description": "The page of the folder the plugin keeps, at one of the ids its manifest declares in opens when one is said. Nothing opens while another plugin shows that folder.",
+            "type": "string"
           }
         ]
       },
@@ -8435,6 +8671,10 @@
           {
             "const": "card",
             "description": "A card over a document of the AGENTS folder, and over no other."
+          },
+          {
+            "const": "folder",
+            "description": "What shows on opening a folder of Tisty's own that the plugin keeps."
           }
         ]
       },
@@ -10750,7 +10990,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
+            "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. For page, one of the ids in opens of the manifest, and it may be left out. Settings takes none.",
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
@@ -10801,7 +11041,7 @@
             "items": {
               "$ref": "#/components/schemas/ItemChange"
             },
-            "maxItems": 25,
+            "maxItems": 30,
             "type": "array"
           }
         },
@@ -11002,7 +11242,19 @@
               "doorOpen": true,
               "folder": "01MA3F81190CDZEWHHNPBFQJR8",
               "held": 12,
-              "home": null
+              "home": null,
+              "hookAgents": [
+                {
+                  "connected": true,
+                  "id": "claude-code",
+                  "name": "Claude Code"
+                },
+                {
+                  "connected": false,
+                  "id": "codex",
+                  "name": "Codex"
+                }
+              ]
             }
           }
         }
@@ -11771,6 +12023,110 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "Both are null when nothing waits. A line that holds a password or a key Tisty knows comes veiled, so what it says is known only to the document. Nothing here approves them: agents.resolveChange asks the person.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A line an assistant proposes",
+          "params": [
+            {
+              "name": "id",
+              "value": "2026-12-01-how-i-write.md"
+            }
+          ],
+          "result": {
+            "name": "changes",
+            "value": {
+              "proposal": {
+                "against": null,
+                "lines": [
+                  {
+                    "side": "same",
+                    "text": "Write short."
+                  },
+                  {
+                    "side": "file",
+                    "text": "Say please."
+                  }
+                ],
+                "more": false,
+                "print": "5f1d7a84db00d2fce00b31a7fc73224f",
+                "signals": []
+              },
+              "unagreed": null
+            }
+          }
+        }
+      ],
+      "name": "agents.getChanges",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as agents.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "changes",
+        "schema": {
+          "$ref": "#/components/schemas/AgentChanges"
+        }
+      },
+      "summary": "Gives the words that wait for the person in a document of Agents, beside the ones before.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsGetChangesArgs"
+      },
+      "x-tisty-errors": {
+        "denied": "The plugin lacks the permission.",
+        "invalid": "The id is missing.",
+        "missing": "There is no such document, or docs.read does not reach it."
+      },
+      "x-tisty-limits": {
+        "lines": 2000,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.resolve",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "Nothing with a password or a key Tisty knows is given. A copy remembers the documents its words came from, and docs.read must reach them all. When nobody can tell which, as for one an earlier Tisty kept, or one of them was deleted for good, it takes docs.locked. Such a copy may hold words of a kind plugins are not shown.",
       "errors": [
         {
@@ -12299,7 +12655,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "Tisty shows what would change, and only their yes does it. A file longer than the lines compared comes in only for a document written to one place alone, and they read all of it first. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "description": "Tisty shows what would change, and only their yes does it. Where the assistant already had a skill of its own, theirs leaves it and tisty writes over it. A file longer than the lines compared comes in only for a document written to one place alone, and they read all of it first. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -13323,6 +13679,10 @@
               "value": "01KDDV4Q8ZC7R2M5T9XBWN3HFA"
             },
             {
+              "name": "leaning",
+              "value": "approve"
+            },
+            {
               "name": "print",
               "value": "5f1d7a84db00d2fce00b31a7fc73224f"
             }
@@ -13378,6 +13738,14 @@
             "minLength": 1,
             "type": "string"
           }
+        },
+        {
+          "description": "The button the person pressed, which stands out in the window of Tisty. It answers nothing.",
+          "name": "leaning",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/AgentLeaning"
+          }
         }
       ],
       "result": {
@@ -13402,7 +13770,7 @@
       "x-tisty-errors": {
         "changed": "The draft says something else now.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
-        "invalid": "The id or the print is missing.",
+        "invalid": "The id or the print is missing, or leaning is neither of its two.",
         "missing": "There is no such draft on this computer, or the person settled it already."
       },
       "x-tisty-limits": {},
@@ -13411,6 +13779,164 @@
         "of": [
           {
             "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
+      "description": "Tisty shows the lines and they choose there: no plugin answers for them. A proposal is approved or discarded, and one over a hook can be registered on this computer with the same yes. The rest is approved or left for later. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        }
+      ],
+      "examples": [
+        {
+          "name": "The person approved it",
+          "params": [
+            {
+              "name": "id",
+              "value": "2026-12-01-how-i-write.md"
+            },
+            {
+              "name": "kind",
+              "value": "proposal"
+            },
+            {
+              "name": "leaning",
+              "value": "approve"
+            },
+            {
+              "name": "print",
+              "value": "5f1d7a84db00d2fce00b31a7fc73224f"
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        },
+        {
+          "name": "They discarded it, or closed it for later",
+          "params": [
+            {
+              "name": "id",
+              "value": "2026-12-01-how-i-write.md"
+            },
+            {
+              "name": "kind",
+              "value": "proposal"
+            },
+            {
+              "name": "leaning",
+              "value": "discard"
+            },
+            {
+              "name": "print",
+              "value": "5f1d7a84db00d2fce00b31a7fc73224f"
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "declined"
+            }
+          }
+        }
+      ],
+      "name": "agents.resolveChange",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as agents.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "What the person is asked about.",
+          "name": "kind",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentWaits"
+          }
+        },
+        {
+          "description": "What names the words: print of what agents.getChanges gave, or print of agents.get for apart.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The button the person pressed, which stands out in the window of Tisty. It answers nothing.",
+          "name": "leaning",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/AgentLeaning"
+          }
+        }
+      ],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Opens what waits in a document of Agents for the person to approve or discard it.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsResolveChangeArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "changed": "It says something else than what print names.",
+        "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+        "invalid": "The id, the kind or the print is missing, or the button is none of the two.",
+        "locked": "The document is locked or put away, and what waits is no proposal: one can still be discarded.",
+        "missing": "There is no such document, docs.read does not reach it, or nothing of that kind waits in it."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.resolve",
             "risk": "critical"
           },
           {
@@ -18194,6 +18720,104 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "It comes when the folder is made or goes, when what waits for the person changes, such as a draft, when an assistant is paused or resumed, after each round, when the window gets the focus back, and when the plugin asks for something to open while the page is there. The page reads again what it shows.",
+      "errors": [],
+      "examples": [
+        {
+          "name": "A draft came in",
+          "params": [
+            {
+              "name": "folder",
+              "value": "01JH2Z8Q4W3N7RV5KX0M9TCDEF"
+            },
+            {
+              "name": "open",
+              "value": null
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
+          "name": "The person pressed the + of the skills",
+          "params": [
+            {
+              "name": "folder",
+              "value": "01JH2Z8Q4W3N7RV5KX0M9TCDEF"
+            },
+            {
+              "name": "open",
+              "value": "new-skill"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        }
+      ],
+      "name": "folder.changed",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the folder the page is of, or null while it is not made yet.",
+          "name": "folder",
+          "required": true,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        {
+          "description": "What to open at: the id the plugin asked the page to open at, one of those its manifest declares in opens. It comes once, and it is null when nothing was asked for.",
+          "name": "open",
+          "required": true,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "nothing",
+        "schema": {
+          "type": "null"
+        }
+      },
+      "summary": "Tells the page of a folder that something it shows may be another now.",
+      "tags": [
+        {
+          "name": "folder"
+        }
+      ],
+      "x-implemented-by": [
+        "plugin"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/FolderChangedArgs"
+      },
+      "x-tisty-errors": {},
+      "x-tisty-limits": {
+        "timeoutMs": 2000
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "ui.trees",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "Once for a click or a key in the card, within a second, and never out of the card. Tisty puts the person's own folder where the plugin sees {home}, and the plugin never receives the whole path.",
       "errors": [
         {
@@ -22237,6 +22861,23 @@
           }
         },
         {
+          "name": "The form for a new skill, in the page of the folder",
+          "params": [
+            {
+              "name": "id",
+              "value": "new-skill"
+            },
+            {
+              "name": "kind",
+              "value": "page"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
           "name": "The folder a file is in",
           "params": [
             {
@@ -22270,7 +22911,7 @@
           }
         },
         {
-          "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
+          "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. For page, one of the ids in opens of the manifest, and it may be left out. Settings takes none.",
           "name": "id",
           "required": false,
           "schema": {
@@ -22294,7 +22935,7 @@
           "type": "null"
         }
       },
-      "summary": "Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in Tisty.",
+      "summary": "Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the page of its folder in Tisty.",
       "tags": [
         {
           "name": "ui"
@@ -22308,7 +22949,7 @@
       },
       "x-tisty-errors": {
         "denied": "The plugin lacks the permission.",
-        "invalid": "The kind is not one of these, the id is missing or comes with settings, or inFolder comes with what is not a file."
+        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, or the manifest declares no page or no such id in opens."
       },
       "x-tisty-limits": {
         "timeoutMs": 10000
@@ -22494,6 +23135,25 @@
           }
         },
         {
+          "name": "Two recipes wait to be tried",
+          "params": [
+            {
+              "name": "items",
+              "value": [
+                {
+                  "count": 2,
+                  "id": "cookbook/recipe",
+                  "kind": "row"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
           "name": "An option that cannot be chosen now",
           "params": [
             {
@@ -22524,7 +23184,7 @@
             "items": {
               "$ref": "#/components/schemas/ItemChange"
             },
-            "maxItems": 25,
+            "maxItems": 30,
             "type": "array"
           }
         }
@@ -22549,8 +23209,8 @@
       },
       "x-tisty-errors": {
         "busy": "It was called too many times in a while.",
-        "denied": "The plugin lacks ui.views for a view, ui.bars or ui.commands for a bar, or ui.bars or ui.blocks for one in a block's window.",
-        "invalid": "An entry is named twice, a count is too high, a view is disabled or marked, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
+        "denied": "The plugin lacks ui.views for a view, ui.sheets or ui.sheets-others for a row, ui.bars or ui.commands for a bar, or ui.bars or ui.blocks for one in a block's window.",
+        "invalid": "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
         "missing": "The manifest declares no such entry."
       },
       "x-tisty-limits": {
@@ -22579,6 +23239,16 @@
           {
             "id": "ui.views",
             "risk": "minimal"
+          },
+          {
+            "id": "ui.sheets",
+            "reach": "kind",
+            "risk": "medium"
+          },
+          {
+            "id": "ui.sheets-others",
+            "reach": "kind",
+            "risk": "risky"
           }
         ]
       },
@@ -23019,11 +23689,45 @@
                   "entry": {
                     "type": "string"
                   },
+                  "hides": {
+                    "default": [],
+                    "items": {
+                      "description": "What a plugin may take out of the menu of a document it draws. Copying, exporting, locking, putting away, deleting,\ngoing back to a version and seeing it as Markdown are not here, so no plugin keeps the words from the person.",
+                      "enum": [
+                        "new-page",
+                        "move",
+                        "duplicate",
+                        "languages",
+                        "width"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "id": {
+                    "type": "string"
+                  },
+                  "panel": {
+                    "default": "hidden",
+                    "enum": [
+                      "shown",
+                      "hidden"
+                    ],
                     "type": "string"
                   },
                   "root": {
                     "type": "string"
+                  },
+                  "shows": {
+                    "default": [],
+                    "items": {
+                      "description": "What a card draws by itself. Tisty tells it over a document when no card there says it does.",
+                      "enum": [
+                        "proposal"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
                   },
                   "title": {
                     "type": "string"
@@ -23227,6 +23931,21 @@
                   "entry": {
                     "type": "string"
                   },
+                  "hides": {
+                    "default": [],
+                    "items": {
+                      "description": "What a plugin may take out of the menu of a document it draws. Copying, exporting, locking, putting away, deleting,\ngoing back to a version and seeing it as Markdown are not here, so no plugin keeps the words from the person.",
+                      "enum": [
+                        "new-page",
+                        "move",
+                        "duplicate",
+                        "languages",
+                        "width"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "kind": {
                     "type": "string"
                   },
@@ -23236,6 +23955,35 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "panel": {
+                    "default": "hidden",
+                    "enum": [
+                      "shown",
+                      "hidden"
+                    ],
+                    "type": "string"
+                  },
+                  "row": {
+                    "additionalProperties": false,
+                    "default": null,
+                    "description": "The entry a type has in the sidebar, in the words and the icon of whoever shows it.",
+                    "properties": {
+                      "icon": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "icon"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -23274,6 +24022,51 @@
                     },
                     "type": "array"
                   },
+                  "folder": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hue": {
+                        "default": null,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "icon": {
+                        "default": null,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "hides": {
+                    "default": [],
+                    "items": {
+                      "description": "What a plugin may take out of the menus of a folder it keeps. Hiding it, putting it away and deleting it are not here.",
+                      "enum": [
+                        "new-doc",
+                        "new-folder",
+                        "import",
+                        "rename",
+                        "move",
+                        "pack"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -23296,6 +24089,20 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "opens": {
+                    "default": [],
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "page": {
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "root": {
                     "type": "string"
@@ -23762,6 +24569,7 @@
       "linkedMost": 128,
       "nameCharacters": 60,
       "notesMost": 10,
+      "opensMost": 10,
       "optionsMost": 12,
       "packedBytes": 2097152,
       "placeCharacters": 200,
@@ -24217,7 +25025,18 @@
       "cardAhead": [
         "docs.get",
         "links.getCard",
-        "agents.get"
+        "agents.get",
+        "agents.getChanges"
+      ],
+      "cardShows": [
+        "proposal"
+      ],
+      "docOptions": [
+        "new-page",
+        "move",
+        "duplicate",
+        "languages",
+        "width"
       ],
       "events": [
         "tasks",
@@ -25621,6 +26440,14 @@
         "clipboard-paste",
         "clipboard-clock"
       ],
+      "folderOptions": [
+        "new-doc",
+        "new-folder",
+        "import",
+        "rename",
+        "move",
+        "pack"
+      ],
       "icons": [
         "puzzle",
         "grid",
@@ -25686,6 +26513,10 @@
         "es",
         "en",
         "fr"
+      ],
+      "panels": [
+        "shown",
+        "hidden"
       ],
       "platforms": [
         "windows",

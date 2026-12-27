@@ -2,24 +2,30 @@ use serde::{Deserialize, Serialize};
 
 use super::{Call, Change, Few, Maybe, Text};
 use crate::bars;
-use crate::contributes::MOST_VIEWS;
+use crate::contributes::{LONGEST_KEY, MOST_VIEWS};
+use crate::manifest;
+use crate::sheets;
 
-pub const MOST_ITEMS: usize = bars::MOST + MOST_VIEWS;
+pub const MOST_ITEMS: usize = bars::MOST + MOST_VIEWS + sheets::MOST;
 pub const HIGHEST_COUNT: u32 = 9_999;
 pub const MOST_AT_A_TIME: usize = 20;
 pub const A_WHILE_MS: u64 = 10_000;
-const LONGEST_ID: usize = 40;
+// A type goes by its plugin, a slash and a name.
+const LONGEST_ID: usize = manifest::LONGEST_ID + 1 + LONGEST_KEY;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "contract",
     derive(schemars::JsonSchema),
-    schemars(description = "Where the plugin declares it: contributes.views or contributes.bars.")
+    schemars(
+        description = "Where the plugin declares it: contributes.views, contributes.bars or the row of contributes.sheets."
+    )
 )]
 #[serde(rename_all = "kebab-case")]
 pub enum ItemKind {
     View,
     Bar,
+    Row,
 }
 
 #[derive(Debug, Deserialize)]
@@ -35,13 +41,13 @@ pub struct ItemChange {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "view for its entry in the sidebar, bar for its option in a menu or its button in a block's window."
+            description = "view for its entry in the sidebar, bar for its option in a menu or its button in a block's window, row for the entry a type of document has in the sidebar."
         )
     )]
     pub kind: ItemKind,
     #[cfg_attr(
         feature = "contract",
-        schemars(description = "Its id in the manifest.")
+        schemars(description = "Its id in the manifest; for a row, the kind of its sheet.")
     )]
     pub id: Text<LONGEST_ID>,
     #[serde(default)]
@@ -116,11 +122,11 @@ mod told {
             refusals: &[
                 (
                     Refused::Denied,
-                    "The plugin lacks ui.views for a view, ui.bars or ui.commands for a bar, or ui.bars or ui.blocks for one in a block's window.",
+                    "The plugin lacks ui.views for a view, ui.sheets or ui.sheets-others for a row, ui.bars or ui.commands for a bar, or ui.bars or ui.blocks for one in a block's window.",
                 ),
                 (
                     Refused::Invalid,
-                    "An entry is named twice, a count is too high, a view is disabled or marked, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
+                    "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
                 ),
                 (Refused::Missing, "The manifest declares no such entry."),
                 (Refused::Busy, "It was called too many times in a while."),
@@ -136,6 +142,11 @@ mod told {
                 Example {
                     name: "Three cards wait in the board",
                     args: json!({ "items": [{ "kind": "view", "id": "board", "count": 3 }] }),
+                    value: (),
+                },
+                Example {
+                    name: "Two recipes wait to be tried",
+                    args: json!({ "items": [{ "kind": "row", "id": "cookbook/recipe", "count": 2 }] }),
                     value: (),
                 },
                 Example {

@@ -9,7 +9,8 @@ import {
   type SheetWay,
 } from "../api/pluginSheets";
 import { t, type Word } from "../locales";
-import { offered, useHosted } from "./host";
+import { offered, official, openPlugins, useHosted } from "./host";
+import { readRows } from "./rows";
 import { readTrees } from "./trees";
 
 /** The folder of the agents, chosen for as a type of document is. Rust names it so too. */
@@ -58,24 +59,46 @@ const bringWays = (plugins: readonly OpenPlugin[]): boolean =>
   plugins.some((one) => [offered(one).cards, offered(one).trees].some((all) => all?.length));
 
 export async function seeWays(plugins: readonly OpenPlugin[]): Promise<void> {
+  const rows = readRows(plugins);
   if (!bringWays(plugins)) return put(NONE);
   const next = await pluginSheetWays();
   put(next);
   for (const { kind, fresh } of next) if (fresh.length === 0) await pluginSheetTold(kind);
+  await rows;
 }
 
 export const chooseSheet = (kind: string, plugin: string | null): Promise<void> =>
   pluginSheetChoose(kind, plugin)
     .then(put)
-    .then(() => (kind === FOLDER ? readTrees() : undefined));
+    .then(() => (kind === FOLDER ? readTrees() : readRows(openPlugins())));
 
 export const settleSheet = (kind: string): Promise<void> =>
   pluginSheetTold(kind).then(() =>
     put(ways.map((one) => (one.kind === kind ? { ...one, fresh: [] } : one))),
   );
 
-export const holderOf = (kind: string): string | undefined =>
-  ways.find((one) => one.kind === kind)?.plugin;
+export const holderOf = (kind: string, among = ways): string | undefined =>
+  among.find((one) => one.kind === kind)?.plugin;
+
+/** Whether the person chose for it, even if it was nobody. */
+export const settledOn = (kind: string, among = ways): boolean =>
+  among.some((one) => one.kind === kind);
+
+/** The plugins that keep a folder as things stand: the one Rust says, or Tisty's own until it is known. */
+export const keepersOf = (
+  kind: string,
+  plugins: readonly OpenPlugin[],
+  among = ways,
+): readonly OpenPlugin[] => {
+  const holder = holderOf(kind, among);
+  if (!holder && settledOn(kind, among)) return [];
+  return plugins.filter((one) => (holder ? one.id === holder : official(one)));
+};
+
+let plainNow: ReadonlySet<string> = new Set();
+
+/** Whether the person asked to see it as Markdown, over whatever would draw it. */
+export const seenPlain = (file: string): boolean => plainNow.has(file);
 
 interface Here {
   readonly mounted: Mounted | null;
@@ -101,6 +124,12 @@ export function useSheetHere(file: string | undefined, stamp: string): Here {
       live = false;
     };
   }, [any, file, stamp, plugins, chosen]);
+  useEffect(() => {
+    plainNow = plainly;
+    return () => {
+      plainNow = new Set();
+    };
+  }, [plainly]);
   const turn = useCallback(
     (plain: boolean) => {
       if (file === undefined) return;

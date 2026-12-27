@@ -49,6 +49,9 @@ pub struct Said {
     // A type of document is named by its kind.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub documents: BTreeMap<String, String>,
+    // The row of a sheet is named by the kind it shows.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sheets: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub settings: BTreeMap<String, SaidSetting>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -86,6 +89,8 @@ pub struct SaidCreate {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SaidTree {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sections: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -374,6 +379,14 @@ fn branched(
             .iter()
             .find(|one| &one.id == id)
             .ok_or(bad("it words a tree the manifest does not add"))?;
+        let folder = words.folder.as_deref();
+        if !folder.is_none_or(|one| {
+            tree.folder.is_some() && fits(one, LONGEST_TITLE) && crate::create::names_a_folder(one)
+        }) {
+            return Err(bad(
+                "the name of a folder is of none the manifest looks after, or is no name for a folder",
+            ));
+        }
         titled(
             file,
             &words.sections,
@@ -497,6 +510,8 @@ fn one(file: &str, bytes: &[u8], manifest: &Manifest) -> Result<Said, Refusal> {
         &said.documents,
         manifest.documents.iter().map(|one| one.kind.as_str()),
     )?;
+    let with_row = adds.sheets.iter().filter(|one| one.row.is_some());
+    titled(file, &said.sheets, with_row.map(|one| one.kind.as_str()))?;
     Ok(said)
 }
 

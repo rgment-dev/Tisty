@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use crate::Refusal;
 use crate::ahead::{self, Ahead, Fits, SaidAhead, fits};
+use crate::around::{DocOption, Panel};
 use crate::calls::{Call, agents, docs, links};
 use crate::contributes::{bad, entry, keyed, root_read, title};
 use crate::manifest::{Permission, Root};
@@ -20,7 +21,24 @@ pub(crate) const AHEAD: &[(&str, Fits)] = &[
     (docs::DocsGet::NAME, fits::<docs::DocsGet>),
     (links::LinksGetCard::NAME, fits::<links::LinksGetCard>),
     (agents::AgentsGet::NAME, fits::<agents::AgentsGet>),
+    (
+        agents::AgentsGetChanges::NAME,
+        fits::<agents::AgentsGetChanges>,
+    ),
 ];
+
+/// What a card draws by itself. Tisty tells it over a document when no card there says it does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum Shows {
+    Proposal,
+}
+
+#[cfg(feature = "contract")]
+impl Shows {
+    pub(crate) const ALL: [Self; 1] = [Self::Proposal];
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Card {
@@ -30,6 +48,12 @@ pub struct Card {
     pub entry: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ahead: Vec<Ahead>,
+    #[serde(default, skip_serializing_if = "Panel::is_hidden")]
+    pub panel: Panel,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hides: Vec<DocOption>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shows: Vec<Shows>,
 }
 
 #[derive(Deserialize)]
@@ -42,6 +66,12 @@ pub(crate) struct SaidCard {
     entry: String,
     #[serde(default)]
     ahead: Vec<SaidAhead>,
+    #[serde(default)]
+    panel: Panel,
+    #[serde(default)]
+    hides: Vec<DocOption>,
+    #[serde(default)]
+    shows: Vec<Shows>,
 }
 
 fn asked_ahead(
@@ -67,6 +97,9 @@ pub(crate) fn read(said: Vec<SaidCard>, permissions: &[Permission]) -> Result<Ve
             root,
             entry,
             ahead,
+            panel: one.panel,
+            hides: one.hides,
+            shows: one.shows,
         };
         Ok((one.id, card))
     })?;

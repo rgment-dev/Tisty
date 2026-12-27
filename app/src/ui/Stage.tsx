@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { agentsRoot } from "../agentsSync";
 import { taskStepMarked } from "../citing";
 import { discard, patch, sow } from "../core";
 import { seeing, useDesk } from "../desk";
@@ -6,6 +7,8 @@ import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { useRounds } from "../freshness";
 import { cameFrom as helpFrom } from "../guide/help";
 import { fill } from "../locales";
+import FolderPage from "../plugins/FolderPage";
+import { useFolderKept } from "../plugins/folders";
 import PluginStage from "../plugins/PluginStage";
 import { saidPlainly } from "../refusal";
 import { afterMove } from "../relocation";
@@ -120,28 +123,30 @@ export default function Stage() {
     setChosen(chosen.before ?? { named: "tasks" });
     if (chosen.besideTask) setSelected(chosen.besideTask);
   };
-  return chosen.named === "help" ? (
-    <Help
-      topic={chosen.topic}
-      article={chosen.article}
-      heading={chosen.heading}
-      from={chosen.from}
-    />
-  ) : chosen.named === "plugin" ? (
-    <PluginStage
-      plugin={chosen.plugin}
-      view={chosen.view}
-      near={chosen.near}
-      onGone={() => setChosen({ named: "tasks" })}
-      onLeave={leaveView}
-    />
-  ) : chosen.named === "docs" && !chosen.doc && here !== undefined ? (
+  const root = agentsRoot(papers.folders)?.id;
+  const atRoot = root !== undefined && standing?.id === root;
+  const paged = useFolderKept("agents")?.tree.page !== undefined;
+  const rootAt =
+    paged && chosen.named === "docs" && !chosen.doc
+      ? (chosen.root ?? (atRoot ? "agents" : null))
+      : null;
+  // Opened before it was made, its row is the one lit from then on.
+  const standAt = useCallback(
+    (folder: string) => {
+      if (chosen.root) setHere(folder);
+    },
+    [chosen.root, setHere],
+  );
+  const folderView = (
     <Folder
       folder={standing ?? null}
       folders={papers.folders}
       docs={shown(papers.docs)}
       onOpen={(doc) => setChosen({ named: "docs", doc: doc.file })}
-      onHere={(folder) => setHere(folder ?? null)}
+      onHere={(folder) => {
+        setHere(folder ?? null);
+        if (chosen.root) setChosen({ named: "docs" });
+      }}
       onMenu={folderMenu}
       onHereMenu={hereMenu}
       onDocMenu={docMenu}
@@ -149,7 +154,8 @@ export default function Stage() {
       known={settingsDesk.agents}
       onHooks={() => setChosen(landedOn({ page: "agents", shelf: "wired" }))}
     />
-  ) : chosen.named === "docs" ? (
+  );
+  const library = (
     <Docs
       open={chosen.doc}
       visit={chosen}
@@ -191,6 +197,35 @@ export default function Stage() {
       onRoom={setDocRoom}
       fresh={rounds}
     />
+  );
+  return chosen.named === "help" ? (
+    <Help
+      topic={chosen.topic}
+      article={chosen.article}
+      heading={chosen.heading}
+      from={chosen.from}
+    />
+  ) : chosen.named === "plugin" ? (
+    <PluginStage
+      plugin={chosen.plugin}
+      view={chosen.view}
+      near={chosen.near}
+      onGone={() => setChosen({ named: "tasks" })}
+      onLeave={leaveView}
+    />
+  ) : rootAt ? (
+    <FolderPage
+      root={rootAt}
+      folder={root ?? null}
+      otherwise={here === undefined ? library : folderView}
+      onMade={standAt}
+    />
+  ) : chosen.named === "docs" ? (
+    chosen.doc || here === undefined ? (
+      library
+    ) : (
+      folderView
+    )
   ) : chosen.named === "lists" && !chosen.list && !sheet ? (
     <Lists
       lists={data.every ?? data.lists}

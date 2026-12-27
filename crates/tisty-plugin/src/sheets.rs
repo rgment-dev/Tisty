@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
-use crate::contributes::{Command, bad, entry, keyed};
+use crate::around::{DocOption, Panel};
+use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
 use crate::documents::DocumentType;
 use crate::manifest::{Permission, Reach, type_well_formed};
 use crate::record::Installed;
@@ -13,12 +14,27 @@ const KIND: &str = "sheets";
 pub(crate) const MOST: usize = 5;
 pub(crate) const MOST_CHOICES: usize = 3;
 
+/// The entry a type has in the sidebar, in the words and the icon of whoever shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Row {
+    pub title: String,
+    pub icon: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sheet {
     pub kind: String,
     pub entry: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<Row>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub menu: Vec<String>,
+    #[serde(default, skip_serializing_if = "Panel::is_hidden")]
+    pub panel: Panel,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hides: Vec<DocOption>,
 }
 
 #[derive(Deserialize)]
@@ -28,7 +44,13 @@ pub(crate) struct SaidSheet {
     kind: String,
     entry: String,
     #[serde(default)]
+    row: Option<Row>,
+    #[serde(default)]
     menu: Vec<String>,
+    #[serde(default)]
+    panel: Panel,
+    #[serde(default)]
+    hides: Vec<DocOption>,
     // What was made before every plugin drew its whole sheet still says it, and still installs.
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(skip))]
@@ -122,11 +144,15 @@ pub(crate) fn read(
                 "its menu names a command the plugin does not declare",
             ));
         }
+        let row = one.row.map(|row| row_of(row, &one.kind)).transpose()?;
         Ok((
             one.kind.clone(),
             Sheet {
                 entry: entry(one.entry, KIND, &one.kind)?,
+                panel: one.panel,
+                hides: one.hides,
                 kind: one.kind,
+                row,
                 menu: one.menu,
             },
         ))
@@ -136,6 +162,20 @@ pub(crate) fn read(
         .into_iter()
         .filter(|one| !half.contains(&one.kind))
         .collect())
+}
+
+fn row_of(said: Row, kind: &str) -> Result<Row, Refusal> {
+    if !ICONS.contains(&said.icon.as_str()) {
+        return Err(bad(
+            KIND,
+            kind,
+            "the icon of its row is not one Tisty draws",
+        ));
+    }
+    Ok(Row {
+        title: title(said.title, KIND, kind)?,
+        icon: said.icon,
+    })
 }
 
 pub fn may_show(record: &Installed, kind: &str) -> bool {

@@ -1112,7 +1112,7 @@ pub async fn restore(
     Ok(done.files)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn revealed(session: tauri::State<'_, Mutex<Session>>, path: String) -> Answer<()> {
     let at = std::path::Path::new(&path);
 

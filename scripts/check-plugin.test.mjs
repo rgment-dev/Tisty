@@ -139,7 +139,7 @@ const METHODS = {
   "settings.get": ["settings.own"],
   "ui.open": ["ui.open"],
   "ui.leave": ["ui.views"],
-  "ui.setItems": ["ui.bars", "ui.views"],
+  "ui.setItems": ["ui.bars", "ui.views", "ui.sheets", "ui.sheets-others"],
   "block.get": ["ui.blocks"],
   "permissions.check": [],
 };
@@ -229,11 +229,12 @@ test("a call opened by a ui permission is matched by it", () => {
   assert.match(unmatched(told([]), calling("ui.leave"))[0], /does not ask for ui\.views/);
 });
 
-test("ui.setItems is opened by a view or by an option of a menu", () => {
+test("ui.setItems is opened by a view, by a row or by an option of a menu", () => {
   const board = { views: [{ id: "a" }] };
   assert.deepEqual(unmatched(told(["ui.views"], board), calling("ui.setItems")), []);
   assert.deepEqual(unmatched(told(["ui.bars"], { bars: [{ id: "a" }] }), calling("ui.setItems")), []);
-  assert.match(unmatched(told([]), calling("ui.setItems"))[0], /does not ask for ui\.bars or ui\.views/);
+  for (const [id, kind] of [["ui.sheets", "demo-plugin/page"], ["ui.sheets-others", "diary"]]) assert.deepEqual(unmatched(told([id], { sheets: [{ kind }] }), calling("ui.setItems")), []);
+  assert.match(unmatched(told([]), calling("ui.setItems"))[0], /does not ask for ui\.bars or ui\.views or ui\.sheets or ui\.sheets-others/);
 });
 
 test("a call that needs two permissions is refused without the second, in the check and in the simulated Tisty", async () => {
@@ -571,7 +572,15 @@ for (const [name, one, text] of [
   ["an icon Tisty does not draw", { manifest: { contributes: { views: [{ ...MANIFEST.contributes.views[0], icon: "rocket" }] } } }, /the icon of \S+ of views is "rocket"/],
   ["an icon of its own that Tisty does not draw", { manifest: { icon: "rocket" } }, /its icon is "rocket"/],
   ["a section with an icon that is none of Tisty's", { manifest: { permissions: [IN_AGENTS, ...asks("ui.trees")], contributes: { trees: [{ id: "agents", root: "agents", sections: [{ id: "rules", title: "Rules", icon: "rocket" }] }] } } }, /the icon of rules of sections is "rocket"/],
+  ["a card with a panel that is none of Tisty's", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, panel: "left" }] } } }, /the panel of file of cards is "left"/],
+  ["a tree that hides what no plugin may", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", hides: ["pack", "delete"] }] } } }, /an option that agents of trees hides is "delete"/],
+  ["a folder with an icon that is none of Tisty's", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", folder: { title: "A", icon: "nope" } }] } } }, /the icon of the folder of agents of trees is "nope"/],
+  ["a tree that opens at something with no page", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", opens: ["new"] }] } } }, /tree agents opens at something and has no page/],
+  ["a page of a folder that is not in the package", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", page: "folder.html" }] } } }, /the package has no folder.html/],
+  ["a card that hides what no plugin may", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, hides: ["move", "delete"] }] } } }, /an option that file of cards hides is "delete"/],
+  ["a card that shows what is none of Tisty's", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, shows: ["draft"] }] } } }, /what file of cards shows is "draft"/],
   ["a folder in a colour that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "leaf", hue: "beige" } }]), /the hue of the folder of chart is "beige"/],
+  ["a row with an icon Tisty does not draw", { manifest: { contributes: { ...MANIFEST.contributes, sheets: [{ kind: "kanban/card", entry: "board.html", layout: "own", row: { title: "Cards", icon: "rocket" } }] } } }, /the icon of the row of kanban\/card is "rocket"/],
   ["a folder with an icon that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "rocket", hue: "teal" } }]), /the icon of the folder of chart is "rocket"/],
   ["a permission the person may always refuse, asked as required", { manifest: { permissions: asks("ui.views", "docs.read", "docs.locked") } }, /docs\.locked is one the person may always refuse/],
   ["a title that is too long", { manifest: { permissions: asks("ui.commands"), contributes: { commands: [{ ...COMMAND, title: "a".repeat(61) }] } } }, /the title of add of commands has 61 characters, over the 60/],
@@ -1112,6 +1121,23 @@ test("a page opens as large as Tisty shows it, and a sheet on the document the t
     const { frame } = await mine.open("view.html", { near: "2026-01-01-trip.md" });
     assert.equal(await frame.evaluate(() => document.body.dataset.near), "2026-01-01-trip.md");
     await assert.rejects(mine.open("wall.html", { near: "2026-01-01-trip.md" }), /wall\.html is not the page of a view/);
+  } finally {
+    await mine.close();
+  }
+});
+
+test("the page of a folder fills the view, and opens at what the test says and the manifest declares", async () => {
+  const says = 'window.addEventListener("message", ({ data }) => { if (data.kind === "hello") document.title = JSON.stringify([data.page, data.folder, innerWidth, innerHeight]); });';
+  const trees = [{ id: "rows", root: "agents", page: "folder.html", opens: ["new-skill"] }];
+  const { built, told } = packed("kept", { ...view(says), "folder.html": page() }, { views: [{ id: "open", entry: "view.html" }], trees });
+  const mine = await simulated({ built, told });
+  const saidOf = async (how) => JSON.parse(await (await mine.open("folder.html", how)).frame.title());
+  try {
+    const [kind, { folder, open }, ...size] = await saidOf();
+    assert.deepEqual([kind, typeof folder, open, size], ["folder", "string", null, [1040, 676]]);
+    assert.deepEqual((await saidOf({ folder: { folder: null, open: "new-skill" } }))[1], { folder: null, open: "new-skill" });
+    await assert.rejects(mine.open("folder.html", { folder: { open: "new-hook" } }), /does not say "new-hook" in the opens of folder\.html/);
+    await assert.rejects(mine.open("view.html", { folder: { open: null } }), /view\.html is not the page of a folder/);
   } finally {
     await mine.close();
   }

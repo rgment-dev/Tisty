@@ -1,4 +1,6 @@
+import { agentsIcon, isAgentsFolder } from "../agentsSync";
 import type { Folded } from "../core";
+import { useFolderLook } from "../plugins/folders";
 import Glyph from "./Glyph";
 
 // Plain glyphs that tell the assistants apart without borrowing any of their logos.
@@ -69,9 +71,14 @@ interface Folder {
   readonly className?: string;
 }
 
+function AgentsMark({ className }: Pick<Folder, "className">) {
+  return <Glyph name={agentsIcon(useFolderLook("agents"))} className={className} />;
+}
+
 export function FolderMark({ folder, root, className }: Folder) {
   const level = levelOf(folder, root);
   if (level) return <AssistantMark id={level} className={className} />;
+  if (isAgentsFolder(folder)) return <AgentsMark className={className} />;
   if (folder.agents?.computer)
     return <Glyph name={folder.icon ?? "monitor"} className={className} />;
   return <Glyph name={folder.icon ?? "folder"} className={className} />;

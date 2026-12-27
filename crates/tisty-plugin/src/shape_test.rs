@@ -181,6 +181,21 @@ fn the_icons_and_hues_of_a_folder_are_published() {
 }
 
 #[test]
+fn what_stands_around_a_document_is_published() {
+    let words = told()["words"].clone();
+
+    assert_eq!(
+        words["docOptions"],
+        json!(["new-page", "move", "duplicate", "languages", "width"])
+    );
+    assert_eq!(words["panels"], json!(["shown", "hidden"]));
+    assert_eq!(
+        words["folderOptions"],
+        json!(["new-doc", "new-folder", "import", "rename", "move", "pack"])
+    );
+}
+
+#[test]
 fn how_much_a_plugin_says_to_be_found_is_frozen_and_the_list_of_categories_is_not() {
     let told = told();
     for (limit, most) in [

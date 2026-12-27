@@ -43,7 +43,7 @@ describe("the tree on its own", () => {
         papers={papers}
         unfolded
         pinned={board.file}
-        onDiary={vi.fn()}
+        onRow={vi.fn()}
         onOpen={vi.fn()}
         onFile={vi.fn()}
       />,
