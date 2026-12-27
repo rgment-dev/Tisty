@@ -805,11 +805,15 @@ fn sealed_since<R: Remote>(
     sealed: &crate::Sealed<R>,
     deleted: Option<&Deleted>,
 ) -> Result<(Vec<Seen>, usize, bool), Hitch> {
-    use super::histories::{Side, not_held, segment_of, stray_copy};
+    use super::histories::{From, Side, not_held, segment_of, stray_copy};
     let folds = plain.limits().folds_case;
     let (behind, (kept, damaged)) = (plain.list("")?, sealed.list_sound()?);
-    let side = |listed, remote| Side { listed, remote };
-    let late = not_held(&side(&behind, plain), &side(&kept, sealed))?;
+    let side = |listed, remote| Side {
+        listed,
+        from: From::Cloud(remote),
+    };
+    let under_seal = side(&kept, sealed);
+    let late = not_held(&side(&behind, plain), &under_seal)?;
     let standing: BTreeMap<&str, u64> = kept
         .iter()
         .filter(|one| ours_to_turn(&one.name, folds))
@@ -817,7 +821,7 @@ fn sealed_since<R: Remote>(
         .collect();
     let cut = damaged.iter().any(|one| segment_of(&one.name).is_some());
     let shed = match deleted.filter(|_| late.is_empty() && !cut) {
-        Some(deleted) => deleted.papers(&kept),
+        Some(deleted) => deleted.papers(&under_seal)?,
         None => BTreeSet::new(),
     };
     let goes = |one: &Seen| {

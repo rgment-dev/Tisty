@@ -645,6 +645,37 @@ fn a_computer_that_has_not_heard_all_the_sealed_history_deletes_no_document_by_i
 }
 
 #[test]
+fn a_live_segment_here_longer_but_older_than_the_sealed_one_does_not_hold_it() {
+    let at = paper_deleted_under_the_seal();
+    let (closed, newer) = (live_of(1, "closed\n"), live_of(3, "new\n"));
+    let sealed = sealed_of(&at.1);
+    for remote in [&*at.1 as &dyn Remote, &sealed] {
+        put_at(remote, "store/dev_b/000001.tisty", &closed);
+    }
+    put_at(&sealed, "store/dev_b/active.tisty", &newer);
+    let theirs = at.2.join("store/dev_b");
+    std::fs::create_dir_all(&theirs).unwrap();
+    std::fs::write(theirs.join("000001.tisty"), &closed).unwrap();
+    let older = live_of(2, "a much longer story than the new one\n");
+    std::fs::write(theirs.join("active.tisty"), &older).unwrap();
+    paper_stays(&at, Some(&[DOC]), "it lacks the third segment");
+
+    std::fs::write(theirs.join("000002.tisty"), &older).unwrap();
+    std::fs::write(theirs.join("active.tisty"), &newer).unwrap();
+    assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 0);
+}
+
+#[test]
+fn an_attachment_with_no_twin_stays_though_its_document_goes() {
+    let at = paper_deleted_under_the_seal();
+    let picture = "attachments/ab/foto-1a2b3c4d.png";
+    put_at(&*at.1, picture, b"a picture");
+
+    assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 1);
+    assert_eq!(in_the_clear(&at.1), [picture]);
+}
+
+#[test]
 fn a_document_deleted_stays_while_a_history_in_the_clear_or_a_sealed_one_leaves_a_doubt() {
     let at = paper_deleted_under_the_seal();
     put_at(&*at.1, "store/dev_b/active.tisty", &live_of(1, "late\n"));
