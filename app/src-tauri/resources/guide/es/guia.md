@@ -68,7 +68,7 @@ Cuando alguien necesita lo que sabes, le compartes el documento.
 
 ### Todo unido: Brainsty
 
-Brainsty es el cerebro de Tisty: todo lo que guardas, con lo que lo une, dibujado como una sola red.
+Brainsty es el cerebro de Tisty: todo lo que guardas, con lo que lo une, dibujado como una sola red por el complemento **Brainsty**.
 Tú la ves de lejos, como un mapa de todos tus proyectos, y de cerca, cada documento con sus tareas.
 Tu agente la lee como un índice que le dice dónde mirar sin leerlo todo.
 
@@ -117,7 +117,7 @@ flowchart TD
   D --> G[Léelo, corrígelo y amplíalo<br/>durante años]
 ```
 
-**Pruébalo:** haz clic en el dibujo y se abre en grande.
+**Pruébalo:** el complemento **Diagramas** hizo este dibujo. Haz clic en él y se abre en grande.
 Con doble clic entras a la ventana de diagramas. Después:
 
 1. Mueve una caja o cambia un texto.
@@ -163,7 +163,7 @@ Cuando algo escribe en el documento que tienes abierto, la ventana te avisa y te
 Lo que tu agente reemplazó queda además como una versión en su historial. **Volver a lo que decía antes**, más abajo, te cuenta más.
 
 Al conectarlo, Tisty te da dos ayudas.
-Vienen marcadas, y una sola ficha, **Tisty en tus agentes**, las enciende juntas:
+Vienen marcadas, y las enciendes juntas al conectarlo:
 
 - **Los hooks**: al empezar, le traen a tu agente las tareas que dejó abiertas. Al terminar un turno, le recuerdan anotar.
 - **Las skills de Tisty**: le enseñan a guardar una idea, definir un proyecto, convertirlo en una tarea, contarte lo que hiciste hoy y dejar el trabajo listo para el próximo agente. Basta con pedírselo con tus palabras, como «Entrevístame sobre esto».
@@ -177,7 +177,7 @@ Cómo conectarlo, cómo darle o quitarle la entrada y cómo pedirle las cosas, p
 ### Las reglas de tus agentes, en un solo lugar
 
 Cada agente lee sus reglas de su propio archivo: Claude Code de `CLAUDE.md`, Codex de `AGENTS.md`, Gemini de `GEMINI.md`.
-La carpeta **Agentes**, arriba de todo en la Biblioteca, los junta en Tisty como documentos.
+La carpeta **Agentes**, arriba de todo en la Biblioteca, los junta en Tisty como documentos, y la cuida el complemento **Agentes**.
 
 **Para empezar**
 Está en tu barra lateral desde el principio, en gris.
@@ -424,7 +424,7 @@ Ninguno de los dos cambia nada.
 
 Entre lo que vas a hacer y lo que vas a guardar, hay algo más suelto.
 Una idea es un pensamiento atrapado al vuelo, antes de saber si es algo que hacer o algo que guardar.
-Son pocas palabras, 140 caracteres como máximo, con fecha, en la hoja **Ideas**.
+Son pocas palabras, 140 caracteres como máximo, con fecha, en la hoja del complemento **Ideas**.
 Espera a que la ordenes: se vuelve tarea, va al documento de su tema o se aparta.
 
 ### Anótala en cuanto llega
@@ -462,7 +462,7 @@ Tu agente de IA también puede hacer una lluvia de ideas contigo y ayudarte a or
 
 Hay cosas que no son para hacer ni para consultar después: simplemente pasaron.
 La visita al veterinario, lo que se decidió en una reunión, cómo estuvo el día.
-Eso va al **Diario**, una fila propia arriba en la **Biblioteca**.
+Eso va al **Diario**, una fila que pone su complemento arriba en la **Biblioteca**.
 
 ### Hoy primero
 
@@ -823,7 +823,7 @@ Así, lo que dejó tu agente y lo que escribiste tú nunca se mezclan en una sol
 
 - **La página de una tarea** tiene lo mismo en **Versiones de esta página**, y vuelven las palabras sin quitar ningún paso.
 - **Cada página de un libro y tu hoja de Ideas** llevan su propio historial.
-- **Un documento de Agentes** lo abre con **Historial**, al pie de su ficha. En la misma lista están las copias del archivo, que son otra cosa: lo que tenía el archivo de tu agente antes de que Tisty escribiera en él. **Vaciar el historial** no las borra. Lo cuenta [Agentes: las reglas de tus agentes](tisty:agents).
+- **Un documento de Agentes** lo abre con **Historial**, arriba en su ficha. Las copias del archivo están aparte, en **Copias del archivo**, y son otra cosa: lo que tenía el archivo de tu agente antes de que Tisty escribiera en él. **Vaciar el historial** no las borra. Lo cuenta [Agentes: las reglas de tus agentes](tisty:agents).
 - **Un documento archivado** muestra su historial, pero no ofrece volver: desarchívalo primero.
 - **Una fila en gris** es una versión que guarda otro de tus equipos, «No está en este equipo; lo guarda…». Se lee allá.
 - **Tu agente** también puede listar las versiones, leer una y volver a ella. Nunca puede vaciar el historial ni ver el de tu diario. Lo cuenta [la página de tu agente](tisty:agent).

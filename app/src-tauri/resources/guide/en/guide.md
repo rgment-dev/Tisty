@@ -68,7 +68,7 @@ When someone needs what you know, you share the document with them.
 
 ### Everything joined: Brainsty
 
-Brainsty is Tisty's brain: everything you keep, with what joins it, drawn as one network.
+Brainsty is Tisty's brain: everything you keep, with what joins it, drawn as one network by the **Brainsty** plugin.
 You see it from afar, as a map of all your projects, and up close, each document with its tasks.
 Your agent reads it as an index that tells it where to look without reading everything.
 
@@ -117,7 +117,7 @@ flowchart TD
   D --> G[Read, correct and add to it<br/>for years]
 ```
 
-**Try it:** click the drawing and it opens large.
+**Try it:** the **Diagrams** plugin made this drawing. Click it and it opens large.
 Double-click it and you're in the diagram window. Then:
 
 1. Move a box or change a label.
@@ -163,7 +163,7 @@ When something writes in the document you have open, the window tells you and of
 What your agent replaced is also kept as a version in its history. **Going back to what it said before**, further down, tells you more.
 
 When you connect it, Tisty gives you two helps.
-They come ticked, and one card, **Tisty in your agents**, turns them on together:
+They come ticked, and you turn them on together when you connect it:
 
 - **The hooks**: when it starts, they bring your agent the tasks it left open. When a turn ends, they remind it to write things down.
 - **Tisty's skills**: they teach it to save an idea, define a project, turn it into a task, tell you what you did today and leave work ready for the next agent. Asking in your own words is enough, like “Grill me on this”.
@@ -177,7 +177,7 @@ How to connect it, how to let it in or keep it out, and how to ask it for things
 ### Your agents' rules, in one place
 
 Each agent reads its rules from its own file: Claude Code from `CLAUDE.md`, Codex from `AGENTS.md`, Gemini from `GEMINI.md`.
-The **Agents** folder, at the top of the Library, gathers them in Tisty as documents.
+The **Agents** folder, at the top of the Library, gathers them in Tisty as documents, and the **Agents** plugin looks after it.
 
 **To start**
 It sits in your sidebar from the start, in grey.
@@ -424,7 +424,7 @@ Neither changes anything.
 
 Between what you'll do and what you'll keep, there's something looser.
 An idea is a thought caught on the fly, before you know whether it's something to do or something to keep.
-It's a few words, 140 characters at most, dated, on the **Ideas** sheet.
+It's a few words, 140 characters at most, dated, on the **Ideas** plugin's sheet.
 It waits for you to sort it out: it becomes a task, goes into the document on its subject, or is set aside.
 
 ### Jot it down the moment it comes
@@ -462,7 +462,7 @@ Your AI agent can also brainstorm with you and help you sort them out: [your age
 
 Some things are neither to do nor to look up later: they simply happened.
 The visit to the vet, what a meeting decided, how the day went.
-That goes in the **Diary**, a row of its own at the top of the **Library**.
+That goes in the **Diary**, a row its plugin puts at the top of the **Library**.
 
 ### Today first
 
@@ -823,7 +823,7 @@ That way, what your agent left and what you wrote never mix in a single version.
 
 - **A task's page** has the same under **Versions of this page**, and the words come back without removing any step.
 - **Each page of a book and your Ideas sheet** carry a history of their own.
-- **An Agents document** opens it with **History**, at the foot of its card. The same list holds the file's copies, which are something else: what your agent's file held before Tisty wrote in it. **Empty the history** doesn't remove them. [Agents: your agents' rules](tisty:agents) tells it.
+- **An Agents document** opens it with **History**, at the top of its card. The file's copies are apart, in **File copies**, and are something else: what your agent's file held before Tisty wrote in it. **Empty the history** doesn't remove them. [Agents: your agents' rules](tisty:agents) tells it.
 - **An archived document** shows its history but doesn't offer to go back: unarchive it first.
 - **A greyed row** is a version another of your computers keeps, «Not on this computer; … keeps it». It's read there.
 - **Your agent** can also list the versions, read one and go back to it. It can never empty the history or see your diary's. [Your agent's page](tisty:agent) tells it.

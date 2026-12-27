@@ -337,7 +337,7 @@ For the task list and for inside a task, pick whether it shows its name, «by an
   It only says they're done, and you take its word or not.
 - Change your dates, your priority or your tags unless you ask, or keep a task of yours without your yes.
 - Write on its own in the Agents folder.
-  A change to your rules or skills stays as a proposal. It reaches your agents only if you approve it in the window that **See the change** opens.
+  A change to your rules or skills stays as a proposal. It reaches your agents only if you approve it in the window that **Approve the change** opens.
   **Agents: your agents' rules**, a page of this guide, tells it.
 - Empty a document's history or read the earlier versions of your diary.
   It can list a document's versions, read one and go back to it, as you do from **See the history**.
