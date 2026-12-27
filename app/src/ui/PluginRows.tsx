@@ -3,7 +3,7 @@ import type { Ahead, PausedUpdate, Row } from "../api/pluginKeeping";
 import { fill, t } from "../locales";
 import { OFFICIAL_ICONS } from "../officialIcons";
 import { isOn, madeBy, mayTurn, shutFor } from "../plugins/keeping";
-import { filedUnder, installedFor, NOTHING_SOUGHT, whyOf } from "../plugins/sifting";
+import { filedUnder, installedFor, NOTHING_SOUGHT } from "../plugins/sifting";
 import Glyph from "./Glyph";
 import Menu from "./Menu";
 import type { Anchor } from "./menuKeys";
@@ -67,7 +67,7 @@ const saidBy = (row: Row): string => {
     row.provenance === "loose"
       ? t("pluginFromHere")
       : row.says && `${madeBy({ ...row, ...row.says }).replace(/\.$/, "")}.`;
-  return [whyOf(row), row.official ? null : from].filter(Boolean).join(" ");
+  return [row.says?.description, row.official ? null : from].filter(Boolean).join(" ");
 };
 
 function PluginRow(props: RowProps) {

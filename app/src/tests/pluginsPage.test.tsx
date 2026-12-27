@@ -213,7 +213,7 @@ describe("Settings > Plugins", () => {
     }
     const whose = "Keeps the board tidy. By ana-gh · goes by Ana Rojas.";
     expect(plugin("acme.signed").getByText(whose)).toBeTruthy();
-    expect(plugin("ideas").getByText(t("welcomePluginIdeasWhy"))).toBeTruthy();
+    expect(plugin("ideas").getByText(says.description)).toBeTruthy();
     expect(screen.getByText(fill("pluginsCount", "3", "3"))).toBeTruthy();
   });
 
