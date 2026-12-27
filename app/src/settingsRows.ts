@@ -1,3 +1,4 @@
+import type { SettingsSection } from "tisty-api";
 import { anyDocumentType } from "./anyDocumentType";
 import { materialHere } from "./backing";
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "./featureFlags";
@@ -152,6 +153,11 @@ export interface Spot {
   shelf?: Shelf;
   row?: RowId;
 }
+
+/** Where each page a plugin may open is. The names are of the API, and outlast the pages. */
+export const SECTIONS: Record<SettingsSection, Spot> = {
+  agents: { page: "agents", shelf: "folder" },
+};
 
 export const landedOn = (spot: Spot): Chosen => ({
   named: "keeping",

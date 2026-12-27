@@ -54,6 +54,9 @@ pub struct Card {
     pub hides: Vec<DocOption>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shows: Vec<Shows>,
+    /// Its document opens to be read, until the card opens it for writing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reading: bool,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +75,8 @@ pub(crate) struct SaidCard {
     hides: Vec<DocOption>,
     #[serde(default)]
     shows: Vec<Shows>,
+    #[serde(default)]
+    reading: bool,
 }
 
 fn asked_ahead(
@@ -100,6 +105,7 @@ pub(crate) fn read(said: Vec<SaidCard>, permissions: &[Permission]) -> Result<Ve
             panel: one.panel,
             hides: one.hides,
             shows: one.shows,
+            reading: one.reading,
         };
         Ok((one.id, card))
     })?;

@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use tisty_plugin::approved;
+use tisty_plugin::bundled::Prints;
 
 use crate::platform::{Current, PluginFrames};
 
@@ -38,6 +39,24 @@ fn all_that_went(plugins: &Path) -> Vec<&'static str> {
     crate::plugin_bundled::OFFICIALS
         .into_iter()
         .filter(|id| went(plugins, id))
+        .collect()
+}
+
+/// The officials this copy of Tisty carries and the person kept on: those the welcome tells of, and those a start
+/// puts back.
+#[tauri::command(async)]
+pub fn officials_carried(
+    session: tauri::State<'_, std::sync::Mutex<crate::Session>>,
+) -> Vec<&'static str> {
+    let plugins = crate::held(&session).paths.plugins();
+    carried_and_kept(crate::plugin_bundled::backed_by(), &plugins)
+}
+
+fn carried_and_kept(prints: Prints<'_>, plugins: &Path) -> Vec<&'static str> {
+    crate::plugin_bundled::OFFICIALS
+        .into_iter()
+        .filter(|id| prints.iter().any(|(carried, _)| carried == id))
+        .filter(|id| !approved::went(plugins, id))
         .collect()
 }
 

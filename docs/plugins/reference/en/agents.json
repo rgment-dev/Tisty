@@ -433,6 +433,36 @@
         "changed": "Something changed while the person was reviewing, and nothing was written."
       }
     },
+    "agents.setHeader": {
+      "does": "Asks the person for permission to change a skill's name and description, or when a hook runs.",
+      "notes": [
+        "Only what is given changes. The rest of the header and the text of the document stay the same.",
+        "If a skill's header is missing or cannot be read, it is repaired with the name and description of the call. Both are then required.",
+        "Changing when a hook runs does not register it again. Each computer keeps running it as it was registered there.",
+        "Tisty shows the person the lines and every file that would change. The change is made only if they accept, and only as shown.",
+        "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more.",
+        "If the document already says so, it returns `done` without asking."
+      ],
+      "params": {
+        "id": "Identifier of the document, as returned by `agents.list` or `agents.listHooks`.",
+        "print": "Fingerprint of the document's text, as returned by `agents.get` in `print`.",
+        "about": "Description of what the skill does. 2,000 characters at most; line breaks become spaces. Only for a skill.",
+        "agents": "Identifiers of the agents that will run the hook. Only for a hook.",
+        "event": "The moment when the hook runs. Only for a hook.",
+        "name": "Name of the skill: lowercase letters, digits and hyphens. Agents find it by its folder, so keep the folder's name. Only for a skill.",
+        "timeoutSeconds": "Time limit in seconds, from 1 to 600. Only for a hook.",
+        "tools": "The agent's tools that trigger the hook. If the moment has no tools, only `any` is accepted, and it is the value used when omitted. Only for a hook."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission, it lacks `agents.hooks` to change a hook, or the call does not follow a recent action by the person.",
+        "invalid": "The call changes nothing, a value is not valid or is not for that kind of document, or the header needs a value that is not in the call.",
+        "agents-off": "The person has not authorized Agents on this computer.",
+        "missing": "The document does not exist, or `docs.read` does not cover every document involved.",
+        "unfit": "The document is neither the main file of a skill nor a hook, it has text the person has not approved, it belongs to another computer, the name is reserved for Tisty, or the description contains a password or a key.",
+        "locked": "The document is locked or archived.",
+        "changed": "The text is no longer the one `print` names, or something changed while the person was reviewing. Nothing was written."
+      }
+    },
     "agents.setHook": {
       "does": "Asks the person for permission to register a hook in its agents, or to remove it from them.",
       "notes": [
@@ -1587,6 +1617,19 @@
       "fields": {
         "here": "`true` to apply the document on this computer; `false` to stop applying it.",
         "id": "Identifier of the rule, or of a document of the skill, as returned by `agents.list`."
+      }
+    },
+    "AgentsSetHeaderArgs": {
+      "is": "Parameters of `agents.setHeader`.",
+      "fields": {
+        "id": "Identifier of the document, as returned by `agents.list` or `agents.listHooks`.",
+        "print": "Fingerprint of the document's text, as returned by `agents.get` in `print`.",
+        "about": "Description of what the skill does. 2,000 characters at most; line breaks become spaces. Only for a skill.",
+        "agents": "Identifiers of the agents that will run the hook. Only for a hook.",
+        "event": "The moment when the hook runs. Only for a hook.",
+        "name": "Name of the skill: lowercase letters, digits and hyphens. Agents find it by its folder, so keep the folder's name. Only for a skill.",
+        "timeoutSeconds": "Time limit in seconds, from 1 to 600. Only for a hook.",
+        "tools": "The agent's tools that trigger the hook. If the moment has no tools, only `any` is accepted, and it is the value used when omitted. Only for a hook."
       }
     },
     "AgentsSetHookArgs": {

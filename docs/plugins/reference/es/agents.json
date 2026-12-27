@@ -433,6 +433,36 @@
         "changed": "Algo cambió mientras la persona revisaba, y no se escribió nada."
       }
     },
+    "agents.setHeader": {
+      "does": "Pide a la persona permiso para cambiar el nombre y la descripción de una skill, o cuándo se ejecuta un hook.",
+      "notes": [
+        "Solo cambia lo que se indica. El resto del encabezado y el texto del documento quedan igual.",
+        "Si el encabezado de una skill falta o no se puede leer, se repara con el nombre y la descripción de la llamada. En ese caso, ambos son obligatorios.",
+        "Cambiar cuándo se ejecuta un hook no lo registra de nuevo. Cada equipo lo sigue ejecutando como se registró allí.",
+        "Tisty muestra a la persona las líneas y cada archivo que cambiaría. El cambio se hace solo si lo acepta, y se limita a lo que se mostró.",
+        "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más.",
+        "Si el documento ya dice lo mismo, responde `done` sin preguntar."
+      ],
+      "params": {
+        "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`.",
+        "print": "Huella del texto del documento, tal como la entrega `agents.get` en `print`.",
+        "about": "Descripción de lo que hace la skill. Máximo 2000 caracteres; los saltos de línea pasan a ser espacios. Solo para una skill.",
+        "agents": "Identificadores de los agentes que ejecutarán el hook. Solo para un hook.",
+        "event": "Momento en que se ejecuta el hook. Solo para un hook.",
+        "name": "Nombre de la skill: letras minúsculas, números y guiones. Los agentes la encuentran por su carpeta, así que conserva el nombre de la carpeta. Solo para una skill.",
+        "timeoutSeconds": "Tiempo máximo de ejecución, en segundos: de 1 a 600. Solo para un hook.",
+        "tools": "Herramientas del agente que activan el hook. Si el momento no tiene herramientas, solo se admite `any`, que es el valor que se usa al omitirlo. Solo para un hook."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso, le falta `agents.hooks` para cambiar un hook, o la llamada no responde a una acción reciente de la persona.",
+        "invalid": "La llamada no cambia nada, un valor no es válido o no corresponde a ese tipo de documento, o al encabezado le falta un valor que la llamada no indica.",
+        "agents-off": "La persona no autorizó Agentes en este equipo.",
+        "missing": "El documento no existe, o `docs.read` no alcanza todos los documentos afectados.",
+        "unfit": "El documento no es el archivo principal de una skill ni un hook, tiene texto que la persona no ha aprobado, es de otro equipo, el nombre está reservado para Tisty, o la descripción contiene una contraseña o una clave.",
+        "locked": "El documento está bloqueado o archivado.",
+        "changed": "El texto ya no es el que indica `print`, o algo cambió mientras la persona revisaba. No se escribió nada."
+      }
+    },
     "agents.setHook": {
       "does": "Pide a la persona permiso para registrar un hook en sus agentes, o para quitarlo de ellos.",
       "notes": [
@@ -1587,6 +1617,19 @@
       "fields": {
         "here": "`true` para aplicar el documento en este equipo; `false` para dejar de aplicarlo.",
         "id": "Identificador de la regla o de un documento de la skill, tal como lo entrega `agents.list`."
+      }
+    },
+    "AgentsSetHeaderArgs": {
+      "is": "Parámetros de `agents.setHeader`.",
+      "fields": {
+        "id": "Identificador del documento, tal como lo entrega `agents.list` o `agents.listHooks`.",
+        "print": "Huella del texto del documento, tal como la entrega `agents.get` en `print`.",
+        "about": "Descripción de lo que hace la skill. Máximo 2000 caracteres; los saltos de línea pasan a ser espacios. Solo para una skill.",
+        "agents": "Identificadores de los agentes que ejecutarán el hook. Solo para un hook.",
+        "event": "Momento en que se ejecuta el hook. Solo para un hook.",
+        "name": "Nombre de la skill: letras minúsculas, números y guiones. Los agentes la encuentran por su carpeta, así que conserva el nombre de la carpeta. Solo para una skill.",
+        "timeoutSeconds": "Tiempo máximo de ejecución, en segundos: de 1 a 600. Solo para un hook.",
+        "tools": "Herramientas del agente que activan el hook. Si el momento no tiene herramientas, solo se admite `any`, que es el valor que se usa al omitirlo. Solo para un hook."
       }
     },
     "AgentsSetHookArgs": {

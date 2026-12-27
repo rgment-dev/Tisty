@@ -405,11 +405,12 @@
       "params": {
         "kind": "Type of item to open.",
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
-        "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`."
+        "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`. Since 1.1.0: in 1.0.0 it is refused as `invalid`."
       },
       "errors": {
         "denied": "The plugin does not have the permission `ui.open`.",
-        "invalid": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, `inFolder` was sent for something other than a file, or the manifest does not declare that page or that `id` in `opens`."
+        "invalid": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, `inFolder` was sent for something other than a file, `section` was sent without `settings`, or the manifest does not declare that page or that `id` in `opens`."
       }
     },
     "ui.save": {
@@ -1010,7 +1011,14 @@
       "fields": {
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
-        "kind": "Type of item to open."
+        "kind": "Type of item to open.",
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`. Since 1.1.0: in 1.0.0 it is refused as `invalid`."
+      }
+    },
+    "SettingsSection": {
+      "is": "Page of the settings of Tisty. It is the person's configuration, not the plugin's.",
+      "values": {
+        "agents": "Settings › Agents, with what Tisty writes for each agent."
       }
     },
     "SaveKind": {

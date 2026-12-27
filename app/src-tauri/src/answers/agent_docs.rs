@@ -456,20 +456,12 @@ pub(crate) fn spot(
         .into_iter()
         .filter(|one| one != file)
         .collect();
-    let title = titled(&session.state, file);
-    let of_whom = |one: &str| {
-        let whose = opened
-            .gate
-            .card_here(one)
-            .and_then(|card| crate::wiring::agents::assistant(&card.level));
-        let title = titled(&session.state, one);
-        whose.map_or(title.clone(), |whose| format!("{title} ({})", whose.name))
-    };
+    let title = called(session, file);
     let taken_into = match twins.is_empty() {
         true => title.clone(),
         false => std::iter::once(file)
             .chain(twins.iter().map(String::as_str))
-            .map(of_whom)
+            .map(|one| called_by(session, one))
             .collect::<Vec<_>>()
             .join(", "),
     };
@@ -740,6 +732,27 @@ pub(crate) fn titled(state: &tisty_core::State, file: &str) -> String {
         .find(|one| one.file == file)
         .and_then(|one| one.title.clone())
         .unwrap_or_else(|| file.to_string())
+}
+
+/// The name the sidebar gives it: a skill is called by its own name, not by the file it is written to.
+pub(crate) fn called(session: &Session, file: &str) -> String {
+    super::agents_homes::read(session, file)
+        .ok()
+        .and_then(|body| agents::shown(&body))
+        .map_or_else(|| titled(&session.state, file), |one| one.label)
+}
+
+/// That name and whose it is, where two assistants may have one of the same name.
+pub(crate) fn called_by(session: &Session, file: &str) -> String {
+    let name = called(session, file);
+    let whose = super::agents_homes::read(session, file)
+        .ok()
+        .and_then(|body| Card::of(&body))
+        .and_then(|card| crate::wiring::agents::assistant(&card.level));
+    match whose {
+        Some(whose) if whose.name != name => format!("{name} ({})", whose.name),
+        _ => name,
+    }
 }
 
 /// A document by its title and whose it is, so two of the same title still read apart.

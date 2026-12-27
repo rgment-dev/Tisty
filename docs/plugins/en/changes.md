@@ -9,6 +9,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - A capture mode takes `shortcut`: the person picks the keys that open it.
 - New icons: `wand`, `hook`, `list-check`, `brain` and `shapes`.
 - `ui.open` takes `history`, which opens the earlier versions of a document.
+- `ui.open` takes `section` with `settings`, which opens a page of the settings of Tisty: `agents`.
 - `docs.openLink` opens a link of a document, right after the person presses.
 - `docs.listEntries` returns a document by its entries: the days of a diary, the notes of the ideas sheet or the sections of any other.
 - A sheet or a card says with `panel` whether the side panel of the document shows, and with `hides` which options its menu leaves out.
@@ -22,6 +23,8 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - `agents.keep` takes `theirs`, to leave the skill the agent already had, and `tisty` now writes over it.
 - `agents.check` gives `hookAgents`, the agents that run hooks.
 - A card says in `shows` that it draws the change that waits, and can ask for `agents.getChanges` ahead.
+- A card says in `reading` that its document opens to be read.
+- New calls: `agents.setHeader`, to change the name and description of a skill or when a hook runs, and `card.setEditing`, to open the document of a card for writing.
 - `agents.runSync` syncs the agents' files again, and `agents.setSync` pauses or resumes syncing.
 - `docs.updateEntry` changes the text of one of those entries, and `docs.deleteEntry` asks the person to remove it. Both also work in the diary.
 - What a plugin writes in the diary or the ideas is recorded as the person's own if they clicked or typed in its sheet right before, or if it is exactly what they wrote in the quick capture. The rule is the same for every plugin.

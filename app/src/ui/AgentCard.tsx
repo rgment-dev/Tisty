@@ -140,7 +140,7 @@ function Notices({
 }
 
 /** The card of the plugin that shows the folder, where Agents is off and Tisty draws none of its own. */
-export function AgentCardLent({ card }: { card: CardProps }) {
+export function AgentCardLent({ card, writing }: { card: CardProps; writing: boolean }) {
   const hands = useAgentCard(card);
   const lent = useCardHere(card.file, JSON.stringify([card.locked, card.doc.here]));
   if (!lent.mounted) return null;
@@ -151,13 +151,14 @@ export function AgentCardLent({ card }: { card: CardProps }) {
         file={card.file}
         mounted={lent.mounted}
         locked={card.locked}
-        editing={card.editing}
+        editing={writing}
         rowsAbove={false}
         stands={JSON.stringify(card.doc)}
         onBefore={hands.before}
         onWritten={hands.written}
         places={card.doc.places.map((one) => one.at)}
         onMenu={() => undefined}
+        onEdit={editsOf(card)}
         onFailed={lent.failed}
       />
     </div>
@@ -167,6 +168,9 @@ export function AgentCardLent({ card }: { card: CardProps }) {
 // Over a card that says something, the box of Tisty's rows stays open below and the card closes it.
 const GOES_ON =
   "rounded-t-[10px] group-not-has-[[data-card]:not([data-empty])]/facts:rounded-b-[10px] group-has-[[data-card]:not([data-empty])]/facts:pb-0 group-has-[[data-card]:not([data-empty])]/facts:[&>:last-child]:border-b";
+
+const editsOf = ({ doc, locked, onEdit }: CardProps) =>
+  locked || doc.kind === "memory" || doc.here === "otherComputer" ? undefined : onEdit;
 
 export default function AgentCard({ card, body, onRewrite, onDrawn }: CardShown) {
   const hands = useAgentCard(card);
@@ -211,6 +215,7 @@ export default function AgentCard({ card, body, onRewrite, onDrawn }: CardShown)
         const place = doc.places.find((one) => one.at === at);
         if (place && hands.turnable(place)) setMenu({ place, point });
       }}
+      onEdit={editsOf(card)}
       onFailed={lent.failed}
       onDrawn={onDrawn}
     />
@@ -315,7 +320,7 @@ interface Buttons {
 // Under the words, so they stay at hand however long the file is.
 export function AgentButtons({ card, onEarlier }: Buttons) {
   const hands = useAgentCard(card);
-  const { doc, editing, locked, onEdit } = card;
+  const { doc, editing, onEdit } = card;
   const single = hands.single;
   const turnable = doc.kind === "skill" ? [] : doc.places.filter(hands.turnable);
   const pauses = (place: Place) => place.said.state !== "off";
@@ -332,7 +337,7 @@ export function AgentButtons({ card, onEarlier }: Buttons) {
       aria-label={t("agentCardActions")}
       className="sticky bottom-0 z-[2] mx-auto mb-4 flex w-full max-w-[760px] flex-wrap gap-2 rounded-b-[10px] border border-line border-t-hair bg-sheet px-4 py-3"
     >
-      {!hands.own && !locked && doc.here !== "otherComputer" && (
+      {editsOf(card) && (
         <Action
           glyph={editing ? "done" : "pencil"}
           label={t(editing ? "agentDoneEditing" : "agentEdit")}

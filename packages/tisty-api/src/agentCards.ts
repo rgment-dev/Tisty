@@ -671,6 +671,19 @@ export interface HookAgent {
   readonly name: string;
 }
 
+/** When a hook runs. */
+export type HookEvent =
+  /** When a session starts. */
+  | "start"
+  /** When the person sends something. */
+  | "prompt"
+  /** Before the assistant uses a tool. */
+  | "before-tool"
+  /** After it did. */
+  | "after-tool"
+  /** When it finishes its turn. */
+  | "stop";
+
 /** How often a hook ran in the last month, and how it went. */
 export interface HookMeter {
   /** How many times it stopped a call or sent a turn back. */
@@ -722,6 +735,17 @@ export interface HookMeter {
   /** What is amiss, or null. */
   readonly warning: MeterWarning | null;
 }
+
+/** Which tools a hook runs around. Other than any, only with the two moments around a tool. */
+export type HookTools =
+  /** Every tool, or a moment that is around none. */
+  | "any"
+  /** The ones that run commands. */
+  | "shell"
+  /** The ones that write files. */
+  | "write"
+  /** The ones of an MCP server. */
+  | "mcp";
 
 /** One page of a list that can be read to its end. */
 export interface ListOfAgentDraft {

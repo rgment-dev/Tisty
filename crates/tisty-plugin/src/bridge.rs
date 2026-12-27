@@ -57,6 +57,7 @@ pub enum Method {
     AgentsListHooks,
     AgentsGetHook,
     AgentsCreateHook,
+    AgentsSetHeader,
     AgentsSetHook,
     AgentsRunHook,
     AgentsSetHookEntry,
@@ -135,6 +136,7 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.listHooks", Method::AgentsListHooks),
     ("agents.getHook", Method::AgentsGetHook),
     ("agents.createHook", Method::AgentsCreateHook),
+    ("agents.setHeader", Method::AgentsSetHeader),
     ("agents.setHook", Method::AgentsSetHook),
     ("agents.runHook", Method::AgentsRunHook),
     ("agents.setHookEntry", Method::AgentsSetHookEntry),
@@ -181,6 +183,7 @@ pub const WINDOW_METHODS: &[(&str, &str)] = &[
     ("card.resize", "ui.cards"),
     ("card.openMenu", "ui.cards"),
     ("card.copyPath", "ui.cards"),
+    ("card.setEditing", "ui.cards"),
 ];
 
 pub const FREE: &[&str] = &["permissions.check", "permissions.ask"];
@@ -323,7 +326,8 @@ impl Method {
             | Self::AgentsMoveSkill
             | Self::AgentsResolveDraft
             | Self::AgentsRunSync
-            | Self::AgentsSetSync => "agents.write",
+            | Self::AgentsSetSync
+            | Self::AgentsSetHeader => "agents.write",
             Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook
@@ -379,7 +383,8 @@ impl Method {
             | Self::AgentsRunHook
             | Self::AgentsSetHookEntry
             | Self::AgentsListDrafts
-            | Self::AgentsResolveDraft => Some(READ),
+            | Self::AgentsResolveDraft
+            | Self::AgentsSetHeader => Some(READ),
             Self::DocsListBlocks => Some("ui.blocks"),
             _ => None,
         }

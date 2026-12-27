@@ -782,6 +782,11 @@ export type SecretSent =
       readonly user?: never;
     };
 
+/** A page of the settings of Tisty. */
+export type SettingsSection =
+  /** What Tisty writes for the agents of this computer, and in whose folders. */
+  "agents";
+
 /** What the plugin shared. */
 export interface ShareMade {
   /**
