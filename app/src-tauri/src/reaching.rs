@@ -154,8 +154,12 @@ impl Reaching {
     }
 
     pub fn apart(&self, at: &CloudAt) -> Option<Shared> {
+        self.apart_with(at, None)
+    }
+
+    pub fn apart_with(&self, at: &CloudAt, keyed: Option<&Keyed>) -> Option<Shared> {
         let home = self.home_of(at);
-        tisty_carrier::off::away(|| cloud_of(&home, at, None))
+        tisty_carrier::off::away(|| cloud_of(&home, at, keyed))
             .ok()
             .map(|(carrier, _)| carrier)
     }

@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use tauri::Manager;
+use tisty_carrier::Sealing;
 use tisty_core::config::{CloudAt, Leaving, Sync};
 use tisty_core::witness::channel;
 
@@ -8,7 +9,7 @@ use super::choosing::{folder_way, restored_store, went_back_on};
 use super::storing::{
     After, Joins, Telling, catching_up, changed_with, cloud_joined, forget_word_in, joined_on,
 };
-use crate::reaching::GOOGLE;
+use crate::reaching::{GOOGLE, Keyed, Locked};
 use crate::to_window::ToWindow;
 use crate::{Answer, Erasing, OneAtATime, Refusal, Session, elsewhere, held, said};
 use tisty_core::api::documents::attach;
@@ -570,15 +571,16 @@ pub async fn cloud_wipe(
         account,
         email,
     };
+    if tisty_carrier::cloud_of(held(&session).config.sync.as_ref())
+        .is_some_and(|now| now.provider == at.provider && now.account == at.account)
+    {
+        return Err(Refusal::of("wipeChosen"));
+    }
+    let keyed = key_left(&session, &at)?;
     let (carrier, paths, here, alive) = {
         let session = held(&session);
-        if tisty_carrier::cloud_of(session.config.sync.as_ref())
-            .is_some_and(|now| now.provider == at.provider && now.account == at.account)
-        {
-            return Err(Refusal::of("wipeChosen"));
-        }
         (
-            session.reach.apart(&at),
+            session.reach.apart_with(&at, keyed.as_ref()),
             session.paths.clone(),
             session.here(),
             session.alive(),
@@ -617,6 +619,34 @@ pub async fn cloud_wipe(
     .map_err(|_| Refusal::of("internal"))??;
     super::clouding::let_go_of(&at);
     Ok(gone)
+}
+
+/// A cloud left sealed opens only with its key: read in the clear it is refused, and every copy would stay there.
+fn key_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<Keyed>> {
+    let home = held(session).reach.home_of(at);
+    let Sealing::Sealed(cloud) = tisty_carrier::sealing_in(&crate::sealing::word_here(&home))
+    else {
+        return Ok(None);
+    };
+    let key =
+        crate::identity::cloud_key(session, &cloud)?.ok_or_else(|| Refusal::of("cloudSealed"))?;
+    let named = key.named_for(&cloud);
+    if held(session)
+        .state
+        .sealed
+        .get(&cloud)
+        .is_some_and(|said| *said != named)
+    {
+        return Err(Refusal::of("cloudOtherPhrase"));
+    }
+    Ok(Some(Keyed {
+        locked: Locked {
+            at: at.clone(),
+            cloud,
+            named,
+        },
+        key,
+    }))
 }
 
 /// Asked of the cloud itself, never of the mirror here: emptied only once all is home and the word is up there.

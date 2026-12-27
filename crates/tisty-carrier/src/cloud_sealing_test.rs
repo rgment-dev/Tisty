@@ -646,3 +646,6 @@ fn giving_up_a_turn_that_already_switched_says_so_and_undoes_nothing() {
         tisty_sync::Sealing::Sealed(CLOUD.into())
     );
 }
+
+#[path = "cloud_left_sealed_test.rs"]
+mod left;

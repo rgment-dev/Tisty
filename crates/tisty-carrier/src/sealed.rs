@@ -422,6 +422,10 @@ impl<R: Remote> Remote for Sealed<R> {
     fn mark_up(&self) -> Result<(), Hitch> {
         self.mark_it()
     }
+
+    fn beneath(&self) -> Option<&dyn Remote> {
+        Some(&self.inner)
+    }
 }
 
 #[cfg(test)]

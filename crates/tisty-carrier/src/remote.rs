@@ -204,6 +204,9 @@ impl<T: Remote + ?Sized> Remote for std::sync::Arc<T> {
     fn mark_up(&self) -> Result<(), Hitch> {
         (**self).mark_up()
     }
+    fn beneath(&self) -> Option<&dyn Remote> {
+        (**self).beneath()
+    }
 }
 
 pub(crate) fn folded(name: &str) -> String {
@@ -348,5 +351,10 @@ pub trait Remote: Send + Sync {
 
     fn mark_up(&self) -> Result<(), Hitch> {
         Ok(())
+    }
+
+    /// The same place as the provider holds it, where this one only shows what is sealed there.
+    fn beneath(&self) -> Option<&dyn Remote> {
+        None
     }
 }

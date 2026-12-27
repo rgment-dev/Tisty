@@ -237,3 +237,77 @@ fn a_restored_store_never_moves_into_the_folder_it_went_back_from() {
         ("restoredApart", Some(shared.display().to_string()))
     );
 }
+
+fn left_sealed(session: &Mutex<Session>, at: &CloudAt, cloud: &str) {
+    let tree = tisty_carrier::mirrored_at(&held(session).reach.home_of(at));
+    std::fs::create_dir_all(&tree).unwrap();
+    std::fs::write(
+        tree.join(tisty_carrier::NAMED),
+        format!("shape = 3\nneeds = \"1.35.0\"\nsealed = \"{cloud}\"\n"),
+    )
+    .unwrap();
+}
+
+fn handed_key(session: &Mutex<Session>, cloud: &str) -> tisty_share_proto::cloud::CloudKey {
+    let seed = tisty_share_proto::seed::Seed::from_bytes(&[7; 32]);
+    let key = tisty_share_proto::cloud::CloudKey::of(&seed);
+    crate::handed::keep(cloud, &key).unwrap();
+    held(session).config.key_handed = Some(cloud.to_string());
+    key
+}
+
+#[test]
+fn a_cloud_left_sealed_is_emptied_with_its_key_and_one_left_plain_with_none() {
+    let home = tempfile::tempdir().unwrap();
+    let session = a_session(home.path());
+    let at = cloud_that(&session, || {});
+    syncing(&session, Sync::alone());
+    let cloud = "store_left_with_its_key";
+    let key = handed_key(&session, cloud);
+
+    assert!(key_left(&session, &at).unwrap().is_none());
+    left_sealed(&session, &at, cloud);
+    let keyed = key_left(&session, &at).unwrap().unwrap();
+
+    assert_eq!(
+        keyed.locked,
+        Locked {
+            at: at.clone(),
+            cloud: cloud.into(),
+            named: key.named_for(cloud),
+        }
+    );
+    assert!(held(&session).reach.apart_with(&at, Some(&keyed)).is_some());
+    forgotten(&at);
+}
+
+#[test]
+fn a_cloud_left_sealed_is_not_emptied_without_its_key_nor_with_another() {
+    let home = tempfile::tempdir().unwrap();
+    let session = a_session(home.path());
+    let at = cloud_that(&session, || {});
+    syncing(&session, Sync::alone());
+    let cloud = "store_left_with_another_key";
+    left_sealed(&session, &at, cloud);
+    let refusal = || key_left(&session, &at).err().map(|one| one.code);
+
+    assert_eq!(refusal(), Some("cloudSealed"));
+
+    handed_key(&session, cloud);
+    let here = held(&session).config.device_id.clone();
+    held(&session)
+        .commit(tisty_core::Op::DeviceJoin {
+            d: here,
+            k: Some(tisty_core::DeviceKind::Machine),
+            p: None,
+        })
+        .unwrap();
+    held(&session)
+        .commit(tisty_core::Op::CloudSealed {
+            s: cloud.into(),
+            k: Some("another key".into()),
+        })
+        .unwrap();
+    assert_eq!(refusal(), Some("cloudOtherPhrase"));
+    forgotten(&at);
+}

@@ -1017,32 +1017,52 @@ impl Carrier for Cloud {
             Judged::Pause(reason, ..) => Trouble::NotNow(format!("{reason:?}")),
             Judged::Stop(trouble) => trouble,
         };
+        let beneath = self.remote.beneath().map(|plain| {
+            Metered::over(plain, &self.home, Class::Attachments).asked_by(Consumer::Person)
+        });
         let done = self.with_mirror(None, BINNING, |_, index, remote| {
             let all = remote.list("").map_err(stopped)?;
             if !all.iter().any(|one| one.name == tisty_core::moved::NAMED) {
                 return Err(Trouble::NotThere(tisty_core::moved::NAMED.to_string()));
             }
-            let going: Vec<&Seen> = all
+            let folds = remote.limits().folds_case;
+            let (saying, going): (Vec<&Seen>, Vec<&Seen>) = all
                 .iter()
                 .filter(|one| one.name != tisty_core::moved::NAMED)
-                .collect();
+                .partition(|one| crate::sealed::stays_plain(&one.name, folds));
+            let left_plain = match &beneath {
+                Some(plain) => sealing::left_plain(plain, remote.limits().most_per_file),
+                None => Ok(Vec::new()),
+            }
+            .map_err(stopped)?;
+            let many = left_plain.len() + going.len() + saying.len();
             let mut gone = 0;
-            along(gone, going.len());
-            let ended = wiping::deleted_all(
-                remote,
-                &going,
-                &mut |name| {
-                    index.tree.remove(name);
-                    index.shelf.remove(name);
+            along(gone, many);
+            let once = |remote: &dyn Remote, one: &Seen| match patiently(|| {
+                remote.delete(&one.name, Some(&one.revision))
+            }) {
+                Ok(()) | Err(crate::Hitch::Missing(_)) => Ok(()),
+                Err(hitch) => Err(hitch),
+            };
+            // Before what is sealed, so a wipe cut short never leaves only what the provider can read.
+            if let Some(plain) = &beneath {
+                let left_plain: Vec<&Seen> = left_plain.iter().collect();
+                let mut told = |_: &str| {
                     gone += 1;
-                    along(gone, going.len());
-                },
-                |remote, one| match patiently(|| remote.delete(&one.name, Some(&one.revision))) {
-                    Ok(()) | Err(crate::Hitch::Missing(_)) => Ok(()),
-                    Err(hitch) => Err(hitch),
-                },
-            );
-            ended.map_err(stopped)?;
+                    along(gone, many);
+                };
+                wiping::deleted_all(plain, &left_plain, &mut told, once).map_err(stopped)?;
+            }
+            let mut told = |name: &str| {
+                index.tree.remove(name);
+                index.shelf.remove(name);
+                gone += 1;
+                along(gone, many);
+            };
+            // What says whose place this is goes last: without it a wipe closed half way could never be taken up again.
+            for some in [&going, &saying] {
+                wiping::deleted_all(remote, some, &mut told, once).map_err(stopped)?;
+            }
             Ok((gone, None))
         })?;
         let gone = done
