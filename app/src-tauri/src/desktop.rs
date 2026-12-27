@@ -159,6 +159,9 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     }
     if let Some(session) = app.try_state::<std::sync::Mutex<crate::Session>>() {
         crate::UNFINISHED.ended(&session);
+        if let Some(window) = crate::refused_leaving::who_stays() {
+            return stays_with(app, &window);
+        }
         // The reminders and an update can wait for the next time Tisty opens; the person who leaves cannot.
         let known =
             crate::unfinished::soon(&session, KNOWN_WITHIN).map(|session| session.state.clone());
@@ -169,6 +172,21 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         }
     }
     app.exit(0);
+}
+
+// Its page already says why, and nobody had time to read it.
+fn stays_with<R: tauri::Runtime>(app: &tauri::AppHandle<R>, window: &str) {
+    use std::sync::atomic::Ordering::SeqCst;
+    use tauri::Manager;
+
+    app.state::<Parting>().hold();
+    app.state::<Leaving>().0.store(false, SeqCst);
+    app.state::<Departed>().0.store(false, SeqCst);
+    crate::unfiled::stayed(app);
+    match app.get_webview_window(window).filter(|_| window != "main") {
+        Some(window) => crate::viewing::brought(&window),
+        None => crate::tray::surface(app),
+    }
 }
 
 #[derive(Default)]

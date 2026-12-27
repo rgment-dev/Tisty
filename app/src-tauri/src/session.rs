@@ -1181,7 +1181,10 @@ impl Session {
 
     pub fn commit(&mut self, op: Op) -> tisty_core::Result<()> {
         self.behind |= self.stale();
-        let event = self.store.write_one(self.signed(op))?;
+        let event = self
+            .store
+            .write_one(self.signed(op))
+            .inspect_err(|_| crate::refused_leaving::noted())?;
         self.writes += 1;
         self.stepped();
         std::sync::Arc::make_mut(&mut self.state).apply(&event);
@@ -1224,7 +1227,10 @@ impl Session {
     pub fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
         self.behind |= self.stale();
         let ops = ops.into_iter().map(|op| self.signed(op)).collect();
-        let events = self.store.write_batch(ops)?;
+        let events = self
+            .store
+            .write_batch(ops)
+            .inspect_err(|_| crate::refused_leaving::noted())?;
         self.writes += 1;
         self.stepped();
         let state = std::sync::Arc::make_mut(&mut self.state);
