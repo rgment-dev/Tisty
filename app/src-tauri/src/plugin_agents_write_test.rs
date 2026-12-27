@@ -15,6 +15,8 @@ use crate::plugin_agents::tests::{Lent, grant, hide_from_plugins, holding, lend}
 use crate::plugin_went::plugins_run_here;
 use tisty_core::Op;
 use tisty_core::agents::{Event, GLOBAL, Tools, Trigger, hook_doc};
+use tisty_core::config::COMMUNITY_PLUGINS;
+#[cfg(tisty_flag = "community_plugins")]
 use tisty_plugin::health::{Fault, HEALTH, Marks};
 use tisty_plugin::keeping::{CHOSEN, Chosen, FOLDER};
 use tisty_plugin::manifest::{Reach, Root};
@@ -1262,6 +1264,7 @@ fn one_who_comes_without_agents_installed_sees_nothing_written_nor_taken_out_unt
     assert!(resumed.keys().all(|at| wrote.contains_key(at)));
 }
 
+#[cfg(tisty_flag = "community_plugins")]
 #[test]
 fn another_plugin_chosen_for_the_folder_keeps_the_files_up_to_date_while_agents_is_gone() {
     if !plugins_run_here() {
@@ -1288,6 +1291,7 @@ fn another_plugin_chosen_for_the_folder_keeps_the_files_up_to_date_while_agents_
     }
 }
 
+#[cfg(tisty_flag = "community_plugins")]
 #[test]
 fn the_files_stay_as_they_are_once_the_one_chosen_is_turned_off_removed_or_not_let_in() {
     if !plugins_run_here() {
@@ -1323,6 +1327,29 @@ fn the_files_stay_as_they_are_once_the_one_chosen_is_turned_off_removed_or_not_l
     }
 }
 
+#[cfg(not(tisty_flag = "community_plugins"))]
+#[test]
+fn a_build_that_takes_no_community_plugins_writes_nothing_for_another_chosen_for_the_folder() {
+    if !plugins_run_here() {
+        return;
+    }
+    for (why, gone) in GONE {
+        let Kept { lab, rule, .. } = kept_up();
+        gone(&lab);
+        lab.chosen_for_the_folder("board");
+        lab.pending_edit(&rule, "Spanish.", "Spanish always.");
+        lab.rounds(false, why);
+    }
+
+    let Kept { lab, rule, .. } = kept_up();
+    lab.turned_off_whole();
+    lab.chosen_for_the_folder("board");
+    lab.pending_edit(&rule, "Spanish.", "Spanish always.");
+    lab.rounds(false, "Agents off");
+    lab.turned_on_again();
+    lab.rounds(true, "Agents back");
+}
+
 #[test]
 fn what_is_approved_one_by_one_is_refused_while_nobody_keeps_the_folder() {
     if !plugins_run_here() {
@@ -1352,6 +1379,11 @@ fn what_is_approved_one_by_one_is_refused_while_nobody_keeps_the_folder() {
         assert_eq!(own.all(), before, "{why}");
 
         own.chosen_for_the_folder("board");
+        if !COMMUNITY_PLUGINS {
+            let refused = own.asks(Method::AgentsSetHere, here(&rule, true));
+            assert_eq!(refused, Err(Refused::AgentsOff), "{why}");
+            continue;
+        }
         let asked = own.asks(Method::AgentsSetHere, here(&rule, true)).unwrap();
         own.yes(&asked).unwrap();
         assert_ne!(own.home(), before.0, "{why}");
