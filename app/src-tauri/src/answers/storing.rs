@@ -634,6 +634,7 @@ where
     if changing {
         crate::leaving::backed_up(&session.paths)?;
     }
+    crate::keying::noted_on_leaving(session)?;
     let old = session.carrier();
     let told = |left: &tisty_core::config::Sync| match left.leaving() {
         tisty_core::config::Leaving::Free => false,

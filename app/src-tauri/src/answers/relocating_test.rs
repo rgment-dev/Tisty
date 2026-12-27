@@ -279,7 +279,12 @@ fn a_cloud_left_sealed_is_emptied_with_its_key_and_one_left_plain_with_none() {
             named: key.named_for(cloud),
         }
     );
-    assert!(held(&session).reach.apart_with(&at, Some(&keyed)).is_some());
+    assert!(
+        held(&session)
+            .reach
+            .apart(&at, &Opening::Keyed(keyed))
+            .is_some()
+    );
     forgotten(&at);
 }
 

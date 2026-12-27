@@ -312,6 +312,8 @@ pub(crate) fn kept_for(
         session
             .keep(|config| config.key_handed = Some(named))
             .map_err(|refusal| refusal.code.to_string())?;
+        let named = key.named_for(cloud);
+        crate::keying::noted(&session.paths, cloud, &named, crate::keying::now());
         session.reach.tried_for(None);
         session.reach.seal_with(None);
         was
@@ -538,7 +540,7 @@ pub(crate) fn let_go_of(
     }
 }
 
-fn forget(cloud: &str) {
+pub(crate) fn forget(cloud: &str) {
     let gone = crate::reaching::seed_secrets(&scope(cloud)).and_then(|secrets| secrets.forget(KEY));
     if let Err(why) = gone {
         witness::note(
