@@ -3547,7 +3547,9 @@ export interface TistyMethods {
    * address lasts until the plugin closes. A page shows or plays what is there and learns how large
    * and how long it is, but may not read its bytes. A file on a line of its own is a card, and so
    * is a picture only the cloud holds. In a sentence they are links, and so is a picture from the
-   * internet: nothing is asked of it. A widget is a card too. docs.openLink opens what a card
+   * internet: nothing is asked of it. A link to another document also carries data-glance: kept as
+   * it is, Tisty shows a preview of that document when the person rests the pointer on the link,
+   * and the page is told nothing of it. A widget is a card too. docs.openLink opens what a card
    * stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or
    * tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only
    * entries. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs

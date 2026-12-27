@@ -5,6 +5,7 @@ import { pictureFigure } from "../ui/pictureFigure";
 import { darkNow } from "../ui/theming";
 import { languageOf } from "./blocks";
 import { entriesCarded } from "./entriesCarded";
+import { glanceTicket } from "./glanceTickets";
 import { openPlugins } from "./host";
 import { lentIn } from "./lending";
 import { blockPictures, pages, pictureKey, WEB_ACROSS } from "./pictures";
@@ -62,7 +63,7 @@ const blocks = async (page: Document, id: string, room: Room, until: number) => 
 
 const leads = (name: string) =>
   name.startsWith("on") ||
-  /^(?:id|data-at|data-to|data-file|data-widget|href|xlink:href|srcset|srcdoc|action|formaction|contenteditable)$/.test(
+  /^(?:id|data-at|data-to|data-file|data-widget|data-glance|href|xlink:href|srcset|srcdoc|action|formaction|contenteditable)$/.test(
     name,
   );
 
@@ -113,8 +114,13 @@ export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): 
   await blocks(page, id, room, until);
   await iconed(page);
   await coloredAll(page).catch(() => undefined);
+  const cited = Array.from(page.querySelectorAll("a[data-link][data-to]"), (link) => ({
+    link,
+    ticket: glanceTicket(plugin, link.getAttribute("data-to") ?? ""),
+  }));
   swept(page);
   reachable(page);
+  for (const { link, ticket } of cited) if (ticket) link.setAttribute("data-glance", ticket);
   // Once swept, which takes every id: these are the pins' own, the same each time, so an entry nobody touched is drawn the same.
   for (const { entry, box } of held)
     pinned(box, locale(), `pin-${id}-${entry}`.replace(/[^\w-]/g, "-"));

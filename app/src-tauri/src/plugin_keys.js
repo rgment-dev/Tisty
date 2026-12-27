@@ -120,6 +120,7 @@
     (event) => {
       if (!real(event)) return
       touch()
+      leaves(['glance', null])
       const held = apply(altOf, event, []) || apply(composingOf, event, [])
       const one = held ? null : asked(event)
       if (!one || written(event, one.keeps)) {
@@ -187,6 +188,58 @@
     },
     true,
   )
+  // A link to a document of Tisty's carries a ticket: the window shows over the frame what it leads to, and tells the page nothing.
+  const { closest, getAttribute, getBoundingClientRect } = self.Element.prototype
+  const boxLeftOf = getter(self.DOMRectReadOnly, 'left')
+  const boxTopOf = getter(self.DOMRectReadOnly, 'top')
+  const boxBottomOf = getter(self.DOMRectReadOnly, 'bottom')
+  const intoOf = getter(self.MouseEvent, 'relatedTarget')
+  let rested = null
+  const linkOf = (event) => {
+    try {
+      return apply(closest, apply(composedPath, event, [])[0], ['[data-glance]'])
+    } catch {
+      return null
+    }
+  }
+  // The window keeps it a while for a pointer that only slipped off, and drops it at once for anything the person does.
+  const leaves = (word) => {
+    if (!rested) return
+    rested = null
+    apply(say, port1, [word])
+  }
+  const rests = (event) => {
+    if (!real(event)) return
+    const link = linkOf(event)
+    if (link === rested) return
+    leaves(['glance'])
+    if (!link || !wideOf || !tallOf) return
+    rested = link
+    const box = apply(getBoundingClientRect, link, [])
+    const wide = apply(wideOf, self, [])
+    const tall = apply(tallOf, self, [])
+    apply(say, port1, [
+      [
+        'glance',
+        apply(getAttribute, link, ['data-glance']),
+        apply(boxLeftOf, box, []) / wide,
+        apply(boxTopOf, box, []) / tall,
+        apply(boxBottomOf, box, []) / tall,
+      ],
+    ])
+  }
+  self.addEventListener('mouseover', rests, true)
+  self.addEventListener(
+    'mouseout',
+    (event) => {
+      if (real(event) && !apply(intoOf, event, [])) leaves(['glance'])
+    },
+    true,
+  )
+  const ends = (event) => {
+    if (real(event)) leaves(['glance', null])
+  }
+  for (const one of ['mousedown', 'scroll']) self.addEventListener(one, ends, true)
   // Where the person left it is lost with the frame, so Tisty is told once that it moved.
   let moved = false
   self.addEventListener(

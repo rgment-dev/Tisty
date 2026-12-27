@@ -259,8 +259,12 @@ fn opening(one: &Span, lent: bool, out: &mut String) {
         Mark::Underline => out.push_str("<u>"),
         Mark::Link { to } if crate::nowhere(to) => out.push_str("<span>"),
         Mark::Link { to } if lent && !numbered(to) => out.push_str("<span>"),
-        Mark::Link { .. } if lent => {
-            let _ = write!(out, "<a data-link=\"{}\">", one.at.start);
+        Mark::Link { to } if lent => {
+            let _ = write!(out, "<a data-link=\"{}\"", one.at.start);
+            if to.starts_with(crate::refs::DOC) {
+                let _ = write!(out, " data-to=\"{}\"", escaped(&safe(to)));
+            }
+            out.push('>');
         }
         Mark::Link { to } => {
             let _ = write!(out, "<a href=\"{}\">", escaped(&safe(to)));

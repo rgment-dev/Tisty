@@ -34,7 +34,7 @@ impl<'a> Stretch<'a> {
     }
 
     /// Still and closed: a link says in `data-link` the byte of the document it is written at, and never where it goes.
-    /// A picture says it in `data-to`, for whoever draws the page to put it there and take that off.
+    /// A picture, and a link to a document, say it in `data-to`, for whoever draws the page to put it there and take that off.
     pub fn html(&self) -> String {
         let (anchors, signers) = (HashMap::new(), HashMap::new());
         let drawing = Drawing {

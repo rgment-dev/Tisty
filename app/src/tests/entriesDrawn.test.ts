@@ -114,6 +114,35 @@ describe("what Rust drew, finished by the window", () => {
     );
   });
 
+  it("gives a link to a document a ticket in place of where it goes", async () => {
+    const cited = '<p><a data-link="4" data-to="tisty:doc/dev_a-0002">Trips</a></p>';
+    const first = (await boxed(cited)).querySelector("a") as HTMLAnchorElement;
+    expect(first.getAttribute("data-glance")).toBeTruthy();
+    expect(first.hasAttribute("data-to")).toBe(false);
+    expect(first.outerHTML).not.toContain("dev_a-0002");
+    const again = (await boxed(cited)).querySelector("a");
+    expect(again?.getAttribute("data-glance")).toBe(first.getAttribute("data-glance"));
+  });
+
+  it("gives a cited document a ticket too, whether alone or in a sentence", async () => {
+    for (const html of [
+      alone(file("tisty:doc/dev_a-0002", "Trips")),
+      alone(`See ${file("tisty:doc/dev_a-0002", "Trips")} today`),
+    ]) {
+      const box = await boxed(html);
+      expect(box.querySelector("a")?.getAttribute("data-glance")).toBeTruthy();
+      expect(box.innerHTML).not.toContain("dev_a-0002");
+    }
+  });
+
+  it("gives no ticket to a link to the web or to a task, and lets through none written", async () => {
+    const html = await only(
+      '<p data-glance="a"><a data-link="1">web</a><a data-link="2" data-to="tisty:task/01A">task</a>' +
+        '<a data-link="3" data-glance="written">one</a><span data-glance="b">two</span></p>',
+    );
+    expect(html).not.toContain("data-glance");
+  });
+
   it("says what a callout is and colours its code", async () => {
     const html = await only(
       '<blockquote class="callout" data-callout="tip"><p>x</p></blockquote><figure class="code"><pre><code class="language-js">const a = 1;</code></pre></figure>',

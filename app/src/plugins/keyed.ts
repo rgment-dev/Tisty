@@ -4,6 +4,7 @@ import { modKey } from "../ui/macKeys";
 
 export const KEYS_SAID = "tisty-keys";
 export const ACTED = "acted";
+export const GLANCE = "glance";
 export const MENU = "menu";
 export const STEPPED = "stepped";
 export const MOVED = "moved";
@@ -126,6 +127,8 @@ export interface Heard {
   onMoved?(): void;
   /** They pressed inside the frame, with no word yet on what the press did. */
   onPressed?(): void;
+  /** The pointer rests on a link to a document, by its ticket and its place, or left it. */
+  onGlance?(said: readonly unknown[]): void;
   /** The keys came to the frame, or left it. */
   onTurned?(): void;
 }
@@ -133,7 +136,7 @@ export interface Heard {
 export function hearsKeys(
   frame: HTMLIFrameElement,
   kind: PageKind = "view",
-  { onActed, onMoved, onPressed, onTurned }: Heard = {},
+  { onActed, onGlance, onMoved, onPressed, onTurned }: Heard = {},
 ): () => void {
   const page = frame.ownerDocument;
   const window = page.defaultView;
@@ -153,6 +156,7 @@ export function hearsKeys(
       if (data === MOVED) return onMoved?.();
       if (data === PRESSED) return onPressed?.();
       if (data === TURNED) return onTurned?.();
+      if (Array.isArray(data) && data[0] === GLANCE) return onGlance?.(data.slice(1));
       if (Array.isArray(data) && data[0] === MENU)
         return menus ? asksMenu(frame, data[1], data[2]) : undefined;
       const one = heardIn(kind, whole).find(({ name }) => name === data);

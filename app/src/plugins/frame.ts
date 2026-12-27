@@ -10,6 +10,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { API_VERSION } from "./api";
 import { type Bridge, openBridge, type Wiring } from "./bridge";
 import { kindsOf } from "./events";
+import { glancesOver } from "./frameGlance";
 import { failed, held, watched } from "./health";
 import { theHall } from "./hearing";
 import { holdsClicks } from "./heldClick";
@@ -95,6 +96,7 @@ export function mountPlugin(
   let unfollowed = () => {};
   let unheld = () => {};
   let unkept = () => {};
+  const glance = glancesOver(frame, plugin.id);
   let failing = false;
   // Taken now: once Tisty stops it, it is in no list any more.
   const from = plugin.from ?? openPlugins().find((one) => one.id === plugin.id);
@@ -136,6 +138,7 @@ export function mountPlugin(
       unfollowed();
       unheld();
       unkept();
+      glance.shut();
       frame.remove();
       if (fault) void failed(plugin.id, fault);
       wiring.onStopped?.(fault);
@@ -198,6 +201,7 @@ export function mountPlugin(
       wiring.onActed?.(walking);
     },
     onPressed: keys.pressed,
+    onGlance: glance.rests,
     onTurned: keys.turned,
   });
   frame.src = address;
