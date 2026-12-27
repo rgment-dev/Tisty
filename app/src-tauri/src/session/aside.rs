@@ -11,6 +11,7 @@ pub trait Reads {
     fn state(&self) -> &State;
     fn paths(&self) -> &Paths;
     fn device(&self) -> &DeviceId;
+    fn community(&self) -> bool;
 }
 
 impl Reads for Session {
@@ -24,6 +25,10 @@ impl Reads for Session {
 
     fn device(&self) -> &DeviceId {
         self.store.device()
+    }
+
+    fn community(&self) -> bool {
+        self.config.community_plugins()
     }
 }
 
@@ -39,6 +44,10 @@ impl Reads for MutexGuard<'_, Session> {
     fn device(&self) -> &DeviceId {
         self.store.device()
     }
+
+    fn community(&self) -> bool {
+        self.config.community_plugins()
+    }
 }
 
 /// The session as it stood: the disk is read from this one, with the session let go for whoever waits for it.
@@ -46,6 +55,7 @@ pub struct Aside {
     state: Arc<State>,
     paths: Paths,
     device: DeviceId,
+    community: bool,
 }
 
 impl Aside {
@@ -54,6 +64,7 @@ impl Aside {
             state: session.state.clone(),
             paths: session.paths.clone(),
             device: session.store.device().clone(),
+            community: session.config.community_plugins(),
         }
     }
 }
@@ -69,6 +80,10 @@ impl Reads for Aside {
 
     fn device(&self) -> &DeviceId {
         &self.device
+    }
+
+    fn community(&self) -> bool {
+        self.community
     }
 }
 

@@ -2131,3 +2131,42 @@ fn a_write_into_agents_around_common_documents_never_asks_for_a_proposal_while_i
         assert!(asked.is_empty(), "{mark}: {}", asked.join("\n"));
     }
 }
+
+#[test]
+fn agents_never_installed_takes_no_proposal() {
+    let served = Served::new();
+    let record = served.plugins().join("addon-records").join("agents.json");
+    std::fs::remove_file(record).unwrap();
+
+    let args = json!({ "doc": served.rule, "mode": "append", "content": "Ask before deleting." });
+    served.refuses_by("doc_edit", args, &[SETTINGS]);
+    assert_eq!(served.proposals_written(), 0);
+}
+
+#[cfg(tisty_flag = "community_plugins")]
+#[test]
+fn another_plugin_the_person_chose_for_the_folder_takes_proposals_while_agents_is_gone() {
+    let append = |served: &Served| json!({ "doc": served.rule, "mode": "append", "content": "Ask before deleting." });
+    for mark in WENT {
+        let served = Served::new();
+        served.agents_went(mark);
+        let paths = tisty_core::Paths::new(
+            served.home.path().join("data"),
+            served.home.path().join("config"),
+        );
+        person::Person::at(served.home.path()).has_plugin("board", "listed");
+        let mut config = tisty_core::Config::load_or_init(&paths).unwrap();
+        config.plugins_community = Some(true);
+        config.save(&paths).unwrap();
+        served.refuses_by("doc_edit", append(&served), &[SETTINGS]);
+
+        std::fs::create_dir_all(paths.private()).unwrap();
+        std::fs::write(
+            paths.private().join(tisty_plugin::keeping::CHOSEN),
+            json!({ "kinds": { "folder:agents": "board" } }).to_string(),
+        )
+        .unwrap();
+        served.proposes("doc_edit", append(&served));
+        assert_eq!(served.proposals_written(), 1, "{mark}");
+    }
+}

@@ -11,6 +11,7 @@ use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
 use tisty_plugin::sheets;
 use tisty_plugin::trust::Provenance;
+use tisty_plugin::{cards, trees};
 use ulid::Ulid;
 
 use super::*;
@@ -357,7 +358,7 @@ fn settling_changes_nothing_when_nothing_is_offered() {
 
     settled(&room.private(), &sheets, &approved, "diary").unwrap();
 
-    assert!(!room.private().join(FILE).exists());
+    assert!(!room.private().join(CHOSEN).exists());
 }
 
 #[test]
@@ -422,7 +423,7 @@ fn a_kind_nobody_offers_or_a_plugin_that_does_not_offer_it_is_refused() {
     for refused in refusals {
         assert_eq!(refused.unwrap_err().code, "notAllowed");
     }
-    assert!(!room.private().join(FILE).exists());
+    assert!(!room.private().join(CHOSEN).exists());
 }
 
 fn chosen_for(diary: Option<&str>) -> Chosen {
@@ -986,7 +987,7 @@ fn settling_a_kind_nobody_offers_writes_nothing() {
 
     settled(&room.private(), &sheets, &approved, "ideas").unwrap();
 
-    assert!(!room.private().join(FILE).exists());
+    assert!(!room.private().join(CHOSEN).exists());
 }
 
 fn reading_everything() -> (Installed, Opened) {
@@ -1270,6 +1271,43 @@ fn a_chosen_plugin_whose_permission_was_taken_back_stands_aside_until_it_is_back
         let back = with_board(others);
 
         stands_aside_and_comes_back(&room, (&sheets, &approved), stand_in, &back);
+    }
+}
+
+#[test]
+fn what_is_read_from_disk_names_the_keeper_the_open_ones_do() {
+    let all = [
+        vec![],
+        vec![official_folder()],
+        with_board(vec![]),
+        with_board(vec![official_folder()]),
+        vec![over_folder("board", Provenance::Listed, false, true)],
+        vec![over_folder("board", Provenance::Listed, false, false)],
+    ];
+    for (at, installed) in all.iter().enumerate() {
+        for choice in [None, Some(None), Some(Some("board")), Some(Some("agents"))] {
+            let room = room();
+            let paths = held(&room.session).paths.clone();
+            let mut chosen = Chosen::default();
+            if let Some(plugin) = choice {
+                let plugin = plugin.map(str::to_owned);
+                chosen.kinds.insert(FOLDER.to_owned(), plugin);
+            }
+            write(&chosen, &paths.private()).unwrap();
+            let records = paths.plugins().join(tisty_plugin::record::RECORDS);
+            std::fs::create_dir_all(&records).unwrap();
+            for (record, _) in installed {
+                let bytes = serde_json::to_vec(record).unwrap();
+                std::fs::write(records.join(format!("{}.json", record.id)), bytes).unwrap();
+            }
+            let (sheets, approved) = kept_in(installed);
+
+            assert_eq!(
+                folder_kept_by(&paths.plugins(), &paths.private(), true),
+                sheets.keeper(&approved, &chosen),
+                "{at} {choice:?}"
+            );
+        }
     }
 }
 

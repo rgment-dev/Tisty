@@ -456,7 +456,7 @@ fn writing_over_theirs_is_refused_while_agents_is_gone_and_leaves_their_files() 
         .plugins()
         .join(tisty_plugin::record::REMOVED);
     std::fs::create_dir_all(&gone).unwrap();
-    std::fs::write(gone.join(crate::plugin_went::AGENTS), b"").unwrap();
+    std::fs::write(gone.join("agents"), b"").unwrap();
 
     let refused = theirs_chosen(&room.session, &room.homes, HERE, Path::new(&at), false);
 

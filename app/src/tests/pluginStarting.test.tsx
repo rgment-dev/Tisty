@@ -14,6 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd.startsWith("plugin_items") || cmd === "plugin_trees") return Promise.resolve([]);
     if (cmd === "plugin_runs") return Promise.resolve([]);
     if (cmd === "officials_went" && ipc.went) return ipc.went();
+    if (cmd === "agents_kept") return Promise.resolve(true);
     ipc.calls.push(args?.id ? `${cmd} ${args.id}` : cmd);
     return ipc.refuse ? Promise.reject({ code: "unwritable" }) : Promise.resolve(null);
   },

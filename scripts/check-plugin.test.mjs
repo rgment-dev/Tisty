@@ -832,6 +832,8 @@ test("a page of the simulated Tisty has only the calls Tisty gives that page", a
     ["ui.copy", { text: "a" }, ["view.html", "card.html"], ["index.html", "paper.html"]],
     ["ui.save", { text: "a", as: "txt" }, ["view.html", "board.html"], ["index.html", "card.html"]],
     ["agents.openImport", {}, ["index.html", "view.html"], ["card.html"]],
+    ["agents.runSync", {}, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
+    ["agents.setSync", { on: false }, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
     ["tasks.list", {}, ["index.html", "view.html", "paper.html", "own.html", "card.html"], []],
   ]) {
     for (const entry of there) assert.ok(await has(entry, method, args), `${method} in ${entry}`);

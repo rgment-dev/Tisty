@@ -2100,6 +2100,10 @@
         ],
         "type": "object"
       },
+      "AgentsRunSyncArgs": {
+        "additionalProperties": false,
+        "type": "object"
+      },
       "AgentsSetHeaderArgs": {
         "additionalProperties": false,
         "properties": {
@@ -2236,6 +2240,25 @@
           "agent",
           "path",
           "do"
+        ],
+        "type": "object"
+      },
+      "AgentsSetSyncArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "The id of an assistant, as agents.check gives it. Left out, the whole folder.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "on": {
+            "description": "Whether it syncs. With false it is paused.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
         ],
         "type": "object"
       },
@@ -12682,6 +12705,9 @@
           "$ref": "#/components/errors/denied"
         },
         {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
           "$ref": "#/components/errors/invalid"
         },
         {
@@ -12814,6 +12840,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "barred": "The system does not let Tisty through to it.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
@@ -14107,6 +14134,75 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "It writes only what the person approved before, and changes no switch: what is paused stays paused, and a file the person changed or deleted themselves stays so. Where they have not said yes to Agents on this computer, it opens the first dialog of Agents, and done says that the folder syncs once it closes. A file that changed on both sides, or was left with no document, is asked about in a dialog of Tisty. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        }
+      ],
+      "examples": [
+        {
+          "name": "It was up to date in the end",
+          "params": [],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        }
+      ],
+      "name": "agents.runSync",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Looks at the files of the assistants again and writes in them what is missing.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsRunSyncArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "agents-off": "The whole folder is paused on this computer, or no plugin that is on keeps it.",
+        "busy": "Tisty is showing the person something else.",
+        "denied": "The plugin lacks the permission, or docs.read over the AGENTS folder, or no click or key of the person, nor a command they ran, is behind the call."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "With false the file of a rule stays as it is, and a skill that applied goes with all its documents: the copies nobody changed are deleted, with a backup. Tisty shows the person every document and file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
       "errors": [
         {
@@ -14443,6 +14539,9 @@
           "$ref": "#/components/errors/denied"
         },
         {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
           "$ref": "#/components/errors/invalid"
         },
         {
@@ -14528,6 +14627,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or platform.wsl for a distribution, or no click or key of the person, nor a command they ran, is behind the call.",
         "invalid": "The id is missing, or whether it is registered.",
@@ -14562,6 +14662,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
         },
         {
           "$ref": "#/components/errors/invalid"
@@ -14667,6 +14770,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
         "invalid": "Something of the entry is missing.",
@@ -14689,6 +14793,126 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "It asks for no confirmation. Pausing touches no file: they stay as they are. Resuming writes what the person approved before, and a file that changed on both sides is left to agents.runSync. Where they have not said yes to Agents on this computer, to resume opens the first dialog of Agents, and done says that it syncs once it closes. Once for a click or a key in the frame that asks, within a second, or while one of its commands runs.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        }
+      ],
+      "examples": [
+        {
+          "name": "One assistant paused",
+          "params": [
+            {
+              "name": "agent",
+              "value": "claude"
+            },
+            {
+              "name": "on",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        },
+        {
+          "name": "The whole folder resumed",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        }
+      ],
+      "name": "agents.setSync",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "Whether it syncs. With false it is paused.",
+          "name": "on",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "The id of an assistant, as agents.check gives it. Left out, the whole folder.",
+          "name": "agent",
+          "required": false,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Pauses the sync with an assistant on this computer, or with all of them, and resumes it.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsSetSyncArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "agents-off": "To resume, no plugin that is on keeps the folder, or the whole folder is paused and the call names one assistant.",
+        "busy": "Tisty is showing the person something else.",
+        "denied": "The plugin lacks the permission, or docs.read over the AGENTS folder, or no click or key of the person, nor a command they ran, is behind the call.",
+        "invalid": "It does not say whether it syncs.",
+        "missing": "This computer has no such assistant."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "It comes while the words are written in place, and once more with the saved ones when they are left as they were.",

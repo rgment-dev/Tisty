@@ -25,6 +25,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - Una tarjeta indica en `shows` que dibuja el cambio que espera, y puede pedir `agents.getChanges` por adelantado.
 - Una tarjeta indica en `reading` que su documento se abre para leer.
 - Llamadas nuevas: `agents.setHeader`, para cambiar el nombre y la descripción de una skill o cuándo se ejecuta un hook, y `card.setEditing`, para abrir el documento de una tarjeta y escribir en él.
+- `agents.runSync` vuelve a sincronizar los archivos de los agentes, y `agents.setSync` pausa o reanuda la sincronización.
 
 ## 1.0.0
 

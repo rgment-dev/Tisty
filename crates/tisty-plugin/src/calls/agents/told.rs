@@ -784,6 +784,10 @@ impl Described for AgentsKeep {
                 "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
             ),
             (
+                Refused::AgentsOff,
+                "Agents, or the assistant it is for, is off on this computer.",
+            ),
+            (
                 Refused::Invalid,
                 "The id or the file is missing, or a copy is named for a side that takes none.",
             ),
@@ -1404,6 +1408,10 @@ impl Described for AgentsSetHook {
                 "The plugin lacks the permission, or platform.wsl for a distribution, or no click or key of the person, nor a command they ran, is behind the call.",
             ),
             (
+                Refused::AgentsOff,
+                "Agents, or the assistant it is for, is off on this computer.",
+            ),
+            (
                 Refused::Invalid,
                 "The id is missing, or whether it is registered.",
             ),
@@ -1446,6 +1454,10 @@ impl Described for AgentsSetHookEntry {
             (
                 Refused::Denied,
                 "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (
+                Refused::AgentsOff,
+                "Agents, or the assistant it is for, is off on this computer.",
             ),
             (Refused::Invalid, "Something of the entry is missing."),
             (

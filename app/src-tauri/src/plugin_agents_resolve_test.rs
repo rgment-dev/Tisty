@@ -1627,6 +1627,24 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
 }
 
 #[test]
+fn with_nobody_keeping_the_folder_no_side_is_written_over_the_other() {
+    if !crate::plugin_went::plugins_run_here() {
+        return;
+    }
+    let desk = both("resolve-nobody-keeps");
+    let ticket = desk.ticket("tisty");
+    let (file, doc) = (desk.file_now(), desk.doc_now());
+    crate::answers::agents_sync::tests::nobody_shows_the_folder(&held(&desk.lent.session).paths);
+
+    assert_eq!(desk.yes(&ticket), Err(Refused::AgentsOff));
+    for keep in ["tisty", "file"] {
+        let refused = desk.ask(Method::AgentsKeep, desk.args(keep));
+        assert_eq!(refused.unwrap_err(), Refused::AgentsOff, "{keep}");
+    }
+    assert_eq!((desk.file_now(), desk.doc_now()), (file, doc));
+}
+
+#[test]
 fn a_secret_the_plugin_is_not_told_is_veiled_in_the_question_that_writes_over_it() {
     let desk = outside("veiled");
     let key = ["gh", "p_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2"].concat();
