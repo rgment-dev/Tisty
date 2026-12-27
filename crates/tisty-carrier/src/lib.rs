@@ -60,7 +60,7 @@ pub use cloud::reading::{Reading, reading};
 pub use cloud::ruling::{key_turn, used as key_used};
 pub use cloud::sealing::{
     Left, Stepped, Turning, Wiped, finish_rekey, idle_for, rekey_size, stands, turn_of, turn_size,
-    turn_to_seal, wipe_behind,
+    turn_there, turn_to_seal, wipe_behind,
 };
 pub use cloud::standing::{
     CARRIED, LastRound, OWED_BACK, Standing, cloud_joined, kin_mirrored, mirrored_at,

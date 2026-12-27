@@ -1026,6 +1026,16 @@ pub fn turn_to_seal(plain: &dyn Remote, home: &Path, cloud: &str) -> Result<u32,
     }
 }
 
+/// The turn of the key the place itself is sealed with now, whatever this machine last heard of it.
+pub fn turn_there(plain: &dyn Remote, home: &Path, cloud: &str) -> Result<Option<u32>, Hitch> {
+    let metered = Metered::over(plain, home, Class::Sealing);
+    let (text, _) = word(&metered)?;
+    match Ruling::over(&metered, home, cloud).rules(&text)? {
+        Rules::Key(turned) => Ok(Some(turned)),
+        Rules::NoKey { .. } => Ok(None),
+    }
+}
+
 /// Whether the place names this very key and holds a mark only it could make: what a machine asks before it names the
 /// key in the log or keeps it as the one in use.
 pub fn stands(plain: &dyn Remote, home: &Path, key: &CloudKey, cloud: &str) -> Result<bool, Hitch> {

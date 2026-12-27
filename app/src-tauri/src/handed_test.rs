@@ -533,7 +533,8 @@ fn syncing_over_webdav(session: &Mutex<Session>) -> std::path::PathBuf {
         email: "ana@cloud.example.com".into(),
     };
     let mut session = held(session);
-    session.config.sync = Some(tisty_core::config::Sync::Cloud(at.clone()));
+    let chosen = tisty_core::config::Sync::Cloud(at.clone());
+    session.keep(|config| config.sync = Some(chosen)).unwrap();
     session.reach.home_of(&at)
 }
 
@@ -615,6 +616,34 @@ fn a_machine_that_never_had_the_logged_key_takes_a_later_one_and_opens_the_cloud
 
     assert!(asking(&two.asker, &knocking, &two.asking).unwrap());
     assert_eq!(kept(&two.cloud).unwrap().map(|one| one.turned()), Some(1));
+}
+
+#[test]
+fn a_locked_machine_that_last_heard_the_first_key_opens_the_cloud_with_the_later_one_handed_to_it()
+{
+    let two = two();
+    let next = next_key(7);
+    let home = syncing_over_webdav(&two.asker);
+    let tree = tisty_carrier::mirrored_at(&home);
+    std::fs::create_dir_all(&tree).unwrap();
+    let heard = format!("shape = 3\nsealed = \"{}\"\n", two.cloud);
+    std::fs::write(tree.join("tisty.toml"), heard).unwrap();
+    logged(&two.asker, &two.cloud, &key(7));
+    tauri::async_runtime::block_on(crate::identity::seal_the_cloud(&two.asker));
+    assert!(held(&two.asker).reach.tried().is_some());
+    turned_on(&two, &next);
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let knocking = Knocking::default();
+
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    answering(&two.giver, &two.giving, &next).unwrap();
+    assert!(asking(&two.asker, &knocking, &two.asking).unwrap());
+
+    let session = held(&two.asker);
+    let reads = session.reach.keyed().map(|one| one.key.turned());
+    assert_eq!(reads, Some(1));
+    assert!(session.reach.tried().is_none());
 }
 
 #[test]

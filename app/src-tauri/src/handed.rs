@@ -317,6 +317,16 @@ pub(crate) fn kept_for(
     cloud: &str,
     key: &CloudKey,
 ) -> Result<(), String> {
+    // The key opened the place, while the word heard here may still name the one before: no round brings the new one in
+    // to a machine shut out.
+    let home = {
+        let session = held(session);
+        tisty_carrier::cloud_of(session.config.sync.as_ref()).map(|at| session.reach.home_of(at))
+    };
+    if let Some(home) = home {
+        tisty_carrier::key_used(&home, &tisty_carrier::SealedAs::of(cloud, key.turned()))
+            .map_err(|hitch| hitch.code().to_string())?;
+    }
     keep(cloud, key)?;
     let was = {
         let mut session = held(session);

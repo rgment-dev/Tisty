@@ -68,6 +68,17 @@ fn checked(here: &Here, key: &CloudKey) -> Answer<()> {
     }
 }
 
+// A machine shut out runs no round, so what it last heard may be a key the cloud already went on from.
+fn turn_there(here: &Here, heard: u32) -> Answer<u32> {
+    let there = tisty_carrier::turn_there(&*here.plain, &here.home, &here.cloud);
+    there.map(|turned| turned.unwrap_or(heard)).map_err(|why| {
+        unreached(
+            why.into(),
+            "the cloud could not say which key it is sealed with, to try a phrase",
+        )
+    })
+}
+
 // Only the cloud's key is kept, never the seed: the root signs for this computer once and is let go.
 fn entered(
     session: &Mutex<Session>,
@@ -137,7 +148,9 @@ pub async fn sealing_phrase(app: AppHandle, said: String) -> Answer<()> {
             let said = "the sealed cloud could not be reached to enter it with a phrase";
             named(&session, unreached(why, said))
         })?;
-        entered(&session, &knocking, &here, (&seed, sealed.turned))
+        let turned =
+            turn_there(&here, sealed.turned).map_err(|refusal| named(&session, refusal))?;
+        entered(&session, &knocking, &here, (&seed, turned))
     })
     .await??;
     crate::identity::seal_the_cloud(&app.state::<Mutex<Session>>()).await;

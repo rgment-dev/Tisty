@@ -185,3 +185,11 @@ fn a_phrase_typed_while_the_place_shows_a_key_the_log_left_behind_keeps_nothing(
     assert_eq!(refused.code, "cloudNotNow");
     assert!(crate::handed::kept(&two.cloud).unwrap().is_none());
 }
+
+#[test]
+fn a_phrase_is_tried_at_the_turn_the_place_is_on_and_not_the_one_last_heard() {
+    let two = two();
+    turned_on(&two, &CloudKey::of_turn(&seed(7), 1));
+
+    assert_eq!(turn_there(&two.asking, 0).unwrap(), 1);
+}
