@@ -171,6 +171,10 @@ export function useWindow() {
     reach,
     setError,
   });
+  const tasksChanged = useCallback(() => {
+    load();
+    carries.current?.changed();
+  }, [load]);
   const { held, setHeld, show, waiting } = useOpened(selected, data, told, setSelected);
   const asked = useRef(0);
   const answered = useRef(new Map<string, number>());
@@ -329,6 +333,7 @@ export function useWindow() {
     further,
     data,
     load,
+    tasksChanged,
     latest,
     waking,
     settleWaking,

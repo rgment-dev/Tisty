@@ -9,7 +9,7 @@ import {
   type Toward,
 } from "../core";
 import { erase, forgetErasing, useErasing } from "../erasing";
-import { filled, said, t } from "../locales";
+import { cloudNamed, filled, perCount, said, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { dismissMove, endMove, startMove, underway, useMove, watchMove } from "../relocation";
 import { sure } from "../sure";
@@ -98,6 +98,9 @@ export default function Relocating({ state, heading, resume, onClose }: Props) {
       : gone === 1
         ? said("moveWipedOne", from)
         : filled(said("moveWiped", from), String(gone));
+  const untouched = erasing?.left
+    ? perCount("moveWipedLeft", erasing.left, { cloud: cloudNamed(from) })
+    : undefined;
   // The erasing lets go of the old cloud itself once its copies are gone.
   if (gone !== undefined) settled.current = true;
 
@@ -240,6 +243,7 @@ export default function Relocating({ state, heading, resume, onClose }: Props) {
           toward={toward}
           untold={done?.told === false}
           wiped={wiped}
+          untouched={untouched}
           wiping={wiping}
           erased={erasing?.erased}
           offersWipe={Boolean(leftCloud)}

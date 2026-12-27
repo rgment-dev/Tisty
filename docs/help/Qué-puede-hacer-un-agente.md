@@ -54,7 +54,7 @@ Terminar, descartar y borrar siempre es tuyo.
 - **Agregar a tu Diario**, una vez que lo abres a los agentes y solo cuando se lo pides. Sus palabras van al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.
 - **Leer y buscar** lo que ya hay, incluido el archivo.
 - **Proponer un cambio a tus reglas y skills de [Agentes](Carpeta-AGENTS#una-propuesta-de-tu-agente)**: queda aparte, en la ficha del documento, hasta que lo apruebas o lo descartas.
-- **Proponerte [algo nuevo](Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente)** cuando se lo pides: una regla, una skill, un hook o una memoria. Espera en **Propuestas nuevas** y no es un documento hasta que lo apruebas.
+- **Proponerte [algo nuevo](Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente)** cuando se lo pides: una regla, una skill, un hook o una memoria. Espera en **Esperan por ti** y no es un documento hasta que lo apruebas.
 
 ## Nunca
 
@@ -67,7 +67,7 @@ Terminar, descartar y borrar siempre es tuyo.
 - Quedarse con una tarea tuya sin tu sí, ni volver a pedirla después de que dijiste **Sigue siendo mía**.
 - Borrar un documento ni una carpeta.
 - Escribir en [Agentes](Carpeta-AGENTS#una-propuesta-de-tu-agente).
-  - Un cambio a una regla o una skill queda como propuesta, aparte, hasta que lo apruebas en la ficha. Algo nuevo espera igual, en **Propuestas nuevas**.
+  - Un cambio a una regla o una skill queda como propuesta, aparte, hasta que lo apruebas en la ficha. Algo nuevo espera igual, en **Esperan por ti**.
   - Aprobado, llega a los archivos de tus agentes solo en cada equipo donde Agentes sincroniza y lo aplicaste. En otro equipo, aprobarlo cambia el texto pero no lo aplica ahí.
   - Cualquier otra herramienta que nombre un documento de ahí con una línea `agent:`, o la carpeta `AGENTS`, se rechaza. No los mueve, archiva ni marca. No propone sobre la memoria propia del agente. No mete un documento ni crea una carpeta ahí. No mueve, renombra ni archiva Agentes.
   - Un documento de ahí sin línea `agent:` es común, y un agente puede editarlo como cualquier otro.

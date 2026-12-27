@@ -842,7 +842,7 @@ And it prunes them with its own limit.
 - **Restoring a backup** swaps this computer's versions for the zip's, and their limit counts again from that day.
 - **Your agent never reads the Diary's versions**, not even with the Diary open to agents. Those of any other document it can list, read and go back to, but never empty the history: see [[MCP tools|MCP-Tools#a-documents-earlier-versions]].
 - **Each page of a book and your [Ideas](#ideas) sheet** keep versions of their own, like any document. A page's row says **History**; **Versions of this page** is only a task page's.
-- **A document in the [[Agents|AGENTS-Folder]] folder** keeps its versions the same way. Its card opens them with **History**, which also lists the copies of your agent's file as it was on disk, kept on this computer alone. Its comparison with what is **Approved** reads from this history. If you empty it, or the approved version passes the limit, the card asks you to read the whole text before approving.
+- **A document in the [[Agents|AGENTS-Folder]] folder** keeps its versions the same way. Its card opens them with **History**, and lists apart, in **File copies**, the copies of your agent's file as it was on disk, kept on this computer alone. Its comparison with what is **Approved** reads from this history. If you empty it, or the approved version passes the limit, the card asks you to read the whole text before approving.
 - **Sharing or exporting** a document never carries its versions: not a Folio link, not a `.tistyx`, not an export. Only a full backup carries them.
 - **On updating from a Tisty without the history,** the copy each document used to keep of what it said before became its first version on its own.
 

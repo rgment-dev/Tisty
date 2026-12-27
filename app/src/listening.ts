@@ -180,6 +180,7 @@ export function useListening({
     const caught = onTold("captured", () => {
       latest.current();
       carried.landed();
+      carries.current?.changed();
     });
     const jotted = onTold("jotted", () => round.current?.ask({ papers: true, fresh: true }));
     // The snapshot carries no documents, so a paper written from outside would go unseen till relaunch.

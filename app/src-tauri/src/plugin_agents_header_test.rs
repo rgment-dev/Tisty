@@ -156,6 +156,7 @@ fn what_does_not_fit_the_document_is_refused() {
     let (room, file) = skill_that_says(WORDS);
     let of_a_skill = lab("unfit-skill", room).with_hooks();
     let long = "a".repeat(2_001);
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
     for (asked, why) in [
         (json!({}), Refused::Invalid),
         (json!({ "event": "stop" }), Refused::Invalid),
@@ -164,10 +165,7 @@ fn what_does_not_fit_the_document_is_refused() {
         (json!({ "about": long }), Refused::Invalid),
         (json!({ "name": "tisty-pdf" }), Refused::Unfit),
         (json!({ "name": "other", "print": "old" }), Refused::Changed),
-        (
-            json!({ "about": "API_KEY=ghp_yhkLDEKf73pwnc3JnX88jFYwmird2GwsqG8S" }),
-            Refused::Unfit,
-        ),
+        (json!({ "about": format!("API_KEY={key}") }), Refused::Unfit),
     ] {
         assert_eq!(of_a_skill.header(&file, asked.clone()), Err(why), "{asked}");
     }

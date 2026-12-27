@@ -408,6 +408,7 @@ export function Done({
   toward,
   untold,
   wiped,
+  untouched,
   wiping,
   erased,
   offersWipe,
@@ -420,6 +421,7 @@ export function Done({
   toward: Toward;
   untold: boolean;
   wiped?: string;
+  untouched?: string;
   wiping?: boolean;
   erased?: Erased;
   offersWipe: boolean;
@@ -436,6 +438,7 @@ export function Done({
         {t(untold ? "moveUntold" : "moveDoneWhy")}
       </p>
       {wiped && <p className="text-[11.5px] text-faint">{wiped}</p>}
+      {untouched && <p className="text-[11.5px] text-soft">{untouched}</p>}
       {wiping && (
         <div className="flex flex-col gap-2">
           <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full bg-line">

@@ -30,8 +30,18 @@ const weekdays = () =>
 
 export default function Review() {
   const minute = useMinute();
-  const { act, dropping, data, papers, setChosen, opening, dropDoc, lookPapers, setError, load } =
-    useDesk();
+  const {
+    act,
+    dropping,
+    data,
+    papers,
+    setChosen,
+    opening,
+    dropDoc,
+    papersChanged,
+    setError,
+    tasksChanged,
+  } = useDesk();
   const [seen, setSeen] = useState<Reviewing | null>(null);
   useEffect(() => {
     let current = true;
@@ -49,7 +59,7 @@ export default function Review() {
   const unlisted = seen?.unlisted ?? [];
   const ideas = useCarried("ideas") === "open" ? (pinned?.ideas ?? 0) : 0;
   const failed = (e: unknown) => setError(saidPlainly(e));
-  const putAway = (one: Filed) => docAway(one.id, true).then(lookPapers).catch(failed);
+  const putAway = (one: Filed) => docAway(one.id, true).then(papersChanged).catch(failed);
   const openDoc = (one: Filed) => setChosen({ named: "docs", doc: one.file });
   const folderOf = (one: Filed) => {
     const at = papers.folders.find((each) => each.id === one.folder);
@@ -107,7 +117,7 @@ export default function Review() {
               )}
               <button
                 type="button"
-                onClick={() => docUnflag(one.id).then(lookPapers).catch(failed)}
+                onClick={() => docUnflag(one.id).then(papersChanged).catch(failed)}
                 className={MILD}
               >
                 {perCount("flagUnmarkAll", 1)}
@@ -158,7 +168,7 @@ export default function Review() {
           )}
         </footer>
       ) : (
-        seen && <Nudging lists={data.every ?? data.lists} onMade={load} onError={failed} />
+        seen && <Nudging lists={data.every ?? data.lists} onMade={tasksChanged} onError={failed} />
       )}
     </main>
   );

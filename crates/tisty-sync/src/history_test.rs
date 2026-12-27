@@ -27,6 +27,7 @@ fn arrived(
         false,
         false,
         true,
+        true,
         false,
         &mut |_| {},
     )
@@ -189,6 +190,7 @@ fn at_odds_under(
         &|_| false,
         false,
         false,
+        true,
         true,
         false,
         &mut |_| {},

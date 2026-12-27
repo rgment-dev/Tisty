@@ -286,7 +286,13 @@ export const movePending = (): Promise<Toward | null> => invoke("move_pending");
 
 export const moveDropped = (): Promise<void> => invoke("move_dropped");
 
-export const cloudWipe = (account: string, email: string, provider?: string): Promise<number> =>
+/// How many copies went, and how many files Tisty did not know for its own and left there.
+export interface Wiped {
+  gone: number;
+  left: number;
+}
+
+export const cloudWipe = (account: string, email: string, provider?: string): Promise<Wiped> =>
   invoke("cloud_wipe", { account, email, provider });
 
 export const cloudStranded = (): Promise<Weight> => invoke("cloud_stranded");

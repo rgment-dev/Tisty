@@ -669,12 +669,36 @@ the log names, and later than the log's word that the cloud was sealed.
 
 **How the key reaches your other computers.** It travels only inside the
 cloud, in the plain `knock/` folder, and never as itself. A computer that needs
-it puts up an ask signed with its own Ed25519 key, carrying a one-use X25519
-key that lives only in its memory. A computer that holds the cloud's key
-answers with that key sealed for the one-use key alone: XChaCha20-Poly1305
-under a key drawn by HKDF-SHA256 from the X25519 exchange and bound to the ask.
-A replayed ask opens for nobody, since its one-use key is gone. Each file there
-is read to 4 KiB at most.
+it puts up an ask signed with its own Ed25519 key, carrying two one-use keys
+that live only in its memory: one for X25519 and one for ML-KEM-768 (FIPS 203),
+which is designed to resist quantum computers. A computer that holds the
+cloud's key answers with that key sealed for those two alone:
+XChaCha20-Poly1305 under a key drawn by HKDF-SHA256 from both exchanges
+together and bound to the ask. The one-use keys of a replayed ask are gone, so
+nobody can open its answer with them. Each file there is read to 4 KiB at most.
+
+**What the second key adds, and what it does not.** Someone who keeps those
+files today, to open them with a quantum computer later, would have to break
+both exchanges and not only X25519. The ask says, inside what is signed, that
+it carries an ML-KEM key, so a provider that takes the key out or changes it
+gets no answer at all, rather than one with X25519 alone. This leaves out:
+
+- **A computer on a Tisty that does not know ML-KEM.** It asks and answers with
+  X25519 alone. While one that holds the cloud's key stays on such a version,
+  the provider can show the ask to that one only. Updating every computer
+  closes this.
+- **An ask signed before the update.** It carries no ML-KEM key, and the
+  provider can put it up again: for up to seven days if it comes from a
+  computer in your log, for an hour from a new one, which still needs the
+  twenty digits.
+- **A key already handed over.** The cloud's key comes from your phrase and
+  stays the same, so whoever kept an earlier answer still has only X25519 to
+  break.
+- **Someone with a quantum computer at the very moment of the handover.** The
+  signatures are Ed25519, and that computer could forge them.
+
+The ML-KEM code is the `ml-kem` library, which has had no independent audit.
+That is one more reason it is added to X25519 and does not replace it.
 
 **A computer already in your log gets it on its own.** Its ask is answered only
 if it is signed with the key the log knows for that computer, and its answer is
