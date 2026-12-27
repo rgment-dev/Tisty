@@ -527,7 +527,7 @@ You can keep working, or close Tisty and it carries on where it was. You can can
 
 **If a copy with the previous key is left**
 
-**Handle with care** shows **Delete the copy with the previous key**, and its button says how many files are left. You can press it from any of your computers that reads the cloud. Until you do, you cannot empty that cloud or encrypt it again.
+**Handle with care** shows **Delete the copy with the previous key**, and its button says how many files are left. You can press it from any of your computers that reads the cloud. Until you do, you cannot empty that cloud.
 
 ### What it does not hide
 

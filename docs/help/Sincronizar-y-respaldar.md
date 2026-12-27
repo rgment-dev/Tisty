@@ -527,7 +527,7 @@ Puedes seguir trabajando, o cerrar Tisty y que siga donde quedó. Puedes cancela
 
 **Si queda una copia con la llave anterior**
 
-La **Zona delicada** muestra **Borrar la copia con la llave anterior**, y su botón dice cuántos archivos quedan. Puedes pulsarlo desde cualquiera de tus equipos que lea la nube. Hasta que lo hagas, no puedes vaciar esa nube ni volver a cifrarla.
+La **Zona delicada** muestra **Borrar la copia con la llave anterior**, y su botón dice cuántos archivos quedan. Puedes pulsarlo desde cualquiera de tus equipos que lea la nube. Hasta que lo hagas, no puedes vaciar esa nube.
 
 ### Lo que no oculta
 

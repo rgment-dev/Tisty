@@ -732,7 +732,7 @@ X25519 alone is neither given it nor believed when it offers one. Tisty asks
 first that the unencrypted copy be gone and that every computer be on 1.62. The
 one that copies deletes what it knows came along; anything else left with the
 earlier key is deleted only when you say so, from any computer that reads the
-cloud, and until then the cloud can be neither emptied nor given another key.
+cloud, and until then the cloud cannot be emptied.
 
 A computer goes on to the new key only after the mark in the new folder opens
 with it, and the signed log then names that key for the others. Each one also
