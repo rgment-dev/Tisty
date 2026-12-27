@@ -6,6 +6,7 @@ use tisty_core::api::mcp::skill_runs::{self, By, SkillRun};
 use tisty_core::api::syncing::agents::{self, Card, Kind, Ledger};
 
 use super::agents_sync::{bodies, here};
+use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Session, held, wiring};
 
@@ -40,9 +41,9 @@ pub(super) struct Installed {
     pub on_use_tokens: u32,
 }
 
-pub(super) fn installed(session: &Session, homes: &Homes) -> Vec<Installed> {
-    let me = session.store.device().clone();
-    let readers = Ledger::open(session.paths.data(), &here()).readers();
+pub(super) fn installed(session: &impl Reads, homes: &Homes) -> Vec<Installed> {
+    let me = session.device().clone();
+    let readers = Ledger::open(session.paths().data(), &here()).readers();
     let mut all: Vec<Installed> = Vec::new();
     for (_, body) in bodies(session) {
         let Some(card) = Card::of(&body) else {
@@ -182,25 +183,22 @@ pub(super) fn uses(cache: &Path, now: jiff::Timestamp, on: bool) -> Vec<SkillRun
     }
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agent_skill_meters(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<SkillMeter>> {
     let homes = super::agents_sync::homes()?;
     Ok(skill_meters(&session, &homes, &here()))
 }
 
 pub(crate) fn skill_meters(session: &Mutex<Session>, homes: &Homes, here: &str) -> Vec<SkillMeter> {
-    let (installed, cache, on) = {
+    let (seen, on) = {
         let session = held(session);
-        if !Ledger::open(session.paths.data(), here).consented() {
-            return Vec::new();
-        }
-        (
-            installed(&session, homes),
-            session.paths.cache().to_path_buf(),
-            session.config.skill_use(),
-        )
+        (Aside::of(&session), session.config.skill_use())
     };
-    let runs = uses(&cache, jiff::Timestamp::now(), on);
+    if !Ledger::open(seen.paths().data(), here).consented() {
+        return Vec::new();
+    }
+    let installed = installed(&seen, homes);
+    let runs = uses(seen.paths().cache(), jiff::Timestamp::now(), on);
     measured(&installed, &runs, &jiff::tz::TimeZone::system())
 }
 
