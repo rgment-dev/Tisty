@@ -758,8 +758,8 @@ the signed notice so your other computers follow, lets go of a key it was
 handed, and deletes the encrypted copy. While a turn either way is under way,
 `tisty.toml` says so, and for its last steps the other computers wait rather
 than write; until the very last, cancelling loses nothing. A cloud whose key was
-changed cannot be decrypted in place yet: to leave it unencrypted, move to
-another place from Settings › Sync.
+changed cannot be decrypted in place yet: to leave it unencrypted, move to a
+folder on your computer from Settings › Sync.
 
 ## A shared document
 
