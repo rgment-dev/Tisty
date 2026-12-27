@@ -809,7 +809,7 @@ function Written({
   return (
     <>
       {clash && (
-        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-8 text-[11.5px]">
           <span className="text-soft">{t("documentMoved")}</span>
           <button
             type="button"
@@ -831,7 +831,7 @@ function Written({
         <KeptAside
           key={key}
           file={key}
-          style={{ paddingInline: 0 }}
+          style={{ paddingInline: 32 }}
           writable={!doc.held}
           onPutBack={(words) => inPage.current?.(words) || wrote(words)}
           onError={(problem) => onError?.(problem)}
