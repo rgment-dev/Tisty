@@ -742,11 +742,11 @@ this leaves out:
 
 - **What the provider already kept.** Its history, its bin and any copy of its
   own still open with the earlier key.
-- **A computer that starts over while the provider brings everything back.** If
-  the provider puts back the old word, folder and mark, and the computer has
-  lost its folder for that cloud and has not yet heard in the log the name of
-  the new key, typing the phrase opens the old copy, and that computer writes
-  there. Once its log names the new key, it refuses.
+- **A computer that never heard of the new key, while the provider brings
+  everything back.** If the provider puts back the old word, folder and mark, a
+  computer that is new, was off during the change or lost its folder for that
+  cloud cannot tell. It opens the old copy, with the key it holds or the phrase
+  you type, and writes there. Once its log names the new key, it refuses.
 
 **Nobody else can open it.** There is no copy of the key outside your
 computers and the phrase. If you lose the phrase and every computer that holds
