@@ -197,17 +197,22 @@ async fn dropped(session: &Mutex<Session>) -> bool {
     had && held(session).reach.keyed().is_none()
 }
 
+/// Refuses while the key of the cloud in use turns, here or on another machine.
+pub(crate) fn not_turning(home: &Path) -> Answer<()> {
+    if Turning::left(home).is_some_and(|left| left.turn == Turn::Rekey) {
+        return Err(Refusal::of("cloudSealingHere"));
+    }
+    match tisty_carrier::turn_of(&word_here(home)) {
+        Some(Turn::Rekey) => Err(Refusal::of("cloudSealing")),
+        _ => Ok(()),
+    }
+}
+
 /// Asked before a cloud is left: once the word is there nobody can turn its key any more, nor empty it with a copy of
 /// the key before still in it.
 pub(crate) async fn ready_to_leave(app: &AppHandle, home: PathBuf) -> Answer<()> {
-    let word = word_here(&home);
-    if Turning::left(&home).is_some_and(|left| left.turn == Turn::Rekey) {
-        return Err(Refusal::of("cloudSealingHere"));
-    }
-    if tisty_carrier::turn_of(&word) == Some(Turn::Rekey) {
-        return Err(Refusal::of("cloudSealing"));
-    }
-    if tisty_carrier::sealed_in(&word).is_none_or(|now| now.turned == 0) {
+    not_turning(&home)?;
+    if tisty_carrier::sealed_in(&word_here(&home)).is_none_or(|now| now.turned == 0) {
         return Ok(());
     }
     match finishing(app.clone(), false).await?.left {

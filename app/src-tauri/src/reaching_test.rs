@@ -11,6 +11,14 @@ fn ana() -> CloudAt {
     }
 }
 
+struct Asked<'a>(&'a Reaching);
+
+impl tisty_carrier::Reach for Asked<'_> {
+    fn cloud(&self, at: &CloudAt) -> Option<Shared> {
+        self.0.chosen(at, None)
+    }
+}
+
 #[test]
 fn a_build_without_google_s_ids_offers_no_cloud_and_says_so() {
     let home = tempfile::tempdir().unwrap();
@@ -18,7 +26,7 @@ fn a_build_without_google_s_ids_offers_no_cloud_and_says_so() {
     let reaching = Reaching::of(&paths);
     let chosen = tisty_core::config::Sync::cloud(ana());
 
-    let keeping = tisty_carrier::chosen_with(Some(&chosen), Some(&reaching));
+    let keeping = tisty_carrier::chosen_with(Some(&chosen), Some(&Asked(&reaching)));
 
     assert_eq!(keeping.chosen, tisty_carrier::Chosen::Cloud);
     assert_eq!(keeping.carrier.is_some(), offers(GOOGLE));
@@ -33,7 +41,7 @@ fn a_provider_this_build_does_not_know_is_never_built() {
         ..ana()
     };
 
-    assert!(cloud_of(home.path(), &at, None).is_err());
+    assert!(cloud_of(home.path(), &at, &Opening::Withheld, None).is_err());
 }
 
 #[test]
@@ -148,14 +156,14 @@ fn what_kept_a_cloud_from_being_built_is_said_and_nothing_was_kept() {
         ..ana()
     };
 
-    assert!(reaching.cloud(&elsewhere).is_none());
+    assert!(reaching.chosen(&elsewhere, None).is_none());
     assert!(
         reaching
             .why_not()
             .is_some_and(|why| why.contains("dropbox"))
     );
     assert!(reaching.taken().is_none());
-    assert!(reaching.cloud(&elsewhere).is_none());
+    assert!(reaching.chosen(&elsewhere, None).is_none());
 }
 
 #[test]
@@ -169,7 +177,7 @@ fn a_cloud_built_apart_leaves_the_one_kept_for_the_chosen_account_alone() {
         email: "otra@example.com".into(),
     };
 
-    assert!(reaching.apart(&other).is_none());
+    assert!(reaching.apart(&other, &Opening::Withheld).is_none());
     assert!(reaching.built.lock().unwrap().is_none());
 }
 
@@ -212,7 +220,7 @@ fn a_webdav_cloud_is_built_from_its_account_and_one_that_is_no_address_is_not() 
         ..dav.clone()
     };
 
-    assert!(cloud_of(home.path(), &dav, None).is_ok());
+    assert!(cloud_of(home.path(), &dav, &Opening::Withheld, None).is_ok());
     let keyed = Keyed {
         locked: Locked {
             at: dav.clone(),
@@ -226,8 +234,8 @@ fn a_webdav_cloud_is_built_from_its_account_and_one_that_is_no_address_is_not() 
             &[7; 32],
         )),
     };
-    assert!(cloud_of(home.path(), &dav, Some(&keyed)).is_ok());
-    assert!(cloud_of(home.path(), &broken, None).is_err());
+    assert!(cloud_of(home.path(), &dav, &Opening::Keyed(keyed), None).is_ok());
+    assert!(cloud_of(home.path(), &broken, &Opening::Withheld, None).is_err());
 }
 
 #[test]
@@ -258,7 +266,7 @@ fn a_new_address_on_the_account_keeps_the_key_its_sealed_cloud_was_built_with() 
         ..dav
     };
 
-    assert!(reaching.cloud(&moved).is_some());
+    assert!(reaching.chosen(&moved, None).is_some());
 
     let built = reaching.built.lock().unwrap();
     assert!(

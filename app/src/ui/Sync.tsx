@@ -20,7 +20,7 @@ interface Props {
 
 export default function Sync({ onSecurity, ...syncing }: Props) {
   return (
-    <Syncing {...syncing}>
+    <Syncing {...syncing} onSecurity={onSecurity}>
       {synced(syncing.state) && (
         <div className="mt-5 border-t border-hair">
           <Line row="syncMachines" which="machines" quiet>

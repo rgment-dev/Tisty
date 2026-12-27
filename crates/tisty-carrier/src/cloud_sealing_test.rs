@@ -1199,3 +1199,20 @@ mod rekey;
 
 #[path = "cloud_left_sealed_test.rs"]
 mod left;
+
+#[test]
+fn a_cloud_sealed_again_keeps_no_word_that_it_was_plain() {
+    let (setting, fake) = drive();
+    written(&setting);
+    let from = setting.room.path().join("notice");
+    std::fs::write(&from, b"{}").unwrap();
+    fake.put("knock/unsealed.json", &from, Expect::Any).unwrap();
+
+    to_the_end(&mut turned(&fake, &setting).unwrap());
+
+    assert!(fake.about("knock/unsealed.json").unwrap().is_none());
+    assert!(matches!(
+        tisty_sync::sealing_in(&word(&fake)),
+        tisty_sync::Sealing::Sealed(_)
+    ));
+}

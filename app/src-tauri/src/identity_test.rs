@@ -895,3 +895,18 @@ fn a_cloud_that_still_shows_the_word_from_before_is_asked_again_at_the_next_roun
 
     assert_eq!(held(&session).state.sealed.get(&cloud), Some(&named));
 }
+
+#[test]
+fn a_cloud_whose_word_went_missing_is_still_read_with_the_key_handed_here_before_any_log_names_it()
+{
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let cloud = store_of(&session);
+    handed_here(&session, &cloud, &turned_key(7, 0));
+    assert_eq!(held(&session).state.sealed_cloud(), None);
+    word_here(&session, "shape = 3\nneeds = \"1.34.0\"\n");
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(keyed_turn(&session), Some(0));
+}

@@ -177,7 +177,7 @@ pub(crate) fn owed_by(
     id: String,
 ) -> Answer<Vec<String>> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let session = clock.held(session);
+    let session = clock.held_to_read(session);
     let today = jiff::ZonedDateTime::now().date();
     Ok(session
         .state

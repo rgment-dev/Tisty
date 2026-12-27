@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, TryLockError};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
@@ -236,19 +236,8 @@ fn asks_first<R: Runtime>(
 
 /// The language and where the plugins are. A round can hold the session for minutes, and whoever closes a window is owed the question now.
 fn known_soon(session: &Mutex<Session>, within: Duration) -> Option<(&'static str, PathBuf)> {
-    let until = Instant::now() + within;
-    loop {
-        let now = match session.try_lock() {
-            Ok(now) => now,
-            Err(TryLockError::Poisoned(now)) => now.into_inner(),
-            Err(TryLockError::WouldBlock) if Instant::now() < until => {
-                std::thread::sleep(Duration::from_millis(20));
-                continue;
-            }
-            Err(TryLockError::WouldBlock) => return None,
-        };
-        return Some((native::lang(now.locale.as_deref()), now.paths.plugins()));
-    }
+    let now = crate::unfinished::soon(session, within)?;
+    Some((native::lang(now.locale.as_deref()), now.paths.plugins()))
 }
 
 fn named_in(approved: &Approved, home: Option<&Path>, plugin: String, lang: &str) -> String {
@@ -299,6 +288,7 @@ fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool) {
     if !leaves {
         return;
     }
+    crate::UNFINISHED.let_go(label);
     closed(app, label);
     if leaving == Some(Leaving::Tisty) {
         crate::desktop::parting(app);

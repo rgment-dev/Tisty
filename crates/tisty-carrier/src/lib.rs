@@ -36,6 +36,7 @@ pub mod folio_pace;
 pub mod folio_reviewed;
 pub mod folio_terms;
 pub mod folio_today;
+mod guarded;
 pub mod handed;
 pub mod loopback;
 mod marks;
@@ -60,15 +61,16 @@ pub use cloud::deleted::Deleted;
 pub use cloud::reading::{Reading, reading};
 pub use cloud::ruling::{key_turn, used as key_used};
 pub use cloud::sealing::{
-    Left, Stepped, Turning, Wiped, finish_rekey, idle_for, rekey_size, stands, turn_of, turn_size,
-    turn_there, turn_to_seal, wipe_behind, wipe_behind_knowing,
+    Left, Stepped, Turning, Wiped, clear_copies_in, finish_rekey, idle_for, rekey_size, stands,
+    turn_of, turn_size, turn_there, turn_to_seal, wipe_behind, wipe_behind_knowing,
 };
 pub use cloud::standing::{
     CARRIED, LastRound, OWED_BACK, Standing, cloud_joined, kin_mirrored, mirrored_at,
     round_forgotten, round_noted, standing,
 };
-pub use cloud::{Cloud, forgotten_later, knock, only_up_there, pause_for, policy};
+pub use cloud::{Cloud, forgotten_later, knock, only_up_there, pause_for, policy, put_off};
 pub use folder::Folder;
+pub use guarded::{Guarded, May};
 #[allow(unused_imports, reason = "Windows hands out nothing of its own here")]
 pub use platform::exports::*;
 pub use remote::{

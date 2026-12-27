@@ -4,7 +4,7 @@ use tisty_core::Op;
 use tisty_core::witness::channel;
 use tisty_share_proto::identity::Person;
 
-use crate::{Answer, Refusal, Session, blamed, held};
+use crate::{Answer, Refusal, Session, blamed, held, held_to_read};
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,7 +34,7 @@ fn imitating(session: &Session) -> impl Fn(Option<&String>) -> bool {
 
 #[tauri::command]
 pub fn signed(session: tauri::State<'_, Mutex<Session>>) -> Answer<Signed> {
-    let session = held(&session);
+    let session = held_to_read(&session);
     Ok(as_signed(&session))
 }
 

@@ -3,12 +3,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tisty_carrier::{Cloud, Hitch, Reach, Secrets, Shared, Tokens, policy};
+use tisty_carrier::{Cloud, Hitch, Secrets, Shared, Tokens, policy};
 use tisty_core::Paths;
 use tisty_core::api::documents::attach;
 use tisty_core::config::CloudAt;
 pub use tisty_core::config::{GOOGLE, ONEDRIVE, WEBDAV};
 use tisty_core::witness::{self, Fact, channel};
+
+use crate::keying::{InTheClear, Opening};
 
 pub const KEPT_AS: &str = "refresh";
 
@@ -75,6 +77,7 @@ impl Keyed {
 struct Built {
     at: CloudAt,
     sealed: Option<Locked>,
+    withheld: bool,
     carrier: Shared,
     tokens: Arc<Tokens>,
 }
@@ -165,36 +168,47 @@ impl Reaching {
         self.why_not.lock().ok().and_then(|held| held.clone())
     }
 
-    pub fn apart(&self, at: &CloudAt) -> Option<Shared> {
-        self.apart_with(at, None)
+    /// Opened beside the chosen place, only as it is said to be opened.
+    pub(crate) fn apart(&self, at: &CloudAt, opening: &Opening) -> Option<Shared> {
+        self.apart_while(at, opening, None)
     }
 
-    pub fn apart_with(&self, at: &CloudAt, keyed: Option<&Keyed>) -> Option<Shared> {
+    /// As `apart`, and where it is opened in the clear each copy asks first whether it still may be.
+    pub(crate) fn apart_while(
+        &self,
+        at: &CloudAt,
+        opening: &Opening,
+        may: Option<tisty_carrier::May>,
+    ) -> Option<Shared> {
         let home = self.home_of(at);
-        tisty_carrier::off::away(|| cloud_of(&home, at, keyed))
+        tisty_carrier::off::away(|| cloud_of(&home, at, opening, may))
             .ok()
             .map(|(carrier, _)| carrier)
     }
 
-    // Handed out rather than let go here, so the caller can do it without holding the session.
-    pub fn taken(&self) -> Option<Arc<Tokens>> {
-        self.built.lock().ok()?.take().map(|was| was.tokens)
+    pub fn keyed_at(&self, at: &CloudAt) -> Option<Keyed> {
+        self.keyed().filter(|one| one.locked.at.same_account(at))
     }
-}
 
-impl Reach for Reaching {
-    fn cloud(&self, at: &CloudAt) -> Option<Shared> {
-        let keyed = self.keyed().filter(|one| one.locked.at.same_account(at));
-        let sealed = keyed.as_ref().map(|one| one.locked.clone());
+    /// The carrier of the cloud in use: with its key where one is, and else in the clear only with the leave to.
+    pub(crate) fn chosen(&self, at: &CloudAt, clear: Option<InTheClear>) -> Option<Shared> {
+        let opening = match (self.keyed_at(at), clear) {
+            (Some(keyed), _) => Opening::Keyed(keyed),
+            (None, Some(clear)) => Opening::InTheClear(clear),
+            (None, None) => Opening::Withheld,
+        };
+        let sealed = opening.keyed().map(|one| one.locked.clone());
+        let withheld = matches!(opening, Opening::Withheld);
         let mut built = self.built.lock().ok()?;
         if let Some(was) = built.as_ref()
             && was.at.same_account(at)
             && was.sealed == sealed
+            && was.withheld == withheld
         {
             return Some(was.carrier.clone());
         }
         let home = self.home_of(at);
-        let made = tisty_carrier::off::away(|| cloud_of(&home, at, keyed.as_ref()));
+        let made = tisty_carrier::off::away(|| cloud_of(&home, at, &opening, None));
         if let Ok(mut why) = self.why_not.lock() {
             *why = made.as_ref().err().cloned();
         }
@@ -202,10 +216,16 @@ impl Reach for Reaching {
         *built = Some(Built {
             at: at.clone(),
             sealed,
+            withheld,
             carrier: carrier.clone(),
             tokens,
         });
         Some(carrier)
+    }
+
+    // Handed out rather than let go here, so the caller can do it without holding the session.
+    pub fn taken(&self) -> Option<Arc<Tokens>> {
+        self.built.lock().ok()?.take().map(|was| was.tokens)
     }
 }
 
@@ -232,6 +252,7 @@ pub fn offers(provider: &str) -> bool {
 
 use tisty_session::reach::Reached;
 
+/// The provider itself, for the turn of a cloud and the knocks beside it, which write there under rules of their own.
 pub fn plain_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
     #[cfg(test)]
     if let Some(remote) = stood_in(home) {
@@ -240,14 +261,22 @@ pub fn plain_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remo
     tisty_carrier::off::away(|| remote_of(home, at)).map(|(remote, _)| remote)
 }
 
+/// The provider itself, only to be looked at.
+pub fn looked_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
+    plain_at(home, at).map(|remote| {
+        Arc::new(tisty_carrier::Guarded::withheld(remote)) as Arc<dyn tisty_carrier::Remote>
+    })
+}
+
 fn cloud_of(
     home: &Path,
     at: &CloudAt,
-    keyed: Option<&Keyed>,
+    opening: &Opening,
+    may: Option<tisty_carrier::May>,
 ) -> Result<(Shared, Arc<Tokens>), String> {
     let (inner, tokens) = remote_of(home, at)?;
-    let remote: Arc<dyn tisty_carrier::Remote> = match keyed {
-        Some(keyed) => match tisty_carrier::Sealed::opened(
+    let remote: Arc<dyn tisty_carrier::Remote> = match opening {
+        Opening::Keyed(keyed) => match tisty_carrier::Sealed::opened(
             inner,
             keyed.key.clone(),
             &keyed.locked.cloud,
@@ -256,7 +285,13 @@ fn cloud_of(
             Some(sealed) => Arc::new(sealed),
             None => return Err("the key does not open the cloud the log names".to_string()),
         },
-        None => inner,
+        Opening::InTheClear(clear) if clear.covers(at) => match may {
+            Some(may) => Arc::new(tisty_carrier::Guarded::asking(inner, may)),
+            None => inner,
+        },
+        Opening::InTheClear(_) | Opening::Withheld => {
+            Arc::new(tisty_carrier::Guarded::withheld(inner))
+        }
     };
     Ok((Arc::new(Cloud::over(remote, home)), tokens))
 }

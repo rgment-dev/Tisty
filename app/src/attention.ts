@@ -370,17 +370,22 @@ function agentsTile({ build, wired, skills }: Known): Tile | null {
   return tile("agents", "ok", t("tileDoorOpen"), fill("tileDoorAs", standing.door));
 }
 
-function healthTile({ checked }: Known, now: Date): Tile {
+// What was looked at can be in order while nothing reaches the other computers, and saying only the first hides it.
+export const syncStands = (items: Item[] | null | undefined): boolean =>
+  Boolean(items?.some((one) => one.key === "sync" && one.prints?.[0] !== "paused"));
+
+function healthTile({ checked, foot }: Known, now: Date): Tile {
   if (!checked) return tile("health", "off", t("tileHealthUnknown"), t("tileHealthUnknownWhy"));
+  const stands = foot !== null && needsYou(foot) && foot.kind !== "paused";
   const head =
     checked.many === 0
-      ? t(checked.missed ? "reviewPartly" : "tileHealthOk")
+      ? t(checked.missed ? "reviewPartly" : stands ? "healthSyncStands" : "tileHealthOk")
       : checked.many === 1
         ? t("healthOne")
         : fill("healthMany", String(checked.many));
   return tile(
     "health",
-    checked.many === 0 && !checked.missed ? "ok" : "warn",
+    checked.many === 0 && !checked.missed && !stands ? "ok" : "warn",
     head,
     fill("tileChecked", stamped(checked.at, now)),
   );

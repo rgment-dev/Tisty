@@ -209,6 +209,7 @@ pub async fn plugin_entry_yes(
         .record(&id)
         .ok_or_else(|| crate::Refusal::of("gone"))?;
     crate::elsewhere(move || {
+        let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
         let hand = handed(&app, &record, Some(&hand));
         let method = Method::DocsDeleteEntry;

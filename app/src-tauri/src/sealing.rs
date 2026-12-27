@@ -311,7 +311,10 @@ fn claim_keyed(app: &AppHandle, home: &Path, cloud: &str, named: &str) {
     if !Turning::left(home).is_some_and(|left| left.on && !left.giving_up) {
         return;
     }
-    if let Err(why) = keyed(&app.state::<Mutex<Session>>(), cloud, named) {
+    let session = app.state::<Mutex<Session>>();
+    let paths = held(&session).paths.clone();
+    crate::keying::noted(&paths, cloud, named, crate::keying::now());
+    if let Err(why) = keyed(&session, cloud, named) {
         witness::warn(
             channel::CLOUD,
             "the key of a cloud being sealed could not be named yet",
@@ -405,7 +408,10 @@ fn given_up(
         said_sealed(&session, cloud.to_string(), None).map_err(|refusal| {
             refused = Some(refusal);
             Hitch::Broke("the key could not be taken back".into())
-        })
+        })?;
+        let paths = held(&session).paths.clone();
+        crate::keying::let_be_plain(&paths, cloud);
+        Ok(())
     };
     let done = match Turning::left(home) {
         Some(left) => resumed(&session, plain, home, &left)?
@@ -847,6 +853,7 @@ fn now_reads(session: &Mutex<Session>, turning: &Turning, at: &CloudAt, key: &Cl
         );
     }
     let session = held(session);
+    crate::keying::noted(&session.paths, cloud, named, crate::keying::now());
     session.reach.tried_for(None);
     session.reach.seal_with(Some(crate::reaching::Keyed {
         locked: crate::reaching::Locked {
@@ -884,6 +891,7 @@ fn ended(
     crate::unsealing::say(session, &*plain, home, &cloud, &named);
     {
         let session = held(session);
+        crate::keying::let_be_plain(&session.paths, &cloud);
         session.reach.tried_for(None);
         session.reach.seal_with(None);
     }

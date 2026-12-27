@@ -5,6 +5,8 @@ use crate::to_window::ToWindow;
 pub(crate) const WINDOW_ANSWERS_WITHIN: std::time::Duration =
     std::time::Duration::from_millis(1500);
 
+const KNOWN_WITHIN: std::time::Duration = std::time::Duration::from_millis(300);
+
 pub(crate) fn fitted(window: &tauri::WebviewWindow, seen: bool) {
     let (Ok(Some(screen)), Ok(asked), Ok(at)) = (
         window.current_monitor(),
@@ -64,6 +66,18 @@ pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     });
 }
 
+/// The way the person chose, from the disk while the session is held: whoever closes a window is owed an answer now.
+pub(crate) fn how_it_closes(
+    session: &std::sync::Mutex<crate::Session>,
+) -> Option<tisty_core::config::Closing> {
+    if let Some(now) = crate::unfinished::soon(session, KNOWN_WITHIN) {
+        return now.config.on_close;
+    }
+    let paths = tisty_core::Paths::resolve().ok()?;
+    let config = tisty_core::Config::load(&paths.config_file()).ok()??;
+    config.on_close
+}
+
 /// Closes the main window the way the person chose, or asks them, on the thread the windows belong to.
 pub(crate) fn closed_as<R: tauri::Runtime>(
     window: &tauri::Window<R>,
@@ -113,6 +127,12 @@ pub fn parting_waits(app: tauri::AppHandle, shown: Option<bool>) {
     }
 }
 
+/// The window's own close button, which answers though every shared thread waits for the session: the page's `close` runs on one.
+#[tauri::command]
+pub fn window_closes(window: tauri::WebviewWindow) {
+    let _ = window.close();
+}
+
 #[tauri::command]
 pub fn parting_stays(app: tauri::AppHandle) {
     use tauri::Manager;
@@ -135,8 +155,17 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     {
         return;
     }
-    crate::herald::book_before_leaving(app);
-    crate::awaiting::on_leaving(app);
+    if let Some(session) = app.try_state::<std::sync::Mutex<crate::Session>>() {
+        crate::UNFINISHED.ended(&session);
+        // The reminders and an update can wait for the next time Tisty opens; the person who leaves cannot.
+        let known =
+            crate::unfinished::soon(&session, KNOWN_WITHIN).map(|session| session.state.clone());
+        let free = known.is_some();
+        crate::herald::book_before_leaving(app, known);
+        if free {
+            crate::awaiting::on_leaving(app, &session, KNOWN_WITHIN);
+        }
+    }
     app.exit(0);
 }
 
@@ -146,9 +175,13 @@ pub(crate) struct Leaving(pub(crate) std::sync::atomic::AtomicBool);
 #[derive(Default)]
 pub(crate) struct Departed(std::sync::atomic::AtomicBool);
 
-#[tauri::command(async)]
-pub fn parted(app: tauri::AppHandle) {
-    leave(&app);
+// On a thread of its own: every shared one may be waiting for the session.
+#[tauri::command]
+pub fn parted(window: tauri::WebviewWindow, app: tauri::AppHandle, unsaved: Option<bool>) {
+    if unsaved == Some(true) {
+        crate::UNFINISHED.let_go(window.label());
+    }
+    std::thread::spawn(move || leave(&app));
 }
 
 /// The menu's paste without formatting: the page asked first, and the window pastes for it as its own Edit menu would.

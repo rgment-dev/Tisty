@@ -2,6 +2,8 @@ use super::*;
 use crate::answers::carried_cloud::{
     a_session, carried_cloud, cloud_that, forgotten, holding_our_store, restored,
 };
+use crate::keying::key_left;
+use crate::reaching::Locked;
 
 fn config_with(sync: Option<Sync>) -> (tempfile::TempDir, tisty_core::Config) {
     let home = tempfile::tempdir().unwrap();
@@ -213,7 +215,7 @@ fn a_move_to_the_place_chosen_while_it_answered_is_no_move() {
     syncing(&session, Sync::alone());
     restored(&session);
 
-    let refused = ends(&session, &toward_cloud(&at)).err().unwrap();
+    let refused = Refusal::from(ends(&session, &toward_cloud(&at)).err().unwrap());
 
     assert_eq!(refused.code, "moveSamePlace");
     forgotten(&at);
@@ -230,7 +232,7 @@ fn a_restored_store_never_moves_into_the_folder_it_went_back_from() {
         at: shared.display().to_string(),
     };
 
-    let refused = ends(&session, &toward).err().unwrap();
+    let refused = Refusal::from(ends(&session, &toward).err().unwrap());
 
     assert_eq!(
         (refused.code, refused.name),
@@ -295,7 +297,12 @@ fn a_cloud_left_sealed_is_emptied_with_its_key_and_one_left_plain_with_none() {
             named: key.named_for(cloud),
         }
     );
-    assert!(held(&session).reach.apart_with(&at, Some(&keyed)).is_some());
+    assert!(
+        held(&session)
+            .reach
+            .apart(&at, &Opening::Keyed(keyed))
+            .is_some()
+    );
     forgotten(&at);
 }
 
@@ -355,3 +362,6 @@ fn a_cloud_left_sealed_is_not_emptied_without_its_key_nor_with_another() {
     assert_eq!(refusal(), Some("cloudOtherPhrase"));
     forgotten(&at);
 }
+
+#[path = "relocating_sealed_test.rs"]
+mod sealed;

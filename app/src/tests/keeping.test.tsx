@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { heard, toldAside } from "../coming";
+import { ended, heard, toldAside, unstuck } from "../coming";
 import { credit } from "../crediting";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, fill, perCount, t } from "../locales";
@@ -197,6 +197,7 @@ beforeEach(() => {
   adopt("en");
   ipc.calls = [];
   bus.heard.clear();
+  unstuck();
   Object.assign(arriving, { kin: "strangers", fresh: true, holds: false, alias: null });
   Object.assign(rousing, { offered: true, wakes: false, theirs: false });
   Object.assign(standing, {
@@ -3253,6 +3254,18 @@ describe("the quick capture shortcut", () => {
     expect(screen.queryByRole("combobox", { name: fill("quickModeKeys", "Plain") })).toBeNull();
   });
 
+  it("says the name once when a mode is called as its plugin", async () => {
+    shown(
+      (keys) => Promise.resolve(keys),
+      [plugin("notebook", "Jot", [{ ...jot, shortcut: true }])],
+    );
+
+    await pickerOf("Jot");
+
+    expect(screen.getByText("Jot")).toBeTruthy();
+    expect(screen.queryByText("Jot · Jot")).toBeNull();
+  });
+
   it("keeps the keys picked for one mode, and says so on its line alone", async () => {
     shown((keys) => Promise.resolve(keys), both);
     const picker = await pickerOf("Jot");
@@ -3435,6 +3448,31 @@ describe("Maintenance looking by itself", () => {
 
     expect(await screen.findByText(/everything in order · checked/i)).toBeTruthy();
     expect(sent("repeated_lists")).toHaveLength(1);
+  });
+
+  it("says syncing needs a look when the review is clean and the last round is waiting", async () => {
+    carrying.chosen = "G:/My Drive/tisty";
+    act(() => ended({ code: "wouldReset" }));
+    shown();
+    await userEvent.click(await screen.findByRole("tab", { name: /^health$/i }));
+
+    expect(await screen.findByText(t("healthSyncStands"))).toBeTruthy();
+    expect(screen.queryByText(/everything in order · checked/i)).toBeNull();
+  });
+
+  it("calls everything in order while the person has syncing paused", async () => {
+    carrying.mode = "cloud";
+    const otherwise = ipc.answer;
+    ipc.answer = (cmd, args) =>
+      cmd === "cloud_status"
+        ? Promise.resolve({ provider: "google", joined: true, pausedHere: true, last: null })
+        : otherwise(cmd, args);
+    shown();
+    await userEvent.click(await screen.findByRole("tab", { name: /^health$/i }));
+
+    expect(await screen.findByText(/everything in order · checked/i)).toBeTruthy();
+    expect(sent("cloud_status").length).toBeGreaterThan(0);
+    expect(screen.queryByText(t("healthSyncStands"))).toBeNull();
   });
 
   it("says when a check could not run instead of calling everything in order", async () => {

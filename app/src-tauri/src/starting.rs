@@ -79,7 +79,8 @@ where
     move |invoke: Invoke<Wry>| {
         let app = invoke.message.webview().app_handle().clone();
         let starting = app.state::<Starting>();
-        if starting.over() {
+        // Closing asks nothing of the session, so it never waits for the start either.
+        if starting.over() || invoke.message.command() == "window_closes" {
             return handler(invoke);
         }
         let later = Arc::clone(&handler);

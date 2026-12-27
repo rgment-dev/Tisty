@@ -48,6 +48,7 @@ interface Props {
   fail: (word?: Word) => void;
   carry: (way?: "again") => void;
   onMove: () => void;
+  onSecurity?: () => void;
   lead?: ReactNode;
   children?: ReactNode;
 }
@@ -58,7 +59,17 @@ const LOOK_AGAIN = 10_000;
 // A round refused at once would otherwise come and go before the eye reads it.
 const SYNCING_SHOWN = 600;
 
-export default function Clouded({ state, busy, run, fail, carry, onMove, lead, children }: Props) {
+export default function Clouded({
+  state,
+  busy,
+  run,
+  fail,
+  carry,
+  onMove,
+  onSecurity,
+  lead,
+  children,
+}: Props) {
   const minute = useMinute();
   const [status, setStatus] = useState<CloudStatus | null>(null);
   const [which, setWhich] = useState(false);
@@ -195,6 +206,7 @@ export default function Clouded({ state, busy, run, fail, carry, onMove, lead, c
     if (how === "reconnect") return reconnect();
     if (how === "turnOn") return switched(true);
     if (how === "choose") return carry();
+    if (how === "security") return onSecurity?.();
     const storage = storageOf(status?.provider ?? state.cloudProvider);
     if (!storage) return;
     openUrl(storage).catch((e) => fail({ card: "sync", text: saidPlainly(e) }));

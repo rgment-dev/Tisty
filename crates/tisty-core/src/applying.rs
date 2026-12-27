@@ -317,6 +317,7 @@ impl State {
         }
         match key {
             Some(key) => {
+                self.unsealed_at.remove(&store);
                 self.sealed_at
                     .insert(store.clone(), event.timestamp.as_second());
                 self.sealed.insert(store, key);
@@ -324,6 +325,7 @@ impl State {
             None => {
                 self.sealed_at.remove(&store);
                 self.sealed.remove(&store);
+                self.unsealed_at.insert(store, event.timestamp.as_second());
             }
         }
     }

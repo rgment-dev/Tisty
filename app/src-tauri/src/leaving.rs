@@ -6,6 +6,7 @@ use tisty_core::Paths;
 use tisty_core::config::{CloudAt, Sync};
 use tisty_core::witness::{self, Fact, channel};
 
+use crate::keying::Opening;
 use crate::platform::{Current, Vault};
 use crate::reaching::Reaching;
 use crate::{Answer, Refusal, Session};
@@ -243,8 +244,8 @@ pub fn owing(paths: &Paths, reach: &Reaching, now: Option<&Sync>) -> Vec<Owing> 
     all.into_iter()
         .filter_map(|owed| {
             let old = match tisty_carrier::cloud_of(Some(&owed.way)) {
-                Some(at) => reach.apart(at),
-                None => tisty_carrier::chosen_with(Some(&owed.way), Some(reach)).carrier,
+                Some(at) => reach.apart(at, &Opening::Withheld),
+                None => tisty_carrier::chosen(Some(&owed.way)).carrier,
             }?;
             let release = tisty_carrier::cloud_of(Some(&owed.way))
                 .cloned()
@@ -265,6 +266,17 @@ pub fn owing(paths: &Paths, reach: &Reaching, now: Option<&Sync>) -> Vec<Owing> 
 }
 
 impl Owing {
+    /// A cloud left sealed takes a word only from who opens it with its key. Asked off the session's lock, as the key may be.
+    pub fn opened(mut self, session: &Mutex<Session>) -> Self {
+        if let Some(at) = tisty_carrier::cloud_of(Some(&self.way))
+            && let Ok(opening) = crate::keying::opening_left(session, at)
+            && let Some(old) = crate::held(session).reach.apart(at, &opening)
+        {
+            self.old = old;
+        }
+        self
+    }
+
     pub fn delivered(self) -> bool {
         let reached = self.old.leave_word(&self.said).is_ok();
         if reached {
@@ -296,7 +308,7 @@ fn told_what_is_owed(app: &tauri::AppHandle) {
         owing(&session.paths, &session.reach, session.config.sync.as_ref())
     };
     for one in owed {
-        one.delivered();
+        one.opened(&state).delivered();
     }
 }
 

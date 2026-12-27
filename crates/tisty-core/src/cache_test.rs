@@ -1391,6 +1391,7 @@ fn when_each_cloud_was_said_sealed_comes_back_from_the_cache() {
     let mut cache = Cache::open(dir.path()).unwrap().expect("a cache opens");
     let mut state = State::default();
     state.sealed_at.insert("store_one".into(), 1_761_400_000);
+    state.unsealed_at.insert("store_two".into(), 1_761_500_000);
 
     cache.store(&state, "print").unwrap();
     let back = cache.load("print", true).expect("the cache had it");
@@ -1399,6 +1400,7 @@ fn when_each_cloud_was_said_sealed_comes_back_from_the_cache() {
         back.sealed_at, state.sealed_at,
         "when the cloud was sealed was lost"
     );
+    assert_eq!(back.unsealed_at, state.unsealed_at);
 }
 
 #[test]

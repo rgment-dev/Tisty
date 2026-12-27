@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { platform } from "tisty-platform";
+import { windowCloses } from "../api/app";
 import { t } from "../locales";
 import { keepsWords } from "./wordsBack";
 
@@ -104,7 +105,7 @@ export default function WindowChrome({ flush = false }: { flush?: boolean }) {
   const acts = {
     minimise: () => void win.minimize(),
     maximise: () => void win.toggleMaximize(),
-    close: () => void win.close(),
+    close: () => void windowCloses().catch(() => win.close()),
   } as const;
 
   if (chrome.buttons === "lights") {
