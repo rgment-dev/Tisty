@@ -498,6 +498,14 @@ pub struct AgentsResolveDraft {
         schemars(description = "The print agents.listDrafts gave with it.")
     )]
     pub print: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
+        )
+    )]
+    #[serde(default)]
+    pub leaning: Maybe<AgentLeaning>,
 }
 
 #[derive(Debug, Deserialize)]

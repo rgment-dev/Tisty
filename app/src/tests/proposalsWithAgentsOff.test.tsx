@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { fill, t } from "../locales";
+import { cardFell } from "../plugins/around";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import Docs from "../ui/Docs";
@@ -170,6 +171,49 @@ describe("an agent's document with a proposal while Agents is off", () => {
     expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
     expect(screen.getByRole("status", proposal)).toBeTruthy();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+});
+
+describe("the panel at the right of an agent's document", () => {
+  const panel = () =>
+    screen.queryByRole("button", { name: new RegExp(`${t("asideShow")}|${t("asideHide")}`) });
+  const showing = (over: object): OpenPlugin => ({
+    ...board,
+    contributes: {
+      ...board.contributes,
+      cards: board.contributes.cards?.map((one) => ({ ...one, ...over })),
+    },
+  });
+  const own = (over: object): OpenPlugin => ({
+    ...showing(over),
+    id: "agents",
+    provenance: "reviewedToChangeTisty",
+  });
+
+  it.each([
+    ["stays away unless the card asks for it", [], own({}), false],
+    ["stands beside the card that asks for it", [], own({ panel: "shown" }), true],
+    ["is of any document while no plugin shows the folder", ["agents"], null, true],
+  ] as const)("%s", async (_, went, plugin, there) => {
+    tellWent(went);
+    setOpen(plugin ? [plugin] : []);
+    render(docs());
+    await screen.findByRole("status", { name: t("agentProposalLabel") }, { timeout: 3000 });
+    expect(panel() !== null).toBe(there);
+  });
+
+  it("comes back while the card is down", async () => {
+    tellWent([]);
+    setOpen([own({})]);
+    render(docs());
+    await screen.findByRole("status", { name: t("agentProposalLabel") }, { timeout: 3000 });
+    let answered = () => {};
+    act(() => {
+      answered = cardFell("a3f1-0009");
+    });
+    expect(panel()).toBeTruthy();
+    act(() => answered());
+    expect(panel()).toBeNull();
   });
 });
 

@@ -19,6 +19,7 @@ import {
 import { openedWith } from "./carrying";
 import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
+import { type FolderRoot, setPageOpener } from "./folders";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { type Gesture, handOf, oneGesture } from "./gesture";
 import { hearsFalls, reopened, stopAll } from "./health";
@@ -63,6 +64,7 @@ interface Props {
   readonly load?: () => Promise<readonly OpenPlugin[]>;
   readonly onOpen?: (asked: Thing) => Found | undefined;
   readonly onView?: (plugin: string, view: string) => void;
+  readonly onFolder?: (root: FolderRoot) => void;
   readonly groups?: () => readonly LinkGroup[];
 }
 
@@ -82,22 +84,32 @@ const unanswered = (error: unknown): boolean =>
   error instanceof BridgeRefusal && (error.code === "timeout" || error.code === "stopped");
 
 // The main page of each plugin with commands runs here, out of sight, and answers them.
-export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups }: Props) {
+export default function PluginHost({
+  load = pluginsOpen,
+  onOpen,
+  onView,
+  onFolder,
+  groups,
+}: Props) {
   const keep = useRef<HTMLDivElement>(null);
   const opened = useRef(onOpen);
   opened.current = onOpen;
   const viewed = useRef(onView);
   viewed.current = onView;
+  const foldered = useRef(onFolder);
+  foldered.current = onFolder;
   const grouped = useRef(groups);
   grouped.current = groups;
 
   useEffect(() => {
     answersKeys(true);
     setOpener((asked) => opened.current?.(asked));
+    setPageOpener((root) => foldered.current?.(root));
     setGroups(() => grouped.current?.() ?? []);
     return () => {
       answersKeys(false);
       setOpener(null);
+      setPageOpener(null);
       setGroups(null);
     };
   }, []);

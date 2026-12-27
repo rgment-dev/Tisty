@@ -531,6 +531,9 @@ fn the_rules_tell_the_icons_and_what_may_only_be_optional() {
     assert_eq!(optional, ["docs.locked", "notices.show", "agents.sessions"]);
     assert!(holds(&said.manifest.icons, "leaf"));
     assert!(holds(&said.manifest.folder_hues, "teal"));
+    assert!(holds(&said.manifest.doc_options, "new-page"));
+    assert!(holds(&said.manifest.folder_options, "new-doc"));
+    assert!(holds(&said.manifest.panels, "shown"));
     assert!(holds(&said.manifest.card_shows, "proposal"));
     assert_eq!(said.manifest.limits["titleCharacters"], 60);
 }

@@ -52,6 +52,8 @@ fn bringing(id: &str, provenance: Provenance, granted: Vec<Grant>) -> (Installed
         root: Root::Agents,
         entry: "card.html".to_owned(),
         ahead: Vec::new(),
+        panel: Default::default(),
+        hides: Vec::new(),
         shows: Vec::new(),
     };
     let opened = Opened {

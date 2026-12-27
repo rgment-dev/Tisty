@@ -89,6 +89,8 @@ pub struct SaidCreate {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SaidTree {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sections: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -377,6 +379,14 @@ fn branched(
             .iter()
             .find(|one| &one.id == id)
             .ok_or(bad("it words a tree the manifest does not add"))?;
+        let folder = words.folder.as_deref();
+        if !folder.is_none_or(|one| {
+            tree.folder.is_some() && fits(one, LONGEST_TITLE) && crate::create::names_a_folder(one)
+        }) {
+            return Err(bad(
+                "the name of a folder is of none the manifest looks after, or is no name for a folder",
+            ));
+        }
         titled(
             file,
             &words.sections,

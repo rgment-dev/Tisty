@@ -183,7 +183,10 @@ fn shown(
         name: made.name.clone(),
         print: drafted.print.clone(),
         at: drafted.at.to_string(),
-        via: drafted.via.clone(),
+        via: drafted
+            .via
+            .as_deref()
+            .map(crate::plugin_journal::hand_shown),
         fits,
         files: made
             .files

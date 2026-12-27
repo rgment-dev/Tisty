@@ -363,11 +363,12 @@
       ],
       "params": {
         "id": "Identifier of the proposal, as returned by `agents.listDrafts`.",
-        "print": "The `print` that `agents.listDrafts` returned with it."
+        "print": "The `print` that `agents.listDrafts` returned with it.",
+        "leaning": "The plugin's button the person pressed. It is only highlighted in Tisty's window; it does not answer for them."
       },
       "errors": {
         "denied": "The plugin does not have the permission, or the call does not follow a recent action by the person.",
-        "invalid": "`id` or `print` is missing.",
+        "invalid": "`id` or `print` is missing, or `leaning` is neither of the two values.",
         "missing": "There is no such proposal on this computer, or the person already answered it.",
         "changed": "The proposal changed since `agents.listDrafts` returned it."
       }
@@ -1485,7 +1486,8 @@
       "is": "Parameters of `agents.resolveDraft`.",
       "fields": {
         "id": "Identifier of the proposal, as returned by `agents.listDrafts`.",
-        "print": "The `print` that `agents.listDrafts` returned with it."
+        "print": "The `print` that `agents.listDrafts` returned with it.",
+        "leaning": "The plugin's button the person pressed. It is only highlighted in Tisty's window; it does not answer for them."
       }
     },
     "ListOfSkillFolder": {

@@ -187,6 +187,7 @@ pub const PLUGIN_METHODS: &[(&str, Option<&str>)] = &[
     ("block.draw", Some("ui.blocks")),
     ("sheet.changed", Some(crate::sheets::OWN)),
     ("card.changed", Some(crate::cards::PERMISSION)),
+    ("folder.changed", Some(crate::trees::PERMISSION)),
     ("share.create", Some("share.provider")),
     ("share.renew", Some("share.provider")),
     ("share.delete", Some("share.provider")),
