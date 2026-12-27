@@ -1310,6 +1310,8 @@ export interface AgentsResolveDraftArgs {
   readonly id: string;
   /** The print agents.listDrafts gave with it. */
   readonly print: string;
+  /** The button the person pressed, which stands out in the window of Tisty. It answers nothing. */
+  readonly leaning?: AgentLeaning;
 }
 
 export interface AgentsRunHookArgs {
@@ -1614,6 +1616,16 @@ export interface EventsChangedArgs {
   readonly more: boolean;
 }
 
+export interface FolderChangedArgs {
+  /** The id of the folder the page is of, or null while it is not made yet. */
+  readonly folder: string | null;
+  /**
+   * What to open at: the id the plugin asked the page to open at, one of those its manifest
+   * declares in opens. It comes once, and it is null when nothing was asked for.
+   */
+  readonly open: string | null;
+}
+
 /**
  * What Tisty says once to a page as it loads, by postMessage, with the only port it ever gives.
  * Every call goes through that port, as a text in JSON-RPC 2.0.
@@ -1631,6 +1643,8 @@ export interface Hello {
   readonly permissions: readonly string[];
   /** The document a card is over. Only in a card. */
   readonly card?: CardChangedArgs;
+  /** The folder the page is of, and what to open at. Only in the page of a folder. */
+  readonly folder?: FolderChangedArgs;
   /**
    * The task or the document the person had open, named as links.getCard takes it. Only in a view,
    * and only when the plugin may read it.
@@ -1978,8 +1992,8 @@ export interface UiOpenArgs {
   readonly kind: OpenKind;
   /**
    * The id of the task, of the document, also for its earlier versions, or of the file, as Tisty
-   * gives it, or the name of the tag without its #. Every kind needs it but settings, which takes
-   * none.
+   * gives it, or the name of the tag without its #. For page, one of the ids in opens of the
+   * manifest, and it may be left out. Settings takes none.
    */
   readonly id?: string;
   /** Whether to open the folder that holds the file instead of the file. Only for a file. */
@@ -3525,11 +3539,11 @@ export interface TistyMethods {
    */
   "ui.leave": { args: UiLeaveArgs; value: null };
   /**
-   * Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in
-   * Tisty. It answers the same whether or not there is such a thing, so a plugin learns nothing it
-   * could not read. A file, the earlier versions of a document and the plugin's own settings open
-   * only right after the person presses something in the page. Permission `ui.open` (minimal).
-   * Since 1.0.
+   * Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the
+   * page of its folder in Tisty. It answers the same whether or not there is such a thing, so a
+   * plugin learns nothing it could not read. A file, the earlier versions of a document and the
+   * plugin's own settings open only right after the person presses something in the page.
+   * Permission `ui.open` (minimal). Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
   /**
@@ -3595,6 +3609,14 @@ export interface PluginMethods {
    * `ui.cards` (minimal). Since 1.0.
    */
   "card.changed": { args: CardChangedArgs; value: null };
+  /**
+   * Tells the page of a folder that something it shows may be another now. It comes when the folder
+   * is made or goes, when what waits for the person changes, such as a draft, when an assistant is
+   * paused or resumed, after each round, when the window gets the focus back, and when the plugin
+   * asks for something to open while the page is there. The page reads again what it shows.
+   * Permission `ui.trees` (minimal). Since 1.1.
+   */
+  "folder.changed": { args: FolderChangedArgs; value: null };
   /**
    * Runs one of the plugin's commands, which the person chose. Answer when it is done, with null
    * unless it opened a menu. If it fails, Tisty tells the person that the plugin did not do it.
@@ -3805,6 +3827,19 @@ export interface PluginCapture {
   readonly most?: number;
 }
 
+// What a plugin may take out of the menu of a document it draws. What keeps the words with the person never goes: copy,
+// export, lock, archive, delete, the earlier versions, and seeing it as any other document.
+export type PluginDocOption = "new-page" | "move" | "duplicate" | "languages" | "width";
+
+// What stands around a document while the plugin draws it. All of it comes back when the plugin fails, is turned off or
+// removed, or the person asks to see the document as Markdown.
+export interface PluginAround {
+  // The panel at the right of the document. Hidden when left out.
+  readonly panel?: "shown" | "hidden";
+  // Each option once.
+  readonly hides?: readonly PluginDocOption[];
+}
+
 // The page that shows the documents of a type: one the plugin declares, under ui.sheets, or one it does not, under the
 // risky ui.sheets-others. Each kind is asked for by a permission of its own. With
 // "own" the page draws the document; with "days", for a type written by days, Tisty draws them and the page sits above
@@ -3814,7 +3849,7 @@ export interface PluginCapture {
 // that shows it: pressing it opens the document of that type, made if there is none yet, or today's page of the diary.
 // The others of the type go under it, and its number changes with `ui.setItems`.
 // `menu` names up to 3 of the plugin's commands for that entry.
-export interface PluginSheet {
+export interface PluginSheet extends PluginAround {
   readonly kind: string;
   readonly entry: string;
   readonly layout: "own" | "days";
@@ -3834,12 +3869,21 @@ export interface PluginStart {
   readonly source: string;
 }
 
+export interface PluginFolder {
+  readonly title: string;
+  readonly icon?: string;
+  readonly hue?: string;
+}
+
+// What a plugin may take out of the menus of a folder it keeps. Hiding, archiving and deleting it never go.
+export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename" | "move" | "pack";
+
 export interface PluginCreate {
   readonly id: string;
   readonly title: string;
   readonly language: string;
   // The icon and the hue are Tisty's own; the contract lists them as folderIcons and folderHues.
-  readonly folder?: { readonly title: string; readonly icon?: string; readonly hue?: string };
+  readonly folder?: PluginFolder;
   readonly starts: readonly PluginStart[];
 }
 
@@ -3850,6 +3894,17 @@ export interface PluginCreate {
 export interface PluginTree {
   readonly id: string;
   readonly root: "agents";
+  // The name, the icon and the hue of the folder, in place of Tisty's own. The contract lists them as folderIcons and
+  // folderHues, and what is left out stays as Tisty has it. The hue shows while the folder syncs.
+  readonly folder?: PluginFolder;
+  // The page that opens with the folder, over the whole view. Tisty keeps the strip on top that moves the window, 44 px
+  // high, and says there which plugin shows it, unless it is one of its own. Without it, or when it fails, the folder
+  // opens as any other. The row of the folder shows before the folder is made, and opens the page too.
+  readonly page?: string;
+  // What `ui.open` with `page` may ask it to open at, told in `folder.changed`. Up to ten names of your own.
+  readonly opens?: readonly string[];
+  // What goes from the menus of the folder and of those in it. Each option once.
+  readonly hides?: readonly PluginFolderOption[];
   readonly sections?: readonly PluginTreeSection[];
   readonly states?: readonly PluginTreeState[];
   readonly notes?: readonly PluginChoice[];
@@ -3882,7 +3937,7 @@ export interface PluginCardAhead {
 
 // A card over the text of each document in a folder Tisty itself knows, under ui.cards, for a plugin that reads that folder.
 // Tisty always draws above it what the document is, whose and how it stands, and under the text its own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
-export interface PluginCard {
+export interface PluginCard extends PluginAround {
   readonly id: string;
   readonly title: string;
   readonly root: "agents";
@@ -3912,6 +3967,8 @@ export interface PluginCreateWords {
 }
 
 export interface PluginTreeWords {
+  // The name of the folder.
+  readonly folder?: string;
   readonly sections?: Readonly<Record<string, string>>;
   readonly states?: Readonly<Record<string, string>>;
   readonly notes?: Readonly<Record<string, string>>;
@@ -5062,7 +5119,12 @@ export type OpenKind =
    * for a click or a key in the frame that asks, within a second, or once for a command they ran
    * while it runs; otherwise nothing opens.
    */
-  | "settings";
+  | "settings"
+  /**
+   * The page of the folder the plugin keeps, at one of the ids its manifest declares in opens when
+   * one is said. Nothing opens while another plugin shows that folder.
+   */
+  | "page";
 
 /** Which page of the plugin this is. */
 export type PageKind =
@@ -5079,7 +5141,9 @@ export type PageKind =
   /** A document of a type the plugin shows whole. */
   | "sheet"
   /** A card over a document of the AGENTS folder, and over no other. */
-  | "card";
+  | "card"
+  /** What shows on opening a folder of Tisty's own that the plugin keeps. */
+  | "folder";
 
 /** How a script ended. */
 export interface ProcessEnded {

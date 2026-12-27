@@ -2062,6 +2062,10 @@
             "minLength": 1,
             "type": "string"
           },
+          "leaning": {
+            "$ref": "#/components/schemas/AgentLeaning",
+            "description": "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
+          },
           "print": {
             "description": "The print agents.listDrafts gave with it.",
             "maxLength": 1024,
@@ -3825,6 +3829,29 @@
         ],
         "type": "object"
       },
+      "FolderChangedArgs": {
+        "properties": {
+          "folder": {
+            "description": "The id of the folder the page is of, or null while it is not made yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "What to open at: the id the plugin asked the page to open at, one of those its manifest declares in opens. It comes once, and it is null when nothing was asked for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "folder",
+          "open"
+        ],
+        "type": "object"
+      },
       "FullData": {
         "description": "What a plugin tells when a limit keeps it from sharing.",
         "properties": {
@@ -3993,6 +4020,14 @@
               }
             ],
             "description": "The document a card is over. Only in a card."
+          },
+          "folder": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FolderChangedArgs"
+              }
+            ],
+            "description": "The folder the page is of, and what to open at. Only in the page of a folder."
           },
           "kind": {
             "const": "hello",
@@ -8280,6 +8315,11 @@
             "const": "settings",
             "description": "The plugin's own window where the person sets it up, and never another plugin's. It opens once for a click or a key in the frame that asks, within a second, or once for a command they ran while it runs; otherwise nothing opens.",
             "type": "string"
+          },
+          {
+            "const": "page",
+            "description": "The page of the folder the plugin keeps, at one of the ids its manifest declares in opens when one is said. Nothing opens while another plugin shows that folder.",
+            "type": "string"
           }
         ]
       },
@@ -8328,6 +8368,10 @@
           {
             "const": "card",
             "description": "A card over a document of the AGENTS folder, and over no other."
+          },
+          {
+            "const": "folder",
+            "description": "What shows on opening a folder of Tisty's own that the plugin keeps."
           }
         ]
       },
@@ -10640,7 +10684,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
+            "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. For page, one of the ids in opens of the manifest, and it may be left out. Settings takes none.",
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
@@ -13329,6 +13373,10 @@
               "value": "01KDDV4Q8ZC7R2M5T9XBWN3HFA"
             },
             {
+              "name": "leaning",
+              "value": "approve"
+            },
+            {
               "name": "print",
               "value": "5f1d7a84db00d2fce00b31a7fc73224f"
             }
@@ -13384,6 +13432,14 @@
             "minLength": 1,
             "type": "string"
           }
+        },
+        {
+          "description": "The button the person pressed, which stands out in the window of Tisty. It answers nothing.",
+          "name": "leaning",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/AgentLeaning"
+          }
         }
       ],
       "result": {
@@ -13408,7 +13464,7 @@
       "x-tisty-errors": {
         "changed": "The draft says something else now.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
-        "invalid": "The id or the print is missing.",
+        "invalid": "The id or the print is missing, or leaning is neither of its two.",
         "missing": "There is no such draft on this computer, or the person settled it already."
       },
       "x-tisty-limits": {},
@@ -17787,6 +17843,104 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "It comes when the folder is made or goes, when what waits for the person changes, such as a draft, when an assistant is paused or resumed, after each round, when the window gets the focus back, and when the plugin asks for something to open while the page is there. The page reads again what it shows.",
+      "errors": [],
+      "examples": [
+        {
+          "name": "A draft came in",
+          "params": [
+            {
+              "name": "folder",
+              "value": "01JH2Z8Q4W3N7RV5KX0M9TCDEF"
+            },
+            {
+              "name": "open",
+              "value": null
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
+          "name": "The person pressed the + of the skills",
+          "params": [
+            {
+              "name": "folder",
+              "value": "01JH2Z8Q4W3N7RV5KX0M9TCDEF"
+            },
+            {
+              "name": "open",
+              "value": "new-skill"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        }
+      ],
+      "name": "folder.changed",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the folder the page is of, or null while it is not made yet.",
+          "name": "folder",
+          "required": true,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        {
+          "description": "What to open at: the id the plugin asked the page to open at, one of those its manifest declares in opens. It comes once, and it is null when nothing was asked for.",
+          "name": "open",
+          "required": true,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "nothing",
+        "schema": {
+          "type": "null"
+        }
+      },
+      "summary": "Tells the page of a folder that something it shows may be another now.",
+      "tags": [
+        {
+          "name": "folder"
+        }
+      ],
+      "x-implemented-by": [
+        "plugin"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/FolderChangedArgs"
+      },
+      "x-tisty-errors": {},
+      "x-tisty-limits": {
+        "timeoutMs": 2000
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "ui.trees",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "Once for a click or a key in the card, within a second, and never out of the card. Tisty puts the person's own folder where the plugin sees {home}, and the plugin never receives the whole path.",
       "errors": [
         {
@@ -21911,6 +22065,23 @@
           }
         },
         {
+          "name": "The form for a new skill, in the page of the folder",
+          "params": [
+            {
+              "name": "id",
+              "value": "new-skill"
+            },
+            {
+              "name": "kind",
+              "value": "page"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
           "name": "The folder a file is in",
           "params": [
             {
@@ -21944,7 +22115,7 @@
           }
         },
         {
-          "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. Every kind needs it but settings, which takes none.",
+          "description": "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. For page, one of the ids in opens of the manifest, and it may be left out. Settings takes none.",
           "name": "id",
           "required": false,
           "schema": {
@@ -21968,7 +22139,7 @@
           "type": "null"
         }
       },
-      "summary": "Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in Tisty.",
+      "summary": "Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the page of its folder in Tisty.",
       "tags": [
         {
           "name": "ui"
@@ -21982,7 +22153,7 @@
       },
       "x-tisty-errors": {
         "denied": "The plugin lacks the permission.",
-        "invalid": "The kind is not one of these, the id is missing or comes with settings, or inFolder comes with what is not a file."
+        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, or the manifest declares no page or no such id in opens."
       },
       "x-tisty-limits": {
         "timeoutMs": 10000
@@ -22722,7 +22893,30 @@
                   "entry": {
                     "type": "string"
                   },
+                  "hides": {
+                    "default": [],
+                    "items": {
+                      "description": "What a plugin may take out of the menu of a document it draws. Copying, exporting, locking, putting away, deleting,\ngoing back to a version and seeing it as Markdown are not here, so no plugin keeps the words from the person.",
+                      "enum": [
+                        "new-page",
+                        "move",
+                        "duplicate",
+                        "languages",
+                        "width"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "id": {
+                    "type": "string"
+                  },
+                  "panel": {
+                    "default": "hidden",
+                    "enum": [
+                      "shown",
+                      "hidden"
+                    ],
                     "type": "string"
                   },
                   "root": {
@@ -22941,6 +23135,21 @@
                   "entry": {
                     "type": "string"
                   },
+                  "hides": {
+                    "default": [],
+                    "items": {
+                      "description": "What a plugin may take out of the menu of a document it draws. Copying, exporting, locking, putting away, deleting,\ngoing back to a version and seeing it as Markdown are not here, so no plugin keeps the words from the person.",
+                      "enum": [
+                        "new-page",
+                        "move",
+                        "duplicate",
+                        "languages",
+                        "width"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "kind": {
                     "type": "string"
                   },
@@ -22957,6 +23166,14 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "panel": {
+                    "default": "hidden",
+                    "enum": [
+                      "shown",
+                      "hidden"
+                    ],
+                    "type": "string"
                   },
                   "row": {
                     "additionalProperties": false,
@@ -23017,6 +23234,51 @@
                     },
                     "type": "array"
                   },
+                  "folder": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hue": {
+                        "default": null,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "icon": {
+                        "default": null,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "hides": {
+                    "default": [],
+                    "items": {
+                      "description": "What a plugin may take out of the menus of a folder it keeps. Hiding it, putting it away and deleting it are not here.",
+                      "enum": [
+                        "new-doc",
+                        "new-folder",
+                        "import",
+                        "rename",
+                        "move",
+                        "pack"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -23039,6 +23301,20 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "opens": {
+                    "default": [],
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "page": {
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "root": {
                     "type": "string"
@@ -23505,6 +23781,7 @@
       "linkedMost": 128,
       "nameCharacters": 60,
       "notesMost": 10,
+      "opensMost": 10,
       "optionsMost": 12,
       "packedBytes": 2097152,
       "placeCharacters": 200,
@@ -23965,6 +24242,13 @@
       ],
       "cardShows": [
         "proposal"
+      ],
+      "docOptions": [
+        "new-page",
+        "move",
+        "duplicate",
+        "languages",
+        "width"
       ],
       "events": [
         "tasks",
@@ -25368,6 +25652,14 @@
         "clipboard-paste",
         "clipboard-clock"
       ],
+      "folderOptions": [
+        "new-doc",
+        "new-folder",
+        "import",
+        "rename",
+        "move",
+        "pack"
+      ],
       "icons": [
         "puzzle",
         "grid",
@@ -25433,6 +25725,10 @@
         "es",
         "en",
         "fr"
+      ],
+      "panels": [
+        "shown",
+        "hidden"
       ],
       "platforms": [
         "windows",

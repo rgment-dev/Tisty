@@ -9,6 +9,7 @@ import { wake } from "./onDemand";
 import { rowOf } from "./rows";
 import { notDone } from "./saying";
 import { holderOf } from "./sheets";
+import { soon } from "./soon";
 
 type Context = Omit<CommandRunArgs, "command">;
 type FailWith = (text: string) => void;
@@ -80,22 +81,13 @@ export const barChoices = (
       ];
     });
 
-// Rust may be busy with a round, and Tisty's own options never wait for it longer than this.
-export const SEEN_WITHIN_MS = 300;
-
-const seenSoon = (where: BarPlace, id: string): Promise<Seen> =>
-  Promise.race([
-    pluginSees(where, id),
-    new Promise<never>((_ready, late) => {
-      setTimeout(late, SEEN_WITHIN_MS);
-    }),
-  ]);
-
 let latest = 0;
 
-/** Whatever menu opens, the one still waiting for Rust does not open over it. */
-export const dropWaiting = () => {
+/** Whatever menu opens, the one still waiting for Rust does not open over it. Tells whether it is still the last. */
+export const dropWaiting = (): (() => boolean) => {
   latest += 1;
+  const mine = latest;
+  return () => mine === latest;
 };
 
 /** Opens a menu with what plugins add to it at its end; with nothing to add, at once. */
@@ -111,7 +103,7 @@ export const withBars = (
   const theirs = barOf(openPlugins(), where);
   if (theirs.length === 0) return open([]);
   for (const { plugin } of theirs) wake(plugin.id);
-  void seenSoon(where, id)
+  void soon(pluginSees(where, id))
     .then((seen) => barChoices(where, seen, context, failWith))
     .catch((): Choice[] => [])
     .then((choices) => {

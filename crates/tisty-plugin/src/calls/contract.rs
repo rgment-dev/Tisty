@@ -26,6 +26,7 @@ use super::docs::{
 };
 use super::events::EventsChanged;
 use super::fault::{CauseData, ChangedData, InvalidData, SaidData, UnfitData};
+use super::folder::FolderChanged;
 use super::heard::{CaptureKeep, CommandRun, LookChanged, Ping, SettingsChanged};
 use super::items::UiSetItems;
 use super::linked::{
@@ -329,6 +330,10 @@ const PAGES: &[(&str, &str)] = &[
         "card",
         "A card over a document of the AGENTS folder, and over no other.",
     ),
+    (
+        "folder",
+        "What shows on opening a folder of Tisty's own that the plugin keeps.",
+    ),
 ];
 
 fn page_kind() -> Value {
@@ -360,6 +365,7 @@ fn hello() -> Value {
             },
             "sheet": of("SheetChangedArgs", "The document a sheet shows. Only in a sheet."),
             "card": of("CardChangedArgs", "The document a card is over. Only in a card."),
+            "folder": of("FolderChangedArgs", "The folder the page is of, and what to open at. Only in the page of a folder."),
         },
         "required": ["kind", "api", "page", "permissions", "look"],
     })
@@ -682,6 +688,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<LinksGetPreview>()?;
     made.method::<CaptureKeep>()?;
     made.method::<CardChanged>()?;
+    made.method::<FolderChanged>()?;
     made.method::<CardCopyPath>()?;
     made.method::<CardOpenMenu>()?;
     made.method::<CardResize>()?;

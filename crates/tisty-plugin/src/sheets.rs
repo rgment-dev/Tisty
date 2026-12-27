@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
+use crate::around::{DocOption, Panel};
 use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
 use crate::documents::{DocumentType, Mode};
 use crate::manifest::{Permission, Reach, type_well_formed};
@@ -39,6 +40,10 @@ pub struct Sheet {
     pub row: Option<Row>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub menu: Vec<String>,
+    #[serde(default, skip_serializing_if = "Panel::is_hidden")]
+    pub panel: Panel,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hides: Vec<DocOption>,
 }
 
 #[derive(Deserialize)]
@@ -52,6 +57,10 @@ pub(crate) struct SaidSheet {
     row: Option<Row>,
     #[serde(default)]
     menu: Vec<String>,
+    #[serde(default)]
+    panel: Panel,
+    #[serde(default)]
+    hides: Vec<DocOption>,
 }
 
 pub fn owner_of(kind: &str) -> Option<&str> {
@@ -142,6 +151,8 @@ pub(crate) fn read(
             one.kind.clone(),
             Sheet {
                 entry: entry(one.entry, KIND, &one.kind)?,
+                panel: one.panel,
+                hides: one.hides,
                 kind: one.kind,
                 layout: one.layout,
                 row,

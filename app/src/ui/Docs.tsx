@@ -56,14 +56,16 @@ import { ownSince } from "../ownWrites";
 import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
+import { useHosted } from "../plugins/host";
 import LaidCards from "../plugins/LaidCards";
 import { PluginOpening } from "../plugins/PluginAway";
 import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { type AsksBars, withBars } from "../plugins/pluginChoices";
-import { useSheetHere } from "../plugins/sheets";
+import { useSheetHere, useSheetWays } from "../plugins/sheets";
 import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
 import { useWent } from "../plugins/went";
 import { writesIn } from "../plugins/writing";
@@ -159,6 +161,7 @@ const lastWordsOf = ({ file, id }: Filed): Promise<unknown> | undefined => {
 };
 
 const NO_TAGS: readonly string[] = [];
+const NO_HEADS: Head[] = [];
 const LANDING_MS = 3000;
 // As the core reads it: a type of its own comes before being seen as notes.
 const shownAs = (body: string): string | null => typeIn(body) ?? (notedIn(body) ? "ideas" : null);
@@ -732,11 +735,19 @@ export default function Docs({
   const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting && !stays);
   const settling = kind !== null && !sheetHere.plain && awaited;
   const staged = inDiary || ownSheet || settling;
+  const { plugins } = useHosted();
+  const ways = useSheetWays();
+  const cardDown = useCardFell(open?.file);
+  const ofCard = agentShown || (agentsWent && carded.doc !== null);
+  const around = shows ? aroundSheet(shows, plugins) : ofCard ? aroundCard(plugins, ways) : null;
+  const panelled = around ? around.panel || (ofCard && cardDown) : !settling && !agentShown;
+  // Whoever draws the words lays them out too, so the paper is only how this computer shows them.
+  const unlaid = laidHere || staged;
   const focused = useFocusMode(Boolean(open) && !staged);
   const laid = useMemo(() => laidIn(body), [body]);
   const design = above ? (aboveWears ?? "tisty") : laid.design;
   const leaf =
-    (open && (laidHere ? (sized[open.file] ?? laid.paper) : (laid.paper ?? sized[open.file]))) ||
+    (open && (unlaid ? (sized[open.file] ?? laid.paper) : (laid.paper ?? sized[open.file]))) ||
     "a4";
   const sheets = Boolean(open) && laid.sheets;
   const landscape = Boolean(open) && laid.landscape;
@@ -747,7 +758,7 @@ export default function Docs({
     if (fits && shown === true) setShown(null);
   }, [fits, shown]);
 
-  const beside = Boolean(open) && !staged && !agentShown && !focused && (shown ?? fits);
+  const beside = Boolean(open) && panelled && !focused && (shown ?? fits);
   const forced = Math.max(least, Math.min(least + aside, room - RAIL - GUTTER));
   const need = !open ? 0 : beside ? (fits ? least + aside : forced) : least;
   useLayoutEffect(() => onRoom?.(need), [need, onRoom]);
@@ -862,14 +873,14 @@ export default function Docs({
     dressAll(own, tongues.length, now, (e) => onError(saidPlainly(e)), design);
 
   const reshape = (made: (now: string) => string, design?: Design) => {
-    if (!open || laidHere) return;
+    if (!open || unlaid) return;
     const now = made(held.current?.id === open.file ? held.current.body : body);
     wrote(now);
     dressAlike(now, design);
   };
 
   const dressIn =
-    laidHere || above ? undefined : (one: Design) => reshape((now) => withDesign(now, one), one);
+    unlaid || above ? undefined : (one: Design) => reshape((now) => withDesign(now, one), one);
 
   const keptBeside = () => {
     if (beside) setShown(true);
@@ -888,9 +899,9 @@ export default function Docs({
   // Picking a paper lays the document on it, except where nothing may be written and it only changes how it is seen.
   const resize = (paper: Paper) => {
     if (!open) return;
-    if (sheets || !laidHere) keptBeside();
+    if (sheets || !unlaid) keptBeside();
     const { [open.file]: _, ...others } = sized;
-    const now = laidHere ? { ...others, [open.file]: paper } : others;
+    const now = unlaid ? { ...others, [open.file]: paper } : others;
     sizedPapers.put(now);
     reshape((latest) => withPaper(withSheets(latest, true), paper));
   };
@@ -924,16 +935,18 @@ export default function Docs({
     !staged && !agentShown && !!own && widens(placeOf(own, { docs: known, folders }));
   const docReachNow = useRef<() => DocReach | null>(() => null);
   docReachNow.current = () =>
-    open && !staged && !agentShown
-      ? {
-          id: open.id,
-          history: past.show,
-          design: dressIn && { now: design, set: dressIn },
-          sheets: laidHere ? undefined : { on: sheets, set: (on) => turnSheets(on) },
-          landscape: laidHere || !sheets ? undefined : { on: landscape, set: turnLandscape },
-          widens: widensHere,
-        }
-      : null;
+    open && (staged || agentShown)
+      ? { id: open.id, history: past.show }
+      : open
+        ? {
+            id: open.id,
+            history: past.show,
+            design: dressIn && { now: design, set: dressIn },
+            sheets: laidHere ? undefined : { on: sheets, set: (on) => turnSheets(on) },
+            landscape: laidHere || !sheets ? undefined : { on: landscape, set: turnLandscape },
+            widens: widensHere,
+          }
+        : null;
   useDocReach(docReachNow);
   const listed = useRef(known);
   listed.current = known;
@@ -966,7 +979,7 @@ export default function Docs({
       className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk"
     >
       <div data-tauri-drag-region className="h-strip shrink-0" />
-      {open && !staged && !agentShown && !focused && (
+      {open && panelled && !focused && (
         <SideTurn does={beside ? "hide" : "show"} onTurn={() => setShown(!beside)} />
       )}
       {beside && open && (
@@ -981,7 +994,7 @@ export default function Docs({
           onKeep={flush}
           onEarlier={past.show}
           withTask={known.find((one) => one.file === open.file)?.withTask}
-          namesTask={!laidHere && known.find((one) => one.file === open.file)?.namesTask}
+          namesTask={!unlaid && known.find((one) => one.file === open.file)?.namesTask}
           onTask={seeTask}
           onMother={(task) => reshape((now) => withField(now, "with_task", task))}
           onBack={
@@ -1008,7 +1021,7 @@ export default function Docs({
           bodies={pdf.bodies}
           tags={known.find((one) => one.file === open.file)?.tags ?? NO_TAGS}
           kept={saved}
-          heads={heads}
+          heads={staged ? NO_HEADS : heads}
           pages={above ? sisters : pages}
           up={above}
           onPage={(one) => onDoc?.(one.file)}
@@ -1017,8 +1030,8 @@ export default function Docs({
           onLeaf={resize}
           sheets={sheets}
           landscape={landscape}
-          onSheets={laidHere ? undefined : turnSheets}
-          onLandscape={laidHere ? undefined : turnLandscape}
+          onSheets={unlaid ? undefined : turnSheets}
+          onLandscape={unlaid ? undefined : turnLandscape}
           design={design}
           onDesign={dressIn}
           measure={measure}

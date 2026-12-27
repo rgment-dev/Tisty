@@ -50,11 +50,15 @@ const DRAFT: Drafted = {
   whoms: [whom("claude"), whom("copilot", { suggested: true })],
 };
 
-const ask = ({ allowed = true, signal = undefined as AbortSignal | undefined } = {}) =>
+const ask = ({
+  allowed = true,
+  signal = undefined as AbortSignal | undefined,
+  leaning = undefined as "approve" | "discard" | undefined,
+} = {}) =>
   settlesDrafts(
     plugin,
     handOf(() => allowed),
-  )[DRAFT_METHOD].run({ id: "d1", print: "p1" }, signal);
+  )[DRAFT_METHOD].run({ id: "d1", print: "p1", ...(leaning && { leaning }) }, signal);
 
 const settledDialog = async () => {
   await screen.findByRole("dialog");
@@ -122,6 +126,27 @@ it("closes for later, settles nothing, and opens again on the next press", async
   expect(await screen.findByRole("dialog")).toBeTruthy();
   act(() => halt.abort());
   await again;
+});
+
+it("makes the button they pressed in the plugin stand out, and answers nothing for them", async () => {
+  const looks = () =>
+    (["agentDraftApprove", "agentDiscardChange"] as const).map((word) =>
+      screen.getByRole("button", { name: t(word) }).className.includes("bg-accent"),
+    );
+  for (const [leaning, stand] of [
+    [undefined, [true, false]],
+    ["approve", [true, false]],
+    ["discard", [false, true]],
+  ] as const) {
+    forgetNoes();
+    const answered = ask({ leaning });
+    await settledDialog();
+    expect(looks()).toStrictEqual(stand);
+    await press("close");
+    await expect(answered).resolves.toStrictEqual({ answer: "declined", id: null });
+  }
+  expect(sent("agent_draft_discard")).toHaveLength(0);
+  expect(sent("agent_draft_approve")).toHaveLength(0);
 });
 
 it("asks nothing more after so many closed in a row", async () => {
