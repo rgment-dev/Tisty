@@ -309,7 +309,7 @@ A document in Agents doesn't look like one more document.
 It opens for reading, on a single **card** of the **Agents** plugin, with no column beside it.
 From top to bottom you see:
 
-- **the labels**: **Rule**, **Skill** or **Agent memory**; **Global** or the agent, except on a skill; and the standing, such as **In sync**;
+- **the labels**: **Rule**, **Skill** or **Agent memory**; **All your agents** or the agent, except on a skill; and the standing, such as **In sync**;
 - **the name**, **How I work**. On a skill, its `description` sits under it, in grey;
 - **the file's facts box**: **Read by**; **Written to**, with its button to copy the path, and one row per file on a skill in **All your computers**; **Size**; **File copies** with **See**, such as «1 on this computer, with the original · See»; **Format**; **Last written**; **Syncs on this computer**, with **Pause Claude**; and, in small rows, the file's other properties, such as `disable-model-invocation`;
 - **the agent's text**, just as you wrote it, with compact headings and no separate sheet. Tisty imposes no sections on it and never turns its first line into a title. The file stays the same, byte for byte;
