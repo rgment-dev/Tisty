@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use tauri::http::{Request, Response, StatusCode, header};
 use tisty_core::api::documents::attach;
-use tisty_core::holes;
+use tisty_core::api::syncing::holes;
 
 use tisty_envelope::pictures;
 
@@ -63,6 +63,27 @@ pub struct Lent {
     tall: Option<u32>,
 }
 
+fn lent_to(live: &Live, plugin: &str, at: PathBuf, cache: &Path) -> Option<Lent> {
+    let picture = kind_in(PICTURES, &at).is_some();
+    let plays = || Current.frames_play_files() && kind_in(PLAYED, &at).is_some();
+    if !picture && !plays() {
+        return None;
+    }
+    if picture && std::fs::metadata(&at).ok()?.len() > PICTURE_AT_MOST {
+        return None;
+    }
+    if ends_in_heic(at.to_str()?) && !drawn::draws_heic() {
+        return None;
+    }
+    let across = picture.then(|| pictures::measured(&at)).flatten();
+    let ticket = live.plays(plugin, Shown::new(at, cache))?;
+    Some(Lent {
+        src: format!("/{plugin}/{SEGMENT}/{ticket}"),
+        wide: across.map(|(wide, _)| wide),
+        tall: across.map(|(_, tall)| tall),
+    })
+}
+
 /// Where the frames of that plugin show a picture or play a sound or a film of a document, from its own address. None
 /// when it is not on this computer: what is only in the cloud comes down when the person opens it.
 #[tauri::command(async)]
@@ -86,24 +107,7 @@ pub fn plugin_media(
             let at = Some(name)
                 .filter(|name| attach::names_an_attachment(name))
                 .and_then(|name| lies_here(name, &data, shared.as_deref()))?;
-            let picture = kind_in(PICTURES, &at).is_some();
-            let plays = || Current.frames_play_files() && kind_in(PLAYED, &at).is_some();
-            if !picture && !plays() {
-                return None;
-            }
-            if picture && std::fs::metadata(&at).ok()?.len() > PICTURE_AT_MOST {
-                return None;
-            }
-            if ends_in_heic(name) && !drawn::draws_heic() {
-                return None;
-            }
-            let across = picture.then(|| pictures::measured(&at)).flatten();
-            let ticket = live.plays(&plugin, Shown::new(at, &cache))?;
-            Some(Lent {
-                src: format!("/{plugin}/{SEGMENT}/{ticket}"),
-                wide: across.map(|(wide, _)| wide),
-                tall: across.map(|(_, tall)| tall),
-            })
+            lent_to(&live, &plugin, at, &cache)
         })
         .collect()
 }
