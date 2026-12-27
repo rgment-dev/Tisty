@@ -31,11 +31,9 @@ export const forgetItems = (plugin: string): Promise<void> =>
 
 /** Lets go of what the numbers say once Tisty speaks another language, and tells whose they were. */
 export async function unlabel(): Promise<readonly string[]> {
-  const said = [...items.values()].filter((one) => one.countLabel !== undefined);
-  if (said.length === 0) return [];
-  await pluginItemsUnlabel().catch(() => undefined);
+  const whose = await pluginItemsUnlabel().catch(() => []);
   await readItems();
-  return [...new Set(said.filter(({ count }) => count > 0).map(({ plugin }) => plugin))];
+  return whose;
 }
 
 export const itemOf = (

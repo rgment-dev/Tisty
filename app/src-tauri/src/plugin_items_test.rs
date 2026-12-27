@@ -675,10 +675,10 @@ fn a_number_stays_when_what_it_says_is_let_go() {
         { "kind": "row", "id": "kanban/card", "count": 2, "countLabel": "2 cards wait" },
     ]))
     .unwrap();
-    room.items.unlabel(ONE);
+    assert!(room.items.unlabel(ONE).is_empty());
     assert_eq!(room.shown()[0]["countLabel"], "3 ideas wait");
 
-    room.items.unlabel(None);
+    assert_eq!(room.items.unlabel(None), ["kanban".to_owned()].into());
     let shown = room.shown();
     let all = shown.as_array().unwrap();
     assert_eq!(all.len(), 2);
@@ -686,6 +686,17 @@ fn a_number_stays_when_what_it_says_is_let_go() {
         assert_eq!(one["countLabel"], Value::Null);
         assert!(one["count"].as_u64().unwrap() > 1);
     }
+}
+
+#[test]
+fn nobody_is_asked_to_say_again_what_no_number_shows() {
+    let room = room();
+    room.set(json!([
+        { "kind": "view", "id": "board", "countLabel": "nothing waits" },
+        { "kind": "row", "id": "kanban/card", "count": 2 },
+    ]))
+    .unwrap();
+    assert!(room.items.unlabel(None).is_empty());
 }
 
 #[test]

@@ -21,7 +21,9 @@ vi.mock("../api/plugins", () => ({
   pluginItems: async () => rust.items,
   pluginItemsForget: async () => undefined,
   pluginItemsUnlabel: vi.fn(async () => {
+    const said = rust.items.filter((one) => one.countLabel);
     rust.items = rust.items.map(({ countLabel: _, ...one }) => one);
+    return said.map((one) => one.plugin);
   }),
   pluginRuns: vi.fn(async () => []),
   pluginCall: vi.fn().mockResolvedValue({}),
@@ -107,16 +109,22 @@ const opened = () => made.map((one) => one.id);
 
 describe("what a number says, once Tisty speaks another language", () => {
   it("wakes only those that show one with words", async () => {
-    rust.items = [
-      numbered("said"),
-      numbered("plain", { countLabel: undefined }),
-      numbered("empty", { count: 0 }),
-    ];
-    await asleep(plugin("said"), plugin("plain"), plugin("empty"));
+    rust.items = [numbered("said"), numbered("plain", { countLabel: undefined })];
+    await asleep(plugin("said"), plugin("plain"), plugin("silent"));
 
     await speaks("es");
 
     expect(opened()).toEqual(["said"]);
+  });
+
+  it("wakes one whose number this window has not read yet", async () => {
+    await asleep(plugin("said"));
+    rust.items = [numbered("said")];
+
+    await speaks("es");
+
+    expect(opened()).toEqual(["said"]);
+    expect(itemOf("said", "view", "board")?.countLabel).toBeUndefined();
   });
 
   it("leaves the number alone while nobody says it again", async () => {
@@ -133,7 +141,7 @@ describe("what a number says, once Tisty speaks another language", () => {
   it("lets go of the words before it wakes who says them again", async () => {
     rust.items = [numbered("said")];
     await asleep(plugin("said"));
-    let release: () => void = () => {};
+    let release: (whose: string[]) => void = () => {};
     vi.mocked(pluginItemsUnlabel).mockReturnValueOnce(
       new Promise((done) => {
         release = done;
@@ -142,7 +150,7 @@ describe("what a number says, once Tisty speaks another language", () => {
 
     await speaks("es");
     expect(opened()).toEqual([]);
-    release();
+    release(["said"]);
     await passed(10);
 
     expect(opened()).toEqual(["said"]);

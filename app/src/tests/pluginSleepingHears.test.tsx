@@ -15,6 +15,7 @@ const drawn = vi.hoisted(() => ({ next: undefined as (() => void) | undefined })
 vi.mock("../api/plugins", () => ({
   pluginItems: () => Promise.resolve([]),
   pluginItemsForget: vi.fn(async () => undefined),
+  pluginItemsUnlabel: vi.fn(async () => []),
   pluginRuns: vi.fn(async () => []),
   pluginCall: vi.fn().mockResolvedValue({}),
   pluginsOpen: vi.fn(),
