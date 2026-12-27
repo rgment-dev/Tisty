@@ -15,13 +15,15 @@ impl Store {
         ops: Vec<Op>,
         settled: impl FnOnce(&[Event]) -> bool,
     ) -> Result<Option<Vec<Event>>> {
-        self.append_judged(ops, |_| Err(Doubt::Asked), settled)
+        self.append_judged(ops, None, |_| Err(Doubt::Asked), settled)
     }
 
     /// Writes on a task unless it was erased, which would swallow what is written in silence.
     pub fn append_batch_on(&mut self, ops: Vec<Op>, id: TaskId) -> Result<Option<Vec<Event>>> {
+        let read = read_beforehand(&self.root);
         self.append_judged(
             ops,
+            read,
             |root| match known::caught_up(root)? {
                 known if known.erased(id) => Err(Doubt::Erased),
                 known => Ok(known.newest()),
@@ -32,8 +34,10 @@ impl Store {
 
     /// Writes after everything the store holds, with nothing in it to check.
     pub fn append_batch_last(&mut self, ops: Vec<Op>) -> Result<Vec<Event>> {
+        let read = read_beforehand(&self.root);
         self.append_judged(
             ops,
+            read,
             |root| known::caught_up(root).map(|known| known.newest()),
             |_| false,
         )
@@ -46,10 +50,11 @@ impl Store {
     }
 
     /// `known` gives the latest moment in the store when what this process knows lets the write
-    /// through; any doubt asks `settled` with the whole history.
+    /// through; any doubt asks `settled` with the whole history. `read` is why it was read before.
     fn append_judged(
         &mut self,
         ops: Vec<Op>,
+        read: Option<Doubt>,
         known: impl FnOnce(&Path) -> std::result::Result<Option<jiff::Timestamp>, Doubt>,
         settled: impl FnOnce(&[Event]) -> bool,
     ) -> Result<Option<Vec<Event>>> {
@@ -59,15 +64,11 @@ impl Store {
         self.locked(|s| {
             crate::cache::seam("held");
             let near = known(&root);
-            s.doubt = near.err();
+            s.doubt = read.or(near.err());
             let newest = match near {
                 Ok(newest) => newest,
                 Err(why) => {
-                    witness::trace(
-                        channel::STORE,
-                        "a checked write read the whole history",
-                        &[("why", Fact::Code(why.code()))],
-                    );
+                    whole_read(why);
                     let held = known::read_whole(&root)?;
                     if settled(&held) {
                         return Ok(None);
@@ -100,4 +101,21 @@ impl Store {
             self.seq = 0;
         }
     }
+}
+
+/// Nobody can write while the lock is held, so the long reading is done before asking for it. What
+/// fails here is read again under the lock, which is what answers for it.
+fn read_beforehand(root: &Path) -> Option<Doubt> {
+    let why = known::caught_up(root).err()?;
+    whole_read(why);
+    let _ = known::read_whole(root);
+    Some(why)
+}
+
+fn whole_read(why: Doubt) {
+    witness::trace(
+        channel::STORE,
+        "a checked write read the whole history",
+        &[("why", Fact::Code(why.code()))],
+    );
 }
