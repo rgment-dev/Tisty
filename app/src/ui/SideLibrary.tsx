@@ -1,15 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { platform } from "tisty-platform";
 import { useAttended } from "../attended";
-import type { Filed, Folded, Papers, Wired } from "../core";
+import type { Filed, Folded, Papers } from "../core";
 import { useGoing, useHiddenGoing } from "../dropLater";
 import { capped, exactly } from "../format";
-import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
 import type { FolderRoot } from "../plugins/folders";
 import { type TypeRow, useRows } from "../plugins/rows";
 import { mainsOf } from "../plugins/typed";
-import { landedOn } from "../settingsRows";
 import { sifted } from "../sifting";
 import { shown } from "../tongues";
 import { usePinned } from "../usePinned";
@@ -63,9 +61,6 @@ interface Props {
   onDocsMenu: (at: { x: number; y: number }) => void;
   onHereMenu: (at: { x: number; y: number }) => void;
   acts?: LibraryActs;
-  /// The connected agents Settings already read, for Tisty's own rows in Agents.
-  agents?: readonly Wired[] | null;
-  known?: KnownAgents;
   onTrouble?: (text: string) => void;
 }
 
@@ -130,8 +125,6 @@ function Wide({
   folds,
   title,
   hidden,
-  agents,
-  known,
   onTrouble,
 }: Props & { title: React.ReactNode; hidden: boolean }) {
   const [sifting, setSifting] = useState(false);
@@ -278,9 +271,6 @@ function Wide({
               onPicked={acts ? pick : undefined}
               onDelete={acts ? dropped : undefined}
               onRename={acts?.rename}
-              agents={agents}
-              known={known}
-              onHooks={() => onChoose(landedOn({ page: "agents", shelf: "wired" }))}
               onTrouble={onTrouble}
             />
           </div>

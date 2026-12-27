@@ -1890,6 +1890,31 @@ fn turning_community_off_closes_its_bridge_and_frame_at_once_and_keeps_the_offic
     assert_eq!(held(&session).config.plugins_community, Some(false));
 }
 
+#[test]
+fn turning_an_official_off_and_on_again_and_again_leaves_the_community_as_the_person_left_it() {
+    for chosen in [Some(true), Some(false), None] {
+        let (_room, session, approved, live) = opened_both();
+        held(&session)
+            .keep(|config| config.plugins_community = chosen)
+            .unwrap();
+        let home = held(&session).paths.plugins();
+
+        for _ in 0..5 {
+            crate::plugin_health::turned_off(&home, &approved, Some(&live), "agents").unwrap();
+            assert!(tisty_plugin::approved::is_turned_off(&home, "agents"));
+            crate::plugin_health::cleared(&home, "agents").unwrap();
+            assert!(!tisty_plugin::approved::is_turned_off(&home, "agents"));
+        }
+
+        assert!(approved.record("acme-tidy").is_some());
+        assert!(live.folder("acme-tidy").is_some());
+        let paths = held(&session).paths.clone();
+        let kept = tisty_core::Config::load(&paths.config_file()).unwrap();
+        assert_eq!(held(&session).config.plugins_community, chosen);
+        assert_eq!(kept.and_then(|config| config.plugins_community), chosen);
+    }
+}
+
 #[cfg(not(tisty_flag = "community_plugins"))]
 #[test]
 fn a_build_that_takes_no_community_plugins_never_lets_them_in() {

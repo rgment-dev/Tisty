@@ -146,8 +146,7 @@ test("the files of Diagrams, Ideas and the Diary belong to each", () => {
   for (const path of ["diagrams.ts", "ui/DiagramFinder.tsx", "ui/DiagramMaking.tsx"])
     assert.equal(pluginOf(path), "diagrams", path);
   assert.equal(pluginOf("brainstorm.ts"), "ideas");
-  for (const path of ["diary.ts", "ui/DiaryHead.tsx", "ui/DiaryView.tsx", "ui/diaryLoaded.ts", "ui/diaryPaging.ts"])
-    assert.equal(pluginOf(path), "diary", path);
+  assert.equal(pluginOf("diary.ts"), "diary");
   for (const path of ["refusal.ts", "making.ts", "today.ts", "ui/DayCounts.tsx", "ui/RowNotes.tsx", "ui/Picking.tsx"])
     assert.equal(pluginOf(path), undefined, path);
 });
@@ -191,7 +190,7 @@ test("app/biome.json refuses an official plugin that takes another", () => {
     copyFileSync(fileURLToPath(new URL("../biome.json", import.meta.url)), join(room, "biome.json"));
     assert.deepEqual(refusedIn("ui/Sheet.tsx", lines), []);
     assert.deepEqual(refusedIn("ui/Notes.tsx", lines), [1, 3]);
-    assert.deepEqual(refusedIn("ui/DiaryView.tsx", lines), [2, 3]);
+    assert.deepEqual(refusedIn("diary.ts", lines), [2, 3]);
     assert.deepEqual(refusedIn("ui/DiagramFinder.tsx", lines), [1, 2]);
   } finally {
     rmSync(room, { recursive: true, force: true });

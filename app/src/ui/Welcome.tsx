@@ -19,6 +19,7 @@ import {
   wakeFor,
 } from "../core";
 import { adopt, spokenTongues, t, tongueNow } from "../locales";
+import { askCarried, type Official } from "../plugins/went";
 import { folderAhead, saidPlainly } from "../refusal";
 import { causeSaid, lasts } from "../syncSaid";
 import Apart, { type Door } from "./Apart";
@@ -98,7 +99,8 @@ const failedSaid = (how?: Settled): string | null => {
 let spokenTo: string | undefined;
 
 export default function Welcome({ onDone }: Props) {
-  const [step, setStep] = useState<Step>(() => (spokenTo ? "copies" : "tongue"));
+  const [asked, setStep] = useState<Step>(() => (spokenTo ? "copies" : "tongue"));
+  const [carried, setCarried] = useState<readonly Official[]>([]);
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
   const [tongue, setTongue] = useState<string | undefined>(() => spokenTo);
@@ -126,10 +128,16 @@ export default function Welcome({ onDone }: Props) {
     syncState()
       .then((state) => setOffered(state.cloudOffered))
       .catch(() => undefined);
+    void askCarried().then(setCarried);
   }, []);
 
   const ahead = folderAhead(stuck?.by);
-  const path = named ? STEPS.filter((one) => one !== "signing") : STEPS;
+  // A copy that carries no plugin has none to present, so whoever would see them goes on to the agents.
+  const presents = carried.length > 0;
+  const step = asked === PRESENTED && !presents ? "agents" : asked;
+  const path = STEPS.filter(
+    (one) => !(one === "signing" && named) && !(one === PRESENTED && !presents),
+  );
   const at = Math.min(path.indexOf(step), path.length - 1);
 
   const speak = (code: string) => {
@@ -353,6 +361,7 @@ export default function Welcome({ onDone }: Props) {
   if (step === "plugins") {
     return (
       <WelcomePlugins
+        carried={carried}
         path={{ at, steps: path }}
         onBack={toAlias}
         onNext={() => setStep("agents")}
@@ -365,7 +374,7 @@ export default function Welcome({ onDone }: Props) {
       <WelcomeAgents
         at={at}
         steps={path}
-        onBack={() => setStep("plugins")}
+        onBack={presents ? () => setStep(PRESENTED) : toAlias}
         onDone={() => void finish()}
       />
     );

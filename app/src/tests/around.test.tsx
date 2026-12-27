@@ -36,7 +36,7 @@ const notebook = (hides: OpenPlugin["contributes"]["sheets"]) =>
     contributes: { commands: [], views: [], bars: [], blocks: [], sheets: hides },
   });
 
-const PAGE = { kind: "notebook/page", entry: "p.html", layout: "own" } as const;
+const PAGE = { kind: "notebook/page", entry: "p.html" } as const;
 const MOUNTED = { plugin: "notebook", ...PAGE, sheet: { doc: "a", title: "A", writable: true } };
 
 let sheetHere: ReturnType<typeof useSheetHere> | undefined;

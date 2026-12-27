@@ -23,9 +23,7 @@ export const sheetsOpen = (
     views: [],
     bars: [],
     blocks: [],
-    sheets: [
-      { kind, entry: "sheet.html", layout: kind === "diary" ? "days" : "own", row: ROWS[kind] },
-    ],
+    sheets: [{ kind, entry: "sheet.html", row: ROWS[kind] }],
   },
   ...more,
 });
@@ -37,7 +35,15 @@ export const ideasOpen = sheetsOpen("ideas", "ideas", {
   contributes: {
     ...sheetsOpen("ideas", "ideas").contributes,
     captures: [
-      { id: "idea", title: "Idea", icon: "pencil", hint: "Jot down", to: "Ideas", most: 140 },
+      {
+        id: "idea",
+        title: "Idea",
+        icon: "pencil",
+        hint: "Jot down",
+        to: "Ideas",
+        most: 140,
+        shortcut: true,
+      },
     ],
   },
 });

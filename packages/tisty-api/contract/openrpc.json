@@ -1645,7 +1645,7 @@
             "description": "Whether it is made anew or brought."
           },
           "name": {
-            "description": "Its name, as a file. Only with new, as every other but kind and key.",
+            "description": "Its name, as a file. Only with new, which needs it and every other but key.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
@@ -1704,6 +1704,11 @@
             "description": "Whom it is for."
           }
         },
+        "required": [
+          "name",
+          "about",
+          "to"
+        ],
         "type": "object"
       },
       "AgentsGetArgs": {
@@ -2100,6 +2105,69 @@
         ],
         "type": "object"
       },
+      "AgentsRunSyncArgs": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "AgentsSetHeaderArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "description": "What a skill is for. It is written on one line.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "agents": {
+            "description": "The ids of the assistants a hook is for.",
+            "items": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "event": {
+            "$ref": "#/components/schemas/HookEvent",
+            "description": "When a hook runs."
+          },
+          "id": {
+            "description": "The id of the document, as agents.list or agents.listHooks gives it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of a skill: lowercase letters, digits and dashes.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "What names its words, as print of agents.get.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "description": "How many seconds a hook may take.",
+            "format": "uint32",
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/HookTools",
+            "description": "Which tools a hook runs around. Only any when it runs around none."
+          }
+        },
+        "required": [
+          "id",
+          "print"
+        ],
+        "type": "object"
+      },
       "AgentsSetHereArgs": {
         "additionalProperties": false,
         "properties": {
@@ -2177,6 +2245,25 @@
           "agent",
           "path",
           "do"
+        ],
+        "type": "object"
+      },
+      "AgentsSetSyncArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "The id of an assistant, as agents.check gives it. Left out, the whole folder.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "on": {
+            "description": "Whether it syncs. With false it is paused.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
         ],
         "type": "object"
       },
@@ -2773,6 +2860,19 @@
         ],
         "type": "object"
       },
+      "CardSetEditingArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "description": "Whether the person writes in the document, or only reads it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
       "CardThing": {
         "description": "What a card points at.",
         "oneOf": [
@@ -3064,6 +3164,107 @@
         ],
         "type": "object"
       },
+      "DocDrawn": {
+        "description": "Entries of a document, drawn as Tisty draws its Markdown.",
+        "properties": {
+          "items": {
+            "description": "What this answer holds, in the order it was asked for.",
+            "items": {
+              "$ref": "#/components/schemas/DrawnEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "What to send back as after, with the same entries, for what did not fit, or null when nothing is left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "DocEntries": {
+        "description": "The entries of a document, in the order it has them.",
+        "properties": {
+          "items": {
+            "description": "What this page holds.",
+            "items": {
+              "$ref": "#/components/schemas/DocEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "What to send back as after for the entries that follow, or null when these are the last.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "print": {
+            "description": "What the whole document says now, in one mark, the same docs.get gives. When it changes from one page to the next, the document changed: start again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "print"
+        ],
+        "type": "object"
+      },
+      "DocEntry": {
+        "description": "One entry of a document: a day in a type written by days, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one, whatever their levels.",
+        "properties": {
+          "day": {
+            "description": "The day it is, as 2026-12-21, in a type written by days, or null. Two entries may be the same day.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry": {
+            "description": "What names it while print stays the same.",
+            "type": "string"
+          },
+          "heading": {
+            "description": "Its heading, or null for what the document says before the first one. The title of the document is no heading.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "description": "How deep its heading is, from 1 to 6, or null: it has none, or it is the first line of a note.",
+            "format": "uint8",
+            "maximum": 6,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pieces": {
+            "description": "What it holds, in order. An entry with nothing under its heading has none.",
+            "items": {
+              "$ref": "#/components/schemas/DocPiece"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entry",
+          "heading",
+          "level",
+          "day",
+          "pieces"
+        ],
+        "type": "object"
+      },
       "DocFound": {
         "description": "A document that holds the words.",
         "properties": {
@@ -3158,6 +3359,53 @@
           "archived",
           "flagged",
           "line"
+        ],
+        "type": "object"
+      },
+      "DocPiece": {
+        "description": "One piece of an entry.",
+        "properties": {
+          "at": {
+            "description": "When it was written, as 2026-12-21 18:08 on the clock of whoever wrote it, in a signed piece or a note that says so, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry": {
+            "description": "What names it while print stays the same.",
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PieceKind"
+              }
+            ],
+            "description": "What it is."
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Body"
+              }
+            ],
+            "description": "What it says, in Markdown. A signed piece starts with the line that signs it; a note comes without the marks that make it one."
+          },
+          "via": {
+            "description": "Who signed it, in a signed piece, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entry",
+          "kind",
+          "text",
+          "via",
+          "at"
         ],
         "type": "object"
       },
@@ -3372,6 +3620,68 @@
         ],
         "type": "object"
       },
+      "DocsDeleteEntryArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "The entry or the piece, as docs.listEntries names it.",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print",
+          "entry"
+        ],
+        "type": "object"
+      },
+      "DocsDrawArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "What next said, with the same entries, for what did not fit.",
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          },
+          "entries": {
+            "description": "Which entries or pieces, as docs.listEntries names them, or nothing for every entry.",
+            "items": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print docs.listEntries gave: the entries are drawn only while it still names what the document says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print"
+        ],
+        "type": "object"
+      },
       "DocsGetArgs": {
         "additionalProperties": false,
         "properties": {
@@ -3419,6 +3729,26 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "DocsListEntriesArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "What next said, for the entries that follow.",
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
         "type": "object"
       },
       "DocsListFoldersArgs": {
@@ -3563,6 +3893,39 @@
         ],
         "type": "object"
       },
+      "DocsUpdateEntryArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "The entry or the piece, as docs.listEntries names it.",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print docs.listEntries or the last write gave: the entry changes only while it still names what the document says.",
+            "type": "string"
+          },
+          "text": {
+            "description": "What it is to say, in Markdown, without its heading. Of a note, without its first line.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print",
+          "entry",
+          "text"
+        ],
+        "type": "object"
+      },
       "Drawing": {
         "description": "A block as a drawing, for where no page runs.",
         "properties": {
@@ -3600,6 +3963,24 @@
         ],
         "type": "object"
       },
+      "DrawnEntry": {
+        "description": "One entry, or one piece of it, drawn.",
+        "properties": {
+          "entry": {
+            "description": "The entry or the piece, as it was asked for.",
+            "type": "string"
+          },
+          "html": {
+            "description": "Each of its pieces in a section that names it in data-entry, without the heading. Still, with its pictures inside: no scripts, no addresses, and a number in data-link on each link.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry",
+          "html"
+        ],
+        "type": "object"
+      },
       "Due": {
         "description": "How the days of an open task stand today.",
         "oneOf": [
@@ -3634,6 +4015,28 @@
             "type": "string"
           }
         ]
+      },
+      "EntryDeleted": {
+        "description": "How it ended when the person was asked to take an entry out.",
+        "properties": {
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              }
+            ],
+            "description": "Whether the entry went."
+          },
+          "print": {
+            "description": "The print that names the document now, for the next call. The one asked with when nothing went.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "print"
+        ],
+        "type": "object"
       },
       "EntryGoes": {
         "description": "What an entry becomes when it is moved.",
@@ -8416,6 +8819,26 @@
         ],
         "type": "object"
       },
+      "PieceKind": {
+        "description": "What a piece of an entry is.",
+        "oneOf": [
+          {
+            "const": "words",
+            "description": "Words of the document.",
+            "type": "string"
+          },
+          {
+            "const": "signed",
+            "description": "Words an assistant or a plugin signed, in a type written by days. They go on to the next one signed, the next note or the end of the day.",
+            "type": "string"
+          },
+          {
+            "const": "note",
+            "description": "A short note.",
+            "type": "string"
+          }
+        ]
+      },
       "PingArgs": {
         "type": "object"
       },
@@ -8871,6 +9294,16 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "SettingsSection": {
+        "description": "A page of the settings of Tisty.",
+        "oneOf": [
+          {
+            "const": "agents",
+            "description": "What Tisty writes for the agents of this computer, and in whose folders.",
+            "type": "string"
+          }
+        ]
+      },
       "ShareCheckArgs": {
         "properties": {
           "share": {
@@ -9002,11 +9435,8 @@
       "SheetChangedArgs": {
         "properties": {
           "doc": {
-            "description": "The id of the document, or null for a day the person closed: Tisty shows it under the page, which only takes today's words.",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "The id of the document.",
+            "type": "string"
           },
           "pageOfTitle": {
             "description": "The title of the document it is a page of, or null when it is of none the plugin reads.",
@@ -9016,7 +9446,7 @@
             ]
           },
           "title": {
-            "description": "Its title, or null when it has none or doc is null.",
+            "description": "Its title, or null when it has none.",
             "type": [
               "string",
               "null"
@@ -9027,7 +9457,7 @@
             "type": "string"
           },
           "writable": {
-            "description": "Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an entry, whatever page is on the screen.",
+            "description": "Whether the plugin may write in it now.",
             "type": "boolean"
           }
         },
@@ -9054,20 +9484,6 @@
         },
         "required": [
           "text"
-        ],
-        "type": "object"
-      },
-      "SheetResizeArgs": {
-        "additionalProperties": false,
-        "properties": {
-          "height": {
-            "description": "How tall the sheet is, in pixels.",
-            "format": "double",
-            "type": "number"
-          }
-        },
-        "required": [
-          "height"
         ],
         "type": "object"
       },
@@ -10350,7 +10766,7 @@
         "type": "object"
       },
       "TistyRow": {
-        "description": "What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills; skills-short, the skills some agents do not reach; skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.",
+        "description": "Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers, whether an agent may read another's skills; skills-short, the skills some agents do not reach; skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.",
         "enum": [
           "skill-readers",
           "skills-short",
@@ -10441,7 +10857,7 @@
         "type": "object"
       },
       "TreeRow": {
-        "description": "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or one Tisty draws by itself.",
+        "description": "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or a retired one that draws nothing.",
         "oneOf": [
           {
             "additionalProperties": false,
@@ -10696,6 +11112,10 @@
           "kind": {
             "$ref": "#/components/schemas/OpenKind",
             "description": "What to open."
+          },
+          "section": {
+            "$ref": "#/components/schemas/SettingsSection",
+            "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid."
           }
         },
         "required": [
@@ -11114,7 +11534,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "A new one starts with a script that lets every call through, and neither runs until it is registered. With anything of a new one missing, Tisty opens its own form with the rest filled in, and saving it is the yes: they may change all of it, or bring one instead. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "description": "A new one starts with a script that lets every call through, and neither runs until it is registered. A new one says its name, event, tools, timeoutSeconds, agents and everyone, and one to bring says its key. With any of them missing, it answers invalid. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -11140,11 +11560,37 @@
       ],
       "examples": [
         {
-          "name": "The person fills in the form",
+          "name": "One is made",
           "params": [
+            {
+              "name": "agents",
+              "value": [
+                "codex"
+              ]
+            },
+            {
+              "name": "event",
+              "value": "before-tool"
+            },
+            {
+              "name": "everyone",
+              "value": false
+            },
             {
               "name": "kind",
               "value": "new"
+            },
+            {
+              "name": "name",
+              "value": "guard.sh"
+            },
+            {
+              "name": "timeoutSeconds",
+              "value": 10
+            },
+            {
+              "name": "tools",
+              "value": "shell"
             }
           ],
           "result": {
@@ -11228,7 +11674,7 @@
           }
         },
         {
-          "description": "Its name, as a file. Only with new, as every other but kind and key.",
+          "description": "Its name, as a file. Only with new, which needs it and every other but key.",
           "name": "name",
           "required": false,
           "schema": {
@@ -11280,7 +11726,7 @@
         "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
-        "invalid": "What it says of the hook does not fit together, or comes with a kind that does not take it.",
+        "invalid": "What it says of the hook is not all there, does not fit together, or comes with a kind that does not take it.",
         "locked": "A document it would change is locked or put away.",
         "missing": "The person has no AGENTS folder, there is no such hook to bring, or docs.read does not reach every document it touches.",
         "unfit": "There is a hook with that name, or the one found cannot be brought."
@@ -11408,7 +11854,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "With its name, what it does or whom it is for missing, Tisty opens its own form with the rest filled in, and saving it is the yes: they may change all of it. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "description": "It says its name, what it does and whom it is for. With any of them missing, it answers invalid. Tisty shows the person every document and file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -11458,11 +11904,23 @@
           }
         },
         {
-          "name": "The person fills in the form",
+          "name": "Only for this computer, and they said no",
           "params": [
+            {
+              "name": "about",
+              "value": "Writes the message of a commit."
+            },
             {
               "name": "everyone",
               "value": false
+            },
+            {
+              "name": "name",
+              "value": "commits"
+            },
+            {
+              "name": "to",
+              "value": "global"
             }
           ],
           "result": {
@@ -11480,23 +11938,15 @@
         {
           "description": "What it does, on one line.",
           "name": "about",
-          "required": false,
+          "required": true,
           "schema": {
             "type": "string"
           }
         },
         {
-          "description": "Whether it is for all the person's computers. Left out, it is.",
-          "name": "everyone",
-          "required": false,
-          "schema": {
-            "type": "boolean"
-          }
-        },
-        {
           "description": "Its name: lowercase letters, digits and dashes.",
           "name": "name",
-          "required": false,
+          "required": true,
           "schema": {
             "maxLength": 1024,
             "minLength": 1,
@@ -11506,9 +11956,17 @@
         {
           "description": "Whom it is for.",
           "name": "to",
-          "required": false,
+          "required": true,
           "schema": {
             "$ref": "#/components/schemas/AgentWhom"
+          }
+        },
+        {
+          "description": "Whether it is for all the person's computers. Left out, it is.",
+          "name": "everyone",
+          "required": false,
+          "schema": {
+            "type": "boolean"
           }
         }
       ],
@@ -11535,7 +11993,7 @@
         "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
-        "invalid": "The name is not one a skill can have, or what it does is too long or takes more than a line.",
+        "invalid": "The name, what it does or whom it is for is missing, the name is not one a skill can have, or what it does is too long or takes more than a line.",
         "locked": "A document it would change is locked or put away.",
         "missing": "The person has no AGENTS folder, or docs.read does not reach every document it touches.",
         "unfit": "The name is taken in Agents or on this computer, or is one Tisty keeps for its own. Also when what it does holds a password or a key Tisty knows, or characters that hide."
@@ -12355,6 +12813,9 @@
           "$ref": "#/components/errors/denied"
         },
         {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
           "$ref": "#/components/errors/invalid"
         },
         {
@@ -12487,6 +12948,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "barred": "The system does not let Tisty through to it.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
@@ -13780,6 +14242,75 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "It writes only what the person approved before, and changes no switch: what is paused stays paused, and a file the person changed or deleted themselves stays so. Where they have not said yes to Agents on this computer, it opens the first dialog of Agents, and done says that the folder syncs once it closes. A file that changed on both sides, or was left with no document, is asked about in a dialog of Tisty. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        }
+      ],
+      "examples": [
+        {
+          "name": "It was up to date in the end",
+          "params": [],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        }
+      ],
+      "name": "agents.runSync",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Looks at the files of the assistants again and writes in them what is missing.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsRunSyncArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "agents-off": "The whole folder is paused on this computer, or no plugin that is on keeps it.",
+        "busy": "Tisty is showing the person something else.",
+        "denied": "The plugin lacks the permission, or docs.read over the AGENTS folder, or no click or key of the person, nor a command they ran, is behind the call."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "With false the file of a rule stays as it is, and a skill that applied goes with all its documents: the copies nobody changed are deleted, with a backup. Tisty shows the person every document and file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
       "errors": [
         {
@@ -13893,10 +14424,230 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "What is left out stays as it is, and so does the rest of the document. A header of a skill that is missing or cannot be read is written again with what the call says. A hook goes on running as each computer registered it until the person registers it again. Tisty shows the person the lines and every file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "What a skill is for",
+          "params": [
+            {
+              "name": "about",
+              "value": "Writes the notes of a release"
+            },
+            {
+              "name": "id",
+              "value": "2026-12-02-release-notes.md"
+            },
+            {
+              "name": "print",
+              "value": "5f0c1e"
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        },
+        {
+          "name": "When a hook runs",
+          "params": [
+            {
+              "name": "event",
+              "value": "stop"
+            },
+            {
+              "name": "id",
+              "value": "2026-12-03-guard.md"
+            },
+            {
+              "name": "print",
+              "value": "9b2d7a"
+            },
+            {
+              "name": "timeoutSeconds",
+              "value": 30
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        }
+      ],
+      "name": "agents.setHeader",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as agents.list or agents.listHooks gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "What names its words, as print of agents.get.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "What a skill is for. It is written on one line.",
+          "name": "about",
+          "required": false,
+          "schema": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The ids of the assistants a hook is for.",
+          "name": "agents",
+          "required": false,
+          "schema": {
+            "items": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          }
+        },
+        {
+          "description": "When a hook runs.",
+          "name": "event",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/HookEvent"
+          }
+        },
+        {
+          "description": "The name of a skill: lowercase letters, digits and dashes.",
+          "name": "name",
+          "required": false,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "How many seconds a hook may take.",
+          "name": "timeoutSeconds",
+          "required": false,
+          "schema": {
+            "format": "uint32",
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Which tools a hook runs around. Only any when it runs around none.",
+          "name": "tools",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/HookTools"
+          }
+        }
+      ],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Asks the person to change the name of a skill or what it is for, or when a hook runs.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsSetHeaderArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "agents-off": "Agents is off on this computer.",
+        "changed": "Its words are no longer the ones print names, or something moved while the person looked. Nothing was written.",
+        "denied": "The plugin lacks the permission, or agents.hooks for a hook, or no click or key of the person, nor a command they ran, is behind the call.",
+        "invalid": "It says nothing to change, or something the document does not have, or what it says does not fit, or it leaves out what the header lacks.",
+        "locked": "The document is locked or put away.",
+        "missing": "There is no such document, or docs.read does not reach every document it touches.",
+        "unfit": "It is neither the main file of a skill nor a hook, it holds words the person has not approved, it is of another computer, or the name is one of Tisty's."
+      },
+      "x-tisty-limits": {
+        "aboutCharacters": 2000,
+        "agents": 32,
+        "timeoutSecondsMost": 600
+      },
+      "x-tisty-permissions": {
+        "may": [
+          {
+            "id": "agents.hooks",
+            "risk": "critical"
+          }
+        ],
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "It registers what its document says now. Taken out, the person says whether the entries it was brought from go back. In a distribution, which starts if it was stopped, it does so there. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
         },
         {
           "$ref": "#/components/errors/invalid"
@@ -13984,6 +14735,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or platform.wsl for a distribution, or no click or key of the person, nor a command they ran, is behind the call.",
         "invalid": "The id is missing, or whether it is registered.",
@@ -14018,6 +14770,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
         },
         {
           "$ref": "#/components/errors/invalid"
@@ -14123,6 +14878,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "agents-off": "Agents, or the assistant it is for, is off on this computer.",
         "changed": "Something moved while the person looked, so nothing was written.",
         "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
         "invalid": "Something of the entry is missing.",
@@ -14145,6 +14901,126 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "It asks for no confirmation. Pausing touches no file: they stay as they are. Resuming writes what the person approved before, and a file that changed on both sides is left to agents.runSync. Where they have not said yes to Agents on this computer, to resume opens the first dialog of Agents, and done says that it syncs once it closes. Once for a click or a key in the frame that asks, within a second, or while one of its commands runs.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        }
+      ],
+      "examples": [
+        {
+          "name": "One assistant paused",
+          "params": [
+            {
+              "name": "agent",
+              "value": "claude"
+            },
+            {
+              "name": "on",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        },
+        {
+          "name": "The whole folder resumed",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        }
+      ],
+      "name": "agents.setSync",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "Whether it syncs. With false it is paused.",
+          "name": "on",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "The id of an assistant, as agents.check gives it. Left out, the whole folder.",
+          "name": "agent",
+          "required": false,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Pauses the sync with an assistant on this computer, or with all of them, and resumes it.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsSetSyncArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "agents-off": "To resume, no plugin that is on keeps the folder, or the whole folder is paused and the call names one assistant.",
+        "busy": "Tisty is showing the person something else.",
+        "denied": "The plugin lacks the permission, or docs.read over the AGENTS folder, or no click or key of the person, nor a command they ran, is behind the call.",
+        "invalid": "It does not say whether it syncs.",
+        "missing": "This computer has no such assistant."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "It comes while the words are written in place, and once more with the saved ones when they are left as they were.",
@@ -15207,6 +16083,306 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "A day in the diary, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the document, and an answer always holds one at least. A locked or archived document is read only with docs.locked.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/too-big"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A day of the diary with a note",
+          "params": [
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            }
+          ],
+          "result": {
+            "name": "entries",
+            "value": {
+              "items": [
+                {
+                  "day": "2026-12-21",
+                  "entry": "0",
+                  "heading": "Monday 21",
+                  "level": 2,
+                  "pieces": [
+                    {
+                      "at": null,
+                      "entry": "0.0",
+                      "kind": "words",
+                      "text": {
+                        "cut": false,
+                        "text": "The bus left at nine."
+                      },
+                      "via": null
+                    },
+                    {
+                      "at": "2026-12-21 18:08",
+                      "entry": "0.1",
+                      "kind": "note",
+                      "text": {
+                        "cut": false,
+                        "text": "Buy stamps"
+                      },
+                      "via": null
+                    }
+                  ]
+                }
+              ],
+              "next": null,
+              "print": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          }
+        }
+      ],
+      "name": "docs.listEntries",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "What next said, for the entries that follow.",
+          "name": "after",
+          "required": false,
+          "schema": {
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "entries",
+        "schema": {
+          "$ref": "#/components/schemas/DocEntries"
+        }
+      },
+      "summary": "Lists the entries of one document the plugin reaches.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsListEntriesArgs"
+      },
+      "x-tisty-errors": {
+        "behind": "The words of the document have not come down to this computer yet.",
+        "denied": "The plugin lacks the permission.",
+        "invalid": "The id is missing, empty or too long, or after is not what next said.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+        "too-big": "The document is larger than Tisty opens."
+      },
+      "x-tisty-limits": {
+        "bodyCharacters": 200000,
+        "itemsAtOnce": 200,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "may": [
+          {
+            "id": "docs.locked",
+            "risk": "medium"
+          }
+        ],
+        "needs": "any",
+        "of": [
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          },
+          {
+            "id": "docs.private",
+            "reach": "kind",
+            "risk": "risky"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
+      "description": "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time; a picture too big or too slow for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. A note among the words of a day keeps its paper and its color. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/too-big"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A note with a link",
+          "params": [
+            {
+              "name": "entries",
+              "value": [
+                "0.1"
+              ]
+            },
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          ],
+          "result": {
+            "name": "drawn",
+            "value": {
+              "items": [
+                {
+                  "entry": "0.1",
+                  "html": "<section data-entry=\"0.1\"><p>Buy <a data-link=\"74\">stamps</a></p></section>"
+                }
+              ],
+              "next": null
+            }
+          }
+        }
+      ],
+      "name": "docs.draw",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print docs.listEntries gave: the entries are drawn only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "What next said, with the same entries, for what did not fit.",
+          "name": "after",
+          "required": false,
+          "schema": {
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Which entries or pieces, as docs.listEntries names them, or nothing for every entry.",
+          "name": "entries",
+          "required": false,
+          "schema": {
+            "items": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        }
+      ],
+      "result": {
+        "name": "drawn",
+        "schema": {
+          "$ref": "#/components/schemas/DocDrawn"
+        }
+      },
+      "summary": "Draws entries of one document the plugin reaches.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsDrawArgs"
+      },
+      "x-tisty-errors": {
+        "behind": "The words of the document have not come down to this computer yet.",
+        "changed": "print no longer names what the document says: ask docs.listEntries again.",
+        "denied": "The plugin lacks the permission.",
+        "invalid": "The id or print is missing, entries names one the document has not, or after is not what next said.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+        "too-big": "The document is larger than Tisty opens."
+      },
+      "x-tisty-limits": {
+        "htmlCharacters": 8000000,
+        "itemsAtOnce": 20,
+        "picturePixels": 1280,
+        "runningAtOnce": 4,
+        "timeoutMs": 30000
+      },
+      "x-tisty-permissions": {
+        "may": [
+          {
+            "id": "docs.locked",
+            "risk": "medium"
+          }
+        ],
+        "needs": "any",
+        "of": [
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          },
+          {
+            "id": "docs.private",
+            "reach": "kind",
+            "risk": "risky"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "In the person's order. With docs.private alone, the ones that hold a document of its type.",
       "errors": [
         {
@@ -15661,7 +16837,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "Under today for a type written by days, or one more for a type written by entries. Through a plugin that comes with Tisty an entry is the person's own word; through any other it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
+      "description": "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -16022,7 +17198,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. Through a plugin that comes with Tisty it stays the person's own word; through any other it is told as the plugin's. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
+      "description": "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -16197,6 +17373,281 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "In any document docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go after the words; the words of others in it go with the ones it had. A note keeps its day, its colour and its side. Once for each click or key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. It is the person's own word on the terms docs.addEntry says.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/too-big"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Other words for a day",
+          "params": [
+            {
+              "name": "entry",
+              "value": "0"
+            },
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            },
+            {
+              "name": "text",
+              "value": "The bus left at ten."
+            }
+          ],
+          "result": {
+            "name": "written",
+            "value": {
+              "id": "4nnctnme-0354",
+              "print": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          }
+        }
+      ],
+      "name": "docs.updateEntry",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The entry or the piece, as docs.listEntries names it.",
+          "name": "entry",
+          "required": true,
+          "schema": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print docs.listEntries or the last write gave: the entry changes only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "What it is to say, in Markdown, without its heading. Of a note, without its first line.",
+          "name": "text",
+          "required": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "written",
+        "schema": {
+          "$ref": "#/components/schemas/DocWritten"
+        }
+      },
+      "summary": "Puts other words in one entry of a document, or in one piece of it.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsUpdateEntryArgs"
+      },
+      "x-tisty-errors": {
+        "behind": "The person's computers do not run the same Tisty, and nothing is written until they do.",
+        "busy": "The document is being written by someone else right now.",
+        "changed": "The document says something else than print names. What it says now is in data.print.",
+        "denied": "The plugin lacks the permission, or no click or key of the person in its sheet is behind the call.",
+        "invalid": "The text is empty or has control characters, or is too long for an entry of that type.",
+        "locked": "The document, or what holds it, is locked or archived.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or it has no such entry.",
+        "too-big": "The document would pass 500 KB.",
+        "unfit": "The document also lives outside Tisty, is of an assistant, waits for the person to keep a shorter version, or would turn into another type; or the words leave something open that takes in what follows them, as code or a comment."
+      },
+      "x-tisty-limits": {
+        "documentBytes": 512000,
+        "runningAtOnce": 4
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "docs.write",
+            "reach": "folder",
+            "risk": "medium"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
+      "description": "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/busy"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A note taken off a day",
+          "params": [
+            {
+              "name": "entry",
+              "value": "0.1"
+            },
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          ],
+          "result": {
+            "name": "deleted",
+            "value": {
+              "answer": "done",
+              "print": "8a1d0c5e7b2f4936a0c1d2e3f4051627384950617283940a1b2c3d4e5f607182"
+            }
+          }
+        }
+      ],
+      "name": "docs.deleteEntry",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The entry or the piece, as docs.listEntries names it.",
+          "name": "entry",
+          "required": true,
+          "schema": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "deleted",
+        "schema": {
+          "$ref": "#/components/schemas/EntryDeleted"
+        }
+      },
+      "summary": "Asks the person to take one entry out of a document, or one piece of it.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsDeleteEntryArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "behind": "The person's computers do not run the same Tisty, and nothing is written until they do.",
+        "busy": "The document is being written by someone else right now.",
+        "changed": "The document says something else than print names. What it says now is in data.print.",
+        "denied": "The plugin lacks the permission, or no click or key of the person in its sheet is behind the call.",
+        "invalid": "The entry is not named as docs.listEntries names them.",
+        "locked": "The document, or what holds it, is locked or archived.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or it has no such entry.",
+        "unfit": "The document also lives outside Tisty, is of an assistant, waits for the person to keep a shorter version, or would turn into another type; or the words leave something open that takes in what follows them, as code or a comment."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "docs.write",
+            "reach": "folder",
+            "risk": "medium"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "It looks in titles and words with Tisty's own search, and never says that something out of reach matched. A locked or archived document is found only with docs.locked.",
@@ -18245,6 +19696,83 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "Once for a click or a key in the card, within a second, and never out of the card. What is written stays with Tisty: the card is told in card.changed whether the person is writing.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        }
+      ],
+      "examples": [
+        {
+          "name": "The button to edit was pressed",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        }
+      ],
+      "name": "card.setEditing",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "Whether the person writes in the document, or only reads it.",
+          "name": "on",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "nothing",
+        "schema": {
+          "type": "null"
+        }
+      },
+      "summary": "Opens the document under the card for the person to write in it, or leaves it for reading.",
+      "tags": [
+        {
+          "name": "card"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/CardSetEditingArgs"
+      },
+      "x-tisty-errors": {
+        "denied": "The plugin may not show a card, this page is not one, or no click or key of the person is behind the call.",
+        "invalid": "It does not say whether.",
+        "locked": "The document is locked or put away, or nobody writes it on this computer, as the memory of an assistant or a file of another computer."
+      },
+      "x-tisty-limits": {
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "ui.cards",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "Answer when it is done, with null unless it opened a menu. If it fails, Tisty tells the person that the plugin did not do it. When it failed because Tisty refused one of its calls meanwhile, answer with the code and the message of that refusal, and Tisty tells them why in its own words; it shows no words of the plugin. Until then the plugin may open and ask what a click of the person lets it.",
       "errors": [
         {
@@ -19943,14 +21471,11 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "The id of the document, or null for a day the person closed: Tisty shows it under the page, which only takes today's words.",
+          "description": "The id of the document.",
           "name": "doc",
           "required": true,
           "schema": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           }
         },
         {
@@ -19965,7 +21490,7 @@
           }
         },
         {
-          "description": "Its title, or null when it has none or doc is null.",
+          "description": "Its title, or null when it has none.",
           "name": "title",
           "required": true,
           "schema": {
@@ -19984,7 +21509,7 @@
           }
         },
         {
-          "description": "Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an entry, whatever page is on the screen.",
+          "description": "Whether the plugin may write in it now.",
           "name": "writable",
           "required": true,
           "schema": {
@@ -20032,13 +21557,16 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "Only a sheet that draws the document itself has it. Say it at each change, before its docs.update, and null once nothing is left. If the page goes before that write lands, Tisty makes it, under the same rules; refused, the words wait for the person.",
+      "description": "Say it at each change, before its docs.update, and null once nothing is left. If the page goes before that write lands, Tisty makes it, under the same rules; refused, the words wait for the person. In the diary it is refused: its days are changed one by one, so keep what is not saved yet in the plugin's own store.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
         },
         {
           "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
         },
         {
           "$ref": "#/components/errors/invalid"
@@ -20100,92 +21628,11 @@
         "denied": "The plugin may not show this sheet.",
         "invalid": "The text is missing.",
         "locked": "Nobody may write in the document now.",
-        "too-big": "The text passes the limit."
+        "too-big": "The text passes the limit.",
+        "unfit": "The document is not rewritten whole, as the diary."
       },
       "x-tisty-limits": {
         "textCharacters": 500000,
-        "timeoutMs": 10000
-      },
-      "x-tisty-permissions": {
-        "needs": "any",
-        "of": [
-          {
-            "id": "ui.sheets",
-            "reach": "kind",
-            "risk": "medium"
-          },
-          {
-            "id": "ui.sheets-others",
-            "reach": "kind",
-            "risk": "risky"
-          }
-        ]
-      },
-      "x-tisty-since": "1.0"
-    },
-    {
-      "description": "Only a sheet laid out by days has it. Past the limits it stays at them, and one that keeps growing by itself is held where it got to. Tisty opens it at that height the next time.",
-      "errors": [
-        {
-          "$ref": "#/components/errors/denied"
-        },
-        {
-          "$ref": "#/components/errors/invalid"
-        }
-      ],
-      "examples": [
-        {
-          "name": "A page of 640 pixels",
-          "params": [
-            {
-              "name": "height",
-              "value": 640
-            }
-          ],
-          "result": {
-            "name": "nothing",
-            "value": null
-          }
-        }
-      ],
-      "name": "sheet.resize",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "description": "How tall the sheet is, in pixels.",
-          "name": "height",
-          "required": true,
-          "schema": {
-            "format": "double",
-            "type": "number"
-          }
-        }
-      ],
-      "result": {
-        "name": "nothing",
-        "schema": {
-          "type": "null"
-        }
-      },
-      "summary": "Makes the sheet as tall as what it draws.",
-      "tags": [
-        {
-          "name": "sheet"
-        }
-      ],
-      "x-implemented-by": [
-        "window"
-      ],
-      "x-tisty-args": {
-        "$ref": "#/components/schemas/SheetResizeArgs"
-      },
-      "x-tisty-errors": {
-        "denied": "The plugin may not show this sheet.",
-        "invalid": "The height is not a number."
-      },
-      "x-tisty-limits": {
-        "heightLeast": 40,
-        "heightMost": 12000,
         "timeoutMs": 10000
       },
       "x-tisty-permissions": {
@@ -22065,6 +23512,23 @@
           }
         },
         {
+          "name": "What Tisty writes for the agents",
+          "params": [
+            {
+              "name": "kind",
+              "value": "settings"
+            },
+            {
+              "name": "section",
+              "value": "agents"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
           "name": "The form for a new skill, in the page of the folder",
           "params": [
             {
@@ -22131,6 +23595,14 @@
           "schema": {
             "type": "boolean"
           }
+        },
+        {
+          "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid.",
+          "name": "section",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/SettingsSection"
+          }
         }
       ],
       "result": {
@@ -22153,7 +23625,7 @@
       },
       "x-tisty-errors": {
         "denied": "The plugin lacks the permission.",
-        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, or the manifest declares no page or no such id in opens."
+        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, section with what is not settings, or the manifest declares no page or no such id in opens."
       },
       "x-tisty-limits": {
         "timeoutMs": 10000
@@ -22848,6 +24320,11 @@
                       "null"
                     ]
                   },
+                  "shortcut": {
+                    "default": false,
+                    "type": "boolean",
+                    "x-tisty-since": "1.1"
+                  },
                   "title": {
                     "type": "string"
                   },
@@ -22918,6 +24395,10 @@
                       "hidden"
                     ],
                     "type": "string"
+                  },
+                  "reading": {
+                    "default": false,
+                    "type": "boolean"
                   },
                   "root": {
                     "type": "string"
@@ -23153,13 +24634,6 @@
                   "kind": {
                     "type": "string"
                   },
-                  "layout": {
-                    "enum": [
-                      "own",
-                      "days"
-                    ],
-                    "type": "string"
-                  },
                   "menu": {
                     "default": [],
                     "items": {
@@ -23199,8 +24673,7 @@
                 },
                 "required": [
                   "kind",
-                  "entry",
-                  "layout"
+                  "entry"
                 ],
                 "type": "object"
               },

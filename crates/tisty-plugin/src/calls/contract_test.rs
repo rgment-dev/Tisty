@@ -34,7 +34,6 @@ const EITHER: &[(&str, &[&str])] = &[
     ),
     ("sheet.changed", &["ui.sheets-others"]),
     ("sheet.hold", &["ui.sheets-others"]),
-    ("sheet.resize", &["ui.sheets-others"]),
 ];
 
 const FAKE_TEXT: Text = Text {
@@ -556,6 +555,7 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
         "agents.getWaiting",
         "agents.listDrafts",
         "agents.openImport",
+        "agents.runSync",
         "block.get",
         "docs.listFolders",
         "linked.list",
@@ -615,7 +615,8 @@ fn opening_is_told_with_its_kind_required_and_named_the_same_for_all() {
         [
             told("kind", true),
             told("id", false),
-            told("inFolder", false)
+            told("inFolder", false),
+            told("section", false)
         ]
     );
 }
@@ -698,9 +699,13 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.resolveDraft",
             "agents.resolveChange",
             "agents.runHook",
+            "agents.runSync",
             "agents.setHere",
+            "agents.setHeader",
             "agents.setHook",
             "agents.setHookEntry",
+            "agents.setSync",
+            "docs.deleteEntry",
             "linked.ask",
             "linked.propose",
             "linked.resolve",
@@ -828,7 +833,7 @@ fn a_sheet_is_told_every_field_even_one_that_is_null() {
         required,
         BTreeSet::from(["doc", "pageOfTitle", "title", "today", "writable"])
     );
-    for name in ["pageOfTitle", "doc", "title"] {
+    for name in ["pageOfTitle", "title"] {
         let one = told["properties"][name].to_string();
         assert!(one.contains("null"), "{name}: {one}");
     }

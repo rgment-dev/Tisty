@@ -119,10 +119,10 @@ export default function Sheet(props: Readonly<Props>) {
   const room = useRef<HTMLDivElement>(null);
   const said = useRef(props);
   said.current = props;
-  // An agent's card scrolls as one with its words, so its page grows instead of scrolling inside.
-  const lively = !props.inline && Boolean(props.wholeable) && !props.agent;
+  const wholePage = !props.inline && Boolean(props.wholeable);
+  const lively = wholePage && !props.rolls;
   // The whole-document page and what hangs below it take their width from the document's measure in index.css.
-  const widthOf = props.agent ? "w-full max-w-[760px]" : "w-full";
+  const widthOf = "w-full";
   // A task's page takes its file with its first words, a moment after they are saved.
   const fileNamed = async (): Promise<string | undefined> => {
     for (let waited = 0; waited <= NAMED_WAIT; waited += NAMED_STEP) {
@@ -601,7 +601,7 @@ export default function Sheet(props: Readonly<Props>) {
       shown.current?.document.documentElement.classList.contains("untitled") ?? false;
     return reachOf(shown.current, {
       formattable: writer.formattable(),
-      limited: Boolean(props.agent),
+      limited: Boolean(props.limited),
       format: (mark, close) => liveWriter(writer).format(mark, close),
       history: liveWriter(writer),
       inserts: (back) => insertsOf(writer, sections, back).choices,
@@ -1027,7 +1027,7 @@ export default function Sheet(props: Readonly<Props>) {
   // On the page written in place, cutting and copying carry the Tisty Markdown of the words chosen.
   const pageMenu = pageMenuOf({
     ...{ pageWriter, shown, menuAsked, showing, latest, rewritten, lost, blockMenu, shownOn },
-    ...{ limited: Boolean(props.agent), offered: pictures.offered },
+    ...{ limited: Boolean(props.limited), offered: pictures.offered },
   });
 
   const offered = (one: Extract<Went, { kind: "more" }>): Choice[] => {
@@ -1104,6 +1104,7 @@ export default function Sheet(props: Readonly<Props>) {
 
   useFrameScroll({
     lively,
+    whole: wholePage,
     frame: framed,
     putting,
     onStuck: setStuck,
@@ -1195,7 +1196,7 @@ export default function Sheet(props: Readonly<Props>) {
         if (sheet.scrollHeight <= sheet.clientHeight) return;
         said.current.onSeen?.(sheet.scrollTop);
       }}
-      className={`scroller gutter flex min-h-0 flex-1 flex-col outline-none${above || below ? " leafed" : ""}${stuck ? " stuck" : ""}${titleGone ? " title-gone" : ""}${props.sheet ? " on-sheets" : ""}${lively && !props.sheet ? " lively-room" : ""}`}
+      className={`scroller gutter flex min-h-0 flex-1 flex-col outline-none${above || below ? " leafed" : ""}${stuck ? " stuck" : ""}${titleGone ? " title-gone" : ""}${props.sheet ? " on-sheets" : ""}${wholePage && !props.sheet ? " lively-room" : ""}${wholePage && props.rolls ? " rolls" : ""}`}
       style={{
         ...(props.sheet && ({ "--sheet-wide": `${props.sheet.wide}px` } as CSSProperties)),
         ...(lively && framed() ? { overflow: "hidden" } : {}),
@@ -1214,7 +1215,7 @@ export default function Sheet(props: Readonly<Props>) {
           // Until it is drawn the page holds the room it last took, so nothing under it jumps.
           ...(!ready && { minHeight: kept.height ?? 240 }),
         }}
-        className={`tisty-sheet relative mx-auto overflow-hidden ${props.agent ? "border-x border-line bg-sheet " : "rounded-[10px] bg-sheet "}${lively ? "flex min-h-0 flex-1 flex-col" : "shrink-0"} ${widthOf}`}
+        className={`tisty-sheet relative mx-auto overflow-hidden rounded-[10px] bg-sheet ${lively ? "flex min-h-0 flex-1 flex-col" : "shrink-0"} ${widthOf}`}
       >
         {!ready && !shown.current && <Skeleton inset={props.inline ? "46px 32px" : undefined} />}
         {lively && ready && <FrameThumb frame={framed} ready={ready} turned={turned} />}
@@ -1232,9 +1233,9 @@ export default function Sheet(props: Readonly<Props>) {
           label={label}
           folds={file}
           tall={!lively}
+          rolls={wholePage && props.rolls}
           untitled={props.inline}
           shaping={props.shaping}
-          agent={props.agent}
           onDoc={(file, heading) => said.current.onDoc?.(file, heading)}
           onOpen={(reference) => said.current.onOpen?.(reference)}
           onTag={(tag) => said.current.onTag?.(tag)}

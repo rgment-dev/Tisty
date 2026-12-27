@@ -184,6 +184,7 @@ const LOOKED: Record<string, unknown> = {
   "agents.resolveChange": CHANGE,
   "agents.createSkill": AGENTS,
   "agents.moveSkill": AGENTS,
+  "agents.setHeader": AGENTS,
   "agents.createHook": HOOK,
   "agents.setHook": HOOK,
   "agents.setHookEntry": ENTRY,
@@ -225,6 +226,7 @@ beforeEach(() => {
   forgetRequests();
   tauri.invoke.mockReset().mockImplementation(async (cmd: string, args?: { method?: string }) => {
     if (cmd === "plugin_standing") return LACKS;
+    if (cmd === "agents_state") return { folder: null, consented: false, assistants: [] };
     if (cmd !== "plugin_call") return null;
     if (slow) await new Promise((done) => setTimeout(done, slow));
     return LOOKED[args?.method ?? ""] ?? {};
@@ -274,9 +276,11 @@ const QUESTIONS: readonly (readonly [string, unknown])[] = [
   ["agents.copyRule", { id: "d1", to: "claude" }],
   ["agents.createSkill", { name: "a", about: "A", to: "claude" }],
   ["agents.moveSkill", { ids: ["d1"], to: "claude" }],
+  ["agents.setHeader", { id: "d1", print: "p", name: "a" }],
   ["agents.createHook", { kind: "found", key: "k" }],
   ["agents.setHook", { id: "d1", on: true }],
   ["agents.openImport", {}],
+  ["agents.runSync", {}],
   ["agents.setHookEntry", { id: "d1", agent: "claude-code", at: "~/a.json", do: "take" }],
   ["agents.runHook", { id: "d1" }],
   ["agents.resolveDraft", { id: "d1", print: "p" }],

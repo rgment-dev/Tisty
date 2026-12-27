@@ -515,6 +515,7 @@ fn contributions_read_back_from_their_record_as_they_were_written() {
             panel: crate::around::Panel::Hidden,
             hides: Vec::new(),
             shows: Vec::new(),
+            reading: false,
         }],
         settings: vec![crate::settings::Setting {
             id: "days".to_owned(),

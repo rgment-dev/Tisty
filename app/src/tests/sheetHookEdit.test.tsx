@@ -47,7 +47,7 @@ const hooked = (editing: boolean) => (
     file="a3f1-0009"
     value={HOOK}
     label="guardian.sh"
-    agent
+    limited
     reading={!editing}
     view={{ markdown: editing, onTurn: () => {} }}
     onWrite={() => {}}

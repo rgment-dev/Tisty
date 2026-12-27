@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use serde_json::json;
 use tisty_plugin::approved::DEEPEST;
 use tisty_plugin::archive::LIMITS;
 use tisty_plugin::manifest::{self, Reach};
@@ -1161,4 +1162,150 @@ fn a_plugin_the_directory_withdrew_stays_out_until_turned_on_again() {
     assert!(crate::plugin_health::cleared(tmp.path(), "kanban-board").unwrap());
     assert_eq!(ids(tmp.path()), ["calendar-view", "kanban-board"]);
     assert!(record_now(tmp.path(), "kanban-board").is_some());
+}
+
+const CAPTURE_MANIFEST: &str = r#"{"id":"ID","name":"Notebook","version":"1.0.0","api":"1.0.0",
+    "description":"A notebook.","author":{"name":"Ana","url":"https://example.com"},"repository":"https://example.com/notebook","license":"MIT","tisty":">=1.0.0","platforms":["windows","macos","linux"],
+    "permissions":[{"id":"ui.capture","why":"It keeps notes.","required":true}],
+    "contributes":{"captures":[{"id":"jot","title":"Jot","icon":"pencil","hint":"Say it","to":"the notebook"}]}}"#;
+
+fn install_taking(cache: &Path, id: &str, provenance: Provenance) -> Installed {
+    let files = BTreeMap::from([
+        (
+            "manifest.json".to_owned(),
+            CAPTURE_MANIFEST.replace("ID", id).into_bytes(),
+        ),
+        ("index.html".to_owned(), b"<p>notes</p>".to_vec()),
+    ]);
+    write_package(cache, id, &files);
+    let mut record = record_for(id, &files);
+    record.provenance = provenance;
+    record.declared = vec![grant("ui.capture")];
+    record.granted = vec![grant("ui.capture")];
+    write_record(cache, id, &record);
+    record
+}
+
+fn official_taking(cache: &Path, id: &str) -> Installed {
+    install_taking(cache, id, Provenance::ReviewedToChangeTisty)
+}
+
+fn turn_off(cache: &Path, id: &str) {
+    let mark = approved::off_mark(cache, id).unwrap();
+    std::fs::create_dir_all(mark.parent().unwrap()).unwrap();
+    std::fs::write(mark, b"").unwrap();
+}
+
+fn stop_for_failing(cache: &Path, id: &str) {
+    let mut marks = tisty_plugin::health::Marks::default();
+    marks.stop(id, tisty_plugin::health::Fault::Silent);
+    std::fs::write(cache.join(tisty_plugin::health::HEALTH), marks.written()).unwrap();
+}
+
+fn withdraw(cache: &Path, record: &Installed) {
+    let directory = serde_json::from_value(json!({
+        "issued": 5, "entries": [], "withdrawn": [{
+            "id": record.id, "versions": ["*"], "reason": "security",
+            "why": "It sent the titles of tasks away.", "on": "2026-12-21"
+        }]
+    }))
+    .unwrap();
+    crate::plugin_health::withdrawn(cache, vec![record.clone()], &directory).unwrap();
+}
+
+fn taking(cache: &Path, community: bool, known: &[(Installed, Opened)]) -> Vec<String> {
+    ids_of(capturing(cache, community, &as_it_says, known))
+}
+
+#[test]
+fn one_left_on_is_wanted_and_its_modes_are_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let record = official_taking(tmp.path(), "diary");
+
+    assert_eq!(wanted(tmp.path(), false, "diary"), Some(record));
+    assert_eq!(taking(tmp.path(), false, &[]), ["diary"]);
+    assert_eq!(wanted(tmp.path(), false, "never-installed"), None);
+}
+
+#[test]
+fn one_turned_off_is_not_wanted() {
+    let tmp = tempfile::tempdir().unwrap();
+    official_taking(tmp.path(), "diary");
+    official_taking(tmp.path(), "ideas");
+
+    turn_off(tmp.path(), "diary");
+
+    assert_eq!(wanted(tmp.path(), true, "diary"), None);
+    assert_eq!(taking(tmp.path(), true, &[]), ["ideas"]);
+}
+
+#[test]
+fn one_stopped_for_failing_is_still_wanted() {
+    let tmp = tempfile::tempdir().unwrap();
+    let record = official_taking(tmp.path(), "diary");
+
+    stop_for_failing(tmp.path(), "diary");
+
+    assert!(listed(tmp.path()).is_empty());
+    assert_eq!(wanted(tmp.path(), false, "diary"), Some(record));
+    assert_eq!(taking(tmp.path(), false, &[]), ["diary"]);
+}
+
+#[test]
+fn one_the_directory_withdrew_is_not_wanted() {
+    let tmp = tempfile::tempdir().unwrap();
+    let record = install_taking(tmp.path(), "notebook", Provenance::Listed);
+    assert!(wanted(tmp.path(), true, "notebook").is_some());
+
+    withdraw(tmp.path(), &record);
+
+    assert_eq!(wanted(tmp.path(), true, "notebook"), None);
+    assert!(taking(tmp.path(), true, &[]).is_empty());
+}
+
+#[test]
+fn one_of_others_is_wanted_only_with_community_on() {
+    let tmp = tempfile::tempdir().unwrap();
+    install_taking(tmp.path(), "notebook", Provenance::Listed);
+    official_taking(tmp.path(), "ideas");
+
+    assert_eq!(wanted(tmp.path(), false, "notebook"), None);
+    assert!(wanted(tmp.path(), true, "notebook").is_some());
+    assert_eq!(taking(tmp.path(), false, &[]), ["ideas"]);
+    assert_eq!(taking(tmp.path(), true, &[]), ["ideas", "notebook"]);
+}
+
+#[test]
+fn one_without_the_capture_permission_or_already_read_is_not_read_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    install_as(tmp.path(), "brainsty", Provenance::ReviewedToChangeTisty);
+    official_taking(tmp.path(), "diary");
+    official_taking(tmp.path(), "ideas");
+
+    let mut read = capturing(tmp.path(), false, &as_it_says, &[]);
+
+    let all: Vec<&str> = read.iter().map(|(record, _)| record.id.as_str()).collect();
+    assert_eq!(all, ["diary", "ideas"]);
+    read.retain(|(record, _)| record.id == "ideas");
+    assert_eq!(taking(tmp.path(), false, &read), ["diary"]);
+}
+
+#[test]
+fn only_what_was_picked_for_the_plugins_left_on_is_given() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = tisty_core::Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+    std::fs::create_dir_all(paths.docs()).unwrap();
+    let cache = paths.plugins();
+    official_taking(&cache, "diary");
+    official_taking(&cache, "ideas");
+    turn_off(&cache, "ideas");
+    let session = Session::at(paths).unwrap();
+    let picked = ["diary/jot", "ideas/jot", "gone/jot", "not-a-mode"]
+        .into_iter()
+        .map(|mode| (mode.to_owned(), "Ctrl+Alt+J".to_owned()))
+        .collect();
+
+    let left = left_on(&session, picked);
+
+    assert_eq!(left, [("diary/jot".to_owned(), "Ctrl+Alt+J".to_owned())]);
 }

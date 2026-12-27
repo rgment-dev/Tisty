@@ -1,5 +1,29 @@
 use super::*;
+use serde_json::json;
 use tisty_core::Paths;
+use tisty_plugin::record::RECORDS;
+use tisty_plugin::trust::Provenance;
+
+/// What the rehearsal on a photo says, kept to hold every round of the suite against it.
+pub(super) fn foretold(
+    session: &Session,
+    homes: &Homes,
+    ledger: &Ledger,
+) -> Option<(Rounded, Ledger)> {
+    at_rest(session, homes, ledger).map(|round| (round, ledger.clone()))
+}
+
+pub(super) fn came_true(foretold: Option<(Rounded, Ledger)>, ledger: &Ledger, now: &Rounded) {
+    let said = |one: &Rounded| serde_json::to_value(one).unwrap();
+    if let Some((round, was)) = foretold {
+        assert_eq!(
+            said(&round),
+            said(now),
+            "a round at rest says what the round says"
+        );
+        assert_eq!(was, *ledger, "a round at rest changes nothing");
+    }
+}
 
 pub(crate) const HERE: &str = "this-computer";
 
@@ -30,6 +54,27 @@ pub(crate) fn put(at: &Path, said: &str) {
     std::fs::write(at, said).unwrap();
 }
 
+/// Installed and allowed to show the folder of the agents.
+pub(crate) fn shows_the_folder(paths: &Paths, id: &str, provenance: Provenance) {
+    let shows = json!([{ "id": "ui.cards", "required": false, "reach": "everything" }]);
+    let record = json!({
+        "id": id, "name": id, "version": "1.0.0", "api": "1.0.0", "print": "abc",
+        "provenance": provenance, "declared": shows, "granted": shows,
+    });
+    put(
+        &paths.plugins().join(RECORDS).join(format!("{id}.json")),
+        &record.to_string(),
+    );
+}
+
+pub(crate) fn agents_installed(paths: &Paths) {
+    shows_the_folder(paths, "agents", Provenance::ReviewedToChangeTisty);
+}
+
+pub(crate) fn nobody_shows_the_folder(paths: &Paths) {
+    std::fs::remove_dir_all(paths.plugins().join(RECORDS)).unwrap();
+}
+
 pub(crate) fn room() -> Room {
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path().join("home");
@@ -43,6 +88,7 @@ pub(crate) fn room() -> Room {
     );
     let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
     std::fs::create_dir_all(paths.docs()).unwrap();
+    agents_installed(&paths);
     let session = Session::at(paths).unwrap();
     let homes = Homes::with(&home, &[]);
     Room {
@@ -956,7 +1002,7 @@ fn a_held_file_names_on_the_card_the_document_that_holds_it() {
     assert_eq!(room.read(".claude/CLAUDE.md"), "# Claude\nTests first.\n");
 }
 
-fn made_in_the_window(room: &mut Room) -> String {
+pub(crate) fn made_in_the_window(room: &mut Room) -> String {
     let root = root_of(&room.session.state).unwrap();
     made_in(room, root)
 }
@@ -1352,7 +1398,6 @@ fn an_old_proposal_that_no_longer_fits_the_text_as_it_is_now_is_only_discarded()
 #[test]
 fn a_proposal_is_approved_and_discarded_with_agents_off_removed_or_stopped() {
     use crate::answers::agent_proposals::{approve, discard};
-    use crate::plugin_went::AGENTS;
     use tisty_plugin::health::{Fault, HEALTH, Marks};
     use tisty_plugin::record::{REMOVED, TURNED_OFF};
 
@@ -1363,10 +1408,10 @@ fn a_proposal_is_approved_and_discarded_with_agents_off_removed_or_stopped() {
         let plugins = room.session.paths.plugins();
         std::fs::create_dir_all(plugins.join(mark.unwrap_or_default())).unwrap();
         match mark {
-            Some(mark) => std::fs::write(plugins.join(mark).join(AGENTS), b"").unwrap(),
+            Some(mark) => std::fs::write(plugins.join(mark).join("agents"), b"").unwrap(),
             None => {
                 let mut marks = Marks::default();
-                marks.stop(AGENTS, Fault::Silent);
+                marks.stop("agents", Fault::Silent);
                 std::fs::write(plugins.join(HEALTH), marks.written()).unwrap();
             }
         }

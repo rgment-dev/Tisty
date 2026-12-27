@@ -5,13 +5,11 @@ import type { Papers } from "../core";
 import { t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { setRows } from "../plugins/rows";
-import DiaryHead from "../ui/DiaryHead";
 import Tree from "../ui/Tree";
 import { openCarriers } from "./carriedOpen";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
-  open: false,
 }));
 
 const TODAY = { book: "a3f1-0010", page: "a3f1-0011" };
@@ -19,14 +17,12 @@ const TODAY = { book: "a3f1-0010", page: "a3f1-0011" };
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
     ipc.calls.push({ cmd, args: args ?? {} });
-    if (cmd === "diary_of") return Promise.resolve({ book: TODAY.book, open: ipc.open });
     return Promise.resolve(null);
   },
 }));
 
 beforeEach(() => {
   ipc.calls = [];
-  ipc.open = false;
 });
 
 const papers: Papers = {
@@ -157,30 +153,5 @@ describe("the diary in the library", () => {
 
     expect(screen.queryByRole("button", { name: t("diary") })).toBeNull();
     expect(screen.getByRole("button", { name: "Diario 2026" })).toBeTruthy();
-  });
-});
-
-describe("the diary's head", () => {
-  it("says only you see it, turns the door when asked, and has no pencil to edit the month", async () => {
-    const onTurn = vi.fn();
-    const { rerender } = render(
-      <DiaryHead over="Noviembre 2026" big="Domingo 15" open={false} onTurn={onTurn} />,
-    );
-
-    expect(screen.getByRole("heading", { name: "Domingo 15" })).toBeTruthy();
-    const door = screen.getByRole("button", { name: t("diaryHidden") });
-    expect(door.getAttribute("aria-pressed")).toBe("false");
-    await userEvent.click(door);
-    expect(screen.getAllByRole("button"), "the door is the only button").toHaveLength(1);
-    expect(onTurn).toHaveBeenCalledOnce();
-
-    rerender(<DiaryHead over="" big="Diario 2026" open onTurn={onTurn} />);
-    expect(screen.getByRole("button", { name: t("diaryOpen") })).toBeTruthy();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-  });
-  it("says the agents ask, never that the diary is hidden, while it asks", () => {
-    render(<DiaryHead over="" big="Diario 2026" open={false} asks onTurn={vi.fn()} />);
-    expect(screen.getByRole("button", { name: t("diaryAsks") })).toBeTruthy();
-    expect(screen.queryByText(t("diaryHidden"))).toBeNull();
   });
 });

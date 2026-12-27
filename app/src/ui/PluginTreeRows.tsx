@@ -1,17 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded } from "../api/documents";
-import {
-  AddMenu,
-  AgentHeading,
-  type RowOf,
-  TistySection,
-  type TistySeeing,
-} from "./AgentGroupRows";
-import type { Drawn, SkillGroup } from "./agentRows";
-import IdleSkills from "./IdleSkills";
-import SkillReaders from "./SkillReaders";
-import SkillsShort from "./SkillsShort";
+import { AddMenu, AgentHeading, type RowOf } from "./AgentGroupRows";
+import type { SkillGroup } from "./agentRows";
 import TreeSection, { type Sections, sectionKey } from "./TreeSection";
 import type { LaidAdd, LaidRow } from "./treeLaying";
 
@@ -19,9 +9,6 @@ export interface TreeDraw {
   step: number;
   rowOf: RowOf;
   sections: Sections;
-  /// How Tisty reads each document of an agent, by file.
-  rows: ReadonlyMap<string, AgentRow>;
-  tisty: TistySeeing;
   paper: (doc: Filed, depth: number) => ReactNode;
   skill: (group: SkillGroup, depth: number) => ReactNode;
   branch: (folder: Folded, depth: number, rows: readonly LaidRow[]) => ReactNode;
@@ -38,11 +25,6 @@ interface Props {
   depth: number;
   draw: TreeDraw;
 }
-
-const asDrawn = (row: LaidRow): Drawn[] => {
-  if (row.is === "doc") return [{ doc: row.doc }];
-  return row.is === "skill" ? [{ skill: row.skill }] : [];
-};
 
 function PlusOf({ add, at, draw }: Readonly<{ add: LaidAdd; at: string; draw: TreeDraw }>) {
   const { title, choices } = add;
@@ -67,10 +49,8 @@ function Section({
   ...at
 }: Readonly<Omit<Props, "rows"> & { row: Extract<LaidRow, { is: "section" }> }>) {
   const { folder, scope = folder, depth, draw } = at;
-  // The section Tisty draws among them has a key of its own.
   const id = sectionKey(scope, `plugin:${row.id}`);
   const inner = { folder, scope: `${scope}/${row.id}`, depth: depth + 1, draw };
-  const narrows = row.rows.some((one) => one.is === "tisty" && one.which === "skills-unused");
   return (
     <TreeSection
       id={id}
@@ -83,25 +63,7 @@ function Section({
       drop={draw.dropOf(folder, id)}
       add={row.add && <PlusOf add={row.add} at={id} draw={draw} />}
     >
-      {narrows ? (
-        <IdleSkills
-          drawn={row.rows.flatMap(asDrawn)}
-          rows={draw.rows}
-          rowKey={`${id}:idle`}
-          rowOf={draw.rowOf}
-          depth={depth + 1}
-          step={draw.step}
-        >
-          {(idle) => (
-            <PluginTreeRows
-              {...inner}
-              rows={idle ? row.rows.filter((one) => asDrawn(one).some((it) => idle(it))) : row.rows}
-            />
-          )}
-        </IdleSkills>
-      ) : (
-        <PluginTreeRows {...inner} rows={row.rows} />
-      )}
+      <PluginTreeRows {...inner} rows={row.rows} />
     </TreeSection>
   );
 }
@@ -123,37 +85,19 @@ export default function PluginTreeRows({
       return (
         <Section key={row.id} row={row} folder={folder} scope={scope} depth={depth} draw={draw} />
       );
-    if (row.is === "name")
-      return (
-        <li key={row.key}>
-          <ul>
-            <AgentHeading named={row.name} depth={depth} step={step} />
-            <PluginTreeRows
-              rows={row.rows}
-              folder={folder}
-              scope={`${scope}/${row.key}`}
-              depth={depth + 1}
-              draw={draw}
-            />
-          </ul>
-        </li>
-      );
-    if (row.which === "skill-readers")
-      return <SkillReaders key={row.which} depth={depth} step={step} />;
-    if (row.which === "skills-short")
-      return <SkillsShort key={row.which} depth={depth} step={step} />;
-    if (row.which === "tisty-own")
-      return (
-        <TistySection
-          key={row.which}
-          id={sectionKey(scope, "tisty")}
-          depth={depth}
-          step={step}
-          rowOf={draw.rowOf}
-          sections={draw.sections}
-          {...draw.tisty}
-        />
-      );
-    return null;
+    return (
+      <li key={row.key}>
+        <ul>
+          <AgentHeading named={row.name} depth={depth} step={step} />
+          <PluginTreeRows
+            rows={row.rows}
+            folder={folder}
+            scope={`${scope}/${row.key}`}
+            depth={depth + 1}
+            draw={draw}
+          />
+        </ul>
+      </li>
+    );
   });
 }

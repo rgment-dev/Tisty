@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type AgentsLook,
   type AgentsState,
+  agentsBrought,
   askAgentsStayed,
   bringMoreAgents,
   type Rounded,
@@ -12,7 +13,8 @@ import {
 import type { Filed, Folded, Papers } from "../core";
 import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
-import { tellWent } from "../plugins/went";
+import { tellAgentsWork } from "../plugins/agentsWork";
+import { type Asked, askPerson } from "../plugins/asking";
 import AgentsKeeper, { AGENTS_CHANGED, askAgents } from "../ui/AgentsKeeper";
 
 const ipc = vi.hoisted(() => ({
@@ -82,7 +84,7 @@ const look = (more: Partial<AgentsLook> = {}): AgentsLook => ({
 });
 
 beforeEach(() => {
-  tellWent([]);
+  tellAgentsWork(true);
   adopt("es");
   ipc.calls = [];
   ipc.answer = (cmd) => {
@@ -97,7 +99,7 @@ beforeEach(() => {
 });
 
 describe("the keeper of AGENTS", () => {
-  it("asks the first time someone enters a folder inside AGENTS", async () => {
+  it("opens no window by itself when someone enters a folder inside AGENTS", async () => {
     ipc.answer = (cmd) =>
       cmd === "agents_look"
         ? Promise.resolve(look({ docs: 0, consented: false, asks: true }))
@@ -105,15 +107,17 @@ describe("the keeper of AGENTS", () => {
     desk.papers = { folders: agents, docs: [] };
     desk.here = "claude";
     render(<AgentsKeeper />);
-    await screen.findByText("Tus agentes, en un solo lugar");
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(sent("agents_look")).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("asks and rounds nothing while the person has Agents off, and does both once it is back", async () => {
+  it("rounds nothing while the person has Agents off, and does once it is back", async () => {
     ipc.answer = (cmd) =>
       cmd === "agents_look"
         ? Promise.resolve(look({ docs: 0, consented: false, asks: true }))
         : Promise.resolve({ told: [], both: [], loose: [], unled: [] });
-    tellWent(["agents"]);
+    tellAgentsWork(false);
     desk.papers = { folders: agents, docs: [doc("x", "claude")] };
     desk.here = "claude";
     const { rerender } = render(<AgentsKeeper />);
@@ -123,17 +127,9 @@ describe("the keeper of AGENTS", () => {
     expect(["agents_look", "agents_round", "agents_empty"].flatMap(sent)).toEqual([]);
     expect(sent("agents_tisty_round")).toHaveLength(1);
 
-    act(() => tellWent([]));
-    await waitFor(() => expect(sent("agents_look")).toHaveLength(1));
+    act(() => tellAgentsWork(true));
     await waitFor(() => expect(sent("agents_round")).toHaveLength(1), { timeout: 2000 });
-  });
-
-  it("does not ask when this computer said yes and AGENTS holds documents", async () => {
-    desk.papers = { folders: agents, docs: [doc("x", "claude")] };
-    desk.here = "claude";
-    render(<AgentsKeeper />);
-    await waitFor(() => expect(sent("agents_look")).toHaveLength(1));
-    expect(screen.queryByText("Tus agentes, en un solo lugar")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps an empty AGENTS, still rounds it, and asks at once about a file left behind", async () => {
@@ -281,6 +277,26 @@ describe("the keeper of AGENTS", () => {
     await waitFor(() => expect(sent("agents_round")).toHaveLength(1), { timeout: 2000 });
     await waitFor(() => expect(desk.setError).toHaveBeenCalled());
   });
+
+  it.each([false, true])(
+    "asks about a file left behind unless a plugin's dialog is asking: %s",
+    async (asks) => {
+      const loose = [{ at: "/h/a.md", assistant: "claude", changed: false, stayed: false }];
+      ipc.answer = (cmd) => {
+        if (cmd === "agents_round") return Promise.resolve({ both: [], loose });
+        return Promise.resolve(cmd === "agents_look" ? look({}) : false);
+      };
+      const halt = new AbortController();
+      const asked = { kind: "sync", plugin: "Acme", from: { id: "acme" }, brought: () => {} };
+      if (asks) void askPerson(asked as unknown as Asked, async () => undefined, halt.signal);
+      desk.papers = { folders: agents, docs: [doc("x", "claude")] };
+      render(<AgentsKeeper />);
+      await waitFor(() => expect(sent("agents_round")).toHaveLength(1), { timeout: 2000 });
+      await act(() => new Promise((ready) => setTimeout(ready, 50)));
+      expect(sent("agents_look")).toHaveLength(asks ? 0 : 1);
+      halt.abort();
+    },
+  );
 
   it("rounds again when another computer's AGENTS arrives, so the two join", async () => {
     ipc.answer = (cmd) => Promise.resolve(cmd === "agents_round" ? { both: [] } : false);
@@ -492,6 +508,18 @@ describe("the distros Tisty has looked into", () => {
       { name: "Debian", wake: false },
     ]);
     expect(sent("agents_wsl_set")).toHaveLength(0);
+  });
+
+  it("tells whoever draws the folder of what a plugin's sync brought", async () => {
+    const changed = vi.fn();
+    render(<AgentsKeeper />);
+    await waitFor(() => expect(ipc.calls.length).toBeGreaterThan(0));
+    window.addEventListener(AGENTS_CHANGED, changed);
+
+    act(() => agentsBrought());
+
+    expect(changed).toHaveBeenCalledOnce();
+    window.removeEventListener(AGENTS_CHANGED, changed);
   });
 
   it("asks about no distro when none was looked into", async () => {

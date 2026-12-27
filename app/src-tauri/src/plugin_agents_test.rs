@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::*;
 use crate::answers::agent_drafts::tests::{
@@ -34,7 +35,7 @@ const SIX: [Method; 6] = [
 ];
 
 pub(crate) struct Lent {
-    pub(super) session: Mutex<Session>,
+    pub(super) session: Arc<Mutex<Session>>,
     pub(super) homes: Homes,
     pub(super) home: std::path::PathBuf,
     _tmp: tempfile::TempDir,
@@ -42,7 +43,7 @@ pub(crate) struct Lent {
 
 pub(super) fn lend(room: Room) -> Lent {
     Lent {
-        session: Mutex::new(room.session),
+        session: Arc::new(Mutex::new(room.session)),
         homes: room.homes,
         home: room.home,
         _tmp: room._tmp,
@@ -1278,6 +1279,8 @@ fn an_argument_no_method_takes_is_named() {
         Method::AgentsKeep,
         Method::AgentsOpenImport,
         Method::AgentsListDrafts,
+        Method::AgentsRunSync,
+        Method::AgentsSetSync,
         Method::AgentsSetHere,
         Method::AgentsAddLead,
         Method::AgentsCreateRule,
@@ -1318,6 +1321,40 @@ fn drafts_are_told_without_their_words_and_only_those_of_this_computer() {
     told.sort_unstable();
     assert_eq!(told, ["at", "id", "kind", "name", "print", "via"]);
     assert!(!said.to_string().contains("secret"));
+}
+
+#[test]
+fn drafts_are_read_with_the_session_free_and_as_another_hand_left_them() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, print) = drafted(&mut room, &made);
+    let store = room.session.paths.store();
+    let agent = room.session.state.agents.first().unwrap().clone();
+    let lent = lend(room);
+    let told = || lent.said(Method::AgentsListDrafts, json!({}))["items"].clone();
+    assert_eq!(told()[0]["id"], id);
+
+    let settles = tisty_core::event::Draft {
+        made: None,
+        settles: Some(print),
+        taken: false,
+    };
+    tisty_core::Store::open(&store, agent)
+        .unwrap()
+        .append(Op::AgentDraft {
+            id: id.parse().unwrap(),
+            d: settles,
+        })
+        .unwrap();
+
+    assert_eq!(told(), json!([]));
+    let source = include_str!("plugin_agents.rs").replace("\r\n", "\n");
+    let (_, after) = source.split_once("\nfn answered(").unwrap();
+    let body = after.split("\n}\n").next().unwrap();
+    assert!(
+        !body.contains(".reload()"),
+        "a whole history is read with the session held"
+    );
 }
 
 #[test]

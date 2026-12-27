@@ -1,5 +1,4 @@
 import type { HookEvent, HookTools } from "./api/linkedFiles";
-import { valuesIn, withField } from "./front";
 
 export {
   type AgentHook,
@@ -11,23 +10,11 @@ export {
   type HookLook,
   type HookState,
   type HookTools,
-  hookBring,
   hookLook,
-  hookNew,
   hookRegister,
-  hooksFound,
   type NewHook,
 } from "./api/linkedFiles";
 
-export const HOOK_EVENTS: readonly HookEvent[] = [
-  "start",
-  "prompt",
-  "before-tool",
-  "after-tool",
-  "stop",
-];
-export const HOOK_TOOLS: readonly HookTools[] = ["any", "shell", "write", "mcp"];
-export const HOOK_EXTENSIONS = ["ps1", "sh", "py", "js"] as const;
 export const HOOK_AGENTS: readonly (readonly [string, string])[] = [
   ["claude-code", "Claude Code"],
   ["codex", "Codex"],
@@ -44,23 +31,6 @@ export const HOOK_AGENTS: readonly (readonly [string, string])[] = [
 const COPILOT_HOME = /^copilot@[a-z0-9-]+$/;
 const COPILOT_NAME = "GitHub Copilot CLI";
 
-/** An agent a hook can name: one of the list, or Copilot in another of its homes. */
-export const hookAgentKnown = (id: string): boolean =>
-  HOOK_AGENTS.some(([known]) => known === id) || COPILOT_HOME.test(id);
-
-/** Copilot's other homes the connections list shows, in this computer or a distro, each once. */
-export const copilotHomes = (
-  seen: readonly { readonly id: string; readonly name: string }[],
-): (readonly [string, string])[] => {
-  const found = new Map<string, string>();
-  for (const one of seen) {
-    const id = one.id.slice(one.id.lastIndexOf(":") + 1);
-    if (COPILOT_HOME.test(id) && !found.has(id))
-      found.set(id, one.name || `${COPILOT_NAME} · ${id}`);
-  }
-  return [...found];
-};
-
 /** The name a hook's agent shows: Copilot's other homes name their folder, or their id when it is not known. */
 export const hookAgentNamed = (
   id: string,
@@ -70,53 +40,13 @@ export const hookAgentNamed = (
   homes.find(([known]) => known === id)?.[1] ??
   (COPILOT_HOME.test(id) ? `${COPILOT_NAME} · ${id}` : id);
 
-export const HOOK_TIMEOUT = 10;
-export const HOOK_TIMEOUT_AT_MOST = 600;
-
-/** When a hook runs: what its `hook-` lines say, and what the new-hook ask and the hook's page set. */
+/** When a hook runs: what its `hook-` lines say, and what the windows that approve one show. */
 export interface HookTrigger {
   readonly event: HookEvent;
   readonly tools: HookTools;
   readonly timeout: number;
   readonly agents: readonly string[];
 }
-
-// A whole number of seconds, and at least one agent the form can show: the core reads nothing else.
-export const triggerFits = (trigger: HookTrigger): boolean =>
-  trigger.agents.some(hookAgentKnown) &&
-  Number.isInteger(trigger.timeout) &&
-  trigger.timeout >= 1 &&
-  trigger.timeout <= HOOK_TIMEOUT_AT_MOST;
-
-const firstIn = (body: string, key: string): string | undefined => valuesIn(body, key)?.[0]?.trim();
-
-/** A hook's moment as its `hook-` lines say; a line it cannot read falls back to the new-hook defaults. */
-export const triggerIn = (body: string): HookTrigger => {
-  const event = HOOK_EVENTS.find((one) => one === firstIn(body, "hook-event")) ?? "before-tool";
-  const tools = HOOK_TOOLS.find((one) => one === firstIn(body, "hook-tools")) ?? "any";
-  const timeout = Number(firstIn(body, "hook-timeout"));
-  return {
-    event,
-    tools,
-    timeout: Number.isInteger(timeout) && timeout > 0 ? timeout : HOOK_TIMEOUT,
-    agents: (valuesIn(body, "hook-agents") ?? []).map((one) => one.trim()).filter(Boolean),
-  };
-};
-
-/** The hook's `hook-` lines rewritten to `trigger`; its card line, its title and its script stay as they are. */
-export const withTrigger = (body: string, trigger: HookTrigger): string =>
-  (
-    [
-      ["hook-event", trigger.event],
-      ["hook-tools", onTools(trigger.event) ? trigger.tools : "any"],
-      ["hook-timeout", String(trigger.timeout)],
-      ["hook-agents", `[${trigger.agents.join(", ")}]`],
-    ] as const
-  ).reduce((now, [key, value]) => withField(now, key, value), body);
-
-const NAME = /^[a-z0-9_][a-z0-9._-]{0,59}$/;
-
-export const hookNameFits = (stem: string): boolean => NAME.test(stem) && !stem.endsWith(".");
 
 export const onTools = (event: HookEvent): boolean =>
   event === "before-tool" || event === "after-tool";

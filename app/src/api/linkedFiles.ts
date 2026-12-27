@@ -8,13 +8,11 @@ import type {
   AgentRow,
   AgentsState,
   Meter,
-  PlanRow,
   Proposal,
-  Short,
   SkillMeter,
   SkillReader,
 } from "./agentShapes";
-import type { Shelf } from "./documents";
+import { oneBehind } from "./oneBehind";
 
 export type {
   AgentHand as Hand,
@@ -32,7 +30,6 @@ export type {
   NamedDoc,
   OwnFront,
   Place,
-  PlanRow,
   Proposal,
   Said,
   Short,
@@ -148,13 +145,7 @@ export interface AgentChange {
 export const agentChange = (file: string, kind: AgentChangeKind): Promise<AgentChange | null> =>
   invoke("agent_change", { file, kind });
 
-export const agentsDrafts = (): Promise<Drafted[]> => invoke("agents_drafts");
-export interface AgentHistory extends Shelf {
-  copies: Copy[];
-}
-
-export const agentHistory = (file: string): Promise<AgentHistory> =>
-  invoke("agent_history", { file });
+export const agentsDrafts = oneBehind((): Promise<Drafted[]> => invoke("agents_drafts"));
 
 export type Scope = { is: "everyone" } | { is: "mine" } | { is: "other"; name: string };
 
@@ -264,14 +255,9 @@ export interface Brought {
 
 export const agentsState = (): Promise<AgentsState> => invoke("agents_state");
 
-export const agentsLook = (): Promise<AgentsLook> => invoke("agents_look");
+export const agentsLook = oneBehind((): Promise<AgentsLook> => invoke("agents_look"));
 
 export const agentsRescan = (): Promise<AgentsLook> => invoke("agents_rescan");
-
-/// The rules and skills «look again» would tick, by path alone: null without this computer's yes.
-export const agentsMemoryWaiting = (): Promise<string[]> => invoke("agents_memory_waiting");
-
-export const agentsTakeable = (): Promise<string[] | null> => invoke("agents_takeable");
 
 export const agentsRows = (only?: string[]): Promise<AgentRow[]> =>
   invoke("agents_rows", { only: only ?? null });
@@ -286,7 +272,7 @@ export const agentsKeep = (at: string, tisty: boolean): Promise<Rounded> =>
 export const agentsTurn = (assistant: string | null, on: boolean): Promise<Rounded> =>
   invoke("agents_turn", { assistant, on });
 
-export const agentsRound = (): Promise<Rounded> => invoke("agents_round");
+export const agentsRound = oneBehind((): Promise<Rounded> => invoke("agents_round"));
 
 export const agentsRestore = (): Promise<{ wrote: number; failed: number; round: Rounded }> =>
   invoke("agents_restore");
@@ -329,11 +315,8 @@ export const agentsWslSet = (
 
 export const agentsWslRound = (name: string, wake: boolean): Promise<InDistro> =>
   invoke("agents_wsl_round", { name, wake });
-export const skillPlan = (name: string, from: string | null, to: Whom): Promise<PlanRow[]> =>
-  invoke("agents_skill_plan", { name, from, to });
 
-export const skillsShort = (): Promise<Short[]> => invoke("agents_skills_short");
-export const skillReaders = (): Promise<SkillReader[]> => invoke("agents_skill_readers");
+export const skillReaders = oneBehind((): Promise<SkillReader[]> => invoke("agents_skill_readers"));
 export type HookState =
   "registered" | "waiting" | "changed" | "notAgreed" | "placedByAgent" | "elsewhere" | "away";
 
@@ -391,9 +374,6 @@ export interface NewHook {
   readonly everyone: boolean;
 }
 
-export const hookNew = (asked: NewHook): Promise<{ id: string; title: string }> =>
-  invoke("agent_hook_new", { asked });
-
 export const hookLook = (file: string): Promise<HookLook> => invoke("agent_hook_look", { file });
 
 export type FoundUnfit =
@@ -431,11 +411,6 @@ export interface FoundHook {
   readonly beside: boolean;
 }
 
-export const hooksFound = (): Promise<FoundHook[]> => invoke("agent_hooks_found");
-
-export const hookBring = (key: string): Promise<{ id: string; title: string }> =>
-  invoke("agent_hook_bring", { key });
-
 export const hookRegister = (file: string, print: string, distro?: string): Promise<HookLook> =>
   invoke("agent_hook_register", { file, print, distro: distro ?? null });
 
@@ -453,7 +428,9 @@ export const agentDraftApprove = (
 export const agentDraftDiscard = (draft: Drafted): Promise<void> =>
   invoke("agent_draft_discard", { id: draft.id, print: draft.print });
 
-export const agentsTistySkills = (): Promise<TistySkills> => invoke("agents_tisty_skills");
+export const agentsTistySkills = oneBehind(
+  (): Promise<TistySkills> => invoke("agents_tisty_skills"),
+);
 
 export const agentsTistySkillsTake = (on: boolean): Promise<TistySkills> =>
   invoke("agents_tisty_skills_take", { on });
@@ -461,30 +438,18 @@ export const agentsTistySkillsTake = (on: boolean): Promise<TistySkills> =>
 export const agentsTistySkillsLeftover = (at: string): Promise<TistySkills> =>
   invoke("agents_tisty_skills_leftover", { at });
 
-export const agentsTistyRound = (): Promise<TistySkills> => invoke("agents_tisty_round");
+export const agentsTistyRound = oneBehind((): Promise<TistySkills> => invoke("agents_tisty_round"));
 
-export const agentHookMeters = (): Promise<Meter[]> => invoke("agent_hook_meters");
+export const agentHookMeters = oneBehind((): Promise<Meter[]> => invoke("agent_hook_meters"));
 
 export const agentSkillUse = (): Promise<boolean> => invoke("agent_skill_use");
 
-export const agentSkillMeters = (): Promise<SkillMeter[]> => invoke("agent_skill_meters");
+export const agentSkillMeters = oneBehind(
+  (): Promise<SkillMeter[]> => invoke("agent_skill_meters"),
+);
 
 export const agentSkillUseSet = (on: boolean): Promise<void> =>
   invoke("agent_skill_use_set", { on });
 
-export const agentsSkillNew = (
-  name: string,
-  about: string,
-  level: Whom,
-  here: boolean,
-): Promise<{ id: string; title: string }> =>
-  invoke("agents_skill_new", { name, about, level, here });
-
-export const agentsSkillsToAll = (files: readonly string[]): Promise<void> =>
-  invoke("agents_skills_to_all", { files });
-
 export const agentsSkillReaderLet = (id: string, yes: boolean): Promise<SkillReader[]> =>
   invoke("agents_skill_reader_let", { id, yes });
-
-export const agentsSkillTheirs = (at: string, keep: boolean): Promise<void> =>
-  invoke("agents_skill_theirs", { at, keep });

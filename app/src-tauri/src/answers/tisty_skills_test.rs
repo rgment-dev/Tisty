@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::answers::agents_sync::tests::agents_installed;
 use crate::answers::agents_sync::{
     brought_home, consented_here, found_here, gated, loose_in, read_chosen, rounded,
 };
@@ -50,6 +51,7 @@ fn room_of(folders: &[&str]) -> Room {
     }
     let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
     std::fs::create_dir_all(paths.docs()).unwrap();
+    agents_installed(&paths);
     Room {
         homes: Homes::with(&home, &[]),
         session: Session::at(paths).unwrap(),

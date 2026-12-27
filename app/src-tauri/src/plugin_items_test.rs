@@ -67,8 +67,8 @@ fn installed(cache: &Path, id: &str) -> Installed {
                 { "id": "draft", "title": "Draft", "where": "block" },
             ],
             "sheets": [
-                { "kind": "kanban/card", "entry": "board.html", "layout": "own", "row": { "title": "Cards", "icon": "kanban" } },
-                { "kind": "kanban/plain", "entry": "board.html", "layout": "own" },
+                { "kind": "kanban/card", "entry": "board.html", "row": { "title": "Cards", "icon": "kanban" } },
+                { "kind": "kanban/plain", "entry": "board.html" },
             ],
             "blocks": [
                 { "language": "kanban:card", "title": "Card", "entry": "card.html", "window": "window.html" },

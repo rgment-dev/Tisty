@@ -322,6 +322,7 @@ const framing = (inner: Window, onTitleGone = vi.fn(), onStuck = vi.fn(), lively
   renderHook(() =>
     useFrameScroll({
       lively,
+      whole: lively,
       frame: () => inner,
       putting: { current: 0 },
       onStuck,

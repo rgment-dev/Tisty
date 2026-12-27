@@ -929,6 +929,15 @@ impl Stands {
             })
     }
 
+    /// Whether this path is of an agent the person no longer lets get the skills for all.
+    pub fn let_no_more(&self, homes: &Homes, card: &Card, at: &Path) -> bool {
+        card.level == GLOBAL
+            && card.kind == Kind::Skill
+            && dedicated(homes, card)
+                .iter()
+                .any(|one| !self.readers.contains(one.assistant) && agents::same_file(&one.at, at))
+    }
+
     /// Whether this path waits for the person to choose which document writes it.
     pub fn asks_at(&self, homes: &Homes, card: &Card, at: &Path) -> bool {
         landings(homes, &self.readers, card)

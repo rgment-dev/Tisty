@@ -96,8 +96,8 @@ Un agente los lee como cualquier documento, con `workspace_search`, `workspace_r
   - Tú la apruebas o la descartas en su ficha ([[Una propuesta de tu agente|Carpeta-AGENTS#una-propuesta-de-tu-agente]]).
   - Sobre la memoria propia del agente, ni eso: se rechaza.
 - **`doc_create` con `agent`** propone algo nuevo: una regla, una skill con sus archivos, un hook o una memoria, con el texto del archivo en `body`.
-  - No es un documento hasta que lo apruebas: espera en **Propuestas nuevas**, en la carpeta Agentes ([[Algo nuevo que te propone tu agente|Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente]]).
-  - El agente solo sugiere para quién es (`for`, `assistant`); tú eliges en la ficha, y Tisty arma la línea `agent:` con tu elección.
+  - No es un documento hasta que lo apruebas: espera en **Esperan por ti**, en la carpeta Agentes ([[Algo nuevo que te propone tu agente|Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente]]).
+  - El agente solo sugiere para quién es (`for`, `assistant`); tú eliges en la ventana, y Tisty arma la línea `agent:` con tu elección.
   - `workspace_read` con el id de la propuesta la devuelve con `approved: false` y `read_as`.
 - **`workspace_read`** de un documento con una propuesta trae `proposal`, con `approved: false`, para que el agente sepa que lo que lee no es lo que llega a tus agentes.
 - **Toda otra herramienta que los nombre se rechaza**, sin tocar nada. Son estas: `doc_create` dentro de `AGENTS` (sin `agent`), `doc_edit` (`compact`, `restore`), `doc_edit_table`, `doc_organize` (incluido `create_folder` dentro de `AGENTS` o con ese nombre), `doc_annotate` (todas sus acciones: `archive`, `unarchive`, `flag`, `unflag`, `summarize`) y `file_transfer` (`attach`, `import_doc`). Vale igual cuando el documento llega por `doc`, `docs`, `parent`, `page_of`, `translation_of`, `after`, `before`, `order`, `instead`, `of`, `folder` o `inside`.

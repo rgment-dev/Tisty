@@ -24,7 +24,7 @@ export const agentAhead = async (
 };
 
 export const cardAheadOf = (
-  { file, body, doc }: AgentAhead,
+  { file, doc }: AgentAhead,
   known: Filed[],
   page: Page,
   drawn: (file: string) => void,
@@ -32,12 +32,11 @@ export const cardAheadOf = (
   const own = filed(known, file);
   const locked = Boolean(own?.locked || own?.away);
   const card = cardFor({ doc, editing: false, onEdit: untold }, own, { ...page, locked });
-  return card && { card, body, onRewrite: untold, onDrawn: () => drawn(file) };
+  return card && { card, onDrawn: () => drawn(file) };
 };
 
 /** Its document is no longer the one open, so nothing it still hears may read it back over the new one. */
 export const leftBehind = (shown: CardShown): CardShown => ({
   ...shown,
-  onRewrite: untold,
   card: { ...shown.card, onEdit: untold, onTaken: () => Promise.resolve() },
 });

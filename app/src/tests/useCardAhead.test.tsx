@@ -220,13 +220,10 @@ describe("what stands over the words while the page still shows the last ones", 
       onError: vi.fn(),
       onSettle: vi.fn(() => Promise.resolve()),
     };
-    const onRewrite = vi.fn();
     const card: CardShown = {
       card: { doc, file, id: file, editing: false, locked: false, ...hands },
-      body: RULE,
-      onRewrite,
     };
-    return { card, hands, onRewrite };
+    return { card, hands };
   };
 
   type Now = { open: string; card: CardShown | null; placed: string; laid?: boolean };
@@ -323,11 +320,9 @@ describe("what stands over the words while the page still shows the last ones", 
 
     await left.card.onTaken();
     left.card.onEdit(true);
-    left.onRewrite?.("other words");
 
     expect(a.hands.onTaken).not.toHaveBeenCalled();
     expect(a.hands.onEdit).not.toHaveBeenCalled();
-    expect(a.onRewrite).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -104,13 +104,12 @@ export function openHall(
     line.busy.add(kind);
     // An event answered in time shows the plugin works; silence or garbage is a failure told to its health.
     const { plugin, bridge } = line.listener;
-    const asked = Date.now();
     bridge
       .call(EVENTS_METHOD, { kind, ...changes }, timeoutMs)
       .then(
         () => ward.worked(plugin),
         (error: unknown) => {
-          const fault = counted(bridge, error, asked, timeoutMs);
+          const fault = counted(bridge, error);
           if (fault) ward.failed(plugin, fault);
           else if (answered(error)) ward.worked(plugin);
         },

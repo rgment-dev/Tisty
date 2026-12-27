@@ -1,7 +1,6 @@
 pub mod agent_changes;
 pub mod agent_docs;
 pub mod agent_drafts;
-pub mod agent_history;
 pub mod agent_proposals;
 pub(crate) mod agent_rewrite;
 pub mod agent_rows;
@@ -15,6 +14,7 @@ pub mod agents_gate;
 pub(crate) mod agents_homes;
 pub mod agents_moving;
 pub mod agents_readers;
+pub mod agents_rest;
 pub mod agents_sync;
 pub mod agents_takeable;
 pub mod agents_vanished;

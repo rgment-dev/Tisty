@@ -25,7 +25,6 @@ import {
 } from "../hookMeter";
 import { adopt } from "../locales";
 import HooksAmiss from "../ui/HooksAmiss";
-import HookTriggerFields from "../ui/HookTriggerFields";
 import { type HookTrigger, shortOnEveryTool } from "../userHooks";
 
 const ipc = vi.hoisted(() => ({
@@ -464,19 +463,6 @@ describe("a hook that is short on every tool", () => {
     expect(shortOnEveryTool(trigger({ event: "start" }))).toBe(false);
     expect(shortOnEveryTool(trigger({ event: "stop" }))).toBe(false);
     expect(shortOnEveryTool(trigger({ event: "prompt" }))).toBe(false);
-  });
-
-  it("is said under the timeout field while it holds", () => {
-    const shown = render(<HookTriggerFields trigger={trigger()} onChange={() => {}} homes={[]} />);
-    expect(screen.getByText(/It runs around every tool call with under 5 s/)).toBeTruthy();
-    shown.rerender(
-      <HookTriggerFields trigger={trigger({ timeout: 20 })} onChange={() => {}} homes={[]} />,
-    );
-    expect(screen.queryByText(/It runs around every tool call/)).toBeNull();
-    shown.rerender(
-      <HookTriggerFields trigger={trigger({ tools: "write" })} onChange={() => {}} homes={[]} />,
-    );
-    expect(screen.queryByText(/It runs around every tool call/)).toBeNull();
   });
 });
 

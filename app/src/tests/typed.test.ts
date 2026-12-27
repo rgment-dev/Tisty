@@ -17,7 +17,6 @@ const shows = (id: string, ...sheets: [kind: string, title?: string][]): OpenPlu
     sheets: sheets.map(([kind, title]) => ({
       kind,
       entry: "sheet.html",
-      layout: "own",
       ...(title && { row: { title, icon: "book" } }),
     })),
   },

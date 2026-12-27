@@ -129,6 +129,7 @@ export type PluginSetting = {
 // A mode of the quick capture, beside Tisty's own, under ui.capture. The window, its keys and the field are Tisty's:
 // the plugin hears nothing until the person keeps the words, and then only those kept in its own mode, sent to its main
 // page as a `capture.keep` call. `to` tells the person where they go. `most` holds them to that many characters.
+// With `shortcut`, Settings lets the person pick the keys that open the capture in this mode; until then it has none.
 export interface PluginCapture {
   readonly id: string;
   readonly title: string;
@@ -136,6 +137,7 @@ export interface PluginCapture {
   readonly hint: string;
   readonly to: string;
   readonly most?: number;
+  readonly shortcut?: boolean;
 }
 
 // What a plugin may take out of the menu of a document it draws. What keeps the words with the person never goes: copy,
@@ -152,9 +154,8 @@ export interface PluginAround {
 }
 
 // The page that shows the documents of a type: one the plugin declares, under ui.sheets, or one it does not, under the
-// risky ui.sheets-others. Each kind is asked for by a permission of its own. With
-// "own" the page draws the document; with "days", for a type written by days, Tisty draws them and the page sits above
-// them and says its height with `sheet.resize`. Tisty always draws who shows it and a way out to the document as any other,
+// risky ui.sheets-others. Each kind is asked for by a permission of its own. The page draws
+// the whole document. Tisty always draws who shows it and a way out to the document as any other,
 // and opens it so when the plugin may not read it, or write it where the type is not its own.
 // `row` gives the type an entry of its own in the sidebar and in the palette, drawn by Tisty while yours is the plugin
 // that shows it: pressing it opens the document of that type, made if there is none yet, or today's page of the diary.
@@ -163,7 +164,6 @@ export interface PluginAround {
 export interface PluginSheet extends PluginAround {
   readonly kind: string;
   readonly entry: string;
-  readonly layout: "own" | "days";
   readonly row?: PluginRow;
   readonly menu?: readonly string[];
 }
@@ -257,6 +257,8 @@ export interface PluginCard extends PluginAround {
   readonly ahead?: readonly PluginCardAhead[];
   // What the card draws by itself. With "proposal", it says that a change of an assistant waits, and Tisty no longer does.
   readonly shows?: readonly "proposal"[];
+  // The document opens to be read, until the card opens it for writing with `card.setEditing`. Left out, it opens for writing.
+  readonly reading?: boolean;
 }
 
 export interface PluginSettingWords {

@@ -247,7 +247,7 @@ test("a plugin waits as long as it takes for what asks the person or writes, and
   const called = contract.methods.filter((one) => !one["x-implemented-by"].includes("plugin"));
   const endless = called.filter((one) => patienceFor(one.name) === null).map((one) => one.name);
   assert.deepEqual(endless, called.filter((one) => !("timeoutMs" in one["x-tisty-limits"])).map((one) => one.name));
-  for (const one of ["agents.keep", "agents.resolveChange", "agents.resolveDraft", "docs.addEntry", "store.set", "ui.save"]) assert.ok(endless.includes(one), one);
+  for (const one of ["agents.keep", "agents.resolveChange", "agents.resolveDraft", "agents.setHeader", "docs.addEntry", "store.set", "ui.save"]) assert.ok(endless.includes(one), one);
   assert.equal(patienceFor("docs.get"), 35_000);
   assert.equal(patienceFor("nobody.knows"), 35_000);
   assert.doesNotMatch(code, /["'`]\w+\.\w+["'`]/);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Asked, Places, Row } from "../api/pluginKeeping";
 import { t } from "../locales";
-import { allowing, canOf, mayLeave, mustPick, warningFor } from "../plugins/keeping";
+import { allowing, canSaid, mayLeave, mustPick, warningFor } from "../plugins/keeping";
 import Modal from "./Modal";
 import PluginAsked, { PluginMayLeave, PluginWarned } from "./PluginAsked";
 import PluginTerms from "./PluginTerms";
@@ -46,7 +46,7 @@ export default function PluginPermissions({ row, places, working, pointed, onTur
                 <Needed asked={asked} />
                 <Knob
                   on
-                  label={canOf(asked.id)}
+                  label={canSaid(asked)}
                   disabled={working}
                   onPress={() => onTurn(asked, false)}
                 />
@@ -85,7 +85,7 @@ function TurnedOff({ title, all, working, marked, onTurn }: TurnedOffProps) {
             <Needed asked={asked} />
             <Knob
               on={false}
-              label={canOf(asked.id)}
+              label={canSaid(asked)}
               disabled={working}
               onPress={() => onTurn(asked, true)}
             />

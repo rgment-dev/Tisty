@@ -323,6 +323,19 @@ fn a_document_whose_stored_title_is_blank_is_listed_with_none() {
     }
 }
 
+#[test]
+fn the_list_of_documents_is_made_with_the_session_free() {
+    let (_tmp, mut session) = session();
+    let file = filed(&mut session, "# Real\n");
+    let session = std::sync::Arc::new(Mutex::new(session));
+    let asked = super::super::agents_rest::tests::read_with_it_free(&session);
+
+    let papers = papers_of(&session).unwrap();
+
+    assert_eq!(asked.get(), 1);
+    assert!(papers.docs.iter().any(|one| one.file == file));
+}
+
 fn saving(session: &Mutex<Session>, id: &str, body: &str) -> Answer<Kept> {
     saved(session, id.to_string(), body.to_string(), None, None, None)
 }
@@ -757,9 +770,15 @@ fn the_fifteenth() -> jiff::civil::Date {
     jiff::civil::date(2026, 11, 15)
 }
 
+fn the_diary_book(session: &Session) -> &tisty_core::model::Kept {
+    let root = session.paths.docs();
+    tisty_core::diary::book_of(&root, &session.state, the_fifteenth().year()).unwrap()
+}
+
 fn the_diary_page(session: &Session) -> String {
-    let kept = super::super::diary::kept(session, the_fifteenth());
-    kept.page.unwrap()
+    let book = the_diary_book(session);
+    let page = tisty_core::diary::page_of(&session.state, book.id, the_fifteenth().month());
+    page.unwrap().file.clone()
 }
 
 #[test]
@@ -775,10 +794,9 @@ fn the_first_diary_write_of_a_month_names_its_page_in_the_book_quickly() {
             })
         },
         |s, _| {
-            let kept = super::super::diary::kept(s, the_fifteenth());
-            let page = kept.page.unwrap();
+            let page = the_diary_page(s);
             assert!(on_the_disk(s, &page).contains("Lluvia."));
-            let book = on_the_disk(s, &kept.book.unwrap());
+            let book = on_the_disk(s, &the_diary_book(s).file);
             assert!(
                 book.contains(&format!("![Noviembre](tisty:doc/{page})")),
                 "{book}"
@@ -834,37 +852,6 @@ fn the_diary_with_a_day(session: &mut Session) -> Vec<String> {
         super::super::diary::sticking(session, alone, "Pan", the_fifteenth().at(10, 5, 0, 0), 0)
             .unwrap();
     vec![today.page]
-}
-
-const SUNDAY: tisty_core::diary_day::DayAt = tisty_core::diary_day::DayAt { day: 15, nth: 0 };
-
-#[test]
-fn a_diary_day_rewritten_is_quick_and_frees_the_session_while_another_holds_the_lock() {
-    an_entry_is_quick_alone_and_frees_the_session_while_another_holds(
-        the_diary_with_a_day,
-        |m, ids| {
-            let was =
-                tisty_core::diary_day::words(&on_the_disk(&held(m), &ids[0]), SUNDAY).unwrap();
-            through(m, |s, alone| {
-                super::super::diary::rewriting(s, alone, &ids[0], SUNDAY, &was, "Sol.")
-            })
-        },
-        |s, ids| assert!(on_the_disk(s, &ids[0]).contains("Sol.")),
-    );
-}
-
-#[test]
-fn a_diary_note_taken_off_is_quick_and_frees_the_session_while_another_holds_the_lock() {
-    an_entry_is_quick_alone_and_frees_the_session_while_another_holds(
-        the_diary_with_a_day,
-        |m, ids| {
-            let shown = on_the_disk(&held(m), &ids[0]);
-            through(m, |s, alone| {
-                super::super::diary::unsticking(s, alone, &ids[0], SUNDAY, 0, &shown)
-            })
-        },
-        |s, ids| assert!(!on_the_disk(s, &ids[0]).contains("> Pan")),
-    );
 }
 
 fn on_disk(session: &Session) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {

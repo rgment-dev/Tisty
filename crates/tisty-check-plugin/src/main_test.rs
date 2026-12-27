@@ -482,6 +482,8 @@ fn what_reads_a_document_is_told_with_both_permissions_that_open_it() {
         "docs.get",
         "docs.list",
         "docs.listBlocks",
+        "docs.listEntries",
+        "docs.draw",
         "docs.listFolders",
         "docs.search",
     ] {
