@@ -1807,3 +1807,53 @@ fn a_backup_from_before_the_key_changed_never_has_a_new_cloud_sealed_with_the_ke
 
     sealed_at_turn(&second, &cloud, 1);
 }
+
+fn at_its_turn(n: u8, turned: u32) -> Machine {
+    match turned {
+        0 => sealed_machine(n),
+        turned => turned_machine(n, turned),
+    }
+}
+
+#[test]
+fn a_cloud_deleted_whole_is_left_whatever_the_turn_of_its_key() {
+    for turned in [0, 1] {
+        let dav = Dav::serving();
+        let one = at_its_turn(7, turned);
+        filled(&one);
+        moved(&one, &toward_cloud(&dav.at));
+        a_round(&one);
+        dav.emptied_whole();
+        assert_eq!(tried_round(&one).as_deref(), Some("cloud-emptied"));
+        let turns = crate::sealing::Turns::default();
+
+        let ready = crate::rekeying::ready_to_leave(&one, &turns, &dav.at);
+
+        let refused = ready.err().map(|why| Refusal::from(why).code);
+        assert_eq!(refused, None, "turn {turned}");
+        moved_but(&one, &Toward::Alone, || {});
+        assert!(
+            held(&one)
+                .config
+                .sync
+                .as_ref()
+                .is_none_or(|way| tisty_carrier::cloud_of(Some(way)).is_none())
+        );
+        assert_eq!(titles(&one), ["water the plants"], "turn {turned}");
+    }
+}
+
+#[test]
+fn a_cloud_that_lost_only_its_word_is_not_left_while_something_sealed_is_in_sight() {
+    let dav = Dav::serving();
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    dav.gone(tisty_carrier::NAMED);
+    let turns = crate::sealing::Turns::default();
+
+    let ready = crate::rekeying::ready_to_leave(&one, &turns, &dav.at);
+
+    assert!(ready.is_err());
+}

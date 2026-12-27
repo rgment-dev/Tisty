@@ -212,7 +212,7 @@ pub(crate) fn not_turning(home: &Path) -> Answer<()> {
 }
 
 /// Asked before a cloud is left: once the word is there nobody can turn its key any more, nor empty it with a copy of
-/// the key before still in it.
+/// the key before still in it. One deleted whole has nothing left to say, and holds nobody back.
 pub(crate) fn ready_to_leave(
     session: &Mutex<Session>,
     turns: &Turns,
@@ -224,6 +224,11 @@ pub(crate) fn ready_to_leave(
         return Ok(());
     }
     let plain = crate::sealing::reached(&home, at)?;
+    if tisty_carrier::deleted_whole(&*plain, &home)
+        .map_err(|hitch| Halted::by(hitch, &at.provider))?
+    {
+        return Ok(());
+    }
     let left = finished(session, turns, (plain, &home), false)?
         .map_err(|hitch| Halted::by(hitch, &at.provider))?
         .left;

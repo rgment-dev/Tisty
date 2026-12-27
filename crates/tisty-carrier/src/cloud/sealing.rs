@@ -1326,6 +1326,16 @@ pub fn finish_rekey(
     })
 }
 
+/// Whether a cloud was deleted whole: it has no word, and no copy sealed with any key is in sight.
+pub fn deleted_whole(plain: &dyn Remote, home: &Path) -> Result<bool, Hitch> {
+    let metered = Metered::over(plain, home, Class::Sealing);
+    if ruling::word(&metered)?.is_some() {
+        return Ok(false);
+    }
+    let folds = metered.limits().folds_case;
+    Ok(!sealed_in_sight(&metered.list("")?, folds))
+}
+
 /// The folders of the keys that came before, once the place is past them.
 struct Past<'a> {
     plain: &'a dyn Remote,
