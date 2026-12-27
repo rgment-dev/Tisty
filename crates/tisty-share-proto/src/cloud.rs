@@ -41,11 +41,19 @@ impl CloudKey {
         }
     }
 
-    /// The key of the phrase that goes by this name in the log, which never says its turn.
+    /// The key of the phrase that goes by this name in the log, or none where the name is of another phrase.
     pub fn of_named(seed: &Seed, cloud: &str, named: &str) -> Option<Self> {
-        (0..=MOST_TURNS)
-            .map(|turned| Self::of_turn(seed, turned))
-            .find(|key| key.named_for(cloud) == named)
+        let key = Self::of_turn(seed, turn_named(named)?);
+        (key.named_for(cloud) == named).then_some(key)
+    }
+
+    /// Whether this key may be the one of a cloud whose log names that one: a later turn, or that very key. Never one
+    /// from before, which only a provider bringing back what it had would show.
+    pub fn follows(&self, cloud: &str, named: &str) -> bool {
+        let Some(logged) = turn_named(named).filter(|_| self.turned <= MOST_TURNS) else {
+            return false;
+        };
+        self.turned > logged || self.named_for(cloud) == named
     }
 
     pub fn from_bytes(key: &[u8; 32]) -> Self {
@@ -95,11 +103,17 @@ impl CloudKey {
         Some(Self::at_turn(&key, turned))
     }
 
+    /// What the log calls it, with its turn before it from the second key on. The first goes by the name it always had.
     pub fn named_for(&self, cloud: &str) -> String {
-        self.id(cloud)
+        let id: String = self
+            .id(cloud)
             .iter()
             .map(|byte| format!("{byte:02x}"))
-            .collect()
+            .collect();
+        match self.turned {
+            0 => id,
+            turned => format!("{turned}.{id}"),
+        }
     }
 
     fn cipher(&self) -> XChaCha20Poly1305 {
@@ -121,6 +135,15 @@ impl CloudKey {
 }
 
 /// Said one way only and never as the first key, which carries no turn at all.
+/// Which turn of a cloud's key the log's name for it is of; none for one no person reaches.
+pub fn turn_named(named: &str) -> Option<u32> {
+    match named.split_once('.') {
+        Some((turned, _)) => turn_said(turned),
+        None => Some(0),
+    }
+    .filter(|turned| *turned <= MOST_TURNS)
+}
+
 fn turn_said(said: &str) -> Option<u32> {
     let turned = said.parse::<u32>().ok().filter(|turned| *turned > 0)?;
     (turned.to_string() == said).then_some(turned)

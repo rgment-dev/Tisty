@@ -276,6 +276,41 @@ fn a_key_is_found_again_by_the_name_the_log_gives_it_and_one_of_another_phrase_n
 }
 
 #[test]
+fn the_name_of_a_key_says_its_turn_and_the_first_goes_by_the_one_it_always_had() {
+    let seed = Seed::from_bytes(&[1; 32]);
+
+    let first = CloudKey::of(&seed).named_for(CLOUD);
+    let third = CloudKey::of_turn(&seed, 2).named_for(CLOUD);
+
+    assert_eq!(first.len(), 32);
+    assert!(first.bytes().all(|one| one.is_ascii_hexdigit()));
+    assert_eq!(turn_named(&first), Some(0));
+    assert_eq!(third.len(), 34);
+    assert!(third.starts_with("2."));
+    assert_eq!(turn_named(&third), Some(2));
+    for odd in ["0.ab", "01.ab", "+1.ab", ".ab", "65.ab", "4294967296.ab"] {
+        assert_eq!(turn_named(odd), None, "{odd}");
+    }
+}
+
+#[test]
+fn a_key_follows_the_logged_one_when_it_is_that_very_one_or_comes_later_and_never_from_before() {
+    let seed = Seed::from_bytes(&[1; 32]);
+    let key = |turned| CloudKey::of_turn(&seed, turned);
+    let named = |turned| key(turned).named_for(CLOUD);
+
+    assert!(key(1).follows(CLOUD, &named(0)));
+    assert!(key(2).follows(CLOUD, &named(0)));
+    assert!(key(1).follows(CLOUD, &named(1)));
+    assert!(!key(1).follows(CLOUD, &named(2)));
+    assert!(!key(0).follows(CLOUD, &named(1)));
+    assert!(!key(MOST_TURNS + 1).follows(CLOUD, &named(0)));
+    let theirs = CloudKey::of_turn(&Seed::from_bytes(&[2; 32]), 1);
+    assert!(!theirs.follows(CLOUD, &named(1)));
+    assert!(!key(1).follows(CLOUD, "65.ab"));
+}
+
+#[test]
 fn a_turn_is_said_one_way_only() {
     let said = key(1).to_text();
     assert!(CloudKey::from_text(&format!("1.{}", *said)).is_some());
