@@ -108,6 +108,9 @@ interface Here {
   readonly mounted: Mounted | null;
   readonly waiting: boolean;
   readonly plain: boolean;
+  /** Whether the person asked to see it as Markdown, whoever would draw it. */
+  readonly asked: boolean;
+  readonly sees: (file: string) => boolean;
   readonly turn: (plain: boolean) => void;
 }
 
@@ -152,6 +155,8 @@ export function useSheetHere(file: string | undefined, stamp: string): Here {
     mounted,
     waiting: any && !answered,
     plain: mounted !== null && file !== undefined && plainly.has(file),
+    asked: file !== undefined && plainly.has(file),
+    sees: (one) => plainly.has(one),
     turn,
   };
 }

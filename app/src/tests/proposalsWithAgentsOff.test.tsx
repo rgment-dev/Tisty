@@ -167,6 +167,14 @@ const board: OpenPlugin = {
   granted: ["ui.cards", "docs.read"],
 };
 
+const theirs = (over: object = {}): OpenPlugin => ({
+  ...board,
+  id: "agents",
+  provenance: "reviewedToChangeTisty",
+  ...over,
+});
+const lent = { plugin: "agents", card: "file", entry: "card.html", official: true };
+
 const docs = () => (
   <Docs
     open="a3f1-0009"
@@ -183,14 +191,15 @@ describe("an agent's document with a proposal while Agents is off", () => {
     const proposal = { name: t("agentProposalLabel") };
     expect(await screen.findByRole("status", proposal, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByText(t("agentProposalsOff"))).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Reglas" })).toBeNull();
-    expect(screen.queryByRole("region", { name: t("agentCard") })).toBeNull();
+    expect(document.querySelector("[data-card]")).toBeNull();
 
+    ipc.card = lent;
     act(() => {
       tellWent([]);
       tellAgentsWork(true);
+      setOpen([theirs()]);
     });
-    expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).not.toBeNull());
     expect(screen.getByRole("status", proposal)).toBeTruthy();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
   });
@@ -204,14 +213,12 @@ describe("an agent's document with a proposal while Agents is off", () => {
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
   });
 
-  it("gives the notice on Tisty's own card too, where Agents was never installed", async () => {
+  it("gives the notice too where Agents was never installed", async () => {
     tellWent([]);
     setOpen([]);
     render(docs());
 
-    expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
-    expect(screen.getByText(t("agentProposalsOff"))).toBeTruthy();
-    expect(document.body.textContent).not.toContain(t("agentsStillSynced"));
+    expect(await screen.findByText(t("agentProposalsOff"))).toBeTruthy();
   });
 });
 
@@ -288,6 +295,7 @@ describe("the panel at the right of an agent's document", () => {
     ["is of any document while no plugin shows the folder", ["agents"], null, true],
   ] as const)("%s", async (_, went, plugin, there) => {
     tellWent(went);
+    ipc.card = plugin ? lent : null;
     setOpen(plugin ? [plugin] : []);
     render(docs());
     await screen.findByRole("status", { name: t("agentProposalLabel") }, { timeout: 3000 });
@@ -296,6 +304,7 @@ describe("the panel at the right of an agent's document", () => {
 
   it("comes back while the card is down", async () => {
     tellWent([]);
+    ipc.card = lent;
     setOpen([own({})]);
     render(docs());
     await screen.findByRole("status", { name: t("agentProposalLabel") }, { timeout: 3000 });

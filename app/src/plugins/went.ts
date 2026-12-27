@@ -53,7 +53,3 @@ export const useAllWent = (): readonly Official[] =>
     wentNow,
     wentNow,
   );
-
-export const hasWent = (official: Official): boolean => went.includes(official);
-
-export const useWent = (official: Official): boolean => useAllWent().includes(official);

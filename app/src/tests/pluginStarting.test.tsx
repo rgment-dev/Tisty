@@ -39,7 +39,7 @@ import type { PluginFrame } from "../plugins/frame";
 import { setOpen, useHosted } from "../plugins/host";
 import PluginHost from "../plugins/PluginHost";
 import { QUIET_FOR_MS, STARTS_WITHIN_MS, started } from "../plugins/starting";
-import { hasWent, seeWent, tellWent, WENT_WITHIN_MS } from "../plugins/went";
+import { seeWent, tellWent, WENT_WITHIN_MS, wentNow } from "../plugins/went";
 
 const last = () => ipc.calls[ipc.calls.length - 1];
 const one = (id: string, commands = true): OpenPlugin => ({
@@ -56,7 +56,7 @@ const one = (id: string, commands = true): OpenPlugin => ({
 
 const seen: boolean[][] = [];
 function Watching() {
-  seen.push([useHosted().loaded, hasWent("diagrams")]);
+  seen.push([useHosted().loaded, wentNow().includes("diagrams")]);
   return null;
 }
 

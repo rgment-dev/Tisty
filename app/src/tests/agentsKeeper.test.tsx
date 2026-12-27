@@ -99,7 +99,7 @@ beforeEach(() => {
 });
 
 describe("the keeper of AGENTS", () => {
-  it("asks the first time someone enters a folder inside AGENTS", async () => {
+  it("opens no window by itself when someone enters a folder inside AGENTS", async () => {
     ipc.answer = (cmd) =>
       cmd === "agents_look"
         ? Promise.resolve(look({ docs: 0, consented: false, asks: true }))
@@ -107,10 +107,12 @@ describe("the keeper of AGENTS", () => {
     desk.papers = { folders: agents, docs: [] };
     desk.here = "claude";
     render(<AgentsKeeper />);
-    await screen.findByText("Tus agentes, en un solo lugar");
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(sent("agents_look")).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("asks and rounds nothing while the person has Agents off, and does both once it is back", async () => {
+  it("rounds nothing while the person has Agents off, and does once it is back", async () => {
     ipc.answer = (cmd) =>
       cmd === "agents_look"
         ? Promise.resolve(look({ docs: 0, consented: false, asks: true }))
@@ -126,16 +128,8 @@ describe("the keeper of AGENTS", () => {
     expect(sent("agents_tisty_round")).toHaveLength(1);
 
     act(() => tellAgentsWork(true));
-    await waitFor(() => expect(sent("agents_look")).toHaveLength(1));
     await waitFor(() => expect(sent("agents_round")).toHaveLength(1), { timeout: 2000 });
-  });
-
-  it("does not ask when this computer said yes and AGENTS holds documents", async () => {
-    desk.papers = { folders: agents, docs: [doc("x", "claude")] };
-    desk.here = "claude";
-    render(<AgentsKeeper />);
-    await waitFor(() => expect(sent("agents_look")).toHaveLength(1));
-    expect(screen.queryByText("Tus agentes, en un solo lugar")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps an empty AGENTS, still rounds it, and asks at once about a file left behind", async () => {

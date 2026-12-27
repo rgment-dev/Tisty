@@ -880,9 +880,10 @@ export interface Theme {
 }
 
 /**
- * What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills;
- * skills-short, the skills some agents do not reach; skills-unused, the line that narrows its
- * section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.
+ * Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers,
+ * whether an agent may read another's skills; skills-short, the skills some agents do not reach;
+ * skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the
+ * section of Tisty's own skills and hooks.
  */
 export type TistyRow = "skill-readers" | "skills-short" | "skills-unused" | "tisty-own";
 
@@ -912,7 +913,7 @@ export interface TreeNote {
 
 /**
  * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a
- * document, or one Tisty draws by itself.
+ * document, or a retired one that draws nothing.
  */
 export type TreeRow =
   | {

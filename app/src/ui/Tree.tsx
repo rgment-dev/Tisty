@@ -1,48 +1,31 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { platform } from "tisty-platform";
-import type { AgentKind } from "../agentDocs";
 import {
   agentsDrawn,
   agentsIcon,
   agentsNamed,
-  agentsPaint,
-  askAgents,
   folderShown,
   inAgents,
   ofAnother,
 } from "../agentsSync";
-import { DEEPEST, type Filed, type Folded, type Papers, type Wired } from "../core";
+import { DEEPEST, type Filed, type Folded, type Papers } from "../core";
 import { wallFor } from "../folders";
 import { AGENTS, agentsHidden, rowKey, useHidden } from "../hiding";
-import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { placeOf, rulesOf, useRuling } from "../places";
-import AgentsAway from "../plugins/AgentsAway";
-import { useAgentsWork } from "../plugins/agentsWork";
 import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
 import { countOf, type TypeRow } from "../plugins/rows";
 import { runAdd, useTree } from "../plugins/trees";
 import { type Gathered, useTyped } from "../plugins/typed";
-import { useWent } from "../plugins/went";
-import { standsIn, useWhereabouts } from "../plugins/whereabouts";
 import { compactedBy } from "../tidying";
 import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";
-import { useAgentsStage, useSkillsRow } from "./AgentsMark";
+import { useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
-import {
-  type Drawn,
-  grouped,
-  inSkill,
-  KIND_GLYPH,
-  NO_ROWS,
-  type SkillGroup,
-  useAgentRows,
-  whomOf,
-} from "./agentRows";
+import { inSkill, NO_ROWS, type SkillGroup, useAgentRows } from "./agentRows";
 import {
   type Carried,
   fits,
@@ -58,12 +41,11 @@ import {
 } from "./dragging";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
-import { BringMemory, memoryWaits, useMemoryWaiting } from "./MemoryWaiting";
 import { letterOf, modKey, shortcut } from "./macKeys";
 import PluginTreeRows, { type TreeDraw } from "./PluginTreeRows";
 import RowDot from "./RowDot";
 import Grip from "./TreeGrip";
-import TreeSection, { type Sections, sectionKey } from "./TreeSection";
+import type { Sections } from "./TreeSection";
 import TreeStandIn from "./TreeStandIn";
 import TraceRow, { type Shelf, shelvesOf } from "./TreeTrace";
 import TreeTypeRow, { RowCount, RowGlyph } from "./TreeTypeRow";
@@ -77,15 +59,6 @@ const isHome = (folder: Folded): boolean => !!folder.agents?.computer && folder.
 
 const rowTone = (folder: Folded, faint: boolean): string =>
   `relative${faint ? " text-faint" : ""}${isHome(folder) ? " mt-2 border-t border-hair pt-2" : ""}`;
-
-const KINDS: AgentKind[] = ["rule", "skill", "memory", "hook"];
-
-const KIND_WORD = {
-  rule: "agentsKindRule",
-  skill: "agentsKindSkill",
-  memory: "agentsKindMemory",
-  hook: "agentsKindHook",
-} as const;
 
 const guestSaid = (doc: Filed) => {
   if (doc.editing && doc.guest) return fill("guestEditing", doc.guest);
@@ -134,10 +107,6 @@ interface Props {
   onPicked?: (docs: string[]) => void;
   onDelete?: (row: { id: string; kind: "doc" | "folder" }) => void;
   onRename?: (folder: Folded) => void;
-  /// The connected agents Settings already read, for Tisty's own rows in Agents.
-  agents?: readonly Wired[] | null;
-  known?: KnownAgents;
-  onHooks?: () => void;
   onTrouble?: (text: string) => void;
 }
 
@@ -168,34 +137,24 @@ export default function Tree({
   onPicked,
   onDelete,
   onRename,
-  agents = null,
-  known,
-  onHooks,
   onTrouble,
 }: Props) {
   useRuling();
-  const works = useAgentsWork();
-  const went = useWent("agents");
-  const at = useWhereabouts("agents");
   const { gathered, holds, opening } = useTyped(papers.docs, pinned, mains);
   const items = useItems();
-  const { root, stage: seen, stance } = useAgentsStage(papers);
-  const stage = works ? seen : null;
-  const waiting = useMemoryWaiting(!!root);
-  const skillsRow = useSkillsRow(stance);
+  const { root } = useAgentsStage(papers);
   const hidden = useHidden();
   // While the sidebar is sifted everything shows, so a match never sits behind a hidden row.
   const veiled = (key: string) => !unfolded && hidden.includes(key);
   const agentsVeiled = !unfolded && agentsHidden(hidden, root);
-  // Without its plugin nobody answers askAgents(), so the grey row that only asks stays out.
   const keeper = useFolderKept("agents");
   const paged = keeper?.tree.page !== undefined;
   const look = folderLook("agents", keeper);
-  const unborn = (works || paged) && !root && !agentsVeiled && !unfolded;
+  const unborn = paged && !root && !agentsVeiled && !unfolded;
   const read = useAgentRows(papers);
-  // Without their plugin the documents of AGENTS are drawn in their folders like any other.
-  const agentRows = went ? NO_ROWS : read;
   const hosted = useTree("agents", papers);
+  // With no plugin that draws them, the documents of AGENTS stand in their folders like any other.
+  const agentRows = hosted ? read : NO_ROWS;
   const laid = useMemo(
     () => (root && hosted ? layRows(hosted, papers, agentRows, root) : null),
     [papers, agentRows, root, hosted],
@@ -777,7 +736,7 @@ export default function Tree({
     const row = page ? undefined : agentRows.get(doc.file);
     const opens = page ? undefined : rowOpenedBy.get(doc.id);
     const said = laid?.said.get(doc.id);
-    const whom = said ? said.note : row?.kind === "skill" && !inGroup ? whomOf(row) : undefined;
+    const whom = said?.note;
     const name = row
       ? inGroup
         ? inSkill(row)
@@ -798,7 +757,7 @@ export default function Tree({
       <Glyph
         name={
           (page ? undefined : said?.icon) ??
-          (row ? KIND_GLYPH[row.kind] : page ? (doc.archived ? "archive" : "alignleft") : "page")
+          (page ? (doc.archived ? "archive" : "alignleft") : "page")
         }
         className={page ? "h-[11px] w-[11px] opacity-70" : "h-[13px] w-[13px]"}
       />
@@ -953,7 +912,7 @@ export default function Tree({
 
   const skill = (group: SkillGroup, depth: number) => {
     const closed = !unfolded && !spread.has(group.key);
-    const mark = <Glyph name={KIND_GLYPH.skill} className="h-[13px] w-[13px]" />;
+    const mark = <Glyph name="puzzle" className="h-[13px] w-[13px]" />;
     const toggle = fill(closed ? "agentsSkillShow" : "agentsSkillHide", group.label);
     return (
       <li key={group.key} className="relative">
@@ -989,7 +948,7 @@ export default function Tree({
           >
             <span className="truncate">{group.label}</span>
             <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">
-              {whomOf(agentRows.get(group.docs[0]?.file ?? "")) ??
+              {laid?.said.get(group.docs[0]?.id ?? "")?.note ??
                 perCount("agentsSkillFiles", group.docs.length)}
             </span>
           </button>
@@ -1008,31 +967,6 @@ export default function Tree({
         )}
       </li>
     );
-  };
-
-  // Inside an assistant's folder its rules, skills and memory stand apart, only as drawn: no file moves.
-  const drawOne = (one: Drawn, depth: number) =>
-    "doc" in one ? paper(one.doc, depth) : skill(one.skill, depth);
-
-  const byKind = (drawn: Drawn[], depth: number, scope: string): React.ReactNode[] => {
-    const kindOf = (one: Drawn): AgentKind | undefined =>
-      "skill" in one ? "skill" : agentRows.get(one.doc.file)?.kind;
-    const kinds = KINDS.filter((kind) => drawn.some((one) => kindOf(one) === kind));
-    if (kinds.length < 2 || drawn.some((one) => !kindOf(one)))
-      return drawn.map((one) => drawOne(one, depth));
-    return kinds.map((kind) => (
-      <TreeSection
-        key={`kind-${kind}`}
-        id={sectionKey(scope, kind)}
-        label={KIND_WORD[kind]}
-        depth={depth}
-        step={STEP}
-        rowOf={rowOf}
-        sections={sections}
-      >
-        {drawn.filter((one) => kindOf(one) === kind).map((one) => drawOne(one, depth + 1))}
-      </TreeSection>
-    ));
   };
 
   const typeRow = ({ row, main, under: held }: Gathered) => {
@@ -1079,8 +1013,6 @@ export default function Tree({
   const branch = (folder: Folded, depth: number, rows?: readonly LaidRow[]) => {
     const closed = !unfolded && !opened.has(folder.id);
     const isRoot = folder.id === root;
-    // Nothing brought yet: the row opens the first time instead of an empty folder.
-    const dim = works && isRoot && stage === "unbrought";
     const shown = folderShown(folder, papers.folders);
     const kids = drawnUnder(folder.id);
     const given = isRoot ? laid?.rows : rows;
@@ -1088,7 +1020,7 @@ export default function Tree({
     const theirs = ofAnother(folder);
     const rest = () => [
       ...kids.map((child) => branch(child, depth + 1)),
-      ...byKind(grouped(papersIn, agentRows), depth + 1, folder.id),
+      ...papersIn.map((one) => paper(one, depth + 1)),
     ];
     return (
       <li key={folder.id} className={rowTone(folder, folder.away || theirs)}>
@@ -1127,7 +1059,7 @@ export default function Tree({
               onPress={() => fold(folder.id)}
             >
               <span
-                className={`flex items-center ${isRoot ? agentsPaint(stage, look) : painted(folder.color)}`}
+                className={`flex items-center ${painted(isRoot && look.hue ? look.hue : folder.color)}`}
               >
                 <FolderMark
                   folder={folder}
@@ -1144,11 +1076,11 @@ export default function Tree({
               onKeyDown={(e) => typed(e, { id: folder.id, kind: "folder", name: shown }, folder.id)}
               aria-keyshortcuts={shortcuts("folder")}
               onPointerDown={(e) => grab(e, folder.id, "folder")}
-              onClick={tapped(() => (dim && !paged ? askAgents() : onHere?.(folder.id)))}
+              onClick={tapped(() => onHere?.(folder.id))}
               aria-label={folderSaid(folder)}
               aria-current={here === folder.id ? "true" : undefined}
               className={`flex min-w-0 flex-1 items-center gap-1.5 py-1 pl-1.5 text-left text-[13px] ${
-                dim || (theirs && here !== folder.id)
+                theirs && here !== folder.id
                   ? "text-faint"
                   : here === folder.id
                     ? "text-ink"
@@ -1156,11 +1088,9 @@ export default function Tree({
               }`}
             >
               <span className="truncate">{shown}</span>
-              {!dim && (
-                <span className="ml-auto pr-1 text-[11.5px] text-faint opacity-0 transition-opacity group-hover/row:opacity-100 motion-reduce:transition-none">
-                  {folder.holds || ""}
-                </span>
-              )}
+              <span className="ml-auto pr-1 text-[11.5px] text-faint opacity-0 transition-opacity group-hover/row:opacity-100 motion-reduce:transition-none">
+                {folder.holds || ""}
+              </span>
             </button>
           </div>
         </div>
@@ -1181,9 +1111,6 @@ export default function Tree({
                 {fill("pluginSheetBy", hosted.plugin.name)}
               </li>
             )}
-            {isRoot && !laid && standsIn(at) && (
-              <AgentsAway at={at} indent={8 + (depth + 1) * STEP} />
-            )}
             {hosted && given && (
               <PluginTreeRows
                 rows={given}
@@ -1193,7 +1120,6 @@ export default function Tree({
                   ...homeDraw,
                   branch: (at, deep, held) => (veiled(at.id) ? null : branch(at, deep, held)),
                   dropOf,
-                  tisty: { tistySkills: skillsRow, agents, known, onHooks },
                   onAdd: ({ command }, choice) =>
                     runAdd(hosted, command, choice, (why) => onTrouble?.(why)),
                 }}
@@ -1208,14 +1134,7 @@ export default function Tree({
                   className="py-0.5 text-[11.5px] text-faint italic"
                   style={{ paddingLeft: `${8 + (depth + 1) * STEP + ICON}px` }}
                 >
-                  {memoryWaits(folder, waiting) ? (
-                    <span className="flex items-center gap-2">
-                      {t("folderMemoryWaiting")}
-                      <BringMemory />
-                    </span>
-                  ) : (
-                    t("folderEmpty")
-                  )}
+                  {t("folderEmpty")}
                 </li>
               )}
           </ul>
@@ -1224,27 +1143,23 @@ export default function Tree({
     );
   };
 
-  // The state the sidebar shows by colour alone is said in words to whoever cannot see it.
   const folderSaid = (folder: Folded) => {
     const shown = folderShown(folder, papers.folders);
-    if (lifted?.id === folder.id) return fill("liftedIs", shown);
-    if (folder.id !== root) return shown;
-    if (stage === "unbrought" && works) return `${shown} — ${t("agentsUnbroughtSaid")}`;
-    return stage === "brought" ? `${shown} — ${t("agentsNotSynced")}` : shown;
+    return lifted?.id === folder.id ? fill("liftedIs", shown) : shown;
   };
 
-  // With no folder yet, Agents still stands in the sidebar, grey, so the person learns it exists.
+  // With no folder yet, the page of the plugin that keeps it still has a row to open it.
   const unbornRow = () => (
     <TreeStandIn
       key={AGENTS}
       row={rowOf(AGENTS)}
       name={agentsNamed(look)}
-      said={`${agentsNamed(look)} — ${t("agentsUnbroughtSaid")}`}
+      said={agentsNamed(look)}
       glyph={agentsIcon(look)}
       glyphLook="h-[15px] w-[15px]"
-      markLook={agentsPaint("unbrought", look)}
+      markLook="text-faint"
       look="text-faint"
-      onOpen={paged ? () => onRoot?.("agents") : askAgents}
+      onOpen={() => onRoot?.("agents")}
       onMenu={onAgentsMenu}
       onWalk={(by) => walk(AGENTS, by)}
     />

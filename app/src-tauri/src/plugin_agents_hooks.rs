@@ -20,7 +20,6 @@ use tisty_plugin::calls::agents::{
 use tisty_plugin::calls::{Fault, Listed, Maybe, Text, read};
 use tisty_plugin::record::Installed;
 
-use super::form::Blank;
 use super::named_places::hook_named;
 use super::tickets::Tickets;
 use super::told::as_declared;
@@ -205,14 +204,7 @@ fn answered(
             )?)?
         }
         _ => {
-            let wish = match wished(record, method, args)? {
-                Ok(wish) => wish,
-                Err(blank) => {
-                    let mut session = held(session);
-                    session.reload().map_err(|_| Refused::Failed)?;
-                    return super::form::asked(&session, record, blank);
-                }
-            };
+            let wish = wished(record, method, args)?;
             let mut session = held(session);
             session.reload().map_err(|_| Refused::Failed)?;
             let Some(change) = worked_out(&session, record, place, wish)? else {
@@ -253,8 +245,7 @@ pub(super) fn misread(name: &str, script: &str) -> bool {
     ends_a_line_unseen(script) || read_as_other_words(name, script)
 }
 
-// A new one told in part is a form: the person fills in the rest, so what is told has to fit as if all of it were.
-fn wished(record: &Installed, method: Method, args: &Value) -> Result<Result<Wish, Blank>, Fault> {
+fn wished(record: &Installed, method: Method, args: &Value) -> Result<Wish, Fault> {
     if method == Method::AgentsSetHook {
         let AgentsSetHook {
             id,
@@ -263,10 +254,10 @@ fn wished(record: &Installed, method: Method, args: &Value) -> Result<Result<Wis
         } = read(args)?;
         let file = id.into_string();
         let distro = distro(record, asked)?;
-        return Ok(Ok(match on {
+        return Ok(match on {
             true => Wish::On { file, distro },
             false => Wish::Off { file, distro },
-        }));
+        });
     }
     let asked: AgentsCreateHook = read(args)?;
     if asked.kind == HookSource::Found {
@@ -282,56 +273,41 @@ fn wished(record: &Installed, method: Method, args: &Value) -> Result<Result<Wis
             return Err(Fault::invalid(field));
         }
         let key = asked.key.0.ok_or_else(|| Fault::invalid("key"))?;
-        return Ok(Ok(Wish::Bring(key.into_string())));
+        return Ok(Wish::Bring(key.into_string()));
     }
     if asked.key.0.is_some() {
         return Err(Fault::invalid("key"));
     }
-    let whole = asked.name.0.is_some()
-        && asked.event.0.is_some()
-        && asked.tools.0.is_some()
-        && asked.timeout_seconds.0.is_some()
-        && asked.agents.0.is_some()
-        && asked.everyone.0.is_some();
-    let filled = new(asked)?;
-    Ok(match whole {
-        true => Ok(Wish::New(filled)),
-        false => Err(Blank::Hook {
-            told: args.clone(),
-            filled,
-        }),
-    })
+    Ok(Wish::New(new(asked)?))
 }
 
 fn new(asked: AgentsCreateHook) -> Result<NewHook, Fault> {
-    let event = asked.event.0.map_or(Event::BeforeTool, event_of);
-    let tools = asked.tools.0.map_or_else(
-        || match event.on_tools() {
-            true => Tools::Shell,
-            false => Tools::Any,
-        },
-        tools_of,
-    );
-    let agents = asked
+    let missing = |field| move || Fault::invalid(field);
+    let agents: Vec<_> = asked
         .agents
         .0
-        .map(|all| all.into_iter().map(Text::into_string).collect())
-        .unwrap_or_else(|| vec!["codex".to_owned()]);
+        .ok_or_else(missing("agents"))?
+        .into_iter()
+        .map(Text::into_string)
+        .collect();
     if agents.is_empty() || !agents.iter().all(|id| known_agent(id)) {
         return Err(Fault::invalid("agents"));
     }
-    let timeout = asked.timeout_seconds.0.unwrap_or(TIMEOUT_AT_MOST);
-    if !(1..=TIMEOUT_AT_MOST).contains(&timeout) {
-        return Err(Fault::invalid("timeoutSeconds"));
-    }
-    let free = || format!("{}.sh", ulid::Ulid::generate()).to_lowercase();
+    let timeout = asked
+        .timeout_seconds
+        .0
+        .filter(|seconds| (1..=TIMEOUT_AT_MOST).contains(seconds))
+        .ok_or_else(missing("timeoutSeconds"))?;
+    let event = event_of(asked.event.0.ok_or_else(missing("event"))?);
+    let tools = tools_of(asked.tools.0.ok_or_else(missing("tools"))?);
+    let name = asked.name.0.ok_or_else(missing("name"))?;
     Ok(NewHook {
-        name: asked.name.0.map_or_else(free, Text::into_string),
+        name: name.into_string(),
         event: event.word().to_owned(),
         tools: tools.word().to_owned(),
         timeout,
         agents,
-        everyone: asked.everyone.0.unwrap_or(false),
+        everyone: asked.everyone.0.ok_or_else(missing("everyone"))?,
     })
 }
 
@@ -681,7 +657,7 @@ fn made(
     })
 }
 
-pub(super) fn worded(session: &Session, asked: &NewHook) -> Result<String, Refused> {
+fn worded(session: &Session, asked: &NewHook) -> Result<String, Refused> {
     user_hooks::worded(session, asked).map_err(|why| match why.code {
         "agentHookNameTaken" => Refused::Unfit,
         _ => Refused::Invalid,
@@ -904,7 +880,6 @@ fn done(
 }
 
 pub fn disown(plugin: &str) {
-    super::form::disown(plugin);
     WAITING.drop(plugin);
     super::entry::disown(plugin);
     super::trying::disown(plugin);

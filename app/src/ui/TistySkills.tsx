@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { landingSaid, leftAsIs } from "../agentsAmiss";
 import { markOffered, SKILLED, SKILLS_DECLINED } from "../agentsOffered";
@@ -6,7 +6,6 @@ import {
   AGENTS_CHANGED,
   type TistyLanding,
   type TistySkills,
-  tistySkills,
   tistySkillsLeftover,
   tistySkillsTake,
 } from "../agentsSync";
@@ -93,21 +92,6 @@ export const teaches = (all: readonly Wired[], skills: TistySkills | null | unde
 export const agentsTaught = (skills: TistySkills): string[] => [
   ...new Set(skills.landing.map(readersName)),
 ];
-
-export function useTistySkills() {
-  const [held, setHeld] = useState<TistySkills>();
-  const ask = useCallback(() => {
-    tistySkills()
-      .then(setHeld)
-      .catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    ask();
-    window.addEventListener(AGENTS_CHANGED, ask);
-    return () => window.removeEventListener(AGENTS_CHANGED, ask);
-  }, [ask]);
-  return [held, setHeld] as const;
-}
 
 const turnedOff = () => {
   markOffered([SKILLS_DECLINED]);

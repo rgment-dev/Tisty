@@ -58,8 +58,8 @@ export type SheetProps = {
   readonly kept?: boolean;
   readonly inline?: boolean;
   readonly shaping?: boolean;
-  /** An agent's file: the middle of its card, with no paper of its own. */
-  readonly agent?: boolean;
+  /** A file another program reads: what only Tisty understands is not offered in it. */
+  readonly limited?: boolean;
   // Whoever holds the page turns its view; left out, only Ctrl+E turns it.
   readonly view?: Viewing;
   readonly more?: ReactNode;
@@ -72,6 +72,8 @@ export type SheetProps = {
   readonly looking?: number;
   // Only a document is written whole; a task's page keeps the sections of its template.
   readonly wholeable?: boolean;
+  /** What stands over the words scrolls as one with them: the page grows instead of scrolling inside. */
+  readonly rolls?: boolean;
   // The folder the document sits in, for the windows it opens.
   readonly place?: string;
   // Each new count opens the whole document, or leaves it when it is open.

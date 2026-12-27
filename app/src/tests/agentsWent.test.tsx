@@ -5,7 +5,7 @@ import { movingAllowed } from "../agentsMoving";
 import type { Filed, Folded, Papers } from "../core";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
 import { showAll } from "../hiding";
-import { adopt, fill, t } from "../locales";
+import { adopt, t } from "../locales";
 import { tellAgentsWork } from "../plugins/agentsWork";
 import { found, offered } from "../settingsRows";
 import Agents from "../ui/Agents";
@@ -27,7 +27,6 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: unknown) => {
     ipc.calls.push(cmd);
     if (cmd === "agents_state") return Promise.resolve(ipc.state);
-    if (cmd === "agents_memory_waiting") return Promise.resolve(["G"]);
     if (cmd === "places_rules") return Promise.resolve(null);
     if (cmd === "agents_rows") return Promise.resolve([]);
     if (cmd === "agents_drafts") return Promise.resolve(ipc.drafts);
@@ -109,7 +108,6 @@ const hands = () =>
   }) as unknown as Hands;
 
 const keys = (choices: Choice[]) => choices.map((one) => one.key);
-const SYNCS = ["agentsMore", "agentsSync", "agentsRescan", "agentsUnsync", "agentsTurn"];
 const claude = { id: "claude", name: "Claude", on: true };
 const syncing = { folder: "A", held: 0, consented: true, allOn: true, assistants: [claude] };
 
@@ -126,21 +124,20 @@ beforeEach(() => {
 afterEach(() => tellAgentsWork(true));
 
 describe("AGENTS while the person has its plugin off", () => {
-  it("offers nothing that syncs in its menus, and all of it once it is back", () => {
+  it("offers nothing that syncs in its menus, off or back", () => {
     const h = hands();
     const menus = () =>
       [
-        folderChoices(root, h, "syncs", syncing as never),
+        folderChoices(root, h, "syncs"),
         folderChoices(root, h, "brought"),
-        folderChoices(inside, h, "syncs", syncing as never),
+        folderChoices(inside, h, "syncs"),
         hereChoices(h, "A"),
-      ].flatMap(keys);
-    expect(menus().filter((key) => SYNCS.includes(key))).toEqual([]);
-    expect(menus()).toContain("hide");
-    expect(menus()).toContain("newDoc");
+      ].map(keys);
+    const plain = [["hide"], ["hide"], ["newDoc", "hide", "drop"], ["newDoc"]];
+    expect(menus()).toEqual(plain);
 
     tellAgentsWork(true);
-    expect(new Set(menus().filter((key) => SYNCS.includes(key)))).toEqual(new Set(SYNCS));
+    expect(menus()).toEqual(plain);
   });
 
   it("moves a document with no question about the files of the agents", async () => {
@@ -169,7 +166,8 @@ describe("AGENTS while the person has its plugin off", () => {
 
     await act(async () => tellAgentsWork(true));
     await settle();
-    expect(screen.getByText(new RegExp(t("agentsNotSynced")))).toBeTruthy();
+    expect(screen.getByText("Doc D1")).toBeTruthy();
+    expect(screen.queryByText(new RegExp(t("agentsNotSynced")))).toBeNull();
   });
 
   it("still lists the new proposals that wait, says Agents is off and discards them", async () => {
@@ -177,13 +175,19 @@ describe("AGENTS while the person has its plugin off", () => {
     render(
       <Folder folder={root} folders={[root, inside]} docs={[]} onOpen={vi.fn()} onHere={vi.fn()} />,
     );
-    expect(await screen.findByText(fill("agentDraftsTitle", "1"))).toBeTruthy();
+    const see = await screen.findByRole("button", { name: t("agentDraftSee") });
     expect(screen.getByText(t("agentProposalsOff"))).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: t("agentDiscardChange") }));
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    await userEvent.click(see);
+    const discard = screen.getByRole("button", { name: t("agentDiscardChange") });
+    await waitFor(() => expect((discard as HTMLButtonElement).disabled).toBe(false), {
+      timeout: 3000,
+    });
+    await userEvent.click(discard);
     await waitFor(() => expect(screen.queryByText(t("agentProposalsOff"))).toBeNull());
     expect(ipc.discarded).toEqual([{ id: "d1", print: "p1" }]);
-    expect(screen.queryByText(fill("agentDraftsTitle", "1"))).toBeNull();
+    expect(screen.queryByRole("button", { name: t("agentDraftSee") })).toBeNull();
   });
 
   it("draws its folder in the tree like any other", async () => {
@@ -200,15 +204,14 @@ describe("AGENTS while the person has its plugin off", () => {
     expect(screen.getByRole("button", { name: t("agentsName") })).toBeTruthy();
   });
 
-  it("draws no grey row of its own while there is no folder yet", () => {
-    const unborn = () =>
-      screen.queryByRole("button", { name: `${t("agentsName")} — ${t("agentsUnbroughtSaid")}` });
+  it("draws no row of its own while there is no folder yet, off or back", () => {
+    const unborn = () => screen.queryByRole("button", { name: new RegExp(t("agentsName")) });
     render(<Tree papers={{ folders: [], docs: [] }} onOpen={vi.fn()} onFile={vi.fn()} />);
     expect(screen.getByRole("button", { name: t("unfiled") })).toBeTruthy();
     expect(unborn()).toBeNull();
 
     act(() => tellAgentsWork(true));
-    expect(unborn()).toBeTruthy();
+    expect(unborn()).toBeNull();
   });
 
   it("leaves Connections with what connects an agent, and shows the folder's tab again when it is back", () => {

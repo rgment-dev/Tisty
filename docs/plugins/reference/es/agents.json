@@ -53,7 +53,7 @@
       "does": "Pide a la persona permiso para crear un hook, o para traer uno que ya está en el archivo de un agente.",
       "notes": [
         "Un hook nuevo empieza con un script que deja pasar todas las llamadas. Ni el nuevo ni el traído se ejecutan hasta que se registran con `agents.setHook`.",
-        "Si falta algún dato de un hook nuevo, Tisty abre su propio formulario con los demás ya completados. Guardarlo equivale a aceptar. La persona puede cambiar todos los datos, o traer un hook en lugar de crearlo.",
+        "Un hook nuevo necesita `name`, `event`, `tools`, `timeoutSeconds`, `agents` y `everyone`. Si falta alguno, se rechaza con `invalid`: tu plugin los pide a la persona antes de llamar.",
         "Con `kind` en `found`, solo se admite `key`. Cualquier otro parámetro se rechaza con `invalid`.",
         "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más."
       ],
@@ -69,7 +69,7 @@
       },
       "errors": {
         "denied": "El plugin no tiene el permiso, o la llamada no responde a una acción reciente de la persona.",
-        "invalid": "Los datos del hook no son compatibles entre sí, o incluyen un parámetro que ese `kind` no admite.",
+        "invalid": "Falta un dato del hook, los datos no son compatibles entre sí, o incluyen un parámetro que ese `kind` no admite.",
         "missing": "No existe la carpeta Agentes ni el hook que se quiere traer, o `docs.read` no alcanza todos los documentos afectados.",
         "unfit": "Ya hay un hook con ese nombre, o el encontrado no se puede traer. `agents.listHooks` indica el motivo en `unfit`.",
         "agents-off": "La persona no autorizó Agentes en este equipo, o la sincronización con el agente está en pausa.",
@@ -100,8 +100,8 @@
     "agents.createSkill": {
       "does": "Pide a la persona permiso para crear una skill.",
       "notes": [
-        "Si falta `name`, `about` o `to`, Tisty abre su propio formulario con los demás datos ya completados. Guardarlo equivale a aceptar, y la persona puede cambiar todos los datos.",
-        "Con los tres datos, Tisty muestra a la persona los archivos que se escribirían, y la skill se crea solo si lo acepta.",
+        "`name`, `about` y `to` son obligatorios. Si falta alguno, se rechaza con `invalid`: tu plugin los pide a la persona antes de llamar.",
+        "Tisty muestra a la persona los archivos que se escribirían, y la skill se crea solo si lo acepta.",
         "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más."
       ],
       "params": {
@@ -112,7 +112,7 @@
       },
       "errors": {
         "denied": "El plugin no tiene el permiso, o la llamada no responde a una acción reciente de la persona.",
-        "invalid": "El nombre no es válido para una skill, o la descripción es demasiado larga u ocupa más de una línea.",
+        "invalid": "Falta `name`, `about` o `to`, el nombre no es válido para una skill, o la descripción es demasiado larga u ocupa más de una línea.",
         "agents-off": "La persona no autorizó Agentes en este equipo, o la sincronización con el agente está en pausa.",
         "missing": "No existe la carpeta Agentes, o `docs.read` no alcanza todos los documentos afectados.",
         "unfit": "El nombre ya está en uso o está reservado para las skills de Tisty, o la descripción contiene una contraseña, una clave o caracteres ocultos.",

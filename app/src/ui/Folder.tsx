@@ -1,18 +1,7 @@
 import { useState } from "react";
-import {
-  agentsDrawn,
-  agentsPaint,
-  agentsRoot,
-  agentsStage,
-  agentsTree,
-  folderShown,
-  holdsTistySkills,
-  ofAnother,
-  syncAgents,
-} from "../agentsSync";
+import { agentsDrawn, agentsRoot, folderShown, ofAnother } from "../agentsSync";
 import type { Filed, Folded } from "../core";
 import { countedAs, dateOf, longAgo, shortStamp } from "../format";
-import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { useAgentsWork } from "../plugins/agentsWork";
@@ -21,14 +10,10 @@ import { useTyped } from "../plugins/typed";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
-import { useAgentsState, useSkillsRow } from "./AgentsMark";
-import AgentsRefresh from "./AgentsRefresh";
 import { FolderMark } from "./AssistantMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
-import { BringMemory, memoryWaits, useMemoryWaiting } from "./MemoryWaiting";
 import { asksForMenu, menuAt } from "./menuKeys";
-import { TistyOwnEntry } from "./TistyOwn";
 
 const PEEK = 8;
 const FORGOTTEN_AT_A_GLANCE = 5;
@@ -48,8 +33,6 @@ interface Props {
   onDocMenu?: (doc: Filed, at: { x: number; y: number }) => void;
   /** The Ideas sheet's file: it and the diary stand in the sidebar on their own, never as loose documents. */
   pinned?: string | null;
-  known?: KnownAgents;
-  onHooks?: () => void;
 }
 
 export default function Folder({
@@ -62,23 +45,15 @@ export default function Folder({
   onHereMenu,
   onDocMenu,
   pinned,
-  known,
-  onHooks,
 }: Props) {
   const [shut, setShut] = useState<Set<string>>(new Set());
   const [allForgotten, setAllForgotten] = useState(false);
   const forgotten = useForgotten(docs, !folder);
   const root = agentsRoot(folders)?.id ?? null;
   const isAgents = !!folder && folder.id === root;
-  const global = holdsTistySkills(folder, folders);
-  const stance = useAgentsState(isAgents || global ? root : null);
   const works = useAgentsWork();
   const { holds } = useTyped(docs, pinned);
-  const stage = isAgents && works ? agentsStage(root, stance) : null;
   const look = useFolderLook("agents");
-  const skillsRow = useSkillsRow(stance);
-  const waiting = useMemoryWaiting(!!folder && agentsTree(folders).has(folder.id));
-  const tistySkillsHere = global && skillsRow;
   const fold = (id: string) =>
     setShut((was) => {
       const now = new Set(was);
@@ -210,16 +185,6 @@ export default function Folder({
     );
   };
 
-  const named = (one: Folded) =>
-    memoryWaits(one, waiting) ? (
-      <span className="inline-flex max-w-full min-w-0 items-center gap-2">
-        {row(one)}
-        <BringMemory />
-      </span>
-    ) : (
-      row(one)
-    );
-
   const row = (one: Folded) => (
     <button
       type="button"
@@ -249,10 +214,7 @@ export default function Folder({
         {folderShown(one, folders)}
       </span>
       <span className="shrink-0 text-[11.5px] text-faint">
-        {one.holds
-          ? countedAs(one.holds, "papersAre")
-          : !(skillsRow && holdsTistySkills(one, folders)) &&
-            t(memoryWaits(one, waiting) ? "folderMemoryWaiting" : "folderEmpty")}
+        {one.holds ? countedAs(one.holds, "papersAre") : t("folderEmpty")}
       </span>
     </button>
   );
@@ -341,7 +303,7 @@ export default function Folder({
               <span
                 className={
                   isAgents
-                    ? agentsPaint(stage, look)
+                    ? painted(look.hue ?? folder.color)
                     : folder
                       ? painted(folder.color)
                       : "text-faint"
@@ -356,31 +318,9 @@ export default function Folder({
               {folder ? folderShown(folder, folders) : t("unfiled")}
             </button>
           </h1>
-          {works && (stage === "brought" || stage === "syncs") && <AgentsRefresh />}
         </div>
-        {works && stage === "brought" && (
-          <p className="mt-1 text-[12.5px] text-faint">
-            {t("agentsNotSynced")} ·{" "}
-            <button
-              type="button"
-              onClick={syncAgents}
-              className="cursor-pointer text-accent underline-offset-2 hover:underline"
-            >
-              {t("agentsSync")}
-            </button>
-          </p>
-        )}
         <p className="mt-1 text-[12.5px] text-faint">
-          {under.length + inside.length > 0 ? (
-            said
-          ) : folder && memoryWaits(folder, waiting) ? (
-            <span className="inline-flex items-center gap-2">
-              {t("folderMemoryWaiting")}
-              <BringMemory />
-            </span>
-          ) : (
-            !tistySkillsHere && t("folderHoldsNothing")
-          )}
+          {under.length + inside.length > 0 ? said : t("folderHoldsNothing")}
         </p>
 
         <AgentDrafts active={isAgents} off={!works} />
@@ -393,7 +333,6 @@ export default function Folder({
           );
           const shown = papers.slice(0, Math.max(PEEK - deeper.length, 2));
           const left = papers.length - shown.length;
-          const skillsIn = skillsRow && holdsTistySkills(one, folders);
           return (
             <section key={one.id} className="mt-4">
               <div className="flex items-center gap-1">
@@ -410,18 +349,17 @@ export default function Folder({
                 >
                   <span className={`transition-transform ${closed ? "-rotate-90" : ""}`}>▼</span>
                 </button>
-                {named(one)}
+                {row(one)}
                 <span className="h-px min-w-6 flex-1 bg-hair" />
               </div>
-              {!closed && (deeper.length > 0 || papers.length > 0 || skillsIn) && (
+              {!closed && (deeper.length > 0 || papers.length > 0) && (
                 <ul id={`holds-${one.id}`} className={`mt-1 pl-5 ${INDEX}`}>
                   {deeper.map((at) => (
                     <li key={at.id} className="break-inside-avoid">
-                      {named(at)}
+                      {row(at)}
                     </li>
                   ))}
                   {shown.map((one) => paper(one))}
-                  {skillsIn && <TistyOwnEntry className={ROW} known={known} onHooks={onHooks} />}
                   {left > 0 && (
                     <li className="break-inside-avoid">
                       <button
@@ -439,17 +377,14 @@ export default function Folder({
           );
         })}
 
-        {(inside.length > 0 || tistySkillsHere) && (
+        {inside.length > 0 && (
           <>
             {under.length > 0 && (
               <h2 className="mt-5 mb-1 text-[10.5px] font-semibold tracking-[0.05em] text-faint uppercase">
                 {t("papersHere")}
               </h2>
             )}
-            <ul className={`mt-3 ${INDEX}`}>
-              {inside.map((one) => paper(one))}
-              {tistySkillsHere && <TistyOwnEntry className={ROW} known={known} onHooks={onHooks} />}
-            </ul>
+            <ul className={`mt-3 ${INDEX}`}>{inside.map((one) => paper(one))}</ul>
           </>
         )}
       </div>

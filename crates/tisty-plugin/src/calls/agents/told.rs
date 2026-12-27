@@ -184,7 +184,7 @@ impl Described for AgentsCreateHook {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Words = Words {
         summary: "Asks the person to make a hook, or to bring one found in a file of an assistant.",
-        description: "A new one starts with a script that lets every call through, and neither runs until it is registered. With anything of a new one missing, Tisty opens its own form with the rest filled in, and saving it is the yes: they may change all of it, or bring one instead. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        description: "A new one starts with a script that lets every call through, and neither runs until it is registered. A new one says its name, event, tools, timeoutSeconds, agents and everyone, and one to bring says its key. With any of them missing, it answers invalid. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
         since: "1.0",
         result: "made",
@@ -195,7 +195,7 @@ impl Described for AgentsCreateHook {
             ),
             (
                 Refused::Invalid,
-                "What it says of the hook does not fit together, or comes with a kind that does not take it.",
+                "What it says of the hook is not all there, does not fit together, or comes with a kind that does not take it.",
             ),
             (
                 Refused::Missing,
@@ -227,8 +227,16 @@ impl Described for AgentsCreateHook {
     fn examples() -> Vec<Example<AgentMade>> {
         vec![
             Example {
-                name: "The person fills in the form",
-                args: json!({"kind": "new"}),
+                name: "One is made",
+                args: json!({
+                    "kind": "new",
+                    "name": "guard.sh",
+                    "event": "before-tool",
+                    "tools": "shell",
+                    "timeoutSeconds": 10,
+                    "agents": ["codex"],
+                    "everyone": false,
+                }),
                 value: AgentMade {
                     answer: Answer::Done,
                     id: Some(HOOK.to_owned()),
@@ -300,7 +308,7 @@ impl Described for AgentsCreateSkill {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Words = Words {
         summary: "Asks the person to make a skill.",
-        description: "With its name, what it does or whom it is for missing, Tisty opens its own form with the rest filled in, and saving it is the yes: they may change all of it. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        description: "It says its name, what it does and whom it is for. With any of them missing, it answers invalid. Tisty shows the person every document and file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
         since: "1.0",
         result: "made",
@@ -311,7 +319,7 @@ impl Described for AgentsCreateSkill {
             ),
             (
                 Refused::Invalid,
-                "The name is not one a skill can have, or what it does is too long or takes more than a line.",
+                "The name, what it does or whom it is for is missing, the name is not one a skill can have, or what it does is too long or takes more than a line.",
             ),
             (
                 Refused::AgentsOff,
@@ -348,8 +356,13 @@ impl Described for AgentsCreateSkill {
                 },
             },
             Example {
-                name: "The person fills in the form",
-                args: json!({"everyone": false}),
+                name: "Only for this computer, and they said no",
+                args: json!({
+                    "name": "commits",
+                    "about": "Writes the message of a commit.",
+                    "to": "global",
+                    "everyone": false,
+                }),
                 value: AgentMade {
                     answer: Answer::Declined,
                     id: None,

@@ -51,7 +51,7 @@ import { agentsWork, tellAgentsWork } from "../plugins/agentsWork";
 import { reopened } from "../plugins/health";
 import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { chooseSheet, FOLDER } from "../plugins/sheets";
-import { hasWent, tellWent } from "../plugins/went";
+import { tellWent, wentNow } from "../plugins/went";
 import AgentsKeeper from "../ui/AgentsKeeper";
 
 const asked = (cmd: string) => ipc.calls.filter((one) => one === cmd).length;
@@ -76,7 +76,7 @@ describe("whether Tisty works with the files of the agents", () => {
     ipc.kept = async () => true;
     await reopened();
     await waitFor(() => expect(agentsWork()).toBe(true));
-    expect(hasWent("agents")).toBe(true);
+    expect(wentNow()).toContain("agents");
   });
 
   it("stays as it was while Rust does not answer", async () => {

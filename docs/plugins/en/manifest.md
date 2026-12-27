@@ -165,7 +165,7 @@ A tree also sets how the folder looks and what opens with it. All of it is optio
 
 | Field | Content |
 | :-- | :-- |
-| `folder` | Name (`title`), `icon` and color (`hue`) of the folder, as in `create`. Without `icon` or `hue`, it keeps the ones Tisty gives it. The color shows while the folder syncs. |
+| `folder` | Name (`title`), `icon` and color (`hue`) of the folder, as in `create`. Without `icon` or `hue`, it keeps the ones Tisty gives it. |
 | `page` | HTML file the person sees when they open the folder. |
 | `opens` | Ids of what the page can be asked to open, such as a form. A command opens it with [`ui.open`](api.md) and `page`. |
 | `hides` | Options left out of the menus of the folder: `new-doc`, `new-folder`, `import`, `rename`, `move` and `pack`. |

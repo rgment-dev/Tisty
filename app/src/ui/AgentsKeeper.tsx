@@ -9,7 +9,6 @@ import {
   AGENTS_SYNC,
   agentsEmpty,
   agentsLit,
-  agentsLook,
   agentsPrint,
   agentsRoot,
   agentsRoots,
@@ -42,7 +41,6 @@ type Asking = "first" | "more" | "rescan" | "stayed" | null;
 export default function AgentsKeeper() {
   const { papers, here, setHere, papersChanged, setError } = useDesk();
   const [asking, setAsking] = useState<Asking>(null);
-  const entered = useRef<string | null>(null);
   // With nobody keeping the folder Tisty writes in no agent's file, so nothing is asked about them until somebody does.
   const works = useAgentsWork();
 
@@ -115,19 +113,6 @@ export default function AgentsKeeper() {
   }, []);
 
   const inside = inAgents(here, papers.folders);
-  useEffect(() => {
-    if (!inside || !works) {
-      entered.current = null;
-      return;
-    }
-    const root = agentsRoot(papers.folders)?.id ?? null;
-    if (entered.current === root) return;
-    entered.current = root;
-    agentsLook()
-      .then((look) => look.asks && setAsking((now) => now ?? "first"))
-      .catch(() => undefined);
-  }, [inside, works, papers.folders]);
-
   const root = agentsRoot(papers.folders)?.id;
   const tree = agentsTree(papers.folders);
   // A hidden folder that syncs came from before hiding needed it unsynced; it shows again rather than write unseen.

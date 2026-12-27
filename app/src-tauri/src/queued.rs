@@ -126,15 +126,11 @@ pub const DRAFTS: &[&str] = &["draft_drop", "draft_edits", "draft_keep", "drafts
 // leave none for whatever the person presses.
 pub const AGENTS: &[&str] = &[
     "agent_hook_meters",
-    "agent_hooks_found",
     "agent_skill_meters",
     "agents_look",
-    "agents_memory_waiting",
     "agents_round",
     "agents_rows",
     "agents_skill_readers",
-    "agents_skills_short",
-    "agents_takeable",
     "agents_tisty_round",
     "agents_tisty_skills",
 ];

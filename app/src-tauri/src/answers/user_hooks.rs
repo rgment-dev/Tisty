@@ -845,14 +845,6 @@ pub(crate) fn retired_in_distros(session: &Session, gate: &agents::Gate) {
 }
 
 #[tauri::command(async)]
-pub fn agent_hook_new(
-    session: tauri::State<'_, Mutex<Session>>,
-    asked: NewHook,
-) -> Answer<docs::Doc> {
-    made(&mut held(&session), &asked)
-}
-
-#[tauri::command(async)]
 pub fn agent_hook_look(
     session: tauri::State<'_, Mutex<Session>>,
     file: String,

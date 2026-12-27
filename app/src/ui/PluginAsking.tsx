@@ -36,7 +36,6 @@ import {
 import ChangeAsking from "./ChangeAsking";
 import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
-import FormAsking from "./FormAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
 import PluginAgentsAsking from "./PluginAgentsAsking";
@@ -490,7 +489,6 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "process") return <Process asked={asked} question={question} />;
   if (asked.kind === "agents") return <PluginAgentsAsking asked={asked} question={question} />;
   if (asked.kind === "hook") return <PluginHookAsking asked={asked} question={question} />;
-  if (asked.kind === "form") return <FormAsking asked={asked} question={question} />;
   if (asked.kind === "entry") return <EntryAsking asked={asked} question={question} />;
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;

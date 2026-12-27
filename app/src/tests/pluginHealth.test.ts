@@ -29,7 +29,7 @@ import {
   worked,
 } from "../plugins/health";
 import { openPlugins, setOpen } from "../plugins/host";
-import { tellWent, useWent } from "../plugins/went";
+import { tellWent, useAllWent } from "../plugins/went";
 
 const plugin = (id: string): OpenPlugin => ({
   id,
@@ -133,7 +133,7 @@ describe("reopened", () => {
   });
 
   it("hears with the list which officials the person turned off, and that they are back, with no restart", async () => {
-    const { result } = renderHook(() => useWent("brainsty"));
+    const { result } = renderHook(() => useAllWent().includes("brainsty"));
     vi.mocked(officialsWent).mockResolvedValueOnce(["brainsty"]);
     await act(reopened);
     expect(result.current).toBe(true);
@@ -146,7 +146,7 @@ describe("reopened", () => {
     tellWent(["brainsty"]);
     vi.mocked(officialsWent).mockRejectedValueOnce(new Error("no"));
     await reopened();
-    expect(renderHook(() => useWent("brainsty")).result.current).toBe(true);
+    expect(renderHook(() => useAllWent()).result.current).toContain("brainsty");
   });
 
   it("stops nothing when every plugin with a frame is still listed", async () => {

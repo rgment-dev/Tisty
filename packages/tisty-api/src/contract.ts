@@ -238,11 +238,11 @@ export interface TistyMethods {
   "agents.copyRule": { args: AgentsCopyRuleArgs; value: AgentMade };
   /**
    * Asks the person to make a hook, or to bring one found in a file of an assistant. A new one
-   * starts with a script that lets every call through, and neither runs until it is registered.
-   * With anything of a new one missing, Tisty opens its own form with the rest filled in, and
-   * saving it is the yes: they may change all of it, or bring one instead. Once for a click or a
-   * key in the view that asks, within a second, or while one of its commands runs; a yes makes room
-   * for one more. Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
+   * starts with a script that lets every call through, and neither runs until it is registered. A
+   * new one says its name, event, tools, timeoutSeconds, agents and everyone, and one to bring says
+   * its key. With any of them missing, it answers invalid. Once for a click or a key in the view
+   * that asks, within a second, or while one of its commands runs; a yes makes room for one more.
+   * Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createHook": { args: AgentsCreateHookArgs; value: AgentMade };
   /**
@@ -253,11 +253,11 @@ export interface TistyMethods {
    */
   "agents.createRule": { args: AgentsCreateRuleArgs; value: AgentMade };
   /**
-   * Asks the person to make a skill. With its name, what it does or whom it is for missing, Tisty
-   * opens its own form with the rest filled in, and saving it is the yes: they may change all of
-   * it. Once for a click or a key in the view that asks, within a second, or while one of its
-   * commands runs; a yes makes room for one more. Permission `agents.write` (critical) and
-   * `docs.read` (minimal). Since 1.0.
+   * Asks the person to make a skill. It says its name, what it does and whom it is for. With any of
+   * them missing, it answers invalid. Tisty shows the person every document and file that would
+   * change, and only their yes does it, for what was shown alone. Once for a click or a key in the
+   * view that asks, within a second, or while one of its commands runs; a yes makes room for one
+   * more. Permission `agents.write` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createSkill": { args: AgentsCreateSkillArgs; value: AgentMade };
   /**

@@ -1,20 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentRow, AgentsState } from "../agentsSync";
-import type { Filed } from "../core";
+import type { AgentsState } from "../agentsSync";
 import { lookSkillUse, useSkillUse } from "../hookMeter";
 import { adopt } from "../locales";
-import {
-  lookSkillMeters,
-  measureSkills,
-  meterFor,
-  type SkillMeter,
-  skillKey,
-  unused,
-} from "../skillMeter";
+import { lookSkillMeters, measureSkills, type SkillMeter, skillKey, unused } from "../skillMeter";
 import AgentsSettings from "../ui/AgentsSettings";
-import IdleSkills from "../ui/IdleSkills";
 import { LiveRows } from "./rowsShell";
 
 const ipc = vi.hoisted(() => ({
@@ -74,12 +65,7 @@ afterEach(async () => {
 });
 
 describe("the helpers of the skill meter", () => {
-  it("matches the first folder of a name, ignoring case", () => {
-    const one = meter({ skill: "Deploy" });
-    expect(meterFor([one], "deploy/SKILL.md")).toBe(one);
-    expect(meterFor([one], "DEPLOY/notes.md")).toBe(one);
-    expect(meterFor([one], "other/SKILL.md")).toBeUndefined();
-    expect(meterFor([one], "")).toBeUndefined();
+  it("reads a skill by its letters and digits alone", () => {
     expect(skillKey("  /My Skill!")).toBe("myskill");
   });
 
@@ -87,104 +73,6 @@ describe("the helpers of the skill meter", () => {
     expect(unused(meter())).toBe(true);
     expect(unused(meter({ uses: 1 }))).toBe(false);
     expect(unused(meter({ unseenIn: ["Cursor"] }))).toBe(false);
-  });
-});
-
-const STEP = 12;
-
-const file = (name: string): Filed => ({
-  id: `id-${name}`,
-  file: name,
-  title: name,
-  folder: "H",
-  archived: false,
-  away: false,
-  wrote: "2026-11-19T10:00:00Z",
-});
-
-const rowOfSkill = (name: string): [string, AgentRow] => [
-  name,
-  {
-    file: name,
-    everyone: false,
-    kind: "skill",
-    level: "claude",
-    name: `${name}/SKILL.md`,
-    label: name,
-    skill: null,
-  },
-];
-
-function Home() {
-  const docs = ["alpha", "beta", "gamma", "delta"].map(file);
-  const rows = new Map(docs.map((one) => rowOfSkill(one.file)));
-  const drawn = docs.map((doc) => ({ doc }));
-  return (
-    <ul>
-      <IdleSkills
-        drawn={drawn}
-        rows={rows}
-        rowKey="skills:unused"
-        rowOf={(key) => ({ "data-row": key }) as never}
-        depth={1}
-        step={STEP}
-      >
-        {(idle) =>
-          drawn
-            .filter((one) => !idle || idle(one))
-            .map((one) => <li key={one.doc.id}>{one.doc.title}</li>)
-        }
-      </IdleSkills>
-    </ul>
-  );
-}
-
-describe("the unused skills line in Skills", () => {
-  const idle = [
-    meter({ skill: "alpha" }),
-    meter({ skill: "beta" }),
-    meter({ skill: "gamma", uses: 3 }),
-    meter({ skill: "delta", unseenIn: ["Cursor"] }),
-  ];
-
-  it("counts the skills with no use, leaves out one that is used or unseen, and narrows on press", async () => {
-    ipc.meters = idle;
-    render(<Home />);
-    const line = await screen.findByRole("button", { name: "2 skills not used in 30 days" });
-    expect(line.getAttribute("aria-pressed")).toBe("false");
-    for (const name of ["alpha", "beta", "gamma", "delta"])
-      expect(screen.getByText(name)).toBeTruthy();
-    fireEvent.click(line);
-    expect(line.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("alpha")).toBeTruthy();
-    expect(screen.getByText("beta")).toBeTruthy();
-    expect(screen.queryByText("gamma")).toBeNull();
-    expect(screen.queryByText("delta")).toBeNull();
-    fireEvent.click(line);
-    expect(line.getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByText("gamma")).toBeTruthy();
-    expect(screen.getByText("delta")).toBeTruthy();
-  });
-
-  it("says one skill in the singular and draws no line when none is idle", async () => {
-    ipc.meters = [meter({ skill: "alpha" }), meter({ skill: "beta", uses: 1 })];
-    const first = render(<Home />);
-    expect(await screen.findByRole("button", { name: "1 skill not used in 30 days" })).toBeTruthy();
-    first.unmount();
-    await look([meter({ skill: "alpha", uses: 2 })]);
-    render(<Home />);
-    await act(async () => {});
-    expect(screen.queryByRole("button", { name: /not used in 30 days/ })).toBeNull();
-  });
-
-  it("is hidden when measuring is off", async () => {
-    ipc.meters = idle;
-    ipc.on = false;
-    render(<Home />);
-    await waitFor(() => expect(ipc.calls.some((c) => c.cmd === "agent_skill_use")).toBe(true));
-    await act(async () => {});
-    expect(screen.queryByRole("button", { name: /not used in 30 days/ })).toBeNull();
-    expect(screen.getByText("gamma")).toBeTruthy();
   });
 });
 

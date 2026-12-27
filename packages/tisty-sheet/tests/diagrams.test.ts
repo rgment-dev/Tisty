@@ -155,7 +155,7 @@ describe("the sheet's style for a diagram", () => {
 
   it("lets only a plugin's drawing that stands on the document's page reach into its margin", () => {
     expect(source("lively.css")).toMatch(
-      /html\.lively:not\(\.tall\):not\(\.sheeted\):not\(\.agent\)\s+\.page\s+> figure\.plugin-block\.drawn\[style\*="--drawing-wide"\] \{\s+margin-inline:/,
+      /html\.lively:not\(\.tall\):not\(\.sheeted\)\s+\.page\s+> figure\.plugin-block\.drawn\[style\*="--drawing-wide"\] \{\s+margin-inline:/,
     );
   });
 

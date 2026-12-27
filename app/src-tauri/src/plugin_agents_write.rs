@@ -18,7 +18,6 @@ use tisty_plugin::calls::{Cause, Fault, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
-use super::form::Blank;
 use super::header::{self, Header};
 use super::level;
 use crate::answers::agent_docs::{global_folder, rule_for_all, rule_made};
@@ -185,16 +184,8 @@ pub fn answered(
     method: Method,
     args: &Value,
 ) -> Result<Value, Fault> {
-    let blank = blank(method, args)?;
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    if let Some(blank) = blank {
-        let ledger = Ledger::open(session.paths.data(), here);
-        return match ledger.consented() {
-            true => super::form::asked(&session, record, blank),
-            false => Err(Refused::AgentsOff.into()),
-        };
-    }
     let wish = wished(method, args)?;
     let desk = Desk::over(&session, record, homes, here);
     let Some(change) = desk.worked_out(wish)? else {
@@ -206,31 +197,12 @@ pub fn answered(
     Ok(said(&question)?)
 }
 
-// A skill told in part: the person fills in the rest.
 fn assistant_of(to: &str) -> Result<Option<String>, Refused> {
     if to == agents::GLOBAL {
         return Ok(None);
     }
     let one = places::assistant(to).ok_or(Refused::Invalid)?;
     Ok(Some(one.name.to_owned()))
-}
-
-fn blank(method: Method, args: &Value) -> Result<Option<Blank>, Fault> {
-    if method != Method::AgentsCreateSkill {
-        return Ok(None);
-    }
-    let asked: AgentsCreateSkill = read(args)?;
-    if asked.name.0.is_some() && asked.about.0.is_some() && asked.to.0.is_some() {
-        return Ok(None);
-    }
-    let free = || ulid::Ulid::generate().to_string().to_lowercase();
-    Ok(Some(Blank::Skill {
-        told: args.clone(),
-        name: asked.name.0.map_or_else(free, |name| name.into_string()),
-        about: asked.about.0.unwrap_or_else(|| "-".to_owned()),
-        to: asked.to.0.map_or(agents::GLOBAL, level).to_owned(),
-        everyone: asked.everyone.0.unwrap_or(true),
-    }))
 }
 
 fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
@@ -261,12 +233,10 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
         }
         Method::AgentsCreateSkill => {
             let asked: AgentsCreateSkill = read(args)?;
-            let name = asked.name.0.ok_or_else(|| Fault::invalid("name"))?;
-            let to = asked.to.0.ok_or_else(|| Fault::invalid("to"))?;
             Wish::Skill {
-                name: name.into_string(),
-                about: asked.about.0.ok_or_else(|| Fault::invalid("about"))?,
-                to: level(to).to_owned(),
+                name: asked.name.into_string(),
+                about: asked.about,
+                to: level(asked.to).to_owned(),
                 everyone: asked.everyone.0.unwrap_or(true),
             }
         }
@@ -873,7 +843,7 @@ pub(super) fn made_in(state: &State, record: &Installed, at: FolderId) -> Result
 }
 
 /// The document a new skill starts as, refused for a plugin where its name or its line do not fit.
-pub(super) fn seeded(
+fn seeded(
     session: &Session,
     name: &str,
     about: &str,

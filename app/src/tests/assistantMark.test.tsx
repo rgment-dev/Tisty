@@ -1,7 +1,10 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { AssistantMark, assistantPill, FolderMark, levelOf } from "../ui/AssistantMark";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { setOpen } from "../plugins/host";
+import { tellWent } from "../plugins/went";
+import { AssistantMark, FolderMark, levelOf } from "../ui/AssistantMark";
 import Glyph from "../ui/Glyph";
+import { keeperPlugin } from "./agentsHosted";
 
 const folder = (name: string, parent: string | null, icon: string | null = null) => ({
   name,
@@ -83,13 +86,6 @@ describe("an assistant's mark", () => {
     expect(container.querySelector("svg.glyph")?.innerHTML).toBe(glyphOf("globe-earth"));
   });
 
-  it("gives a card's assistant label the same hue as its folder", () => {
-    expect(assistantPill("claude")).toBe("text-hue-orange bg-hue-orange/10");
-    expect(assistantPill("codex")).toBe("text-hue-teal bg-hue-teal/10");
-    expect(assistantPill("global")).toBe("text-hue-blue bg-hue-blue/10");
-    expect(assistantPill("windsurf")).toBe("text-soft bg-hover");
-  });
-
   it("is Copilot's whatever its home or distro, and keeps the id it was given", () => {
     for (const id of ["copilot@work", "wsl:Ubuntu:copilot", "wsl:Ubuntu:copilot@work"]) {
       expect(drawn(id), id).toBe(drawn("copilot"));
@@ -108,12 +104,44 @@ describe("an assistant's mark", () => {
 });
 
 describe("a folder's mark", () => {
+  afterEach(() => {
+    cleanup();
+    setOpen(null);
+    tellWent([]);
+  });
+
+  const markOf = (one: ReturnType<typeof folder>) => {
+    const { container, unmount } = render(<FolderMark folder={one} root="agents" />);
+    const assistant = container.querySelector("[data-mark]")?.getAttribute("data-mark") ?? null;
+    const glyph = container.querySelector("svg.glyph")?.innerHTML;
+    unmount();
+    return { assistant, glyph };
+  };
+
   it("is the assistant's for a folder in Agents and the folder's own anywhere else", () => {
-    const one = render(<FolderMark folder={folder("Claude", "agents")} root="agents" />);
-    expect(one.container.querySelector('[data-mark="claude"]')).toBeTruthy();
-    one.unmount();
-    const other = render(<FolderMark folder={folder("Claude", "work")} root="agents" />);
-    expect(other.container.querySelector("[data-mark]")).toBeNull();
-    expect(other.container.querySelector("svg.glyph")?.innerHTML).toBe(glyphOf("folder"));
+    setOpen([keeperPlugin()]);
+
+    expect(markOf(folder("Claude", "agents")).assistant).toBe("claude");
+    expect(markOf(folder("Claude", "work"))).toEqual({
+      assistant: null,
+      glyph: glyphOf("folder"),
+    });
+  });
+
+  it.each([
+    ["no plugin was ever installed", [], []],
+    ["the person turned it off", [], ["agents" as const]],
+  ])("is the folder's own icon or the plain folder where %s", (_, plugins, went) => {
+    setOpen(plugins);
+    tellWent(went);
+
+    expect(markOf(folder("Claude", "agents"))).toEqual({
+      assistant: null,
+      glyph: glyphOf("folder"),
+    });
+    expect(markOf(folder("Codex", "agents", "star"))).toEqual({
+      assistant: null,
+      glyph: glyphOf("star"),
+    });
   });
 });

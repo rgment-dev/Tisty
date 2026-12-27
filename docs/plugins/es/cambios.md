@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin cambios, salvo uno que muestre un documento con `layout` igual a `days` o use `sheet.resize`.
+Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin cambios, salvo que cree skills o hooks sin todos sus datos, muestre un documento con `layout` igual a `days` o use `sheet.resize`.
 
 - El manifiesto admite `icon`, el icono del plugin.
 - Una sección de un árbol y un documento enviado con `tree.show` pueden llevar `icon`.
@@ -24,6 +24,8 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - `agents.keep` admite `theirs`, que deja la skill que el agente ya tenía, y `tisty` ahora escribe sobre ella.
 - `agents.check` entrega `hookAgents`, los agentes que admiten hooks.
 - Una tarjeta indica en `shows` que dibuja el cambio que espera, y puede pedir `agents.getChanges` por adelantado.
+- `agents.createSkill` y `agents.createHook` necesitan todos los datos de lo que crean y, si falta alguno, responden `invalid`. Tisty ya no muestra un formulario propio.
+- Las filas `tisty` de `tree.show` se retiran: se aceptan y no muestran nada.
 - Una tarjeta indica en `reading` que su documento se abre para leer.
 - Llamadas nuevas: `agents.setHeader`, para cambiar el nombre y la descripción de una skill o cuándo se ejecuta un hook, y `card.setEditing`, para abrir el documento de una tarjeta y escribir en él.
 - `agents.runSync` vuelve a sincronizar los archivos de los agentes, y `agents.setSync` pausa o reanuda la sincronización.

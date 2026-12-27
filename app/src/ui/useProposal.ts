@@ -19,9 +19,6 @@ export interface CardProps {
 
 export interface CardShown {
   readonly card: CardProps;
-  readonly body: string;
-  /** Writes the whole document: a hook's moment and a skill's header change apart from the words. */
-  readonly onRewrite?: (body: string) => void;
   /** Told once nothing of it is missing, when it is drawn before its document is shown. */
   readonly onDrawn?: (() => void) | undefined;
 }

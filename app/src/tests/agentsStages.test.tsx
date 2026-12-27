@@ -1,14 +1,12 @@
 import en from "@locales/en/app/agents.json";
 import es from "@locales/es/app/agents.json";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AGENTS_FIRST,
-  AGENTS_SYNC,
   type AgentsState,
   agentsLit,
-  agentsPaint,
   agentsStage,
   folderShown,
   isAgentsFolder,
@@ -18,11 +16,13 @@ import type { Filed, Folded, Papers, Snapshot } from "../core";
 import { deskOf } from "../desk";
 import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
+import { setOpen } from "../plugins/host";
 import { foundSaid } from "../ui/AgentsFound";
 import Folder from "../ui/Folder";
 import Modal from "../ui/Modal";
 import SideRail from "../ui/SideRail";
 import Tree from "../ui/Tree";
+import { keeperPlugin } from "./agentsHosted";
 
 const agentsEn: Record<string, string> = en;
 const agentsEs: Record<string, string> = es;
@@ -80,13 +80,10 @@ const bare: Papers = { folders: [folder("W", "trabajo")], docs: [] };
 const empty: Papers = { folders: [root, folder("W", "trabajo")], docs: [] };
 const held: Papers = { folders: [root, folder("W", "trabajo")], docs: [filed("D1", "A")] };
 
-const unbroughtName = "Agents — nothing brought yet";
-const broughtName = "Agents — Not synced with your agents";
-
 const tree = (papers: Papers, more: Partial<React.ComponentProps<typeof Tree>> = {}) =>
   render(<Tree papers={papers} onOpen={vi.fn()} onFile={vi.fn()} onHere={vi.fn()} {...more} />);
 
-const rail = (papers: Papers, onReveal = vi.fn()) =>
+const rail = (papers: Papers, onReveal = vi.fn(), onRoot = vi.fn()) =>
   render(
     <SideRail
       lists={[]}
@@ -95,6 +92,7 @@ const rail = (papers: Papers, onReveal = vi.fn()) =>
       chosen={{ named: "tasks" }}
       onChoose={vi.fn()}
       onReveal={onReveal}
+      onRoot={onRoot}
     />,
   );
 
@@ -117,7 +115,10 @@ beforeEach(() => {
   ipc.state = state();
 });
 
-afterEach(() => showAll());
+afterEach(() => {
+  showAll();
+  setOpen(null);
+});
 
 describe("the three stages, as pure answers", () => {
   it("syncs only with its folder, this computer's yes and the switch on", () => {
@@ -144,13 +145,6 @@ describe("the three stages, as pure answers", () => {
     expect(agentsStage("A", state({ consented: true, allOn: false, held: 0 }))).toBe("brought");
     expect(agentsStage("A", state({ consented: false, held: 0 }))).toBe("unbrought");
     expect(agentsStage("A", null)).toBeNull();
-  });
-
-  it("paints coral only while it syncs", () => {
-    expect(agentsPaint("syncs")).toBe("text-hue-coral");
-    expect(agentsPaint("brought")).toBe("text-faint");
-    expect(agentsPaint("unbrought")).toBe("text-faint");
-    expect(agentsPaint(null)).toBe("text-faint");
   });
 
   it("knows Agents only as a top folder named AGENTS with the robot", () => {
@@ -207,26 +201,29 @@ describe("the words Agents speaks with", () => {
   });
 });
 
-// Without its plugin the grey Agents that only asks is not drawn.
-describe("Agents in the sidebar with nothing brought and no folder", () => {
-  it("stands there grey, with no words, and a click opens the first time", async () => {
+describe("Agents in the sidebar with no folder, kept by a plugin with a page", () => {
+  beforeEach(() => setOpen([keeperPlugin({ page: "folder.html" })]));
+  const agentsRow = () => screen.getByRole("button", { name: "Agents" });
+
+  it("stands there faint without a folder, and a click opens the page", async () => {
     const first = listening(AGENTS_FIRST);
-    tree(bare);
-    const row = screen.getByRole("button", { name: unbroughtName });
+    const onRoot = vi.fn();
+    tree(bare, { onRoot });
+    const row = agentsRow();
     expect(row.textContent).toBe("Agents");
     expect(row.className).toContain("text-faint");
     expect(markOf(row).className).toContain("text-faint");
-    expect(markOf(row).className).not.toContain("text-hue-coral");
     expect(document.querySelector("[data-agents]")).toBeNull();
     await userEvent.click(row);
-    expect(first.heard).toHaveBeenCalledTimes(1);
+    expect(onRoot).toHaveBeenCalledWith("agents");
+    expect(first.heard).not.toHaveBeenCalled();
     first.off();
   });
 
   it("opens its menu on a right click, Shift+F10 or the menu key", () => {
     const onAgentsMenu = vi.fn();
     tree(bare, { onAgentsMenu });
-    const row = screen.getByRole("button", { name: unbroughtName });
+    const row = agentsRow();
     expect(row.getAttribute("aria-keyshortcuts")).toBe("Shift+F10");
     fireEvent.contextMenu(row, { clientX: 40, clientY: 60 });
     expect(onAgentsMenu).toHaveBeenLastCalledWith({ x: 40, y: 60 });
@@ -239,7 +236,7 @@ describe("Agents in the sidebar with nothing brought and no folder", () => {
 
   it("leaves the right click alone when nobody asked for its menu", () => {
     tree(bare);
-    const row = screen.getByRole("button", { name: unbroughtName });
+    const row = agentsRow();
     expect(row.getAttribute("aria-keyshortcuts")).toBeNull();
     expect(fireEvent.contextMenu(row)).toBe(true);
     fireEvent.keyDown(row, { key: "ContextMenu" });
@@ -248,7 +245,7 @@ describe("Agents in the sidebar with nothing brought and no folder", () => {
   it("is reached with the arrows like any row", () => {
     tree(bare);
     const work = screen.getByRole("button", { name: "trabajo" });
-    const agents = screen.getByRole("button", { name: unbroughtName });
+    const agents = agentsRow();
     act(() => work.focus());
     fireEvent.keyDown(work, { key: "ArrowDown" });
     expect(document.activeElement).toBe(agents);
@@ -259,16 +256,16 @@ describe("Agents in the sidebar with nothing brought and no folder", () => {
 
   it("holds the tab stop when it is the only row before the loose documents", () => {
     tree({ folders: [], docs: [] });
-    expect(screen.getByRole("button", { name: unbroughtName }).tabIndex).toBe(0);
+    expect(agentsRow().tabIndex).toBe(0);
   });
 
   it("goes once hidden, and while the sidebar is sifted", () => {
     const { unmount } = tree(bare, { unfolded: true });
-    expect(screen.queryByRole("button", { name: unbroughtName })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
     unmount();
     hide(AGENTS);
     tree(bare);
-    expect(screen.queryByRole("button", { name: unbroughtName })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
   });
 
   it("asks nothing at all without a folder", async () => {
@@ -278,81 +275,59 @@ describe("Agents in the sidebar with nothing brought and no folder", () => {
     expect(sent("agents_state")).toHaveLength(0);
     expect(sent("agents_look")).toHaveLength(0);
   });
+
+  it("stands in the folded sidebar too, and opens the page from there", async () => {
+    const onReveal = vi.fn();
+    const onRoot = vi.fn();
+    rail(bare, onReveal, onRoot);
+    const button = screen.getByRole("button", { name: "Agents" });
+    expect(button.getAttribute("title")).toBe("Agents");
+    await userEvent.click(button);
+    expect(onRoot).toHaveBeenCalledWith("agents");
+    expect(onReveal).not.toHaveBeenCalled();
+  });
+
+  it("leaves it out of the folded sidebar once hidden", async () => {
+    hide(AGENTS);
+    rail(bare);
+    await settle();
+    expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
+  });
 });
 
-describe("Agents in the sidebar with an empty folder never allowed here", () => {
-  it("is still unbrought: grey, no count, and a click opens the first time", async () => {
+describe("Agents in the sidebar once it has a folder", () => {
+  it("opens an empty folder like any other, with no word of where it stands", async () => {
     const first = listening(AGENTS_FIRST);
     const onHere = vi.fn();
     tree(empty, { onHere });
-    const row = await screen.findByRole("button", { name: unbroughtName });
-    expect(row.textContent).toBe("Agents");
-    expect(row.className).toContain("text-faint");
-    expect(
-      screen.getByRole("button", { name: "Open Agents" }).querySelector(".text-faint"),
-    ).toBeTruthy();
-    expect(document.querySelector(".text-hue-coral")).toBeNull();
-    await userEvent.click(row);
-    expect(first.heard).toHaveBeenCalledTimes(1);
-    expect(onHere).not.toHaveBeenCalled();
-    first.off();
-  });
-});
-
-describe("Agents in the sidebar, brought but not synced", () => {
-  it("draws a grey icon and its plain name, says it does not sync, and opens like any folder", async () => {
-    ipc.state = state({ consented: true, allOn: false });
-    const first = listening(AGENTS_FIRST);
-    const onHere = vi.fn();
-    tree(held, { onHere });
-    const row = await screen.findByRole("button", { name: broughtName });
+    await settle();
+    const row = screen.getByRole("button", { name: "Agents" });
     expect(row.className).not.toContain("text-faint");
-    expect(within(row).getByText("Agents")).toBeTruthy();
-    const grip = screen.getByRole("button", { name: "Open Agents" });
-    expect(grip.querySelector(".text-faint")).toBeTruthy();
-    expect(grip.querySelector(".text-hue-coral")).toBeNull();
-    expect(grip.querySelector(".text-hue-purple")).toBeNull();
     await userEvent.click(row);
     expect(onHere).toHaveBeenCalledWith("A");
     expect(first.heard).not.toHaveBeenCalled();
-    await userEvent.click(grip);
-    expect(screen.getByRole("button", { name: "Doc D1" })).toBeTruthy();
     first.off();
   });
 
-  it("counts as brought when another computer brought it and this one never said yes", async () => {
-    ipc.state = state({ consented: false, held: 1 });
-    tree(held);
-    expect(await screen.findByRole("button", { name: broughtName })).toBeTruthy();
-  });
-});
-
-describe("Agents in the sidebar while it syncs", () => {
-  it("draws the coral icon, its plain name and the count, and no word", async () => {
-    ipc.state = state({ consented: true });
+  it.each([
+    ["brought, not synced", { consented: true, allOn: false }],
+    ["synced", { consented: true }],
+  ])("draws its name, its count and its stored colour while %s", async (_what, said) => {
+    ipc.state = state(said);
     const onHere = vi.fn();
     tree(held, { onHere });
     await settle();
     const row = screen.getByRole("button", { name: "Agents" });
     expect(row.textContent).toBe("Agents3");
     const grip = screen.getByRole("button", { name: "Open Agents" });
-    expect(grip.querySelector(".text-hue-coral")).toBeTruthy();
+    expect(grip.querySelector(".text-hue-purple")).toBeTruthy();
+    expect(grip.querySelector(".text-hue-coral")).toBeNull();
     expect(document.querySelector("[data-agents]")).toBeNull();
     await userEvent.click(row);
     expect(onHere).toHaveBeenCalledWith("A");
+    await userEvent.click(grip);
+    expect(screen.getByRole("button", { name: "Doc D1" })).toBeTruthy();
     expect(sent("agents_look")).toHaveLength(0);
-  });
-
-  it("is drawn grey and plain while its state is still on its way", async () => {
-    ipc.state = new Promise(() => {});
-    tree(held);
-    rail(held);
-    await settle();
-    expect(screen.getAllByRole("button", { name: "Agents" })).toHaveLength(2);
-    expect(
-      screen.getByRole("button", { name: "Open Agents" }).querySelector(".text-faint"),
-    ).toBeTruthy();
-    expect(document.querySelector(".text-hue-coral")).toBeNull();
   });
 
   it("goes when hidden by its own key or by its folder's", async () => {
@@ -369,61 +344,15 @@ describe("Agents in the sidebar while it syncs", () => {
     expect(screen.queryByRole("button", { name: /Agents/ })).toBeNull();
     expect(screen.getByRole("button", { name: "trabajo" })).toBeTruthy();
   });
-});
 
-describe("Agents in the folded sidebar", () => {
-  const iconOf = (button: HTMLElement) => button.querySelector("span") as HTMLElement;
-
-  it("stands there grey without a folder, and answers with the first time", async () => {
-    const first = listening(AGENTS_FIRST);
-    const onReveal = vi.fn();
-    rail(bare, onReveal);
-    const button = screen.getByRole("button", { name: unbroughtName });
-    expect(button.getAttribute("title")).toBe("Agents");
-    expect(iconOf(button).className).toContain("text-faint");
-    await userEvent.click(button);
-    expect(first.heard).toHaveBeenCalledTimes(1);
-    expect(onReveal).not.toHaveBeenCalled();
-    first.off();
-  });
-
-  it("opens a brought folder that does not sync, grey and saying so", async () => {
-    ipc.state = state({ consented: true, allOn: false });
-    const first = listening(AGENTS_FIRST);
-    const onReveal = vi.fn();
-    rail(held, onReveal);
-    const button = await screen.findByRole("button", { name: broughtName });
-    expect(iconOf(button).className).toContain("text-faint");
-    await userEvent.click(button);
-    expect(onReveal).toHaveBeenCalledWith("A");
-    expect(first.heard).not.toHaveBeenCalled();
-    first.off();
-  });
-
-  it("opens a folder that syncs, in coral", async () => {
-    ipc.state = state({ consented: true });
+  it("opens from the folded sidebar in its stored colour", async () => {
     const onReveal = vi.fn();
     rail(held, onReveal);
     await settle();
     const button = screen.getByRole("button", { name: "Agents" });
-    expect(iconOf(button).className).toContain("text-hue-coral");
+    expect(button.querySelector("span")?.className).toContain("text-hue-purple");
     await userEvent.click(button);
     expect(onReveal).toHaveBeenCalledWith("A");
-  });
-
-  it("answers an empty folder never allowed with the first time", async () => {
-    const first = listening(AGENTS_FIRST);
-    rail(empty);
-    await userEvent.click(await screen.findByRole("button", { name: unbroughtName }));
-    expect(first.heard).toHaveBeenCalledTimes(1);
-    first.off();
-  });
-
-  it("leaves Agents out once hidden", async () => {
-    hide(AGENTS);
-    rail(bare);
-    await settle();
-    expect(screen.queryByRole("button", { name: /Agents/ })).toBeNull();
   });
 });
 
@@ -439,26 +368,15 @@ describe("the Agents folder open in the content panel", () => {
       />,
     );
 
-  it("says under its title that it does not sync, and its link asks to sync", async () => {
+  it("says nothing of syncing whatever the state, and wears its stored colour", async () => {
     ipc.state = state({ consented: true, allOn: false });
-    const sync = listening(AGENTS_SYNC);
-    opened(held);
-    const link = await screen.findByRole("button", { name: "Sync" });
-    expect(screen.getByText(/Not synced with your agents/)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent?.trim()).toBe("Agents");
-    expect(screen.getByRole("heading", { level: 1 }).querySelector(".text-faint")).toBeTruthy();
-    await userEvent.click(link);
-    expect(sync.heard).toHaveBeenCalledTimes(1);
-    sync.off();
-  });
-
-  it("says nothing of syncing while it syncs, and wears its coral", async () => {
-    ipc.state = state({ consented: true });
     opened(held);
     await settle();
     expect(screen.queryByText(/Not synced with your agents/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Sync" })).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 }).querySelector(".text-hue-coral")).toBeTruthy();
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title.textContent?.trim()).toBe("Agents");
+    expect(title.querySelector(".text-hue-purple")).toBeTruthy();
   });
 
   it("asks nothing for a folder that is not Agents, and shows Agents' name below another", async () => {
@@ -558,7 +476,7 @@ describe("the menu of an Agents with no folder", () => {
     expect(isHidden(AGENTS)).toBe(true);
   });
 
-  it("asks the stage before Agents' own folder menu opens", async () => {
+  it("asks the stage before Agents' own folder menu opens, which offers only to hide", async () => {
     ipc.state = state({ consented: true, allOn: false });
     const held = stand();
     (held as Record<string, unknown>).papers = { folders: [root], docs: [filed("D1", "A")] };
@@ -567,6 +485,7 @@ describe("the menu of an Agents with no folder", () => {
     await settle();
     const menu = (held.setMenu as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(menu.on).toBe("A");
-    expect(menu.choices.map((one: { key: string }) => one.key)).toContain("agentsSync");
+    expect(sent("agents_state")).toHaveLength(1);
+    expect(menu.choices.map((one: { key: string }) => one.key)).toEqual(["hide"]);
   });
 });

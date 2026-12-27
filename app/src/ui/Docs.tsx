@@ -3,7 +3,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Design } from "tisty-editor/read";
 import { acrossOf, type Head, laidIn, sheetFor } from "tisty-editor/read";
 import { agentHead } from "../agentDocs";
-import { frontsFor, keptApart } from "../agentFronts";
 import { agentsTree } from "../agentsSync";
 import {
   measureFor,
@@ -46,6 +45,7 @@ import {
   withPaper,
   withSheets,
 } from "../front";
+import { keptApart } from "../keptApart";
 import { setAsideToo } from "../keptAside";
 import { caretFor, caretLeft } from "../lastDoc";
 import { asideRoom, docFrom } from "../layout";
@@ -65,9 +65,8 @@ import { PluginOpening } from "../plugins/PluginAway";
 import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { type AsksBars, withBars } from "../plugins/pluginChoices";
-import { useSheetHere, useSheetWays } from "../plugins/sheets";
+import { FOLDER, keepersOf, useSheetHere, useSheetWays } from "../plugins/sheets";
 import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
-import { useWent } from "../plugins/went";
 import { writesIn } from "../plugins/writing";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
@@ -78,7 +77,6 @@ import { sure } from "../sure";
 import { chooseTongue, datedAll, dressAll, tonguesOf, twinOf } from "../tongues";
 import { type Clash, opening, type Read, remembered } from "../weaving";
 import { useDress } from "../windowLook";
-import AgentCard, { AgentButtons, AgentCardLent, AgentTrail } from "./AgentCard";
 import { changedIn, MARK_FADES } from "./anchoring";
 import Beside, { trailed } from "./Beside";
 import Contents from "./Contents";
@@ -90,6 +88,7 @@ import { type DocReach, useDocReach } from "./editorReach";
 import { Focused, useFocusMode } from "./Focusing";
 import KeptAside from "./KeptAside";
 import LastWords from "./LastWords";
+import LentCard from "./LentCard";
 import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
@@ -98,6 +97,7 @@ import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
 import { ClashBar, SaveLine, StuckBar } from "./SaveBars";
+import SharedLine from "./SharedLine";
 import SideTurn from "./SideTurn";
 import { type LoadedSheet, sheetLoaded } from "./sheetLoaded";
 import type { PutsBack } from "./sheetProps";
@@ -571,24 +571,27 @@ export default function Docs({
   );
   const shows = sheetHere.plain ? null : sheetHere.mounted;
   const ownSheet = shows !== null;
-  const agentsWent = useWent("agents");
   const agentsWork = useAgentsWork();
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
   const cardDown = useCardFell(open?.file);
   const { plugins } = useHosted();
-  const overIt = useCardHere(open && carded.held ? open.file : "", String(bolted));
-  const agent = agentsWent ? uncarded(carded, cardDown, opensReading(overIt, plugins)) : carded;
+  // Seen as Markdown it is a document with no card, whoever would draw one.
+  const cardPlain = sheetHere.asked;
+  const cardHere = useCardHere(
+    open && (carded.held || carded.doc) ? open.file : "",
+    String(bolted),
+  );
+  const { mounted: lent, waiting: lentWaits } = cardHere;
+  const lentOn = !cardDown && !cardPlain && (lentWaits || lent !== null);
+  const reads = opensReading(cardHere, plugins);
+  const agent = uncarded(carded, !lentOn, reads);
   const { reader, still } = useStill(open?.file, bolted, ownSheet, agent);
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
   const laidHere = still || ofAgent;
-  // An agent's file has its own card and no column: what the column told is on the card.
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
-  cardedIn.current = (one) => !agentsWent && agentsHold.has(one.folder ?? "");
-  const agentShown = agent.doc !== null || (!agentsWent && agent.held && inAgents) || agent.writing;
-  const shownTitle = agent.doc?.label || called;
 
   const seeTask = (id: string) =>
     taskOf(id)
@@ -707,7 +710,6 @@ export default function Docs({
       onKept(said);
     },
     onEmptied: () => setBackable(false),
-    agentFile: carded.doc ? { restores: carded.doc.kind !== "memory" } : undefined,
     onError: (e) => onError(saidPlainly(e)),
   });
 
@@ -727,9 +729,11 @@ export default function Docs({
   const settling = kind !== null && !sheetHere.plain && awaited;
   const staged = ownSheet || settling;
   const ways = useSheetWays();
-  const ofCard = agentShown || (agentsWent && carded.doc !== null);
-  const around = shows ? aroundSheet(shows, plugins) : ofCard ? aroundCard(plugins, ways) : null;
-  const panelled = around ? around.panel || (ofCard && cardDown) : !settling && !agentShown;
+  const cardSet = aroundCard(plugins, ways);
+  cardedIn.current = (one) =>
+    cardSet !== null && agentsHold.has(one.folder ?? "") && !sheetHere.sees(one.file);
+  const around = shows ? aroundSheet(shows, plugins) : lentOn ? cardSet : null;
+  const panelled = around ? around.panel : !settling;
   // Whoever draws the words lays them out too, so the paper is only how this computer shows them.
   const unlaid = laidHere || staged;
   const focused = useFocusMode(Boolean(open) && !staged);
@@ -755,37 +759,45 @@ export default function Docs({
   useEffect(() => {
     if (reader) setMarkdownOf(null);
   }, [reader]);
-  const plain = agent.writing;
-  // A hook's `hook-` lines and a skill's header stay out of reach; whether the header is apart is settled once per edit.
+  // The header of a skill and the lines of a hook are on the card, out of reach of whoever writes under it.
+  const keeps = lentOn && ofAgent;
+  const plain = keeps && reads && carded.writing;
+  // Whether the header is apart is settled once per edit.
   const apart = useRef<{ file: string; apart: boolean } | null>(null);
-  if (!plain || !open || !agent.doc) apart.current = null;
-  else if (apart.current?.file !== open.file)
-    apart.current = { file: open.file, apart: keptApart(agent.doc, body) !== agentHead(body) };
-  const head = plain ? (apart.current?.apart ? keptApart(agent.doc, body) : agentHead(body)) : "";
-  const rewrote = (next: string) => {
-    if (apart.current) apart.current = { ...apart.current, apart: true };
-    wrote(next);
-  };
-  const frontsOf = agent.doc ? frontsFor(agent.doc) : [];
+  let head = "";
+  if (!keeps || !open) apart.current = null;
+  else {
+    const [least, most] = [agentHead(body), keptApart(body)];
+    if (!plain || apart.current?.file !== open.file)
+      apart.current = { file: open.file, apart: most !== least };
+    head = apart.current.apart ? most : least;
+  }
+  // A card that comes or goes changes which words the page holds, so it starts over rather than keep some under another head.
+  const parted = useRef({ file: "", headed: false, turns: 0 });
+  const asHeaded = { file: open?.file ?? "", headed: head !== "" };
+  const partedNow =
+    parted.current.turns +
+    Number(parted.current.file === asHeaded.file && parted.current.headed !== asHeaded.headed);
+  useLayoutEffect(() => {
+    parted.current = { ...asHeaded, turns: partedNow };
+  });
   // A skill's own header would be read as Markdown it is not, so with no card it stays as text.
-  const headed = agentsWent && carded.doc?.kind === "skill";
-  const viewing: Viewing =
-    agentShown || plain
-      ? { markdown: plain, onTurn: () => undefined }
-      : {
-          textOnly: headed,
-          markdown: headed || (Boolean(open) && markdownOf === open?.file),
-          onTurn: (markdown) => setMarkdownOf(markdown ? (open?.file ?? null) : null),
-        };
+  const headed = !keeps && carded.doc?.kind === "skill";
+  const viewing: Viewing = plain
+    ? { markdown: true, onTurn: () => undefined }
+    : {
+        textOnly: headed,
+        markdown: headed || (Boolean(open) && markdownOf === open?.file),
+        onTurn: (markdown) => setMarkdownOf(markdown ? (open?.file ?? null) : null),
+      };
   const bars: AsksBars | undefined = open
     ? (shown) => withBars("doc", open.file, { doc: open.file }, onError, shown)
     : undefined;
-  const pageMore =
-    still || agentShown || plain ? null : <PageMore key={open?.file} {...viewing} bars={bars} />;
-  // The day it speaks of stands under the title, on screen as on paper; a sheet or an agent's file has none.
+  const pageMore = still || plain ? null : <PageMore key={open?.file} {...viewing} bars={bars} />;
+  // The day it speaks of stands under the title, on screen as on paper; a sheet or what lies under a card has none.
   const factsHere = open && facts?.file === open.file ? facts : null;
   const dated: Dated | undefined =
-    !open || sheets || agentShown
+    !open || sheets || keeps
       ? undefined
       : {
           day: dayIn(body),
@@ -802,7 +814,6 @@ export default function Docs({
   // What leaves as PDF, web page or Word says that day as the screen does, without when it was last written.
   const dayShown = dated ? shownDay(dated) : null;
   const dateline = dayShown ? { said: longDay(dayShown), day: civilDay(dayShown) } : undefined;
-  const ribboned = sheets || agentShown;
   const placed = above ? (
     <Ribbon
       of={above}
@@ -810,36 +821,28 @@ export default function Docs({
       told={aboveTold}
       here={open?.file ?? ""}
       onOpen={(doc) => onDoc?.(doc.file)}
-      view={ribboned && pageMore}
+      view={sheets && pageMore}
     >
       {!beside && spoken}
     </Ribbon>
   ) : (
-    ((spoken && !beside) || own?.tongueApart || (ribboned && pageMore) || agentShown) && (
-      <div className={agentShown ? "ribbon agent-ribbon" : "ribbon"}>
-        {agentShown ? (
-          <AgentTrail trail={trailed(folders, own?.folder ?? null)} onFolder={onFolder} />
-        ) : (
-          <span className="ribbon-title">{shownTitle || t("untitledDoc")}</span>
-        )}
+    ((spoken && !beside) || own?.tongueApart || (sheets && pageMore)) && (
+      <div className="ribbon">
+        <span className="ribbon-title">{called || t("untitledDoc")}</span>
         {own?.tongueApart && <p role="note">{t("tongueApart")}</p>}
         {!beside && spoken}
-        {ribboned && pageMore}
+        {sheets && pageMore}
       </div>
     )
   );
   const cardPage = { locked: bolted, flush, held, reread, onError };
-  const agentCard = cardFor(agent, own, cardPage);
   // No other view of a document has room for its card.
   const roomForCard = !ownSheet && !settling;
   const cardNext =
     ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
   const waits = cardFor(carded, own, cardPage);
-  const leftHere = agentsWent && carded.doc ? cardFor(carded, own, cardPage) : null;
-  const over = overWords(
-    { placed, card: agentCard && { card: agentCard, body, onRewrite: rewrote } },
-    !ownSheet && !settling,
-  );
+  const lentCard = keeps ? waits : null;
+  const over = overWords({ placed, card: lentCard && { card: lentCard } }, !ownSheet && !settling);
   const main = useKeysBack(preparing);
   const wall = { maxWidth: `${across}px` };
   const sheetOf = useMemo(
@@ -920,11 +923,10 @@ export default function Docs({
       .catch((e) => onError(saidPlainly(e)));
   };
   const measure = useMeasure(open?.id);
-  const widensHere =
-    !staged && !agentShown && !!own && widens(placeOf(own, { docs: known, folders }));
+  const widensHere = !staged && !!own && widens(placeOf(own, { docs: known, folders }));
   const docReachNow = useRef<() => DocReach | null>(() => null);
   docReachNow.current = () =>
-    open && (staged || agentShown)
+    open && staged
       ? { id: open.id, history: past.show }
       : open
         ? {
@@ -951,6 +953,9 @@ export default function Docs({
     if (open) onDoc?.(open.file);
     else onFolder?.(known.find((one) => one.file === asked)?.folder ?? null);
   };
+  // Said before the card answers, so the line over it stays from one document to the next.
+  const cardOf = lentWaits ? keepersOf(FOLDER, plugins, ways)[0]?.id : lent?.plugin;
+  const drawnBy = sheetHere.mounted?.plugin ?? (cardDown ? undefined : cardOf);
   const turnSheet = (plain: boolean) => {
     flush();
     const kept = (open && busy(open.file)) ?? Promise.resolve();
@@ -976,7 +981,7 @@ export default function Docs({
         <Beside
           shape={side}
           over={reserve === 0}
-          title={shownTitle}
+          title={called}
           paper={open.file}
           doc={known.find((one) => one.file === open.file)?.id}
           onError={onError}
@@ -995,7 +1000,7 @@ export default function Docs({
                     const file = open.file;
                     docBackToLibrary(file)
                       .then(() => reread(file))
-                      .then(() => onKept({ id: file, title: shownTitle }))
+                      .then(() => onKept({ id: file, title: called }))
                       .catch(onError);
                   }
                 : undefined;
@@ -1003,7 +1008,7 @@ export default function Docs({
           }
           onAgree={() => {
             docWithTaskAgreed(open.file)
-              .then(() => onKept({ id: open.file, title: shownTitle }))
+              .then(() => onKept({ id: open.file, title: called }))
               .catch(onError);
           }}
           body={body}
@@ -1075,13 +1080,25 @@ export default function Docs({
               data-keeps-writing=""
               className="absolute top-2 left-full z-10 ml-3"
             />
-            {sheetHere.mounted && (
+            {drawnBy && (
               <SheetBorder
-                plugin={sheetHere.mounted.plugin}
-                plain={sheetHere.plain}
+                plugin={drawnBy}
+                plain={sheetHere.asked}
                 onTurn={turnSheet}
+                shared={
+                  !panelled && (
+                    <SharedLine
+                      id={open.id}
+                      title={called || t("untitledDoc")}
+                      onKeep={flush}
+                      onError={(problem) => onError(saidPlainly(problem))}
+                    />
+                  )
+                }
               >
-                {own?.diary && <DiaryDoor fresh={fresh} onError={(e) => onError(saidPlainly(e))} />}
+                {own?.diary && sheetHere.mounted && (
+                  <DiaryDoor fresh={fresh} onError={(e) => onError(saidPlainly(e))} />
+                )}
               </SheetBorder>
             )}
             <PluginMissing
@@ -1102,6 +1119,7 @@ export default function Docs({
             ) : (
               Sheet && (
                 <Sheet
+                  key={partedNow}
                   sheet={sheetOf}
                   design={design}
                   lang={own?.lang}
@@ -1115,7 +1133,7 @@ export default function Docs({
                   wholeable
                   left={{ caret: caretFor(open.file), onCaret: caretLeft }}
                   view={viewing}
-                  more={!ribboned && pageMore}
+                  more={!sheets && pageMore}
                   wholeAsked={wholeAsked}
                   allAsked={allAsked}
                   lately={stirred ? lately : null}
@@ -1140,73 +1158,63 @@ export default function Docs({
                     if (own?.file) stood.current.set(own.file, at);
                   }}
                   reading={still || agent.held}
-                  label={shownTitle || t("untitledDoc")}
+                  limited={ofAgent}
+                  rolls={keeps}
+                  label={called || t("untitledDoc")}
                   onDoc={toDoc}
                   onTag={onTag}
                   onDesign={dressIn}
-                  agent={agentShown}
                   dated={viewing.markdown ? undefined : dated}
                   above={
-                    leftHere ? (
-                      <>
-                        {placed}
-                        <div className="lent-above">
-                          <AgentCardLent card={leftHere} writing={!still && !agent.held} />
-                        </div>
-                      </>
-                    ) : (
-                      (over.placed || over.card || over.next || cardNext) && (
-                        <>
-                          {over.placed}
-                          <LaidCards
-                            shown={over.card}
-                            unseen={[over.next, cardNext]}
-                            leaving={over.leaving}
-                            fileOf={(one) => one.card.file}
-                            draw={(one) => <AgentCard {...one} />}
+                    <>
+                      {over.placed}
+                      <LaidCards
+                        shown={over.card}
+                        unseen={[over.next, cardNext]}
+                        leaving={over.leaving}
+                        fileOf={(one) => one.card.file}
+                        draw={(one) => (
+                          <LentCard
+                            {...one}
+                            writing={!still && !agent.held}
+                            onFailed={one === over.card ? sheetFailed : undefined}
                           />
-                        </>
-                      )
-                    )
+                        )}
+                      />
+                    </>
                   }
-                  belowFolds={!above && !agentCard}
+                  belowFolds={!above}
                   below={
-                    agentCard
-                      ? over.card && (
-                          <div className="contents" inert={over.leaving}>
-                            <AgentButtons card={over.card.card} onEarlier={past.show} />
-                          </div>
+                    above
+                      ? next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
+                      : pages.length > 0 && (
+                          <Contents
+                            pages={pages}
+                            told={told}
+                            onOpen={(page) => onDoc?.(page.file)}
+                            onPut={
+                              still
+                                ? undefined
+                                : (page) => {
+                                    if (putting.current?.(page) === false) {
+                                      onError(t("leafNeedsTitle"));
+                                    }
+                                  }
+                            }
+                            onMove={
+                              still
+                                ? undefined
+                                : (page, before) => {
+                                    const how = ordering.current?.(page.file, before);
+                                    const named = page.title || t("untitledDoc");
+                                    if (how === "held") onError(fill("leafStaysPut", named));
+                                    if (how === "unseen") onError(fill("leafInText", named));
+                                    if (how === "titled") onError(fill("leafWouldName", named));
+                                    return how;
+                                  }
+                            }
+                          />
                         )
-                      : above
-                        ? next && <Onward next={next} onOpen={(doc) => onDoc?.(doc.file)} />
-                        : pages.length > 0 && (
-                            <Contents
-                              pages={pages}
-                              told={told}
-                              onOpen={(page) => onDoc?.(page.file)}
-                              onPut={
-                                still
-                                  ? undefined
-                                  : (page) => {
-                                      if (putting.current?.(page) === false) {
-                                        onError(t("leafNeedsTitle"));
-                                      }
-                                    }
-                              }
-                              onMove={
-                                still
-                                  ? undefined
-                                  : (page, before) => {
-                                      const how = ordering.current?.(page.file, before);
-                                      const named = page.title || t("untitledDoc");
-                                      if (how === "held") onError(fill("leafStaysPut", named));
-                                      if (how === "unseen") onError(fill("leafInText", named));
-                                      if (how === "titled") onError(fill("leafWouldName", named));
-                                      return how;
-                                    }
-                              }
-                            />
-                          )
                   }
                   onOpen={(reference) => opened(reference).catch((e) => onError(saidPlainly(e)))}
                   onWrite={head ? (text) => wrote(head + text) : wrote}
@@ -1223,7 +1231,7 @@ export default function Docs({
                   onOrder={(move) => {
                     ordering.current = move;
                   }}
-                  asking={plain && slashAsks ? { ...slashAsks, fronts: () => frontsOf } : slashAsks}
+                  asking={slashAsks}
                   kept={!saving && !waiting}
                 />
               )
@@ -1368,7 +1376,7 @@ export default function Docs({
           <ProposalBar
             key={waits.file}
             card={waits}
-            carded={roomForCard}
+            carded={roomForCard && lentOn}
             went={!agentsWork}
             style={wall}
           />

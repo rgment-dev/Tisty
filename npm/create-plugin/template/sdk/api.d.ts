@@ -1202,7 +1202,7 @@ export interface AgentsCreateHookArgs {
    * needed.
    */
   readonly key?: string;
-  /** Its name, as a file. Only with new, as every other but kind and key. */
+  /** Its name, as a file. Only with new, which needs it and every other but key. */
   readonly name?: string;
   /** How many seconds it may take. */
   readonly timeoutSeconds?: number;
@@ -1217,13 +1217,13 @@ export interface AgentsCreateRuleArgs {
 
 export interface AgentsCreateSkillArgs {
   /** What it does, on one line. */
-  readonly about?: string;
+  readonly about: string;
+  /** Its name: lowercase letters, digits and dashes. */
+  readonly name: string;
+  /** Whom it is for. */
+  readonly to: AgentWhom;
   /** Whether it is for all the person's computers. Left out, it is. */
   readonly everyone?: boolean;
-  /** Its name: lowercase letters, digits and dashes. */
-  readonly name?: string;
-  /** Whom it is for. */
-  readonly to?: AgentWhom;
 }
 
 export interface AgentsGetArgs {
@@ -3170,11 +3170,11 @@ export interface TistyMethods {
   "agents.copyRule": { args: AgentsCopyRuleArgs; value: AgentMade };
   /**
    * Asks the person to make a hook, or to bring one found in a file of an assistant. A new one
-   * starts with a script that lets every call through, and neither runs until it is registered.
-   * With anything of a new one missing, Tisty opens its own form with the rest filled in, and
-   * saving it is the yes: they may change all of it, or bring one instead. Once for a click or a
-   * key in the view that asks, within a second, or while one of its commands runs; a yes makes room
-   * for one more. Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
+   * starts with a script that lets every call through, and neither runs until it is registered. A
+   * new one says its name, event, tools, timeoutSeconds, agents and everyone, and one to bring says
+   * its key. With any of them missing, it answers invalid. Once for a click or a key in the view
+   * that asks, within a second, or while one of its commands runs; a yes makes room for one more.
+   * Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createHook": { args: AgentsCreateHookArgs; value: AgentMade };
   /**
@@ -3185,11 +3185,11 @@ export interface TistyMethods {
    */
   "agents.createRule": { args: AgentsCreateRuleArgs; value: AgentMade };
   /**
-   * Asks the person to make a skill. With its name, what it does or whom it is for missing, Tisty
-   * opens its own form with the rest filled in, and saving it is the yes: they may change all of
-   * it. Once for a click or a key in the view that asks, within a second, or while one of its
-   * commands runs; a yes makes room for one more. Permission `agents.write` (critical) and
-   * `docs.read` (minimal). Since 1.0.
+   * Asks the person to make a skill. It says its name, what it does and whom it is for. With any of
+   * them missing, it answers invalid. Tisty shows the person every document and file that would
+   * change, and only their yes does it, for what was shown alone. Once for a click or a key in the
+   * view that asks, within a second, or while one of its commands runs; a yes makes room for one
+   * more. Permission `agents.write` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createSkill": { args: AgentsCreateSkillArgs; value: AgentMade };
   /**
@@ -5636,9 +5636,10 @@ export interface Theme {
 }
 
 /**
- * What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills;
- * skills-short, the skills some agents do not reach; skills-unused, the line that narrows its
- * section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.
+ * Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers,
+ * whether an agent may read another's skills; skills-short, the skills some agents do not reach;
+ * skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the
+ * section of Tisty's own skills and hooks.
  */
 export type TistyRow = "skill-readers" | "skills-short" | "skills-unused" | "tisty-own";
 
@@ -5668,7 +5669,7 @@ export interface TreeNote {
 
 /**
  * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a
- * document, or one Tisty draws by itself.
+ * document, or a retired one that draws nothing.
  */
 export type TreeRow =
   | {

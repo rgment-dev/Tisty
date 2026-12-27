@@ -53,7 +53,7 @@
       "does": "Asks the person for permission to create a hook, or to bring in one that is already in an agent's file.",
       "notes": [
         "A new hook starts with a script that allows every call. Neither a new hook nor one brought in runs until it is registered with `agents.setHook`.",
-        "If any detail of a new hook is missing, Tisty opens its own form with the others already filled in. Saving it counts as accepting. The person can change every detail, or bring in a hook instead of creating one.",
+        "A new hook needs `name`, `event`, `tools`, `timeoutSeconds`, `agents` and `everyone`. If any is missing, it is refused with `invalid`: your plugin asks the person for them before the call.",
         "When `kind` is `found`, only `key` is accepted. Any other parameter is refused with `invalid`.",
         "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more."
       ],
@@ -100,7 +100,7 @@
     "agents.createSkill": {
       "does": "Asks the person for permission to create a skill.",
       "notes": [
-        "If `name`, `about` or `to` is missing, Tisty opens its own form with the other details already filled in. Saving it counts as accepting, and the person can change every detail.",
+        "`name`, `about` and `to` are required. If any is missing, it is refused with `invalid`: your plugin asks the person for them before the call.",
         "When all three are given, Tisty shows the person the files that would be written, and the skill is created only if they accept.",
         "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more."
       ],

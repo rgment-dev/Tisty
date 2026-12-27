@@ -52,6 +52,15 @@ const store = vi.hoisted(() => ({
   installed: null as Kept | null,
   turnedOn: [] as string[],
   listed: 0,
+  card: null as unknown,
+  cardHeld: null as Promise<void> | null,
+  share: null as unknown,
+  cards: [] as {
+    doc: string;
+    methods: Record<string, { run(args: unknown): Promise<unknown> }>;
+    acted: () => void;
+    fails: () => void;
+  }[],
 }));
 
 vi.mock("../desk", async (real) => ({
@@ -59,6 +68,30 @@ vi.mock("../desk", async (real) => ({
   useDesk: () => ({ papersChanged: () => {} }),
   useDeskActs: () => ({ papersChanged: () => {} }),
 }));
+
+// A card says how tall it is as soon as it stands, which is what lets the next document be shown.
+vi.mock("../plugins/frame", async (original) => {
+  const real = await original<typeof import("../plugins/frame")>();
+  return {
+    ...real,
+    mountPlugin: (...[into, plugin, wiring]: Parameters<typeof real.mountPlugin>) => {
+      const of = (plugin as { card?: { doc: string } }).card?.doc;
+      if (of === undefined) return real.mountPlugin(into, plugin, wiring);
+      const frame = document.createElement("iframe");
+      frame.dataset.of = of;
+      into.append(frame);
+      store.cards.push({
+        doc: of,
+        methods: wiring.methods as never,
+        acted: () => wiring.onActed?.(),
+        fails: () => wiring.onStopped?.("silent"),
+      });
+      queueMicrotask(() => void wiring.methods["card.resize"].run({ height: 80 }));
+      const bridge = { call: () => Promise.resolve(null), stop: () => {}, stopped: false };
+      return { frame, bridge, stop: () => frame.remove() } as never;
+    },
+  };
+});
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   ask: () => Promise.resolve(store.agrees),
@@ -74,6 +107,12 @@ vi.mock("@tauri-apps/api/core", async () => ({
       options?: { headers: Record<string, string> },
     ) => {
       switch (cmd) {
+        case "plugin_card":
+          return store.cardHeld
+            ? store.cardHeld.then(() => store.card)
+            : Promise.resolve(store.card);
+        case "doc_share_card":
+          return Promise.resolve(store.share);
         case "plugins_listed":
           store.listed += 1;
           return Promise.resolve({ plugins: store.installed ? [store.installed.row] : [] });
@@ -199,7 +238,8 @@ vi.mock("../ui/Sheet", () => ({
     onShaped,
     reading,
     above,
-    agent,
+    limited,
+    rolls,
     below,
     seek,
     onSeen,
@@ -212,7 +252,8 @@ vi.mock("../ui/Sheet", () => ({
     onShaped?: (text: string) => void;
     reading?: boolean;
     above?: React.ReactNode;
-    agent?: boolean;
+    limited?: boolean;
+    rolls?: boolean;
     below?: React.ReactNode;
     seek?: number;
     onSeen?: (at: number) => void;
@@ -231,10 +272,11 @@ vi.mock("../ui/Sheet", () => ({
     if (!store.mute) onShaped?.(store.shape ?? untagged.replace(/\n{3,}/g, "\n\n"));
     return (
       <>
-        {agent && above}
+        {above}
         <div
           data-testid="sheet"
-          data-agent={agent ? "" : undefined}
+          data-limited={limited ? "" : undefined}
+          data-rolls={rolls ? "" : undefined}
           data-text-only={view?.textOnly && view.markdown ? "" : undefined}
           data-seek={seek ?? ""}
           onScroll={(one) => onSeen?.((one.target as HTMLElement).scrollTop)}
@@ -1745,6 +1787,67 @@ describe("a diagram made from the / menu", () => {
   });
 });
 
+const cardPlugin = (over: object = {}) => ({
+  id: "agents",
+  name: "Agents",
+  provenance: "reviewedToChangeTisty" as const,
+  contributes: {
+    commands: [],
+    views: [],
+    bars: [],
+    blocks: [],
+    cards: [
+      {
+        id: "file",
+        title: "Files",
+        root: "agents" as const,
+        entry: "card.html",
+        reading: true,
+        ...over,
+      },
+    ],
+  },
+  granted: ["ui.cards", "docs.read"],
+});
+
+const lendCard = (over: object = {}) => {
+  store.cards = [];
+  store.share = null;
+  store.card = { plugin: "agents", card: "file", entry: "card.html", official: true };
+  setOpen([cardPlugin(over)]);
+};
+
+const takeCardBack = () => {
+  store.card = null;
+  store.cardHeld = null;
+  store.share = null;
+  setOpen(null);
+};
+
+const cardOf = (file: string) => document.querySelector(`iframe[data-of="${file}"]`);
+const shownCard = (file: string) => {
+  const found = cardOf(file);
+  return found && !found.closest('[aria-hidden="true"]') ? found : null;
+};
+const cardShown = (file: string) =>
+  waitFor(
+    () => {
+      expect(shownCard(file)).not.toBeNull();
+    },
+    { timeout: 3000 },
+  );
+
+const pressCardEdit = async (file: string) => {
+  await cardShown(file);
+  const card = store.cards.filter((one) => one.doc === file).pop();
+  await act(async () => {
+    card?.acted();
+    await card?.methods["card.setEditing"].run({ on: true });
+  });
+};
+
+const editorNow = () => screen.getByLabelText("editor") as HTMLTextAreaElement;
+
 describe("an agent's document", () => {
   const RULE = "---\nagent: claude/rule/CLAUDE.md\n---\n# Reglas\n\nSé breve.\n";
   const agentKnown: Filed[] = [
@@ -1772,6 +1875,7 @@ describe("an agent's document", () => {
   ];
 
   beforeEach(() => {
+    store.agentOf = {};
     store.bodies = { "a3f1-0009": RULE };
     store.woven = null;
     store.writes = [];
@@ -1801,95 +1905,228 @@ describe("an agent's document", () => {
       own: { about: null, fields: [], raw: null },
       missed: [],
     };
+    lendCard();
   });
 
-  it("lies in its own card with its buttons under it, its folders above and no column beside", async () => {
+  afterEach(takeCardBack);
+
+  const FILE = "a3f1-0009";
+  const opened = (onError = vi.fn()) =>
     render(
       <Docs
-        open="a3f1-0009"
+        open={FILE}
         known={agentKnown}
         folders={folders as never}
         onKept={vi.fn()}
-        onError={vi.fn()}
+        onError={onError}
       />,
     );
-    expect(await screen.findByRole("heading", { name: "Reglas" }, { timeout: 3000 })).toBeTruthy();
-    expect(screen.getByTestId("sheet").hasAttribute("data-agent")).toBe(true);
-    expect(screen.getByRole("navigation", { name: "What you can do with this file" })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Folders" }).textContent).toBe("Agents/Claude");
-    const trail = screen.getByRole("navigation", { name: "Folders" });
-    expect(trail.closest(".ribbon")?.classList.contains("agent-ribbon")).toBe(true);
-    expect(trail.closest(".ribbon-title")).toBeNull();
+  const sharing = {
+    read: "https://tisty.cl/a#k",
+    edit: null,
+    version: 1,
+    taken: false,
+    held: false,
+    told: [],
+    owner: null,
+    signer: null,
+    editors: [],
+    signsAs: null,
+    languages: [],
+  };
+  const turnButton = (word: "pluginSheetPlain" | "pluginSheetWith") =>
+    screen.getByRole("button", { name: fill(word, "Agents") });
+  const border = () => document.querySelector("[data-sheet-border]") as HTMLElement;
+
+  it("lies under its plugin's card, without its lines and with no column beside", async () => {
+    opened();
+    await cardShown(FILE);
+    await waitFor(() => expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n"));
+    expect(editorNow().readOnly).toBe(true);
+    expect(border().textContent).toContain(fill("pluginSheetBy", "Agents"));
     expect(document.querySelector("[data-beside]")).toBeNull();
     expect(document.querySelector("[data-side-turn]")).toBeNull();
   });
 
   it("says nothing of Ideas over an agent document written as notes, which Ideas never draws", async () => {
-    store.bodies["a3f1-0009"] = RULE.replace("---\n# Reglas", "view: notes\n---\n# Reglas");
+    store.bodies[FILE] = RULE.replace("---\n# Reglas", "view: notes\n---\n# Reglas");
     setOpen([]);
-    render(
-      <Docs
-        open="a3f1-0009"
-        known={agentKnown}
-        folders={folders as never}
-        onKept={vi.fn()}
-        onError={vi.fn()}
-      />,
-    );
-    expect(await screen.findByRole("heading", { name: "Reglas" }, { timeout: 3000 })).toBeTruthy();
-    const away = (id: string) => document.querySelector(`[data-away="${id}"]`);
-    await waitFor(() => expect(away("agents")).toBeTruthy());
-    expect(away("ideas")).toBeNull();
+    opened();
+    await waitFor(() => expect(editorNow().value).toContain("view: notes"), { timeout: 3000 });
+    await new Promise((done) => setTimeout(done, 100));
+    expect(document.querySelector('[data-away="ideas"]')).toBeNull();
   });
 
-  it("edits an agent document without its Tisty block and writes the block back in front", async () => {
-    render(
-      <Docs
-        open="a3f1-0009"
-        known={agentKnown}
-        folders={folders as never}
-        onKept={vi.fn()}
-        onError={vi.fn()}
-      />,
-    );
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }, { timeout: 3000 }));
-    const editor = (await screen.findByLabelText("editor")) as HTMLTextAreaElement;
-    expect(editor.value).toBe("# Reglas\n\nSé breve.\n");
-    fireEvent.change(editor, { target: { value: "# Reglas\n\nSé muy breve.\n" } });
+  it("is written without its Tisty block once its card opens it, and keeps the block in front", async () => {
+    opened();
+    await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().readOnly).toBe(false));
+    expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n");
+    fireEvent.change(editorNow(), { target: { value: "# Reglas\n\nSé muy breve.\n" } });
     await waitFor(() => expect(store.writes.length).toBeGreaterThan(0), { timeout: 3000 });
     const last = store.writes[store.writes.length - 1];
     expect(last?.body).toBe("---\nagent: claude/rule/CLAUDE.md\n---\n# Reglas\n\nSé muy breve.\n");
   });
 
+  it("keeps a skill's header byte for byte under what is written below its card", async () => {
+    const front =
+      '---\r\nagent: claude/skill/review/SKILL.md\r\n---\r\n---\r\nname:   review\r\ndescription: "Reads: a diff"\r\n...\r\n';
+    store.bodies[FILE] = `${front}# Review\n`;
+    store.agent = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
+    opened();
+    await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
+    fireEvent.change(editorNow(), { target: { value: "# Review\n\nMore.\n" } });
+    await waitFor(() => expect(store.writes.length).toBeGreaterThan(0), { timeout: 3000 });
+    expect(store.writes[store.writes.length - 1]?.body).toBe(`${front}# Review\n\nMore.\n`);
+  });
+
+  it("never shows the header of a skill while what it is arrives, nor makes its page anew", async () => {
+    const front =
+      "---\nagent: claude/skill/review/SKILL.md\n---\n---\nname: review\ndescription: Reads a diff\n---\n";
+    store.bodies[FILE] = `${front}# Review\n`;
+    let answer: () => void = () => undefined;
+    const doc = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
+    const told = new Promise((done) => {
+      answer = () => done(doc);
+    });
+    store.agentOf = { [FILE]: () => told };
+    opened();
+    await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
+    const field = editorNow();
+
+    await act(async () => answer());
+    await cardShown(FILE);
+
+    expect(editorNow()).toBe(field);
+    expect(editorNow().value).toBe("# Review\n");
+  });
+
+  it("is turned to Markdown from the border over its card, and back to the card", async () => {
+    opened();
+    await cardShown(FILE);
+    const rolls = () => screen.getByTestId("sheet").hasAttribute("data-rolls");
+    expect(rolls()).toBe(true);
+    await userEvent.click(turnButton("pluginSheetPlain"));
+    await waitFor(() => expect(cardOf(FILE)).toBeNull());
+    await waitFor(() => expect(editorNow().value).toBe(RULE));
+    expect(rolls()).toBe(false);
+
+    await userEvent.click(turnButton("pluginSheetWith"));
+    await cardShown(FILE);
+    await waitFor(() => expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n"));
+    expect(store.writes).toEqual([]);
+  });
+
+  it("turns to Markdown when its card fails, says so and offers the card again", async () => {
+    const onError = vi.fn();
+    opened(onError);
+    await cardShown(FILE);
+
+    act(() => store.cards[store.cards.length - 1]?.fails());
+
+    await waitFor(() => expect(editorNow().value).toBe(RULE));
+    expect(cardOf(FILE)).toBeNull();
+    expect(onError).toHaveBeenCalledWith(fill("pluginSheetStopped", "Agents"));
+    await userEvent.click(turnButton("pluginSheetWith"));
+    await cardShown(FILE);
+  });
+
+  it.each(["its card fails", "it is turned to Markdown"])(
+    "starts over with the whole skill when %s while its words are written, and writes its header once",
+    async (how) => {
+      const agent = "---\nagent: claude/skill/review/SKILL.md\n---\n";
+      const header = "---\nname: review\ndescription: Reads a diff\n---\n";
+      const front = `${agent}${header}`;
+      store.bodies[FILE] = `${front}# Review\n`;
+      store.agent = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
+      opened();
+      await pressCardEdit(FILE);
+      await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
+      fireEvent.change(editorNow(), { target: { value: "# Review\n\nMore.\n" } });
+
+      if (how === "its card fails") act(() => store.cards[store.cards.length - 1]?.fails());
+      else await userEvent.click(turnButton("pluginSheetPlain"));
+
+      await waitFor(() => expect(editorNow().value).toBe(`${front}# Review\n\nMore.\n`));
+      expect(cardOf(FILE)).toBeNull();
+      const whole = `${front}# Review\n\nMore.\n\nLast.\n`;
+      fireEvent.change(editorNow(), { target: { value: whole } });
+      await waitFor(() => expect(store.writes[store.writes.length - 1]?.body).toBe(whole), {
+        timeout: 3000,
+      });
+      for (const { body } of store.writes) {
+        expect(body.startsWith(front)).toBe(true);
+        expect(body.split("name: review")).toHaveLength(2);
+        expect(body.split("agent: claude/skill")).toHaveLength(2);
+      }
+    },
+  );
+
+  it("says its share on the border where the card leaves no column beside", async () => {
+    store.share = sharing;
+    opened();
+    await cardShown(FILE);
+    await waitFor(() => expect(border().textContent).toContain("Read only"), { timeout: 3000 });
+    expect(within(border()).getByRole("button", { name: t("agentSee") })).toBeTruthy();
+  });
+
+  it("leaves its share to the column beside where the card asks for one", async () => {
+    lendCard({ panel: "shown" });
+    store.share = sharing;
+    opened();
+    await cardShown(FILE);
+    await new Promise((done) => setTimeout(done, 100));
+    expect(document.querySelector("[data-side-turn]")).not.toBeNull();
+    expect(within(border()).queryByRole("button", { name: t("agentSee") })).toBeNull();
+    expect(border().textContent).not.toContain("Read only");
+  });
+
   it("is a document like any other while the person has Agents off, and has its card back with it", async () => {
     tellWent(["agents"]);
-    render(
-      <Docs
-        open="a3f1-0009"
-        known={agentKnown}
-        folders={folders as never}
-        onKept={vi.fn()}
-        onError={vi.fn()}
-      />,
-    );
-    const editor = (await screen.findByLabelText("editor")) as HTMLTextAreaElement;
-    await waitFor(() => expect(editor.readOnly).toBe(false), { timeout: 3000 });
-    expect(editor.value).toBe(RULE);
-    expect(screen.getByTestId("sheet").hasAttribute("data-agent")).toBe(false);
-    expect(screen.queryByRole("region", { name: "Agent document" })).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "What you can do with this file" })).toBeNull();
+    takeCardBack();
+    opened();
+    await waitFor(() => expect(editorNow().value).toBe(RULE), { timeout: 3000 });
+    await waitFor(() => expect(editorNow().readOnly).toBe(false), { timeout: 3000 });
+    expect(cardOf(FILE)).toBeNull();
+    expect(document.querySelector("[data-sheet-border]")).toBeNull();
     expect(store.writes).toEqual([]);
 
-    act(() => tellWent([]));
-    expect(
-      await screen.findByRole("navigation", { name: "What you can do with this file" }),
-    ).toBeTruthy();
-    expect(screen.getByTestId("sheet").hasAttribute("data-agent")).toBe(true);
+    act(() => {
+      tellWent([]);
+      lendCard();
+    });
+    await cardShown(FILE);
   });
+
+  it.each([
+    ["rule", "CLAUDE.md", "never installed", []],
+    ["rule", "CLAUDE.md", "turned off", ["agents" as const]],
+    ["skill", "review/SKILL.md", "never installed", []],
+    ["skill", "review/SKILL.md", "turned off", ["agents" as const]],
+  ])(
+    "shows the page of a %s (%s) as any document, with no word on a plugin %s",
+    async (kind, name, _how, went) => {
+      store.agent = { ...(store.agent as object), kind, name };
+      tellWent(went);
+      takeCardBack();
+      setOpen([]);
+      opened();
+
+      await waitFor(() => expect(editorNow().value).toBe(RULE), { timeout: 3000 });
+      await new Promise((done) => setTimeout(done, 100));
+      expect(cardOf(FILE)).toBeNull();
+      expect(document.querySelector("[data-away]")).toBeNull();
+      expect(document.querySelector("[data-sheet-border]")).toBeNull();
+      expect(screen.queryByText(fill("pluginNotOpen", t("welcomePluginAgents")))).toBeNull();
+      expect(screen.queryByRole("button", { name: t("tryAgain") })).toBeNull();
+    },
+  );
 
   it("keeps a skill as text while Agents is off", async () => {
     store.agent = { ...(store.agent as object), kind: "skill", name: "x/SKILL.md" };
     tellWent(["agents"]);
+    takeCardBack();
     render(
       <Docs
         open="a3f1-0009"
@@ -1907,6 +2144,7 @@ describe("an agent's document", () => {
   it("is only read while Agents is off when the agent writes it itself", async () => {
     store.agent = { ...(store.agent as object), kind: "memory" };
     tellWent(["agents"]);
+    takeCardBack();
     render(
       <Docs
         open="a3f1-0009"
@@ -1941,22 +2179,11 @@ describe("an agent's document", () => {
       store.hookLook = null;
     });
 
-    const opened = () =>
-      render(
-        <Docs
-          open="a3f1-0009"
-          known={agentKnown}
-          folders={folders as never}
-          onKept={vi.fn()}
-          onError={vi.fn()}
-        />,
-      );
-
     it("edits its script alone, so pasting over all of it leaves its lines above whole", async () => {
       opened();
-      await userEvent.click(await screen.findByRole("button", { name: "Edit" }, { timeout: 3000 }));
-      const editor = (await screen.findByLabelText("editor")) as HTMLTextAreaElement;
-      expect(editor.value).toBe(script);
+      await pressCardEdit(FILE);
+      await waitFor(() => expect(editorNow().value).toBe(script));
+      const editor = editorNow();
       const pasted = "---\nagent: global/hook/other.sh\nhook-event: stop\n---\necho hi\n";
       fireEvent.change(editor, { target: { value: pasted } });
       await waitFor(() => expect(store.writes.length).toBeGreaterThan(0), { timeout: 3000 });
@@ -1966,32 +2193,9 @@ describe("an agent's document", () => {
         timeout: 3000,
       });
     });
-
-    it("changes when it runs in its own form, leaving its card line, title and script as they were", async () => {
-      opened();
-      const facts = await screen.findByRole(
-        "region",
-        { name: "Agent document" },
-        { timeout: 3000 },
-      );
-      expect(facts.textContent).toContain(
-        "RunsBefore a tool · Terminal · 10 s at most · Claude Code",
-      );
-      expect(facts.textContent).not.toContain("No agent here");
-      expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "Change" }));
-      fireEvent.change(screen.getByLabelText("When"), { target: { value: "stop" } });
-      fireEvent.change(screen.getByLabelText("Seconds at most"), { target: { value: "30" } });
-      fireEvent.click(screen.getByLabelText("Codex"));
-      await userEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(store.writes.length).toBeGreaterThan(0), { timeout: 3000 });
-      expect(store.writes[store.writes.length - 1]?.body).toBe(
-        `---\nagent: global/hook/guardian.sh\ntitle: guardian.sh\nhook-event: stop\nhook-tools: any\nhook-timeout: 30\nhook-agents: [claude-code, codex]\n---\n${script}`,
-      );
-    });
   });
 
-  it("draws a document with an agent line outside Agents as any other, even while it is asked about", async () => {
+  it("draws a document with an agent line outside Agents as any other, once it is asked about", async () => {
     store.agent = null;
     const outside: Filed[] = [{ ...agentKnown[0], folder: null }];
     render(
@@ -2003,10 +2207,10 @@ describe("an agent's document", () => {
         onError={vi.fn()}
       />,
     );
-    const sheet = await screen.findByTestId("sheet");
-    expect(sheet.hasAttribute("data-agent")).toBe(false);
+    await screen.findByTestId("sheet");
     await new Promise((done) => setTimeout(done, 50));
-    expect(screen.getByTestId("sheet").hasAttribute("data-agent")).toBe(false);
+    expect(screen.getByTestId("sheet").hasAttribute("data-limited")).toBe(false);
+    expect(cardOf(FILE)).toBeNull();
   });
 });
 
@@ -2081,13 +2285,17 @@ describe("going from one document to another of the agents", () => {
       [B]: () => Promise.resolve(carded("Bravo")),
       [C]: () => Promise.resolve(carded("Charlie")),
     };
+    lendCard();
   });
+
+  afterEach(takeCardBack);
 
   const at = (open: string, among = papers) => (
     <Docs open={open} known={among} folders={folders as never} onKept={vi.fn()} onError={vi.fn()} />
   );
-  const card = (name: string) => screen.findByRole("heading", { name }, { timeout: 3000 });
-  const anyCard = (name: string) => screen.queryByRole("heading", { name, hidden: true });
+  const files: Record<string, string> = { Alpha: A, Bravo: B, Charlie: C };
+  const card = (name: string) => cardShown(files[name]);
+  const anyCard = (name: string) => shownCard(files[name]);
   const held = () => screen.getByRole("main").hasAttribute("inert");
   const editor = () => screen.getByLabelText("editor") as HTMLTextAreaElement;
   const later = () => act(() => new Promise<void>((done) => setTimeout(done, 250)));
@@ -2099,6 +2307,53 @@ describe("going from one document to another of the agents", () => {
     store.agentOf[B] = () => asked;
     return () => act(async () => answer());
   };
+
+  it("keeps the line over it from one skill to another, before the second card answers", async () => {
+    const skill = (label: string) => () =>
+      Promise.resolve({ ...carded(label), kind: "skill", name: `${label}/SKILL.md` });
+    store.agentOf = { [A]: skill("Alpha"), [B]: skill("Bravo") };
+    const view = render(at(A));
+    await card("Alpha");
+    const line = () => document.querySelector("[data-sheet-border]");
+    const first = line();
+    expect(first?.textContent).toContain(fill("pluginSheetBy", "Agents"));
+    let answer: () => void = () => undefined;
+    store.cardHeld = new Promise((done) => {
+      answer = done;
+    });
+
+    view.rerender(at(B));
+    await waitFor(() => expect(editor().value).toContain("Bravo"), { timeout: 3000 });
+
+    expect(anyCard("Bravo")).toBeNull();
+    expect(line()).toBe(first);
+    expect(line()?.textContent).toContain(fill("pluginSheetBy", "Agents"));
+    await act(async () => answer());
+    await card("Bravo");
+    expect(line()).toBe(first);
+  });
+
+  it.each(["rule", "skill"])(
+    "keeps the same page from one %s to another, never mounting it anew",
+    async (kind) => {
+      const of = (label: string) => () =>
+        Promise.resolve({
+          ...carded(label),
+          kind,
+          name: kind === "skill" ? `${label}/SKILL.md` : `${label}.md`,
+        });
+      store.agentOf = { [A]: of("Alpha"), [B]: of("Bravo") };
+      const view = render(at(A));
+      await card("Alpha");
+      const field = editor();
+
+      view.rerender(at(B));
+      await card("Bravo");
+      await later();
+
+      expect(editor()).toBe(field);
+    },
+  );
 
   it("opens one with no card without asking about it first nor holding anything", async () => {
     const view = render(at("a3f1-0001", known));
@@ -2127,27 +2382,27 @@ describe("going from one document to another of the agents", () => {
     expect(held()).toBe(false);
   });
 
-  it("keeps the title and the buttons of the last one, out of reach, until the new words are drawn", async () => {
+  it("keeps the card of the last one, out of reach, until the new words are drawn", async () => {
     const view = render(at(A));
     await card("Alpha");
     const drawn = () => act(async () => store.onPage?.(window, editor().value));
-    const buttons = () => screen.getByRole("navigation", { name: t("agentCardActions") });
+    const last = () => cardOf(A) as Element;
     await drawn();
 
     view.rerender(at(B));
     await waitFor(() => expect(editor().value).toContain("Bravo"));
 
-    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Bravo" })).toBeNull();
-    expect(buttons().closest("[inert]")).not.toBeNull();
+    expect(anyCard("Alpha")).toBeTruthy();
+    expect(anyCard("Bravo")).toBeNull();
+    expect(last().closest("[inert]")).not.toBeNull();
     await act(async () => store.onPage?.(window, "# Alpha\n"));
-    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeTruthy();
+    expect(anyCard("Alpha")).toBeTruthy();
 
     await drawn();
 
-    expect(screen.queryByRole("heading", { name: "Alpha" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Bravo" })).toBeTruthy();
-    expect(buttons().closest("[inert]")).toBeNull();
+    expect(cardOf(A)).toBeNull();
+    await card("Bravo");
+    expect((cardOf(B) as Element).closest("[inert]")).toBeNull();
   });
 
   it("opens the third where the second was still on its way, and drops its card", async () => {

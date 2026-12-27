@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without changes, except one that shows a document under `layout` `days` or uses `sheet.resize`.
+It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without changes, unless it creates skills or hooks without all their details, shows a document under `layout` `days` or uses `sheet.resize`.
 
 - The manifest takes `icon`, the icon of the plugin.
 - A section of a tree and a document sent with `tree.show` can carry an `icon`.
@@ -24,6 +24,8 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - `agents.keep` takes `theirs`, to leave the skill the agent already had, and `tisty` now writes over it.
 - `agents.check` gives `hookAgents`, the agents that run hooks.
 - A card says in `shows` that it draws the change that waits, and can ask for `agents.getChanges` ahead.
+- `agents.createSkill` and `agents.createHook` need every detail of what they create and, if any is missing, answer `invalid`. Tisty no longer shows a form of its own.
+- The `tisty` rows of `tree.show` are retired: they are accepted and show nothing.
 - A card says in `reading` that its document opens to be read.
 - New calls: `agents.setHeader`, to change the name and description of a skill or when a hook runs, and `card.setEditing`, to open the document of a card for writing.
 - `agents.runSync` syncs the agents' files again, and `agents.setSync` pauses or resumes syncing.

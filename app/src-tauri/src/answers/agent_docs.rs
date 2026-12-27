@@ -480,35 +480,6 @@ pub(crate) fn spot(
     })
 }
 
-/// What Tisty kept of each file this document is written to here, found the way restoring finds it.
-pub(crate) fn kept_for(
-    session: &Session,
-    file: &str,
-) -> Answer<Vec<super::agent_history::FileKept>> {
-    let machine = tisty_core::machine::here().unwrap_or_default();
-    kept_here(session, Homes::here().as_ref(), &machine, file)
-}
-
-pub(crate) fn kept_here(
-    session: &Session,
-    homes: Option<&Homes>,
-    machine: &str,
-    file: &str,
-) -> Answer<Vec<super::agent_history::FileKept>> {
-    let Some(opened) = opened(session, homes, machine, file)? else {
-        return Ok(Vec::new());
-    };
-    Ok(opened
-        .places
-        .iter()
-        .map(|(target, _)| super::agent_history::FileKept {
-            at: target.at.to_string_lossy().into_owned(),
-            named: named(&target.assistant),
-            kept: agents::kept(&opened.data, &target.at),
-        })
-        .collect())
-}
-
 #[derive(serde::Serialize, Debug)]
 #[serde(untagged)]
 pub enum Told {

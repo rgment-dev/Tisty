@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
 import type { Official } from "../plugins/went";
-import type { NewHook, Whom } from "./linkedFiles";
 import type { OpenPlugin } from "./pluginOpened";
 
 export interface ProcessRan {
@@ -127,22 +126,6 @@ export const pluginAgentsHook = (
   ticket: string,
   back: boolean,
 ): Promise<AgentsWritten> => invoke("plugin_agents_hook", { id, ticket, back });
-
-// What the person saved in the form a plugin opened.
-export type FormSaved =
-  | { kind: "skill"; name: string; about: string; level: Whom; here: boolean }
-  | { kind: "hook"; asked: NewHook }
-  | { kind: "found"; key: string };
-
-export interface FormMade {
-  readonly id: string;
-  readonly title: string;
-  // Whether the plugin may read it, and so hear of it.
-  readonly told: boolean;
-}
-
-export const pluginAgentsForm = (id: string, ticket: string, saved: FormSaved): Promise<FormMade> =>
-  invoke("plugin_agents_form", { id, ticket, saved });
 
 export const pluginAgentsEntry = (id: string, ticket: string): Promise<AgentsWritten> =>
   invoke("plugin_agents_entry", { id, ticket });

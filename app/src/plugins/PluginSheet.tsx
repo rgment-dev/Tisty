@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import type { Mounted } from "../api/pluginSheets";
 import { fill, t } from "../locales";
 import { handsOver, queued, within } from "../saving";
@@ -51,15 +51,17 @@ interface BorderProps {
   readonly plain: boolean;
   readonly onTurn: (plain: boolean) => void;
   /** Who may read it, for a type that has a door. */
-  readonly children?: React.ReactNode;
+  readonly children?: ReactNode;
+  /** Last, for what it opens takes a line of its own under the rest. */
+  readonly shared?: ReactNode;
 }
 
-export function SheetBorder({ plugin, plain, onTurn, children }: BorderProps) {
+export function SheetBorder({ plugin, plain, onTurn, children, shared }: BorderProps) {
   const name = useOwner(plugin)?.name ?? plugin;
   return (
     <div
       data-sheet-border
-      className="flex shrink-0 items-center justify-end gap-3 px-4 pb-1 text-[11.5px] text-faint"
+      className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 px-4 pb-1 text-[11.5px] text-faint"
     >
       {children}
       {!plain && <span className="min-w-0 truncate">{fill("pluginSheetBy", name)}</span>}
@@ -70,6 +72,7 @@ export function SheetBorder({ plugin, plain, onTurn, children }: BorderProps) {
       >
         {plain ? fill("pluginSheetWith", name) : t("pluginSheetPlain")}
       </button>
+      {shared}
     </div>
   );
 }

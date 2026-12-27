@@ -203,7 +203,7 @@ pub struct AgentsCreateHook {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "Its name, as a file. Only with new, as every other but kind and key."
+            description = "Its name, as a file. Only with new, which needs it and every other but key."
         )
     )]
     pub name: Maybe<Text<LONGEST_NAME>>,
@@ -248,21 +248,18 @@ pub struct AgentsCreateRule {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct AgentsCreateSkill {
-    #[serde(default)]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "Its name: lowercase letters, digits and dashes.")
     )]
-    pub name: Maybe<Text<LONGEST_NAME>>,
-    #[serde(default)]
+    pub name: Text<LONGEST_NAME>,
     #[cfg_attr(
         feature = "contract",
         schemars(description = "What it does, on one line.")
     )]
-    pub about: Maybe<String>,
-    #[serde(default)]
+    pub about: String,
     #[cfg_attr(feature = "contract", schemars(description = "Whom it is for."))]
-    pub to: Maybe<AgentWhom>,
+    pub to: AgentWhom,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",

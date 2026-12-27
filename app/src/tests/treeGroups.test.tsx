@@ -1,14 +1,13 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENTS_ICON, AGENTS_NAME } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
-import { adopt, fill, t } from "../locales";
+import { adopt } from "../locales";
 import { setOpen } from "../plugins/host";
-import { tellWent } from "../plugins/went";
 import Tree from "../ui/Tree";
 
-const ipc = vi.hoisted(() => ({ rows: [] as unknown[], carried: ["agents"] }));
+const ipc = vi.hoisted(() => ({ rows: [] as unknown[] }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
@@ -19,7 +18,6 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (cmd === "agents_rows") return Promise.resolve(ipc.rows);
     if (cmd === "plugin_kept") return Promise.reject({ code: "gone" });
-    if (cmd === "officials_carried") return Promise.resolve(ipc.carried);
     if (cmd === "agents_state") {
       return Promise.resolve({
         folder: "A",
@@ -90,8 +88,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  ipc.carried = ["agents"];
-  tellWent([]);
   setOpen(null);
 });
 
@@ -106,8 +102,6 @@ const unfold = async () => {
 
 const drawn = () => render(<Tree papers={PAPERS} onOpen={vi.fn()} onFile={vi.fn()} />);
 
-const notOpen = () => screen.queryByText(fill("pluginNotOpen", t("welcomePluginAgents")));
-
 const inOwnFolders = () => {
   for (const [folder, id] of [
     ["C", "r1"],
@@ -120,46 +114,10 @@ const inOwnFolders = () => {
   }
 };
 
-describe("the folder of the agents while their plugin is shut", () => {
-  it("says so once open, with why the documents are in folders and a way back", async () => {
-    drawn();
-    expect(notOpen()).toBeNull();
-    await unfold();
-
-    expect(await screen.findByText(fill("pluginNotOpen", t("welcomePluginAgents")))).toBeTruthy();
-    expect(document.querySelector('[data-away="agents"]')?.textContent).toContain(
-      t("agentsInFolders"),
-    );
-    expect(screen.getByRole("button", { name: t("tryAgain") })).toBeTruthy();
-  });
-
+describe("the folder of the agents with no plugin open", () => {
   it("draws every document of the agents in its own folder", async () => {
     drawn();
     await unfold();
-    inOwnFolders();
-  });
-
-  it("says nothing where it is not installed and this copy carries none", async () => {
-    ipc.carried = [];
-    drawn();
-    await unfold();
-    await act(async () => undefined);
-
-    expect(notOpen()).toBeNull();
-    expect(document.querySelector('[data-away="agents"]')).toBeNull();
-    inOwnFolders();
-  });
-
-  it("says nothing once the person turned it off, and keeps the documents", async () => {
-    drawn();
-    await unfold();
-    await screen.findByRole("button", { name: t("tryAgain") });
-
-    act(() => tellWent(["agents"]));
-    await unfold();
-
-    expect(notOpen()).toBeNull();
-    expect(screen.queryByRole("button", { name: t("tryAgain") })).toBeNull();
     inOwnFolders();
   });
 });

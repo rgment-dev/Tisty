@@ -116,10 +116,10 @@ describe("the row of a folder that a plugin keeps", () => {
     expect(screen.getByRole("button", { name: /^Helpers/ })).toBeTruthy();
   });
 
-  it("opens the page of a folder with nothing brought, instead of asking for the first time", async () => {
+  it("opens a folder with nothing brought like any other, by the name its keeper gives", async () => {
     await keeps(LOOK);
     const { onHere } = tree(empty);
-    await userEvent.click(await screen.findByRole("button", { name: /^Helpers —/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Helpers/ }));
     expect(onHere).toHaveBeenCalledWith("A");
     expect(first).not.toHaveBeenCalled();
   });
@@ -142,12 +142,12 @@ describe("the row of a folder that a plugin keeps", () => {
     expect(held()).toBe(true);
   });
 
-  it("asks as today where its keeper has no page", async () => {
+  it("draws no row for a folder not made where its keeper has no page", async () => {
     await keeps({});
-    const { onRoot } = tree(bare);
-    await userEvent.click(screen.getByRole("button", { name: /^Agents/ }));
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(onRoot).not.toHaveBeenCalled();
+    tree(bare);
+    expect(screen.getByRole("button", { name: "work" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Agents/ })).toBeNull();
+    expect(first).not.toHaveBeenCalled();
   });
 
   it("opens the page from the folded sidebar, known before or after it was drawn", async () => {
@@ -182,7 +182,11 @@ describe("the menus of a folder that a plugin keeps", () => {
     await keeps({ hides: ["new-doc"] });
     expect(keys(folderChoices(CLAUDE, h))).toStrictEqual(whole.filter((one) => one !== "newDoc"));
     expect(folderChoices(CLAUDE, h)[0].apart).toBeFalsy();
-    expect(keys(hereChoices(h, "A"))).not.toContain("newDoc");
+    const newDoc = vi.fn();
+    const anywhere = hereChoices({ ...h, newDoc } as Hands, "A");
+    expect(keys(anywhere)).toStrictEqual(keys(hereChoices(h)));
+    anywhere.find((one) => one.key === "newDoc")?.onPick?.();
+    expect(newDoc).toHaveBeenCalledWith(undefined);
   });
 
   it("leave any other folder as it was", async () => {

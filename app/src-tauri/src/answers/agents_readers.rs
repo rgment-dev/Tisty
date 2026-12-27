@@ -251,15 +251,3 @@ pub(crate) fn theirs_chosen(
     round_now(session, homes, &mut ledger);
     Ok(())
 }
-
-#[tauri::command(async)]
-pub fn agents_skill_theirs(
-    session: tauri::State<'_, Mutex<Session>>,
-    at: String,
-    keep: bool,
-) -> Answer<()> {
-    let homes = homes()?;
-    let mut session = held(&session);
-    joined_here(&mut session)?;
-    theirs_chosen(&session, &homes, &here(), Path::new(&at), keep)
-}

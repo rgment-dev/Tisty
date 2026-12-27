@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENTS_ICON, AGENTS_NAME, type AgentRow } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { TreeStanding } from "../api/pluginTrees";
-import type { Filed, Folded, Papers, Wired } from "../core";
+import type { Filed, Folded, Papers } from "../core";
 import { hide, showAll } from "../hiding";
 import { adopt, fill } from "../locales";
 import { setOpen, setRunner } from "../plugins/host";
@@ -236,31 +236,15 @@ const show = (rows: readonly TreeRow[], more: Partial<TreeStanding> = {}) => {
   return act(() => readTrees());
 };
 
-const claude: Wired = {
-  id: "claude",
-  name: "Claude",
-  at: "/c",
-  wired: true,
-  astray: false,
-  maybe: false,
-  byHand: false,
-  manual: { file: "c.json", snippet: "{}" },
-  hooks: { on: true, at: "/c/hooks.json" },
-};
-
-const drawn = async (papers: Papers = PAPERS, more: Partial<Parameters<typeof Tree>[0]> = {}) => {
+const drawn = async (
+  papers: Papers = PAPERS,
+  more: Partial<Parameters<typeof Tree>[0]> = {},
+  first = "hours",
+) => {
   const view = render(
-    <Tree
-      papers={papers}
-      onOpen={vi.fn()}
-      onFile={vi.fn()}
-      onHooks={vi.fn()}
-      agents={[claude]}
-      unfolded
-      {...more}
-    />,
+    <Tree papers={papers} onOpen={vi.fn()} onFile={vi.fn()} unfolded {...more} />,
   );
-  await screen.findByRole("button", { name: "hours" });
+  await screen.findByRole("button", { name: first });
   return view;
 };
 
@@ -310,7 +294,6 @@ describe("the rows of a plugin in the folder of Agents", () => {
     setOpen([{ ...PLUGIN, provenance }]);
     await show(AS_TODAY);
     await drawn();
-    await screen.findByText("Skills and hooks");
 
     expect(screen.queryAllByText(fill("pluginSheetBy", "Agents"))).toHaveLength(times);
   });
@@ -361,7 +344,7 @@ describe("the rows of a plugin in the folder of Agents", () => {
     expect(icons("section:A:plugin:hooks")).toEqual([chevron]);
     expect(icons("section:A:plugin:rules")).toEqual([chevron, asDrawn("list-check")]);
     expect(icons("r1")).toContain(asDrawn("brain"));
-    expect(icons("r2")).toContain(asDrawn("book-text"));
+    expect(icons("r2")).toContain(asDrawn("page"));
   });
 
   it("draws once a document said twice, and skips one it does not know", async () => {
@@ -379,7 +362,7 @@ describe("the rows of a plugin in the folder of Agents", () => {
     expect(only("E")).toHaveLength(1);
   });
 
-  it("keeps its sections apart from those Tisty draws for what it left out", async () => {
+  it("draws what it left out after its sections, with no section of Tisty's own", async () => {
     const newer = doc("m4", "raw newer", "MC");
     ipc.rows = [...ROWS, { ...row("m4", "memory", "claude", "memory/newer.md"), everyone: false }];
     await show([
@@ -387,7 +370,8 @@ describe("the rows of a plugin in the folder of Agents", () => {
       { kind: "folder", id: "M", rows: [] },
     ]);
     await drawn({ ...PAPERS, docs: [...DOCS, newer] });
-    await waitFor(() => expect(only("section:MC:memory")).toHaveLength(1));
+    await waitFor(() => expect(only("m4")).toHaveLength(1));
+    expect(only("section:MC:memory")).toHaveLength(0);
     const all = [...document.querySelectorAll("[data-row]")].map((one) =>
       one.getAttribute("data-row"),
     );
@@ -437,9 +421,7 @@ describe("the rows of a plugin in the folder of Agents", () => {
     await show([d("r1")]);
     const view = await drawn();
     const before = ipc.calls.filter((one) => one === "plugin_trees").length;
-    view.rerender(
-      <Tree papers={{ ...PAPERS }} onOpen={vi.fn()} onFile={vi.fn()} unfolded onHooks={vi.fn()} />,
-    );
+    view.rerender(<Tree papers={{ ...PAPERS }} onOpen={vi.fn()} onFile={vi.fn()} unfolded />);
     await waitFor(() =>
       expect(ipc.calls.filter((one) => one === "plugin_trees").length).toBe(before + 1),
     );
@@ -448,18 +430,17 @@ describe("the rows of a plugin in the folder of Agents", () => {
   it("drops the plugin's rows when it leaves, and keeps every document", async () => {
     await show([{ kind: "section", id: "memory", rows: [d("r1")] }]);
     await drawn();
-    expect(document.querySelector('[data-away="agents"]')).toBeNull();
     expect(only("section:A:plugin:memory")).toHaveLength(1);
     act(() => setOpen([]));
     expect(only("section:A:plugin:memory")).toHaveLength(0);
     expect(only("r1")).toHaveLength(1);
-    await waitFor(() => expect(document.querySelector('[data-away="agents"]')).not.toBeNull());
+    await waitFor(() => expect(byRow("r1").textContent).toContain("raw hours"));
   });
 
   it("takes no row without its permission, whatever Rust still says", async () => {
     setOpen([{ ...PLUGIN, granted: [] }]);
     await show([{ kind: "section", id: "memory", rows: [d("r1")] }]);
-    await drawn();
+    await drawn(PAPERS, {}, "raw hours");
     expect(only("r1")).toHaveLength(1);
     expect(only("section:A:plugin:memory")).toHaveLength(0);
   });

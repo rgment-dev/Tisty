@@ -192,8 +192,6 @@ export default function Sidebar({
             onAgentsMenu={onAgentsMenu}
             onRoot={onRoot}
             onFolderMenu={onFolderMenu}
-            agents={finder?.agents?.agents ?? null}
-            known={finder?.agents}
             onTrouble={onTrouble}
             onDocMenu={onDocMenu}
             onDocsMenu={onDocsMenu}

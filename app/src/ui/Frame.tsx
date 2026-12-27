@@ -26,11 +26,11 @@ type Props = {
   readonly turn: number;
   readonly label: string;
   readonly tall: boolean;
+  /** Tall, and yet drawn as the page of a whole document: what stands over it scrolls as one with it. */
+  readonly rolls?: boolean;
   readonly untitled?: boolean;
   readonly viewing?: boolean;
   readonly shaping?: boolean;
-  /** An agent's file, drawn inside its card with no paper of its own. */
-  readonly agent?: boolean;
   readonly hidden: boolean;
   readonly wide?: number;
   readonly zoom?: number;
@@ -88,18 +88,16 @@ export default function Frame(props: Readonly<Props>) {
     turn,
     label,
     tall,
+    rolls = false,
     hidden,
     wide,
     zoom,
     untitled = false,
     viewing = false,
     shaping = false,
-    agent = false,
   } = props;
   const shaped = useRef(shaping);
   shaped.current = shaping;
-  const carded = useRef(agent);
-  carded.current = agent;
   const frame = useRef<HTMLIFrameElement>(null);
   const said = useRef(props);
   said.current = props;
@@ -169,11 +167,11 @@ export default function Frame(props: Readonly<Props>) {
       steady(() => foldsWatched(page, () => said.current.folds));
       sheet.removeAttribute("inert");
       spoken(page, said.current.lang);
-      page.documentElement.classList.toggle("tall", tall);
+      page.documentElement.classList.toggle("tall", tall && !rolls);
+      page.documentElement.classList.toggle("rolled", rolls);
       page.documentElement.classList.toggle("untitled", untitled);
       page.documentElement.classList.toggle("own-bar", viewing && ARROWED);
       page.documentElement.classList.toggle("shaping", shaped.current);
-      page.documentElement.classList.toggle("agent", carded.current);
       steady(() => wired(page, () => said.current.reach()));
       steady(() => dressedAsWindow(page, said.current.design));
       steady(() => fitted(page, said.current.wide, said.current.zoom));
@@ -235,7 +233,7 @@ export default function Frame(props: Readonly<Props>) {
       held.removeEventListener("load", loaded);
       undressed();
     };
-  }, [tall, untitled, viewing]);
+  }, [tall, rolls, untitled, viewing]);
 
   // Every drawing is dressed anew before it is painted, even one drawn the same: what it leans on may have changed.
   useLayoutEffect(() => swap.current(html), [html, turn]);
@@ -246,10 +244,6 @@ export default function Frame(props: Readonly<Props>) {
   useEffect(() => {
     frame.current?.contentDocument?.documentElement?.classList.toggle("shaping", shaping);
   }, [shaping]);
-
-  useEffect(() => {
-    frame.current?.contentDocument?.documentElement?.classList.toggle("agent", agent);
-  }, [agent]);
 
   useEffect(() => {
     const held = frame.current;

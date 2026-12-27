@@ -30,10 +30,10 @@ type Props = Reaching & {
   readonly label: string;
   readonly folds?: string;
   readonly tall?: boolean;
+  readonly rolls?: boolean;
   readonly untitled?: boolean;
   readonly viewing?: boolean;
   readonly shaping?: boolean;
-  readonly agent?: boolean;
   readonly wide?: number;
   readonly zoom?: number;
   readonly onOutline?: (heads: Head[]) => void;
@@ -256,10 +256,10 @@ function Drawing(props: Readonly<Props>) {
           turn={drawing.turn}
           label={label}
           tall={tall}
+          rolls={props.rolls}
           untitled={props.untitled}
           viewing={props.viewing}
           shaping={props.shaping}
-          agent={props.agent}
           hidden={!seen}
           wide={wide}
           sheet={props.sheet}

@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 import type {
   AgentLeaning,
   AgentsCreateHookArgs,
-  AgentsCreateSkillArgs,
   HookEvent,
   HookPlace,
   HookTools,
@@ -10,7 +9,6 @@ import type {
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { FormMade, FormSaved } from "../api/plugins";
 import { BridgeRefusal } from "./bridge";
 
 // One file or folder outside Tisty a plugin asks for: the name its manifest gives it, and where that is on this computer.
@@ -168,17 +166,6 @@ export interface ChangeAsked {
   readonly leaning: AgentLeaning | null;
 }
 
-// Tisty's own form for a new skill or hook, with what the plugin told filled in. The person may change all of it, and
-// `save` makes it.
-export type FormAsked = {
-  readonly kind: "form";
-  readonly plugin: string;
-  save(saved: FormSaved): Promise<FormMade>;
-} & (
-  | { readonly makes: "skill"; readonly told: AgentsCreateSkillArgs }
-  | { readonly makes: "hook"; readonly told: NewHook }
-);
-
 // An agent's own entry of a hook Tisty runs now: taken out of its file, put back, or left out for good.
 export interface EntryAsked {
   readonly kind: "entry";
@@ -243,7 +230,6 @@ export type Asked = AskedBy &
     | PermissionAsked
     | AgentsAsked
     | HookAsked
-    | FormAsked
     | EntryAsked
     | DraftAsked
     | ChangeAsked

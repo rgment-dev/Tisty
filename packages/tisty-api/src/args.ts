@@ -54,7 +54,7 @@ export interface AgentsCreateHookArgs {
    * needed.
    */
   readonly key?: string;
-  /** Its name, as a file. Only with new, as every other but kind and key. */
+  /** Its name, as a file. Only with new, which needs it and every other but key. */
   readonly name?: string;
   /** How many seconds it may take. */
   readonly timeoutSeconds?: number;
@@ -69,13 +69,13 @@ export interface AgentsCreateRuleArgs {
 
 export interface AgentsCreateSkillArgs {
   /** What it does, on one line. */
-  readonly about?: string;
+  readonly about: string;
+  /** Its name: lowercase letters, digits and dashes. */
+  readonly name: string;
+  /** Whom it is for. */
+  readonly to: AgentWhom;
   /** Whether it is for all the person's computers. Left out, it is. */
   readonly everyone?: boolean;
-  /** Its name: lowercase letters, digits and dashes. */
-  readonly name?: string;
-  /** Whom it is for. */
-  readonly to?: AgentWhom;
 }
 
 export interface AgentsGetArgs {

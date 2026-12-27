@@ -61,12 +61,13 @@ vi.mock("../plugins/frame", async (original) => ({
   }),
 }));
 
-import { AGENTS_CHANGED, agentsPaint, folderShown } from "../agentsSync";
+import { AGENTS_CHANGED, AGENTS_ICON, agentsIcon, folderShown } from "../agentsSync";
 import { BridgeRefusal } from "../plugins/bridge";
 import FolderPage from "../plugins/FolderPage";
 import {
   declaresPage,
   folderHides,
+  folderLook,
   openAsked,
   openPage,
   setPageOpener,
@@ -422,16 +423,17 @@ describe("how the folder looks", () => {
   it("is what its keeper says, and Tisty's own with nobody", async () => {
     await kept("alfa", [plugin("alfa")]);
     expect(folderShown(ROOT)).toBe("Helpers");
-    expect(agentsPaint("syncs")).toBe("text-hue-teal");
-    expect(agentsPaint("brought")).toBe("text-faint");
+    expect(folderLook("agents").hue).toBe("teal");
     await kept(null, []);
     expect(folderShown(ROOT)).not.toBe("Helpers");
-    expect(agentsPaint("syncs")).toBe("text-hue-coral");
+    expect(folderLook("agents").hue).toBeUndefined();
   });
 
   it("keeps Tisty's own of what it leaves out", async () => {
     await kept("alfa", [plugin("alfa", {}, { ...TREE, folder: { title: "Helpers" } })]);
-    expect(agentsPaint("syncs")).toBe("text-hue-coral");
+    expect(folderShown(ROOT)).toBe("Helpers");
+    expect(folderLook("agents").hue).toBeUndefined();
+    expect(agentsIcon()).toBe(AGENTS_ICON);
   });
 
   it("goes by its name in the language of the person", () => {

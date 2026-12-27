@@ -1,20 +1,9 @@
-use std::sync::Mutex;
-
 use tisty_core::api::syncing::agents::{self, Found, Kind, Ledger};
 use tisty_core::model::FolderId;
 
-use super::agents_sync::{gathered, here, homes, memory_waiting_with, root_of, takeable_with};
-use crate::session::{Aside, Reads};
+use super::agents_sync::{gathered, memory_waiting_with, root_of, takeable_with};
+use crate::session::Reads;
 use crate::wiring::agents::{self as places, Homes};
-use crate::{Answer, Session, held};
-
-/// Without this computer's yes no agent folder is listed at all, and the answer says so with nothing.
-#[tauri::command]
-pub fn agents_takeable(session: tauri::State<'_, Mutex<Session>>) -> Answer<Option<Vec<String>>> {
-    let homes = homes()?;
-    let seen = Aside::of(&held(&session));
-    Ok(takeable(&seen, &homes, &here()))
-}
 
 pub(crate) fn takeable(session: &impl Reads, homes: &Homes, here: &str) -> Option<Vec<String>> {
     if !Ledger::open(session.paths().data(), here).consented() {
@@ -35,13 +24,6 @@ fn rules_and_skills(homes: &Homes) -> Vec<Found> {
         .filter(|one| one.kind != Kind::Memory)
         .collect();
     agents::found(&spots)
-}
-
-#[tauri::command]
-pub fn agents_memory_waiting(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<FolderId>> {
-    let homes = homes()?;
-    let seen = Aside::of(&held(&session));
-    Ok(memory_waiting(&seen, &homes, &here()))
 }
 
 pub(crate) fn memory_waiting(session: &impl Reads, homes: &Homes, here: &str) -> Vec<FolderId> {

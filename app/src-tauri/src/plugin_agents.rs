@@ -30,8 +30,6 @@ use named_places::place_named;
 
 #[path = "plugin_agents_entry.rs"]
 pub mod entry;
-#[path = "plugin_agents_form.rs"]
-pub mod form;
 #[path = "plugin_agents_header.rs"]
 mod header;
 #[path = "plugin_agents_hooks.rs"]

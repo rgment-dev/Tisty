@@ -241,6 +241,20 @@ describe("useSheetHere", () => {
 });
 
 describe("SheetBorder", () => {
+  it("draws once what is said over a document, and its share last", () => {
+    render(
+      <SheetBorder plugin="scribe" plain={false} onTurn={vi.fn()} shared={<i>shared</i>}>
+        <i>door</i>
+      </SheetBorder>,
+    );
+    const said = [screen.getByText("door"), screen.getByRole("button"), screen.getByText("shared")];
+    expect(
+      [...(said[0].parentElement?.children ?? [])].filter((one) =>
+        said.includes(one as HTMLElement),
+      ),
+    ).toEqual(said);
+  });
+
   it("names the plugin that shows the sheet and offers the Markdown", () => {
     const onTurn = vi.fn();
     render(<SheetBorder plugin="scribe" plain={false} onTurn={onTurn} />);

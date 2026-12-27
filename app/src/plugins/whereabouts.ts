@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { type Kept, pluginConfigure, pluginKept, pluginTurnOn } from "../api/pluginKeeping";
-import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginsRun } from "../api/plugins";
 import { t, type Word } from "../locales";
 import { reopened } from "./health";
 import { useHosted } from "./host";
 import { lackedBy, shutFor, stoppedNow, troubleOf, turnedOffNow } from "./keeping";
-import { askCarried, type Official, useWent } from "./went";
+import { askCarried, type Official } from "./went";
 
 // A wait this short is over before it is worth a word.
 export const QUIET_WAIT_MS = 300;
@@ -27,24 +26,6 @@ export function useQuiet(open: boolean): boolean {
  * with a way back; `gone` is one they turned off or removed, and nothing of it is shown.
  */
 export type Whereabouts = "open" | "opening" | "shut" | "gone";
-
-export const whereaboutsOf = (
-  id: Official,
-  { plugins, loaded }: { readonly plugins: readonly OpenPlugin[]; readonly loaded: boolean },
-  went: boolean,
-): Whereabouts => {
-  if (plugins.some((one) => one.id === id)) return "open";
-  if (went) return "gone";
-  return loaded ? "shut" : "opening";
-};
-
-/** Whether what it would draw waits for it, and Tisty says so in its place. */
-export const standsIn = (at: Whereabouts): boolean => at === "opening" || at === "shut";
-
-export const useWhereabouts = (id: Official): Whereabouts => {
-  const hosted = useHosted();
-  return whereaboutsOf(id, hosted, useWent(id));
-};
 
 export interface WayBack {
   readonly label: string;
