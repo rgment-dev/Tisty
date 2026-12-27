@@ -27,7 +27,7 @@ const MINUTE = 60_000;
 export const EVERY = 15 * MINUTE;
 const LIMITED = 60 * MINUTE;
 
-const FOR_THE_PERSON: ReadonlySet<Trouble> = new Set(["settings", "token", "missing", "denied"]);
+const FOR_THE_PERSON: ReadonlySet<Trouble> = new Set(["settings", "token", "missing"]);
 
 function waitAfter({ trouble, isPartial, waitMs }: Outcome): number | null {
   if (trouble && FOR_THE_PERSON.has(trouble)) return null;
@@ -48,7 +48,8 @@ export function stateAfter(outcome: Outcome, now: number): State {
 
 /** Whether to ask GitHub now. The person may ask sooner, but not while GitHub said to wait. */
 export function isDue(state: State | null, now: number, isAsked: boolean): boolean {
-  if (state === null) return true;
+  // One from the future was kept before the clock was set back.
+  if (state === null || state.at > now) return true;
   if (isAsked && state.trouble !== "limit") return true;
   return state.next !== null && state.next <= now;
 }

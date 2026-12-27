@@ -5,21 +5,28 @@ import type { State } from "../core/state.ts";
 
 const KEY = "state";
 let held: State | null = null;
+let isKept = true;
 
 /** How the last check went, here or in the other page. What Tisty could not keep is still known here. */
 export async function readState(): Promise<State | null> {
+  if (!isKept) return held;
   try {
-    const kept = (await call("store.get", { key: KEY })).value as State | null;
-    if (kept && kept.at >= (held?.at ?? 0)) held = kept;
+    held = (await call("store.get", { key: KEY })).value as State | null;
   } catch (why) {
     console.warn("the last check could not be read", why);
   }
   return held;
 }
 
-export function keepState(state: State): void {
+export async function keepState(state: State): Promise<void> {
   held = state;
-  unminded(call("store.set", { key: KEY, value: state }));
+  try {
+    await call("store.set", { key: KEY, value: state });
+    isKept = true;
+  } catch (why) {
+    isKept = false;
+    console.warn("this check could not be kept", why);
+  }
 }
 
 export const readSettings = async (): Promise<Settings | null> =>

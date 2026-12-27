@@ -18,7 +18,7 @@ test("a good check is kept with what it found", () => {
 });
 
 test("what only the person can mend waits for them", () => {
-  for (const trouble of ["settings", "token", "missing", "denied"] satisfies Trouble[])
+  for (const trouble of ["settings", "token", "missing"] satisfies Trouble[])
     assert.equal(after({ trouble }).next, null, trouble);
 });
 
@@ -30,6 +30,7 @@ test("a limit waits what GitHub said, or an hour", () => {
 test("what may mend by itself is tried again in 15 minutes", () => {
   assert.equal(waitOf({ trouble: "offline" }), 15 * MINUTE);
   assert.equal(waitOf({ trouble: "odd" }), 15 * MINUTE);
+  assert.equal(waitOf({ trouble: "denied" }), 15 * MINUTE);
 });
 
 test("tasks left to add are tried again in a minute", () => {
@@ -44,6 +45,10 @@ test("a check is due when its time comes, and not before", () => {
   const state = after({ found: 0 });
   assert.equal(isDue(state, NOW + EVERY - 1, false), false);
   assert.equal(isDue(state, NOW + EVERY, false), true);
+});
+
+test("a clock set back does not hold the next check", () => {
+  assert.equal(isDue(after({ found: 0 }), NOW - 180 * MINUTE, false), true);
 });
 
 test("the person may ask sooner", () => {

@@ -23,7 +23,7 @@ export async function check(isAsked: boolean): Promise<void> {
   if (isDue(state, Date.now(), isAsked)) {
     const ended = await outcome();
     state = stateAfter(ended, Date.now());
-    keepState(state);
+    await keepState(state);
   }
   markTrouble(state !== null && state.trouble !== null);
 }
