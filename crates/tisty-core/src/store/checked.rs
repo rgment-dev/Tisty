@@ -1,0 +1,103 @@
+use std::path::Path;
+
+use super::Store;
+use super::known::{self, Doubt};
+use crate::event::{Event, Op};
+use crate::model::TaskId;
+use crate::witness::{self, Fact, channel};
+use crate::{Result, State};
+
+impl Store {
+    /// Writes only if `settled` still agrees once the lock is held. Reading the store, deciding,
+    /// and then writing lets two callers both decide yes on the same absent thing.
+    pub fn append_batch_unless(
+        &mut self,
+        ops: Vec<Op>,
+        settled: impl FnOnce(&[Event]) -> bool,
+    ) -> Result<Option<Vec<Event>>> {
+        self.append_judged(ops, |_| Err(Doubt::Asked), settled)
+    }
+
+    /// Writes on a task unless it was erased, which would swallow what is written in silence.
+    pub fn append_batch_on(&mut self, ops: Vec<Op>, id: TaskId) -> Result<Option<Vec<Event>>> {
+        self.append_judged(
+            ops,
+            |root| match known::caught_up(root)? {
+                known if known.erased(id) => Err(Doubt::Erased),
+                known => Ok(known.newest()),
+            },
+            |events| State::gone_from(events, id),
+        )
+    }
+
+    /// Writes after everything the store holds, with nothing in it to check.
+    pub fn append_batch_last(&mut self, ops: Vec<Op>) -> Result<Vec<Event>> {
+        self.append_judged(
+            ops,
+            |root| known::caught_up(root).map(|known| known.newest()),
+            |_| false,
+        )
+        .map(Option::unwrap_or_default)
+    }
+
+    /// Why the last checked write read the whole history; none when what was new was enough.
+    pub fn doubted(&self) -> Option<Doubt> {
+        self.doubt
+    }
+
+    /// `known` gives the latest moment in the store when what this process knows lets the write
+    /// through; any doubt asks `settled` with the whole history.
+    fn append_judged(
+        &mut self,
+        ops: Vec<Op>,
+        known: impl FnOnce(&Path) -> std::result::Result<Option<jiff::Timestamp>, Doubt>,
+        settled: impl FnOnce(&[Event]) -> bool,
+    ) -> Result<Option<Vec<Event>>> {
+        let batch = (ops.len() > 1).then(ulid::Ulid::generate);
+        let root = self.root.clone();
+
+        self.locked(|s| {
+            crate::cache::seam("held");
+            let near = known(&root);
+            s.doubt = near.err();
+            let newest = match near {
+                Ok(newest) => newest,
+                Err(why) => {
+                    witness::trace(
+                        channel::STORE,
+                        "a checked write read the whole history",
+                        &[("why", Fact::Code(why.code()))],
+                    );
+                    let held = known::read_whole(&root)?;
+                    if settled(&held) {
+                        return Ok(None);
+                    }
+                    held.iter().map(|one| one.timestamp).max()
+                }
+            };
+            // Judged against the whole log, written after the whole log: a clock behind another
+            // machine's would otherwise stamp this before the event that let it through, and
+            // the replay — sorted by stamp — would let it go everywhere.
+            if let Some(newest) = newest {
+                s.after(newest);
+            }
+            let mut written = Vec::with_capacity(ops.len());
+            for op in ops {
+                let mut event = s.minted(op);
+                event.batch = batch;
+                written.push(event);
+            }
+            s.write_all(&written)?;
+            Ok(Some(written))
+        })
+    }
+
+    fn after(&mut self, newest: jiff::Timestamp) {
+        if newest >= self.head {
+            self.head = newest
+                .checked_add(jiff::SignedDuration::from_micros(1))
+                .unwrap_or(newest);
+            self.seq = 0;
+        }
+    }
+}
