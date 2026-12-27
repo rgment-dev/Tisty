@@ -1026,13 +1026,14 @@ pub fn turn_to_seal(plain: &dyn Remote, home: &Path, cloud: &str) -> Result<u32,
     }
 }
 
-/// The turn of the key the place itself is sealed with now, whatever this machine last heard of it.
-pub fn turn_there(plain: &dyn Remote, home: &Path, cloud: &str) -> Result<Option<u32>, Hitch> {
+/// The turn of the key the place itself is sealed with now. With no word up there its marks tell, and never less than
+/// this machine last heard.
+pub fn turn_there(plain: &dyn Remote, home: &Path, cloud: &str, heard: u32) -> Result<u32, Hitch> {
     let metered = Metered::over(plain, home, Class::Sealing);
-    let (text, _) = word(&metered)?;
+    let text = ruling::word(&metered)?.map_or_else(String::new, |(text, _)| text);
     match Ruling::over(&metered, home, cloud).rules(&text)? {
-        Rules::Key(turned) => Ok(Some(turned)),
-        Rules::NoKey { .. } => Ok(None),
+        Rules::Key(turned) => Ok(turned),
+        Rules::NoKey { next } => Ok(next.max(heard)),
     }
 }
 

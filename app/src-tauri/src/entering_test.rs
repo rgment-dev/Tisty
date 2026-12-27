@@ -1,6 +1,7 @@
 use super::*;
 use crate::handed::tests::{
-    Shut, Two, key, says, sealed_with, syncing_over_webdav, syncing_with_onedrive, turned_on, two,
+    Shut, Two, done_with_the_first, key, says, sealed_with, syncing_over_webdav,
+    syncing_with_onedrive, turned_on, two,
 };
 use tisty_core::Op;
 
@@ -227,4 +228,51 @@ fn a_place_brought_back_to_the_first_key_never_takes_a_machine_whose_log_names_t
     let session = held(&two.asker);
     let logged = session.state.sealed.get(&two.cloud);
     assert_eq!(logged, Some(&next.named_for(&two.cloud)));
+}
+
+fn typed(two: &Two, heard: u32) -> Answer<()> {
+    let turned = turn_there(&two.asking, heard)?;
+    entered(
+        &two.asker,
+        &Knocking::default(),
+        &two.asking,
+        (&seed(7), turned),
+    )
+}
+
+#[test]
+fn a_phrase_opens_a_cloud_whose_word_is_missing_at_the_turn_its_marks_tell() {
+    let first = two();
+    sealed_with(&first, &key(7));
+    let next = two();
+    sealed_with(&next, &CloudKey::of_turn(&seed(7), 1));
+    done_with_the_first(&next);
+
+    typed(&first, 0).unwrap();
+    typed(&next, 0).unwrap();
+
+    let turned = |two: &Two| crate::handed::kept(&two.cloud).unwrap().unwrap().turned();
+    assert_eq!((turned(&first), turned(&next)), (0, 1));
+}
+
+#[test]
+fn a_mark_no_word_nor_mark_before_it_leads_to_keeps_nothing() {
+    let two = two();
+    sealed_with(&two, &CloudKey::of_turn(&seed(7), 1));
+
+    let refused = typed(&two, 0).unwrap_err();
+
+    assert_eq!(refused.code, "phraseNotThisCloud");
+    assert!(crate::handed::kept(&two.cloud).unwrap().is_none());
+}
+
+#[test]
+fn a_machine_that_heard_of_the_next_key_never_keeps_the_first_while_the_word_is_missing() {
+    let two = two();
+    sealed_with(&two, &key(7));
+
+    let refused = typed(&two, 1).unwrap_err();
+
+    assert_eq!(refused.code, "cloudNotNow");
+    assert!(crate::handed::kept(&two.cloud).unwrap().is_none());
 }

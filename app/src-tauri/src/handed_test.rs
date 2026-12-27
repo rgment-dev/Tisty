@@ -526,6 +526,15 @@ pub(crate) fn says(two: &Two, sealed: &str) {
         .insert(tisty_carrier::NAMED.into(), word.into());
 }
 
+pub(crate) fn done_with_the_first(two: &Two) {
+    let said = tisty_share_proto::cloud::mark_turned().to_vec();
+    two.plain
+        .0
+        .lock()
+        .unwrap()
+        .insert("sealed/sealed.mark".into(), said);
+}
+
 fn next_key(n: u8) -> CloudKey {
     CloudKey::of_turn(&Seed::from_bytes(&[n; 32]), 1)
 }

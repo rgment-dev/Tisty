@@ -70,8 +70,7 @@ fn checked(here: &Here, key: &CloudKey) -> Answer<()> {
 
 // A machine shut out runs no round, so what it last heard may be a key the cloud already went on from.
 fn turn_there(here: &Here, heard: u32) -> Answer<u32> {
-    let there = tisty_carrier::turn_there(&*here.plain, &here.home, &here.cloud);
-    there.map(|turned| turned.unwrap_or(heard)).map_err(|why| {
+    tisty_carrier::turn_there(&*here.plain, &here.home, &here.cloud, heard).map_err(|why| {
         unreached(
             why.into(),
             "the cloud could not say which key it is sealed with, to try a phrase",
