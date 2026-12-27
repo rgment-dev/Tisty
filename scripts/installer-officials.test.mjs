@@ -63,8 +63,10 @@ test("a stable version is built with the five or not at all, on every system, an
   const [everywhere] = release.split(/^jobs:$/m);
   const stableAlone = "${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') && '1' || '' }}";
   assert.ok(everywhere.split(/\r?\n/).includes(`  ${named}: ${stableAlone}`));
-  assert.equal(release.split(`${named}:`).length, 3, "no job may take it back");
-  assert.ok(release.includes(`installer-officials.mjs \${${named}:+--all} `));
+  assert.equal(release.split(`${named}:`).length, 4, "no job may take it back");
+  for (const carried of ['"$CARGO_TARGET_DIR"/release/bundle/nsis/*-setup.exe', "dist-msix/*.msix"]) {
+    assert.ok(release.includes(`node scripts/installer-officials.mjs \${${named}:+--all} ${carried}`), carried);
+  }
   for (const script of ["app/src-tauri/build.rs", "crates/tisty-cli/build.rs"]) {
     const text = read(script);
     assert.match(text, /env::var\(ALL_OF_THEM\)/, script);

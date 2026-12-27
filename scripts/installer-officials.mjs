@@ -1,6 +1,6 @@
 // An installer carries the official plugins app/src-tauri/officials.json fixes, whole and with none beside them.
 // A stable one carries the five: --all asks for them whatever is fixed.
-// Usage: node scripts/installer-officials.mjs [--all] <path to *-setup.exe>
+// Usage: node scripts/installer-officials.mjs [--all] <path to *-setup.exe or *.msix>
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -48,7 +48,7 @@ if (process.argv[1]?.endsWith("installer-officials.mjs")) {
   const args = process.argv.slice(2);
   const [setup] = args.filter((one) => one !== "--all");
   if (setup === undefined) {
-    console.error("usage: node scripts/installer-officials.mjs [--all] <path to the *-setup.exe>");
+    console.error("usage: node scripts/installer-officials.mjs [--all] <path to the *-setup.exe or *.msix>");
     process.exitCode = 2;
   } else {
     const { ok, said } = judged(listed(setup), args.includes("--all") ? OFFICIALS : fixed());
