@@ -1414,6 +1414,7 @@
         "busy",
         "changed",
         "denied",
+        "invalid",
         "locked",
         "missing",
         "unfit"
