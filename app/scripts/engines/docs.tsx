@@ -90,6 +90,8 @@ let file = "";
 // The other document of the window, for what a case leaves half done as it goes there.
 const OTHER = "other-0002";
 const OTHER_WORDS = "# Otro\n\nLo del otro.\n";
+let otherWords = OTHER_WORDS;
+let keysLost = 0;
 let goTo: (id: string) => void = () => {};
 
 type Filed = { id: string; file: string; title: string; folder: null; archived: false; away: false };
@@ -111,6 +113,10 @@ const Held = ({ first }: { readonly first: Filed }) => {
   const failed = (problem: unknown) => {
     // Told on purpose, and no error: the cell's words are kept aside for the document they were typed in.
     if (problem === t("tableKept")) return;
+    if (problem === t("keyNoPlace")) {
+      keysLost += 1;
+      return;
+    }
     errors.push(`docs: ${problem instanceof Error ? problem.message : JSON.stringify(problem)}`);
   };
   return createElement(
@@ -129,7 +135,9 @@ const open = async (doc: string) => {
   count += 1;
   file = `case${count}-0001`;
   kept(file, doc);
-  kept(OTHER, OTHER_WORDS);
+  otherWords = OTHER_WORDS;
+  kept(OTHER, otherWords);
+  keysLost = 0;
   const holder = document.createElement("div");
   holder.style.cssText = "display:flex;flex-direction:column;width:900px;height:760px";
   document.getElementById("root")?.append(holder);
@@ -164,7 +172,12 @@ Object.assign(window, {
       landed(kept(file, words));
     },
     other: () => disk.get(OTHER),
-    otherKept: () => disk.get(OTHER) === OTHER_WORDS,
+    otherIs: (words: string) => {
+      otherWords = words;
+      kept(OTHER, words);
+    },
+    otherKept: () => disk.get(OTHER) === otherWords,
+    keysLost: () => keysLost,
     shown: () =>
       document.querySelector("iframe")?.contentDocument?.querySelector<HTMLElement>(".page")?.innerText ?? "",
     errors: () => [...errors],

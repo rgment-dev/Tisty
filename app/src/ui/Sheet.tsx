@@ -81,7 +81,7 @@ import { seatedChoices, useSeated } from "./seated";
 import { ASIDE_MARGIN, settles } from "./seeking";
 import { editorAsking } from "./sheetAsking";
 import { caretPlaced, pageHeard, useCaretWish, useWordsBackHere } from "./sheetCaret";
-import { asideTold, homeHands, homeOf, keptHome, leftBehind } from "./sheetHome";
+import { asideTold, homeHands, homeOf, keptHome, leftBehind, sameDocument } from "./sheetHome";
 import { cameInto, cameTo, caretHeadIn, caretTopIn, openedAt } from "./sheetMarkdown";
 import { pageMenuOf } from "./sheetPageMenu";
 import type { SheetProps as Props } from "./sheetProps";
@@ -112,6 +112,10 @@ const INSERT_WIDE = 320;
 const INSERT_TALL = 440;
 const NAMED_WAIT = 3000;
 const NAMED_STEP = 100;
+
+// The page of the document before stays in sight, and nothing in it answers.
+const stilled = (page: Window | null) =>
+  page?.document.querySelector(".page")?.setAttribute("inert", "");
 
 export default function Sheet(props: Readonly<Props>) {
   const { file, value, label, reading = false, above, below, dated } = props;
@@ -185,8 +189,13 @@ export default function Sheet(props: Readonly<Props>) {
       if (open.current?.view === writing) writing.dispatch({ effects: markLately.of(null) });
     }, MARKED_FOR);
   };
-  const showing = useRef(value);
-  showing.current = drawn;
+  const shownFile = useRef<string | null | undefined>(null);
+  // While the page is of the document before, it shows no words of this one, so nothing asked of it is taken.
+  const showing = useRef<string | null>(null);
+  showing.current = shownFile.current === file ? drawn : null;
+  // Whether the page in sight only reads, which the document that follows it may not.
+  const onlyRead = useRef(reading);
+  if (shownFile.current === file) onlyRead.current = reading;
   // The whole-document editor scrolls inside its frame, so that is where the place read is kept.
   const framed = () => (shown.current?.frameElement ? shown.current : null);
   const scroller = (): HTMLElement | null => {
@@ -197,7 +206,9 @@ export default function Sheet(props: Readonly<Props>) {
   const [first] = useState(() => homeOf(file));
   const home = useRef(first);
   const keeper = useRef(props.onKeep);
+  const arrival = useRef(0);
   if (home.current.file !== file) {
+    if (!sameDocument(home.current.file, file)) arrival.current += 1;
     leftBehind(home.current, latest.current, keeper.current);
     home.current = homeOf(file);
   }
@@ -226,7 +237,6 @@ export default function Sheet(props: Readonly<Props>) {
   const [arrived, setArrived] = useState(0);
   // A page asked to be drawn anew with the same words is drawn all the same: the page it shows may not match them.
   const [redrawn, setRedrawn] = useState(0);
-  const shownFile = useRef<string | null | undefined>(null);
   const shownBody = useRef<string | null>(null);
   // Drawn another way, the same words are drawn again over the page, so the Markdown view waits for that page.
   const shownDraw = useRef<((body: string) => Promise<string>) | undefined>(undefined);
@@ -243,6 +253,7 @@ export default function Sheet(props: Readonly<Props>) {
   const askedOn = useRef("");
   const landing = useRef<Landing | null>(null);
   const holdingNow = useRef(() => {});
+  const keyLost = useRef(false);
   const [stuck, setStuck] = useState(false);
   const [titleGone, setTitleGone] = useState(false);
 
@@ -332,7 +343,13 @@ export default function Sheet(props: Readonly<Props>) {
     if (file === onFile.current) return;
     pending.current = null;
     // Another document keeps this sheet, so its page stays in view until the next one is drawn.
+    const another = !sameDocument(onFile.current, file);
     onFile.current = file;
+    if (another) {
+      setMenu(null);
+      setMore(null);
+      tablesNow.current.gone();
+    }
     // Not every engine tells a field that it leaves with its page, so the cell open there is closed first.
     tablesNow.current.whenIdle(() => {});
     pageWriter.current?.hands.stop();
@@ -349,8 +366,11 @@ export default function Sheet(props: Readonly<Props>) {
     setDrawn(value);
     // The same words as the document before draw no page by themselves, and it would never be written on.
     alreadyShown.current = null;
-    shownFile.current = null;
-    setArrived((many) => many + 1);
+    shownFile.current = another ? null : file;
+    if (!another) return setRedrawn((many) => many + 1);
+    // Once whoever wrote on it is gone: some engines tell the page at once that it loses the keys.
+    stilled(shown.current);
+    setArrived(arrival.current);
   }, [file, value, left]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only new words decide; the view and the file are read as they stand.
@@ -742,8 +762,9 @@ export default function Sheet(props: Readonly<Props>) {
     if (choices.length > 0) setMenu({ ...at, choices });
   };
 
+  const ofAnother = () => shown.current !== null && shownFile.current !== file;
   const dropped = (text: string, at?: { left: number; top: number }) => {
-    if (reading) return false;
+    if (reading || ofAnother()) return false;
     if (said.current.inline && said.current.shaping) return true;
     const editing = open.current;
     if (editing) {
@@ -931,6 +952,13 @@ export default function Sheet(props: Readonly<Props>) {
     aside: () => said.current.onAside,
     turned,
   });
+
+  // A key pressed on the page of the document before is of neither, and is told once this one is seen.
+  const unwritten = () => {
+    if (onlyRead.current || shownFile.current === onFile.current) return false;
+    keyLost.current = true;
+    return true;
+  };
 
   const tablesNow = useRef(tables);
   tablesNow.current = tables;
@@ -1254,6 +1282,8 @@ export default function Sheet(props: Readonly<Props>) {
           folds={file}
           tall={!lively}
           rolls={wholePage && props.rolls}
+          arrival={arrival.current}
+          arrived={arrived}
           untitled={props.inline}
           shaping={props.shaping}
           onDoc={(file, heading) => said.current.onDoc?.(file, heading)}
@@ -1297,14 +1327,19 @@ export default function Sheet(props: Readonly<Props>) {
           blocks={blocks}
           onPiece={piece}
           onOutline={(heads) => said.current.onOutline?.(heads)}
-          onShown={(page, body, failed, drawnWith) => {
+          onShown={(page, body, failed, drawnWith, theirs) => {
             shown.current = page;
+            if (page) pageHeard(page.document, () => pageWriter.current, onFile, said, unwritten);
+            if (theirs) return stilled(page);
             shownFile.current = file;
+            showing.current = drawn;
+            onlyRead.current = reading;
             shownBody.current = body ?? null;
             shownDraw.current = drawnWith;
             undrawn.current = Boolean(failed);
             pageWritten(page?.document ?? null);
-            if (page) pageHeard(page.document, () => pageWriter.current, onFile, said);
+            if (keyLost.current) lost(t("keyNoPlace"));
+            keyLost.current = false;
             said.current.onPage?.(page, body);
             if (page) setReady(true);
             setTurned((many) => many + 1);

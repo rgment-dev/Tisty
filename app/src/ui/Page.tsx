@@ -22,6 +22,7 @@ import Frame from "./Frame";
 import { type CardsShown, cardDays, drawnFor } from "./liveCards";
 import { mendable } from "./mending";
 import Stumbled, { Trouble } from "./Stumbled";
+import { sameDocument } from "./sheetHome";
 import { signers } from "./signers";
 
 type Props = Reaching & {
@@ -31,18 +32,25 @@ type Props = Reaching & {
   readonly folds?: string;
   readonly tall?: boolean;
   readonly rolls?: boolean;
+  /** Counts each document that came to this page: the one asked for now, and the one `body` is of. */
+  readonly arrival?: number;
+  readonly arrived?: number;
   readonly untitled?: boolean;
   readonly viewing?: boolean;
   readonly shaping?: boolean;
   readonly wide?: number;
   readonly zoom?: number;
   readonly onOutline?: (heads: Head[]) => void;
-  /** `drawnWith` is the `draw` the shown page was drawn with, so the page can tell an older drawing from the one asked for. */
+  /**
+   * `drawnWith` is the `draw` the shown page was drawn with, so the page can tell an older drawing from the one asked for;
+   * `theirs`, whether it is of a document before the one asked for.
+   */
   readonly onShown?: (
     page: Window | null,
     body?: string,
     undrawn?: boolean,
     drawnWith?: (body: string) => Promise<string>,
+    theirs?: boolean,
   ) => void;
   readonly sheet?: Sheet;
   readonly design?: Design;
@@ -58,6 +66,7 @@ type Props = Reaching & {
 type Drawn = {
   /** The document it was drawn of: the page stays in view while the next one is drawn. */
   of: string | undefined;
+  arrived: number | undefined;
   html: string;
   turn: number;
   body: string;
@@ -74,10 +83,6 @@ const drawnBy = (props: Readonly<Props>, asked: readonly CardAsked[]) =>
     more: Boolean(props.onMore),
     examples: Boolean(props.cardsShown?.examples),
   }).catch(() => new Map<string, string>());
-
-// A page never written yet goes by a name of its own until its first save gives it a file.
-const sameDocument = (drawn: string | undefined, now: string | undefined) =>
-  drawn === now || Boolean(drawn?.startsWith("unwritten:"));
 
 // Only the sheet says what the blocks of its document may do; every other page is read.
 const ONLY_READ = { still: true } as const;
@@ -184,12 +189,12 @@ function Drawing(props: Readonly<Props>) {
       setDrawing((was) => was && { ...was, body, of: reach.current.file });
       return;
     }
-    const of = reach.current.file;
+    const { file: of, arrived } = reach.current;
     const drawn = (html: string, why: string | null) => {
       if (!live) return;
       turns.current += 1;
       undrawn.current = why !== null;
-      setDrawing({ of, html, turn: turns.current, body, mends, tried, why, by: draw });
+      setDrawing({ of, arrived, html, turn: turns.current, body, mends, tried, why, by: draw });
     };
     const mends: Promise<readonly Mend[]> = reach.current.onMend
       ? mendsIn(body)
@@ -218,23 +223,28 @@ function Drawing(props: Readonly<Props>) {
 
   useEffect(() => () => reach.current.onShown?.(null), []);
 
-  const ready = ({ turn, body: said, mends, why, by }: Drawn, frame: HTMLIFrameElement) => {
+  const ready = (shown: Drawn, frame: HTMLIFrameElement) => {
+    const { turn, body: said, mends, why, by } = shown;
+    const theirs = shown.arrived !== reach.current.arrival;
     held.current = frame;
     showing.current = turn;
     setSeen(true);
     const page = frame.contentDocument;
-    if (page) reach.current.onOutline?.(heads(page));
+    if (page && !theirs) reach.current.onOutline?.(heads(page));
     mends
       .then((all) => {
         found.current = { turn, said, mends: all };
         if (showing.current === turn) lay();
       })
       .catch(() => {});
-    reach.current.onShown?.(frame.contentWindow, said, why !== null, by);
+    reach.current.onShown?.(frame.contentWindow, said, why !== null, by, theirs);
   };
 
   const current = <K extends keyof Reaching>(asked: K): Reaching[K] | undefined =>
-    drawing && drawing.turn === turns.current && drawing.why === null
+    drawing &&
+    drawing.arrived === reach.current.arrival &&
+    drawing.turn === turns.current &&
+    drawing.why === null
       ? reach.current[asked]
       : undefined;
   return (

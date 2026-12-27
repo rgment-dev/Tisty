@@ -18,7 +18,7 @@ interface Needs {
   pageWriter: RefObject<{ hands: PageWriting } | null>;
   shown: RefObject<Window | null>;
   menuAsked: RefObject<number>;
-  showing: RefObject<string>;
+  showing: RefObject<string | null>;
   latest: RefObject<string>;
   limited: boolean;
   offered: (page: Document | undefined, picture: number | null) => Choice[];

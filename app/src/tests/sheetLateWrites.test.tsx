@@ -279,7 +279,7 @@ describe("a step's part made after the sheet moved to another document", () => {
 });
 
 describe("a block chosen from the menu after the sheet moved to another document", () => {
-  it("writes no block into the next document, and says the choice came too late", async () => {
+  it("goes with its menu, and writes no block into the next document", async () => {
     const told: unknown[] = [];
     const intoNext: string[] = [];
     const sheet = (file: string, value: string, into: string[]) => (
@@ -307,8 +307,9 @@ describe("a block chosen from the menu after the sheet moved to another document
     act(() => heading.click());
     await settled();
 
+    expect(screen.queryByRole("menuitem")).toBeNull();
     expect(intoNext).toEqual([]);
-    expect(told).toEqual([t("choiceLost")]);
+    expect(told).toEqual([]);
   });
 });
 

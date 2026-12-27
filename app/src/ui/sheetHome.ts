@@ -10,6 +10,10 @@ export type Home = {
   last?: string;
 };
 
+// A page never written yet goes by a name of its own until its first save gives it a file.
+export const sameDocument = (was: string | undefined, now: string | undefined) =>
+  was === now || Boolean(was?.startsWith("unwritten:"));
+
 // Weak, so a document's home is let go once no sheet shows it and no answer is on its way to it.
 const homes = new Map<string, WeakRef<Home>>();
 
