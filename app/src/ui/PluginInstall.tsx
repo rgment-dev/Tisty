@@ -10,7 +10,7 @@ import {
 import { fill, t, type Word } from "../locales";
 import {
   basic,
-  canOf,
+  canSaid,
   FROM_WORD,
   firstPick,
   kept,
@@ -94,7 +94,7 @@ const limitsOf = (one: DocumentType): Word[] => [
 
 const named = (one: Asked): string => {
   const reach = reachSaid(one);
-  return reach ? `${canOf(one.id)} (${reach})` : canOf(one.id);
+  return reach ? `${canSaid(one)} (${reach})` : canSaid(one);
 };
 
 function Folded({ said, all }: { said: Word; all: readonly Asked[] }) {
@@ -126,7 +126,7 @@ const GO = {
 } as const satisfies Record<string, readonly [Word, Word]>;
 
 const missing = (unread: readonly Asked[], unplaced: readonly Asked[]): string | undefined => {
-  const all = (some: readonly Asked[]) => some.map((one) => canOf(one.id)).join(" · ");
+  const all = (some: readonly Asked[]) => some.map((one) => canSaid(one)).join(" · ");
   if (unread.length > 0) return fill("pluginMissingRead", all(unread));
   return unplaced.length > 0 ? fill("pluginMissingPlace", all(unplaced)) : undefined;
 };
@@ -190,7 +190,7 @@ export default function PluginInstall({
             warning={risk}
             read={accepted.includes(one.key)}
             onRead={(yes) => setAccepted((was) => toggled(was, one.key, yes))}
-            alone
+            alone={canSaid(one)}
           />
         )}
       </>
@@ -345,7 +345,7 @@ export default function PluginInstall({
                     onPick={on ? pick(one.key) : undefined}
                     below={on && below(one)}
                   >
-                    <Taken label={canOf(one.id)} on={on} onTake={mark(one.key)} />
+                    <Taken label={canSaid(one)} on={on} onTake={mark(one.key)} />
                   </PluginAsked>
                 );
               })}

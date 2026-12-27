@@ -34,9 +34,7 @@ const plugin = (id: string, over: Partial<OpenPlugin> = {}): OpenPlugin => ({
     views: [],
     bars: [],
     blocks: [],
-    sheets: [
-      { kind: "diary", entry: "diary.html", layout: "days", menu: ["add", "ghost", "find"] },
-    ],
+    sheets: [{ kind: "diary", entry: "diary.html", menu: ["add", "ghost", "find"] }],
   },
   granted: ["ui.sheets-others", "ui.commands"],
   ...over,

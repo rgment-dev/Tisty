@@ -1112,14 +1112,12 @@ describe("duplicating a document", () => {
 });
 
 describe("nothing filed yet", () => {
-  it("has nowhere to file anything yet, and shows only Agents, unbrought, and the unfiled shelf", () => {
+  it("has nowhere to file anything yet, and shows only the unfiled shelf", () => {
     render(<Tree papers={{ folders: [], docs: [] }} onOpen={vi.fn()} onFile={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: t("unfiled") })).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: `${t("agentsName")} — ${t("agentsUnbroughtSaid")}` }),
-    ).toBeTruthy();
-    expect(screen.getAllByRole("button")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: new RegExp(t("agentsName")) })).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(2);
     expect(screen.getByText(t("noDocsYet"))).toBeTruthy();
   });
 

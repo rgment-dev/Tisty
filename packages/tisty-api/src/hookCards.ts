@@ -1,4 +1,5 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
+import type { HookEvent, HookTools } from "./agentCards";
 import type { Answer, Body } from "./shapes";
 
 /** The proposal the words of a hook came from. */
@@ -67,19 +68,6 @@ export type HookEntryState =
   | "beside"
   /** The file lies behind a link. */
   | "link";
-
-/** When a hook runs. */
-export type HookEvent =
-  /** When a session starts. */
-  | "start"
-  /** When the person sends something. */
-  | "prompt"
-  /** Before the assistant uses a tool. */
-  | "before-tool"
-  /** After it did. */
-  | "after-tool"
-  /** When it finishes its turn. */
-  | "stop";
 
 /** Which hooks to list. */
 export type HookKind =
@@ -283,17 +271,6 @@ export type HookState =
   | "elsewhere"
   /** Agents does not carry it. */
   | "away";
-
-/** Which tools a hook runs around. Other than any, only with the two moments around a tool. */
-export type HookTools =
-  /** Every tool, or a moment that is around none. */
-  | "any"
-  /** The ones that run commands. */
-  | "shell"
-  /** The ones that write files. */
-  | "write"
-  /** The ones of an MCP server. */
-  | "mcp";
 
 /** How a try of a hook ended. */
 export interface HookTried {

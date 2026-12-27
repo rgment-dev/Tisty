@@ -3,13 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { partsIn } from "../agentsAmiss";
 import { addExtras, mendOne } from "../agentsMending";
-import type { Agent, Wired } from "../core";
+import type { Wired } from "../core";
 import { adopt, fill, t } from "../locales";
-import { ownOf } from "../tistyOwn";
 import { HooksNotes, HooksPart } from "../ui/Hooking";
 import MendAsk, { ExtrasTicks, HooksAsk, JoinAsk, PluginSaid } from "../ui/MendAsk";
-import { TistyOwnCard } from "../ui/TistyOwn";
-import { knownFor, lostOne, skillsFor, strayHooks, wiredOne } from "./knownFor";
+import { lostOne, strayHooks, wiredOne } from "./knownFor";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
@@ -262,30 +260,6 @@ describe("the asks before a fix or a join", () => {
     );
     expect(screen.getByText(t("hooksAskPlugin"))).toBeTruthy();
     expect(screen.getByText(t("hooksAskExtension"))).toBeTruthy();
-  });
-});
-
-const door: Agent = { on: true, called: "espino 3" };
-
-const ownCard = (agents: Wired[]) => {
-  const skills = skillsFor({ on: true });
-  render(
-    <TistyOwnCard
-      own={ownOf({ agent: door, agents, skills })}
-      known={knownFor({ agent: door, agents })}
-      onHooks={vi.fn()}
-      onClose={vi.fn()}
-    />,
-  );
-};
-
-describe("the card of Tisty's own parts", () => {
-  it("only summarises: it asks nothing about what it reads for Claude or Gemini", () => {
-    ownCard([claude(), gemini()]);
-    expect(screen.queryByText(t("hooksAskPlugin"))).toBeNull();
-    expect(screen.queryByText(t("hooksAskExtension"))).toBeNull();
-    expect(screen.queryByRole("button", { name: /Turn on/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "See in Agents" })).toBeTruthy();
   });
 });
 

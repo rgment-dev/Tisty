@@ -8,13 +8,17 @@ import { Line, off } from "./Rows";
 interface Props {
   door: Door;
   which: Which;
-  row: RowId;
+  row?: RowId;
+  title?: string;
   why: string;
   label: string;
   ready: boolean;
   keys: string | null;
+  /** The keys the other lines hold, which this one does not offer. */
+  beside?: string;
   chosen?: string;
   held: boolean;
+  hushed?: boolean;
   run: Run;
   tell: (word?: Word) => void;
   onKeys: (keys: string | null) => void;
@@ -25,12 +29,15 @@ export default function ShortcutLine({
   door,
   which,
   row,
+  title,
   why,
   label,
   ready,
   keys,
+  beside,
   chosen,
   held,
+  hushed,
   run,
   tell,
   onKeys,
@@ -41,11 +48,11 @@ export default function ShortcutLine({
     shortcutsOffered(door)
       .then((all) => setOffered(all ?? []))
       .catch(() => {});
-  }, [door]);
+  }, [door, beside]);
   const chosenOff = chosen === "off";
 
   return (
-    <Line row={row} why={why} which={which}>
+    <Line row={row} title={title} why={why} which={which} hushed={hushed}>
       {ready && (
         <select
           aria-label={label}

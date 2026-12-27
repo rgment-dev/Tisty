@@ -70,7 +70,8 @@ export const hiddenIn = (
   file: string,
   ofAgents: boolean,
 ): readonly PluginDocOption[] | Promise<readonly PluginDocOption[]> => {
-  if (ofAgents) return fallen.has(file) ? NOTHING : (aroundCard()?.hides ?? NOTHING);
+  if (ofAgents)
+    return fallen.has(file) || seenPlain(file) ? NOTHING : (aroundCard()?.hides ?? NOTHING);
   if (seenPlain(file) || !anyHides(openPlugins())) return NOTHING;
   return soon(pluginSheet(file)).then(
     (mounted) => (mounted ? aroundSheet(mounted).hides : NOTHING),

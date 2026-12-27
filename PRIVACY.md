@@ -1323,8 +1323,11 @@ Tisty's own and for theirs.
   you approved for it. Locked and archived documents need a permission of their
   own. Your diary stays out of every reach, the whole store and the folder that
   holds it included, unless you approve the diary itself. Of Tisty's own, Diary
-  adds what you write in it to today and is never given the words of your days,
-  and Ideas only adds to today the idea you send there. A plugin may ask for
+  reads everything you wrote in your diary, to show your days and let you
+  correct them, and adds what you write in it to today. It does so with the
+  permission **Read everything you wrote in your diary**. If you take it back in
+  Settings › Plugins, Diary stops working and your days open as any other
+  document. Ideas only adds to today the idea you send there. A plugin may ask for
   the AGENTS folder alone, and that is the folder Tisty keeps for assistants on
   each computer, never another one with that name. The links between tasks and
   documents show it only what those reads already reach. The same reads let it
@@ -1366,10 +1369,13 @@ Tisty's own and for theirs.
   if you approved the diary itself. A notice in Tisty's window says which plugin
   did it and opens the document, and the text it replaces stays in the
   document's history. An entry it adds to your diary or your ideas is signed as
-  yours, and one of Tisty's own plugins that shows you that document writes
-  there with no notice. An idea that such a plugin moves out of your ideas, to a
-  document or a task, stays signed as yours, also with no such notice. A locked
-  or archived document is never changed.
+  yours only if you clicked or typed in its page right before, or if it is
+  exactly what you wrote in the quick capture; otherwise it is signed as the
+  plugin's. When a plugin of Tisty's own adds an entry that is yours, Tisty does
+  not show a notice. An idea that such a plugin moves out of your ideas, to a
+  document or a task, stays signed as yours, also with no such notice. A plugin
+  takes an entry out only after Tisty shows you what would go and you accept. A
+  locked or archived document is never changed.
 - **Files outside Tisty.** A plugin may name, behind its `linked`
   permissions, the files outside Tisty it would reach: each one by name, or a
   folder well inside one app's own, never your whole home or an app's whole

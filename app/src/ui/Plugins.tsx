@@ -34,6 +34,7 @@ import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
 import { isOn, refusedAs, saidOf, troubleOf } from "../plugins/keeping";
 import MermaidPicker from "../plugins/MermaidPicker";
+import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { NOTHING_NEW, nothingToTell, updated } from "../plugins/updating";
 import { sure } from "../sure";
 import type { Word } from "./Card";
@@ -205,8 +206,10 @@ export default function Plugins({ tell, fail }: Props) {
   // Turned off, their frames stop here and now; turned on, the ones installed open without a restart.
   const allow = async (on: boolean) => {
     const stopped = await pluginsCommunity(on);
-    if (on) await reopened();
-    else for (const id of stopped) letGo(id);
+    if (on) return reopened();
+    for (const id of stopped) letGo(id);
+    // One of them may have kept the folder of the agents, open or not.
+    void seeAgentsWork();
   };
 
   const configure = (row: Row) =>

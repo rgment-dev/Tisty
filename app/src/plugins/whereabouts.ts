@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { type Kept, pluginConfigure, pluginKept, pluginTurnOn } from "../api/pluginKeeping";
-import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginsRun } from "../api/plugins";
 import { t, type Word } from "../locales";
 import { reopened } from "./health";
 import { useHosted } from "./host";
 import { lackedBy, shutFor, stoppedNow, troubleOf, turnedOffNow } from "./keeping";
-import { type Official, useWent } from "./went";
+import { askCarried, type Official } from "./went";
 
 // A wait this short is over before it is worth a word.
 export const QUIET_WAIT_MS = 300;
@@ -27,24 +26,6 @@ export function useQuiet(open: boolean): boolean {
  * with a way back; `gone` is one they turned off or removed, and nothing of it is shown.
  */
 export type Whereabouts = "open" | "opening" | "shut" | "gone";
-
-export const whereaboutsOf = (
-  id: Official,
-  { plugins, loaded }: { readonly plugins: readonly OpenPlugin[]; readonly loaded: boolean },
-  went: boolean,
-): Whereabouts => {
-  if (plugins.some((one) => one.id === id)) return "open";
-  if (went) return "gone";
-  return loaded ? "shut" : "opening";
-};
-
-/** Whether what it would draw waits for it, and Tisty says so in its place. */
-export const standsIn = (at: Whereabouts): boolean => at === "opening" || at === "shut";
-
-export const useWhereabouts = (id: Official): Whereabouts => {
-  const hosted = useHosted();
-  return whereaboutsOf(id, hosted, useWent(id));
-};
 
 export interface WayBack {
   readonly label: string;
@@ -76,23 +57,37 @@ export interface Shutting {
   readonly back: WayBack | null;
 }
 
-/** Opens it once more for whoever waits for it, but never one the person turned off. */
+/** Opens it once more for whoever waits for it, but never one the person turned off, nor one of others that Tisty stopped. */
 export const backAgain = async (plugin: string): Promise<void> => {
   const kept = await pluginKept(plugin).catch(() => null);
-  if (kept && stoppedNow(kept.row, kept.paused)) await pluginTurnOn(plugin);
+  if (kept && kept.row.provenance === "reviewedToChangeTisty" && stoppedNow(kept.row, kept.paused))
+    await pluginTurnOn(plugin);
   await reopened();
 };
 
 const again = (): WayBack => ({ label: t("tryAgain"), go: reopened });
 
-const shuttingOf = async (plugin: Official): Promise<Shutting> => {
-  if ((await pluginsRun().catch(() => true)) === false)
-    return { whys: [t("pluginNoUnsupported")], back: null };
-  const kept = await pluginKept(plugin).catch(() => null);
+const NOT_INSTALLED = "gone";
+
+const keptOf = (plugin: Official): Promise<{ kept: Kept | null; installed: boolean }> =>
+  pluginKept(plugin).then(
+    (kept) => ({ kept, installed: kept !== null }),
+    (why) => ({ kept: null, installed: why?.code !== NOT_INSTALLED }),
+  );
+
+// Null for one that is neither installed nor carried by this copy: without it there is nothing to bring back.
+const shuttingOf = async (plugin: Official): Promise<Shutting | null> => {
+  const [runs, { kept, installed }, carried] = await Promise.all([
+    pluginsRun().catch(() => true),
+    keptOf(plugin),
+    askCarried().then((all) => all.includes(plugin)),
+  ]);
+  if (!installed && !carried) return null;
+  if (runs === false) return { whys: [t("pluginNoUnsupported")], back: null };
   const whys = kept ? shutFor(kept.row, kept.paused).map(({ why }) => why) : [];
   return {
     name: kept?.row.name,
-    whys: whys.length > 0 ? whys : [t("pluginNotRead")],
+    whys: whys.length > 0 ? whys : [t(carried ? "pluginNotRead" : "pluginNotReadInstall")],
     back: kept && whys.length > 0 ? wayBack(plugin, kept) : again(),
   };
 };

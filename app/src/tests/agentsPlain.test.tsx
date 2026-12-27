@@ -1,0 +1,183 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AGENTS_ICON, AGENTS_NAME, type AgentRow } from "../agentsSync";
+import type { Filed, Folded, Papers } from "../core";
+import { folderChoices, type Hands, hereChoices } from "../docMenus";
+import { showAll } from "../hiding";
+import { adopt } from "../locales";
+import { setOpen } from "../plugins/host";
+import { readTrees } from "../plugins/trees";
+import { painted } from "../ui/Hue";
+import Tree from "../ui/Tree";
+import { keeperPlugin, standingOf } from "./agentsHosted";
+
+const ipc = vi.hoisted(() => ({
+  rows: [] as unknown[],
+  trees: [] as unknown[],
+  calls: [] as string[],
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string) => {
+    ipc.calls.push(cmd);
+    if (cmd === "agents_rows") return Promise.resolve(ipc.rows);
+    if (cmd === "plugin_trees") return Promise.resolve(ipc.trees);
+    if (cmd === "agents_state") {
+      return Promise.resolve({
+        folder: "A",
+        held: 4,
+        consented: true,
+        allOn: true,
+        assistants: [{ id: "claude", name: "Claude", on: true }],
+      });
+    }
+    return Promise.resolve(null);
+  },
+}));
+
+const folder = (
+  id: string,
+  name: string,
+  parent: string | null,
+  more: Partial<Folded> = {},
+): Folded => ({
+  id,
+  name,
+  parent,
+  icon: null,
+  color: null,
+  holds: 0,
+  archived: false,
+  away: false,
+  ...more,
+});
+
+const doc = (id: string, title: string): Filed => ({
+  id,
+  file: `f-${id}`,
+  title,
+  folder: "C",
+  archived: false,
+  away: false,
+});
+
+const ROOT = folder("A", AGENTS_NAME, null, { icon: AGENTS_ICON, color: "teal" });
+const CLAUDE = folder("C", "Claude", "A", { holds: 4 });
+const PLAIN = folder("W", "work", null, { color: "teal" });
+const DOCS = [
+  doc("r1", "claude · rules/hours.md"),
+  doc("s1", "claude · pr/SKILL.md"),
+  doc("s2", "claude · pr/run.md"),
+  doc("m1", "claude · MEMORY.md"),
+];
+const PAPERS: Papers = { folders: [ROOT, CLAUDE, PLAIN], docs: DOCS };
+
+const row = (id: string, kind: AgentRow["kind"], name: string): AgentRow => ({
+  file: `f-${id}`,
+  everyone: false,
+  kind,
+  level: "claude",
+  name,
+  label: `label of ${id}`,
+  skill: kind === "skill" ? "pr" : null,
+});
+
+beforeEach(() => {
+  adopt("en");
+  showAll();
+  ipc.calls = [];
+  ipc.trees = [];
+  ipc.rows = [
+    row("r1", "rule", "rules/hours.md"),
+    row("s1", "skill", "pr/SKILL.md"),
+    row("s2", "skill", "pr/run.md"),
+    row("m1", "memory", "MEMORY.md"),
+  ];
+  setOpen([]);
+});
+
+afterEach(async () => {
+  cleanup();
+  ipc.trees = [];
+  await readTrees();
+  setOpen(null);
+});
+
+const drawn = async () => {
+  render(<Tree papers={PAPERS} unfolded onOpen={vi.fn()} onFile={vi.fn()} />);
+  await act(() => new Promise((soon) => setTimeout(soon, 0)));
+};
+
+const markIn = (name: string) =>
+  screen.getByRole("button", { name: `Open ${name}` }).querySelector("[class*=text-]")?.className;
+
+describe("AGENTS with no plugin", () => {
+  it("is drawn like any other folder, its documents by title and in no section", async () => {
+    await drawn();
+    const inside = document.getElementById("holds-C") as HTMLElement;
+    expect([...inside.querySelectorAll("[data-row]")].map((one) => one.textContent)).toEqual(
+      DOCS.map((one) => one.title),
+    );
+    expect(document.querySelector("[data-skill]")).toBeNull();
+    expect(document.querySelector('[aria-controls^="holds-section:"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "Agents" })).toBeTruthy();
+  });
+
+  it("wears no colour of its own, only the one of its folder", async () => {
+    render(<Tree papers={PAPERS} onOpen={vi.fn()} onFile={vi.fn()} />);
+    await act(() => new Promise((soon) => setTimeout(soon, 0)));
+    expect(markIn("Agents")).toContain(painted("teal"));
+    expect(markIn("Agents")).toBe(markIn("work"));
+  });
+
+  it("has no sync entry in any of its menus", () => {
+    const hands = { papers: PAPERS } as unknown as Hands;
+    const keys = (all: readonly { key: string }[]) => all.map((one) => one.key);
+    for (const stage of ["syncs", "brought"] as const) {
+      expect(keys(folderChoices(ROOT, hands, stage))).toEqual(["hide"]);
+      expect(keys(folderChoices(CLAUDE, hands, stage))).toEqual(["newDoc", "hide", "drop"]);
+    }
+    expect(keys(hereChoices(hands, "C"))).toEqual(["newDoc"]);
+  });
+});
+
+describe("AGENTS drawn by a plugin", () => {
+  it("wears the hue its keeper gives, over the one of the folder", async () => {
+    setOpen([keeperPlugin({ folder: { title: "Helpers", hue: "purple" } })]);
+    render(<Tree papers={PAPERS} onOpen={vi.fn()} onFile={vi.fn()} />);
+    await act(() => new Promise((soon) => setTimeout(soon, 0)));
+    expect(markIn("Helpers")).toContain(painted("purple"));
+    expect(markIn("Helpers")).not.toContain(painted("teal"));
+  });
+
+  it("keeps a skill as one row that folds its files", async () => {
+    ipc.trees = standingOf([
+      {
+        kind: "folder",
+        id: "C",
+        rows: [
+          {
+            kind: "group",
+            name: "pr",
+            rows: [
+              { kind: "doc", id: "f-s1" },
+              { kind: "doc", id: "f-s2" },
+            ],
+          },
+        ],
+      },
+    ]);
+    setOpen([keeperPlugin()]);
+    await act(() => readTrees());
+    render(<Tree papers={PAPERS} onOpen={vi.fn()} onFile={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Agents" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Claude" }));
+
+    const skill = await screen.findByRole("button", { name: "pr, 2 files" });
+    expect(skill.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: "run.md" })).toBeNull();
+    fireEvent.click(skill);
+    expect(screen.getByRole("button", { name: "run.md" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "SKILL.md" })).toBeTruthy();
+  });
+});

@@ -1,6 +1,6 @@
 import { agentsIcon, isAgentsFolder } from "../agentsSync";
 import type { Folded } from "../core";
-import { useFolderLook } from "../plugins/folders";
+import { useFolderKept, useFolderLook } from "../plugins/folders";
 import Glyph from "./Glyph";
 
 // Plain glyphs that tell the assistants apart without borrowing any of their logos.
@@ -16,19 +16,18 @@ const MARKS: Record<string, string> = {
 const GLOBAL = "global";
 
 // One hue per assistant, off Agents' coral, the diagrams' purple and Ideas' and Personal's; Global keeps its blue.
-const HUES: Record<string, { readonly ink: string; readonly pill: string }> = {
-  global: { ink: "text-hue-blue", pill: "text-hue-blue bg-hue-blue/10" },
-  claude: { ink: "text-hue-orange", pill: "text-hue-orange bg-hue-orange/10" },
-  codex: { ink: "text-hue-teal", pill: "text-hue-teal bg-hue-teal/10" },
-  copilot: { ink: "text-hue-indigo", pill: "text-hue-indigo bg-hue-indigo/10" },
-  gemini: { ink: "text-hue-green", pill: "text-hue-green bg-hue-green/10" },
-  cursor: { ink: "text-hue-brown", pill: "text-hue-brown bg-hue-brown/10" },
-  dsh: { ink: "text-hue-gray", pill: "text-hue-gray bg-hue-gray/10" },
+const HUES: Record<string, string> = {
+  global: "text-hue-blue",
+  claude: "text-hue-orange",
+  codex: "text-hue-teal",
+  copilot: "text-hue-indigo",
+  gemini: "text-hue-green",
+  cursor: "text-hue-brown",
+  dsh: "text-hue-gray",
 };
 
-const UNKNOWN = { ink: "text-soft", pill: "text-soft bg-hover" };
+const UNKNOWN = "text-soft";
 
-export const assistantPill = (id: string): string => (HUES[id] ?? UNKNOWN).pill;
 const LEVELS: Record<string, string> = {
   Global: GLOBAL,
   Claude: "claude",
@@ -59,7 +58,7 @@ export function AssistantMark({ id, className = "h-4 w-4" }: Props) {
   const global = id === GLOBAL;
   const key = markOf(id);
   return (
-    <span data-mark={id} className={`flex items-center ${(HUES[key] ?? UNKNOWN).ink}`}>
+    <span data-mark={id} className={`flex items-center ${HUES[key] ?? UNKNOWN}`}>
       <Glyph name={global ? "globe-earth" : (MARKS[key] ?? "terminal")} className={className} />
     </span>
   );
@@ -76,7 +75,9 @@ function AgentsMark({ className }: Pick<Folder, "className">) {
 }
 
 export function FolderMark({ folder, root, className }: Folder) {
-  const level = levelOf(folder, root);
+  // What tells the assistants apart is of whoever keeps their folder: with nobody, each is any other folder.
+  const kept = useFolderKept("agents") !== null;
+  const level = kept ? levelOf(folder, root) : null;
   if (level) return <AssistantMark id={level} className={className} />;
   if (isAgentsFolder(folder)) return <AgentsMark className={className} />;
   if (folder.agents?.computer)

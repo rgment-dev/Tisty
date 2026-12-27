@@ -89,6 +89,7 @@ pub struct Writer<'a> {
     via: Option<String>,
     at: jiff::Timestamp,
     answered: bool,
+    always: bool,
 }
 
 impl<'a> Writer<'a> {
@@ -102,6 +103,15 @@ impl<'a> Writer<'a> {
             via,
             at,
             answered: true,
+            always: false,
+        }
+    }
+
+    /// What it replaces is kept as a version, however little goes and however soon after the last.
+    pub fn always(self) -> Self {
+        Self {
+            always: true,
+            ..self
         }
     }
 
@@ -130,7 +140,9 @@ impl<'a> Writer<'a> {
             bytes: Some(was.len() as u64),
         });
         let left_bytes = Some(weighs_as_written(left.as_ref()));
-        let cut = !self.answered || cuts(weighed, self.at, self.via.as_deref(), left_bytes);
+        let cut = !self.answered
+            || self.always
+            || cuts(weighed, self.at, self.via.as_deref(), left_bytes);
         // A save that cuts nothing and moves no step back pays no synced write beyond the body's own.
         if cut || step != Step::Stays {
             self.kept_and_told(&shelf, &print, &leaves, was, step, cut)?;

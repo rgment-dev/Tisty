@@ -38,7 +38,7 @@ vi.mock("../plugins/sheets", async (real) => {
     ...(await real<typeof import("../plugins/sheets")>()),
     useSheetHere: () => {
       const [plain, turn] = useState(false);
-      const mounted = sheet.waits ? null : { plugin: "scribe", layout: "own", kind: "scribe/note" };
+      const mounted = sheet.waits ? null : { plugin: "scribe", kind: "scribe/note" };
       return { plain, turn, mounted, waiting: sheet.waits, before: null };
     },
   };

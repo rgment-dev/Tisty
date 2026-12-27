@@ -25,12 +25,13 @@ pub mod attached_text {
     pub use crate::attached_text::{Part, kind_of, part, read_as_text};
 }
 
-pub mod diary_page {
-    pub use crate::diary_page::{Page, Said, days, laid, print, strips};
-}
-
 pub mod doubled {
     pub use crate::doubled::{Repeated, doubled, repeated};
+}
+
+pub mod entries {
+    pub use crate::entries::{By, Entry, Piece, PieceKind, bytes, entries};
+    pub use crate::entries_changed::{At, Unchanged, corrected, shown, without};
 }
 
 pub mod dressing {

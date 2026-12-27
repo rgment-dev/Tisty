@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 import type {
   AgentLeaning,
   AgentsCreateHookArgs,
-  AgentsCreateSkillArgs,
   HookEvent,
   HookPlace,
   HookTools,
@@ -10,7 +9,6 @@ import type {
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { FormMade, FormSaved } from "../api/plugins";
 import { BridgeRefusal } from "./bridge";
 
 // One file or folder outside Tisty a plugin asks for: the name its manifest gives it, and where that is on this computer.
@@ -45,7 +43,9 @@ export interface WriteAsked {
     | "restores"
     | "adopts"
     | "keeps"
-    | "theirs";
+    | "theirs"
+    | "strikes";
+  // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
   readonly lines: readonly Line[];
@@ -79,7 +79,7 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs">;
+    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes">;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 
@@ -105,7 +105,9 @@ export interface AgentsAsked {
     | "copies"
     | "starts"
     | "moves"
-    | "replaces";
+    | "replaces"
+    | "heads"
+    | "retimes";
   readonly title: string | null;
   // The assistant a rule or a skill is for; null for all of them.
   readonly to: string | null;
@@ -164,17 +166,6 @@ export interface ChangeAsked {
   readonly leaning: AgentLeaning | null;
 }
 
-// Tisty's own form for a new skill or hook, with what the plugin told filled in. The person may change all of it, and
-// `save` makes it.
-export type FormAsked = {
-  readonly kind: "form";
-  readonly plugin: string;
-  save(saved: FormSaved): Promise<FormMade>;
-} & (
-  | { readonly makes: "skill"; readonly told: AgentsCreateSkillArgs }
-  | { readonly makes: "hook"; readonly told: NewHook }
-);
-
 // An agent's own entry of a hook Tisty runs now: taken out of its file, put back, or left out for good.
 export interface EntryAsked {
   readonly kind: "entry";
@@ -201,6 +192,13 @@ export interface DraftAsked {
 // Tisty's own dialog to bring what the agents have; `brought` hears how many came in: none when it could not be done.
 export interface ImportAsked {
   readonly kind: "import";
+  readonly plugin: string;
+  brought(many: number): void;
+}
+
+// Tisty's own first dialog of Agents, or what waits for the person there; `brought` hears how many came in, as above.
+export interface SyncAsked {
+  readonly kind: "sync";
   readonly plugin: string;
   brought(many: number): void;
 }
@@ -232,11 +230,11 @@ export type Asked = AskedBy &
     | PermissionAsked
     | AgentsAsked
     | HookAsked
-    | FormAsked
     | EntryAsked
     | DraftAsked
     | ChangeAsked
     | ImportAsked
+    | SyncAsked
   );
 
 // What the person left marked; null when they said no or the plugin went away first.
@@ -258,6 +256,7 @@ function put(next: Question | null) {
 }
 
 export const isAsked = (asked: Asked) => question?.asked === asked;
+export const asksNow = () => question !== null;
 
 const covered = () => document.querySelector('[aria-modal="true"]') !== null;
 

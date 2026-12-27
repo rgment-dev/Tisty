@@ -26,7 +26,7 @@ export default function LaidCards<C>({ shown, unseen, leaving = false, fileOf, d
         className={
           waits
             ? "card-ahead pointer-events-none sticky top-0 -order-1 -mb-[80vh] h-[80vh] w-full shrink-0 overflow-clip opacity-0"
-            : `w-full${leaving ? " card-leaving" : ""}`
+            : `lent-above${leaving ? " card-leaving" : ""}`
         }
       >
         {draw(one)}

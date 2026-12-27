@@ -148,7 +148,7 @@
       }
     },
     {
-      "includes": ["src/diary.ts", "src/ui/diary*.ts", "src/ui/Diary*.tsx"],
+      "includes": ["src/diary.ts"],
       "linter": {
         "rules": {
           "style": {

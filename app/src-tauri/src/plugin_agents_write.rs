@@ -18,7 +18,7 @@ use tisty_plugin::calls::{Cause, Fault, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
-use super::form::Blank;
+use super::header::{self, Header};
 use super::level;
 use crate::answers::agent_docs::{global_folder, rule_for_all, rule_made};
 use crate::answers::agent_rule_copy::{self, copying};
@@ -28,12 +28,13 @@ use crate::answers::agents_drop;
 use crate::answers::agents_foreseen::{self as foreseeing, Aside, Expected, Left, Touched};
 use crate::answers::agents_homes::Rooms;
 use crate::answers::agents_readers::Written as Laid;
-use crate::answers::agents_sync::{self, bodies, gated};
+use crate::answers::agents_sync::{self, bodies, gated, rewritten_by};
 use crate::answers::papers::writable;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part, asked_whole};
 use crate::plugin_bridge::why::because;
 use crate::plugin_bridge::{Refused, admitted, doc_reached, folders_up, json as said};
 use crate::wiring::agents::{self as places, Homes, Stance};
+use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
 
 const DOCS: &str = "docs.read";
@@ -63,6 +64,7 @@ enum Wish {
         file: String,
         to: String,
     },
+    Header(Header),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,6 +146,7 @@ impl Wish {
             Self::Copy { .. } => "copies",
             Self::Skill { .. } => "starts",
             Self::Move { .. } => "moves",
+            Self::Header(_) => "heads",
         }
     }
 
@@ -155,6 +158,7 @@ impl Wish {
             Self::Copy { .. } => Method::AgentsCopyRule,
             Self::Skill { .. } => Method::AgentsCreateSkill,
             Self::Move { .. } => Method::AgentsMoveSkill,
+            Self::Header(_) => Method::AgentsSetHeader,
         }
     }
 }
@@ -168,6 +172,7 @@ pub const fn answers(method: Method) -> bool {
             | Method::AgentsCopyRule
             | Method::AgentsCreateSkill
             | Method::AgentsMoveSkill
+            | Method::AgentsSetHeader
     )
 }
 
@@ -179,16 +184,8 @@ pub fn answered(
     method: Method,
     args: &Value,
 ) -> Result<Value, Fault> {
-    let blank = blank(method, args)?;
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    if let Some(blank) = blank {
-        let ledger = Ledger::open(session.paths.data(), here);
-        return match ledger.consented() {
-            true => super::form::asked(&session, record, blank),
-            false => Err(Refused::AgentsOff.into()),
-        };
-    }
     let wish = wished(method, args)?;
     let desk = Desk::over(&session, record, homes, here);
     let Some(change) = desk.worked_out(wish)? else {
@@ -200,31 +197,12 @@ pub fn answered(
     Ok(said(&question)?)
 }
 
-// A skill told in part: the person fills in the rest.
 fn assistant_of(to: &str) -> Result<Option<String>, Refused> {
     if to == agents::GLOBAL {
         return Ok(None);
     }
     let one = places::assistant(to).ok_or(Refused::Invalid)?;
     Ok(Some(one.name.to_owned()))
-}
-
-fn blank(method: Method, args: &Value) -> Result<Option<Blank>, Fault> {
-    if method != Method::AgentsCreateSkill {
-        return Ok(None);
-    }
-    let asked: AgentsCreateSkill = read(args)?;
-    if asked.name.0.is_some() && asked.about.0.is_some() && asked.to.0.is_some() {
-        return Ok(None);
-    }
-    let free = || ulid::Ulid::generate().to_string().to_lowercase();
-    Ok(Some(Blank::Skill {
-        told: args.clone(),
-        name: asked.name.0.map_or_else(free, |name| name.into_string()),
-        about: asked.about.0.unwrap_or_else(|| "-".to_owned()),
-        to: asked.to.0.map_or(agents::GLOBAL, level).to_owned(),
-        everyone: asked.everyone.0.unwrap_or(true),
-    }))
 }
 
 fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
@@ -255,12 +233,10 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
         }
         Method::AgentsCreateSkill => {
             let asked: AgentsCreateSkill = read(args)?;
-            let name = asked.name.0.ok_or_else(|| Fault::invalid("name"))?;
-            let to = asked.to.0.ok_or_else(|| Fault::invalid("to"))?;
             Wish::Skill {
-                name: name.into_string(),
-                about: asked.about.0.ok_or_else(|| Fault::invalid("about"))?,
-                to: level(to).to_owned(),
+                name: asked.name.into_string(),
+                about: asked.about,
+                to: level(asked.to).to_owned(),
                 everyone: asked.everyone.0.unwrap_or(true),
             }
         }
@@ -272,6 +248,7 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
                 to: level(to).to_owned(),
             }
         }
+        Method::AgentsSetHeader => Wish::Header(Header::asked(args)?),
         _ => return Err(Refused::Unknown.into()),
     })
 }
@@ -336,10 +313,22 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         .collect();
     let rule = match &change.rule {
         Some(rule) => {
-            let words = |body: &str| agents::rendered(body).map_err(|_| Refused::Unfit);
+            let words = |body: &str| match Card::of(body).filter(|card| card.kind == Kind::Hook) {
+                Some(card) => Ok(header::runs(&card).into_bytes()),
+                None => agents::rendered(body).map_err(|_| Refused::Unfit),
+            };
             let (was, now) = (words(&rule.was)?, words(&rule.now)?);
             let sides = (Some(was.as_slice()), Some(now.as_slice()));
-            Some(asked_whole(ticket, "takes", Path::new(""), None, sides))
+            let whole = asked_whole(ticket, "takes", Path::new(""), None, sides);
+            let too_long = matches!(whole, Looked::Ask { whole: Some(_), .. });
+            Some(match (&change.wish, too_long) {
+                // Read whole, the one line that changes would go by unseen.
+                (Wish::Header(_), true) => {
+                    let sides = (Some(header::above(&was)), Some(header::above(&now)));
+                    asked_in_part(ticket, "takes", Path::new(""), None, sides)
+                }
+                _ => whole,
+            })
         }
         None => None,
     };
@@ -347,9 +336,10 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
     Ok(Question {
         ticket: ticket.to_owned(),
         print,
-        does: match change.quits.is_empty() {
-            true => change.wish.does(),
-            false => "quits",
+        does: match (&change.rule, change.quits.is_empty()) {
+            (_, false) => "quits",
+            (Some(rule), _) if is_hook(&rule.now) => "retimes",
+            _ => change.wish.does(),
         },
         title: change.title.clone(),
         to: change.to.clone(),
@@ -379,7 +369,11 @@ fn printed(homes: &Homes, change: &Change) -> String {
 }
 
 fn called(id: &str) -> String {
-    places::assistant(id).map_or_else(|| id.to_owned(), |one| one.name.to_owned())
+    places::assistant(id)
+        .map(|one| one.name)
+        .or_else(|| skill_readers::reader_name(id))
+        .unwrap_or(id)
+        .to_owned()
 }
 
 impl<'a> Desk<'a> {
@@ -396,6 +390,7 @@ impl<'a> Desk<'a> {
     }
 
     fn worked_out(&self, wish: Wish) -> Result<Option<Change>, Fault> {
+        super::kept_up(self.session)?;
         if !self.ledger.consented() {
             return Err(Refused::AgentsOff.into());
         }
@@ -411,6 +406,7 @@ impl<'a> Desk<'a> {
                 everyone,
             } => Some(self.skill(wish, &name, &about, &to, everyone)?),
             Wish::Move { file, to } => self.moved(wish, &file, &to)?,
+            Wish::Header(asked) => self.headed(wish, &asked)?,
         })
     }
 
@@ -426,7 +422,7 @@ impl<'a> Desk<'a> {
         }
         let goes = || places::stance(self.homes, &self.gate, &self.ledger, file) == Stance::Goes;
         if !here && card.kind == Kind::Skill && seen == Seen::Admitted && goes() {
-            return self.quits(wish, file, &card).map(Some);
+            return self.quits(wish, file).map(Some);
         }
         let one = foreseeing::here(self.session, self.homes, &self.ledger, file, here);
         if here && one.held.contains(file) {
@@ -439,7 +435,7 @@ impl<'a> Desk<'a> {
         if already && one.touched.is_empty() {
             return Ok(None);
         }
-        let title = Some(self.titled(file));
+        let title = Some(agent_skills::whole_called(self.session, file));
         let one = one.into();
         let untouched = match here {
             true => self.untouched(&one, &[file]),
@@ -451,7 +447,7 @@ impl<'a> Desk<'a> {
     }
 
     // An applied skill leaves whole, and the copies nobody changed go with it.
-    fn quits(&self, wish: Wish, file: &str, card: &Card) -> Result<Change, Refused> {
+    fn quits(&self, wish: Wish, file: &str) -> Result<Change, Refused> {
         let (session, homes) = (self.session, self.homes);
         let mine = places::sides(homes, &self.gate, file).mine;
         for doc in &mine {
@@ -461,7 +457,7 @@ impl<'a> Desk<'a> {
         let after = one.after().clone();
         let freed = agents_drop::freed_by(session, homes, &after, &mine);
         let stays = agents_drop::staying(session, homes, &after, &mine, &freed);
-        let title = Some(agents::skill_of(&card.name).to_owned());
+        let title = Some(agent_skills::whole_called(self.session, file));
         let mut change = self.over_files(wish, title, None, one.into())?;
         for doc in &mine {
             change.prints.insert(doc.clone(), self.print_of(doc)?);
@@ -546,7 +542,7 @@ impl<'a> Desk<'a> {
         };
         let one = self.expected(&drafts);
         let untouched = self.untouched(&one, &[copying.into.as_deref().unwrap_or(UNMADE)]);
-        let mut change = self.over_files(wish, Some(self.titled(file)), level, one)?;
+        let mut change = self.over_files(wish, Some(self.called(file)), level, one)?;
         change.untouched = untouched;
         for one in std::iter::once(file).chain(copying.into.as_deref()) {
             change.prints.insert(one.to_owned(), self.print_of(one)?);
@@ -632,7 +628,7 @@ impl<'a> Desk<'a> {
         let expected = self.expected(&drafts);
         let docs: Vec<&str> = one.docs.iter().map(|(doc, _)| doc.as_str()).collect();
         let untouched = self.untouched(&expected, &docs);
-        let title = Some(agents::skill_of(&card.name).to_owned());
+        let title = Some(agent_skills::whole_called(self.session, file));
         let mut change = self.over_files(wish, title, level, expected)?;
         change.untouched = untouched;
         for (doc, _) in &one.docs {
@@ -640,6 +636,41 @@ impl<'a> Desk<'a> {
         }
         change.loose = self.left_loose(&one, to);
         change.everywhere = card.computer.is_none();
+        Ok(Some(change))
+    }
+
+    fn headed(&self, wish: Wish, asked: &Header) -> Result<Option<Change>, Fault> {
+        let file = asked.file.as_str();
+        let card = self.carried(file)?;
+        writable(&self.session.state, file).map_err(|_| Refused::Locked)?;
+        let runs = matches!(
+            self.gate.seen(file),
+            Some(Seen::HookWaiting | Seen::HookRegistered)
+        );
+        if !runs {
+            self.free(file)?;
+        }
+        let was = docs::read(&self.session.paths.docs(), file).map_err(|_| Refused::Failed)?;
+        if docs::print_of_text(&was) != asked.print {
+            return Err(Refused::Changed.into());
+        }
+        let now = asked.over(self.record, &card, &was)?;
+        if now == was {
+            return Ok(None);
+        }
+        let one = self.expected(&Drafts::over(self.session).rewritten(file, &now));
+        let untouched = self.untouched(&one, &[file]);
+        let mut change = self.over_files(wish, Some(self.called(file)), None, one)?;
+        change.untouched = untouched;
+        change
+            .prints
+            .insert(file.to_owned(), docs::print_of_text(&was));
+        change.everywhere = card.computer.is_none();
+        change.rule = Some(Rule {
+            into: Some(file.to_owned()),
+            was,
+            now,
+        });
         Ok(Some(change))
     }
 
@@ -720,7 +751,7 @@ impl<'a> Desk<'a> {
                 .loses
                 .iter()
                 .filter(|file| self.kept(file))
-                .map(|file| self.titled(file))
+                .map(|file| crate::answers::agent_docs::called_by(self.session, file))
                 .collect(),
             touched: one.touched,
             rule: None,
@@ -786,8 +817,8 @@ impl<'a> Desk<'a> {
             .map_err(|_| Refused::Failed)
     }
 
-    fn titled(&self, file: &str) -> String {
-        crate::answers::agent_docs::titled(&self.session.state, file)
+    fn called(&self, file: &str) -> String {
+        crate::answers::agent_docs::called(self.session, file)
     }
 }
 
@@ -812,7 +843,7 @@ pub(super) fn made_in(state: &State, record: &Installed, at: FolderId) -> Result
 }
 
 /// The document a new skill starts as, refused for a plugin where its name or its line do not fit.
-pub(super) fn seeded(
+fn seeded(
     session: &Session,
     name: &str,
     about: &str,
@@ -842,8 +873,12 @@ pub(super) fn seeded(
     }
 }
 
+fn is_hook(body: &str) -> bool {
+    Card::of(body).is_some_and(|card| card.kind == Kind::Hook)
+}
+
 // Tisty ships skills under these names, and takes back its own.
-fn own(name: &str) -> bool {
+pub(super) fn own(name: &str) -> bool {
     let name = name.to_lowercase();
     name == OWN
         || name
@@ -972,6 +1007,14 @@ fn done(
         }
         Wish::Move { file, to } => {
             agent_skills::whom_changed(session, file, to).map_err(failed)?;
+            (
+                None,
+                foreseeing::caught_up(session, homes, here, &shown.touched),
+            )
+        }
+        Wish::Header(asked) => {
+            let rule = shown.rule.as_ref().ok_or(Refused::Failed)?;
+            rewritten_by(session, &asked.file, &rule.now, None).map_err(failed)?;
             (
                 None,
                 foreseeing::caught_up(session, homes, here, &shown.touched),

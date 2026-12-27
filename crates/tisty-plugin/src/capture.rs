@@ -26,6 +26,9 @@ pub struct Capture {
     pub to: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub most: Option<usize>,
+    /// It may have a shortcut of its own, whose keys the person picks: until then it has none.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shortcut: bool,
 }
 
 #[derive(Deserialize)]
@@ -39,6 +42,9 @@ pub(crate) struct SaidCapture {
     to: String,
     #[serde(default)]
     most: Option<usize>,
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    shortcut: bool,
 }
 
 pub(crate) fn read(said: Vec<SaidCapture>) -> Result<Vec<Capture>, Refusal> {
@@ -61,6 +67,7 @@ pub(crate) fn read(said: Vec<SaidCapture>) -> Result<Vec<Capture>, Refusal> {
                 to: title(one.to, KIND, &one.id)?,
                 icon: one.icon,
                 most: one.most,
+                shortcut: one.shortcut,
                 id: one.id,
             },
         ))

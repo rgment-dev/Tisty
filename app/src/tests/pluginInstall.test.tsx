@@ -449,6 +449,18 @@ describe("the install dialog", () => {
     expect(installs()[0].args.marked).toMatchObject({ taken: [], accepted: [net.key] });
   });
 
+  it("asks to accept it in the words the list names it with", () => {
+    const reach = { type: "diary" };
+    mount(
+      card({
+        required: [asking("docs.private", { class: "risky", reach })],
+        optional: [],
+        warnedRequired: { class: "risky", ids: ["docs.private"] },
+      }),
+    );
+    expect(box(fill("pluginWarnAccept", "Read everything you wrote in your diary"))).toBeTruthy();
+  });
+
   it("will not install until a place is chosen for what had no match", async () => {
     mount(
       card({

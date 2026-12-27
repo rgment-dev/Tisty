@@ -80,11 +80,6 @@ export const skillKey = (said: string): string =>
     .join("")
     .toLowerCase();
 
-export const meterFor = (meters: readonly SkillMeter[], name: string): SkillMeter | undefined => {
-  const wanted = skillKey(name.split("/")[0] ?? name);
-  return wanted ? meters.find((one) => skillKey(one.skill) === wanted) : undefined;
-};
-
 // Where an agent's use goes unseen, no use is no proof the skill is idle.
 export const unused = (meter: SkillMeter): boolean =>
   meter.uses === 0 && meter.unseenIn.length === 0;

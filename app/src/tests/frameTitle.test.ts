@@ -18,6 +18,7 @@ const watched = (inner: Window) => {
   renderHook(() =>
     useFrameScroll({
       lively: true,
+      whole: true,
       frame: () => inner,
       putting: { current: 0 },
       onStuck: vi.fn(),
@@ -107,6 +108,7 @@ describe("a frame whose document gains its root later", () => {
     } as unknown as Window;
     const props = (turned: number) => ({
       lively: true,
+      whole: true,
       frame: () => frame,
       putting: { current: 0 },
       onStuck: vi.fn(),

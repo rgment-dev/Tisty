@@ -68,6 +68,8 @@ export const ANSWERS = {
   "docs.create": WRITTEN,
   "docs.unflag": WRITTEN,
   "docs.moveEntry": { id: TASK.id, removed: true, title: null },
+  "docs.updateEntry": WRITTEN,
+  "docs.deleteEntry": { answer: "done", print: "0".repeat(64) },
   "permissions.ask": { lacks: null },
   "linked.list": { items: [], more: false },
   "linked.check": { items: [], next: null },
@@ -95,6 +97,7 @@ export const ANSWERS = {
   "agents.resolveDraft": { answer: "done", id: "simulated" },
   "agents.listHooks": { items: [], next: null },
   "agents.createHook": { answer: "done", id: "simulated" },
+  "agents.setHeader": { answer: "done" },
   "agents.setHook": { answer: "done" },
   "agents.runHook": {
     answer: "done",
@@ -106,6 +109,8 @@ export const ANSWERS = {
   },
   "agents.setHookEntry": { answer: "done" },
   "agents.openImport": { answer: "declined", brought: 0 },
+  "agents.runSync": { answer: "done" },
+  "agents.setSync": { answer: "done" },
   "agents.getMeters": { hooks: [], skills: [], countsSkills: false },
   "notices.show": { shown: true },
   "docs.openLink": null,
@@ -123,10 +128,10 @@ export const ANSWERS = {
   "block.hold": null,
   "block.update": null,
   "sheet.hold": null,
-  "sheet.resize": null,
   "card.resize": null,
   "card.openMenu": null,
   "card.copyPath": null,
+  "card.setEditing": null,
 };
 
 /// What a plugin keeps under store.own, for as long as the test lasts.
@@ -139,7 +144,7 @@ export function kept() {
     "store.list": () => ({ items: [...store.keys()].sort(), next: null }),
   };
 }
-export const BY_NAME = ["tasks.get", "docs.get", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook"];
+export const BY_NAME = ["tasks.get", "docs.get", "docs.listEntries", "docs.draw", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook"];
 
 const TOKENS = ["bg", "panel", "rail", "desk", "sheet", "ink", "soft", "faint", "accent", "line", "hair", "hover", "active", "accent-soft"];
 const HUES = ["red", "orange", "amber", "green", "teal", "blue", "indigo", "purple", "pink", "brown", "gray", "coral"];
@@ -152,6 +157,7 @@ export const PAGES = {
   "ui.copy": ["view", "block", "block-window", "sheet", "card", "folder"],
   "ui.save": ["view", "block", "block-window", "folder"],
   "ui.leave": ["view"],
+  "docs.draw": ["main", "view", "block", "block-window", "sheet", "card", "folder"],
   "linked.ask": BEHIND,
   "linked.check": ["main", "view", "block", "block-window", "block-picture", "folder"],
   "linked.propose": ASKING,
@@ -166,10 +172,13 @@ export const PAGES = {
   "agents.moveSkill": ASKING,
   "agents.resolveDraft": ASKING,
   "agents.createHook": ASKING,
+  "agents.setHeader": ASKING,
   "agents.setHook": ASKING,
   "agents.setHookEntry": ASKING,
   "agents.runHook": ASKING,
   "agents.openImport": BEHIND,
+  "agents.runSync": ASKING,
+  "agents.setSync": ASKING,
   "processes.run": BEHIND,
   "sync.run": BEHIND,
   "notices.show": BEHIND,
@@ -181,15 +190,13 @@ export const PAGES = {
   "block.update": ["block-window"],
   "block.hold": ["block-window"],
   "sheet.hold": ["sheet"],
-  "sheet.resize": ["sheet"],
+  "docs.deleteEntry": ["sheet"],
   "card.resize": ["card"],
   "card.openMenu": ["card"],
   "card.copyPath": ["card"],
+  "card.setEditing": ["card"],
 };
-const LAYOUTS = { "sheet.hold": "own", "sheet.resize": "days" };
-const hasCall = (method, page, entry, contributes) =>
-  (!Object.hasOwn(PAGES, method) || PAGES[method].includes(page)) &&
-  (!Object.hasOwn(LAYOUTS, method) || added(contributes, "sheets").some((one) => one.entry === entry && one.layout === LAYOUTS[method]));
+const hasCall = (method, page) => !Object.hasOwn(PAGES, method) || PAGES[method].includes(page);
 
 const SIZED = {
   documentBytes: ["text"],
@@ -404,7 +411,7 @@ async function served(built, told, uses) {
 
 export const answering = ({ told, granted, answers = {}, broken = [] }) => async (entry, method, args = {}, heard = () => {}, page = pageOf(entry, told.contributes)) => {
   const no = (error) => ({ ok: false, error });
-  if (!Object.hasOwn(told.methods, method) || !hasCall(method, page, entry, told.contributes)) return no("unknown");
+  if (!Object.hasOwn(told.methods, method) || !hasCall(method, page)) return no("unknown");
   if (typeof args !== "object" || args === null || Array.isArray(args)) return no("invalid");
   heard(args);
   const opens = told.methods[method];
@@ -486,9 +493,9 @@ export async function simulated({ built, told, without = [], answers = {}, langu
     const inDocument = kind === "block";
     const hello = helloIn(language, kind, [...granted], near);
     if (sheet && !hello.sheet) throw new Error(`${entry} is not the page of a sheet`);
-    if (sheet) Object.assign(hello.sheet, sheet.doc === null && { title: null }, sheet);
+    if (sheet) Object.assign(hello.sheet, sheet);
     if (folder) Object.assign(hello.folder, folder);
-    const isWhole = ["view", "block-window", "folder"].includes(kind) || (kind === "sheet" && told.contributes.sheets?.some((one) => one.entry === entry && one.layout === "own"));
+    const isWhole = ["view", "block-window", "sheet", "folder"].includes(kind);
     await page.evaluate(held, { address: server.own + entry, hello, inDocument, isWhole });
     hearing(page, entry, kind).catch(() => {});
     const loaded = (await within(ANSWER_MS, page.evaluate(() => window.tisty.loaded))) === true;

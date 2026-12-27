@@ -1,7 +1,8 @@
 import en from "@locales/en/app/agents.json";
 import es from "@locales/es/app/agents.json";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AGENTS_CHANGED,
@@ -11,12 +12,10 @@ import {
   type TistySkills,
   tistySkills,
 } from "../agentsSync";
-import type { Filed, Folded } from "../core";
+import type { Folded } from "../core";
 import { showAll } from "../hiding";
 import { adopt, t } from "../locales";
-import Folder from "../ui/Folder";
-import { TistyOwnRow } from "../ui/TistyOwn";
-import { sayings, TistySkillsPart, useTistySkills } from "../ui/TistySkills";
+import { sayings, TistySkillsPart } from "../ui/TistySkills";
 
 const agentsEn: Record<string, string> = en;
 const agentsEs: Record<string, string> = es;
@@ -146,17 +145,9 @@ const global = folder("g", "Global", "a", 1);
 const claude = folder("c", "Claude", "a");
 const elsewhere = folder("x", "Global", null);
 const folders = [agents, global, claude, elsewhere];
-const docs: Filed[] = [
-  { id: "d", file: "0001", title: "Tono", folder: "g", archived: false, away: false },
-];
-
-const inFolder = (at: Folded) =>
-  render(<Folder folder={at} folders={folders} docs={docs} onOpen={vi.fn()} onHere={vi.fn()} />);
-
-const ROW = /^Tisty's skills and hooks/;
-
 function SkillsHost({ agent = "codex" }: Readonly<{ agent?: string }>) {
-  const [held, setHeld] = useTistySkills();
+  const [held, setHeld] = useState<TistySkills>();
+  useEffect(() => void tistySkills().then(setHeld), []);
   if (!held) return null;
   return (
     <ul>
@@ -170,8 +161,6 @@ const SEE = "Change · Tisty's skills";
 const openSkills = async (see: string = SEE) => {
   await userEvent.click(await screen.findByRole("button", { name: see }));
 };
-
-const SkillsRow = () => <TistyOwnRow depth={1} step={12} />;
 
 beforeEach(() => {
   adopt("en");
@@ -388,70 +377,6 @@ describe("Tisty's own skills", () => {
     await waitFor(() => expect(sent("agents_tisty_skills_take")).toHaveLength(1));
     expect(await screen.findByRole("button", { name: "Turn on here" })).toBeTruthy();
   });
-
-  it("a build without skills says so and has nothing to add", async () => {
-    answering(skills({ skills: [], landing: [] }));
-    const { container } = render(<SkillsRow />);
-    await waitFor(() => expect(sent("agents_tisty_skills")).toHaveLength(1));
-    await new Promise((done) => setTimeout(done, 20));
-    expect(container.querySelector("[data-row=tisty-own]")).toBeNull();
-  });
-
-  it("asks again after each round of Agents", async () => {
-    render(<SkillsRow />);
-    await screen.findByRole("button", { name: ROW });
-    await act(async () => {
-      window.dispatchEvent(new Event(AGENTS_CHANGED));
-    });
-    await waitFor(() => expect(sent("agents_tisty_skills")).toHaveLength(2));
-  });
-});
-
-describe("Tisty's own skills in the folder view", () => {
-  it("sit in the Global section when Agents is open, and inside Global when it is", async () => {
-    const view = inFolder(agents);
-    expect(
-      await screen.findByRole("button", { name: /^Tisty's skills and hooks: Off/ }),
-    ).toBeTruthy();
-    view.unmount();
-
-    inFolder(global);
-    expect(await screen.findByRole("button", { name: ROW })).toBeTruthy();
-  });
-
-  it("never sit in a folder named Global outside Agents", async () => {
-    const { container } = inFolder(elsewhere);
-    expect(container.querySelector("[data-row=tisty-own]")).toBeNull();
-    expect(sent("agents_tisty_skills")).toHaveLength(0);
-  });
-
-  it("an empty Global does not say it holds nothing above Tisty's skills", async () => {
-    render(
-      <Folder
-        folder={{ ...global, holds: 0 }}
-        folders={folders}
-        docs={[]}
-        onOpen={vi.fn()}
-        onHere={vi.fn()}
-      />,
-    );
-    expect(await screen.findByRole("button", { name: ROW })).toBeTruthy();
-    expect(screen.queryByText("nothing in here yet")).toBeNull();
-  });
-
-  it("an empty Global in the Agents view is not called empty beside Tisty's skills", async () => {
-    render(
-      <Folder
-        folder={agents}
-        folders={[agents, { ...global, holds: 0 }]}
-        docs={[]}
-        onOpen={vi.fn()}
-        onHere={vi.fn()}
-      />,
-    );
-    expect(await screen.findByRole("button", { name: ROW })).toBeTruthy();
-    expect(screen.queryByText("empty")).toBeNull();
-  });
 });
 
 describe("Tisty's own skills are turned off, never deleted", () => {
@@ -524,27 +449,6 @@ describe("a copy left over that Tisty may not open", () => {
     expect(screen.getByText(over.at)).toBeTruthy();
     expect(screen.queryByText("Changed outside Tisty")).toBeNull();
   });
-});
-
-describe("the sidebar row of Tisty's skills and hooks says its standing in words", () => {
-  it.each([
-    ["en", false, "Tisty's skills and hooks: Off", "off"],
-    ["en", true, "Tisty's skills and hooks: On", "on"],
-    ["es", false, "Skills y hooks de Tisty: Apagados", "off"],
-    ["es", true, "Skills y hooks de Tisty: Encendidos", "on"],
-  ] as const)(
-    "in %s, on=%s: name and title carry the state and the dot shows it",
-    async (lang, on, words, dot) => {
-      adopt(lang);
-      answering(skills({ on }));
-      render(<SkillsRow />);
-      const button = await screen.findByRole("button", { name: words });
-      expect(button.getAttribute("title")).toBe(words);
-      expect(button.getAttribute("data-dot")).toBe(dot);
-      expect(button.textContent).toBe(lang === "en" ? "Skills and hooks" : "Skills y hooks");
-      expect(button.querySelector(`[data-dot=${dot}]`)).not.toBeNull();
-    },
-  );
 });
 
 const landed = (assistant: string, at: string, readers: string[], standing = "upToDate") => ({

@@ -1,6 +1,7 @@
 import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
 import type { Methods } from "./bridge";
 import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
@@ -25,6 +26,7 @@ export const pageMethods = (owner: OpenPlugin, here: () => boolean, hand: Hand):
   ...writesHooks(owner, hand),
   ...settlesDrafts(owner, hand),
   ...importsAgents(owner, hand),
+  ...syncsAgents(owner, hand),
   ...runs(owner, hand),
   ...rounds(owner.id, here),
   ...notices(owner.id),

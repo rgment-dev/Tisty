@@ -22,6 +22,20 @@ export const canOf = (id: string): string => {
   return known(key) ? t(key) : id;
 };
 
+const diaryOnly = ({ reach }: Pick<Asked, "reach">): boolean =>
+  reach === "diary" || (typeof reach === "object" && "type" in reach && reach.type === "diary");
+
+const IN_THE_DIARY: Readonly<Record<string, Word>> = {
+  "docs.private": "pluginCanDiaryRead",
+  "docs.write": "pluginCanDiaryWrite",
+};
+
+/** What one that was asked for lets the plugin do; over the diary alone, said in full. */
+export const canSaid = (asked: Pick<Asked, "id" | "reach">): string => {
+  const word = diaryOnly(asked) ? IN_THE_DIARY[asked.id] : undefined;
+  return word ? t(word) : canOf(asked.id);
+};
+
 export const CLASS_WORD: Record<Class, Word> = {
   minimal: "pluginClassMinimal",
   medium: "pluginClassMedium",
@@ -86,8 +100,8 @@ export const typeSaid = (type: string): string => {
 
 export const reachSaid = (asked: Asked): string | undefined => {
   const reach = asked.reach;
-  if (reach === "everything") return undefined;
-  if (reach === "diary") return t("pluginReachDiary");
+  if (reach === "everything" || reach === "diary") return undefined;
+  if (diaryOnly(asked) && asked.id in IN_THE_DIARY) return undefined;
   if ("root" in reach) return t("pluginReachAgents");
   if ("hosts" in reach) return fill("pluginHosts", reach.hosts.join(", "));
   if ("event" in reach) return HEARD[reach.event] ? t(HEARD[reach.event]) : reach.event;
@@ -188,16 +202,7 @@ export const shutFor = (row: Row, paused: PausedUpdate | null): Shut[] => {
       ? [waits(refusedAs(row.why, row.about))]
       : []),
     ...(row.standing === "short" && !paused
-      ? [
-          waits(
-            fill(
-              "pluginShortWhy",
-              lackedBy(row)
-                .map((one) => canOf(one.id))
-                .join(" · "),
-            ),
-          ),
-        ]
+      ? [waits(fill("pluginShortWhy", lackedBy(row).map(canSaid).join(" · ")))]
       : []),
     ...(row.failed
       ? [{ state: "pluginFailed", urgent: true, why: t("pluginFailedWhy") } as const]

@@ -11,6 +11,7 @@ import {
 import { t, type Word } from "../locales";
 import { offered, official, openPlugins, useHosted } from "./host";
 import { readRows } from "./rows";
+import { seeAgentsWork } from "./seeingAgentsWork";
 import { readTrees } from "./trees";
 
 /** The folder of the agents, chosen for as a type of document is. Rust names it so too. */
@@ -70,7 +71,10 @@ export async function seeWays(plugins: readonly OpenPlugin[]): Promise<void> {
 export const chooseSheet = (kind: string, plugin: string | null): Promise<void> =>
   pluginSheetChoose(kind, plugin)
     .then(put)
-    .then(() => (kind === FOLDER ? readTrees() : readRows(openPlugins())));
+    .then(async () => {
+      if (kind === FOLDER) await Promise.all([readTrees(), seeAgentsWork()]);
+      else await readRows(openPlugins());
+    });
 
 export const settleSheet = (kind: string): Promise<void> =>
   pluginSheetTold(kind).then(() =>
@@ -103,8 +107,10 @@ export const seenPlain = (file: string): boolean => plainNow.has(file);
 interface Here {
   readonly mounted: Mounted | null;
   readonly waiting: boolean;
-  readonly before: Mounted | null;
   readonly plain: boolean;
+  /** Whether the person asked to see it as Markdown, whoever would draw it. */
+  readonly asked: boolean;
+  readonly sees: (file: string) => boolean;
   readonly turn: (plain: boolean) => void;
 }
 
@@ -148,8 +154,9 @@ export function useSheetHere(file: string | undefined, stamp: string): Here {
   return {
     mounted,
     waiting: any && !answered,
-    before: any && !answered ? (held?.mounted ?? null) : null,
     plain: mounted !== null && file !== undefined && plainly.has(file),
+    asked: file !== undefined && plainly.has(file),
+    sees: (one) => plainly.has(one),
     turn,
   };
 }

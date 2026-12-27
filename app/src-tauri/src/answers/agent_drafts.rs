@@ -222,7 +222,7 @@ fn here_now(session: &impl Reads) -> impl Iterator<Item = (&DraftId, &Drafted)> 
     drafts.filter(|(_, one)| offered_here(session, one))
 }
 
-pub(crate) fn told(session: &Session) -> Vec<Told> {
+pub(crate) fn told(session: &impl Reads) -> Vec<Told> {
     here_now(session)
         .filter(|(_, one)| agents::making_of(&one.made).is_some())
         .map(|(id, one)| Told {
@@ -236,7 +236,11 @@ pub(crate) fn told(session: &Session) -> Vec<Told> {
         .collect()
 }
 
-pub(crate) fn draft_of(session: &Session, homes: Option<&Homes>, id: &str) -> Option<DraftShown> {
+pub(crate) fn draft_of(
+    session: &impl Reads,
+    homes: Option<&Homes>,
+    id: &str,
+) -> Option<DraftShown> {
     here_now(session)
         .find(|(one, _)| one.to_string() == id)
         .map(|(id, one)| shown(session, homes, id, one))

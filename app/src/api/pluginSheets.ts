@@ -5,7 +5,6 @@ export interface Mounted {
   readonly plugin: string;
   readonly kind: string;
   readonly entry: string;
-  readonly layout: "own" | "days";
   readonly sheet: SheetChangedArgs;
 }
 

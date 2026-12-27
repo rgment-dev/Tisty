@@ -7,11 +7,11 @@ use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind, Ledger
 use tisty_core::event::{DeviceId, Filed};
 use tisty_core::model::DocId;
 
-use super::agent_docs::{global_made, named};
+use super::agent_docs::{called, global_made, named};
 use super::agent_rewrite::{approved, put_back};
 use super::agents_homes::Rooms;
-use super::agents_sync::{bodies, here, homes, joined_here, rewritten, root_of, round_now};
-use crate::session::{Aside, Reads};
+use super::agents_sync::{bodies, here, rewritten, root_of};
+use crate::session::Reads;
 use crate::wiring::agents::{self as places, Homes, Readers};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held};
@@ -99,17 +99,6 @@ fn readers_here(session: &Session) -> Readers {
     Ledger::open(session.paths.data(), &here()).readers()
 }
 
-#[tauri::command(async)]
-pub fn agents_skill_plan(
-    session: tauri::State<'_, Mutex<Session>>,
-    name: String,
-    from: Option<String>,
-    to: String,
-) -> Answer<Vec<PlanRow>> {
-    let homes = homes()?;
-    Ok(planned(&session, &homes, &name, from.as_deref(), &to))
-}
-
 pub(crate) fn planned(
     session: &Mutex<Session>,
     homes: &Homes,
@@ -136,31 +125,6 @@ fn taken(session: &Session, name: &str, computer: Option<&DeviceId>) -> bool {
         })
 }
 
-const YAML_WORDS: [&str; 9] = ["y", "n", "yes", "no", "true", "false", "on", "off", "null"];
-
-fn scalar(said: &str) -> String {
-    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
-    let plain = said.starts_with(char::is_alphabetic)
-        && !YAML_WORDS
-            .iter()
-            .any(|word| said.eq_ignore_ascii_case(word))
-        && !said.contains([
-            ':', '#', '"', '\'', '\\', '[', ']', '{', '}', '&', '*', '!', '|', '>', '%', '@', '`',
-        ]);
-    match plain {
-        true => said,
-        false => format!("'{}'", said.replace('\'', "''")),
-    }
-}
-
-fn skeleton(name: &str, about: &str) -> String {
-    format!(
-        "---\nname: {}\ndescription: {}\n---\n",
-        scalar(name),
-        scalar(about)
-    )
-}
-
 pub(crate) fn seeded(
     session: &Session,
     name: &str,
@@ -177,7 +141,7 @@ pub(crate) fn seeded(
     if taken(session, name, computer) {
         return Err(Refusal::about("agentSkillTaken", name.to_string()));
     }
-    let file = skeleton(name, about);
+    let file = agents::skill_header(name, about);
     agents::doc_of(
         level,
         Kind::Skill,
@@ -222,33 +186,6 @@ pub(crate) fn skill_made(
     super::papers::made_with(session, Some(folder), None, &seed)
 }
 
-#[tauri::command(async)]
-pub fn agents_skill_new(
-    session: tauri::State<'_, Mutex<Session>>,
-    name: String,
-    about: String,
-    level: String,
-    here: bool,
-) -> Answer<docs::Doc> {
-    skill_started(&mut held(&session), &name, &about, &level, here)
-}
-
-pub(crate) fn skill_started(
-    session: &mut Session,
-    name: &str,
-    about: &str,
-    level: &str,
-    here: bool,
-) -> Answer<docs::Doc> {
-    joined_here(session)?;
-    let made = skill_made(session, name, about, level, here)?;
-    if let Ok(homes) = homes() {
-        let mut ledger = Ledger::open(session.paths.data(), &super::agents_sync::here());
-        round_now(session, &homes, &mut ledger);
-    }
-    Ok(made)
-}
-
 fn skill_docs(session: &Session, file: &str) -> Option<(Card, Vec<(String, String)>)> {
     let all = bodies(session);
     let card = all
@@ -269,6 +206,22 @@ fn skill_docs(session: &Session, file: &str) -> Option<(Card, Vec<(String, Strin
         })
         .collect();
     Some((card, docs))
+}
+
+/// The name of what goes whole with that document: its skill, whichever of its files it is, or the document alone.
+pub(crate) fn whole_called(session: &Session, file: &str) -> String {
+    let Some((card, docs)) = skill_docs(session, file) else {
+        return called(session, file);
+    };
+    docs.iter()
+        .filter_map(|(_, body)| agents::shown(body))
+        .find(|one| {
+            one.name
+                .rsplit('/')
+                .next()
+                .is_some_and(|leaf| leaf.eq_ignore_ascii_case(SKILL_FILE))
+        })
+        .map_or_else(|| agents::skill_of(&card.name).to_string(), |one| one.label)
 }
 
 fn id_of(session: &Session, file: &str) -> Option<DocId> {
@@ -428,13 +381,6 @@ pub(crate) fn rehomed(session: &Session, one: &Moving, to: &str) -> Vec<Op> {
     ops
 }
 
-fn changed_round(session: &Session) {
-    if let Ok(homes) = homes() {
-        let mut ledger = Ledger::open(session.paths.data(), &here());
-        round_now(session, &homes, &mut ledger);
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Short {
@@ -488,30 +434,9 @@ pub(crate) fn short_of_claude(session: &impl Reads, homes: &Homes) -> Vec<Short>
         .collect()
 }
 
-#[tauri::command]
-pub fn agents_skills_short(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Short>> {
-    let homes = homes()?;
-    let seen = Aside::of(&held(&session));
-    Ok(short_here(&seen, &homes, &here()))
-}
-
 pub(crate) fn short_here(session: &impl Reads, homes: &Homes, here: &str) -> Vec<Short> {
     if !Ledger::open(session.paths().data(), here).consented() {
         return Vec::new();
     }
     short_of_claude(session, homes)
-}
-
-#[tauri::command(async)]
-pub fn agents_skills_to_all(
-    session: tauri::State<'_, Mutex<Session>>,
-    files: Vec<String>,
-) -> Answer<()> {
-    let mut session = held(&session);
-    joined_here(&mut session)?;
-    for file in &files {
-        whom_changed(&mut session, file, GLOBAL)?;
-    }
-    changed_round(&session);
-    Ok(())
 }

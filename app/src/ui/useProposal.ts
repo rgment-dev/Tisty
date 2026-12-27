@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
-import { type AgentDoc, agentAgree, agentSettle, agentTake } from "../agentDocs";
+import { type AgentDoc, agentTake } from "../agentDocs";
 import { AGENTS_CHANGED } from "../agentsSync";
-import { t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { sure } from "../sure";
 
@@ -20,9 +19,6 @@ export interface CardProps {
 
 export interface CardShown {
   readonly card: CardProps;
-  readonly body: string;
-  /** Writes the whole document: a hook's moment and a skill's header change apart from the words. */
-  readonly onRewrite?: (body: string) => void;
   /** Told once nothing of it is missing, when it is drawn before its document is shown. */
   readonly onDrawn?: (() => void) | undefined;
 }
@@ -67,7 +63,7 @@ export const cardFor = (agent: Opened, paper: Paper | undefined, page: Page): Ca
 
 /** What the person says yes to over a document of the agents. Tisty's own, so it takes nothing of any plugin. */
 export function useProposal(props: CardProps) {
-  const { doc, file, editing, locked, onEdit, onSettle, onTaken, onError } = props;
+  const { file, editing, locked, onEdit, onSettle, onTaken, onError } = props;
   const showing = useRef<string | null>(file);
   useEffect(() => {
     showing.current = file;
@@ -95,17 +91,5 @@ export function useProposal(props: CardProps) {
     reread,
     asked,
     take: (here: boolean) => agentTake(file, here).then(done).catch(failed),
-    settle: () =>
-      settled()
-        .then(() => agentSettle(file))
-        .then(reread)
-        .catch(failed)
-        .finally(done),
-    agree: () =>
-      asked(t("agentAgreeSure"), () =>
-        settled()
-          .then(() => agentAgree(file, doc.print))
-          .finally(done),
-      ),
   };
 }

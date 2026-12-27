@@ -1,12 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENTS_ICON, AGENTS_NAME, type AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
 import { adopt } from "../locales";
+import { setOpen } from "../plugins/host";
+import { readTrees } from "../plugins/trees";
 import Tree, { useFolds } from "../ui/Tree";
+import { keeperPlugin, standingOf } from "./agentsHosted";
 
-const ipc = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const ipc = vi.hoisted(() => ({ rows: [] as unknown[], trees: [] as unknown[] }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
@@ -18,6 +21,8 @@ vi.mock("@tauri-apps/api/core", () => ({
       return Promise.resolve({ plain: open, agents: open, ideas: shut, diary: shut });
     }
     if (cmd === "agents_rows") return Promise.resolve(ipc.rows);
+    if (cmd === "plugin_trees") return Promise.resolve(ipc.trees);
+    if (cmd === "plugin_kept") return Promise.resolve(null);
     if (cmd === "agents_state") {
       return Promise.resolve({
         folder: "A",
@@ -90,7 +95,14 @@ const row = (file: Filed, kind: AgentRow["kind"], level: string, label: string):
   skill: null,
 });
 
-beforeEach(() => {
+const HOSTED = keeperPlugin({
+  sections: [
+    { id: "rule", title: "Rules" },
+    { id: "memory", title: "Memory" },
+  ],
+});
+
+beforeEach(async () => {
   adopt("en");
   showAll();
   document.elementFromPoint = () => null;
@@ -99,6 +111,25 @@ beforeEach(() => {
     row(NOTE, "memory", "claude", "Apuntes"),
     row(GLOBAL_RULE, "rule", "global", "Estilo"),
   ];
+  ipc.trees = standingOf([
+    {
+      kind: "folder",
+      id: "C",
+      rows: [
+        { kind: "section", id: "rule", rows: [{ kind: "doc", id: RULE.file }] },
+        { kind: "section", id: "memory", rows: [{ kind: "doc", id: NOTE.file }] },
+      ],
+    },
+  ]);
+  setOpen([HOSTED]);
+  await act(() => readTrees());
+});
+
+afterEach(async () => {
+  cleanup();
+  ipc.trees = [];
+  await readTrees();
+  setOpen(null);
 });
 
 const opening = () => {
@@ -120,43 +151,29 @@ const shownTree = async (props: Partial<Parameters<typeof Tree>[0]> = {}) => {
 const heading = (key: string) =>
   document.querySelector(`button[aria-controls="holds-${key}"]`) as HTMLButtonElement;
 
-describe("the sections of an assistant's folder", () => {
-  it("draws a section for each kind when there are two or more", async () => {
+describe("the sections a plugin puts in an assistant's folder", () => {
+  it("collapses one section and keeps the other in view", async () => {
     await shownTree();
-    expect(heading("section:C:rule").getAttribute("aria-expanded")).toBe("true");
-    expect(heading("section:C:memory").getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("collapses one kind and keeps the other in view", async () => {
-    await shownTree();
-    fireEvent.click(heading("section:C:rule"));
+    fireEvent.click(heading("section:C:plugin:rule"));
     expect(screen.queryByText("Horario")).toBeNull();
     expect(screen.getByText("Apuntes")).toBeTruthy();
-    fireEvent.click(heading("section:C:rule"));
+    fireEvent.click(heading("section:C:plugin:rule"));
     expect(screen.getByText("Horario")).toBeTruthy();
-  });
-
-  it("draws no sections when the folder holds one kind only", async () => {
-    ipc.rows = [row(RULE, "rule", "claude", "Horario"), row(GLOBAL_RULE, "rule", "global", "x")];
-    await shownTree({
-      papers: { ...PAPERS, docs: [RULE, GLOBAL_RULE] },
-    });
-    expect(heading("section:C:rule")).toBeNull();
   });
 
   it("folds with the arrow keys from the heading", async () => {
     await shownTree();
-    heading("section:C:rule").focus();
-    fireEvent.keyDown(heading("section:C:rule"), { key: "ArrowLeft" });
+    heading("section:C:plugin:rule").focus();
+    fireEvent.keyDown(heading("section:C:plugin:rule"), { key: "ArrowLeft" });
     expect(screen.queryByText("Horario")).toBeNull();
-    fireEvent.keyDown(heading("section:C:rule"), { key: "ArrowRight" });
+    fireEvent.keyDown(heading("section:C:plugin:rule"), { key: "ArrowRight" });
     expect(screen.getByText("Horario")).toBeTruthy();
   });
 
   it("clears what was picked when a section is turned", async () => {
     const onPicked = vi.fn();
     await shownTree({ picked: new Set(["r1"]), onPicked });
-    fireEvent.click(heading("section:C:rule"));
+    fireEvent.click(heading("section:C:plugin:rule"));
     expect(onPicked).toHaveBeenCalledWith([]);
   });
 });
@@ -176,7 +193,7 @@ describe("where the folded sections are kept", () => {
     await screen.findAllByRole("button", { name: /^Open / });
     opening();
     await screen.findByText("Horario");
-    fireEvent.click(heading("section:C:rule"));
+    fireEvent.click(heading("section:C:plugin:rule"));
     expect(screen.queryByText("Horario")).toBeNull();
 
     rerender(<Host shown={false} />);
@@ -185,18 +202,18 @@ describe("where the folded sections are kept", () => {
 
     await screen.findByText("Apuntes");
     expect(screen.queryByText("Horario")).toBeNull();
-    expect(heading("section:C:rule").getAttribute("aria-expanded")).toBe("false");
-    expect(heading("section:C:memory").getAttribute("aria-expanded")).toBe("true");
+    expect(heading("section:C:plugin:rule").getAttribute("aria-expanded")).toBe("false");
+    expect(heading("section:C:plugin:memory").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("forgets the sections when the tree keeps its own folds and is remounted", async () => {
     const first = await shownTree();
-    fireEvent.click(heading("section:C:rule"));
+    fireEvent.click(heading("section:C:plugin:rule"));
     expect(screen.queryByText("Horario")).toBeNull();
     first.unmount();
 
     await shownTree();
-    expect(heading("section:C:rule").getAttribute("aria-expanded")).toBe("true");
+    expect(heading("section:C:plugin:rule").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("shows every section open while the tree is unfolded, whatever was shut", async () => {
@@ -204,12 +221,12 @@ describe("where the folded sections are kept", () => {
     await screen.findAllByRole("button", { name: /^Open / });
     opening();
     await screen.findByText("Horario");
-    fireEvent.click(heading("section:C:rule"));
+    fireEvent.click(heading("section:C:plugin:rule"));
     expect(screen.queryByText("Horario")).toBeNull();
 
     rerender(<Host shown unfolded />);
     await waitFor(() => expect(screen.getByText("Horario")).toBeTruthy());
-    expect(heading("section:C:rule").getAttribute("aria-expanded")).toBe("true");
+    expect(heading("section:C:plugin:rule").getAttribute("aria-expanded")).toBe("true");
 
     rerender(<Host shown />);
     await waitFor(() => expect(screen.queryByText("Horario")).toBeNull());

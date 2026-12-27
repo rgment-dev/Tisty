@@ -78,14 +78,12 @@ const STATES = {
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
-    await page.waitForTimeout(500);
     return frame;
   },
   floatingBar: async (page) => {
     const frame = await opening(page, SHORT);
     const spot = await spotOf(page, frame, "palabras");
     await page.mouse.click(spot.x - 20, spot.y, { clickCount: 2 });
-    await page.waitForTimeout(600);
     return frame;
   },
   quietBar: async (page) => {
@@ -94,20 +92,17 @@ const STATES = {
     await page.mouse.move(box.x + box.width / 2, box.y - 10);
     await page.mouse.move(box.x + box.width / 2 + 2, box.y - 8);
     await page.waitForSelector("[role='toolbar'][aria-keyshortcuts]", { timeout: 5000 });
-    await page.waitForTimeout(300);
     return frame;
   },
   quietBarFocused: async (page) => {
     const frame = await quietBarReady(page);
     await summoned(page);
-    await page.waitForTimeout(500);
     return frame;
   },
   quietBarMenu: async (page) => {
     const frame = await quietBarReady(page);
     await summoned(page);
     await page.locator("[role='toolbar'] button[aria-haspopup='menu']").click();
-    await page.waitForTimeout(500);
     return frame;
   },
   notice: async (page) => {
@@ -116,7 +111,6 @@ const STATES = {
     const spot = await spotOf(page, frame, "Último.");
     await page.mouse.click(spot.x, spot.y);
     await page.keyboard.type(" x");
-    await page.waitForTimeout(2500);
     return frame;
   },
 };
@@ -125,12 +119,28 @@ const STATES = {
 const TASK_STATE = async (page) => opening(page, TASK_PAGE, true);
 
 const STATE_SHOWN = {
-  slashMenu: () => Boolean(document.querySelector("[role='menu'], [role='listbox']")),
-  floatingBar: () => Boolean(document.querySelector("[role='toolbar']")),
+  slashMenu: () => [...document.querySelectorAll("[role='menu'], [role='listbox']")].some((one) => one.checkVisibility()),
+  floatingBar: () => [...document.querySelectorAll(".cm-bar")].some((one) => one.checkVisibility()),
   quietBar: () => Boolean(document.querySelector("[role='toolbar'][aria-keyshortcuts]")),
   quietBarFocused: IN_THE_BAR,
-  quietBarMenu: () => Boolean(document.querySelector("[role='menu']")),
+  quietBarMenu: () => [...document.querySelectorAll("[role='menu']")].some((one) => one.checkVisibility()),
   notice: () => /another program has this document open|otro programa tiene abierto/i.test(document.body.innerText),
+};
+
+// An animation tied to scrolling runs on a timeline of its own and never ends, and neither does a looping one.
+const AT_REST = () =>
+  !document
+    .getAnimations()
+    .some((one) => one.playState === "running" && one.timeline === document.timeline && Number.isFinite(one.effect?.getComputedTiming().endTime));
+
+const appeared = (page, frame, shown) =>
+  Promise.any([page, frame].map((one) => one.waitForFunction(shown, null, { timeout: 10000 }))).then(
+    () => true,
+    () => false,
+  );
+
+const atRest = async (page, frame) => {
+  for (const one of [page, frame]) await one.waitForFunction(AT_REST, null, { timeout: 10000 });
 };
 
 const withAxe = (frame) =>
@@ -411,7 +421,8 @@ const launchedOn = async (engine, url, { theme = "light", size = 1, reduced = fa
 
 const axeSaid = async (page, frame, state, theme, said) => {
   const shown = STATE_SHOWN[state];
-  if (shown && !(await page.evaluate(shown)) && !(await frame.evaluate(shown))) said(`${state} ${theme}: the state never showed, so axe read the page without it`);
+  if (shown && !(await appeared(page, frame, shown))) said(`${state} ${theme}: the state never showed, so axe read the page without it`);
+  await atRest(page, frame);
   for (const one of await axeOn(page, frame)) said(`axe ${state} ${theme}: ${one.rule} (${one.impact}) at ${one.where.join(", ")}`);
 };
 

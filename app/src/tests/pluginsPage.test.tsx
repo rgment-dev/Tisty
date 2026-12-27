@@ -480,6 +480,7 @@ describe("Settings > Plugins", () => {
 
     await waitFor(() => expect(called("plugins_community")).toHaveLength(1));
     expect(called("plugins_community")[0].args).toEqual({ on: false });
+    await waitFor(() => expect(called("agents_kept")).toHaveLength(1));
   });
 
   it("stops the community plugins the moment the switch turns them off", async () => {

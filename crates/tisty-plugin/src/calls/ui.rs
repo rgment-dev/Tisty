@@ -35,6 +35,17 @@ pub enum OpenKind {
     Page,
 }
 
+/// A page of the person's own settings of Tisty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[schemars(description = "A page of the settings of Tisty.")]
+#[serde(rename_all = "kebab-case")]
+pub enum SettingsSection {
+    #[schemars(
+        description = "What Tisty writes for the agents of this computer, and in whose folders."
+    )]
+    Agents,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UiOpen {
@@ -51,6 +62,11 @@ pub struct UiOpen {
         description = "Whether to open the folder that holds the file instead of the file. Only for a file."
     )]
     pub in_folder: Maybe<bool>,
+    #[serde(default)]
+    #[schemars(
+        description = "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid."
+    )]
+    pub section: Maybe<SettingsSection>,
 }
 
 impl Call for UiOpen {
@@ -69,7 +85,7 @@ impl Described for UiOpen {
             (Refused::Denied, "The plugin lacks the permission."),
             (
                 Refused::Invalid,
-                "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, or the manifest declares no page or no such id in opens.",
+                "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, section with what is not settings, or the manifest declares no page or no such id in opens.",
             ),
         ],
         limits: &[],
@@ -90,6 +106,11 @@ impl Described for UiOpen {
             Example {
                 name: "The plugin's own settings",
                 args: json!({ "kind": "settings" }),
+                value: (),
+            },
+            Example {
+                name: "What Tisty writes for the agents",
+                args: json!({ "kind": "settings", "section": "agents" }),
                 value: (),
             },
             Example {

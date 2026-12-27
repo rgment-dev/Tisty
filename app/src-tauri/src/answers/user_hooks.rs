@@ -382,6 +382,7 @@ fn registered(
     print: &str,
     distro: Option<&str>,
 ) -> Answer<HookLook> {
+    super::agents_sync::asked_to_write(session)?;
     yes_kept(session, file, print, distro, true, None)?;
     looked_at(session, file, None)
 }
@@ -841,14 +842,6 @@ pub(crate) fn retired_in_distros(session: &Session, gate: &agents::Gate) {
             let _ = ledger.keep(data);
         }
     }
-}
-
-#[tauri::command(async)]
-pub fn agent_hook_new(
-    session: tauri::State<'_, Mutex<Session>>,
-    asked: NewHook,
-) -> Answer<docs::Doc> {
-    made(&mut held(&session), &asked)
 }
 
 #[tauri::command(async)]

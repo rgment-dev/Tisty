@@ -466,14 +466,14 @@ Un agente puede proponer por el MCP un cambio al script de un hook y, si se lo p
 
 - Su línea `agent:`, su título y cada otra línea fuera del script siguen siendo tuyos. Ningún agente puede archivarlo, restaurar una versión anterior, registrarlo ni desregistrarlo.
 - Si la propuesta cambia cuándo corre, la ventana lo muestra destacado, antes y después, arriba de las líneas comparadas.
-- La propuesta espera en el documento del hook, como la de una regla: **Ver el cambio** la abre en una ventana. Esa ventana siempre te avisa que el agente que propone puede ser uno de los que el hook revisa.
+- La propuesta espera en la ficha del hook, como la de una regla: **Aprobar el cambio** la abre en una ventana. Esa ventana siempre te avisa que el agente que propone puede ser uno de los que el hook revisa.
 - Compara la propuesta con el script registrado en este equipo. Si todavía no hay uno registrado, la compara con el texto aprobado.
 - Si la propuesta suma [señales del script](#cómo-ha-corrido) que el anterior no tenía, la ventana las nombra: «Este script suma señales que el anterior no tenía. Es solo un aviso:». Si no suma nada, no dice nada, y eso tampoco es una garantía.
 - **Solo aprobar** no corre nada. Cada equipo y cada distro siguen corriendo el script que registraron hasta que registres el nuevo ahí.
 - **Aprobar y registrar aquí** hace las dos cosas de una vez. La misma ventana te muestra en qué archivos se escribe, y el botón espera a que llegues al final del script.
 - Mientras su texto siga siendo ese, la ficha del hook y Registrar dicen que vino de una propuesta de un agente, en cada equipo.
 
-Un agente también puede proponerte un hook nuevo: queda en **Propuestas nuevas**, en la carpeta Agentes, hasta que lo apruebes ([[Algo nuevo que te propone tu agente|Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente]]). Aprobarlo tampoco lo registra.
+Un agente también puede proponerte un hook nuevo: queda en **Esperan por ti**, en la carpeta Agentes, hasta que lo apruebes ([[Algo nuevo que te propone tu agente|Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente]]). Aprobarlo tampoco lo registra.
 
 ### Cómo ha corrido
 
@@ -553,7 +553,7 @@ En contexto   unos 45 tokens siempre · unos 1 200 más al usarla
 
 - **Uso**: las veces que un agente la activó en los últimos 30 días, la última y quién la eligió: el agente solo, o tú al escribirla. Un uso que anotan dos hooks, como los del plugin y los de Tisty, cuenta una vez.
 - **En contexto**: lo que el agente carga en cada sesión, su descripción, y lo que carga al usarla, el resto del texto. Es una cuenta aproximada, de unos 4 caracteres por token.
-- En el grupo **Skills**, una línea como «3 skills sin uso en 30 días» las junta. Cada skill sin uso cuesta su descripción en todas las sesiones.
+- En la página de Agentes, una lista como «3 skills sin uso en 30 días» las junta. Cada skill sin uso cuesta su descripción en todas las sesiones.
 - No tienen nota. Para saber si una skill se activa cuando debe y mejora el resultado, existen herramientas que la evalúan con un modelo, como `claude plugin eval`.
 - La ficha avisa cuando algo puede impedir que tus agentes la usen bien: su `name` no es el de su carpeta, su descripción pasa de 1024 caracteres, su cuerpo de 500 líneas, o en 30 días solo la elegiste tú y nunca el agente. Esto último no se dice de una skill que solo tú puedes llamar (`disable-model-invocation: true`), ni de una usada en un agente donde Tisty no ve su uso.
 
@@ -736,20 +736,8 @@ Una copia que cambiaste, o una carpeta que no es de Tisty, no se toca.
 
 ### En la carpeta Agentes
 
-Si usas la carpeta [[Agentes|Carpeta-AGENTS]], **Agentes › Global** muestra una fila fija bajo **De Tisty**: **Skills y hooks**.
-Su punto dice cómo están:
+Los hooks y las skills de Tisty no están en la carpeta [[Agentes|Carpeta-AGENTS]]: los ves en **Configuración › Agentes › Conectados**.
 
-- verde, cuando alguna de las dos está encendida;
-- gris hueco, cuando están apagadas;
-- ámbar, solo cuando un agente te pide algo, como aprobar sus hooks en Codex.
-
-Tener hooks en algunos agentes y no en otros no es un aviso.
-
-**Al hacer clic**
-Se abre **Tisty en tus agentes**, un resumen de las dos partes, como «Hooks: en 4 de 6 agentes».
-Muestra lo que te pide cada agente, y **Ver en Agentes** te lleva a **Conectados**.
-
-- **No tiene menú.** No es un documento.
 - **Traer no las trae.** Si encendiste las skills antes de abrir Agentes, sus copias aparecen como **propio de Tisty**, y nunca entran como documentos tuyos.
 - **La pausa de Agentes no las alcanza.** Pausar un agente, o dejar de sincronizar toda la carpeta, vale para tus documentos. Las skills de Tisty siguen su propio sí.
 

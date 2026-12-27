@@ -377,7 +377,6 @@ const mounted = {
   plugin: "ideas",
   kind: "ideas",
   entry: "sheet.html",
-  layout: "own",
   sheet: { doc: DOC, title: "Ideas", book: "", today: "2026-12-22", writable: true },
 } as unknown as Mounted;
 
