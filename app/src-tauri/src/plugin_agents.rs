@@ -30,14 +30,16 @@ use named_places::place_named;
 
 #[path = "plugin_agents_entry.rs"]
 pub mod entry;
-#[path = "plugin_agents_form.rs"]
-pub mod form;
+#[path = "plugin_agents_header.rs"]
+mod header;
 #[path = "plugin_agents_hooks.rs"]
 pub mod hooks;
 #[path = "plugin_agents_places.rs"]
 pub(crate) mod named_places;
 #[path = "plugin_agents_resolve.rs"]
 pub mod resolve;
+#[path = "plugin_agents_syncing.rs"]
+mod syncing;
 #[path = "plugin_agents_tickets.rs"]
 mod tickets;
 #[path = "plugin_agents_told.rs"]
@@ -67,6 +69,8 @@ pub const fn answers(method: Method) -> bool {
                 | Method::AgentsOpenImport
                 | Method::AgentsListDrafts
                 | Method::AgentsResolveDraft
+                | Method::AgentsRunSync
+                | Method::AgentsSetSync
         )
 }
 
@@ -273,6 +277,8 @@ fn answered(
             })?
         }
         Method::AgentsOpenImport => importing(&held(session), here, args)?,
+        Method::AgentsRunSync => syncing::checked(&held(session), record, here, args)?,
+        Method::AgentsSetSync => syncing::turning(&held(session), record, homes, here, args)?,
         one if write::answers(one) => write::answered(session, record, homes, here, one, args)?,
         _ => return Err(Refused::Unknown.into()),
     })
@@ -347,9 +353,24 @@ fn caught_up_for(session: &Mutex<Session>, record: &Installed) -> Result<Aside, 
 fn importing(session: &Session, here: &str, args: &Value) -> Result<Value, Fault> {
     let AgentsOpenImport {} = read(args)?;
     let ledger = Ledger::open(session.paths.data(), here);
-    match agents_sync::root_of(&session.state).is_some() && ledger.consented() {
-        true => Ok(Value::Null),
+    match said_yes(session, &ledger) {
+        true => {
+            kept_up(session)?;
+            Ok(Value::Null)
+        }
         false => Err(Refused::AgentsOff.into()),
+    }
+}
+
+fn said_yes(session: &Session, ledger: &Ledger) -> bool {
+    agents_sync::root_of(&session.state).is_some() && ledger.consented()
+}
+
+// With nobody keeping the folder, what the person approves here would be written once and never brought up to date.
+fn kept_up(session: &Session) -> Result<(), Refused> {
+    match agents_sync::agents_write(session) {
+        true => Ok(()),
+        false => Err(Refused::AgentsOff),
     }
 }
 

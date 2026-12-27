@@ -1,5 +1,5 @@
 import { frontLines } from "tisty-editor/read";
-import { type AgentDoc, agentDo, type Place } from "./api/linkedFiles";
+import { agentDo, type Place } from "./api/linkedFiles";
 import { valuesIn } from "./front";
 
 export {
@@ -65,28 +65,6 @@ export const agentHead = (body: string): string => {
 };
 export const agentHeld = (file: string, at: string, backup: number | null): Promise<string> =>
   agentDo(file, at, { do: "held", backup }).then((text) => text ?? "");
-export const agentRestore = (file: string, at: string, backup: number): Promise<void> =>
-  agentDo(file, at, { do: "restore", backup }).then(() => undefined);
-
-const MARKDOWN = new Set(["md", "markdown", "mdc"]);
-
-const extensionOf = (at: string): string | undefined =>
-  at.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
-
-export const fencedFile = (text: string, at: string): string => {
-  const runs = Array.from(text.matchAll(/^\s*(`+)/gm), (one) => one[1].length);
-  const fence = "`".repeat(Math.max(2, ...runs) + 1);
-  const ending = extensionOf(at) ?? "text";
-  const tongue = MARKDOWN.has(ending) ? "markdown" : ending;
-  const closed = text === "" || text.endsWith("\n") ? text : `${text}\n`;
-  return `${fence}${tongue}\n${closed}${fence}\n`;
-};
 
 export const touched = (place: Place): boolean =>
   place.said.state === "outside" || place.said.state === "both" || place.said.state === "unproven";
-
-const TISTY_MEMORY = /(^|\/)tisty-memory(\.instructions)?\.md$/;
-
-/** A rule in Tisty's own memory file for an agent: the card calls it a memory, the engine writes it as a rule. */
-export const tistyMemory = (doc: Pick<AgentDoc, "kind" | "name">): boolean =>
-  doc.kind === "rule" && TISTY_MEMORY.test(doc.name);

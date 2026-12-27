@@ -500,3 +500,12 @@ fn a_page_carries_a_diagram_as_one_whoever_draws_it() {
 
     assert!(page.contains("<figure class=\"diagram\""), "{page}");
 }
+
+#[test]
+fn a_skill_is_drawn_as_the_page_its_words_are_written_on_in_the_tests_of_the_window() {
+    let body = include_str!("../../../src/tests/pages/skill.txt");
+    let page = include_str!("../../../src/tests/pages/skill.html");
+    let html = tisty_markdown::html_placed(&tisty_markdown::read(body));
+    assert_eq!(format!("<article class=\"page\">{html}</article>\n"), page);
+    assert!(super::mending::mends(body).is_empty());
+}

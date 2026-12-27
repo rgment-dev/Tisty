@@ -54,7 +54,7 @@ Finishing, dropping and deleting are always yours.
 - **Add to your Diary**, once you open it to agents and only when you ask. Its words go at the end of today, or of a day gone by you name, under a line with the minute and its name.
 - **Read and search** what is already there, including the archive.
 - **Propose a change to your rules and skills in [Agents](AGENTS-Folder#a-proposal-from-your-agent)**: it stays apart, on the document's card, until you approve or discard it.
-- **Propose [something new](AGENTS-Folder#something-new-your-agent-proposes)** when you ask: a rule, a skill, a hook or a memory. It waits under **New proposals** and is no document until you approve it.
+- **Propose [something new](AGENTS-Folder#something-new-your-agent-proposes)** when you ask: a rule, a skill, a hook or a memory. It waits under **Waiting for you** and is no document until you approve it.
 
 ## Never
 
@@ -67,7 +67,7 @@ Finishing, dropping and deleting are always yours.
 - Keep a task of yours without your yes, or ask for it again after you said **Still mine**.
 - Delete a document or a folder.
 - Write in [Agents](AGENTS-Folder#a-proposal-from-your-agent).
-  - A change to a rule or a skill stays as a proposal, apart, until you approve it on the card. Something new waits the same way, under **New proposals**.
+  - A change to a rule or a skill stays as a proposal, apart, until you approve it on the card. Something new waits the same way, under **Waiting for you**.
   - Once approved, it reaches your agents' files only on each computer where Agents syncs and you applied it. On another computer, approving it changes the words but does not apply it there.
   - Any other tool that names a document there with an `agent:` line, or the folder `AGENTS`, is refused. It does not move, archive or mark them. It does not propose on the agent's own memory. It does not put a document or make a folder there. It does not move, rename or archive Agents.
   - A document there without an `agent:` line is a common one, and an agent can edit it as any other.

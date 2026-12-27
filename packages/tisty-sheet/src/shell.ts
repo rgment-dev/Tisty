@@ -2,7 +2,6 @@ import callouts from "./callouts.css?raw";
 import code from "./code.css?raw";
 import { type Design, wearDesign } from "./designs";
 import diagrams from "./diagrams.css?raw";
-import diary from "./diary.css?raw";
 import editor from "./editor.css?raw";
 import { HUES } from "./hues";
 import { IDEA_HUES } from "./ideas";
@@ -48,7 +47,7 @@ export const escaped = (said: string): string =>
   said.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Everything a drawn page needs to look like itself, wherever it is shown.
-export const PAGE_CSS = `${sheet}${callouts}${code}${diagrams}${editor}${tables}${diary}${cited}`;
+export const PAGE_CSS = `${sheet}${callouts}${code}${diagrams}${editor}${tables}${cited}`;
 
 // The blocks page.css draws as the document's title, for a host that names its window after it.
 export const TITLED = [

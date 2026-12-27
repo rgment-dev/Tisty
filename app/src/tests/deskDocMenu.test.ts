@@ -79,7 +79,7 @@ const opened = (first?: Choice[]) => {
 };
 
 describe("the menu of a document a plugin draws", () => {
-  const PAGE = { kind: "notebook/page", entry: "p.html", layout: "own" } as const;
+  const PAGE = { kind: "notebook/page", entry: "p.html" } as const;
   const asked = async () => {
     const held = stand();
     const desk = deskOf(

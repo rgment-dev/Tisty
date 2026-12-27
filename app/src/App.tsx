@@ -13,8 +13,10 @@ import { fill, t } from "./locales";
 import { useAgentsWork } from "./plugins/agentsWork";
 import { finderOf } from "./plugins/finding";
 import PluginHost from "./plugins/PluginHost";
+import { seeAgentsWork } from "./plugins/seeingAgentsWork";
 import { seeWent } from "./plugins/went";
 import { saidPlainly } from "./refusal";
+import { landedOn, SECTIONS } from "./settingsRows";
 import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
 import AgentsKeeper from "./ui/AgentsKeeper";
@@ -47,7 +49,10 @@ export default function App() {
   const held = useWindow();
   const tongue = useTongue();
   // Asked before the plugins load, so nothing of one the person turned off shows for a moment.
-  useEffect(() => void seeWent(), []);
+  useEffect(() => {
+    void seeWent();
+    void seeAgentsWork();
+  }, []);
   return <Drawn key={tongue} held={held} />;
 }
 
@@ -191,6 +196,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             <PluginHost
               onOpen={findAsked}
               onFolder={desk.toFolder}
+              onSettings={(section) => choose(landedOn(SECTIONS[section]))}
               onView={(plugin, view) => choose({ named: "plugin", plugin, view })}
               groups={() => brainGroups(papers.folders, data.every ?? data.lists)}
             />

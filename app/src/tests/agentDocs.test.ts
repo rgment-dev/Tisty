@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AgentDoc, carded, fencedFile, touched } from "../agentDocs";
+import { type AgentDoc, carded, touched } from "../agentDocs";
 
 const doc = (states: AgentDoc["places"][number]["said"][]): AgentDoc => ({
   kind: "rule",
@@ -57,12 +57,6 @@ describe("agent documents", () => {
       "claude/rule/a//b.md",
     ])
       expect(carded(`---\nagent: ${odd}\n---\n`)).toBe(false);
-  });
-
-  it("show a file in a fence longer than any it holds, named by its kind", () => {
-    expect(fencedFile("echo hi", "/x/run.sh")).toBe("```sh\necho hi\n```\n");
-    expect(fencedFile("a\n````\nb\n", "/x/SKILL.md")).toBe("`````markdown\na\n````\nb\n`````\n");
-    expect(fencedFile("", "/x/noext")).toBe("```text\n```\n");
   });
 
   it("tell a file changed outside or on both sides from one that waits on nothing", () => {

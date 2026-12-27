@@ -735,6 +735,33 @@ describe("the whole-document sheet", () => {
     await waitFor(() => expect(view.getByText("under the sheet")).toBeTruthy());
   });
 
+  it("grows instead of scrolling inside where what stands over it scrolls with it", async () => {
+    const sheet = (rolls: boolean) => (
+      <Sheet
+        onAside={() => {}}
+        value={BODY}
+        label="Compras"
+        onWrite={() => {}}
+        wholeable
+        rolls={rolls}
+        above={<div className="lent-above">the card</div>}
+      />
+    );
+    const view = render(sheet(true));
+    const page = await loaded(await shown(view.container));
+    await waitFor(() => expect(page.documentElement.classList.contains("rolled")).toBe(true));
+    await waitFor(() => expect(page.documentElement.classList.contains("lively")).toBe(true));
+    expect(page.documentElement.classList.contains("tall")).toBe(false);
+    const room = view.container.querySelector<HTMLElement>(".lively-room.rolls");
+    expect(room?.style.overflow).toBe("");
+    expect(room?.querySelector("iframe")?.style.height).not.toBe("");
+
+    view.rerender(sheet(false));
+    const inside = await loaded(await shown(view.container));
+    await waitFor(() => expect(inside.documentElement.classList.contains("rolled")).toBe(false));
+    expect(view.container.querySelector(".rolls")).toBeNull();
+  });
+
   it("lays the page's own menu on its title's row, inside the frame", async () => {
     const view = render(
       <Sheet
@@ -942,7 +969,7 @@ describe("an agent's file left for another document with the blocks menu used", 
         file={file}
         value={value}
         label="AGENTS"
-        agent
+        limited
         wholeable
         onWrite={() => {}}
       />
@@ -953,7 +980,6 @@ describe("an agent's file left for another document with the blocks menu used", 
     await waitFor(() =>
       expect(page.querySelector(".page")?.getAttribute("contenteditable")).toBe("true"),
     );
-    expect(page.documentElement.classList.contains("agent")).toBe(true);
 
     const measured = page.defaultView?.Range.prototype as unknown as {
       getBoundingClientRect?: () => unknown;
@@ -1001,7 +1027,6 @@ describe("an agent's file left for another document with the blocks menu used", 
     window.removeEventListener("error", caught);
 
     expect(thrown).toEqual([]);
-    expect(page.documentElement.classList.contains("agent")).toBe(true);
   });
 });
 

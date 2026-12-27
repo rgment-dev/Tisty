@@ -34,7 +34,6 @@ vi.mock("@tauri-apps/api/core", async () => ({
     if (cmd === "plugin_sheet")
       return Promise.resolve({
         plugin: "scribe",
-        layout: "own",
         kind: "scribe/note",
         entry: "p.html",
         sheet: { doc: "one", title: "one", writable: true },
@@ -66,7 +65,7 @@ const scribe = (panel?: "shown" | "hidden"): OpenPlugin => ({
     views: [],
     bars: [],
     blocks: [],
-    sheets: [{ kind: "scribe/note", entry: "p.html", layout: "own", panel }],
+    sheets: [{ kind: "scribe/note", entry: "p.html", panel }],
   },
 });
 

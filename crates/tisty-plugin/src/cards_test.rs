@@ -109,6 +109,23 @@ fn a_card_says_what_it_draws_so_tisty_does_not_draw_it_too() {
 }
 
 #[test]
+fn a_card_says_whether_its_document_opens_to_be_read() {
+    let mut said = card("agent");
+    let read = read_with(&over_agents(), &[said.clone()]).unwrap();
+    assert!(!read.contributes.cards[0].reading);
+
+    said["reading"] = json!(true);
+    let read = read_with(&over_agents(), &[said.clone()]).unwrap();
+    assert!(read.contributes.cards[0].reading);
+
+    said["reading"] = json!("yes");
+    assert!(matches!(
+        read_with(&over_agents(), &[said]),
+        Err(Refusal::Unreadable(_))
+    ));
+}
+
+#[test]
 fn a_card_needs_its_permission_and_to_read_the_folder_it_stands_in() {
     let whole = [asking(PERMISSION), asking("docs.read")];
     assert!(read_with(&whole, &[card("agent")]).is_ok());

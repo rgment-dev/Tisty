@@ -505,7 +505,6 @@ At the top, Tisty says once what listening, hooks and skills do. Below you have:
 - **Agents on this computer**, with **Look again**.
 - A search box for the ones Tisty knows and did not find.
 - **Wrote in Tisty from elsewhere**.
-- The **Tisty in your agents** row, with its dot and **See**.
 - **How to connect one**, folded, to connect it by hand.
 
 This is how each agent looks:

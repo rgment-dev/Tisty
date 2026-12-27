@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 
 export const PLUGINS = {
   agents:
-    /^(ui\/)?(Agent|Agents|agent|agents|useAgent|Hook|Hooks|hook|Skill|Skills|skill|userHooks|BringHooks|NewHookAsk|TistySkills|DistroAgents|WelcomeAgents|knownAgents)[A-Za-z]*\.tsx?$/,
+    /^(ui\/)?(Agent|Agents|agent|agents|useAgent|Hook|Hooks|hook|Skill|Skills|skill|userHooks|TistySkills|DistroAgents|WelcomeAgents|knownAgents)[A-Za-z]*\.tsx?$/,
   diagrams: /^(diagrams\.ts$|ui\/(DiagramFinder|DiagramMaking)\.tsx$)/,
   ideas: /^brainstorm\.ts$/,
-  diary: /^(diary\.ts$|ui\/(DiaryHead|DiaryView)\.tsx$|ui\/(diaryLoaded|diaryPaging)\.ts$)/,
+  diary: /^diary\.ts$/,
 };
 
 // The core opens a plugin only here.
@@ -25,26 +25,19 @@ const INSIDE_A_PLUGIN = {
   "attention.ts": 1,
   "desk.tsx": 2,
   "docMenus.ts": 1,
-  "ui/Docs.tsx": 6,
-  "ui/Earlier.tsx": 1,
-  "ui/EarlierCopies.tsx": 1,
-  "ui/Folder.tsx": 3,
-  "ui/IdleSkills.tsx": 1,
+  "ui/Docs.tsx": 2,
+  "ui/Folder.tsx": 1,
   "ui/Keeping.tsx": 1,
   "ui/KeepingPages.tsx": 1,
   "ui/Layers.tsx": 1,
   "ui/MendAsk.tsx": 1,
   "ui/Picking.tsx": 2,
   "ui/Sheet.tsx": 1,
-  "ui/SideRail.tsx": 1,
   "ui/Sidebar.tsx": 2,
   "ui/Tree.tsx": 1,
   "ui/WiredRow.tsx": 1,
   "ui/Wiring.tsx": 2,
-  "ui/dressing.ts": 2,
-  "ui/paging.ts": 1,
   "ui/tableChart.ts": 1,
-  "ui/useRestrips.ts": 1,
   "usePinned.ts": 1,
 };
 

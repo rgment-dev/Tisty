@@ -267,6 +267,20 @@ fn words_kept_by_the_plugin_settle_as_kept() {
 }
 
 #[test]
+fn the_words_handed_to_a_plugin_are_known_until_it_writes_them() {
+    let (captures, approved) = kept_in(&[community("alpha"), community("beta")]);
+    let _ = captures.deliver(&approved, "alpha", "note", "hello ", SOON, |_| false);
+
+    assert_eq!(captures.last("beta"), None);
+    captures.written("alpha", &serde_json::json!({"text": "other"}));
+    captures.written("alpha", &serde_json::json!({"id": "x"}));
+    assert_eq!(captures.last("alpha").as_deref(), Some("hello "));
+
+    captures.written("alpha", &serde_json::json!({"text": "hello"}));
+    assert_eq!(captures.last("alpha"), None);
+}
+
+#[test]
 fn the_plugin_is_never_called_when_it_is_closed_or_not_allowed() {
     let (captures, approved) = kept_in(&[community("alpha"), community("beta")]);
     approved.renew(record("beta", Provenance::Listed, &[]));

@@ -41,9 +41,12 @@ import type {
   AgentsResolveChangeArgs,
   AgentsResolveDraftArgs,
   AgentsRunHookArgs,
+  AgentsRunSyncArgs,
+  AgentsSetHeaderArgs,
   AgentsSetHereArgs,
   AgentsSetHookArgs,
   AgentsSetHookEntryArgs,
+  AgentsSetSyncArgs,
   BlockChangedArgs,
   BlockDecidedArgs,
   BlockDrawArgs,
@@ -59,19 +62,24 @@ import type {
   CardCopyPathArgs,
   CardOpenMenuArgs,
   CardResizeArgs,
+  CardSetEditingArgs,
   CommandRunArgs,
   DocsAddEntryArgs,
   DocsAppendArgs,
   DocsCreateArgs,
+  DocsDeleteEntryArgs,
+  DocsDrawArgs,
   DocsGetArgs,
   DocsListArgs,
   DocsListBlocksArgs,
+  DocsListEntriesArgs,
   DocsListFoldersArgs,
   DocsMoveEntryArgs,
   DocsOpenLinkArgs,
   DocsSearchArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
+  DocsUpdateEntryArgs,
   EventsChangedArgs,
   FolderChangedArgs,
   LinkedAskArgs,
@@ -101,7 +109,6 @@ import type {
   ShareRenewArgs,
   SheetChangedArgs,
   SheetHoldArgs,
-  SheetResizeArgs,
   StoreDeleteArgs,
   StoreGetArgs,
   StoreListArgs,
@@ -124,8 +131,11 @@ import type {
   UiSetItemsArgs,
 } from "./args";
 import type {
+  DocDrawn,
+  DocEntries,
   DocRead,
   DocWritten,
+  EntryDeleted,
   EntryMoved,
   FileFacts,
   LinkCard,
@@ -228,11 +238,11 @@ export interface TistyMethods {
   "agents.copyRule": { args: AgentsCopyRuleArgs; value: AgentMade };
   /**
    * Asks the person to make a hook, or to bring one found in a file of an assistant. A new one
-   * starts with a script that lets every call through, and neither runs until it is registered.
-   * With anything of a new one missing, Tisty opens its own form with the rest filled in, and
-   * saving it is the yes: they may change all of it, or bring one instead. Once for a click or a
-   * key in the view that asks, within a second, or while one of its commands runs; a yes makes room
-   * for one more. Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
+   * starts with a script that lets every call through, and neither runs until it is registered. A
+   * new one says its name, event, tools, timeoutSeconds, agents and everyone, and one to bring says
+   * its key. With any of them missing, it answers invalid. Once for a click or a key in the view
+   * that asks, within a second, or while one of its commands runs; a yes makes room for one more.
+   * Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createHook": { args: AgentsCreateHookArgs; value: AgentMade };
   /**
@@ -243,11 +253,11 @@ export interface TistyMethods {
    */
   "agents.createRule": { args: AgentsCreateRuleArgs; value: AgentMade };
   /**
-   * Asks the person to make a skill. With its name, what it does or whom it is for missing, Tisty
-   * opens its own form with the rest filled in, and saving it is the yes: they may change all of
-   * it. Once for a click or a key in the view that asks, within a second, or while one of its
-   * commands runs; a yes makes room for one more. Permission `agents.write` (critical) and
-   * `docs.read` (minimal). Since 1.0.
+   * Asks the person to make a skill. It says its name, what it does and whom it is for. With any of
+   * them missing, it answers invalid. Tisty shows the person every document and file that would
+   * change, and only their yes does it, for what was shown alone. Once for a click or a key in the
+   * view that asks, within a second, or while one of its commands runs; a yes makes room for one
+   * more. Permission `agents.write` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createSkill": { args: AgentsCreateSkillArgs; value: AgentMade };
   /**
@@ -390,6 +400,17 @@ export interface TistyMethods {
    */
   "agents.runHook": { args: AgentsRunHookArgs; value: HookTried };
   /**
+   * Looks at the files of the assistants again and writes in them what is missing. It writes only
+   * what the person approved before, and changes no switch: what is paused stays paused, and a file
+   * the person changed or deleted themselves stays so. Where they have not said yes to Agents on
+   * this computer, it opens the first dialog of Agents, and done says that the folder syncs once it
+   * closes. A file that changed on both sides, or was left with no document, is asked about in a
+   * dialog of Tisty. Once for a click or a key in the view that asks, within a second, or while one
+   * of its commands runs; a yes makes room for one more. Permission `agents.write` (critical) and
+   * `docs.read` (minimal). Since 1.1.
+   */
+  "agents.runSync": { args: AgentsRunSyncArgs; value: Answered };
+  /**
    * Asks the person whether a rule or a skill applies on this computer. With false the file of a
    * rule stays as it is, and a skill that applied goes with all its documents: the copies nobody
    * changed are deleted, with a backup. Tisty shows the person every document and file that would
@@ -398,6 +419,17 @@ export interface TistyMethods {
    * more. Permission `agents.write` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.setHere": { args: AgentsSetHereArgs; value: Answered };
+  /**
+   * Asks the person to change the name of a skill or what it is for, or when a hook runs. What is
+   * left out stays as it is, and so does the rest of the document. A header of a skill that is
+   * missing or cannot be read is written again with what the call says. A hook goes on running as
+   * each computer registered it until the person registers it again. Tisty shows the person the
+   * lines and every file that would change, and only their yes does it, for what was shown alone.
+   * Once for a click or a key in the view that asks, within a second, or while one of its commands
+   * runs; a yes makes room for one more. Permission `agents.write` (critical) and `docs.read`
+   * (minimal). Part of it needs `agents.hooks` (critical) too. Since 1.1.
+   */
+  "agents.setHeader": { args: AgentsSetHeaderArgs; value: Answered };
   /**
    * Asks the person to register a hook in the assistants it names, or to take it out of them. It
    * registers what its document says now. Taken out, the person says whether the entries it was
@@ -414,6 +446,16 @@ export interface TistyMethods {
    * `docs.read` (minimal). Since 1.0.
    */
   "agents.setHookEntry": { args: AgentsSetHookEntryArgs; value: Answered };
+  /**
+   * Pauses the sync with an assistant on this computer, or with all of them, and resumes it. It
+   * asks for no confirmation. Pausing touches no file: they stay as they are. Resuming writes what
+   * the person approved before, and a file that changed on both sides is left to agents.runSync.
+   * Where they have not said yes to Agents on this computer, to resume opens the first dialog of
+   * Agents, and done says that it syncs once it closes. Once for a click or a key in the frame that
+   * asks, within a second, or while one of its commands runs. Permission `agents.write` (critical)
+   * and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.setSync": { args: AgentsSetSyncArgs; value: Answered };
   /**
    * Gives the block this page draws, or this window works on. In its window it says the words the
    * window last knew: those it opened with, those written from it, or those block.update was
@@ -471,6 +513,28 @@ export interface TistyMethods {
    */
   "docs.get": { args: DocsGetArgs; value: DocRead };
   /**
+   * Lists the entries of one document the plugin reaches. A day in the diary, a note in the sheet
+   * of ideas or in a document seen as notes, and in any other what goes from a heading to the next
+   * one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the
+   * document, and an answer always holds one at least. A locked or archived document is read only
+   * with docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
+   * `docs.locked` (medium) too. Since 1.1.
+   */
+  "docs.listEntries": { args: DocsListEntriesArgs; value: DocEntries };
+  /**
+   * Draws entries of one document the plugin reaches. HTML ready to put on the page, to be seen
+   * with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML
+   * and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million
+   * characters at a time, and next brings what did not fit or was not ready in time; a picture too
+   * big or too slow for an answer of its own is a link. A task or a document it cites shows the
+   * words written in the document. A widget is its code, and a sound, a video or a picture from the
+   * internet is a link. A note among the words of a day keeps its paper and its color. The headings
+   * are left out: docs.listEntries says them. Takes no words of the plugin, only entries.
+   * Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked`
+   * (medium) too. Since 1.1.
+   */
+  "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
+  /**
    * Lists the folders the plugin reaches. In the person's order. With docs.private alone, the ones
    * that hold a document of its type. Permission `docs.read` (minimal) or `docs.private` (risky).
    * Since 1.0.
@@ -498,10 +562,11 @@ export interface TistyMethods {
   "docs.append": { args: DocsAppendArgs; value: DocWritten };
   /**
    * Adds an entry to a type, the way that type is written. Under today for a type written by days,
-   * or one more for a type written by entries. Through a plugin that comes with Tisty an entry is
-   * the person's own word; through any other it is the plugin's, and in the diary its words go
-   * under the minute and the plugin's name. An idea or a note holds up to 140 characters.
-   * Permission `docs.write` (medium). Since 1.0.
+   * or one more for a type written by entries. It is the person's own word when they pressed or
+   * typed in the sheet of the plugin they chose for that type right before, once for each write, or
+   * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
+   * in the diary its words go under the minute and the plugin's name. An idea or a note holds up to
+   * 140 characters. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
@@ -519,12 +584,29 @@ export interface TistyMethods {
    * Moves an entry from a document written by entries, such as the ideas, or shown as notes, to a
    * task, another document or the diary. It is written there first and taken off here next, so it
    * may be in both places, never in none: removed says which. A task also needs tasks.write, and is
-   * the person's. Through a plugin that comes with Tisty it stays the person's own word; through
-   * any other it is told as the plugin's. In a task, its words are read as Tisty reads the ones a
-   * person captures: a date, a tag or the name of a list there is becomes the task's. Permission
-   * `docs.write` (medium). Part of it needs `tasks.write` (medium) too. Since 1.0.
+   * the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words
+   * are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there
+   * is becomes the task's. Permission `docs.write` (medium). Part of it needs `tasks.write`
+   * (medium) too. Since 1.0.
    */
   "docs.moveEntry": { args: DocsMoveEntryArgs; value: EntryMoved };
+  /**
+   * Puts other words in one entry of a document, or in one piece of it. In any document
+   * docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go
+   * after the words; the words of others in it go with the ones it had. A note keeps its day, its
+   * colour and its side. Once for each click or key in the sheet of the plugin, within a second.
+   * Tisty keeps what the document said before in its history. It is the person's own word on the
+   * terms docs.addEntry says. Permission `docs.write` (medium). Since 1.1.
+   */
+  "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
+  /**
+   * Asks the person to take one entry out of a document, or one piece of it. Tisty shows the person
+   * the lines that would go, and only their yes takes them out. A whole entry goes with its
+   * heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the
+   * plugin, within a second. Tisty keeps what the document said before in its history. Permission
+   * `docs.write` (medium). Since 1.1.
+   */
+  "docs.deleteEntry": { args: DocsDeleteEntryArgs; value: EntryDeleted };
   /**
    * Searches the documents the plugin reads, best match first. It looks in titles and words with
    * Tisty's own search, and never says that something out of reach matched. A locked or archived
@@ -631,6 +713,13 @@ export interface TistyMethods {
    */
   "card.resize": { args: CardResizeArgs; value: null };
   /**
+   * Opens the document under the card for the person to write in it, or leaves it for reading. Once
+   * for a click or a key in the card, within a second, and never out of the card. What is written
+   * stays with Tisty: the card is told in card.changed whether the person is writing. Permission
+   * `ui.cards` (minimal). Since 1.1.
+   */
+  "card.setEditing": { args: CardSetEditingArgs; value: null };
+  /**
    * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
    * itself. A redirect is followed only to another approved host, and with a secret only to its
    * own: to any other, the answer is the redirect itself, with its location. One that fails may
@@ -680,20 +769,14 @@ export interface TistyMethods {
    */
   "settings.get": { args: SettingsGetArgs; value: Readonly<Record<string, unknown>> };
   /**
-   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Only a
-   * sheet that draws the document itself has it. Say it at each change, before its docs.update, and
-   * null once nothing is left. If the page goes before that write lands, Tisty makes it, under the
-   * same rules; refused, the words wait for the person. Permission `ui.sheets` (medium) or
-   * `ui.sheets-others` (risky). Since 1.0.
+   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Say it at
+   * each change, before its docs.update, and null once nothing is left. If the page goes before
+   * that write lands, Tisty makes it, under the same rules; refused, the words wait for the person.
+   * In the diary it is refused: its days are changed one by one, so keep what is not saved yet in
+   * the plugin's own store. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky). Since
+   * 1.0.
    */
   "sheet.hold": { args: SheetHoldArgs; value: null };
-  /**
-   * Makes the sheet as tall as what it draws. Only a sheet laid out by days has it. Past the limits
-   * it stays at them, and one that keeps growing by itself is held where it got to. Tisty opens it
-   * at that height the next time. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky).
-   * Since 1.0.
-   */
-  "sheet.resize": { args: SheetResizeArgs; value: null };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own, stays on this computer
    * and leaves with the plugin. Permission `store.own` (minimal). Since 1.0.

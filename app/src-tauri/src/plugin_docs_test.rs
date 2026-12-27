@@ -19,6 +19,8 @@ use crate::housed::Housed;
 
 #[path = "plugin_docs_busy_test.rs"]
 mod busy;
+#[path = "plugin_docs_entry_test.rs"]
+mod entry;
 #[path = "plugin_docs_fields_test.rs"]
 mod fields;
 #[path = "plugin_docs_move_test.rs"]
@@ -158,11 +160,11 @@ impl Room {
     }
 
     fn run(&self, who: &Installed, method: Method, args: Value) -> Result<Written, Refused> {
-        call(&self.session, who, method, &args, &|| false).map_err(|fault| fault.why)
+        call(&self.session, who, method, &args, &at_it(who), &|| false).map_err(|fault| fault.why)
     }
 
     fn fault(&self, who: &Installed, method: Method, args: Value) -> Fault {
-        call(&self.session, who, method, &args, &|| false).unwrap_err()
+        call(&self.session, who, method, &args, &at_it(who), &|| false).unwrap_err()
     }
 
     fn rewrite(&self, who: &Installed, doc: &Doc, text: &str) -> Result<Written, Refused> {
@@ -266,6 +268,22 @@ fn official(id: &str, writes: Reach) -> Installed {
         who.granted.push(shows);
     }
     who
+}
+
+// The person at the sheet of one that comes with Tisty, and nobody at that of any other.
+fn at_it(who: &Installed) -> Hand {
+    match who.came_with_tisty() {
+        true => typed(who, &who.id),
+        false => Hand::default(),
+    }
+}
+
+fn typed(who: &Installed, kind: &str) -> Hand {
+    Hand {
+        sheet: Some(kind.to_owned()),
+        chosen: tisty_plugin::sheets::may_show(who, kind),
+        captured: None,
+    }
 }
 
 fn diary_only() -> Installed {
@@ -687,7 +705,7 @@ fn a_call_taken_back_writes_nothing() {
         } else {
             who.clone()
         };
-        let refused = call(&room.session, &who, method, &args, &stopped).unwrap_err();
+        let refused = call(&room.session, &who, method, &args, &at_it(&who), &stopped).unwrap_err();
         assert_eq!(refused, Refused::Cancelled, "{method:?} {args}");
     }
 
@@ -1450,11 +1468,22 @@ fn an_official_writing_in_a_type_tisty_declares_is_not_told_whichever_it_is() {
     ];
     for (who, into, told) in cases {
         let room = room();
-        let wrote = match into {
-            "diary" => room.diary(&who, "words"),
-            "ideas" => room.jot(&who, "Brainstorm", "words"),
-            _ => room.append(&who, &room.doc(OLD), "words"),
+        let hand = match who.came_with_tisty() {
+            true => typed(&who, into),
+            false => Hand::default(),
         };
+        let (method, args) = match into {
+            "plain" => {
+                let id = room.doc(OLD).file;
+                (Method::DocsAppend, json!({"id": id, "text": "words"}))
+            }
+            "ideas" => (
+                Method::DocsAddEntry,
+                json!({"kind": into, "title": "Brainstorm", "text": "words"}),
+            ),
+            _ => (Method::DocsAddEntry, json!({"kind": into, "text": "words"})),
+        };
+        let wrote = call(&room.session, &who, method, &args, &hand, &|| false);
 
         assert_eq!(wrote.unwrap().told, told, "{} into {into}", who.id);
     }

@@ -86,7 +86,7 @@ const owner = (over: Partial<OpenPlugin> = {}): OpenPlugin => ({
     views: [],
     bars: [],
     blocks: [],
-    sheets: [{ kind: "diary", entry: "diary.html", layout: "days" }],
+    sheets: [{ kind: "diary", entry: "diary.html" }],
   },
   granted: ["ui.sheets-others"],
   ...over,
@@ -105,7 +105,6 @@ const mounted = (over: Partial<Mounted> = {}): Mounted => ({
   plugin: "scribe",
   kind: "diary",
   entry: "diary.html",
-  layout: "days",
   sheet: told(),
   ...over,
 });
@@ -178,19 +177,6 @@ describe("useSheetHere", () => {
     expect(asked()).toHaveLength(2);
   });
 
-  it("keeps what it had on show while another document is asked about", async () => {
-    ipc.answer = (_cmd, args) =>
-      args.file === "a.md" ? Promise.resolve(mounted()) : new Promise(() => undefined);
-    const view = render(<Probe file="a.md" stamp="1" />);
-    await settle();
-
-    view.rerender(<Probe file="b.md" stamp="1" />);
-
-    expect(here?.waiting).toBe(true);
-    expect(here?.mounted).toBeNull();
-    expect(here?.before).toEqual(mounted());
-  });
-
   it("forgets an answer that comes for a document it has left", async () => {
     const pending: Record<string, (one: Mounted | null) => void> = {};
     ipc.answer = (_cmd, args) =>
@@ -255,6 +241,20 @@ describe("useSheetHere", () => {
 });
 
 describe("SheetBorder", () => {
+  it("draws once what is said over a document, and its share last", () => {
+    render(
+      <SheetBorder plugin="scribe" plain={false} onTurn={vi.fn()} shared={<i>shared</i>}>
+        <i>door</i>
+      </SheetBorder>,
+    );
+    const said = [screen.getByText("door"), screen.getByRole("button"), screen.getByText("shared")];
+    expect(
+      [...(said[0].parentElement?.children ?? [])].filter((one) =>
+        said.includes(one as HTMLElement),
+      ),
+    ).toEqual(said);
+  });
+
   it("names the plugin that shows the sheet and offers the Markdown", () => {
     const onTurn = vi.fn();
     render(<SheetBorder plugin="scribe" plain={false} onTurn={onTurn} />);
@@ -341,21 +341,8 @@ describe("PluginSheet", () => {
     expect(made).toHaveLength(1);
   });
 
-  it("does not mount the days again when the document changes", () => {
-    const view = render(
-      <PluginSheet file="monday.md" mounted={mounted()} body="x" onFailed={() => {}} />,
-    );
-    const next = mounted({ sheet: told({ doc: "doc-2", title: "May" }) });
-
-    view.rerender(<PluginSheet file="monday.md" mounted={next} body="y" onFailed={() => {}} />);
-
-    expect(made).toHaveLength(1);
-    expect(last().stop).not.toHaveBeenCalled();
-    expect(last().call).toHaveBeenCalledWith("sheet.changed", next.sheet, 2000);
-  });
-
   it("mounts a page of its own again when the document changes", async () => {
-    const one = mounted({ kind: "notebook/page", layout: "own" });
+    const one = mounted({ kind: "notebook/page" });
     const view = render(
       <PluginSheet file="monday.md" mounted={one} body="x" onFailed={() => {}} />,
     );
@@ -370,7 +357,7 @@ describe("PluginSheet", () => {
   });
 
   it("keeps a page of its own mounted when only the words of the document change", () => {
-    const one = mounted({ kind: "notebook/page", layout: "own" });
+    const one = mounted({ kind: "notebook/page" });
     const view = render(
       <PluginSheet file="monday.md" mounted={one} body="x" onFailed={() => {}} />,
     );
@@ -381,7 +368,7 @@ describe("PluginSheet", () => {
     expect(last().call).toHaveBeenCalledTimes(1);
   });
 
-  it("mounts again when the entry or the layout changes", () => {
+  it("mounts again when the entry changes", () => {
     const view = render(
       <PluginSheet file="monday.md" mounted={mounted()} body="x" onFailed={() => {}} />,
     );
@@ -394,71 +381,8 @@ describe("PluginSheet", () => {
         onFailed={() => {}}
       />,
     );
-    view.rerender(
-      <PluginSheet
-        file="monday.md"
-        mounted={mounted({ entry: "b.html", layout: "own" })}
-        body="x"
-        onFailed={() => {}}
-      />,
-    );
 
-    expect(made).toHaveLength(3);
-  });
-
-  it("takes the height of a sheet by days, and gives one of its own no say in it", () => {
-    const days = render(
-      <PluginSheet file="monday.md" mounted={mounted()} body="x" onFailed={() => {}} />,
-    );
-    expect(last().methods["sheet.resize"].permission).toBe("ui.sheets-others");
-    expect(last().frame.className).toContain("block");
-    days.unmount();
-
-    render(
-      <PluginSheet
-        file="monday.md"
-        mounted={mounted({ kind: "notebook/page", layout: "own" })}
-        body="x"
-        onFailed={() => {}}
-      />,
-    );
-
-    expect(last().methods["sheet.resize"]).toBeUndefined();
-    expect(last().frame.className).toContain("h-full");
-  });
-
-  it("opens a sheet by days as tall as its page last asked, and another page at its own", async () => {
-    const show = (over: Partial<Mounted> = {}) =>
-      render(<PluginSheet file="monday.md" mounted={mounted(over)} body="x" onFailed={() => {}} />);
-    const first = show({ entry: "tall.html" });
-    expect(last().frame.style.height).toBe("");
-    await last().methods["sheet.resize"].run({ height: 168 });
-    first.unmount();
-
-    const again = show({ entry: "tall.html", sheet: told({ doc: "doc-2" }) });
-    expect(last().frame.style.height).toBe("168px");
-    await expect(last().methods["sheet.resize"].run({ height: "tall" })).rejects.toThrow();
-    again.unmount();
-
-    const once = show({ entry: "tall.html" });
-    expect(last().frame.style.height).toBe("168px");
-    once.unmount();
-
-    show({ entry: "other.html" });
-    expect(last().frame.style.height).toBe("");
-  });
-
-  it("asks the lighter permission for the height of a sheet of a kind of the plugin's own name", () => {
-    render(
-      <PluginSheet
-        file="monday.md"
-        mounted={mounted({ kind: "scribe/page", layout: "days" })}
-        body="x"
-        onFailed={() => {}}
-      />,
-    );
-
-    expect(last().methods["sheet.resize"].permission).toBe("ui.sheets");
+    expect(made).toHaveLength(2);
   });
 
   it("says the plugin failed when its page stops with a fault", () => {
@@ -640,58 +564,11 @@ describe("a sheet left with writes still waiting", () => {
   );
 });
 
-function Harness({ file }: { file: string }) {
-  const sheet = useSheetHere(file, "1");
-  const shown = sheet.mounted ?? sheet.before;
-  return shown ? (
-    <PluginSheet file="monday.md" mounted={shown} body="x" onFailed={() => {}} />
-  ) : null;
-}
-
-describe("a page by days while the next document is asked about", () => {
-  it("keeps the same frame, mounted once, until the answer for the next one comes", async () => {
-    const pending: Record<string, (one: Mounted | null) => void> = {};
-    ipc.answer = (_cmd, args) =>
-      args.file === "a.md"
-        ? Promise.resolve(mounted())
-        : new Promise((done) => {
-            pending[args.file as string] = done as (one: Mounted | null) => void;
-          });
-    const view = render(<Harness file="a.md" />);
-    await settle();
-    expect(made).toHaveLength(1);
-
-    view.rerender(<Harness file="b.md" />);
-    await settle();
-    expect(made).toHaveLength(1);
-    expect(made[0].stop).not.toHaveBeenCalled();
-
-    await act(async () => pending["b.md"](mounted({ sheet: told({ doc: "doc-2" }) })));
-    expect(made).toHaveLength(1);
-    expect(made[0].call).toHaveBeenCalledWith("sheet.changed", told({ doc: "doc-2" }), 2000);
-  });
-});
-
-describe("a sheet the person only reads", () => {
-  const sheet = (more: { reading?: boolean; saved?: number } = {}) => (
+describe("a sheet of the ideas", () => {
+  const own = () => mounted({ kind: "ideas", entry: "ideas.html" });
+  const sheet = (more: { saved?: number } = {}) => (
     <PluginSheet file="ideas.md" mounted={own()} body="x" onFailed={() => {}} {...more} />
   );
-  const own = () => mounted({ layout: "own", kind: "ideas", entry: "ideas.html" });
-
-  it("is told so, and that it writes again once they go back", async () => {
-    const view = render(sheet({ reading: true }));
-    expect(last().plugin.sheet).toEqual(told({ writable: false }));
-    view.rerender(sheet());
-    await settle();
-    expect(last().call).toHaveBeenCalledWith("sheet.changed", told(), 2000);
-  });
-
-  it("still lands what was typed before they turned to reading", async () => {
-    const view = render(sheet());
-    view.rerender(sheet({ reading: true }));
-    await expect(last().methods["sheet.hold"].run({ text: "typed" })).resolves.toBeNull();
-    await last().methods["sheet.hold"].run({ text: null });
-  });
 
   it("is told to look again when the window saved what a crash had left", async () => {
     const view = render(sheet());
@@ -703,7 +580,7 @@ describe("a sheet the person only reads", () => {
 
 describe("what a sheet leaves unwritten", () => {
   const { pluginCall } = vi.mocked(pluginsApi);
-  const own = () => mounted({ layout: "own", kind: "ideas", entry: "ideas.html" });
+  const own = () => mounted({ kind: "ideas", entry: "ideas.html" });
 
   it("is written as the plugin's docs.update when the sheet goes", async () => {
     pluginCall.mockResolvedValue({ id: "doc-1", print: "p1", body: { text: "x", cut: false } });
@@ -726,8 +603,9 @@ describe("what a sheet leaves unwritten", () => {
     );
   });
 
-  it("is not taken from a page above the days, where Tisty draws the document", () => {
+  it("is not taken from the diary, whose days are changed one by one", async () => {
     render(<PluginSheet file="monday.md" mounted={mounted()} body="x" onFailed={() => {}} />);
-    expect(made[made.length - 1].methods["sheet.hold"]).toBeUndefined();
+    const { run } = made[made.length - 1].methods["sheet.hold"];
+    await expect(run({ text: "typed" })).rejects.toMatchObject({ message: "unfit" });
   });
 });

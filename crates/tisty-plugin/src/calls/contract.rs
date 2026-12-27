@@ -9,8 +9,8 @@ use super::agents::{
     AgentsCreateSkill, AgentsGet, AgentsGetChanges, AgentsGetCopy, AgentsGetDiff, AgentsGetHook,
     AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts,
     AgentsListHooks, AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill,
-    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsSetHere, AgentsSetHook,
-    AgentsSetHookEntry,
+    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsRunSync, AgentsSetHeader,
+    AgentsSetHere, AgentsSetHook, AgentsSetHookEntry, AgentsSetSync,
 };
 use super::asks::{NoticesShow, ProcessesRun};
 use super::block::{
@@ -18,11 +18,12 @@ use super::block::{
     BlockResize, BlockSetDrawing, BlockUpdate,
 };
 use super::blocks::DocsListBlocks;
-use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize};
+use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize, CardSetEditing};
 use super::computer::{NetworkFetch, PlatformListWsl, SyncCheck};
 use super::docs::{
-    DocsAddEntry, DocsAppend, DocsCreate, DocsGet, DocsList, DocsListFolders, DocsMoveEntry,
-    DocsOpenLink, DocsUnflag, DocsUpdate,
+    DocsAddEntry, DocsAppend, DocsCreate, DocsDeleteEntry, DocsDraw, DocsGet, DocsList,
+    DocsListEntries, DocsListFolders, DocsMoveEntry, DocsOpenLink, DocsUnflag, DocsUpdate,
+    DocsUpdateEntry,
 };
 use super::events::EventsChanged;
 use super::fault::{CauseData, ChangedData, InvalidData, SaidData, UnfitData};
@@ -40,7 +41,7 @@ use super::search::{DocsSearch, TasksSearch};
 use super::share::{
     AbsentData, FullData, LaterData, ShareCheck, ShareCreate, ShareDelete, ShareRenew,
 };
-use super::sheets::{SheetChanged, SheetHold, SheetResize};
+use super::sheets::{SheetChanged, SheetHold};
 use super::tasks::{
     TasksAddNote, TasksCreate, TasksGet, TasksList, TasksListLists, TasksListNotes,
     TasksListRecords,
@@ -177,6 +178,7 @@ fn writes(name: &str) -> bool {
             | "docs.create"
             | "docs.unflag"
             | "docs.moveEntry"
+            | "docs.updateEntry"
             | "tasks.create"
             | "tasks.addNote"
             | "store.set"
@@ -650,9 +652,12 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsResolveDraft>()?;
     made.method::<AgentsResolveChange>()?;
     made.method::<AgentsRunHook>()?;
+    made.method::<AgentsRunSync>()?;
     made.method::<AgentsSetHere>()?;
+    made.method::<AgentsSetHeader>()?;
     made.method::<AgentsSetHook>()?;
     made.method::<AgentsSetHookEntry>()?;
+    made.method::<AgentsSetSync>()?;
     made.method::<BlockChanged>()?;
     made.method::<BlockDecided>()?;
     made.method::<BlockDraw>()?;
@@ -665,6 +670,8 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<BlockUpdate>()?;
     made.method::<DocsList>()?;
     made.method::<DocsGet>()?;
+    made.method::<DocsListEntries>()?;
+    made.method::<DocsDraw>()?;
     made.method::<DocsListFolders>()?;
     made.method::<DocsOpenLink>()?;
     made.method::<DocsUpdate>()?;
@@ -673,6 +680,8 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<DocsCreate>()?;
     made.method::<DocsUnflag>()?;
     made.method::<DocsMoveEntry>()?;
+    made.method::<DocsUpdateEntry>()?;
+    made.method::<DocsDeleteEntry>()?;
     made.method::<DocsSearch>()?;
     made.method::<DocsListBlocks>()?;
     made.method::<EventsChanged>()?;
@@ -692,6 +701,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<CardCopyPath>()?;
     made.method::<CardOpenMenu>()?;
     made.method::<CardResize>()?;
+    made.method::<CardSetEditing>()?;
     made.method::<CommandRun>()?;
     made.method::<LookChanged>()?;
     made.method::<NetworkFetch>()?;
@@ -710,7 +720,6 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<ShareRenew>()?;
     made.method::<SheetChanged>()?;
     made.method::<SheetHold>()?;
-    made.method::<SheetResize>()?;
     made.method::<StoreGet>()?;
     made.method::<StoreSet>()?;
     made.method::<StoreDelete>()?;

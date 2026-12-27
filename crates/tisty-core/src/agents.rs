@@ -4,6 +4,7 @@ mod card;
 mod draft;
 mod found;
 mod gate;
+mod header;
 mod homes;
 pub mod hook_run;
 mod hook_yes;
@@ -31,6 +32,7 @@ pub use draft::{
 };
 pub use found::{Found, Place, Skip, brought_in, found};
 pub use gate::{Admitted, Asked, Gate, Seen, gate, gate_holding, gate_saying, unclaimed};
+pub use header::{skill_head, skill_header, with_skill_header, with_trigger};
 pub use homes::{
     KNOWN, Told, assistant_folders, assistant_root, guarded_folders, home_here,
     inside_an_assistant, told_here,

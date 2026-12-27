@@ -94,6 +94,7 @@ const DRAWN_BY_THEIR_OWN_TESTS = [
   "sealWipe",
   "sealOff",
   "measure",
+  "readers",
   ...(PICK_UP_AND_RELAY ? [] : ["relay"]),
 ];
 
@@ -260,6 +261,8 @@ beforeEach(() => {
         signing.mine = 0;
         return Promise.resolve(many);
       }
+      case "officials_carried":
+        return Promise.resolve(["agents", "brainsty", "diagrams", "diary", "ideas"]);
       case "sync_state":
         return Promise.resolve({
           ...carrying,
@@ -4216,7 +4219,7 @@ describe("the settings search index", () => {
         views: [],
         bars: [],
         blocks: [],
-        sheets: [{ kind: "diary", entry: "sheet.html", layout: "days", menu: [] }],
+        sheets: [{ kind: "diary", entry: "sheet.html", menu: [] }],
       },
       granted: ["ui.sheets-others"],
     };

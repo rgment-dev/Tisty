@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LinkGroup } from "tisty-api";
+import type { LinkGroup, SettingsSection } from "tisty-api";
 import { onFocused, onTold, tellWindows } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
@@ -8,6 +8,7 @@ import PluginAsking from "../ui/PluginAsking";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
 import {
   CAPTURE_METHOD,
@@ -43,13 +44,14 @@ import {
   usedAtOf,
   useOnDemand,
 } from "./onDemand";
-import { type Found, opens, setOpener, type Thing, withinReach } from "./opening";
+import { type Found, opens, setOpener, setSectionOpener, type Thing, withinReach } from "./opening";
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
 import PluginWrote from "./PluginWrote";
 import { runs } from "./processAsking";
 import { setProviders } from "./providing";
 import { rounds } from "./rounds";
+import { seeAgentsWork } from "./seeingAgentsWork";
 import { seeWays } from "./sheets";
 import { started } from "./starting";
 import { tended } from "./tended";
@@ -65,6 +67,7 @@ interface Props {
   readonly onOpen?: (asked: Thing) => Found | undefined;
   readonly onView?: (plugin: string, view: string) => void;
   readonly onFolder?: (root: FolderRoot) => void;
+  readonly onSettings?: (section: SettingsSection) => void;
   readonly groups?: () => readonly LinkGroup[];
 }
 
@@ -89,6 +92,7 @@ export default function PluginHost({
   onOpen,
   onView,
   onFolder,
+  onSettings,
   groups,
 }: Props) {
   const keep = useRef<HTMLDivElement>(null);
@@ -98,6 +102,8 @@ export default function PluginHost({
   viewed.current = onView;
   const foldered = useRef(onFolder);
   foldered.current = onFolder;
+  const sectioned = useRef(onSettings);
+  sectioned.current = onSettings;
   const grouped = useRef(groups);
   grouped.current = groups;
 
@@ -105,11 +111,13 @@ export default function PluginHost({
     answersKeys(true);
     setOpener((asked) => opened.current?.(asked));
     setPageOpener((root) => foldered.current?.(root));
+    setSectionOpener((section) => sectioned.current?.(section));
     setGroups(() => grouped.current?.() ?? []);
     return () => {
       answersKeys(false);
       setOpener(null);
       setPageOpener(null);
+      setSectionOpener(null);
       setGroups(null);
     };
   }, []);
@@ -127,10 +135,14 @@ export default function PluginHost({
     [],
   );
 
-  const { plugins } = useHosted();
+  const { plugins, loaded } = useHosted();
   useEffect(() => {
     void seeWays(plugins).catch(() => undefined);
   }, [plugins]);
+  // The first opening may install one that keeps the folder of the agents.
+  useEffect(() => {
+    if (loaded) void seeAgentsWork();
+  }, [loaded]);
   const wanted = useThemeChosen();
   useEffect(() => {
     wearTheme(plugins);
@@ -365,6 +377,7 @@ export default function PluginHost({
             ...writesHooks(plugin, hand),
             ...settlesDrafts(plugin, hand),
             ...importsAgents(plugin, hand),
+            ...syncsAgents(plugin, hand),
             ...runs(plugin, hand),
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),

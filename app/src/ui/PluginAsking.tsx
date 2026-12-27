@@ -9,6 +9,7 @@ import {
   type ProcessAsked,
   type Question,
   reached,
+  type SyncAsked,
   type TargetsAsked,
   type TogetherAsked,
   useQuestion,
@@ -22,6 +23,7 @@ import {
   type Change,
   Changes,
   FoldedSaid,
+  IN_TISTY,
   LeftUndone,
   movedIn,
   openAtOnce,
@@ -34,7 +36,6 @@ import {
 import ChangeAsking from "./ChangeAsking";
 import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
-import FormAsking from "./FormAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
 import PluginAgentsAsking from "./PluginAgentsAsking";
@@ -54,6 +55,7 @@ const WRITE_TITLE = {
   adopts: "pluginWriteAdoptsTitle",
   keeps: "pluginWriteKeepsTitle",
   theirs: "pluginWriteTheirsTitle",
+  strikes: "pluginWriteStrikesTitle",
 } as const;
 
 const WRITE_YES = {
@@ -65,6 +67,7 @@ const WRITE_YES = {
   adopts: "pluginWriteYesAdopts",
   keeps: "pluginWriteYesKeeps",
   theirs: "pluginWriteYesTheirs",
+  strikes: "pluginWriteYesStrikes",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -75,7 +78,7 @@ function Write({ asked, question }: Asking<WriteAsked>) {
   const why = useId();
   const [seen, setSeen] = useState<WriteAsked | Change>();
   const whole = asked.whole !== undefined;
-  const takes = asked.does === "takes";
+  const inTisty = IN_TISTY.has(asked.does);
   return (
     <Modal
       title={fill(WRITE_TITLE[asked.does], asked.plugin)}
@@ -83,12 +86,14 @@ function Write({ asked, question }: Asking<WriteAsked>) {
       uncalled
       onClose={answer.no}
     >
-      <p className="text-[12.5px] text-ink">
-        <PathSaid at={asked.at} />
-      </p>
-      {(asked.title || takes) && (
+      {asked.at && (
+        <p className="text-[12.5px] text-ink">
+          <PathSaid at={asked.at} />
+        </p>
+      )}
+      {(asked.title || inTisty) && (
         <p className="mt-1 text-[12.5px] text-soft">
-          {fill(takes ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
+          {fill(inTisty ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
         </p>
       )}
       {whole ? (
@@ -424,11 +429,18 @@ function Import({ asked, question }: Asking<ImportAsked>) {
   return (
     <AgentsFirst
       more
-      by={asked.plugin}
+      lent
+      note={fill("pluginImportBy", asked.plugin)}
       onClose={question.no}
       onChanged={agentsBrought}
       onBrought={asked.brought}
     />
+  );
+}
+
+function Sync({ asked, question }: Asking<SyncAsked>) {
+  return (
+    <AgentsFirst lent onClose={question.no} onChanged={agentsBrought} onBrought={asked.brought} />
   );
 }
 
@@ -477,10 +489,10 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "process") return <Process asked={asked} question={question} />;
   if (asked.kind === "agents") return <PluginAgentsAsking asked={asked} question={question} />;
   if (asked.kind === "hook") return <PluginHookAsking asked={asked} question={question} />;
-  if (asked.kind === "form") return <FormAsking asked={asked} question={question} />;
   if (asked.kind === "entry") return <EntryAsking asked={asked} question={question} />;
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
+  if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;

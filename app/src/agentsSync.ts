@@ -8,7 +8,6 @@ import {
 import type { Filed, Folded } from "./core";
 import { fill, t } from "./locales";
 import { folderLook } from "./plugins/folders";
-import { painted } from "./ui/Hue";
 
 export {
   type AgentRow,
@@ -22,14 +21,12 @@ export {
   agentsLead,
   agentsLook,
   agentsLoose,
-  agentsMemoryWaiting,
   agentsReach,
   agentsRescan,
   agentsRestore,
   agentsRound,
   agentsRows,
   agentsState,
-  agentsTakeable,
   agentsTurn,
   type Both,
   type Brought,
@@ -61,8 +58,6 @@ export const AGENTS_MORE = "tisty:agents-more";
 
 export const bringMoreAgents = () => window.dispatchEvent(new Event(AGENTS_MORE));
 export const AGENTS_RESCAN = "tisty:agents-rescan";
-/// «Look again»: the assistants are found anew and only what is new comes ticked.
-export const rescanAgents = () => window.dispatchEvent(new Event(AGENTS_RESCAN));
 export const AGENTS_NAME = "AGENTS";
 
 /// Syncing needs the folder, this computer's yes and its switch on.
@@ -81,12 +76,6 @@ export const agentsStage = (root: string | null, state: AgentsState | null): Age
   if (!state) return null;
   if (agentsLit(state)) return "syncs";
   return state.held > 0 || state.consented ? "brought" : "unbrought";
-};
-
-/// The coral is Agents' own, and only while it syncs: the purple belongs to Diagrams.
-export const agentsPaint = (stage: AgentsStage | null, { hue } = folderLook("agents")): string => {
-  if (stage !== "syncs") return "text-faint";
-  return hue ? painted(hue) : "text-hue-coral";
 };
 
 /// The name and the icon the sidebar gives the folder: those of the plugin that keeps it, or Tisty's own.

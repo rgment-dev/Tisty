@@ -255,6 +255,38 @@ describe("what a document says of a change that waits", () => {
     expect(one.onTaken).toHaveBeenCalled();
   });
 
+  it.each([
+    ["unagreed", "notAgreed", "agentHereNotAgreed", "agentAgree", { do: "agree", print: "q1" }],
+    ["apart", "apart", "agentHereApart", "agentSettle", { do: "settle" }],
+  ] as const)(
+    "tells what is %s and settles it in the same window",
+    async (kind, here, said, yes, asked) => {
+      answers({ kind, approved: kind === "unagreed" ? "kept" : null });
+      const one = { ...card(), doc: { here, proposal: null } as unknown as AgentDoc };
+      render(bar(one));
+      expect(screen.getByRole("status").textContent).toContain(t(said));
+      await press("agentsSettingsReview");
+      await screen.findByRole("dialog");
+      expect(sent("agent_change")[0][1]).toEqual({ file: "a3f1-0009", kind });
+      await act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
+      await press(yes);
+      await waitFor(() => expect(one.onTaken).toHaveBeenCalled());
+      expect(sent("agent_doc")[0][1]).toEqual({ file: "a3f1-0009", asked });
+    },
+  );
+
+  it("tells both a text not approved and the change that waits over it", () => {
+    const doc = { here: "notAgreed", proposal: { via: null } } as unknown as AgentDoc;
+    render(bar({ ...card(), doc }));
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+    expect(button("agentsSettingsReview")).toBeTruthy();
+    expect(button("agentProposalSee")).toBeTruthy();
+    cleanup();
+    render(bar({ ...card(), doc }, true));
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+    expect(screen.getAllByText(t("agentProposalsOff"))).toHaveLength(1);
+  });
+
   it("closes without discarding", async () => {
     answers({});
     await opened();

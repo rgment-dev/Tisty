@@ -22,6 +22,7 @@ const ipc = vi.hoisted(() => ({
   state: null as unknown,
   look: null as unknown,
   restored: null as unknown,
+  readers: [] as unknown[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -31,6 +32,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === ipc.refuses) return Promise.reject(new Error("It failed"));
     if (cmd === "agents_state") return Promise.resolve(ipc.state);
     if (cmd === "agents_look") return Promise.resolve(ipc.look);
+    if (cmd.startsWith("agents_skill_reader")) return Promise.resolve(ipc.readers);
     if (cmd === "agents_restore" && ipc.restored) return Promise.resolve(ipc.restored);
     return Promise.resolve({ told: [], both: [], loose: [], unled: [] });
   },
@@ -80,6 +82,73 @@ beforeEach(() => {
   ipc.state = state();
   ipc.look = look();
   ipc.restored = null;
+  ipc.readers = [];
+});
+
+describe("the agents with a skills folder of their own, in Settings", () => {
+  const reader = (said: string, clashes: string[] = []) => ({
+    id: "kiro",
+    named: "Kiro",
+    folder: "~/.kiro/skills",
+    said,
+    clashes,
+  });
+  const drawn = async (one: object) => {
+    ipc.state = state({ folder: "A", consented: true });
+    ipc.readers = [one];
+    render(
+      <LiveRows>
+        {(cards) => <AgentsSettings fail={cards.fail} quietly={cards.quietly} />}
+      </LiveRows>,
+    );
+    await screen.findByText("Give your skills to Kiro");
+  };
+  const asked = () =>
+    ipc.calls.filter(({ cmd }) => cmd === "agents_skill_reader_let").map(({ args }) => args);
+
+  it("asks before the first write, saying the folder and what is there already", async () => {
+    await drawn(reader("unasked", ["pdf"]));
+    expect(screen.getByText("~/.kiro/skills")).toBeTruthy();
+    expect(document.querySelector('[data-setting="readers"]')).toBeTruthy();
+    expect(screen.getByText(/skills of its own named pdf/)).toBeTruthy();
+    ipc.readers = [reader("yes")];
+    await userEvent.click(screen.getByRole("button", { name: "Yes, write them" }));
+    expect(asked()).toEqual([{ id: "kiro", yes: true }]);
+    const knob = await screen.findByRole("switch", { name: "Give your skills to Kiro" });
+    expect(knob.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("takes a not now, and either answer back later", async () => {
+    await drawn(reader("unasked"));
+    ipc.readers = [reader("notNow")];
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    const knob = await screen.findByRole("switch", { name: "Give your skills to Kiro" });
+    expect(knob.getAttribute("aria-checked")).toBe("false");
+    ipc.readers = [reader("yes")];
+    await userEvent.click(knob);
+    await waitFor(() => expect(asked()).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("switch", { name: "Give your skills to Kiro" })
+          .getAttribute("aria-checked"),
+      ).toBe("true"),
+    );
+    ipc.readers = [reader("notNow")];
+    await userEvent.click(screen.getByRole("switch", { name: "Give your skills to Kiro" }));
+    await waitFor(() => expect(asked()[2]).toEqual({ id: "kiro", yes: false }));
+  });
+
+  it("says nothing where no agent has one", async () => {
+    ipc.state = state({ folder: "A", consented: true });
+    render(
+      <LiveRows>
+        {(cards) => <AgentsSettings fail={cards.fail} quietly={cards.quietly} />}
+      </LiveRows>,
+    );
+    await screen.findByRole("switch", { name: "Sync Claude" });
+    expect(screen.queryByText("Your skills in other agents")).toBeNull();
+  });
 });
 
 describe("the Agents card in Settings", () => {

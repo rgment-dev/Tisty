@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { t } from "../locales";
+import { tellAgentsWork } from "../plugins/agentsWork";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import Docs from "../ui/Docs";
@@ -150,6 +151,7 @@ afterEach(() => {
   cleanup();
   setOpen(null);
   tellWent([]);
+  tellAgentsWork(true);
 });
 
 const sheets = (kind: string): OpenPlugin => ({
@@ -160,7 +162,7 @@ const sheets = (kind: string): OpenPlugin => ({
     views: [],
     bars: [],
     blocks: [],
-    sheets: [{ kind, entry: "sheet.html", layout: "own" }],
+    sheets: [{ kind, entry: "sheet.html" }],
   },
   granted: ["ui.sheets", "ui.sheets-others", "docs.read", "docs.write"],
 });
@@ -169,7 +171,6 @@ const own = (kind: string) => ({
   plugin: "board",
   kind,
   entry: "sheet.html",
-  layout: "own",
   sheet: {
     doc: "a3f1-0009",
     title: "Reglas",
@@ -199,7 +200,10 @@ describe("what an assistant proposed", () => {
     ["Agents off", ["agents"]],
   ];
   describe.each(states)("with %s", (_, went) => {
-    beforeEach(() => tellWent(went));
+    beforeEach(() => {
+      tellWent(went);
+      tellAgentsWork(went.length === 0);
+    });
 
     it("is seen over a document like any other", async () => {
       render(docs());

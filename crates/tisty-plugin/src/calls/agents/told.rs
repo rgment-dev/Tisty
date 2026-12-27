@@ -184,7 +184,7 @@ impl Described for AgentsCreateHook {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Words = Words {
         summary: "Asks the person to make a hook, or to bring one found in a file of an assistant.",
-        description: "A new one starts with a script that lets every call through, and neither runs until it is registered. With anything of a new one missing, Tisty opens its own form with the rest filled in, and saving it is the yes: they may change all of it, or bring one instead. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        description: "A new one starts with a script that lets every call through, and neither runs until it is registered. A new one says its name, event, tools, timeoutSeconds, agents and everyone, and one to bring says its key. With any of them missing, it answers invalid. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
         since: "1.0",
         result: "made",
@@ -195,7 +195,7 @@ impl Described for AgentsCreateHook {
             ),
             (
                 Refused::Invalid,
-                "What it says of the hook does not fit together, or comes with a kind that does not take it.",
+                "What it says of the hook is not all there, does not fit together, or comes with a kind that does not take it.",
             ),
             (
                 Refused::Missing,
@@ -227,8 +227,16 @@ impl Described for AgentsCreateHook {
     fn examples() -> Vec<Example<AgentMade>> {
         vec![
             Example {
-                name: "The person fills in the form",
-                args: json!({"kind": "new"}),
+                name: "One is made",
+                args: json!({
+                    "kind": "new",
+                    "name": "guard.sh",
+                    "event": "before-tool",
+                    "tools": "shell",
+                    "timeoutSeconds": 10,
+                    "agents": ["codex"],
+                    "everyone": false,
+                }),
                 value: AgentMade {
                     answer: Answer::Done,
                     id: Some(HOOK.to_owned()),
@@ -300,7 +308,7 @@ impl Described for AgentsCreateSkill {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Words = Words {
         summary: "Asks the person to make a skill.",
-        description: "With its name, what it does or whom it is for missing, Tisty opens its own form with the rest filled in, and saving it is the yes: they may change all of it. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        description: "It says its name, what it does and whom it is for. With any of them missing, it answers invalid. Tisty shows the person every document and file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
         since: "1.0",
         result: "made",
@@ -311,7 +319,7 @@ impl Described for AgentsCreateSkill {
             ),
             (
                 Refused::Invalid,
-                "The name is not one a skill can have, or what it does is too long or takes more than a line.",
+                "The name, what it does or whom it is for is missing, the name is not one a skill can have, or what it does is too long or takes more than a line.",
             ),
             (
                 Refused::AgentsOff,
@@ -348,8 +356,13 @@ impl Described for AgentsCreateSkill {
                 },
             },
             Example {
-                name: "The person fills in the form",
-                args: json!({"everyone": false}),
+                name: "Only for this computer, and they said no",
+                args: json!({
+                    "name": "commits",
+                    "about": "Writes the message of a commit.",
+                    "to": "global",
+                    "everyone": false,
+                }),
                 value: AgentMade {
                     answer: Answer::Declined,
                     id: None,
@@ -782,6 +795,10 @@ impl Described for AgentsKeep {
             (
                 Refused::Denied,
                 "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (
+                Refused::AgentsOff,
+                "Agents, or the assistant it is for, is off on this computer.",
             ),
             (
                 Refused::Invalid,
@@ -1329,6 +1346,66 @@ impl Described for AgentsSetHere {
     }
 }
 
+impl Described for AgentsSetHeader {
+    const MAY: &'static [&'static str] = &["agents.hooks"];
+    const ASKS_THE_PERSON: bool = true;
+    const TEXT: Words = Words {
+        summary: "Asks the person to change the name of a skill or what it is for, or when a hook runs.",
+        description: "What is left out stays as it is, and so does the rest of the document. A header of a skill that is missing or cannot be read is written again with what the call says. A hook goes on running as each computer registered it until the person registers it again. Tisty shows the person the lines and every file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        who: Who::Window,
+        since: "1.1",
+        result: "answered",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks the permission, or agents.hooks for a hook, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (
+                Refused::Invalid,
+                "It says nothing to change, or something the document does not have, or what it says does not fit, or it leaves out what the header lacks.",
+            ),
+            (Refused::AgentsOff, "Agents is off on this computer."),
+            (
+                Refused::Missing,
+                "There is no such document, or docs.read does not reach every document it touches.",
+            ),
+            (
+                Refused::Unfit,
+                "It is neither the main file of a skill nor a hook, it holds words the person has not approved, it is of another computer, or the name is one of Tisty's.",
+            ),
+            (Refused::Locked, "The document is locked or put away."),
+            (
+                Refused::Changed,
+                "Its words are no longer the ones print names, or something moved while the person looked. Nothing was written.",
+            ),
+        ],
+        limits: &[
+            ("aboutCharacters", LONGEST_HEADER_ABOUT as u64),
+            ("agents", MOST_HOOK_AGENTS as u64),
+            ("timeoutSecondsMost", LONGEST_HOOK_SECONDS as u64),
+        ],
+    };
+
+    fn examples() -> Vec<Example<Answered>> {
+        vec![
+            Example {
+                name: "What a skill is for",
+                args: json!({"id": "2026-12-02-release-notes.md", "print": "5f0c1e", "about": "Writes the notes of a release"}),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
+            Example {
+                name: "When a hook runs",
+                args: json!({"id": "2026-12-03-guard.md", "print": "9b2d7a", "event": "stop", "timeoutSeconds": 30}),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
+        ]
+    }
+}
+
 impl Described for AgentsSetHook {
     const MAY: &'static [&'static str] = &["platform.wsl"];
     const ASKS_THE_PERSON: bool = true;
@@ -1342,6 +1419,10 @@ impl Described for AgentsSetHook {
             (
                 Refused::Denied,
                 "The plugin lacks the permission, or platform.wsl for a distribution, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (
+                Refused::AgentsOff,
+                "Agents, or the assistant it is for, is off on this computer.",
             ),
             (
                 Refused::Invalid,
@@ -1386,6 +1467,10 @@ impl Described for AgentsSetHookEntry {
             (
                 Refused::Denied,
                 "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (
+                Refused::AgentsOff,
+                "Agents, or the assistant it is for, is off on this computer.",
             ),
             (Refused::Invalid, "Something of the entry is missing."),
             (

@@ -16,9 +16,7 @@
     padding: 40px 56px 64px;
   }
   /* A drawing's own blank sides may stand in the sheet's margin, short of the grip that waits there. */
-  html.lively:not(.tall):not(.sheeted):not(.agent)
-    .page
-    > figure.plugin-block.drawn[style*="--drawing-wide"] {
+  html.lively:not(.tall):not(.sheeted) .page > figure.plugin-block.drawn[style*="--drawing-wide"] {
     margin-inline: clamp(max(-2.46em, -40px), calc((100% - var(--drawing-wide)) / 2), 0px);
   }
   html.lively:not(.tall):not(.sheeted) .page > :is(hr, .sheet-turn) {

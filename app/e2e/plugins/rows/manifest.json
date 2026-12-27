@@ -21,11 +21,10 @@
       {
         "kind": "recipe-rows/recipe",
         "entry": "sheet.html",
-        "layout": "own",
         "row": { "title": "Recetario", "icon": "leaf" },
         "menu": ["shuffle"]
       },
-      { "kind": "diary", "entry": "sheet.html", "layout": "days", "row": { "title": "Bitacora", "icon": "calendar" } }
+      { "kind": "diary", "entry": "sheet.html", "row": { "title": "Bitacora", "icon": "calendar" } }
     ]
   },
   "documents": [

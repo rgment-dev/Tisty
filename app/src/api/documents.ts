@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { TableEdit } from "tisty-editor/edit";
-import { t } from "../locales";
 import type { Ruling } from "../places";
 import type { Check, PlacedNear, Typed } from "../placing";
 import type { SaveTurn } from "../saving";
@@ -356,24 +355,12 @@ export const docBackToLibrary = (doc: string): Promise<void> =>
 export const docWithTaskAgreed = (doc: string): Promise<void> =>
   invoke("doc_with_task_agreed", { doc });
 
-export interface Diary {
-  book: string | null;
-  page: string | null;
-  day: string;
-  open: boolean;
-  asks: boolean;
-}
-
 export interface Today {
   book: string;
   page: string;
 }
 
-export const diaryOf = (): Promise<Diary> => invoke("diary_of");
-
 export const diaryToday = (): Promise<Today> => invoke("diary_today");
-
-export const diaryAgents = (open: boolean): Promise<void> => invoke("diary_agents", { open });
 
 export type DiaryReach = "closed" | "ask" | "open";
 
@@ -401,52 +388,6 @@ export const diaryPolicySet = (agents: DiaryReach): Promise<DiaryPolicy> =>
 
 export const docAskAnswer = (id: string, answer: AskAnswer): Promise<DiaryPolicy> =>
   invoke("doc_ask_answer", { id, answer });
-
-export const diaryNewest = (file: string): Promise<string | null> =>
-  invoke("diary_newest", { file });
-
-export const diaryClosed = (file: string, body: string): Promise<string> =>
-  invoke("diary_closed", { file, body });
-
-export interface DayAt {
-  day: number;
-  nth: number;
-}
-
-export const diaryLaid = (file: string, body: string, open?: DayAt | null): Promise<string> =>
-  invokedText("diary_laid", {
-    file,
-    body,
-    said: {
-      one: t("diaryClosedOne"),
-      many: t("diaryClosedMany"),
-      empty: t("diaryEmpty"),
-      writing: t("diaryDayWords"),
-      keep: t("diaryKeep"),
-      cancel: t("cancel"),
-    },
-    open: open ?? null,
-  });
-
-export const diaryDayWords = (body: string, at: DayAt): Promise<string | null> =>
-  invoke("diary_day_words", { body, at });
-
-export const diaryRewrite = (file: string, at: DayAt, was: string, words: string): Promise<Today> =>
-  invoke("diary_rewrite", { file, at, was, words });
-
-export const diaryUnstick = (
-  file: string,
-  at: DayAt,
-  note: number,
-  shown: string,
-): Promise<Today> => invoke("diary_unstick", { file, at, note, shown });
-
-export const diaryStrike = (
-  file: string,
-  at: DayAt,
-  entry: number,
-  shown: string,
-): Promise<Today> => invoke("diary_strike", { file, at, entry, shown });
 
 export interface FoundDiagram {
   readonly file: string;

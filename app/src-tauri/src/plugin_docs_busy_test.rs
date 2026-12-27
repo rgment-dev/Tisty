@@ -50,7 +50,14 @@ impl Room {
         let until = Some(Instant::now() + Duration::from_secs(20));
         let work = until_free(&calls, ("diary", "w"), until, |_| {
             tries.fetch_add(1, Ordering::Relaxed);
-            let said = call(&self.session, &shower(), method, args, &|| false);
+            let said = call(
+                &self.session,
+                &shower(),
+                method,
+                args,
+                &Hand::default(),
+                &|| false,
+            );
             held.lock().unwrap().take();
             async { said }
         });

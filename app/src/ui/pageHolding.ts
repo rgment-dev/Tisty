@@ -21,7 +21,7 @@ export const holdingOn = (page: Document) => {
   let letGo = () => {};
 
   const scrollingAround = (): HTMLElement | null =>
-    page.documentElement.classList.contains("tall")
+    page.documentElement.matches(".tall, .rolled")
       ? (scrolledAround(page)[0] ?? null)
       : (page.scrollingElement as HTMLElement | null);
   const frameTop = () => page.defaultView?.frameElement?.getBoundingClientRect().top ?? 0;

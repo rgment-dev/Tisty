@@ -1,23 +1,14 @@
 import { useRef } from "react";
-import {
-  type AgentsStage,
-  agentsIcon,
-  agentsNamed,
-  agentsPaint,
-  askAgents,
-  folderShown,
-} from "../agentsSync";
+import { agentsIcon, agentsNamed, agentsRoot, folderShown } from "../agentsSync";
 import { fold } from "../breadth";
 import type { List, Papers } from "../core";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { capped } from "../format";
 import { AGENTS, agentsHidden, useHidden } from "../hiding";
 import { fill, t } from "../locales";
-import { useAgentsWork } from "../plugins/agentsWork";
 import { type FolderRoot, folderLook, useFolderKept } from "../plugins/folders";
 import SidePluginViews from "../plugins/SidePluginViews";
 import type { Chosen, Named } from "../views";
-import { useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
 import { fitting, useRoom } from "./room";
@@ -42,8 +33,8 @@ interface Shelved {
   name: string;
   icon?: string | null;
   color?: string | null;
-  /// Set on Agents alone, which draws its state instead of a stored colour.
-  stage?: AgentsStage | null;
+  /// A folder not made yet, whose page is all there is of it.
+  unborn?: boolean;
 }
 
 interface Props {
@@ -59,11 +50,6 @@ interface Props {
   pickup?: number;
 }
 
-const railSaid = (folder: Shelved): string => {
-  if (folder.stage === "unbrought") return `${folder.name} — ${t("agentsUnbroughtSaid")}`;
-  return folder.stage === "brought" ? `${folder.name} — ${t("agentsNotSynced")}` : folder.name;
-};
-
 export default function SideRail({
   lists,
   papers,
@@ -78,19 +64,12 @@ export default function SideRail({
   const shelf = useRef<HTMLDivElement>(null);
   const room = useRoom(shelf, "height");
   const veiled = useHidden();
-  const { root, stage: seen } = useAgentsStage(papers);
-  // Without its plugin nobody answers askAgents(): the AGENTS folder is drawn and opened like any other.
-  const works = useAgentsWork();
-  const stage = works ? seen : undefined;
+  const root = agentsRoot(papers.folders)?.id;
   const kept = useFolderKept("agents");
   const paged = kept?.tree.page !== undefined;
   const look = folderLook("agents", kept);
   const agentsAway = agentsHidden(veiled, root);
-  const opens = (folder: Shelved) => {
-    if (folder.stage !== "unbrought") return unfoldTo(folder.id);
-    if (!paged) return askAgents();
-    return onRoot?.("agents");
-  };
+  const opens = (folder: Shelved) => (folder.unborn ? onRoot?.("agents") : unfoldTo(folder.id));
   const top: Shelved[] = papers.folders
     .filter((one) => one.parent === null && !one.away && !veiled.includes(one.id))
     .filter((one) => one.id !== root || !agentsAway)
@@ -98,14 +77,14 @@ export default function SideRail({
       ...one,
       name: one.id === root ? agentsNamed(look) : folderShown(one),
       icon: one.id === root ? agentsIcon(look) : one.icon,
-      stage: one.id === root ? stage : undefined,
+      color: one.id === root && look.hue ? look.hue : one.color,
     }));
-  if ((works || paged) && !root && !agentsAway)
+  if (paged && !root && !agentsAway)
     top.push({
       id: AGENTS,
       name: agentsNamed(look),
       icon: agentsIcon(look),
-      stage: "unbrought",
+      unborn: true,
     });
   const fits = fitting(top.length, room, STEP);
   const hidden = top.length - fits;
@@ -177,14 +156,14 @@ export default function SideRail({
             key={folder.id}
             type="button"
             onClick={() => opens(folder)}
-            aria-label={railSaid(folder)}
+            aria-label={folder.name}
             title={folder.name}
             className={`grid size-9 shrink-0 place-items-center rounded-[10px] hover:bg-hover ${
               here === folder.id && chosen.named === "docs" ? "bg-active" : ""
             }`}
           >
             <span
-              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage, look)}`}
+              className={`grid size-6 place-items-center rounded-md bg-current/10 ${painted(folder.color)}`}
             >
               <Glyph name={folder.icon ?? "folder"} className="h-[13px] w-[13px]" />
             </span>

@@ -102,8 +102,14 @@ impl Room {
 
     fn jotted(&self, who: &Installed, words: &str) -> String {
         let args = json!({"kind": "ideas", "title": "Ideas", "text": words});
-        let written =
-            crate::plugin_docs::call(&self.session, who, Method::DocsAddEntry, &args, &|| false);
+        let written = crate::plugin_docs::call(
+            &self.session,
+            who,
+            Method::DocsAddEntry,
+            &args,
+            &Default::default(),
+            &|| false,
+        );
         let Ok(written) = written else {
             panic!("the idea was not written");
         };

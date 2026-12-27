@@ -11,7 +11,6 @@ import {
 import { t } from "../locales";
 import { addressed, DESIGN, docAimed, TASK } from "../markdown";
 import { blockShot } from "../plugins/blocks";
-import { type DayWent, dayPressed, dayTouched } from "./diaryPaging";
 import type { Choice } from "./Menu";
 import { placeOf } from "./pagePlaces";
 import { tableClicked } from "./tabled";
@@ -49,7 +48,6 @@ export type Went =
   | { kind: "cut"; at: [number, number] }
   | { kind: "picture"; nth: number }
   | TableWent
-  | DayWent
   | null;
 
 /** A table's own click: `at` in bytes as the page says it, `row` by its place in the file, `to` where a dragged row lands. */
@@ -187,8 +185,6 @@ const taskPressed = (asked: HTMLElement): Went | undefined => {
 };
 
 const pressedIn = (asked: HTMLElement): Went => {
-  const day = dayPressed(asked);
-  if (day !== undefined) return day;
   const task = taskPressed(asked);
   if (task !== undefined) return task;
   if (asked.dataset.asked === "table") return tablePressed(asked);
@@ -238,8 +234,6 @@ export const went = (target: Element, selecting: boolean): Went => {
   const tag = target.closest<HTMLElement>(".tag")?.dataset.tag;
   if (tag) return { kind: "tag", name: tag };
   if (selecting || target.closest(UNTOUCHED)) return null;
-  const day = dayTouched(target);
-  if (day !== undefined) return day;
   const formula = target.closest(FORMULAS);
   const written = placeOf(formula, "data-src");
   if (formula && written) {

@@ -55,6 +55,7 @@ fn bringing(id: &str, provenance: Provenance, granted: Vec<Grant>) -> (Installed
         panel: Default::default(),
         hides: Vec::new(),
         shows: Vec::new(),
+        reading: false,
     };
     let opened = Opened {
         id: id.to_owned(),

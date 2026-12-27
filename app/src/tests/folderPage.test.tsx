@@ -11,6 +11,7 @@ interface Made {
   readonly stop: ReturnType<typeof vi.fn>;
   readonly methods: Record<string, { run: (args: unknown) => Promise<unknown> }>;
   loaded: boolean;
+  heard: boolean;
   fails(): void;
 }
 const made = vi.hoisted(() => [] as Made[]);
@@ -39,12 +40,19 @@ vi.mock("../plugins/frame", async (original) => ({
       stop: vi.fn(() => frame.remove()),
       methods: wiring.methods,
       loaded: false,
+      heard: false,
       fails: () => wiring.onStopped("threw"),
     };
     made.push(one);
     return {
       frame,
-      bridge: { call: one.call, stopped: false, heard: false },
+      bridge: {
+        call: one.call,
+        stopped: false,
+        get heard() {
+          return one.heard;
+        },
+      },
       get loaded() {
         return one.loaded;
       },
@@ -53,12 +61,13 @@ vi.mock("../plugins/frame", async (original) => ({
   }),
 }));
 
-import { AGENTS_CHANGED, agentsPaint, folderShown } from "../agentsSync";
+import { AGENTS_CHANGED, AGENTS_ICON, agentsIcon, folderShown } from "../agentsSync";
 import { BridgeRefusal } from "../plugins/bridge";
 import FolderPage from "../plugins/FolderPage";
 import {
   declaresPage,
   folderHides,
+  folderLook,
   openAsked,
   openPage,
   setPageOpener,
@@ -287,6 +296,60 @@ describe("opening the page at something", () => {
     expect(folderHides("agents")).toStrictEqual([]);
   });
 
+  const empty = () => new BridgeRefusal("failed", { theirs: { message: "failed" } });
+
+  it("gives way when it says as it loads that its code left it empty", async () => {
+    await kept("alfa", [plugin("alfa")]);
+    render(page());
+    last().call.mockRejectedValue(empty());
+    last().heard = true;
+    loads();
+    await waitFor(() => expect(screen.getByText("common")).toBeTruthy());
+    expect(folderHides("agents")).toStrictEqual([]);
+  });
+
+  it("gives way when its code breaks after what it read, with nothing drawn", async () => {
+    await kept("alfa", [plugin("alfa")]);
+    render(page());
+    last().heard = true;
+    last().call.mockResolvedValueOnce(null).mockRejectedValue(empty());
+    loads();
+    await waitFor(() => expect(screen.getByText("common")).toBeTruthy());
+    expect(last().call).toHaveBeenCalledTimes(2);
+    expect(folderHides("agents")).toStrictEqual([]);
+  });
+
+  it("gives way at the last look when its code breaks late", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await kept("alfa", [plugin("alfa")]);
+      render(page());
+      last().heard = true;
+      loads();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(folderHides("agents")).toStrictEqual(["new-doc"]);
+      last().call.mockRejectedValue(empty());
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByText("common")).toBeTruthy();
+      expect(folderHides("agents")).toStrictEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["has not got the call", new BridgeRefusal("failed", { theirs: { message: "unknown" } })],
+    ["is busy past its time", new BridgeRefusal("timeout")],
+  ])("stands when it talks to Tisty and %s", async (_, why) => {
+    await kept("alfa", [plugin("alfa")]);
+    render(page());
+    last().call.mockRejectedValue(why);
+    last().heard = true;
+    loads();
+    await waitFor(() => expect(folderHides("agents")).toStrictEqual(["new-doc"]));
+    expect(screen.queryByText("common")).toBeNull();
+  });
+
   it("stands once it answers", async () => {
     await kept("alfa", [plugin("alfa")]);
     render(page());
@@ -360,16 +423,17 @@ describe("how the folder looks", () => {
   it("is what its keeper says, and Tisty's own with nobody", async () => {
     await kept("alfa", [plugin("alfa")]);
     expect(folderShown(ROOT)).toBe("Helpers");
-    expect(agentsPaint("syncs")).toBe("text-hue-teal");
-    expect(agentsPaint("brought")).toBe("text-faint");
+    expect(folderLook("agents").hue).toBe("teal");
     await kept(null, []);
     expect(folderShown(ROOT)).not.toBe("Helpers");
-    expect(agentsPaint("syncs")).toBe("text-hue-coral");
+    expect(folderLook("agents").hue).toBeUndefined();
   });
 
   it("keeps Tisty's own of what it leaves out", async () => {
     await kept("alfa", [plugin("alfa", {}, { ...TREE, folder: { title: "Helpers" } })]);
-    expect(agentsPaint("syncs")).toBe("text-hue-coral");
+    expect(folderShown(ROOT)).toBe("Helpers");
+    expect(folderLook("agents").hue).toBeUndefined();
+    expect(agentsIcon()).toBe(AGENTS_ICON);
   });
 
   it("goes by its name in the language of the person", () => {
