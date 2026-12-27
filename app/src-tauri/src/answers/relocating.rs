@@ -160,9 +160,18 @@ struct Ends {
 
 /// Why a move did not set out: refused, or only put off by something that passes by itself.
 #[derive(Debug)]
-enum Halted {
+pub(crate) enum Halted {
     Refused(Refusal),
     PutOff(tisty_carrier::Deferred),
+}
+
+impl Halted {
+    pub(crate) fn by(hitch: tisty_carrier::Hitch, provider: &str) -> Self {
+        match tisty_carrier::put_off(hitch, provider) {
+            Ok(deferred) => Self::PutOff(deferred),
+            Err(trouble) => Self::Refused(said(trouble)),
+        }
+    }
 }
 
 impl From<Refusal> for Halted {
@@ -293,10 +302,7 @@ fn opened_toward(session: &Mutex<Session>, at: &CloudAt) -> Result<Opened, Halte
     let (home, machines) = home_and_machines(session, at);
     let there =
         crate::reaching::looked_at(&home, at).map_err(|_| Refusal::of("moveToUnreachable"))?;
-    let halted = |hitch| match tisty_carrier::put_off(hitch, &at.provider) {
-        Ok(deferred) => Halted::PutOff(deferred),
-        Err(trouble) => Halted::Refused(said(trouble)),
-    };
+    let halted = |hitch| Halted::by(hitch, &at.provider);
     if tisty_carrier::clear_copies_in(&*there, &machines).map_err(halted)? {
         // Another machine may have turned that very cloud back to plain while this one was away.
         let unsealed = tisty_carrier::knock::unsealed_of(&*there, &home).map_err(halted)?;
@@ -568,7 +574,9 @@ async fn moving(
         Ok(end) => end,
         Err(halted) => return put_off(&paths, &toward, halted),
     };
-    may_leave(&app, session, &end).await?;
+    if let Err(halted) = may_leave(&app, &end).await {
+        return put_off(&paths, &toward, halted);
+    }
     pending_kept(&paths, Some(&toward));
 
     let mut shifted = match (end.from.clone(), end.to.clone()) {
@@ -582,15 +590,24 @@ async fn moving(
                     }
                 };
                 // What came home may say its key changed since, and the copy with the one before goes before it is left.
-                if let Err(refusal) = may_leave(&app, session, &end).await {
+                if let Err(halted) = may_leave(&app, &end).await {
                     pending_kept(&paths, None);
-                    return Err(refusal);
+                    return put_off(&paths, &toward, halted);
                 }
                 shifting(&app, &end, None, end.to.clone()).await?
             }
             short => short,
         },
-        (from, to) => shifting(&app, &end, from, to).await?,
+        (from, to) => {
+            let shifted = shifting(&app, &end, from, to).await?;
+            if matches!(shifted, Ok(tisty_carrier::Shift::Ready))
+                && let Err(halted) = may_leave(&app, &end).await
+            {
+                pending_kept(&paths, None);
+                return put_off(&paths, &toward, halted);
+            }
+            shifted
+        }
     };
     // Only a machine syncing nowhere yet is new enough to take the place's history without asking.
     let apart = match (&end.from, &shifted) {
@@ -669,16 +686,19 @@ async fn moving(
     }
 }
 
-async fn may_leave(
-    app: &tauri::AppHandle,
-    session: &tauri::State<'_, Mutex<Session>>,
-    end: &Ends,
-) -> Answer<()> {
-    let Some(at) = &end.left else {
+async fn may_leave(app: &tauri::AppHandle, end: &Ends) -> Result<(), Halted> {
+    let Some(at) = end.left.clone() else {
         return Ok(());
     };
-    let home = held(session).reach.home_of(at);
-    crate::rekeying::ready_to_leave(app, home).await
+    let app = app.clone();
+    elsewhere(move || {
+        let (session, turns) = (
+            app.state::<Mutex<Session>>(),
+            app.state::<crate::sealing::Turns>(),
+        );
+        crate::rekeying::ready_to_leave(&session, &turns, &at)
+    })
+    .await?
 }
 
 /// What came home may say that the cloud being left is now sealed, so how the new place is opened is asked again once that

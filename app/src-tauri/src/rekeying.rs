@@ -1,14 +1,15 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use tauri::AppHandle;
-use tisty_carrier::{Remote, SealedAs, Sealing, Turn, Turning, Wiped};
+use tisty_carrier::{Hitch, Remote, SealedAs, Sealing, Turn, Turning, Wiped};
 use tisty_core::DeviceId;
 use tisty_core::config::CloudAt;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_share_proto::cloud::CloudKey;
 
+use crate::answers::relocating::Halted;
 use crate::sealing::{
     Room, Turns, key_of, others_called, plain_kept, plain_of, refused_by, word_here,
 };
@@ -121,21 +122,22 @@ pub async fn rekey_begin(
 fn finished(
     session: &Mutex<Session>,
     turns: &Turns,
-    (plain, home, at): (Arc<dyn Remote>, &Path, &CloudAt),
+    (plain, home): (Arc<dyn Remote>, &Path),
     asked: bool,
-) -> Answer<Wiped> {
+) -> Answer<Result<Wiped, Hitch>> {
     let now = sealed_now(home)?;
     if now.turned == 0 {
-        return Ok(Wiped {
+        return Ok(Ok(Wiped {
             gone: 0,
             left: 0,
             late: false,
-        });
+        }));
     }
     let key = key_of(session, &now)?;
-    let wiped = tisty_carrier::finish_rekey(plain, home, &key, &now.cloud, asked)
-        .map_err(|hitch| refused_by(hitch, &at.provider))?;
-    heard_left(turns, now, wiped.left);
+    let wiped = tisty_carrier::finish_rekey(plain, home, &key, &now.cloud, asked);
+    if let Ok(wiped) = &wiped {
+        heard_left(turns, now, wiped.left);
+    }
     Ok(wiped)
 }
 
@@ -175,7 +177,8 @@ async fn finishing(app: AppHandle, asked: bool) -> Answer<Wiped> {
     elsewhere(move || {
         let session = app.state::<Mutex<Session>>();
         let (plain, home, at) = plain_of(&session)?;
-        finished(&session, &app.state::<Turns>(), (plain, &home, &at), asked)
+        finished(&session, &app.state::<Turns>(), (plain, &home), asked)?
+            .map_err(|hitch| refused_by(hitch, &at.provider))
     })
     .await?
 }
@@ -210,14 +213,23 @@ pub(crate) fn not_turning(home: &Path) -> Answer<()> {
 
 /// Asked before a cloud is left: once the word is there nobody can turn its key any more, nor empty it with a copy of
 /// the key before still in it.
-pub(crate) async fn ready_to_leave(app: &AppHandle, home: PathBuf) -> Answer<()> {
+pub(crate) fn ready_to_leave(
+    session: &Mutex<Session>,
+    turns: &Turns,
+    at: &CloudAt,
+) -> Result<(), Halted> {
+    let home = held(session).reach.home_of(at);
     not_turning(&home)?;
     if tisty_carrier::sealed_in(&word_here(&home)).is_none_or(|now| now.turned == 0) {
         return Ok(());
     }
-    match finishing(app.clone(), false).await?.left {
+    let plain = crate::sealing::reached(&home, at)?;
+    let left = finished(session, turns, (plain, &home), false)?
+        .map_err(|hitch| Halted::by(hitch, &at.provider))?
+        .left;
+    match left {
         0 => Ok(()),
-        _ => Err(Refusal::of("cloudKeyLeft")),
+        _ => Err(Refusal::of("cloudKeyLeft").into()),
     }
 }
 

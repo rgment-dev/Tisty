@@ -1409,3 +1409,36 @@ fn a_cloud_whose_key_begins_to_change_while_all_comes_home_is_not_left() {
     assert_eq!(refusal(&one, &toward), Some("cloudSealing"));
     assert!(new.stored().is_empty());
 }
+
+#[test]
+fn a_cloud_with_a_changed_key_is_left_once_it_says_the_copy_before_is_gone_and_a_blip_puts_it_off()
+{
+    let dav = Dav::serving();
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    let turns = crate::sealing::Turns::default();
+    let asked = || crate::rekeying::ready_to_leave(&one, &turns, &dav.at);
+    let refused = |answer: Result<(), Halted>| answer.err().map(|why| Refusal::from(why).code);
+
+    assert!(asked().is_ok());
+
+    dav.down(true);
+    let blip = asked();
+    assert!(matches!(blip, Err(Halted::PutOff(_))), "{blip:?}");
+    dav.down(false);
+
+    dav.put(
+        "sealed/store/dev_b/000001.tisty",
+        b"left with the key before",
+    );
+    assert_eq!(refused(asked()), Some("cloudKeyLeft"));
+
+    let word = String::from_utf8(dav.stored()[tisty_carrier::NAMED].clone()).unwrap();
+    let turning = word.replace("rekey:resting", "rekey:copying:dev_b:1");
+    assert_ne!(turning, word);
+    dav.put(tisty_carrier::NAMED, turning.as_bytes());
+    tried_round(&one);
+    assert_eq!(refused(asked()), Some("cloudSealing"));
+}

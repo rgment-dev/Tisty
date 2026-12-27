@@ -206,7 +206,7 @@ pub fn sealing_shown(
 }
 
 // Built off the session's lock, since reaching the provider reads its secrets and may wait on the keychain.
-fn reached(home: &Path, at: &CloudAt) -> Answer<Arc<dyn Remote>> {
+pub(crate) fn reached(home: &Path, at: &CloudAt) -> Answer<Arc<dyn Remote>> {
     crate::reaching::plain_at(home, at).map_err(|why| {
         witness::warn(
             channel::CLOUD,
