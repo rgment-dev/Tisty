@@ -1,6 +1,6 @@
 use super::*;
 use crate::{Seen, Stepped, Turning};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::seed::Seed;
 use tisty_sync::Turn;
@@ -566,6 +566,216 @@ fn a_copy_of_a_history_under_another_name_holds_nothing_back_but_itself() {
     assert_eq!((wiped.left, wiped.late), (1, false));
     assert!(in_the_clear(&fake).is_empty());
     assert!(fake.about(&copy).unwrap().is_some());
+}
+
+/// The paper went from here and from the sealed cloud, as a round leaves both once it is deleted for good.
+fn paper_deleted_under_the_seal() -> (Setting, Arc<Fake>, PathBuf) {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    sealed_of(&fake).delete(PAPER, None).unwrap();
+    let data = one.here.data.clone();
+    std::fs::remove_file(data.join(PAPER)).unwrap();
+    (setting, fake, data)
+}
+
+fn wiped_knowing(
+    (setting, fake, data): &(Setting, Arc<Fake>, PathBuf),
+    said: Option<&[&str]>,
+) -> crate::Wiped {
+    let said = || said.map(|said| said.iter().map(|one| one.to_string()).collect());
+    crate::wipe_behind_knowing(
+        fake.clone(),
+        &home_of(setting, "dev_a"),
+        key(),
+        CLOUD,
+        &crate::Deleted { data, said: &said },
+    )
+    .unwrap()
+}
+
+fn paper_stays(at: &(Setting, Arc<Fake>, PathBuf), said: Option<&[&str]>, why: &str) {
+    let wiped = wiped_knowing(at, said);
+
+    assert!(wiped.left > 0, "{why}: {wiped:?}");
+    assert!(in_the_clear(&at.1).contains(&PAPER.to_string()), "{why}");
+}
+
+#[test]
+fn a_document_deleted_under_the_seal_goes_with_the_plain_copy() {
+    let at = paper_deleted_under_the_seal();
+
+    let wiped = wiped_knowing(&at, Some(&[DOC]));
+
+    assert_eq!((wiped.left, wiped.late), (0, false));
+    assert!(in_the_clear(&at.1).is_empty());
+}
+
+#[test]
+fn a_document_with_no_twin_stays_unless_the_history_says_it_was_deleted() {
+    let at = paper_deleted_under_the_seal();
+    paper_stays(&at, Some(&[]), "nothing was deleted");
+    paper_stays(&at, Some(&["dev_a-0002"]), "another was");
+    paper_stays(&at, Some(&["../docs/dev_a-0001"]), "a name of no document");
+    paper_stays(&at, None, "the history cannot be trusted");
+}
+
+#[test]
+fn a_document_still_here_stays_whatever_the_history_says() {
+    let at = paper_deleted_under_the_seal();
+    std::fs::write(at.2.join(PAPER), "brought back").unwrap();
+    paper_stays(&at, Some(&[DOC]), "its file is here");
+}
+
+#[test]
+fn a_computer_that_has_not_heard_all_the_sealed_history_deletes_no_document_by_it() {
+    let at = paper_deleted_under_the_seal();
+    let (sealed, other) = (sealed_of(&at.1), live_of(1, "brought it back\n"));
+    for remote in [&*at.1 as &dyn Remote, &sealed] {
+        put_at(remote, "store/dev_b/active.tisty", &other);
+    }
+    paper_stays(&at, Some(&[DOC]), "it just joined");
+
+    let theirs = at.2.join("store/dev_b");
+    std::fs::create_dir_all(&theirs).unwrap();
+    std::fs::write(theirs.join("active.tisty"), &other[1..]).unwrap();
+    paper_stays(&at, Some(&[DOC]), "it holds less of it");
+
+    std::fs::write(theirs.join("active.tisty"), &other).unwrap();
+    assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 0);
+}
+
+#[test]
+fn a_live_segment_here_longer_but_older_than_the_sealed_one_does_not_hold_it() {
+    let at = paper_deleted_under_the_seal();
+    let (closed, newer) = (live_of(1, "closed\n"), live_of(3, "new\n"));
+    let sealed = sealed_of(&at.1);
+    for remote in [&*at.1 as &dyn Remote, &sealed] {
+        put_at(remote, "store/dev_b/000001.tisty", &closed);
+    }
+    put_at(&sealed, "store/dev_b/active.tisty", &newer);
+    let theirs = at.2.join("store/dev_b");
+    std::fs::create_dir_all(&theirs).unwrap();
+    std::fs::write(theirs.join("000001.tisty"), &closed).unwrap();
+    let older = live_of(2, "a much longer story than the new one\n");
+    std::fs::write(theirs.join("active.tisty"), &older).unwrap();
+    paper_stays(&at, Some(&[DOC]), "it lacks the third segment");
+
+    std::fs::write(theirs.join("000002.tisty"), &older).unwrap();
+    std::fs::write(theirs.join("active.tisty"), &newer).unwrap();
+    assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 0);
+}
+
+#[test]
+fn an_attachment_with_no_twin_stays_though_its_document_goes() {
+    let at = paper_deleted_under_the_seal();
+    let picture = "attachments/foto-1a2b3c4d.png";
+    put_at(&*at.1, picture, b"a picture");
+
+    assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 1);
+    assert_eq!(in_the_clear(&at.1), [picture]);
+}
+
+#[test]
+fn an_attachment_deleted_since_the_seal_keeps_its_sealed_twin_so_the_plain_one_goes() {
+    let (setting, fake) = drive();
+    let one = written(&setting);
+    let kept = one.kept("foto.png", b"a picture");
+    one.store()
+        .append(kept.told(tisty_core::attach::Via::Window))
+        .unwrap();
+    one.edited(DOC, &format!("# Plan\n\n![foto]({})\n", kept.at));
+    one.round(Way::Both);
+    to_the_end(&mut turned(&fake, &setting).unwrap());
+    let two = reading_sealed(&setting, &fake, "dev_b", &one);
+    two.round(Way::Both);
+    two.carrier.brought(&two.here, &kept.at).unwrap();
+    assert!(
+        fake.about(&kept.at).unwrap().is_some(),
+        "it went up in the clear"
+    );
+    assert!(two.held(&kept.at).is_some());
+
+    std::fs::remove_file(two.here.data.join(&kept.at)).unwrap();
+    two.edited(DOC, "# Plan\n");
+    two.store()
+        .append(Op::AttachRetire {
+            d: kept.at.clone(),
+            why: None,
+        })
+        .unwrap();
+    two.round(Way::Both);
+    two.round(Way::Both);
+
+    assert!(sealed_of(&fake).about(&kept.at).unwrap().is_some());
+    assert_eq!(wiped(&setting, &fake).unwrap().left, 0);
+    assert!(in_the_clear(&fake).is_empty());
+}
+
+#[test]
+fn an_attachment_left_on_its_old_shelf_goes_by_its_twin_in_the_flat_folder() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let (shelved, other) = (
+        "attachments/ab/foto-1a2b3c4d.png",
+        "attachments/cd/acta-2b3c4d5e.pdf",
+    );
+    for name in [shelved, other] {
+        put_at(&*fake, name, b"a picture");
+    }
+    put_at(&sealed_of(&fake), shelved, b"a picture");
+    put_at(
+        &sealed_of(&fake),
+        "attachments/acta-2b3c4d5e.pdf",
+        b"longer than a picture",
+    );
+    reading_sealed(&setting, &fake, "dev_b", &one).round(Way::Both);
+    assert!(
+        sealed_of(&fake).about(shelved).unwrap().is_none(),
+        "a round moved it"
+    );
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!(wiped.left, 1);
+    assert_eq!(in_the_clear(&fake), [other], "its twin has another size");
+}
+
+#[test]
+fn a_document_deleted_stays_while_a_history_in_the_clear_or_a_sealed_one_leaves_a_doubt() {
+    let at = paper_deleted_under_the_seal();
+    put_at(&*at.1, "store/dev_b/active.tisty", &live_of(1, "late\n"));
+    paper_stays(&at, Some(&[DOC]), "a computer wrote late");
+
+    let at = paper_deleted_under_the_seal();
+    put_at(&*at.1, "sealed/store/dev_b/active.tisty", b"cut");
+    paper_stays(&at, Some(&[DOC]), "a sealed history is damaged");
+}
+
+#[test]
+fn a_damaged_file_that_is_no_history_leaves_no_doubt_of_what_was_deleted() {
+    let at = paper_deleted_under_the_seal();
+    put_at(&*at.1, "sealed/docs/dev_a-0009.md", b"cut");
+
+    assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 0);
+}
+
+#[test]
+fn a_live_segment_that_does_not_open_holds_back_only_its_own_computer() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let live = live_of(1, "a line\n");
+    for remote in [&*fake as &dyn Remote, &sealed_of(&fake)] {
+        put_at(remote, "store/dev_b/active.tisty", &live);
+    }
+    let broken = "sealed/store/dev_b/active.tisty";
+    let mut said = read_at(&*fake, broken);
+    *said.last_mut().unwrap() ^= 1;
+    put_at(&*fake, broken, &said);
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((wiped.left, wiped.late), (1, true));
+    assert_eq!(in_the_clear(&fake), ["store/dev_b/active.tisty"]);
 }
 
 // The way out where a person cannot reach the files of the cloud by hand.

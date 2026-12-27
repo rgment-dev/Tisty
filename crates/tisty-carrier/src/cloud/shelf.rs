@@ -693,7 +693,7 @@ pub(super) fn holds_what_its_name_says(remote: &dyn Remote, name: &str) -> Resul
     Ok(attach::vouched(leaf, &sha256))
 }
 
-fn flat_name(name: &str) -> Option<String> {
+pub(super) fn flat_name(name: &str) -> Option<String> {
     let rest = name.strip_prefix(&format!("{HELD}/"))?;
     let (shelf, leaf) = rest.split_once('/')?;
     (shelf.len() == 2 && attach::lower_hex(shelf) && attach::stamped(leaf))

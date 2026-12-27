@@ -15,6 +15,7 @@ use crate::{
 
 mod asking;
 pub(crate) mod budget;
+pub(crate) mod deleted;
 mod histories;
 mod index;
 mod judge;

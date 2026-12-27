@@ -56,9 +56,11 @@ mod tokens;
 pub mod uploads;
 
 pub use cloud::budget::Tally;
+pub use cloud::deleted::Deleted;
 pub use cloud::reading::{Reading, reading};
 pub use cloud::sealing::{
     Left, Stepped, Turning, Wiped, clear_copies_in, idle_for, turn_of, turn_size, wipe_behind,
+    wipe_behind_knowing,
 };
 pub use cloud::standing::{
     CARRIED, LastRound, OWED_BACK, Standing, cloud_joined, kin_mirrored, mirrored_at,

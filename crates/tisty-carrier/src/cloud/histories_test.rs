@@ -63,7 +63,7 @@ fn looked(behind: &Place, kept: &Place) -> Result<BTreeSet<String>, Hitch> {
     fn side(of: &Place) -> Side<'_> {
         Side {
             listed: &of.listed,
-            remote: &of.remote,
+            from: From::Cloud(&of.remote),
         }
     }
     not_held(&side(behind), &side(kept))
