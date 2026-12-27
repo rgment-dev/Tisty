@@ -824,8 +824,15 @@ fn sealed_since<R: Remote>(
         Some(deleted) => deleted.papers(&under_seal)?,
         None => BTreeSet::new(),
     };
+    // A round moves what an old build left on a shelf to the flat folder, and only under the seal.
+    let moved = |one: &Seen| {
+        let flat = super::shelf::flat_name(&one.name)?;
+        standing
+            .get(flat.as_str())
+            .filter(|bytes| **bytes == one.bytes)
+    };
     let goes = |one: &Seen| {
-        let twin = standing.get(one.name.as_str());
+        let twin = standing.get(one.name.as_str()).or_else(|| moved(one));
         match segment_of(&one.name) {
             Some((device, _)) if late.contains(device) => false,
             Some(_) if late.is_empty() => true,

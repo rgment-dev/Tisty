@@ -668,11 +668,76 @@ fn a_live_segment_here_longer_but_older_than_the_sealed_one_does_not_hold_it() {
 #[test]
 fn an_attachment_with_no_twin_stays_though_its_document_goes() {
     let at = paper_deleted_under_the_seal();
-    let picture = "attachments/ab/foto-1a2b3c4d.png";
+    let picture = "attachments/foto-1a2b3c4d.png";
     put_at(&*at.1, picture, b"a picture");
 
     assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 1);
     assert_eq!(in_the_clear(&at.1), [picture]);
+}
+
+#[test]
+fn an_attachment_deleted_since_the_seal_keeps_its_sealed_twin_so_the_plain_one_goes() {
+    let (setting, fake) = drive();
+    let one = written(&setting);
+    let kept = one.kept("foto.png", b"a picture");
+    one.store()
+        .append(kept.told(tisty_core::attach::Via::Window))
+        .unwrap();
+    one.edited(DOC, &format!("# Plan\n\n![foto]({})\n", kept.at));
+    one.round(Way::Both);
+    to_the_end(&mut turned(&fake, &setting).unwrap());
+    let two = reading_sealed(&setting, &fake, "dev_b", &one);
+    two.round(Way::Both);
+    two.carrier.brought(&two.here, &kept.at).unwrap();
+    assert!(
+        fake.about(&kept.at).unwrap().is_some(),
+        "it went up in the clear"
+    );
+    assert!(two.held(&kept.at).is_some());
+
+    std::fs::remove_file(two.here.data.join(&kept.at)).unwrap();
+    two.edited(DOC, "# Plan\n");
+    two.store()
+        .append(Op::AttachRetire {
+            d: kept.at.clone(),
+            why: None,
+        })
+        .unwrap();
+    two.round(Way::Both);
+    two.round(Way::Both);
+
+    assert!(sealed_of(&fake).about(&kept.at).unwrap().is_some());
+    assert_eq!(wiped(&setting, &fake).unwrap().left, 0);
+    assert!(in_the_clear(&fake).is_empty());
+}
+
+#[test]
+fn an_attachment_left_on_its_old_shelf_goes_by_its_twin_in_the_flat_folder() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let (shelved, other) = (
+        "attachments/ab/foto-1a2b3c4d.png",
+        "attachments/cd/acta-2b3c4d5e.pdf",
+    );
+    for name in [shelved, other] {
+        put_at(&*fake, name, b"a picture");
+    }
+    put_at(&sealed_of(&fake), shelved, b"a picture");
+    put_at(
+        &sealed_of(&fake),
+        "attachments/acta-2b3c4d5e.pdf",
+        b"longer than a picture",
+    );
+    reading_sealed(&setting, &fake, "dev_b", &one).round(Way::Both);
+    assert!(
+        sealed_of(&fake).about(shelved).unwrap().is_none(),
+        "a round moved it"
+    );
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!(wiped.left, 1);
+    assert_eq!(in_the_clear(&fake), [other], "its twin has another size");
 }
 
 #[test]
