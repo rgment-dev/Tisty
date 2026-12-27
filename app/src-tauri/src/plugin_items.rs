@@ -212,6 +212,17 @@ impl Items {
         }
     }
 
+    fn unlabel(&self, at: At) {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        for ((_, window), said) in all.iter_mut() {
+            if window.as_deref() == at {
+                for now in said.now.values_mut() {
+                    now.count_label = None;
+                }
+            }
+        }
+    }
+
     pub fn closed(&self, window: &str) {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         all.retain(|(_, at), _| at.as_deref() != Some(window));
@@ -307,6 +318,12 @@ pub fn plugin_items_forget(
     id: String,
 ) {
     items.forget(&id, beside_main(window.label()));
+}
+
+/// Lets go of what each number says: it is in the language Tisty spoke before. The number stays.
+#[tauri::command]
+pub fn plugin_items_unlabel(window: tauri::WebviewWindow, items: tauri::State<'_, Items>) {
+    items.unlabel(beside_main(window.label()));
 }
 
 /// What a menu opens on, as each plugin that may read it sees it; the others are left out.

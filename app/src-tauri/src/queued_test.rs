@@ -199,6 +199,7 @@ const ON_THE_WINDOW: &[(&str, &[&str])] = &[
             "plugin_forget",
             "plugin_items",
             "plugin_items_forget",
+            "plugin_items_unlabel",
             "plugin_round",
             "plugin_round_held",
             "plugin_run_stop",
