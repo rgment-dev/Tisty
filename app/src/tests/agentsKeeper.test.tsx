@@ -99,20 +99,7 @@ beforeEach(() => {
 });
 
 describe("the keeper of AGENTS", () => {
-  it("opens no window by itself when someone enters a folder inside AGENTS", async () => {
-    ipc.answer = (cmd) =>
-      cmd === "agents_look"
-        ? Promise.resolve(look({ docs: 0, consented: false, asks: true }))
-        : Promise.resolve(false);
-    desk.papers = { folders: agents, docs: [] };
-    desk.here = "claude";
-    render(<AgentsKeeper />);
-    await act(() => new Promise((done) => setTimeout(done, 50)));
-    expect(sent("agents_look")).toHaveLength(0);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("rounds nothing while the person has Agents off, and does once it is back", async () => {
+  it("rounds and asks nothing while the person has Agents off, and does both once back", async () => {
     ipc.answer = (cmd) =>
       cmd === "agents_look"
         ? Promise.resolve(look({ docs: 0, consented: false, asks: true }))
@@ -129,7 +116,7 @@ describe("the keeper of AGENTS", () => {
 
     act(() => tellAgentsWork(true));
     await waitFor(() => expect(sent("agents_round")).toHaveLength(1), { timeout: 2000 });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("keeps an empty AGENTS, still rounds it, and asks at once about a file left behind", async () => {
@@ -334,6 +321,118 @@ describe("the keeper of AGENTS", () => {
     expect(screen.queryByText("Tus agentes, en un solo lugar")).toBeNull();
     expect(sent("agents_bring")).toHaveLength(0);
     window.removeEventListener(AGENTS_CHANGED, heard);
+  });
+});
+
+describe("entering AGENTS", () => {
+  const FIRST = "Tus agentes, en un solo lugar";
+  const answers = (asks: boolean) => {
+    ipc.answer = (cmd) =>
+      cmd === "agents_look"
+        ? Promise.resolve(look({ docs: 0, consented: false, asks }))
+        : Promise.resolve(false);
+  };
+  const settle = () => act(() => new Promise((ready) => setTimeout(ready, 0)));
+  const at = (here: string | null, again: (ui: React.ReactElement) => void) => {
+    desk.here = here;
+    again(<AgentsKeeper />);
+  };
+
+  it.each(["a", "claude"])(
+    "opens the first window when something waits, entering %s",
+    async (to) => {
+      answers(true);
+      desk.papers = { folders: agents, docs: [] };
+      desk.here = to;
+      render(<AgentsKeeper />);
+      expect(await screen.findByText(FIRST)).toBeTruthy();
+    },
+  );
+
+  it("opens nothing when nothing waits to be asked", async () => {
+    answers(false);
+    desk.papers = { folders: agents, docs: [] };
+    desk.here = "claude";
+    render(<AgentsKeeper />);
+    await waitFor(() => expect(sent("agents_look")).toHaveLength(1));
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("looks once for each entry, however the person moves inside it", async () => {
+    answers(false);
+    desk.papers = { folders: agents, docs: [] };
+    desk.here = null;
+    const { rerender } = render(<AgentsKeeper />);
+    await settle();
+    expect(sent("agents_look")).toHaveLength(0);
+
+    at("a", rerender);
+    at("claude", rerender);
+    desk.papers = { folders: [...agents], docs: [] };
+    at("claude", rerender);
+    await settle();
+    expect(sent("agents_look")).toHaveLength(1);
+
+    at(null, rerender);
+    at("a", rerender);
+    await settle();
+    expect(sent("agents_look")).toHaveLength(2);
+  });
+
+  it("does not ask again once closed, until the person leaves and comes back", async () => {
+    answers(true);
+    desk.papers = { folders: agents, docs: [] };
+    desk.here = "a";
+    const { rerender } = render(<AgentsKeeper />);
+    await userEvent.click(await screen.findByRole("button", { name: "Cerrar" }));
+    at("claude", rerender);
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    at(null, rerender);
+    at("a", rerender);
+    expect(await screen.findByText(FIRST)).toBeTruthy();
+  });
+
+  it("neither looks nor asks while nobody keeps the folder", async () => {
+    answers(true);
+    tellAgentsWork(false);
+    desk.papers = { folders: agents, docs: [] };
+    desk.here = "claude";
+    render(<AgentsKeeper />);
+    await settle();
+    expect(sent("agents_look")).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens nothing over a question a plugin is already asking", async () => {
+    answers(true);
+    const halt = new AbortController();
+    const asked = { kind: "sync", plugin: "Acme", from: { id: "acme" }, brought: () => {} };
+    void askPerson(asked as unknown as Asked, async () => undefined, halt.signal);
+    try {
+      desk.papers = { folders: agents, docs: [] };
+      desk.here = "claude";
+      render(<AgentsKeeper />);
+      await waitFor(() => expect(sent("agents_look")).toHaveLength(1));
+      await settle();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      halt.abort();
+    }
+  });
+
+  it("says nothing when what waits cannot be read", async () => {
+    ipc.answer = (cmd) =>
+      cmd === "agents_look" ? Promise.reject({ code: "internal" }) : Promise.resolve(false);
+    desk.papers = { folders: agents, docs: [] };
+    desk.here = "claude";
+    render(<AgentsKeeper />);
+    await waitFor(() => expect(sent("agents_look")).toHaveLength(1));
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(desk.setError).not.toHaveBeenCalled();
   });
 });
 

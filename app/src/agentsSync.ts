@@ -57,7 +57,6 @@ export const agentsBrought = () => window.dispatchEvent(new Event(AGENTS_BROUGHT
 export const AGENTS_MORE = "tisty:agents-more";
 
 export const bringMoreAgents = () => window.dispatchEvent(new Event(AGENTS_MORE));
-export const AGENTS_RESCAN = "tisty:agents-rescan";
 export const AGENTS_NAME = "AGENTS";
 
 /// Syncing needs the folder, this computer's yes and its switch on.
@@ -81,6 +80,12 @@ export const agentsStage = (root: string | null, state: AgentsState | null): Age
 /// The name and the icon the sidebar gives the folder: those of the plugin that keeps it, or Tisty's own.
 export const agentsNamed = ({ title } = folderLook("agents")): string => title ?? t("agentsName");
 export const agentsIcon = ({ icon } = folderLook("agents")): string => icon ?? AGENTS_ICON;
+
+/// What a screen reader hears of the folder a plugin keeps, for whom its colour says nothing.
+export const agentsSaid = (name: string, stage: AgentsStage | null): string => {
+  if (stage === "unbrought") return `${name} — ${t("agentsUnbroughtSaid")}`;
+  return stage === "brought" ? `${name} — ${t("agentsNotSynced")}` : name;
+};
 
 export const isAgentsFolder = (one: Pick<Folded, "parent" | "icon" | "name">): boolean =>
   !one.parent && one.icon === AGENTS_ICON && one.name === AGENTS_NAME;

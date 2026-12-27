@@ -189,6 +189,31 @@ describe("the menus of a folder that a plugin keeps", () => {
     expect(newDoc).toHaveBeenCalledWith(undefined);
   });
 
+  it("call a new document a new rule inside it, and nowhere else", async () => {
+    const work = h.papers.folders[2];
+    const called = (all: readonly { key: string; label: string }[]) =>
+      all.find((one) => one.key === "newDoc")?.label;
+    expect(called(folderChoices(CLAUDE, h))).toBe("New document");
+    expect(called(hereChoices(h, "A"))).toBe("New document");
+
+    await keeps({});
+    expect(called(folderChoices(CLAUDE, h))).toBe("New rule");
+    expect(called(hereChoices(h, "A"))).toBe("New rule");
+    expect(called(hereChoices(h, "C"))).toBe("New rule");
+    expect(called(folderChoices(work, h))).toBe("New document");
+    expect(called(hereChoices(h, "W"))).toBe("New document");
+    expect(called(hereChoices(h))).toBe("New document");
+  });
+
+  it("make the new rule where it was asked for", async () => {
+    await keeps({});
+    const newDoc = vi.fn();
+    hereChoices({ ...h, newDoc } as Hands, "C")
+      .find((one) => one.key === "newDoc")
+      ?.onPick?.();
+    expect(newDoc).toHaveBeenCalledWith("C");
+  });
+
   it("leave any other folder as it was", async () => {
     const work = h.papers.folders[2];
     const whole = keys(folderChoices(work, h));

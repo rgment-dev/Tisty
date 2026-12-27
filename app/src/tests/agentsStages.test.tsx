@@ -7,6 +7,7 @@ import {
   AGENTS_FIRST,
   type AgentsState,
   agentsLit,
+  agentsSaid,
   agentsStage,
   folderShown,
   isAgentsFolder,
@@ -18,6 +19,7 @@ import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
 import { setOpen } from "../plugins/host";
 import { foundSaid } from "../ui/AgentsFound";
+import { agentsPaint } from "../ui/AgentsMark";
 import Folder from "../ui/Folder";
 import Modal from "../ui/Modal";
 import SideRail from "../ui/SideRail";
@@ -147,6 +149,23 @@ describe("the three stages, as pure answers", () => {
     expect(agentsStage("A", null)).toBeNull();
   });
 
+  it("says aloud what the colour of a kept folder shows, and only the name while it syncs", () => {
+    expect(agentsSaid("Agents", "syncs")).toBe("Agents");
+    expect(agentsSaid("Agents", null)).toBe("Agents");
+    expect(agentsSaid("Agents", "brought")).toBe("Agents — Not synced with your agents");
+    expect(agentsSaid("Helpers", "unbrought")).toBe("Helpers — nothing brought yet");
+    adopt("es");
+    expect(agentsSaid("Agentes", "brought")).toBe("Agentes — No se sincroniza con tus agentes");
+    expect(agentsSaid("Agentes", "unbrought")).toBe("Agentes — todavía sin traer");
+  });
+
+  it("paints a kept folder in its hue only while it syncs, and faint at any other time", () => {
+    expect(agentsPaint("syncs", "purple")).toBe("text-hue-purple");
+    for (const stage of ["brought", "unbrought", null] as const) {
+      expect(agentsPaint(stage, "purple")).toBe("text-faint");
+    }
+  });
+
   it("knows Agents only as a top folder named AGENTS with the robot", () => {
     expect(isAgentsFolder(root)).toBe(true);
     expect(isAgentsFolder({ ...root, parent: "W" })).toBe(false);
@@ -203,7 +222,7 @@ describe("the words Agents speaks with", () => {
 
 describe("Agents in the sidebar with no folder, kept by a plugin with a page", () => {
   beforeEach(() => setOpen([keeperPlugin({ page: "folder.html" })]));
-  const agentsRow = () => screen.getByRole("button", { name: "Agents" });
+  const agentsRow = () => screen.getByRole("button", { name: "Agents — nothing brought yet" });
 
   it("stands there faint without a folder, and a click opens the page", async () => {
     const first = listening(AGENTS_FIRST);
@@ -261,11 +280,11 @@ describe("Agents in the sidebar with no folder, kept by a plugin with a page", (
 
   it("goes once hidden, and while the sidebar is sifted", () => {
     const { unmount } = tree(bare, { unfolded: true });
-    expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Agents/ })).toBeNull();
     unmount();
     hide(AGENTS);
     tree(bare);
-    expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Agents/ })).toBeNull();
   });
 
   it("asks nothing at all without a folder", async () => {
@@ -280,8 +299,9 @@ describe("Agents in the sidebar with no folder, kept by a plugin with a page", (
     const onReveal = vi.fn();
     const onRoot = vi.fn();
     rail(bare, onReveal, onRoot);
-    const button = screen.getByRole("button", { name: "Agents" });
+    const button = screen.getByRole("button", { name: "Agents — nothing brought yet" });
     expect(button.getAttribute("title")).toBe("Agents");
+    expect(button.querySelector("span")?.className).toContain("text-faint");
     await userEvent.click(button);
     expect(onRoot).toHaveBeenCalledWith("agents");
     expect(onReveal).not.toHaveBeenCalled();
@@ -291,7 +311,7 @@ describe("Agents in the sidebar with no folder, kept by a plugin with a page", (
     hide(AGENTS);
     rail(bare);
     await settle();
-    expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Agents/ })).toBeNull();
   });
 });
 
@@ -394,6 +414,113 @@ describe("the Agents folder open in the content panel", () => {
     expect(sent("agents_state")).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Agents" })).toBeTruthy();
     expect(screen.queryByText(/Not synced with your agents/)).toBeNull();
+  });
+});
+
+describe("Agents in its folder while a plugin keeps it", () => {
+  const stages = [
+    ["brought and not synced", { consented: true, allOn: false }, " — Not synced with your agents"],
+    ["never allowed here, with documents", { held: 3 }, " — Not synced with your agents"],
+    ["never allowed here, and empty", {}, " — nothing brought yet"],
+  ] as const;
+  const kept = (tree: Parameters<typeof keeperPlugin>[0] = {}) => setOpen([keeperPlugin(tree)]);
+  const page = (at: Folded, folders: Folded[]) =>
+    render(
+      <Folder folder={at} folders={folders} docs={held.docs} onOpen={vi.fn()} onHere={vi.fn()} />,
+    );
+  const heading = () => screen.getByRole("heading", { level: 1 });
+
+  it.each(stages)("is faint in the sidebar and says so while %s", async (_what, said, suffix) => {
+    kept();
+    ipc.state = state(said);
+    const onHere = vi.fn();
+    tree(held, { onHere });
+    await settle();
+    const row = screen.getByRole("button", { name: `Agents${suffix}` });
+    expect(row.textContent).toBe("Agents3");
+    const grip = screen.getByRole("button", { name: "Open Agents" });
+    expect(grip.querySelector(".text-faint")).toBeTruthy();
+    expect(grip.querySelector(".text-hue-purple")).toBeNull();
+    await userEvent.click(row);
+    expect(onHere).toHaveBeenCalledWith("A");
+  });
+
+  it.each(stages)("is faint in the folded sidebar and says so while %s", async (_w, said, end) => {
+    kept();
+    ipc.state = state(said);
+    rail(held);
+    await settle();
+    const button = screen.getByRole("button", { name: `Agents${end}` });
+    expect(button.getAttribute("title")).toBe("Agents");
+    expect(button.querySelector("span")?.className).toContain("text-faint");
+    expect(button.querySelector("span")?.className).not.toContain("text-hue-purple");
+  });
+
+  it.each(stages)("is faint on its own page while %s", async (_what, said) => {
+    kept();
+    ipc.state = state(said);
+    page(root, held.folders);
+    await settle();
+    expect(heading().querySelector(".text-faint")).toBeTruthy();
+    expect(heading().querySelector(".text-hue-purple")).toBeNull();
+  });
+
+  it.each([
+    ["its own stored colour", {}, "text-hue-purple"],
+    ["the hue its keeper gives", { folder: { title: "Agents", hue: "teal" } }, "text-hue-teal"],
+  ] as const)("wears %s and is named plainly while it syncs", async (_what, given, colour) => {
+    kept(given);
+    ipc.state = state({ consented: true });
+    const { unmount } = tree(held);
+    await settle();
+    expect(screen.getByRole("button", { name: "Agents" }).textContent).toBe("Agents3");
+    const grip = screen.getByRole("button", { name: "Open Agents" });
+    expect(grip.querySelector(`.${colour}`)).toBeTruthy();
+    unmount();
+    const folded = rail(held);
+    await settle();
+    const button = screen.getByRole("button", { name: "Agents" });
+    expect(button.querySelector("span")?.className).toContain(colour);
+    folded.unmount();
+    page(root, held.folders);
+    await settle();
+    expect(heading().querySelector(`.${colour}`)).toBeTruthy();
+  });
+
+  it("stays faint and named plainly until this computer has answered", async () => {
+    kept();
+    ipc.state = null;
+    tree(held);
+    await settle();
+    expect(screen.getByRole("button", { name: "Agents" })).toBeTruthy();
+    const grip = screen.getByRole("button", { name: "Open Agents" });
+    expect(grip.querySelector(".text-faint")).toBeTruthy();
+    expect(grip.querySelector(".text-hue-purple")).toBeNull();
+  });
+
+  it("leaves every other folder its own colour and name", async () => {
+    kept();
+    const work = folder("W", "trabajo", { color: "teal" });
+    const papers: Papers = { folders: [root, work], docs: held.docs };
+    const { unmount } = tree(papers);
+    await settle();
+    expect(screen.getByRole("button", { name: "trabajo" })).toBeTruthy();
+    const grip = screen.getByRole("button", { name: "Open trabajo" });
+    expect(grip.querySelector(".text-hue-teal")).toBeTruthy();
+    unmount();
+    rail(papers);
+    await settle();
+    const button = screen.getByRole("button", { name: "trabajo" });
+    expect(button.querySelector("span")?.className).toContain("text-hue-teal");
+  });
+
+  it("asks nothing for the page of a folder that is not Agents", async () => {
+    kept();
+    const claude = folder("C", "claude", { parent: "A", color: "teal" });
+    page(claude, [root, claude]);
+    await settle();
+    expect(sent("agents_state")).toHaveLength(0);
+    expect(heading().querySelector(".text-hue-teal")).toBeTruthy();
   });
 });
 

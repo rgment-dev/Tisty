@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { agentsIcon, agentsNamed, agentsRoot, folderShown } from "../agentsSync";
+import { type AgentsStage, agentsIcon, agentsNamed, agentsSaid, folderShown } from "../agentsSync";
 import { fold } from "../breadth";
 import type { List, Papers } from "../core";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
@@ -9,6 +9,7 @@ import { fill, t } from "../locales";
 import { type FolderRoot, folderLook, useFolderKept } from "../plugins/folders";
 import SidePluginViews from "../plugins/SidePluginViews";
 import type { Chosen, Named } from "../views";
+import { agentsPaint, useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
 import { fitting, useRoom } from "./room";
@@ -35,6 +36,8 @@ interface Shelved {
   color?: string | null;
   /// A folder not made yet, whose page is all there is of it.
   unborn?: boolean;
+  /// Only on the folder of the agents, while a plugin keeps it.
+  stage?: AgentsStage | null;
 }
 
 interface Props {
@@ -64,7 +67,7 @@ export default function SideRail({
   const shelf = useRef<HTMLDivElement>(null);
   const room = useRoom(shelf, "height");
   const veiled = useHidden();
-  const root = agentsRoot(papers.folders)?.id;
+  const { root, stage } = useAgentsStage(papers);
   const kept = useFolderKept("agents");
   const paged = kept?.tree.page !== undefined;
   const look = folderLook("agents", kept);
@@ -78,6 +81,7 @@ export default function SideRail({
       name: one.id === root ? agentsNamed(look) : folderShown(one),
       icon: one.id === root ? agentsIcon(look) : one.icon,
       color: one.id === root && look.hue ? look.hue : one.color,
+      stage: one.id === root && kept ? stage : undefined,
     }));
   if (paged && !root && !agentsAway)
     top.push({
@@ -85,6 +89,7 @@ export default function SideRail({
       name: agentsNamed(look),
       icon: agentsIcon(look),
       unborn: true,
+      stage: "unbrought",
     });
   const fits = fitting(top.length, room, STEP);
   const hidden = top.length - fits;
@@ -156,14 +161,14 @@ export default function SideRail({
             key={folder.id}
             type="button"
             onClick={() => opens(folder)}
-            aria-label={folder.name}
+            aria-label={folder.stage ? agentsSaid(folder.name, folder.stage) : folder.name}
             title={folder.name}
             className={`grid size-9 shrink-0 place-items-center rounded-[10px] hover:bg-hover ${
               here === folder.id && chosen.named === "docs" ? "bg-active" : ""
             }`}
           >
             <span
-              className={`grid size-6 place-items-center rounded-md bg-current/10 ${painted(folder.color)}`}
+              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage, folder.color)}`}
             >
               <Glyph name={folder.icon ?? "folder"} className="h-[13px] w-[13px]" />
             </span>

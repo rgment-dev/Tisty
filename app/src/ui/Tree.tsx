@@ -4,6 +4,7 @@ import {
   agentsDrawn,
   agentsIcon,
   agentsNamed,
+  agentsSaid,
   folderShown,
   inAgents,
   ofAnother,
@@ -23,7 +24,7 @@ import { type Gathered, useTyped } from "../plugins/typed";
 import { compactedBy } from "../tidying";
 import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";
-import { useAgentsStage } from "./AgentsMark";
+import { agentsPaint, useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
 import { inSkill, NO_ROWS, type SkillGroup, useAgentRows } from "./agentRows";
 import {
@@ -142,7 +143,7 @@ export default function Tree({
   useRuling();
   const { gathered, holds, opening } = useTyped(papers.docs, pinned, mains);
   const items = useItems();
-  const { root } = useAgentsStage(papers);
+  const { root, stage } = useAgentsStage(papers);
   const hidden = useHidden();
   // While the sidebar is sifted everything shows, so a match never sits behind a hidden row.
   const veiled = (key: string) => !unfolded && hidden.includes(key);
@@ -1059,7 +1060,7 @@ export default function Tree({
               onPress={() => fold(folder.id)}
             >
               <span
-                className={`flex items-center ${painted(isRoot && look.hue ? look.hue : folder.color)}`}
+                className={`flex items-center ${isRoot && keeper ? agentsPaint(stage, look.hue ?? folder.color) : painted(folder.color)}`}
               >
                 <FolderMark
                   folder={folder}
@@ -1145,7 +1146,8 @@ export default function Tree({
 
   const folderSaid = (folder: Folded) => {
     const shown = folderShown(folder, papers.folders);
-    return lifted?.id === folder.id ? fill("liftedIs", shown) : shown;
+    if (lifted?.id === folder.id) return fill("liftedIs", shown);
+    return folder.id === root && keeper ? agentsSaid(shown, stage) : shown;
   };
 
   // With no folder yet, the page of the plugin that keeps it still has a row to open it.
@@ -1154,7 +1156,7 @@ export default function Tree({
       key={AGENTS}
       row={rowOf(AGENTS)}
       name={agentsNamed(look)}
-      said={agentsNamed(look)}
+      said={agentsSaid(agentsNamed(look), "unbrought")}
       glyph={agentsIcon(look)}
       glyphLook="h-[15px] w-[15px]"
       markLook="text-faint"
