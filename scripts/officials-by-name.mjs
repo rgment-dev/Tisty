@@ -55,7 +55,8 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/answers/plugins_updates.rs", has: "came_with_tisty(", why: "Trust: whose the installer's copy is, and no terms for its updates." },
   { file: "app/src-tauri/src/answers/plugins_rows.rs", has: "came_with_tisty(", why: "Safe start: only what comes with Tisty opens after two starts that failed." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "came_with_tisty(", why: "Safe start, and the process shared by what comes with Tisty." },
-  { file: "app/src-tauri/src/plugin_docs.rs", has: "came_with_tisty(", why: "Debt: only an official writes as the person in the types that are theirs." },
+  { file: "app/src-tauri/src/plugin_docs.rs", has: "came_with_tisty(", why: "Trust: any plugin the person chose writes as them; through what comes with Tisty, with no notice." },
+  { file: "app/src-tauri/src/plugin_sheets.rs", has: "came_with_tisty(", why: "Trust: what comes with Tisty needs no choice; any other gets the same once the person chooses it." },
   { file: "app/src-tauri/src/plugin_lending.rs", has: "came_with_tisty(", why: "Debt: only an official draws and opens its block in a document closed to plugins." },
 ];
 
