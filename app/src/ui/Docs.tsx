@@ -465,7 +465,7 @@ export default function Docs({
         if (turn.current !== mine || askedNow.current !== wanted.file) return;
         if (typed.current !== wrote_at) {
           // Somebody typed while this was in flight: reading it back over them would lose the words and drop the caret.
-          if (!withCard) return;
+          if (before === wanted.file) return;
           flush();
         }
         cardSettled();
@@ -490,6 +490,8 @@ export default function Docs({
         setStirred((was) => astir || (was && before === wanted.file));
         if (astir) mark(changedIn(last.text, text));
         setSheet(() => ready);
+        // Said before it is drawn: what comes meanwhile is still of the one on its way out.
+        onScreen.current = wanted.file;
         setOpen((was) => (was ? steady(was, wanted) : wanted));
         setClashed(null);
         if (!same) {
@@ -532,6 +534,7 @@ export default function Docs({
   };
   const wrote = (text: string) => {
     if (!open || bolted) return;
+    if (onScreen.current !== open.file) return keptLate(open.file, text);
     typed.current = Date.now();
     // Words typed since move what the mark spoke of, so it cannot be shown again either.
     mark(null);

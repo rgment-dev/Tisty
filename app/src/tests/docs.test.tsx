@@ -31,6 +31,7 @@ const store = vi.hoisted(() => ({
   seen: undefined as string | undefined,
   delays: [] as number[],
   reads: 0,
+  readHeld: null as Promise<void> | null,
   mute: false,
   shape: null as string | null,
   agrees: true,
@@ -50,6 +51,7 @@ const store = vi.hoisted(() => ({
   agentOf: {} as Record<string, () => Promise<unknown>>,
   hookLook: null as unknown,
   onPage: null as ((page: Window | null, words: string) => void) | null,
+  onWrite: null as ((text: string) => void) | null,
   installed: null as Kept | null,
   turnedOn: [] as string[],
   listed: 0,
@@ -131,6 +133,8 @@ vi.mock("@tauri-apps/api/core", async () => ({
           store.reads += 1;
           if (store.coming) return Promise.reject({ code: "docComing" });
           if (store.refuse) return Promise.reject(store.refuse);
+          if (store.readHeld)
+            return store.readHeld.then(() => store.bodies[String(args?.id)] ?? "");
           return Promise.resolve(store.bodies[String(args?.id)] ?? "");
         case "attach":
           return Promise.resolve(`![${String(args?.path)}](${String(args?.path)})`);
@@ -263,6 +267,7 @@ vi.mock("../ui/Sheet", () => ({
     onPage?: (page: Window | null, words: string) => void;
   }) => {
     store.onPage = onPage ?? null;
+    store.onWrite = onWrite;
     store.asking = asking ?? null;
     // Stripped until nothing changes, so a tag rebuilt by the first pass is stripped too.
     let untagged = value;
@@ -512,7 +517,7 @@ describe("the document being written", () => {
     expect(screen.queryByText(/bringing this document from the shared folder/i)).toBeNull();
   });
 
-  it("opens the document chosen again after typing in the last one called its opening off", async () => {
+  it("opens the document chosen though the last one is typed in on the way, without choosing it again", async () => {
     const props = { known, onKept: vi.fn(), onError: vi.fn() };
     const { rerender } = render(<Docs {...props} open="a3f1-0001" visit={{}} />);
     await waitFor(() =>
@@ -522,11 +527,9 @@ describe("the document being written", () => {
     rerender(<Docs {...props} open="a3f1-0002" visit={{}} />);
     fireEvent.change(screen.getByLabelText("editor"), { target: { value: "# Compras\n\nleches" } });
     await act(() => settled());
-    expect(screen.getByLabelText("editor")).toHaveProperty("value", "# Compras\n\nleches");
-
-    rerender(<Docs {...props} open="a3f1-0002" visit={{}} />);
 
     await waitFor(() => expect(screen.getByLabelText("editor")).toHaveProperty("value", "# Notas"));
+    await waitFor(() => expect(store.bodies["a3f1-0001"]).toBe("# Compras\n\nleches"));
   });
 
   it("says so when something wrote in the document while it was open", async () => {
@@ -2472,6 +2475,66 @@ describe("going from one document to another of the agents", () => {
       expect(store.bodies[B]).toBe(ruled("Bravo"));
     },
   );
+});
+
+describe("words that land while another document comes in", () => {
+  const [FIRST, NEXT] = ["a3f1-0001", "a3f1-0002"];
+  const at = (open: string) => (
+    <Docs open={open} known={known} onKept={vi.fn()} onError={vi.fn()} />
+  );
+  const editor = () => screen.getByLabelText("editor") as HTMLTextAreaElement;
+  const typed = (value: string) => fireEvent.change(editor(), { target: { value } });
+
+  beforeEach(() => {
+    for (const file of [FIRST, NEXT]) {
+      cut(file);
+      letAsideGo(file);
+    }
+    store.bodies = { [FIRST]: "# Compras\n", [NEXT]: "# Notas\n" };
+    store.writes = [];
+  });
+  afterEach(() => {
+    store.readHeld = null;
+  });
+
+  const leaving = async () => {
+    const view = render(at(FIRST));
+    await waitFor(() => expect(editor().value).toContain("Compras"));
+    let read: () => void = () => undefined;
+    store.readHeld = new Promise((done) => {
+      read = done;
+    });
+    view.rerender(at(NEXT));
+    return read;
+  };
+
+  it("are saved in the one they are of, and the next one still opens at once", async () => {
+    const read = await leaving();
+
+    typed("# Compras\n\npan\n");
+    await act(async () => read());
+
+    expect(editor().value).toContain("Notas");
+    await waitFor(() => expect(store.bodies[FIRST]).toBe("# Compras\n\npan\n"));
+    expect(store.bodies[NEXT]).toBe("# Notas\n");
+  });
+
+  it("never show under the name of the next one, read and not drawn yet", async () => {
+    const read = await leaving();
+
+    await act(async () => {
+      read();
+      // Inside `act` nothing is drawn, so this is after the next one is put and before it is on screen.
+      for (let turn = 0; turn < 50; turn++) await Promise.resolve();
+      store.onWrite?.("# Compras\n\npan\n");
+    });
+
+    expect(editor().value).toContain("Notas");
+    await waitFor(() => expect(store.bodies[FIRST]).toBe("# Compras\n\npan\n"));
+    typed(`${editor().value}\nmore\n`);
+    await waitFor(() => expect(store.bodies[NEXT]).toContain("more"), { timeout: 4000 });
+    expect(store.bodies[NEXT]).toContain("# Notas");
+  });
 });
 
 describe("the sheet a document opens on", () => {

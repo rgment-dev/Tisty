@@ -708,6 +708,25 @@ const WAYS_OUT = {
     await page.keyboard.press("Escape");
     await goneToTheOther(page);
   },
+  // Its words come back from the core once the other document is read and before it is drawn.
+  ...Object.fromEntries(
+    [5, 10, 20].map((ms) => [
+      `AsAnotherComesInAndItsWordsLand${ms}msLate`,
+      async ({ page }) => {
+        const late = async (route) => {
+          if (route.request().postDataJSON().cmd === "piece_put_back") await new Promise((done) => setTimeout(done, ms));
+          await route.continue();
+        };
+        await page.route("**/bridge", late);
+        try {
+          await page.keyboard.press("Escape");
+          await goneToTheOther(page);
+        } finally {
+          await page.unroute("**/bridge", late);
+        }
+      },
+    ]),
+  ),
   AsTheDocumentsAreLeft: async ({ page }) => {
     await page.evaluate(() => window.engines.shut());
     await page.waitForTimeout(1500);
