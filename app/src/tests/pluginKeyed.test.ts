@@ -805,6 +805,36 @@ describe("the window that hears a plugin's frame", () => {
     window.removeEventListener("keydown", heard);
   });
 
+  it("keeps one port for each player, a few at most, and lets go of those that are gone", () => {
+    const { frame, port: first, say, drop: leave } = met();
+    leave();
+    const drop = hearsKeys(frame, "view", { plays: () => true });
+    const made = () => ({ postMessage: vi.fn(), close: vi.fn(), onmessage: null }) as typeof first;
+    const player = { parent: frame.contentWindow, closed: false };
+    say(KEYS_SAID, [first], player);
+    const again = made();
+    say(KEYS_SAID, [again], player);
+    expect(first.close).toHaveBeenCalledOnce();
+
+    player.closed = true;
+    const others = Array.from({ length: 33 }, made);
+    say(KEYS_SAID, [others[0]], { parent: frame.contentWindow });
+    expect(again.close).toHaveBeenCalledOnce();
+    for (const one of others.slice(1)) say(KEYS_SAID, [one], { parent: frame.contentWindow });
+    expect(others.filter(({ close }) => close.mock.calls.length > 0)).toEqual([others[0]]);
+
+    const before = [first, again, others[0], others[1]].map(
+      (one) => one.postMessage.mock.calls.length,
+    );
+    undo(dropLater({ hides: [], said: "gone", run: () => Promise.resolve() }));
+    const after = [first, again, others[0], others[1]].map(
+      (one) => one.postMessage.mock.calls.length,
+    );
+    expect(after.map((many, nth) => many - before[nth])).toEqual([0, 0, 0, 2]);
+    drop();
+    for (const one of others) expect(one.close).toHaveBeenCalledOnce();
+  });
+
   it("opens on a block the page's own menu, where the person asked for it", () => {
     const { port, say, frame, acted, drop } = met("block");
     placed(frame);

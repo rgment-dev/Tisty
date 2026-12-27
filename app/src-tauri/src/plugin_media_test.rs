@@ -124,7 +124,7 @@ fn a_photo(room: &Path, name: &str) -> PathBuf {
 /// What the window lets stay in the page as an address of Tisty's, as `entriesDrawn.ts` says it.
 fn window_keeps(src: &str, framed: bool) -> bool {
     const PLAYS: &str = r"const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;";
-    const FRAMED: &str = r"const FRAMED = /^\/[a-z0-9-]+\/@player\/[\w-]+$/;";
+    const FRAMED: &str = r"const FRAMED = /^\/([a-z0-9-]+)\/@player\/[\w-]+$/;";
     for shape in [PLAYS, FRAMED] {
         assert!(
             include_str!("../../src/plugins/entriesDrawn.ts").contains(shape),

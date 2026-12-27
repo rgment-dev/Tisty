@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const blockPictures = vi.hoisted(() => vi.fn());
 const lentIn = vi.hoisted(() => vi.fn());
 const invoked = vi.hoisted(() => vi.fn());
-const filmSize = vi.hoisted(() => vi.fn());
+const playable = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invoked }));
-vi.mock("../plugins/filmSize", () => ({ filmSize }));
+vi.mock("../plugins/playable", () => ({ playable }));
 vi.mock("../plugins/pictures", async (real) => ({
   ...(await real<typeof import("../plugins/pictures")>()),
   blockPictures,
@@ -229,7 +229,7 @@ describe("the pictures, sounds and films of a document", () => {
       "border:0;aspect-ratio:1080/1920;width:min(1080px,calc(28rem*1080/1920));max-width:100%;height:auto",
     ],
   ])("plays %s in a frame where players come in one", async (as, at, sized) => {
-    filmSize.mockResolvedValue([1080, 1920]);
+    playable.mockResolvedValue([1080, 1920]);
     lent[at] = { src: PLAYER, framed: true, wide: null, tall: null };
     const box = await boxed(alone(file(at, "Mine")));
     const player = box.querySelector(`.media.is-${as} > iframe.media-player`) as HTMLElement;
@@ -240,19 +240,22 @@ describe("the pictures, sounds and films of a document", () => {
     expect(box.innerHTML).not.toContain("1a2b3c4d");
   });
 
-  it("keeps as a card a film the window cannot play", async () => {
-    filmSize.mockResolvedValue(null);
-    const at = "attachments/walk-1a2b3c4d.ogv";
-    lent[at] = { src: PLAYER, framed: true, wide: null, tall: null };
-    const box = await boxed(alone(file(at, "Mine")));
-    expect(box.querySelector("iframe")).toBeNull();
-    expect(box.querySelector("a.doc-card.is-file")?.getAttribute("data-link")).toBe("4");
-  });
+  it.each(["attachments/walk-1a2b3c4d.ogv", "attachments/song-1a2b3c4d.ogg"])(
+    "keeps %s as a card when the window cannot play it",
+    async (at) => {
+      playable.mockResolvedValue(null);
+      lent[at] = { src: PLAYER, framed: true, wide: null, tall: null };
+      const box = await boxed(alone(file(at, "Mine")));
+      expect(box.querySelector("iframe")).toBeNull();
+      expect(box.querySelector("a.doc-card.is-file")?.getAttribute("data-link")).toBe("4");
+    },
+  );
 
   it("lets through no frame of the document itself nor one that leads elsewhere", async () => {
     expect(await only(`<iframe src="${PLAYER}"></iframe><p>x</p>`)).toBe("<p>x</p>");
     const at = "attachments/song-1a2b3c4d.mp3";
-    for (const src of ["https://b.org/a", FROM, "/diary/@player/../index.html"]) {
+    const others = PLAYER.replace(/^\/[^/]+/, "/another");
+    for (const src of ["https://b.org/a", FROM, others, "/diary/@player/../index.html"]) {
       lent[at] = { src, framed: true, wide: null, tall: null };
       expect((await boxed(alone(file(at, "Mine")))).querySelector("iframe")).toBeNull();
     }

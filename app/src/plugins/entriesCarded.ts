@@ -2,7 +2,7 @@ import { ending, fileCard, glyph, KINDS, kept, piece, playedAs, weighed } from "
 import { type Lent, pluginMedia } from "../api/plugins";
 import { weighs } from "../core";
 import { t, type Word } from "../locales";
-import { filmSize, type Size } from "./filmSize";
+import { playable, type Size } from "./playable";
 import { lendsPlayer } from "./players";
 
 const alone = (link: Element): boolean => {
@@ -55,13 +55,13 @@ const sized = ([wide, tall]: Size) =>
   `;aspect-ratio:${wide}/${tall};width:min(${wide}px,calc(28rem*${wide}/${tall}));max-width:100%;height:auto`;
 
 const inFrame = async (page: Document, as: Playable, name: string, at: string) => {
-  const size = as === "video" ? await filmSize(at) : undefined;
-  if (size === null) return null;
+  const size = await playable(at);
+  if (!size) return null;
   const player = page.createElement("iframe");
   player.className = "media-player";
   player.setAttribute("title", name);
   player.setAttribute("loading", "lazy");
-  player.setAttribute("style", `border:0${size ? sized(size) : ""}`);
+  player.setAttribute("style", `border:0${as === "video" ? sized(size) : ""}`);
   return player;
 };
 

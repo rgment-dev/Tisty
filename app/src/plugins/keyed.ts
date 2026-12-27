@@ -141,6 +141,17 @@ export interface Heard {
 const inside = (source: MessageEventSource | null, frame: HTMLIFrameElement): boolean =>
   source !== null && "parent" in source && source.parent === frame.contentWindow;
 
+// A page may draw its players again and again, and one that is gone says nothing of it.
+const PLAYERS_AT_MOST = 32;
+
+interface Player {
+  readonly from: MessageEventSource;
+  readonly port: MessagePort;
+  readonly ends: () => void;
+}
+
+const isGone = (from: MessageEventSource) => "closed" in from && from.closed;
+
 export function hearsKeys(
   frame: HTMLIFrameElement,
   kind: PageKind = "view",
@@ -149,32 +160,42 @@ export function hearsKeys(
   const page = frame.ownerDocument;
   const window = page.defaultView;
   let port: MessagePort | undefined;
-  const players: MessagePort[] = [];
-  const unheard: (() => void)[] = [];
+  let players: Player[] = [];
+  let unheard = () => {};
+  const leaves = (one: Player) => {
+    one.ends();
+    one.port.close();
+  };
+  const joins = (one: Player) => {
+    const kept = players.filter(({ from }) => from !== one.from && !isGone(from));
+    const next = [...kept, one].slice(-PLAYERS_AT_MOST);
+    for (const had of players) if (!next.includes(had)) leaves(had);
+    players = next;
+  };
   const press = (whole: boolean, name: unknown) => {
     const one = heardIn(kind, whole).find((shortcut) => shortcut.name === name);
     if (one && page.activeElement === frame && page.hasFocus())
       document.body.dispatchEvent(pressed(one));
   };
-  const tellsKeys = (to: MessagePort, whole: boolean) => {
+  const tellsKeys = (to: MessagePort, whole: boolean): (() => void) => {
     const tells = () => to.postMessage(told(kind, whole));
     if (heardIn(kind, whole).length) tells();
-    if (whole && !BLOCKS.has(kind)) unheard.push(onGoing(tells));
+    return whole && !BLOCKS.has(kind) ? onGoing(tells) : () => {};
   };
   // What is done in a player is done to it, and is no press of the person's for the plugin to use.
   const metPlayer = (event: MessageEvent) => {
     if (event.origin !== SEALED_ORIGIN || event.data !== KEYS_SAID || !event.ports[0]) return;
-    if (!inside(event.source, frame) || !plays?.()) return;
+    const from = event.source;
+    if (!from || !inside(from, frame) || !plays?.()) return;
     const its = event.ports[0];
     const whole = answering;
-    players.push(its);
     its.onmessage = ({ data }) => {
       if (data === PRESSED) return onPressed?.();
       if (data === TURNED) return onTurned?.();
       if (data === STEPPED) return onWalked?.();
       press(whole, data);
     };
-    tellsKeys(its, whole);
+    joins({ from, port: its, ends: tellsKeys(its, whole) });
   };
   const met = (event: MessageEvent) => {
     if (!event.source || event.source !== frame.contentWindow) return;
@@ -195,7 +216,7 @@ export function hearsKeys(
       press(whole, data);
     };
     if (menus) port.postMessage(MENU);
-    tellsKeys(port, whole);
+    unheard = tellsKeys(port, whole);
   };
   const points = (event: Event) =>
     port?.postMessage((event as CustomEvent<boolean>).detail ? OVER : AWAY);
@@ -213,7 +234,8 @@ export function hearsKeys(
     frame.removeEventListener(ESCAPES, escapes);
     window?.removeEventListener("message", met);
     window?.removeEventListener("message", metPlayer);
-    for (const ends of unheard) ends();
-    for (const one of [port, ...players]) one?.close();
+    unheard();
+    port?.close();
+    for (const one of players) leaves(one);
   };
 }

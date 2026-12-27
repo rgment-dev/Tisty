@@ -755,9 +755,8 @@ fn a_plugin_frames_its_player_alone(ran: &Ran) {
             .filter(|one| one.starts_with(start))
             .count()
     };
-    assert_eq!(
-        asked("/packaged/@player/"),
-        1,
+    assert!(
+        asked("/packaged/@player/") >= 2,
         "a plugin could not frame the page that plays its file: {:?}",
         ran.asked
     );
@@ -769,6 +768,10 @@ fn a_plugin_frames_its_player_alone(ran: &Ran) {
     assert_eq!(
         ran.report["frames"]["plugin-packaged"]["playedItself"], "ok \"refused\"",
         "a plugin reached the file a player plays"
+    );
+    assert_eq!(
+        ran.report["frames"]["plugin-packaged"]["playerPage"], "ok \"sealed refused\"",
+        "a plugin reached inside the page that plays its file"
     );
     assert_eq!(
         ran.report["frames"]["plugin-packaged"]["blankChild"], "sealed",

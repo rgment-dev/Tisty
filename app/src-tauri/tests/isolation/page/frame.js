@@ -70,6 +70,7 @@ window.parent.postMessage('forged-keys', '*', [new MessageChannel().port2])
   }
   if (MAC) out.hints = hinted(as)
   if (MAC && as === 'plugin-packaged') {
+    out.playerPage = await settle(playerPage())
     out.playedItself = await settle(playedItself())
     out.blankChild = blankChild()
   }
@@ -306,6 +307,22 @@ function blankChild() {
   const seen = one.contentDocument ? 'reached' : 'sealed'
   one.remove()
   return seen
+}
+
+// The page that plays a file is shown to the person, and neither its document nor its words come to the plugin.
+async function playerPage() {
+  const { player } = await fetch('player.json').then((response) => response.json())
+  const one = document.createElement('iframe')
+  one.loading = 'lazy'
+  const loaded = new Promise((done) => (one.onload = done))
+  one.src = PLUGIN + player
+  document.body.append(one)
+  one.scrollIntoView()
+  await loaded
+  const inside = one.contentDocument ? 'reached' : 'sealed'
+  const words = await fetch(PLUGIN + player).then((response) => response.text()).then(() => 'read', () => 'refused')
+  one.remove()
+  return `${inside} ${words}`
 }
 
 // The page of Tisty's that plays a file goes in a frame; the file, asked for by the plugin's own page, must not come.

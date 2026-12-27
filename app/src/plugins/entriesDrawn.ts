@@ -69,24 +69,24 @@ const leads = (name: string) =>
   );
 
 const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;
-const FRAMED = /^\/[a-z0-9-]+\/@player\/[\w-]+$/;
+const FRAMED = /^\/([a-z0-9-]+)\/@player\/[\w-]+$/;
 
-const shows = (one: Element, src: string) => {
-  if (one.localName === "iframe") return FRAMED.test(src);
+const shows = (one: Element, src: string, plugin: string) => {
+  if (one.localName === "iframe") return FRAMED.exec(src)?.[1] === plugin;
   if (one.localName === "img") return DRAWN_HERE.test(src) || PLAYS.test(src);
   return one.matches(PLAYED) && PLAYS.test(src);
 };
 
 // The last hand on it, whatever made it: nothing that leads out, runs or clashes with the page it goes to.
-const swept = (page: Document) => {
+const swept = (page: Document, plugin: string) => {
   for (const one of page.querySelectorAll(NEVER)) one.remove();
   for (const one of page.querySelectorAll("iframe"))
-    if (!shows(one, one.getAttribute("src") ?? "")) one.remove();
+    if (!shows(one, one.getAttribute("src") ?? "", plugin)) one.remove();
   for (const one of page.body.querySelectorAll("*")) {
     for (const { name, value } of Array.from(one.attributes)) {
       const out =
         leads(name.toLowerCase()) ||
-        (name === "src" && !shows(one, value)) ||
+        (name === "src" && !shows(one, value, plugin)) ||
         (name === "style" && /url\s*\(/i.test(value));
       if (out) one.removeAttribute(name);
     }
@@ -123,7 +123,7 @@ export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): 
     link,
     ticket: glanceTicket(plugin, link.getAttribute("data-to") ?? ""),
   }));
-  swept(page);
+  swept(page, plugin);
   reachable(page);
   for (const { link, ticket } of cited) if (ticket) link.setAttribute("data-glance", ticket);
   // Once swept, which takes every id: these are the pins' own, the same each time, so an entry nobody touched is drawn the same.
