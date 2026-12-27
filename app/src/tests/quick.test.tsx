@@ -20,6 +20,7 @@ const opens = ({ id, name, contributes }: typeof ideas | typeof diary) => ({
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   left: null as string | null,
+  waits: Promise.resolve(),
 }));
 
 const win = vi.hoisted(() => ({
@@ -49,7 +50,7 @@ vi.mock("@tauri-apps/api/core", () => ({
           offers: [],
         });
       case "capture_left":
-        return Promise.resolve(ipc.left);
+        return ipc.waits.then(() => ipc.left);
       case "capture_let_go":
         ipc.left = null;
         return Promise.resolve(null);
@@ -292,6 +293,7 @@ describe("capturing without the window", () => {
 describe("a capture that Tisty could not save as it left", () => {
   beforeEach(() => {
     ipc.left = "pay the light tomorrow";
+    ipc.waits = Promise.resolve();
   });
 
   it("is back in the field with the words that say so, and goes once it is sent", async () => {
@@ -316,5 +318,46 @@ describe("a capture that Tisty could not save as it left", () => {
     expect(screen.queryByText(t("captureHeld"))).toBeNull();
     expect(field.isConnected).toBe(true);
     expect(ipc.calls.filter((one) => one.cmd === "capture")).toHaveLength(0);
+  });
+
+  it("does not take the place of what is being written, and waits for an empty field", async () => {
+    let tell = () => {};
+    ipc.waits = new Promise<void>((done) => {
+      tell = done;
+    });
+    render(<Quick />);
+    const field = (await screen.findByRole("textbox")) as HTMLInputElement;
+    await userEvent.type(field, "buy bread");
+    tell();
+    await waitFor(() => expect(ipc.calls.some((one) => one.cmd === "capture_left")).toBe(true));
+    await act(async () => {});
+
+    expect(screen.getByDisplayValue("buy bread")).toBeTruthy();
+    expect(screen.queryByText(t("captureHeld"))).toBeNull();
+    expect(ipc.left).toBe("pay the light tomorrow");
+  });
+
+  it("is still kept after going to another mode and back", async () => {
+    render(<Quick />);
+    await screen.findByDisplayValue("pay the light tomorrow");
+
+    await userEvent.keyboard("{Tab}");
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+    expect(await screen.findByDisplayValue("pay the light tomorrow")).toBeTruthy();
+    expect(ipc.left).toBe("pay the light tomorrow");
+  });
+
+  it("starts the field over once Tisty has filed what it still shows", async () => {
+    ipc.left = null;
+    render(<Quick />);
+    const field = (await screen.findByRole("textbox")) as HTMLInputElement;
+    await userEvent.type(field, "call Ana");
+
+    await act(async () => win.heard.captureFiled?.({ payload: "something else" }));
+    expect(screen.getByDisplayValue("call Ana")).toBeTruthy();
+    await act(async () => win.heard.captureFiled?.({ payload: "call Ana" }));
+
+    expect(screen.queryByDisplayValue("call Ana")).toBeNull();
   });
 });

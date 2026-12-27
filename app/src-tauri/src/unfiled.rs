@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex};
 
 use tauri::Manager;
 use tisty_core::pen::Pen;
@@ -8,15 +8,22 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Event, Op};
 
 use crate::Session;
+use crate::plugin_capture::FROM as QUICK;
+use crate::to_window::ToWindow;
 
-const KEPT: &str = "captures-unfiled.json";
+const KEPT: &str = "captures-unfiled";
+const TRIES: u32 = 10;
+const BETWEEN: std::time::Duration = std::time::Duration::from_millis(50);
 
 static LEAVING: AtomicBool = AtomicBool::new(false);
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+static RUN: LazyLock<ulid::Ulid> = LazyLock::new(ulid::Ulid::generate);
 
 /// A capture refused while Tisty leaves: its window goes before anyone reads why, so it is filed at the next start.
+/// Each in a file of its own, so one that cannot be read never takes the others with it.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Unfiled {
+    /// The Tisty that kept it: while it runs, the window may still have the words.
+    run: ulid::Ulid,
     window: String,
     text: String,
     ops: Vec<Op>,
@@ -29,7 +36,8 @@ pub fn leaves() {
     LEAVING.store(true, Ordering::SeqCst);
 }
 
-/// The person stayed: what the main window still has in its field is theirs to send again, and the rest is filed now.
+/// The person stayed. A field still has what it could not file, to be sent again; the quick capture loses its own as soon
+/// as another window comes in front, so that one is filed now and its field starts over.
 pub fn stayed<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     LEAVING.store(false, Ordering::SeqCst);
     let app = app.clone();
@@ -38,9 +46,12 @@ pub fn stayed<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
             return;
         };
         let private = crate::held(&session).paths.private();
-        if at(&private).exists() {
-            back_in(&private, "main");
-            filed(&mut crate::held(&session));
+        if !private.join(KEPT).exists() {
+            return;
+        }
+        back_in_their_fields(&private);
+        for text in filed(&mut crate::held(&session)) {
+            let _ = ToWindow::CaptureFiled(text).everywhere(&app);
         }
     });
 }
@@ -49,34 +60,46 @@ pub fn leaving() -> bool {
     LEAVING.load(Ordering::SeqCst)
 }
 
-fn at(private: &Path) -> PathBuf {
-    private.join(KEPT)
-}
-
-fn read(private: &Path) -> Vec<Unfiled> {
-    std::fs::read(at(private))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
-}
-
-fn write(private: &Path, all: &[Unfiled]) -> Result<(), String> {
-    if all.is_empty() {
-        return match std::fs::remove_file(at(private)) {
-            Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why.to_string()),
-            _ => Ok(()),
-        };
+fn read(at: &Path) -> Option<Unfiled> {
+    for left in (0..TRIES).rev() {
+        match std::fs::read(at) {
+            Ok(bytes) => return serde_json::from_slice(&bytes).ok(),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound || left == 0 => return None,
+            Err(_) => std::thread::sleep(BETWEEN),
+        }
     }
-    let bytes = serde_json::to_vec(all).map_err(|why| why.to_string())?;
-    std::fs::create_dir_all(private).map_err(|why| why.to_string())?;
-    tisty_core::store::write_atomic(&at(private), &bytes).map_err(|why| why.to_string())
+    None
 }
 
-fn changed(private: &Path, change: impl FnOnce(&mut Vec<Unfiled>)) {
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut all = read(private);
-    change(&mut all);
-    if let Err(why) = write(private, &all) {
+fn kept(private: &Path) -> Vec<(PathBuf, Unfiled)> {
+    let Ok(found) = std::fs::read_dir(private.join(KEPT)) else {
+        return Vec::new();
+    };
+    let mut at: Vec<_> = found.flatten().map(|one| one.path()).collect();
+    at.retain(|one| one.extension().is_some_and(|kind| kind == "json"));
+    at.sort();
+    at.into_iter()
+        .filter_map(|at| {
+            let one = read(&at);
+            if one.is_none() {
+                witness::warn(
+                    channel::WINDOW,
+                    "a capture kept on the way out could not be read, so it stays where it is",
+                    &[("at", Fact::Path(at.clone()))],
+                );
+            }
+            Some((at, one?))
+        })
+        .collect()
+}
+
+fn write(at: &Path, one: &Unfiled) {
+    let wrote = serde_json::to_vec(one)
+        .map_err(|why| why.to_string())
+        .and_then(|bytes| {
+            tisty_core::store::write_atomic(at, &bytes).map_err(|why| why.to_string())
+        });
+    if let Err(why) = wrote {
         witness::error(
             channel::WINDOW,
             "a capture that could not be filed on the way out could not be kept either",
@@ -85,19 +108,42 @@ fn changed(private: &Path, change: impl FnOnce(&mut Vec<Unfiled>)) {
     }
 }
 
-pub fn keep(private: &Path, window: &str, text: &str, ops: Vec<Op>) {
-    changed(private, |all| {
-        all.push(Unfiled {
-            window: window.to_owned(),
-            text: text.trim().to_owned(),
-            ops,
-            refused: false,
-        });
-    });
+// One left behind is only looked at again: its task is already there by its own id.
+fn dropped(at: &Path) {
+    let _ = std::fs::remove_file(at);
 }
 
-fn back_in(private: &Path, window: &str) {
-    changed(private, |all| all.retain(|one| one.window != window));
+pub fn keep(private: &Path, window: &str, text: &str, ops: Vec<Op>) {
+    sent(private, window, text);
+    let _ = std::fs::create_dir_all(private.join(KEPT));
+    let at = private
+        .join(KEPT)
+        .join(format!("{}.json", ulid::Ulid::generate()));
+    let one = Unfiled {
+        run: *RUN,
+        window: window.to_owned(),
+        text: text.trim().to_owned(),
+        ops,
+        refused: false,
+    };
+    write(&at, &one);
+}
+
+/// The same words sent again from the same window: what was kept of them before no longer counts.
+pub fn sent(private: &Path, window: &str, text: &str) {
+    for (at, one) in kept(private) {
+        if one.run == *RUN && one.window == window && one.text == text.trim() {
+            dropped(&at);
+        }
+    }
+}
+
+fn back_in_their_fields(private: &Path) {
+    for (at, one) in kept(private) {
+        if one.run == *RUN && one.window != QUICK {
+            dropped(&at);
+        }
+    }
 }
 
 fn there_already(events: &[Event], ops: &[Op]) -> bool {
@@ -113,37 +159,44 @@ fn there_already(events: &[Event], ops: &[Op]) -> bool {
 }
 
 /// Once at each start, before anything is asked. Judged with the store held, so neither a write whose answer was lost nor
-/// another Tisty opening at the same time files it twice.
-pub fn filed(session: &mut Session) {
-    let private = session.paths.private();
-    if !at(&private).exists() {
-        return;
+/// another Tisty opening at the same time files it twice. Says what it filed.
+pub fn filed(session: &mut Session) -> Vec<String> {
+    let mut done = Vec::new();
+    let waiting = kept(&session.paths.private());
+    if waiting.is_empty() {
+        return done;
     }
-    changed(&private, |all| {
-        all.retain_mut(|one| {
-            let ours = one.ops.clone();
-            let why = match session
-                .store
-                .write_unless(one.ops.clone(), |events| there_already(events, &ours))
-            {
-                Ok(_) => return false,
-                Err(why) => why,
-            };
-            one.refused |= !matches!(why, tisty_core::Error::AlreadyRunning);
-            witness::warn(
-                channel::WINDOW,
-                "a capture kept on the way out could not be filed yet",
-                &[("why", Fact::Why(why.to_string()))],
-            );
-            true
-        });
-    });
-    let _ = session.reload();
+    for (at, mut one) in waiting {
+        let wrote = session
+            .store
+            .write_unless(one.ops.clone(), |events| there_already(events, &one.ops));
+        let Err(why) = wrote else {
+            dropped(&at);
+            done.push(one.text);
+            continue;
+        };
+        witness::warn(
+            channel::WINDOW,
+            "a capture kept on the way out could not be filed yet",
+            &[("why", Fact::Why(why.to_string()))],
+        );
+        if !one.refused && !matches!(why, tisty_core::Error::AlreadyRunning) {
+            one.refused = true;
+            write(&at, &one);
+        }
+    }
+    session.fell_behind();
+    if session.reload().is_ok() {
+        session.nudge.give();
+    }
+    done
 }
 
 fn asked(private: &Path) -> Option<String> {
-    let all = read(private);
-    all.into_iter().find(|one| one.refused).map(|one| one.text)
+    let all = kept(private);
+    all.into_iter()
+        .find(|(_, one)| one.refused)
+        .map(|(_, one)| one.text)
 }
 
 /// The quick capture opens with it, under the words that say it was not saved.
@@ -158,13 +211,18 @@ pub fn capture_left() -> Option<String> {
     asked(&tisty_core::Paths::resolve().ok()?.private())
 }
 
+fn let_go(private: &Path, text: &str) {
+    let all = kept(private);
+    if let Some((at, _)) = all.iter().find(|(_, one)| one.refused && one.text == text) {
+        dropped(at);
+    }
+}
+
 /// The person sent it again, or let it go.
 #[tauri::command(async)]
 pub fn capture_let_go(text: String) {
     if let Ok(paths) = tisty_core::Paths::resolve() {
-        changed(&paths.private(), |all| {
-            all.retain(|one| !(one.refused && one.text == text));
-        });
+        let_go(&paths.private(), &text);
     }
 }
 

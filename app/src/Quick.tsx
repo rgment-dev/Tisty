@@ -24,7 +24,7 @@ import { said } from "./quadrants";
 import { type Refusal, saidPlainly } from "./refusal";
 import { useStored } from "./stored";
 import { tipUsed } from "./tipCalls";
-import CaptureField from "./ui/CaptureField";
+import CaptureField, { type CaptureHandle } from "./ui/CaptureField";
 import Field from "./ui/Field";
 import Glyph from "./ui/Glyph";
 import QuickField from "./ui/QuickField";
@@ -63,9 +63,11 @@ export default function Quick() {
   const [asking, setAsking] = useState(true);
   // Typed while there was no field yet: the first one there is takes it.
   const [early, setEarly] = useState("");
-  // Captured as Tisty left, and refused again as it opened: the field starts with it.
+  // Captured as Tisty left, and refused again as it opened: an empty field takes it.
   const [unfiled, setUnfiled] = useState<string | null>(null);
-  const [starts, setStarts] = useState("");
+  const [offered, setOffered] = useState<number | null>(null);
+  const tasks = useRef<CaptureHandle>(null);
+  const typed = useRef("");
   const waits = !data || asking;
   useEffect(() => {
     if (!waits) setEarly("");
@@ -116,6 +118,17 @@ export default function Quick() {
   }, [waits, mode, round]);
 
   useEffect(() => {
+    if (mode === "task") return;
+    typed.current = "";
+    setOffered(null);
+  }, [mode]);
+  useEffect(() => {
+    if (!unfiled || waits || mode !== "task" || offered === round || typed.current) return;
+    tasks.current?.write(unfiled);
+    setOffered(round);
+  }, [unfiled, waits, mode, round, offered]);
+
+  useEffect(() => {
     // Once, as Tisty opens: what was held until now is what may already be written.
     void letWrittenGo();
   }, []);
@@ -147,7 +160,6 @@ export default function Quick() {
         .then(([fresh, still]) => {
           adopt(fresh.locale);
           setUnfiled(still);
-          setStarts(still ?? "");
           setData(fresh);
           if (opened) setExample(invited());
         })
@@ -193,6 +205,11 @@ export default function Quick() {
       presses++;
       shows("task", priority ?? "unset");
     };
+    const filed = onTold("captureFiled", ({ payload }) => {
+      if (typed.current.trim() !== payload) return;
+      setError(null);
+      setRound((n) => n + 1);
+    });
     const sown = onTold("sow", ({ payload }) => sows(payload));
 
     const lands = (next: Mode, again: boolean) => {
@@ -254,7 +271,8 @@ export default function Quick() {
     globalThis.addEventListener("keydown", leaving);
 
     return () => {
-      for (const one of [stop, sown, opened]) void one.then((off) => off()).catch(() => undefined);
+      for (const one of [stop, sown, opened, filed])
+        void one.then((off) => off()).catch(() => undefined);
       globalThis.removeEventListener("keydown", leaving);
       if (going.current) clearTimeout(going.current);
       clearTimeout(patience);
@@ -363,14 +381,17 @@ export default function Quick() {
         />
       ) : (
         <CaptureField
-          key={`${round}-${starts}`}
-          start={[unfiled, early].filter(Boolean).join(" ")}
+          key={round}
+          ref={tasks}
+          start={early}
           invite={where === "unset" ? example : fill("addTo", said(where))}
           lists={data.lists}
           tags={data.tags}
           hints={left ? "never" : "always"}
           onTyped={(text) => {
-            if (unfiled && !text) letGo(unfiled);
+            const emptied = !text && typed.current !== "";
+            typed.current = text;
+            if (emptied && unfiled && offered === round) letGo(unfiled);
           }}
           onCapture={(written, edits) => {
             setError(null);
@@ -378,7 +399,7 @@ export default function Quick() {
             return capture(written, {}, asked).then((task) => {
               tipUsed("quick-capture").catch(() => {});
               void tellWindows("captured");
-              if (unfiled) letGo(unfiled);
+              if (unfiled && offered === round) letGo(unfiled);
               done(task.title);
               return task;
             });
@@ -387,7 +408,7 @@ export default function Quick() {
         />
       )}
       {error && !orphan && <p className="pt-1 text-[11.5px] text-urgent">{error}</p>}
-      {!error && !kept && !plugin && unfiled && (
+      {!error && !kept && !plugin && unfiled && offered === round && (
         <p className="pt-1 text-[11.5px] text-soft">{t("captureHeld")}</p>
       )}
       {!error && unsaved && !orphan && (

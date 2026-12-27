@@ -87,6 +87,8 @@ function Piece({ shown, trouble }: { shown: Showing | null; trouble: string | nu
     if (unsaved.current !== null) pause.current = setTimeout(() => void flush(), SAVED_PAUSE);
   };
   const saving = useRef<Promise<boolean>>(Promise.resolve(true));
+  // Refused, and nobody was yet kept from leaving for it.
+  const refused = useRef(false);
   // Whether all that was written is in the document: what was refused stays in the field, under its reason.
   const flush = (): Promise<boolean> => {
     clearTimeout(pause.current);
@@ -95,10 +97,12 @@ function Piece({ shown, trouble }: { shown: Showing | null; trouble: string | nu
     if (now === null) return saving.current;
     const one = pieceSave(now).then(
       () => {
+        refused.current = false;
         setNote(null);
         return true;
       },
       (problem) => {
+        refused.current = true;
         fail(problem);
         return false;
       },
@@ -114,13 +118,17 @@ function Piece({ shown, trouble }: { shown: Showing | null; trouble: string | nu
   flushing.current = flush;
   useEffect(() => {
     const closing = getCurrentWindow().onCloseRequested(async (event) => {
-      if (!(await flushing.current())) event.preventDefault();
+      if (await flushing.current()) return;
+      refused.current = false;
+      event.preventDefault();
     });
     const leaving = onToldHere("blockLeaving", ({ payload: round }) => {
-      flushing
-        .current()
-        .then((saved) => pieceAnswers(saved, round))
-        .catch(() => {});
+      pieceAnswers("saving", round).catch(() => {});
+      void flushing.current().then((saved) => {
+        const stays = !saved || refused.current;
+        refused.current = false;
+        return pieceAnswers(stays ? "refused" : "saved", round).catch(() => {});
+      });
     });
     return () => {
       closing.then((off) => off()).catch(() => {});
@@ -129,7 +137,7 @@ function Piece({ shown, trouble }: { shown: Showing | null; trouble: string | nu
   }, []);
   const isPiece = shown?.kind === "piece";
   useEffect(() => {
-    if (isPiece) pieceAnswers(true).catch(() => {});
+    if (isPiece) pieceAnswers("hears").catch(() => {});
   }, [isPiece]);
 
   const acts: Acts = {

@@ -41,7 +41,7 @@ fn a_capture_kept_on_the_way_out_is_filed_at_the_next_start_as_it_was_read() {
         "the day it was read as, not one worked out again",
     );
     assert_eq!(session.state.tasks[&second].title, "llamar a Ana");
-    assert!(!at(&private).exists());
+    assert!(kept(&private).is_empty());
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn one_already_there_is_not_filed_twice() {
     filed(&mut session);
 
     assert_eq!(session.log().unwrap().len(), written);
-    assert!(!at(&session.paths.private()).exists());
+    assert!(kept(&session.paths.private()).is_empty());
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn a_store_that_is_only_busy_keeps_it_for_the_next_start_without_a_word() {
 
     filed(&mut session);
     assert_eq!(asked(&private), None);
-    assert_eq!(read(&private).len(), 1);
+    assert_eq!(kept(&private).len(), 1);
 
     held.unlock().unwrap();
     filed(&mut session);
@@ -119,39 +119,78 @@ fn one_refused_for_good_is_put_to_the_person_and_goes_once_they_send_it() {
     let room = tempfile::tempdir().unwrap();
     let private = room.path();
     keep(private, "quick", " pagar la luz ", adding("pagar la luz").1);
+    keep(private, "quick", "llamar a Ana", adding("llamar a Ana").1);
     assert_eq!(asked(private), None);
-    changed(private, |all| all[0].refused = true);
+    let (at, mut one) = kept(private).remove(0);
+    one.refused = true;
+    write(&at, &one);
 
     assert_eq!(asked(private).as_deref(), Some("pagar la luz"));
+    let_go(private, "llamar a Ana");
+    assert_eq!(
+        kept(private).len(),
+        2,
+        "only one put to the person is let go"
+    );
+    let_go(private, "pagar la luz");
+    assert_eq!(asked(private), None);
+    assert_eq!(kept(private).len(), 1);
 }
 
 #[test]
-fn what_the_person_still_has_in_the_window_they_stayed_in_is_not_filed_for_them() {
+fn what_a_field_still_has_is_not_filed_for_the_person_who_stayed() {
     let room = tempfile::tempdir().unwrap();
     let mut session = opened(room.path());
     let private = session.paths.private();
     keep(&private, "main", "en su campo", adding("en su campo").1);
     let (quick, ops) = adding("de la captura rápida");
     keep(&private, "quick", "de la captura rápida", ops);
+    let (before, ops) = adding("de otra vez");
+    keep(&private, "main", "de otra vez", ops);
+    let (at, mut one) = kept(&private).pop().unwrap();
+    one.run = ulid::Ulid::generate();
+    write(&at, &one);
 
-    back_in(&private, "main");
-    filed(&mut session);
+    back_in_their_fields(&private);
+    let said = filed(&mut session);
 
-    assert_eq!(session.state.tasks.keys().collect::<Vec<_>>(), [&quick]);
+    let mut there: Vec<_> = session.state.tasks.keys().copied().collect();
+    there.sort();
+    let mut expected = vec![quick, before];
+    expected.sort();
+    assert_eq!(there, expected);
+    assert_eq!(said, ["de la captura rápida", "de otra vez"]);
 }
 
 #[test]
-fn a_file_that_cannot_be_read_stops_nothing() {
+fn sending_the_same_words_again_leaves_one_and_filing_them_leaves_none() {
+    let room = tempfile::tempdir().unwrap();
+    let private = room.path();
+    keep(private, "quick", "pagar la luz", adding("pagar la luz").1);
+    keep(private, "quick", "pagar la luz", adding("pagar la luz").1);
+    keep(private, "main", "pagar la luz", adding("pagar la luz").1);
+    assert_eq!(kept(private).len(), 2);
+
+    sent(private, "quick", "pagar la luz ");
+
+    let left = kept(private);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].1.window, "main");
+}
+
+#[test]
+fn one_that_cannot_be_read_stays_where_it_is_and_stops_no_other() {
     let room = tempfile::tempdir().unwrap();
     let mut session = opened(room.path());
     let private = session.paths.private();
-    std::fs::create_dir_all(&private).unwrap();
-    std::fs::write(at(&private), "not one of ours").unwrap();
-
-    filed(&mut session);
     let (id, ops) = adding("pagar la luz");
     keep(&private, "quick", "pagar la luz", ops);
+    let odd = private.join(KEPT).join("00000000000000000000000000.json");
+    std::fs::write(&odd, "not one of ours").unwrap();
+
     filed(&mut session);
 
     assert!(session.state.tasks.contains_key(&id));
+    assert!(odd.exists());
+    assert!(kept(&private).is_empty());
 }

@@ -76,6 +76,7 @@ export interface Told {
   chime: unknown;
   closing: null;
   blockLeaving: number;
+  captureFiled: string;
   door: { door: string; again: boolean };
   ending: number;
   freeing: Freeing;

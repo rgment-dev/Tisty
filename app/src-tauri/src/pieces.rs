@@ -81,22 +81,19 @@ pub fn view_piece(
     );
 }
 
-/// Its page hears that Tisty leaves, and with a round, whether what it still had was saved.
-#[tauri::command(async)]
+/// On the window's thread, as every shared one may be waiting for the session while its page says it is saving.
+#[tauri::command]
 pub fn piece_answers(
     app: AppHandle,
     window: tauri::WebviewWindow,
     views: tauri::State<'_, Views>,
     round: Option<u64>,
-    saved: bool,
+    says: plugin_unsaved::PieceSays,
 ) -> Answer<()> {
     let Shown::Piece { .. } = viewing::shown_in(&views, window.label())? else {
         return Err(Refusal::of("notAllowed"));
     };
-    match round {
-        None => plugin_unsaved::answers(&views, window.label()),
-        Some(round) => plugin_unsaved::piece_heard(&app, window.label(), round, saved),
-    }
+    plugin_unsaved::piece_heard(&app, window.label(), round.unwrap_or_default(), says);
     Ok(())
 }
 

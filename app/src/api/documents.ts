@@ -458,9 +458,11 @@ export const viewPiece = (
     code,
   });
 
-/** With a round, whether what this window still had was saved; without one, that it hears when Tisty leaves. */
-export const pieceAnswers = (saved: boolean, round?: number): Promise<void> =>
-  invoke("piece_answers", { saved, round });
+/** What this window says of its last words when Tisty leaves; `hears`, with no round, that it can be asked. */
+export const pieceAnswers = (
+  says: "hears" | "saving" | "saved" | "refused",
+  round?: number,
+): Promise<void> => invoke("piece_answers", { says, round });
 
 export const pieceSave = (now: string): Promise<void> => invoke("piece_save", { now });
 

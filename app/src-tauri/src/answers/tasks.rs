@@ -486,6 +486,7 @@ pub fn capture(
             }
         })?;
         session.answered(began);
+        crate::unfiled::sent(&session.paths.private(), window.label(), &text);
         task
     };
     let _ = herald::told(
