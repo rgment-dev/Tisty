@@ -52,8 +52,8 @@ Una skill para los dos, en cambio, la escribe una vez en **Agentes → Todos tus
 Agentes no lleva ninguna palabra al lado: su página te dice cómo está.
 
 1. **Todavía sin traer**: el robot y el nombre en gris. Un clic abre su página, y ahí **Traer** abre el aviso de la primera vez. Su botón derecho ofrece **Ocultar de la barra**.
-2. **Traída, sin sincronizar**: el robot y el nombre como cualquier carpeta. Al pasar el puntero, ves cuántos documentos tiene, como cualquier carpeta. Un clic abre su página. Ahí una línea dice «No se sincroniza con tus agentes · Sincronizar», donde **Sincronizar** es un enlace. Su botón derecho ofrece **Ocultar de la barra**, nada más.
-3. **Sincronizando**: en la barra se ve igual. En su página, el robot va en **coral**, y ahí está **Dejar de sincronizar**. Su botón derecho ofrece **Ocultar de la barra**, que antes te pide dejar de sincronizar.
+2. **Traída, sin sincronizar**: el robot y el nombre como cualquier carpeta. Al pasar el puntero, ves cuántos documentos tiene, como cualquier carpeta. Un clic abre su página. Ahí una línea dice «No se sincroniza con tus agentes · Sincronizar», donde **Sincronizar** es un enlace. Su botón derecho ofrece **Sincronizar**, **Buscar de nuevo** y **Ocultar de la barra**.
+3. **Sincronizando**: en la barra se ve igual. En su página, el robot va en **coral**, y ahí está **Dejar de sincronizar**. Su botón derecho ofrece **Dejar de sincronizar**, **Buscar de nuevo** y **Ocultar de la barra**, que antes te pide dejar de sincronizar.
 
 El coral es solo de Agentes: el morado es de los diagramas.
 Lo que espera tu decisión, como un archivo cambiado por fuera o una propuesta de tu agente, no aparece en la barra.
@@ -62,11 +62,13 @@ Mientras sincroniza, la página de Agentes lo nombra en **Esperan por ti**, con 
 El botón derecho de Agentes misma no tiene ninguna otra acción de carpeta.
 Sus subcarpetas, como **Agentes › Este equipo · Casa › Claude**, tienen un menú solo de agentes:
 
+- **Traer otro archivo**;
+- **Pausar la sincronización con Claude** o, en pausa, **Reanudar la sincronización con Claude**;
 - **Documento nuevo**;
 - **Ocultar de la barra**;
 - **Eliminar**.
 
-La pausa de cada agente está en la página de Agentes.
+La pausa sale solo mientras Agentes sincroniza. **Todos tus equipos** no ofrece traer ni pausar: no es de un solo agente.
 Una carpeta dentro de **Claude** tiene el mismo menú que **Claude**.
 La carpeta de otro equipo solo ofrece **Ocultar de la barra**.
 
@@ -274,12 +276,17 @@ Tisty trae ocho skills propias: `tisty-idea`, `tisty-define`, `tisty-task`, `tis
 No son documentos de Agentes:
 
 - Viven dentro de la app. Las enciendes con su propio sí, en **Configuración › Agentes › Conectados**, aunque nunca abras esta carpeta.
-- En la barra lateral no tienen fila.
+- En la barra lateral tienen una sola fila, **Skills y hooks**, bajo **De Tisty**, en **Todos tus equipos**. Su punto dice cómo están, y un clic abre **Configuración › Agentes**.
 - **Traer** no las trae: sus copias salen como **propio de Tisty**.
 - Una skill tuya con el mismo nombre deja fuera la de Tisty.
 - Pausar un agente no las alcanza, y nunca se eliminan.
 
 Lo cuenta [Paso a paso con tu agente de IA](tisty:agent).
+
+**Las que Claude Code no recibe, y las que nadie usa.**
+Una skill de **Todos tus equipos** puede ir solo a la carpeta compartida, que Claude Code no lee.
+La página de Agentes las nombra en **Esperan por ti**. **Dárselas a todos** las deja todas para todos tus agentes, y te pregunta una sola vez. **Dejarlas así** no cambia nada y no vuelve a preguntar.
+En la barra, bajo **Skills**, una fila con su número te lleva a ellas. Otra te lleva a las **Skills sin uso en 30 días** de este equipo.
 
 ## Gemini y la línea `@tisty-rules.md`
 
@@ -353,7 +360,7 @@ Viven en este equipo. No viajan con la sincronización, y los agentes no las lee
 Las copias del archivo y las versiones del documento están en dos lugares de la ficha.
 
 - Una versión es el *documento* en Tisty, como la de cualquier otro. Está en **Historial**. Lo cuenta [la portada de esta guía](tisty:guide), en **Volver a lo que decía antes**.
-- Una copia es el *archivo* de tu agente, como estaba en el disco antes de que Tisty lo sobrescribiera. Está en **Copias del archivo**, y el original va siempre al final.
+- Una copia es el *archivo* de tu agente, como estaba en el disco antes de que Tisty lo sobrescribiera. Está en **Copias del archivo**, con la fecha en que se guardó, y el original va siempre al final.
 
 **Vaciar el historial** borra las versiones; las copias se quedan.
 La comparación con lo **Aprobado** lee de esas versiones. Si vacías el historial, la ficha te pide leer el texto entero antes de aprobarlo.
@@ -370,11 +377,12 @@ Así nunca pierdes ninguno de los dos lados.
 ## Pausar un agente
 
 Quizás un día quieras que Tisty no toque los archivos de Claude, por ejemplo mientras pruebas otras reglas a mano.
-Puedes pausarlo en tres lugares:
+Puedes pausarlo en cuatro lugares:
 
 - en **Configuración › Agentes › Carpeta Agentes**, en la tarjeta **Agentes**: apaga el interruptor **Sincronizar Claude**;
 - en la ficha de un documento: **Pausar Claude**;
-- en la página de Agentes: **Pausar Claude**. En pausa, el mismo lugar ofrece **Reanudar Claude**. Este botón aparece solo mientras Agentes sincroniza: sin sincronizar, no hay nada que pausar.
+- en la página de Agentes: **Pausar Claude**. En pausa, el mismo lugar ofrece **Reanudar Claude**. Este botón aparece solo mientras Agentes sincroniza: sin sincronizar, no hay nada que pausar;
+- en la barra, con el botón derecho sobre la carpeta **Claude** de este equipo: **Pausar la sincronización con Claude**.
 
 Para detener todos a la vez, usa **Dejar de sincronizar**, como cuenta la sección siguiente.
 
@@ -446,9 +454,9 @@ Escribes en tu editor una regla nueva para Claude Code:
 
 **Buscar de nuevo.**
 Quizás instalaste un agente, o tu agente creó archivos nuevos.
-Abre **Agentes** y, mientras sincroniza, presiona **Buscar de nuevo**, arriba.
-Tisty vuelve a buscar tus agentes en este equipo y crea la subcarpeta del que falte.
-Si hay archivos sin traer, la página lo dice, con **Traer otro archivo**.
+Abre **Agentes** y, mientras sincroniza, presiona **Buscar de nuevo**, arriba. A su lado ves cuántos archivos nuevos hay, como **2 nuevos**. También está en el botón derecho de **Agentes**, sincronice o no.
+Tisty vuelve a buscar tus agentes en este equipo, crea la subcarpeta del que falte y abre la lista con lo nuevo ya marcado.
+Si dejas archivos sin traer, la página lo dice, con **Traer otro archivo**.
 En un equipo que todavía no te dio permiso, la página ofrece en cambio **Sincronizar**, que abre el aviso de la primera vez, con sus nombres y tamaños. No abre ningún archivo ni crea ninguna carpeta antes de tu sí.
 
 Tisty también revisa por su cuenta, sin abrir ningún archivo.
