@@ -189,7 +189,7 @@ Puedes usarla de dos formas:
 - **Traer** los copia, para leerlos y ordenarlos, sin escribir nada en ellos.
 - **Sincronizar** hace además que lo que escribes en cada documento llegue al archivo de ese agente, palabra por palabra, con un respaldo antes de tocarlo.
 
-Con **Sincronizar**, una skill escrita una vez en **Global** llega a todos.
+Con **Sincronizar**, una skill escrita una vez en **Todos tus equipos** llega a todos.
 
 **Lo que nunca hace**
 Tus reglas están a salvo:

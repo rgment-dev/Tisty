@@ -62,7 +62,7 @@ Dentro de Agentes:
   Los archivos de una skill van juntos en una sola fila.
 - **Al crearlo** con **Documento nuevo** dentro de la carpeta de un agente de tu equipo, ya empieza con su línea `agent:` puesta.
   Tú solo escribes la regla.
-  En **Global**, que no es la carpeta de un solo agente, crea un documento común, sin línea `agent:`.
+  En **Todos tus equipos**, que no es la carpeta de un solo agente, crea un documento común, sin línea `agent:`.
 - **Al abrirlo**, el documento no se ve como esta hoja.
   Se abre en su propia ficha, la del complemento **Agentes**, sin nada al lado.
   Arriba: las etiquetas del tipo, el nivel y el estado, como **Regla**, **Claude** y **Al día**, y el nombre en grande.

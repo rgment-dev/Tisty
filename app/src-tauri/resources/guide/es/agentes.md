@@ -200,7 +200,7 @@ Todo, caso por caso y con las llamadas del agente, está en [hooks y skills](htt
 Además de los de Tisty, puedes escribir los tuyos.
 Un hook tuyo es un script que tu agente corre en un momento que eliges.
 
-1. En la barra lateral, ve a **Agentes › Global › Hooks** y presiona **+**.
+1. En la barra lateral, ve a **Agentes › Todos tus equipos › Hooks** y presiona **+**.
    Dale un nombre y el tipo de script (`.ps1`, `.sh`, `.py` o `.js`).
    Elige el momento: al empezar una sesión, al enviar un mensaje, antes o después de una herramienta, o al terminar un turno.
    Después elige las herramientas y los agentes.

@@ -28,7 +28,7 @@ It works with Claude Code, Codex, GitHub Copilot CLI, Gemini CLI and Cursor.
 It helps when:
 
 - you want to read and arrange the rules you already have, as documents, with headings and search. **Bring** is enough for that;
-- you use several agents and want the same skill in all of them. For that, **Sync**, with the skill in **Global**;
+- you use several agents and want the same skill in all of them. For that, **Sync**, with the skill in **All your computers**;
 - you want to be able to go back. While syncing, Tisty keeps the original file and the last 20 before each overwrite;
 - you work on more than one computer. Each one has its own folder and reads and writes only its own. What belongs to another computer you can read, but not change from this one.
 
@@ -45,7 +45,7 @@ Only the files in your user folder, such as `~/.claude/CLAUDE.md`.
 Jaime only wants to read his `CLAUDE.md` and his skills calmly. He chooses **Bring**, and Claude Code keeps reading its files as always.
 Yisset uses Claude Code and Codex, and wants one rule for both. She chooses **Bring and sync**.
 She writes the rule in Claude's document and in Codex's, inside her computer's folder. Tisty writes it to her `CLAUDE.md` and her `AGENTS.md`.
-A skill for both, on the other hand, she writes once in **Agents → Global**.
+A skill for both, on the other hand, she writes once in **Agents → All your computers**.
 
 ## Three states
 
@@ -60,7 +60,7 @@ What waits for your decision doesn't show in the sidebar, such as a file changed
 You see it on each document's card, and in **Settings › Agents › Agents folder**.
 
 The right-click on Agents itself has no other folder action.
-Its subfolders, such as **Agents › Home (this computer) › Claude**, have a menu for agents only:
+Its subfolders, such as **Agents › This computer · Home › Claude**, have a menu for agents only:
 
 - **New document**;
 - **Hide from the sidebar**;
@@ -114,7 +114,7 @@ An agent it found with no file yet has a line of its own: «Gemini: no rules, sk
 **If you have no agent files yet**
 The box says «I found no agent files on this computer. You can still sync: Agents fills up as you write your rules.».
 **Bring** stays greyed out.
-**Bring and sync** still makes Agents, with **Global** and this computer's folder. Inside, one subfolder for each agent it found, empty, ready for your first rule.
+**Bring and sync** still makes Agents, with **All your computers** and this computer's folder. Inside, one subfolder for each agent it found, empty, ready for your first rule.
 Then it says «Nothing new came in. The Agents folder syncs on this computer now: what you write there reaches your agents.».
 What your agent makes later, you bring with **Bring another file**, as told further down.
 
@@ -131,17 +131,17 @@ Under the switch of an agent with no files, it says it has no rules, skills or m
 
 Afterwards, in the sidebar, Agents has:
 
-- **Global**, which keeps what is for all your computers (rules per agent, skills and hooks);
-- one folder for each of your computers. This one's carries its name with «(this computer)». The others go last, faint.
+- **All your computers**, which keeps rules per agent, skills and hooks;
+- one folder for each of your computers. This one's carries «This computer ·» before its name. The others go last, faint.
 
 What you bring goes to this computer's folder. Each agent Tisty found here has its subfolder in it, even an empty one.
 A loose agent folder at the root, such as **Codex**, shows only if you moved or made something there. It's for all your computers.
-**Global** has a blue globe. Each agent has a symbol of its own, in its label's colour: an orange chat bubble for Claude, a teal terminal for Codex, indigo braces for Copilot, a green compass for Gemini and a brown pointer for Cursor.
+**All your computers** has a blue globe. Each agent has a symbol of its own, in its label's colour: an orange chat bubble for Claude, a teal terminal for Codex, indigo braces for Copilot, a green compass for Gemini and a brown pointer for Cursor.
 A subfolder you delete doesn't come back.
-Each document shows with its name, in its section: skills, rules and hooks in Global, and skills, rules and memory in this computer's folder.
+Each document shows with its name, in its section: skills, rules and hooks in **All your computers**, and skills, rules and memory in this computer's folder.
 Hover over one and you see which file it is.
 
-![The sidebar with the Agents folder open: inside, Global with its blue globe and its sections Skills, Rules and Hooks, and this computer's folder with Skills and Rules and memory; there, Claude with its orange chat bubble and the rule Rules, picked](agents-sidebar.png)
+![The sidebar with the Agents folder open: inside, All your computers with its blue globe and its sections Skills, Rules and Hooks, and this computer's folder with Skills and Rules and memory; there, Claude with its orange chat bubble and the rule Rules, picked](agents-sidebar.png)
 
 ## A rule: in Tisty and in `CLAUDE.md`
 
@@ -152,7 +152,7 @@ The folder and the line must agree. If they don't, no computer writes it, and th
 
 If the level is one this Tisty doesn't know, it isn't written on any computer either. That happens, for example, when a newer Tisty wrote it. The card tells you so.
 
-```markdown title="The document in Tisty, in Agents / Home / Claude"
+```markdown title="The document in Tisty, in Agents / This computer · Home / Claude"
 ---
 agent: [claude/rule/CLAUDE.md, on-dev_ab12cd34]
 title: claude · CLAUDE.md
@@ -181,12 +181,12 @@ To change a rule:
 
 If Agents syncs, a moment later the file says the same.
 
-### One document is one file, and Global is for skills
+### One document is one file, and «All your computers» is for skills
 
 One document is one file, word for word.
 What the document says is what the file says, and nothing is joined with anything else.
-**Global** keeps what is for all your computers: rules per agent, skills and hooks.
-An agent's rule placed in Global is written on each computer when you press **Apply here** on it.
+**All your computers** keeps rules per agent, skills and hooks.
+An agent's rule placed in **All your computers** is written on each computer when you press **Apply here** on it.
 
 To add rules to an agent, make another file that agent reads:
 
@@ -197,7 +197,7 @@ To add rules to an agent, make another file that agent reads:
 A rule whose level is `global` (`agent: global/rule/…`), from 1.49 or 1.50, waits on each computer until you press **Apply here**.
 Then it reaches those you have on that computer: Claude (`rules/`), Copilot (`instructions/`), Gemini (`shared-<name>.md`) and Antigravity, if `~/.gemini/config/` exists.
 If its name isn't only lowercase letters, digits and hyphens, such as `AGENTS.md`, it reaches none.
-In that case, copy it into an agent's folder, which may also be inside Global.
+In that case, copy it into an agent's folder, which may also be inside **All your computers**.
 
 > [!IMPORTANT]
 > Bring in each agent's main file. If `~/.codex/AGENTS.md` already exists and you never brought it, Tisty can't tell which part is yours, so it doesn't write over it. It asks **It exists on both sides**, and there **Bring it into Agents** brings it in with its own words. **Bring another file**, further down, tells how.
@@ -210,10 +210,10 @@ What it makes depends on the folder:
 
 - **In an agent's folder**, first its main file, while no document has it: `CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md` or, for Gemini, `tisty-rules.md`. After that, a file in its rules folder: `rules/rule.md` for Claude, `instructions/rule.instructions.md` for Copilot.
 - **Codex and Gemini** read a single rules file. Once a document holds it, **New document** in their folder opens that same one, so you add what's new there.
-- In **Global**, in **Cursor** and in Agents itself, **New document** makes a plain document, with no `agent:` line. Cursor has no rules file.
+- In **All your computers**, in **Cursor** and in Agents itself, **New document** makes a plain document, with no `agent:` line. Cursor has no rules file.
 
 **An example.**
-Marisol installs Gemini CLI, and **Agents › Home (this computer) › Gemini** shows up in her sidebar, empty.
+Marisol installs Gemini CLI, and **Agents › This computer · Home › Gemini** shows up in her sidebar, empty.
 She right-clicks **Gemini** and picks **New document**.
 On its card she presses **Edit**, writes «Answer in Spanish.» and presses **Done**.
 Since Agents syncs, Tisty writes it to `~/.gemini/tisty-rules.md`. It also adds the line `@tisty-rules.md` to her `GEMINI.md`, so Gemini reads it.
@@ -259,7 +259,7 @@ Tisty writes the skill to `~/.claude/skills/pr/`.
 In the sidebar, the skill is **one single row**, **pr**, with **3 files** on the right.
 A click opens it and shows `SKILL.md`, `scripts/open-pr.sh` and the rest.
 
-A **Global** skill is written for all:
+A skill in **All your computers** is written for all:
 
 - one single copy to `~/.agents/skills/`, which Codex, Copilot, Gemini, DeepSeek Harness and Cursor read;
 - another to `~/.claude/skills/`, since Claude Code doesn't read that folder.
@@ -311,7 +311,7 @@ From top to bottom you see:
 
 - **the labels**: **Rule**, **Skill** or **Agent memory**; **Global** or the agent, except on a skill; and the standing, such as **In sync**;
 - **the name**, **How I work**. On a skill, its `description` sits under it, in grey;
-- **the file's facts box**: **Read by**; **Written to**, with its button to copy the path, and one row per file on a Global skill; **Size**; **File copies** with **See**, such as «1 on this computer, with the original · See»; **Format**; **Last written**; **Syncs on this computer**, with **Pause Claude**; and, in small rows, the file's other properties, such as `disable-model-invocation`;
+- **the file's facts box**: **Read by**; **Written to**, with its button to copy the path, and one row per file on a skill in **All your computers**; **Size**; **File copies** with **See**, such as «1 on this computer, with the original · See»; **Format**; **Last written**; **Syncs on this computer**, with **Pause Claude**; and, in small rows, the file's other properties, such as `disable-model-invocation`;
 - **the agent's text**, just as you wrote it, with compact headings and no separate sheet. Tisty imposes no sections on it and never turns its first line into a title. The file stays the same, byte for byte;
 - **the notices and the proposals**, inside the same card, under the facts box: a file changed outside, a document that comes from another computer, two documents that go to the same file, words waiting for your approval, or the change an agent proposes;
 - **the buttons**, at the top, to the right of the labels: **Edit**, **History** and **Copy link**. While you edit, the text moves right to leave room for the editor's bar, as in any document. Another computer's document has no **Edit**, **Apply here**, **Delete** or pause: the card says «It belongs to another of your computers: on this one it is only read.».
@@ -320,7 +320,7 @@ Codex reads its `AGENTS.md` only up to 32 KiB.
 When the file nears that cap, **Size** says so in amber: «close to the 32 KiB Codex reads».
 Past it, it turns red. That's the time to move the long part into a skill.
 
-![The card of the rule Rules with no column beside it: at the top the labels Rule, Claude and In sync and, to their right, the buttons Edit, History and Copy link; the name in large type; the facts box with Read by Claude, Written to with the path of CLAUDE.md and its copy button, Size, File copies with 1 on this computer, with the original · See, Format Markdown · LF, Last written and Syncs on this computer Yes, with Pause Claude; below, the rule's text with compact headings and no separate sheet; in the sidebar, Agents open, with Global, this computer's folder, Claude and the rule](agents-card.png)
+![The card of the rule Rules with no column beside it: at the top the labels Rule, Claude and In sync and, to their right, the buttons Edit, History and Copy link; the name in large type; the facts box with Read by Claude, Written to with the path of CLAUDE.md and its copy button, Size, File copies with 1 on this computer, with the original · See, Format Markdown · LF, Last written and Syncs on this computer Yes, with Pause Claude; below, the rule's text with compact headings and no separate sheet; in the sidebar, Agents open, with All your computers, this computer's folder, Claude and the rule](agents-card.png)
 
 ## A change made outside: bring it in or overwrite
 
@@ -409,7 +409,7 @@ Right-click **Agents** and choose **Hide from the sidebar**. Or use **Hide** on 
 Agents is never hidden while syncing, writing files you don't see.
 If it syncs, it first warns «To hide Agents, first stop syncing. Your agent files are not touched.», with **Stop syncing and hide** and **Cancel**.
 **Cancel** leaves it as it was, in sight and syncing.
-The same goes for its subfolders, such as **Global**: hiding one while Agents syncs goes through the same warning, and stops syncing the whole of Agents.
+The same goes for its subfolders, such as **All your computers**: hiding one while Agents syncs goes through the same warning, and stops syncing the whole of Agents.
 It leaves the sidebar on this computer without a trace.
 You find it in **Settings › Look and window**, under **Hidden folders**, with **Show again**. That puts it back in the sidebar in the state it had.
 **Sync**, on the card, syncs it and shows it again too: while syncing, it always shows.
@@ -443,7 +443,7 @@ You write a new rule for Claude Code in your editor:
 
 1. Open **Agents** and press **Bring another file**, if there is something to bring in. And it's always in **Settings › Agents › Agents folder**, on the **Agents** card. It doesn't change whether Agents syncs: brought but not synced, your agent's file stays as it is.
 2. The box says «These are the agent files on this computer that are not in Agents yet. Choose what to bring:». This time **nothing comes ticked**. What already has a document says **already in Agents**. **Not now** closes it without bringing anything.
-3. Tick `rules/tests.md` and press **Bring**. **Tests** shows up in **Agents › Home (this computer) › Claude**. From then on, you read it and change it in Tisty.
+3. Tick `rules/tests.md` and press **Bring**. **Tests** shows up in **Agents › This computer · Home › Claude**. From then on, you read it and change it in Tisty.
 
 **Look again.**
 Maybe you installed an agent, or your agent made new files.
@@ -476,7 +476,7 @@ If you make it later, bring it with **Bring another file**, and it sits beside `
 When you delete from Agents a rule or a skill that Tisty wrote into an agent's folder, with **Delete** in its menu, Tisty asks right there whether to take it away from your agents too.
 It's one box:
 
-- on top, the usual: what goes with the document, its languages and its pages, and that they go for good once the undo time is over;
+- on top, the usual: what goes with the document, its languages and its pages, and that they go to the trash, where you can restore them for 30 days;
 - below it, in bold, «Take it away from Claude, Codex and Copilot too?», with the agents that have it.
 
 You choose:
@@ -486,8 +486,8 @@ You choose:
 - **Cancel** deletes nothing.
 
 **An example.**
-Yisset no longer wants her Global skill **voice**. Tisty put it in `~/.claude/skills/voice/` and in `~/.agents/skills/voice/`, the one Codex and Copilot read.
-She chooses **Delete**, and the box says «Delete «voice»? The document and what it holds go for good once the undo time is over.» and «Take it away from Claude, Codex and Copilot too?».
+Yisset no longer wants her skill **voice**, in **All your computers**. Tisty put it in `~/.claude/skills/voice/` and in `~/.agents/skills/voice/`, the one Codex and Copilot read.
+She chooses **Delete**, and the box says «Delete «voice»? It goes to the trash, where you can restore it for 30 days.» and «Take it away from Claude, Codex and Copilot too?».
 With **Take away too**, both files go, each with its backup. None of her agents reads that skill again.
 
 The box says apart what doesn't go, and nothing goes without you seeing it:
@@ -525,7 +525,7 @@ While it holds files, Tisty says «That folder of Agents still holds files. Move
 Delete or move each rule first. Tisty asks about the file each one wrote, always with its backup.
 
 **An example.**
-Marisol kept her testing rules in a folder of her own, **Agents › Home (this computer) › Claude › Tests**, and no longer wants them.
+Marisol kept her testing rules in a folder of her own, **Agents › This computer · Home › Claude › Tests**, and no longer wants them.
 She deletes the rule in **Tests** from its menu. Tisty asks «Take it away from Claude too?», and she chooses **Take away too**.
 The backup of `~/.claude/rules/tests.md` stays on this computer, and Claude stops reading those rules.
 Then she deletes the empty **Tests**.
@@ -543,7 +543,7 @@ What is in another computer's folder, you can read, move, copy as text and take 
 You can't edit it, apply it or delete it from this one.
 
 **An example.**
-On the home computer you chose **Bring and sync**. Your `CLAUDE.md`, **How I work**, sits in **Agents › Home (this computer) › Claude**.
+On the home computer you chose **Bring and sync**. Your `CLAUDE.md`, **How I work**, sits in **Agents › This computer · Home › Claude**.
 On the work computer:
 
 1. In the sidebar, Agents arrives brought, not synced. You see, last and faint, the **Home** folder with its documents, which you can already read. Its page says «Not synced with your agents · Sync».
@@ -563,7 +563,7 @@ From then on:
 If the document in your folder and one at the root write the same file, or the same skill, nothing changes on this computer until you choose.
 The card says «On this computer «X» already goes to the same file. Which one rules here?». It shows on both documents, whichever came first, with one **Use** button for each that says its title and whose it is.
 If the file already existed, the label says **On hold**, and the card tells why: «This file stays as it was until you choose which document writes it on this computer.».
-A skill is chosen whole, and it's chosen per file: if you choose for Claude, a Global skill keeps working in the other agents.
+A skill is chosen whole, and it's chosen per file: if you choose for Claude, a skill in **All your computers** keeps working in the other agents.
 The one that doesn't rule stays in its folder. You can change your mind with its **Use** button.
 If the one that ruled goes away, Tisty doesn't write the other by itself: it asks again.
 
@@ -575,15 +575,15 @@ Only **Apply here** writes its files on that computer.
 
 **Two Agents folders.**
 If home and work both made Agents before they synced, two show up for a moment once they meet.
-Tisty joins them by itself, into the oldest. It puts their subfolders together by name (Global, each computer's…), moves the documents over and deletes the one left empty.
+Tisty joins them by itself, into the oldest. It puts their subfolders together by name (**All your computers**, each computer's…), moves the documents over and deletes the one left empty.
 It touches none of your agents' files, offers none for taking away and loses no approval.
 If the second Agents holds something an agent put there, Tisty leaves it as it is, until you move that document to a folder of yours yourself.
 
 **If you come from 1.50.1.**
 What each computer brought or wrote moves by itself to its own folder, once all your computers have 1.50.2 or later. No agent file changes by a byte.
-A `CLAUDE.md` that 1.50 had joined with a Global rule becomes one document that says exactly what the file says.
+A `CLAUDE.md` that 1.50 had joined with a rule in **All your computers** becomes one document that says exactly what the file says.
 While another computer is still on an earlier version, nothing moves.
-A Global rule from that time stays there for you to read, copy or delete.
+A rule in **All your computers** from that time stays there for you to read, copy or delete.
 
 Two more notices you may see on a card:
 

@@ -189,7 +189,7 @@ You can use it in two ways:
 - **Bring** copies them, to read and arrange them, writing nothing into them.
 - **Sync** also makes what you write in each document reach that agent's file, word for word, with a backup before touching it.
 
-With **Sync**, a skill written once in **Global** reaches all of them.
+With **Sync**, a skill written once in **All your computers** reaches all of them.
 
 **What it never does**
 Your rules stay safe:

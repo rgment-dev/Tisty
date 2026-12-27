@@ -200,7 +200,7 @@ All of it, case by case and with the agent's calls, is in [hooks and skills](htt
 Besides Tisty's, you can write your own.
 A hook of yours is a script your agent runs at a moment you choose.
 
-1. In the sidebar, go to **Agents › Global › Hooks** and press **+**.
+1. In the sidebar, go to **Agents › All your computers › Hooks** and press **+**.
    Give it a name and the kind of script (`.ps1`, `.sh`, `.py` or `.js`).
    Pick the moment: when a session starts, when you send a message, before or after a tool, or when a turn ends.
    Then pick the tools and the agents.

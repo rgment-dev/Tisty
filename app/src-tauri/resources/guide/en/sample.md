@@ -62,7 +62,7 @@ Inside Agents:
   A skill's files go together in one single row.
 - **When you make it** with **New document** inside an agent's folder on your computer, it already starts with its `agent:` line in place.
   You only write the rule.
-  In **Global**, which isn't a single agent's folder, it makes a plain document with no `agent:` line.
+  In **All your computers**, which isn't a single agent's folder, it makes a plain document with no `agent:` line.
 - **When you open it**, the document doesn't look like this sheet.
   It opens on its own card, that of the **Agents** plugin, with nothing beside it.
   At the top: the labels for the kind, the level and the standing, such as **Rule**, **Claude** and **In sync**, and the name in large type.
