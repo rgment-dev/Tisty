@@ -184,6 +184,7 @@ const ON_THE_WINDOW: &[(&str, &[&str])] = &[
             "admitting_uninvite",
             "cloud_connect_cancel",
             "finishing_answered",
+            "piece_answers",
             "ics_waiting",
             "kept_for_the_end",
             "let_go",

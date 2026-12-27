@@ -458,6 +458,12 @@ export const viewPiece = (
     code,
   });
 
+/** What this window says of its last words when Tisty leaves; `hears`, with no round, that it can be asked. */
+export const pieceAnswers = (
+  says: "hears" | "saving" | "saved" | "refused",
+  round?: number,
+): Promise<void> => invoke("piece_answers", { says, round });
+
 export const pieceSave = (now: string): Promise<void> => invoke("piece_save", { now });
 
 export type InPlace = "formula" | "diagram" | "widget" | "block";
