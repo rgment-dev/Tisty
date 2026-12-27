@@ -232,7 +232,7 @@ export const pluginWorked = (id: string): Promise<void> => invoke("plugin_worked
 /** What a plugin changed of one of its own entries; one it left as declared is not listed. */
 export interface ItemNow {
   readonly plugin: string;
-  readonly kind: "view" | "bar";
+  readonly kind: "view" | "bar" | "row";
   readonly id: string;
   readonly hidden: boolean;
   readonly disabled: boolean;

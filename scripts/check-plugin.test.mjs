@@ -139,7 +139,7 @@ const METHODS = {
   "settings.get": ["settings.own"],
   "ui.open": ["ui.open"],
   "ui.leave": ["ui.views"],
-  "ui.setItems": ["ui.bars", "ui.views"],
+  "ui.setItems": ["ui.bars", "ui.views", "ui.sheets", "ui.sheets-others"],
   "block.get": ["ui.blocks"],
   "permissions.check": [],
 };
@@ -229,11 +229,12 @@ test("a call opened by a ui permission is matched by it", () => {
   assert.match(unmatched(told([]), calling("ui.leave"))[0], /does not ask for ui\.views/);
 });
 
-test("ui.setItems is opened by a view or by an option of a menu", () => {
+test("ui.setItems is opened by a view, by a row or by an option of a menu", () => {
   const board = { views: [{ id: "a" }] };
   assert.deepEqual(unmatched(told(["ui.views"], board), calling("ui.setItems")), []);
   assert.deepEqual(unmatched(told(["ui.bars"], { bars: [{ id: "a" }] }), calling("ui.setItems")), []);
-  assert.match(unmatched(told([]), calling("ui.setItems"))[0], /does not ask for ui\.bars or ui\.views/);
+  for (const [id, kind] of [["ui.sheets", "demo-plugin/page"], ["ui.sheets-others", "diary"]]) assert.deepEqual(unmatched(told([id], { sheets: [{ kind }] }), calling("ui.setItems")), []);
+  assert.match(unmatched(told([]), calling("ui.setItems"))[0], /does not ask for ui\.bars or ui\.views or ui\.sheets or ui\.sheets-others/);
 });
 
 test("a call that needs two permissions is refused without the second, in the check and in the simulated Tisty", async () => {
@@ -572,6 +573,7 @@ for (const [name, one, text] of [
   ["an icon of its own that Tisty does not draw", { manifest: { icon: "rocket" } }, /its icon is "rocket"/],
   ["a section with an icon that is none of Tisty's", { manifest: { permissions: [IN_AGENTS, ...asks("ui.trees")], contributes: { trees: [{ id: "agents", root: "agents", sections: [{ id: "rules", title: "Rules", icon: "rocket" }] }] } } }, /the icon of rules of sections is "rocket"/],
   ["a folder in a colour that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "leaf", hue: "beige" } }]), /the hue of the folder of chart is "beige"/],
+  ["a row with an icon Tisty does not draw", { manifest: { contributes: { ...MANIFEST.contributes, sheets: [{ kind: "kanban/card", entry: "board.html", layout: "own", row: { title: "Cards", icon: "rocket" } }] } } }, /the icon of the row of kanban\/card is "rocket"/],
   ["a folder with an icon that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "rocket", hue: "teal" } }]), /the icon of the folder of chart is "rocket"/],
   ["a permission the person may always refuse, asked as required", { manifest: { permissions: asks("ui.views", "docs.read", "docs.locked") } }, /docs\.locked is one the person may always refuse/],
   ["a title that is too long", { manifest: { permissions: asks("ui.commands"), contributes: { commands: [{ ...COMMAND, title: "a".repeat(61) }] } } }, /the title of add of commands has 61 characters, over the 60/],

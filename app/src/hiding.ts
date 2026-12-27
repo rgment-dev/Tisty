@@ -29,6 +29,12 @@ export const PLUGIN_VIEW = "plugin:";
 export const pluginViewKey = (plugin: string, view: string): string =>
   `${PLUGIN_VIEW}${plugin}:${view}`;
 
+/** The row of a type of document; the diary and Ideas keep the name they were hidden by before. */
+export const rowKey = (kind: string): string => {
+  if (kind === "diary") return DIARY;
+  return kind === "ideas" ? BRAINSTORM : `sheet:${kind}`;
+};
+
 // AGENTS stands in the sidebar even without its folder, and a folder made again gets a new id.
 export const agentsKeys = (root?: string | null): string[] => (root ? [AGENTS, root] : [AGENTS]);
 

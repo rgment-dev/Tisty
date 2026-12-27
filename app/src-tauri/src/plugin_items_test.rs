@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, ListAdd, TaskAdd};
+use tisty_plugin::calls::items::MOST_ITEMS;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::package::Package;
 use tisty_plugin::record::{Grant, PACKAGES};
@@ -12,6 +13,7 @@ use ulid::Ulid;
 use super::*;
 
 const ALL: [&str; 4] = ["ui.commands", "ui.views", "ui.bars", "ui.blocks"];
+const KINDS: [&str; 2] = ["kanban/card", "kanban/plain"];
 
 fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
@@ -46,6 +48,10 @@ fn given(id: &str, permissions: &[&str]) -> Installed {
 
 fn installed(cache: &Path, id: &str) -> Installed {
     let asked = ALL.map(|one| json!({ "id": one, "why": "It needs it.", "required": true }));
+    let shows = KINDS.map(
+        |kind| json!({ "id": "ui.sheets", "why": "It needs it.", "required": true, "kind": kind }),
+    );
+    let asked: Vec<Value> = asked.into_iter().chain(shows).collect();
     let manifest = json!({
         "id": id, "name": "Kanban", "version": "1.0.0", "api": "1.0.0", "description": "A board.",
         "author": { "name": "Ana", "url": "https://example.com" },
@@ -60,10 +66,18 @@ fn installed(cache: &Path, id: &str) -> Installed {
                 { "id": "share", "title": "Share", "where": "block", "command": "share" },
                 { "id": "draft", "title": "Draft", "where": "block" },
             ],
+            "sheets": [
+                { "kind": "kanban/card", "entry": "board.html", "layout": "own", "row": { "title": "Cards", "icon": "kanban" } },
+                { "kind": "kanban/plain", "entry": "board.html", "layout": "own" },
+            ],
             "blocks": [
                 { "language": "kanban:card", "title": "Card", "entry": "card.html", "window": "window.html" },
             ],
         },
+        "documents": [
+            { "kind": "kanban/card", "marker": { "field": "kind", "value": "kanban/card" }, "madeBy": "person", "write": { "mode": "free", "signed": false, "rewrite": "yes", "attach": false } },
+            { "kind": "kanban/plain", "marker": { "field": "kind", "value": "kanban/plain" }, "madeBy": "person", "write": { "mode": "free", "signed": false, "rewrite": "yes", "attach": false } },
+        ],
     });
     let files = BTreeMap::from([
         (
@@ -80,9 +94,12 @@ fn installed(cache: &Path, id: &str) -> Installed {
     for (name, bytes) in &files {
         std::fs::write(folder.join(name), bytes).unwrap();
     }
+    let shown = KINDS.map(|kind| grant("ui.sheets", Reach::Type(kind.to_owned())));
+    let every = ALL.map(|one| grant(one, Reach::Everything));
+    let granted = every.into_iter().chain(shown).collect();
     Installed {
         print: Package::from_contents(files).unwrap().print(),
-        ..given(id, &ALL)
+        ..holding(id, granted)
     }
 }
 
@@ -188,7 +205,7 @@ fn a_change_the_entry_does_not_take_is_invalid_and_names_the_field() {
         json!([{ "kind": "bar", "id": "send", "count": -1 }]),
         json!([{ "kind": "menu", "id": "send" }]),
         json!([{ "kind": "bar", "id": "send", "hidden": null }]),
-        json!(vec![json!({ "kind": "bar", "id": "send" }); 26]),
+        json!(vec![json!({ "kind": "bar", "id": "send" }); MOST_ITEMS + 1]),
     ] {
         let said = room.set(items.clone()).unwrap_err();
         assert_eq!(said.why, Refused::Invalid, "{items}");
@@ -576,4 +593,50 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
         permission,
         ask,
     })
+}
+
+#[test]
+fn a_row_says_its_number_and_hides_but_takes_no_mark() {
+    let room = room();
+    let row = |change: Value| {
+        let mut one = json!({ "kind": "row", "id": "kanban/card" });
+        one.as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().clone());
+        json!([one])
+    };
+    room.set(row(json!({ "count": 2, "hidden": true })))
+        .unwrap();
+    assert_eq!(
+        room.shown(),
+        json!([{ "plugin": "kanban", "kind": "row", "id": "kanban/card", "hidden": true, "disabled": false, "active": false, "count": 2 }])
+    );
+    for change in [json!({ "disabled": true }), json!({ "active": true })] {
+        assert_eq!(room.set(row(change)).unwrap_err().why, Refused::Invalid);
+    }
+}
+
+#[test]
+fn a_sheet_with_no_row_has_no_number() {
+    let room = room();
+    for id in ["kanban/plain", "kanban/other", "diary"] {
+        let said = room.set(json!([{ "kind": "row", "id": id, "count": 1 }]));
+        assert!(said.is_err(), "{id}");
+    }
+    let plain = room.set(json!([{ "kind": "row", "id": "kanban/plain", "count": 1 }]));
+    assert_eq!(plain, Err(Refused::Missing.into()));
+}
+
+#[test]
+fn a_row_needs_the_permission_that_shows_its_type() {
+    let mut room = room();
+    room.record = Installed {
+        print: room.record.print.clone(),
+        ..given("kanban", &["ui.views"])
+    };
+    let row = json!([{ "kind": "row", "id": "kanban/card", "count": 1 }]);
+    assert_eq!(
+        room.set(row),
+        Err(lacking("ui.sheets", tisty_plugin::calls::Ask::Never).into())
+    );
 }

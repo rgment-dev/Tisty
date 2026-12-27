@@ -17,6 +17,7 @@ const ipc = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
     if (cmd === "plugins_open") return Promise.resolve([diaryOpen, ideasOpen]);
+    if (cmd === "plugin_sheet_rows") return Promise.resolve([{ kind: "ideas", plugin: "ideas" }]);
     if (["officials_went", "plugin_captures", "plugin_runs", "plugin_sheet_ways"].includes(cmd))
       return Promise.resolve([]);
     ipc.calls.push({ cmd, args: args ?? {} });

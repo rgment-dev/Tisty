@@ -60,9 +60,12 @@ describe("reads", () => {
     }
   });
 
-  it("opens ui.setItems with the bars or, without them, with the views", () => {
+  it("opens ui.setItems with the bars or, without them, with the views or the sheets", () => {
     const { permission, beside } = reads("kanban-board")["ui.setItems"];
-    expect([permission, beside]).toEqual(["ui.bars", "ui.views"]);
+    expect([permission, beside]).toEqual([
+      "ui.bars",
+      ["ui.views", "ui.sheets", "ui.sheets-others"],
+    ]);
   });
 
   it("asks tasks.read to search tasks and docs.read to search documents", () => {

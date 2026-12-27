@@ -145,6 +145,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_cards::plugin_card_place,
         plugin_sheets::plugin_sheet,
         plugin_sheets::plugin_sheet_ways,
+        plugin_sheets::plugin_sheet_rows,
+        plugin_sheets::plugin_sheet_begun,
         plugin_sheets::plugin_sheet_choose,
         plugin_sheets::plugin_sheet_told,
         plugin_trees::plugin_trees,

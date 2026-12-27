@@ -1238,32 +1238,6 @@ describe("the brainstorm", () => {
     expect(within(tree).queryByText("Suelto")).toBeNull();
   });
 
-  it("counts the ideas still waiting beside its name, and says nothing when there are none", () => {
-    const { rerender } = render(
-      <Tree
-        papers={papers}
-        pinned="a3f1-0003"
-        ideas={3}
-        unfolded
-        onOpen={() => {}}
-        onFile={() => {}}
-      />,
-    );
-
-    expect(screen.getByTitle("3 ideas waiting to be sorted out").textContent).toBe("3");
-    rerender(
-      <Tree
-        papers={papers}
-        pinned="a3f1-0003"
-        ideas={0}
-        unfolded
-        onOpen={() => {}}
-        onFile={() => {}}
-      />,
-    );
-    expect(screen.queryByTitle(/ideas waiting/)).toBeNull();
-  });
-
   it("is not pinned when it was put away", () => {
     render(
       <Tree papers={papers} pinned="a3f1-0005" unfolded onOpen={() => {}} onFile={() => {}} />,
@@ -1293,8 +1267,7 @@ describe("the Ideas sheet and a diary book that no open plugin draws", () => {
         unfolded
         onOpen={() => {}}
         onFile={() => {}}
-        onDiary={vi.fn()}
-        onIdeas={vi.fn()}
+        onRow={vi.fn()}
       />,
     );
   const named = (name: string) => screen.queryAllByRole("button", { name });

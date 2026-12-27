@@ -1257,7 +1257,7 @@ impl Session {
             self.cache.as_mut(),
             &self.state,
             events,
-            &self.paths.store(),
+            (&self.paths.store(), &self.print),
             &mut self.behind,
         )
     }

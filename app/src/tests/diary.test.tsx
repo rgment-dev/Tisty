@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Papers } from "../core";
 import { t } from "../locales";
 import { setOpen } from "../plugins/host";
+import { setRows } from "../plugins/rows";
 import DiaryHead from "../ui/DiaryHead";
 import Tree from "../ui/Tree";
 import { openCarriers } from "./carriedOpen";
@@ -68,20 +69,14 @@ afterEach(() => setOpen(null));
 
 describe("the diary in the library", () => {
   it("opens today from its own row and keeps its years and months under it", async () => {
-    const onDiary = vi.fn();
+    const onRow = vi.fn();
     render(
-      <Tree
-        papers={papers}
-        open={TODAY.page}
-        onOpen={vi.fn()}
-        onFile={vi.fn()}
-        onDiary={onDiary}
-      />,
+      <Tree papers={papers} open={TODAY.page} onOpen={vi.fn()} onFile={vi.fn()} onRow={onRow} />,
     );
 
     await userEvent.click(screen.getByRole("button", { name: t("diary") }));
 
-    expect(onDiary).toHaveBeenCalledOnce();
+    expect(onRow).toHaveBeenCalledOnce();
     const rows = Array.from(
       document.querySelectorAll<HTMLElement>("#pages-diary [data-row]"),
       (one) => one.getAttribute("aria-label"),
@@ -90,7 +85,7 @@ describe("the diary in the library", () => {
   });
 
   it("never draws a year twice, under the diary and loose", () => {
-    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
 
     const year = screen.getAllByRole("button", { name: "Diario 2026" });
     expect(year).toHaveLength(1);
@@ -122,7 +117,7 @@ describe("the diary in the library", () => {
         },
       ],
     };
-    render(<Tree papers={years} unfolded onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={years} unfolded onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
 
     const rows = Array.from(
       document.querySelectorAll<HTMLElement>("#pages-diary [data-row]"),
@@ -132,8 +127,9 @@ describe("the diary in the library", () => {
   });
 
   it("keeps the tab stop on the diary's own row when only diary books are there", () => {
+    setRows([{ kind: "diary", plugin: "diary" }]);
     const only: Papers = { folders: [], docs: papers.docs.filter((one) => one.diary) };
-    render(<Tree papers={only} onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={only} onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: t("diary") }).tabIndex).toBe(0);
   });
@@ -141,7 +137,7 @@ describe("the diary in the library", () => {
   it("wears its own colour on its row, with books or without", () => {
     const empty: Papers = { folders: [], docs: [] };
     const { unmount } = render(
-      <Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />,
+      <Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />,
     );
     const mark = () =>
       screen
@@ -151,11 +147,12 @@ describe("the diary in the library", () => {
     expect(mark()?.getAttribute("class")).toContain("diary-mark");
     unmount();
 
-    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
     expect(mark()?.getAttribute("class")).toContain("diary-mark");
   });
 
   it("shows the books where they sit when nothing gathers them", () => {
+    setRows([]);
     render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: t("diary") })).toBeNull();
