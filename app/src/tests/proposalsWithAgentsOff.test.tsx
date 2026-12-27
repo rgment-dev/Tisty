@@ -216,6 +216,26 @@ describe("a document under the card of another plugin while Agents is off", () =
     act(() => stopped.last?.());
     await waitFor(() => expect(reading()).toBe("false"));
   });
+
+  it("opens to be read when the card says so, until it opens it, and for writing if it fails", async () => {
+    ipc.card = { plugin: "board", card: "file", entry: "card.html", official: false };
+    const [first] = board.contributes.cards ?? [];
+    setOpen([
+      { ...board, contributes: { ...board.contributes, cards: [{ ...first, reading: true }] } },
+    ] as OpenPlugin[]);
+    render(docs());
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).toBeTruthy());
+    expect(reading()).toBe("true");
+    expect(editing()).toBe(false);
+
+    await turn(true);
+    expect(reading()).toBe("false");
+    await turn(false);
+    expect(reading()).toBe("true");
+
+    act(() => stopped.last?.());
+    await waitFor(() => expect(reading()).toBe("false"));
+  });
 });
 
 describe("an agent's document with a proposal, whatever becomes of the plugins", () => {

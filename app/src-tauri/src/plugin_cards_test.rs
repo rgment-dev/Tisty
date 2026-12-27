@@ -53,6 +53,7 @@ fn bringing(id: &str, provenance: Provenance, granted: Vec<Grant>) -> (Installed
         entry: "card.html".to_owned(),
         ahead: Vec::new(),
         shows: Vec::new(),
+        reading: false,
     };
     let opened = Opened {
         id: id.to_owned(),

@@ -56,9 +56,10 @@ import { ownSince } from "../ownWrites";
 import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
-import { useCardFell } from "../plugins/cards";
+import { opensReading, useCardFell, useCardHere } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
+import { useHosted } from "../plugins/host";
 import LaidCards from "../plugins/LaidCards";
 import { PluginOpening } from "../plugins/PluginAway";
 import PluginMissing from "../plugins/PluginMissing";
@@ -577,7 +578,9 @@ export default function Docs({
   const agentsWork = useAgentsWork();
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
   const cardDown = useCardFell(open?.file ?? "");
-  const agent = agentsWent ? uncarded(carded, cardDown) : carded;
+  const { plugins } = useHosted();
+  const overIt = useCardHere(open && carded.held ? open.file : "", String(bolted));
+  const agent = agentsWent ? uncarded(carded, cardDown, opensReading(overIt, plugins)) : carded;
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.

@@ -17,6 +17,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - `agents.keep` takes `theirs`, to leave the skill the agent already had, and `tisty` now writes over it.
 - `agents.check` gives `hookAgents`, the agents that run hooks.
 - A card says in `shows` that it draws the change that waits, and can ask for `agents.getChanges` ahead.
+- A card says in `reading` that its document opens to be read.
 - New calls: `agents.setHeader`, to change the name and description of a skill or when a hook runs, and `card.setEditing`, to open the document of a card for writing.
 
 ## 1.0.0

@@ -513,6 +513,7 @@ fn contributions_read_back_from_their_record_as_they_were_written() {
             entry: "card.html".to_owned(),
             ahead: Vec::new(),
             shows: Vec::new(),
+            reading: false,
         }],
         settings: vec![crate::settings::Setting {
             id: "days".to_owned(),
