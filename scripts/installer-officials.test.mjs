@@ -60,15 +60,13 @@ test("only officials are fixed", () => {
   assert.deepEqual(fixed().filter((id) => !OFFICIALS.includes(id)), []);
 });
 
-test("a stable version is built with the five or not at all, on every system, and a candidate with those fixed", () => {
+test("a version that goes out is built with the five or not at all, on every system, a candidate too", () => {
   const named = read("crates/tisty-plugin/src/bundled.rs").match(/ALL_OF_THEM: &str = "(\w+)"/)[1];
   const release = read(".github/workflows/release.yml");
   const [everywhere] = release.split(/^jobs:$/m);
-  const stableAlone = "${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') && '1' || '' }}";
-  assert.ok(everywhere.split(/\r?\n/).includes(`  ${named}: ${stableAlone}`));
+  const everyTag = "${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}";
+  assert.ok(everywhere.split(/\r?\n/).includes(`  ${named}: ${everyTag}`));
   assert.equal(release.split(`${named}:`).length, 4, "no job may take it back");
-  const firstCandidates = "${{ startsWith(github.ref, 'refs/tags/v1.61.0-') && '1' || '' }}";
-  assert.ok(everywhere.split(/\r?\n/).includes(`  WITHOUT_OFFICIALS: ${firstCandidates}`));
   for (const carried of ['"$CARGO_TARGET_DIR"/release/bundle/nsis/*-setup.exe', "dist-msix/*.msix"]) {
     assert.ok(release.includes(`node scripts/installer-officials.mjs \${${named}:+--all} ${carried}`), carried);
   }
@@ -79,26 +77,20 @@ test("a stable version is built with the five or not at all, on every system, an
   }
 });
 
-test("with the five fixed, a first candidate is left with none and any other version brings them", () => {
+test("the five fixed are brought and stay fixed, and with none nothing is brought", () => {
   const [, step] = read(".github/actions/officials/action.yml").split(/run: \|\r?\n/);
-  const pins = `{ ${OFFICIALS.map((id) => `"${id}": {}`).join(", ")} }`;
   const home = mkdtempSync(join(tmpdir(), "officials-"));
   const at = join(home, "app/src-tauri/officials.json");
   mkdirSync(join(home, "app/src-tauri"), { recursive: true });
-  const left = (without) => {
-    writeFileSync(at, pins);
-    const env = { ...process.env, WITHOUT_OFFICIALS: without };
-    const ran = spawnSync("bash", ["-eo", "pipefail", "-c", `cargo() { echo brought; }\n${step.replaceAll("\r", "")}`], {
-      cwd: home,
-      env,
-      encoding: "utf8",
-    });
+  const left = (ids) => {
+    writeFileSync(at, `{ ${ids.map((id) => `"${id}": {}`).join(", ")} }`);
+    const ran = spawnSync("bash", ["-eo", "pipefail", "-c", `cargo() { echo brought; }\n${step.replaceAll("\r", "")}`], { cwd: home, encoding: "utf8" });
     assert.equal(ran.status, 0, ran.stderr);
     return { fixed: Object.keys(JSON.parse(readFileSync(at, "utf8"))), brought: ran.stdout.includes("brought") };
   };
   try {
-    assert.deepEqual(left("1"), { fixed: [], brought: false });
-    assert.deepEqual(left(""), { fixed: OFFICIALS, brought: true });
+    assert.deepEqual(left(OFFICIALS), { fixed: OFFICIALS, brought: true });
+    assert.deepEqual(left([]), { fixed: [], brought: false });
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
