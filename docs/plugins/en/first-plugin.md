@@ -99,6 +99,16 @@ This command builds the plugin, runs the tests and checks the permissions and th
 
 To see the change in Tisty, remove the plugin in **Settings › Plugins** and install the folder `package` again. The page **Open tasks** says how many are overdue, if there are any. Removing it deletes its data, but not your tasks or your documents.
 
+## Try another example
+
+To start from a plugin that connects to a site, with settings, a token and work in the background, add `--example`:
+
+```sh
+node tisty-creator/npm/create-plugin/create.mjs my-pull-requests --example pull-requests
+```
+
+It adds a task for each pull request on GitHub with a label.
+
 ## Common errors
 
 | Message | Solution |
