@@ -16,8 +16,12 @@ impl Shared {
         self.0.path()
     }
 
+    fn aside(&self, who: &Machine) -> PathBuf {
+        who.data.with_file_name("cache")
+    }
+
     fn carry(&self, who: &Machine, way: Way, alive: &[String]) -> Result<Moved, Trouble> {
-        let aside = who.data.with_file_name("cache");
+        let aside = self.aside(who);
         carry_telling(
             &who.data,
             Some(&aside),

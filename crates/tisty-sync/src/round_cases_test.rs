@@ -842,6 +842,63 @@ fn a_round_that_only_takes_leaves_no_document_the_folder_cannot_name(shared: &Sh
     assert_eq!(unclaimed(shared.path()), Holding::Whole);
 }
 
+fn an_empty_place_only_read_from_is_still_a_fresh_start(shared: &Shared) {
+    let one = machine("dev_a");
+    shared.carry(&one, Way::Pull, &[]).unwrap();
+
+    let round = shared.carry(&one, Way::Both, &[]);
+
+    assert!(
+        round.is_ok(),
+        "a place only read from was taken for one that went empty: {round:?}"
+    );
+    assert!(shared.path().join(STORE).join("dev_a").exists());
+}
+
+fn a_place_read_from_and_emptied_later_is_still_noticed(shared: &Shared) {
+    let one = machine("dev_a");
+    shared.carry(&one, Way::Both, &[]).unwrap();
+    let other = blank("dev_b");
+    shared.carry(&other, Way::Pull, &[]).unwrap();
+
+    std::fs::remove_dir_all(shared.path().join(STORE)).unwrap();
+    let round = shared.carry(&other, Way::Both, &[]);
+
+    assert!(
+        matches!(
+            round,
+            Err(Trouble::Emptied(_) | Trouble::CloudEmptied { .. })
+        ),
+        "a place this machine read from went empty unnoticed: {round:?}"
+    );
+    assert!(
+        !shared.path().join(STORE).exists(),
+        "an emptied place was written again"
+    );
+}
+
+fn a_place_that_held_our_store_is_noticed_when_emptied_though_the_note_was_lost(shared: &Shared) {
+    let one = machine("dev_a");
+    shared.carry(&one, Way::Both, &[]).unwrap();
+    std::fs::remove_file(shared.aside(&one).join("carried-to")).unwrap();
+    shared.carry(&one, Way::Pull, &[]).unwrap();
+
+    std::fs::remove_dir_all(shared.path().join(STORE)).unwrap();
+    let round = shared.carry(&one, Way::Both, &[]);
+
+    assert!(
+        matches!(
+            round,
+            Err(Trouble::Emptied(_) | Trouble::CloudEmptied { .. })
+        ),
+        "a place holding our store went empty unnoticed: {round:?}"
+    );
+    assert!(
+        !shared.path().join(STORE).exists(),
+        "an emptied place was written again"
+    );
+}
+
 fn a_body_the_folder_cannot_name_is_claimed_once_its_history_goes_up(shared: &Shared) {
     let one = machine("dev_a");
     shared.carry(&one, Way::Both, &[]).unwrap();
@@ -1289,6 +1346,9 @@ both_sides! {
     a_seam_says_which_machines_came_from_each_side,
     a_body_travels_even_when_only_one_direction_was_asked_for,
     a_round_that_only_takes_leaves_no_document_the_folder_cannot_name,
+    an_empty_place_only_read_from_is_still_a_fresh_start,
+    a_place_read_from_and_emptied_later_is_still_noticed,
+    a_place_that_held_our_store_is_noticed_when_emptied_though_the_note_was_lost,
     a_body_the_folder_cannot_name_is_claimed_once_its_history_goes_up,
     settling_a_name_no_document_could_have_is_refused,
     the_attachment_ledger_never_lands_in_the_shared_folder,

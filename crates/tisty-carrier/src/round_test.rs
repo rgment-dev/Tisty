@@ -45,6 +45,10 @@ impl Shared {
         (Cloud::over(self.remote.clone(), home.join("cloud")), here)
     }
 
+    fn aside(&self, who: &Machine) -> PathBuf {
+        self.cloud(&who.device, &who.data).1.aside
+    }
+
     fn carry(&self, who: &Machine, way: Way, alive: &[String]) -> Result<Moved, Trouble> {
         let (cloud, here) = self.cloud(&who.device, &who.data);
         let mut saying = |_| {};
