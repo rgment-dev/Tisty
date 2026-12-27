@@ -793,6 +793,23 @@ fn a_sealed_cloud_the_log_never_named_is_remembered_once_it_is_left() {
 }
 
 #[test]
+fn a_sealed_cloud_read_with_the_phrase_alone_is_remembered_once_it_is_left() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    let known = held(&one).paths.private().join("sealed.json");
+    let _ = std::fs::remove_file(&known);
+
+    moved_but(&one, &Toward::Alone, || unnamed_in_the_log(&one));
+
+    assert!(known.is_file());
+    assert!(held(&one).state.sealed.is_empty());
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert!(end.opened.how.keyed().is_some());
+}
+
+#[test]
 fn a_cloud_a_machine_got_stuck_in_unsealed_is_written_again_while_it_is_sealed_where_it_stands() {
     use tisty_carrier::{Turn, Turning};
     let dav = Dav::serving();
