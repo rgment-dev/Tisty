@@ -4,6 +4,7 @@
 
 use crate::Result;
 use crate::event::{Event, Op};
+use crate::model::TaskId;
 use crate::store::Store;
 
 pub trait Pen {
@@ -25,6 +26,12 @@ pub trait Pen {
         ops: Vec<Op>,
         settled: impl FnOnce(&[Event]) -> bool,
     ) -> Result<Option<Vec<Event>>>;
+
+    /// Writes on a task, only if nobody erased it, judged with the lock held.
+    fn write_on(&mut self, ops: Vec<Op>, id: TaskId) -> Result<Option<Vec<Event>>>;
+
+    /// Writes with nothing to check, stamped after everything the store holds.
+    fn write_last(&mut self, ops: Vec<Op>) -> Result<Vec<Event>>;
 
     /// An event already made, written as it is.
     fn write_event(&mut self, event: &Event) -> Result<()>;
@@ -55,6 +62,14 @@ impl Pen for Store {
         settled: impl FnOnce(&[Event]) -> bool,
     ) -> Result<Option<Vec<Event>>> {
         self.append_batch_unless(ops, settled)
+    }
+
+    fn write_on(&mut self, ops: Vec<Op>, id: TaskId) -> Result<Option<Vec<Event>>> {
+        self.append_batch_on(ops, id)
+    }
+
+    fn write_last(&mut self, ops: Vec<Op>) -> Result<Vec<Event>> {
+        self.append_batch_last(ops)
     }
 
     fn write_event(&mut self, event: &Event) -> Result<()> {

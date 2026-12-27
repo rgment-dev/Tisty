@@ -959,14 +959,14 @@ pub(super) fn landing(
     id: TaskId,
     ops: Vec<tisty_core::Op>,
 ) -> Result<(), Refused> {
-    let mut left = None;
-    let written = tisty_core::Pen::write_unless(store, ops, |events| {
-        let went = State::gone_from(events, id);
-        left = went.then(|| gone(&State::replay(events), &id.to_string()));
-        went
-    });
-    written.map_err(hitch)?;
-    left.map_or(Ok(()), Err)
+    if tisty_core::Pen::write_on(store, ops, id)
+        .map_err(hitch)?
+        .is_some()
+    {
+        return Ok(());
+    }
+    let now = State::replay(&store.read_all().map_err(hitch)?);
+    Err(gone(&now, &id.to_string()))
 }
 
 // An agent's word leaves a part open until the person decides, as `brain`'s project view says.
