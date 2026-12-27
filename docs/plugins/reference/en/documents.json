@@ -61,6 +61,7 @@
         "Put the HTML inside an element of class `tisty-words` and link `words.css`, from the SDK.",
         "Each image comes as an `<img>` with its size and an address of the plugin, and Tisty reads the file when the page shows it. The address works until the plugin closes, so do not save it, and the page can show the image but not read its bytes. Formulas come as MathML; and diagrams, already drawn for the light or dark mode in use. If the mode changes, call again.",
         "Links have no address. Each one carries a number in `data-link`.",
+        "A link to another document also carries `data-glance`. If the page keeps it, Tisty shows a preview of that document when the person rests the pointer on the link. The page receives nothing of that document.",
         "A sticky note beside a day comes with its paper, its color, its tilt and its pin or tape. In the ideas sheet, or in a document seen as notes, only its text comes.",
         "An audio and a video play in place: they come as `<audio>` and `<video>`, with an address of the plugin itself that Tisty serves until it closes. The page can play them, but cannot read their bytes. If the file is only in the cloud, it comes as a card.",
         "A file on a line of its own comes as a card, and so does an image that is not on this computer. Within a sentence, they are links with their name. An image from the internet is also a link: this call never connects to the internet.",

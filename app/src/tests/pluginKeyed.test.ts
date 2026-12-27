@@ -69,6 +69,13 @@ const framed = (origin = "null", protocol = "http:") => {
   const frame = document.createElement("iframe");
   document.body.append(frame);
   const win = frame.contentWindow as unknown as Win;
+  Object.defineProperty(win.Element.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value(this: Element) {
+      const [left, top, bottom] = (this.getAttribute("data-box") ?? "0 0 0").split(" ").map(Number);
+      return { left, top, bottom };
+    },
+  });
   Object.defineProperty(win.HTMLElement.prototype, "isContentEditable", {
     configurable: true,
     get(this: Element) {
@@ -154,6 +161,11 @@ describe("the keys in a plugin's frame", () => {
       ["blur", undefined],
       ["contextmenu", true],
       ["pointermove", true],
+      ["mouseover", true],
+      ["mouseout", true],
+      ["mousedown", true],
+      ["keydown", true],
+      ["scroll", true],
       ["scroll", true],
       ["contextmenu", undefined],
     ]);
@@ -257,6 +269,77 @@ describe("the keys in a plugin's frame", () => {
     press(one.win, field, { key: "k", code: "KeyK", ...CTRL });
     press(one.win, rich, { key: "p", code: "KeyP", ...CTRL });
     expect(one.said).toEqual(["find", "palette"]);
+  });
+
+  describe("resting on a link to a document", () => {
+    const linked = () => {
+      one.body.innerHTML =
+        '<a data-glance="t1" data-box="50 20 40"><b>one</b><i>more</i></a>' +
+        '<a data-glance="t2" data-box="100 50 60">two</a><p>words</p>';
+      const at = (select: string) => one.body.querySelector(select) as Element;
+      return { bold: at("b"), slant: at("i"), other: at('[data-glance="t2"]'), words: at("p") };
+    };
+    const over = (on: Element) => pointed(one.win, on, "mouseover");
+    const FIRST = ["glance", "t1", 0.25, 0.2, 0.4];
+
+    it("tells its ticket and its place once, however the pointer moves inside it", () => {
+      const { bold, slant } = linked();
+      over(bold);
+      over(slant);
+      over(bold);
+      expect(one.said).toEqual([FIRST]);
+    });
+
+    it("tells of leaving for other words or another link, and nothing before any link", () => {
+      const { bold, other, words } = linked();
+      over(words);
+      expect(one.said).toEqual([]);
+      over(bold);
+      over(other);
+      over(words);
+      expect(one.said).toEqual([FIRST, ["glance"], ["glance", "t2", 0.5, 0.5, 0.6], ["glance"]]);
+    });
+
+    it("tells of leaving when the pointer goes out of the frame, not between its parts", () => {
+      const { bold, slant } = linked();
+      over(bold);
+      pointed(one.win, bold, "mouseout", { relatedTarget: slant });
+      expect(one.said).toEqual([FIRST]);
+      pointed(one.win, bold, "mouseout");
+      expect(one.said).toEqual([FIRST, ["glance"]]);
+    });
+
+    it.each(["mousedown", "keydown", "scroll"])("tells of leaving on a %s, once", (ends) => {
+      const { bold } = linked();
+      over(bold);
+      const end = () =>
+        ends === "keydown"
+          ? press(one.win, bold, { key: "a", code: "KeyA" })
+          : pointed(one.win, bold, ends);
+      end();
+      end();
+      const glances = one.said.filter((said) => Array.isArray(said) && said[0] === "glance");
+      expect(glances).toEqual([FIRST, ["glance"]]);
+    });
+
+    const made = (on: Element, name: string) =>
+      on.dispatchEvent(new one.win.MouseEvent(name, { bubbles: true }));
+
+    it("heeds no pointer the page makes up, coming or going", () => {
+      const { bold } = linked();
+      made(bold, "mouseover");
+      expect(one.said).toEqual([]);
+      over(bold);
+      made(bold, "mouseout");
+      expect(one.said).toEqual([FIRST]);
+    });
+
+    it.each(["mousedown", "keydown", "scroll"])("heeds no %s the page makes up", (name) => {
+      const { bold } = linked();
+      over(bold);
+      made(bold, name);
+      expect(one.said).toEqual([FIRST]);
+    });
   });
 
   it("is not fooled by a key the plugin makes, nor by one it kept", () => {
@@ -876,6 +959,28 @@ describe("the window that hears a plugin's frame", () => {
     say(KEYS_SAID, [{ postMessage: vi.fn() }], other.contentWindow);
     say(KEYS_SAID, [port]);
     expect(port.postMessage).toHaveBeenCalledOnce();
+    drop();
+  });
+
+  it("hands what the frame says of a glance to its hearer, and presses nothing for it", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const onGlance = vi.fn();
+    const pressed = vi.fn();
+    window.addEventListener("keydown", pressed);
+    const drop = hearsKeys(frame, "view", { onGlance });
+    const port = { postMessage: vi.fn(), close: vi.fn(), onmessage: null as Port["onmessage"] };
+    const hello = new MessageEvent("message", { data: KEYS_SAID, origin: "null" });
+    Object.defineProperties(hello, {
+      source: { value: frame.contentWindow },
+      ports: { value: [port] },
+    });
+    window.dispatchEvent(hello);
+    port.onmessage?.({ data: ["glance", "t1", 0.1, 0.2, 0.3] });
+    port.onmessage?.({ data: ["glance"] });
+    expect(onGlance.mock.calls).toEqual([[["t1", 0.1, 0.2, 0.3]], [[]]]);
+    expect(pressed).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", pressed);
     drop();
   });
 

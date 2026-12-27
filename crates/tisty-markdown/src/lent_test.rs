@@ -168,3 +168,25 @@ fn a_widget_of_a_lent_stretch_says_where_its_fence_begins_and_no_other_fence_doe
         None
     );
 }
+
+#[test]
+fn a_link_to_a_document_says_which_one_for_whoever_draws_the_page() {
+    let said = drawn("[Trips](tisty:doc/dev_a-0002#hotels)");
+    assert!(
+        said.contains("<a data-link=\"0\" data-to=\"tisty:doc/dev_a-0002#hotels\">Trips</a>"),
+        "{said}"
+    );
+    assert!(!said.contains("href"), "{said}");
+}
+
+#[test]
+fn a_link_to_the_web_or_to_a_task_says_nothing_of_where_it_goes() {
+    for to in [
+        "https://example.org/a",
+        "tisty:task/01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    ] {
+        let said = drawn(&format!("[there]({to})"));
+        assert!(said.contains("<a data-link=\"0\">there</a>"), "{said}");
+        assert!(!said.contains("data-to"), "{said}");
+    }
+}
