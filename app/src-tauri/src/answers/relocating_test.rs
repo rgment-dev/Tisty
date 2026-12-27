@@ -2,7 +2,6 @@ use super::*;
 use crate::answers::carried_cloud::{
     a_session, carried_cloud, cloud_that, forgotten, holding_our_store, restored,
 };
-use crate::keying::key_left;
 use crate::reaching::Locked;
 
 fn config_with(sync: Option<Sync>) -> (tempfile::TempDir, tisty_core::Config) {
@@ -261,6 +260,10 @@ fn place_says(session: &Mutex<Session>, at: &CloudAt, sealed: &str) {
         .put(tisty_carrier::NAMED, &word, tisty_carrier::Expect::Any)
         .unwrap();
     crate::reaching::stands_in(&held(session).reach.home_of(at), place);
+}
+
+fn key_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<crate::reaching::Keyed>> {
+    crate::keying::opening_left(session, at).map(|opening| opening.keyed().cloned())
 }
 
 fn handed_key(

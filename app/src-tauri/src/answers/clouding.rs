@@ -470,6 +470,7 @@ fn chosen_cloud_now(app: &tauri::AppHandle, at: CloudAt) -> Answer<()> {
 
 fn chosen_now(session: &Mutex<Session>, alone: &OneAtATime, at: CloudAt) -> Answer<()> {
     has_access(&at)?;
+    super::relocating::not_from_before(session, &at)?;
     let _changing = alone.changing();
     // A round in between would stop once more on the word about to go; one already going is not waited for.
     let _turn = alone.claim();

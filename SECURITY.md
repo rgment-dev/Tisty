@@ -747,8 +747,10 @@ reads the cloud, and until then the cloud cannot be emptied.
 A computer goes on to the new key only after the mark in the new folder opens
 with it, and the signed log then names that key for the others. Each one also
 keeps the number of the last key it used and never takes an earlier one, and the
-mark in the old folder is replaced by one that says that key is done with. What
-this leaves out:
+mark in the old folder is replaced by one that says that key is done with. A
+cloud you left before the change is still opened with its earlier key, made
+again from the phrase, only to read it, check it and empty it: no copy is ever
+sent there with that key. What this leaves out:
 
 - **What the provider already kept.** Its history, its bin and any copy of its
   own still open with the earlier key.

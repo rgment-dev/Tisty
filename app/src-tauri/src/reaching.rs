@@ -276,15 +276,9 @@ fn cloud_of(
 ) -> Result<(Shared, Arc<Tokens>), String> {
     let (inner, tokens) = remote_of(home, at)?;
     let remote: Arc<dyn tisty_carrier::Remote> = match opening {
-        Opening::Keyed(keyed) => match tisty_carrier::Sealed::opened(
-            inner,
-            keyed.key.clone(),
-            &keyed.locked.cloud,
-            &keyed.locked.named,
-        ) {
-            Some(sealed) => Arc::new(sealed),
-            None => return Err("the key does not open the cloud the log names".to_string()),
-        },
+        Opening::Keyed(keyed) => sealed_with(inner, keyed)?,
+        // Guarded under the key, so not even its mark is written with one from before.
+        Opening::Outdated(keyed) => sealed_with(tisty_carrier::Guarded::withheld(inner), keyed)?,
         Opening::InTheClear(clear) if clear.covers(at) => match may {
             Some(may) => Arc::new(tisty_carrier::Guarded::asking(inner, may)),
             None => inner,
@@ -294,6 +288,17 @@ fn cloud_of(
         }
     };
     Ok((Arc::new(Cloud::over(remote, home)), tokens))
+}
+
+fn sealed_with(
+    inner: impl tisty_carrier::Remote + 'static,
+    keyed: &Keyed,
+) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
+    let Locked { cloud, named, .. } = &keyed.locked;
+    match tisty_carrier::Sealed::opened(inner, keyed.key.clone(), cloud, named) {
+        Some(sealed) => Ok(Arc::new(sealed)),
+        None => Err("the key does not open the cloud the log names".to_string()),
+    }
 }
 
 fn remote_of(home: &Path, at: &CloudAt) -> Result<Reached, String> {

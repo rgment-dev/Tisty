@@ -8,7 +8,7 @@ use tisty_carrier::{SealedAs, Sealing, Turn, Turning};
 use tisty_core::Paths;
 use tisty_core::config::CloudAt;
 use tisty_core::witness::channel;
-use tisty_share_proto::cloud::turn_named;
+use tisty_share_proto::cloud::{CloudKey, turn_named};
 use tisty_share_proto::notice::Unsealed;
 
 use crate::reaching::{Keyed, Locked};
@@ -32,6 +32,8 @@ impl InTheClear {
 #[derive(Clone)]
 pub(crate) enum Opening {
     Keyed(Keyed),
+    /// Left with a key from before the one this machine knows it by: read, emptied and left with a word, never sealed again.
+    Outdated(Keyed),
     InTheClear(InTheClear),
     /// Read, emptied and left with a word, and never given a copy.
     Withheld,
@@ -456,8 +458,8 @@ pub(crate) fn key_of(
     }))
 }
 
-/// A cloud left sealed opens only with its key: read in the clear it is refused, and nothing there can be changed.
-pub(crate) fn key_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<Keyed>> {
+/// How a cloud left is sealed now, or none for one that was not left sealed.
+fn sealed_there(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<SealedAs>> {
     let home = held(session).reach.home_of(at);
     let Sealing::Sealed(heard) = tisty_carrier::sealing_in(&crate::sealing::word_here(&home))
     else {
@@ -468,17 +470,53 @@ pub(crate) fn key_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<
         .map_err(|_| Refusal::about("cloudLost", at.shown().to_string()))?;
     let turned = tisty_carrier::turn_there(&*there, &home, &heard.cloud, heard.turned)
         .map_err(|hitch| crate::sealing::refused_by(hitch, &at.provider))?;
-    key_of(session, at, &SealedAs::of(heard.cloud, turned))?
-        .map(Some)
-        .ok_or_else(|| Refusal::of("cloudSealed"))
+    // A place says a turn it already went past only when its provider brings back what it had.
+    if turned < heard.turned {
+        return Err(Refusal::of("cloudSealed"));
+    }
+    Ok(Some(SealedAs::of(heard.cloud, turned)))
 }
 
-/// How a cloud already left is opened, to tell its machines or to empty it.
-pub(crate) fn opening_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Opening> {
-    if let Some(keyed) = key_left(session, at)? {
-        return Ok(Opening::Keyed(keyed));
+/// Whether the place is sealed with a key from before the one this machine knows that cloud by.
+pub(crate) fn outdated(session: &Mutex<Session>, sealed: &SealedAs) -> bool {
+    sealed.turned < turn_known(&held(session), &sealed.cloud)
+}
+
+/// A key from before, made only by the phrase that makes the one the log names, and never one to seal with.
+fn key_before(session: &Mutex<Session>, at: &CloudAt, sealed: &SealedAs) -> Answer<Keyed> {
+    let cloud = sealed.cloud.as_str();
+    let said = said_of(&held(session), cloud).map(|one| one.0);
+    let seed =
+        crate::identity::seed_here(session)?.ok_or_else(|| Refusal::of("wipeNeedsPhrase"))?;
+    if said.is_none_or(|said| CloudKey::of_named(&seed, cloud, &said).is_none()) {
+        return Err(Refusal::of("cloudOtherPhrase"));
     }
-    Ok(in_the_clear(&held(session), at, None).map_or(Opening::Withheld, Opening::InTheClear))
+    let key = CloudKey::of_turn(&seed, sealed.turned);
+    Ok(Keyed {
+        locked: Locked {
+            at: at.clone(),
+            cloud: cloud.to_string(),
+            named: key.named_for(cloud),
+        },
+        key,
+    })
+}
+
+/// How a cloud already left is opened, to tell its machines or to empty it. One left sealed opens only with its key: read
+/// in the clear it is refused, and nothing there can be changed.
+pub(crate) fn opening_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Opening> {
+    match sealed_there(session, at)? {
+        None => {
+            Ok(in_the_clear(&held(session), at, None)
+                .map_or(Opening::Withheld, Opening::InTheClear))
+        }
+        Some(sealed) if outdated(session, &sealed) => {
+            key_before(session, at, &sealed).map(Opening::Outdated)
+        }
+        Some(sealed) => key_of(session, at, &sealed)?
+            .map(Opening::Keyed)
+            .ok_or_else(|| Refusal::of("cloudSealed")),
+    }
 }
 
 #[cfg(test)]

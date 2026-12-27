@@ -530,6 +530,10 @@ You can keep working, or close Tisty and it carries on where it was. You can can
 
 **Handle with care** shows **Delete the copy with the previous key**, and its button says how many files are left. You can press it from any of your computers that reads the cloud. Until you do, you cannot empty that cloud.
 
+**If you left another cloud before**
+
+The copies in a cloud you left before still use the previous key. You can delete them from a computer that keeps your phrase, but you cannot go back to that cloud while they are there. Once it is empty, your copies arrive encrypted with the new key.
+
 ### What it does not hide
 
 - Your provider keeps earlier unencrypted versions for a while, in its history and its bin.

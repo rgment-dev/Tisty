@@ -319,9 +319,46 @@ fn opened_toward(session: &Mutex<Session>, at: &CloudAt) -> Result<Opened, Halte
     let heard = crate::keying::turn_known(&held(session), &cloud);
     let turned = tisty_carrier::turn_there(&*there, &home, &cloud, heard).map_err(halted)?;
     let sealed = tisty_carrier::SealedAs::of(cloud, turned);
+    if crate::keying::outdated(session, &sealed) {
+        return Err(emptied_first(at).into());
+    }
     let keyed = crate::keying::key_for_a_new_place(session, at, &sealed)?
         .ok_or_else(|| Refusal::of("moveNeedsKey"))?;
     Ok(Opened::by(Opening::Keyed(keyed)))
+}
+
+/// Nothing more is ever sealed with a key from before, so a place still sealed with one is emptied before it is used again.
+fn emptied_first(at: &CloudAt) -> Refusal {
+    match at.provider == GOOGLE {
+        true => Refusal::of("moveToKeyBeforeHidden"),
+        false => Refusal::about("moveToKeyBefore", at.shown().to_string()),
+    }
+}
+
+/// As a move refuses it, for a cloud left before and chosen again without one. A place that does not answer is left to
+/// the round, which never seals with a key from before.
+pub(crate) fn not_from_before(session: &Mutex<Session>, at: &CloudAt) -> Answer<()> {
+    let in_use = tisty_carrier::cloud_of(held(session).config.sync.as_ref())
+        .is_some_and(|now| now.same_account(at));
+    if in_use {
+        return Ok(());
+    }
+    let home = held(session).reach.home_of(at);
+    let Some(heard) = tisty_carrier::sealed_in(&crate::sealing::word_here(&home)) else {
+        return Ok(());
+    };
+    if !crate::keying::outdated(session, &heard) {
+        return Ok(());
+    }
+    // One emptied since says no key, and is new again: it takes the key this machine knows.
+    let known = crate::keying::turn_known(&held(session), &heard.cloud);
+    let turned = crate::reaching::looked_at(&home, at)
+        .ok()
+        .and_then(|there| tisty_carrier::turn_there(&*there, &home, &heard.cloud, known).ok());
+    match turned.is_some_and(|turned| turned < known) {
+        true => Err(emptied_first(at)),
+        false => Ok(()),
+    }
 }
 
 fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {

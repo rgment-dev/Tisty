@@ -1345,7 +1345,7 @@ fn a_cloud_that_went_on_to_another_key_is_moved_to_with_that_one_and_never_with_
         } else {
             assert_eq!(
                 refusal(&two, &toward_cloud(&dav.at)),
-                Some("cloudOtherPhrase")
+                Some("moveToKeyBefore")
             );
             assert_eq!(dav.stored(), before);
         }
@@ -1441,4 +1441,168 @@ fn a_cloud_with_a_changed_key_is_left_once_it_says_the_copy_before_is_gone_and_a
     dav.put(tisty_carrier::NAMED, turning.as_bytes());
     tried_round(&one);
     assert_eq!(refused(asked()), Some("cloudSealing"));
+}
+
+// Leaves `first` with the key it was born with, and goes on in `second` once the cloud's key changed.
+fn left_before_its_key_changed(first: &Dav, second: &Dav) -> Machine {
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    moved(&one, &Toward::Alone);
+    log_turned(&one, 7, 1);
+    moved(&one, &toward_cloud(&second.at));
+    a_round(&one);
+    sealed_at_turn(second, &store_of(&one), 1);
+    one
+}
+
+fn left_there(dav: &Dav) -> Vec<String> {
+    dav.stored().into_keys().collect()
+}
+
+#[test]
+fn a_cloud_left_before_its_key_changed_is_emptied_with_that_key_and_born_again_with_the_next() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let in_use = second.stored();
+
+    wiped(&one, &first.at);
+
+    assert_eq!(
+        left_there(&first),
+        [tisty_core::moved::NAMED, "sealed/sealed.mark"]
+    );
+    assert_eq!(second.stored(), in_use);
+
+    a_round(&one);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+
+    let word = String::from_utf8(first.stored()[tisty_carrier::NAMED].clone()).unwrap();
+    assert!(
+        word.contains(&format!("sealed = \"{}.1\"", store_of(&one))),
+        "{word}"
+    );
+    let with_the_key_before: Vec<_> = left_there(&first)
+        .into_iter()
+        .filter(|name| name.starts_with("sealed/") && name != "sealed/sealed.mark")
+        .collect();
+    assert!(with_the_key_before.is_empty(), "{with_the_key_before:?}");
+    assert!(in_the_clear(&first).is_empty());
+}
+
+fn opening(one: &Mutex<Session>, at: &CloudAt) -> Result<Opening, &'static str> {
+    crate::keying::opening_left(one, at).map_err(|refused| refused.code)
+}
+
+#[test]
+fn a_cloud_left_before_its_key_changed_is_not_gone_back_to_until_it_is_emptied() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let before = first.stored();
+    let chosen = || not_from_before(&one, &first.at).map_err(|refused| refused.code);
+
+    assert_eq!(
+        refusal(&one, &toward_cloud(&first.at)),
+        Some("moveToKeyBefore")
+    );
+    assert_eq!(chosen(), Err("moveToKeyBefore"));
+    assert_eq!(first.stored(), before);
+
+    for name in before.keys() {
+        first.gone(name);
+    }
+
+    assert_eq!(chosen(), Ok(()));
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    sealed_at_turn(&first, &store_of(&one), 1);
+}
+
+#[test]
+fn a_cloud_in_use_is_never_held_to_the_key_it_had_before() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    log_turned(&one, 7, 1);
+
+    assert!(not_from_before(&one, &dav.at).is_ok());
+}
+
+#[test]
+fn the_key_before_is_made_only_by_the_phrase_the_log_names_and_nothing_goes_without_it() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let before = first.stored();
+
+    phrase_gone(&one);
+    assert_eq!(opening(&one, &first.at).err(), Some("wipeNeedsPhrase"));
+
+    let another =
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(seed(8).to_bytes().as_ref());
+    seed_secrets(&seed_scope(&one))
+        .unwrap()
+        .write("seed", &another)
+        .unwrap();
+    assert_eq!(opening(&one, &first.at).err(), Some("cloudOtherPhrase"));
+    assert_eq!(first.stored(), before);
+}
+
+#[test]
+fn a_cloud_opened_with_the_key_before_takes_a_word_and_never_a_copy_nor_a_mark() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let how = opening(&one, &first.at).ok().unwrap();
+    assert!(matches!(how, Opening::Outdated(_)));
+    assert!(how.keyed().is_none(), "it is never the key in use");
+    let there = || held(&one).reach.apart(&first.at, &how).unwrap();
+    let before = left_there(&first);
+
+    there().leave_word("moved on").unwrap();
+    assert_eq!(first.stored()[tisty_core::moved::NAMED], b"moved on");
+
+    wrote(&one, "after the key changed");
+    let here = held(&one).here();
+    let alive = held(&one).alive();
+    let _ = tisty_carrier::shift(None, Some(&*there()), &here, &alive, &mut |_| {});
+    assert_eq!(left_there(&first), before);
+
+    first.gone("sealed/sealed.mark");
+    let mut session = held(&one);
+    std::fs::remove_dir_all(session.reach.home_of(&first.at)).unwrap();
+    session.reload().unwrap();
+    drop(session);
+    assert!(there().leave_word("moved on again").is_err());
+    assert!(!left_there(&first).contains(&"sealed/sealed.mark".to_string()));
+}
+
+#[test]
+fn a_provider_showing_a_cloud_left_as_it_was_before_its_key_changed_gets_nothing_deleted() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    let as_it_was = dav.stored();
+    moved(&one, &Toward::Alone);
+    wiped(&one, &dav.at);
+    log_turned(&one, 7, 1);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    moved(&one, &Toward::Alone);
+    for name in left_there(&dav) {
+        dav.gone(&name);
+    }
+    for (name, body) in &as_it_was {
+        dav.put(name, body);
+    }
+    let shown = dav.stored();
+
+    let refused = opening(&one, &dav.at).err();
+
+    assert_eq!(refused, Some("cloudSealed"));
+    assert_eq!(dav.stored(), shown);
 }
