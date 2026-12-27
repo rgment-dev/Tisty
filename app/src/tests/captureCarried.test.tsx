@@ -265,6 +265,13 @@ describe("what is done to a list or in the weekly review is carried once too", (
     expect(pushes()).toHaveLength(1);
   });
 
+  const editing = async (name: string) => {
+    await press("Icon of Home");
+    if (name)
+      fireEvent.change(screen.getByRole("textbox", { name: "Name of the list" }), {
+        target: { value: name },
+      });
+  };
   const LISTS: [string, string, List[], () => Promise<void>][] = [
     [
       "made",
@@ -285,6 +292,25 @@ describe("what is done to a list or in the weekly review is carried once too", (
       async () => {
         await press("Icon of Home");
         await press("Archive");
+      },
+    ],
+    [
+      "renamed",
+      "list_rename",
+      [home],
+      async () => {
+        await editing("House");
+        await press("Save");
+      },
+    ],
+    [
+      "deleted",
+      "list_drop",
+      [home],
+      async () => {
+        await editing("");
+        await press("Delete");
+        await press("Go on");
       },
     ],
   ];
