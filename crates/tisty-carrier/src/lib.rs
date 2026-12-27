@@ -193,6 +193,10 @@ pub trait Carrier: Send + std::marker::Sync {
     fn later(&self) -> Option<Trouble> {
         self.place().and_then(tisty_sync::later)
     }
+    /// Attachments left in the clear beside a sealed place, which `shelf` does not show and emptying it takes away.
+    fn shelf_in_the_clear(&self) -> Result<std::collections::BTreeMap<String, u64>, Trouble> {
+        Ok(std::collections::BTreeMap::new())
+    }
     /// Never overridden: a carrier that empties itself does so in `wipe_along`.
     fn wipe(&self) -> Result<usize, Trouble> {
         self.wipe_along(&mut |_, _| {})

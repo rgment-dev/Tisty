@@ -757,13 +757,13 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>
     Ok((twins.into_iter().map(|one| one.name).collect(), rest.len()))
 }
 
-/// What Tisty wrote in the clear before the place was sealed; one too big to seal has no other copy there, so it stays.
-pub(super) fn left_plain(beneath: &dyn Remote, sealed_at_most: u64) -> Result<Vec<Seen>, Hitch> {
+/// What Tisty wrote in the clear before the place was sealed.
+pub(super) fn left_plain(beneath: &dyn Remote) -> Result<Vec<Seen>, Hitch> {
     let folds = beneath.limits().folds_case;
     Ok(beneath
         .list("")?
         .into_iter()
-        .filter(|one| ours_to_turn(&one.name, folds) && one.bytes <= sealed_at_most)
+        .filter(|one| ours_to_turn(&one.name, folds))
         .collect())
 }
 

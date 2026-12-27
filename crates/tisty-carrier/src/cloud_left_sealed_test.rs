@@ -135,16 +135,57 @@ fn what_was_deleted_after_sealing_goes_from_the_plain_copy_too() {
 }
 
 #[test]
-fn a_file_too_big_to_seal_stays_when_the_cloud_is_emptied() {
-    let most = 64 * 1024;
-    let (setting, fake) = each_kind(|fake| fake.with_most_per_file(most)).remove(0);
+fn an_attachment_only_in_the_clear_holds_the_emptying_back_until_it_is_home() {
+    let (setting, fake) = drive();
     let one = left_sealed(&setting, &fake);
-    let big = "attachments/grande-0123abcd.bin";
-    put(&fake, big, &vec![7u8; (most - 10) as usize]);
+    let kept = one.kept("lenta.mov", b"subida que termino despues de cifrar");
+    one.store()
+        .append(kept.told(tisty_core::attach::Via::Window))
+        .unwrap();
+    let at = tisty_core::attach::resolve(&kept.at, &one.here.data).unwrap();
+    let body = std::fs::read(&at).unwrap();
+    put(&fake, &kept.at, &body);
+    std::fs::remove_file(&at).unwrap();
+    let before = names(&fake);
 
+    let held = emptied(&setting, &one, fake.clone());
+
+    assert!(matches!(held, Err(Trouble::NotNow(_))), "{held:?}");
+    assert_eq!(names(&fake), before);
+    std::fs::write(&at, &body).unwrap();
     emptied(&setting, &one, fake.clone()).unwrap();
+    assert!(in_the_clear(&fake).is_empty());
+}
 
-    assert_eq!(in_the_clear(&fake), [big]);
+#[test]
+fn a_cloud_decrypted_since_it_was_left_is_refused_once_and_then_read_in_the_clear() {
+    let (setting, fake) = drive();
+    let one = left_sealed(&setting, &fake);
+    let plain: Arc<dyn Remote> = fake.clone();
+    let mut theirs = Turning::begin(
+        plain.clone(),
+        &home_of(&setting, "dev_b"),
+        key(),
+        CLOUD,
+        "dev_b",
+        Turn::Off,
+    )
+    .unwrap();
+    to_the_end(&mut theirs);
+
+    let first = emptied(&setting, &one, fake.clone());
+
+    assert!(matches!(first, Err(Trouble::Unsealed(_))), "{first:?}");
+    let home = home_of(&setting, "dev_a");
+    assert_eq!(
+        tisty_sync::sealing_of(&super::super::super::standing::mirrored_at(&home)),
+        tisty_sync::Sealing::Plain
+    );
+    waited_out(&setting, "dev_a");
+    let carrier = Cloud::over(plain, &home);
+    assert_eq!(crate::all_home(&carrier, &one.here, &[]), Ok(true));
+    carrier.wipe().unwrap();
+    assert_eq!(names(&fake), [tisty_core::moved::NAMED]);
 }
 
 #[test]

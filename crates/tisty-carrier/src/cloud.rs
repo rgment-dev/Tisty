@@ -143,6 +143,19 @@ impl Cloud {
         standing::mirrored_at(&self.home)
     }
 
+    fn beneath(&self) -> Option<Metered<'_>> {
+        self.remote.beneath().map(|plain| {
+            Metered::over(plain, &self.home, Class::Attachments).asked_by(Consumer::Person)
+        })
+    }
+
+    fn stopped(&self, hitch: crate::Hitch) -> Trouble {
+        match judge(hitch, self.remote.limits().provider) {
+            Judged::Pause(reason, ..) => Trouble::NotNow(format!("{reason:?}")),
+            Judged::Stop(trouble) => trouble,
+        }
+    }
+
     // Unconfirmed again, the next round forgets the shape and the marks it left here and runs as a first one.
     // A new root asks for the mirror again, but this machine has still carried to this cloud and is no newcomer.
     fn started_over(&self, why: &'static str, carried_stays: bool) -> Result<(), Trouble> {
@@ -1011,15 +1024,21 @@ impl Carrier for Cloud {
             .map(|seen| seen.is_some())
     }
 
-    fn wipe_along(&self, along: &mut dyn FnMut(usize, usize)) -> Result<usize, Trouble> {
-        let provider = self.remote.limits().provider;
-        let stopped = |hitch| match judge(hitch, provider) {
-            Judged::Pause(reason, ..) => Trouble::NotNow(format!("{reason:?}")),
-            Judged::Stop(trouble) => trouble,
+    fn shelf_in_the_clear(&self) -> Result<BTreeMap<String, u64>, Trouble> {
+        let Some(plain) = self.beneath() else {
+            return Ok(BTreeMap::new());
         };
-        let beneath = self.remote.beneath().map(|plain| {
-            Metered::over(plain, &self.home, Class::Attachments).asked_by(Consumer::Person)
-        });
+        let left = sealing::left_plain(&plain).map_err(|hitch| self.stopped(hitch))?;
+        Ok(left
+            .into_iter()
+            .filter(|one| index::on_shelf(&one.name))
+            .map(|one| (one.name, one.bytes))
+            .collect())
+    }
+
+    fn wipe_along(&self, along: &mut dyn FnMut(usize, usize)) -> Result<usize, Trouble> {
+        let stopped = |hitch| self.stopped(hitch);
+        let beneath = self.beneath();
         let done = self.with_mirror(None, BINNING, |_, index, remote| {
             let all = remote.list("").map_err(stopped)?;
             if !all.iter().any(|one| one.name == tisty_core::moved::NAMED) {
@@ -1031,7 +1050,7 @@ impl Carrier for Cloud {
                 .filter(|one| one.name != tisty_core::moved::NAMED)
                 .partition(|one| crate::sealed::stays_plain(&one.name, folds));
             let left_plain = match &beneath {
-                Some(plain) => sealing::left_plain(plain, remote.limits().most_per_file),
+                Some(plain) => sealing::left_plain(plain),
                 None => Ok(Vec::new()),
             }
             .map_err(stopped)?;
