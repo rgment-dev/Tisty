@@ -1,7 +1,16 @@
+import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { callToken, pluginCall, pluginCancel } from "../api/plugins";
 import { NUMBERS } from "./api";
-import { BridgeRefusal, type Methods, PAGE_GONE, type Refusal } from "./bridge";
+import {
+  BridgeRefusal,
+  type Method,
+  type Methods,
+  PAGE_GONE,
+  type Refusal,
+  type Typed,
+} from "./bridge";
+import type { Gesture } from "./gesture";
 import { seen } from "./linksSeen";
 import { drawnHere } from "./pictured";
 import type { Reason } from "./saying";
@@ -13,6 +22,8 @@ export const READS = {
   "docs.list": "docs.read",
   "docs.listFolders": "docs.read",
   "docs.get": "docs.read",
+  "docs.listEntries": "docs.read",
+  "docs.draw": "docs.read",
   "tasks.search": "tasks.read",
   "docs.search": "docs.read",
   "docs.listBlocks": "docs.read",
@@ -37,20 +48,29 @@ export const READS = {
   "agents.getMeters": "agents.read",
   "agents.get": "agents.read",
   "agents.getDiff": "agents.resolve",
+  "agents.getChanges": "agents.resolve",
   "agents.getCopy": "agents.resolve",
   "agents.listHooks": "agents.hooks",
   "agents.getHook": "agents.hooks",
 } as const;
 
+export const DRAWS = "docs.draw";
+
 const LONGEST_BOUNDED_IN_RUST = 32_000_000;
 const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getNetwork": LONGEST_BOUNDED_IN_RUST,
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
+  "docs.draw": LONGEST_BOUNDED_IN_RUST,
 };
+
+// Photos reduced and blocks drawn by other plugins: more than a call that only reads.
+const WITHIN: Readonly<Record<string, number>> = { [DRAWS]: 30_000 };
 
 const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.list": ["docs.private"],
   "docs.get": ["docs.private"],
+  "docs.listEntries": ["docs.private"],
+  "docs.draw": ["docs.private"],
   "docs.listFolders": ["docs.private"],
   "docs.search": ["docs.private"],
   "docs.listBlocks": ["docs.private"],
@@ -90,6 +110,7 @@ export const DRAFTS = {
   "docs.create": "docs.write",
   "docs.unflag": "docs.write",
   "docs.moveEntry": "docs.write",
+  "docs.updateEntry": "docs.write",
 } as const;
 
 // What a plugin shows of its own entries, held by Tisty in Rust and drawn by the window.
@@ -125,7 +146,22 @@ export function refused(error: unknown): never {
   throw refusalOf(error);
 }
 
-export function called(plugin: string, name: string, args: unknown, signal?: AbortSignal) {
+// What Rust cannot draw is finished by this window, on its way to the plugin.
+const finished = async (name: string, value: unknown, args: unknown): Promise<unknown> => {
+  if (name === "links.getPreview") return drawnHere(value);
+  if (name !== DRAWS) return value;
+  // Brought only by who asks: it takes the pages of other plugins, which come back here for what they may call.
+  const { entriesDrawn } = await import("./entriesDrawn");
+  return entriesDrawn(value as DocDrawn, (args as { id: string }).id);
+};
+
+export function called(
+  plugin: string,
+  name: string,
+  args: unknown,
+  signal?: AbortSignal,
+  sheet?: string,
+) {
   const call = callToken();
   const stop = () => {
     // What was asked to be written before the person left the page is still theirs; Rust ends it if the plugin itself goes.
@@ -133,11 +169,11 @@ export function called(plugin: string, name: string, args: unknown, signal?: Abo
     void pluginCancel(plugin, call).catch(() => undefined);
   };
   signal?.addEventListener("abort", stop, { once: true });
-  return pluginCall(plugin, name, args, call)
-    .then(
-      async (value) => seen(name, name === "links.getPreview" ? await drawnHere(value) : value),
-      refused,
-    )
+  const asked = sheet
+    ? pluginCall(plugin, name, args, call, sheet)
+    : pluginCall(plugin, name, args, call);
+  return asked
+    .then(async (value) => seen(name, await finished(name, value, args)), refused)
     .finally(() => signal?.removeEventListener("abort", stop));
 }
 
@@ -152,10 +188,37 @@ export function reads(plugin: string): Methods {
       line: lineOf(plugin, name),
       ...(writes(name) && { lasting: true as const }),
       longestAnswer: LONGEST_ANSWER[name],
-      run: (args, signal) => called(plugin, name, args, signal),
+      within: WITHIN[name],
+      run: (args, signal, _waiting, hand) =>
+        hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
     };
   }
   return methods;
+}
+
+const byHand = async (
+  plugin: string,
+  name: string,
+  args: unknown,
+  hand: Typed,
+  signal?: AbortSignal,
+) => {
+  const press = await hand;
+  try {
+    return await called(plugin, name, args, signal, press?.kind);
+  } catch (error) {
+    press?.back();
+    throw error;
+  }
+};
+
+/** In a sheet, the writes of its page say what the person did there right before each. */
+export function typedIn(methods: Record<string, Method>, kind: string, gesture: Gesture): void {
+  const hand = async () => {
+    const press = await gesture.press();
+    return press && { ...press, kind };
+  };
+  for (const name of Object.keys(DRAFTS)) methods[name] = { ...methods[name], hand };
 }
 
 export const CHECK_LINKED = "linked.check";

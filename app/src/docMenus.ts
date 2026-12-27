@@ -1,19 +1,14 @@
 import { open as pick } from "@tauri-apps/plugin-dialog";
+import type { PluginDocOption, PluginFolderOption } from "tisty-api";
 import { agentsHideChoice } from "./agentsHiding";
 import { movedOnceSure } from "./agentsMoving";
 import {
-  AGENTS_CHANGED,
   type AgentsStage,
-  type AgentsState,
   agentsRoot,
   agentsStage,
   agentsState,
-  agentsTurn,
-  bringMoreAgents,
   inAgents,
   ofAnother,
-  rescanAgents,
-  syncAgents,
 } from "./agentsSync";
 import { docBackToLibrary } from "./closing";
 import { asLink, asPlain } from "./copying";
@@ -37,12 +32,11 @@ import { waysOut } from "./leaving";
 import { fill, perCount, t, type Word } from "./locales";
 import { measureChoice, widens } from "./measureMenu";
 import { folderPlace, type Place, placeOf, type Rule, rulesOf } from "./places";
-import { agentsWork } from "./plugins/agentsWork";
 import { carriedNow } from "./plugins/carried";
 import { askedAs, type Creating } from "./plugins/creating";
+import { folderHides } from "./plugins/folders";
 import { createsOf, isDiagram, openPlugins } from "./plugins/host";
 import { rowOf } from "./plugins/rows";
-import { hasWent } from "./plugins/went";
 import { plainly } from "./refusal";
 import { tongueChoices } from "./tongueMenus";
 import { openTrash } from "./trashing";
@@ -122,6 +116,30 @@ const moreToMake = (h: Hands, folder?: string, off: string | null = null): Choic
     off,
   );
 
+const opening = (choices: Choice[]): Choice[] =>
+  choices.map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
+
+const FOLDER_HIDES: Readonly<Record<PluginFolderOption, string>> = {
+  "new-doc": "newDoc",
+  "new-folder": "newFolder",
+  import: "agentsMore",
+  rename: "rename",
+  move: "move",
+  pack: "packFolder",
+};
+
+// Only of a folder that a plugin keeps: any other has all of it.
+const folderWithout = (choices: Choice[]): Choice[] => {
+  const gone = new Set(folderHides("agents").map((one) => FOLDER_HIDES[one]));
+  return gone.size === 0 ? choices : opening(choices.filter((one) => !gone.has(one.key)));
+};
+
+/** Where the shortcut and the button make a new document: in no folder where the plugin that keeps it leaves that out. */
+export const newDocAt = (here: string | null | undefined, papers: Papers): string | undefined =>
+  inAgents(here, papers.folders) && folderHides("agents").includes("new-doc")
+    ? undefined
+    : (here ?? undefined);
+
 const newDocChoice = (h: Hands, folder: string | undefined, label: Word = "newDoc"): Choice => ({
   key: "newDoc",
   icon: "+",
@@ -130,17 +148,12 @@ const newDocChoice = (h: Hands, folder: string | undefined, label: Word = "newDo
   onPick: () => h.newDoc(folder),
 });
 
-// The rules of AGENTS: a new document there is a rule, and other files come in through «Bring another file».
-// Bringing, syncing and looking again ask the AGENTS keeper, which only the Agents plugin mounts.
-const agentsHere = (h: Hands, folder: string | undefined, off = false): Choice[] => [
-  { ...newDocChoice(h, folder, hasWent("agents") ? "newDoc" : "agentsNewRule"), off },
-  ...(agentsWork()
-    ? [{ key: "agentsMore", icon: "↧", label: t("agentsMoreTitle"), off, onPick: bringMoreAgents }]
-    : []),
-];
-
 export const hereChoices = (h: Hands, folder?: string): Choice[] => {
-  if (folderPlace(folder, h.papers) === "agents") return agentsHere(h, folder);
+  if (folderPlace(folder, h.papers) === "agents") {
+    const left = folderWithout([newDocChoice(h, folder)]);
+    // With nothing left to make in it, what is offered goes in no folder.
+    return left.length > 0 ? left : hereChoices(h);
+  }
   return [
     newDocChoice(h, folder),
     { key: "newFolder", icon: "+", label: t("newFolder"), onPick: () => h.makeFolderIn(folder) },
@@ -174,90 +187,19 @@ export const hereChoices = (h: Hands, folder?: string): Choice[] => {
   ];
 };
 
-// Only the switch moves: no agent file is touched and no document goes.
-const turnSync = (h: Hands, assistant: string | null, on: boolean) =>
-  agentsTurn(assistant, on)
-    .then(() => {
-      h.changed();
-      window.dispatchEvent(new Event(AGENTS_CHANGED));
-    })
-    .catch(h.fail);
-
-export const stopSyncing = (h: Hands) => turnSync(h, null, false);
-
-const syncChoice = (): Choice => ({
-  key: "agentsSync",
-  icon: "↻",
-  label: t("agentsSync"),
-  onPick: syncAgents,
-});
-
-const rescanChoice = (): Choice => ({
-  key: "agentsRescan",
-  icon: "⟳",
-  label: t("agentsRescan"),
-  onPick: rescanAgents,
-});
-
-const unsyncChoice = (h: Hands): Choice => ({
-  key: "agentsUnsync",
-  icon: "⏸",
-  label: t("agentsUnsync"),
-  onPick: () => stopSyncing(h),
-});
-
 /// Whether Agents syncs lives with this computer, so its own menu asks before it opens.
 export const stageFor = (
   folder: Folded,
   papers: Papers,
-  then: (stage: AgentsStage | null, state: AgentsState | null) => void,
+  then: (stage: AgentsStage | null) => void,
 ) => {
   const root = agentsRoot(papers.folders)?.id ?? null;
-  if (root !== folder.id && !inAgents(folder.id, papers.folders)) return then(null, null);
+  if (root !== folder.id && !inAgents(folder.id, papers.folders)) return then(null);
   // Unknown counts as syncing: stopping twice is harmless, hiding a folder that writes is not.
   agentsState()
-    .then((state) => then(agentsStage(root, state), state))
-    .catch(() => then("syncs", null));
+    .then((state) => then(agentsStage(root, state)))
+    .catch(() => then("syncs"));
 };
-
-const agentsRootChoices = (folder: Folded, h: Hands, stage: AgentsStage | null): Choice[] => {
-  const hiding = { ...agentsHideChoice(agentsKeys(folder.id), stage, h), apart: false };
-  if (stage === "unbrought" || hasWent("agents")) return [hiding];
-  if (stage === "brought") return agentsWork() ? [syncChoice(), rescanChoice(), hiding] : [hiding];
-  return agentsWork() ? [unsyncChoice(h), rescanChoice(), hiding] : [unsyncChoice(h), hiding];
-};
-
-const underRoot = (folder: Folded, folders: readonly Folded[], root: string | undefined) => {
-  let at: Folded | undefined = folder;
-  while (at && at.parent !== root && !at.agents?.room) {
-    const parent: string | null = at.parent;
-    at = folders.find((one) => one.id === parent);
-  }
-  return at;
-};
-
-type Assistant = AgentsState["assistants"][number];
-
-// Global and a folder of the person's own are no assistant's; pausing one only means something while Agents syncs.
-const assistantOf = (
-  folder: Folded,
-  h: Hands,
-  stage: AgentsStage | null,
-  state: AgentsState | null,
-): Assistant | undefined => {
-  if (stage !== "syncs" || !state || hasWent("agents")) return undefined;
-  const top = underRoot(folder, h.papers.folders, agentsRoot(h.papers.folders)?.id);
-  if (!top || ofAnother(top) || top.agents?.computer) return undefined;
-  return state.assistants.find((one) => one.name === top.name);
-};
-
-const turnChoice = (h: Hands, assistant: Assistant, off: boolean): Choice => ({
-  key: "agentsTurn",
-  icon: assistant.on ? "⏸" : "↻",
-  label: fill(assistant.on ? "agentPauseSync" : "agentResumeSync", assistant.name),
-  off,
-  onPick: () => turnSync(h, assistant.id, !assistant.on),
-});
 
 const awayChoice = (folder: Folded, h: Hands): Choice => ({
   // Only the folder that was shelved answers for itself; one below it comes back with it.
@@ -279,17 +221,10 @@ const dropChoice = (folder: Folded, h: Hands): Choice => ({
 });
 
 // Inside Agents a folder's name says which assistant it writes to, so nothing there renames, moves or adds folders.
-const agentsFolderChoices = (
-  folder: Folded,
-  h: Hands,
-  stage: AgentsStage | null,
-  state: AgentsState | null,
-): Choice[] => {
+const agentsFolderChoices = (folder: Folded, h: Hands, stage: AgentsStage | null): Choice[] => {
   if (ofAnother(folder)) return [agentsHideChoice([folder.id], stage, h, folder.away)];
-  const assistant = assistantOf(folder, h, stage, state);
   return [
-    ...agentsHere(h, folder.id, folder.away),
-    ...(assistant ? [turnChoice(h, assistant, folder.away)] : []),
+    { ...newDocChoice(h, folder.id), off: folder.away },
     agentsHideChoice([folder.id], stage, h, folder.away),
     ...(folder.archived ? [awayChoice(folder, h)] : []),
     { ...dropChoice(folder, h), apart: true },
@@ -312,15 +247,16 @@ const filesUnder = (folder: string, papers: Papers): string[] => {
     .map((one) => one.file);
 };
 
-/// On Agents itself only syncing and hiding; an unknown stage counts as syncing.
+/// On Agents itself only hiding; an unknown stage counts as syncing.
 export const folderChoices = (
   folder: Folded,
   h: Hands,
   stage: AgentsStage | null = null,
-  state: AgentsState | null = null,
 ): Choice[] => {
-  if (agentsRoot(h.papers.folders)?.id === folder.id) return agentsRootChoices(folder, h, stage);
-  if (inAgents(folder.id, h.papers.folders)) return agentsFolderChoices(folder, h, stage, state);
+  if (agentsRoot(h.papers.folders)?.id === folder.id)
+    return folderWithout([{ ...agentsHideChoice(agentsKeys(folder.id), stage, h), apart: false }]);
+  if (inAgents(folder.id, h.papers.folders))
+    return folderWithout(agentsFolderChoices(folder, h, stage));
   const shelved = folder.away ? t("inArchiveSaid") : null;
   const full = deep(h.papers.folders, folder.id) >= DEEPEST ? t("tooDeepSaid") : null;
   const files = filesUnder(folder.id, h.papers);
@@ -629,9 +565,6 @@ const OF_ANOTHER = new Set(["move", "copyAs", "takeOut", "history"]);
 // An agent reads its one file as it stands: a page, a language, a second copy or a printed form of it reaches no agent.
 const FOR_AGENTS = new Set(["move", "copyAs", "history", "away", "drop"]);
 
-const opening = (choices: Choice[]): Choice[] =>
-  choices.map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
-
 const forAgents = (all: Choice[], doc: Filed): Choice[] =>
   all.flatMap((one): Choice[] => {
     if (one.key === "copyAs" && one.into) {
@@ -645,8 +578,35 @@ const forAgents = (all: Choice[], doc: Filed): Choice[] =>
     return FOR_AGENTS.has(one.key) ? [one] : [];
   });
 
+const HIDES: Readonly<Record<PluginDocOption, string>> = {
+  "new-page": "newPage",
+  move: "move",
+  duplicate: "copy",
+  languages: "languages",
+  width: "measure",
+};
+
+const without = (all: Choice[], hides: readonly PluginDocOption[]): Choice[] => {
+  if (hides.length === 0) return all;
+  const gone = new Set(hides.map((one) => HIDES[one]));
+  const left = (choices: Choice[]) => opening(choices.filter((one) => !gone.has(one.key)));
+  return left(all).map((one) =>
+    one.key === "copyAs" && one.into
+      ? { ...one, into: { ...one.into, choices: left(one.into.choices) } }
+      : one,
+  );
+};
+
 /** `common` is a document in Agents that is no agent's file: it offers what any other does. */
-export const docChoices = (doc: Filed, h: Hands, board = false, common = false): Choice[] => {
+export const docChoices = (
+  doc: Filed,
+  h: Hands,
+  board = false,
+  common = false,
+  hides: readonly PluginDocOption[] = [],
+): Choice[] => without(choicesOf(doc, h, board, common), common ? [] : hides);
+
+const choicesOf = (doc: Filed, h: Hands, board: boolean, common: boolean): Choice[] => {
   const place = board ? "ideas" : common ? "plain" : placeOf(doc, h.papers);
   const every = everyChoice(doc, h, place).filter((one) => one.key !== "measure" || widens(place));
   const all = place === "agents" ? forAgents(every, doc) : every;

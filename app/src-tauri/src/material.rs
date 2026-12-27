@@ -1,4 +1,3 @@
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
@@ -25,11 +24,8 @@ impl Backing {
     }
 }
 
-pub(crate) fn begun<R: Runtime>(main: &WebviewWindow<R>) {
+pub(crate) fn begun<R: Runtime>(main: &WebviewWindow<R>, on: bool) {
     let app = main.app_handle();
-    let on = crate::held(&app.state::<Mutex<crate::Session>>())
-        .config
-        .translucent();
     chosen(app, on);
     Current.follow_welcome(app.clone());
 }

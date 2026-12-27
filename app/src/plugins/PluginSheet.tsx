@@ -1,39 +1,34 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import type { Mounted } from "../api/pluginSheets";
 import { fill, t } from "../locales";
 import { handsOver, queued, within } from "../saving";
-import { sized } from "./blocks";
-import { type Bridge, CALL_TIMEOUT_MS, type Method } from "./bridge";
+import { type Bridge, BridgeRefusal, CALL_TIMEOUT_MS, type Method } from "./bridge";
+import { deletesEntries } from "./entryDeleting";
 import { mountPlugin } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
 import { ownPlace } from "./homes";
 import { grantsOf, useHosted } from "./host";
-import { reads, WRITES } from "./methods";
+import { reads, typedIn, WRITES } from "./methods";
 import { copies, opens, wentBy } from "./opening";
 import { holdOn } from "./sheetHold";
 import { keepsFocus, outOfSight } from "./sheetLeaving";
 
 export const SHEET_CHANGED = "sheet.changed";
-export const SHEET_RESIZE = "sheet.resize";
 export const SHEET_HOLD = "sheet.hold";
 const SHEET_TIMEOUT_MS = 2_000;
 // For what a page already gone had sent.
 const ON_THEIR_WAY_MS = 150;
 
+// Its days are changed one by one, so there is no whole text of it to hold.
+const DIARY = "diary";
+
+const unfit: Method["run"] = async () => {
+  throw new BridgeRefusal("unfit");
+};
+
 const sheetPermission = (plugin: string, kind: string): string =>
   kind.startsWith(`${plugin}/`) ? "ui.sheets" : "ui.sheets-others";
-
-const lastTall = new Map<string, string>();
-
-const sizedAsLast = (framed: () => HTMLIFrameElement, page: string): Method["run"] => {
-  const size = sized(framed);
-  return async (args) => {
-    const done = await size(args);
-    lastTall.set(page, framed().style.height);
-    return done;
-  };
-};
 
 // What a sheet asked to write and has not ended, so whoever opens the document next reads it all. Its tasks wait their
 // own turn, which may be long, and hold no document.
@@ -55,15 +50,20 @@ interface BorderProps {
   readonly plugin: string;
   readonly plain: boolean;
   readonly onTurn: (plain: boolean) => void;
+  /** Who may read it, for a type that has a door. */
+  readonly children?: ReactNode;
+  /** Last, for what it opens takes a line of its own under the rest. */
+  readonly shared?: ReactNode;
 }
 
-export function SheetBorder({ plugin, plain, onTurn }: BorderProps) {
+export function SheetBorder({ plugin, plain, onTurn, children, shared }: BorderProps) {
   const name = useOwner(plugin)?.name ?? plugin;
   return (
     <div
       data-sheet-border
-      className="flex shrink-0 items-center justify-end gap-3 px-4 pb-1 text-[11.5px] text-faint"
+      className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 px-4 pb-1 text-[11.5px] text-faint"
     >
+      {children}
       {!plain && <span className="min-w-0 truncate">{fill("pluginSheetBy", name)}</span>}
       <button
         type="button"
@@ -72,6 +72,7 @@ export function SheetBorder({ plugin, plain, onTurn }: BorderProps) {
       >
         {plain ? fill("pluginSheetWith", name) : t("pluginSheetPlain")}
       </button>
+      {shared}
     </div>
   );
 }
@@ -80,29 +81,17 @@ interface Props {
   readonly file: string;
   readonly mounted: Mounted;
   readonly body: string;
-  /** The person asked to only read it. */
-  readonly reading?: boolean;
   /** How many times the window saved the document by itself, as it does with what a crash left. */
   readonly saved?: number;
   readonly onFailed: (name: string) => void;
 }
 
-export default function PluginSheet({
-  file,
-  mounted,
-  body,
-  reading = false,
-  saved = 0,
-  onFailed,
-}: Props) {
+export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }: Props) {
   const into = useRef<HTMLDivElement>(null);
   const owner = useOwner(mounted.plugin);
-  const { kind, entry, layout } = mounted;
-  const sheet = { ...mounted.sheet, writable: mounted.sheet.writable && !reading };
-  // What was written before the person turned to reading still lands.
-  const takes = useRef(mounted.sheet.writable);
-  takes.current = mounted.sheet.writable;
-  const page = layout === "own" ? sheet.doc : null;
+  const { kind, entry } = mounted;
+  const { sheet } = mounted;
+  const page = sheet.doc;
   const told = useRef(sheet);
   told.current = sheet;
   const gone = useRef(onFailed);
@@ -127,7 +116,7 @@ export default function PluginSheet({
     () => () => {
       if (framed.current) answers.current = outOfSight(framed.current);
     },
-    [runs, kind, entry, layout, page],
+    [runs, kind, entry, page],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another document is another page, though a ref tells it
@@ -138,21 +127,32 @@ export default function PluginSheet({
     const hand = handWhile(() => here, gesture);
     const methods: Record<string, Method> = { ...reads(owner.id) };
     const went = wentBy(methods);
+    typedIn(methods, kind, gesture);
     Object.assign(
       methods,
+      deletesEntries(owner, kind, hand),
       opens(owner.id, () => here, hand, went),
       copies(owner.id, () => here, hand),
     );
     const permission = sheetPermission(owner.id, kind);
     const hold =
-      page === null
+      kind === DIARY
         ? null
-        : holdOn({ plugin: owner.id, doc: page, file, writable: () => takes.current }, methods);
-    if (hold) methods[SHEET_HOLD] = { permission, run: hold.say };
+        : holdOn(
+            {
+              plugin: owner.id,
+              doc: page,
+              file,
+              writable: () => told.current.writable,
+              typed: async () => {
+                const at = await gesture.when();
+                return at === undefined ? undefined : { kind, at };
+              },
+            },
+            methods,
+          );
+    methods[SHEET_HOLD] = { permission, run: hold ? hold.say : unfit };
     const going = underWay();
-    const tall = `${owner.id}/${entry}`;
-    if (layout === "days")
-      methods[SHEET_RESIZE] = { permission, run: sizedAsLast(() => mount.frame, tall) };
     const mount = mountPlugin(
       into.current,
       { id: owner.id, page: "sheet", entry, hears: owner.hears, sheet: told.current },
@@ -176,8 +176,7 @@ export default function PluginSheet({
     // Its name is for a screen reader: as a title it would float over the whole sheet.
     frame.removeAttribute("title");
     frame.setAttribute("aria-label", owner.name);
-    frame.className = layout === "own" ? "h-full w-full border-0" : "block w-full border-0";
-    if (layout === "days") frame.style.height = lastTall.get(tall) ?? "";
+    frame.className = "h-full w-full border-0";
     bridge.current = mount.bridge;
     framed.current = frame;
     // Closing Tisty hears every key the page had waiting; a page too busy to answer keeps nobody in.
@@ -211,7 +210,7 @@ export default function PluginSheet({
       if (hold) hold.close(lastWords);
       else void queued(file, () => lastWords);
     };
-  }, [runs, kind, entry, layout, page]);
+  }, [runs, kind, entry, page]);
 
   const first = useRef(true);
   const said = JSON.stringify(sheet);
@@ -226,5 +225,5 @@ export default function PluginSheet({
   }, [said, body, saved]);
 
   if (!owner) return null;
-  return <div ref={into} className={layout === "own" ? "min-h-0 flex-1" : "shrink-0"} />;
+  return <div ref={into} className="min-h-0 flex-1" />;
 }

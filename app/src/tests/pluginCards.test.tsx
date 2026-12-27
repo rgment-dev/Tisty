@@ -147,13 +147,9 @@ import { heightOf, keepHeight } from "../plugins/cards";
 import { setOpen } from "../plugins/host";
 import LaidCards from "../plugins/LaidCards";
 import { seeWays } from "../plugins/sheets";
-import { tellWent } from "../plugins/went";
-import AgentCard, { AgentButtons } from "../ui/AgentCard";
-import { whenRow } from "../ui/agentFile";
-import { askHookRegister } from "../ui/HookRegister";
+import LentCard from "../ui/LentCard";
 import * as keys from "../ui/menuKeys";
 import type { CardShown } from "../ui/useProposal";
-import type { HookLook } from "../userHooks";
 
 const FILE = "claude-rule.md";
 const AT = "/home/me/.claude/CLAUDE.md";
@@ -231,18 +227,15 @@ const hands = {
   onError: vi.fn(),
 };
 
-function Shown({ file = FILE, one = doc(), locked = false, editing = false }) {
+function Shown({
+  file = FILE,
+  one = doc(),
+  locked = false,
+  editing = false,
+  onFailed = undefined as ((name: string) => void) | undefined,
+}) {
   const card = { doc: one, file, id: "01R", editing, locked, ...hands };
-  return (
-    <>
-      <AgentCard
-        card={card}
-        body={"---\nagent: claude/rule/CLAUDE.md\n---\n"}
-        onRewrite={vi.fn()}
-      />
-      <AgentButtons card={card} />
-    </>
-  );
+  return <LentCard card={card} writing={editing} onFailed={onFailed} />;
 }
 
 const last = () => made[made.length - 1];
@@ -268,7 +261,7 @@ beforeEach(() => {
   ipc.held = [];
   ipc.asked = [];
   ipc.cancelled = [];
-  ipc.replies = {};
+  ipc.replies = { officials_carried: async () => ["agents"] };
   ipc.sent = [];
   asks.answer = { answer: "done" };
   asks.order = [];
@@ -297,113 +290,26 @@ describe("the card of a plugin over an agents document", () => {
     expect(document.querySelector("[data-card]")).toBeNull();
   });
 
-  it("gives an official the rest of the card, and keeps what the document is and how it stands", async () => {
-    await opened();
+  it("draws the card of the plugin over the document, with nothing of Tisty's own around it", async () => {
+    const { container } = await opened();
 
     expect(last().plugin).toMatchObject({ page: "card", entry: "card.html", card: told() });
-    expect(screen.getByText(t("agentRule"))).toBeTruthy();
-    expect(screen.getByText("Claude")).toBeTruthy();
-    expect(screen.getByText(t("agentOutside"))).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Hours" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: t("agentEdit") })).toBeTruthy();
-    expect(document.querySelector("[data-card-by]")).toBeNull();
+    expect(container.children).toHaveLength(1);
+    expect(container.firstElementChild).toBe(last().frame.parentElement);
+    expect(container.textContent).toBe("");
   });
 
-  it("keeps in Tisty's hands what waits for the person, whatever the plugin draws", async () => {
-    const proposal = {
-      print: "p2",
-      lines: [],
-      signals: [],
-      by: null,
-      at: null,
-      against: null,
-    } as unknown as AgentDoc["proposal"];
-    const { container } = await opened({ one: doc({ here: "waiting", proposal }) });
-
-    expect(screen.getByText(t("agentHereWaiting"))).toBeTruthy();
-    const approve = screen.getByRole("button", { name: t("agentApproveChange") });
-    const card = container.querySelector("[data-card]") as HTMLElement;
-    expect(card.compareDocumentPosition(approve)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it("still says when a hook runs, and changes it, since no call of a plugin does", async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh" }) });
-    const said = whenRow("");
-    expect(screen.getByText(said.label).nextSibling?.textContent).toContain(said.value);
-
-    act(() => screen.getByRole("button", { name: t("agentHookRunsChange") }).click());
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-  });
-
-  it("tells the card of the rows Tisty keeps right above, and leaves no gap between both", async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh" }) });
-    const room = last().frame.parentElement as HTMLElement;
-
-    expect(last().plugin.card).toEqual(told({ rowsAbove: true }));
-    expect(room.className).not.toContain("mt-3");
-    expect(room.closest(".group\\/facts")?.firstElementChild?.tagName).toBe("DL");
-  });
-
-  it("signs any other plugin right over its card, below the rows Tisty keeps, which it never joins", async () => {
+  it("says which plugin it was when its card fails, and leaves nothing of it", async () => {
     ipc.card = mounted();
     setOpen([plugin()]);
-    await opened({ one: doc({ kind: "hook", name: "hours.sh" }) });
-    const room = last().frame.parentElement as HTMLElement;
-    const kept = room.closest(".group\\/facts")?.firstElementChild;
-
-    expect(last().plugin.card).toEqual(told({ rowsAbove: false }));
-    expect(room.className).toContain("mt-3");
-    expect(kept?.tagName).toBe("DL");
-    expect(kept?.nextElementSibling?.textContent).toBe(fill("pluginSheetBy", "Board"));
-    expect(kept?.nextElementSibling?.nextElementSibling).toBe(room);
-  });
-
-  it("gives any other plugin the place of the native facts, signed even while it says nothing", async () => {
-    ipc.card = mounted();
-    setOpen([plugin()]);
-    await opened();
-    const signed = screen.getByText(fill("pluginSheetBy", "Board"));
-    const room = document.querySelector("[data-card]") as HTMLElement;
-
-    expect(room.hasAttribute("data-empty")).toBe(true);
-    expect(signed.className).not.toContain("hidden");
-    expect(signed.compareDocumentPosition(room)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-
-    await resize(60);
-    expect(screen.getByText(fill("pluginSheetBy", "Board"))).toBeTruthy();
-  });
-
-  it("keeps the proposal and its buttons as Tisty's own under a card of any other plugin", async () => {
-    ipc.card = mounted();
-    setOpen([plugin()]);
-    const proposal = {
-      print: "p2",
-      lines: [],
-      signals: [],
-      by: null,
-      at: null,
-      against: null,
-    } as unknown as AgentDoc["proposal"];
-    const { container } = await opened({ one: doc({ here: "waiting", proposal }) });
-
-    expect(screen.getByText(t("agentHereWaiting"))).toBeTruthy();
-    const card = container.querySelector("[data-card]") as HTMLElement;
-    for (const name of [t("agentApproveChange"), t("agentDiscardChange")]) {
-      const button = screen.getByRole("button", { name });
-      expect(card.contains(button)).toBe(false);
-      expect(card.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    }
-  });
-
-  it("leaves neither card nor signature when the card of any other plugin fails", async () => {
-    ipc.card = mounted();
-    setOpen([plugin()]);
-    await opened();
+    const onFailed = vi.fn();
+    const { container } = render(<Shown onFailed={onFailed} />);
+    await waitFor(() => expect(made).toHaveLength(1));
 
     act(() => last().stopped(true));
 
-    expect(document.querySelector("[data-card]")).toBeNull();
-    expect(document.querySelector("[data-card-by]")).toBeNull();
+    expect(onFailed).toHaveBeenCalledWith("Board");
+    expect(container.innerHTML).toBe("");
   });
 
   it.each([
@@ -501,110 +407,6 @@ describe("the card of a plugin over an agents document", () => {
     expect(last().frame.title).toBe("Files");
     act(() => adopt("es"));
     expect(last().frame.title).toBe("Archivos");
-  });
-});
-
-describe("the card while the Agents plugin does not draw", () => {
-  const away = () => screen.queryByText(fill("pluginNotOpen", t("welcomePluginAgents")));
-  afterEach(() => tellWent([]));
-
-  it("says the plugin is shut, with a way to try again, and that Tisty still syncs", async () => {
-    setOpen([]);
-    render(<Shown />);
-
-    expect(await screen.findByText(fill("pluginNotOpen", t("welcomePluginAgents")))).toBeTruthy();
-    expect(screen.getByRole("button", { name: t("tryAgain") })).toBeTruthy();
-    expect(document.body.textContent).toContain(t("agentsStillSynced"));
-  });
-
-  it("says nothing once the person turned it off", async () => {
-    setOpen([]);
-    render(<Shown />);
-    await screen.findByRole("button", { name: t("tryAgain") });
-
-    act(() => tellWent(["agents"]));
-
-    expect(away()).toBeNull();
-    expect(screen.queryByRole("button", { name: t("tryAgain") })).toBeNull();
-    expect(document.body.textContent).not.toContain(t("agentsStillSynced"));
-  });
-
-  it("says nothing while a card is mounted, though the plugin of Agents is not open", async () => {
-    ipc.card = mounted();
-    setOpen([plugin()]);
-    await opened();
-    await act(async () => undefined);
-
-    expect(away()).toBeNull();
-    act(() => last().stopped(true));
-    expect(await screen.findByText(fill("pluginNotOpen", t("welcomePluginAgents")))).toBeTruthy();
-  });
-});
-
-describe("the card while the open plugin of Agents draws nothing on it", () => {
-  const said = (word: "pluginCardStopped" | "pluginCardUnread") =>
-    screen.queryByText(fill(word, t("welcomePluginAgents")));
-  const silent = () => {
-    expect(said("pluginCardStopped")).toBeNull();
-    expect(said("pluginCardUnread")).toBeNull();
-    expect(document.querySelector('[data-away="agents"]')).toBeNull();
-  };
-  afterEach(() => tellWent([]));
-
-  it("says its page stopped, and draws the card again on the press", async () => {
-    await opened();
-    act(() => last().stopped(true));
-
-    expect(said("pluginCardStopped")).toBeTruthy();
-    expect(document.body.textContent).toContain(t("agentsStillSynced"));
-    await act(async () => screen.getByRole("button", { name: t("tryAgain") }).click());
-
-    await waitFor(() => expect(made).toHaveLength(2));
-    silent();
-  });
-
-  it("says it cannot read the document, and opens its settings on the press", async () => {
-    ipc.card = null;
-    render(<Shown />);
-
-    await waitFor(() => expect(said("pluginCardUnread")).toBeTruthy());
-    expect(document.body.textContent).toContain(t("pluginCardUnreadWhy"));
-    expect(document.body.textContent).toContain(t("agentsStillSynced"));
-    await act(async () => screen.getByRole("button", { name: t("pluginConfigure") }).click());
-
-    expect(ipc.sent.filter((one) => one.cmd === "plugin_configure").map((one) => one.args)).toEqual(
-      [{ id: "agents", permission: undefined }],
-    );
-  });
-
-  it("says nothing while its card is mounted", async () => {
-    await opened();
-    await act(async () => undefined);
-
-    silent();
-  });
-
-  it("says nothing while the card is still awaited", async () => {
-    ipc.hold = new Promise(() => {});
-    render(<Shown />);
-    await act(async () => undefined);
-
-    expect(ipc.calls).toContain("plugin_card");
-    silent();
-  });
-
-  it("says nothing once the person turned it off", async () => {
-    ipc.card = null;
-    render(<Shown />);
-    await waitFor(() => expect(said("pluginCardUnread")).toBeTruthy());
-
-    act(() => {
-      tellWent(["agents"]);
-      setOpen([]);
-    });
-    await act(async () => undefined);
-
-    silent();
   });
 });
 
@@ -711,10 +513,59 @@ describe("the menu of a folder a card asks Tisty to open", () => {
     },
   );
 
-  it("leaves the buttons under the words as they are without a plugin", async () => {
-    await opened({ one: skill() });
-    const under = screen.getByRole("navigation", { name: t("agentCardActions") });
-    expect(under.textContent).not.toContain(fill("agentPause", "Claude"));
+  it("offers no menu while the whole folder of the agents does not sync", async () => {
+    await opened({ one: doc({ kind: "skill", name: "review", places: [place], folderOff: true }) });
+    await pressed();
+
+    expect(menu()).toBeNull();
+  });
+});
+
+describe("a document a card opens to be written in", () => {
+  const ask = (args: unknown = { on: true }) => last().methods["card.setEditing"].run(args);
+
+  it.each([
+    ["a memory, which its agent writes", { one: doc({ kind: "memory" }) }],
+    ["a document of another computer", { one: doc({ here: "otherComputer" }) }],
+    ["a locked document", { locked: true }],
+  ])("refuses to open %s", async (_, more) => {
+    await opened(more);
+    last().acted();
+
+    await expect(ask()).rejects.toMatchObject({ code: "locked" });
+    expect(hands.onEdit).not.toHaveBeenCalled();
+  });
+
+  it("opens and closes for a click or a key of the person, once for each", async () => {
+    await opened();
+    expect(last().methods["card.setEditing"].permission).toBe("ui.cards");
+    await expect(ask()).rejects.toMatchObject({ code: "denied" });
+    expect(hands.onEdit).not.toHaveBeenCalled();
+
+    last().acted();
+    expect(await ask()).toBeNull();
+    await expect(ask()).rejects.toMatchObject({ code: "denied" });
+    last().acted();
+    expect(await ask({ on: false })).toBeNull();
+    expect(hands.onEdit.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it.each([
+    ["it is locked", { locked: true }],
+    ["it is the memory of an assistant", { one: doc({ kind: "memory" }) }],
+    ["it is a file of another computer", { one: doc({ here: "otherComputer" }) }],
+  ])("stays closed where %s", async (_, more) => {
+    await opened(more);
+    last().acted();
+    await expect(ask()).rejects.toMatchObject({ code: "locked" });
+    expect(hands.onEdit).not.toHaveBeenCalled();
+  });
+
+  it("refuses what does not say whether", async () => {
+    await opened();
+    last().acted();
+    for (const wrong of [null, {}, { on: 1 }])
+      await expect(ask(wrong)).rejects.toMatchObject({ code: "invalid" });
   });
 });
 
@@ -1090,101 +941,8 @@ describe("the heights kept", () => {
   });
 });
 
-describe("approving and registering a hook on a card an official draws", () => {
-  const look: HookLook = {
-    file: "claude-rule.md",
-    name: "guard.sh",
-    script: "echo guarded\nexit 2\n",
-    event: "before-tool",
-    tools: "shell",
-    timeout: 10,
-    agents: ["claude-code"],
-    print: "print-2",
-    state: "changed",
-    door: true,
-    kept: true,
-    here: [
-      {
-        agent: "claude-code",
-        name: "Claude Code",
-        at: "/home/me/.claude/settings.json",
-        takes: true,
-        installed: true,
-        present: false,
-        here: false,
-        apart: false,
-        unread: false,
-        trustedByHand: false,
-        stuck: null,
-      },
-    ],
-    distros: [],
-    missing: null,
-    came: null,
-  };
-  const proposal: AgentDoc["proposal"] = {
-    print: "q1",
-    via: "Claude Code",
-    at: "2026-11-19T10:42:00Z",
-    stale: false,
-    unfit: null,
-    against: "registered",
-    signals: [],
-    lines: [{ side: "file", text: "exit 2" }],
-  };
-  const sent = (cmd: string) => ipc.sent.filter((one) => one.cmd === cmd);
-  const press = (name: string) => act(async () => screen.getByRole("button", { name }).click());
-  const approved = async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh", proposal }) });
-    await press(t("agentApproveRegister"));
-    return screen.findByRole("dialog");
-  };
-  beforeEach(() => {
-    ipc.replies = {
-      agent_hook_look: () => Promise.resolve(look),
-      agent_hook_register: () => Promise.resolve({ ...look, state: "registered" }),
-    };
-  });
-
-  it("asks with the new script, registers on the yes and tells the card again", async () => {
-    const dialog = await approved();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(dialog.querySelector("pre")?.textContent).toBe(look.script);
-    expect(sent("agent_hook_register")).toEqual([]);
-
-    last().call.mockClear();
-    await press(t("agentHookAskYes"));
-
-    expect(sent("agent_hook_register").map((one) => one.args)).toEqual([
-      { file: FILE, print: "print-2", distro: null },
-    ]);
-    await waitFor(() =>
-      expect(last().call).toHaveBeenCalledWith("card.changed", told({ rowsAbove: true }), 2000),
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(hands.onError).not.toHaveBeenCalled();
-  });
-
-  it("tells in plain words why it could not be registered", async () => {
-    ipc.replies.agent_hook_register = () => Promise.reject({ code: "agentHookChangedSince" });
-    await approved();
-    await press(t("agentHookAskYes"));
-
-    await waitFor(() => expect(hands.onError).toHaveBeenCalledWith(t("agentHookChangedSince")));
-  });
-
-  it("opens nothing for the request of another file", async () => {
-    await opened({ one: doc({ kind: "hook", name: "hours.sh" }) });
-    await act(async () => askHookRegister("other.md"));
-
-    expect(sent("agent_hook_look")).toEqual([]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-});
-
 const pageCard = (file: string, one = doc()): CardShown => ({
   card: { doc: one, file, id: file, editing: false, locked: false, ...hands },
-  body: "---\nagent: claude/rule/CLAUDE.md\n---\n",
 });
 
 const Laid = (props: {
@@ -1195,7 +953,7 @@ const Laid = (props: {
   <LaidCards
     {...props}
     fileOf={(one) => one.card.file}
-    draw={(one, unseen) => <AgentCard {...one} unseen={unseen} />}
+    draw={(one) => <LentCard {...one} writing={false} />}
   />
 );
 
@@ -1205,7 +963,7 @@ const pageFor = (file: string) => {
   return found;
 };
 
-const slotOf = (file: string) => pageFor(file).frame.closest("section")?.parentElement;
+const slotOf = (file: string) => pageFor(file).frame.closest("[data-card]")?.parentElement;
 
 describe("the card drawn unseen before its document is shown", () => {
   const first = pageCard("first.md", doc({ label: "First" }));
@@ -1224,7 +982,6 @@ describe("the card drawn unseen before its document is shown", () => {
     expect(slotOf("second.md")?.getAttribute("aria-hidden")).toBe("true");
     expect(slotOf("first.md")?.hasAttribute("inert")).toBe(false);
     expect(slotOf("first.md")?.hasAttribute("aria-hidden")).toBe(false);
-    expect(screen.queryByRole("heading", { name: "Second" })).toBeNull();
   });
 
   it("is shown on the very page it was drawn in, never taken out nor told to look again", async () => {
@@ -1258,7 +1015,7 @@ describe("the card drawn unseen before its document is shown", () => {
     expect(slotOf("first.md")?.hasAttribute("inert")).toBe(true);
     expect(slotOf("first.md")?.hasAttribute("aria-hidden")).toBe(false);
     expect(slotOf("first.md")?.classList).toContain("card-leaving");
-    expect(screen.getByRole("heading", { name: "First" })).toBeTruthy();
+    expect(pageFor("first.md").frame.closest('[aria-hidden="true"]')).toBeNull();
   });
 
   it("lays the one left behind only once when it is asked for again", async () => {
@@ -1282,18 +1039,6 @@ describe("the card drawn unseen before its document is shown", () => {
     const tall = said.find((one) => one.startsWith("h-"));
     expect(said).toContain(`-mb-${tall?.slice(2)}`);
     expect(said).toContain("overflow-clip");
-  });
-
-  it("asks nothing about registering a hook until its document is the one shown", async () => {
-    const hook = pageCard("hook.md", doc({ kind: "hook", name: "hours.sh" }));
-    const { rerender } = render(<Laid shown={null} unseen={[hook]} />);
-    await waitFor(() => expect(made).toHaveLength(1));
-    await act(async () => askHookRegister("hook.md"));
-    expect(ipc.calls).not.toContain("agent_hook_look");
-
-    rerender(<Laid shown={hook} unseen={[null]} />);
-    await act(async () => askHookRegister("hook.md"));
-    expect(ipc.calls).toContain("agent_hook_look");
   });
 });
 

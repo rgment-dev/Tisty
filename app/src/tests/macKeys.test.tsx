@@ -821,18 +821,6 @@ describe("Cmd as the command key on a Mac, where Control is the text's", () => {
     expect(completed).toHaveBeenCalledWith("1", "pagar la luz");
   });
 
-  it("keeps a day being written with Cmd and Enter, not with Control and Enter", async () => {
-    on(MAC);
-    const { boxKey } = await import("../ui/diaryPaging");
-    document.body.innerHTML = '<div class="diary-box"><textarea></textarea></div>';
-    const box = document.querySelector("textarea") as HTMLTextAreaElement;
-    const went: unknown[] = [];
-    box.addEventListener("keydown", (event) => went.push(boxKey(event)));
-    keyOn(box, "Enter", { ctrlKey: true });
-    keyOn(box, "Enter", { metaKey: true });
-    expect(went).toEqual([null, { kind: "dayKeep" }]);
-  });
-
   it("takes Cmd with End to the end of the last block, leaving Control with End alone", async () => {
     on(MAC);
     await written();

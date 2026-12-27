@@ -27,7 +27,7 @@ const ROWS: &str = "rows";
     feature = "contract",
     derive(schemars::JsonSchema),
     schemars(
-        description = "What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills; skills-short, the skills some agents do not reach; skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks."
+        description = "Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers, whether an agent may read another's skills; skills-short, the skills some agents do not reach; skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks."
     )
 )]
 #[serde(rename_all = "kebab-case")]
@@ -114,7 +114,7 @@ pub struct TreeNote {
     feature = "contract",
     derive(schemars::JsonSchema),
     schemars(
-        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or one Tisty draws by itself."
+        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or a retired one that draws nothing."
     )
 )]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]

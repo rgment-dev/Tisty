@@ -7,7 +7,7 @@ pub mod hooks;
 pub mod meters;
 pub mod rows;
 
-use cards::{AgentCopy, AgentDoc, AgentLine};
+use cards::{AgentChanges, AgentCopy, AgentDoc, AgentLine};
 use hooks::{HookEvent, HookListed, HookLook, HookTools, HookTried};
 use meters::AgentsMeters;
 use rows::{
@@ -17,6 +17,8 @@ use rows::{
 
 pub const LONGEST_NAME: usize = 1_024;
 pub const LONGEST_ABOUT: usize = 1_000;
+/// What a skill is for, where it is changed: one brought from an assistant may say more than Tisty lets a new one.
+pub const LONGEST_HEADER_ABOUT: usize = 2_000;
 pub const LONGEST_HOOK_SECONDS: u32 = 600;
 pub const MOST_HOOK_AGENTS: usize = 32;
 pub const MOST_LINES: usize = 2_000;
@@ -45,6 +47,58 @@ pub enum AgentKeep {
         schemars(description = "A copy kept of the file goes back over it.")
     )]
     Copy,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The skill the assistant already had there stays, and Tisty writes none over it."
+        )
+    )]
+    Theirs,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "What waits for a yes of the person.")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentWaits {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The change an assistant proposed, as proposal of agents.getChanges tells it."
+        )
+    )]
+    Proposal,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The words the person has not approved, as unagreed of agents.getChanges tells them. They approve them or close the window."
+        )
+    )]
+    Unagreed,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "A document that sits in the folder of another computer than the one it names, when here of agents.get is apart. They leave it to the folder it is in or close the window."
+        )
+    )]
+    Apart,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "The button of the plugin the person pressed.")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentLeaning {
+    #[cfg_attr(feature = "contract", schemars(description = "The one to approve."))]
+    Approve,
+    #[cfg_attr(feature = "contract", schemars(description = "The one to discard."))]
+    Discard,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -149,7 +203,7 @@ pub struct AgentsCreateHook {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "Its name, as a file. Only with new, as every other but kind and key."
+            description = "Its name, as a file. Only with new, which needs it and every other but key."
         )
     )]
     pub name: Maybe<Text<LONGEST_NAME>>,
@@ -194,21 +248,18 @@ pub struct AgentsCreateRule {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct AgentsCreateSkill {
-    #[serde(default)]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "Its name: lowercase letters, digits and dashes.")
     )]
-    pub name: Maybe<Text<LONGEST_NAME>>,
-    #[serde(default)]
+    pub name: Text<LONGEST_NAME>,
     #[cfg_attr(
         feature = "contract",
         schemars(description = "What it does, on one line.")
     )]
-    pub about: Maybe<String>,
-    #[serde(default)]
+    pub about: String,
     #[cfg_attr(feature = "contract", schemars(description = "Whom it is for."))]
-    pub to: Maybe<AgentWhom>,
+    pub to: AgentWhom,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -297,6 +348,48 @@ pub struct AgentsGetHook {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct AgentsGetMeters {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsGetChanges {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as agents.list gives it.")
+    )]
+    pub id: Text<LONGEST_NAME>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsResolveChange {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of the document, as agents.list gives it.")
+    )]
+    pub id: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What the person is asked about.")
+    )]
+    pub kind: AgentWaits,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What names the words: print of what agents.getChanges gave, or print of agents.get for apart."
+        )
+    )]
+    pub print: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
+        )
+    )]
+    #[serde(default)]
+    pub leaning: Maybe<AgentLeaning>,
+}
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -404,6 +497,14 @@ pub struct AgentsResolveDraft {
         schemars(description = "The print agents.listDrafts gave with it.")
     )]
     pub print: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The button the person pressed, which stands out in the window of Tisty. It answers nothing."
+        )
+    )]
+    #[serde(default)]
+    pub leaning: Maybe<AgentLeaning>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -444,6 +545,11 @@ pub struct AgentsRunHook {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct AgentsRunSync {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AgentsSetHere {
     #[cfg_attr(
         feature = "contract",
@@ -457,6 +563,59 @@ pub struct AgentsSetHere {
         schemars(description = "Whether it applies on this computer.")
     )]
     pub here: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AgentsSetHeader {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The id of the document, as agents.list or agents.listHooks gives it."
+        )
+    )]
+    pub id: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What names its words, as print of agents.get.")
+    )]
+    pub print: Text<LONGEST_NAME>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The name of a skill: lowercase letters, digits and dashes.")
+    )]
+    pub name: Maybe<Text<LONGEST_NAME>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What a skill is for. It is written on one line.",
+            length(min = 1, max = LONGEST_HEADER_ABOUT)
+        )
+    )]
+    pub about: Maybe<String>,
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(description = "When a hook runs."))]
+    pub event: Maybe<HookEvent>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Which tools a hook runs around. Only any when it runs around none."
+        )
+    )]
+    pub tools: Maybe<HookTools>,
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(description = "How many seconds a hook may take.", range(min = 1, max = LONGEST_HOOK_SECONDS)))]
+    pub timeout_seconds: Maybe<u32>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The ids of the assistants a hook is for.")
+    )]
+    pub agents: Maybe<Few<Text<LONGEST_NAME>, MOST_HOOK_AGENTS>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -507,6 +666,25 @@ pub struct AgentsSetHookEntry {
         schemars(description = "What to do with the entry.")
     )]
     pub r#do: HookEntryDo,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsSetSync {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Whether it syncs. With false it is paused.")
+    )]
+    pub on: bool,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The id of an assistant, as agents.check gives it. Left out, the whole folder."
+        )
+    )]
+    pub agent: Maybe<Text<LONGEST_NAME>>,
 }
 
 impl Call for AgentsAddLead {
@@ -562,6 +740,16 @@ impl Call for AgentsGetHook {
 impl Call for AgentsGetMeters {
     const NAME: &'static str = "agents.getMeters";
     type Value = AgentsMeters;
+}
+
+impl Call for AgentsGetChanges {
+    const NAME: &'static str = "agents.getChanges";
+    type Value = AgentChanges;
+}
+
+impl Call for AgentsResolveChange {
+    const NAME: &'static str = "agents.resolveChange";
+    type Value = Answered;
 }
 
 impl Call for AgentsKeep {
@@ -624,8 +812,18 @@ impl Call for AgentsRunHook {
     type Value = HookTried;
 }
 
+impl Call for AgentsRunSync {
+    const NAME: &'static str = "agents.runSync";
+    type Value = Answered;
+}
+
 impl Call for AgentsSetHere {
     const NAME: &'static str = "agents.setHere";
+    type Value = Answered;
+}
+
+impl Call for AgentsSetHeader {
+    const NAME: &'static str = "agents.setHeader";
     type Value = Answered;
 }
 
@@ -639,5 +837,12 @@ impl Call for AgentsSetHookEntry {
     type Value = Answered;
 }
 
+impl Call for AgentsSetSync {
+    const NAME: &'static str = "agents.setSync";
+    type Value = Answered;
+}
+
 #[cfg(feature = "contract")]
 mod told;
+#[cfg(feature = "contract")]
+mod told_sync;

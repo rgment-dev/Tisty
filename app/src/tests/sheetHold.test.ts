@@ -32,7 +32,7 @@ const rust = async (_id: string, name: string, args: unknown) => {
   return { id: DOC, print: disk.print };
 };
 
-const opened = (writable = true) => {
+const opened = (writable = true, hand?: string, at = () => 1) => {
   const relay = (name: string): Method => ({
     permission: name,
     run: (args) => ipc.call("ideas", name, args),
@@ -41,7 +41,13 @@ const opened = (writable = true) => {
     "docs.get": relay("docs.get"),
     "docs.update": relay("docs.update"),
   };
-  const shown = { plugin: "ideas", doc: DOC, file: FILE, writable: () => writable };
+  const shown = {
+    plugin: "ideas",
+    doc: DOC,
+    file: FILE,
+    writable: () => writable,
+    typed: async () => (hand ? { kind: hand, at: at() } : undefined),
+  };
   const pending = holdOn(shown, methods);
   return {
     pending,
@@ -49,6 +55,7 @@ const opened = (writable = true) => {
     read: () => methods["docs.get"].run({ id: DOC }) as Promise<{ print: string }>,
     write: (print: string, text: string) =>
       methods["docs.update"].run({ id: DOC, print, text }) as Promise<{ print: string }>,
+    hand: (text: string, id = DOC) => methods["docs.update"].hand?.({ id, text }),
   };
 };
 
@@ -106,6 +113,54 @@ describe("what a sheet has not written yet", () => {
 
     expect(disk.text).toBe("one and two");
     expect(asideWords(FILE)).toBeUndefined();
+  });
+
+  it("is written as the person's, when they typed it, and as nobody's otherwise", async () => {
+    for (const hand of ["ideas", undefined]) {
+      ipc.call.mockClear();
+      says("one");
+      const page = opened(true, hand);
+      await page.read();
+      await page.say(`one and ${hand}`);
+      page.pending.close(Promise.resolve());
+      await settled();
+      const write = ipc.call.mock.calls.find(([, name]) => name === "docs.update");
+      expect(write?.[4]).toBe(hand);
+    }
+  });
+
+  it("tells whose the page's own write is, however late after the last key", async () => {
+    let key = 1;
+    const page = opened(true, "ideas", () => key);
+    await page.read();
+    await page.say("one and two");
+
+    expect(await page.hand("something else")).toBeUndefined();
+    expect(await page.hand("one and two", "other")).toBeUndefined();
+    const first = await page.hand("one and two");
+    expect(first).toMatchObject({ kind: "ideas" });
+    expect(await page.hand("one and two")).toBeUndefined();
+
+    first?.back();
+    expect(await page.hand("one and two")).toMatchObject({ kind: "ideas" });
+
+    await page.say("one, two and three");
+    expect(await page.hand("one, two and three")).toBeUndefined();
+    key = 2;
+    await page.say("one, two and four");
+    expect(await page.hand("one, two and four")).toMatchObject({ kind: "ideas" });
+    page.pending.close(Promise.resolve());
+    await settled();
+  });
+
+  it("does not lend the key of words that landed to the ones that come after", async () => {
+    const page = opened(true, "ideas");
+    const { print } = await page.read();
+    await page.say("one and two");
+    await page.write(print, "one and two");
+    expect(await page.hand("one and two")).toBeUndefined();
+    page.pending.close(Promise.resolve());
+    await settled();
   });
 
   it("is not written again when the page's own write landed", async () => {

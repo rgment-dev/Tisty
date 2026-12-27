@@ -1,12 +1,7 @@
 import { type ButtonHTMLAttributes, useRef, useState } from "react";
-import type { Wired } from "../api/mcp";
-import type { KnownAgents } from "../knownAgents";
-import { tistyHookLines } from "../tistyOwn";
 import Glyph from "./Glyph";
 import Menu, { type Choice } from "./Menu";
 import type { Anchor } from "./menuKeys";
-import { TistyOwnRow } from "./TistyOwn";
-import TreeSection, { type Sections } from "./TreeSection";
 
 /// What makes a button one row of the tree: reached by the arrow keys, never a folder nor a place to drop.
 export type RowOf = (key: string) => ButtonHTMLAttributes<HTMLButtonElement>;
@@ -90,52 +85,5 @@ export function AgentHeading({
     >
       {named}
     </li>
-  );
-}
-
-export interface TistySeeing {
-  tistySkills: boolean;
-  agents: readonly Wired[] | null;
-  known?: KnownAgents;
-  onHooks?: () => void;
-}
-
-/// What Tisty brings, in a section of its own: nothing when it brings nothing here.
-export function TistySection({
-  tistySkills,
-  agents,
-  known,
-  onHooks,
-  id,
-  depth,
-  step,
-  rowOf,
-  sections,
-}: Readonly<
-  TistySeeing & { id: string; depth: number; step: number; rowOf: RowOf; sections: Sections }
->) {
-  if (!tistySkills && !(tistyHookLines(agents).length > 0 && onHooks)) return null;
-  return (
-    <TistyOwnRow
-      depth={depth + 1}
-      step={step}
-      rowOf={rowOf}
-      known={known}
-      agents={agents}
-      skillsShown={tistySkills}
-      onHooks={onHooks}
-      within={(rows) => (
-        <TreeSection
-          id={id}
-          label="agentGroupTisty"
-          depth={depth}
-          step={step}
-          rowOf={rowOf}
-          sections={sections}
-        >
-          {rows}
-        </TreeSection>
-      )}
-    />
   );
 }

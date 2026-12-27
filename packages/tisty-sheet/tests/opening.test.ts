@@ -60,7 +60,6 @@ describe("the first line of a document", () => {
       "diagrams.css",
       "editor.css",
       "tables.css",
-      "diary.css",
     ]
       .map((name) => source(name))
       .join("")

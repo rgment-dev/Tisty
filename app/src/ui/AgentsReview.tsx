@@ -4,6 +4,13 @@ import type { Both, Loose, Reach, Rounded } from "../agentsSync";
 import { fill, perCount, t } from "../locales";
 import ComparedLines from "./ComparedLines";
 import Modal from "./Modal";
+import { useSettled } from "./settled";
+
+/** Whether a press may still be meant for what was there before `shown`, when it is not the person who opened it. */
+export const useTooSoon = (lent: boolean, shown: unknown) => {
+  const settled = useSettled(shown);
+  return lent && !settled;
+};
 
 export const button =
   "rounded-[10px] px-3 py-1.5 text-faint enabled:hover:text-ink disabled:opacity-60";

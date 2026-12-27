@@ -7,7 +7,7 @@ interface Props<C> {
   /** The one shown is of a document already left, and stays only until the words of the next are drawn. */
   readonly leaving?: boolean;
   readonly fileOf: (card: C) => string;
-  readonly draw: (card: C, unseen: boolean) => ReactNode;
+  readonly draw: (card: C) => ReactNode;
 }
 
 // One unseen keeps its place in the page once it is shown: a frame that moves loads its page anew.
@@ -26,10 +26,10 @@ export default function LaidCards<C>({ shown, unseen, leaving = false, fileOf, d
         className={
           waits
             ? "card-ahead pointer-events-none sticky top-0 -order-1 -mb-[80vh] h-[80vh] w-full shrink-0 overflow-clip opacity-0"
-            : `w-full${leaving ? " card-leaving" : ""}`
+            : `lent-above${leaving ? " card-leaving" : ""}`
         }
       >
-        {draw(one, waits)}
+        {draw(one)}
       </div>
     );
   });

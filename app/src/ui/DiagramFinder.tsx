@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { firstWords, kindName, kindOf, titleOf } from "tisty-diagrams/read";
 import { matched } from "tisty-editor/read";
 import { diagramsEverywhere, type FoundDiagram } from "../api/documents";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { useAttended } from "../attended";
-import { locale, t } from "../locales";
+import { firstWords, kindName, titleOf } from "../diagrams";
+import { t } from "../locales";
 import type { Creating } from "../plugins/creating";
 import { MERMAID } from "../plugins/host";
 import { type LentIn, lentAnywhere, lentIn } from "../plugins/lending";
@@ -85,8 +85,7 @@ export default function DiagramFinder({
       });
   }, [onError, other, language]);
 
-  const kindSaid = (one: FoundDiagram) =>
-    other ? create.item.title : kindName(kindOf(one.source), locale());
+  const kindSaid = (one: FoundDiagram) => (other ? create.item.title : kindName(one.source));
   const called = (one: FoundDiagram) => (other ? firstLine(one.source) : named(one));
   const shown = (found ?? []).filter((one) =>
     matched(`${placed(one)} ${other ? "" : titleOf(one.source)} ${kindSaid(one)}`, word),

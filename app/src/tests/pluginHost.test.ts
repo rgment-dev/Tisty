@@ -132,7 +132,7 @@ describe("offered", () => {
   });
 
   it("offers the sheets with either of the two sheet permissions, and with neither none", () => {
-    const sheets = [{ kind: "diary", entry: "diary.html", layout: "days" as const }];
+    const sheets = [{ kind: "diary", entry: "diary.html" }];
     const withSheets = (granted: string[]) =>
       offered({ ...plugin(granted), contributes: { ...contributes, sheets } }).sheets;
 

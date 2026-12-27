@@ -5,7 +5,7 @@ import { brainGroups } from "./brainGroups";
 import { chosenWidth, railed, useBreadth } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
 import { DeskActsProvider, DeskProvider, deskOf, useDeskActsHeld } from "./desk";
-import { deleteKey, hereChoices, NEW_DOC_KEY } from "./docMenus";
+import { deleteKey, hereChoices, NEW_DOC_KEY, newDocAt } from "./docMenus";
 import { useFilled, useFocused } from "./focusing";
 import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
@@ -13,8 +13,10 @@ import { fill, t } from "./locales";
 import { useAgentsWork } from "./plugins/agentsWork";
 import { finderOf } from "./plugins/finding";
 import PluginHost from "./plugins/PluginHost";
+import { seeAgentsWork } from "./plugins/seeingAgentsWork";
 import { seeWent } from "./plugins/went";
 import { saidPlainly } from "./refusal";
+import { landedOn, SECTIONS } from "./settingsRows";
 import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
 import AgentsKeeper from "./ui/AgentsKeeper";
@@ -47,7 +49,10 @@ export default function App() {
   const held = useWindow();
   const tongue = useTongue();
   // Asked before the plugins load, so nothing of one the person turned off shows for a moment.
-  useEffect(() => void seeWent(), []);
+  useEffect(() => {
+    void seeWent();
+    void seeAgentsWork();
+  }, []);
   return <Drawn key={tongue} held={held} />;
 }
 
@@ -117,11 +122,13 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
       );
     });
   const awayDocs = (docs: Filed[]) => eachOf(docs, (doc) => docAway(doc.id, true));
+  const newAt = newDocAt(here, papers);
+  const newIn = newAt ? standing : undefined;
   const acts: LibraryActs = {
-    newDoc: () => hands.newDoc(here ?? undefined),
+    newDoc: () => hands.newDoc(newDocAt(here, papers)),
     newTitle: `${fill(
-      inAgents(standing?.id, papers.folders) ? "agentsNewRuleIn" : "newDocIn",
-      standing ? folderShown(standing, papers.folders) : t("unfiled"),
+      inAgents(newIn?.id, papers.folders) ? "agentsNewRuleIn" : "newDocIn",
+      newIn ? folderShown(newIn, papers.folders) : t("unfiled"),
     )} · ${NEW_DOC_KEY}`,
     dropDocs: (docs) => (docs.length === 1 ? desk.dropDoc(docs[0]) : desk.dropDocs(docs)),
     dropFolder: desk.dropFolder,
@@ -188,6 +195,8 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             {agentsWork && <AgentsDropping />}
             <PluginHost
               onOpen={findAsked}
+              onFolder={desk.toFolder}
+              onSettings={(section) => choose(landedOn(SECTIONS[section]))}
               onView={(plugin, view) => choose({ named: "plugin", plugin, view })}
               groups={() => brainGroups(papers.folders, data.every ?? data.lists)}
             />
@@ -235,6 +244,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             onRow={toRow}
             onRowMenu={rowMenu}
             onAgentsMenu={agentsMenu}
+            onRoot={desk.toFolder}
             onPluginViewMenu={pluginViewMenu}
             onFolderMenu={folderMenu}
             onDocMenu={docMenu}

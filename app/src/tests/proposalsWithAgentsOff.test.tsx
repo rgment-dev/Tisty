@@ -1,11 +1,15 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { fill, t } from "../locales";
+import { tellAgentsWork } from "../plugins/agentsWork";
+import { cardFell } from "../plugins/around";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import Docs from "../ui/Docs";
+import { SETTLES_MS } from "../ui/settled";
+import { change } from "./agentChange";
 
 const RULE = "---\nagent: claude/rule/CLAUDE.md\n---\n# Reglas\n\nSé breve.\n";
 
@@ -18,16 +22,30 @@ vi.mock("../desk", async (real) => ({
 const ipc = vi.hoisted(() => ({
   card: null as unknown,
   proposed: true,
+  here: "applied",
   asked: 0,
   settled: [] as string[],
 }));
 
+interface Wired {
+  readonly methods: Record<string, { run(args: unknown): Promise<unknown> }>;
+  readonly onActed?: () => void;
+}
+const stopped = vi.hoisted(() => ({ last: undefined as (() => void) | undefined }));
+const card = vi.hoisted(() => ({ wired: null as unknown, told: vi.fn() }));
+
 vi.mock("../plugins/frame", async (original) => ({
   ...(await original<typeof import("../plugins/frame")>()),
-  mountPlugin: (into: HTMLElement) => {
+  mountPlugin: (into: HTMLElement, _: unknown, wiring: { onStopped?: () => void }) => {
+    stopped.last = wiring.onStopped;
+    card.wired = wiring;
     const frame = document.createElement("iframe");
     into.append(frame);
-    const bridge = { call: () => Promise.resolve(null), stop: () => {}, stopped: false };
+    const call = (name: string, args: unknown) => {
+      card.told(name, args);
+      return Promise.resolve(null);
+    };
+    const bridge = { call, stop: () => {}, stopped: false };
     return { frame, bridge, stop: () => frame.remove() };
   },
 }));
@@ -45,6 +63,8 @@ vi.mock("@tauri-apps/api/core", async () => ({
         case "plugin_card":
           ipc.asked += 1;
           return Promise.resolve(ipc.card);
+        case "agent_change":
+          return Promise.resolve(change());
         case "doc_read":
           return Promise.resolve(RULE);
         case "doc_backable":
@@ -65,7 +85,7 @@ vi.mock("@tauri-apps/api/core", async () => ({
             label: "Reglas",
             code: false,
             folderOff: false,
-            here: "applied",
+            here: ipc.here,
             print: "p1",
             proposal: ipc.proposed
               ? {
@@ -97,7 +117,11 @@ vi.mock("@tauri-apps/api/core", async () => ({
 }));
 
 vi.mock("../ui/Sheet", () => ({
-  default: ({ above }: { above?: React.ReactNode }) => <div data-testid="sheet">{above}</div>,
+  default: ({ above, reading }: { above?: React.ReactNode; reading?: boolean }) => (
+    <div data-testid="sheet" data-reading={reading}>
+      {above}
+    </div>
+  ),
 }));
 
 const known: Filed[] = [
@@ -117,14 +141,17 @@ const folders = [folder("01R", "AGENTS", null), folder("01C", "Claude", "01R")];
 beforeEach(() => {
   ipc.card = null;
   ipc.proposed = true;
+  ipc.here = "applied";
   ipc.asked = 0;
   ipc.settled = [];
   tellWent(["agents"]);
+  tellAgentsWork(false);
 });
 afterEach(() => {
   cleanup();
   setOpen(null);
   tellWent([]);
+  tellAgentsWork(true);
 });
 
 const board: OpenPlugin = {
@@ -140,6 +167,14 @@ const board: OpenPlugin = {
   granted: ["ui.cards", "docs.read"],
 };
 
+const theirs = (over: object = {}): OpenPlugin => ({
+  ...board,
+  id: "agents",
+  provenance: "reviewedToChangeTisty",
+  ...over,
+});
+const lent = { plugin: "agents", card: "file", entry: "card.html", official: true };
+
 const docs = () => (
   <Docs
     open="a3f1-0009"
@@ -154,15 +189,132 @@ describe("an agent's document with a proposal while Agents is off", () => {
   it("shows the proposal without the card, and the card without the notice once it is on", async () => {
     render(docs());
     const proposal = { name: t("agentProposalLabel") };
-    expect(await screen.findByRole("region", proposal, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole("status", proposal, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByText(t("agentProposalsOff"))).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Reglas" })).toBeNull();
-    expect(screen.queryByRole("region", { name: t("agentCard") })).toBeNull();
+    expect(document.querySelector("[data-card]")).toBeNull();
 
-    act(() => tellWent([]));
-    expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
-    expect(screen.getByRole("region", proposal)).toBeTruthy();
+    ipc.card = lent;
+    act(() => {
+      tellWent([]);
+      tellAgentsWork(true);
+      setOpen([theirs()]);
+    });
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).not.toBeNull());
+    expect(screen.getByRole("status", proposal)).toBeTruthy();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+
+  it("gives no notice once another plugin keeps the folder, since what is approved reaches the files", async () => {
+    tellAgentsWork(true);
+    render(docs());
+
+    const proposal = { name: t("agentProposalLabel") };
+    expect(await screen.findByRole("status", proposal, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+
+  it("gives the notice too where Agents was never installed", async () => {
+    tellWent([]);
+    setOpen([]);
+    render(docs());
+
+    expect(await screen.findByText(t("agentProposalsOff"))).toBeTruthy();
+  });
+});
+
+describe("a document under the card of another plugin while Agents is off", () => {
+  const turn = (on: boolean) =>
+    act(async () => {
+      const { methods, onActed } = card.wired as Wired;
+      onActed?.();
+      expect(await methods["card.setEditing"].run({ on })).toBeNull();
+    });
+  const reading = () => screen.getByTestId("sheet").dataset.reading;
+  const editing = () =>
+    card.told.mock.calls.filter(([name]) => name === "card.changed").pop()?.[1].editing;
+
+  it("closes and opens for writing as the card says, and opens if the card fails", async () => {
+    ipc.card = { plugin: "board", card: "file", entry: "card.html", official: false };
+    setOpen([board]);
+    render(docs());
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).toBeTruthy());
+    expect(reading()).toBe("false");
+
+    await turn(false);
+    expect(reading()).toBe("true");
+    expect(editing()).toBe(false);
+    await turn(true);
+    expect(reading()).toBe("false");
+    expect(editing()).toBe(true);
+
+    await turn(false);
+    act(() => stopped.last?.());
+    await waitFor(() => expect(reading()).toBe("false"));
+  });
+
+  it("opens to be read when the card says so, until it opens it, and for writing if it fails", async () => {
+    ipc.card = { plugin: "board", card: "file", entry: "card.html", official: false };
+    const [first] = board.contributes.cards ?? [];
+    setOpen([
+      { ...board, contributes: { ...board.contributes, cards: [{ ...first, reading: true }] } },
+    ] as OpenPlugin[]);
+    render(docs());
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).toBeTruthy());
+    expect(reading()).toBe("true");
+    expect(editing()).toBe(false);
+
+    await turn(true);
+    expect(reading()).toBe("false");
+    await turn(false);
+    expect(reading()).toBe("true");
+
+    act(() => stopped.last?.());
+    await waitFor(() => expect(reading()).toBe("false"));
+  });
+});
+
+describe("the panel at the right of an agent's document", () => {
+  const panel = () =>
+    screen.queryByRole("button", { name: new RegExp(`${t("asideShow")}|${t("asideHide")}`) });
+  const showing = (over: object): OpenPlugin => ({
+    ...board,
+    contributes: {
+      ...board.contributes,
+      cards: board.contributes.cards?.map((one) => ({ ...one, ...over })),
+    },
+  });
+  const own = (over: object): OpenPlugin => ({
+    ...showing(over),
+    id: "agents",
+    provenance: "reviewedToChangeTisty",
+  });
+
+  it.each([
+    ["stays away unless the card asks for it", [], own({}), false],
+    ["stands beside the card that asks for it", [], own({ panel: "shown" }), true],
+    ["is of any document while no plugin shows the folder", ["agents"], null, true],
+  ] as const)("%s", async (_, went, plugin, there) => {
+    tellWent(went);
+    ipc.card = plugin ? lent : null;
+    setOpen(plugin ? [plugin] : []);
+    render(docs());
+    await screen.findByRole("status", { name: t("agentProposalLabel") }, { timeout: 3000 });
+    expect(panel() !== null).toBe(there);
+  });
+
+  it("comes back while the card is down", async () => {
+    tellWent([]);
+    ipc.card = lent;
+    setOpen([own({})]);
+    render(docs());
+    await screen.findByRole("status", { name: t("agentProposalLabel") }, { timeout: 3000 });
+    let answered = () => {};
+    act(() => {
+      answered = cardFell("a3f1-0009");
+    });
+    expect(panel()).toBeTruthy();
+    act(() => answered());
+    expect(panel()).toBeNull();
   });
 });
 
@@ -188,34 +340,71 @@ describe("an agent's document with a proposal, whatever becomes of the plugins",
     ["Agents stopped, and another plugin showing the folder", [], [board], signed],
   ];
 
-  it.each(states)(
-    "is approved and discarded by the person with %s",
-    async (_, went, open, card) => {
-      ipc.card = card;
-      tellWent(went);
-      setOpen(open);
-      render(docs());
-      const region = await screen.findByRole(
-        "region",
-        { name: t("agentProposalLabel") },
-        { timeout: 3000 },
-      );
-      expect(region.closest("[data-card]")).toBeNull();
+  const see = () => screen.findByRole("button", { name: t("agentProposalSee") }, { timeout: 3000 });
 
-      await act(async () =>
-        within(region)
-          .getByRole("button", { name: t("agentApproveChange") })
-          .click(),
-      );
-      await waitFor(() => expect(ipc.settled).toEqual(["approve"]));
-      await act(async () =>
-        within(region)
-          .getByRole("button", { name: t("agentDiscardChange") })
-          .click(),
-      );
-      await waitFor(() => expect(ipc.settled).toEqual(["approve", "discard"]));
+  it.each(states)("is told once, and settled in Tisty's window, with %s", async (...state) => {
+    const [, went, open, card] = state;
+    ipc.card = card;
+    tellWent(went);
+    setOpen(open);
+    render(docs());
+    const button = await see();
+    expect(screen.getAllByRole("status", { name: t("agentProposalLabel") })).toHaveLength(1);
+    expect(button.closest("[data-card]")).toBeNull();
+
+    await act(async () => button.click());
+    await screen.findByRole("dialog");
+    await act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
+    await act(async () => screen.getByRole("button", { name: t("agentApproveChange") }).click());
+    await waitFor(() => expect(ipc.settled).toEqual(["approve"]));
+  });
+
+  it.each(states)("tells a text not approved once, with %s", async (...state) => {
+    const [, went, open, card] = state;
+    ipc.card = card;
+    ipc.proposed = false;
+    ipc.here = "notAgreed";
+    tellWent(went);
+    setOpen(open);
+    render(docs());
+    const button = { name: t("agentsSettingsReview") };
+    expect(await screen.findByRole("button", button, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getAllByText(t("agentHereNotAgreed"))).toHaveLength(1);
+  });
+
+  const telling = (shows?: readonly "proposal"[], granted = ["agents.resolve"]): OpenPlugin => ({
+    ...official,
+    granted: [...official.granted, ...granted],
+    contributes: {
+      ...official.contributes,
+      cards: [{ id: "file", title: "Files", root: "agents", entry: "card.html", shows }],
     },
-  );
+  });
+  const ofAgents = { ...signed, plugin: "agents", official: true };
+
+  it("is left to a card that says it tells it, and told again once that card fails", async () => {
+    ipc.card = ofAgents;
+    tellWent([]);
+    setOpen([telling(["proposal"])]);
+    render(docs());
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).not.toBeNull());
+    await act(async () => undefined);
+    expect(screen.queryByRole("status", { name: t("agentProposalLabel") })).toBeNull();
+
+    await act(async () => stopped.last?.());
+    expect(await see()).toBeTruthy();
+  });
+
+  it.each([
+    ["says nothing of it", telling()],
+    ["says it tells it and may not read it", telling(["proposal"], [])],
+  ])("is told over a card that %s", async (_, plugin) => {
+    ipc.card = ofAgents;
+    tellWent([]);
+    setOpen([plugin]);
+    render(docs());
+    expect(await see()).toBeTruthy();
+  });
 });
 
 describe("the card of another plugin over an agent's document while Agents is off", () => {
@@ -228,14 +417,14 @@ describe("the card of another plugin over an agent's document while Agents is of
 
     expect(await screen.findByText(fill("pluginSheetBy", "Board"))).toBeTruthy();
     await waitFor(() => expect(document.querySelector("[data-card] iframe")).not.toBeNull());
-    expect(screen.getByRole("region", proposal)).toBeTruthy();
+    expect(screen.getByRole("status", proposal)).toBeTruthy();
   });
 
   it("adds nothing where no plugin gives one", async () => {
     setOpen([board]);
     render(docs());
 
-    expect(await screen.findByRole("region", proposal, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole("status", proposal, { timeout: 3000 })).toBeTruthy();
     await act(async () => undefined);
     expect(document.querySelector("[data-card]")).toBeNull();
     expect(document.querySelector("[data-card-by]")).toBeNull();
@@ -249,7 +438,7 @@ describe("the card of another plugin over an agent's document while Agents is of
 
     expect(await screen.findByText(fill("pluginSheetBy", "Board"))).toBeTruthy();
     await waitFor(() => expect(document.querySelector("[data-card] iframe")).not.toBeNull());
-    expect(screen.queryByRole("region", proposal)).toBeNull();
+    expect(screen.queryByRole("status", proposal)).toBeNull();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
   });
 
@@ -260,7 +449,7 @@ describe("the card of another plugin over an agent's document while Agents is of
 
     await waitFor(() => expect(ipc.asked).toBeGreaterThan(0), { timeout: 3000 });
     await act(async () => undefined);
-    expect(screen.queryByRole("region", proposal)).toBeNull();
+    expect(screen.queryByRole("status", proposal)).toBeNull();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
     expect(document.querySelector("[data-card]")).toBeNull();
     expect(document.querySelector("[data-card-by]")).toBeNull();

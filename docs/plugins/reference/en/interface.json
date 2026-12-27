@@ -180,6 +180,18 @@
         "rowsAbove": "Whether Tisty shows rows of its own above, in a box left open at the bottom that the card must continue: its first box has no top margin and no rounded top corners. If omitted, there are no rows."
       }
     },
+    "folder.changed": {
+      "does": "Tells the page of a folder that what it shows may have changed.",
+      "notes": [
+        "Sent when the folder is created or removed, when what is waiting for the person changes, such as a proposal of an agent, when an agent is paused or resumed, after each sync, when the person returns to the window, and when the plugin calls `ui.open` with `page`.",
+        "It does not say what changed: read the data of the page again.",
+        "The initial values come in the `folder` field of `hello`, the message each page starts with."
+      ],
+      "params": {
+        "folder": "Id of the folder, or `null` if it has not been created yet.",
+        "open": "Id that the plugin passed to `ui.open`, one of those declared in `opens`. It arrives only once. It is `null` if nothing was requested."
+      }
+    },
     "card.copyPath": {
       "does": "Copies the full path of one of the document's files to the clipboard, so the person can open it.",
       "notes": [
@@ -229,6 +241,21 @@
       "errors": {
         "denied": "The plugin cannot show a card, or the page is not a card.",
         "invalid": "`height` is not a number."
+      }
+    },
+    "card.setEditing": {
+      "does": "Opens the document under the card so the person can write in it, or closes it for writing.",
+      "notes": [
+        "Requires a click or a key press by the person inside the card, at most one second earlier. Each one allows a single call.",
+        "The person writes in Tisty's editor. `card.changed` tells the card, in `editing`, whether they are writing."
+      ],
+      "params": {
+        "on": "`true` to write in the document; `false` to go back to reading it."
+      },
+      "errors": {
+        "denied": "The plugin cannot show a card, or there was no recent click or key press by the person.",
+        "invalid": "`on` is missing.",
+        "locked": "The document is locked or archived, or it is not written on this computer: an agent's memory or a file from another computer."
       }
     },
     "command.run": {
@@ -341,19 +368,19 @@
         "The initial values come in the `sheet` field of `hello`, the message each page starts with."
       ],
       "params": {
-        "doc": "Id of the document, or `null` for a day that is locked or archived. In that case, Tisty shows that day below the sheet, which can only be used to write in today's entry.",
+        "doc": "Id of the document.",
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
-        "title": "Title of the document, or `null` if it has no title or `doc` is `null`.",
+        "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now. In a sheet organised by days, whether today's entry can be written in, whichever day is on screen."
+        "writable": "Whether the plugin can write in the document now."
       }
     },
     "sheet.hold": {
       "does": "Gives Tisty the text the sheet has not saved yet, so Tisty can save it if the page closes.",
       "notes": [
-        "Available only in sheets that draw the whole document, with `layout` set to `own`.",
         "Call it on every change, before `docs.update`, and with `null` once nothing is left to save.",
-        "If the page closes before `docs.update` finishes, Tisty saves the text under the same rules. If it cannot be saved, Tisty keeps it for the person."
+        "If the page closes before `docs.update` finishes, Tisty saves the text under the same rules. If it cannot be saved, Tisty keeps it for the person.",
+        "It does not work in the diary, whose days are changed one by one. Keep what is not saved yet with `store.set`."
       ],
       "params": {
         "text": "Full text of the document, as the plugin would save it, or `null` once nothing is left to save."
@@ -362,22 +389,8 @@
         "denied": "The plugin cannot show this sheet.",
         "locked": "The document cannot be written in at the moment.",
         "invalid": "`text` is missing, or it is neither text nor `null`.",
+        "unfit": "The document cannot be rewritten whole, such as the diary.",
         "too-big": "The text is over the maximum length."
-      }
-    },
-    "sheet.resize": {
-      "does": "Adjusts the height of the sheet to its content.",
-      "notes": [
-        "Available only in sheets organised by days, with `layout` set to `days`.",
-        "If the height is outside the limits, the nearest limit is used. If the sheet keeps growing by itself, Tisty stops it at the height it has reached.",
-        "Tisty uses the last height the next time it opens the sheet."
-      ],
-      "params": {
-        "height": "Height of the sheet, in pixels."
-      },
-      "errors": {
-        "denied": "The plugin cannot show this sheet.",
-        "invalid": "`height` is not a number."
       }
     },
     "tree.show": {
@@ -539,6 +552,13 @@
         "rowsAbove": "Whether Tisty shows rows of its own above, in a box left open at the bottom that the card must continue: its first box has no top margin and no rounded top corners. If omitted, there are no rows."
       }
     },
+    "FolderChangedArgs": {
+      "is": "Parameters of `folder.changed`. They also come in the `folder` field of `hello`.",
+      "fields": {
+        "folder": "Id of the folder, or `null` if it has not been created yet.",
+        "open": "Id that the plugin passed to `ui.open`, one of those declared in `opens`. It arrives only once. It is `null` if nothing was requested."
+      }
+    },
     "CardThing": {
       "is": "Kind of item a card refers to.",
       "values": {
@@ -565,6 +585,12 @@
       "is": "Parameters of `card.resize`.",
       "fields": {
         "height": "Height of the card's content, in pixels. With `0`, the card takes up no space; use it when there is nothing to show."
+      }
+    },
+    "CardSetEditingArgs": {
+      "is": "Parameters of `card.setEditing`.",
+      "fields": {
+        "on": "`true` to write in the document; `false` to go back to reading it."
       }
     },
     "CommandDone": {
@@ -687,11 +713,11 @@
     "SheetChangedArgs": {
       "is": "Parameters of `sheet.changed`. They also come in the `sheet` field of `hello`.",
       "fields": {
-        "doc": "Id of the document, or `null` for a day that is locked or archived. In that case, Tisty shows that day below the sheet, which can only be used to write in today's entry.",
+        "doc": "Id of the document.",
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
-        "title": "Title of the document, or `null` if it has no title or `doc` is `null`.",
+        "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now. In a sheet organised by days, whether today's entry can be written in, whichever day is on screen."
+        "writable": "Whether the plugin can write in the document now."
       }
     },
     "SheetHoldArgs": {
@@ -700,24 +726,18 @@
         "text": "Full text of the document, as the plugin would save it, or `null` once nothing is left to save."
       }
     },
-    "SheetResizeArgs": {
-      "is": "Parameters of `sheet.resize`.",
-      "fields": {
-        "height": "Height of the sheet, in pixels."
-      }
-    },
     "TreeRow": {
       "is": "A row of the sidebar, drawn by Tisty. `kind` says what type it is and which fields it accepts.",
       "fields": {
         "add": "The + button of the section. Only in `section` rows.",
         "id": "In `section`, id of a section declared in the manifest, not repeated at the same level. In `folder` and `doc`, id of a folder or a document inside the agents folder, used only once across all the rows.",
-        "kind": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `tisty`, a row that Tisty manages by itself.",
+        "kind": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `tisty`, retired since 1.1.0: it is accepted and shows nothing.",
         "rows": "Rows it contains. In `folder`, anything in the folder that is not named appears afterwards, drawn by Tisty.",
         "name": "Name of an agent or a skill, on one line. If the group holds the files of a single skill, it can be collapsed. Only in `group` rows.",
         "note": "Short text to the right of the document. Only in `doc` rows.",
         "icon": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` rows.",
         "state": "Id of a state declared in the manifest. If the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` rows.",
-        "row": "Which of Tisty's own rows is shown, not repeated at the same level. Only in `tisty` rows."
+        "row": "Which row Tisty used to draw by itself, not repeated at the same level. Only in `tisty` rows, which no longer show anything."
       }
     },
     "TreeAdd": {
@@ -742,9 +762,9 @@
       }
     },
     "TistyRow": {
-      "is": "Rows of the agents folder that Tisty draws by itself.",
+      "is": "Rows of the agents folder that Tisty used to draw by itself. Retired since 1.1.0: they are accepted and show nothing.",
       "values": {
-        "skill-readers": "Asks the person whether Tisty should also write their skills to the folder of another agent that reads them.",
+        "skill-readers": "Asked the person whether Tisty should also write their skills to the folder of another agent that reads them.",
         "skills-short": "Skills that do not reach some agents.",
         "skills-unused": "Line that filters its section to show only the skills with no recent use.",
         "tisty-own": "Section with Tisty's own skills and hooks."

@@ -5,14 +5,9 @@ import type { Contributes, OpenPlugin } from "../api/pluginOpened";
 import type { ItemNow, Seen } from "../api/plugins";
 import { setOpen, setRunner } from "../plugins/host";
 import { countSaid, forgetItems, readItems, shownViewsOf } from "../plugins/items";
-import {
-  barChoices,
-  dropWaiting,
-  SEEN_WITHIN_MS,
-  viewChoices,
-  withBars,
-} from "../plugins/pluginChoices";
+import { barChoices, dropWaiting, viewChoices, withBars } from "../plugins/pluginChoices";
 import SidePluginViews from "../plugins/SidePluginViews";
+import { SEEN_WITHIN_MS } from "../plugins/soon";
 import type { Choice } from "../ui/Menu";
 
 const rust = vi.hoisted(() => ({

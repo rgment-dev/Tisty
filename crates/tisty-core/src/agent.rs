@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use crate::Pen;
 use crate::{
     Config, Result,
@@ -762,6 +764,38 @@ pub fn secrets_in(head: &[u8]) -> Vec<Telling> {
 
 pub fn secret_in(head: &[u8]) -> Option<Telling> {
     secrets_in(head).into_iter().next()
+}
+
+const VEIL: &str = "••••••••";
+
+/// Each line of a text that carries a secret, with what may be shown in its place. A private key goes to its last line.
+pub fn veils_in(text: &str) -> BTreeMap<String, String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut veils = BTreeMap::new();
+    for told in secrets_in(text.as_bytes()) {
+        let first = told.line - 1;
+        let Some(line) = lines.get(first) else {
+            continue;
+        };
+        veils.insert((*line).to_string(), format!("{}{VEIL}", told.named));
+        if opens_a_private_key(line) {
+            let rest = &lines[first + 1..];
+            let next = rest.iter().position(|one| opens_a_private_key(one));
+            let own = &rest[..next.unwrap_or(rest.len())];
+            // Some keys leave a blank line after their header, so only one with no end stops at it.
+            let last = match own.iter().position(|one| one.contains("-----END")) {
+                Some(end) => end + 1,
+                None => {
+                    let blank = own.iter().position(|one| one.trim().is_empty());
+                    blank.unwrap_or(own.len())
+                }
+            };
+            for one in own[..last].iter().filter(|one| !one.trim().is_empty()) {
+                veils.insert((*one).to_string(), VEIL.to_string());
+            }
+        }
+    }
+    veils
 }
 
 /// Whether the file itself, not its name, is something an assistant is allowed to copy.

@@ -40,10 +40,14 @@ pub enum Method {
     DocsListFolders,
     DocsSearch,
     DocsListBlocks,
+    DocsListEntries,
+    DocsDraw,
     AgentsGet,
     AgentsGetDiff,
     AgentsGetCopy,
     AgentsKeep,
+    AgentsGetChanges,
+    AgentsResolveChange,
     AgentsSetHere,
     AgentsAddLead,
     AgentsCreateRule,
@@ -53,18 +57,23 @@ pub enum Method {
     AgentsListHooks,
     AgentsGetHook,
     AgentsCreateHook,
+    AgentsSetHeader,
     AgentsSetHook,
     AgentsRunHook,
     AgentsSetHookEntry,
     AgentsOpenImport,
     AgentsListDrafts,
     AgentsResolveDraft,
+    AgentsRunSync,
+    AgentsSetSync,
     DocsUpdate,
     DocsAppend,
     DocsAddEntry,
     DocsCreate,
     DocsUnflag,
     DocsMoveEntry,
+    DocsUpdateEntry,
+    DocsDeleteEntry,
     TasksListRecords,
     TasksListNotes,
     AgentsListSessions,
@@ -110,10 +119,14 @@ pub const METHODS: &[(&str, Method)] = &[
     ("docs.listFolders", Method::DocsListFolders),
     ("docs.search", Method::DocsSearch),
     ("docs.listBlocks", Method::DocsListBlocks),
+    ("docs.listEntries", Method::DocsListEntries),
+    ("docs.draw", Method::DocsDraw),
     ("agents.get", Method::AgentsGet),
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
     ("agents.keep", Method::AgentsKeep),
+    ("agents.getChanges", Method::AgentsGetChanges),
+    ("agents.resolveChange", Method::AgentsResolveChange),
     ("agents.setHere", Method::AgentsSetHere),
     ("agents.addLead", Method::AgentsAddLead),
     ("agents.createRule", Method::AgentsCreateRule),
@@ -123,18 +136,23 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.listHooks", Method::AgentsListHooks),
     ("agents.getHook", Method::AgentsGetHook),
     ("agents.createHook", Method::AgentsCreateHook),
+    ("agents.setHeader", Method::AgentsSetHeader),
     ("agents.setHook", Method::AgentsSetHook),
     ("agents.runHook", Method::AgentsRunHook),
     ("agents.setHookEntry", Method::AgentsSetHookEntry),
     ("agents.openImport", Method::AgentsOpenImport),
     ("agents.listDrafts", Method::AgentsListDrafts),
     ("agents.resolveDraft", Method::AgentsResolveDraft),
+    ("agents.runSync", Method::AgentsRunSync),
+    ("agents.setSync", Method::AgentsSetSync),
     ("docs.update", Method::DocsUpdate),
     ("docs.append", Method::DocsAppend),
     ("docs.addEntry", Method::DocsAddEntry),
     ("docs.create", Method::DocsCreate),
     ("docs.unflag", Method::DocsUnflag),
     ("docs.moveEntry", Method::DocsMoveEntry),
+    ("docs.updateEntry", Method::DocsUpdateEntry),
+    ("docs.deleteEntry", Method::DocsDeleteEntry),
     ("tasks.listRecords", Method::TasksListRecords),
     ("tasks.listNotes", Method::TasksListNotes),
     ("agents.listSessions", Method::AgentsListSessions),
@@ -162,10 +180,10 @@ pub const WINDOW_METHODS: &[(&str, &str)] = &[
     ("block.hold", "ui.blocks"),
     ("block.update", "blocks.write"),
     ("sheet.hold", crate::sheets::OWN),
-    ("sheet.resize", crate::sheets::OWN),
     ("card.resize", "ui.cards"),
     ("card.openMenu", "ui.cards"),
     ("card.copyPath", "ui.cards"),
+    ("card.setEditing", "ui.cards"),
 ];
 
 pub const FREE: &[&str] = &["permissions.check", "permissions.ask"];
@@ -183,6 +201,7 @@ pub const PLUGIN_METHODS: &[(&str, Option<&str>)] = &[
     ("block.draw", Some("ui.blocks")),
     ("sheet.changed", Some(crate::sheets::OWN)),
     ("card.changed", Some(crate::cards::PERMISSION)),
+    ("folder.changed", Some(crate::trees::PERMISSION)),
     ("share.create", Some("share.provider")),
     ("share.renew", Some("share.provider")),
     ("share.delete", Some("share.provider")),
@@ -262,7 +281,9 @@ impl Method {
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => READ,
+            | Self::DocsListBlocks
+            | Self::DocsListEntries
+            | Self::DocsDraw => READ,
             // A file is seen only beside a task or a document the network shows.
             Self::LinksGetNetwork
             | Self::LinksGetCard
@@ -292,14 +313,21 @@ impl Method {
             | Self::AgentsGetMeters
             | Self::AgentsListDrafts
             | Self::AgentsGet => "agents.read",
-            Self::AgentsGetDiff | Self::AgentsGetCopy | Self::AgentsKeep => "agents.resolve",
+            Self::AgentsGetDiff
+            | Self::AgentsGetCopy
+            | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange => "agents.resolve",
             Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
-            | Self::AgentsResolveDraft => "agents.write",
+            | Self::AgentsResolveDraft
+            | Self::AgentsRunSync
+            | Self::AgentsSetSync
+            | Self::AgentsSetHeader => "agents.write",
             Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook
@@ -312,7 +340,9 @@ impl Method {
             | Self::DocsAppend
             | Self::DocsCreate
             | Self::DocsUnflag
-            | Self::DocsMoveEntry => "docs.write",
+            | Self::DocsMoveEntry
+            | Self::DocsUpdateEntry
+            | Self::DocsDeleteEntry => "docs.write",
             Self::NoticesShow => "notices.show",
             Self::UiSetItems => "ui.bars",
             Self::TreeShow => crate::trees::PERMISSION,
@@ -336,12 +366,16 @@ impl Method {
             | Self::AgentsGetDiff
             | Self::AgentsGetCopy
             | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange
             | Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
+            | Self::AgentsRunSync
+            | Self::AgentsSetSync
             | Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook
@@ -349,7 +383,8 @@ impl Method {
             | Self::AgentsRunHook
             | Self::AgentsSetHookEntry
             | Self::AgentsListDrafts
-            | Self::AgentsResolveDraft => Some(READ),
+            | Self::AgentsResolveDraft
+            | Self::AgentsSetHeader => Some(READ),
             Self::DocsListBlocks => Some("ui.blocks"),
             _ => None,
         }
@@ -361,7 +396,9 @@ impl Method {
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => &[PRIVATE],
+            | Self::DocsListBlocks
+            | Self::DocsListEntries
+            | Self::DocsDraw => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
             Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
             _ => &[],

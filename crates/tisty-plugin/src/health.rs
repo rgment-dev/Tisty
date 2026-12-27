@@ -13,14 +13,15 @@ use crate::reserved;
 pub const FAILURES_BEFORE_STOP: u8 = 3;
 // Beside the records: what stopped and why, and which officials wait for the person's answer to a new version.
 pub const HEALTH: &str = "addon-health.json";
-// Each window that showed a process says that it ended, some only once a page they ask has not answered.
-const ONE_FALL: Duration = Duration::from_secs(13);
+// Each window that showed a process says that it ended, some only once a page they ask has not answered, and one held up
+// asks it twice: two pings of ten seconds.
+const ONE_FALL: Duration = Duration::from_secs(23);
 
 // What a plugin fails at is what it stops doing; anything Tisty refuses it is not its failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Fault {
-    // A call of Tisty's (an event, a command, the watch's ping) found no answer in time.
+    // A call of Tisty's (an event, a command) found no answer in time.
     Silent,
     // Its answer could not be read, or was past the size the bridge takes.
     Unreadable,
@@ -31,6 +32,9 @@ pub enum Fault {
     // The process of its frame ended. Kept as `Silent`, which every Tisty reads.
     #[serde(skip)]
     Fallen,
+    // Its page left a ping of the watch without an answer, and may answer the next. Kept as `Silent` too.
+    #[serde(skip)]
+    Missed,
 }
 
 impl Fault {
@@ -41,13 +45,14 @@ impl Fault {
             "flooded" => Some(Self::Flooded),
             "navigated" => Some(Self::Navigated),
             "fallen" => Some(Self::Fallen),
+            "missed" => Some(Self::Missed),
             _ => None,
         }
     }
 
     fn kept(self) -> Self {
         match self {
-            Self::Fallen => Self::Silent,
+            Self::Fallen | Self::Missed => Self::Silent,
             other => other,
         }
     }
@@ -56,6 +61,8 @@ impl Fault {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Health {
     failures_in_a_row: u8,
+    // How many of those are pings missed, which only say that the page was not there then.
+    missed: u8,
     bundled_back: bool,
 }
 
@@ -73,16 +80,28 @@ impl Health {
             Failed::Again
         } else if reserved(id) && !self.bundled_back {
             self.bundled_back = true;
-            self.failures_in_a_row = 0;
+            self.worked();
             Failed::BundledBack
         } else {
             Failed::Stopped
         }
     }
 
+    pub fn missed(&mut self, id: &str) -> Failed {
+        self.missed = self.missed.saturating_add(1);
+        self.failed(id)
+    }
+
+    // It takes back the pings that page missed and nothing else: being there is no proof that it works.
+    pub fn answered(&mut self, missed: u8) {
+        let back = missed.min(self.missed);
+        self.missed -= back;
+        self.failures_in_a_row = self.failures_in_a_row.saturating_sub(back);
+    }
+
     // With no page left to answer it counts at once, and the system may have ended it, so the first is nobody's fault.
     pub fn fell(&mut self) -> Failed {
-        self.failures_in_a_row = 0;
+        self.worked();
         match std::mem::replace(&mut self.bundled_back, true) {
             false => Failed::BundledBack,
             true => Failed::Stopped,
@@ -91,6 +110,7 @@ impl Health {
 
     pub fn worked(&mut self) {
         self.failures_in_a_row = 0;
+        self.missed = 0;
     }
 }
 
@@ -104,6 +124,16 @@ pub struct Ward {
 impl Ward {
     pub fn failed(&mut self, id: &str) -> Failed {
         self.health.entry(id.to_owned()).or_default().failed(id)
+    }
+
+    pub fn missed(&mut self, id: &str) -> Failed {
+        self.health.entry(id.to_owned()).or_default().missed(id)
+    }
+
+    pub fn answered(&mut self, id: &str, missed: u8) {
+        if let Some(health) = self.health.get_mut(id) {
+            health.answered(missed);
+        }
     }
 
     /// None when another window already said it of the same process, and it counts once.

@@ -10,8 +10,18 @@ export const handless = () =>
 export const GESTURE_MS = 1_000;
 // The gesture and the call it allows come through two ports, and WebKit was seen to hand over the call 15 ms sooner.
 export const ON_ITS_WAY_MS = 100;
+const MOST_PRESSES = 20;
+
+// A write told to try again is still what the person did, though the second that lasts went by meanwhile.
+const TRIED_AGAIN_MS = 10_000;
 
 export type Claim = () => boolean;
+
+/** One thing the person pressed or typed, taken by the write it stands for and given back when that wrote nothing. */
+export interface Press {
+  readonly at: number;
+  back(): void;
+}
 
 export interface Hand {
   // Asked for as a call comes in, so what Tisty takes to look before it spends the gesture does not count.
@@ -24,6 +34,10 @@ export interface Hand {
 
 export interface Gesture extends Hand {
   made(): void;
+  /** Apart from what asks or opens: the oldest not yet written with, each for one write. */
+  press(): Promise<Press | undefined>;
+  /** When they last pressed or typed, if it was right now. */
+  when(): Promise<number | undefined>;
   recent(): boolean;
 }
 
@@ -35,6 +49,7 @@ interface Act {
 export function oneGesture(lasts = GESTURE_MS): Gesture {
   let last: Act | undefined;
   let yes: Act | undefined;
+  let presses: { readonly at: number; readonly until: number }[] = [];
   const waiting = new Set<() => void>();
   const act = (): Act => ({ at: performance.now(), spent: false });
   const fresh = (one?: Act) => one !== undefined && performance.now() - one.at < lasts;
@@ -60,6 +75,8 @@ export function oneGesture(lasts = GESTURE_MS): Gesture {
   return {
     made() {
       last = act();
+      presses.push({ at: last.at, until: last.at + lasts });
+      presses = presses.slice(-MOST_PRESSES);
       for (const one of waiting) one();
     },
     agreed() {
@@ -69,6 +86,25 @@ export function oneGesture(lasts = GESTURE_MS): Gesture {
       for (const one of [last, yes]) if (one) one.spent = true;
     },
     recent: () => fresh(last) || fresh(yes),
+    async press() {
+      const taken = () => {
+        const now = performance.now();
+        presses = presses.filter((one) => one.until > now);
+        return presses.shift();
+      };
+      let one = taken();
+      if (!one) {
+        await next();
+        one = taken();
+      }
+      if (!one) return undefined;
+      const { at } = one;
+      return { at, back: () => void presses.unshift({ at, until: at + TRIED_AGAIN_MS }) };
+    },
+    async when() {
+      if (!fresh(last)) await next();
+      return fresh(last) ? last?.at : undefined;
+    },
     async claim() {
       const now = held(last);
       if (now) return now;

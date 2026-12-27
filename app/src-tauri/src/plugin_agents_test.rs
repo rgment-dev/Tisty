@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::*;
 use crate::answers::agent_drafts::tests::{
@@ -34,7 +35,7 @@ const SIX: [Method; 6] = [
 ];
 
 pub(crate) struct Lent {
-    pub(super) session: Mutex<Session>,
+    pub(super) session: Arc<Mutex<Session>>,
     pub(super) homes: Homes,
     pub(super) home: std::path::PathBuf,
     _tmp: tempfile::TempDir,
@@ -42,7 +43,7 @@ pub(crate) struct Lent {
 
 pub(super) fn lend(room: Room) -> Lent {
     Lent {
-        session: Mutex::new(room.session),
+        session: Arc::new(Mutex::new(room.session)),
         homes: room.homes,
         home: room.home,
         _tmp: room._tmp,
@@ -221,6 +222,7 @@ fn state_is_what_the_window_is_told_before_and_after_the_yes() {
         serde_json::to_value(agents_sync::stance(&held(&lent.session), &lent.homes, HERE)).unwrap();
     native["home"] = said["home"].clone();
     native["doorOpen"] = false.into();
+    native["hookAgents"] = said["hookAgents"].clone();
     native["agents"] = native
         .as_object_mut()
         .unwrap()
@@ -1277,6 +1279,8 @@ fn an_argument_no_method_takes_is_named() {
         Method::AgentsKeep,
         Method::AgentsOpenImport,
         Method::AgentsListDrafts,
+        Method::AgentsRunSync,
+        Method::AgentsSetSync,
         Method::AgentsSetHere,
         Method::AgentsAddLead,
         Method::AgentsCreateRule,
@@ -1317,6 +1321,40 @@ fn drafts_are_told_without_their_words_and_only_those_of_this_computer() {
     told.sort_unstable();
     assert_eq!(told, ["at", "id", "kind", "name", "print", "via"]);
     assert!(!said.to_string().contains("secret"));
+}
+
+#[test]
+fn drafts_are_read_with_the_session_free_and_as_another_hand_left_them() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, print) = drafted(&mut room, &made);
+    let store = room.session.paths.store();
+    let agent = room.session.state.agents.first().unwrap().clone();
+    let lent = lend(room);
+    let told = || lent.said(Method::AgentsListDrafts, json!({}))["items"].clone();
+    assert_eq!(told()[0]["id"], id);
+
+    let settles = tisty_core::event::Draft {
+        made: None,
+        settles: Some(print),
+        taken: false,
+    };
+    tisty_core::Store::open(&store, agent)
+        .unwrap()
+        .append(Op::AgentDraft {
+            id: id.parse().unwrap(),
+            d: settles,
+        })
+        .unwrap();
+
+    assert_eq!(told(), json!([]));
+    let source = include_str!("plugin_agents.rs").replace("\r\n", "\n");
+    let (_, after) = source.split_once("\nfn answered(").unwrap();
+    let body = after.split("\n}\n").next().unwrap();
+    assert!(
+        !body.contains(".reload()"),
+        "a whole history is read with the session held"
+    );
 }
 
 #[test]
@@ -1371,4 +1409,94 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
         permission,
         ask,
     })
+}
+
+fn resolving() -> Installed {
+    holding(vec![
+        grant("agents.read", Reach::Everything),
+        grant("agents.resolve", Reach::Everything),
+        grant("docs.read", Reach::Root(Root::Agents)),
+    ])
+}
+
+fn with_a_proposal() -> (Lent, String, String) {
+    let mut room = room();
+    room.bring(&[".claude/CLAUDE.md"]);
+    let file = file_brought_from(&room, "CLAUDE.md");
+    let words = engine_words(&room.session, &file);
+    let print = proposed(&mut room, &file, &words.replace("first", "always"));
+    (lend(room), file, print)
+}
+
+fn engine_words(session: &Session, file: &str) -> String {
+    tisty_core::docs::read(&session.paths.docs(), file).unwrap()
+}
+
+#[test]
+fn what_waits_is_told_with_its_lines_and_only_to_who_reads_the_document() {
+    let (lent, file, print) = with_a_proposal();
+    let ask =
+        |record: &Installed| lent.ask(record, Method::AgentsGetChanges, json!({ "id": file }));
+    let said = ask(&resolving()).unwrap();
+    assert_eq!(said["unagreed"], Value::Null);
+    let proposal = &said["proposal"];
+    assert_eq!(proposal["print"], print.as_str());
+    let lines = proposal["lines"].as_array().unwrap();
+    assert!(lines.contains(&json!({ "side": "file", "text": "Tests always." })));
+    assert_eq!(proposal["signals"], json!([]));
+
+    let blind = holding(vec![grant("agents.resolve", Reach::Everything)]);
+    assert_eq!(ask(&blind), Err(Refused::Missing));
+}
+
+#[test]
+fn a_change_is_opened_only_as_it_was_told_and_the_button_pressed_answers_nothing() {
+    let (lent, file, print) = with_a_proposal();
+    let ask = |kind: &str, print: &str, leaning: &str| {
+        let args = json!({ "id": file, "kind": kind, "print": print, "leaning": leaning });
+        lent.ask(&resolving(), Method::AgentsResolveChange, args)
+    };
+    let approve = ask("proposal", &print, "approve").unwrap();
+    assert_eq!(approve["print"], print.as_str());
+    assert_eq!(ask("proposal", &print, "discard").unwrap(), approve);
+    assert_eq!(ask("proposal", "other", "approve"), Err(Refused::Changed));
+    assert_eq!(ask("unagreed", &print, "approve"), Err(Refused::Missing));
+    assert_eq!(ask("proposal", &print, "yes"), Err(Refused::Invalid));
+    assert_eq!(held(&lent.session).state.proposals.len(), 1);
+}
+
+#[test]
+fn a_locked_document_opens_its_proposal_to_discard_it_and_nothing_else() {
+    let (lent, file, print) = with_a_proposal();
+    {
+        let mut session = held(&lent.session);
+        let id = session
+            .state
+            .docs
+            .values()
+            .find(|one| one.file == file)
+            .unwrap()
+            .id;
+        session.commit(Op::DocLock { id }).unwrap();
+    }
+    let mut record = resolving();
+    record.granted.push(grant("docs.locked", Reach::Everything));
+    let args = json!({ "id": file, "kind": "proposal", "print": print });
+    let said = lent
+        .ask(&record, Method::AgentsResolveChange, args)
+        .unwrap();
+    assert_eq!(said["locked"], true, "{said}");
+}
+
+#[test]
+fn the_assistants_that_run_hooks_are_named_and_none_is_connected_before_the_yes() {
+    let lent = lend(room());
+    let said = lent.said(Method::AgentsCheck, json!({}));
+    let all = said["hookAgents"].as_array().unwrap();
+    let ids: Vec<&str> = all.iter().map(|one| one["id"].as_str().unwrap()).collect();
+    assert!(
+        ids.contains(&"claude-code") && ids.contains(&"codex"),
+        "{ids:?}"
+    );
+    assert!(all.iter().all(|one| one["connected"] == false), "{said}");
 }

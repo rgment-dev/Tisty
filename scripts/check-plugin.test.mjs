@@ -293,7 +293,7 @@ test("docs.locked is for docs.read, which it widens", () => {
 const judged = (ids, contributes, ...calls) => unmatched({ ...told(ids, contributes), methods: RULES.methods, also: RULES.also, may: RULES.may }, calling(...calls));
 
 test("docs.private opens what reads documents, and docs.locked may widen it alone", () => {
-  for (const method of ["docs.get", "docs.list", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
+  for (const method of ["docs.get", "docs.draw", "docs.list", "docs.listEntries", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
   assert.deepEqual(judged(["docs.private", "docs.locked"], {}, "docs.list"), []);
   assert.match(judged([], {}, "docs.list")[0], /ask for docs\.read or docs\.private/);
 });
@@ -494,7 +494,7 @@ const BLOCK = { language: "demo-plugin:chess", title: "Chess", entry: "block.htm
 const HEARS = { id: "events.hear", required: true, why, event: "tasks" };
 const COMMAND = { id: "add", title: "Add" };
 const CAPTURE = { id: "idea", title: "Idea", icon: "leaf", hint: "What came to mind", to: "Your ideas" };
-const SHEET = { kind: "diary", entry: "sheet.html", layout: "days" };
+const SHEET = { kind: "diary", entry: "sheet.html" };
 const SHOWS = { ...asks("ui.sheets-others")[0], kind: "diary" };
 const CARD = { id: "file", title: "Files", root: "agents", entry: "card.html" };
 const IN_AGENTS = { ...asks("docs.read")[0], root: "agents" };
@@ -572,6 +572,13 @@ for (const [name, one, text] of [
   ["an icon Tisty does not draw", { manifest: { contributes: { views: [{ ...MANIFEST.contributes.views[0], icon: "rocket" }] } } }, /the icon of \S+ of views is "rocket"/],
   ["an icon of its own that Tisty does not draw", { manifest: { icon: "rocket" } }, /its icon is "rocket"/],
   ["a section with an icon that is none of Tisty's", { manifest: { permissions: [IN_AGENTS, ...asks("ui.trees")], contributes: { trees: [{ id: "agents", root: "agents", sections: [{ id: "rules", title: "Rules", icon: "rocket" }] }] } } }, /the icon of rules of sections is "rocket"/],
+  ["a card with a panel that is none of Tisty's", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, panel: "left" }] } } }, /the panel of file of cards is "left"/],
+  ["a tree that hides what no plugin may", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", hides: ["pack", "delete"] }] } } }, /an option that agents of trees hides is "delete"/],
+  ["a folder with an icon that is none of Tisty's", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", folder: { title: "A", icon: "nope" } }] } } }, /the icon of the folder of agents of trees is "nope"/],
+  ["a tree that opens at something with no page", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", opens: ["new"] }] } } }, /tree agents opens at something and has no page/],
+  ["a page of a folder that is not in the package", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", page: "folder.html" }] } } }, /the package has no folder.html/],
+  ["a card that hides what no plugin may", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, hides: ["move", "delete"] }] } } }, /an option that file of cards hides is "delete"/],
+  ["a card that shows what is none of Tisty's", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, shows: ["draft"] }] } } }, /what file of cards shows is "draft"/],
   ["a folder in a colour that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "leaf", hue: "beige" } }]), /the hue of the folder of chart is "beige"/],
   ["a row with an icon Tisty does not draw", { manifest: { contributes: { ...MANIFEST.contributes, sheets: [{ kind: "kanban/card", entry: "board.html", layout: "own", row: { title: "Cards", icon: "rocket" } }] } } }, /the icon of the row of kanban\/card is "rocket"/],
   ["a folder with an icon that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "rocket", hue: "teal" } }]), /the icon of the folder of chart is "rocket"/],
@@ -805,7 +812,7 @@ const FULL = {
     ...NONE,
     views: [{ entry: "view.html" }],
     blocks: [{ entry: "block.html", window: "board.html", picture: "paper.html" }],
-    sheets: [{ entry: "own.html", layout: "own" }, { entry: "days.html", layout: "days" }],
+    sheets: [{ entry: "own.html" }],
     cards: [{ entry: "card.html" }],
   },
 };
@@ -819,12 +826,13 @@ test("a page of the simulated Tisty has only the calls Tisty gives that page", a
     ["block.update", { source: "a" }, ["board.html"], ["block.html", "paper.html", "view.html", "index.html"]],
     ["block.setDrawing", { svg: null }, ["block.html"], ["board.html", "view.html"]],
     ["block.get", {}, ["block.html", "board.html"], ["paper.html", "view.html", "own.html"]],
-    ["sheet.hold", { text: null }, ["own.html"], ["days.html", "view.html"]],
-    ["sheet.resize", { height: 90 }, ["days.html"], ["own.html", "card.html"]],
+    ["sheet.hold", { text: null }, ["own.html"], ["card.html", "view.html"]],
     ["card.resize", { height: 90 }, ["card.html"], ["view.html", "own.html"]],
     ["ui.copy", { text: "a" }, ["view.html", "card.html"], ["index.html", "paper.html"]],
     ["ui.save", { text: "a", as: "txt" }, ["view.html", "board.html"], ["index.html", "card.html"]],
     ["agents.openImport", {}, ["index.html", "view.html"], ["card.html"]],
+    ["agents.runSync", {}, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
+    ["agents.setSync", { on: false }, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
     ["tasks.list", {}, ["index.html", "view.html", "paper.html", "own.html", "card.html"], []],
   ]) {
     for (const entry of there) assert.ok(await has(entry, method, args), `${method} in ${entry}`);
@@ -1089,11 +1097,11 @@ test("an address that is no address is one the plugin does not have, and the tes
   }
 });
 
-test("a page opens as large as Tisty shows it, and a sheet on the document the test says, or on none, and a view beside the one it says", async () => {
+test("a page opens as large as Tisty shows it, and a sheet on the document the test says, and a view beside the one it says", async () => {
   const views = [{ id: "open", entry: "view.html" }];
   const sheets = [
-    { kind: "diary", entry: "days.html", layout: "days" },
-    { kind: "shown/wall", entry: "wall.html", layout: "own" },
+    { kind: "diary", entry: "days.html" },
+    { kind: "shown/wall", entry: "wall.html" },
   ];
   const blocks = [{ language: "shown", entry: "block.html", window: "window.html" }];
   const says = 'window.addEventListener("message", ({ data }) => { if (data.kind === "hello") [document.title, document.body.dataset.near, document.body.dataset.size] = [JSON.stringify([data.sheet?.doc, data.sheet?.title]), String(data.near), JSON.stringify([innerWidth, innerHeight])]; });';
@@ -1107,14 +1115,31 @@ test("a page opens as large as Tisty shows it, and a sheet on the document the t
   };
   const LARGE = [1040, 676];
   try {
-    for (const entry of ["view.html", "wall.html", "window.html"]) assert.deepEqual((await shown(entry)).size, LARGE, entry);
-    for (const entry of ["days.html", "block.html"]) assert.notDeepEqual((await shown(entry)).size, LARGE, entry);
-    assert.deepEqual((await shown("days.html", { sheet: { doc: null } })).says, [null, null]);
+    for (const entry of ["view.html", "wall.html", "days.html", "window.html"]) assert.deepEqual((await shown(entry)).size, LARGE, entry);
+    for (const entry of ["block.html"]) assert.notDeepEqual((await shown(entry)).size, LARGE, entry);
+    assert.deepEqual((await shown("days.html", { sheet: { doc: "2026-01-02-may.md", title: "May" } })).says, ["2026-01-02-may.md", "May"]);
     assert.deepEqual((await shown("days.html")).says, ["2026-01-01-sheet.md", "Sheet"]);
-    await assert.rejects(mine.open("view.html", { sheet: { doc: null } }), /view\.html is not the page of a sheet/);
+    await assert.rejects(mine.open("view.html", { sheet: { doc: "a.md" } }), /view\.html is not the page of a sheet/);
     const { frame } = await mine.open("view.html", { near: "2026-01-01-trip.md" });
     assert.equal(await frame.evaluate(() => document.body.dataset.near), "2026-01-01-trip.md");
     await assert.rejects(mine.open("wall.html", { near: "2026-01-01-trip.md" }), /wall\.html is not the page of a view/);
+  } finally {
+    await mine.close();
+  }
+});
+
+test("the page of a folder fills the view, and opens at what the test says and the manifest declares", async () => {
+  const says = 'window.addEventListener("message", ({ data }) => { if (data.kind === "hello") document.title = JSON.stringify([data.page, data.folder, innerWidth, innerHeight]); });';
+  const trees = [{ id: "rows", root: "agents", page: "folder.html", opens: ["new-skill"] }];
+  const { built, told } = packed("kept", { ...view(says), "folder.html": page() }, { views: [{ id: "open", entry: "view.html" }], trees });
+  const mine = await simulated({ built, told });
+  const saidOf = async (how) => JSON.parse(await (await mine.open("folder.html", how)).frame.title());
+  try {
+    const [kind, { folder, open }, ...size] = await saidOf();
+    assert.deepEqual([kind, typeof folder, open, size], ["folder", "string", null, [1040, 676]]);
+    assert.deepEqual((await saidOf({ folder: { folder: null, open: "new-skill" } }))[1], { folder: null, open: "new-skill" });
+    await assert.rejects(mine.open("folder.html", { folder: { open: "new-hook" } }), /does not say "new-hook" in the opens of folder\.html/);
+    await assert.rejects(mine.open("view.html", { folder: { open: null } }), /view\.html is not the page of a folder/);
   } finally {
     await mine.close();
   }
@@ -1128,8 +1153,8 @@ test("an author's test says which document its sheet shows, and asks what the pa
   process.chdir(dirname(built));
   try {
     const mine = await tisty(t);
-    const frame = await mine.open("sheet.html", { sheet: { doc: null } });
-    assert.equal(await frame.title(), "null");
+    const frame = await mine.open("sheet.html", { sheet: { doc: "2026-01-02-may.md" } });
+    assert.equal(await frame.title(), "2026-01-02-may.md");
     await eventually(() => mine.asked("ui.copy").length === 1, "the page asks to copy");
     assert.deepEqual([mine.asked("ui.copy")[0].args, mine.asked("ui.open")], [{ text: "a" }, []]);
   } finally {

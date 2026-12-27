@@ -459,7 +459,7 @@ fn a_distro_keeps_its_rules_as_they_are_and_still_gets_tistys_skills_while_agent
         .plugins()
         .join(tisty_plugin::record::REMOVED);
     std::fs::create_dir_all(&gone).unwrap();
-    std::fs::write(gone.join(crate::plugin_went::AGENTS), b"").unwrap();
+    std::fs::write(gone.join("agents"), b"").unwrap();
     put_away(&mut room, "Short answers.");
     ledger.take_tisty_skills(true);
     let mine = Ledger::open(room.session.paths.data(), HERE);

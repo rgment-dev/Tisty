@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type MountedCard, pluginCard } from "../api/pluginCards";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { stored } from "../stored";
+import { cardFell } from "./around";
 import { offered, official, useHosted } from "./host";
 import { FOLDER, useSheetWays } from "./sheets";
 
@@ -31,8 +32,34 @@ export function keepHeight(whose: Whose, file: string, height: number) {
   heights.put({ ...Object.fromEntries(kept), [place]: height });
 }
 
+const PROPOSAL = "proposal";
+const READS_CHANGES = "agents.resolve";
+
+/** Whether the card that stands over a document tells by itself that a change of an assistant waits in it. */
+export const drawsProposal = (mounted: Whose | null, plugins: readonly OpenPlugin[]): boolean => {
+  const owner = plugins.find((one) => one.id === mounted?.plugin);
+  // Without that permission it cannot read the change, whatever it says.
+  if (!owner?.granted.includes(READS_CHANGES)) return false;
+  const card = offered(owner).cards?.find((one) => one.id === mounted?.card);
+  return card?.shows?.includes(PROPOSAL) ?? false;
+};
+
+/** Whether the document under that card opens to be read. While it is not known which card comes, any that says so counts. */
+export const opensReading = (card: Lent, plugins: readonly OpenPlugin[]): boolean => {
+  const { mounted, waiting } = card;
+  const all = plugins.flatMap((one) =>
+    (offered(one).cards ?? []).map((card) => ({ plugin: one.id, card })),
+  );
+  if (waiting) return all.some(({ card }) => card.reading);
+  return all.some(
+    ({ plugin, card }) => plugin === mounted?.plugin && card.id === mounted.card && card.reading,
+  );
+};
+
 const bringing = (plugins: readonly OpenPlugin[]) =>
   plugins.filter((one) => (offered(one).cards ?? []).length > 0);
+
+type Lent = Pick<CardHere, "mounted" | "waiting">;
 
 export interface CardHere {
   readonly mounted: MountedCard | null;
@@ -56,7 +83,7 @@ export function useCardHere(file: string, stamp: string): CardHere {
   const [held, setHeld] = useState<{ file: string; mounted: MountedCard | null } | null>(null);
   const [fell, setFell] = useState<{ file: string; plugins: readonly OpenPlugin[] } | null>(null);
   useEffect(() => {
-    if (!any) return;
+    if (!any || !file) return;
     let live = true;
     const answer = (mounted: MountedCard | null) => {
       if (live) setHeld({ file, mounted });
@@ -71,9 +98,10 @@ export function useCardHere(file: string, stamp: string): CardHere {
   const again = useCallback(() => setFell(null), []);
   // Tried again once the open plugins are another list, as when Tisty puts one of its own back.
   const down = fell !== null && fell.file === file && fell.plugins === plugins;
+  useEffect(() => (down ? cardFell(file) : undefined), [down, file]);
   return {
     mounted: any && answered && !down ? held.mounted : null,
-    waiting: taken && !answered && !down,
+    waiting: file !== "" && taken && !answered && !down,
     known: !any || answered || down,
     fell: down,
     failed,

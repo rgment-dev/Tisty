@@ -60,3 +60,22 @@ describe("with Pick up and relay hidden", () => {
     expect(wire.calls.filter((one) => one.startsWith("relay"))).toEqual([]);
   });
 });
+
+describe("while the door is not known", () => {
+  it("says it is checking, and offers no switch that would turn it on or off", () => {
+    render(
+      <Agents
+        busy={IDLE}
+        quietly={() => {}}
+        tell={() => {}}
+        fail={() => {}}
+        known={{ ...known, agent: null }}
+      />,
+    );
+
+    expect(screen.getByText(t("checkingNow"))).toBeTruthy();
+    expect(screen.queryByText(t("agentsOff"))).toBeNull();
+    expect(screen.queryByRole("button", { name: t("agentsTurnOn") })).toBeNull();
+    expect(screen.queryAllByRole("switch")).toEqual([]);
+  });
+});

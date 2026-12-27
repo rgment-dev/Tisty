@@ -4,13 +4,14 @@ import { AGENTS_CHANGED } from "../agentsSync";
 import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
 import { pluginCopy } from "../api/plugins";
-import { fill } from "../locales";
 import type { Anchor } from "../ui/menuKeys";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
 import { type Ahead, allAhead, allowedOf } from "./ahead";
 import { sized } from "./blocks";
 import { type Bridge, BridgeRefusal, type Method, ungranted } from "./bridge";
 import { heightOf, keepHeight } from "./cards";
+import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
 import { mountPlugin } from "./frame";
 import { type Hand, handless, handWhile, oneGesture } from "./gesture";
@@ -26,6 +27,7 @@ export const CARD_CHANGED = "card.changed";
 export const CARD_RESIZE = "card.resize";
 export const CARD_OPEN_MENU = "card.openMenu";
 export const CARD_COPY_PATH = "card.copyPath";
+export const CARD_SET_EDITING = "card.setEditing";
 const CARDS = "ui.cards";
 const TOLD_TIMEOUT_MS = 2_000;
 export const FRESH_MS = 1_000;
@@ -47,6 +49,8 @@ interface Props {
   // Every place of the document, by its whole path.
   readonly places: readonly string[];
   readonly onMenu: (place: string, at: Anchor) => void;
+  /** Opens the document to be written in, or leaves it; without it, nobody writes it here. */
+  readonly onEdit?: ((on: boolean) => void) | undefined;
   readonly onFailed: () => void;
   /** Once it said how tall it is, and each time it says so again. */
   readonly onDrawn?: (() => void) | undefined;
@@ -60,6 +64,12 @@ const pathAsked = (args: unknown): string => {
   const { kind, path } = (args ?? {}) as { kind?: unknown; path?: unknown };
   if (kind !== AGENT_PLACE || typeof path !== "string") throw new BridgeRefusal("invalid");
   return path;
+};
+
+const editingAsked = (args: unknown): boolean => {
+  const { on } = (args ?? {}) as { on?: unknown };
+  if (typeof on !== "boolean") throw new BridgeRefusal("invalid");
+  return on;
 };
 
 const menuAsked = (args: unknown) => {
@@ -142,9 +152,11 @@ export default function PluginCard(props: Props) {
     }
     const asks = {
       ...proposes(owner, asking),
+      ...settlesChanges(owner, asking),
       ...writesAgents(owner, asking),
       ...writesHooks(owner, asking),
       ...settlesDrafts(owner, asking),
+      ...syncsAgents(owner, asking),
     };
     // A try writes nothing, so what the card shows still stands after it.
     methods[TRY_METHOD] = runs(owner, asking)[TRY_METHOD];
@@ -195,6 +207,17 @@ export default function PluginCard(props: Props) {
         const { path, x, y } = menuAsked(args);
         const place = await pressed(path);
         now.current.onMenu(place, pointIn(mount.frame, x, y));
+        return null;
+      },
+    };
+    methods[CARD_SET_EDITING] = {
+      permission: CARDS,
+      run: async (args) => {
+        const on = editingAsked(args);
+        if (!now.current.onEdit) throw new BridgeRefusal("locked");
+        const claim = await hand.claim();
+        if (!claim?.()) throw handless();
+        now.current.onEdit?.(on);
         return null;
       },
     };
@@ -270,17 +293,6 @@ export default function PluginCard(props: Props) {
       data-empty=""
       className={rowsAbove ? "" : "mt-3 data-[empty]:mt-0"}
     />
-  );
-}
-
-/** Whose card it is, right over it and also when it says nothing: it stands where Tisty's own would. */
-export function CardBy({ mounted }: { readonly mounted: MountedCard }) {
-  const owner = useHosted().plugins.find((one) => one.id === mounted.plugin);
-  if (mounted.official || !owner) return null;
-  return (
-    <p data-card-by className="mt-3 text-[11.5px] text-faint">
-      {fill("pluginSheetBy", owner.name)}
-    </p>
   );
 }
 

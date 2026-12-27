@@ -231,13 +231,12 @@ describe("the bar", () => {
     expect(close).toHaveBeenCalled();
   });
 
-  it("asks for its diagrams as code, since no plugin runs here to draw them", async () => {
+  it("brings no pictures of its diagrams, so they read as code", async () => {
     await open();
-    await waitFor(() =>
-      expect(drawing.readAs).toHaveBeenCalledWith(
-        document,
-        expect.objectContaining({ diagramsAsCode: true }),
-      ),
+    await waitFor(() => expect(drawing.readAs).toHaveBeenCalled());
+    expect(drawing.readAs).not.toHaveBeenCalledWith(
+      document,
+      expect.objectContaining({ pictures: expect.anything() }),
     );
   });
 

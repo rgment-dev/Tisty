@@ -211,7 +211,7 @@ describe("what the window's stylesheets say about the measure", () => {
 
   it("holds what hangs below the page to the same measure as the page", () => {
     expect(index).toMatch(
-      /\.lively-room > :is\([^)]*\.tisty-sheet[^)]*\.lively-below[^)]*\)\s*\{[^}]*max-width:\s*var\(--measure-across,\s*672px\)/,
+      /\.lively-room\s*>\s*:is\([^)]*\.tisty-sheet[^)]*\.lively-below[^)]*\)\s*\{[^}]*max-width:\s*var\(--measure-across,\s*672px\)/,
     );
   });
 

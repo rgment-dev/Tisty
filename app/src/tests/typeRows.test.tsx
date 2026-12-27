@@ -37,7 +37,6 @@ const cookbook: OpenPlugin = sheetsOpen("cookbook", KIND, {
       {
         kind: KIND,
         entry: "sheet.html",
-        layout: "own",
         row: { title: "Recipes", icon: "leaf" },
         menu: ["new"],
       },

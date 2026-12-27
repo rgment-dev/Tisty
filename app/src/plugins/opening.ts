@@ -1,9 +1,10 @@
-import type { CommandRunArgs, TistyMethods, UiCopyArgs } from "tisty-api";
+import type { CommandRunArgs, SettingsSection, TistyMethods, UiCopyArgs } from "tisty-api";
 import { copied, openLink } from "../api/app";
 import { pluginConfigure } from "../api/pluginKeeping";
 import { pluginCall, pluginCopy, pluginLink, pluginSees } from "../api/plugins";
 import { argued } from "./argued";
 import { BridgeRefusal, type Method, type Methods } from "./bridge";
+import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
 import { ledTo } from "./leading";
 import { refusalOf, refused } from "./methods";
@@ -32,6 +33,16 @@ export function setOpener(next: Finder | null) {
   finder = next;
 }
 
+type SectionOpener = (section: SettingsSection) => void;
+
+let sectionOpener: SectionOpener | null = null;
+
+export function setSectionOpener(next: SectionOpener | null) {
+  sectionOpener = next;
+}
+
+const SECTIONS: readonly SettingsSection[] = ["agents"];
+
 const THINGS = ["task", "doc", "tag", "file", "history"] as const;
 
 // A file leaves Tisty for an app of the computer, and earlier versions cover what is in front: only right after a press.
@@ -46,12 +57,27 @@ export interface Thing {
 const isId = (said: unknown): said is string =>
   typeof said === "string" && said.length > 0 && said.length <= LONGEST_ID;
 
-export function askedOf(args: unknown): Thing | { readonly kind: "settings" } | undefined {
+type Asked =
+  | Thing
+  | { readonly kind: "settings"; readonly section?: SettingsSection }
+  | { readonly kind: "page"; readonly id?: string };
+
+export function askedOf(args: unknown): Asked | undefined {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return undefined;
-  const { kind: said, id, inFolder, ...rest } = args as Record<string, unknown>;
+  const { kind: said, id, inFolder, section: at, ...rest } = args as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
-  if (said === "settings")
-    return id === undefined && inFolder === undefined ? { kind: said } : undefined;
+  if (said === "settings") {
+    if (id !== undefined || inFolder !== undefined) return undefined;
+    if (at === undefined) return { kind: said };
+    const section = SECTIONS.find((one) => one === at);
+    return section && { kind: said, section };
+  }
+  if (at !== undefined) return undefined;
+  if (said === "page") {
+    if (inFolder !== undefined) return undefined;
+    if (id === undefined) return { kind: said };
+    return isId(id) ? { kind: said, id } : undefined;
+  }
   const kind = THINGS.find((one) => one === said);
   if (!kind || !isId(id)) return undefined;
   if (inFolder === undefined) return { kind, id };
@@ -166,8 +192,14 @@ export function opens(
         const asked = askedOf(args);
         if (!asked) throw new BridgeRefusal("invalid");
         if (asked.kind === "settings") {
-          if (allowed() && (await hand.claim())?.() && allowed())
-            await pluginConfigure(plugin).catch(() => undefined);
+          const pressed = allowed() && (await hand.claim())?.() && allowed();
+          if (pressed && asked.section) sectionOpener?.(asked.section);
+          else if (pressed) await pluginConfigure(plugin).catch(() => undefined);
+          return null;
+        }
+        if (asked.kind === "page") {
+          if (!declaresPage(plugin, asked.id)) throw new BridgeRefusal("invalid");
+          if (allowed()) openPage(plugin, asked.id);
           return null;
         }
         // Read or not, the press is spent.

@@ -102,7 +102,6 @@ La más nueva va primero.
 - También puedes presionar `Alt` (`Ctrl` + `Alt` en un Mac) y una flecha sobre ella.
 - Al moverla, sigue tan torcida como estaba.
 - Se guarda sola. Con `Ctrl`/`⌘` + `S` la guardas al momento, y la hoja dice **Guardado**.
-- Para leerla sin cambiar nada, usa el modo de lectura: `Ctrl`/`⌘` + `Shift` + `R`.
 
 **Ordénalas después**
 
@@ -197,12 +196,13 @@ Bajo la fila, los años y sus meses se abren como cualquier libro.
 4. Para dejarlo como estaba, usa `Esc` o **Cancelar**.
 
 - Las notas adhesivas del día quedan fuera de la caja. Al guardar, siguen después de las palabras, en su orden.
-- Si vacías la caja, el día queda solo con sus notas. Si no tiene ninguna, desaparece.
+- Si vacías la caja, el día queda solo con sus notas. Si no tiene ninguna, desaparece. Tisty te pregunta antes.
+- Si el día tiene notas y varias entradas, no se puede vaciar de una vez: quita cada una con su **×**.
 
 **La × de una nota**
 
 Aparece al pasar el cursor sobre la nota.
-Quita la nota después de preguntarte, porque el diario no guarda una copia.
+Quita la nota después de preguntarte. La página como estaba queda en **Versiones anteriores**, en el menú de la página del mes.
 
 **La × de una entrada**
 
@@ -235,10 +235,10 @@ Abierto, un agente lo lee.
 Solo cuando se lo pides, agrega al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.
 Nunca cambia lo que escribiste.
 
-**La caja de arriba es del complemento Diario**
+**La línea de días es del complemento Diario**
 
-- Si se detiene o está en pausa, Tisty lo dice en ese lugar, con un botón para abrirlo otra vez. Mientras tanto, puedes leer tus días y corregir uno donde está.
-- Si lo apagas o lo quitas, tus años y sus meses se abren como documentos.
+- Si se detiene, está en pausa, lo apagas o lo quitas, tus años y sus meses se abren como cualquier documento, y Tisty te dice qué complemento falta.
+- Lo mismo pasa con un mes bloqueado o archivado, si no dejas que el complemento lea lo bloqueado.
 
 **Si tienes varios equipos**
 
@@ -842,7 +842,7 @@ Y las poda con su propio plazo.
 - **Restaurar un respaldo** cambia las versiones de este equipo por las del zip, y su plazo vuelve a contar desde ese día.
 - **Tu agente nunca lee las versiones del Diario**, ni con el Diario abierto a los agentes. Las de cualquier otro documento sí puede listarlas, leerlas y volver a ellas, pero no vaciar el historial: mira [[Herramientas MCP|Herramientas-MCP#versiones-anteriores-de-un-documento]].
 - **Cada página de un libro y tu hoja de [Ideas](#ideas)** guardan sus propias versiones, como cualquier documento. La fila de una página dice **Historial**; **Versiones de esta página** es solo de la página de una tarea.
-- **Un documento de la carpeta [[Agentes|Carpeta-AGENTS]]** guarda sus versiones igual. Su ficha las abre con **Historial**, que también lista las copias del archivo de tu agente tal como estaba en disco, guardadas solo en este equipo. Su comparación con lo **Aprobado** lee de este historial. Si lo vacías, o la versión aprobada pasa el plazo, la ficha te pide leer el texto entero antes de aprobar.
+- **Un documento de la carpeta [[Agentes|Carpeta-AGENTS]]** guarda sus versiones igual. Su ficha las abre con **Historial**, y lista aparte, en **Copias del archivo**, las copias del archivo de tu agente tal como estaba en disco, guardadas solo en este equipo. Su comparación con lo **Aprobado** lee de este historial. Si lo vacías, o la versión aprobada pasa el plazo, la ficha te pide leer el texto entero antes de aprobar.
 - **Compartir o exportar** un documento nunca lleva sus versiones: ni un enlace de Folio, ni un `.tistyx`, ni una exportación. Solo un respaldo completo las lleva.
 - **Al actualizar desde un Tisty sin historial,** la copia que cada documento guardaba de su texto anterior pasó sola a ser su primera versión.
 

@@ -191,6 +191,10 @@ blockquote[data-callout="idea"][data-side="left"] {
   float: left;
   margin: 4px 20px 12px 0;
 }
+/* In a box of its own it stands beside a note set to a side, or under it, never over its words. */
+blockquote[data-callout="idea"]:not([data-side]) {
+  display: flow-root;
+}
 /* A narrow page leaves no room for words beside a note, so the note takes a row of its own. */
 @media (max-width: 560px) {
   html:not(.sheeted) blockquote[data-callout="idea"][data-side] {

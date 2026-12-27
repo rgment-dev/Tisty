@@ -35,6 +35,10 @@ fn tree() -> Tree {
             title: "New rule".into(),
             command: "rule-new".into(),
         }],
+        folder: None,
+        page: None,
+        opens: Vec::new(),
+        hides: Vec::new(),
     }
 }
 

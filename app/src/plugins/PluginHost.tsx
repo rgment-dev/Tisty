@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LinkGroup } from "tisty-api";
+import type { LinkGroup, SettingsSection } from "tisty-api";
 import { onFocused, onTold, tellWindows } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
@@ -8,6 +8,7 @@ import PluginAsking from "../ui/PluginAsking";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
 import {
   CAPTURE_METHOD,
@@ -17,7 +18,9 @@ import {
   notKept,
 } from "./captures";
 import { openedWith } from "./carrying";
+import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
+import { type FolderRoot, setPageOpener } from "./folders";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { type Gesture, handOf, oneGesture } from "./gesture";
 import { hearsFalls, reopened, stopAll } from "./health";
@@ -41,13 +44,14 @@ import {
   usedAtOf,
   useOnDemand,
 } from "./onDemand";
-import { type Found, opens, setOpener, type Thing, withinReach } from "./opening";
+import { type Found, opens, setOpener, setSectionOpener, type Thing, withinReach } from "./opening";
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
 import PluginWrote from "./PluginWrote";
 import { runs } from "./processAsking";
 import { setProviders } from "./providing";
 import { rounds } from "./rounds";
+import { seeAgentsWork } from "./seeingAgentsWork";
 import { seeWays } from "./sheets";
 import { started } from "./starting";
 import { tended } from "./tended";
@@ -62,6 +66,8 @@ interface Props {
   readonly load?: () => Promise<readonly OpenPlugin[]>;
   readonly onOpen?: (asked: Thing) => Found | undefined;
   readonly onView?: (plugin: string, view: string) => void;
+  readonly onFolder?: (root: FolderRoot) => void;
+  readonly onSettings?: (section: SettingsSection) => void;
   readonly groups?: () => readonly LinkGroup[];
 }
 
@@ -81,22 +87,37 @@ const unanswered = (error: unknown): boolean =>
   error instanceof BridgeRefusal && (error.code === "timeout" || error.code === "stopped");
 
 // The main page of each plugin with commands runs here, out of sight, and answers them.
-export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups }: Props) {
+export default function PluginHost({
+  load = pluginsOpen,
+  onOpen,
+  onView,
+  onFolder,
+  onSettings,
+  groups,
+}: Props) {
   const keep = useRef<HTMLDivElement>(null);
   const opened = useRef(onOpen);
   opened.current = onOpen;
   const viewed = useRef(onView);
   viewed.current = onView;
+  const foldered = useRef(onFolder);
+  foldered.current = onFolder;
+  const sectioned = useRef(onSettings);
+  sectioned.current = onSettings;
   const grouped = useRef(groups);
   grouped.current = groups;
 
   useEffect(() => {
     answersKeys(true);
     setOpener((asked) => opened.current?.(asked));
+    setPageOpener((root) => foldered.current?.(root));
+    setSectionOpener((section) => sectioned.current?.(section));
     setGroups(() => grouped.current?.() ?? []);
     return () => {
       answersKeys(false);
       setOpener(null);
+      setPageOpener(null);
+      setSectionOpener(null);
       setGroups(null);
     };
   }, []);
@@ -114,10 +135,14 @@ export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups 
     [],
   );
 
-  const { plugins } = useHosted();
+  const { plugins, loaded } = useHosted();
   useEffect(() => {
     void seeWays(plugins).catch(() => undefined);
   }, [plugins]);
+  // The first opening may install one that keeps the folder of the agents.
+  useEffect(() => {
+    if (loaded) void seeAgentsWork();
+  }, [loaded]);
   const wanted = useThemeChosen();
   useEffect(() => {
     wearTheme(plugins);
@@ -189,7 +214,10 @@ export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups 
   // It is no command: it moves the window, asks or syncs nothing.
   useEffect(() => {
     const handed = async ({ plugin, mode, text }: CaptureHanded): Promise<CaptureEnded> => {
-      if (!openPlugins().some((one) => one.id === plugin)) return { how: "off" };
+      const here = () => openPlugins().some((one) => one.id === plugin);
+      // It is open, or its words would not be here: this window still has to read the list that says so.
+      if (!here()) await reopened().catch(() => undefined);
+      if (!here()) return { how: "off" };
       const release = hold(plugin);
       try {
         const frame = (await placed(plugin))?.frame;
@@ -344,10 +372,12 @@ export default function PluginHost({ load = pluginsOpen, onOpen, onView, groups 
             ...opens(plugin.id, commanded, gesture),
             ...asksTargets(plugin, hand),
             ...proposes(plugin, hand),
+            ...settlesChanges(plugin, hand),
             ...writesAgents(plugin, hand),
             ...writesHooks(plugin, hand),
             ...settlesDrafts(plugin, hand),
             ...importsAgents(plugin, hand),
+            ...syncsAgents(plugin, hand),
             ...runs(plugin, hand),
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),

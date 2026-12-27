@@ -292,7 +292,7 @@ fn headed(session: &Session, bound: &Bound) -> bug_report::Head {
                 "shut"
             },
             bound
-                .held(crate::quick_keys::Door::Task)
+                .held(&crate::quick_keys::Door::Task)
                 .unwrap_or_else(|| "none".into()),
             session.config.backed_up_at.map_or_else(
                 || "never".to_string(),

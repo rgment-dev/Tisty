@@ -627,6 +627,8 @@ fn only_reading_documents_and_ones_own_entries_open_with_one_of_several() {
             Method::DocsListFolders,
             Method::DocsSearch,
             Method::DocsListBlocks,
+            Method::DocsListEntries,
+            Method::DocsDraw,
             Method::UiSetItems
         ]
     );
@@ -676,10 +678,14 @@ fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
         Method::TasksListLists,
         Method::DocsListFolders,
         Method::DocsListBlocks,
+        Method::DocsListEntries,
+        Method::DocsDraw,
         Method::AgentsGet,
         Method::AgentsGetDiff,
         Method::AgentsGetCopy,
         Method::AgentsKeep,
+        Method::AgentsGetChanges,
+        Method::AgentsResolveChange,
         Method::AgentsSetHere,
         Method::AgentsAddLead,
         Method::AgentsCreateRule,
@@ -695,12 +701,17 @@ fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
         Method::AgentsOpenImport,
         Method::AgentsListDrafts,
         Method::AgentsResolveDraft,
+        Method::AgentsRunSync,
+        Method::AgentsSetSync,
+        Method::AgentsSetHeader,
         Method::DocsUpdate,
         Method::DocsAddEntry,
         Method::DocsAppend,
         Method::DocsCreate,
         Method::DocsUnflag,
         Method::DocsMoveEntry,
+        Method::DocsUpdateEntry,
+        Method::DocsDeleteEntry,
         Method::TasksListRecords,
         Method::TasksListNotes,
         Method::AgentsListSessions,
@@ -983,11 +994,13 @@ fn the_agents_methods_are_named_served_and_ask_for_agents_status() {
     assert!(!ELSEWHERE.contains(&"agents.read"));
 }
 
-const AGENTS_FILES: [(&str, Method); 4] = [
+const AGENTS_FILES: [(&str, Method); 6] = [
     ("agents.get", Method::AgentsGet),
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
     ("agents.keep", Method::AgentsKeep),
+    ("agents.getChanges", Method::AgentsGetChanges),
+    ("agents.resolveChange", Method::AgentsResolveChange),
 ];
 
 #[test]

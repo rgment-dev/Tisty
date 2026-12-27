@@ -59,6 +59,13 @@ pub struct CardCopyPath {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CardSetEditing {
+    #[schemars(description = "Whether the person writes in the document, or only reads it.")]
+    pub on: bool,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct CardChanged {
     #[schemars(description = "The id of the document the card is over.")]
@@ -88,6 +95,11 @@ impl Call for CardOpenMenu {
 
 impl Call for CardCopyPath {
     const NAME: &'static str = "card.copyPath";
+    type Value = ();
+}
+
+impl Call for CardSetEditing {
+    const NAME: &'static str = "card.setEditing";
     type Value = ();
 }
 
@@ -186,6 +198,36 @@ impl Described for CardCopyPath {
         vec![Example {
             name: "The button beside a path was pressed",
             args: json!({ "kind": "agent-place", "path": "{home}/.claude/CLAUDE.md" }),
+            value: (),
+        }]
+    }
+}
+
+impl Described for CardSetEditing {
+    const TEXT: Text = Text {
+        summary: "Opens the document under the card for the person to write in it, or leaves it for reading.",
+        description: "Once for a click or a key in the card, within a second, and never out of the card. What is written stays with Tisty: the card is told in card.changed whether the person is writing.",
+        who: Who::Window,
+        since: "1.1",
+        result: "nothing",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin may not show a card, this page is not one, or no click or key of the person is behind the call.",
+            ),
+            (Refused::Invalid, "It does not say whether."),
+            (
+                Refused::Locked,
+                "The document is locked or put away, or nobody writes it on this computer, as the memory of an assistant or a file of another computer.",
+            ),
+        ],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<()>> {
+        vec![Example {
+            name: "The button to edit was pressed",
+            args: json!({ "on": true }),
             value: (),
         }]
     }

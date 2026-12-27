@@ -451,7 +451,7 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         return True
 
     if path.startswith(
-        ("app/src/", "packages/tisty-diagrams/", "packages/tisty-light-viewer/", "packages/tisty-api/")
+        ("app/src/", "packages/tisty-light-viewer/", "packages/tisty-api/")
     ) or path in (
         "app/biome.json",
         "app/tsconfig.json",

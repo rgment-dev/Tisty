@@ -4,14 +4,11 @@ import { fileURLToPath } from "node:url";
 
 export const PLUGINS = {
   agents:
-    /^(ui\/)?(Agent|Agents|agent|agents|useAgent|Hook|Hooks|hook|Skill|Skills|skill|userHooks|BringHooks|NewHookAsk|TistySkills|DistroAgents|WelcomeAgents|knownAgents)[A-Za-z]*\.tsx?$/,
+    /^(ui\/)?(Agent|Agents|agent|agents|useAgent|Hook|Hooks|hook|Skill|Skills|skill|userHooks|TistySkills|DistroAgents|WelcomeAgents|knownAgents)[A-Za-z]*\.tsx?$/,
   diagrams: /^(diagrams\.ts$|ui\/(DiagramFinder|DiagramMaking)\.tsx$)/,
   ideas: /^brainstorm\.ts$/,
-  diary: /^(diary\.ts$|ui\/(DiaryHead|DiaryView)\.tsx$|ui\/(diaryLoaded|diaryPaging)\.ts$)/,
+  diary: /^diary\.ts$/,
 };
-
-// What each plugin keeps in a package of its own: its files name it, and no one else does.
-export const PACKAGES = { "tisty-diagrams": "diagrams" };
 
 // The core opens a plugin only here.
 export const ENTRIES = new Set([
@@ -28,26 +25,19 @@ const INSIDE_A_PLUGIN = {
   "attention.ts": 1,
   "desk.tsx": 2,
   "docMenus.ts": 1,
-  "ui/Docs.tsx": 6,
-  "ui/Earlier.tsx": 1,
-  "ui/EarlierCopies.tsx": 1,
-  "ui/Folder.tsx": 3,
-  "ui/IdleSkills.tsx": 1,
+  "ui/Docs.tsx": 2,
+  "ui/Folder.tsx": 1,
   "ui/Keeping.tsx": 1,
   "ui/KeepingPages.tsx": 1,
   "ui/Layers.tsx": 1,
   "ui/MendAsk.tsx": 1,
   "ui/Picking.tsx": 2,
   "ui/Sheet.tsx": 1,
-  "ui/SideRail.tsx": 1,
   "ui/Sidebar.tsx": 2,
   "ui/Tree.tsx": 1,
   "ui/WiredRow.tsx": 1,
   "ui/Wiring.tsx": 2,
-  "ui/dressing.ts": 2,
-  "ui/paging.ts": 1,
   "ui/tableChart.ts": 1,
-  "ui/useRestrips.ts": 1,
   "usePinned.ts": 1,
 };
 
@@ -116,12 +106,6 @@ export const amiss = (found, left) => [
     .map(([path, allowed]) => `${path} now reaches past app/src/api/ ${found[path] ?? 0} times: lower its count from ${allowed}`),
 ];
 
-export const packagesIn = (code, path) =>
-  [...code.matchAll(FROM)].filter(([, from]) => {
-    const owner = PACKAGES[from.split("/")[0]];
-    return owner && owner !== pluginOf(path);
-  }).length;
-
 const pathOf = (at) => relative(src, at).split(sep).join("/");
 
 const reachedIn = (code, at, exists) =>
@@ -147,12 +131,9 @@ export const crossing = () => {
   return files.flatMap((at) => {
     const [path, code] = [pathOf(at), readFileSync(at, "utf8")];
     const own = pluginOf(path);
-    return [
-      ...(packagesIn(code, path) > 0 ? [`${path} names the package of an official plugin, past its own files`] : []),
-      ...(own ? othersIn(code, at, (one) => known.has(one)) : []).map(
-        (other) => `${path} (${own}) leans on ${other} (${pluginOf(other)}): no official plugin takes another`,
-      ),
-    ];
+    return (own ? othersIn(code, at, (one) => known.has(one)) : []).map(
+      (other) => `${path} (${own}) leans on ${other} (${pluginOf(other)}): no official plugin takes another`,
+    );
   });
 };
 

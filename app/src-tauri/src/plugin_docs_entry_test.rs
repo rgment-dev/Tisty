@@ -1,0 +1,335 @@
+use super::*;
+
+const MONTH: &str = "Words of mine.\n\n> [!IDEA] 2026-12-26 10:11 · pink\n> Buy stamps\n\n**2026-12-26 11:30** · Helper\n\nWhat it did.";
+
+fn keeper() -> Installed {
+    let mut who = official("diary", Reach::Diary);
+    who.granted.push(reads_the_diary());
+    who
+}
+
+fn beside() -> Installed {
+    let mut who = diary_only();
+    let shows = grant("ui.sheets-others", Reach::Type("diary".to_owned()));
+    for one in [reads_the_diary(), shows] {
+        who.declared.push(one.clone());
+        who.granted.push(one);
+    }
+    who
+}
+
+fn day_in(room: &Room) -> Doc {
+    let said = room.diary(&keeper(), "start").unwrap().said;
+    let page = room.doc_of(&said["id"]);
+    room.person_writes(&page, &room.body(&page).replace("start", MONTH));
+    page
+}
+
+impl Room {
+    fn at(&self, page: &Doc, entry: &str) -> Value {
+        let print = docs::print_of_text(&self.body(page));
+        json!({"id": page.file, "print": print, "entry": entry})
+    }
+
+    fn correct(
+        &self,
+        who: &Installed,
+        page: &Doc,
+        entry: &str,
+        text: &str,
+        hand: &Hand,
+    ) -> Result<Written, Fault> {
+        let mut args = self.at(page, entry);
+        args["text"] = json!(text);
+        call(
+            &self.session,
+            who,
+            Method::DocsUpdateEntry,
+            &args,
+            hand,
+            &|| false,
+        )
+    }
+
+    fn take(
+        &self,
+        who: &Installed,
+        page: &Doc,
+        entry: &str,
+        hand: &Hand,
+    ) -> Result<Written, Fault> {
+        let args = self.at(page, entry);
+        call(
+            &self.session,
+            who,
+            Method::DocsDeleteEntry,
+            &args,
+            hand,
+            &|| false,
+        )
+    }
+
+    fn keeps(&self, page: &Doc, body: &str) -> bool {
+        let data = self.paths().data().to_path_buf();
+        let print = docs::print_of_text(body);
+        history::read(&data, &page.file, &print).as_deref() == Some(body)
+    }
+}
+
+#[test]
+fn a_day_corrected_by_hand_stays_the_persons_own_and_what_it_said_is_kept() {
+    let room = room();
+    room.sign_as("Ana");
+    let page = day_in(&room);
+    let (who, was, before) = (keeper(), room.body(&page), room.log().len());
+
+    let told = room
+        .correct(&who, &page, "0.0", "Other words.", &typed(&who, "diary"))
+        .unwrap();
+
+    assert_eq!(
+        room.body(&page),
+        was.replace("Words of mine.", "Other words.")
+    );
+    assert_eq!(
+        told.said["print"],
+        json!(docs::print_of_text(&room.body(&page)))
+    );
+    assert!(!told.told);
+    assert!(room.log()[before..].iter().all(|one| one.via.is_none()));
+    assert!(room.keeps(&page, &was));
+}
+
+#[test]
+fn through_a_plugin_of_someone_else_it_is_theirs_too_but_they_are_told_and_nothing_is_lost() {
+    let room = room();
+    room.sign_as("Ana");
+    let page = day_in(&room);
+    let (who, was, before) = (beside(), room.body(&page), room.log().len());
+
+    for said in ["One.", "Two.", "Three."] {
+        let told = room
+            .correct(&who, &page, "0.0", said, &typed(&who, "diary"))
+            .unwrap();
+        assert!(told.told);
+    }
+
+    assert_eq!(room.body(&page), was.replace("Words of mine.", "Three."));
+    let log = room.log();
+    assert!(log[before..].iter().all(|one| one.via.is_none()), "{log:?}");
+    assert!(room.keeps(&page, &was));
+}
+
+#[test]
+fn one_nobody_chose_for_the_diary_signs_what_it_corrects() {
+    let room = room();
+    let page = day_in(&room);
+    let (who, before) = (beside(), room.log().len());
+    let hand = Hand {
+        chosen: false,
+        ..typed(&who, "diary")
+    };
+
+    assert!(
+        room.correct(&who, &page, "0.0", "Its words.", &hand)
+            .unwrap()
+            .told
+    );
+
+    let via = Some(through_plugin(WRITER));
+    assert!(room.log()[before..].iter().all(|one| one.via == via));
+}
+
+#[test]
+fn an_entry_taken_out_is_kept_in_the_history_whoever_shows_it() {
+    for who in [keeper(), beside()] {
+        let room = room();
+        let page = day_in(&room);
+        let was = room.body(&page);
+
+        room.take(&who, &page, "0.1", &typed(&who, "diary"))
+            .unwrap();
+
+        let now = room.body(&page);
+        assert!(
+            !now.contains("Buy stamps") && now.contains("What it did."),
+            "{now}"
+        );
+        assert!(room.keeps(&page, &was), "{}", who.id);
+    }
+}
+
+#[test]
+fn one_taken_out_right_after_another_leaves_both_in_the_history() {
+    let room = room();
+    let page = day_in(&room);
+    let who = keeper();
+    let mut said = Vec::new();
+
+    for _ in 0..3 {
+        said.push(room.body(&page));
+        room.take(&who, &page, "0.0", &typed(&who, "diary"))
+            .unwrap();
+    }
+
+    for body in &said {
+        assert!(room.keeps(&page, body), "{body}");
+    }
+}
+
+#[test]
+fn nothing_changes_without_a_hand_in_the_sheet() {
+    let room = room();
+    let page = day_in(&room);
+    let (who, was) = (keeper(), room.body(&page));
+    let none = Hand::default();
+    let gesture = Fault::from(Refused::Lacks(Lacks::GESTURE));
+
+    let corrected = room.correct(&who, &page, "0.0", "x", &none).unwrap_err();
+    let taken = room.take(&who, &page, "0.0", &none).unwrap_err();
+    let args = room.at(&page, "0.0");
+    let shown = leaving(&room.session, &who, &args, &none, &|| false).unwrap_err();
+
+    for fault in [corrected, taken, shown] {
+        assert_eq!((fault.why, &fault.data), (Refused::Denied, &gesture.data));
+    }
+    assert_eq!(room.body(&page), was);
+}
+
+#[test]
+fn what_would_go_is_shown_and_stays_until_the_yes() {
+    let room = room();
+    let page = day_in(&room);
+    let (who, was) = (keeper(), room.body(&page));
+
+    let args = room.at(&page, "0.1");
+    let shown = leaving(&room.session, &who, &args, &typed(&who, "diary"), &|| false).unwrap();
+
+    let shown = serde_json::to_value(shown).unwrap();
+    let lines: Vec<&str> = shown["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(shown["does"], "strikes");
+    assert_eq!(lines, ["> [!IDEA] 2026-12-26 10:11 · pink", "> Buy stamps"]);
+    assert_eq!(room.body(&page), was);
+}
+
+#[test]
+fn an_entry_is_refused_as_any_other_write_is() {
+    let room = room();
+    let page = day_in(&room);
+    let who = keeper();
+    let hand = typed(&who, "diary");
+    let why = |entry: &str, text: &str| {
+        room.correct(&who, &page, entry, text, &hand)
+            .unwrap_err()
+            .why
+    };
+
+    assert_eq!(why("9", "x"), Refused::Missing);
+    assert_eq!(why("0.9", "x"), Refused::Missing);
+    assert_eq!(why("one", "x"), Refused::Invalid);
+    assert_eq!(why("0", " \n"), Refused::Invalid);
+
+    let book = {
+        let now = crate::held(&room.session);
+        let up = now.state.docs[&page.id].page_of.unwrap();
+        Doc {
+            id: up,
+            file: now.state.docs[&up].file.clone(),
+        }
+    };
+    let whole = room.correct(&who, &book, "0", "x", &hand).unwrap_err();
+    assert_eq!(whole.why, Refused::Unfit);
+
+    let mut old = room.at(&page, "0");
+    old["print"] = json!("0".repeat(64));
+    old["text"] = json!("x");
+    let moved = call(
+        &room.session,
+        &who,
+        Method::DocsUpdateEntry,
+        &old,
+        &hand,
+        &|| false,
+    )
+    .unwrap_err();
+    assert_eq!(moved.why, Refused::Changed);
+
+    room.lock(book.id);
+    let mut unlocking = keeper();
+    let locked = grant("docs.locked", Reach::Everything);
+    unlocking.declared.push(locked.clone());
+    unlocking.granted.push(locked);
+    let shut = |who: &Installed| room.correct(who, &page, "0", "x", &hand).unwrap_err().why;
+    assert_eq!(
+        (shut(&who), shut(&unlocking)),
+        (Refused::Missing, Refused::Locked)
+    );
+}
+
+#[test]
+fn a_section_of_any_document_is_corrected_and_signed_by_the_plugin() {
+    let room = room();
+    let doc = room.doc("# Trip\n\nBefore.\n\n## Bus\n\nAt nine.\n");
+    let who = scribe();
+
+    let told = room
+        .correct(&who, &doc, "1", "At ten.", &typed(&who, "trip"))
+        .unwrap();
+
+    assert_eq!(room.body(&doc), "# Trip\n\nBefore.\n\n## Bus\n\nAt ten.\n");
+    assert!(told.told);
+    assert_eq!(noted_via(&room), Some(through_plugin(WRITER)));
+}
+
+#[test]
+fn the_very_words_of_a_capture_are_the_persons_whoever_writes_them() {
+    for (text, theirs) in [("  A thought\n", true), ("A thought, better", false)] {
+        let room = room();
+        let before = room.log().len();
+        let hand = Hand {
+            captured: Some("A thought".to_owned()),
+            ..Hand::default()
+        };
+        let args = json!({"kind": "ideas", "title": "Ideas", "text": text});
+
+        let told = call(
+            &room.session,
+            &scribe(),
+            Method::DocsAddEntry,
+            &args,
+            &hand,
+            &|| false,
+        )
+        .unwrap();
+
+        assert!(told.told);
+        let none = room.log()[before..].iter().all(|one| one.via.is_none());
+        assert_eq!(none, theirs, "{text}");
+    }
+}
+
+#[test]
+fn an_official_with_no_hand_behind_it_signs_as_itself() {
+    let room = room();
+    let who = official("ideas", Reach::Everything);
+    let doc = ideas_sheet(&room, &who);
+    let args = json!({"id": doc.file, "print": room.print(&who, &doc), "text": room.body(&doc).replace("An idea", "Another")});
+
+    let told = call(
+        &room.session,
+        &who,
+        Method::DocsUpdate,
+        &args,
+        &Hand::default(),
+        &|| false,
+    )
+    .unwrap();
+
+    assert!(told.told);
+    assert_eq!(noted_via(&room), Some("plugin:ideas".to_owned()));
+}

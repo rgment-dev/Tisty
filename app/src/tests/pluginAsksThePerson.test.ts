@@ -5,8 +5,11 @@ import { patienceFor } from "../../../npm/create-plugin/template/sdk/patience";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "../plugins/agentsImporting";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
+import { syncsAgents } from "../plugins/agentsSyncing";
 import type { Methods, Wiring } from "../plugins/bridge";
+import { settlesChanges } from "../plugins/changesAsking";
 import { settlesDrafts } from "../plugins/draftsAsking";
+import { deletesEntries } from "../plugins/entryDeleting";
 import { handOf } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
 import { proposes } from "../plugins/linkedProposing";
@@ -32,6 +35,7 @@ const tables: Methods[] = [
   asksTargets(plugin, hand),
   proposes(plugin, hand),
   settlesDrafts(plugin, hand),
+  settlesChanges(plugin, hand),
   asksPermissions(plugin.id, { methods: {} } as unknown as Wiring),
   runs(plugin, hand),
   saves(
@@ -43,6 +47,8 @@ const tables: Methods[] = [
   writesAgents(plugin, hand),
   writesHooks(plugin, hand),
   importsAgents(plugin, hand),
+  syncsAgents(plugin, hand),
+  deletesEntries(plugin, "diary", hand),
 ];
 
 const patient = tables
@@ -58,6 +64,14 @@ describe("the methods that ask the person", () => {
       .filter((name) => patienceFor(name) === null && !isWrite(name));
     expect(lasting.sort()).toEqual(patient);
   });
+
+  it.each(["agents.runSync", "agents.setSync"])(
+    "%s waits as long as the files of the agents take",
+    (name) => {
+      expect(patient).toContain(name);
+      expect(patienceFor(name)).toBeNull();
+    },
+  );
 
   it("are the ones the contract marks, among those it declares", () => {
     const declared = CONTRACT.methods.filter((one) => patient.includes(one.name));

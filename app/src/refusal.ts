@@ -356,8 +356,6 @@ const KNOWN = [
   "policyBehind",
   "typeGone",
   "askGone",
-  "diaryDayChanged",
-  "diaryPageGone",
   "documentAway",
   "folderAway",
   "folderAwayHolds",

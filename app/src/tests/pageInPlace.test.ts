@@ -1,18 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import "tisty-diagrams/read";
 import { t } from "../locales";
 import { BLOCK_PRESSED } from "../plugins/blocks";
 import { DOUBLE_MS, mathBars, type Reaching, wired } from "../ui/dressing";
 import { type PageWriting, writtenOn } from "../ui/pageWriting";
-
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: () => {},
-    render: async (_: string, source: string) => ({
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${source}</text></svg>`,
-    }),
-  },
-}));
 
 type Call = { cmd: string; args: Record<string, unknown> };
 

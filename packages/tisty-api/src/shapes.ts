@@ -615,7 +615,12 @@ export type OpenKind =
    * for a click or a key in the frame that asks, within a second, or once for a command they ran
    * while it runs; otherwise nothing opens.
    */
-  | "settings";
+  | "settings"
+  /**
+   * The page of the folder the plugin keeps, at one of the ids its manifest declares in opens when
+   * one is said. Nothing opens while another plugin shows that folder.
+   */
+  | "page";
 
 /** Which page of the plugin this is. */
 export type PageKind =
@@ -632,7 +637,9 @@ export type PageKind =
   /** A document of a type the plugin shows whole. */
   | "sheet"
   /** A card over a document of the AGENTS folder, and over no other. */
-  | "card";
+  | "card"
+  /** What shows on opening a folder of Tisty's own that the plugin keeps. */
+  | "folder";
 
 /** How a script ended. */
 export interface ProcessEnded {
@@ -775,6 +782,11 @@ export type SecretSent =
       readonly user?: never;
     };
 
+/** A page of the settings of Tisty. */
+export type SettingsSection =
+  /** What Tisty writes for the agents of this computer, and in whose folders. */
+  "agents";
+
 /** What the plugin shared. */
 export interface ShareMade {
   /**
@@ -868,9 +880,10 @@ export interface Theme {
 }
 
 /**
- * What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills;
- * skills-short, the skills some agents do not reach; skills-unused, the line that narrows its
- * section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.
+ * Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers,
+ * whether an agent may read another's skills; skills-short, the skills some agents do not reach;
+ * skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the
+ * section of Tisty's own skills and hooks.
  */
 export type TistyRow = "skill-readers" | "skills-short" | "skills-unused" | "tisty-own";
 
@@ -900,7 +913,7 @@ export interface TreeNote {
 
 /**
  * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a
- * document, or one Tisty draws by itself.
+ * document, or a retired one that draws nothing.
  */
 export type TreeRow =
   | {
