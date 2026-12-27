@@ -305,6 +305,10 @@
     "docs.create": [
       "docs.write"
     ],
+    "docs.draw": [
+      "docs.read",
+      "docs.private"
+    ],
     "docs.get": [
       "docs.read",
       "docs.private"
@@ -314,6 +318,10 @@
       "docs.private"
     ],
     "docs.listBlocks": [
+      "docs.read",
+      "docs.private"
+    ],
+    "docs.listEntries": [
       "docs.read",
       "docs.private"
     ],
@@ -586,6 +594,9 @@
     "agents.setHook": [
       "platform.wsl"
     ],
+    "docs.draw": [
+      "docs.locked"
+    ],
     "docs.get": [
       "docs.locked"
     ],
@@ -593,6 +604,9 @@
       "docs.locked"
     ],
     "docs.listBlocks": [
+      "docs.locked"
+    ],
+    "docs.listEntries": [
       "docs.locked"
     ],
     "docs.moveEntry": [
@@ -1381,6 +1395,36 @@
         "unfit"
       ]
     },
+    "docs.draw": {
+      "limits": {
+        "htmlCharacters": 8000000,
+        "itemsAtOnce": 20,
+        "picturePixels": 1280,
+        "runningAtOnce": 4,
+        "timeoutMs": 30000
+      },
+      "arguments": {
+        "entries": {
+          "maxItems": 200
+        },
+        "entries[]": {
+          "maxLength": 20,
+          "minLength": 1
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "behind",
+        "changed",
+        "denied",
+        "invalid",
+        "missing",
+        "too-big"
+      ]
+    },
     "docs.get": {
       "limits": {
         "bodyCharacters": 200000,
@@ -1439,6 +1483,27 @@
         "denied",
         "invalid",
         "missing"
+      ]
+    },
+    "docs.listEntries": {
+      "limits": {
+        "bodyCharacters": 200000,
+        "itemsAtOnce": 200,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "arguments": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "behind",
+        "denied",
+        "invalid",
+        "missing",
+        "too-big"
       ]
     },
     "docs.listFolders": {

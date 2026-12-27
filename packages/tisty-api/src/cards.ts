@@ -70,6 +70,56 @@ export interface DocCard {
   readonly title: string | null;
 }
 
+/** Entries of a document, drawn as Tisty draws its Markdown. */
+export interface DocDrawn {
+  /** What this answer holds, in the order it was asked for. */
+  readonly items: readonly DrawnEntry[];
+  /**
+   * What to send back as after, with the same entries, for what did not fit, or null when nothing
+   * is left.
+   */
+  readonly next: string | null;
+}
+
+/** The entries of a document, in the order it has them. */
+export interface DocEntries {
+  /** What this page holds. */
+  readonly items: readonly DocEntry[];
+  /** What to send back as after for the entries that follow, or null when these are the last. */
+  readonly next: string | null;
+  /**
+   * What the whole document says now, in one mark, the same docs.get gives. When it changes from
+   * one page to the next, the document changed: start again.
+   */
+  readonly print: string;
+}
+
+/**
+ * One entry of a document: a day in a type written by days, a note in the sheet of ideas or in a
+ * document seen as notes, and in any other what goes from a heading to the next one, whatever their
+ * levels.
+ */
+export interface DocEntry {
+  /**
+   * The day it is, as 2026-12-21, in a type written by days, or null. Two entries may be the same
+   * day.
+   */
+  readonly day: string | null;
+  /** What names it while print stays the same. */
+  readonly entry: string;
+  /**
+   * Its heading, or null for what the document says before the first one. The title of the document
+   * is no heading.
+   */
+  readonly heading: string | null;
+  /**
+   * How deep its heading is, from 1 to 6, or null: it has none, or it is the first line of a note.
+   */
+  readonly level: number | null;
+  /** What it holds, in order. An entry with nothing under its heading has none. */
+  readonly pieces: readonly DocPiece[];
+}
+
 /** A document that holds the words. */
 export interface DocFound {
   /** Whether it is archived, by itself or by what holds it. */
@@ -107,6 +157,26 @@ export interface DocFound {
   readonly tags: readonly string[];
   /** Its title, or null when it has none. */
   readonly title: string | null;
+}
+
+/** One piece of an entry. */
+export interface DocPiece {
+  /**
+   * When it was written, as 2026-12-21 18:08 on the clock of whoever wrote it, in a signed piece or
+   * a note that says so, or null.
+   */
+  readonly at: string | null;
+  /** What names it while print stays the same. */
+  readonly entry: string;
+  /** What it is. */
+  readonly kind: PieceKind;
+  /**
+   * What it says, in Markdown. A signed piece starts with the line that signs it; a note comes
+   * without the marks that make it one.
+   */
+  readonly text: Body;
+  /** Who signed it, in a signed piece, or null. */
+  readonly via: string | null;
 }
 
 /** A document with its words. */
@@ -160,6 +230,17 @@ export interface DocWritten {
   readonly id: string;
   /** Names what it says now, to send to docs.update. */
   readonly print: string;
+}
+
+/** One entry, or one piece of it, drawn. */
+export interface DrawnEntry {
+  /** The entry or the piece, as it was asked for. */
+  readonly entry: string;
+  /**
+   * Each of its pieces in a section that names it in data-entry, without the heading. Still, with
+   * its pictures inside: no scripts, no addresses, and a number in data-link on each link.
+   */
+  readonly html: string;
 }
 
 /** How the days of an open task stand today. */
@@ -610,6 +691,18 @@ export type Owner =
   | "person"
   /** An assistant's. */
   | "agent";
+
+/** What a piece of an entry is. */
+export type PieceKind =
+  /** Words of the document. */
+  | "words"
+  /**
+   * Words an assistant or a plugin signed, in a type written by days. They go on to the next one
+   * signed, the next note or the end of the day.
+   */
+  | "signed"
+  /** A short note. */
+  | "note";
 
 /** A small picture of a file. */
 export interface Preview {

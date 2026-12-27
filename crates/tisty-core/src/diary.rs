@@ -443,9 +443,12 @@ fn under_the_day(said: &str) -> String {
 
 pub fn month_of_page(root: &Path, state: &State, kept: &Kept) -> Option<(i16, i8)> {
     let book = state.docs.get(&kept.page_of?)?;
-    if !book.diary || !says_so(root, book) {
-        return None;
-    }
+    month_of(state, kept).filter(|_| says_so(root, book))
+}
+
+/// The month a page is of, by what the log says of its book, without opening it.
+pub fn month_of(state: &State, kept: &Kept) -> Option<(i16, i8)> {
+    let book = state.docs.get(&kept.page_of?).filter(|one| one.diary)?;
     Some((year_of(book)?, kept.title.as_deref().and_then(month_named)?))
 }
 

@@ -63,9 +63,11 @@ import type {
   DocsAddEntryArgs,
   DocsAppendArgs,
   DocsCreateArgs,
+  DocsDrawArgs,
   DocsGetArgs,
   DocsListArgs,
   DocsListBlocksArgs,
+  DocsListEntriesArgs,
   DocsListFoldersArgs,
   DocsMoveEntryArgs,
   DocsOpenLinkArgs,
@@ -124,6 +126,8 @@ import type {
   UiSetItemsArgs,
 } from "./args";
 import type {
+  DocDrawn,
+  DocEntries,
   DocRead,
   DocWritten,
   EntryMoved,
@@ -470,6 +474,28 @@ export interface TistyMethods {
    * `docs.locked` (medium) too. Since 1.0.
    */
   "docs.get": { args: DocsGetArgs; value: DocRead };
+  /**
+   * Lists the entries of one document the plugin reaches. A day in the diary, a note in the sheet
+   * of ideas or in a document seen as notes, and in any other what goes from a heading to the next
+   * one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the
+   * document, and an answer always holds one at least. A locked or archived document is read only
+   * with docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
+   * `docs.locked` (medium) too. Since 1.1.
+   */
+  "docs.listEntries": { args: DocsListEntriesArgs; value: DocEntries };
+  /**
+   * Draws entries of one document the plugin reaches. HTML ready to put on the page, to be seen
+   * with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML
+   * and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million
+   * characters at a time, and next brings what did not fit or was not ready in time; a picture too
+   * big or too slow for an answer of its own is a link. A task or a document it cites shows the
+   * words written in the document. A widget is its code, and a sound, a video or a picture from the
+   * internet is a link. A note among the words of a day keeps its paper and its color. The headings
+   * are left out: docs.listEntries says them. Takes no words of the plugin, only entries.
+   * Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked`
+   * (medium) too. Since 1.1.
+   */
+  "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
   /**
    * Lists the folders the plugin reaches. In the person's order. With docs.private alone, the ones
    * that hold a document of its type. Permission `docs.read` (minimal) or `docs.private` (risky).

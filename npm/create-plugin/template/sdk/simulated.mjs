@@ -139,7 +139,7 @@ export function kept() {
     "store.list": () => ({ items: [...store.keys()].sort(), next: null }),
   };
 }
-export const BY_NAME = ["tasks.get", "docs.get", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook"];
+export const BY_NAME = ["tasks.get", "docs.get", "docs.listEntries", "docs.draw", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook"];
 
 const TOKENS = ["bg", "panel", "rail", "desk", "sheet", "ink", "soft", "faint", "accent", "line", "hair", "hover", "active", "accent-soft"];
 const HUES = ["red", "orange", "amber", "green", "teal", "blue", "indigo", "purple", "pink", "brown", "gray", "coral"];
@@ -152,6 +152,7 @@ export const PAGES = {
   "ui.copy": ["view", "block", "block-window", "sheet", "card", "folder"],
   "ui.save": ["view", "block", "block-window", "folder"],
   "ui.leave": ["view"],
+  "docs.draw": ["main", "view", "block", "block-window", "sheet", "card", "folder"],
   "linked.ask": BEHIND,
   "linked.check": ["main", "view", "block", "block-window", "block-picture", "folder"],
   "linked.propose": ASKING,

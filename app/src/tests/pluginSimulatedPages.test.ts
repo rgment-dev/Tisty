@@ -15,6 +15,7 @@ import { checks, reads } from "../plugins/methods";
 import { notices } from "../plugins/noticing";
 import { copies, leaves, opens } from "../plugins/opening";
 import { pageMethods } from "../plugins/pageMethods";
+import { readsToDraw } from "../plugins/pictures";
 import { runs, TRY_METHOD } from "../plugins/processAsking";
 import { rounds } from "../plugins/rounds";
 import { saves } from "../plugins/saving";
@@ -80,6 +81,9 @@ const givenBy = (code: string): string[] => {
 describe("the pages of the simulated Tisty", () => {
   const everywhere = Object.keys(reads(plugin.id));
   const real = new Map<string, Set<string>>();
+  const drawing = Object.keys(readsToDraw(plugin.id));
+  const rest = Object.keys(FILES).filter((page) => page !== "block-picture");
+  for (const method of everywhere) if (!drawing.includes(method)) real.set(method, new Set(rest));
   for (const [page, file] of Object.entries(FILES))
     for (const method of givenBy(read(file)))
       if (!everywhere.includes(method))
