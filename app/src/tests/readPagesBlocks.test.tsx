@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
 const FENCE =
-  '<figure class="code" data-at="0-20"><pre><code class="language-chart">a</code></pre></figure>';
+  '<figure class="code" data-at="0-20"><pre><code class="language-mmd">a</code></pre></figure>';
 const PRINT = "a".repeat(64);
 const VERSION = {
   print: PRINT,
@@ -70,7 +70,7 @@ const charts = {
     commands: [],
     views: [],
     bars: [],
-    blocks: [{ language: "chart", title: "Chart", entry: "b.html", picture: "p.html" }],
+    blocks: [{ language: "mmd", title: "Chart", entry: "b.html", picture: "p.html" }],
   },
 } as unknown as OpenPlugin;
 
@@ -85,7 +85,7 @@ const reached = async (shown: ReactElement) => {
   const { container } = render(shown);
   const frame = await waitFor(() => {
     const one = container.querySelector<HTMLIFrameElement>("iframe[srcdoc]");
-    expect(one?.srcdoc).toContain("language-chart");
+    expect(one?.srcdoc).toContain("language-mmd");
     return one as HTMLIFrameElement;
   });
   const page = frame.contentDocument as Document;

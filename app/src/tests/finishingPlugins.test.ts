@@ -26,7 +26,7 @@ vi.mock("../plugins/pictures", async (original) => ({
     held.blocks.push(asked);
     if (held.looks) return held.looks();
     return (block: { language: string }) =>
-      block.language === "charts"
+      block.language !== "rust" && block.language !== "mermaid"
         ? {
             light:
               '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><text>day</text></svg>',
@@ -49,7 +49,14 @@ const charts = {
     blocks: [{ language: "charts", title: "Chart", entry: "b.html", picture: "p.html" }],
   },
 };
-const official = { ...charts, lentEverywhere: true };
+const official = {
+  ...charts,
+  lentEverywhere: true,
+  contributes: {
+    ...charts.contributes,
+    blocks: [{ ...charts.contributes.blocks[0], language: "mmd" }],
+  },
+};
 
 const fence = (language: string, source: string) =>
   `<figure class="code"><pre><code class="language-${language}">${source}</code></pre></figure>`;
@@ -70,15 +77,15 @@ afterEach(() => {
 describe("finishing what is asked with what the plugins draw", () => {
   it("asks the plugins once for the fences of every page, and finishes each with both looks", async () => {
     held.asked = [
-      { name: "a", html: fence("charts", "a=1") },
-      { name: "b", html: fence("charts", "b=2") + fence("rust", "fn a() {}") },
+      { name: "a", html: fence("mmd", "a=1") },
+      { name: "b", html: fence("mmd", "b=2") + fence("rust", "fn a() {}") },
     ];
     await finishWhatIsAsked();
 
     expect(held.blocks).toHaveLength(1);
     expect(held.blocks[0]).toEqual([
-      { language: "charts", source: "a=1" },
-      { language: "charts", source: "b=2" },
+      { language: "mmd", source: "a=1" },
+      { language: "mmd", source: "b=2" },
     ]);
     const [answers] = held.answered as [Answer[]];
     expect(answers.map((one) => one.name)).toEqual(["a", "b"]);
@@ -106,7 +113,7 @@ describe("finishing what is asked with what the plugins draw", () => {
   });
 
   it("asks for the width a page has on the web", async () => {
-    held.asked = [{ name: "a", html: fence("charts", "a=1") }];
+    held.asked = [{ name: "a", html: fence("mmd", "a=1") }];
     const { blockLooks, WEB_ACROSS } = await import("../plugins/pictures");
     expect(WEB_ACROSS).toBe(740);
     expect(blockLooks).toBeTypeOf("function");
@@ -122,7 +129,7 @@ describe("finishing what is asked with what the plugins draw", () => {
   });
 
   it("shares anyway as code when asking the plugins fails", async () => {
-    held.asked = [{ name: "a", html: fence("charts", "a=1") }];
+    held.asked = [{ name: "a", html: fence("mmd", "a=1") }];
     held.looks = () => Promise.reject(new Error("plugin down"));
     await finishWhatIsAsked();
     const [answers] = held.answered as [Answer[]];
@@ -133,7 +140,7 @@ describe("finishing what is asked with what the plugins draw", () => {
   });
 
   it("shares anyway as code when the plugins in force cannot be read", async () => {
-    held.asked = [{ name: "a", html: fence("charts", "a=1") }];
+    held.asked = [{ name: "a", html: fence("mmd", "a=1") }];
     held.inForce = () => Promise.reject(new Error("no"));
     await finishWhatIsAsked();
     const [answers] = held.answered as [Answer[]];
@@ -142,7 +149,7 @@ describe("finishing what is asked with what the plugins draw", () => {
   });
 
   it("counts a block whose plugin was asked and answered nothing, and leaves its code", async () => {
-    held.asked = [{ name: "a", html: fence("charts", "a=1") }];
+    held.asked = [{ name: "a", html: fence("mmd", "a=1") }];
     held.looks = async () => () => null;
     await finishWhatIsAsked();
     const [answers] = held.answered as [Answer[]];

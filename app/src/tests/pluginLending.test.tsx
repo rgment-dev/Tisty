@@ -62,7 +62,13 @@ const drawing = (id: string, more: object = {}): OpenPlugin => ({
   },
   ...more,
 });
-const official = drawing("diagrams", { lentEverywhere: true });
+const block = (language: string) => ({ language, title: language, entry: "b.html" });
+const drawer = (...languages: string[]) =>
+  drawing("diagrams", {
+    lentEverywhere: true,
+    contributes: { ...drawing("diagrams").contributes, blocks: languages.map(block) },
+  });
+const official = drawer("mmd");
 const community = drawing("charts");
 
 const ids = (plugins: readonly OpenPlugin[]) => plugins.map((one) => one.id);
@@ -70,7 +76,7 @@ const fence = (language: string) =>
   `<figure class="code"><pre><code class="language-${language}">secret ${language}</code></pre></figure>`;
 const page = () => {
   const doc = document.implementation.createHTMLDocument("x");
-  doc.body.innerHTML = `<article class="page">${fence("charts")}${fence("diagrams")}</article>`;
+  doc.body.innerHTML = `<article class="page">${fence("charts")}${fence("mmd")}</article>`;
   return doc;
 };
 const codes = (doc: Document) =>
@@ -91,7 +97,7 @@ afterEach(() => {
 });
 
 describe("whom the blocks of a document go to", () => {
-  it("is asked once for all of them, and Tisty's own are in each", async () => {
+  it("is asked once for all of them, and the one of the diagrams is in each", async () => {
     rust.lent = { open: ["charts"], diary: [] };
     const to = await lentIn(["open", "diary"]);
     expect(rust.asked).toEqual([["open", "diary"]]);
@@ -101,14 +107,27 @@ describe("whom the blocks of a document go to", () => {
     expect(ids(to(undefined))).toEqual(["diagrams"]);
   });
 
-  it("is Tisty's own alone when the answer fails", async () => {
+  it("leaves the other blocks of the one that draws the diagrams to what Rust says", async () => {
+    const both = drawer("mmd", "diagrams:own");
+    setOpen([both]);
+    rust.lent = { open: ["diagrams"], hidden: [] };
+    const to = await lentIn(["open", "hidden"]);
+    const languages = (file: string) =>
+      to(file).map((one) => one.contributes.blocks.map(({ language }) => language));
+    expect(rust.asked).toEqual([["open", "hidden"]]);
+    expect(languages("open")).toEqual([["mmd", "diagrams:own"]]);
+    expect(languages("hidden")).toEqual([["mmd"]]);
+    expect(to("hidden")[0]).toBe(lentAnywhere()[0]);
+  });
+
+  it("is the one of the diagrams alone when the answer fails", async () => {
     rust.fails = true;
     rust.lent = { open: ["charts"] };
     expect(ids((await lentIn(["open"]))("open"))).toEqual(["diagrams"]);
     expect(ids(lentAnywhere())).toEqual(["diagrams"]);
   });
 
-  it("is not asked with none but Tisty's own drawing blocks", async () => {
+  it("is not asked with none but the one of the diagrams drawing blocks", async () => {
     setOpen([official, drawing("quiet", { granted: [] })]);
     expect(ids((await lentIn(["open"]))("open"))).toEqual(["diagrams"]);
     const { result } = renderHook(() => useLending("open"));
@@ -179,7 +198,7 @@ describe("the words of a block that is not lent", () => {
     ...(lent && { lent }),
   });
 
-  it("stay as code and reach no frame, while Tisty's own is drawn", async () => {
+  it("stay as code and reach no frame, while the diagrams are drawn", async () => {
     for (const lent of [[official], undefined]) {
       mounted.length = 0;
       got.length = 0;
@@ -192,14 +211,14 @@ describe("the words of a block that is not lent", () => {
     }
   });
 
-  it("come back as code when the document stops being lent, and Tisty's own stays as it was", () => {
+  it("come back as code when the document stops being lent, and the diagram stays as it was", () => {
     const doc = page();
     pluginBlocks(doc, [community, official]);
-    const kept = doc.querySelector('[data-language="diagrams"]');
+    const kept = doc.querySelector('[data-language="mmd"]');
     expect(codes(doc)).toEqual([]);
     pluginBlocksAgain(doc, [official]);
     expect(codes(doc)).toEqual(["secret charts"]);
-    expect(doc.querySelector('[data-language="diagrams"]')).toBe(kept);
+    expect(doc.querySelector('[data-language="mmd"]')).toBe(kept);
     expect(mounted).toEqual(["charts", "diagrams"]);
   });
 });

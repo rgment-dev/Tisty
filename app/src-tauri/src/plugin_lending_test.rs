@@ -146,7 +146,7 @@ fn a_document_is_lent_unless_its_policy_hides_it_from_plugins() {
         state.docs.get_mut(&page).unwrap().kinds = Some(Vec::new());
         for id in [idea, board, page] {
             assert_eq!(to(&state, &community(vec![]), id), lent, "{plugins:?}");
-            assert!(to(&state, &official(), id), "{plugins:?}");
+            assert_eq!(to(&state, &official(), id), lent, "{plugins:?}");
         }
         assert!(to(&state, &community(vec![]), other), "{plugins:?}");
     }
@@ -159,7 +159,7 @@ fn the_diary_is_lent_unless_the_person_hides_it_from_plugins() {
     assert!(to(&state, &community(vec![]), book));
     ruled(&mut state, policy::DIARY, Plugins::Hidden);
     assert!(!to(&state, &community(vec![]), book));
-    assert!(to(&state, &official(), book));
+    assert!(!to(&state, &official(), book));
 }
 
 #[test]
@@ -190,18 +190,49 @@ fn a_read_narrowed_to_a_folder_changes_nothing_of_where_it_draws() {
 }
 
 #[test]
-fn one_that_only_calls_itself_official_is_judged_as_the_community_is() {
-    let mut state = State::default();
-    let idea = ideas(&mut state);
-    ruled(&mut state, policy::IDEAS, Plugins::Hidden);
-    for provenance in [Provenance::Loose, Provenance::Listed, Provenance::Reviewed] {
-        let posing = Installed {
-            provenance,
-            ..official()
-        };
-        assert!(!everywhere(&posing));
-        assert!(!to(&state, &posing, idea));
+fn the_one_that_draws_the_diagrams_draws_them_everywhere_whoever_made_it() {
+    for one in [community(vec![]), official()] {
+        assert!(everywhere(&one, Some(&one.id)));
+        assert!(!everywhere(&one, Some("another")));
+        assert!(!everywhere(&one, None));
     }
+}
+
+#[test]
+fn nobody_draws_everywhere_while_a_permission_could_let_the_words_out() {
+    let all = |ids: &[&str]| ids.iter().map(|id| grant(id, Reach::Everything)).collect();
+    let kept_in = &KEEPS_THE_WORDS_IN[1..];
+    for one in [community(all(kept_in)), official()] {
+        assert!(everywhere(&one, Some(&one.id)));
+        for rule in tisty_plugin::permission::TABLE {
+            if KEEPS_THE_WORDS_IN.contains(&rule.id) {
+                continue;
+            }
+            let more: Vec<Grant> = all(&[rule.id]);
+            let mut given = one.clone();
+            given.granted.extend(more.clone());
+            let mut may_ask = one.clone();
+            may_ask.declared.extend(more);
+            for one in [given, may_ask] {
+                assert!(!everywhere(&one, Some(&one.id)), "{}", rule.id);
+            }
+        }
+    }
+}
+
+#[test]
+fn what_keeps_the_words_in_is_only_what_diagrams_asks_for() {
+    assert_eq!(
+        KEEPS_THE_WORDS_IN,
+        [
+            "ui.blocks",
+            "ui.bars",
+            "blocks.write",
+            "ui.copy",
+            "ui.save",
+            "libraries.bundled"
+        ]
+    );
 }
 
 #[test]
@@ -226,7 +257,7 @@ fn the_window_is_told_by_document_and_nothing_of_one_nobody_knows() {
     let told = lent(&state, &[community(vec![]), official()], &files);
     assert_eq!(told.len(), 2);
     assert_eq!(told[&files[0]], ["charts", "diagrams"]);
-    assert_eq!(told[&files[1]], ["diagrams"]);
+    assert!(told[&files[1]].is_empty());
 }
 
 #[test]
@@ -244,9 +275,9 @@ fn a_page_shared_with_its_document_is_lent_only_to_whom_every_page_is() {
     state.docs.get_mut(&page).unwrap().kinds = Some(vec![BOARD.to_owned()]);
     state.docs.get_mut(&whole).unwrap().kinds = Some(Vec::new());
     ruled(&mut state, BOARD, Plugins::Hidden);
-    assert_eq!(lent_as_shared(&state, &all, &shared), ["diagrams"]);
+    assert!(lent_as_shared(&state, &all, &shared).is_empty());
     assert_eq!(lent_as_shared(&state, &all, &file), ["charts", "diagrams"]);
-    assert_eq!(lent_as_shared(&state, &all, "gone"), ["diagrams"]);
+    assert!(lent_as_shared(&state, &all, "gone").is_empty());
 }
 
 #[test]
