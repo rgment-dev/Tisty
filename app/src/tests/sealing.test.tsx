@@ -359,22 +359,26 @@ describe("an encrypted cloud", () => {
   });
 
   it.each([
-    [true, "sealWipedLate"],
-    [false, "sealWipedLeft"],
-  ] as const)("tells what is left unencrypted and why (late: %s)", async (late, said) => {
-    ipc.shown = { ...plain, state: "sealed", plainLeft: true };
-    ipc.wiped = { gone: 12, left: 3, late };
-    render(<Shell />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Delete the unencrypted copy" }),
-    );
-    const wiping = within(await screen.findByRole("dialog"));
-    await userEvent.click(wiping.getByLabelText(t("carefulUndone")));
-    await userEvent.click(wiping.getByRole("button", { name: t("carefulWipeGo") }));
+    [true, "google", "sealWipedLate"],
+    [false, "google", "sealWipedLeftHidden"],
+    [false, "webdav", "sealWipedLeft"],
+  ] as const)(
+    "tells what is left unencrypted and why (late: %s, %s)",
+    async (late, cloud, said) => {
+      ipc.shown = { ...plain, cloud, state: "sealed", plainLeft: true };
+      ipc.wiped = { gone: 12, left: 3, late };
+      render(<Shell />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Delete the unencrypted copy" }),
+      );
+      const wiping = within(await screen.findByRole("dialog"));
+      await userEvent.click(wiping.getByLabelText(t("carefulUndone")));
+      await userEvent.click(wiping.getByRole("button", { name: t("carefulWipeGo") }));
 
-    expect(await screen.findByText(fill(said, "12", "3"))).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Delete the unencrypted copy" })).toBeTruthy();
-  });
+      expect(await screen.findByText(fill(said, "12", "3"))).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Delete the unencrypted copy" })).toBeTruthy();
+    },
+  );
 
   it("leaves another machine's turn alone until it has stood still for a week", async () => {
     ipc.shown = { ...plain, state: "elsewhere" };
