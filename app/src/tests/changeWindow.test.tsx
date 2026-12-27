@@ -281,6 +281,10 @@ describe("what a document says of a change that waits", () => {
     expect(screen.getAllByRole("status")).toHaveLength(2);
     expect(button("agentsSettingsReview")).toBeTruthy();
     expect(button("agentProposalSee")).toBeTruthy();
+    cleanup();
+    render(bar({ ...card(), doc }, true));
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+    expect(screen.getAllByText(t("agentProposalsOff"))).toHaveLength(1);
   });
 
   it("closes without discarding", async () => {
