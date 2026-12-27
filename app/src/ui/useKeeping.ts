@@ -14,7 +14,15 @@ import { t } from "../locales";
 import { ownSince, wroteHere } from "../ownWrites";
 import { type Backoff, backoff, beat } from "../pacing";
 import { saidForPeople, saidPlainly } from "../refusal";
-import { allUnanswered, codeOf, refusedForGood, stuck, turned, unansweredWords } from "../saving";
+import {
+  allUnanswered,
+  busy,
+  codeOf,
+  refusedForGood,
+  stuck,
+  turned,
+  unansweredWords,
+} from "../saving";
 import { type Clash, type Read, remembered, savedOnce } from "../weaving";
 
 export const SETTLES = 700;
@@ -283,20 +291,33 @@ export function useKeeping(hands: Hands) {
   }, [keep, onSent, pace, held]);
   flushing.current = flush;
 
+  const sentAgain = useCallback(
+    function sending(id: string, words: string): unknown {
+      const line = busy(id);
+      if (!line) return keep(id, words);
+      // What is on its way may carry newer words than these, so they wait to see whether they are still owed.
+      void line.then(() => {
+        const owed = live.current && held.current?.id !== id && unansweredWords(id) === words;
+        if (owed) sending(id, words);
+      });
+    },
+    [keep, held],
+  );
+
   const again = useCallback(() => {
     const sent = flush();
     for (const [id, words] of allUnanswered()) {
-      if (id !== held.current?.id) keep(id, words);
+      if (id !== held.current?.id) sentAgain(id, words);
     }
     return sent;
-  }, [flush, keep, held]);
+  }, [flush, sentAgain, held]);
 
   resending.current = (id: string) => {
     retrying.current.add(id);
     try {
       if (held.current?.id === id) return flush();
       const words = unansweredWords(id);
-      if (words !== undefined) return keep(id, words);
+      if (words !== undefined) return sentAgain(id, words);
     } finally {
       retrying.current.delete(id);
     }
@@ -338,6 +359,8 @@ export function useKeeping(hands: Hands) {
     [keep, pace, shaped, held, onScreen],
   );
 
+  const sentOf = useCallback((id: string) => lastSent.current.get(id) ?? 0, []);
+
   return {
     saving,
     waiting,
@@ -352,5 +375,6 @@ export function useKeeping(hands: Hands) {
     drop,
     mineStands,
     caughtUp,
+    sentOf,
   };
 }

@@ -265,6 +265,7 @@ export default function Docs({
     drop,
     mineStands,
     caughtUp,
+    sentOf,
   } = useKeeping({
     ...{ shaped, typed, lastRead, onScreen, held, pageRead, missed, setClashed, onKept, onError },
     ...{ onUnsaved, onSaved, onSent: sent, onWoven: wovenIn },
@@ -327,16 +328,32 @@ export default function Docs({
     };
   }, [open, stirred, compacted, saved, rechecked]);
 
-  const reread = useCallback(async (file: string) => {
-    const { body: text, print } = await docOpened(file, turned());
-    remembered(lastRead.current, file, { text, print });
-    if (onScreen.current !== file) return false;
-    pageRead.current += 1;
-    shaped.current = text;
-    setBody(text);
-    setPacked(crowd(text));
-    return true;
-  }, []);
+  const unread = useRef<{ at: number; onShown?: () => void } | null>(null);
+  // A save that landed wove what was not shown.
+  useEffect(() => {
+    unread.current = null;
+  }, [saved]);
+
+  const reread = useCallback(
+    async (file: string, onShown?: () => void) => {
+      const sent = sentOf(file);
+      const { body: text, print } = await docOpened(file, turned());
+      // Words typed meanwhile were written over what was read before, so their own save weaves them into this.
+      if (held.current?.id === file || sentOf(file) !== sent) {
+        if (onScreen.current === file) unread.current = { at: pageRead.current, onShown };
+        return false;
+      }
+      remembered(lastRead.current, file, { text, print });
+      if (onScreen.current !== file) return false;
+      pageRead.current += 1;
+      shaped.current = text;
+      setBody(text);
+      setPacked(crowd(text));
+      onShown?.();
+      return true;
+    },
+    [sentOf],
+  );
 
   const heldAgain = useCallback((file: string) => {
     if (onScreen.current === file && !held.current)
@@ -352,10 +369,10 @@ export default function Docs({
     cut(open.file);
     try {
       const said = await docBack(open.file, turned());
-      if (await reread(open.file)) {
+      await reread(open.file, () => {
         setStirred(false);
         setBackable(false);
-      }
+      });
       onKept(said);
     } catch (e) {
       heldAgain(open.file);
@@ -368,16 +385,13 @@ export default function Docs({
     if (!(await sure(t("clashSure")))) return;
     drop();
     cut(open.file);
-    reread(open.file)
-      .then((here) => {
-        if (!here) return;
-        setClashed(null);
-        setStirred(false);
-      })
-      .catch((e) => {
-        heldAgain(open.file);
-        onError(saidPlainly(e));
-      });
+    reread(open.file, () => {
+      setClashed(null);
+      setStirred(false);
+    }).catch((e) => {
+      heldAgain(open.file);
+      onError(saidPlainly(e));
+    });
   }, [drop, heldAgain, onError, open, reread]);
 
   const leaving = useRef(flush);
@@ -559,6 +573,11 @@ export default function Docs({
       caughtUp(file);
       cut(file);
       if (held.current?.id === file) drop();
+      const owed = unread.current;
+      unread.current = null;
+      // With nothing typed left to save, what was read meanwhile and not shown is shown now.
+      if (owed?.at === pageRead.current)
+        reread(file, owed.onShown).catch((e) => onError(saidPlainly(e)));
       return;
     }
     // The save waits for a pause; the draft does not, so a crash before the save still keeps the key.
@@ -720,12 +739,12 @@ export default function Docs({
     },
     onWentBack: async (said, when) => {
       if (held.current?.id === said.id) drop();
-      if (await reread(said.id)) {
+      await reread(said.id, () => {
         mark(null);
         setWentBackTo(when);
         setStirred(true);
         setBackable(true);
-      }
+      });
       onKept(said);
     },
     onEmptied: () => setBackable(false),
@@ -1016,7 +1035,8 @@ export default function Docs({
               return here?.goneWithTask || here?.withTask?.waits
                 ? () => {
                     const file = open.file;
-                    docBackToLibrary(file)
+                    Promise.resolve(flush())
+                      .then(() => docBackToLibrary(file))
                       .then(() => reread(file))
                       .then(() => onKept({ id: file, title: called }))
                       .catch(onError);
