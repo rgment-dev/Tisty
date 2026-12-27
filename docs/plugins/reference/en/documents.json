@@ -66,6 +66,7 @@
         "A sticky note beside a day comes with its paper, its color, its tilt and its pin or tape. In the ideas sheet, or in a document seen as notes, only its text comes.",
         "An audio and a video play in place, or are a card that opens them, depending on the computer. The page must not depend on which element brings them. Today they play on Windows, and on macOS they are a card. If the file is only in the cloud, it is always a card.",
         "A file on a line of its own comes as a card, and so does an image that is not on this computer. Within a sentence, they are links with their name. An image from the internet is also a link: this call never connects to the internet.",
+        "The card of a file also shows its size, if Tisty knows it. The page can read that text without the `links.read` permission.",
         "A widget comes as a card. To open what a card stands for when the person clicks it, use `docs.openLink`, which needs the `ui.open` permission. A cited task or document is shown with the text written in the document.",
         "Each response holds up to 20 entries and 8 million characters. To get what is left, repeat the call with the same `entries` and the value of `next` in `after`. This call can take up to 30 seconds.",
         "The page can show an image and play an audio or a video, but cannot read their bytes. It does learn the size of what it shows and the length of what it plays.",

@@ -66,6 +66,7 @@
         "Una nota adhesiva junto a un día viene con su papel, su color, su inclinación y su alfiler o su cinta. En la hoja de ideas, o en un documento visto como notas, viene solo su texto.",
         "Un audio y un video se reproducen en su lugar, o son una tarjeta que los abre, según el equipo. La página no debe depender de qué elemento los trae. Hoy se reproducen en Windows, y en macOS son una tarjeta. Si el archivo está solo en la nube, es siempre una tarjeta.",
         "Un archivo en una línea propia viene como una tarjeta, igual que una imagen que no está en este equipo. Dentro de una frase, son enlaces con su nombre. Una imagen de internet también es un enlace: esta llamada nunca se conecta a internet.",
+        "La tarjeta de un archivo también muestra su tamaño, si Tisty lo conoce. La página puede leer ese texto sin el permiso `links.read`.",
         "Un widget viene como una tarjeta. Para abrir lo que hay detrás de una tarjeta cuando la persona hace clic, usa `docs.openLink`, que requiere el permiso `ui.open`. Una tarea o un documento citado se muestra con el texto escrito en el documento.",
         "Cada respuesta trae hasta 20 entradas y 8 millones de caracteres. Para obtener lo que falta, repite la llamada con el mismo `entries` y el valor de `next` en `after`. Esta llamada puede tardar hasta 30 segundos.",
         "La página puede mostrar una imagen y reproducir un audio o un video, pero no leer sus bytes. Sí conoce el tamaño de lo que muestra y la duración de lo que reproduce.",
