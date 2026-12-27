@@ -8,6 +8,7 @@ use tisty_core::api::documents::attach;
 use tisty_envelope::pictures;
 
 use crate::drawn;
+use crate::platform::{Current, PluginFrames};
 use crate::plugin_bridge::files::lies_here;
 use crate::plugin_frame::Live;
 use crate::{Session, held};
@@ -85,7 +86,8 @@ pub fn plugin_media(
                 .filter(|name| attach::names_an_attachment(name))
                 .and_then(|name| lies_here(name, &data, shared.as_deref()))?;
             let picture = kind_in(PICTURES, &at).is_some();
-            if !picture && kind_in(PLAYED, &at).is_none() {
+            let plays = || Current.frames_play_files() && kind_in(PLAYED, &at).is_some();
+            if !picture && !plays() {
                 return None;
             }
             if picture && std::fs::metadata(&at).ok()?.len() > PICTURE_AT_MOST {

@@ -3539,14 +3539,14 @@ export interface TistyMethods {
    * page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty
    * wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not
    * fit or was not ready in time. A task or a document it cites shows the words written in the
-   * document. A sound and a film play in place, from an address like those. Each address lasts
-   * until the plugin closes, and no page may read its bytes. A file on a line of its own is a card,
-   * and so is a picture only the cloud holds. In a sentence they are links, and so is a picture
-   * from the internet: nothing is asked of it. A widget is a card that docs.openLink opens in the
-   * viewer of Tisty. A note among the words of a day keeps its paper, its color, its tilt and its
-   * pin or tape. The headings are left out: docs.listEntries says them. Takes no words of the
-   * plugin, only entries. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it
-   * needs `docs.locked` (medium) too. Since 1.0.
+   * document. On Windows a sound and a film play in place, from an address like those; on macOS
+   * each is a card. Each address lasts until the plugin closes, and no page may read its bytes. A
+   * file on a line of its own is a card, and so is a picture only the cloud holds. In a sentence
+   * they are links, and so is a picture from the internet: nothing is asked of it. A widget is a
+   * card that docs.openLink opens in the viewer of Tisty. A note among the words of a day keeps its
+   * paper, its color, its tilt and its pin or tape. The headings are left out: docs.listEntries
+   * says them. Takes no words of the plugin, only entries. Permission `docs.read` (minimal) or
+   * `docs.private` (risky). Part of it needs `docs.locked` (medium) too. Since 1.0.
    */
   "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
   /**
