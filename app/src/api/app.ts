@@ -16,6 +16,8 @@ export const finishingAsked = (): Promise<Unfinished[]> => invoke("finishing_ask
 export const finishingAnswered = (answers: ({ name: string } & Finished)[] | null): Promise<void> =>
   invoke("finishing_answered", { answers });
 
+export const windowCloses = (): Promise<void> => invoke("window_closes");
+
 export const pastedPlainly = (): Promise<void> => invoke("pasted_plainly");
 
 export const openLink = (url: string): Promise<void> => invoke("open_link", { url });
@@ -152,7 +154,8 @@ export const revealed = (path: string): Promise<void> => invoke("revealed", { pa
 export const menuPasted = (plainly: boolean): Promise<boolean> =>
   invoke<boolean>("menu_pasted", { plainly }).catch(() => false);
 
-export const parted = (): Promise<void> => invoke("parted");
+/** `unsaved`: the person chose to leave without what this window was still writing. */
+export const parted = (unsaved = false): Promise<void> => invoke("parted", { unsaved });
 
 export const partingWaits = (shown: boolean): Promise<void> => invoke("parting_waits", { shown });
 

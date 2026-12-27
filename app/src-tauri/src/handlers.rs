@@ -509,6 +509,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::shelves::folder_away,
         answers::papers::doc_lock,
         desktop::parted,
+        desktop::window_closes,
         desktop::pasted_plainly,
         desktop::menu_pasted,
         desktop::parting_waits,

@@ -7,7 +7,7 @@ use super::choosing::{choose, restored_store, went_back_on};
 use crate::to_window::ToWindow;
 use crate::{
     Answer, Carrying, Filter, OneAtATime, Refusal, Scope, Session, Settling, blamed, elsewhere,
-    glimpse, held, report, room, said, said_carrying, session, show, today, within,
+    glimpse, held, held_to_read, report, room, said, said_carrying, session, show, today, within,
 };
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::tidy;
@@ -174,11 +174,11 @@ pub(crate) async fn catching_up(
 ) -> Answer<()> {
     for _ in 0..2 {
         let at = paths.clone();
-        let writes = held(session).writes();
+        let writes = held_to_read(session).writes();
         let fresh = elsewhere(move || session::projected(&at, writes))
             .await?
             .map_err(|e| blamed(channel, said, e))?;
-        let mut session = held(session);
+        let mut session = held_to_read(session);
         session.adopt(fresh);
         if !session.behind() {
             break;
@@ -377,7 +377,7 @@ pub fn sync_state(session: tauri::State<'_, Mutex<Session>>) -> Answer<Carrying>
 
 fn carrying_now(session: &Mutex<Session>) -> Answer<Carrying> {
     let (config, paths, open, archived, lists, let_go, keeping) = {
-        let session = held(session);
+        let session = held_to_read(session);
         (
             session.config.clone(),
             session.paths.clone(),

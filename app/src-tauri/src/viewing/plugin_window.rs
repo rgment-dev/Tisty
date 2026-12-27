@@ -21,7 +21,7 @@ use crate::to_window::{ToWindow, wrote_in};
 use crate::viewing::brought;
 use crate::viewing::known_block::{is_doubtful, known_again};
 use crate::viewing::{self, Fenced, Paper, Shown, Views, plugin_unsaved};
-use crate::{Answer, Refusal, Session, held};
+use crate::{Answer, Refusal, Session, UNFINISHED, held, unfinished};
 
 pub const WRITE: &str = "blocks.write";
 const BLOCKS: &str = "ui.blocks";
@@ -245,22 +245,24 @@ pub fn plugin_block(
             let record = granted(&session, &approved, &fenced)?;
             open(&app, &session, &views, &record, fenced).map(|()| None)
         }
-        BlockAsked::Write { now, over } => {
+        BlockAsked::Write { now, over } => UNFINISHED.of_window(window.label(), || {
+            let _asked = UNFINISHED.after();
             let fenced = fenced_in(&views, &window)?;
             let record = may_write(granted_now(&session, &approved, &fenced), true)?;
             let hand = Hand::of(Some(&record), false);
             write(
                 &app, &window, &session, &views, &record, fenced, &now, over, &hand,
             )
-        }
-        BlockAsked::Accept { now, over } => {
+        }),
+        BlockAsked::Accept { now, over } => UNFINISHED.of_window(window.label(), || {
+            let _asked = UNFINISHED.after();
             let fenced = fenced_in(&views, &window)?;
             let record = may_write(granted_now(&session, &approved, &fenced), false)?;
             let hand = Hand::of(Some(&record), true);
             write(
                 &app, &window, &session, &views, &record, fenced, &now, over, &hand,
             )
-        }
+        }),
         BlockAsked::Unsaved { unsaved } => {
             fenced_in(&views, &window)?;
             viewing::mark_unsaved(&views, window.label(), unsaved);
@@ -388,6 +390,9 @@ fn write(
     let seek = Seek::Fence(&fenced.language);
     let (stirred, told) = {
         let (mut session, alone) = crate::answers::papers::held_alone(session)?;
+        if unfinished::left() {
+            return Err(Refusal::of("notAllowed"));
+        }
         may_change(
             &session.paths.docs(),
             &session.state,

@@ -93,6 +93,7 @@ mod surviving;
 mod sync_trouble;
 mod to_window;
 mod tray;
+mod unfinished;
 mod unsealing;
 mod update;
 mod viewing;
@@ -124,6 +125,7 @@ pub(crate) use summing::{coming, recurring};
 use surviving::caught;
 pub(crate) use sync_trouble::{said, said_carrying};
 use tisty_session::photo::Snapshot;
+pub(crate) use unfinished::UNFINISHED;
 pub(crate) use weighing::weighed;
 
 use tisty_core::{
@@ -140,9 +142,17 @@ fn held(session: &Mutex<Session>) -> std::sync::MutexGuard<'_, Session> {
         !starting::on_the_windows_thread(),
         "the window stops drawing while its thread waits for the session"
     );
-    session
+    let _asked = UNFINISHED.after();
+    let now = session
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    UNFINISHED.taken();
+    now
+}
+
+/// Leaving never waits for one of these: nothing the person wrote depends on it.
+fn held_to_read(session: &Mutex<Session>) -> std::sync::MutexGuard<'_, Session> {
+    unfinished::only_reads(|| held(session))
 }
 
 /// Disk work that grows with the store belongs on a thread of its own: a command that is an
@@ -907,7 +917,7 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     api.prevent_close();
     let (app, window) = (app.clone(), window.clone());
     std::thread::spawn(move || {
-        let how = held(&app.state::<Mutex<Session>>()).config.on_close;
+        let how = desktop::how_it_closes(&app.state::<Mutex<Session>>());
         desktop::closed_as(&window, how);
     });
 }

@@ -8,8 +8,8 @@ pub(crate) use super::laying::{held_alone, saved, written_by_hand, written_open}
 use crate::session::{Aside, Reads};
 use crate::to_window::ToWindow;
 use crate::{
-    Answer, Refusal, Session, Task, blamed, caught, doc_out, elsewhere, folder_open, held, placed,
-    reading_as, said, signing, stop, weighed,
+    Answer, Refusal, Session, Task, UNFINISHED, blamed, caught, doc_out, elsewhere, folder_open,
+    held, held_to_read, placed, reading_as, said, signing, stop, weighed,
 };
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::diary;
@@ -266,7 +266,7 @@ fn edited_on_paper(state: &State, kept: &tisty_core::model::Kept, hand: &str) ->
 
 #[tauri::command(async)]
 pub fn doc_facts(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Facts> {
-    let session = held(&session);
+    let session = held_to_read(&session);
     let root = session.paths.docs();
     let kept = session.state.docs.values().find(|one| one.file == id);
     let made = kept.map(super::tongues::made_at);
@@ -1177,6 +1177,7 @@ pub struct Kept {
 
 #[tauri::command(async)]
 pub fn doc_write(
+    window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
     body: String,
@@ -1185,7 +1186,9 @@ pub fn doc_write(
     turn: Option<super::turns::Turn>,
 ) -> Answer<Kept> {
     caught("doc_write", || {
-        saved(&session, id, body, anyway, since, turn)
+        UNFINISHED.of_window(window.label(), || {
+            saved(&session, id, body, anyway, since, turn)
+        })
     })?
 }
 
