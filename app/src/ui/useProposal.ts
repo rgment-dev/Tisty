@@ -33,7 +33,7 @@ export interface Page {
   readonly locked: boolean;
   readonly flush: () => Promise<unknown> | undefined;
   readonly held: { readonly current: unknown };
-  readonly reread: (file: string) => Promise<void>;
+  readonly reread: (file: string) => Promise<unknown>;
   readonly onError: (said: string) => void;
 }
 
@@ -56,7 +56,9 @@ export const cardFor = (agent: Opened, paper: Paper | undefined, page: Page): Ca
           await page.flush();
           if (page.held.current) return Promise.reject({ code: "unsavedStays" });
         },
-        onTaken: () => page.reread(paper.file),
+        onTaken: async () => {
+          await page.reread(paper.file);
+        },
         onError: page.onError,
       }
     : null;

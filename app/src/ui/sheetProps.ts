@@ -27,7 +27,8 @@ export type SheetProps = {
   readonly below?: ReactNode;
   readonly belowFolds?: boolean;
   readonly onSeen?: (at: number) => void;
-  readonly onWrite: (text: string) => void;
+  /** `from` is the file the words were written on, for whoever shows more than one in the same sheet. */
+  readonly onWrite: (text: string, from?: string) => void;
   readonly onSettle?: (before: string, now: string, renamed?: readonly [string, string][]) => void;
   readonly onOwn?: (file: string) => void;
   readonly onFail?: (problem: unknown) => void;

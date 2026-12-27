@@ -163,6 +163,7 @@ Object.assign(window, {
     fromOutside: (words: string) => {
       landed(kept(file, words));
     },
+    other: () => disk.get(OTHER),
     otherKept: () => disk.get(OTHER) === OTHER_WORDS,
     shown: () =>
       document.querySelector("iframe")?.contentDocument?.querySelector<HTMLElement>(".page")?.innerText ?? "",

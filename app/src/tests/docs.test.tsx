@@ -51,7 +51,7 @@ const store = vi.hoisted(() => ({
   agentOf: {} as Record<string, () => Promise<unknown>>,
   hookLook: null as unknown,
   onPage: null as ((page: Window | null, words: string) => void) | null,
-  onWrite: null as ((text: string) => void) | null,
+  onWrite: null as ((text: string, from?: string) => void) | null,
   installed: null as Kept | null,
   turnedOn: [] as string[],
   listed: 0,
@@ -2534,6 +2534,47 @@ describe("words that land while another document comes in", () => {
     typed(`${editor().value}\nmore\n`);
     await waitFor(() => expect(store.bodies[NEXT]).toContain("more"), { timeout: 4000 });
     expect(store.bodies[NEXT]).toContain("# Notas");
+  });
+
+  it("are saved in the one they were written on, though the next one is the one open", async () => {
+    const view = render(at(FIRST));
+    await waitFor(() => expect(editor().value).toContain("Compras"));
+    view.rerender(at(NEXT));
+    await waitFor(() => expect(editor().value).toContain("Notas"));
+
+    act(() => store.onWrite?.("# Compras\n\npan\n", FIRST));
+
+    expect(editor().value).toContain("Notas");
+    await waitFor(() => expect(store.bodies[FIRST]).toBe("# Compras\n\npan\n"));
+    expect(store.writes.some((one) => one.id === NEXT)).toBe(false);
+  });
+
+  it("never come from a step back of the one before, answered once the next one is open", async () => {
+    const view = render(
+      <Docs open={FIRST} known={known} fresh={0} onKept={vi.fn()} onError={vi.fn()} />,
+    );
+    await waitFor(() => expect(editor().value).toContain("Compras"));
+    store.bodies[FIRST] = "# Compras\n\nlo que dejo el agente\n";
+    store.before[FIRST] = "# Compras\n\nlo que habia antes\n";
+    view.rerender(<Docs open={FIRST} known={known} fresh={1} onKept={vi.fn()} onError={vi.fn()} />);
+    const back = await screen.findByText(/Volver a lo que decía|Put back what it said/);
+    let read: () => void = () => undefined;
+    store.readHeld = new Promise((done) => {
+      read = done;
+    });
+    store.agrees = true;
+    store.backs = [];
+    fireEvent.click(back);
+    await waitFor(() => expect(store.backs).toEqual([FIRST]));
+    await act(() => settled());
+    store.readHeld = null;
+    view.rerender(<Docs open={NEXT} known={known} fresh={1} onKept={vi.fn()} onError={vi.fn()} />);
+    await waitFor(() => expect(editor().value).toContain("Notas"));
+
+    await act(async () => read());
+    await act(() => settled());
+
+    expect(editor().value).toContain("Notas");
   });
 });
 

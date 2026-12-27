@@ -329,10 +329,12 @@ export default function Docs({
   const reread = useCallback(async (file: string) => {
     const { body: text, print } = await docOpened(file, turned());
     remembered(lastRead.current, file, { text, print });
+    if (onScreen.current !== file) return false;
     pageRead.current += 1;
     shaped.current = text;
     setBody(text);
     setPacked(crowd(text));
+    return true;
   }, []);
 
   const heldAgain = useCallback((file: string) => {
@@ -349,9 +351,10 @@ export default function Docs({
     cut(open.file);
     try {
       const said = await docBack(open.file, turned());
-      await reread(open.file);
-      setStirred(false);
-      setBackable(false);
+      if (await reread(open.file)) {
+        setStirred(false);
+        setBackable(false);
+      }
       onKept(said);
     } catch (e) {
       heldAgain(open.file);
@@ -365,7 +368,8 @@ export default function Docs({
     drop();
     cut(open.file);
     reread(open.file)
-      .then(() => {
+      .then((here) => {
+        if (!here) return;
         setClashed(null);
         setStirred(false);
       })
@@ -532,9 +536,10 @@ export default function Docs({
   const putBack = (words: string) => {
     if (!words.startsWith(head) || !inPage.current?.(words.slice(head.length))) wrote(words);
   };
-  const wrote = (text: string) => {
-    if (!open || bolted) return;
-    if (onScreen.current !== open.file) return keptLate(open.file, text);
+  const wrote = (text: string, from = open?.file) => {
+    if (!open || !from || bolted) return;
+    // Words are only ever saved in the document they were written on, whichever one is open when they land.
+    if (from !== open.file || from !== onScreen.current) return keptLate(from, text);
     typed.current = Date.now();
     // Words typed since move what the mark spoke of, so it cannot be shown again either.
     mark(null);
@@ -560,6 +565,7 @@ export default function Docs({
   // Words of a document already left are saved in it at once, over any still waiting there.
   const keptLate = (file: string, words: string) => {
     if (held.current?.id === file) drop();
+    draftTyped(file, words, lastRead.current.get(file)?.text ?? "");
     keep(file, words);
   };
 
@@ -704,12 +710,13 @@ export default function Docs({
       if (held.current) return Promise.reject({ code: "unsavedStays" });
     },
     onWentBack: async (said, when) => {
-      drop();
-      await reread(said.id);
-      mark(null);
-      setWentBackTo(when);
-      setStirred(true);
-      setBackable(true);
+      if (held.current?.id === said.id) drop();
+      if (await reread(said.id)) {
+        mark(null);
+        setWentBackTo(when);
+        setStirred(true);
+        setBackable(true);
+      }
       onKept(said);
     },
     onEmptied: () => setBackable(false),
@@ -1217,7 +1224,7 @@ export default function Docs({
                         )
                   }
                   onOpen={(reference) => opened(reference).catch((e) => onError(saidPlainly(e)))}
-                  onWrite={head ? (text) => wrote(head + text) : wrote}
+                  onWrite={head ? (text, from) => wrote(head + text, from) : wrote}
                   putsBack={inPage}
                   onKeep={(words) => keptLate(open.file, head + words)}
                   onAside={(words) => setAsideToo(open.file, head + words)}

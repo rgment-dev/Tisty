@@ -771,6 +771,29 @@ const FIELDS_LEFT_OPEN = [
     },
     want: "Antes\n\n```widget\n<b>42</b>\n```\n\nluego\n",
   })),
+  // The Markdown view hands its keys a moment later, so another document may come in before the last ones are told.
+  ...[0, 10, 60, 140].map((ms) => ({
+    name: `markdownKeysAreSavedInTheirDocumentAsAnotherComesInAfter${ms}ms`,
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page, frame, clickAt, press, command }) => {
+      await clickAt("Antes", true);
+      await press("End");
+      await command("e");
+      await frame.waitForSelector(".cm-content");
+      await page.waitForTimeout(400);
+      await page.keyboard.type("x");
+      await page.waitForTimeout(ms);
+      await goneToTheOther(page);
+      await frame.locator("p", { hasText: "Lo del otro" }).click();
+      await page.keyboard.press("End");
+      await page.keyboard.type("y");
+      await page.waitForTimeout(3000);
+      const other = await page.evaluate(() => window.engines.other());
+      if (!other.startsWith("# Otro\n\nLo del otro.")) throw new Error(`the other document was written over: ${JSON.stringify(other)}`);
+    },
+    want: /^(xAntes|Antesx)\n\nluego\n$/,
+  })),
   {
     name: "openFormulaIsSavedOverWordsFromOutside",
     entry: "docs.tsx",
