@@ -306,7 +306,7 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
     {
         return live
             .played(id, ticket)
-            .and_then(|file| file.lent(request))
+            .and_then(|file| file.lent(request, &|| live.played(id, ticket).is_some()))
             .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
     }
     let found = shared(&open, shelf, rest).or_else(|| {
