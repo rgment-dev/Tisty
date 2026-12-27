@@ -86,7 +86,7 @@ Keys are stored in the system and the plugin cannot read them. When it needs to 
 
 ## Folder of agents
 
-A plugin can also show cards (`cards`) and rows in the sidebar (`trees`) for the **Agents** folder, which holds the rules, the skills and the hooks of AI agents. They are used only if the person chooses that plugin to show the folder.
+A plugin can also show cards (`cards`) and rows in the sidebar (`trees`) for the **Agents** folder, which holds the rules, the skills and the hooks of AI agents. It can also show a page of its own when the person opens the folder. They are used only if the person chooses that plugin to show the folder.
 
 ## Examples
 

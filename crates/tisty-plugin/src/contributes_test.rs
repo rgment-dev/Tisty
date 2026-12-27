@@ -512,6 +512,8 @@ fn contributions_read_back_from_their_record_as_they_were_written() {
             root: crate::manifest::Root::Agents,
             entry: "card.html".to_owned(),
             ahead: Vec::new(),
+            panel: crate::around::Panel::Hidden,
+            hides: Vec::new(),
             shows: Vec::new(),
         }],
         settings: vec![crate::settings::Setting {

@@ -16,6 +16,7 @@ import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { useFolderLook } from "../plugins/folders";
 import { useTyped } from "../plugins/typed";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
@@ -74,6 +75,7 @@ export default function Folder({
   const works = useAgentsWork();
   const { holds } = useTyped(docs, pinned);
   const stage = isAgents && works ? agentsStage(root, stance) : null;
+  const look = useFolderLook("agents");
   const skillsRow = useSkillsRow(stance);
   const waiting = useMemoryWaiting(!!folder && agentsTree(folders).has(folder.id));
   const tistySkillsHere = global && skillsRow;
@@ -338,7 +340,11 @@ export default function Folder({
             >
               <span
                 className={
-                  isAgents ? agentsPaint(stage) : folder ? painted(folder.color) : "text-faint"
+                  isAgents
+                    ? agentsPaint(stage, look)
+                    : folder
+                      ? painted(folder.color)
+                      : "text-faint"
                 }
               >
                 {folder ? (

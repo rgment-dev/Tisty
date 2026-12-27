@@ -193,6 +193,8 @@ export interface DraftAsked {
   readonly kind: "draft";
   readonly plugin: string;
   readonly draft: Drafted;
+  /** The button the person pressed in the page of the plugin: it only stands out here. */
+  readonly leaning: AgentLeaning | null;
   settle(whom: DraftWhom | null): Promise<void>;
 }
 

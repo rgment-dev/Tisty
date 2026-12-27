@@ -23,6 +23,7 @@ import { useMarking } from "./marking";
 import { useOnly, useOnlyAlive, useWholesAlive } from "./only";
 import { useOpened } from "./opened";
 import type { Creating } from "./plugins/creating";
+import { usePapersKept } from "./plugins/folders";
 import { dropWaiting } from "./plugins/pluginChoices";
 import { saidPlainly } from "./refusal";
 import { useCalledTasks, useWakeOffer } from "./reminding";
@@ -101,7 +102,7 @@ export function useWindow() {
   const carries = useRef<ReturnType<typeof carrying>>(null);
   const paging = useRef<((page: Filed) => boolean) | null>(null);
   const {
-    papers,
+    papers: read,
     board,
     lookPapers,
     papersChanged,
@@ -128,6 +129,7 @@ export function useWindow() {
     carries,
     paging,
   });
+  const papers = usePapersKept(read);
   const standing = here ? papers.folders.find((one) => one.id === here) : undefined;
   const [showing, setShowing] = useState<string | null>(null);
   const [carried] = useState(freshness);

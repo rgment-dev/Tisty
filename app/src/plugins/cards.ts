@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type MountedCard, pluginCard } from "../api/pluginCards";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { stored } from "../stored";
+import { cardFell } from "./around";
 import { offered, official, useHosted } from "./host";
 import { FOLDER, useSheetWays } from "./sheets";
 
@@ -42,31 +43,6 @@ export const drawsProposal = (mounted: Whose | null, plugins: readonly OpenPlugi
   const card = offered(owner).cards?.find((one) => one.id === mounted?.card);
   return card?.shows?.includes(PROPOSAL) ?? false;
 };
-
-const fallen = new Set<string>();
-const listeners = new Set<() => void>();
-const tell = () => {
-  for (const one of listeners) one();
-};
-
-/** Keeps told that the card of a document failed, so Tisty says again what it said; the answer takes it back. */
-const cardFell = (file: string): (() => void) => {
-  fallen.add(file);
-  tell();
-  return () => {
-    fallen.delete(file);
-    tell();
-  };
-};
-
-export const useCardFell = (file: string): boolean =>
-  useSyncExternalStore(
-    (changed) => {
-      listeners.add(changed);
-      return () => listeners.delete(changed);
-    },
-    () => fallen.has(file),
-  );
 
 const bringing = (plugins: readonly OpenPlugin[]) =>
   plugins.filter((one) => (offered(one).cards ?? []).length > 0);

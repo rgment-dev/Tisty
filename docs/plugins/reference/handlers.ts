@@ -31,6 +31,12 @@ onAsked("events.changed", ({ kind }) => {
   if (kind === "tasks") refresh();
 });
 
+// folder.changed
+onAsked("folder.changed", ({ open }) => {
+  if (open === "new-skill") draw(open);
+  else refresh();
+});
+
 // look.changed
 onAsked("look.changed", ({ dark }) => drawCanvas(dark));
 

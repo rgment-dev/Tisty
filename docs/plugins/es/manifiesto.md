@@ -144,6 +144,10 @@ No tiene `id` ni `title`.
 | `layout` | `own`, si el plugin dibuja todo el documento, o `days`, si Tisty dibuja los días. |
 | `row` | Entrada del tipo en la barra lateral y en la paleta de comandos, con su `title` y su [`icon`](#iconos). Tisty la dibuja mientras tu plugin muestre el tipo. Abre el documento de ese tipo y lo crea si no hay ninguno; en el diario, abre la página de hoy. Su título se traduce en `sheets`, por `kind`. Desde la 1.1. |
 | `menu` | Hasta 3 comandos para el menú de esa entrada. |
+| `panel` | `shown`, para conservar el panel derecho del documento, o `hidden` (predeterminado). |
+| `hides` | Opciones que se quitan del menú del documento: `new-page`, `move`, `duplicate`, `languages` y `width`. |
+
+Ningún plugin puede ocultar las opciones que conservan lo escrito: copiar, exportar, bloquear, archivar, eliminar, las versiones anteriores y ver el documento como Markdown. Si el plugin falla, se apaga o se quita, o si la persona pide ver el documento como Markdown, todo vuelve.
 
 ### create
 
@@ -155,7 +159,20 @@ No tiene `id` ni `title`.
 
 ### cards y trees
 
-Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional.
+Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional. Una tarjeta admite también `panel` y `hides`, como una [hoja](#sheets).
+
+Un árbol define además cómo se ve la carpeta y qué se abre con ella. Todo es opcional.
+
+| Campo | Contenido |
+| :-- | :-- |
+| `folder` | Nombre (`title`), `icon` y color (`hue`) de la carpeta, como en `create`. Sin `icon` o `hue`, conserva los que le da Tisty. El color se ve mientras la carpeta sincroniza. |
+| `page` | Archivo HTML que la persona ve al abrir la carpeta. |
+| `opens` | Identificadores de lo que se le puede pedir a la página que abra, como un formulario. Un comando lo abre con [`ui.open`](api.md) y `page`. |
+| `hides` | Opciones que se quitan de los menús de la carpeta: `new-doc`, `new-folder`, `import`, `rename`, `move` y `pack`. |
+
+Con `page`, la carpeta aparece en la barra lateral aunque todavía no se haya creado. La página sabe qué abrir por [`folder.changed`](api.md). Los 44 píxeles de arriba mueven la ventana, como en una vista con encabezado propio. Si la página rompe su conexión con Tisty o no responde en 10 segundos, o el plugin se apaga o se quita, la carpeta se abre como cualquier otra. La carpeta `sdk` de la plantilla responde por la página aunque falle tu propio código, así que muestra ahí a la persona qué salió mal.
+
+Ningún plugin puede quitar las opciones para ocultar, archivar o eliminar la carpeta.
 
 ## Iconos
 

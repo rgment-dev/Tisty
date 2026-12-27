@@ -138,6 +138,19 @@ export interface PluginCapture {
   readonly most?: number;
 }
 
+// What a plugin may take out of the menu of a document it draws. What keeps the words with the person never goes: copy,
+// export, lock, archive, delete, the earlier versions, and seeing it as any other document.
+export type PluginDocOption = "new-page" | "move" | "duplicate" | "languages" | "width";
+
+// What stands around a document while the plugin draws it. All of it comes back when the plugin fails, is turned off or
+// removed, or the person asks to see the document as Markdown.
+export interface PluginAround {
+  // The panel at the right of the document. Hidden when left out.
+  readonly panel?: "shown" | "hidden";
+  // Each option once.
+  readonly hides?: readonly PluginDocOption[];
+}
+
 // The page that shows the documents of a type: one the plugin declares, under ui.sheets, or one it does not, under the
 // risky ui.sheets-others. Each kind is asked for by a permission of its own. With
 // "own" the page draws the document; with "days", for a type written by days, Tisty draws them and the page sits above
@@ -147,7 +160,7 @@ export interface PluginCapture {
 // that shows it: pressing it opens the document of that type, made if there is none yet, or today's page of the diary.
 // The others of the type go under it, and its number changes with `ui.setItems`.
 // `menu` names up to 3 of the plugin's commands for that entry.
-export interface PluginSheet {
+export interface PluginSheet extends PluginAround {
   readonly kind: string;
   readonly entry: string;
   readonly layout: "own" | "days";
@@ -167,12 +180,21 @@ export interface PluginStart {
   readonly source: string;
 }
 
+export interface PluginFolder {
+  readonly title: string;
+  readonly icon?: string;
+  readonly hue?: string;
+}
+
+// What a plugin may take out of the menus of a folder it keeps. Hiding, archiving and deleting it never go.
+export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename" | "move" | "pack";
+
 export interface PluginCreate {
   readonly id: string;
   readonly title: string;
   readonly language: string;
   // The icon and the hue are Tisty's own; the contract lists them as folderIcons and folderHues.
-  readonly folder?: { readonly title: string; readonly icon?: string; readonly hue?: string };
+  readonly folder?: PluginFolder;
   readonly starts: readonly PluginStart[];
 }
 
@@ -183,6 +205,17 @@ export interface PluginCreate {
 export interface PluginTree {
   readonly id: string;
   readonly root: "agents";
+  // The name, the icon and the hue of the folder, in place of Tisty's own. The contract lists them as folderIcons and
+  // folderHues, and what is left out stays as Tisty has it. The hue shows while the folder syncs.
+  readonly folder?: PluginFolder;
+  // The page that opens with the folder, over the whole view. Tisty keeps the strip on top that moves the window, 44 px
+  // high, and says there which plugin shows it, unless it is one of its own. Without it, or when it fails, the folder
+  // opens as any other. The row of the folder shows before the folder is made, and opens the page too.
+  readonly page?: string;
+  // What `ui.open` with `page` may ask it to open at, told in `folder.changed`. Up to ten names of your own.
+  readonly opens?: readonly string[];
+  // What goes from the menus of the folder and of those in it. Each option once.
+  readonly hides?: readonly PluginFolderOption[];
   readonly sections?: readonly PluginTreeSection[];
   readonly states?: readonly PluginTreeState[];
   readonly notes?: readonly PluginChoice[];
@@ -215,7 +248,7 @@ export interface PluginCardAhead {
 
 // A card over the text of each document in a folder Tisty itself knows, under ui.cards, for a plugin that reads that folder.
 // Tisty always draws above it what the document is, whose and how it stands, and under the text its own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
-export interface PluginCard {
+export interface PluginCard extends PluginAround {
   readonly id: string;
   readonly title: string;
   readonly root: "agents";
@@ -245,6 +278,8 @@ export interface PluginCreateWords {
 }
 
 export interface PluginTreeWords {
+  // The name of the folder.
+  readonly folder?: string;
   readonly sections?: Readonly<Record<string, string>>;
   readonly states?: Readonly<Record<string, string>>;
   readonly notes?: Readonly<Record<string, string>>;

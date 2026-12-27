@@ -15,6 +15,7 @@ import { proposes } from "../plugins/linkedProposing";
 import { checks, reads } from "../plugins/methods";
 import { notices } from "../plugins/noticing";
 import { copies, leaves, opens } from "../plugins/opening";
+import { pageMethods } from "../plugins/pageMethods";
 import { runs, TRY_METHOD } from "../plugins/processAsking";
 import { rounds } from "../plugins/rounds";
 import { saves } from "../plugins/saving";
@@ -31,6 +32,7 @@ const GIVEN: Record<string, Methods> = {
   leaves: leaves(undefined, () => true),
   notices: notices(plugin.id),
   opens: opens(plugin.id, () => true, hand),
+  pageMethods: pageMethods(plugin, () => true, hand),
   proposes: proposes(plugin, hand),
   settlesChanges: settlesChanges(plugin, hand),
   rounds: rounds(plugin.id, () => true),
@@ -54,6 +56,7 @@ const FILES: Record<string, string> = {
   "block-picture": "pictures.ts",
   sheet: "PluginSheet.tsx",
   card: "PluginCard.tsx",
+  folder: "PluginFolder.tsx",
 };
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), "src/plugins", name), "utf8");

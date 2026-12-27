@@ -113,6 +113,9 @@ struct Shape {
     card_shows: Value,
     folder_icons: Value,
     folder_hues: Value,
+    doc_options: Value,
+    folder_options: Value,
+    panels: Value,
 }
 
 /// What the next major version lets go of, since when, and what to use instead.
@@ -395,6 +398,9 @@ fn shape(contract: &Value) -> Shape {
         card_shows: said["words"]["cardShows"].clone(),
         folder_icons: said["words"]["folderIcons"].clone(),
         folder_hues: said["words"]["folderHues"].clone(),
+        doc_options: said["words"]["docOptions"].clone(),
+        folder_options: said["words"]["folderOptions"].clone(),
+        panels: said["words"]["panels"].clone(),
     }
 }
 

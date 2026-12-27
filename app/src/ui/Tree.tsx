@@ -3,6 +3,8 @@ import { platform } from "tisty-platform";
 import type { AgentKind } from "../agentDocs";
 import {
   agentsDrawn,
+  agentsIcon,
+  agentsNamed,
   agentsPaint,
   askAgents,
   folderShown,
@@ -15,10 +17,10 @@ import { AGENTS, agentsHidden, rowKey, useHidden } from "../hiding";
 import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
-import { OFFICIAL_ICONS } from "../officialIcons";
 import { placeOf, rulesOf, useRuling } from "../places";
 import AgentsAway from "../plugins/AgentsAway";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
 import { countOf, type TypeRow } from "../plugins/rows";
@@ -121,6 +123,8 @@ interface Props {
   onFile: (doc: string, folder?: string, before?: string) => void;
   onPage?: (doc: string, pageOf: string) => void;
   onHere?: (folder?: string) => void;
+  /// The page of a folder not made yet, which only the plugin that keeps it can show.
+  onRoot?: (root: FolderRoot) => void;
   onMove?: (folder: string, parent?: string, before?: string) => void;
   onFolderMenu?: (folder: Folded, at: { x: number; y: number }) => void;
   onHereMenu?: (at: { x: number; y: number }) => void;
@@ -155,6 +159,7 @@ export default function Tree({
   onFile,
   onPage,
   onHere,
+  onRoot,
   onMove,
   onFolderMenu,
   onHereMenu,
@@ -183,7 +188,10 @@ export default function Tree({
   const veiled = (key: string) => !unfolded && hidden.includes(key);
   const agentsVeiled = !unfolded && agentsHidden(hidden, root);
   // Without its plugin nobody answers askAgents(), so the grey row that only asks stays out.
-  const unborn = works && !root && !agentsVeiled && !unfolded;
+  const keeper = useFolderKept("agents");
+  const paged = keeper?.tree.page !== undefined;
+  const look = folderLook("agents", keeper);
+  const unborn = (works || paged) && !root && !agentsVeiled && !unfolded;
   const read = useAgentRows(papers);
   // Without their plugin the documents of AGENTS are drawn in their folders like any other.
   const agentRows = went ? NO_ROWS : read;
@@ -249,13 +257,17 @@ export default function Tree({
     return 1 + Math.max(0, ...kids.map((one) => tallOf(one.id)));
   };
 
+  const stays = (folder: string) =>
+    inAgents(folder, papers.folders) && folderHides("agents").includes("move");
+
   const grab = (e: React.PointerEvent, id: string, kind: Kind) => {
     if (e.button !== 0 || e.ctrlKey) return;
+    took.current = false;
+    setLifted(null);
+    if (kind === "folder" && stays(id)) return;
     const tall = kind === "folder" ? tallOf(id) : 0;
     const walled = kind === "folder" ? wallFor(papers.folders, id) : undefined;
     holding.current = { id, kind, tall, walled, x: e.clientX, y: e.clientY, on: false };
-    took.current = false;
-    setLifted(null);
   };
 
   const tapped = (go: (e: React.MouseEvent) => void) => (e: React.MouseEvent) => {
@@ -563,6 +575,7 @@ export default function Tree({
       modKey(e) &&
       letterOf(e) === "x" &&
       row.id !== "unfiled" &&
+      !(row.kind === "folder" && stays(row.id)) &&
       !papers.docs.some(
         (one) =>
           one.id === row.id &&
@@ -1114,7 +1127,7 @@ export default function Tree({
               onPress={() => fold(folder.id)}
             >
               <span
-                className={`flex items-center ${isRoot ? agentsPaint(stage) : painted(folder.color)}`}
+                className={`flex items-center ${isRoot ? agentsPaint(stage, look) : painted(folder.color)}`}
               >
                 <FolderMark
                   folder={folder}
@@ -1131,7 +1144,7 @@ export default function Tree({
               onKeyDown={(e) => typed(e, { id: folder.id, kind: "folder", name: shown }, folder.id)}
               aria-keyshortcuts={shortcuts("folder")}
               onPointerDown={(e) => grab(e, folder.id, "folder")}
-              onClick={tapped(() => (dim ? askAgents() : onHere?.(folder.id)))}
+              onClick={tapped(() => (dim && !paged ? askAgents() : onHere?.(folder.id)))}
               aria-label={folderSaid(folder)}
               aria-current={here === folder.id ? "true" : undefined}
               className={`flex min-w-0 flex-1 items-center gap-1.5 py-1 pl-1.5 text-left text-[13px] ${
@@ -1225,13 +1238,13 @@ export default function Tree({
     <TreeStandIn
       key={AGENTS}
       row={rowOf(AGENTS)}
-      name={t("agentsName")}
-      said={`${t("agentsName")} — ${t("agentsUnbroughtSaid")}`}
-      glyph={OFFICIAL_ICONS.agents}
+      name={agentsNamed(look)}
+      said={`${agentsNamed(look)} — ${t("agentsUnbroughtSaid")}`}
+      glyph={agentsIcon(look)}
       glyphLook="h-[15px] w-[15px]"
-      markLook={agentsPaint("unbrought")}
+      markLook={agentsPaint("unbrought", look)}
       look="text-faint"
-      onOpen={askAgents}
+      onOpen={paged ? () => onRoot?.("agents") : askAgents}
       onMenu={onAgentsMenu}
       onWalk={(by) => walk(AGENTS, by)}
     />

@@ -59,7 +59,7 @@ pub(crate) struct SaidCreate {
 #[derive(Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-struct SaidHome {
+pub(crate) struct SaidHome {
     title: String,
     #[serde(default)]
     icon: Option<String>,
@@ -88,7 +88,10 @@ pub(crate) fn read(said: Vec<SaidCreate>, blocks: &[Block]) -> Result<Vec<Create
         if one.starts.is_empty() {
             return Err(bad(KIND, &one.id, "it has nothing to start from"));
         }
-        let folder = one.folder.map(|home| homed(home, &one.id)).transpose()?;
+        let folder = one
+            .folder
+            .map(|home| homed(home, KIND, &one.id))
+            .transpose()?;
         let starts = keyed(one.starts, "starts", MOST_STARTS, |start| {
             if !placed(&start.source) {
                 return Err(bad(
@@ -119,24 +122,24 @@ pub(crate) fn read(said: Vec<SaidCreate>, blocks: &[Block]) -> Result<Vec<Create
     })
 }
 
-fn homed(said: SaidHome, key: &str) -> Result<Home, Refusal> {
+pub(crate) fn homed(said: SaidHome, kind: &'static str, key: &str) -> Result<Home, Refusal> {
     if !said.icon.as_deref().is_none_or(vocab::icon) || !said.hue.as_deref().is_none_or(vocab::hue)
     {
         return Err(bad(
-            KIND,
+            kind,
             key,
             "its folder's icon or hue is not one of Tisty's",
         ));
     }
     if !names_a_folder(&said.title) {
         return Err(bad(
-            KIND,
+            kind,
             key,
             "its folder's title is over 40 characters or has a slash",
         ));
     }
     Ok(Home {
-        title: title(said.title, KIND, key)?,
+        title: title(said.title, kind, key)?,
         icon: said.icon,
         hue: said.hue,
     })

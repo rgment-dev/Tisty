@@ -3,6 +3,7 @@ pub mod ahead;
 pub mod api;
 pub mod approved;
 pub mod archive;
+pub mod around;
 pub mod backing;
 pub mod bars;
 pub mod bridge;

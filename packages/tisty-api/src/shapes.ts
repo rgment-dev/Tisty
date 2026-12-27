@@ -615,7 +615,12 @@ export type OpenKind =
    * for a click or a key in the frame that asks, within a second, or once for a command they ran
    * while it runs; otherwise nothing opens.
    */
-  | "settings";
+  | "settings"
+  /**
+   * The page of the folder the plugin keeps, at one of the ids its manifest declares in opens when
+   * one is said. Nothing opens while another plugin shows that folder.
+   */
+  | "page";
 
 /** Which page of the plugin this is. */
 export type PageKind =
@@ -632,7 +637,9 @@ export type PageKind =
   /** A document of a type the plugin shows whole. */
   | "sheet"
   /** A card over a document of the AGENTS folder, and over no other. */
-  | "card";
+  | "card"
+  /** What shows on opening a folder of Tisty's own that the plugin keeps. */
+  | "folder";
 
 /** How a script ended. */
 export interface ProcessEnded {
