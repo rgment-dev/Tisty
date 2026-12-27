@@ -4,7 +4,8 @@ use std::sync::Mutex;
 
 use tisty_core::api::syncing::agents::{self, Bundled, Ledger};
 
-use super::agents_sync::{Rounded, gated_with, refused, rounded, word};
+use super::agents_sync::{Rounded, gated_with, refused, rounded, said, word};
+use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes, Placed};
 use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::attach;
@@ -104,7 +105,7 @@ pub(crate) fn shipped_alike(
 }
 
 // Agents' documents are read only with Agents' yes; without it the gate holds Tisty's skills alone.
-fn shipped_gate(session: &Session, ledger: &Ledger, bundled: &[Bundled]) -> agents::Gate {
+fn shipped_gate(session: &impl Reads, ledger: &Ledger, bundled: &[Bundled]) -> agents::Gate {
     if ledger.consented() {
         return gated_with(session, ledger, || bundled.to_vec());
     }
@@ -156,12 +157,12 @@ fn leftovers(
 }
 
 // Before either yes nothing of the agents is read: only which agents' folders exist, as Settings › Agents already shows.
-pub fn summed(session: &Session, homes: &Homes, ledger: &Ledger) -> TistySkills {
+pub fn summed(session: &impl Reads, homes: &Homes, ledger: &Ledger) -> TistySkills {
     summed_from(session, homes, ledger, &bundled_here())
 }
 
 pub(crate) fn summed_from(
-    session: &Session,
+    session: &impl Reads,
     homes: &Homes,
     ledger: &Ledger,
     bundled: &[Bundled],
@@ -202,6 +203,37 @@ pub(crate) fn summed_from(
             .map(|(one, _, _)| one)
             .collect(),
     }
+}
+
+/// Whether the round over Tisty's own skills would write nothing.
+fn shipped_at_rest(
+    session: &impl Reads,
+    homes: &Homes,
+    ledger: &Ledger,
+    bundled: &[Bundled],
+) -> bool {
+    if !ledger.tisty_skills() {
+        return true;
+    }
+    let gate = shipped_gate(session, ledger, bundled).shipped_only();
+    let placed = places::targets(homes, &gate, ledger);
+    let targets: Vec<agents::Target> = placed.iter().map(|one| one.target.clone()).collect();
+    if agents::reclaimed(&mut ledger.clone(), &targets) {
+        return false;
+    }
+    let Some(standings) = super::agents_rest::standings(session, ledger, &placed) else {
+        return false;
+    };
+    let placing = placed
+        .iter()
+        .map(|one| agents::path_key(&one.target.at))
+        .collect();
+    let told = said(&placed, &standings).told;
+    !super::cursor_copies::any_leaving(homes, &gate, ledger, &placing, &told)
+        && !any_retired(ledger, || {
+            let documents = documents_placed(session, homes, ledger);
+            placed.into_iter().chain(documents).collect()
+        })
 }
 
 /// Tisty's own skills alone, through the same gate and round as Agents and never a document: what opening the app runs.
@@ -285,17 +317,11 @@ fn no_longer_shipped(files: &BTreeSet<String>, shipping: &BTreeSet<String>) -> b
 }
 
 // Only a copy still on disk counts, so an unreachable home never loses what Tisty knows it wrote there.
-pub(crate) fn retired(
-    data: &Path,
-    homes: &Homes,
-    ledger: &mut Ledger,
-    placed: impl FnOnce(&Ledger) -> Vec<Placed>,
-    shipping: &BTreeSet<String>,
-) {
+fn copies_no_longer_shipped(ledger: &Ledger, shipping: &BTreeSet<String>) -> Vec<PathBuf> {
     if !ledger.tisty_skills() || shipping.is_empty() {
-        return;
+        return Vec::new();
     }
-    let copies: Vec<PathBuf> = ledger
+    ledger
         .written_files()
         .filter(|(at, files)| {
             agents::shipped_copy(ledger, at)
@@ -303,7 +329,23 @@ pub(crate) fn retired(
                 && std::fs::symlink_metadata(at).is_ok()
         })
         .map(|(at, _)| at.to_path_buf())
-        .collect();
+        .collect()
+}
+
+/// Whether a round would take away a skill an earlier release shipped.
+pub(crate) fn any_retired(ledger: &Ledger, placed: impl FnOnce() -> Vec<Placed>) -> bool {
+    let copies = copies_no_longer_shipped(ledger, &shipping());
+    !copies.is_empty() && !unkept(ledger, &placed(), copies).is_empty()
+}
+
+pub(crate) fn retired(
+    data: &Path,
+    homes: &Homes,
+    ledger: &mut Ledger,
+    placed: impl FnOnce(&Ledger) -> Vec<Placed>,
+    shipping: &BTreeSet<String>,
+) {
+    let copies = copies_no_longer_shipped(ledger, shipping);
     if copies.is_empty() {
         return;
     }
@@ -317,6 +359,25 @@ pub(crate) fn retired(
     }
 }
 
+fn unkept(
+    ledger: &Ledger,
+    placed: &[Placed],
+    copies: Vec<PathBuf>,
+) -> Vec<(PathBuf, Vec<PathBuf>)> {
+    let mut skills: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
+    for at in copies {
+        skills.entry(skill_folder_of(&at)).or_default().push(at);
+    }
+    let kept = |at: &PathBuf| {
+        placed_over(placed, at)
+            || (std::fs::symlink_metadata(at).is_ok() && changed_now(ledger, at))
+    };
+    skills
+        .into_iter()
+        .filter(|(_, copies)| !copies.iter().any(kept))
+        .collect()
+}
+
 fn taken_away(
     data: &Path,
     homes: &Homes,
@@ -324,19 +385,8 @@ fn taken_away(
     placed: &[Placed],
     copies: Vec<PathBuf>,
 ) -> Vec<PathBuf> {
-    let mut skills: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
-    for at in copies {
-        skills.entry(skill_folder_of(&at)).or_default().push(at);
-    }
     let mut gone = Vec::new();
-    for (folder, copies) in skills {
-        let kept = copies.iter().any(|at| {
-            placed_over(placed, at)
-                || (std::fs::symlink_metadata(at).is_ok() && changed_now(ledger, at))
-        });
-        if kept {
-            continue;
-        }
+    for (folder, copies) in unkept(ledger, placed, copies) {
         let mut all_gone = true;
         for at in copies {
             let Some((assistant, root)) = places::owner_any(homes, &at) else {
@@ -365,7 +415,7 @@ fn taken_away(
 }
 
 // What documents place, read only with Agents' yes.
-fn documents_placed(session: &Session, homes: &Homes, ledger: &Ledger) -> Vec<Placed> {
+fn documents_placed(session: &impl Reads, homes: &Homes, ledger: &Ledger) -> Vec<Placed> {
     match ledger.consented() {
         true => places::placed(homes, &gated_with(session, ledger, Vec::new), ledger),
         false => Vec::new(),
@@ -423,21 +473,32 @@ pub fn left_out(
     Ok(summed_from(session, homes, &ledger, bundled))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agents_tisty_skills(session: tauri::State<'_, Mutex<Session>>) -> Answer<TistySkills> {
-    let homes = homes()?;
-    let session = held(&session);
-    let ledger = Ledger::open(session.paths.data(), &here());
-    Ok(summed(&session, &homes, &ledger))
+    Ok(summed_apart(&session, &homes()?, &here()))
 }
 
-#[tauri::command(async)]
+pub(super) fn summed_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -> TistySkills {
+    let seen = Aside::of(&held(session));
+    summed(&seen, homes, &Ledger::open(seen.paths().data(), here))
+}
+
+#[tauri::command]
 pub fn agents_tisty_round(session: tauri::State<'_, Mutex<Session>>) -> Answer<TistySkills> {
-    let homes = homes()?;
-    let session = held(&session);
-    let mut ledger = Ledger::open(session.paths.data(), &here());
-    shipped_round(&session, &homes, &mut ledger, &bundled_here());
-    Ok(summed(&session, &homes, &ledger))
+    Ok(shipped_apart(&session, &homes()?, &here()))
+}
+
+pub(super) fn shipped_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -> TistySkills {
+    let bundled = bundled_here();
+    let mut seen = Aside::of(&held(session));
+    let mut ledger = Ledger::open(seen.paths().data(), here);
+    if !shipped_at_rest(&seen, homes, &ledger, &bundled) {
+        let session = held(session);
+        ledger = Ledger::open(session.paths.data(), here);
+        shipped_round(&session, homes, &mut ledger, &bundled);
+        seen = Aside::of(&session);
+    }
+    summed_from(&seen, homes, &ledger, &bundled)
 }
 
 #[tauri::command(async)]

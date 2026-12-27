@@ -15,6 +15,7 @@ pub mod agents_gate;
 pub(crate) mod agents_homes;
 pub mod agents_moving;
 pub mod agents_readers;
+pub mod agents_rest;
 pub mod agents_sync;
 pub mod agents_takeable;
 pub mod agents_vanished;

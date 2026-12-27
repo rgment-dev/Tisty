@@ -10,7 +10,11 @@ use tisty_core::{Op, State};
 pub(crate) use super::agent_rewrite::{rewritten, rewritten_by};
 use super::agents_gate::gate_of;
 use super::agents_homes::{self, Rooms, cannot, subfolders_made};
+#[cfg(test)]
+use super::agents_rest::at_rest;
+use super::agents_rest::{looked_apart, round_apart, uncarded_let_go, untagged};
 use crate::plugin_went::{AGENTS, went};
+use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, ASSISTANTS, GLOBAL_FOLDER, Homes, Lead, Placed};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held, signing};
@@ -42,15 +46,16 @@ pub(crate) fn docs_in<'a>(state: &'a State, tree: &BTreeSet<FolderId>) -> Vec<&'
         .collect()
 }
 
-pub fn bodies(session: &Session) -> Vec<(String, String)> {
-    let Some(root) = root_of(&session.state) else {
+pub fn bodies(session: &impl Reads) -> Vec<(String, String)> {
+    let Some(root) = root_of(session.state()) else {
         return Vec::new();
     };
-    let tree = tree(&session.state, root);
-    let docs = session.paths.docs();
-    docs_in(&session.state, &tree)
+    let tree = tree(session.state(), root);
+    crate::session::reads_the_disk();
+    let docs = session.paths().docs();
+    docs_in(session.state(), &tree)
         .into_iter()
-        .filter(|one| !session.state.held_away(one))
+        .filter(|one| !session.state().held_away(one))
         .filter_map(|one| {
             tisty_core::api::documents::docs::read(&docs, &one.file)
                 .ok()
@@ -59,33 +64,13 @@ pub fn bodies(session: &Session) -> Vec<(String, String)> {
         .collect()
 }
 
-// Tags an earlier build took from an assistant's words go; the approval stays, since it goes by print.
-pub(crate) fn untagged(session: &mut Session) {
-    let Some(root) = root_of(&session.state) else {
-        return;
-    };
-    let tagged: Vec<String> = docs_in(&session.state, &tree(&session.state, root))
-        .into_iter()
-        .filter(|one| !one.tags.is_empty())
-        .map(|one| one.file.clone())
-        .collect();
-    let docs = session.paths.docs();
-    for file in tagged {
-        if let Ok(body) = tisty_core::api::documents::docs::read(&docs, &file)
-            && Card::of(&body).is_some()
-        {
-            session.retell(&file, &body, None);
-        }
-    }
-}
-
 /// The only way to what may be written into an agent's file on this computer.
-pub fn gated(session: &Session, ledger: &Ledger) -> Gate {
+pub fn gated(session: &impl Reads, ledger: &Ledger) -> Gate {
     gated_with(session, ledger, super::tisty_skills::bundled_here)
 }
 
 pub(crate) fn gated_with(
-    session: &Session,
+    session: &impl Reads,
     ledger: &Ledger,
     bundled: impl FnOnce() -> Vec<agents::Bundled>,
 ) -> Gate {
@@ -93,17 +78,21 @@ pub(crate) fn gated_with(
 }
 
 // Tisty's own skills come in after the documents going leave, so a name those documents free is theirs again.
-pub(crate) fn gated_without(session: &Session, ledger: &Ledger, going: &BTreeSet<String>) -> Gate {
+pub(crate) fn gated_without(
+    session: &impl Reads,
+    ledger: &Ledger,
+    going: &BTreeSet<String>,
+) -> Gate {
     gated_from(session, ledger, going, super::tisty_skills::bundled_here)
 }
 
 fn gated_from(
-    session: &Session,
+    session: &impl Reads,
     ledger: &Ledger,
     going: &BTreeSet<String>,
     bundled: impl FnOnce() -> Vec<agents::Bundled>,
 ) -> Gate {
-    let here = (&*session.state, &session.paths, session.store.device());
+    let here = (session.state(), session.paths(), session.device());
     gate_of(here, ledger, going, bundled)
 }
 
@@ -263,16 +252,16 @@ pub struct Gathered {
     gate: Gate,
 }
 
-pub fn gathered(session: &Session, here: &str) -> Gathered {
-    let root = root_of(&session.state);
-    let ledger = Ledger::open(session.paths.data(), here);
+pub fn gathered(session: &impl Reads, here: &str) -> Gathered {
+    let root = root_of(session.state());
+    let ledger = Ledger::open(session.paths().data(), here);
     let gate = gated(session, &ledger);
     Gathered {
         root,
         docs: root
-            .map(|root| docs_in(&session.state, &tree(&session.state, root)).len())
+            .map(|root| docs_in(session.state(), &tree(session.state(), root)).len())
             .unwrap_or(0),
-        proposed: proposed_in(&session.state, &gate),
+        proposed: proposed_in(session.state(), &gate),
         bodies: bodies(session),
         gate,
         ledger,
@@ -288,39 +277,6 @@ fn proposed_in(state: &tisty_core::State, gate: &Gate) -> usize {
         .filter_map(|id| state.docs.get(id))
         .filter(|kept| held(kept) && gate.carded(&kept.file) && !gate.elsewhere(&kept.file))
         .count()
-}
-
-// Only the body the log names, read without its card, lets a proposal go: one behind the log may still get it back.
-fn uncarded_let_go(session: &mut Session) -> Answer<()> {
-    let (state, docs) = (&session.state, session.paths.docs());
-    let held = agents::holding(state);
-    let ops: Vec<Op> = state
-        .proposals
-        .iter()
-        .filter_map(|(id, waiting)| {
-            let kept = state.docs.get(id)?;
-            if !held(kept) || state.held_away(kept) {
-                return None;
-            }
-            let body = tisty_core::api::documents::docs::read(&docs, &kept.file).ok()?;
-            let as_logged = kept.print.as_deref()
-                == Some(tisty_core::api::documents::docs::print_of_text(&body).as_str());
-            (as_logged && Card::of(&body).is_none()).then(|| Op::DocProposal {
-                id: *id,
-                d: tisty_core::event::Proposal {
-                    body: None,
-                    base: None,
-                    settles: Some(waiting.print.clone()),
-                    taken: false,
-                },
-            })
-        })
-        .collect();
-    drop(held);
-    if ops.is_empty() {
-        return Ok(());
-    }
-    session.commit_all(ops).map_err(cannot)
 }
 
 // A document no assistant here would read has nothing to wait for on this computer.
@@ -731,11 +687,17 @@ fn both_of(target: &Target, now: &[u8]) -> Both {
 pub fn rounded(data: &Path, ledger: &mut Ledger, placed: &[Placed]) -> Rounded {
     let targets: Vec<Target> = placed.iter().map(|one| one.target.clone()).collect();
     let standings = agents::round(data, ledger, &targets);
-    let mut out = Rounded::default();
     for (one, standing) in placed.iter().zip(&standings) {
         if let (Standing::Wrote | Standing::UpToDate, Some(lead)) = (standing, &one.lead_in) {
             led_in(data, ledger, lead, placed, &standings);
         }
+    }
+    said(placed, &standings)
+}
+
+pub(super) fn said(placed: &[Placed], standings: &[Standing]) -> Rounded {
+    let mut out = Rounded::default();
+    for (one, standing) in placed.iter().zip(standings) {
         if let Standing::Both { now } = standing {
             out.both.push(both_of(&one.target, now));
         }
@@ -785,8 +747,8 @@ fn led_in(
 }
 
 /// Without its plugin Tisty writes in no agent's file, and what it wrote stays as it is.
-pub(crate) fn agents_write(session: &Session) -> bool {
-    !went(&session.paths.plugins(), AGENTS)
+pub(crate) fn agents_write(session: &impl Reads) -> bool {
+    !went(&session.paths().plugins(), AGENTS)
 }
 
 // Said rather than skipped where the person asks for a write.
@@ -798,7 +760,12 @@ pub(crate) fn asked_to_write(session: &Session) -> Answer<()> {
 }
 
 pub(crate) fn round_now(session: &Session, homes: &Homes, ledger: &mut Ledger) -> Rounded {
-    round_through(session, homes, ledger, gated(session, ledger))
+    #[cfg(test)]
+    let foretold = tests::foretold(session, homes, ledger);
+    let round = round_through(session, homes, ledger, gated(session, ledger));
+    #[cfg(test)]
+    tests::came_true(foretold, ledger, &round);
+    round
 }
 
 /// A round through a gate already built, so every write goes the one way whoever built it.
@@ -877,7 +844,7 @@ fn round_after(
     let (paused, going): (Vec<Placed>, Vec<Placed>) = placed
         .into_iter()
         .partition(|one| one.lead_in.as_ref().is_some_and(|lead| unled(ledger, lead)));
-    let mut out = rounded(data, ledger, &going);
+    let out = rounded(data, ledger, &going);
     super::cursor_copies::retired(data, homes, &gate, ledger, &placing, &out.told);
     super::tisty_skills::retired(
         data,
@@ -886,6 +853,10 @@ fn round_after(
         |_| going.iter().chain(&paused).cloned().collect(),
         &super::tisty_skills::shipping(),
     );
+    paused_said(out, &paused, loose)
+}
+
+pub(super) fn paused_said(mut out: Rounded, paused: &[Placed], loose: Vec<Loose>) -> Rounded {
     out.told.extend(paused.iter().map(|one| Told {
         at: one.target.at.to_string_lossy().into_owned(),
         assistant: one.target.assistant.clone(),
@@ -1331,15 +1302,15 @@ pub struct Stance {
 }
 
 /// Whether AGENTS is on and which assistants have a folder here: before the person's yes, nothing inside one is looked at.
-pub fn stance(session: &Session, homes: &Homes, here: &str) -> Stance {
-    let ledger = Ledger::open(session.paths.data(), here);
-    let root = root_of(&session.state);
+pub fn stance(session: &impl Reads, homes: &Homes, here: &str) -> Stance {
+    let ledger = Ledger::open(session.paths().data(), here);
+    let root = root_of(session.state());
     Stance {
         folder: root.map(|at| at.to_string()),
         held: root.map_or(0, |at| {
-            docs_in(&session.state, &tree(&session.state, at))
+            docs_in(session.state(), &tree(session.state(), at))
                 .into_iter()
-                .filter(|kept| !session.state.held_away(kept))
+                .filter(|kept| !session.state().held_away(kept))
                 .count()
         }),
         consented: ledger.consented(),
@@ -1359,19 +1330,13 @@ pub fn stance(session: &Session, homes: &Homes, here: &str) -> Stance {
 #[tauri::command(async)]
 pub fn agents_state(session: tauri::State<'_, Mutex<Session>>) -> Answer<Stance> {
     let homes = homes()?;
-    Ok(stance(&held(&session), &homes, &here()))
+    let seen = Aside::of(&held(&session));
+    Ok(stance(&seen, &homes, &here()))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agents_look(session: tauri::State<'_, Mutex<Session>>) -> Answer<Look> {
-    let homes = homes()?;
-    let found = found_here(&homes);
-    let mut session = held(&session);
-    // An assistant's proposal arrives in the log alone, so the look reads the log again first.
-    session.reload()?;
-    joined_here(&mut session)?;
-    let seen = gathered(&session, &here());
-    Ok(looked(&seen, &homes, &found))
+    looked_apart(&session, &homes()?, &here())
 }
 
 /// «Look again»: the assistants and their files are found anew, and each one found gets its folder.
@@ -1442,12 +1407,9 @@ pub fn agents_turn(
     Ok(round)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agents_round(session: tauri::State<'_, Mutex<Session>>) -> Answer<Rounded> {
-    let homes = homes()?;
-    let mut session = held(&session);
-    session.reload()?;
-    round_here(&mut session, &homes, &here())
+    round_apart(&session, &homes()?, &here())
 }
 
 pub(crate) fn round_here(session: &mut Session, homes: &Homes, here: &str) -> Answer<Rounded> {
@@ -1455,12 +1417,17 @@ pub(crate) fn round_here(session: &mut Session, homes: &Homes, here: &str) -> An
         return Ok(Rounded::default());
     }
     joined_here(session)?;
+    #[cfg(test)]
+    let foretold = tests::foretold(session, homes, &Ledger::open(session.paths.data(), here));
     untagged(session);
     uncarded_let_go(session)?;
     let mut ledger = Ledger::open(session.paths.data(), here);
     agents_homes::settled_in(session, homes, &mut ledger);
     subfolders_made(session, homes, &ledger)?;
-    Ok(round_now(session, homes, &mut ledger))
+    let round = round_now(session, homes, &mut ledger);
+    #[cfg(test)]
+    tests::came_true(foretold, &ledger, &round);
+    Ok(round)
 }
 
 #[tauri::command(async)]

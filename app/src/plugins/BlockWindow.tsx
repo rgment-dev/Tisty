@@ -88,6 +88,22 @@ export const linesBetween = (was: string, now: string): Line[] => {
   return lines;
 };
 
+type Landing = { current: Promise<void> | null };
+
+const carried = async (landing: Landing, asked: Parameters<typeof pluginBlock>[0]) => {
+  const answer = pluginBlock(asked);
+  const lands = answer.then((says) => {
+    if (says !== null) throw new BridgeRefusal("changed");
+  });
+  lands.catch(() => {});
+  landing.current = lands;
+  try {
+    return await answer;
+  } finally {
+    landing.current = null;
+  }
+};
+
 interface Props {
   readonly shown: BlockShowing;
   // Its plugin may run again after it stopped here: what the window shows is asked for anew.
@@ -123,6 +139,8 @@ export default function BlockWindow({ shown, onAgain }: Props) {
   const freed = useRef(() => {});
   // One write at a time: each is judged against the text the one before it left.
   const writing = useRef(false);
+  // The write on its way, if any: Tisty never goes unasked before it lands, nor over one that did not.
+  const landing = useRef<Promise<void> | null>(null);
 
   const landed = (now: string) => {
     source.current = now;
@@ -189,7 +207,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
           writing.current = true;
           setSaving(true);
           try {
-            const says = await pluginBlock({ kind: "write", now, over: known.current });
+            const says = await carried(landing, { kind: "write", now, over: known.current });
             if (says === null) written(now);
             else {
               source.current = says;
@@ -308,6 +326,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
         });
       await told;
       await writesEnded(plugin.id);
+      await landing.current;
     };
     // A page that stays silent is not told of: Tisty stops waiting by itself, and asks the person.
     const leaving = onToldHere("blockLeaving", ({ payload: round }) => {
@@ -376,7 +395,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
     if (!yes) return ended("declined");
     writing.current = true;
     setBusy(true);
-    pluginBlock({ kind: "accept", now, over: source.current })
+    carried(landing, { kind: "accept", now, over: source.current })
       .then((says) => {
         if (says === null) {
           landed(now);

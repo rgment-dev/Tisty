@@ -7,6 +7,7 @@ use tisty_core::model::Drafted;
 
 use super::agents_homes::Rooms;
 use super::agents_sync::{bodies, here, joined_here, root_of, round_now};
+use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::docs;
@@ -61,21 +62,21 @@ pub struct DraftShown {
 }
 
 // Only the computer whose own assistant proposed it offers it: the person who works with that assistant is there.
-fn offered_here(session: &Session, drafted: &Drafted) -> bool {
-    let me = session.store.device();
-    drafted.made.computer == *me && session.state.hosts.get(&drafted.by) == Some(me)
+fn offered_here(session: &impl Reads, drafted: &Drafted) -> bool {
+    let me = session.device();
+    drafted.made.computer == *me && session.state().hosts.get(&drafted.by) == Some(me)
 }
 
-fn cards(session: &Session) -> Vec<(String, Card)> {
+fn cards(session: &impl Reads) -> Vec<(String, Card)> {
     bodies(session)
         .into_iter()
         .filter_map(|(file, body)| Card::of(&body).map(|card| (file, card)))
         .collect()
 }
 
-fn title_of(session: &Session, file: &str) -> String {
+fn title_of(session: &impl Reads, file: &str) -> String {
     session
-        .state
+        .state()
         .docs
         .values()
         .find(|one| one.file == file)
@@ -95,21 +96,21 @@ fn foreign(homes: &Homes, ledger: &Ledger, bodies: &[(String, String)]) -> Optio
 }
 
 fn blocked(
-    session: &Session,
+    session: &impl Reads,
     homes: Option<&Homes>,
     ledger: Option<&Ledger>,
     drafted: &Drafted,
     whom: &Whom,
     made: &[(String, String)],
 ) -> Option<Blocked> {
-    let me = session.store.device();
+    let me = session.device();
     let Some(ledger) = ledger else {
         return Some(Blocked {
             code: "agentDraftNoYes",
             said: String::new(),
         });
     };
-    if root_of(&session.state).is_none() {
+    if root_of(session.state()).is_none() {
         return Some(Blocked {
             code: "noSuchFolder",
             said: String::new(),
@@ -139,11 +140,16 @@ fn shown_files(made: &[(String, String)]) -> Vec<DraftFileShown> {
         .collect()
 }
 
-fn shown(session: &Session, homes: Option<&Homes>, id: &DraftId, drafted: &Drafted) -> DraftShown {
+fn shown(
+    session: &impl Reads,
+    homes: Option<&Homes>,
+    id: &DraftId,
+    drafted: &Drafted,
+) -> DraftShown {
     let made = &drafted.made;
-    let me = session.store.device();
+    let me = session.device();
     let fits = agents::drafted(made, &agents::shipped_skills()).is_ok();
-    let ledger = Ledger::mine(session.paths.data(), &here());
+    let ledger = Ledger::mine(session.paths().data(), &here());
     let suggested = agents::suggested(made);
     let whoms = agents::making_of(made)
         .filter(|_| fits)
@@ -211,8 +217,8 @@ pub(crate) struct Told {
     via: Option<String>,
 }
 
-fn here_now(session: &Session) -> impl Iterator<Item = (&DraftId, &Drafted)> {
-    let drafts = session.state.drafts.iter();
+fn here_now(session: &impl Reads) -> impl Iterator<Item = (&DraftId, &Drafted)> {
+    let drafts = session.state().drafts.iter();
     drafts.filter(|(_, one)| offered_here(session, one))
 }
 
@@ -236,7 +242,7 @@ pub(crate) fn draft_of(session: &Session, homes: Option<&Homes>, id: &str) -> Op
         .map(|(id, one)| shown(session, homes, id, one))
 }
 
-pub(crate) fn drafts_of(session: &Session, homes: Option<&Homes>) -> Vec<DraftShown> {
+pub(crate) fn drafts_of(session: &impl Reads, homes: Option<&Homes>) -> Vec<DraftShown> {
     here_now(session)
         .map(|(id, one)| shown(session, homes, id, one))
         .collect()
@@ -244,9 +250,9 @@ pub(crate) fn drafts_of(session: &Session, homes: Option<&Homes>) -> Vec<DraftSh
 
 #[tauri::command(async)]
 pub fn agents_drafts(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<DraftShown>> {
-    let mut session = held(&session);
-    session.reload()?;
-    Ok(drafts_of(&session, Homes::here().as_ref()))
+    crate::session::caught_up(&session)?;
+    let seen = Aside::of(&held(&session));
+    Ok(drafts_of(&seen, Homes::here().as_ref()))
 }
 
 fn waiting<'a>(session: &'a Session, id: &str, print: &str) -> Answer<(DraftId, &'a Drafted)> {

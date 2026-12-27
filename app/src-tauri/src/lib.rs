@@ -123,7 +123,6 @@ pub(crate) use summing::{coming, recurring};
 use surviving::caught;
 pub(crate) use sync_trouble::{said, said_carrying};
 use tisty_session::photo::Snapshot;
-use to_window::ToWindow;
 pub(crate) use weighing::weighed;
 
 use tisty_core::{
@@ -136,6 +135,10 @@ use tisty_core::{
 type Answer<T> = std::result::Result<T, Refusal>;
 
 fn held(session: &Mutex<Session>) -> std::sync::MutexGuard<'_, Session> {
+    debug_assert!(
+        !starting::on_the_windows_thread(),
+        "the window stops drawing while its thread waits for the session"
+    );
     session
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -619,7 +622,10 @@ fn settled(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     if app
         .handle()
-        .run_on_main_thread(move || handle.state::<starting::Starting>().finish())
+        .run_on_main_thread(move || {
+            handle.state::<starting::Starting>().finish();
+            starting::over_on_the_windows_thread();
+        })
         .is_err()
     {
         app.state::<starting::Starting>().finish();
@@ -798,7 +804,16 @@ pub(crate) fn opened(
         let community = answers::plugins::community_waits(&session);
         app.state::<plugin_launch::Launch>().begin(&home, community);
     }
+    // Read before anything else can hold the session: from here on the window's thread never waits for it.
+    let translucent = session.config.translucent();
+    // Its attachments and no more of it: the rest of that folder is not ours to read.
+    let shown_from: Vec<_> = [session.paths.attachments(), session.paths.docs()]
+        .into_iter()
+        .chain(session.carrier().and_then(|carrier| carrier.lends_from()))
+        .collect();
+    let _ = std::fs::create_dir_all(session.paths.docs());
     app.manage(Mutex::new(session));
+    Current.started(app);
     app.manage(herald::Speaking::new(
         app,
         telling,
@@ -815,7 +830,6 @@ pub(crate) fn opened(
 
     app.manage(answers::freeing::Stopping::default());
     Current.follow_bar(app.clone());
-    Current.started(app);
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
     app.manage(quick_keys::Bound::new(
@@ -823,28 +837,14 @@ pub(crate) fn opened(
         quick_keys::listen_for(app, quick_keys::Door::Idea, idea_keys.as_deref()),
     ));
 
-    {
-        let held = app.state::<Mutex<Session>>();
-        let held = crate::held(&held);
-        let seen = app.asset_protocol_scope();
-        // Its attachments and no more of it: the rest of that folder is not ours to read.
-        let shared: Vec<_> = held
-            .carrier()
-            .and_then(|carrier| carrier.lends_from())
-            .into_iter()
-            .collect();
-        let _ = std::fs::create_dir_all(held.paths.docs());
-        for at in [held.paths.attachments(), held.paths.docs()]
-            .into_iter()
-            .chain(shared)
-        {
-            if let Err(e) = seen.allow_directory(as_asked_for(&at), true) {
-                witness::warn(
-                    channel::WINDOW,
-                    "attachments will not show",
-                    &[("at", Fact::Path(at)), ("why", Fact::Why(e.to_string()))],
-                );
-            }
+    let seen = app.asset_protocol_scope();
+    for at in shown_from {
+        if let Err(e) = seen.allow_directory(as_asked_for(&at), true) {
+            witness::warn(
+                channel::WINDOW,
+                "attachments will not show",
+                &[("at", Fact::Path(at)), ("why", Fact::Why(e.to_string()))],
+            );
         }
     }
 
@@ -861,7 +861,7 @@ pub(crate) fn opened(
             Current.undock_unless_seen(app, "main");
         }
         Current.window_made(&window);
-        material::begun(&window);
+        material::begun(&window, translucent);
     }
     Ok(())
 }
@@ -906,21 +906,12 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         return;
     }
 
-    let asked = held(&app.state::<Mutex<Session>>()).config.on_close;
-    match asked {
-        Some(tisty_core::config::Closing::Quit) => {
-            api.prevent_close();
-            desktop::parting(app);
-        }
-        Some(tisty_core::config::Closing::Hide) => {
-            api.prevent_close();
-            tray::withdraw(window);
-        }
-        None => {
-            api.prevent_close();
-            let _ = ToWindow::Closing.everywhere(window);
-        }
-    }
+    api.prevent_close();
+    let (app, window) = (app.clone(), window.clone());
+    std::thread::spawn(move || {
+        let how = held(&app.state::<Mutex<Session>>()).config.on_close;
+        desktop::closed_as(&window, how);
+    });
 }
 
 fn context() -> tauri::Context<tauri::Wry> {
