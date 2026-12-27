@@ -52,6 +52,7 @@ fn a_skill_is_told_anew_with_the_yes_alone_in_its_document_and_its_files() {
         .unwrap();
     assert_eq!(lab.all(), before);
     assert_eq!(asked["does"], "heads");
+    assert_eq!(asked["title"], "pdf");
     let moved: Vec<&Value> = asked["rule"]["lines"]
         .as_array()
         .unwrap()

@@ -446,7 +446,7 @@ impl<'a> Desk<'a> {
         }
         let goes = || places::stance(self.homes, &self.gate, &self.ledger, file) == Stance::Goes;
         if !here && card.kind == Kind::Skill && seen == Seen::Admitted && goes() {
-            return self.quits(wish, file, &card).map(Some);
+            return self.quits(wish, file).map(Some);
         }
         let one = foreseeing::here(self.session, self.homes, &self.ledger, file, here);
         if here && one.held.contains(file) {
@@ -459,7 +459,7 @@ impl<'a> Desk<'a> {
         if already && one.touched.is_empty() {
             return Ok(None);
         }
-        let title = Some(self.titled(file));
+        let title = Some(self.called(file));
         let one = one.into();
         let untouched = match here {
             true => self.untouched(&one, &[file]),
@@ -471,7 +471,7 @@ impl<'a> Desk<'a> {
     }
 
     // An applied skill leaves whole, and the copies nobody changed go with it.
-    fn quits(&self, wish: Wish, file: &str, card: &Card) -> Result<Change, Refused> {
+    fn quits(&self, wish: Wish, file: &str) -> Result<Change, Refused> {
         let (session, homes) = (self.session, self.homes);
         let mine = places::sides(homes, &self.gate, file).mine;
         for doc in &mine {
@@ -481,7 +481,7 @@ impl<'a> Desk<'a> {
         let after = one.after().clone();
         let freed = agents_drop::freed_by(session, homes, &after, &mine);
         let stays = agents_drop::staying(session, homes, &after, &mine, &freed);
-        let title = Some(agents::skill_of(&card.name).to_owned());
+        let title = Some(self.called(file));
         let mut change = self.over_files(wish, title, None, one.into())?;
         for doc in &mine {
             change.prints.insert(doc.clone(), self.print_of(doc)?);
@@ -566,7 +566,7 @@ impl<'a> Desk<'a> {
         };
         let one = self.expected(&drafts);
         let untouched = self.untouched(&one, &[copying.into.as_deref().unwrap_or(UNMADE)]);
-        let mut change = self.over_files(wish, Some(self.titled(file)), level, one)?;
+        let mut change = self.over_files(wish, Some(self.called(file)), level, one)?;
         change.untouched = untouched;
         for one in std::iter::once(file).chain(copying.into.as_deref()) {
             change.prints.insert(one.to_owned(), self.print_of(one)?);
@@ -652,7 +652,7 @@ impl<'a> Desk<'a> {
         let expected = self.expected(&drafts);
         let docs: Vec<&str> = one.docs.iter().map(|(doc, _)| doc.as_str()).collect();
         let untouched = self.untouched(&expected, &docs);
-        let title = Some(agents::skill_of(&card.name).to_owned());
+        let title = Some(self.called(file));
         let mut change = self.over_files(wish, title, level, expected)?;
         change.untouched = untouched;
         for (doc, _) in &one.docs {
@@ -684,7 +684,7 @@ impl<'a> Desk<'a> {
         }
         let one = self.expected(&Drafts::over(self.session).rewritten(file, &now));
         let untouched = self.untouched(&one, &[file]);
-        let mut change = self.over_files(wish, Some(self.titled(file)), None, one)?;
+        let mut change = self.over_files(wish, Some(self.called(file)), None, one)?;
         change.untouched = untouched;
         change
             .prints
@@ -775,7 +775,7 @@ impl<'a> Desk<'a> {
                 .loses
                 .iter()
                 .filter(|file| self.kept(file))
-                .map(|file| self.titled(file))
+                .map(|file| crate::answers::agent_docs::called_by(self.session, file))
                 .collect(),
             touched: one.touched,
             rule: None,
@@ -841,8 +841,8 @@ impl<'a> Desk<'a> {
             .map_err(|_| Refused::Failed)
     }
 
-    fn titled(&self, file: &str) -> String {
-        crate::answers::agent_docs::titled(&self.session.state, file)
+    fn called(&self, file: &str) -> String {
+        crate::answers::agent_docs::called(self.session, file)
     }
 }
 

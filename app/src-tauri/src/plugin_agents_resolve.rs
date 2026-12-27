@@ -359,7 +359,7 @@ fn over_theirs(
 }
 
 fn ask_theirs(session: &Session, record: &Installed, change: OverTheirs) -> Result<Value, Refused> {
-    let title = agent_docs::titled(&session.state, &change.asked.file);
+    let title = agent_docs::called(session, &change.asked.file);
     let foreseen = change.foreseen.clone();
     let stays = change.asked.side == Side::Theirs;
     let ticket = WAITING_THEIRS.put(&record.id, change);
