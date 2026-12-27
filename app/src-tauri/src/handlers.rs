@@ -1,11 +1,11 @@
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
-    linking, material, news, pieces, quick_keys, sealing, spelling, viewing,
+    linking, material, news, pieces, quick_keys, sealing, spelling, tray, viewing,
 };
 use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
     plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_open, plugin_rounds,
-    plugin_save, plugin_settings, plugin_sheets, plugin_trees, plugin_went,
+    plugin_save, plugin_settings, plugin_sheets, plugin_trees, plugin_went, plugin_written,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -120,7 +120,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_capture::plugin_captures,
         plugin_capture::plugin_capture,
         plugin_capture::plugin_captured,
+        plugin_written::plugin_capture_written,
         plugin_create::plugin_start,
+        plugin_health::plugin_answered,
         plugin_health::plugin_failed,
         plugin_health::plugin_stopped_by_tisty,
         plugin_health::plugin_worked,
@@ -137,6 +139,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_launch::plugins_opened,
         plugin_launch::plugins_resume,
         plugin_went::officials_went,
+        plugin_went::officials_carried,
         plugin_went::plugins_run,
         plugin_open::plugins_open,
         plugin_open::plugins_in_force,
@@ -144,6 +147,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_copy::plugin_copy,
         plugin_cards::plugin_card,
         plugin_cards::plugin_card_place,
+        plugin_sheets::agents_kept,
         plugin_sheets::plugin_sheet,
         plugin_sheets::plugin_sheet_ways,
         plugin_sheets::plugin_sheet_rows,
@@ -183,6 +187,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         quick_keys::shortcut,
         quick_keys::keep_shortcut,
         quick_keys::shortcuts_offered,
+        tray::quick_asked,
         answers::storing::settle_in,
         command::reachable,
         answers::clouding::cloud_connect,

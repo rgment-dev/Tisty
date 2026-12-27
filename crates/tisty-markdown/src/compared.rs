@@ -352,7 +352,11 @@ struct Side<'a> {
 impl<'a> Side<'a> {
     fn telling(&self, change: &'static str, at: &'a [Range<usize>]) -> Drawing<'a> {
         Drawing {
-            told: Told { change, at },
+            told: Told {
+                change,
+                at,
+                lent: None,
+            },
             ..self.drawing
         }
     }

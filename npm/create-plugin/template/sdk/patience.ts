@@ -18,9 +18,12 @@ const NEVER_LATE: Readonly<Record<string, readonly string[]>> = {
     "resolveChange",
     "resolveDraft",
     "runHook",
+    "runSync",
+    "setHeader",
     "setHere",
     "setHook",
     "setHookEntry",
+    "setSync",
   ],
   block: [
     "update",

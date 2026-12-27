@@ -31,11 +31,12 @@ pub(super) fn looked_apart(session: &Mutex<Session>, homes: &Homes, here: &str) 
 /// A round that reads the disk with the session let go, and takes it only when there is something to write.
 pub(crate) fn round_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -> Answer<Rounded> {
     crate::session::caught_up(session)?;
+    let before = Aside::of(&held(session));
+    if !agents_write(&before) {
+        return Ok(Rounded::default());
+    }
     let seen = {
         let mut session = held(session);
-        if !agents_write(&session) {
-            return Ok(Rounded::default());
-        }
         joined_here(&mut session)?;
         Aside::of(&session)
     };

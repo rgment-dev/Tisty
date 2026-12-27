@@ -9,6 +9,7 @@ import {
   type ProcessAsked,
   type Question,
   reached,
+  type SyncAsked,
   type TargetsAsked,
   type TogetherAsked,
   useQuestion,
@@ -424,11 +425,18 @@ function Import({ asked, question }: Asking<ImportAsked>) {
   return (
     <AgentsFirst
       more
-      by={asked.plugin}
+      lent
+      note={fill("pluginImportBy", asked.plugin)}
       onClose={question.no}
       onChanged={agentsBrought}
       onBrought={asked.brought}
     />
+  );
+}
+
+function Sync({ asked, question }: Asking<SyncAsked>) {
+  return (
+    <AgentsFirst lent onClose={question.no} onChanged={agentsBrought} onBrought={asked.brought} />
   );
 }
 
@@ -481,6 +489,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "entry") return <EntryAsking asked={asked} question={question} />;
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
+  if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;

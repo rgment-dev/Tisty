@@ -7,7 +7,7 @@ use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind, Ledger
 use tisty_core::event::{DeviceId, Filed};
 use tisty_core::model::DocId;
 
-use super::agent_docs::{global_made, named};
+use super::agent_docs::{called, global_made, named};
 use super::agent_rewrite::{approved, put_back};
 use super::agents_homes::Rooms;
 use super::agents_sync::{bodies, here, homes, joined_here, rewritten, root_of, round_now};
@@ -136,31 +136,6 @@ fn taken(session: &Session, name: &str, computer: Option<&DeviceId>) -> bool {
         })
 }
 
-const YAML_WORDS: [&str; 9] = ["y", "n", "yes", "no", "true", "false", "on", "off", "null"];
-
-fn scalar(said: &str) -> String {
-    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
-    let plain = said.starts_with(char::is_alphabetic)
-        && !YAML_WORDS
-            .iter()
-            .any(|word| said.eq_ignore_ascii_case(word))
-        && !said.contains([
-            ':', '#', '"', '\'', '\\', '[', ']', '{', '}', '&', '*', '!', '|', '>', '%', '@', '`',
-        ]);
-    match plain {
-        true => said,
-        false => format!("'{}'", said.replace('\'', "''")),
-    }
-}
-
-fn skeleton(name: &str, about: &str) -> String {
-    format!(
-        "---\nname: {}\ndescription: {}\n---\n",
-        scalar(name),
-        scalar(about)
-    )
-}
-
 pub(crate) fn seeded(
     session: &Session,
     name: &str,
@@ -177,7 +152,7 @@ pub(crate) fn seeded(
     if taken(session, name, computer) {
         return Err(Refusal::about("agentSkillTaken", name.to_string()));
     }
-    let file = skeleton(name, about);
+    let file = agents::skill_header(name, about);
     agents::doc_of(
         level,
         Kind::Skill,
@@ -269,6 +244,22 @@ fn skill_docs(session: &Session, file: &str) -> Option<(Card, Vec<(String, Strin
         })
         .collect();
     Some((card, docs))
+}
+
+/// The name of what goes whole with that document: its skill, whichever of its files it is, or the document alone.
+pub(crate) fn whole_called(session: &Session, file: &str) -> String {
+    let Some((card, docs)) = skill_docs(session, file) else {
+        return called(session, file);
+    };
+    docs.iter()
+        .filter_map(|(_, body)| agents::shown(body))
+        .find(|one| {
+            one.name
+                .rsplit('/')
+                .next()
+                .is_some_and(|leaf| leaf.eq_ignore_ascii_case(SKILL_FILE))
+        })
+        .map_or_else(|| agents::skill_of(&card.name).to_string(), |one| one.label)
 }
 
 fn id_of(session: &Session, file: &str) -> Option<DocId> {

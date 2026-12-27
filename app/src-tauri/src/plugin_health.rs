@@ -138,6 +138,7 @@ pub fn told(
         let mut ward = warding.0.lock().unwrap_or_else(PoisonError::into_inner);
         let failed = match fault {
             Fault::Fallen => ward.fell(id, window, Instant::now()),
+            Fault::Missed => Some(ward.missed(id)),
             _ => Some(ward.failed(id)),
         };
         // It is still open, so this window opens its page again as the first one did.
@@ -293,6 +294,15 @@ pub fn plugin_worked(warding: tauri::State<'_, Warding>, id: String) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .worked(&id);
+}
+
+#[tauri::command]
+pub fn plugin_answered(warding: tauri::State<'_, Warding>, id: String, missed: u8) {
+    warding
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .answered(&id, missed);
 }
 
 #[cfg(test)]

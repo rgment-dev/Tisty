@@ -57,6 +57,7 @@ import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
 import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
+import { opensReading, useCardHere } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import { useHosted } from "../plugins/host";
@@ -94,7 +95,6 @@ import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
 import ProposalBar from "./ProposalBar";
-import ProposalLeft from "./ProposalLeft";
 import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
@@ -578,7 +578,10 @@ export default function Docs({
   const agentsWent = useWent("agents");
   const agentsWork = useAgentsWork();
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
-  const agent = agentsWent ? uncarded(carded) : carded;
+  const cardDown = useCardFell(open?.file);
+  const { plugins } = useHosted();
+  const overIt = useCardHere(open && carded.held ? open.file : "", String(bolted));
+  const agent = agentsWent ? uncarded(carded, cardDown, opensReading(overIt, plugins)) : carded;
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
@@ -735,9 +738,7 @@ export default function Docs({
   const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting && !stays);
   const settling = kind !== null && !sheetHere.plain && awaited;
   const staged = inDiary || ownSheet || settling;
-  const { plugins } = useHosted();
   const ways = useSheetWays();
-  const cardDown = useCardFell(open?.file);
   const ofCard = agentShown || (agentsWent && carded.doc !== null);
   const around = shows ? aroundSheet(shows, plugins) : ofCard ? aroundCard(plugins, ways) : null;
   const panelled = around ? around.panel || (ofCard && cardDown) : !settling && !agentShown;
@@ -841,8 +842,8 @@ export default function Docs({
   );
   const cardPage = { locked: bolted, flush, held, reread, onError };
   const agentCard = cardFor(agent, own, cardPage);
-  // No other view of a document has room for its card, so there the proposal stands over it alone.
-  const proposedOver = ownSheet || settling ? cardFor(carded, own, cardPage) : null;
+  // No other view of a document has room for its card.
+  const roomForCard = !ownSheet && !settling;
   const cardNext =
     ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
   const waits = cardFor(carded, own, cardPage);
@@ -1097,11 +1098,6 @@ export default function Docs({
               undrawn={kind !== null && !shows && drawnAt === "none" ? { kind } : null}
               className="px-4 pb-2"
             />
-            {proposedOver && (
-              <div className="lent-above">
-                <ProposalLeft card={proposedOver} />
-              </div>
-            )}
             {settling ? (
               <PluginOpening key={open.file} />
             ) : shows && ownSheet ? (
@@ -1193,8 +1189,7 @@ export default function Docs({
                       <>
                         {placed}
                         <div className="lent-above">
-                          <ProposalLeft card={leftHere} />
-                          <AgentCardLent card={leftHere} />
+                          <AgentCardLent card={leftHere} writing={!still && !agent.held} />
                         </div>
                       </>
                     ) : (
@@ -1411,7 +1406,7 @@ export default function Docs({
           <ProposalBar
             key={waits.file}
             card={waits}
-            carded={proposedOver === null}
+            carded={roomForCard}
             went={!agentsWork}
             style={wall}
           />

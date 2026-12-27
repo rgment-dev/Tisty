@@ -40,6 +40,8 @@ pub enum Method {
     DocsListFolders,
     DocsSearch,
     DocsListBlocks,
+    DocsListEntries,
+    DocsDraw,
     AgentsGet,
     AgentsGetDiff,
     AgentsGetCopy,
@@ -55,12 +57,15 @@ pub enum Method {
     AgentsListHooks,
     AgentsGetHook,
     AgentsCreateHook,
+    AgentsSetHeader,
     AgentsSetHook,
     AgentsRunHook,
     AgentsSetHookEntry,
     AgentsOpenImport,
     AgentsListDrafts,
     AgentsResolveDraft,
+    AgentsRunSync,
+    AgentsSetSync,
     DocsUpdate,
     DocsAppend,
     DocsAddEntry,
@@ -112,6 +117,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("docs.listFolders", Method::DocsListFolders),
     ("docs.search", Method::DocsSearch),
     ("docs.listBlocks", Method::DocsListBlocks),
+    ("docs.listEntries", Method::DocsListEntries),
+    ("docs.draw", Method::DocsDraw),
     ("agents.get", Method::AgentsGet),
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
@@ -127,12 +134,15 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.listHooks", Method::AgentsListHooks),
     ("agents.getHook", Method::AgentsGetHook),
     ("agents.createHook", Method::AgentsCreateHook),
+    ("agents.setHeader", Method::AgentsSetHeader),
     ("agents.setHook", Method::AgentsSetHook),
     ("agents.runHook", Method::AgentsRunHook),
     ("agents.setHookEntry", Method::AgentsSetHookEntry),
     ("agents.openImport", Method::AgentsOpenImport),
     ("agents.listDrafts", Method::AgentsListDrafts),
     ("agents.resolveDraft", Method::AgentsResolveDraft),
+    ("agents.runSync", Method::AgentsRunSync),
+    ("agents.setSync", Method::AgentsSetSync),
     ("docs.update", Method::DocsUpdate),
     ("docs.append", Method::DocsAppend),
     ("docs.addEntry", Method::DocsAddEntry),
@@ -170,6 +180,7 @@ pub const WINDOW_METHODS: &[(&str, &str)] = &[
     ("card.resize", "ui.cards"),
     ("card.openMenu", "ui.cards"),
     ("card.copyPath", "ui.cards"),
+    ("card.setEditing", "ui.cards"),
 ];
 
 pub const FREE: &[&str] = &["permissions.check", "permissions.ask"];
@@ -267,7 +278,9 @@ impl Method {
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => READ,
+            | Self::DocsListBlocks
+            | Self::DocsListEntries
+            | Self::DocsDraw => READ,
             // A file is seen only beside a task or a document the network shows.
             Self::LinksGetNetwork
             | Self::LinksGetCard
@@ -308,7 +321,10 @@ impl Method {
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
-            | Self::AgentsResolveDraft => "agents.write",
+            | Self::AgentsResolveDraft
+            | Self::AgentsRunSync
+            | Self::AgentsSetSync
+            | Self::AgentsSetHeader => "agents.write",
             Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook
@@ -353,6 +369,8 @@ impl Method {
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
+            | Self::AgentsRunSync
+            | Self::AgentsSetSync
             | Self::AgentsListHooks
             | Self::AgentsGetHook
             | Self::AgentsCreateHook
@@ -360,7 +378,8 @@ impl Method {
             | Self::AgentsRunHook
             | Self::AgentsSetHookEntry
             | Self::AgentsListDrafts
-            | Self::AgentsResolveDraft => Some(READ),
+            | Self::AgentsResolveDraft
+            | Self::AgentsSetHeader => Some(READ),
             Self::DocsListBlocks => Some("ui.blocks"),
             _ => None,
         }
@@ -372,7 +391,9 @@ impl Method {
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => &[PRIVATE],
+            | Self::DocsListBlocks
+            | Self::DocsListEntries
+            | Self::DocsDraw => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
             Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
             _ => &[],

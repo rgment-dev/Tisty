@@ -17,6 +17,8 @@ use rows::{
 
 pub const LONGEST_NAME: usize = 1_024;
 pub const LONGEST_ABOUT: usize = 1_000;
+/// What a skill is for, where it is changed: one brought from an assistant may say more than Tisty lets a new one.
+pub const LONGEST_HEADER_ABOUT: usize = 2_000;
 pub const LONGEST_HOOK_SECONDS: u32 = 600;
 pub const MOST_HOOK_AGENTS: usize = 32;
 pub const MOST_LINES: usize = 2_000;
@@ -546,6 +548,11 @@ pub struct AgentsRunHook {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct AgentsRunSync {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AgentsSetHere {
     #[cfg_attr(
         feature = "contract",
@@ -559,6 +566,59 @@ pub struct AgentsSetHere {
         schemars(description = "Whether it applies on this computer.")
     )]
     pub here: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AgentsSetHeader {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The id of the document, as agents.list or agents.listHooks gives it."
+        )
+    )]
+    pub id: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "What names its words, as print of agents.get.")
+    )]
+    pub print: Text<LONGEST_NAME>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The name of a skill: lowercase letters, digits and dashes.")
+    )]
+    pub name: Maybe<Text<LONGEST_NAME>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What a skill is for. It is written on one line.",
+            length(min = 1, max = LONGEST_HEADER_ABOUT)
+        )
+    )]
+    pub about: Maybe<String>,
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(description = "When a hook runs."))]
+    pub event: Maybe<HookEvent>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Which tools a hook runs around. Only any when it runs around none."
+        )
+    )]
+    pub tools: Maybe<HookTools>,
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(description = "How many seconds a hook may take.", range(min = 1, max = LONGEST_HOOK_SECONDS)))]
+    pub timeout_seconds: Maybe<u32>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The ids of the assistants a hook is for.")
+    )]
+    pub agents: Maybe<Few<Text<LONGEST_NAME>, MOST_HOOK_AGENTS>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -609,6 +669,25 @@ pub struct AgentsSetHookEntry {
         schemars(description = "What to do with the entry.")
     )]
     pub r#do: HookEntryDo,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsSetSync {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Whether it syncs. With false it is paused.")
+    )]
+    pub on: bool,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The id of an assistant, as agents.check gives it. Left out, the whole folder."
+        )
+    )]
+    pub agent: Maybe<Text<LONGEST_NAME>>,
 }
 
 impl Call for AgentsAddLead {
@@ -736,8 +815,18 @@ impl Call for AgentsRunHook {
     type Value = HookTried;
 }
 
+impl Call for AgentsRunSync {
+    const NAME: &'static str = "agents.runSync";
+    type Value = Answered;
+}
+
 impl Call for AgentsSetHere {
     const NAME: &'static str = "agents.setHere";
+    type Value = Answered;
+}
+
+impl Call for AgentsSetHeader {
+    const NAME: &'static str = "agents.setHeader";
     type Value = Answered;
 }
 
@@ -751,5 +840,12 @@ impl Call for AgentsSetHookEntry {
     type Value = Answered;
 }
 
+impl Call for AgentsSetSync {
+    const NAME: &'static str = "agents.setSync";
+    type Value = Answered;
+}
+
 #[cfg(feature = "contract")]
 mod told;
+#[cfg(feature = "contract")]
+mod told_sync;

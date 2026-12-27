@@ -152,6 +152,9 @@ export const pluginLinkedWithdraw = (id: string, pattern: string): Promise<void>
 
 export const pluginsInForce = (): Promise<OpenPlugin[]> => invoke("plugins_in_force");
 
+// Whether some plugin keeps the folder of the agents, so Tisty keeps their files up to date.
+export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
+
 // The yes to the script that ticket showed, which runs now; `call` names the run, so the window can stop it.
 export const pluginProcessYes = (id: string, ticket: string, call: string): Promise<ProcessRan> =>
   invoke("plugin_process_yes", { id, ticket, call });
@@ -203,15 +206,25 @@ export const pluginsOpen = (): Promise<OpenPlugin[]> => invoke("plugins_open");
 // The officials the person turned off or removed, where plugins can run.
 export const officialsWent = (): Promise<readonly Official[]> => invoke("officials_went");
 
+// The officials this copy of Tisty carries and the person kept on: a release candidate may carry none.
+export const officialsCarried = (): Promise<readonly Official[]> => invoke("officials_carried");
+
 // Whether this computer can run any plugin at all.
 export const pluginsRun = (): Promise<boolean> => invoke("plugins_run");
 
-// What the open plugins add to the quick capture.
+// What the plugins the person wants on add to the quick capture, open or not.
 export const pluginCaptures = (): Promise<readonly CaptureModes[]> => invoke("plugin_captures");
 
 // Settles once the plugin says it wrote the words; refused, they are still the person's to send again.
 export const pluginCapture = (plugin: string, mode: string, text: string): Promise<void> =>
   invoke("plugin_capture", { plugin, mode, text });
+
+/** Whether these words, handed over at that moment, are already where the plugin writes. */
+export const pluginCaptureWritten = (
+  plugin: string,
+  text: string,
+  since: number,
+): Promise<boolean> => invoke("plugin_capture_written", { plugin, text, since });
 
 // Said by the main window, which runs the plugin, for the capture that waits on it.
 export const pluginCaptured = (ticket: string, ended: CaptureEnded): Promise<void> =>
@@ -228,6 +241,10 @@ export const pluginStoppedByTisty = (id: string): Promise<boolean> =>
   invoke("plugin_stopped_by_tisty", { id });
 
 export const pluginWorked = (id: string): Promise<void> => invoke("plugin_worked", { id });
+
+/** A page that had missed that many pings answers again. */
+export const pluginAnswered = (id: string, missed: number): Promise<void> =>
+  invoke("plugin_answered", { id, missed });
 
 /** What a plugin changed of one of its own entries; one it left as declared is not listed. */
 export interface ItemNow {

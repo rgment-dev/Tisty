@@ -1,7 +1,14 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type { AgentKeep, AgentLeaning, AgentWaits, AgentWhom } from "./agentCards";
+import type {
+  AgentKeep,
+  AgentLeaning,
+  AgentWaits,
+  AgentWhom,
+  HookEvent,
+  HookTools,
+} from "./agentCards";
 import type { EntryGoes, TaskStatus } from "./cards";
-import type { HookEntryDo, HookEvent, HookKind, HookSource, HookTools } from "./hookCards";
+import type { HookEntryDo, HookKind, HookSource } from "./hookCards";
 import type {
   BlockAnswer,
   CardThing,
@@ -15,6 +22,7 @@ import type {
   PageKind,
   SaveKind,
   SecretSent,
+  SettingsSection,
   TaskChange,
   Theme,
   TreeRow,
@@ -192,6 +200,27 @@ export interface AgentsRunHookArgs {
   readonly distro?: string;
 }
 
+export type AgentsRunSyncArgs = Record<string, never>;
+
+export interface AgentsSetHeaderArgs {
+  /** The id of the document, as agents.list or agents.listHooks gives it. */
+  readonly id: string;
+  /** What names its words, as print of agents.get. */
+  readonly print: string;
+  /** What a skill is for. It is written on one line. */
+  readonly about?: string;
+  /** The ids of the assistants a hook is for. */
+  readonly agents?: readonly string[];
+  /** When a hook runs. */
+  readonly event?: HookEvent;
+  /** The name of a skill: lowercase letters, digits and dashes. */
+  readonly name?: string;
+  /** How many seconds a hook may take. */
+  readonly timeoutSeconds?: number;
+  /** Which tools a hook runs around. Only any when it runs around none. */
+  readonly tools?: HookTools;
+}
+
 export interface AgentsSetHereArgs {
   /** Whether it applies on this computer. */
   readonly here: boolean;
@@ -220,6 +249,13 @@ export interface AgentsSetHookEntryArgs {
   readonly id: string;
   /** The file, as agents.getHook tells it. */
   readonly path: string;
+}
+
+export interface AgentsSetSyncArgs {
+  /** Whether it syncs. With false it is paused. */
+  readonly on: boolean;
+  /** The id of an assistant, as agents.check gives it. Left out, the whole folder. */
+  readonly agent?: string;
 }
 
 export interface BlockChangedArgs {
@@ -329,6 +365,11 @@ export interface CardResizeArgs {
   readonly height: number;
 }
 
+export interface CardSetEditingArgs {
+  /** Whether the person writes in the document, or only reads it. */
+  readonly on: boolean;
+}
+
 export interface CommandRunArgs {
   /** The id of the command, as the manifest names it. */
   readonly command: string;
@@ -385,6 +426,20 @@ export interface DocsCreateArgs {
   readonly folder?: string;
 }
 
+export interface DocsDrawArgs {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries gave: the entries are drawn only while it still names what the
+   * document says.
+   */
+  readonly print: string;
+  /** What next said, with the same entries, for what did not fit. */
+  readonly after?: string;
+  /** Which entries or pieces, as docs.listEntries names them, or nothing for every entry. */
+  readonly entries?: readonly string[];
+}
+
 export interface DocsGetArgs {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;
@@ -402,6 +457,13 @@ export interface DocsListArgs {
 export interface DocsListBlocksArgs {
   /** One of the plugin's own languages. Left out, all those its manifest declares. */
   readonly language?: string;
+}
+
+export interface DocsListEntriesArgs {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /** What next said, for the entries that follow. */
+  readonly after?: string;
 }
 
 export type DocsListFoldersArgs = Record<string, never>;
@@ -866,6 +928,11 @@ export interface UiOpenArgs {
   readonly id?: string;
   /** Whether to open the folder that holds the file instead of the file. Only for a file. */
   readonly inFolder?: boolean;
+  /**
+   * Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for
+   * settings, and under the same rule of the click. In 1.0 it is refused as invalid.
+   */
+  readonly section?: SettingsSection;
 }
 
 export interface UiSaveArgs {

@@ -37,9 +37,10 @@ pub(super) fn proposed_or_left(
     Ok(None)
 }
 
-/// The person turned the Agents plugin off or removed it, so nothing new waits for them to approve.
+/// Nobody keeps the folder of the agents on this computer, so nothing new waits for the person to approve.
 pub(super) fn went(paths: &Paths) -> bool {
-    tisty_plugin::approved::went(&paths.plugins(), "agents")
+    let community = super::plugin_guides::community_on(paths);
+    tisty_plugin::keeping::folder_kept_by(&paths.plugins(), &paths.private(), community).is_none()
 }
 
 /// Only a document with the `agent:` key is kept so, and one holding a page that has it: any other in AGENTS is as
@@ -109,9 +110,9 @@ const TELL: &str = "To make a new rule, skill, hook or memory there, propose it 
                     and `agent`; to change one, `doc_edit` on it. The person places, approves and \
                     applies it in the window; anything else, tell them and they do it from there.";
 
-const OFF: &str = "The person turned off or removed the Agents plugin, so an assistant's files take no \
-                   proposal now. Tell them what you would change, and that they can turn Agents on \
-                   in Settings › Plugins; once it is on, propose it again.";
+const OFF: &str = "The Agents plugin is not installed or is turned off here, so an assistant's files take \
+                   no proposal now. Tell the person what you would change, and that they can install \
+                   Agents or turn it on in Settings › Plugins; once it is on, propose it again.";
 
 fn then<'a>(paths: &Paths, on: &'a str) -> &'a str {
     match went(paths) {

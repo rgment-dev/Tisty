@@ -132,6 +132,7 @@ They have no `id`.
 | `hint` | Help text of the field. |
 | `to` | Text that says where what is written goes. |
 | `most` | Maximum number of characters. |
+| `shortcut` | `true` if the mode can have a shortcut of its own. The person picks the keys in Settings; until then it has none. |
 
 ### sheets
 
@@ -159,7 +160,7 @@ No plugin can hide the options that keep what is written with the person: copy, 
 
 ### cards and trees
 
-They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional. A card also takes `panel` and `hides`, as a [sheet](#sheets) does.
+They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. With `"reading": true`, the document opens to be read, and the card opens it for writing with [`card.setEditing`](api.md). Without it, the document opens for writing. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional. A card also takes `panel` and `hides`, as a [sheet](#sheets) does.
 
 A tree also sets how the folder looks and what opens with it. All of it is optional.
 

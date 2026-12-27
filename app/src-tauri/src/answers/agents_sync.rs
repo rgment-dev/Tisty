@@ -13,7 +13,7 @@ use super::agents_homes::{self, Rooms, cannot, subfolders_made};
 #[cfg(test)]
 use super::agents_rest::at_rest;
 use super::agents_rest::{looked_apart, round_apart, uncarded_let_go, untagged};
-use crate::plugin_went::{AGENTS, went};
+use crate::plugin_sheets::folder_kept;
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, ASSISTANTS, GLOBAL_FOLDER, Homes, Lead, Placed};
 use crate::wiring::shared_skills;
@@ -433,7 +433,8 @@ pub struct Loose {
     pub stayed: bool,
 }
 
-// A document gone, uncarded, declined here or sent elsewhere frees its file; a Global rule only follows where the assistant reads.
+// A document gone, uncarded, declined here or sent elsewhere frees its file, and so does an agent no longer let to get
+// the skills; a Global rule only follows where the assistant reads.
 fn frees(
     homes: &Homes,
     gate: &Gate,
@@ -452,7 +453,8 @@ fn frees(
                 elsewhere
                     || places::wordless(piece)
                     || stands.aside_at(homes, card, file, at)
-                    || places::left_for_shared(homes, card, at),
+                    || places::left_for_shared(homes, card, at)
+                    || stands.let_no_more(homes, card, at),
             )
         }
         Some(_) => None,
@@ -746,9 +748,9 @@ fn led_in(
     }
 }
 
-/// Without its plugin Tisty writes in no agent's file, and what it wrote stays as it is.
+/// With nobody keeping the folder Tisty writes in no agent's file, and what it wrote stays as it is.
 pub(crate) fn agents_write(session: &impl Reads) -> bool {
-    !went(&session.paths().plugins(), AGENTS)
+    folder_kept(session.paths(), session.community())
 }
 
 // Said rather than skipped where the person asks for a write.

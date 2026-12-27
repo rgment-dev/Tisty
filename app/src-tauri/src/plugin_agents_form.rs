@@ -9,7 +9,7 @@ use tisty_plugin::record::Installed;
 use super::tickets::Tickets;
 use super::{hooks, write};
 use crate::answers::user_hooks::{self, NewHook};
-use crate::answers::{agent_skills, hooks_found};
+use crate::answers::{agent_skills, agents_sync, hooks_found};
 use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_bridge::{Refused, admitted, doc_reached, json as said};
 use crate::{Answer, Refusal, Session, held, wiring};
@@ -66,6 +66,7 @@ struct Form<'a> {
 static WAITING: Tickets<Method> = Tickets::new();
 
 pub fn asked(session: &Session, record: &Installed, blank: Blank) -> Result<Value, Fault> {
+    super::kept_up(session)?;
     if crate::answers::agents_sync::root_of(&session.state).is_none() {
         return Err(Refused::Missing.into());
     }
@@ -115,6 +116,7 @@ pub fn made(
     }
     let mut session = held(session);
     session.reload()?;
+    agents_sync::asked_to_write(&session)?;
     let doc = match saved {
         Saved::Skill {
             name,

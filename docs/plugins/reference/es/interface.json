@@ -243,6 +243,21 @@
         "invalid": "`height` no es un número."
       }
     },
+    "card.setEditing": {
+      "does": "Abre el documento de la tarjeta para que la persona escriba en él, o lo cierra para escribir.",
+      "notes": [
+        "Requiere un clic o una tecla de la persona dentro de la tarjeta, como máximo un segundo antes. Cada acción permite una sola llamada.",
+        "La persona escribe en el editor de Tisty. `card.changed` indica a la tarjeta, en `editing`, si está escribiendo."
+      ],
+      "params": {
+        "on": "`true` para escribir en el documento; `false` para volver a leerlo."
+      },
+      "errors": {
+        "denied": "El plugin no puede mostrar una tarjeta, o no hubo un clic o una tecla reciente de la persona.",
+        "invalid": "Falta `on`.",
+        "locked": "El documento está bloqueado o archivado, o no se escribe en este equipo: la memoria de un agente o un archivo de otro equipo."
+      }
+    },
     "command.run": {
       "does": "Pide al plugin que ejecute uno de sus comandos, elegido por la persona.",
       "notes": [
@@ -584,6 +599,12 @@
       "is": "Parámetros de `card.resize`.",
       "fields": {
         "height": "Altura del contenido de la tarjeta, en píxeles. Con `0`, la tarjeta no ocupa espacio; úsalo cuando no haya nada que mostrar."
+      }
+    },
+    "CardSetEditingArgs": {
+      "is": "Parámetros de `card.setEditing`.",
+      "fields": {
+        "on": "`true` para escribir en el documento; `false` para volver a leerlo."
       }
     },
     "CommandDone": {

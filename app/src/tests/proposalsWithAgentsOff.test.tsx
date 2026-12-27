@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { fill, t } from "../locales";
+import { tellAgentsWork } from "../plugins/agentsWork";
 import { cardFell } from "../plugins/around";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
@@ -21,19 +22,30 @@ vi.mock("../desk", async (real) => ({
 const ipc = vi.hoisted(() => ({
   card: null as unknown,
   proposed: true,
+  here: "applied",
   asked: 0,
   settled: [] as string[],
 }));
 
+interface Wired {
+  readonly methods: Record<string, { run(args: unknown): Promise<unknown> }>;
+  readonly onActed?: () => void;
+}
 const stopped = vi.hoisted(() => ({ last: undefined as (() => void) | undefined }));
+const card = vi.hoisted(() => ({ wired: null as unknown, told: vi.fn() }));
 
 vi.mock("../plugins/frame", async (original) => ({
   ...(await original<typeof import("../plugins/frame")>()),
   mountPlugin: (into: HTMLElement, _: unknown, wiring: { onStopped?: () => void }) => {
     stopped.last = wiring.onStopped;
+    card.wired = wiring;
     const frame = document.createElement("iframe");
     into.append(frame);
-    const bridge = { call: () => Promise.resolve(null), stop: () => {}, stopped: false };
+    const call = (name: string, args: unknown) => {
+      card.told(name, args);
+      return Promise.resolve(null);
+    };
+    const bridge = { call, stop: () => {}, stopped: false };
     return { frame, bridge, stop: () => frame.remove() };
   },
 }));
@@ -73,7 +85,7 @@ vi.mock("@tauri-apps/api/core", async () => ({
             label: "Reglas",
             code: false,
             folderOff: false,
-            here: "applied",
+            here: ipc.here,
             print: "p1",
             proposal: ipc.proposed
               ? {
@@ -105,7 +117,11 @@ vi.mock("@tauri-apps/api/core", async () => ({
 }));
 
 vi.mock("../ui/Sheet", () => ({
-  default: ({ above }: { above?: React.ReactNode }) => <div data-testid="sheet">{above}</div>,
+  default: ({ above, reading }: { above?: React.ReactNode; reading?: boolean }) => (
+    <div data-testid="sheet" data-reading={reading}>
+      {above}
+    </div>
+  ),
 }));
 
 const known: Filed[] = [
@@ -125,14 +141,17 @@ const folders = [folder("01R", "AGENTS", null), folder("01C", "Claude", "01R")];
 beforeEach(() => {
   ipc.card = null;
   ipc.proposed = true;
+  ipc.here = "applied";
   ipc.asked = 0;
   ipc.settled = [];
   tellWent(["agents"]);
+  tellAgentsWork(false);
 });
 afterEach(() => {
   cleanup();
   setOpen(null);
   tellWent([]);
+  tellAgentsWork(true);
 });
 
 const board: OpenPlugin = {
@@ -167,10 +186,83 @@ describe("an agent's document with a proposal while Agents is off", () => {
     expect(screen.queryByRole("heading", { name: "Reglas" })).toBeNull();
     expect(screen.queryByRole("region", { name: t("agentCard") })).toBeNull();
 
-    act(() => tellWent([]));
+    act(() => {
+      tellWent([]);
+      tellAgentsWork(true);
+    });
     expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
     expect(screen.getByRole("status", proposal)).toBeTruthy();
     expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+
+  it("gives no notice once another plugin keeps the folder, since what is approved reaches the files", async () => {
+    tellAgentsWork(true);
+    render(docs());
+
+    const proposal = { name: t("agentProposalLabel") };
+    expect(await screen.findByRole("status", proposal, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(t("agentProposalsOff"))).toBeNull();
+  });
+
+  it("gives the notice on Tisty's own card too, where Agents was never installed", async () => {
+    tellWent([]);
+    setOpen([]);
+    render(docs());
+
+    expect(await screen.findByRole("heading", { name: "Reglas" })).toBeTruthy();
+    expect(screen.getByText(t("agentProposalsOff"))).toBeTruthy();
+    expect(document.body.textContent).not.toContain(t("agentsStillSynced"));
+  });
+});
+
+describe("a document under the card of another plugin while Agents is off", () => {
+  const turn = (on: boolean) =>
+    act(async () => {
+      const { methods, onActed } = card.wired as Wired;
+      onActed?.();
+      expect(await methods["card.setEditing"].run({ on })).toBeNull();
+    });
+  const reading = () => screen.getByTestId("sheet").dataset.reading;
+  const editing = () =>
+    card.told.mock.calls.filter(([name]) => name === "card.changed").pop()?.[1].editing;
+
+  it("closes and opens for writing as the card says, and opens if the card fails", async () => {
+    ipc.card = { plugin: "board", card: "file", entry: "card.html", official: false };
+    setOpen([board]);
+    render(docs());
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).toBeTruthy());
+    expect(reading()).toBe("false");
+
+    await turn(false);
+    expect(reading()).toBe("true");
+    expect(editing()).toBe(false);
+    await turn(true);
+    expect(reading()).toBe("false");
+    expect(editing()).toBe(true);
+
+    await turn(false);
+    act(() => stopped.last?.());
+    await waitFor(() => expect(reading()).toBe("false"));
+  });
+
+  it("opens to be read when the card says so, until it opens it, and for writing if it fails", async () => {
+    ipc.card = { plugin: "board", card: "file", entry: "card.html", official: false };
+    const [first] = board.contributes.cards ?? [];
+    setOpen([
+      { ...board, contributes: { ...board.contributes, cards: [{ ...first, reading: true }] } },
+    ] as OpenPlugin[]);
+    render(docs());
+    await waitFor(() => expect(document.querySelector("[data-card] iframe")).toBeTruthy());
+    expect(reading()).toBe("true");
+    expect(editing()).toBe(false);
+
+    await turn(true);
+    expect(reading()).toBe("false");
+    await turn(false);
+    expect(reading()).toBe("true");
+
+    act(() => stopped.last?.());
+    await waitFor(() => expect(reading()).toBe("false"));
   });
 });
 
@@ -256,6 +348,19 @@ describe("an agent's document with a proposal, whatever becomes of the plugins",
     await act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
     await act(async () => screen.getByRole("button", { name: t("agentApproveChange") }).click());
     await waitFor(() => expect(ipc.settled).toEqual(["approve"]));
+  });
+
+  it.each(states)("tells a text not approved once, with %s", async (...state) => {
+    const [, went, open, card] = state;
+    ipc.card = card;
+    ipc.proposed = false;
+    ipc.here = "notAgreed";
+    tellWent(went);
+    setOpen(open);
+    render(docs());
+    const button = { name: t("agentsSettingsReview") };
+    expect(await screen.findByRole("button", button, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getAllByText(t("agentHereNotAgreed"))).toHaveLength(1);
   });
 
   const telling = (shows?: readonly "proposal"[], granted = ["agents.resolve"]): OpenPlugin => ({

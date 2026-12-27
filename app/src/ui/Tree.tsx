@@ -180,7 +180,7 @@ export default function Tree({
   const { gathered, holds, opening } = useTyped(papers.docs, pinned, mains);
   const items = useItems();
   const { root, stage: seen, stance } = useAgentsStage(papers);
-  const stage = went ? null : seen;
+  const stage = works ? seen : null;
   const waiting = useMemoryWaiting(!!root);
   const skillsRow = useSkillsRow(stance);
   const hidden = useHidden();

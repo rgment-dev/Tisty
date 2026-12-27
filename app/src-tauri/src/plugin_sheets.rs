@@ -1,32 +1,31 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-use serde::{Deserialize, Serialize};
-use tisty_core::State;
+use serde::Serialize;
 use tisty_core::api::documents::kinds::{self, Mode};
 use tisty_core::api::documents::policy;
 use tisty_core::api::documents::{diary, docs};
 use tisty_core::api::syncing::holes;
 use tisty_core::model::Kept;
+use tisty_core::{Paths, State};
 use tisty_markdown::front;
-use tisty_plugin::bridge::{holds, unlocks};
+use tisty_plugin::bridge::unlocks;
 use tisty_plugin::calls::sheets::SheetChanged as Told;
+use tisty_plugin::keeping::{
+    CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
+};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 use tisty_plugin::sheets::{Layout, Sheet, may_show, owner_of};
-use tisty_plugin::{cards, trees};
 
 use crate::answers::brainstorming::made_anew;
 use crate::plugin_bridge::{Approved, doc_judged, doc_reached, doc_writable};
 use crate::plugin_docs::class_reached;
 use crate::plugin_open::Opened;
+use crate::plugin_went::plugins_run_here;
 use crate::{Answer, Refusal, Session, held};
 
-const FILE: &str = "addon-sheets.json";
-/// The folder of the agents, chosen for as a type of document is: who draws the card of its documents and its rows.
-/// No type can be named so.
-pub const FOLDER: &str = "folder:agents";
 const READS: &str = "docs.read";
 const WRITES: &str = "docs.write";
 
@@ -44,55 +43,12 @@ struct Brought {
     tree: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Chosen {
-    #[serde(default)]
-    kinds: BTreeMap<String, Option<String>>,
-    #[serde(default)]
-    told: BTreeMap<String, BTreeSet<String>>,
-}
-
 static CHOOSING: Mutex<()> = Mutex::new(());
 
-impl Chosen {
-    pub fn read(private: &Path) -> Self {
-        std::fs::read(private.join(FILE))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
-    }
-
-    fn write(&self, private: &Path) -> tisty_core::Result<()> {
-        std::fs::create_dir_all(private)?;
-        let bytes = serde_json::to_vec_pretty(self)?;
-        tisty_core::store::write_atomic(&private.join(FILE), &bytes)
-    }
-}
-
-fn holder<'a>(kind: &str, chosen: &Chosen, offered: &'a [Offer]) -> Option<&'a Offer> {
-    let official = || {
-        let maker = |one: &&Offer| Some(one.plugin.as_str()) == owner_of(kind);
-        let made = offered.iter().find(maker);
-        made.or_else(|| offered.iter().find(|one| one.official))
-    };
-    match chosen.kinds.get(kind) {
-        Some(None) if kind != FOLDER => None,
-        Some(Some(id)) => offered
-            .iter()
-            .find(|one| one.plugin == *id)
-            .or_else(official),
-        // The folder of the agents always goes to one: the official, or another only once the person chose it.
-        _ => official().or(match offered {
-            [only] if kind != FOLDER => Some(only),
-            _ => None,
-        }),
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Offer {
-    plugin: String,
-    official: bool,
+fn write(chosen: &Chosen, private: &Path) -> tisty_core::Result<()> {
+    std::fs::create_dir_all(private)?;
+    let bytes = serde_json::to_vec_pretty(chosen)?;
+    tisty_core::store::write_atomic(&private.join(CHOSEN), &bytes)
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -141,10 +97,8 @@ impl Sheets {
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         open.iter()
             .filter(|one| {
-                approved.record(&one.plugin).is_some_and(|record| {
-                    (one.card && cards::may_show(&record))
-                        || (one.tree && holds(&record, trees::PERMISSION))
-                })
+                let record = approved.record(&one.plugin);
+                record.is_some_and(|record| may_keep_folder(&record, one.card, one.tree))
             })
             .map(|one| Offer {
                 plugin: one.plugin.clone(),
@@ -344,6 +298,21 @@ fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {
     }
 }
 
+/// Where no plugin runs none can be turned on, so nobody took the folder of the agents away.
+pub fn folder_kept(paths: &Paths, community: bool) -> bool {
+    !plugins_run_here() || folder_kept_by(&paths.plugins(), &paths.private(), community).is_some()
+}
+
+/// Asked by the window, which offers and runs what writes in the agents' files only while somebody keeps their folder.
+#[tauri::command(async)]
+pub fn agents_kept(session: tauri::State<'_, Mutex<Session>>) -> bool {
+    let (paths, community) = {
+        let now = held(&session);
+        (now.paths.clone(), now.config.community_plugins())
+    };
+    folder_kept(&paths, community)
+}
+
 #[tauri::command(async)]
 pub fn plugin_sheet_ways(
     session: tauri::State<'_, Mutex<Session>>,
@@ -449,7 +418,7 @@ fn chose(
         .entry(kind.to_owned())
         .or_default()
         .extend(offered);
-    chosen.write(private)?;
+    write(&chosen, private)?;
     Ok(sheets.ways(approved, &chosen))
 }
 
@@ -478,7 +447,7 @@ fn settled(private: &Path, sheets: &Sheets, approved: &Approved, kind: &str) -> 
         chosen.kinds.entry(way.kind).or_insert(way.plugin);
     }
     if chosen != was {
-        chosen.write(private)?;
+        write(&chosen, private)?;
     }
     Ok(())
 }

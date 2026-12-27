@@ -95,6 +95,7 @@ export const ANSWERS = {
   "agents.resolveDraft": { answer: "done", id: "simulated" },
   "agents.listHooks": { items: [], next: null },
   "agents.createHook": { answer: "done", id: "simulated" },
+  "agents.setHeader": { answer: "done" },
   "agents.setHook": { answer: "done" },
   "agents.runHook": {
     answer: "done",
@@ -106,6 +107,8 @@ export const ANSWERS = {
   },
   "agents.setHookEntry": { answer: "done" },
   "agents.openImport": { answer: "declined", brought: 0 },
+  "agents.runSync": { answer: "done" },
+  "agents.setSync": { answer: "done" },
   "agents.getMeters": { hooks: [], skills: [], countsSkills: false },
   "notices.show": { shown: true },
   "docs.openLink": null,
@@ -127,6 +130,7 @@ export const ANSWERS = {
   "card.resize": null,
   "card.openMenu": null,
   "card.copyPath": null,
+  "card.setEditing": null,
 };
 
 /// What a plugin keeps under store.own, for as long as the test lasts.
@@ -139,7 +143,7 @@ export function kept() {
     "store.list": () => ({ items: [...store.keys()].sort(), next: null }),
   };
 }
-export const BY_NAME = ["tasks.get", "docs.get", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook"];
+export const BY_NAME = ["tasks.get", "docs.get", "docs.listEntries", "docs.draw", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook"];
 
 const TOKENS = ["bg", "panel", "rail", "desk", "sheet", "ink", "soft", "faint", "accent", "line", "hair", "hover", "active", "accent-soft"];
 const HUES = ["red", "orange", "amber", "green", "teal", "blue", "indigo", "purple", "pink", "brown", "gray", "coral"];
@@ -152,6 +156,7 @@ export const PAGES = {
   "ui.copy": ["view", "block", "block-window", "sheet", "card", "folder"],
   "ui.save": ["view", "block", "block-window", "folder"],
   "ui.leave": ["view"],
+  "docs.draw": ["main", "view", "block", "block-window", "sheet", "card", "folder"],
   "linked.ask": BEHIND,
   "linked.check": ["main", "view", "block", "block-window", "block-picture", "folder"],
   "linked.propose": ASKING,
@@ -166,10 +171,13 @@ export const PAGES = {
   "agents.moveSkill": ASKING,
   "agents.resolveDraft": ASKING,
   "agents.createHook": ASKING,
+  "agents.setHeader": ASKING,
   "agents.setHook": ASKING,
   "agents.setHookEntry": ASKING,
   "agents.runHook": ASKING,
   "agents.openImport": BEHIND,
+  "agents.runSync": ASKING,
+  "agents.setSync": ASKING,
   "processes.run": BEHIND,
   "sync.run": BEHIND,
   "notices.show": BEHIND,
@@ -185,6 +193,7 @@ export const PAGES = {
   "card.resize": ["card"],
   "card.openMenu": ["card"],
   "card.copyPath": ["card"],
+  "card.setEditing": ["card"],
 };
 const LAYOUTS = { "sheet.hold": "own", "sheet.resize": "days" };
 const hasCall = (method, page, entry, contributes) =>

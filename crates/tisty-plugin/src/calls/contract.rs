@@ -9,8 +9,8 @@ use super::agents::{
     AgentsCreateSkill, AgentsGet, AgentsGetChanges, AgentsGetCopy, AgentsGetDiff, AgentsGetHook,
     AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts,
     AgentsListHooks, AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill,
-    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsSetHere, AgentsSetHook,
-    AgentsSetHookEntry,
+    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsRunSync, AgentsSetHeader,
+    AgentsSetHere, AgentsSetHook, AgentsSetHookEntry, AgentsSetSync,
 };
 use super::asks::{NoticesShow, ProcessesRun};
 use super::block::{
@@ -18,11 +18,11 @@ use super::block::{
     BlockResize, BlockSetDrawing, BlockUpdate,
 };
 use super::blocks::DocsListBlocks;
-use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize};
+use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize, CardSetEditing};
 use super::computer::{NetworkFetch, PlatformListWsl, SyncCheck};
 use super::docs::{
-    DocsAddEntry, DocsAppend, DocsCreate, DocsGet, DocsList, DocsListFolders, DocsMoveEntry,
-    DocsOpenLink, DocsUnflag, DocsUpdate,
+    DocsAddEntry, DocsAppend, DocsCreate, DocsDraw, DocsGet, DocsList, DocsListEntries,
+    DocsListFolders, DocsMoveEntry, DocsOpenLink, DocsUnflag, DocsUpdate,
 };
 use super::events::EventsChanged;
 use super::fault::{CauseData, ChangedData, InvalidData, SaidData, UnfitData};
@@ -650,9 +650,12 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsResolveDraft>()?;
     made.method::<AgentsResolveChange>()?;
     made.method::<AgentsRunHook>()?;
+    made.method::<AgentsRunSync>()?;
     made.method::<AgentsSetHere>()?;
+    made.method::<AgentsSetHeader>()?;
     made.method::<AgentsSetHook>()?;
     made.method::<AgentsSetHookEntry>()?;
+    made.method::<AgentsSetSync>()?;
     made.method::<BlockChanged>()?;
     made.method::<BlockDecided>()?;
     made.method::<BlockDraw>()?;
@@ -665,6 +668,8 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<BlockUpdate>()?;
     made.method::<DocsList>()?;
     made.method::<DocsGet>()?;
+    made.method::<DocsListEntries>()?;
+    made.method::<DocsDraw>()?;
     made.method::<DocsListFolders>()?;
     made.method::<DocsOpenLink>()?;
     made.method::<DocsUpdate>()?;
@@ -692,6 +697,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<CardCopyPath>()?;
     made.method::<CardOpenMenu>()?;
     made.method::<CardResize>()?;
+    made.method::<CardSetEditing>()?;
     made.method::<CommandRun>()?;
     made.method::<LookChanged>()?;
     made.method::<NetworkFetch>()?;

@@ -32,6 +32,7 @@ export const AGENTS_WRITES = [
   "agents.copyRule",
   "agents.createSkill",
   "agents.moveSkill",
+  "agents.setHeader",
 ] as const;
 
 export const AGENTS_HOOKS = ["agents.createHook", "agents.setHook"] as const;

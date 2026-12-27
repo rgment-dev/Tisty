@@ -1,6 +1,13 @@
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type AgentChange, type ChangeSaid, changeWaiting, settleChange } from "../changeSettling";
+import type { AgentDoc } from "../agentDocs";
+import {
+  type AgentChange,
+  type AgentChangeKind,
+  type ChangeSaid,
+  changeWaiting,
+  settleChange,
+} from "../changeSettling";
 import { useDeskActs } from "../desk";
 import { t } from "../locales";
 import { useCardFell } from "../plugins/around";
@@ -72,7 +79,24 @@ function Waiting({
   );
 }
 
-/** Whoever proposed a change to a document, told under it in every view of it, unless its own card says so. */
+interface Told {
+  readonly kind: AgentChangeKind;
+  readonly said: string;
+  readonly see: "agentProposalSee" | "agentsSettingsReview";
+}
+
+const waitingIn = ({ here, proposal }: AgentDoc): readonly Told[] => {
+  const all: Told[] = [];
+  if (here === "notAgreed")
+    all.push({ kind: "unagreed", said: t("agentHereNotAgreed"), see: "agentsSettingsReview" });
+  if (here === "apart")
+    all.push({ kind: "apart", said: t("agentHereApart"), see: "agentsSettingsReview" });
+  if (proposal)
+    all.push({ kind: "proposal", said: proposedBy(proposal.via), see: "agentProposalSee" });
+  return all;
+};
+
+/** What waits for the person in a document, told under it in every view of it, unless its own card says so. */
 export default function ProposalBar({
   card,
   carded,
@@ -95,10 +119,10 @@ export default function ProposalBar({
   const failed = (problem: unknown) => card.onError(saidPlainly(problem));
   const told = carded && !fell && (waiting || drawsProposal(mounted, plugins));
   // What is not saved yet goes first: the change is read over the words on disk.
-  const see = () =>
+  const see = (kind: AgentChangeKind) =>
     card
       .onSettle()
-      .then(() => changeWaiting(file, "proposal"))
+      .then(() => changeWaiting(file, kind))
       .then((found) => {
         if (!found) return card.onTaken();
         // With Agents off nothing of it is written in the files of an assistant, a hook the least.
@@ -107,21 +131,25 @@ export default function ProposalBar({
       .catch(failed);
   return (
     <>
-      {doc.proposal && !told && (
-        <div
-          role="status"
-          aria-label={t("agentProposalLabel")}
-          onMouseDown={keepsWords}
-          style={style}
-          className={BAR}
-        >
-          <span className="text-soft">{proposedBy(doc.proposal.via)}</span>
-          <button type="button" onClick={see} className={MILD}>
-            {t("agentProposalSee")}
-          </button>
-          {went && <span className="text-faint">{t("agentProposalsOff")}</span>}
-        </div>
-      )}
+      {!told &&
+        waitingIn(doc).map((one, at, all) => (
+          <div
+            key={one.kind}
+            role="status"
+            aria-label={one.kind === "proposal" ? t("agentProposalLabel") : undefined}
+            onMouseDown={keepsWords}
+            style={style}
+            className={BAR}
+          >
+            <span className="text-soft">{one.said}</span>
+            <button type="button" onClick={() => see(one.kind)} className={MILD}>
+              {t(one.see)}
+            </button>
+            {went && at === all.length - 1 && (
+              <span className="text-faint">{t("agentProposalsOff")}</span>
+            )}
+          </div>
+        ))}
       {/* It outlives the notice: approved and not registered here, there is still why to read. */}
       {change && (
         <Waiting change={change} card={card} here={here} onClose={() => setChange(null)} />

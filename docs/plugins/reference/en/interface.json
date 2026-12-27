@@ -243,6 +243,21 @@
         "invalid": "`height` is not a number."
       }
     },
+    "card.setEditing": {
+      "does": "Opens the document under the card so the person can write in it, or closes it for writing.",
+      "notes": [
+        "Requires a click or a key press by the person inside the card, at most one second earlier. Each one allows a single call.",
+        "The person writes in Tisty's editor. `card.changed` tells the card, in `editing`, whether they are writing."
+      ],
+      "params": {
+        "on": "`true` to write in the document; `false` to go back to reading it."
+      },
+      "errors": {
+        "denied": "The plugin cannot show a card, or there was no recent click or key press by the person.",
+        "invalid": "`on` is missing.",
+        "locked": "The document is locked or archived, or it is not written on this computer: an agent's memory or a file from another computer."
+      }
+    },
     "command.run": {
       "does": "Asks the plugin to run one of its commands, chosen by the person.",
       "notes": [
@@ -584,6 +599,12 @@
       "is": "Parameters of `card.resize`.",
       "fields": {
         "height": "Height of the card's content, in pixels. With `0`, the card takes up no space; use it when there is nothing to show."
+      }
+    },
+    "CardSetEditingArgs": {
+      "is": "Parameters of `card.setEditing`.",
+      "fields": {
+        "on": "`true` to write in the document; `false` to go back to reading it."
       }
     },
     "CommandDone": {

@@ -293,7 +293,7 @@ test("docs.locked is for docs.read, which it widens", () => {
 const judged = (ids, contributes, ...calls) => unmatched({ ...told(ids, contributes), methods: RULES.methods, also: RULES.also, may: RULES.may }, calling(...calls));
 
 test("docs.private opens what reads documents, and docs.locked may widen it alone", () => {
-  for (const method of ["docs.get", "docs.list", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
+  for (const method of ["docs.get", "docs.draw", "docs.list", "docs.listEntries", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
   assert.deepEqual(judged(["docs.private", "docs.locked"], {}, "docs.list"), []);
   assert.match(judged([], {}, "docs.list")[0], /ask for docs\.read or docs\.private/);
 });
@@ -832,6 +832,8 @@ test("a page of the simulated Tisty has only the calls Tisty gives that page", a
     ["ui.copy", { text: "a" }, ["view.html", "card.html"], ["index.html", "paper.html"]],
     ["ui.save", { text: "a", as: "txt" }, ["view.html", "board.html"], ["index.html", "card.html"]],
     ["agents.openImport", {}, ["index.html", "view.html"], ["card.html"]],
+    ["agents.runSync", {}, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
+    ["agents.setSync", { on: false }, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
     ["tasks.list", {}, ["index.html", "view.html", "paper.html", "own.html", "card.html"], []],
   ]) {
     for (const entry of there) assert.ok(await has(entry, method, args), `${method} in ${entry}`);

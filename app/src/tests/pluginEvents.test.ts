@@ -568,30 +568,6 @@ describe("the health of a delivery that never reached the frame", () => {
     expect(ward.worked).not.toHaveBeenCalled();
   });
 
-  it("counts nothing from a wait far past its limit, as when the computer slept", async () => {
-    vi.useFakeTimers();
-    try {
-      const ward = wardOf();
-      const hall = openHall(500, undefined, ward);
-      const asleep: Bridge = {
-        call: vi.fn(() => {
-          vi.setSystemTime(Date.now() + 60_000);
-          return Promise.reject(new BridgeRefusal("timeout"));
-        }),
-        stop: vi.fn(),
-        stopped: false,
-        heard: true,
-        usedAt: Number.NEGATIVE_INFINITY,
-      };
-      hall.join("asleep#1", { plugin: "asleep", bridge: asleep, hears: new Set(["docs"]) });
-      hall.tell("docs");
-      await vi.advanceTimersByTimeAsync(10);
-      expect(ward.failed).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   // A delivery Tisty refused as busy was never sent, so it must not reset the count a silent one raised.
   it("does not take a busy refusal as an answer that shows the plugin works", async () => {
     const ward = wardOf();

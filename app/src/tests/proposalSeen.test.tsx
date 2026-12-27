@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { t } from "../locales";
+import { tellAgentsWork } from "../plugins/agentsWork";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import Docs from "../ui/Docs";
@@ -150,6 +151,7 @@ afterEach(() => {
   cleanup();
   setOpen(null);
   tellWent([]);
+  tellAgentsWork(true);
 });
 
 const sheets = (kind: string): OpenPlugin => ({
@@ -199,7 +201,10 @@ describe("what an assistant proposed", () => {
     ["Agents off", ["agents"]],
   ];
   describe.each(states)("with %s", (_, went) => {
-    beforeEach(() => tellWent(went));
+    beforeEach(() => {
+      tellWent(went);
+      tellAgentsWork(went.length === 0);
+    });
 
     it("is seen over a document like any other", async () => {
       render(docs());

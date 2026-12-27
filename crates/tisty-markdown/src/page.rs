@@ -385,7 +385,7 @@ pub(crate) fn draw_as(block: &Block, text: &str, drawing: &Drawing, at: &str, ou
         }
         Kind::Html => {
             let said = unquoted_lines(&text[block.at.clone()]);
-            let drawn = cleaned(&said, drawing.aligned);
+            let drawn = cleaned(&said, drawing.aligned, drawing.told.lent.is_some());
             match known_tag(&said) || shows_something(&drawn) {
                 true => {
                     let _ = write!(out, "<div {at}>{drawn}</div>");
@@ -765,7 +765,7 @@ fn html_source(block: &Block, text: &str, said: &str, placed: bool, at: &str, ou
 }
 
 #[cfg_attr(not(feature = "html"), allow(unused_variables))]
-fn cleaned(html: &str, aligned: bool) -> String {
+fn cleaned(html: &str, aligned: bool, lent: bool) -> String {
     #[cfg(feature = "html")]
     {
         let mut builder = ammonia::Builder::default();
@@ -773,6 +773,12 @@ fn cleaned(html: &str, aligned: bool) -> String {
             .url_schemes(crate::inline::SCHEMES.iter().copied().collect())
             .add_tag_attributes("span", ["data-ico", "data-hue"])
             .add_tag_attributes("mark", ["data-pen"]);
+        // What tags of the document's own lead to or show has no number, so a page that is not Tisty's gets their words.
+        if lent {
+            builder.attribute_filter(|_, name, value| {
+                (!matches!(name, "href" | "src" | "cite")).then_some(value.into())
+            });
+        }
         if aligned {
             builder
                 .add_tag_attributes("div", ["align"])
