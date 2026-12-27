@@ -12,6 +12,8 @@ Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 })
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   refuses: false,
+  waiting: [] as string[],
+  taken: { made: 0, missed: 0 },
 }));
 const bus = vi.hoisted(() => ({
   heard: new Map<string, Set<(said: { payload: unknown }) => void>>(),
@@ -43,6 +45,18 @@ vi.mock("@tauri-apps/api/core", async () => ({
           : Promise.resolve(task("01N", String(args?.text)));
       case "complete":
         return Promise.resolve({ ...task("01Z", "water the garden"), status: "done" });
+      case "ics_waiting":
+        return Promise.resolve(ipc.waiting.splice(0));
+      case "ics_read":
+        return Promise.resolve({
+          found: [
+            { at: 0, takeable: true, title: "dentist", odd: [], done: false, already: false },
+          ],
+          invitation: false,
+          stamp: "one",
+        });
+      case "ics_take":
+        return Promise.resolve(ipc.taken);
       case "plugins_open":
       case "officials_went":
       case "plugin_captures":
@@ -141,6 +155,7 @@ beforeEach(() => {
   bus.heard.clear();
   ipc.calls = [];
   ipc.refuses = false;
+  ipc.waiting = [];
 });
 
 afterEach(() => {
@@ -180,6 +195,25 @@ describe("a task just made is carried to the other computers", () => {
     await pass(60_000);
 
     expect(pushes()).toHaveLength(0);
+  });
+
+  it.each([
+    ["once, when a calendar brings some", { made: 2, missed: 1 }, 1],
+    ["not at all, when a calendar brings none", { made: 0, missed: 1 }, 0],
+  ])("%s", async (_, taken, rounds) => {
+    await opened();
+    ipc.waiting = ["D:/visits.ics"];
+    ipc.taken = taken;
+    act(() => {
+      for (const fn of bus.heard.get("calendar") ?? []) fn({ payload: null });
+    });
+    await pass(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create tasks (1)" }));
+    await pass(60_000);
+
+    expect(asked("ics_take")).toHaveLength(1);
+    expect(pushes()).toHaveLength(rounds);
   });
 
   it("as a change to a task already was, once", async () => {
