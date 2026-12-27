@@ -16,14 +16,14 @@ export const readerAsked = (event: KeyboardEvent): boolean =>
 // Esc never leaves it: reading is left only on purpose, by the shortcut, the palette or «Edit».
 type Writer = { readonly held: boolean; readonly doc: unknown; readonly writing: boolean };
 
-// A locked document is read still too; the reader is offered only while no agent holds the page.
+// A locked document is read still too; the reader is of Tisty's own page, never of a sheet a plugin draws.
 export const useStill = (
   doc: string | undefined,
   bolted: boolean,
-  diary: boolean,
+  drawn: boolean,
   agent: Writer,
 ) => {
-  const able = Boolean(doc) && !bolted && !diary && !agent.held && agent.doc === null;
+  const able = Boolean(doc) && !bolted && !drawn && !agent.held && agent.doc === null;
   const reader = useReaderMode(doc, able && !agent.writing);
   return { reader, still: bolted || reader };
 };
@@ -54,12 +54,10 @@ interface Props {
   readonly doc: string;
   readonly on: boolean;
   readonly page: Document | null;
-  /** Over the sheet of a plugin, whose page tells nothing of the mouse. */
-  readonly stays?: boolean;
 }
 
 // The way back to writing shows while the mouse moves, over the window or over the page.
-function EditButton({ doc, page, stays }: Omit<Props, "on">) {
+function EditButton({ doc, page }: Omit<Props, "on">) {
   const [awake, setAwake] = useState(false);
   useEffect(() => {
     let rest: ReturnType<typeof setTimeout> | undefined;
@@ -83,7 +81,7 @@ function EditButton({ doc, page, stays }: Omit<Props, "on">) {
       title={`${t("readerEdit")} · ${READER_KEY}`}
       aria-keyshortcuts={READER_KEY}
       className={`absolute top-1.5 left-1/2 z-20 -translate-x-1/2 rounded-full border border-hair bg-bg px-3 py-0.5 text-[12.5px] text-soft shadow-lift transition-opacity duration-200 hover:text-ink focus-visible:pointer-events-auto focus-visible:opacity-100 motion-reduce:transition-none ${
-        awake || stays ? "opacity-100" : "pointer-events-none opacity-0"
+        awake ? "opacity-100" : "pointer-events-none opacity-0"
       }`}
     >
       {t("readerEdit")}
@@ -91,7 +89,7 @@ function EditButton({ doc, page, stays }: Omit<Props, "on">) {
   );
 }
 
-export function Reader({ doc, on, page, stays }: Props) {
+export function Reader({ doc, on, page }: Props) {
   const say = useDeskActsIfAny()?.say;
   const was = useRef(on);
   useEffect(() => {
@@ -99,5 +97,5 @@ export function Reader({ doc, on, page, stays }: Props) {
     was.current = on;
     say?.(on ? fill("readerEntered", READER_KEY) : t("readerLeft"));
   }, [on, say]);
-  return on ? <EditButton doc={doc} page={page} stays={stays} /> : null;
+  return on ? <EditButton doc={doc} page={page} /> : null;
 }

@@ -215,11 +215,10 @@ fn docs_for(plugin: &str, kind: &str, reads: bool, writes: bool) -> Vec<Grant> {
     all
 }
 
-fn page(kind: &str, layout: Layout) -> Sheet {
+fn page(kind: &str) -> Sheet {
     Sheet {
         kind: kind.to_owned(),
         entry: "sheet.html".to_owned(),
-        layout,
         menu: vec![],
     }
 }
@@ -252,29 +251,22 @@ fn showing(
     id: &str,
     provenance: Provenance,
     kind: &str,
-    layout: Layout,
     granted: Vec<Grant>,
 ) -> (Installed, Opened) {
     (
         record(id, provenance, granted),
-        opened(id, vec![page(kind, layout)]),
+        opened(id, vec![page(kind)]),
     )
 }
 
 fn official_diary() -> (Installed, Opened) {
     let granted = docs_grants("diary", true, true);
-    showing(
-        "diary",
-        Provenance::ReviewedToChangeTisty,
-        "diary",
-        Layout::Days,
-        granted,
-    )
+    showing("diary", Provenance::ReviewedToChangeTisty, "diary", granted)
 }
 
 fn community_diary(id: &str) -> (Installed, Opened) {
     let granted = docs_grants("diary", true, true);
-    showing(id, Provenance::Listed, "diary", Layout::Days, granted)
+    showing(id, Provenance::Listed, "diary", granted)
 }
 
 fn kept_in(all: &[(Installed, Opened)]) -> (Sheets, Approved) {
@@ -484,7 +476,6 @@ fn a_plugin_without_the_permission_to_show_the_diary_is_not_offered() {
         "scribe",
         Provenance::Listed,
         "diary",
-        Layout::Days,
         docs_grants("diary", true, true)[1..].to_vec(),
     );
     let (sheets, approved) = kept_in(&[lacking, official_diary()]);
@@ -504,9 +495,8 @@ fn the_diary_is_shown_by_the_official_with_what_the_page_is_told() {
 
     assert_eq!(got.plugin, "diary");
     assert_eq!(got.kind, "diary");
-    assert_eq!(got.layout, Layout::Days);
     assert_eq!(got.entry, "sheet.html");
-    assert_eq!(got.sheet.doc, Some(room.file(page)));
+    assert_eq!(got.sheet.doc, room.file(page));
     assert_eq!(got.sheet.today, "2026-12-21");
     assert!(got.sheet.writable);
 }
@@ -519,7 +509,6 @@ fn the_ideas_are_shown_to_a_plugin_that_may_read_and_write_them() {
         "ideas",
         Provenance::ReviewedToChangeTisty,
         "ideas",
-        Layout::Own,
         docs_grants("ideas", true, true),
     );
     let (sheets, approved) = kept_in(&[one]);
@@ -527,7 +516,7 @@ fn the_ideas_are_shown_to_a_plugin_that_may_read_and_write_them() {
     let got = room.mounted(&sheets, &approved, sheet).unwrap();
 
     assert_eq!(got.kind, "ideas");
-    assert_eq!(got.sheet.doc, Some(room.file(sheet)));
+    assert_eq!(got.sheet.doc, room.file(sheet));
     assert!(got.sheet.writable);
 }
 
@@ -535,13 +524,12 @@ fn the_ideas_are_shown_to_a_plugin_that_may_read_and_write_them() {
 fn a_sheet_of_tisty_needs_both_reading_and_writing() {
     let room = room();
     let (page, sheet) = (room.diary(), room.idea());
-    for (kind, id, layout) in [("diary", page, Layout::Days), ("ideas", sheet, Layout::Own)] {
+    for (kind, id) in [("diary", page), ("ideas", sheet)] {
         for (reads, writes) in [(false, true), (true, false), (false, false)] {
             let one = showing(
                 "limited",
                 Provenance::Reviewed,
                 kind,
-                layout,
                 docs_grants(kind, reads, writes),
             );
             let (sheets, approved) = kept_in(&[one]);
@@ -555,7 +543,7 @@ fn a_sheet_of_tisty_needs_both_reading_and_writing() {
 
 #[test]
 fn a_class_the_person_hides_from_plugins_is_not_shown() {
-    for (kind, layout) in [("diary", Layout::Days), ("ideas", Layout::Own)] {
+    for kind in ["diary", "ideas"] {
         let room = room();
         let id = match kind {
             "diary" => room.diary(),
@@ -565,7 +553,6 @@ fn a_class_the_person_hides_from_plugins_is_not_shown() {
             "shower",
             Provenance::Reviewed,
             kind,
-            layout,
             docs_grants(kind, true, true),
         );
         let (sheets, approved) = kept_in(&[one]);
@@ -584,7 +571,7 @@ fn the_diary_is_not_shown_to_a_reach_wider_than_the_diary() {
     let mut granted = vec![kind_grant("wide", "diary")];
     granted.push(grant("docs.read", Reach::Everything));
     granted.push(grant("docs.write", Reach::Everything));
-    let wide = showing("wide", Provenance::Reviewed, "diary", Layout::Days, granted);
+    let wide = showing("wide", Provenance::Reviewed, "diary", granted);
     let (sheets, approved) = kept_in(&[wide]);
 
     assert!(room.mounted(&sheets, &approved, page).is_none());
@@ -594,12 +581,11 @@ fn the_diary_is_not_shown_to_a_reach_wider_than_the_diary() {
 fn a_common_document_is_not_given_to_a_sheet_of_the_diary_or_the_ideas() {
     let room = room();
     let plain = room.doc("# Notes\n\nplain\n");
-    for (kind, layout) in [("diary", Layout::Days), ("ideas", Layout::Own)] {
+    for kind in ["diary", "ideas"] {
         let one = showing(
             "shower",
             Provenance::Reviewed,
             kind,
-            layout,
             docs_grants(kind, true, true),
         );
         let (sheets, approved) = kept_in(&[one]);
@@ -613,7 +599,6 @@ fn official_ideas(more: Vec<Grant>) -> (Installed, Opened) {
         "ideas",
         Provenance::ReviewedToChangeTisty,
         "ideas",
-        Layout::Own,
         [docs_grants("ideas", true, true), more].concat(),
     )
 }
@@ -627,7 +612,7 @@ fn a_document_that_says_it_is_seen_as_notes_is_shown_as_the_ideas_are() {
     let got = room.mounted(&sheets, &approved, notes).unwrap();
 
     assert_eq!(got.kind, "ideas");
-    assert_eq!(got.sheet.doc, Some(room.file(notes)));
+    assert_eq!(got.sheet.doc, room.file(notes));
     assert!(got.sheet.writable);
 }
 
@@ -643,7 +628,7 @@ fn a_locked_sheet_of_ideas_is_only_read_and_only_by_one_let_into_what_is_locked(
     let (sheets, approved) = kept_in(&[let_in]);
     let got = room.mounted(&sheets, &approved, sheet).unwrap();
 
-    assert_eq!(got.sheet.doc, Some(room.file(sheet)));
+    assert_eq!(got.sheet.doc, room.file(sheet));
     assert!(!got.sheet.writable);
 }
 
@@ -668,7 +653,6 @@ fn notebook(reads: bool, writes: bool) -> (Installed, Opened) {
         "notebook",
         Provenance::Listed,
         OWN_KIND,
-        Layout::Own,
         docs_grants(OWN_KIND, reads, writes),
     )
 }
@@ -683,7 +667,7 @@ fn a_type_of_its_own_needs_only_to_read_and_says_it_cannot_write_without_docs_wr
 
     assert_eq!(got.plugin, "notebook");
     assert_eq!(got.kind, OWN_KIND);
-    assert_eq!(got.sheet.doc, Some(room.file(id)));
+    assert_eq!(got.sheet.doc, room.file(id));
     assert_eq!(got.sheet.title.as_deref(), Some("Our page"));
     assert!(!got.sheet.writable);
 }
@@ -711,7 +695,6 @@ fn reader(reads: bool, writes: bool) -> (Installed, Opened) {
         "reader",
         Provenance::Listed,
         OWN_KIND,
-        Layout::Own,
         docs_for("reader", OWN_KIND, reads, writes),
     )
 }
@@ -804,26 +787,11 @@ fn a_type_nobody_else_shows_needs_no_choice_from_its_maker() {
 }
 
 #[test]
-fn the_ideas_are_never_offered_drawn_by_days() {
-    let days = showing(
-        "ideas",
-        Provenance::ReviewedToChangeTisty,
-        "ideas",
-        Layout::Days,
-        docs_grants("ideas", true, true),
-    );
-    let (sheets, approved) = kept_in(&[days]);
-
-    assert!(sheets.ways(&approved, &Chosen::default()).is_empty());
-}
-
-#[test]
 fn the_ideas_drawn_on_their_own_are_offered() {
     let own = showing(
         "ideas",
         Provenance::ReviewedToChangeTisty,
         "ideas",
-        Layout::Own,
         docs_grants("ideas", true, true),
     );
     let (sheets, approved) = kept_in(&[own]);
@@ -837,7 +805,6 @@ fn a_permission_under_the_wrong_id_offers_nothing() {
         "scribe",
         Provenance::Listed,
         "diary",
-        Layout::Days,
         vec![
             grant(sheets::OWN, Reach::Type("diary".to_owned())),
             grant("docs.private", Reach::Type("diary".to_owned())),
@@ -907,34 +874,15 @@ fn settling_with_nobody_holding_the_kind_writes_the_common_sheet_down() {
 }
 
 #[test]
-fn a_locked_diary_page_still_mounts_but_is_told_nothing_of_the_page_or_its_book() {
+fn a_locked_month_is_seen_as_any_other_document_by_who_may_not_open_what_is_locked() {
     let room = room();
     let page = room.diary();
-    let book = room.book_of(page);
-    let titled = Said {
-        title: "Diary book".to_owned(),
-        ..Said::default()
-    };
-    held(&room.session)
-        .commit(Op::DocSaid {
-            id: book,
-            d: titled,
-        })
-        .unwrap();
     let (sheets, approved) = kept_in(&[official_diary()]);
-    let open = room.mounted(&sheets, &approved, page).unwrap();
-    assert!(open.sheet.doc.is_some() && open.sheet.writable);
-    assert_eq!(open.sheet.page_of_title.as_deref(), Some("Diary book"));
+    assert!(room.mounted(&sheets, &approved, page).is_some());
 
-    room.lock(book);
-    let got = room.mounted(&sheets, &approved, page).unwrap();
+    room.lock(room.book_of(page));
 
-    assert_eq!(got.layout, Layout::Days);
-    assert_eq!(got.sheet.doc, None);
-    assert_eq!(got.sheet.title, None);
-    assert_eq!(got.sheet.page_of_title, None);
-    assert!(!got.sheet.writable);
-    assert_eq!(got.sheet.today, "2026-12-21");
+    assert!(room.mounted(&sheets, &approved, page).is_none());
 }
 
 #[test]
@@ -948,7 +896,8 @@ fn a_locked_diary_page_is_told_again_to_a_plugin_that_may_open_what_is_locked() 
 
     let got = room.mounted(&sheets, &approved, page).unwrap();
 
-    assert_eq!(got.sheet.doc, Some(room.file(page)));
+    assert_eq!(got.sheet.doc, room.file(page));
+    assert!(!got.sheet.writable);
 }
 
 #[test]
@@ -978,10 +927,7 @@ fn the_kinds_of_a_document_are_the_diary_the_ideas_or_its_own_marks() {
 fn both_kinds(id: &str, provenance: Provenance) -> (Installed, Opened) {
     let mut granted = docs_grants("diary", true, true);
     granted.extend(docs_grants("ideas", true, true));
-    let open = opened(
-        id,
-        vec![page("diary", Layout::Days), page("ideas", Layout::Own)],
-    );
+    let open = opened(id, vec![page("diary"), page("ideas")]);
     (record(id, provenance, granted), open)
 }
 
@@ -1019,7 +965,6 @@ fn reading_everything() -> (Installed, Opened) {
         "notebook",
         Provenance::Listed,
         OWN_KIND,
-        Layout::Own,
         docs_grants(OWN_KIND, true, false),
     )
 }
@@ -1054,37 +999,6 @@ fn the_title_of_a_sheet_of_ideas_closed_to_plugins_is_not_told_from_a_page_under
     let got = room.mounted(&sheets, &approved, page).unwrap();
     assert_eq!(got.sheet.title.as_deref(), Some("The page"));
     assert_eq!(got.sheet.page_of_title, None);
-}
-
-fn month(room: &Room, date: jiff::civil::Date) -> Ulid {
-    let mut now = held(&room.session);
-    let root = now.paths.docs();
-    let page = crate::answers::diary::opening(&mut now, &root, date)
-        .unwrap()
-        .page;
-    let mut docs = now.state.docs.values();
-    docs.find(|one| one.file == page).unwrap().id
-}
-
-#[test]
-fn a_month_that_is_locked_says_today_still_takes_an_entry_and_a_locked_today_does_not() {
-    let room = room();
-    let old = month(&room, jiff::civil::date(2026, 10, 3));
-    let today = month(&room, jiff::civil::date(2026, 12, 21));
-    let (sheets, approved) = kept_in(&[official_diary()]);
-
-    held(&room.session)
-        .commit(Op::DocArchive { id: old })
-        .unwrap();
-    let got = room.mounted(&sheets, &approved, old).unwrap();
-    assert_eq!(got.sheet.doc, None);
-    assert!(got.sheet.writable);
-
-    room.lock(room.book_of(today));
-    for page in [old, today] {
-        let got = room.mounted(&sheets, &approved, page).unwrap();
-        assert!(!got.sheet.writable);
-    }
 }
 
 fn over_folder(id: &str, provenance: Provenance, card: bool, tree: bool) -> (Installed, Opened) {

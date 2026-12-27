@@ -39,7 +39,7 @@ use super::search::{DocsSearch, TasksSearch};
 use super::share::{
     AbsentData, FullData, LaterData, ShareCheck, ShareCreate, ShareDelete, ShareRenew,
 };
-use super::sheets::{SheetChanged, SheetHold, SheetResize};
+use super::sheets::{SheetChanged, SheetHold};
 use super::tasks::{
     TasksAddNote, TasksCreate, TasksGet, TasksList, TasksListLists, TasksListNotes,
     TasksListRecords,
@@ -710,7 +710,6 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<ShareRenew>()?;
     made.method::<SheetChanged>()?;
     made.method::<SheetHold>()?;
-    made.method::<SheetResize>()?;
     made.method::<StoreGet>()?;
     made.method::<StoreSet>()?;
     made.method::<StoreDelete>()?;

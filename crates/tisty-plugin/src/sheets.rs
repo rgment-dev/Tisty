@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::contributes::{Command, bad, entry, keyed};
-use crate::documents::{DocumentType, Mode};
+use crate::documents::DocumentType;
 use crate::manifest::{Permission, Reach, type_well_formed};
 use crate::record::Installed;
 
@@ -13,19 +13,10 @@ const KIND: &str = "sheets";
 pub(crate) const MOST: usize = 5;
 pub(crate) const MOST_CHOICES: usize = 3;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
-#[serde(rename_all = "lowercase")]
-pub enum Layout {
-    Own,
-    Days,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sheet {
     pub kind: String,
     pub entry: String,
-    pub layout: Layout,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub menu: Vec<String>,
 }
@@ -36,9 +27,19 @@ pub struct Sheet {
 pub(crate) struct SaidSheet {
     kind: String,
     entry: String,
-    layout: Layout,
     #[serde(default)]
     menu: Vec<String>,
+    // What was made before every plugin drew its whole sheet still says it, and still installs.
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(skip))]
+    layout: Option<Layout>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Layout {
+    Own,
+    Days,
 }
 
 pub fn owner_of(kind: &str) -> Option<&str> {
@@ -83,7 +84,12 @@ pub(crate) fn read(
     if let Some(why) = asked_for_nothing(plugin, &said, permissions) {
         return Err(why);
     }
-    keyed(said, KIND, MOST, |one| {
+    let half: Vec<String> = said
+        .iter()
+        .filter(|one| one.layout == Some(Layout::Days))
+        .map(|one| one.kind.clone())
+        .collect();
+    let read = keyed(said, KIND, MOST, |one| {
         if !type_well_formed(&one.kind) {
             return Err(bad(KIND, &one.kind, "its kind is not the name of a type"));
         }
@@ -105,14 +111,6 @@ pub(crate) fn read(
                 permission,
             });
         }
-        let undated = own.is_some_and(|other| other.write.mode != Mode::AppendDated);
-        if one.layout == Layout::Days && undated {
-            return Err(bad(
-                KIND,
-                &one.kind,
-                "only a type written by days is drawn by days",
-            ));
-        }
         if one.menu.len() > MOST_CHOICES {
             return Err(bad(KIND, &one.kind, "its menu has more than 3 commands"));
         }
@@ -129,11 +127,15 @@ pub(crate) fn read(
             Sheet {
                 entry: entry(one.entry, KIND, &one.kind)?,
                 kind: one.kind,
-                layout: one.layout,
                 menu: one.menu,
             },
         ))
-    })
+    })?;
+    // A page made to go over days Tisty drew would hide them, so its type is seen as any other document.
+    Ok(read
+        .into_iter()
+        .filter(|one| !half.contains(&one.kind))
+        .collect())
 }
 
 pub fn may_show(record: &Installed, kind: &str) -> bool {

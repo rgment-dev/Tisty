@@ -1,5 +1,4 @@
 use super::*;
-use crate::diary_day::{self, DayAt};
 
 const MONTH: &str = "# December\n\nWhat this month was.\n\n## Saturday 26\n\nWords of mine.\n\n> [!IDEA] 2026-12-26 10:11 · pink · right\n> Buy stamps\n> and paper\n\nMore of mine.\n\n**2026-12-26 11:30** · Helper\n\nWhat it did.\n\nAnd went on.\n\n## Shopping\n\nBread.\n\n## Friday 25\n\n```md\n## Thursday 24\n```\n\n## Friday 25\n";
 
@@ -66,41 +65,6 @@ fn a_day_says_which_it_is_and_a_piece_who_wrote_it_and_when() {
             (Some("Helper"), Some("2026-12-26 11:30")),
         ]
     );
-}
-
-#[test]
-fn a_day_is_read_as_it_is_corrected_and_struck() {
-    for body in [MONTH.to_owned(), MONTH.replace('\n', "\r\n")] {
-        let days = entries(&body, By::Days);
-        let days: Vec<_> = days.iter().filter(|one| one.day.is_some()).collect();
-        let places = diary_day::places(days.iter().filter_map(|one| one.day));
-        for (day, at) in days.iter().zip(places) {
-            let of = |kind| day.pieces.iter().filter(move |one| one.kind == kind);
-            let mine: Vec<_> = day
-                .pieces
-                .iter()
-                .filter(|one| one.kind != PieceKind::Note)
-                .map(|one| one.text.as_str())
-                .collect();
-            assert_eq!(diary_day::words(&body, at), Some(mine.join("\n\n")));
-            for (nth, one) in of(PieceKind::Signed).enumerate() {
-                let left = diary_day::struck(&body, at, &body, nth).unwrap();
-                assert!(body.replace("\r\n", "\n").contains(&one.text));
-                assert!(!left.replace("\r\n", "\n").contains(&one.text));
-            }
-            assert_eq!(
-                diary_day::struck(&body, at, &body, of(PieceKind::Signed).count()),
-                None
-            );
-            assert_eq!(
-                diary_day::unstuck(&body, at, &body, of(PieceKind::Note).count()),
-                None
-            );
-        }
-        assert_eq!(days.len(), diary_day::cuts(&body).len());
-    }
-    let first = DayAt { day: 26, nth: 0 };
-    assert!(diary_day::unstuck(MONTH, first, MONTH, 0).is_some());
 }
 
 #[test]

@@ -80,7 +80,6 @@ export const holderOf = (kind: string): string | undefined =>
 interface Here {
   readonly mounted: Mounted | null;
   readonly waiting: boolean;
-  readonly before: Mounted | null;
   readonly plain: boolean;
   readonly turn: (plain: boolean) => void;
 }
@@ -119,7 +118,6 @@ export function useSheetHere(file: string | undefined, stamp: string): Here {
   return {
     mounted,
     waiting: any && !answered,
-    before: any && !answered ? (held?.mounted ?? null) : null,
     plain: mounted !== null && file !== undefined && plainly.has(file),
     turn,
   };

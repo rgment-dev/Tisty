@@ -155,7 +155,6 @@ const LOOKS = [
     "diagrams.css",
     "editor.css",
     "tables.css",
-    "diary.css",
     "taskCards.css",
   ].map((one) => inTheRepo("packages", "tisty-sheet", "src", one)),
   inTheRepo("app", "src", "ui", "taskpage.css"),
@@ -174,20 +173,9 @@ describe("the page's looks, kept cheap to restyle while it is written on", () =>
   });
 
   it("still sees the guard on a rule written that way", () => {
-    const one = "html:not(.tall):has(.diary-month) .page";
-    expect(compoundsOf(one)).toEqual(["html:not(.tall):has(.diary-month)", ".page"]);
+    const one = "html:not(.tall):has(.callout) .page";
+    expect(compoundsOf(one)).toEqual(["html:not(.tall):has(.callout)", ".page"]);
     expect(ABOVE_EVERY_BLOCK.test(compoundsOf(one)[0] ?? "")).toBe(true);
-  });
-
-  it("lays a diary's month on the desk, and no other page", () => {
-    const month = rulesOf(LOOKS).filter((one) => one.includes("diary-month)"));
-    expect(month).toHaveLength(2);
-    const diary = page(framed('<div class="diary-month"></div>'));
-    const other = page(framed('<div><div class="diary-month"></div></div>'));
-    for (const one of month) {
-      expect(diary.querySelector(one), one).not.toBeNull();
-      expect(other.querySelector(one), one).toBeNull();
-    }
   });
 });
 

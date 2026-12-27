@@ -6,7 +6,7 @@ use jiff::civil::Date;
 
 use crate::event::{DeviceId, DocAdd, Said};
 use crate::i18n;
-use crate::model::{DocId, Kept, Task};
+use crate::model::{DocId, Kept};
 use crate::{Error, Op, Result, State};
 
 /// The first release that keeps the diary from agents; an older one hands it to them like any page.
@@ -211,26 +211,6 @@ pub fn page_of(state: &State, book: DocId, month: i8) -> Option<&Kept> {
         .collect();
     pages.sort_by_key(|one| one.id);
     pages.first().copied()
-}
-
-pub fn newest_page(state: &State, book: DocId) -> Option<&Kept> {
-    state
-        .docs
-        .values()
-        .filter(|one| one.page_of == Some(book) && !state.held_away(one))
-        .filter_map(|one| Some((one.title.as_deref().and_then(month_named)?, one)))
-        .max_by_key(|(month, one)| (*month, std::cmp::Reverse(one.id)))
-        .map(|(_, one)| one)
-}
-
-pub fn takes(root: &Path, state: &State, date: Date) -> bool {
-    let Some(book) = book_of(root, state, date.year()) else {
-        return true;
-    };
-    match page_of(state, book.id, date.month()) {
-        Some(page) => !state.bolted(&page.file),
-        None => !state.shut(book.id),
-    }
 }
 
 #[derive(Debug)]
@@ -441,29 +421,10 @@ fn under_the_day(said: &str) -> String {
         .join("\n")
 }
 
-pub fn month_of_page(root: &Path, state: &State, kept: &Kept) -> Option<(i16, i8)> {
-    let book = state.docs.get(&kept.page_of?)?;
-    month_of(state, kept).filter(|_| says_so(root, book))
-}
-
 /// The month a page is of, by what the log says of its book, without opening it.
 pub fn month_of(state: &State, kept: &Kept) -> Option<(i16, i8)> {
     let book = state.docs.get(&kept.page_of?).filter(|one| one.diary)?;
     Some((year_of(book)?, kept.title.as_deref().and_then(month_named)?))
-}
-
-pub fn closed_on<'a>(state: &'a State, date: Date, zone: &jiff::tz::TimeZone) -> Vec<&'a Task> {
-    let mut closed: Vec<&Task> = state
-        .tasks
-        .values()
-        .filter(|task| {
-            task.status == crate::model::Status::Done
-                && !task.hidden
-                && task.counted_on(zone) == Some(date)
-        })
-        .collect();
-    closed.sort_by_key(|task| (task.completed_at, task.id));
-    closed
 }
 
 #[cfg(test)]

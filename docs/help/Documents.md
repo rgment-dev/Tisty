@@ -102,7 +102,6 @@ The newest comes first.
 - You can also press `Alt` (`Ctrl` + `Alt` on a Mac) and an arrow on it.
 - Once moved, it stays as crooked as it was.
 - It is kept by itself. `Ctrl`/`⌘` + `S` keeps it at once, and the sheet says **Saved**.
-- To read it and change nothing, use reading mode: `Ctrl`/`⌘` + `Shift` + `R`.
 
 **Sort them out later**
 
@@ -197,12 +196,13 @@ Under the row, the years and their months open like any book.
 4. To leave it as it was, use `Esc` or **Cancel**.
 
 - The day's sticky notes stay out of the box. Once kept, they follow the words in their order.
-- Empty the box and the day keeps only its notes. If it has none, it goes.
+- Empty the box and the day keeps only its notes. If it has none, it goes. Tisty asks you first.
+- A day with notes and several entries cannot be emptied at once: take each one out with its **×**.
 
 **A note's ×**
 
 It shows when the pointer is over the note.
-It removes the note after asking you, since the diary keeps no copy.
+It removes the note after asking you. The page as it was stays in **Earlier versions**, in the menu of the month's page.
 
 **An entry's ×**
 
@@ -235,10 +235,10 @@ Open, an agent reads it.
 Only when you ask, it adds to the end of today, or of a day gone by you name, under a line with the minute and its name.
 It never changes what you wrote.
 
-**The box on top belongs to the Diary plugin**
+**The line of days belongs to the Diary plugin**
 
-- If it stops or is paused, Tisty says so in that place, with a button to open it again. Meanwhile you can read your days and correct one where it stands.
-- If you turn it off or remove it, your years and their months open as documents.
+- If it stops, is paused, or you turn it off or remove it, your years and their months open like any document, and Tisty tells you which plugin is missing.
+- So does a month that is locked or put away, unless you let the plugin read what is locked.
 
 **If you have several computers**
 

@@ -9085,11 +9085,8 @@
       "SheetChangedArgs": {
         "properties": {
           "doc": {
-            "description": "The id of the document, or null for a day the person closed: Tisty shows it under the page, which only takes today's words.",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "The id of the document.",
+            "type": "string"
           },
           "pageOfTitle": {
             "description": "The title of the document it is a page of, or null when it is of none the plugin reads.",
@@ -9099,7 +9096,7 @@
             ]
           },
           "title": {
-            "description": "Its title, or null when it has none or doc is null.",
+            "description": "Its title, or null when it has none.",
             "type": [
               "string",
               "null"
@@ -9110,7 +9107,7 @@
             "type": "string"
           },
           "writable": {
-            "description": "Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an entry, whatever page is on the screen.",
+            "description": "Whether the plugin may write in it now.",
             "type": "boolean"
           }
         },
@@ -9137,20 +9134,6 @@
         },
         "required": [
           "text"
-        ],
-        "type": "object"
-      },
-      "SheetResizeArgs": {
-        "additionalProperties": false,
-        "properties": {
-          "height": {
-            "description": "How tall the sheet is, in pixels.",
-            "format": "double",
-            "type": "number"
-          }
-        },
-        "required": [
-          "height"
         ],
         "type": "object"
       },
@@ -20213,14 +20196,11 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "The id of the document, or null for a day the person closed: Tisty shows it under the page, which only takes today's words.",
+          "description": "The id of the document.",
           "name": "doc",
           "required": true,
           "schema": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           }
         },
         {
@@ -20235,7 +20215,7 @@
           }
         },
         {
-          "description": "Its title, or null when it has none or doc is null.",
+          "description": "Its title, or null when it has none.",
           "name": "title",
           "required": true,
           "schema": {
@@ -20254,7 +20234,7 @@
           }
         },
         {
-          "description": "Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an entry, whatever page is on the screen.",
+          "description": "Whether the plugin may write in it now.",
           "name": "writable",
           "required": true,
           "schema": {
@@ -20302,13 +20282,16 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "Only a sheet that draws the document itself has it. Say it at each change, before its docs.update, and null once nothing is left. If the page goes before that write lands, Tisty makes it, under the same rules; refused, the words wait for the person.",
+      "description": "Say it at each change, before its docs.update, and null once nothing is left. If the page goes before that write lands, Tisty makes it, under the same rules; refused, the words wait for the person. In the diary it is refused: its days are changed one by one, so keep what is not saved yet in the plugin's own store.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
         },
         {
           "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
         },
         {
           "$ref": "#/components/errors/invalid"
@@ -20370,92 +20353,11 @@
         "denied": "The plugin may not show this sheet.",
         "invalid": "The text is missing.",
         "locked": "Nobody may write in the document now.",
-        "too-big": "The text passes the limit."
+        "too-big": "The text passes the limit.",
+        "unfit": "The document is not rewritten whole, as the diary."
       },
       "x-tisty-limits": {
         "textCharacters": 500000,
-        "timeoutMs": 10000
-      },
-      "x-tisty-permissions": {
-        "needs": "any",
-        "of": [
-          {
-            "id": "ui.sheets",
-            "reach": "kind",
-            "risk": "medium"
-          },
-          {
-            "id": "ui.sheets-others",
-            "reach": "kind",
-            "risk": "risky"
-          }
-        ]
-      },
-      "x-tisty-since": "1.0"
-    },
-    {
-      "description": "Only a sheet laid out by days has it. Past the limits it stays at them, and one that keeps growing by itself is held where it got to. Tisty opens it at that height the next time.",
-      "errors": [
-        {
-          "$ref": "#/components/errors/denied"
-        },
-        {
-          "$ref": "#/components/errors/invalid"
-        }
-      ],
-      "examples": [
-        {
-          "name": "A page of 640 pixels",
-          "params": [
-            {
-              "name": "height",
-              "value": 640
-            }
-          ],
-          "result": {
-            "name": "nothing",
-            "value": null
-          }
-        }
-      ],
-      "name": "sheet.resize",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "description": "How tall the sheet is, in pixels.",
-          "name": "height",
-          "required": true,
-          "schema": {
-            "format": "double",
-            "type": "number"
-          }
-        }
-      ],
-      "result": {
-        "name": "nothing",
-        "schema": {
-          "type": "null"
-        }
-      },
-      "summary": "Makes the sheet as tall as what it draws.",
-      "tags": [
-        {
-          "name": "sheet"
-        }
-      ],
-      "x-implemented-by": [
-        "window"
-      ],
-      "x-tisty-args": {
-        "$ref": "#/components/schemas/SheetResizeArgs"
-      },
-      "x-tisty-errors": {
-        "denied": "The plugin may not show this sheet.",
-        "invalid": "The height is not a number."
-      },
-      "x-tisty-limits": {
-        "heightLeast": 40,
-        "heightMost": 12000,
         "timeoutMs": 10000
       },
       "x-tisty-permissions": {
@@ -23328,13 +23230,6 @@
                   "kind": {
                     "type": "string"
                   },
-                  "layout": {
-                    "enum": [
-                      "own",
-                      "days"
-                    ],
-                    "type": "string"
-                  },
                   "menu": {
                     "default": [],
                     "items": {
@@ -23345,8 +23240,7 @@
                 },
                 "required": [
                   "kind",
-                  "entry",
-                  "layout"
+                  "entry"
                 ],
                 "type": "object"
               },

@@ -403,10 +403,6 @@
       "ui.sheets",
       "ui.sheets-others"
     ],
-    "sheet.resize": [
-      "ui.sheets",
-      "ui.sheets-others"
-    ],
     "store.delete": [
       "store.own"
     ],
@@ -2066,18 +2062,8 @@
         "denied",
         "invalid",
         "locked",
-        "too-big"
-      ]
-    },
-    "sheet.resize": {
-      "limits": {
-        "heightLeast": 40,
-        "heightMost": 12000,
-        "timeoutMs": 10000
-      },
-      "refusals": [
-        "denied",
-        "invalid"
+        "too-big",
+        "unfit"
       ]
     },
     "store.delete": {

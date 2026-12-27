@@ -7,7 +7,7 @@ export const PLUGINS = {
     /^(ui\/)?(Agent|Agents|agent|agents|useAgent|Hook|Hooks|hook|Skill|Skills|skill|userHooks|BringHooks|NewHookAsk|TistySkills|DistroAgents|WelcomeAgents|knownAgents)[A-Za-z]*\.tsx?$/,
   diagrams: /^(diagrams\.ts$|ui\/(DiagramFinder|DiagramMaking)\.tsx$)/,
   ideas: /^brainstorm\.ts$/,
-  diary: /^(diary\.ts$|ui\/(DiaryHead|DiaryView)\.tsx$|ui\/(diaryLoaded|diaryPaging)\.ts$)/,
+  diary: /^diary\.ts$/,
 };
 
 // What each plugin keeps in a package of its own: its files name it, and no one else does.
@@ -28,7 +28,7 @@ const INSIDE_A_PLUGIN = {
   "attention.ts": 1,
   "desk.tsx": 2,
   "docMenus.ts": 1,
-  "ui/Docs.tsx": 6,
+  "ui/Docs.tsx": 4,
   "ui/Earlier.tsx": 1,
   "ui/EarlierCopies.tsx": 1,
   "ui/Folder.tsx": 3,
@@ -44,10 +44,7 @@ const INSIDE_A_PLUGIN = {
   "ui/Tree.tsx": 1,
   "ui/WiredRow.tsx": 1,
   "ui/Wiring.tsx": 2,
-  "ui/dressing.ts": 2,
-  "ui/paging.ts": 1,
   "ui/tableChart.ts": 1,
-  "ui/useRestrips.ts": 1,
   "usePinned.ts": 1,
 };
 

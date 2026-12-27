@@ -341,19 +341,19 @@
         "The initial values come in the `sheet` field of `hello`, the message each page starts with."
       ],
       "params": {
-        "doc": "Id of the document, or `null` for a day that is locked or archived. In that case, Tisty shows that day below the sheet, which can only be used to write in today's entry.",
+        "doc": "Id of the document.",
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
-        "title": "Title of the document, or `null` if it has no title or `doc` is `null`.",
+        "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now. In a sheet organised by days, whether today's entry can be written in, whichever day is on screen."
+        "writable": "Whether the plugin can write in the document now."
       }
     },
     "sheet.hold": {
       "does": "Gives Tisty the text the sheet has not saved yet, so Tisty can save it if the page closes.",
       "notes": [
-        "Available only in sheets that draw the whole document, with `layout` set to `own`.",
         "Call it on every change, before `docs.update`, and with `null` once nothing is left to save.",
-        "If the page closes before `docs.update` finishes, Tisty saves the text under the same rules. If it cannot be saved, Tisty keeps it for the person."
+        "If the page closes before `docs.update` finishes, Tisty saves the text under the same rules. If it cannot be saved, Tisty keeps it for the person.",
+        "It does not work in the diary, whose days are changed one by one. Keep what is not saved yet with `store.set`."
       ],
       "params": {
         "text": "Full text of the document, as the plugin would save it, or `null` once nothing is left to save."
@@ -362,22 +362,8 @@
         "denied": "The plugin cannot show this sheet.",
         "locked": "The document cannot be written in at the moment.",
         "invalid": "`text` is missing, or it is neither text nor `null`.",
+        "unfit": "The document cannot be rewritten whole, such as the diary.",
         "too-big": "The text is over the maximum length."
-      }
-    },
-    "sheet.resize": {
-      "does": "Adjusts the height of the sheet to its content.",
-      "notes": [
-        "Available only in sheets organised by days, with `layout` set to `days`.",
-        "If the height is outside the limits, the nearest limit is used. If the sheet keeps growing by itself, Tisty stops it at the height it has reached.",
-        "Tisty uses the last height the next time it opens the sheet."
-      ],
-      "params": {
-        "height": "Height of the sheet, in pixels."
-      },
-      "errors": {
-        "denied": "The plugin cannot show this sheet.",
-        "invalid": "`height` is not a number."
       }
     },
     "tree.show": {
@@ -687,23 +673,17 @@
     "SheetChangedArgs": {
       "is": "Parameters of `sheet.changed`. They also come in the `sheet` field of `hello`.",
       "fields": {
-        "doc": "Id of the document, or `null` for a day that is locked or archived. In that case, Tisty shows that day below the sheet, which can only be used to write in today's entry.",
+        "doc": "Id of the document.",
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
-        "title": "Title of the document, or `null` if it has no title or `doc` is `null`.",
+        "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now. In a sheet organised by days, whether today's entry can be written in, whichever day is on screen."
+        "writable": "Whether the plugin can write in the document now."
       }
     },
     "SheetHoldArgs": {
       "is": "Parameters of `sheet.hold`.",
       "fields": {
         "text": "Full text of the document, as the plugin would save it, or `null` once nothing is left to save."
-      }
-    },
-    "SheetResizeArgs": {
-      "is": "Parameters of `sheet.resize`.",
-      "fields": {
-        "height": "Height of the sheet, in pixels."
       }
     },
     "TreeRow": {

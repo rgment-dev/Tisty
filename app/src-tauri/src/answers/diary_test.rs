@@ -1,4 +1,5 @@
 use super::*;
+use tisty_core::Op;
 
 fn session(locale: &str) -> (tempfile::TempDir, Session) {
     let tmp = tempfile::tempdir().unwrap();
@@ -41,39 +42,6 @@ fn filing_held(session: &mut Session, idea: &str, heading: &str, today: Date) ->
     filing(session, alone, idea, heading, today)
 }
 
-fn rewriting_held(
-    session: &mut Session,
-    file: &str,
-    at: DayAt,
-    was: &str,
-    words: &str,
-) -> Answer<Today> {
-    let alone = hold_of(session);
-    rewriting(session, alone, file, at, was, words)
-}
-
-fn unsticking_held(
-    session: &mut Session,
-    file: &str,
-    at: DayAt,
-    note: usize,
-    shown: &str,
-) -> Answer<Today> {
-    let alone = hold_of(session);
-    unsticking(session, alone, file, at, note, shown)
-}
-
-fn striking_held(
-    session: &mut Session,
-    file: &str,
-    at: DayAt,
-    entry: usize,
-    shown: &str,
-) -> Answer<Today> {
-    let alone = hold_of(session);
-    striking(session, alone, file, at, entry, shown)
-}
-
 #[test]
 fn opening_the_diary_makes_the_year_and_the_month_but_no_empty_day() {
     let (_tmp, mut session) = session("es-CL");
@@ -90,11 +58,6 @@ fn opening_the_diary_makes_the_year_and_the_month_but_no_empty_day() {
         book.contains(&format!("tisty:doc/{}", today.page)),
         "{book}"
     );
-    let shown = kept(&session, day("2026-11-15"));
-    assert_eq!(shown.book, Some(today.book.clone()));
-    assert_eq!(shown.page, Some(today.page.clone()));
-    assert_eq!(shown.day, "Domingo 15");
-    assert_eq!(kept(&session, day("2026-12-01")).page, None);
     assert_eq!(
         opening_here(&mut session, day("2026-11-20")).unwrap(),
         today
@@ -195,29 +158,13 @@ fn today_is_named_in_the_language_tisty_speaks_whatever_the_computer_does() {
         ("en-US", "Sunday 15"),
         ("xx-XX", "Sunday 15"),
     ] {
-        let (_tmp, session) = session(locale);
+        let (_tmp, mut session) = session(locale);
 
-        assert_eq!(kept(&session, day("2026-11-15")).day, named, "{locale}");
+        let today = writing_held(&mut session, "Rain.", day("2026-11-15")).unwrap();
+
+        let now = body(&session, &today.page);
+        assert!(now.contains(&format!("## {named}\n")), "{locale}: {now}");
     }
-}
-
-#[test]
-fn the_door_is_said_once_and_only_when_it_changes() {
-    let (_tmp, mut session) = session("es");
-    assert!(!kept(&session, day("2026-11-15")).open);
-    session.commit(Op::DiaryAgents { open: true }).unwrap();
-    assert!(kept(&session, day("2026-11-15")).open);
-}
-
-#[test]
-fn a_year_opens_on_its_newest_month_and_a_month_on_none() {
-    let (_tmp, mut session) = session("es");
-    let november = opening_here(&mut session, day("2026-11-15")).unwrap();
-    let december = opening_here(&mut session, day("2026-12-01")).unwrap();
-
-    assert_eq!(newest(&session, &november.book), Some(december.page));
-    assert_eq!(newest(&session, &november.page), None);
-    assert_eq!(newest(&session, "a3f1-9999"), None);
 }
 
 #[test]
@@ -237,107 +184,6 @@ fn an_idea_filed_in_today_keeps_its_minute_and_colour_beside_the_words() {
         body(&session, &today.page),
         "# Noviembre\n\n## Domingo 15\n\nPaseo.\n\n> [!IDEA] 2026-11-12 09:40 · yellow · right\n> Probar pan con masa madre\n"
     );
-}
-
-const SUNDAY: DayAt = DayAt { day: 15, nth: 0 };
-
-#[test]
-fn a_day_s_words_are_written_again_in_place_and_the_page_it_was_on_comes_back() {
-    let (_tmp, mut session) = session("es");
-    writing_held(&mut session, "Paseo con Rina.", day("2026-11-14")).unwrap();
-    let today = writing_held(&mut session, "Lluvia.", day("2026-11-15")).unwrap();
-    sticking_held(
-        &mut session,
-        "Comprar pan",
-        day("2026-11-15").at(10, 5, 0, 0),
-        0,
-    )
-    .unwrap();
-    let was = diary_day::words(&body(&session, &today.page), SUNDAY).unwrap();
-
-    let written =
-        rewriting_held(&mut session, &today.page, SUNDAY, &was, "Sol por la tarde.").unwrap();
-
-    assert_eq!(written, today);
-    let now = body(&session, &today.page);
-    assert!(
-        now.contains("## Domingo 15\n\nSol por la tarde.\n\n> [!IDEA] 2026-11-15 10:05"),
-        "{now}"
-    );
-    assert!(now.ends_with("## Sábado 14\n\nPaseo con Rina.\n"), "{now}");
-    let stale = rewriting_held(&mut session, &today.page, SUNDAY, &was, "Otra vez.").unwrap_err();
-    assert_eq!(stale.code, "diaryDayChanged");
-    assert_eq!(body(&session, &today.page), now);
-}
-
-#[test]
-fn a_note_comes_off_its_day_only_while_it_is_the_one_the_page_showed() {
-    let (_tmp, mut session) = session("es");
-    writing_held(&mut session, "Lluvia.", day("2026-11-15")).unwrap();
-    let today = sticking_held(
-        &mut session,
-        "Comprar pan",
-        day("2026-11-15").at(10, 5, 0, 0),
-        0,
-    )
-    .unwrap();
-    let shown = body(&session, &today.page);
-
-    let moved = unsticking_held(&mut session, &today.page, SUNDAY, 1, &shown).unwrap_err();
-    assert_eq!(moved.code, "diaryDayChanged");
-    unsticking_held(&mut session, &today.page, SUNDAY, 0, &shown).unwrap();
-
-    assert_eq!(
-        body(&session, &today.page),
-        "# Noviembre\n\n## Domingo 15\n\nLluvia.\n"
-    );
-}
-
-#[test]
-fn a_locked_book_or_a_page_outside_the_diary_keeps_its_days() {
-    let (_tmp, mut session) = session("es");
-    let today = writing_held(&mut session, "Lluvia.", day("2026-11-15")).unwrap();
-    let id = session
-        .state
-        .docs
-        .values()
-        .find(|one| one.file == today.book)
-        .unwrap()
-        .id;
-    session.commit(Op::DocLock { id }).unwrap();
-
-    let locked = rewriting_held(&mut session, &today.page, SUNDAY, "Lluvia.", "Sol.").unwrap_err();
-    let book = rewriting_held(&mut session, &today.book, SUNDAY, "Lluvia.", "Sol.").unwrap_err();
-
-    assert_eq!(locked.code, "documentLocked");
-    assert_eq!(book.code, "diaryPageGone");
-    assert_eq!(
-        body(&session, &today.page),
-        "# Noviembre\n\n## Domingo 15\n\nLluvia.\n"
-    );
-}
-
-#[test]
-fn an_entry_comes_off_its_day_only_while_it_is_the_one_the_page_showed() {
-    let (_tmp, mut session) = session("es");
-    writing_held(&mut session, "Lluvia.", day("2026-11-15")).unwrap();
-    let today = writing_held(
-        &mut session,
-        "**2026-11-15 04:37** · claude\nResumen.",
-        day("2026-11-15"),
-    )
-    .unwrap();
-    let shown = body(&session, &today.page);
-
-    let moved = striking_held(&mut session, &today.page, SUNDAY, 1, &shown).unwrap_err();
-    assert_eq!(moved.code, "diaryDayChanged");
-    let stale = striking_held(&mut session, &today.page, SUNDAY, 0, "otra cosa").unwrap_err();
-    assert_eq!(stale.code, "diaryDayChanged");
-    striking_held(&mut session, &today.page, SUNDAY, 0, &shown).unwrap();
-
-    let now = body(&session, &today.page);
-    assert!(!now.contains("Resumen."), "{now}");
-    assert!(now.contains("Lluvia."), "{now}");
 }
 
 #[test]

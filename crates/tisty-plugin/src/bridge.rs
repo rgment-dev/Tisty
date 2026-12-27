@@ -169,7 +169,6 @@ pub const WINDOW_METHODS: &[(&str, &str)] = &[
     ("block.hold", "ui.blocks"),
     ("block.update", "blocks.write"),
     ("sheet.hold", crate::sheets::OWN),
-    ("sheet.resize", crate::sheets::OWN),
     ("card.resize", "ui.cards"),
     ("card.openMenu", "ui.cards"),
     ("card.copyPath", "ui.cards"),

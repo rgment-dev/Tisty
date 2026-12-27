@@ -16,7 +16,7 @@ export const sheetsOpen = (
     views: [],
     bars: [],
     blocks: [],
-    sheets: [{ kind, entry: "sheet.html", layout: kind === "diary" ? "days" : "own" }],
+    sheets: [{ kind, entry: "sheet.html" }],
   },
   ...more,
 });

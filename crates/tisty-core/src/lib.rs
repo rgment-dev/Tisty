@@ -27,7 +27,6 @@ pub mod crossing;
 pub(crate) mod dated;
 pub mod diary;
 pub mod diary_day;
-pub(crate) mod diary_page;
 pub mod docs;
 mod door;
 pub(crate) mod doubled;

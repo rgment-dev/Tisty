@@ -2140,32 +2140,21 @@ export interface ShareRenewArgs {
 }
 
 export interface SheetChangedArgs {
-  /**
-   * The id of the document, or null for a day the person closed: Tisty shows it under the page,
-   * which only takes today's words.
-   */
-  readonly doc: string | null;
+  /** The id of the document. */
+  readonly doc: string;
   /** The title of the document it is a page of, or null when it is of none the plugin reads. */
   readonly pageOfTitle: string | null;
-  /** Its title, or null when it has none or doc is null. */
+  /** Its title, or null when it has none. */
   readonly title: string | null;
   /** Today, as the person's computer has it, such as 2026-10-04. */
   readonly today: string;
-  /**
-   * Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an
-   * entry, whatever page is on the screen.
-   */
+  /** Whether the plugin may write in it now. */
   readonly writable: boolean;
 }
 
 export interface SheetHoldArgs {
   /** The whole text as the plugin would write it, or null once nothing is left. */
   readonly text: string | null;
-}
-
-export interface SheetResizeArgs {
-  /** How tall the sheet is, in pixels. */
-  readonly height: number;
 }
 
 export interface StoreDeleteArgs {
@@ -3859,20 +3848,14 @@ export interface TistyMethods {
    */
   "settings.get": { args: SettingsGetArgs; value: Readonly<Record<string, unknown>> };
   /**
-   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Only a
-   * sheet that draws the document itself has it. Say it at each change, before its docs.update, and
-   * null once nothing is left. If the page goes before that write lands, Tisty makes it, under the
-   * same rules; refused, the words wait for the person. Permission `ui.sheets` (medium) or
-   * `ui.sheets-others` (risky). Since 1.0.
+   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Say it at
+   * each change, before its docs.update, and null once nothing is left. If the page goes before
+   * that write lands, Tisty makes it, under the same rules; refused, the words wait for the person.
+   * In the diary it is refused: its days are changed one by one, so keep what is not saved yet in
+   * the plugin's own store. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky). Since
+   * 1.0.
    */
   "sheet.hold": { args: SheetHoldArgs; value: null };
-  /**
-   * Makes the sheet as tall as what it draws. Only a sheet laid out by days has it. Past the limits
-   * it stays at them, and one that keeps growing by itself is held where it got to. Tisty opens it
-   * at that height the next time. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky).
-   * Since 1.0.
-   */
-  "sheet.resize": { args: SheetResizeArgs; value: null };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own, stays on this computer
    * and leaves with the plugin. Permission `store.own` (minimal). Since 1.0.
@@ -4258,15 +4241,13 @@ export interface PluginCapture {
 }
 
 // The page that shows the documents of a type: one the plugin declares, under ui.sheets, or one it does not, under the
-// risky ui.sheets-others. Each kind is asked for by a permission of its own. With
-// "own" the page draws the document; with "days", for a type written by days, Tisty draws them and the page sits above
-// them and says its height with `sheet.resize`. Tisty always draws who shows it and a way out to the document as any other,
+// risky ui.sheets-others. Each kind is asked for by a permission of its own. The page draws
+// the whole document. Tisty always draws who shows it and a way out to the document as any other,
 // and opens it so when the plugin may not read it, or write it where the type is not its own.
 // `menu` names up to 3 of the plugin's commands for the entry the type has in the sidebar.
 export interface PluginSheet {
   readonly kind: string;
   readonly entry: string;
-  readonly layout: "own" | "days";
   readonly menu?: readonly string[];
 }
 

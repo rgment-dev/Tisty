@@ -141,7 +141,6 @@ They have no `id` or `title`.
 | :-- | :-- |
 | `kind` | Type of document it shows. |
 | `entry` | HTML file of the sheet. |
-| `layout` | `own`, if the plugin draws the whole document, or `days`, if Tisty draws the days. |
 | `menu` | Up to 3 commands for the menu of its entry in the sidebar. |
 
 ### create

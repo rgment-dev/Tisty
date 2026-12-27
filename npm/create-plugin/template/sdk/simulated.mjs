@@ -123,7 +123,6 @@ export const ANSWERS = {
   "block.hold": null,
   "block.update": null,
   "sheet.hold": null,
-  "sheet.resize": null,
   "card.resize": null,
   "card.openMenu": null,
   "card.copyPath": null,
@@ -182,15 +181,11 @@ export const PAGES = {
   "block.hold": ["block-window"],
   "sheet.hold": ["sheet"],
   "docs.deleteEntry": ["sheet"],
-  "sheet.resize": ["sheet"],
   "card.resize": ["card"],
   "card.openMenu": ["card"],
   "card.copyPath": ["card"],
 };
-const LAYOUTS = { "sheet.hold": "own", "sheet.resize": "days" };
-const hasCall = (method, page, entry, contributes) =>
-  (!Object.hasOwn(PAGES, method) || PAGES[method].includes(page)) &&
-  (!Object.hasOwn(LAYOUTS, method) || added(contributes, "sheets").some((one) => one.entry === entry && one.layout === LAYOUTS[method]));
+const hasCall = (method, page) => !Object.hasOwn(PAGES, method) || PAGES[method].includes(page);
 
 const SIZED = {
   documentBytes: ["text"],
@@ -402,7 +397,7 @@ async function served(built, told, uses) {
 
 export const answering = ({ told, granted, answers = {}, broken = [] }) => async (entry, method, args = {}, heard = () => {}, page = pageOf(entry, told.contributes)) => {
   const no = (error) => ({ ok: false, error });
-  if (!Object.hasOwn(told.methods, method) || !hasCall(method, page, entry, told.contributes)) return no("unknown");
+  if (!Object.hasOwn(told.methods, method) || !hasCall(method, page)) return no("unknown");
   if (typeof args !== "object" || args === null || Array.isArray(args)) return no("invalid");
   heard(args);
   const opens = told.methods[method];
@@ -481,8 +476,8 @@ export async function simulated({ built, told, without = [], answers = {}, langu
     const inDocument = kind === "block";
     const hello = helloIn(language, kind, [...granted], near);
     if (sheet && !hello.sheet) throw new Error(`${entry} is not the page of a sheet`);
-    if (sheet) Object.assign(hello.sheet, sheet.doc === null && { title: null }, sheet);
-    const isWhole = ["view", "block-window"].includes(kind) || (kind === "sheet" && told.contributes.sheets?.some((one) => one.entry === entry && one.layout === "own"));
+    if (sheet) Object.assign(hello.sheet, sheet);
+    const isWhole = ["view", "block-window", "sheet"].includes(kind);
     await page.evaluate(held, { address: server.own + entry, hello, inDocument, isWhole });
     hearing(page, entry, kind).catch(() => {});
     const loaded = (await within(ANSWER_MS, page.evaluate(() => window.tisty.loaded))) === true;

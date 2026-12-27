@@ -104,7 +104,6 @@ import type {
   ShareRenewArgs,
   SheetChangedArgs,
   SheetHoldArgs,
-  SheetResizeArgs,
   StoreDeleteArgs,
   StoreGetArgs,
   StoreListArgs,
@@ -708,20 +707,14 @@ export interface TistyMethods {
    */
   "settings.get": { args: SettingsGetArgs; value: Readonly<Record<string, unknown>> };
   /**
-   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Only a
-   * sheet that draws the document itself has it. Say it at each change, before its docs.update, and
-   * null once nothing is left. If the page goes before that write lands, Tisty makes it, under the
-   * same rules; refused, the words wait for the person. Permission `ui.sheets` (medium) or
-   * `ui.sheets-others` (risky). Since 1.0.
+   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Say it at
+   * each change, before its docs.update, and null once nothing is left. If the page goes before
+   * that write lands, Tisty makes it, under the same rules; refused, the words wait for the person.
+   * In the diary it is refused: its days are changed one by one, so keep what is not saved yet in
+   * the plugin's own store. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky). Since
+   * 1.0.
    */
   "sheet.hold": { args: SheetHoldArgs; value: null };
-  /**
-   * Makes the sheet as tall as what it draws. Only a sheet laid out by days has it. Past the limits
-   * it stays at them, and one that keeps growing by itself is held where it got to. Tisty opens it
-   * at that height the next time. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky).
-   * Since 1.0.
-   */
-  "sheet.resize": { args: SheetResizeArgs; value: null };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own, stays on this computer
    * and leaves with the plugin. Permission `store.own` (minimal). Since 1.0.

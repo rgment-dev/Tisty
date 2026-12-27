@@ -517,7 +517,6 @@ test("each call is read, written, shown in order, replaced by the next, or one t
     "block.update",
     "card.resize",
     "sheet.hold",
-    "sheet.resize",
   ]);
   assert.deepEqual(Object.keys(RULES.methods).filter(isInOrder).sort(), ["tree.show", "ui.setItems"]);
 });

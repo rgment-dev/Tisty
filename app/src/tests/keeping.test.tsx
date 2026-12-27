@@ -4150,7 +4150,7 @@ describe("the settings search index", () => {
         views: [],
         bars: [],
         blocks: [],
-        sheets: [{ kind: "diary", entry: "sheet.html", layout: "days", menu: [] }],
+        sheets: [{ kind: "diary", entry: "sheet.html", menu: [] }],
       },
       granted: ["ui.sheets-others"],
     };

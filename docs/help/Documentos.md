@@ -102,7 +102,6 @@ La más nueva va primero.
 - También puedes presionar `Alt` (`Ctrl` + `Alt` en un Mac) y una flecha sobre ella.
 - Al moverla, sigue tan torcida como estaba.
 - Se guarda sola. Con `Ctrl`/`⌘` + `S` la guardas al momento, y la hoja dice **Guardado**.
-- Para leerla sin cambiar nada, usa el modo de lectura: `Ctrl`/`⌘` + `Shift` + `R`.
 
 **Ordénalas después**
 
@@ -197,12 +196,13 @@ Bajo la fila, los años y sus meses se abren como cualquier libro.
 4. Para dejarlo como estaba, usa `Esc` o **Cancelar**.
 
 - Las notas adhesivas del día quedan fuera de la caja. Al guardar, siguen después de las palabras, en su orden.
-- Si vacías la caja, el día queda solo con sus notas. Si no tiene ninguna, desaparece.
+- Si vacías la caja, el día queda solo con sus notas. Si no tiene ninguna, desaparece. Tisty te pregunta antes.
+- Si el día tiene notas y varias entradas, no se puede vaciar de una vez: quita cada una con su **×**.
 
 **La × de una nota**
 
 Aparece al pasar el cursor sobre la nota.
-Quita la nota después de preguntarte, porque el diario no guarda una copia.
+Quita la nota después de preguntarte. La página como estaba queda en **Versiones anteriores**, en el menú de la página del mes.
 
 **La × de una entrada**
 
@@ -235,10 +235,10 @@ Abierto, un agente lo lee.
 Solo cuando se lo pides, agrega al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.
 Nunca cambia lo que escribiste.
 
-**La caja de arriba es del complemento Diario**
+**La línea de días es del complemento Diario**
 
-- Si se detiene o está en pausa, Tisty lo dice en ese lugar, con un botón para abrirlo otra vez. Mientras tanto, puedes leer tus días y corregir uno donde está.
-- Si lo apagas o lo quitas, tus años y sus meses se abren como documentos.
+- Si se detiene, está en pausa, lo apagas o lo quitas, tus años y sus meses se abren como cualquier documento, y Tisty te dice qué complemento falta.
+- Lo mismo pasa con un mes bloqueado o archivado, si no dejas que el complemento lea lo bloqueado.
 
 **Si tienes varios equipos**
 

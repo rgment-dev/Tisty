@@ -31,17 +31,6 @@ fn a_day_corrected_changes_its_words_and_keeps_its_notes_and_the_rest() {
 }
 
 #[test]
-fn it_leaves_a_day_as_the_window_did() {
-    use crate::diary_day::{DayAt, rewritten, words};
-    let day = DayAt { day: 31, nth: 0 };
-    let was = words(MONTH, day).unwrap();
-    for said in ["New.", "Two\n\nparts", "# Title\n\n## Day 3\n\nx"] {
-        let theirs = rewritten(MONTH, day, &was, said).unwrap();
-        assert_eq!(fixed(MONTH, By::Days, "0", said), theirs, "{said}");
-    }
-}
-
-#[test]
 fn one_piece_changes_alone() {
     let said = fixed(MONTH, By::Days, "0.0", "Hers.");
     assert_eq!(said, MONTH.replace("Mine.", "Hers."));
@@ -219,22 +208,61 @@ fn words_after_some_already_left_open_are_still_corrected() {
 }
 
 #[test]
-fn a_piece_goes_as_the_window_took_it() {
-    use crate::diary_day::{DayAt, struck, unstuck};
-    let two = MONTH.replace(
-        "Done.",
-        "Done.\n\n> [!IDEA] blue\n> Two\n\n**2026-12-31 12:00** · Other\n\nMore.",
+fn a_title_or_a_day_written_inside_a_day_goes_under_it() {
+    let said = "Walk.\n## Day 3\nCinema.\n# Night\n## Evening\n```\n## Day 2\n```";
+    let kept = "Walk.\n### Day 3\nCinema.\n### Night\n## Evening\n```\n## Day 2\n```";
+    let left = fixed(MONTH, By::Days, "1", said);
+    assert_eq!(left, MONTH.replace("Last.", kept));
+    assert_eq!(entries(&left, By::Days).len(), 2);
+}
+
+#[test]
+fn a_heading_that_names_no_day_is_corrected_with_the_day_it_is_in() {
+    let body = "## Day 15\n\nMorning.\n\n## To remember\n\nThe key.\n\n## Day 14\n\nFair.\n";
+    assert_eq!(
+        fixed(body, By::Days, "0", "All in one."),
+        "## Day 15\n\nAll in one.\n\n## Day 14\n\nFair.\n"
     );
-    let crlf = two.replace('\n', "\r\n");
-    let day = DayAt { day: 31, nth: 0 };
-    for body in [two.as_str(), crlf.as_str()] {
-        for (nth, id) in [(0, "0.1"), (1, "0.3")] {
-            let theirs = unstuck(body, day, body, nth).unwrap();
-            assert_eq!(without(body, By::Days, at(id)).unwrap(), theirs, "{id}");
-        }
-        for (nth, id) in [(0, "0.2"), (1, "0.4")] {
-            let theirs = struck(body, day, body, nth).unwrap();
-            assert_eq!(without(body, By::Days, at(id)).unwrap(), theirs, "{id}");
-        }
-    }
+}
+
+#[test]
+fn of_two_days_with_one_number_only_the_one_named_changes() {
+    let body = "# May\n\n## Day 16\n\nFirst.\n\n## Day 16\n\nSecond.\n";
+    assert_eq!(
+        fixed(body, By::Days, "1", "Other."),
+        body.replace("Second.", "Other.")
+    );
+    assert_eq!(
+        without(body, By::Days, at("0")).unwrap(),
+        "# May\n\n## Day 16\n\nSecond.\n"
+    );
+}
+
+#[test]
+fn a_note_inside_a_list_or_a_fence_goes_with_the_words_it_is_in() {
+    let body =
+        "## Day 16\n\n- Fair\n\n  > [!IDEA] pink\n  > inside\n\n```\n> [!IDEA] blue\n> code\n```\n";
+    assert_eq!(
+        fixed(body, By::Days, "0.0", "Gone."),
+        "## Day 16\n\nGone.\n"
+    );
+}
+
+#[test]
+fn a_signed_piece_ends_at_the_next_note_or_signature() {
+    let body = MONTH.replace(
+        "Done.",
+        "Done.\n\nMine, but after it.\n\n> [!IDEA] blue\n> Two\n\n**2026-12-31 12:00** · Other\n\nMore.",
+    );
+    assert_eq!(
+        without(&body, By::Days, at("0.2")).unwrap(),
+        body.replace(
+            "**2026-12-31 11:30** · Helper\n\nDone.\n\nMine, but after it.\n\n",
+            ""
+        )
+    );
+    assert_eq!(
+        without(&body, By::Days, at("0.4")).unwrap(),
+        body.replace("\n\n**2026-12-31 12:00** · Other\n\nMore.", "")
+    );
 }

@@ -7,7 +7,6 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { docDrawn } from "../core";
-import { diaryLaid } from "../diary";
 import { docPlaced } from "../placing";
 
 const HTML = '<h1 data-at="0-9">Año ñu</h1><p data-at="10-14">→ 🌱</p>';
@@ -22,7 +21,6 @@ const SHAPES: [string, () => unknown][] = [
 const DRAWERS: [string, () => Promise<string>][] = [
   ["a document", () => docDrawn("# Año ñu")],
   ["a page being written", () => docPlaced("# Año ñu")],
-  ["the diary", () => diaryLaid("diario", "# Año ñu")],
 ];
 
 beforeEach(() => {

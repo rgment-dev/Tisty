@@ -36,7 +36,6 @@ import {
   viewDoc,
 } from "../core";
 import { freshFence } from "../diagrams";
-import type { Today } from "../diary";
 import { draftTyped, keepDraftsOf } from "../drafts";
 import {
   notedIn,
@@ -82,7 +81,7 @@ import Contents from "./Contents";
 import { type AgentAhead, agentAhead, cardAheadOf, leftBehind } from "./cardAhead";
 import { useCompactedLast } from "./compactedLast";
 import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
-import { diaryLoaded, type LoadedDiary } from "./diaryLoaded";
+import DiaryDoor from "./DiaryDoor";
 import { type DocReach, useDocReach } from "./editorReach";
 import { Focused, useFocusMode } from "./Focusing";
 import KeptAside from "./KeptAside";
@@ -192,7 +191,6 @@ export default function Docs({
 }: Props) {
   const [open, setOpen] = useState<Filed | null>(null);
   const [Sheet, setSheet] = useState<LoadedSheet | null>(null);
-  const [Diary, setDiary] = useState<LoadedDiary | null>(null);
   const [unopened, setUnopened] = useState<string | null>(null);
   const [body, setBody] = useState("");
   const [packed, setPacked] = useState(0);
@@ -566,14 +564,12 @@ export default function Docs({
     open?.file,
     JSON.stringify([fresh, called, bolted, own?.diary, own?.pageOf, own?.folder]),
   );
-  const stays = own?.diary && sheetHere.before?.layout === "days" ? sheetHere.before : null;
-  const shows = sheetHere.plain ? null : (sheetHere.mounted ?? stays);
-  const ownSheet = shows?.layout === "own";
-  const inDiary = Boolean(own?.diary) && shows?.layout === "days";
+  const shows = sheetHere.plain ? null : sheetHere.mounted;
+  const ownSheet = shows !== null;
   const agentsWent = useWent("agents");
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
   const agent = agentsWent ? uncarded(carded) : carded;
-  const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
+  const { reader, still } = useStill(open?.file, bolted, ownSheet, agent);
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
@@ -585,11 +581,6 @@ export default function Docs({
   const agentShown = agent.doc !== null || (!agentsWent && agent.held && inAgents) || agent.writing;
   const shownTitle = agent.doc?.label || called;
 
-  const diaryWritten = (today: Today) => {
-    onKept({ id: own?.id ?? "", title: called });
-    if (!open || today.page !== open.file) return onDoc?.(today.page);
-    reread(open.file).catch((e) => onError(saidPlainly(e)));
-  };
   const seeTask = (id: string) =>
     taskOf(id)
       .then((one) => (onSeeTask ?? onTask)?.(one))
@@ -599,9 +590,6 @@ export default function Docs({
     taskOf(id)
       .then((one) => (onSeeTask ?? onTask)?.(one))
       .catch(() => {});
-  useEffect(() => {
-    if (inDiary && !Diary) void diaryLoaded().then((ready) => setDiary(() => ready));
-  }, [inDiary, Diary]);
 
   const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !still, !still);
   // Ctrl+S keeps what is written at once, and the foot of the page says so for a moment.
@@ -726,9 +714,9 @@ export default function Docs({
   // With no plugin to draw its type, it is a document like any other.
   const kind = own?.diary ? "diary" : open && !ofAgent ? shownAs(body) : null;
   const drawnAt = useCarried(kind ?? "");
-  const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting && !stays);
+  const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting);
   const settling = kind !== null && !sheetHere.plain && awaited;
-  const staged = inDiary || ownSheet || settling;
+  const staged = ownSheet || settling;
   const focused = useFocusMode(Boolean(open) && !staged);
   const laid = useMemo(() => laidIn(body), [body]);
   const design = above ? (aboveWears ?? "tisty") : laid.design;
@@ -834,7 +822,7 @@ export default function Docs({
   const leftHere = agentsWent && carded.doc ? cardFor(carded, own, cardPage) : null;
   const over = overWords(
     { placed, card: agentCard && { card: agentCard, body, onRewrite: rewrote } },
-    !inDiary && !ownSheet && !settling,
+    !ownSheet && !settling,
   );
   const main = useKeysBack(preparing);
   const wall = { maxWidth: `${across}px` };
@@ -1074,7 +1062,9 @@ export default function Docs({
                 plugin={sheetHere.mounted.plugin}
                 plain={sheetHere.plain}
                 onTurn={turnSheet}
-              />
+              >
+                {own?.diary && <DiaryDoor fresh={fresh} onError={(e) => onError(saidPlainly(e))} />}
+              </SheetBorder>
             )}
             <PluginMissing
               undrawn={kind !== null && !shows && drawnAt === "none" ? { kind } : null}
@@ -1087,43 +1077,15 @@ export default function Docs({
             )}
             {settling ? (
               <PluginOpening key={open.file} />
-            ) : shows && ownSheet ? (
+            ) : shows ? (
               <PluginSheet
                 key={open.file}
                 file={open.file}
                 mounted={shows}
                 body={body}
-                reading={reader}
                 saved={saved}
                 onFailed={sheetFailed}
               />
-            ) : shows && inDiary ? (
-              Diary && (
-                <Diary
-                  file={open.file}
-                  body={body}
-                  title={called || t("untitledDoc")}
-                  book={above?.title}
-                  fresh={fresh}
-                  writable={!bolted}
-                  above={
-                    <PluginSheet
-                      file={open.file}
-                      mounted={shows}
-                      body={body}
-                      onFailed={sheetFailed}
-                    />
-                  }
-                  onDoc={(file) => onDoc?.(file)}
-                  onTask={seeTask}
-                  onBefore={() => {
-                    flush();
-                    return busy(open.file) ?? Promise.resolve();
-                  }}
-                  onWritten={diaryWritten}
-                  onError={(e) => onError(saidPlainly(e))}
-                />
-              )
             ) : (
               Sheet && (
                 <Sheet
@@ -1416,7 +1378,7 @@ export default function Docs({
         )}
       </div>
       {open && <Focused body={body} page={pageNow} />}
-      {open && <Reader doc={open.file} on={reader} page={pageNow} stays={ownSheet} />}
+      {open && <Reader doc={open.file} on={reader} page={pageNow} />}
       {open && <QuietBar page={pageNow} still={reader} />}
       {pdf.view}
 

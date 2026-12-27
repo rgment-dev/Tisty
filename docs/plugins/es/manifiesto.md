@@ -141,7 +141,6 @@ No tiene `id` ni `title`.
 | :-- | :-- |
 | `kind` | Tipo de documento que muestra. |
 | `entry` | Archivo HTML de la hoja. |
-| `layout` | `own`, si el plugin dibuja todo el documento, o `days`, si Tisty dibuja los días. |
 | `menu` | Hasta 3 comandos para el menú de su entrada en la barra lateral. |
 
 ### create

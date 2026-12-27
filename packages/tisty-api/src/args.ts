@@ -718,32 +718,21 @@ export interface ShareRenewArgs {
 }
 
 export interface SheetChangedArgs {
-  /**
-   * The id of the document, or null for a day the person closed: Tisty shows it under the page,
-   * which only takes today's words.
-   */
-  readonly doc: string | null;
+  /** The id of the document. */
+  readonly doc: string;
   /** The title of the document it is a page of, or null when it is of none the plugin reads. */
   readonly pageOfTitle: string | null;
-  /** Its title, or null when it has none or doc is null. */
+  /** Its title, or null when it has none. */
   readonly title: string | null;
   /** Today, as the person's computer has it, such as 2026-10-04. */
   readonly today: string;
-  /**
-   * Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an
-   * entry, whatever page is on the screen.
-   */
+  /** Whether the plugin may write in it now. */
   readonly writable: boolean;
 }
 
 export interface SheetHoldArgs {
   /** The whole text as the plugin would write it, or null once nothing is left. */
   readonly text: string | null;
-}
-
-export interface SheetResizeArgs {
-  /** How tall the sheet is, in pixels. */
-  readonly height: number;
 }
 
 export interface StoreDeleteArgs {

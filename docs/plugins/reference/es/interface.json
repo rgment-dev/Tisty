@@ -341,19 +341,19 @@
         "Los valores iniciales llegan en el campo `sheet` de `hello`, el mensaje con el que empieza la página."
       ],
       "params": {
-        "doc": "Identificador del documento, o `null` si es un día bloqueado o archivado. En ese caso, Tisty muestra ese día debajo de la hoja, que solo sirve para escribir en el día de hoy.",
+        "doc": "Identificador del documento.",
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
-        "title": "Título del documento, o `null` si no tiene título o si `doc` es `null`.",
+        "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento. En una hoja organizada por días, indica si se puede escribir en el día de hoy, sea cual sea el día que se muestra."
+        "writable": "Indica si el plugin puede escribir ahora en el documento."
       }
     },
     "sheet.hold": {
       "does": "Entrega a Tisty el texto que la hoja aún no ha guardado, para que lo guarde si la página se cierra.",
       "notes": [
-        "Está disponible solo en las hojas que dibujan el documento completo, con `layout` igual a `own`.",
         "Llámala en cada cambio, antes de `docs.update`, y con `null` cuando no quede nada pendiente.",
-        "Si la página se cierra antes de que termine `docs.update`, Tisty guarda el texto con las mismas reglas. Si no puede guardarlo, lo conserva para la persona."
+        "Si la página se cierra antes de que termine `docs.update`, Tisty guarda el texto con las mismas reglas. Si no puede guardarlo, lo conserva para la persona.",
+        "No sirve en el diario, cuyos días se cambian uno por uno. Guarda lo pendiente con `store.set`."
       ],
       "params": {
         "text": "Texto completo del documento, tal como lo guardaría el plugin, o `null` cuando no quede nada pendiente."
@@ -362,22 +362,8 @@
         "denied": "El plugin no puede mostrar esta hoja.",
         "locked": "No se puede escribir en el documento en este momento.",
         "invalid": "Falta `text`, o no es un texto ni `null`.",
+        "unfit": "El documento no se puede reescribir entero, como el diario.",
         "too-big": "El texto supera el máximo de caracteres."
-      }
-    },
-    "sheet.resize": {
-      "does": "Ajusta la altura de la hoja a su contenido.",
-      "notes": [
-        "Está disponible solo en las hojas organizadas por días, con `layout` igual a `days`.",
-        "Si la altura está fuera de los límites, se aplica el límite más cercano. Si la hoja crece sola una y otra vez, Tisty detiene el crecimiento en la altura alcanzada.",
-        "Tisty usa la última altura la próxima vez que abre la hoja."
-      ],
-      "params": {
-        "height": "Altura de la hoja, en píxeles."
-      },
-      "errors": {
-        "denied": "El plugin no puede mostrar esta hoja.",
-        "invalid": "`height` no es un número."
       }
     },
     "tree.show": {
@@ -687,23 +673,17 @@
     "SheetChangedArgs": {
       "is": "Parámetros de `sheet.changed`. También llegan en el campo `sheet` de `hello`.",
       "fields": {
-        "doc": "Identificador del documento, o `null` si es un día bloqueado o archivado. En ese caso, Tisty muestra ese día debajo de la hoja, que solo sirve para escribir en el día de hoy.",
+        "doc": "Identificador del documento.",
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
-        "title": "Título del documento, o `null` si no tiene título o si `doc` es `null`.",
+        "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento. En una hoja organizada por días, indica si se puede escribir en el día de hoy, sea cual sea el día que se muestra."
+        "writable": "Indica si el plugin puede escribir ahora en el documento."
       }
     },
     "SheetHoldArgs": {
       "is": "Parámetros de `sheet.hold`.",
       "fields": {
         "text": "Texto completo del documento, tal como lo guardaría el plugin, o `null` cuando no quede nada pendiente."
-      }
-    },
-    "SheetResizeArgs": {
-      "is": "Parámetros de `sheet.resize`.",
-      "fields": {
-        "height": "Altura de la hoja, en píxeles."
       }
     },
     "TreeRow": {
