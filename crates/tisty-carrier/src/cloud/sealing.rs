@@ -131,7 +131,7 @@ fn sealed_over<'a>(
     crate::Sealed::new(Metered::over(plain, home, Class::Sealing), key, cloud)
 }
 
-fn ours_to_turn(name: &str, folds: bool) -> bool {
+pub(super) fn ours_to_turn(name: &str, folds: bool) -> bool {
     (super::mirror::mirrored(name) || super::index::on_shelf(name))
         && !crate::sealed::stays_plain(name, folds)
         && !name.starts_with(&format!("{}/", crate::sealed::INSIDE))
@@ -703,11 +703,13 @@ impl Turning {
     }
 }
 
-// Only a name whose twin stands with the same size goes, and the word is read again every batch in case a turn began.
+// The word is read again every batch in case a turn began.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Wiped {
     pub gone: usize,
     pub left: usize,
+    /// Whether a computer wrote here after the copy, so only what stands the same on both sides went.
+    pub late: bool,
 }
 
 pub fn wipe_behind(
@@ -720,21 +722,23 @@ pub fn wipe_behind(
     let metered = Metered::over(&*plain, home, Class::Sealing);
     let (text, revision) = word(&metered)?;
     let sealed = sealed_over(&*plain, home, key, cloud);
-    let (behind, kept): (&dyn Remote, &dyn Remote) = match tisty_sync::sealing_in(&text) {
-        Sealing::Sealed(said) if said == cloud => (&metered, &sealed),
-        Sealing::Plain | Sealing::Unsaid => (&sealed, &metered),
+    let (behind, (goes, left, late)): (&dyn Remote, _) = match tisty_sync::sealing_in(&text) {
+        Sealing::Sealed(said) if said == cloud => (&metered, sealed_since(&metered, &sealed)?),
+        Sealing::Plain | Sealing::Unsaid => {
+            let (twins, left) = twins_and_rest(&sealed, &metered)?;
+            (&sealed, (twins, left, false))
+        }
         _ => return Err(turned_away(cloud)),
     };
     let mut gone: usize = 0;
-    let (twins, left) = twins_and_rest(behind, kept)?;
-    for name in twins {
+    for name in goes {
         if gone.is_multiple_of(WIPED_BETWEEN_LOOKS) && word(&metered)?.1 != revision {
             return Err(turned_away(cloud));
         }
         deleted(behind, &name)?;
         gone += 1;
     }
-    Ok(Wiped { gone, left })
+    Ok(Wiped { gone, left, late })
 }
 
 fn standing_twins(behind: &dyn Remote, kept: &dyn Remote) -> Result<Vec<String>, Hitch> {
@@ -755,6 +759,42 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>
         .filter(|one| ours_to_turn(&one.name, folds))
         .partition(|one| standing.get(&one.name) == Some(&one.bytes));
     Ok((twins.into_iter().map(|one| one.name).collect(), rest.len()))
+}
+
+// What the plain copy of a sealed place loses. Its files grew or changed under the seal since, so once every history is
+// known to stand there whole a name is enough. A computer that wrote late keeps its whole history here: it is what tells
+// so the next time.
+fn sealed_since(
+    plain: &dyn Remote,
+    sealed: &dyn Remote,
+) -> Result<(Vec<String>, usize, bool), Hitch> {
+    let folds = plain.limits().folds_case;
+    let (behind, kept) = (plain.list("")?, sealed.list("")?);
+    let late = super::histories::not_held(&behind, &kept);
+    let standing: BTreeMap<&str, u64> = kept
+        .iter()
+        .filter(|one| ours_to_turn(&one.name, folds))
+        .map(|one| (one.name.as_str(), one.bytes))
+        .collect();
+    let goes = |one: &crate::Seen| {
+        let twin = standing.get(one.name.as_str());
+        match super::histories::segment_of(&one.name) {
+            Some((device, _)) if late.contains(device) => false,
+            Some(_) if late.is_empty() => true,
+            _ => twin.is_some_and(|bytes| late.is_empty() || *bytes == one.bytes),
+        }
+    };
+    let (mut goes, rest): (Vec<_>, Vec<_>) = behind
+        .into_iter()
+        .filter(|one| ours_to_turn(&one.name, folds))
+        .partition(goes);
+    // Histories go last and from their end, so a wipe cut short leaves the start of each, which still reads as held.
+    goes.sort_by_key(|one| {
+        super::histories::segment_of(&one.name)
+            .map(|(_, number)| std::cmp::Reverse(number.unwrap_or(u64::MAX)))
+    });
+    let goes = goes.into_iter().map(|one| one.name).collect();
+    Ok((goes, rest.len(), !late.is_empty()))
 }
 
 pub fn turn_size(plain: &dyn Remote) -> Result<u64, Hitch> {

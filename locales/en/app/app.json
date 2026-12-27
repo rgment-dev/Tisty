@@ -2721,6 +2721,8 @@
   "sealWipe": "Delete the unencrypted copy",
   "sealBringing": "Bringing your encrypted cloud to this computer: {{name}} of {{other}}",
   "sealWiped": "{{name}} old files deleted.",
+  "sealWipedLate": "Deleted: {{name}}. Still unencrypted: {{other}}. One of your computers wrote there after the cloud was encrypted: open Tisty on it, wait until it syncs, and delete the copy again.",
+  "sealWipedLeft": "Deleted: {{name}}. Still unencrypted: {{other}}, because your encrypted cloud does not have them.",
   "sealOff": "Decrypt my cloud",
   "sealElsewhere": "Another of your computers is encrypting or decrypting your cloud.",
   "sealOrphan": "It has not moved in more than a week.",

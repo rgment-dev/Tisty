@@ -302,6 +302,153 @@ fn a_wipe_says_how_much_it_left_without_a_twin_and_leaves_it_alone() {
     assert!(fake.about("docs/zzzzzzzz-0999.md").unwrap().is_some());
 }
 
+const LIVE: &str = "store/dev_a/active.tisty";
+const PAPER: &str = "docs/dev_a-0001.md";
+
+fn put_at(remote: &dyn Remote, name: &str, said: &[u8]) {
+    let dir = tempfile::tempdir().unwrap();
+    let at = dir.path().join("said");
+    std::fs::write(&at, said).unwrap();
+    remote.put(name, &at, Expect::Any).unwrap();
+}
+
+fn read_at(remote: &dyn Remote, name: &str) -> Vec<u8> {
+    let mut said = Vec::new();
+    remote.fetch(name, 0, &mut said).unwrap();
+    said
+}
+
+fn in_the_clear(fake: &Fake) -> Vec<String> {
+    fake.list("")
+        .unwrap()
+        .into_iter()
+        .map(|one| one.name)
+        .filter(|name| crate::cloud::sealing::ours_to_turn(name, false))
+        .collect()
+}
+
+fn sealed_of(fake: &Arc<Fake>) -> crate::Sealed<Arc<dyn Remote>> {
+    crate::Sealed::new(fake.clone() as Arc<dyn Remote>, key(), CLOUD)
+}
+
+fn wiped(setting: &Setting, fake: &Arc<Fake>) -> Result<crate::Wiped, Hitch> {
+    crate::wipe_behind(fake.clone(), &home_of(setting, "dev_a"), key(), CLOUD)
+}
+
+#[test]
+fn the_plain_copy_goes_whole_though_the_computer_went_on_writing_under_the_seal() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let now = reading_sealed(&setting, &fake, "dev_a", &one);
+    now.wrote("después de cifrar");
+    now.edited(DOC, "# Plan\n\nescrito otra vez, después de cifrar\n");
+    now.round(Way::Both);
+    assert!(read_at(&sealed_of(&fake), LIVE).len() > read_at(&*fake, LIVE).len());
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((wiped.left, wiped.late), (0, false));
+    assert!(in_the_clear(&fake).is_empty());
+}
+
+#[test]
+fn the_plain_copy_goes_whole_though_a_segment_closed_under_the_seal() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let sealed = sealed_of(&fake);
+    let mut closed = read_at(&sealed, LIVE);
+    closed.extend(b"more\n");
+    put_at(&sealed, "store/dev_a/000001.tisty", &closed);
+    put_at(&sealed, LIVE, b"new\n");
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((wiped.left, wiped.late), (0, false));
+    assert!(in_the_clear(&fake).is_empty());
+}
+
+#[test]
+fn a_computer_that_wrote_in_the_clear_after_the_copy_keeps_its_whole_history_there() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let sealed = sealed_of(&fake);
+    for remote in [&*fake as &dyn Remote, &sealed] {
+        put_at(
+            remote,
+            "store/dev_b/000001.tisty",
+            b"a long closed segment\n",
+        );
+        put_at(remote, "store/dev_b/active.tisty", b"one\n");
+    }
+    put_at(&*fake, "store/dev_b/active.tisty", b"one\nlate\n");
+    put_at(&*fake, PAPER, b"other words, of another length");
+
+    for _ in 0..2 {
+        let wiped = wiped(&setting, &fake).unwrap();
+
+        assert_eq!((wiped.left, wiped.late), (3, true));
+        assert_eq!(
+            in_the_clear(&fake),
+            [
+                PAPER,
+                "store/dev_b/000001.tisty",
+                "store/dev_b/active.tisty"
+            ]
+        );
+    }
+
+    put_at(&sealed, "store/dev_b/active.tisty", b"one\nlate\nand on\n");
+    let wiped = wiped(&setting, &fake).unwrap();
+    assert_eq!((wiped.gone, wiped.left, wiped.late), (3, 0, false));
+}
+
+#[test]
+fn a_wipe_of_the_plain_copy_cut_anywhere_goes_on_to_the_end_the_next_time() {
+    for cut in 0..40 {
+        let (setting, fake) = drive();
+        sealed_on(&setting, &fake);
+        let sealed = sealed_of(&fake);
+        for remote in [&*fake as &dyn Remote, &sealed] {
+            put_at(remote, "store/dev_b/000001.tisty", b"first\n");
+            put_at(remote, "store/dev_b/000002.tisty", b"second one\n");
+            put_at(remote, "store/dev_b/active.tisty", b"a live segment\n");
+        }
+        put_at(
+            &sealed,
+            "store/dev_b/active.tisty",
+            b"a live segment\nthat grew\n",
+        );
+        fake.fail_after(cut, Hitch::Unreachable(None, "cut".into()));
+        let first = wiped(&setting, &fake);
+        if first.is_ok() {
+            assert!(cut > 5, "nothing was ever cut");
+            return;
+        }
+
+        let again = wiped(&setting, &fake).unwrap();
+
+        assert_eq!(
+            (again.left, again.late),
+            (0, false),
+            "cut at {cut}: {first:?}"
+        );
+        assert!(in_the_clear(&fake).is_empty());
+    }
+    panic!("the wipe never ran whole");
+}
+
+#[test]
+fn what_is_sealed_still_goes_only_where_its_twin_is_the_same_once_decrypted() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    to_the_end(&mut turning_off(&fake, &setting).unwrap());
+    put_at(&*fake, PAPER, b"other words, of another length");
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((wiped.left, wiped.late), (1, false));
+}
+
 #[test]
 fn giving_up_cut_half_way_is_undone_the_rest_of_the_way_from_the_journal() {
     let (setting, fake) = drive();

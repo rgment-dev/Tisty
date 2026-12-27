@@ -2721,6 +2721,8 @@
   "sealWipe": "Supprimer la copie non chiffrée",
   "sealBringing": "Récupération de ton cloud chiffré sur cet ordinateur : {{name}} sur {{other}}",
   "sealWiped": "{{name}} anciens fichiers supprimés.",
+  "sealWipedLate": "Supprimés : {{name}}. Encore non chiffrés : {{other}}. Un de tes ordinateurs a écrit là après le chiffrement du cloud : ouvre Tisty dessus, attends qu'il synchronise et supprime de nouveau la copie.",
+  "sealWipedLeft": "Supprimés : {{name}}. Encore non chiffrés : {{other}}, parce que ton cloud chiffré ne les a pas.",
   "sealOff": "Déchiffrer mon cloud",
   "sealElsewhere": "Un autre de tes ordinateurs est en train de chiffrer ou de déchiffrer ton cloud.",
   "sealOrphan": "Ça n'a pas bougé depuis plus d'une semaine.",

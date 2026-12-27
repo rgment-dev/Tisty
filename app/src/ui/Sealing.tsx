@@ -436,7 +436,10 @@ function SealedExits({
           look();
         });
       },
-      (gone) => tell({ card, text: fill("sealWiped", String(gone)) }),
+      ({ gone, left, late }) => {
+        const said = left === 0 ? "sealWiped" : late ? "sealWipedLate" : "sealWipedLeft";
+        tell({ card, text: fill(said, String(gone), String(left)) });
+      },
     );
   };
   const unseal = async () => {

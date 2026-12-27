@@ -68,6 +68,15 @@ pub struct Room {
     pub needed: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cleared {
+    pub gone: usize,
+    pub left: usize,
+    /// Whether what is left waits on a computer that wrote unencrypted after the cloud was encrypted.
+    pub late: bool,
+}
+
 fn turned_at(session: &Session) -> Option<(CloudAt, PathBuf)> {
     let at = tisty_carrier::cloud_of(session.config.sync.as_ref())?.clone();
     let home = session.reach.home_of(&at);
@@ -369,7 +378,7 @@ async fn cancelled(app: &AppHandle, session: &Mutex<Session>) -> Answer<bool> {
 pub async fn sealing_wipe(
     session: tauri::State<'_, Mutex<Session>>,
     turns: tauri::State<'_, Turns>,
-) -> Answer<usize> {
+) -> Answer<Cleared> {
     if turns.wiping.swap(true, Ordering::AcqRel) {
         return Err(Refusal::of("sealingWiping"));
     }
@@ -381,10 +390,13 @@ pub async fn sealing_wipe(
     let wiped = wiped_behind(&session).await;
     turns.wiping.store(false, Ordering::Release);
     match &wiped {
-        Ok(gone) => witness::note(
+        Ok(cleared) => witness::note(
             channel::CLOUD,
             "the old unencrypted copy was deleted",
-            &[("gone", Fact::Count(*gone))],
+            &[
+                ("gone", Fact::Count(cleared.gone)),
+                ("left", Fact::Count(cleared.left)),
+            ],
         ),
         Err(refusal) => witness::warn(
             channel::CLOUD,
@@ -395,7 +407,7 @@ pub async fn sealing_wipe(
     wiped
 }
 
-async fn wiped_behind(session: &Mutex<Session>) -> Answer<usize> {
+async fn wiped_behind(session: &Mutex<Session>) -> Answer<Cleared> {
     let (plain, home, at) = plain_of(session)?;
     let cloud = match tisty_carrier::sealing_in(&word_here(&home)) {
         Sealing::Sealed(cloud) => cloud,
@@ -409,7 +421,11 @@ async fn wiped_behind(session: &Mutex<Session>) -> Answer<usize> {
     if wiped.left == 0 {
         let _ = elsewhere(move || mark_wiped(&marked.0, &marked.1)).await;
     }
-    Ok(wiped.gone)
+    Ok(Cleared {
+        gone: wiped.gone,
+        left: wiped.left,
+        late: wiped.late,
+    })
 }
 
 fn mark_wiped(at: &Path, cloud: &str) {

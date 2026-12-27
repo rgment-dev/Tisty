@@ -2721,6 +2721,8 @@
   "sealWipe": "Borrar la copia sin cifrar",
   "sealBringing": "Trayendo tu nube cifrada a este equipo: {{name}} de {{other}}",
   "sealWiped": "Se borraron {{name}} archivos antiguos.",
+  "sealWipedLate": "Borrados: {{name}}. Siguen sin cifrar: {{other}}. Uno de tus equipos escribió ahí después de cifrar la nube: abre Tisty en él, espera a que sincronice y vuelve a borrar la copia.",
+  "sealWipedLeft": "Borrados: {{name}}. Siguen sin cifrar: {{other}}, porque tu nube cifrada no los tiene.",
   "sealOff": "Descifrar mi nube",
   "sealElsewhere": "Otro de tus equipos está cifrando o descifrando tu nube.",
   "sealOrphan": "Lleva más de una semana sin avanzar.",

@@ -442,7 +442,13 @@ export const sealingBegin = (on: boolean): Promise<void> => invoke("sealing_begi
 
 export const sealingCancel = (): Promise<void> => invoke("sealing_cancel");
 
-export const sealingWipe = (): Promise<number> => invoke("sealing_wipe");
+export interface Cleared {
+  gone: number;
+  left: number;
+  late: boolean;
+}
+
+export const sealingWipe = (): Promise<Cleared> => invoke("sealing_wipe");
 
 export const sealingResume = (): Promise<void> => invoke("sealing_resume");
 
