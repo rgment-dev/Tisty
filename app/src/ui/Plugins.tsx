@@ -30,11 +30,11 @@ import {
 import { pluginsResume } from "../api/pluginStart";
 import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { fill, locale, t } from "../locales";
-import { seeAgentsWork } from "../plugins/agentsWork";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
 import { isOn, refusedAs, saidOf, troubleOf } from "../plugins/keeping";
 import MermaidPicker from "../plugins/MermaidPicker";
+import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { NOTHING_NEW, nothingToTell, updated } from "../plugins/updating";
 import { sure } from "../sure";
 import type { Word } from "./Card";

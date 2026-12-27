@@ -47,8 +47,9 @@ vi.mock("../desk", () => ({
   }),
 }));
 
-import { agentsWork, seeAgentsWork, tellAgentsWork } from "../plugins/agentsWork";
+import { agentsWork, tellAgentsWork } from "../plugins/agentsWork";
 import { reopened } from "../plugins/health";
+import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { chooseSheet, FOLDER } from "../plugins/sheets";
 import { hasWent, tellWent } from "../plugins/went";
 import AgentsKeeper from "../ui/AgentsKeeper";
