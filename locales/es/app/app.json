@@ -2125,7 +2125,7 @@
   "deferredMore": "{{name}} y {{other}} más",
   "deferredCount": "Quedan {{name}} para después.",
   "deferredOffline": "No se pudo llegar a tu nube. Lo que escribas queda guardado aquí y se envía cuando haya conexión.",
-  "emptiedPlace": "{{name}} era la carpeta compartida y ahora está vacía — no se escribió nada, por si el disco o la carpeta simplemente no están montados. Si es la carpeta correcta, «Volver a enviar» la vuelve a escribir.",
+  "emptiedPlace": "{{name}} está vacía y Tisty esperaba encontrar ahí tus copias. No se escribió nada, por si el disco o la carpeta no están conectados. Si es la carpeta correcta, usa «Volver a enviar todo», en «Más opciones».",
   "syncRefused": "El sistema negó el acceso a la carpeta de sincronización. En macOS, una carpeta dentro de Documentos, Escritorio o Descargas necesita tu permiso: Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas.",
   "syncShape": "No se sincronizó nada, en ningún sentido. La carpeta compartida está dispuesta de una forma que este Tisty no conoce, así que ha pasado por ahí uno más nuevo. Actualiza este equipo y vuelve a intentarlo: escribir ahí ahora podría deshacer lo que dejó.",
   "syncUnshaped": "No se sincronizó nada, en ningún sentido. La carpeta compartida ya no dice en qué forma está, o lo dice de una manera que no se puede leer, que es lo que se ve cuando una ronda no llegó al final. Si un cliente de nube todavía la está bajando, espera; si no, sincroniza desde el equipo que escribió ahí por última vez.",

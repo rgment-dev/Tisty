@@ -2125,7 +2125,7 @@
   "deferredMore": "{{name}} and {{other}} more",
   "deferredCount": "{{name}} left for later.",
   "deferredOffline": "Your cloud could not be reached. What you write stays safe here and goes when there is a connection.",
-  "emptiedPlace": "{{name}} was the shared folder and it is empty now — nothing was written, in case the drive or the folder is simply not mounted. If it is the right folder, «Send it all again» writes it back.",
+  "emptiedPlace": "{{name}} is empty and Tisty expected to find your copies there. Nothing was written, in case the drive or the folder is not connected. If it is the right folder, use «Send everything again», under «More options».",
   "syncRefused": "The system refused access to the sync folder. On macOS, a folder inside Documents, Desktop or Downloads needs your permission: System Settings → Privacy & Security → Files and Folders.",
   "syncShape": "Nothing was synced, in either direction. The shared folder is arranged in a way this Tisty does not know, so a newer one has been there. Update this computer and try once more — writing into it now could undo what it left.",
   "syncUnshaped": "Nothing was synced, in either direction. The shared folder no longer says what shape it is in, or says it in a way that cannot be read — which is what a round that did not finish looks like. If a cloud client is still bringing the folder down, wait for it; otherwise sync from the computer that last wrote there.",

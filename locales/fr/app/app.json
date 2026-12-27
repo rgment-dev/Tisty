@@ -2125,7 +2125,7 @@
   "deferredMore": "{{name}} et {{other}} de plus",
   "deferredCount": "{{name}} laissés pour plus tard.",
   "deferredOffline": "Ton cloud n'a pas pu être joint. Ce que tu écris reste en sécurité ici et part dès qu'il y a une connexion.",
-  "emptiedPlace": "{{name}} était le dossier partagé et il est vide maintenant — rien n'a été écrit, au cas où le disque ou le dossier ne serait simplement pas monté. Si c'est le bon dossier, « Tout renvoyer » le réécrit.",
+  "emptiedPlace": "{{name}} est vide et Tisty s'attendait à y trouver tes copies. Rien n'a été écrit, au cas où le disque ou le dossier ne serait pas connecté. Si c'est le bon dossier, utilise « Tout renvoyer », dans « Plus d'options ».",
   "syncRefused": "Le système a refusé l'accès au dossier de synchronisation. Sur macOS, un dossier dans Documents, Bureau ou Téléchargements demande ton autorisation : Réglages Système → Confidentialité et sécurité → Fichiers et dossiers.",
   "syncShape": "Rien n'a été synchronisé, dans aucun sens. Le dossier partagé est organisé d'une façon que ce Tisty ne connaît pas, donc un plus récent y est passé. Mets cet ordinateur à jour et réessaie — y écrire maintenant pourrait défaire ce qu'il y a laissé.",
   "syncUnshaped": "Rien n'a été synchronisé, dans aucun sens. Le dossier partagé ne dit plus dans quelle forme il est, ou le dit d'une façon illisible — c'est à ça que ressemble une synchronisation qui ne s'est pas terminée. Si un client cloud est encore en train de télécharger le dossier, attends-le ; sinon, synchronise depuis l'ordinateur qui y a écrit en dernier.",
