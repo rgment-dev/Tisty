@@ -58,7 +58,7 @@ mod writing;
 pub use compared::{Compared, compared};
 pub use inline::{escaped, filed};
 pub use lent::Stretch;
-pub use linked::link_at;
+pub use linked::{cites, link_at};
 #[cfg(feature = "outline")]
 pub use outline::{Head, outline, sections};
 pub use outside::{file_as_tisty, read_file};

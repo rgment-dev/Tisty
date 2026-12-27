@@ -8,6 +8,21 @@ pub fn link_at(text: &str, at: usize) -> Option<String> {
     (!nowhere(to) && !to.starts_with('#')).then(|| to.to_owned())
 }
 
+/// Whether a link, a picture or a card of the text leads to that address, by the same reading.
+pub fn cites(text: &str, address: &str) -> bool {
+    links_in(&read(text).blocks, address)
+}
+
+fn links_in(blocks: &[Block], address: &str) -> bool {
+    blocks.iter().any(|one| {
+        let here = |span: &Span| match &span.mark {
+            Mark::Link { to } | Mark::Image { src: to } => to.trim() == address,
+            _ => false,
+        };
+        one.spans.iter().any(here) || links_in(&one.inner, address)
+    })
+}
+
 fn in_blocks(blocks: &[Block], at: usize) -> Option<&str> {
     blocks.iter().find_map(|one| {
         let here = one.spans.iter().find_map(|span| led(span, at));

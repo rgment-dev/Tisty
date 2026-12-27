@@ -116,7 +116,7 @@ export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): 
   await coloredAll(page).catch(() => undefined);
   const cited = Array.from(page.querySelectorAll("a[data-link][data-to]"), (link) => ({
     link,
-    ticket: glanceTicket(plugin, link.getAttribute("data-to") ?? ""),
+    ticket: glanceTicket(plugin, id, link.getAttribute("data-to") ?? ""),
   }));
   swept(page);
   reachable(page);

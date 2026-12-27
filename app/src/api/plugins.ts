@@ -53,6 +53,10 @@ export type Aimed = { readonly to: string } | { readonly widget: string };
 export const pluginLink = (id: string, args: unknown): Promise<Aimed> =>
   invoke("plugin_link", { id, args: args ?? null });
 
+/** Whether that plugin still reads a document, and the document still links to that address. */
+export const pluginCites = (id: string, doc: string, to: string): Promise<void> =>
+  invoke("plugin_cites", { id, doc, to });
+
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
 

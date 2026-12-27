@@ -1,4 +1,4 @@
-use super::link_at;
+use super::{cites, link_at};
 
 fn to(text: &str, written: &str) -> Option<String> {
     link_at(text, text.find(written).unwrap())
@@ -52,4 +52,20 @@ fn a_link_that_repeats_is_told_each_time_and_by_its_own_place() {
 fn the_byte_is_that_of_the_text_as_it_is_kept_with_its_own_line_endings() {
     let text = "---\r\ntags: a\r\n---\r\n\r\n# Día\r\n\r\nuno\r\n[dos](https://a.example)\r\n";
     assert_eq!(to(text, "[dos]").as_deref(), Some("https://a.example"));
+}
+
+#[test]
+fn a_text_cites_what_a_link_of_it_leads_to_wherever_it_stands_and_nothing_else() {
+    let text = "> - **[doc](tisty:doc/dev_a-9#hotels)**\n\n![Plan](tisty:doc/dev_a-7)\n\n`tisty:doc/dev_a-8`\n";
+    for cited in ["tisty:doc/dev_a-9#hotels", "tisty:doc/dev_a-7"] {
+        assert!(cites(text, cited), "{cited}");
+    }
+    for other in [
+        "tisty:doc/dev_a-9",
+        "tisty:doc/dev_a-8",
+        "attachments/a.png",
+        "",
+    ] {
+        assert!(!cites(text, other), "{other}");
+    }
 }

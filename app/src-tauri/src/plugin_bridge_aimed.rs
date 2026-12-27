@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
@@ -10,6 +10,7 @@ use tisty_plugin::calls::fault::Fault;
 use tisty_plugin::calls::{Refused, read};
 use tisty_plugin::record::Installed;
 
+use super::entries::reached;
 use super::words::Words;
 use super::{Approved, admitted, caught_up, doc_named, doc_reached, lacks, read_whole, why};
 use crate::{Session, held};
@@ -51,6 +52,30 @@ fn aimed(
         .ok_or_else(|| Refused::Missing.into())
 }
 
+// The page keeps what it was drawn as long as it likes, so what it may show is looked at again each time.
+fn still_cites(
+    state: &State,
+    docs: &Path,
+    record: &Installed,
+    words: Option<&Words<'_>>,
+    (doc, to): (&str, &str),
+) -> Result<(), Fault> {
+    admitted(record, Method::DocsDraw)?;
+    let (kept, _) = reached(state, record, doc)?;
+    let whole = read_whole(docs, &kept.file, words)?;
+    tisty_markdown::cites(&whole, to)
+        .then_some(())
+        .ok_or_else(|| Refused::Missing.into())
+}
+
+fn now_of(session: &Mutex<Session>) -> (Arc<State>, PathBuf) {
+    if held(session).behind() {
+        let _ = caught_up(session);
+    }
+    let now = held(session);
+    (Arc::clone(&now.state), now.paths.docs())
+}
+
 #[tauri::command(async)]
 pub fn plugin_link(
     session: tauri::State<'_, Mutex<Session>>,
@@ -59,15 +84,24 @@ pub fn plugin_link(
     args: Value,
 ) -> Result<Aimed, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    if held(&session).behind() {
-        let _ = caught_up(&session);
-    }
-    let (state, docs) = {
-        let now = held(&session);
-        (Arc::clone(&now.state), now.paths.docs())
-    };
+    let (state, docs) = now_of(&session);
     let words = Words::of(&session, &record);
     aimed(&state, &docs, &record, Some(&words), &args).map_err(why::told_out)
+}
+
+/// Whether that plugin still reads a document, and the document still links to that address.
+#[tauri::command(async)]
+pub fn plugin_cites(
+    session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    doc: String,
+    to: String,
+) -> Result<(), Fault> {
+    let record = approved.record(&id).ok_or(Refused::Stopped)?;
+    let (state, docs) = now_of(&session);
+    let words = Words::of(&session, &record);
+    still_cites(&state, &docs, &record, Some(&words), (&doc, &to)).map_err(why::told_out)
 }
 
 #[cfg(test)]
