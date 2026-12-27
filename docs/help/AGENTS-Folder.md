@@ -501,7 +501,7 @@ What waits for your decision is in four places:
 | Where | What you see |
 | :-- | :-- |
 | **Each document's card** | Its standing, always, on the coloured label: **Changed outside**, **Changed on both sides**, **Written by an earlier Tisty** or **On hold**; the **Proposal** label, if an agent proposes a change to you; or a notice inside the card, when the document [comes from another computer](#on-several-computers), when [two documents go to the same file](#if-two-documents-go-to-the-same-file) or when its text [waits for your approval](#to-approve). The table of [each standing](#each-standing) says what to do with each one |
-| **The page of Agents**, under **Waiting for you** | The files that changed outside, and the documents **To approve**, **To apply on this computer** or **To decide**, each with the link to its card. While something of an agent waits, it is not said to be **Kept up to date** |
+| **The page of Agents**, under **Waiting for you** | While it syncs, the files that changed outside, and the documents **To approve**, **To apply on this computer** or **To decide**, each with the link to its card. An agent with something on this list does not show as **Kept up to date** |
 | **Settings › Agents › Agents folder**, on the **Agents** card | The files that ask for your decision: «1 file says something different in Tisty and in the agent.», or «1 file no longer belongs to any rule or skill in Agents.», each with **Review**; «2 of your agents' files are no longer there.», with **Write them again**; and under **Sync Gemini**, if [its line](#gemini-paused) is missing |
 | **When you sync** | If a file exists on both sides, no longer belongs to any rule or skill or lost Gemini's line, Tisty asks about it, one at a time |
 
@@ -1474,7 +1474,7 @@ That is why Agents cannot be put inside another folder, renamed, given another i
 
 - That holds whether you try it from the window, an agent asks for it through MCP or it arrives from another of your computers.
 - Tisty does not do it, and your rules keep reaching your agents as before.
-- If you try it from the window, for example by dragging it into **Work**, Tisty tells you «Agents stays at the top, with its name and its robot, so it keeps guarding your agents' rules. Its color and its place among your folders are yours to change».
+- In the sidebar, it can't even be dragged.
 
 **What is yours**
 
@@ -1551,11 +1551,11 @@ Agents
 
 - Moving something to your computer's folder or to the root counts as applying it on this computer. On the others it waits for its **Apply here**.
 - Moving a document to another computer's folder stops applying it here. Tisty asks about its file, as [Taking a rule and its file out](#taking-a-rule-and-its-file-out) tells.
-- A document with an agent's proposal waiting cannot be moved to another computer until you approve or discard it. Neither can a folder holding one.
+- A document with an agent's proposal waiting cannot be moved to another computer until you approve or discard it.
 
 **Tisty asks before a move that changes whose it is.**
 
-- It happens when you move a document or a folder between the root, your computer's folder and another computer's folder, by dragging it or with **Move to**.
+- It happens when you move a document between the root, your computer's folder and another computer's folder, by dragging it or with **Move to**.
 - A question first says what changes. Nothing moves until you press **Move**.
 - **Cancel** leaves everything as it was.
 - A move inside the same folder, or one that stays on the same computer, asks nothing.
@@ -1732,7 +1732,7 @@ A text that changed without going through your hands does not. For example, if s
 
 **What you see on the card**
 
-Inside the document's card, an amber notice says «Its text does not have your approval yet, so it reaches no agent until you approve it.».
+Inside the document's card, a purple box says «Its text does not have your approval yet, so it reaches no agent until you approve it.».
 
 It is not a standing label: it is that sentence. Below it, before the button, it shows you what you need to decide:
 
@@ -1752,7 +1752,7 @@ It is not a standing label: it is that sentence. Below it, before the button, it
 
 Jaime has a file-tidying program. Without his knowing, it touched the file of the rule **How I work** inside Tisty's data folder, and added a line to it.
 
-1. Its card shows the amber notice, «Changed outside Tisty.», and the compared lines: `+ - Always use the main branch.` in green, under **Now**.
+1. Its card shows the purple box, «Changed outside Tisty.», and the compared lines: `+ - Always use the main branch.` in green, under **Now**.
 2. Jaime did not write that, so he does not approve it.
 3. He presses **Edit**, deletes the line and presses **Done**.
 4. What he writes in the window already counts as approved, and his `CLAUDE.md` gets it again.
@@ -2120,7 +2120,7 @@ Look at the standing on the document's card:
 - **«It sits in one computer's folder and its text says another's»**: press **Go by its folder**.
 - **On hold**: the document's text waits for your approval. The card names it; [approve it](#to-approve).
 - **Written by an earlier Tisty**: look at the file and, if you keep the document, **Discard**.
-- **An amber notice about another computer or your approval**: the document is not applied on this computer yet. See [On several computers](#on-several-computers).
+- **A notice about another computer or your approval**: the document is not applied on this computer yet. See [On several computers](#on-several-computers).
 
 **My rule does not reach my other computer.**
 

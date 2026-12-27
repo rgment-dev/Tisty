@@ -501,7 +501,7 @@ Lo que espera tu decisión está en cuatro lugares:
 | Dónde | Qué ves |
 | :-- | :-- |
 | **La ficha de cada documento** | Su estado, siempre, en la etiqueta de color: **Cambiado por fuera**, **Cambiado en los dos lados**, **Escrito por un Tisty anterior** o **En espera**; la etiqueta **Propuesta**, si un agente te propone un cambio; o un aviso dentro de la ficha, cuando el documento [viene de otro equipo](#en-varios-equipos), cuando [dos documentos van al mismo archivo](#si-dos-documentos-van-al-mismo-archivo) o cuando su texto [espera tu aprobación](#por-aprobar). La tabla de [cada estado](#cada-estado) dice qué hacer con cada uno |
-| **La página de Agentes**, en **Esperan por ti** | Los archivos que cambiaron por fuera, y los documentos **Por aprobar**, **Por aplicar en este equipo** o **Por decidir**, cada uno con el enlace a su ficha. Mientras espera algo de un agente, no dice que está **Al día con Tisty** |
+| **La página de Agentes**, en **Esperan por ti** | Mientras sincroniza, los archivos que cambiaron por fuera, y los documentos **Por aprobar**, **Por aplicar en este equipo** o **Por decidir**, cada uno con el enlace a su ficha. Un agente con algo en esta lista no sale como **Al día con Tisty** |
 | **Configuración › Agentes › Carpeta Agentes**, en la tarjeta **Agentes** | Los archivos que piden tu decisión: «1 archivo dice algo distinto en Tisty y en el agente.», o «1 archivo ya no es de ninguna regla ni skill de Agentes.», cada uno con **Revisar**; «2 archivos de tus agentes ya no están.», con **Escribirlos otra vez**; y bajo **Sincronizar Gemini**, si falta [su línea](#gemini-en-pausa) |
 | **Al sincronizar** | Si un archivo existe en los dos lados, ya no es de ninguna regla ni skill o perdió la línea de Gemini, Tisty te pregunta por él, uno por uno |
 
@@ -1474,7 +1474,7 @@ Por eso Agentes no se puede meter dentro de otra carpeta, cambiarle el nombre, d
 
 - Vale igual si lo intentas desde la ventana, si lo pide un agente por MCP o si llega de otro de tus equipos.
 - Tisty no lo hace, y tus reglas siguen llegando a tus agentes como antes.
-- Si lo intentas desde la ventana, por ejemplo arrastrándola dentro de **Trabajo**, Tisty te dice «Agentes se queda arriba, con su nombre y su robot, para seguir cuidando las reglas de tus agentes. Su color y su lugar entre tus carpetas sí los cambias».
+- En la barra lateral, ni siquiera se deja arrastrar.
 
 **Lo que sí es tuyo**
 
@@ -1551,11 +1551,11 @@ Agentes
 
 - Mover algo a la carpeta de tu equipo o a la raíz cuenta como aplicarlo en este equipo. En los demás espera su **Aplicar aquí**.
 - Mover un documento a la carpeta de otro equipo deja de aplicarlo aquí. Tisty te pregunta por su archivo, como cuenta [Sacar una regla y su archivo](#sacar-una-regla-y-su-archivo).
-- Un documento con una propuesta de un agente esperando no se deja mover a otro equipo hasta que la apruebes o la descartes. Tampoco una carpeta que tenga uno.
+- Un documento con una propuesta de un agente esperando no se deja mover a otro equipo hasta que la apruebes o la descartes.
 
 **Tisty pregunta antes de un movimiento que cambia de quién es.**
 
-- Pasa cuando mueves un documento o una carpeta entre la raíz, la carpeta de tu equipo y la de otro equipo, arrastrándolo o con **Mover a**.
+- Pasa cuando mueves un documento entre la raíz, la carpeta de tu equipo y la de otro equipo, arrastrándolo o con **Mover a**.
 - Primero una pregunta dice qué cambia. Nada se mueve hasta que presionas **Mover**.
 - **Cancelar** deja todo como estaba.
 - Un movimiento dentro de la misma carpeta, o que se queda en el mismo equipo, no pregunta nada.
@@ -1732,7 +1732,7 @@ Un texto que cambió sin pasar por tus manos no. Por ejemplo, si alguien editó 
 
 **Lo que ves en la ficha**
 
-Dentro de la ficha del documento, un aviso ámbar dice «Su texto aún no tiene tu aprobación, así que no llega a ningún agente hasta que lo apruebes.».
+Dentro de la ficha del documento, un recuadro morado dice «Su texto aún no tiene tu aprobación, así que no llega a ningún agente hasta que lo apruebes.».
 
 No es una etiqueta de estado: es esa frase. Debajo te muestra, antes del botón, lo que necesitas para decidir:
 
@@ -1752,7 +1752,7 @@ No es una etiqueta de estado: es esa frase. Debajo te muestra, antes del botón,
 
 Jaime tiene un programa que ordena archivos. Sin que él lo supiera, tocó el archivo de la regla **Cómo trabajo** dentro de la carpeta de datos de Tisty, y le sumó una línea.
 
-1. Su ficha muestra el aviso ámbar, «Cambió fuera de Tisty.», y las líneas comparadas: `+ - Usa siempre la rama main.` en verde, bajo **Ahora**.
+1. Su ficha muestra el recuadro morado, «Cambió fuera de Tisty.», y las líneas comparadas: `+ - Usa siempre la rama main.` en verde, bajo **Ahora**.
 2. Jaime no escribió eso, así que no lo aprueba.
 3. Presiona **Editar**, borra la línea y presiona **Listo**.
 4. Lo que escribe en la ventana ya cuenta como aprobado, y su `CLAUDE.md` vuelve a recibirlo.
@@ -2120,7 +2120,7 @@ Mira el estado en la ficha del documento:
 - **«Está en la carpeta de un equipo y su texto dice otro»**: presiona **Según su carpeta**.
 - **En espera**: el texto del documento espera tu aprobación. La ficha lo nombra; [apruébalo](#por-aprobar).
 - **Escrito por un Tisty anterior**: mira el archivo y, si te quedas con el documento, **Descartar**.
-- **Un aviso ámbar sobre otro equipo o tu aprobación**: el documento todavía no se aplica en este equipo. Mira [En varios equipos](#en-varios-equipos).
+- **Un aviso sobre otro equipo o tu aprobación**: el documento todavía no se aplica en este equipo. Mira [En varios equipos](#en-varios-equipos).
 
 **Mi regla no llega a mi otro equipo.**
 
