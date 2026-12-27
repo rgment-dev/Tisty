@@ -66,3 +66,26 @@ fn while_the_store_moves_only_a_file_opened_on_its_own_is_answered() {
     assert!(!starting.holds("main"));
     assert!(!starting.holds("quick"));
 }
+
+#[test]
+fn the_start_never_waits_on_the_windows_thread_for_the_session_it_has_just_shared() {
+    let opened = include_str!("lib.rs")
+        .split("pub(crate) fn opened(")
+        .nth(1)
+        .and_then(|rest| rest.split("\nfn window_event(").next())
+        .unwrap();
+    let (before, after) = opened
+        .split_once("app.manage(Mutex::new(session));")
+        .unwrap();
+    assert!(before.contains("session.config.guide_sowing"));
+    assert!(after.contains("finish_guide("));
+
+    let finishing = include_str!("answers/settings.rs")
+        .split("fn finish_guide(")
+        .nth(1)
+        .and_then(|rest| rest.split("async move").next())
+        .unwrap();
+    for here in [after, finishing] {
+        assert!(!here.contains("held(") && !here.contains("Mutex<Session>"));
+    }
+}

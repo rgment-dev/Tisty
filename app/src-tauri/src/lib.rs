@@ -820,6 +820,7 @@ pub(crate) fn opened(
     }
     // Read before anything else can hold the session: from here on the window's thread never waits for it.
     let translucent = session.config.translucent();
+    let guide_owed = session.config.guide_sowing.is_some();
     // Its attachments and no more of it: the rest of that folder is not ours to read.
     let shown_from: Vec<_> = [session.paths.attachments(), session.paths.docs()]
         .into_iter()
@@ -840,7 +841,9 @@ pub(crate) fn opened(
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());
     answers::papers::marks_once(app.clone());
-    answers::settings::owed(app);
+    if guide_owed {
+        answers::settings::finish_guide(app.clone());
+    }
 
     app.manage(answers::freeing::Stopping::default());
     Current.follow_bar(app.clone());
