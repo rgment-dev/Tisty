@@ -1,12 +1,13 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentRow } from "../agentsSync";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
 import { fill, t } from "../locales";
 import { placesRules } from "../places";
+import { setOpen } from "../plugins/host";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 const ruling = vi.hoisted(() => {
   const open = { makes: ["doc"], pages: true, moves: true, copies: true };
@@ -18,12 +19,9 @@ const ruling = vi.hoisted(() => {
   };
 });
 
-const rows = vi.hoisted(() => ({ answer: [] as unknown[] }));
-
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
     if (cmd === "places_rules") return Promise.resolve(ruling);
-    if (cmd === "agents_rows") return Promise.resolve(rows.answer);
     if (cmd === "icons") return Promise.resolve([]);
     return Promise.resolve(null);
   },
@@ -62,13 +60,15 @@ beforeAll(async () => {
 
 beforeEach(() => {
   showAll();
-  rows.answer = [];
 });
 
 const draw = (given: Papers = papers, props: Partial<Parameters<typeof Tree>[0]> = {}) =>
   render(<Tree papers={given} unfolded onOpen={vi.fn()} onFile={vi.fn()} {...props} />);
 
 const row = (name: string | RegExp) => screen.getByRole("button", { name });
+
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
 
 describe("the keys of the tree", () => {
   it("renames with F2 a plain folder, and not the one of Agents", () => {
@@ -264,7 +264,7 @@ describe("what a row can be dragged with", () => {
   it("keeps the Ideas sheet and a diary book from being dragged, or taking a page dropped on them", () => {
     const { container } = draw(
       { folders: [], docs: [board, book, day, ...loose] },
-      { pinned: board.file, onDiary: vi.fn(), open: day.file },
+      { pinned: board.file, onRow: vi.fn(), open: day.file },
     );
 
     expect(carried(container, "i1")).toBe(false);
@@ -272,68 +272,6 @@ describe("what a row can be dragged with", () => {
     for (const id of ["i1", "b1"]) {
       expect(container.querySelector(`[data-drop="${id}"]`)).toBeNull();
     }
-  });
-});
-
-describe("the rows of an assistant's folder", () => {
-  const agents = folder("a1", "AGENTS", { icon: "robot" });
-  const claude = folder("a2", "Claude", { parent: "a1", holds: 4 });
-  const files = [
-    paper("r1", "claude / rules/horario.md", { folder: "a2" }),
-    paper("s1", "claude / pr/SKILL.md", { folder: "a2" }),
-    paper("s2", "claude / pr/references/body.md", { folder: "a2" }),
-    paper("m1", "claude / MEMORY.md", { folder: "a2" }),
-  ];
-  const found = (file: Filed, name: string, label: string, kind: AgentRow["kind"]): AgentRow => ({
-    file: file.file,
-    everyone: false,
-    kind,
-    level: "claude",
-    name,
-    label,
-    skill: kind === "skill" ? name.split("/")[0] : null,
-  });
-  const all: AgentRow[] = [
-    found(files[0], "rules/horario.md", "Horario", "rule"),
-    found(files[1], "pr/SKILL.md", "pr", "skill"),
-    found(files[2], "pr/references/body.md", "Body", "skill"),
-    found(files[3], "MEMORY.md", "MEMORY.md", "memory"),
-  ];
-
-  const headings = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll('button[aria-controls^="holds-section:"]')).map(
-      (one) => one.textContent,
-    );
-
-  const drawn = async (given: Filed[], known: AgentRow[]) => {
-    rows.answer = known;
-    const view = render(
-      <Tree
-        papers={{ folders: [agents, claude], docs: given }}
-        unfolded
-        onOpen={vi.fn()}
-        onFile={vi.fn()}
-      />,
-    );
-    await act(() => new Promise((soon) => setTimeout(soon, 0)));
-    return view;
-  };
-
-  it("groups rules, skills and memory under their headings when the kinds are mixed", async () => {
-    const { container } = await drawn(files, all);
-
-    expect(headings(container)).toEqual([
-      t("agentsKindRule"),
-      t("agentsKindSkill"),
-      t("agentsKindMemory"),
-    ]);
-  });
-
-  it("draws no heading when everything inside is of one kind", async () => {
-    const { container } = await drawn([files[0]], [all[0]]);
-
-    expect(row("Horario")).toBeTruthy();
-    expect(headings(container)).toEqual([]);
   });
 });
 

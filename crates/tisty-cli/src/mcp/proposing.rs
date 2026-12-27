@@ -374,9 +374,9 @@ const WAITS: &str = "An assistant's change waits beside this approved text for t
                                  write to this document goes on top of it, at its `print`.";
 
 const WAITS_WITH_AGENTS_OFF: &str = "An assistant's change waits beside this approved text for the \
-                                     person to approve or discard: `proposal` holds it. The person \
-                                     turned off or removed the Agents plugin, so this document takes \
-                                     no other proposal until they turn it on.";
+                                     person to approve or discard: `proposal` holds it. The Agents \
+                                     plugin is not installed or is turned off here, so this document \
+                                     takes no other proposal until the person has it on.";
 
 pub(super) fn waits(paths: &Paths) -> &'static str {
     match super::agents_kept::went(paths) {

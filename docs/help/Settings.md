@@ -37,18 +37,18 @@ You have three ways in, and one more on a Mac.
 
 **What you see when you come in**
 
-The gear and the palette always open it on **Overview**. On the left you have, in this order, **Back**, **Search a setting**, **Overview** and the ten pages in four groups:
+The gear and the palette always open it on **Overview**. On the left you have, in this order, **Back**, **Search a setting**, **Overview** and the eleven pages in four groups:
 
 | Group | Pages | What it holds |
 |---|---|---|
 | **This computer** | [Look and window](#look-and-window), [Tasks and reminders](#tasks-and-reminders), [Documents and signature](#documents-and-signature) | How Tisty looks and behaves on this computer, how you jot things down and how it tells you, and the name you sign with |
-| **Your data** | [Sync](#sync), [Security](#security), [Copies](#copies), [Storage](#storage) | Where your copies travel, who you are on your computers, your backups and how much room it all takes |
+| **Your data** | [Sync](#sync), [Security](#security), [Copies](#copies), [Storage](#storage), [Plugins](#plugins) | Where your copies travel, who you are on your computers, your backups, how much room it all takes and the plugins you use |
 | **Connections** | [Agents](#agents) | The door for your agent and the agents connected on this computer |
 | **Tisty** | [Health](#health), [Help and about](#help-and-about) | The check of your history, the version you have and where to ask for help |
 
 **The numbers next to each page**
 
-A page with something to attend to carries a number to the right of its name. It is the same one **Overview** counts. What you skip there stops counting.
+A page with something to attend to carries a number to the right of its name. It is the same one **Overview** counts. What you skip, there or on its page, stops counting.
 
 With **Security 1** and **Copies 1** you know, without opening anything, that there is one thing in each.
 
@@ -102,9 +102,9 @@ Below, **To attend to · 2** gathers what needs something from you. Each thing c
 | What it says | Button | Takes you to | To skip it |
 |---|---|---|---|
 | **Tisty 1.50.0 is out** (or **The Store has a new version**) | **Update** when Tisty can install it from here; otherwise **See** | Help and about | **Skip this version**; if the Store does not say the number, **Remind me in 30 days** |
-| **Your cloud asks you to sign in again** | **See** | Sync | — |
-| **Sync has something for you to look at** | **See** | Sync | — |
-| **Sync is paused on this computer** | **See** | Sync | — |
+| **Your cloud asks you to sign in again** | **See** | Sync | **Remind me in a week** |
+| **Sync has something for you to look at** | **See** | Sync | **Remind me in a week** |
+| **Sync is paused on this computer** | **See** | Sync | **Remind me in a week** |
 | **Days without anything from your other computers** (three days or more) | **See** | Sync | **Remind me in a week** |
 | **Your phrase is not confirmed yet** | **Confirm it** | Security › Your identity | **Remind me in 30 days** |
 | **Jaime's laptop writes without you confirming its key** | **Confirm** | Security › Your computers | **Skip this computer** |
@@ -116,12 +116,12 @@ Below, **To attend to · 2** gathers what needs something from you. Each thing c
 
 **What you skip**
 
-It leaves the list, its row and the number next to the page. With a new version, the button at the foot goes too. The **Status** tiles keep telling the truth.
+You skip it here or on the page where it shows: it is the same. It leaves the list, its row and the number next to the page. With a new version, the button at the foot goes too. In **Status**, its tile turns grey and keeps saying the same, such as the date of your last backup.
 
 - Below stays **2 skipped · Show**. There, **Show again** brings each one back.
 - It comes back by itself when the time is up or something different turns up. With **Don't remind me again**, only if you bring it back.
 - It is kept on this computer and does not sync.
-- If sync asks you to sign in, has something to look at or is paused, it cannot be skipped: you could lose data.
+- If sync asks you to sign in, has something to look at or is paused, it is only skipped for a week: meanwhile your changes do not reach your other computers. With a direct cloud, its card still says so, without the amber and with its button.
 
 **When nothing is left**
 
@@ -170,7 +170,7 @@ Each one says what matters with a coloured dot. Pressing it opens its page.
 
 - **Green dot**: it is fine and Tisty knows it first-hand.
 - **Amber dot**: something still works, but it is worth a look.
-- **Grey dot**: it is off, there is nothing yet, or Tisty cannot vouch that it is fine.
+- **Grey dot**: it is off, there is nothing yet, you skipped its notice, or Tisty cannot vouch that it is fine.
 - **«…» with a grey dot**: the fact has not arrived yet. A value Tisty did not read is never drawn.
 
 **Each tile, colour by colour**
@@ -204,7 +204,7 @@ Your phrase, though, is yours on all of them. On a computer that does not keep i
 
 1. Click **Search a setting** and type, for example, «shortcut».
 2. The page shows «shortcut» as its title and how many it found, **2 settings**.
-3. You see one row for each with its page on the right: **Quick capture** · Tasks and reminders and **Quick idea** · Tasks and reminders.
+3. You see one row for each with its page on the right: **Quick capture** · Tasks and reminders and **Quick capture of plugins** · Tasks and reminders.
 4. Press a row: its page opens and the row is highlighted for a moment in the middle.
 
 **Some examples**
@@ -216,7 +216,7 @@ Results come in the order of the column, from **Look and window** to **Help and 
 | backup | **Save a copy** and **Documents from another Tisty**, in Copies |
 | language | **Language**, in Look and window, and **The welcome**, in Help and about |
 | encrypt | **Your identity** and **Encrypt my data in the cloud**, in Security, among others |
-| keyboard | **Quick capture** and **Quick idea**, in Tasks and reminders |
+| keyboard | **Quick capture** and **Quick capture of plugins**, in Tasks and reminders |
 | folder | **Hidden folders**, **Where it syncs** and **Turn syncing off**, among others |
 
 **When nothing matches**
@@ -248,9 +248,9 @@ What you see and hear on the computer in front of you.
 - **Language**: the language Tisty speaks to you, English, Spanish or French. If you do not choose, Tisty speaks your computer's language.
 - **Look**: light or dark. You choose **Light**, **Dark** or **Computer**, which follows your computer's.
 - **Theme**: how the window is laid out, with **Harmony** (the one it starts with), **Serene**, **Symmetry** or **Classic**. Harmony and Serene split the side columns into blocks; Symmetry joins them with thin lines. Classic is the window as it always was: its colors and its layout, in light and dark. With it, **Background tone** and **Transparency** do not show; pick another theme and they come back as you had them.
-- **Background tone**: the color of the side columns, **Cool**, **Neutral** or **Warm**. Until you pick one, each of the other three themes brings its own: Harmony the cool one, Serene the warm one and Symmetry the neutral one. With a plugin's colors on, those rule and the tone is switched off.
+- **Background tone**: the color of the side columns, **Cool**, **Neutral** or **Warm**. Until you pick one, each of the other three themes brings its own: Harmony the cool one, Serene the warm one and Symmetry the neutral one.
 - **Right bar**: how the column beside your tasks or a document is laid out. **Tabs** (the one it starts with) shows one part at a time, **One piece** shows them all one after another, with **Priorities** and **Design** folded until you open them, and **Rail** leaves only their icons and opens the one you press; `Esc` closes it. To put the column away or bring it back, use the **Hide the panel** or **Show the panel** button, at the top right. In a narrow window, the one beside a document starts hidden.
-- **Transparency**, on Windows 11 only: lets a little of the desktop background through the side columns. It starts on; turn it off for a plain color. It needs the transparency effects of Windows on, and it steps aside under a contrast theme or a plugin's colors.
+- **Transparency**, on Windows 11 only: lets a little of the desktop background through the side columns. It starts on; turn it off for a plain color. It needs the transparency effects of Windows on, and it steps aside under a contrast theme.
 - **Text size**: how large documents and tasks read on this computer, from 80 to 175 %. `Ctrl`/`⌘` + `+` and `-` change it too, and `Ctrl`/`⌘` + `0` puts it back.
 - **Let Tisto peek in**: the beaver that peeks over the bar while you type a task.
 
@@ -290,9 +290,11 @@ The folders you took out of the sidebar on this computer.
 **Quick capture**
 
 - **Quick capture**: a shortcut that opens a small field over whatever you are doing. By default it is `Ctrl` + `Shift` + `Space`; here you pick another. What you type goes to Tasks, with no list.
-- **Quick idea**: another shortcut, to jot straight into [Ideas](Documents#ideas). With no shortcut, `Tab` in the quick capture still turns it into an idea.
+- **Idea · Ideas**: another shortcut, to jot straight into [Ideas](Documents#ideas). With no shortcut, `Tab` in the quick capture takes you to the idea.
 
-If another program already uses your shortcut, Tisty takes another one and says so on that same row. If it is left with none, **Overview** asks you with **Quick capture was left without a shortcut**.
+Each plugin that offers it adds a row here, with the name of its mode and its own. It starts with no shortcut, and one that another row uses is not offered. Turn the plugin off and its row goes, leaving the shortcut free; turn it on and the one you picked is back.
+
+If another program already uses the shortcut of **Quick capture**, Tisty takes another one and says so on that same row. If it is left with none, **Overview** asks you with **Quick capture was left without a shortcut**.
 
 **Notices**
 
@@ -469,6 +471,18 @@ How many tasks, lists and events your history has, and how much the history, the
 
 More in [Large attachments](Sync-and-Backup#large-attachments) and [Privacy](Privacy).
 
+### Plugins
+
+«They add features to Tisty. If you turn one off, your documents show as Markdown and your tasks stay the same.»
+
+- **Installed**: the ones you have, each with its switch. At first they are the five Tisty comes with, with the blue **Official** mark. In its **«…»** menu are **Configure**, with its permissions, and **Remove**.
+- **By Tisty, not installed**: the ones of Tisty's you removed, each with **Choose permissions**, to install it again. It shows only if one is missing.
+- **Allow community plugins**: lets you see and install the ones other people make. It is off by default.
+- **Explore plugins**: opens Tisty's directory, to look for one and install it.
+- **Documents**: which plugin opens each type of document, such as your diary. If it is off, the document shows as Markdown.
+
+All of it in [Plugins](Plugins).
+
 ## Connections
 
 ### Agents
@@ -482,6 +496,7 @@ The page has five tabs: **Door**, **Connected**, **Agents folder**, **How its si
 - **An agent can file work here**: lets your agent write in Tisty. To close it, click **Stop it**; to open it again, **Let an agent file here**.
 - **Ask it to keep its task up to date**.
 - **Remind it when a turn starts and ends**.
+- **Your diary**: what the agents of your computers may read in your [Diary](Documents#diary): **Closed**, **Ask me** or **Open**.
 
 **Connected**
 
@@ -490,7 +505,6 @@ At the top, Tisty says once what listening, hooks and skills do. Below you have:
 - **Agents on this computer**, with **Look again**.
 - A search box for the ones Tisty knows and did not find.
 - **Wrote in Tisty from elsewhere**.
-- The **Tisty in your agents** row, with its dot and **See**.
 - **How to connect one**, folded, to connect it by hand.
 
 This is how each agent looks:
@@ -529,6 +543,7 @@ With the door open, what happens with your agents shows on top, whichever tab yo
   - Each one says what is fixed (**connection**, **hooks** or **connection and hooks**) and what it points at today.
   - Under **It writes in:**, you see the files that will be touched.
   - If Tisty's skills are to be brought up to date, they go right there with their folders.
+  - **Skip** takes away what is about your agents, and another **Skip**, what is about the skills. Each agent can still be fixed on its row.
   - **Fix all**, or **Fix** if there is a single thing, does it. In its place it leaves **Fixed**, with a ✓ for each one, or **Some could not be fixed**, with the reason.
 - **Codex uses your other Tisty install**: «Both installs work, so nothing is changed on its own. To use this one instead, press Fix on its row.».
   - **Fix all** does not touch it and **Overview** says nothing of it.
@@ -607,7 +622,7 @@ At the top you see the version, the licence and what Tisty is.
 
 **Help**
 
-- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** asks again about language, where your copies go, the name you sign with and your agents, without touching what you wrote. It does not ask about startup or the window: once you finish it, Tisty starts with the computer and stays in the tray when you close the window, and you change both in **Look and window**.
+- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** asks again about language, where your copies go, the name you sign with and your agents, and shows you the plugins, without touching what you wrote. It does not ask about startup or the window: once you finish it, Tisty starts with the computer and stays in the tray when you close the window, and you change both in **Look and window**.
 - **Help on tisty.app**, with **Open ↗**.
 
 **Support Tisty**
@@ -720,7 +735,7 @@ If you use a screen reader, it announces it as soon as it appears.
 | **Missing**, with a dotted border | This setting depends on another one that is off or does not exist yet. The note's button takes you to fix it. |
 | **Held by the system**, with a dotted border | Windows or macOS decides it, not Tisty. The note says where to change it and, when it can, opens that screen for you. |
 | **Doesn't apply here**, with a dotted border | On this copy of Tisty that setting makes no sense, and the note says why. |
-| **Attention**, in amber | The same thing **To attend to** counts, here on the row where it is sorted out. |
+| **Attention**, in amber | The same thing **To attend to** counts, here on the row where it is sorted out. On the right it brings the way to skip it. |
 
 **A grey switch is never broken**
 
@@ -765,7 +780,7 @@ The everyday things: language, look, Tisto, what closing the window does, starti
 
 ### Attention, on its row
 
-What **To attend to** gathers in **Overview** also shows on the row where it is sorted out. It is amber, with the title in bold and, when needed, the why below:
+What **To attend to** gathers in **Overview** also shows on the row where it is sorted out. It is amber, with the title in bold and, when needed, the why below. On the right you skip it with the same choices as in **Overview**, and from there you can show it again:
 
 | Page › row | Title | The why |
 |---|---|---|
@@ -779,7 +794,8 @@ What **To attend to** gathers in **Overview** also shows on the row where it is 
 **What is not in this table**
 
 - With a folder, **Where it syncs** also shows there whether your cloud asks you to sign in, whether there is something to look at or whether syncing is paused.
-- With a direct cloud, your cloud's card says so, with its button.
+- With a folder, **Tisty does not recognise what keeps this folder in step** shows right there and counts in no number. **Skip** takes it away until you choose another folder, and **Overview** keeps it among what you skipped.
+- With a direct cloud, your cloud's card says so, with its button and with **Remind me in a week**.
 - The update does not repeat its notice: its row already is the offer.
 - Your agents' do not go on a row either: they show in the [box above the tabs](#agents) of **Agents**.
 

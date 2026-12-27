@@ -23,8 +23,7 @@ import HelpSteps from "./HelpSteps";
 import MarkdownArticle from "./MarkdownArticle";
 
 type View =
-  | { kind: "home" }
-  | { kind: "page"; slug: string; heading?: string; anchor?: string | null };
+  { kind: "home" } | { kind: "page"; slug: string; heading?: string; anchor?: string | null };
 
 interface Asked {
   readonly topic?: string;
@@ -151,7 +150,7 @@ export default function Help({ topic, article, heading, from }: Asked) {
 
   return (
     <main className="flex min-h-0 flex-col overflow-hidden">
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <div className="flex min-h-0 flex-1">
         <HelpNav
           sections={sections}

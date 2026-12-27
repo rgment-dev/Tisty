@@ -5,7 +5,7 @@ on: # zizmor: ignore[dangerous-triggers] the pull request is read through the AP
     types: [opened, reopened, synchronize, labeled]
     paths: ["community-plugins/**"]
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/community.mjs
-            templates/plugin/sdk/rules.json
+            npm/create-plugin/template/sdk/rules.json
           sparse-checkout-cone-mode: false
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -56,7 +56,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/community.mjs
-            templates/plugin/sdk/rules.json
+            npm/create-plugin/template/sdk/rules.json
           sparse-checkout-cone-mode: false
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -74,6 +74,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      checks: read
       contents: write
       pull-requests: write
       statuses: write
@@ -84,7 +85,7 @@ jobs:
           sparse-checkout: |
             PLUGIN_TERMS.md
             scripts/community.mjs
-            templates/plugin/sdk/rules.json
+            npm/create-plugin/template/sdk/rules.json
           sparse-checkout-cone-mode: false
       - env:
           GH_TOKEN: ${{ github.token }}

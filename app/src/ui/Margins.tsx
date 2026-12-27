@@ -1,5 +1,4 @@
 import { useDesk } from "../desk";
-import { useWent } from "../plugins/went";
 import { saidPlainly } from "../refusal";
 import { tipShown } from "../tipCalls";
 import { useTipOffer } from "../tipOffer";
@@ -46,9 +45,7 @@ export default function Margins() {
   } = useDesk();
   const spot = aside || (chosen.named === "docs" && !chosen.doc);
   const free = quiet && !offering && !waking && !alone && !starring;
-  const { tip: offered, settle, silence } = useTipOffer(free && spot, chosen);
-  const brainWent = useWent("brainsty");
-  const tip = brainWent && offered?.go?.to === "brainsty" ? null : offered;
+  const { tip, settle, silence } = useTipOffer(free && spot, chosen);
   const told = (problem: unknown) => setError(saidPlainly(problem));
   return (
     <>
@@ -159,11 +156,9 @@ export default function Margins() {
           onOff={() => {
             silence().catch(told);
           }}
-          onGo={(to) => {
+          onGo={(tab) => {
             settle(false).catch(told);
-            setChosen(
-              to === "brainsty" ? { named: "brainsty" } : { named: "keeping", tab: "notices" },
-            );
+            setChosen({ named: "keeping", tab });
           }}
           onShown={() => {
             tipShown().catch(told);

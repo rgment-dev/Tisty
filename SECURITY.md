@@ -148,24 +148,24 @@ earlier release does not receive them. Always use the
 - **What the world sends is read to a limit, never to the end.** A request goes
   to an address Tisty did not choose only when you press a button for it: a
   link's preview, which asks the page and then the picture it names, possibly
-  on another site, the pictures from the internet in the viewer of a file
-  from outside and, once installing them is offered, the package of a plugin
-  from the community's directory, whose limits are told further down. A page is
-  read to 256 KiB and the picture it offers to
-  400 KiB — read *to* the cap off the wire, not fetched whole and measured
-  afterwards, so how much of your memory a page takes is not that page's
-  decision. That request has a deadline of six seconds, the answer is parsed
-  without executing anything, and what is kept is bounded by weight as well as
-  by count, so the cache cannot quietly become a folder of somebody else's
-  pictures. A picture in the viewer is read to 20 MB under a deadline of ten
-  seconds, is taken only if the answer says it is a picture, and is kept nowhere.
-  An address that leads to this computer or to your own network is refused, and
-  checked again on each redirect. The site's certificate is checked inside Tisty
-  too, against the roots your system trusts: the system's own check would first
-  ask for whatever address that certificate names, and that could be one inside
-  your network. Mozilla's roots are added on Windows, which takes its own in only
-  as they are needed, and where the system gives none, but never one you turned
-  down in Windows. So a certificate taken back early is not noticed here.
+  on another site, the pictures from the internet in the viewer of a file from
+  outside and the package of a plugin from Tisty's directory, whose limits are
+  told further down. A page is
+  read to 256 KiB and the picture it offers to 400 KiB — read *to* the cap off
+  the wire, not fetched whole and measured afterwards, so how much of your
+  memory a page takes is not that page's decision. That request has a deadline
+  of six seconds, the answer is parsed without executing anything, and what is
+  kept is bounded by weight as well as by count, so the cache cannot quietly
+  become a folder of somebody else's pictures. A picture in the viewer is read
+  to 20 MB under a deadline of ten seconds, is taken only if the answer says it
+  is a picture, and is kept nowhere. An address that leads to this computer or
+  to your own network is refused, and checked again on each redirect. The
+  site's certificate is checked inside Tisty too, against the roots your system
+  trusts: the system's own check would first ask for whatever address that
+  certificate names, and that could be one inside your network. Mozilla's roots
+  are added on Windows, which takes its own in only as they are needed, and
+  where the system gives none, but never one you turned down in Windows. So a
+  certificate taken back early is not noticed here.
 - **What reaches Tisty from outside is a stranger's word.** Tisty answers to four
   addresses, and any page can fire them. `tisty://open?path=…` shows, read-only,
   only an absolute path on a local disk to an existing `.md`, `.markdown`, `.txt`,
@@ -219,81 +219,90 @@ earlier release does not receive them. Always use the
   arrives — copied, joined, carried in a parcel or shared — with its pages,
   versions, languages and files.
 - **A plugin runs apart, and only with what you approved.** Nothing loads
-  third-party code into the process or the window. A plugin you install runs its
-  code in a frame of its own and in that frame's workers: the frame has no
-  origin it shares with Tisty, is served from its own scheme under a policy that
-  lets it load only its own package's files, and reaches nothing of Tisty but
-  the calls its manifest declares and you approved. The window checks each call
-  before it runs and cuts it off when it takes too long. A test opens such a
-  frame in a real WebView2 on every Windows build and fails if it reaches any of
-  Tisty's commands. On a Mac, WebKit hands the window's message channel to every
-  frame, so Tisty asks WebKit itself, in its own process, which frame speaks and
-  which one is leaving: only the window is heard, only a frame inside it may
-  load a plugin's page, and only Tisty's own frames may hold a page written in
-  place, which is how a document is drawn.
-  The same probe runs there by hand, in a real window,
-  with the window's own key handed to the frame, and again without that guard to
-  see a frame get through. If the guard cannot be put in place, no plugin loads,
-  and none does on a Mac older than macOS 15.5, where WebKit still lets a frame
-  connect out unasked. Installing plugins is not offered yet. The frame's policy
-  lets a plugin fetch only its own files, WebRTC, which that policy does not
-  govern, is taken out of the frame and of any frame it makes, and so are the
-  hints to connect ahead on a Mac, so a plugin reaches no network by itself.
-  The hosts a manifest names behind `network.fetch` are asked by Tisty, in Rust,
-  once you approve them: only over `https`, only public addresses, checked on
-  the same lookup the connection uses, and a redirect is followed only to
-  another approved host. A key you save in a plugin's settings is sent by Tisty
-  too, in `authorization` or in one of a short list of headers servers read a
-  key from, and only to the one host that setting names: with a key in it, a
-  request follows no redirect to any other. The plugin says which key to use
-  and never reads it, and where the answer repeats one of 20 characters or more
-  as it was sent, the plugin gets `[secret]` instead; hiding a shorter one
-  would help to guess it. It can still do on that site whatever the key allows,
-  and a site that gives back a shorter key, or any key changed, would tell it:
-  save one with the least it needs, and only if you trust the plugin's author.
-  Of the files outside Tisty a manifest names behind
-  `linked`, a plugin reads only those you approved on this computer, judged
-  again in Rust when read, never through a link, never past a document's size
-  and never with a secret inside. It writes none of them by itself: it names a
-  document, Rust works out the bytes, and only your yes in Tisty's own dialog,
-  over the change you were shown, writes them, judged again at that moment. No
-  name may cover a whole home or an app's whole folder, nor a script, a
-  program or any other file that says what runs, wherever it sits, nor
-  anything in a folder such as `.git`, `hooks` or `bin`, nor a credential, a
-  private key or a folder like `.ssh`. None reaches the folders where Tisty
-  keeps its own data, settings and cache, the window's web storage, nor what
-  Tisty writes in the folder you sync through, judged where they really are on
-  disk, and a package with a name that points only there is refused before it
-  installs. Tisty cannot know the folders you chose by hand for another copy of
-  it, nor a folder you no longer sync through: approve no name that reaches
-  them. A script a plugin asks to run behind
-  `processes.run` is the exception to all of this: it runs outside the frame
-  with your own permissions, so it reaches what you do. That is why the dialog
-  shows it whole and for every run, and takes a yes only once its end was on
-  screen; why a notice with a button to stop it stays while it runs, over any
-  other dialog; why Tisty refuses one with a line end the dialog would not show
-  as one, or with a secret inside; and why no yes is kept. A hook a plugin asks
-  to register behind `agents.hooks` runs outside the frame too, whenever the
-  agent runs it: its script is read to the end in the same way, and the yes is
-  for those words alone, so any other waits for a new one. Trying one runs it
-  once, held as a script of `processes.run` is, but for one inside a WSL
-  distribution, which may go on there until the time of its hook is up.
-  On Windows every run is held in a job that ends with Tisty, however it ends; on
+  third-party code into the process or the window. A plugin runs its code in a
+  frame of its own and in that frame's workers: the frame has no origin it
+  shares with Tisty, is served from its own scheme under a policy that lets it
+  load only its own package's files, and reaches nothing of Tisty but the calls
+  its manifest declares and you approved. The window checks each call before it
+  runs and cuts it off when it takes too long. A test opens such a frame in a
+  real WebView2 on every Windows build and fails if it reaches any of Tisty's
+  commands. On a Mac, WebKit hands the window's message channel to every frame,
+  so Tisty asks WebKit itself, in its own process, which frame speaks and which
+  one is leaving: only the window is heard, only a frame inside it may load a
+  plugin's page, and only Tisty's own frames may hold a page written in place,
+  which is how a document is drawn. The same probe runs there by hand, in a
+  real window, with the window's own key handed to the frame, and again without
+  that guard to see a frame get through. If the guard cannot be put in place,
+  no plugin loads, Tisty's own included. On a Mac older than macOS 15.5, WebKit
+  still lets a frame connect out unasked, so only Tisty's own open there: each
+  is the very copy this Tisty was built with or one signed with the key kept for
+  them, none asks for the network or hints at a connection, and no hint written
+  in a document you open reaches their pages. Tisty comes
+  with five plugins of its own, turned on and with all their permissions already
+  given, and they follow these same rules. In Settings › Plugins you turn each
+  one off, take its permissions back or remove it, and one you install again
+  shows you its permissions first. A new version that asks for a new
+  permission, even an optional one, does not run until you answer. Plugins made
+  by others are neither shown nor installed until you turn on **Allow community
+  plugins**, which is off by default. The frame's policy lets a plugin fetch
+  only its own files,
+  WebRTC, which that policy does not govern, is taken out of the frame and of
+  any frame it makes, and so are the hints to connect ahead on a Mac, so a
+  plugin reaches no network by itself. The hosts a manifest names behind
+  `network.fetch` are asked by Tisty, in Rust, once you approve them: only over
+  `https`, only public addresses, checked on the same lookup the connection
+  uses, and a redirect is followed only to another approved host. A key you
+  save in a plugin's settings is sent by Tisty too, in `authorization` or in one
+  of a short list of headers servers read a key from, and only to the one host
+  that setting names: with a key in it, a request follows no redirect to any
+  other. The plugin says which key to use and never reads it, and where the
+  answer repeats one of 20 characters or more as it was sent, the plugin gets
+  `[secret]` instead; hiding a shorter one would help to guess it. It can still
+  do on that site whatever the key allows, and a site that gives back a shorter
+  key, or any key changed, would tell it: save one with the least it needs, and
+  only if you trust the plugin's author. Of the files
+  outside Tisty a manifest names behind `linked`, a plugin reads only those you
+  approved on this computer, judged again in Rust when read, never through a
+  link, never past a document's size and never with a secret inside. It writes
+  none of them by itself: it names a document, Rust works out the bytes, and
+  only your yes in Tisty's own dialog, over the change you were shown, writes
+  them, judged again at that moment. No name may cover a whole home or an app's
+  whole folder, nor a script, a program or any other file that says what runs,
+  wherever it sits, nor anything in a folder such as `.git`, `hooks` or `bin`,
+  nor a credential, a private key or a folder like `.ssh`. None reaches the
+  folders where Tisty keeps its own data, settings and cache, the window's web
+  storage, nor what Tisty writes in the folder you sync through, judged where
+  they really are on disk, and a package with a name that points only there is
+  refused before it installs. Tisty cannot know the folders you chose by hand
+  for another copy of it, nor a folder you no longer sync through: approve no
+  name that reaches them. A script a plugin asks to run behind `processes.run`
+  is the exception to all of this: it runs outside the frame with your own
+  permissions, so it reaches what you do. That is why the dialog shows it whole
+  and for every run, and takes a yes only once its end was on screen; why a
+  notice with a button to stop it stays while it runs, over any other dialog;
+  why Tisty refuses one with a line end the dialog would not show as one, or
+  with a secret inside; and why no yes is kept. A hook a plugin asks to
+  register behind `agents.hooks` runs outside the frame too, whenever the agent
+  runs it: its script is read to the end in the same way, and the yes is for
+  those words alone, so any other waits for a new one. Trying one runs it once,
+  held as a script of `processes.run` is, but for one inside a WSL
+  distribution, which may go on there until the time of its hook is up. On
+  Windows every run is held in a job that ends with Tisty, however it ends; on
   a Mac by its process group, which a child can leave and a crash of Tisty does
-  not end. Each read is weighed in Rust against
-  what Tisty loaded, never against what the call claims, and only within the
-  lists and folders you approved; the diary is never inside a wider reach, the
-  root included, but only its own. The copies Tisty keeps of your agents' files
-  remember which documents they came from, and a plugin reads one only if it may
-  read all of those. A copy an earlier version kept remembers none, nor does
-  a file Tisty wrote or has copies of, once it no longer reads as Tisty wrote it
-  and the note of where it came from is missing: only a plugin you let read
-  locked documents opens them, and they may hold words of a kind you hid from
-  plugins, for nobody can tell. No seal and no permission reaches what you
-  approve with: the permissions dialog, installing, Settings › Plugins, the
-  seal check, About, Privacy, connecting agents and the network you approved.
+  not end. Each read is weighed in Rust against what Tisty loaded, never
+  against what the call claims, and only within the lists and folders you
+  approved; the diary is never inside a wider reach, the root included, but
+  only its own. The copies Tisty keeps of your agents' files remember which
+  documents they came from, and a plugin reads one only if it may read all of
+  those. A copy an earlier version kept remembers none, nor does a file Tisty
+  wrote or has copies of, once it no longer reads as Tisty wrote it and the
+  note of where it came from is missing: only a plugin you let read locked
+  documents opens them, and they may hold words of a kind you hid from plugins,
+  for nobody can tell. No seal and no permission reaches what you approve with:
+  the permissions dialog, installing, Settings › Plugins, the seal check,
+  About, Privacy, connecting agents and the network you approved.
 - **A plugin answers to a signature, and its key can be taken back.** A plugin
-  from the community's directory, the directory itself and the list of keys that
+  from Tisty's directory, the directory itself and the list of keys that
   may sign them each carry an SLH-DSA signature, meant to hold against a quantum
   computer too, and Tisty takes no other kind. The list answers to two root keys
   kept off every server and compiled into the program; it says which key signs
@@ -302,9 +311,10 @@ earlier release does not receive them. Always use the
   of those neither installs nor opens again, not even without its signature,
   from a folder or a `.zip`, and unlike one the directory
   withdrew, you cannot turn it back on. That key can never seal a plugin under
-  one of Tisty's own names. Tisty's own come only in its
-  installer, and each version takes the very copies it was built with, by a
-  fingerprint compiled in, and no other. A newer list travels in the version
+  one of Tisty's own names. Tisty's own come in its
+  installer or from the same directory. Each version takes the copies it was
+  built with, by a fingerprint compiled in, or one signed with the key kept for
+  them, and no other. A newer list travels in the version
   manifest, so taking a key back asks the network for nothing more. A copy from
   the Microsoft Store reads that manifest only when the Store's catalog does not
   answer: it hears of a new list when you refresh the explorer or with its next
@@ -313,7 +323,7 @@ earlier release does not receive them. Always use the
   installed under it no longer opens either: Settings › Plugins says so, agents
   are no longer handed its guide and write nothing in its documents. What it
   kept stays until you remove it.
-- **The community's directory is believed for its signature, not for where it
+- **Tisty's directory is believed for its signature, not for where it
   came from.** The signature is checked over the bytes as they came, before the
   directory is read, and again each time the copy kept on this computer is
   opened. One older than the last one this computer believed under the same key
@@ -327,8 +337,8 @@ earlier release does not receive them. Always use the
   Settings › Plugins gives the reason, and you choose whether to turn it on
   again or remove it. Until then it does not run, agents are no longer handed its
   guide and write nothing in its documents. The same withdrawal never pauses it
-  twice. One of Tisty's own can be withdrawn too, and what Tisty has built in
-  takes its place. All of it
+  twice. One of Tisty's own can be withdrawn too, and what Tisty has built in,
+  if it has one, takes its place. All of it
   comes over HTTPS alone, on each redirect too: the directory is read to 4 MiB
   and a signature to 32 KiB, each within thirty seconds, and a package to the
   size the directory gives, 2 MiB at most, within ten minutes. What plugins say
@@ -366,10 +376,10 @@ earlier release does not receive them. Always use the
   to the Rust side. Three openings are worth naming because they are real.
   Scripts may compile WebAssembly, which is what draws the PDF you see before
   exporting it; a frame may show a `blob:`, which is that PDF, built in memory
-  on your machine and never fetched; and a frame may show a plugin
-  you installed, from its own scheme, apart as said above. None lets remote
-  code in: a blob has no origin to be loaded from, a plugin's files come from
-  the package on your disk, and there is no path by which either arrives.
+  on your machine and never fetched; and a frame may show a plugin, from its
+  own scheme, apart as said above. None lets remote code in: a blob has no
+  origin to be loaded from, a plugin's files come from the package on your
+  disk, and there is no path by which either arrives.
 
   Nothing a document holds ever runs. A widget block is not code at all: it is
   HTML and CSS from a list the contract fixes, a block with anything else is
@@ -659,12 +669,36 @@ the log names, and later than the log's word that the cloud was sealed.
 
 **How the key reaches your other computers.** It travels only inside the
 cloud, in the plain `knock/` folder, and never as itself. A computer that needs
-it puts up an ask signed with its own Ed25519 key, carrying a one-use X25519
-key that lives only in its memory. A computer that holds the cloud's key
-answers with that key sealed for the one-use key alone: XChaCha20-Poly1305
-under a key drawn by HKDF-SHA256 from the X25519 exchange and bound to the ask.
-A replayed ask opens for nobody, since its one-use key is gone. Each file there
-is read to 4 KiB at most.
+it puts up an ask signed with its own Ed25519 key, carrying two one-use keys
+that live only in its memory: one for X25519 and one for ML-KEM-768 (FIPS 203),
+which is designed to resist quantum computers. A computer that holds the
+cloud's key answers with that key sealed for those two alone:
+XChaCha20-Poly1305 under a key drawn by HKDF-SHA256 from both exchanges
+together and bound to the ask. The one-use keys of a replayed ask are gone, so
+nobody can open its answer with them. Each file there is read to 4 KiB at most.
+
+**What the second key adds, and what it does not.** Someone who keeps those
+files today, to open them with a quantum computer later, would have to break
+both exchanges and not only X25519. The ask says, inside what is signed, that
+it carries an ML-KEM key, so a provider that takes the key out or changes it
+gets no answer at all, rather than one with X25519 alone. This leaves out:
+
+- **A computer on a Tisty that does not know ML-KEM.** It asks and answers with
+  X25519 alone. While one that holds the cloud's key stays on such a version,
+  the provider can show the ask to that one only. Updating every computer
+  closes this.
+- **An ask signed before the update.** It carries no ML-KEM key, and the
+  provider can put it up again: for up to seven days if it comes from a
+  computer in your log, for an hour from a new one, which still needs the
+  twenty digits.
+- **A key already handed over.** The cloud's key comes from your phrase and
+  stays the same, so whoever kept an earlier answer still has only X25519 to
+  break.
+- **Someone with a quantum computer at the very moment of the handover.** The
+  signatures are Ed25519, and that computer could forge them.
+
+The ML-KEM code is the `ml-kem` library, which has had no independent audit.
+That is one more reason it is added to X25519 and does not replace it.
 
 **A computer already in your log gets it on its own.** Its ask is answered only
 if it is signed with the key the log knows for that computer, and its answer is

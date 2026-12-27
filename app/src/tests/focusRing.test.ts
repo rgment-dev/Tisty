@@ -38,11 +38,24 @@ describe("the one focus ring", () => {
 
   it("is never redrawn by a component", () => {
     const own = /(focus|focus-visible|focus-within):ring|focus-visible:outline-/;
-    const drawn = [...tsx("src"), ...tsx(above("packages/tisty-diagrams/src"))].filter((one) =>
-      own.test(readFileSync(one, "utf8")),
-    );
+    const drawn = tsx("src").filter((one) => own.test(readFileSync(one, "utf8")));
 
     expect(drawn).toEqual([]);
+  });
+});
+
+describe("the ring the kit gives every plugin", () => {
+  const look = readFileSync(above("npm/create-plugin/template/sdk/look.css"), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const rule = /(?:^|\n)((?::where\()?:focus-visible[^{}]*)\{([^}]*)\}/.exec(look);
+
+  it("is the accent's, out of any layer, and reaches a button", () => {
+    const button = document.createElement("button");
+
+    expect(rule?.[2]).toMatch(/outline: 2px solid var\(--tisty-accent\b/);
+    expect(button.matches(rule?.[1].trim().replace(":focus-visible", "*") ?? "none")).toBe(true);
   });
 });
 

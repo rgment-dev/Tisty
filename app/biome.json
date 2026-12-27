@@ -86,37 +86,7 @@
   "overrides": [
     {
       "includes": [
-        "src/**",
-        "!src/tests/**",
-        "!src/diagrams.ts",
-        "!src/drawing.ts",
-        "!src/ui/drawing/**",
-        "!src/ui/DiagramFinder.tsx",
-        "!src/ui/DiagramMaking.tsx"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["tisty-diagrams", "tisty-diagrams/**"],
-                    "message": "Only Diagrams' own files name its package; the rest goes through src/diagrams.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
         "src/diagrams.ts",
-        "src/drawing.ts",
-        "src/ui/drawing/**",
         "src/ui/DiagramFinder.tsx",
         "src/ui/DiagramMaking.tsx"
       ],
@@ -162,14 +132,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["tisty-diagrams", "tisty-diagrams/**"],
-                    "message": "Only Diagrams' own files name its package; the rest goes through src/diagrams.ts."
-                  },
-                  {
                     "group": [
                       "**/diagrams",
-                      "**/drawing",
-                      "**/drawing/**",
                       "**/Diagram*",
                       "**/diary*",
                       "**/Diary*"
@@ -184,7 +148,7 @@
       }
     },
     {
-      "includes": ["src/diary.ts", "src/ui/diary*.ts", "src/ui/Diary*.tsx"],
+      "includes": ["src/diary.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -193,14 +157,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["tisty-diagrams", "tisty-diagrams/**"],
-                    "message": "Only Diagrams' own files name its package; the rest goes through src/diagrams.ts."
-                  },
-                  {
                     "group": [
                       "**/diagrams",
-                      "**/drawing",
-                      "**/drawing/**",
                       "**/Diagram*",
                       "**/brainstorm",
                       "**/notes",

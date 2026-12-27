@@ -1,20 +1,17 @@
 import { useRef } from "react";
-import { type AgentsStage, agentsPaint, askAgents, folderShown } from "../agentsSync";
+import { agentsIcon, agentsNamed, agentsRoot, folderShown } from "../agentsSync";
 import { fold } from "../breadth";
 import type { List, Papers } from "../core";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { capped } from "../format";
 import { AGENTS, agentsHidden, useHidden } from "../hiding";
 import { fill, t } from "../locales";
-import { OFFICIAL_ICONS } from "../officialIcons";
-import { useAgentsWork } from "../plugins/agentsWork";
+import { type FolderRoot, folderLook, useFolderKept } from "../plugins/folders";
 import SidePluginViews from "../plugins/SidePluginViews";
 import type { Chosen, Named } from "../views";
-import { useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
 import { fitting, useRoom } from "./room";
-import SideBrainsty from "./SideBrainsty";
 import { FoldButton } from "./SideEdge";
 
 const NAMED: { key: Named; icon: string }[] = [
@@ -36,8 +33,8 @@ interface Shelved {
   name: string;
   icon?: string | null;
   color?: string | null;
-  /// Set on Agents alone, which draws its state instead of a stored colour.
-  stage?: AgentsStage | null;
+  /// A folder not made yet, whose page is all there is of it.
+  unborn?: boolean;
 }
 
 interface Props {
@@ -48,15 +45,10 @@ interface Props {
   here?: string | null;
   onChoose: (chosen: Chosen) => void;
   onReveal: (folder?: string) => void;
-  onBrainsty?: () => void;
+  onRoot?: (root: FolderRoot) => void;
   /// Pick up rows that came after its last look.
   pickup?: number;
 }
-
-const railSaid = (folder: Shelved): string => {
-  if (folder.stage === "unbrought") return `${folder.name} — ${t("agentsUnbroughtSaid")}`;
-  return folder.stage === "brought" ? `${folder.name} — ${t("agentsNotSynced")}` : folder.name;
-};
 
 export default function SideRail({
   lists,
@@ -66,27 +58,33 @@ export default function SideRail({
   here,
   onChoose,
   onReveal,
-  onBrainsty,
+  onRoot,
   pickup = 0,
 }: Props) {
   const shelf = useRef<HTMLDivElement>(null);
   const room = useRoom(shelf, "height");
   const veiled = useHidden();
-  const { root, stage: seen } = useAgentsStage(papers);
-  // Without its plugin nobody answers askAgents(): the AGENTS folder is drawn and opened like any other.
-  const works = useAgentsWork();
-  const stage = works ? seen : undefined;
+  const root = agentsRoot(papers.folders)?.id;
+  const kept = useFolderKept("agents");
+  const paged = kept?.tree.page !== undefined;
+  const look = folderLook("agents", kept);
   const agentsAway = agentsHidden(veiled, root);
+  const opens = (folder: Shelved) => (folder.unborn ? onRoot?.("agents") : unfoldTo(folder.id));
   const top: Shelved[] = papers.folders
     .filter((one) => one.parent === null && !one.away && !veiled.includes(one.id))
     .filter((one) => one.id !== root || !agentsAway)
-    .map((one) => ({ ...one, name: folderShown(one), stage: one.id === root ? stage : undefined }));
-  if (works && !root && !agentsAway)
+    .map((one) => ({
+      ...one,
+      name: one.id === root ? agentsNamed(look) : folderShown(one),
+      icon: one.id === root ? agentsIcon(look) : one.icon,
+      color: one.id === root && look.hue ? look.hue : one.color,
+    }));
+  if (paged && !root && !agentsAway)
     top.push({
       id: AGENTS,
-      name: t("agentsName"),
-      icon: OFFICIAL_ICONS.agents,
-      stage: "unbrought",
+      name: agentsNamed(look),
+      icon: agentsIcon(look),
+      unborn: true,
     });
   const fits = fitting(top.length, room, STEP);
   const hidden = top.length - fits;
@@ -139,7 +137,6 @@ export default function SideRail({
           </button>
         );
       })}
-      {onBrainsty && <SideBrainsty rail on={chosen.named === "brainsty"} onOpen={onBrainsty} />}
       <SidePluginViews rail chosen={chosen} onChoose={onChoose} />
       <span aria-hidden="true" className="my-1.5 h-px w-6 shrink-0 bg-hair" />
       <button
@@ -158,15 +155,15 @@ export default function SideRail({
           <button
             key={folder.id}
             type="button"
-            onClick={() => (folder.stage === "unbrought" ? askAgents() : unfoldTo(folder.id))}
-            aria-label={railSaid(folder)}
+            onClick={() => opens(folder)}
+            aria-label={folder.name}
             title={folder.name}
             className={`grid size-9 shrink-0 place-items-center rounded-[10px] hover:bg-hover ${
               here === folder.id && chosen.named === "docs" ? "bg-active" : ""
             }`}
           >
             <span
-              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage)}`}
+              className={`grid size-6 place-items-center rounded-md bg-current/10 ${painted(folder.color)}`}
             >
               <Glyph name={folder.icon ?? "folder"} className="h-[13px] w-[13px]" />
             </span>

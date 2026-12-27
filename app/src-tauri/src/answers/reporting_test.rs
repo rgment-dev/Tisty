@@ -70,7 +70,7 @@ fn nothing_the_person_wrote_reaches_the_report() {
     let shared = tmp.path().join("CanaryShared");
     session.config.sync = Some(Sync::Folder(shared.clone()));
 
-    let bound = crate::quick_keys::Bound::new(None, None);
+    let bound = crate::quick_keys::Bound::default();
     let head = headed(&session, &bound);
     let hidden = hiding(&session);
     let logs = format!(

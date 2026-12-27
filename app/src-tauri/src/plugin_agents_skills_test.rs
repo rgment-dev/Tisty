@@ -357,6 +357,23 @@ fn a_shared_skill_moved_to_everyone_takes_every_file_and_keeps_the_old_copies() 
 }
 
 #[test]
+fn a_skill_is_named_whole_whichever_of_its_files_is_asked_about() {
+    let (room, _, script) = shared_skill();
+    let lab = lab("named-whole", room);
+    let moving = lab
+        .asks(Method::AgentsMoveSkill, moved(&script, GLOBAL))
+        .unwrap();
+    assert_eq!(moving["title"], "x", "{moving}");
+    let leaving = lab
+        .asks(
+            Method::AgentsSetHere,
+            json!({ "id": script, "here": false }),
+        )
+        .unwrap();
+    assert_eq!(leaving["title"], "x", "{leaving}");
+}
+
+#[test]
 fn a_move_names_the_folders_left_behind_and_leaves_their_copies_on_disk() {
     let (room, one, two) = shared_skill();
     let lab = lab("move-loose", room);
@@ -402,6 +419,29 @@ fn a_move_of_a_skill_of_this_computer_alone_does_not_reach_the_others() {
     assert_eq!(asked["everywhere"], false, "{asked}");
     lab.writes_as_foreseen(&asked, &foreseen);
     assert_eq!(lab.level(&file), GLOBAL);
+}
+
+#[test]
+fn a_skill_moves_from_and_to_an_agent_paused_and_the_question_says_its_file_waits() {
+    for (paused, to) in [("codex", "claude"), ("claude", "claude")] {
+        let (room, one, two) = shared_skill();
+        let lab = lab(&format!("move-paused-{paused}"), room);
+        lab.turn_off(paused);
+
+        let asked = lab.asks(Method::AgentsMoveSkill, moved(&one, to)).unwrap();
+
+        assert_eq!(asked["does"], "moves", "{asked}");
+        let waits = asked["untouched"].as_array().unwrap();
+        assert_eq!(
+            waits.iter().any(|one| one["why"] == "paused"),
+            paused == to,
+            "{asked}"
+        );
+        lab.yes(&asked).unwrap();
+        assert_eq!(lab.level(&one), to);
+        assert_eq!(lab.level(&two), to);
+        assert_eq!(lab.at(CLAUDES).is_file(), paused != to, "{asked}");
+    }
 }
 
 #[test]

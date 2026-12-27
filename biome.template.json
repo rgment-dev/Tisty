@@ -1,0 +1,17 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+  "extends": ["./app/biome.json"],
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "npm/create-plugin/template/src/**",
+      "npm/create-plugin/template/tests/**",
+      "npm/create-plugin/template/sdk/*.ts",
+      "npm/create-plugin/template/sdk/*.css",
+      "!npm/create-plugin/template/sdk/api.d.ts",
+      "!npm/create-plugin/template/sdk/patience.ts",
+      "npm/create-plugin/template/locales/*.json",
+      "npm/create-plugin/template/*.json"
+    ]
+  }
+}

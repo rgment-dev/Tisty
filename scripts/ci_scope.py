@@ -33,7 +33,7 @@ FLAGS = (
 NON_CI_WORKFLOWS = re.compile(
     r"^\.github/workflows/("
     r"advisories|android|caches|cla|cla-recheck|codeql|commits|community-plugins|contracts|contributors|"
-    r"feed|fuzz|guide|issue-first|locales|mentions|mutants-sweep|outside-ci|outside-sonar|plugin-keys|posts|"
+    r"feed|fuzz|guide|issue-first|locales|mentions|mutants-sweep|outside-ci|outside-sonar|plugin-guide|plugin-keys|plugin-state|posts|"
     r"release|rules|stryker-dry-run|versions|warm-release-cache"
     r")\.yml$"
 )
@@ -95,7 +95,8 @@ RUST_ISOLATED_CRATES = (
 
 # What the plugin template is made of, and what checks it as an author would.
 TEMPLATE_PREFIXES = (
-    "templates/",
+    "npm/create-plugin/",
+    "biome.template.json",
     "scripts/check-plugin",
     "scripts/plugin-bridge",
     "scripts/community.",
@@ -116,7 +117,7 @@ TEMPLATE_PREFIXES = (
     "crates/tisty-plugin/",
     "crates/tisty-check-plugin/",
     "packages/tisty-api/",
-    "app/scripts/plugin-deps.mjs",
+    "scripts/plugin-deps",
     "app/src-tauri/src/plugin_seal.js",
 )
 
@@ -182,6 +183,10 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
     if path.startswith("community-plugins/") and path.endswith(".json"):
         return True
 
+    if path.startswith("assets/screens/plugins/"):
+        _mark(scope, "guide_static")
+        return True
+
     if path in CI_CORE_FILES or path.startswith(CI_CORE_ACTION_PREFIXES):
         _enable_all(scope)
         return True
@@ -189,17 +194,17 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
     if path.startswith(TEMPLATE_PREFIXES):
         _mark(scope, "template")
 
-    if path.startswith("templates/"):
+    if path.startswith("npm/create-plugin/") or path == "biome.template.json":
         if path.endswith(".md"):
             _mark(scope, "markdown")
-        # What an author checks a plugin with is what the window's own check on core-plugins/ uses.
-        if path.startswith("templates/plugin/sdk/"):
-            _mark(scope, "window")
-        if path.startswith("templates/plugin/.github/"):
+        # The window's own tests read the bridge every plugin carries.
+        if path.startswith("npm/create-plugin/template/sdk/"):
+            _mark(scope, "window", "guide_static")
+        if path.startswith("npm/create-plugin/template/.github/"):
             _mark(scope, "workflows")
         return True
 
-    if path.startswith(("scripts/check-plugin", "scripts/plugin-kit.mjs", "scripts/plugin-away.mjs", "scripts/plugin-create")):
+    if path.startswith(("scripts/check-plugin", "scripts/plugin-kit.mjs", "scripts/plugin-away.mjs", "scripts/plugin-create", "scripts/plugin-deps")):
         _mark(scope, "workflows")
         return True
 
@@ -212,6 +217,12 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         return True
 
     if path.startswith("app/src-tauri/resources/guide/"):
+        _mark(scope, "guide_static")
+        if path.endswith(".md"):
+            _mark(scope, "markdown")
+        return True
+
+    if path.startswith("docs/plugins/"):
         _mark(scope, "guide_static")
         if path.endswith(".md"):
             _mark(scope, "markdown")
@@ -389,8 +400,24 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         "app/scripts/guide.css",
         "app/scripts/guide.mjs",
         "app/scripts/guide-site.mjs",
+        "app/scripts/guide-press.mjs",
+        "app/scripts/guide-shell.mjs",
         "app/scripts/finished.mjs",
     ):
+        _mark(scope, "guide_static")
+        return True
+
+    # The window holds the pictures against the guide, the engines read its diagrams, and the guide does not go out with an old one.
+    if path in (
+        "app/scripts/guide-pictures.mjs",
+        "app/scripts/guideFences.ts",
+        "app/scripts/guideLook.ts",
+        "app/scripts/guidePicturing.ts",
+    ):
+        _mark(scope, "window", "engines", "guide_static")
+        return True
+
+    if path.startswith(("app/scripts/plugin-guide", "app/scripts/plugin-reference")):
         _mark(scope, "guide_static")
         return True
 
@@ -410,10 +437,6 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "rust_fmt")
         return True
 
-    if path.startswith("app/scripts/agents-parity."):
-        _mark(scope, "window", "rust")
-        return True
-
     if path in (
         "app/scripts/windows-apart.mjs",
         "app/scripts/libraries.mjs",
@@ -423,23 +446,12 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         "app/scripts/layers-apart.test.mjs",
         "app/scripts/plugins-apart.mjs",
         "app/scripts/plugins-apart.test.mjs",
-        "app/scripts/plugin-deps.mjs",
-        "app/scripts/plugin-deps.test.mjs",
-        "app/scripts/plugins-rebuilt.mjs",
-        "app/scripts/plugins-rebuilt.test.mjs",
-    ) or path.startswith("core-plugins/"):
+    ):
         _mark(scope, "window")
-        # The Rust tests read what a plugin ships (manifest, guides, built package, review); its code and build stay the window's.
-        shipped = path.split("/")
-        # npm create starts a plugin from the Diary too, as it is in its folder.
-        if len(shipped) >= 3 and (shipped[2] == "sdk" or (shipped[1] == "diary" and shipped[2] != "package")):
-            _mark(scope, "template")
-        if shipped[0] == "core-plugins" and len(shipped) >= 3 and shipped[2] not in ("src", "sdk", "build.mjs", "package.json", "package-lock.json", "tsconfig.json"):
-            _mark(scope, "rust", "rust_os")
         return True
 
     if path.startswith(
-        ("app/src/", "packages/tisty-diagrams/", "packages/tisty-light-viewer/", "packages/tisty-api/")
+        ("app/src/", "packages/tisty-light-viewer/", "packages/tisty-api/")
     ) or path in (
         "app/biome.json",
         "app/tsconfig.json",
@@ -473,6 +485,8 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "rust", "rust_os")
         if path.startswith(("fixtures/markdown.json", "fixtures/guide-")):
             _mark(scope, "window", "engines", "guide_static")
+        elif path.startswith("fixtures/officials/"):
+            _mark(scope, "window")
         return True
 
     if path.startswith("assets/icons/"):

@@ -210,7 +210,7 @@ fn cut(body: &str) -> Sheet<'_> {
     sheet
 }
 
-fn idea_of(block: &[&str]) -> Idea {
+pub(crate) fn idea_of(block: &[&str]) -> Idea {
     let said: Vec<&str> = block[1..].iter().map(|line| unquoted(line)).collect();
     Idea {
         heading: tisty_markdown::idea_words(block[0])
@@ -241,6 +241,22 @@ pub fn ideas_on(body: &str) -> Vec<Idea> {
         .blocks
         .iter()
         .map(|block| idea_of(block))
+        .collect()
+}
+
+/// Where each idea is on its sheet, in lines counted from 0, by its heading.
+pub(crate) fn spans(body: &str) -> Vec<(String, std::ops::Range<usize>)> {
+    let sheet = cut(body);
+    let total = body.lines().count();
+    let mut from = sheet.head.len();
+    sheet
+        .blocks
+        .iter()
+        .map(|block| {
+            let at = from..(from + block.len()).min(total);
+            from = at.end;
+            (idea_of(block).heading, at)
+        })
         .collect()
 }
 

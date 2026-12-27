@@ -228,7 +228,6 @@ impl Homes {
         &self.home
     }
 
-    #[cfg(tisty_flag = "plugins")]
     pub(crate) fn moved(&self) -> impl Iterator<Item = (&str, &Path)> {
         self.told.iter().map(|(name, at)| (*name, at.as_path()))
     }
@@ -928,6 +927,15 @@ impl Stands {
                 let stand = self.places.get(&unit_of(card, &one.at));
                 matches!(stand, Some(Stand::Goes(it)) if *it != source)
             })
+    }
+
+    /// Whether this path is of an agent the person no longer lets get the skills for all.
+    pub fn let_no_more(&self, homes: &Homes, card: &Card, at: &Path) -> bool {
+        card.level == GLOBAL
+            && card.kind == Kind::Skill
+            && dedicated(homes, card)
+                .iter()
+                .any(|one| !self.readers.contains(one.assistant) && agents::same_file(&one.at, at))
     }
 
     /// Whether this path waits for the person to choose which document writes it.

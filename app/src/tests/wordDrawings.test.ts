@@ -4,10 +4,12 @@ vi.mock("../core", () => ({ docDrawn: vi.fn() }));
 
 import { drawingsForWord, drawnKey, sized } from "../ui/wordDrawings";
 
-// These hold what Tisty does with a diagram it draws, whoever is open.
+// Any diagram counts as one the guide brings drawn.
+vi.mock("../guide/pictured", () => ({ PICTURED: { has: () => true, draw: async () => null } }));
+// These hold what Tisty does with the diagrams of its guide, whoever is open.
 vi.mock("../plugins/handed", async (whole) => ({
   ...(await whole<typeof import("../plugins/handed")>()),
-  drawsMermaid: () => true,
+  tistyDraws: () => true,
 }));
 
 const figure = (source: string) =>
@@ -25,10 +27,11 @@ describe("drawingsForWord", () => {
     const draw = vi.fn(async (source: string) => `<svg>${source}</svg>`);
     const raster = vi.fn(async (svg: string) => `png:${svg.length}`);
 
-    const out = await drawingsForWord(["a", "b"], { drawn, draw, raster });
+    const { drawings: out, notDrawn } = await drawingsForWord(["a", "b"], { drawn, draw, raster });
 
     expect(out.map((one) => one.source)).toEqual(["graph TD\nA-->B", "graph LR\nC-->D"]);
     expect(out.every((one) => one.png.startsWith("png:"))).toBe(true);
+    expect(notDrawn).toBe(0);
     expect(draw).toHaveBeenCalledTimes(2);
     expect(raster).toHaveBeenCalledTimes(2);
   });
@@ -44,14 +47,19 @@ describe("drawingsForWord", () => {
       if (svg.includes("three")) throw new Error("no");
       return svg.includes("four") ? "ok" : null;
     };
-    const out = await drawingsForWord(["x"], { drawn, draw, raster });
+    const { drawings: out, notDrawn } = await drawingsForWord(["x"], { drawn, draw, raster });
     expect(out).toEqual([{ source: "four", png: "ok" }]);
+    expect(notDrawn).toBe(3);
   });
 
   it("ignores empty sources and pages without diagrams", async () => {
     const drawn = async (body: string) => (body === "p" ? "<p>plain</p>" : page("  \n"));
     const draw = vi.fn(async () => "<svg/>");
-    const out = await drawingsForWord(["p", "q"], { drawn, draw, raster: async () => "x" });
+    const { drawings: out } = await drawingsForWord(["p", "q"], {
+      drawn,
+      draw,
+      raster: async () => "x",
+    });
     expect(out).toEqual([]);
     expect(draw).not.toHaveBeenCalled();
   });

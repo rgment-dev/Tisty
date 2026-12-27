@@ -1,28 +1,23 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { platform } from "tisty-platform";
-import { newRuleForAll } from "../agentsSync";
 import { useAttended } from "../attended";
-import type { Filed, Folded, Papers, Wired } from "../core";
-import { useDeskActsIfAny } from "../desk";
+import type { Filed, Folded, Papers } from "../core";
 import { useGoing, useHiddenGoing } from "../dropLater";
 import { capped, exactly } from "../format";
-import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
-import { saidPlainly } from "../refusal";
-import { landedOn } from "../settingsRows";
+import type { FolderRoot } from "../plugins/folders";
+import { type TypeRow, useRows } from "../plugins/rows";
+import { mainsOf } from "../plugins/typed";
 import { sifted } from "../sifting";
 import { shown } from "../tongues";
 import { usePinned } from "../usePinned";
-import { copilotHomes, hookAgentKnown } from "../userHooks";
 import type { Chosen, Lean } from "../views";
 import Glyph from "./Glyph";
 import LibraryGlance from "./LibraryGlance";
 import type { Choice } from "./Menu";
 import NewButton from "./NewButton";
-import NewHookAsk from "./NewHookAsk";
 import { useFades } from "./room";
 import { Leaning } from "./SideTasks";
-import SkillNew from "./SkillNew";
 import { searchField } from "./searchField";
 import Tree, { type useFolds } from "./Tree";
 
@@ -55,20 +50,17 @@ interface Props {
   onMove: (folder: string, parent?: string, before?: string) => void;
   onFile: (doc: string, folder?: string, before?: string) => void;
   onPage?: (doc: string, pageOf: string) => void;
-  onDiary?: () => void;
-  onIdeas?: () => void;
-  onDiaryMenu?: (at: { x: number; y: number }) => void;
-  onIdeasMenu?: (at: { x: number; y: number }) => void;
+  onRow?: (row: TypeRow) => void;
+  onRowMenu?: (row: TypeRow, at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
+  /// The page of a folder not made yet, which only the plugin that keeps it can show.
+  onRoot?: (root: FolderRoot) => void;
   onFolderMenu: (folder: Folded, at: { x: number; y: number }) => void;
   /** `first` goes at the head of the document's own choices: the library's, such as picking it. */
   onDocMenu: (doc: Filed, at: { x: number; y: number }, first?: Choice[]) => void;
   onDocsMenu: (at: { x: number; y: number }) => void;
   onHereMenu: (at: { x: number; y: number }) => void;
   acts?: LibraryActs;
-  /// The connected agents Settings already read, for the Hooks group of Agents › Global.
-  agents?: readonly Wired[] | null;
-  known?: KnownAgents;
   onTrouble?: (text: string) => void;
 }
 
@@ -120,11 +112,10 @@ function Wide({
   onMove,
   onFile,
   onPage,
-  onDiary,
-  onIdeas,
-  onDiaryMenu,
-  onIdeasMenu,
+  onRow,
+  onRowMenu,
   onAgentsMenu,
+  onRoot,
   onFolderMenu,
   onDocMenu,
   onDocsMenu,
@@ -134,20 +125,8 @@ function Wide({
   folds,
   title,
   hidden,
-  agents,
-  known,
   onTrouble,
 }: Props & { title: React.ReactNode; hidden: boolean }) {
-  const [hookAsked, setHookAsked] = useState(false);
-  const [skillAsked, setSkillAsked] = useState<{ here: boolean } | null>(null);
-  const desk = useDeskActsIfAny();
-  const newRule = (level: string) =>
-    newRuleForAll(level)
-      .then((made) => {
-        desk?.papersChanged();
-        onChoose({ named: "docs", doc: made.id });
-      })
-      .catch((problem) => onTrouble?.(saidPlainly(problem)));
   const [sifting, setSifting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const going = useHiddenGoing();
@@ -155,6 +134,11 @@ function Wide({
   const handed = useMemo(() => waiting.flatMap((one) => (one.moves ? [one.moves] : [])), [waiting]);
   const [query, setQuery] = useState("");
   const pinned = usePinned(papers);
+  const { rows } = useRows();
+  const mains = useMemo(
+    () => mainsOf(papers.docs, rows, pinned?.file),
+    [papers.docs, rows, pinned?.file],
+  );
   const paneRef = useFades<HTMLDivElement>();
   const scrolled = useRef(0);
   useLayoutEffect(() => {
@@ -197,7 +181,7 @@ function Wide({
     if (picked.size) pick([]);
     // Picking is offered where every reader looks, so Ctrl+click is not the only way to find it.
     const picking: Choice[] =
-      acts && doc.file !== pinned?.file
+      acts && ![...mains.values()].includes(doc.file)
         ? [{ key: "pick", icon: "☐", label: t("pickRow"), onPick: () => pick([doc.id]) }]
         : [];
     onDocMenu(doc, at, picking);
@@ -264,7 +248,7 @@ function Wide({
               papers={left}
               folds={folds}
               pinned={pinned?.file ?? null}
-              ideas={pinned?.ideas}
+              mains={mains}
               ideasMarked={pinned?.marked}
               reveal={revealing}
               unfolded={Boolean(asked)}
@@ -276,11 +260,10 @@ function Wide({
               onOpen={(doc) => onChoose({ named: "docs", doc: doc.file })}
               onFile={onFile}
               onPage={onPage}
-              onDiary={onDiary}
-              onIdeas={onIdeas}
-              onDiaryMenu={onDiaryMenu}
-              onIdeasMenu={onIdeasMenu}
+              onRow={onRow}
+              onRowMenu={onRowMenu}
               onAgentsMenu={onAgentsMenu}
+              onRoot={onRoot}
               onFolderMenu={onFolderMenu}
               onHereMenu={onHereMenu}
               onDocMenu={docMenu}
@@ -288,42 +271,10 @@ function Wide({
               onPicked={acts ? pick : undefined}
               onDelete={acts ? dropped : undefined}
               onRename={acts?.rename}
-              agents={agents}
-              known={known}
-              onHooks={() => onChoose(landedOn({ page: "agents", shelf: "wired" }))}
-              onNewRule={newRule}
-              onNewHook={() => setHookAsked(true)}
-              onNewSkill={(here) => setSkillAsked({ here })}
               onTrouble={onTrouble}
             />
           </div>
         </div>
-        {skillAsked && (
-          <SkillNew
-            here={skillAsked.here}
-            onMade={(made) => {
-              setSkillAsked(null);
-              desk?.papersChanged();
-              onChoose({ named: "docs", doc: made.id });
-            }}
-            onClose={() => setSkillAsked(null)}
-          />
-        )}
-        {hookAsked && (
-          <NewHookAsk
-            connected={(agents ?? [])
-              .filter((one) => one.wired && !!one.hooks)
-              .map((one) => one.id)
-              .filter(hookAgentKnown)}
-            homes={copilotHomes(agents ?? [])}
-            onMade={(made) => {
-              setHookAsked(false);
-              desk?.papersChanged();
-              onChoose({ named: "docs", doc: made.id });
-            }}
-            onClose={() => setHookAsked(false)}
-          />
-        )}
         {acts && pickedDocs.length > 0 && (
           <PickedBar
             many={pickedDocs.length}

@@ -1,6 +1,7 @@
 use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
 
 use tisty_plugin::approved::off_mark;
 use tisty_plugin::directory::Directory;
@@ -130,12 +131,20 @@ pub fn told(
     cache: &Path,
     approved: &Approved,
     live: Option<&Live>,
-    id: &str,
+    (id, window): (&str, &str),
     fault: Fault,
 ) -> Told {
     let failed = {
         let mut ward = warding.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let failed = ward.failed(id);
+        let failed = match fault {
+            Fault::Fallen => ward.fell(id, window, Instant::now()),
+            Fault::Missed => Some(ward.missed(id)),
+            _ => Some(ward.failed(id)),
+        };
+        // It is still open, so this window opens its page again as the first one did.
+        let Some(failed) = failed else {
+            return Told::Restored;
+        };
         // Turned on again later, it starts from no failures, like a plugin never stopped.
         if failed == Failed::Stopped {
             ward.forget(id);
@@ -183,7 +192,14 @@ pub fn plugin_failed(
         return not_open(&cache, &id).map(Told::said);
     }
     let live = app.try_state::<Live>();
-    let now = told(&warding, &cache, &approved, live.as_deref(), &id, fault);
+    let now = told(
+        &warding,
+        &cache,
+        &approved,
+        live.as_deref(),
+        (&id, window.label()),
+        fault,
+    );
     match now {
         Told::Stopped => plugin_setup::tell_stopped(&app, &id),
         // Put back, it stays open: a window that answers well keeps its frame, and what it has not saved.
@@ -214,7 +230,7 @@ pub fn turned_off(
     Ok(())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn plugin_turn_off(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
@@ -258,7 +274,7 @@ fn stopped_by_tisty(cache: &Path, approved: &Approved, id: &str) -> bool {
         .is_some_and(|record| marks(cache).keeps_out(&record) || approved.fell(id))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_stopped_by_tisty(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
@@ -278,6 +294,15 @@ pub fn plugin_worked(warding: tauri::State<'_, Warding>, id: String) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .worked(&id);
+}
+
+#[tauri::command]
+pub fn plugin_answered(warding: tauri::State<'_, Warding>, id: String, missed: u8) {
+    warding
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .answered(&id, missed);
 }
 
 #[cfg(test)]

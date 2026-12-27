@@ -111,13 +111,13 @@ fn what_goes_away_is_told_by_the_list_it_is_in_and_is_there_to_go() {
         instead,
     };
     let two = [
-        ("libraries", gone("mermaid@12", "mermaid@13")),
+        ("libraries", gone("mermaid@13", "mermaid@14")),
         (PERMISSIONS, gone("sync.read", "sync.run")),
     ];
     assert_eq!(
         json!(going(&two)),
         json!({
-            "libraries": { "mermaid@12": { "since": "1.1", "instead": "mermaid@13" } },
+            "libraries": { "mermaid@13": { "since": "1.1", "instead": "mermaid@14" } },
             "permissions": { "sync.read": { "since": "1.1", "instead": "sync.run" } },
         })
     );
@@ -178,6 +178,21 @@ fn the_icons_and_hues_of_a_folder_are_published() {
 
     assert_eq!(words["folderIcons"], json!(tisty_markdown::vocab::ICONS));
     assert_eq!(words["folderHues"], json!(tisty_markdown::vocab::HUES));
+}
+
+#[test]
+fn what_stands_around_a_document_is_published() {
+    let words = told()["words"].clone();
+
+    assert_eq!(
+        words["docOptions"],
+        json!(["new-page", "move", "duplicate", "languages", "width"])
+    );
+    assert_eq!(words["panels"], json!(["shown", "hidden"]));
+    assert_eq!(
+        words["folderOptions"],
+        json!(["new-doc", "new-folder", "import", "rename", "move", "pack"])
+    );
 }
 
 #[test]

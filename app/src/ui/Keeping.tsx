@@ -38,6 +38,7 @@ import type { Heading, Tab } from "../views";
 import { useAgentsLook } from "./Agents";
 import Choosing from "./Choosing";
 import Found from "./Found";
+import Heeding from "./Heeding";
 import KeepingPage from "./KeepingPages";
 import { useLanding } from "./landing";
 import Modal from "./Modal";
@@ -297,7 +298,7 @@ export default function Keeping({
         />
       )}
       {carrying.shown}
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       {/* The whole width scrolls, so the wheel moves the page wherever the pointer is. */}
       <div
         id={PANEL}
@@ -329,48 +330,50 @@ export default function Keeping({
               )}
 
               {!finding && (
-                <KeepingPage
-                  shelf={shelf}
-                  landedAt={landedAt}
-                  onStanding={lookAbout}
-                  tab={tab}
-                  onTab={onTab}
-                  state={state}
-                  kept={kept}
-                  amend={amend}
-                  build={build}
-                  reach={reach}
-                  wake={wake}
-                  setWake={setWake}
-                  keys={keys}
-                  setKeys={setKeys}
-                  audit={audit}
-                  setAudit={setAudit}
-                  freeing={freeing}
-                  setFreeing={setFreeing}
-                  freeDays={freeDays}
-                  setFreeDays={setFreeDays}
-                  seen={seen}
-                  setSeen={setSeen}
-                  holds={holds}
-                  signs={signs}
-                  known={known}
-                  busy={busy}
-                  run={run}
-                  quietly={quietly}
-                  tell={tell}
-                  fail={fail}
-                  clear={cards.clear}
-                  carry={(way) => void carryNow("person", way)}
-                  remember={remember}
-                  pickFolder={pickFolder}
-                  onMove={(resume) => setMoving({ resume })}
-                  onPack={onPack}
-                  onUnpack={onUnpack}
-                  onChanged={onChanged}
-                  onDoc={onDoc}
-                  hidden={hidden}
-                />
+                <Heeding page={tab} skipped={overview.skipped}>
+                  <KeepingPage
+                    shelf={shelf}
+                    landedAt={landedAt}
+                    onStanding={lookAbout}
+                    tab={tab}
+                    onTab={onTab}
+                    state={state}
+                    kept={kept}
+                    amend={amend}
+                    build={build}
+                    reach={reach}
+                    wake={wake}
+                    setWake={setWake}
+                    keys={keys}
+                    setKeys={setKeys}
+                    audit={audit}
+                    setAudit={setAudit}
+                    freeing={freeing}
+                    setFreeing={setFreeing}
+                    freeDays={freeDays}
+                    setFreeDays={setFreeDays}
+                    seen={seen}
+                    setSeen={setSeen}
+                    holds={holds}
+                    signs={signs}
+                    known={known}
+                    busy={busy}
+                    run={run}
+                    quietly={quietly}
+                    tell={tell}
+                    fail={fail}
+                    clear={cards.clear}
+                    carry={(way) => void carryNow("person", way)}
+                    remember={remember}
+                    pickFolder={pickFolder}
+                    onMove={(resume) => setMoving({ resume })}
+                    onPack={onPack}
+                    onUnpack={onUnpack}
+                    onChanged={onChanged}
+                    onDoc={onDoc}
+                    hidden={hidden}
+                  />
+                </Heeding>
               )}
             </div>
           </HeedContext.Provider>
@@ -383,7 +386,7 @@ export default function Keeping({
 function Unread({ tab, trouble, retry }: { tab: Tab; trouble?: string; retry: () => void }) {
   return (
     <main className="flex flex-col overflow-hidden">
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <div
         id={PANEL}
         role="tabpanel"

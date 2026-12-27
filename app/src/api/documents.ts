@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { TableEdit } from "tisty-editor/edit";
-import { t } from "../locales";
 import type { Ruling } from "../places";
 import type { Check, PlacedNear, Typed } from "../placing";
 import type { SaveTurn } from "../saving";
@@ -53,6 +52,8 @@ export interface Filed {
   wrote?: string | null;
   folder: string | null;
   pageOf?: string | null;
+  /// Written by Tisty as its own guide.
+  guide?: boolean;
   /// The document's own mark, which is what its own menu can answer for.
   archived: boolean;
   /// What the archive holds, the folder above it counted in.
@@ -71,6 +72,8 @@ export interface Filed {
   tongue?: [string, number] | null;
   /// Joined to a group whose language it says is kept by another, so it shows on its own.
   tongueApart?: boolean;
+  /// The types it is one of, by whoever declares them.
+  kinds?: readonly string[];
 }
 
 export interface Papers {
@@ -335,34 +338,16 @@ export const docAdopt = (file: string): Promise<Doc> => invoke("doc_adopt", { fi
 
 export const docLetGo = (file: string): Promise<void> => invoke("doc_let_go", { file });
 
-export interface Jotted {
-  file: string;
-  made: boolean;
-}
-
 export interface Pinned {
   file: string;
   ideas: number;
   marked: number;
-  // The words of the last idea on it.
-  newest?: string | null;
 }
-
-// The core refuses a longer one, caught as an idea or stuck on a day of the diary.
-export const IDEA_AT_MOST = 140;
-
-export const jot = (idea: string, title: string): Promise<Jotted> => invoke("jot", { idea, title });
 
 export const brainstormOf = (): Promise<Pinned | null> => invoke("brainstorm_of");
 
 export const brainstormBegun = (title: string): Promise<string> =>
   invoke("brainstorm_begun", { title });
-
-export const ideaToDoc = (file: string, idea: string, heading: string): Promise<void> =>
-  invoke("idea_to_doc", { file, idea, heading });
-
-export const ideaUnflag = (file: string, heading: string, text: string): Promise<void> =>
-  invoke("idea_unflag", { file, heading, text });
 
 export const docBackToLibrary = (doc: string): Promise<void> =>
   invoke("doc_back_to_library", { doc });
@@ -370,31 +355,12 @@ export const docBackToLibrary = (doc: string): Promise<void> =>
 export const docWithTaskAgreed = (doc: string): Promise<void> =>
   invoke("doc_with_task_agreed", { doc });
 
-export interface Diary {
-  book: string | null;
-  page: string | null;
-  day: string;
-  open: boolean;
-  asks: boolean;
-}
-
 export interface Today {
   book: string;
   page: string;
 }
 
-export const diaryOf = (): Promise<Diary> => invoke("diary_of");
-
 export const diaryToday = (): Promise<Today> => invoke("diary_today");
-
-export const diaryWrite = (text: string): Promise<Today> => invoke("diary_write", { text });
-
-export const diaryStick = (note: string): Promise<Today> => invoke("diary_stick", { note });
-
-export const diaryFileIdea = (idea: string, heading: string): Promise<Today> =>
-  invoke("diary_file_idea", { idea, heading });
-
-export const diaryAgents = (open: boolean): Promise<void> => invoke("diary_agents", { open });
 
 export type DiaryReach = "closed" | "ask" | "open";
 
@@ -422,70 +388,6 @@ export const diaryPolicySet = (agents: DiaryReach): Promise<DiaryPolicy> =>
 
 export const docAskAnswer = (id: string, answer: AskAnswer): Promise<DiaryPolicy> =>
   invoke("doc_ask_answer", { id, answer });
-
-export const diaryNewest = (file: string): Promise<string | null> =>
-  invoke("diary_newest", { file });
-
-export const diaryClosed = (file: string, body: string): Promise<string> =>
-  invoke("diary_closed", { file, body });
-
-export interface DayAt {
-  day: number;
-  nth: number;
-}
-
-export const diaryLaid = (file: string, body: string, open?: DayAt | null): Promise<string> =>
-  invokedText("diary_laid", {
-    file,
-    body,
-    said: {
-      one: t("diaryClosedOne"),
-      many: t("diaryClosedMany"),
-      empty: t("diaryEmpty"),
-      writing: t("diaryDayWords"),
-      keep: t("diaryKeep"),
-      cancel: t("cancel"),
-    },
-    open: open ?? null,
-  });
-
-export const diaryDayWords = (body: string, at: DayAt): Promise<string | null> =>
-  invoke("diary_day_words", { body, at });
-
-export const diaryRewrite = (file: string, at: DayAt, was: string, words: string): Promise<Today> =>
-  invoke("diary_rewrite", { file, at, was, words });
-
-export const diaryUnstick = (
-  file: string,
-  at: DayAt,
-  note: number,
-  shown: string,
-): Promise<Today> => invoke("diary_unstick", { file, at, note, shown });
-
-export const diaryStrike = (
-  file: string,
-  at: DayAt,
-  entry: number,
-  shown: string,
-): Promise<Today> => invoke("diary_strike", { file, at, entry, shown });
-
-export const viewDiagram = (
-  paper: Viewed,
-  at: number,
-  nth: number,
-  source: string,
-): Promise<void> => invoke("view_diagram", { paper, at, nth, source });
-
-export const diagramSave = (now: string): Promise<void> => invoke("diagram_save", { now });
-
-export const diagramAgain = (): Promise<string> => invoke("diagram_again");
-
-export const diagramUnsaved = (unsaved: boolean): Promise<void> =>
-  invoke("diagram_unsaved", { unsaved });
-
-export const diagramLeave = (): Promise<void> => invoke("diagram_leave");
-
-export const diagramOrder = (): Promise<number> => invoke("diagram_order");
 
 export interface FoundDiagram {
   readonly file: string;
@@ -529,8 +431,7 @@ export const keepHistoryDays = (days: number): Promise<number> =>
   invoke("keep_history_days", { days });
 
 export type Compared =
-  | { kind: "drawn"; html: string; gone: number; came: number }
-  | { kind: "tooLong" };
+  { kind: "drawn"; html: string; gone: number; came: number } | { kind: "tooLong" };
 
 /** Without `now`, `was` is compared with what the document says on disk. */
 export const docCompared = (id: string, was: string, now: string | null): Promise<Compared> =>

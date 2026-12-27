@@ -23,6 +23,17 @@ export const sheetsIn = (body: string): boolean => laidIn(body).sheets;
 export const notedIn = (body: string): boolean =>
   valuesIn(body, "view")?.[0]?.toLowerCase() === "notes";
 
+const A_PLUGINS = /^[a-z0-9-]+\/[a-z0-9-]+$/;
+
+/** The type of a plugin a body says it is, the first where it says several, as the core reads them. */
+export const typeIn = (body: string): string | undefined =>
+  fields(body)
+    .filter((one) => /^kind$/i.test(one.key))
+    .flatMap((one) => one.values)
+    .map((one) => one.toLowerCase())
+    .filter((one) => A_PLUGINS.test(one))
+    .sort()[0];
+
 export const brainstormIn = (body: string): boolean =>
   valuesIn(body, "brainstorm")?.[0]?.toLowerCase() === "on";
 

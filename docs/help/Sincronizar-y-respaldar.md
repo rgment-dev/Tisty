@@ -10,7 +10,7 @@ Si no sincronizas nada, sincronizar no abre ninguna conexión. Las pocas otras p
 
 Tisty te ofrece dos caminos:
 
-- **Google Drive, OneDrive, iCloud y Dropbox**: los que encuentre instalados, con la carpeta ya resuelta.
+- **Google Drive, OneDrive, iCloud y Dropbox**, y en Windows también **Proton Drive, Tresorit, Filen, Sync.com, Syncthing y Resilio Sync**: los que encuentre instalados, con la carpeta ya resuelta. Tresorit y Filen necesitan su unidad conectada. Syncthing y Resilio Sync se ofrecen cuando comparten una sola carpeta; si tienen varias, elige la tuya con **Otra carpeta…**.
 - **cualquier otra carpeta** que alcancen los dos equipos: un NAS, Syncthing, un disco externo que conectas los viernes.
 
 > [!IMPORTANT]

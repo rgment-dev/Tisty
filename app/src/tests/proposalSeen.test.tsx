@@ -1,15 +1,14 @@
-import { readFileSync } from "node:fs";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useEffect, useState } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { t } from "../locales";
+import { tellAgentsWork } from "../plugins/agentsWork";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
-import { asksSure } from "../sure";
 import Docs from "../ui/Docs";
-import Sure from "../ui/Sure";
+import { SETTLES_MS } from "../ui/settled";
+import { change } from "./agentChange";
 
 const ruled = (front = "") =>
   `---\nagent: claude/rule/CLAUDE.md\n${front}---\n# Reglas\n\nSé breve.\n`;
@@ -72,6 +71,8 @@ vi.mock("@tauri-apps/api/core", async () => ({
           return Promise.resolve({ title: "", tags: [], spans: [], offers: [] });
         case "agent_hook_look_wsl":
           return Promise.resolve([]);
+        case "agent_change":
+          return Promise.resolve(change());
         case "agent_doc":
           if (asked?.do) ipc.settled.push(asked.do);
           if (asked?.do === "approve" || asked?.do === "discard")
@@ -150,6 +151,7 @@ afterEach(() => {
   cleanup();
   setOpen(null);
   tellWent([]);
+  tellAgentsWork(true);
 });
 
 const sheets = (kind: string): OpenPlugin => ({
@@ -160,7 +162,7 @@ const sheets = (kind: string): OpenPlugin => ({
     views: [],
     bars: [],
     blocks: [],
-    sheets: [{ kind, entry: "sheet.html", layout: "own" }],
+    sheets: [{ kind, entry: "sheet.html" }],
   },
   granted: ["ui.sheets", "ui.sheets-others", "docs.read", "docs.write"],
 });
@@ -169,7 +171,6 @@ const own = (kind: string) => ({
   plugin: "board",
   kind,
   entry: "sheet.html",
-  layout: "own",
   sheet: {
     doc: "a3f1-0009",
     title: "Reglas",
@@ -191,7 +192,7 @@ const docs = () => (
 );
 
 const proposal = { name: t("agentProposalLabel") };
-const seen = () => screen.findByRole("region", proposal, { timeout: 1500 });
+const seen = () => screen.findByRole("status", proposal, { timeout: 1500 });
 
 describe("what an assistant proposed", () => {
   const states: [string, readonly ("agents" | "ideas")[]][] = [
@@ -199,7 +200,10 @@ describe("what an assistant proposed", () => {
     ["Agents off", ["agents"]],
   ];
   describe.each(states)("with %s", (_, went) => {
-    beforeEach(() => tellWent(went));
+    beforeEach(() => {
+      tellWent(went);
+      tellAgentsWork(went.length === 0);
+    });
 
     it("is seen over a document like any other", async () => {
       render(docs());
@@ -228,16 +232,12 @@ describe("what an assistant proposed", () => {
     });
   });
 
-  it("is one press away over notes, ideas and a plugin's page", async () => {
+  it("is one press away over a page that a plugin draws, of ideas or of its own", async () => {
     const back = async (name: string) => {
       fireEvent.click(await screen.findByRole("button", { name }));
       expect(await seen()).toBeTruthy();
       cleanup();
     };
-    ipc.rule = ruled("view: notes\n");
-    render(docs());
-    await back(t("notesAsText"));
-
     ipc.rule = ruled("kind: board/recipe\n");
     ipc.sheet = own("board/recipe");
     setOpen([sheets("board/recipe")]);
@@ -251,87 +251,44 @@ describe("what an assistant proposed", () => {
     await back(t("pluginSheetPlain"));
   });
 
-  it("is one press away over ideas that no plugin draws", async () => {
-    ipc.rule = ruled("view: notes\nbrainstorm: on\n");
-    render(docs());
-    fireEvent.click(await screen.findByRole("button", { name: t("notesAsText") }));
-    expect(await seen()).toBeTruthy();
-  });
-});
-
-function Asking() {
-  const [asked, setAsked] = useState<{ said: string; done: (yes: boolean) => void } | null>(null);
-  useEffect(() => {
-    asksSure((said) => new Promise((done) => setAsked({ said, done })));
-    return () => asksSure(null);
-  }, []);
-  if (!asked) return null;
-  return (
-    <Sure
-      said={asked.said}
-      onAnswer={(yes) => {
-        setAsked(null);
-        asked.done(yes);
-      }}
-    />
-  );
-}
-
-describe("a proposal over a document with no card", () => {
-  it("keeps its buttons last and the compared lines before them, where the style scrolls only those", async () => {
-    tellWent(["agents"]);
-    render(docs());
-    const box = await seen();
-    const row = within(box).getByRole("button", { name: t("agentApproveChange") }).parentElement;
-    expect(row).toBe(box.lastElementChild);
-    expect(row?.textContent).toContain(t("agentDiscardChange"));
-    expect(row?.previousElementSibling?.querySelector("pre")).not.toBeNull();
-    expect(box.parentElement?.className).toBe("proposal-left");
-
-    const css = readFileSync("src/index.css", "utf8");
-    expect(css).toContain(".proposal-left > section > :nth-last-child(2) {");
+  it("is in sight over notes and ideas that no plugin draws, with nothing to press", async () => {
+    for (const front of ["view: notes\n", "view: notes\nbrainstorm: on\n"]) {
+      ipc.rule = ruled(front);
+      render(docs());
+      expect(await seen()).toBeTruthy();
+      cleanup();
+    }
   });
 });
 
 describe.each([
   ["Approve", "agentApproveChange", "approve"],
   ["Discard", "agentDiscardChange", "discard"],
-] as const)("%s, asked as Tisty asks", (_, word, act_) => {
-  const press = async () =>
-    act(async () =>
-      within(screen.getByRole("region", proposal))
-        .getByRole("button", { name: t(word) })
-        .click(),
-    );
-  const goOn = async () =>
-    act(async () => screen.getByRole("button", { name: t("sureGoOn") }).click());
+] as const)("%s, in the one window that shows the change", (_, word, act_) => {
+  const press = async () => act(async () => screen.getByRole("button", { name: t(word) }).click());
   let end = () => {};
   beforeEach(async () => {
     ipc.settling = new Promise<void>((done) => {
       end = done;
     });
-    render(
-      <>
-        <Asking />
-        {docs()}
-      </>,
-    );
+    render(docs());
     await seen();
+    await act(async () => screen.getByRole("button", { name: t("agentProposalSee") }).click());
+    await screen.findByRole("dialog");
   });
 
-  it("is under its question before a second click can land", async () => {
+  it("takes no press meant for what was there before", async () => {
     await press();
-    expect(screen.getByRole("dialog", { name: t("sureTitle") })).toBeTruthy();
     expect(ipc.settled).toEqual([]);
   });
 
-  it("settles once when it is pressed and confirmed again while it is being saved", async () => {
+  it("settles once however many times it is pressed, and closes", async () => {
+    await act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
     await press();
-    await goOn();
+    await press();
     expect(ipc.settled).toEqual([act_]);
-    await press();
-    if (screen.queryByRole("dialog")) await goOn();
     await act(async () => end());
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(failed.mock.calls).toEqual([]);
     expect(ipc.settled).toEqual([act_]);
   });

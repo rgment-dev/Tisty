@@ -7,6 +7,7 @@ use serde::Serialize;
 use tisty_core::api::documents::guide_seal::DIRECTORY_URL;
 use tisty_plugin::abouts::{self, Abouts};
 use tisty_plugin::archive::{self, LIMITS};
+use tisty_plugin::bundled::OFFICIAL_ACCOUNT;
 use tisty_plugin::directory::{
     Back, Directory, Entry, Fault, MOST_BYTES, Newer, Offer, Release, delivered, read, seal_of,
     served_from,
@@ -200,7 +201,7 @@ fn own(resources: &Path, tongue: &str, cache: &Path) -> Vec<Shelved> {
             version: manifest.version.to_string(),
             on: None,
             description: described.or_else(|| Some(manifest.description.clone())),
-            author: manifest.author.name.clone(),
+            author: OFFICIAL_ACCOUNT.to_owned(),
             keywords: locale::keywords(&locales, &manifest.keywords, tongue).to_vec(),
             also: also(&manifest, &locales),
             categories: manifest.categories,
@@ -390,7 +391,7 @@ pub async fn directory_open(
     let (community, cache, tongue) = {
         let now = held(&session);
         (
-            now.config.community_plugins(),
+            super::plugins::community_on(&now),
             now.paths.plugins(),
             crate::native::lang(now.locale.as_deref()),
         )
@@ -510,7 +511,7 @@ pub async fn directory_refresh(
     let (community, url, cache, tongue) = {
         let now = held(&session);
         (
-            now.config.community_plugins(),
+            super::plugins::community_on(&now),
             now.config.plugins_directory.clone(),
             now.paths.plugins(),
             crate::native::lang(now.locale.as_deref()),
@@ -719,12 +720,13 @@ pub async fn directory_install(
 ) -> Answer<Looked> {
     let (community, cache) = {
         let now = held(&session);
-        (now.config.community_plugins(), now.paths.plugins())
+        (super::plugins::community_on(&now), now.paths.plugins())
     };
     let release = match picked(&browsing, &id, community)? {
         Ok(release) => release,
         Err(refused) => return Ok(refused),
     };
+    let turn = looking.turn();
     let (looked, judged) = elsewhere(move || {
         let both = fetched(&release.zip, release.size, PATIENCE_FOR_A_PACKAGE).and_then(|bytes| {
             fetched(&seal_of(&release.zip), SEAL_AT_MOST as u64, PATIENCE).map(|seal| (bytes, seal))
@@ -739,7 +741,7 @@ pub async fn directory_install(
         }
     })
     .await?;
-    looking.hold(judged);
+    looking.hold(turn, judged);
     let directory = browsing
         .0
         .lock()

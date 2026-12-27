@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { heard, toldAside } from "../coming";
 import { credit } from "../crediting";
-import { PICK_UP_AND_RELAY, PLUGINS } from "../featureFlags";
+import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, fill, perCount, t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { seeWays } from "../plugins/sheets";
@@ -94,6 +94,7 @@ const DRAWN_BY_THEIR_OWN_TESTS = [
   "sealWipe",
   "sealOff",
   "measure",
+  "readers",
   ...(PICK_UP_AND_RELAY ? [] : ["relay"]),
 ];
 
@@ -260,6 +261,8 @@ beforeEach(() => {
         signing.mine = 0;
         return Promise.resolve(many);
       }
+      case "officials_carried":
+        return Promise.resolve(["agents", "brainsty", "diagrams", "diary", "ideas"]);
       case "sync_state":
         return Promise.resolve({
           ...carrying,
@@ -494,7 +497,7 @@ const folders = async () => {
 };
 
 const met = async () => {
-  if (PLUGINS) await userEvent.click(await screen.findByTestId("welcome-plugins-next"));
+  await userEvent.click(await screen.findByTestId("welcome-plugins-next"));
 };
 
 const turnedOn = async () => {
@@ -1984,14 +1987,64 @@ describe("the first-run assistant", () => {
     ).toBeTruthy();
   });
 
-  it("offers what it found and turns away what it did not", async () => {
+  it("offers what it found and keeps the rest behind «see more»", async () => {
     render(<Welcome onDone={vi.fn()} />);
     await spoken();
 
     const drive = await screen.findByRole("button", { name: /google drive/i });
+    const more = screen.getByRole("button", { name: t("keepersMore") });
 
     expect(drive.hasAttribute("disabled")).toBe(false);
-    expect(screen.getByRole("button", { name: /dropbox/i }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: /another folder/i })).toBeTruthy();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Dropbox")).toBeNull();
+  });
+
+  it("opens and shuts «see more» with the mouse and with the keyboard", async () => {
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+    const more = await screen.findByRole("button", { name: t("keepersMore") });
+
+    await userEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    const rest = document.getElementById(more.getAttribute("aria-controls") ?? "");
+    expect(within(rest as HTMLElement).getByText(t("keepersMissing"))).toBeTruthy();
+    expect(within(rest as HTMLElement).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("Dropbox")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /dropbox/i })).toBeNull();
+
+    more.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Dropbox")).toBeNull();
+    await userEvent.keyboard(" ");
+    expect(screen.getByText("Dropbox")).toBeTruthy();
+  });
+
+  it("leaves only another folder and «see more» when no service is found", async () => {
+    holders.offers = holders.offers.map(({ key, named }) => ({ key, named }));
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+
+    expect(await screen.findByRole("button", { name: t("keepersMore") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /another folder/i })).toBeTruthy();
+    expect(screen.queryByText("Google Drive")).toBeNull();
+    expect(screen.queryByText(t("keepersHere"))).toBeNull();
+  });
+
+  it("shows every service found, in order, and no «see more» when none is missing", async () => {
+    holders.offers = [
+      { key: "drive", named: "Google Drive", at: "G:/My Drive", into: "G:/My Drive/Tisty" },
+      { key: "proton", named: "Proton Drive", at: "C:/Proton", into: "C:/Proton/Tisty" },
+    ];
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+
+    const drive = await screen.findByRole("button", { name: /google drive/i });
+    const proton = screen.getByRole("button", { name: /proton drive/i });
+
+    expect(drive.compareDocumentPosition(proton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("keepersMore") })).toBeNull();
   });
 
   it("takes «only here» as an answer, not as a blank", async () => {
@@ -2307,7 +2360,7 @@ describe("the first-run assistant", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: t("welcomeKeepWorking") }));
     await screen.findByRole("button", {
-      name: t(PLUGINS ? "welcomeNext" : "welcomeAgentsNo"),
+      name: t("welcomeNext"),
     });
     expect(screen.queryByRole("button", { name: /^back$/i })).toBeNull();
     await met();
@@ -2734,9 +2787,8 @@ describe("the first-run assistant", () => {
     await met();
 
     expect(await screen.findByText(t("welcomeAgents"))).toBeTruthy();
-    const last = PLUGINS ? "5" : "4";
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(last);
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe(last);
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("5");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("5");
     expect(done).not.toHaveBeenCalled();
     expect(sent("sign")).toHaveLength(0);
   });
@@ -2763,7 +2815,7 @@ describe("the first-run assistant", () => {
     await screen.findByText(t("welcomeAgents"));
 
     await userEvent.click(screen.getByRole("button", { name: t("welcomeBack") }));
-    if (PLUGINS) await userEvent.click(screen.getByRole("button", { name: t("welcomeBack") }));
+    await userEvent.click(screen.getByRole("button", { name: t("welcomeBack") }));
 
     expect(await screen.findByRole("textbox", { name: /^alias$/i })).toBeTruthy();
   });
@@ -2775,14 +2827,11 @@ describe("the first-run assistant", () => {
     await userEvent.click(await screen.findByRole("button", { name: /google drive/i }));
     await userEvent.click(await screen.findByRole("button", { name: /save here/i }));
 
-    if (PLUGINS) {
-      await screen.findByTestId("welcome-plugins-next");
-      expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
-      await met();
-    }
+    await screen.findByTestId("welcome-plugins-next");
+    expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
+    await met();
     expect(await screen.findByText(t("welcomeAgents"))).toBeTruthy();
-    if (!PLUGINS) expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe(PLUGINS ? "4" : "3");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("4");
   });
 
   it("ends with No, thanks, touching no agent", async () => {
@@ -3114,17 +3163,43 @@ describe("the first-run assistant", () => {
 });
 
 describe("the quick capture shortcut", () => {
-  const shown = (keep: (keys: string) => Promise<unknown>) => {
-    let bound: string | null = "Ctrl+Shift+Space";
+  const jot = { id: "jot", title: "Jot", icon: "pencil", hint: "Say it", to: "the notebook" };
+  const line = { ...jot, id: "line", title: "Line" };
+  const plain = { ...jot, id: "plain", title: "Plain" };
+  const plugin = (id: string, name: string, captures: (typeof jot & { shortcut?: boolean })[]) => ({
+    plugin: id,
+    name,
+    official: false,
+    open: true,
+    captures,
+    locales: {},
+  });
+  const both = [
+    plugin("ledger", "Ledger", [{ ...line, shortcut: true }]),
+    plugin("notebook", "Notebook", [{ ...jot, shortcut: true }, plain]),
+  ];
+  afterEach(() => setOpen(null));
+
+  const shown = (
+    keep: (keys: string) => Promise<unknown>,
+    modes: unknown[] = [],
+    picked: Record<string, string> = {},
+  ) => {
+    const held: Record<string, string | null> = { task: "Ctrl+Shift+Space" };
     const otherwise = ipc.answer;
     ipc.answer = (cmd, args) => {
-      const idea = args?.door === "idea";
+      const door = String(args?.door);
+      if (cmd === "plugin_captures") return Promise.resolve(modes);
+      if (cmd === "settings")
+        return otherwise(cmd, args).then((all) => ({ ...(all as object), modeKeys: picked }));
       if (cmd === "shortcuts_offered")
-        return Promise.resolve(idea ? ["Ctrl+Alt+I"] : ["Ctrl+Shift+Space", "Ctrl+Shift+T"]);
-      if (cmd === "shortcut") return Promise.resolve(idea ? "Ctrl+Alt+I" : bound);
+        return Promise.resolve(
+          door === "task" ? ["Ctrl+Shift+Space", "Ctrl+Shift+T"] : ["Ctrl+Alt+J", "Ctrl+Alt+K"],
+        );
+      if (cmd === "shortcut") return Promise.resolve(held[door] ?? null);
       if (cmd === "keep_shortcut")
         return keep(String(args?.keys)).then((now) => {
-          bound = now as string | null;
+          held[door] = now as string | null;
           return now;
         });
       return otherwise(cmd, args);
@@ -3162,16 +3237,100 @@ describe("the quick capture shortcut", () => {
     expect((picker as HTMLSelectElement).value).toBe("Ctrl+Shift+Space");
   });
 
-  it("keeps a shortcut of its own for an idea, beside the one for a task", async () => {
-    shown((keys) => Promise.resolve(keys));
-    const picker = await screen.findByRole("combobox", { name: t("quickIdeaKeys") });
-    await waitFor(() => expect((picker as HTMLSelectElement).value).toBe("Ctrl+Alt+I"));
+  const pickerOf = (title: string) =>
+    screen.findByRole("combobox", { name: fill("quickModeKeys", title) });
+  const value = (picker: HTMLElement) => (picker as HTMLSelectElement).value;
 
-    await userEvent.selectOptions(picker, "off");
+  it("shows one line for each mode that may have a shortcut, with none taken", async () => {
+    shown((keys) => Promise.resolve(keys), both);
+
+    expect(value(await pickerOf("Jot"))).toBe("off");
+    expect(value(await pickerOf("Line"))).toBe("off");
+    expect(screen.getByText("Jot · Notebook")).toBeTruthy();
+    expect(screen.getByText("Line · Ledger")).toBeTruthy();
+    expect(screen.getByText(fill("quickModeOff", "Jot"))).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: fill("quickModeKeys", "Plain") })).toBeNull();
+  });
+
+  it("keeps the keys picked for one mode, and says so on its line alone", async () => {
+    shown((keys) => Promise.resolve(keys), both);
+    const picker = await pickerOf("Jot");
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Ctrl+Alt+J" })).toHaveLength(2),
+    );
+
+    await userEvent.selectOptions(picker, "Ctrl+Alt+J");
 
     await waitFor(() =>
-      expect(sent("keep_shortcut")[0]?.args).toEqual({ keys: "off", door: "idea" }),
+      expect(sent("keep_shortcut")[0]?.args).toEqual({
+        keys: "Ctrl+Alt+J",
+        door: "plugin:notebook/jot",
+      }),
     );
+    expect(await screen.findByText(fill("quickModeOn", "Ctrl+Alt+J", "Jot"))).toBeTruthy();
+    expect(value(picker)).toBe("Ctrl+Alt+J");
+    expect(value(await pickerOf("Line"))).toBe("off");
+    expect(screen.getAllByText(t("settingsKept"))).toHaveLength(1);
+  });
+
+  it("asks again what a line offers once another takes keys", async () => {
+    shown((keys) => Promise.resolve(keys), both);
+    const picker = await pickerOf("Jot");
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Ctrl+Alt+J" })).toHaveLength(2),
+    );
+    const asked = () =>
+      sent("shortcuts_offered").filter((one) => one.args.door === "plugin:ledger/line").length;
+    const before = asked();
+
+    await userEvent.selectOptions(picker, "Ctrl+Alt+J");
+
+    await waitFor(() => expect(asked()).toBeGreaterThan(before));
+  });
+
+  it("says a mode's keys could not be taken on its line alone", async () => {
+    shown((keys) => Promise.reject({ code: "keysTaken", name: keys }), both);
+    const picker = await pickerOf("Jot");
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Ctrl+Alt+K" })).toHaveLength(2),
+    );
+
+    await userEvent.selectOptions(picker, "Ctrl+Alt+K");
+
+    expect(await screen.findByText(fill("keysTaken", "Ctrl+Alt+K"))).toBeTruthy();
+    expect(screen.getAllByText(fill("keysTaken", "Ctrl+Alt+K"))).toHaveLength(1);
+    expect(value(picker)).toBe("off");
+  });
+
+  it("says who holds the keys picked for a mode that does not have them", async () => {
+    shown((keys) => Promise.resolve(keys), both, { "notebook/jot": "Ctrl+Alt+J" });
+
+    const picker = await pickerOf("Jot");
+
+    expect(await screen.findByText(fill("keysTaken", "Ctrl+Alt+J"))).toBeTruthy();
+    expect(value(picker)).toBe("");
+  });
+
+  it("shows no line for the modes while no plugin adds one", async () => {
+    shown((keys) => Promise.resolve(keys), [plugin("notebook", "Notebook", [plain])]);
+    await screen.findByRole("combobox", { name: t("quickKeys") });
+    await waitFor(() => expect(sent("plugin_captures").length).toBeGreaterThan(0));
+    await act(async () => {});
+
+    expect(screen.queryByRole("combobox", { name: fill("quickModeKeys", "Plain") })).toBeNull();
+    expect(screen.queryByText("Plain · Notebook")).toBeNull();
+  });
+
+  it("reads the modes again as the plugins change", async () => {
+    const modes: unknown[] = [];
+    shown((keys) => Promise.resolve(keys), modes);
+    await screen.findByRole("combobox", { name: t("quickKeys") });
+    expect(screen.queryByText("Jot · Notebook")).toBeNull();
+
+    modes.push(...both);
+    act(() => setOpen([]));
+
+    expect(await pickerOf("Jot")).toBeTruthy();
   });
 });
 
@@ -3998,7 +4157,7 @@ describe("the settings search index", () => {
     "copies",
     "storage",
     "agents",
-    ...(PLUGINS ? (["plugins"] as const) : []),
+    "plugins",
     "health",
   ];
 
@@ -4060,7 +4219,7 @@ describe("the settings search index", () => {
         views: [],
         bars: [],
         blocks: [],
-        sheets: [{ kind: "diary", entry: "sheet.html", layout: "days", menu: [] }],
+        sheets: [{ kind: "diary", entry: "sheet.html", menu: [] }],
       },
       granted: ["ui.sheets-others"],
     };
@@ -4089,7 +4248,7 @@ describe("the settings search index", () => {
   };
 
   it("holds every row a page draws, alone and synced, the door shut and open", async () => {
-    if (PLUGINS) await opensDiary();
+    await opensDiary();
     const alone = await visit();
     carrying.chosen = "C:/Users/someone/OneDrive/Tisty";
     Object.assign(serving, { on: true, called: "espino 3" });
@@ -4102,8 +4261,8 @@ describe("the settings search index", () => {
       (id) => offered(id) && ROWS[id].page !== "about" && !seen.has(id),
     );
     expect(unseen).toEqual([]);
-    expect(seen.has("pluginSheets")).toBe(PLUGINS);
-    expect(seen.has("docTypes")).toBe(PLUGINS);
+    expect(seen.has("pluginSheets")).toBe(true);
+    expect(seen.has("docTypes")).toBe(true);
     setOpen(null);
     await act(() => seeWays([]));
   });

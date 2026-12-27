@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { type Acting, actions, sifted } from "../commanding";
 import type { Hands } from "../docMenus";
 import { t } from "../locales";
-import { BRAIN_PLUGIN, setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/host";
 import { TRASH_OPEN } from "../trashing";
 import { WHOLE_ASKED } from "../ui/wholeKeys";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("../featureFlags", async (real) => ({
   ...(await real<typeof import("../featureFlags")>()),
   PICK_UP_AND_RELAY: true,
-  PLUGINS: false,
 }));
 
 const hands = (showing: string | null = null): Hands =>
@@ -27,11 +27,10 @@ const acting = (more: Partial<Acting> = {}): Acting => ({
   chosen: { named: "tasks" },
   here: null,
   hands: hands(),
-  board: "board-file",
+  toRow: vi.fn(),
   folded: false,
   choose: vi.fn(),
   library: vi.fn(),
-  diary: vi.fn(),
   capture: vi.fn(),
   find: vi.fn(),
   fold: vi.fn(),
@@ -62,18 +61,20 @@ describe("the window's own actions", () => {
   });
 
   it("go where the sidebar goes", () => {
+    openCarriers();
     const a = acting();
     const all = actions(a);
+    setOpen(null);
 
     named(all, "Priorities").onPick();
     named(all, "Upcoming").onPick();
-    named(all, "Ideas").onPick();
+    named(all, "Ideas · ideas").onPick();
     named(all, "Weekly review").onPick();
     named(all, "Pick up").onPick();
 
     expect(a.choose).toHaveBeenCalledWith({ named: "quadrants" });
     expect(a.choose).toHaveBeenCalledWith({ named: "tasks", slice: "upcoming" });
-    expect(a.choose).toHaveBeenCalledWith({ named: "docs", doc: "board-file" });
+    expect(a.toRow).toHaveBeenCalledWith(expect.objectContaining({ kind: "ideas" }));
     expect(a.choose).toHaveBeenCalledWith({ named: "weekly" });
     expect(a.choose).toHaveBeenCalledWith({ named: "pickup" });
   });
@@ -105,17 +106,20 @@ describe("the window's own actions", () => {
     expect(() => named(actions(acting({ folded: true })), "Unfold the sidebar")).not.toThrow();
   });
 
-  it("leave the Brainstorm out until there is one", () => {
-    const all = actions(acting({ board: null }));
-
-    expect(all.some((one) => one.key === "brainstorm")).toBe(false);
+  it("offer neither the ideas nor the diary while no plugin draws them", () => {
+    for (const open of [null, []]) {
+      setOpen(open);
+      const keys = actions(acting()).map((one) => one.key);
+      expect(keys.filter((one) => one.startsWith("row:"))).toEqual([]);
+    }
+    setOpen(null);
   });
 
   it("go to the brain by the entry its plugin declares", () => {
     const view = { id: "brainsty", title: "Brain", icon: "map", entry: "index.html" };
     setOpen([
       {
-        id: BRAIN_PLUGIN,
+        id: "brainsty",
         name: "Brainsty",
         provenance: "reviewedToChangeTisty",
         contributes: { commands: [], views: [view], bars: [], blocks: [] },
@@ -128,7 +132,7 @@ describe("the window's own actions", () => {
 
     expect(a.choose).toHaveBeenCalledExactlyOnceWith({
       named: "plugin",
-      plugin: BRAIN_PLUGIN,
+      plugin: "brainsty",
       view: "brainsty",
     });
   });

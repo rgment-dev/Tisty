@@ -1,18 +1,31 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
-import { grouped, inSkill, useAgentRows } from "../ui/agentRows";
+import { setOpen } from "../plugins/host";
+import { readTrees } from "../plugins/trees";
+import { inSkill, useAgentRows } from "../ui/agentRows";
 import Tree from "../ui/Tree";
+import { keeperPlugin, standingOf } from "./agentsHosted";
 
 const ipc = vi.hoisted(() => ({
   rows: 0,
   only: [] as (string[] | null)[],
   answer: (): Promise<unknown> => Promise.resolve([]),
+  trees: [] as unknown[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: { only?: string[] | null }) => {
+    if (cmd === "plugin_trees") return Promise.resolve(ipc.trees);
     if (cmd !== "agents_rows") return Promise.resolve(null);
     ipc.rows += 1;
     ipc.only.push(args?.only ?? null);
@@ -66,42 +79,13 @@ const DOCS = [
 
 const PAPERS: Papers = { folders: FOLDERS, docs: DOCS };
 
-const byFile = new Map(ROWS.map((one) => [one.file, one]));
-
 beforeEach(() => {
   ipc.rows = 0;
   ipc.only = [];
   ipc.answer = () => Promise.resolve(ROWS);
 });
 
-describe("grouping the documents of AGENTS", () => {
-  it("folds the files of a skill where the first stands, its SKILL.md first and named by it", () => {
-    const drawn = grouped(DOCS, byFile);
-    expect(drawn.map((one) => ("doc" in one ? one.doc.file : one.skill.label))).toEqual([
-      "d-1",
-      "pr",
-      "d-4",
-      "d-5",
-    ]);
-    const skill = drawn[1];
-    if (!("skill" in skill)) throw new Error("a skill row");
-    expect(skill.skill.docs.map((one) => one.file)).toEqual(["d-3", "d-2"]);
-  });
-
-  it("names a skill by its folder until its SKILL.md is known, and leaves other documents alone", () => {
-    const plain = doc("x-1", "Compras", null);
-    const drawn = grouped(
-      [DOCS[1], plain, { ...DOCS[1], file: "d-6", id: "d-6" }],
-      new Map([
-        ["d-2", ROWS[1]],
-        ["d-6", row("d-6", "pr/notes.md", "Notes", "skill")],
-      ]),
-    );
-    expect(drawn).toHaveLength(2);
-    expect("skill" in drawn[0] && drawn[0].skill.label).toBe("pr");
-    expect("doc" in drawn[1] && drawn[1].doc.title).toBe("Compras");
-  });
-
+describe("a file of a skill", () => {
   it("calls a file inside its skill by its path there", () => {
     expect(inSkill(ROWS[1])).toBe("references/body.md");
     expect(inSkill(ROWS[0])).toBe("rules/horario.md");
@@ -170,7 +154,49 @@ describe("asking for the rows", () => {
 const skillRow = () =>
   document.querySelector<HTMLButtonElement>("[data-skill]") as HTMLButtonElement;
 
-describe("AGENTS in the sidebar", () => {
+const HOSTED = keeperPlugin({
+  sections: [{ id: "skills", title: "Skills" }],
+  notes: [{ id: "only", title: "only {name}" }],
+});
+
+describe("AGENTS in the sidebar, drawn by its plugin", () => {
+  beforeEach(async () => {
+    ipc.trees = standingOf([
+      {
+        kind: "folder",
+        id: "claude",
+        rows: [
+          { kind: "doc", id: "d-1" },
+          {
+            kind: "section",
+            id: "skills",
+            rows: [
+              {
+                kind: "group",
+                name: "pr",
+                rows: [
+                  { kind: "doc", id: "d-3", note: { id: "only", name: "Claude" } },
+                  { kind: "doc", id: "d-2" },
+                ],
+              },
+              { kind: "doc", id: "d-5" },
+            ],
+          },
+          { kind: "doc", id: "d-4" },
+        ],
+      },
+    ]);
+    setOpen([HOSTED]);
+    await act(() => readTrees());
+  });
+
+  afterEach(async () => {
+    cleanup();
+    ipc.trees = [];
+    await readTrees();
+    setOpen(null);
+  });
+
   const opened = async (open?: string) => {
     render(<Tree papers={PAPERS} open={open} onOpen={() => {}} onFile={() => {}} unfolded />);
     await screen.findByRole("button", { name: "Horario laboral" });

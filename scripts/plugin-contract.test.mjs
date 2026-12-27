@@ -9,7 +9,7 @@ import { packageOf } from "./plugin-kit.mjs";
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const json = (path) => JSON.parse(readFileSync(at(path), "utf8"));
 const contract = json("../packages/tisty-api/contract/openrpc.json");
-const rules = json("../templates/plugin/sdk/rules.json");
+const rules = json("../npm/create-plugin/template/sdk/rules.json");
 const words = Object.fromEntries(["en", "es", "fr"].map((tongue) => [tongue, json(`../locales/${tongue}/app/plugins.json`)]));
 
 const JSON_SCHEMA = "https://meta.open-rpc.org/json-schema";
@@ -228,7 +228,7 @@ test("arguments with nothing to name are typed as an empty object", () => {
 });
 
 test("the package of the types carries them with the contract, at its version, and nothing to run", () => {
-  const types = readFileSync(at("../templates/plugin/sdk/api.d.ts"), "utf8");
+  const types = readFileSync(at("../npm/create-plugin/template/sdk/api.d.ts"), "utf8");
   const files = packageOf(types, JSON.stringify(contract), "MIT");
   const manifest = JSON.parse(files["package.json"]);
 
@@ -247,7 +247,7 @@ test("a plugin waits as long as it takes for what asks the person or writes, and
   const called = contract.methods.filter((one) => !one["x-implemented-by"].includes("plugin"));
   const endless = called.filter((one) => patienceFor(one.name) === null).map((one) => one.name);
   assert.deepEqual(endless, called.filter((one) => !("timeoutMs" in one["x-tisty-limits"])).map((one) => one.name));
-  for (const one of ["agents.keep", "docs.addEntry", "store.set", "ui.save"]) assert.ok(endless.includes(one), one);
+  for (const one of ["agents.keep", "agents.resolveChange", "agents.resolveDraft", "agents.setHeader", "docs.addEntry", "store.set", "ui.save"]) assert.ok(endless.includes(one), one);
   assert.equal(patienceFor("docs.get"), 35_000);
   assert.equal(patienceFor("nobody.knows"), 35_000);
   assert.doesNotMatch(code, /["'`]\w+\.\w+["'`]/);
@@ -255,7 +255,7 @@ test("a plugin waits as long as it takes for what asks the person or writes, and
 
 test("each file of the types takes from the others only what it names", () => {
   const files = typesOf(contract);
-  assert.deepEqual(Object.keys(files), ["args.ts", "cards.ts", "agentCards.ts", "shapes.ts", "contract.ts"]);
+  assert.deepEqual(Object.keys(files), ["args.ts", "cards.ts", "hookCards.ts", "agentCards.ts", "shapes.ts", "contract.ts"]);
   assert.match(files["args.ts"], /^import type \{[^}]*\bTheme\b[^}]*\} from "\.\/shapes";$/m);
   assert.doesNotMatch(files["shapes.ts"], /^import /m);
   assert.doesNotMatch(files["shapes.ts"], /^export (?:type|interface) \w+Args\b/m);

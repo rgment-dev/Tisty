@@ -6,35 +6,11 @@ use std::path::{Path, PathBuf};
 pub type Published = BTreeMap<String, BTreeMap<String, Vec<u8>>>;
 
 /// A file already as it should be is not written again, or cargo would build anew every time.
-pub fn staged(
-    plugins: &Path,
-    published: &Published,
-    into: &Path,
-    on: bool,
-) -> io::Result<Vec<String>> {
-    let mut ids = Vec::new();
+pub fn staged(published: &Published, into: &Path) -> io::Result<Vec<String>> {
     let mut wanted = BTreeMap::new();
-    if on {
-        for (id, contents) in published {
-            for (within, bytes) in contents {
-                wanted.insert(into.join(id).join(within), bytes.clone());
-            }
-            ids.push(id.clone());
-        }
-        for entry in std::fs::read_dir(plugins)? {
-            let home = entry?.path();
-            let package = home.join("package");
-            let Some(id) = home.file_name().and_then(|one| one.to_str()) else {
-                continue;
-            };
-            if published.contains_key(id) || !package.is_dir() {
-                continue;
-            }
-            for file in files(&package)? {
-                let within = file.strip_prefix(&package).map_err(io::Error::other)?;
-                wanted.insert(into.join(id).join(within), std::fs::read(&file)?);
-            }
-            ids.push(id.to_owned());
+    for (id, contents) in published {
+        for (within, bytes) in contents {
+            wanted.insert(into.join(id).join(within), bytes.clone());
         }
     }
     std::fs::create_dir_all(into)?;
@@ -48,8 +24,7 @@ pub fn staged(
         }
         std::fs::write(to, bytes)?;
     }
-    ids.sort();
-    Ok(ids)
+    Ok(published.keys().cloned().collect())
 }
 
 // A link goes itself, never what it leads to; on Windows only `remove_dir` takes one to a folder.

@@ -1,7 +1,8 @@
 import { type Asked, pressed, SLASHED, type Slashed } from "tisty-editor/edit";
 import { saidInEach, soughtBy, t, type Word } from "../locales";
+import { drawsDiagrams } from "../plugins/carried";
 import { askedAs } from "../plugins/creating";
-import { blocksOf, createsOf, isTistysDiagram, openPlugins } from "../plugins/host";
+import { blocksOf, createsOf, isDiagram, openPlugins } from "../plugins/host";
 import type { Choice } from "./Menu";
 
 /** What the page asking for the menu holds and allows, which decides the rows it is offered. */
@@ -123,6 +124,7 @@ const wordsOf = (key: string): string | undefined =>
 
 const offeredHere = (one: Slashed, asked: InsertAsked) =>
   !("wrap" in one.put) &&
+  (one.key !== "mermaid" || drawsDiagrams()) &&
   (!("ask" in one.put) || asked.kinds.includes(one.put.ask)) &&
   !(asked.sections && /^h\d$/.test(one.key));
 
@@ -201,9 +203,9 @@ const SHORT_NAME = "mmd";
 
 const pluginRows = (asked: InsertAsked): Choice[] => {
   const creates = createsOf(openPlugins());
-  const inPlace = creates.some(isTistysDiagram);
+  const inPlace = creates.some(isDiagram);
   const offered = blocksOf(openPlugins()).filter(
-    (one) => one.item.language !== SHORT_NAME && !(inPlace && isTistysDiagram(one)),
+    (one) => one.item.language !== SHORT_NAME && !(inPlace && isDiagram(one)),
   );
   return offered.map(({ plugin, item }) => {
     const create = creates.find(

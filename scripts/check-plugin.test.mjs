@@ -1,26 +1,27 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { after, mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { build } from "vite";
-import { disordered } from "../templates/plugin/sdk/base.mjs";
-import { atOdds, ended, judgedBy, lacking, leaving, misplaced, mistyped, named, OFFICIAL, rebuilt, rewritten, unmatched, untyped } from "../templates/plugin/sdk/check.mjs";
-import { covered, mapsOf, ran, ranInNode, tied, together } from "../templates/plugin/sdk/coverage.mjs";
-import { dead, formsIn } from "../templates/plugin/sdk/forms.mjs";
-import { changesIn, untold } from "../templates/plugin/sdk/changes.mjs";
-import { printsOf, touched } from "../templates/plugin/sdk/kit.mjs";
-import { noticesOf } from "../templates/plugin/sdk/notices.mjs";
-import { opened } from "../templates/plugin/sdk/pages.mjs";
-import { misnamed, read, tooEarly, unfiled } from "../templates/plugin/sdk/reading.mjs";
-import { RULES } from "../templates/plugin/sdk/rules.mjs";
-import { ANSWERS as ANSWERED, answering, BY_NAME, eventually, helloIn, kept, refuses, simulated, tisty } from "../templates/plugin/sdk/simulated.mjs";
-import { besideKinds, idle, oneWay, tested, thin } from "../templates/plugin/sdk/testing.mjs";
-import { newest, replaced, updated } from "../templates/plugin/sdk/update.mjs";
-import { copiesOf, typesIn } from "./plugin-kit.mjs";
+import { promisify } from "node:util";
+import { build, version } from "vite";
+import { disordered } from "../npm/create-plugin/template/sdk/base.mjs";
+import { atOdds, endedApart, ended, judgedBy, lacking, leaving, misplaced, mistyped, named, OFFICIAL, rebuilt, rewritten, unmatched, untyped } from "../npm/create-plugin/template/sdk/check.mjs";
+import { covered, mapsOf, ran, ranInNode, tied, together } from "../npm/create-plugin/template/sdk/coverage.mjs";
+import { dead, formsIn } from "../npm/create-plugin/template/sdk/forms.mjs";
+import { changesIn, untold } from "../npm/create-plugin/template/sdk/changes.mjs";
+import { printsOf, touched } from "../npm/create-plugin/template/sdk/kit.mjs";
+import { noticesOf } from "../npm/create-plugin/template/sdk/notices.mjs";
+import { opened } from "../npm/create-plugin/template/sdk/pages.mjs";
+import { misnamed, read, tooEarly, unfiled } from "../npm/create-plugin/template/sdk/reading.mjs";
+import { RULES } from "../npm/create-plugin/template/sdk/rules.mjs";
+import { ANSWERS as ANSWERED, answering, BY_NAME, eventually, helloIn, kept, refuses, simulated, tisty } from "../npm/create-plugin/template/sdk/simulated.mjs";
+import { besideKinds, idle, oneWay, tested, thin } from "../npm/create-plugin/template/sdk/testing.mjs";
+import { newest, replaced, updated } from "../npm/create-plugin/template/sdk/update.mjs";
+import { typesIn } from "./plugin-kit.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -138,7 +139,7 @@ const METHODS = {
   "settings.get": ["settings.own"],
   "ui.open": ["ui.open"],
   "ui.leave": ["ui.views"],
-  "ui.setItems": ["ui.bars", "ui.views"],
+  "ui.setItems": ["ui.bars", "ui.views", "ui.sheets", "ui.sheets-others"],
   "block.get": ["ui.blocks"],
   "permissions.check": [],
 };
@@ -228,11 +229,12 @@ test("a call opened by a ui permission is matched by it", () => {
   assert.match(unmatched(told([]), calling("ui.leave"))[0], /does not ask for ui\.views/);
 });
 
-test("ui.setItems is opened by a view or by an option of a menu", () => {
+test("ui.setItems is opened by a view, by a row or by an option of a menu", () => {
   const board = { views: [{ id: "a" }] };
   assert.deepEqual(unmatched(told(["ui.views"], board), calling("ui.setItems")), []);
   assert.deepEqual(unmatched(told(["ui.bars"], { bars: [{ id: "a" }] }), calling("ui.setItems")), []);
-  assert.match(unmatched(told([]), calling("ui.setItems"))[0], /does not ask for ui\.bars or ui\.views/);
+  for (const [id, kind] of [["ui.sheets", "demo-plugin/page"], ["ui.sheets-others", "diary"]]) assert.deepEqual(unmatched(told([id], { sheets: [{ kind }] }), calling("ui.setItems")), []);
+  assert.match(unmatched(told([]), calling("ui.setItems"))[0], /does not ask for ui\.bars or ui\.views or ui\.sheets or ui\.sheets-others/);
 });
 
 test("a call that needs two permissions is refused without the second, in the check and in the simulated Tisty", async () => {
@@ -291,7 +293,7 @@ test("docs.locked is for docs.read, which it widens", () => {
 const judged = (ids, contributes, ...calls) => unmatched({ ...told(ids, contributes), methods: RULES.methods, also: RULES.also, may: RULES.may }, calling(...calls));
 
 test("docs.private opens what reads documents, and docs.locked may widen it alone", () => {
-  for (const method of ["docs.get", "docs.list", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
+  for (const method of ["docs.get", "docs.draw", "docs.list", "docs.listEntries", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
   assert.deepEqual(judged(["docs.private", "docs.locked"], {}, "docs.list"), []);
   assert.match(judged([], {}, "docs.list")[0], /ask for docs\.read or docs\.private/);
 });
@@ -492,7 +494,7 @@ const BLOCK = { language: "demo-plugin:chess", title: "Chess", entry: "block.htm
 const HEARS = { id: "events.hear", required: true, why, event: "tasks" };
 const COMMAND = { id: "add", title: "Add" };
 const CAPTURE = { id: "idea", title: "Idea", icon: "leaf", hint: "What came to mind", to: "Your ideas" };
-const SHEET = { kind: "diary", entry: "sheet.html", layout: "days" };
+const SHEET = { kind: "diary", entry: "sheet.html" };
 const SHOWS = { ...asks("ui.sheets-others")[0], kind: "diary" };
 const CARD = { id: "file", title: "Files", root: "agents", entry: "card.html" };
 const IN_AGENTS = { ...asks("docs.read")[0], root: "agents" };
@@ -547,7 +549,7 @@ for (const [name, one, text] of [
   ["a permission Tisty does not have", { manifest: { permissions: asks("ui.views", "tasks.burn") } }, /tasks\.burn/],
   ["a permission this Tisty does not offer", { manifest: { permissions: [...asks("ui.views"), { ...asks("share.folio")[0], required: false }] } }, /share\.folio/],
   ["a block under its bare id", { manifest: { permissions: asks("ui.blocks"), contributes: { blocks: [{ ...BLOCK, language: "demo-plugin" }] } } }, /blocks/],
-  ["a library lent only for its blocks", { manifest: { uses: ["mermaid@12"] } }, /lends mermaid@12 only to a plugin that draws its mermaid blocks/],
+  ["a library lent only for its blocks", { manifest: { uses: ["mermaid@13"] } }, /lends mermaid@13 only to a plugin that draws its mermaid blocks/],
   ["a library Tisty does not bring", { manifest: { uses: ["d3@7"] } }, /no library called "d3@7"/],
   ["a last Tisty it runs on", { manifest: { tisty: ">=1.60.0, <2.0.0" } }, /only the first Tisty the plugin runs on/],
   ["a last Tisty it runs on, implied", { manifest: { tisty: "^1.60.0" } }, /only the first Tisty the plugin runs on/],
@@ -568,7 +570,17 @@ for (const [name, one, text] of [
   ["a start that is not there", creating([CREATE], {}), /has no starts\/x\.mmd, which create chart starts from/],
   ["a start that is empty", creating([CREATE], { "starts/x.mmd": " \n" }), /starts\/x\.mmd is empty/],
   ["an icon Tisty does not draw", { manifest: { contributes: { views: [{ ...MANIFEST.contributes.views[0], icon: "rocket" }] } } }, /the icon of \S+ of views is "rocket"/],
+  ["an icon of its own that Tisty does not draw", { manifest: { icon: "rocket" } }, /its icon is "rocket"/],
+  ["a section with an icon that is none of Tisty's", { manifest: { permissions: [IN_AGENTS, ...asks("ui.trees")], contributes: { trees: [{ id: "agents", root: "agents", sections: [{ id: "rules", title: "Rules", icon: "rocket" }] }] } } }, /the icon of rules of sections is "rocket"/],
+  ["a card with a panel that is none of Tisty's", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, panel: "left" }] } } }, /the panel of file of cards is "left"/],
+  ["a tree that hides what no plugin may", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", hides: ["pack", "delete"] }] } } }, /an option that agents of trees hides is "delete"/],
+  ["a folder with an icon that is none of Tisty's", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", folder: { title: "A", icon: "nope" } }] } } }, /the icon of the folder of agents of trees is "nope"/],
+  ["a tree that opens at something with no page", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", opens: ["new"] }] } } }, /tree agents opens at something and has no page/],
+  ["a page of a folder that is not in the package", { manifest: { permissions: asks("ui.trees"), contributes: { trees: [{ id: "agents", root: "agents", page: "folder.html" }] } } }, /the package has no folder.html/],
+  ["a card that hides what no plugin may", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, hides: ["move", "delete"] }] } } }, /an option that file of cards hides is "delete"/],
+  ["a card that shows what is none of Tisty's", { manifest: { permissions: [...asks("ui.cards"), IN_AGENTS], contributes: { cards: [{ ...CARD, shows: ["draft"] }] } } }, /what file of cards shows is "draft"/],
   ["a folder in a colour that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "leaf", hue: "beige" } }]), /the hue of the folder of chart is "beige"/],
+  ["a row with an icon Tisty does not draw", { manifest: { contributes: { ...MANIFEST.contributes, sheets: [{ kind: "kanban/card", entry: "board.html", layout: "own", row: { title: "Cards", icon: "rocket" } }] } } }, /the icon of the row of kanban\/card is "rocket"/],
   ["a folder with an icon that is none of Tisty's", creating([{ ...CREATE, folder: { title: "Charts", icon: "rocket", hue: "teal" } }]), /the icon of the folder of chart is "rocket"/],
   ["a permission the person may always refuse, asked as required", { manifest: { permissions: asks("ui.views", "docs.read", "docs.locked") } }, /docs\.locked is one the person may always refuse/],
   ["a title that is too long", { manifest: { permissions: asks("ui.commands"), contributes: { commands: [{ ...COMMAND, title: "a".repeat(61) }] } } }, /the title of add of commands has 61 characters, over the 60/],
@@ -800,7 +812,7 @@ const FULL = {
     ...NONE,
     views: [{ entry: "view.html" }],
     blocks: [{ entry: "block.html", window: "board.html", picture: "paper.html" }],
-    sheets: [{ entry: "own.html", layout: "own" }, { entry: "days.html", layout: "days" }],
+    sheets: [{ entry: "own.html" }],
     cards: [{ entry: "card.html" }],
   },
 };
@@ -814,12 +826,13 @@ test("a page of the simulated Tisty has only the calls Tisty gives that page", a
     ["block.update", { source: "a" }, ["board.html"], ["block.html", "paper.html", "view.html", "index.html"]],
     ["block.setDrawing", { svg: null }, ["block.html"], ["board.html", "view.html"]],
     ["block.get", {}, ["block.html", "board.html"], ["paper.html", "view.html", "own.html"]],
-    ["sheet.hold", { text: null }, ["own.html"], ["days.html", "view.html"]],
-    ["sheet.resize", { height: 90 }, ["days.html"], ["own.html", "card.html"]],
+    ["sheet.hold", { text: null }, ["own.html"], ["card.html", "view.html"]],
     ["card.resize", { height: 90 }, ["card.html"], ["view.html", "own.html"]],
     ["ui.copy", { text: "a" }, ["view.html", "card.html"], ["index.html", "paper.html"]],
     ["ui.save", { text: "a", as: "txt" }, ["view.html", "board.html"], ["index.html", "card.html"]],
     ["agents.openImport", {}, ["index.html", "view.html"], ["card.html"]],
+    ["agents.runSync", {}, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
+    ["agents.setSync", { on: false }, ["index.html", "view.html", "card.html"], ["own.html", "block.html"]],
     ["tasks.list", {}, ["index.html", "view.html", "paper.html", "own.html", "card.html"], []],
   ]) {
     for (const entry of there) assert.ok(await has(entry, method, args), `${method} in ${entry}`);
@@ -878,12 +891,12 @@ test("a plugin that asks for a Tisty older than its API is told the first that h
   for (const one of [">=1.61.0", ">=1.61.0-rc.1", ">=1.61", ">=1.61.1", ">=1.100.0", ">=2"]) assert.ok(!early("1.0.0", one), one);
   assert.deepEqual([early("1.1.0", ">=1.62.0"), early("1.0.7", ">=1.62.0"), early("1.1.2", ">=1.63.0")], [true, false, false]);
   assert.match(tooEarly({ api: "1.0.0", tisty: ">=1.60.0" }).join(), /the first that has the API 1\.0\.0 is 1\.61\.0/);
-  const template = JSON.parse(readFileSync(join(ROOT, "templates/plugin/manifest.json"), "utf8"));
+  const template = JSON.parse(readFileSync(join(ROOT, "npm/create-plugin/template/manifest.json"), "utf8"));
   assert.equal(template.tisty, `>=${RULES.since[RULES.api.split(".", 2).join(".")]}`);
 });
 
 test("the guide names each thing a plugin may add, with a permission Tisty has", () => {
-  const guide = readFileSync(join(ROOT, "templates/plugin/sdk/README.md"), "utf8").replaceAll("\r\n", "\n");
+  const guide = readFileSync(join(ROOT, "npm/create-plugin/template/sdk/README.md"), "utf8").replaceAll("\r\n", "\n");
   const rows = guide.split("## What it can add\n")[1].split("\n## ")[0].split("\n").filter((one) => one.startsWith("| `") && !one.startsWith("| `contributes`"));
   const words = (text) => [...text.matchAll(/`([^`]+)`/g)].map(([, one]) => one);
   const { contributes } = JSON.parse(readFileSync(join(ROOT, "packages/tisty-api/contract/openrpc.json"), "utf8"))["x-tisty-manifest"].fields.properties;
@@ -902,7 +915,7 @@ test("a block that takes only proposals refuses to be written", async () => {
 test("the build of the template carries what a new document starts from", () => {
   const folder = mkdtempSync(join(ROOT, "node_modules", ".tisty-build-"));
   try {
-    cpSync(join(ROOT, "templates", "plugin"), folder, { recursive: true, filter: (at) => !["node_modules", "package"].includes(basename(at)) });
+    cpSync(join(ROOT, "npm/create-plugin/template"), folder, { recursive: true, filter: (at) => !["node_modules", "package"].includes(basename(at)) });
     write(folder, { "starts/first.mmd": "a\n" });
     const ran = spawnSync(process.execPath, ["build.mjs"], { cwd: folder, encoding: "utf8" });
     assert.equal(ran.status, 0, ran.stderr);
@@ -1045,7 +1058,7 @@ window.takeSecond = () => {
 };`;
 
 test("a page tells the focus that place took from the one the person took", async () => {
-  const draw = stripTypeScriptTypes(readFileSync(new URL("../templates/plugin/sdk/draw.ts", import.meta.url), "utf8"));
+  const draw = stripTypeScriptTypes(readFileSync(new URL("../npm/create-plugin/template/sdk/draw.ts", import.meta.url), "utf8"));
   const { built, told } = packed("leaves", { ...view(), "view.html": page(`<script type="module" src="./leaves.js"></script>`), "draw.js": draw, "leaves.js": LEAVES });
   const mine = await simulated({ built, told });
   try {
@@ -1059,7 +1072,7 @@ test("a page tells the focus that place took from the one the person took", asyn
 });
 
 test("a field to look for something asks to be left as it is written, and takes what any field does", async () => {
-  const draw = stripTypeScriptTypes(readFileSync(new URL("../templates/plugin/sdk/draw.ts", import.meta.url), "utf8"));
+  const draw = stripTypeScriptTypes(readFileSync(new URL("../npm/create-plugin/template/sdk/draw.ts", import.meta.url), "utf8"));
   const asks = 'import { searchField } from "./draw.js";\ndocument.body.append(searchField({ placeholder: "Find", value: "pan" }));';
   const { built, told } = packed("looks for", { ...view(), "view.html": page(`<script type="module" src="./asks.js"></script>`), "draw.js": draw, "asks.js": asks });
   const mine = await simulated({ built, told });
@@ -1084,30 +1097,49 @@ test("an address that is no address is one the plugin does not have, and the tes
   }
 });
 
-test("a page opens as large as Tisty shows it, and a sheet on the document the test says, or on none, and a view beside the one it says", async () => {
+test("a page opens as large as Tisty shows it, and a sheet on the document the test says, and a view beside the one it says", async () => {
   const views = [{ id: "open", entry: "view.html" }];
   const sheets = [
-    { kind: "diary", entry: "days.html", layout: "days" },
-    { kind: "shown/wall", entry: "wall.html", layout: "own" },
+    { kind: "diary", entry: "days.html" },
+    { kind: "shown/wall", entry: "wall.html" },
   ];
   const blocks = [{ language: "shown", entry: "block.html", window: "window.html" }];
-  const says = 'window.addEventListener("message", ({ data }) => { if (data.kind === "hello") [document.title, document.body.dataset.near] = [JSON.stringify([data.sheet?.doc, data.sheet?.title]), String(data.near)]; });';
+  const says = 'window.addEventListener("message", ({ data }) => { if (data.kind === "hello") [document.title, document.body.dataset.near, document.body.dataset.size] = [JSON.stringify([data.sheet?.doc, data.sheet?.title]), String(data.near), JSON.stringify([innerWidth, innerHeight])]; });';
   const { built, told } = packed("shown", { ...view(says), "days.html": page(), "wall.html": page(), "block.html": page(), "window.html": page() }, { views, sheets, blocks });
   const mine = await simulated({ built, told: { ...told, permissions: [{ id: "docs.read" }] } });
   const shown = async (entry, how) => {
     const { frame } = await mine.open(entry, how);
-    return { size: await frame.evaluate(() => [innerWidth, innerHeight]), says: JSON.parse(await frame.title()) };
+    const size = await frame.evaluate(() => [innerWidth, innerHeight]);
+    assert.deepEqual(JSON.parse(await frame.evaluate(() => document.body.dataset.size)), size, `${entry} had its size when Tisty spoke to it`);
+    return { size, says: JSON.parse(await frame.title()) };
   };
   const LARGE = [1040, 676];
   try {
-    for (const entry of ["view.html", "wall.html", "window.html"]) assert.deepEqual((await shown(entry)).size, LARGE, entry);
-    for (const entry of ["days.html", "block.html"]) assert.notDeepEqual((await shown(entry)).size, LARGE, entry);
-    assert.deepEqual((await shown("days.html", { sheet: { doc: null } })).says, [null, null]);
+    for (const entry of ["view.html", "wall.html", "days.html", "window.html"]) assert.deepEqual((await shown(entry)).size, LARGE, entry);
+    for (const entry of ["block.html"]) assert.notDeepEqual((await shown(entry)).size, LARGE, entry);
+    assert.deepEqual((await shown("days.html", { sheet: { doc: "2026-01-02-may.md", title: "May" } })).says, ["2026-01-02-may.md", "May"]);
     assert.deepEqual((await shown("days.html")).says, ["2026-01-01-sheet.md", "Sheet"]);
-    await assert.rejects(mine.open("view.html", { sheet: { doc: null } }), /view\.html is not the page of a sheet/);
+    await assert.rejects(mine.open("view.html", { sheet: { doc: "a.md" } }), /view\.html is not the page of a sheet/);
     const { frame } = await mine.open("view.html", { near: "2026-01-01-trip.md" });
     assert.equal(await frame.evaluate(() => document.body.dataset.near), "2026-01-01-trip.md");
     await assert.rejects(mine.open("wall.html", { near: "2026-01-01-trip.md" }), /wall\.html is not the page of a view/);
+  } finally {
+    await mine.close();
+  }
+});
+
+test("the page of a folder fills the view, and opens at what the test says and the manifest declares", async () => {
+  const says = 'window.addEventListener("message", ({ data }) => { if (data.kind === "hello") document.title = JSON.stringify([data.page, data.folder, innerWidth, innerHeight]); });';
+  const trees = [{ id: "rows", root: "agents", page: "folder.html", opens: ["new-skill"] }];
+  const { built, told } = packed("kept", { ...view(says), "folder.html": page() }, { views: [{ id: "open", entry: "view.html" }], trees });
+  const mine = await simulated({ built, told });
+  const saidOf = async (how) => JSON.parse(await (await mine.open("folder.html", how)).frame.title());
+  try {
+    const [kind, { folder, open }, ...size] = await saidOf();
+    assert.deepEqual([kind, typeof folder, open, size], ["folder", "string", null, [1040, 676]]);
+    assert.deepEqual((await saidOf({ folder: { folder: null, open: "new-skill" } }))[1], { folder: null, open: "new-skill" });
+    await assert.rejects(mine.open("folder.html", { folder: { open: "new-hook" } }), /does not say "new-hook" in the opens of folder\.html/);
+    await assert.rejects(mine.open("view.html", { folder: { open: null } }), /view\.html is not the page of a folder/);
   } finally {
     await mine.close();
   }
@@ -1121,8 +1153,8 @@ test("an author's test says which document its sheet shows, and asks what the pa
   process.chdir(dirname(built));
   try {
     const mine = await tisty(t);
-    const frame = await mine.open("sheet.html", { sheet: { doc: null } });
-    assert.equal(await frame.title(), "null");
+    const frame = await mine.open("sheet.html", { sheet: { doc: "2026-01-02-may.md" } });
+    assert.equal(await frame.title(), "2026-01-02-may.md");
     await eventually(() => mine.asked("ui.copy").length === 1, "the page asks to copy");
     assert.deepEqual([mine.asked("ui.copy")[0].args, mine.asked("ui.open")], [{ text: "a" }, []]);
   } finally {
@@ -1147,7 +1179,7 @@ test("what comes a moment later is waited for, and what never comes is told by i
   }
 });
 
-const BORROWS = `import(new URL("@uses/mermaid@12/library.js", document.baseURI)).then(({ default: lent }) => lent.render("a", "b")).then(({ svg }) => { document.body.innerHTML = svg; }, () => { document.body.textContent = "none"; });`;
+const BORROWS = `import(new URL("@uses/mermaid@13/library.js", document.baseURI)).then(({ default: lent }) => lent.render("a", "b")).then(({ svg }) => { document.body.innerHTML = svg; }, () => { document.body.textContent = "none"; });`;
 
 test("a view in index.html is one page, and what runs its commands another", async (t) => {
   const says = `window.addEventListener("message", ({ data }) => { if (data.kind === "hello") document.title = data.page; });`;
@@ -1177,9 +1209,9 @@ test("a library Tisty lends is there for the plugin that declares it: enough to 
     await mine.close();
     return said;
   };
-  assert.match(await drawn("lends", ["mermaid@12"]), /<svg[^>]*viewBox/);
-  assert.match(await drawn("lends-real", ["mermaid@12"], { uses: { "mermaid@12": join(lent, "library.js") } }), /id="real"/);
-  await assert.rejects(drawn("undeclared", [], { uses: { "mermaid@12": join(lent, "library.js") } }), /does not declare mermaid@12/);
+  assert.match(await drawn("lends", ["mermaid@13"]), /<svg[^>]*viewBox/);
+  assert.match(await drawn("lends-real", ["mermaid@13"], { uses: { "mermaid@13": join(lent, "library.js") } }), /id="real"/);
+  await assert.rejects(drawn("undeclared", [], { uses: { "mermaid@13": join(lent, "library.js") } }), /does not declare mermaid@13/);
 });
 
 test("what Node ran is told only of src/", () => {
@@ -1435,6 +1467,24 @@ test("hung", (t) => {
   assert.deepEqual(tested(folder, 3000).failed, ["tests/integration/ failed"]);
 });
 
+test("files of tests whose processes took the same number keep each what it saw", () => {
+  const built = packageOf("numbered/package", { manifest: { permissions: [SHOWS], contributes: { sheets: [SHEET] } }, files: { "sheet.html": page(), "view.js": ANSWERS } });
+  const kit = JSON.stringify(new URL("../npm/create-plugin/template/sdk/simulated.mjs", import.meta.url).href);
+  const opens = `import { test } from "node:test";\nimport { tisty } from ${kit};\ntest("it opens", async (t) => { await (await tisty(t)).open("sheet.html"); });`;
+  const names = ["tests/e2e/four.test.mjs", "tests/integration/one.test.mjs", "tests/integration/two.test.mjs", "tests/unit/three.test.mjs"];
+  const folder = write(dirname(built), { "same.mjs": 'Object.defineProperty(process, "pid", { value: 4242 });', ...Object.fromEntries(names.map((name) => [name, opens])) });
+  const before = process.env.NODE_OPTIONS;
+  process.env.NODE_OPTIONS = `--import=${pathToFileURL(join(folder, "same.mjs")).href}`;
+  try {
+    const { failed, seen } = tested(folder);
+    assert.deepEqual(failed, []);
+    assert.deepEqual(seen.map((one) => one.test).sort(), names);
+  } finally {
+    if (before === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = before;
+  }
+});
+
 test("the notices carry every text a library's licence comes in, and nothing that is code or a folder", () => {
   const lock = JSON.stringify({ packages: { "": {}, "node_modules/two": { version: "1.0.0" } } });
   const its = (files) => Object.fromEntries(Object.entries(files).map(([name, text]) => [`node_modules/two/${name}`, text]));
@@ -1447,8 +1497,149 @@ test("the notices carry every text a library's licence comes in, and nothing tha
   assert.throws(() => noticesOf(bare), /two ships no licence file/);
 });
 
+test("the notices take only a package installed in node_modules, and name the key that is not one", () => {
+  const root = join(scratch, "named keys");
+  const folder = join(root, "plugin");
+  const places = ["../away", "away", "packages/own", "node_modules", "node_modules/@a"];
+  write(folder, Object.fromEntries(places.map((place) => [`${place}/LICENSE`, "MIT"])));
+  const keys = ["node_modules/../../away", "../away", "packages/own", "/away", "C:/away", "node_modules/a\\..\\..\\..\\away", "node_modules/a/../../away", "node_modules/.", "node_modules/@a"];
+  for (const key of keys) {
+    write(folder, { "package-lock.json": JSON.stringify({ packages: { "": {}, [key]: { version: "1.0.0" } } }) });
+    assert.throws(() => noticesOf(folder), { message: `package-lock.json names ${key}, which is not a package in node_modules/` }, key);
+  }
+});
+
+test("the notices read a package nested under another, scoped or not", () => {
+  const packages = { "": {}, "node_modules/a/node_modules/@b/c": { version: "2.0.0" } };
+  const folder = write(join(scratch, "nested"), { "package-lock.json": JSON.stringify({ packages }), "node_modules/a/node_modules/@b/c/LICENSE": "MIT of c" });
+  assert.equal(noticesOf(folder), "@b/c 2.0.0\n\nMIT of c\n");
+});
+
+const lockOf = (key) => JSON.stringify({ packages: { "": {}, [key]: { version: "1.0.0" } } });
+const outOf = (name) => ({ message: `${name} leads out of the folder of the plugin` });
+
+test("the notices follow a linked folder only while it stays in the folder of the plugin", () => {
+  const linked = (name, key, link, held) => {
+    const folder = write(join(scratch, name, "plugin"), { "package-lock.json": lockOf(key) });
+    const away = write(join(scratch, name, "away"), { [held]: "MIT from away" });
+    mkdirSync(dirname(join(folder, link)), { recursive: true });
+    symlinkSync(away, join(folder, link), "junction");
+    return folder;
+  };
+  const cases = [
+    ["linked package", "node_modules/x", "node_modules/x", "LICENSE"],
+    ["linked scope", "node_modules/@s/y", "node_modules/@s", "y/LICENSE"],
+    ["linked modules", "node_modules/x", "node_modules", "x/LICENSE"],
+  ];
+  for (const [name, key, link, held] of cases) assert.throws(() => noticesOf(linked(name, key, link, held)), outOf(key), name);
+  const folder = write(join(scratch, "linked within"), { "package-lock.json": lockOf("node_modules/x"), "vendor/x/LICENSE": "MIT of x" });
+  mkdirSync(join(folder, "node_modules"));
+  symlinkSync(join(folder, "vendor/x"), join(folder, "node_modules/x"), "junction");
+  symlinkSync(join(folder, "vendor"), join(folder, "vendor/x/LICENSES"), "junction");
+  assert.equal(noticesOf(folder), "x 1.0.0\n\nMIT of x\n");
+});
+
+test("the notices read no linked file that leads out of the folder of the plugin", (t) => {
+  const away = join(write(join(scratch, "linked files/away"), { "text.txt": "MIT from away" }), "text.txt");
+  const licence = write(join(scratch, "linked files/licence"), { "package-lock.json": lockOf("node_modules/x"), "node_modules/x/package.json": "{}" });
+  const byHand = write(join(scratch, "linked files/by hand"), { "package-lock.json": JSON.stringify({ packages: { "": {} } }) });
+  try {
+    symlinkSync(away, join(licence, "node_modules/x/LICENSE"), "file");
+    symlinkSync(away, join(byHand, "z-notice.txt"), "file");
+  } catch (error) {
+    if (error.code !== "EPERM") throw error;
+    t.skip("this system lets no file be linked without more rights (EPERM)");
+    return;
+  }
+  assert.throws(() => noticesOf(licence), outOf("node_modules/x/LICENSE"));
+  assert.throws(() => noticesOf(byHand), outOf("z-notice.txt"));
+});
+
+const copied = (name, vite = "export const build = async () => {};") => {
+  const template = join(ROOT, "npm/create-plugin/template");
+  const folder = join(scratch, "built", name, "plugin");
+  for (const one of ["build.mjs", "sdk", "src", "locales", "manifest.json", "LICENSE", "README.md", "package-lock.json", "package.json"]) cpSync(join(template, one), join(folder, one), { recursive: true });
+  return write(folder, { "node_modules/vite/package.json": `{ "type": "module", "exports": "./index.js" }`, "node_modules/vite/index.js": vite });
+};
+
+test("the build of the template stops at a link that leads out of the folder of the plugin", () => {
+  const built = (folder) => spawnSync(process.execPath, ["build.mjs"], { cwd: folder, encoding: "utf8" });
+  const movedAway = (folder, name) => {
+    const away = join(folder, "../away");
+    cpSync(join(folder, name), away, { recursive: true });
+    rmSync(join(folder, name), { recursive: true });
+    symlinkSync(away, join(folder, name), "junction");
+    return folder;
+  };
+  const plain = copied("untouched");
+  const ran = built(plain);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.ok(existsSync(join(plain, "package/manifest.json")));
+  assert.ok(!existsSync(join(plain, "package/NOTICES.txt")));
+  for (const name of ["locales", "src/ui"]) {
+    const said = built(movedAway(copied(name.replace("/", " ")), name));
+    assert.notEqual(said.status, 0, name);
+    assert.match(said.stderr, /leads out of the folder of the plugin/, name);
+  }
+  const kit = copied("sdk");
+  symlinkSync(write(join(kit, "../away"), { "look.css": "" }), join(kit, "sdk/more"), "junction");
+  assert.match(built(kit).stderr, /sdk\/more leads out of the folder of the plugin/);
+  const folder = copied("package");
+  const away = write(join(folder, "../away"), { "sentinel.txt": "kept" });
+  symlinkSync(away, join(folder, "package"), "junction");
+  const said = built(folder);
+  assert.notEqual(said.status, 0);
+  assert.match(said.stderr, /leads out of the folder of the plugin/);
+  assert.deepEqual(readdirSync(away), ["sentinel.txt"]);
+});
+
+test("the build of the template stops at a file outside the folder of the plugin that a url of CSS, an element, a new URL, an import or a worker names", async () => {
+  const locked = JSON.parse(readFileSync(join(ROOT, "npm/create-plugin/template/package-lock.json"), "utf8"));
+  assert.equal(version, locked.packages["node_modules/vite"].version);
+  const prepared = (name, files, edits) => {
+    const folder = copied(`named by ${name}`, `export * from "${import.meta.resolve("vite")}";`);
+    write(folder, files);
+    for (const [file, from, to] of edits) write(folder, { [file]: readFileSync(join(folder, file), "utf8").replace(from, () => to) });
+    return folder;
+  };
+  const ran = (folder) => promisify(execFile)(process.execPath, ["build.mjs"], { cwd: folder }).then(() => ({ status: 0, stderr: "" }), ({ code, stderr }) => ({ status: code, stderr }));
+  const styled = (css) => [{ "src/more.css": css }, [["src/index.ts", /^/, 'import "./more.css";\n']]];
+  const scripted = (code) => [{}, [["src/index.ts", /^/, code]]];
+  const drawing = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+  const cases = {
+    "a url of CSS": ["dot.svg", drawing, ...styled('body { background: url("../../beside/dot.svg"); }')],
+    "an image of HTML": ["dot.svg", drawing, {}, [["src/view.html", "<body>", '<body><img src="../../beside/dot.svg" alt="" />']]],
+    "a new URL": ["dot.svg", drawing, ...scripted('console.log(new URL("../../beside/dot.svg", import.meta.url).href);\n')],
+    "an inline import": ["dot.svg", drawing, ...scripted('import dot from "../../beside/dot.svg?inline";\nconsole.log(dot);\n')],
+    "a glob": ["words.txt", "words", ...scripted('console.log(import.meta.glob("../../beside/*.txt", { eager: true, query: "?raw" }));\n')],
+    "a raw import": ["words.txt", "words", ...scripted('import words from "../../beside/words.txt?raw";\nconsole.log(words);\n')],
+    "an import of a worker": [
+      "more.ts",
+      "export const more = 1;",
+      { "src/worker.ts": 'import { more } from "../../beside/more.ts";\npostMessage(more);\n' },
+      [["src/index.ts", /^/, 'new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });\n']],
+    ],
+  };
+  const inner = prepared("a file of its own", ...styled('body { background: url("./dot.svg"); }'));
+  write(inner, { "src/dot.svg": drawing });
+  const [clean, ...said] = await Promise.all([
+    ran(inner),
+    ...Object.entries(cases).map(([name, [file, text, files, edits]]) => {
+      const folder = prepared(name, files, edits);
+      write(join(folder, "../beside"), { [file]: text });
+      return ran(folder);
+    }),
+  ]);
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.ok(existsSync(join(inner, "package/dot.svg")));
+  for (const [at, name] of Object.keys(cases).entries()) {
+    assert.notEqual(said[at].status, 0, name);
+    assert.match(said[at].stderr, /leads out of the folder of the plugin/, name);
+  }
+});
+
 test("a shortcut finds its letter on a keyboard of another alphabet, and the Enter that chooses a word is told apart", async () => {
-  const code = stripTypeScriptTypes(readFileSync(new URL("../templates/plugin/sdk/keys.ts", import.meta.url), "utf8"));
+  const code = stripTypeScriptTypes(readFileSync(new URL("../npm/create-plugin/template/sdk/keys.ts", import.meta.url), "utf8"));
   const { isComposed, letterOf } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
   const pressed = (key, code, altKey = false) => letterOf({ key, code, altKey });
   assert.deepEqual([pressed("S", "KeyS"), pressed("q", "KeyA"), pressed("ы", "KeyS")], ["s", "q", "s"]);
@@ -1494,6 +1685,32 @@ test("with no changelog, the tags of its own repository tell a second version", 
   assert.equal(untold(folder, "1.1.0").length, 1);
   const inside = write(join(folder, "inside"), { "manifest.json": "{}" });
   assert.deepEqual(untold(inside, "1.1.0"), []);
+});
+
+test("a manifest git keeps with the line endings of Windows is warned, and what it says to do mends it", () => {
+  const folder = write(join(scratch, "endings"), { "manifest.json": '{\r\n  "id": "one"\r\n}\r\n' });
+  const git = (...args) => {
+    const said = spawnSync("git", ["-c", "core.autocrlf=false", "-c", "user.name=a", "-c", "user.email=a@a", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: folder, encoding: "utf8" });
+    assert.equal(said.status, 0, said.stderr);
+    return said.stdout;
+  };
+  assert.deepEqual(endedApart(folder), []);
+  git("init", "-q");
+  assert.deepEqual(endedApart(folder), []);
+  git("add", ".");
+  git("commit", "-q", "-m", "one");
+  const [said, ...more] = endedApart(folder);
+  assert.match(said, /line endings of Windows.*"\* text=auto eol=lf" in \.gitattributes, run git add --renormalize \./);
+  assert.deepEqual(more, []);
+  write(folder, { ".gitattributes": readFileSync(join(ROOT, "npm/create-plugin/template/.gitattributes"), "utf8") });
+  git("add", "--renormalize", ".");
+  assert.deepEqual(endedApart(folder), []);
+  assert.equal(git("show", ":manifest.json"), '{\n  "id": "one"\n}\n');
+
+  write(folder, { "manifest.json": '{\n  "id": "two"\r\n}\n' });
+  rmSync(join(folder, ".gitattributes"));
+  git("add", "manifest.json");
+  assert.equal(endedApart(folder).length, 1);
 });
 
 const kitIn = (name, files) => {
@@ -1553,21 +1770,6 @@ test("in sdk/ only a file may be named .DS_Store, and a link is never Tisty's", 
   assert.deepEqual(touched(kit), ["sdk/.DS_Store is not Tisty's", "sdk/more is not Tisty's"]);
 });
 
-test("each plugin of Tisty that has a sdk/ carries the kit whole, and nothing else in it", () => {
-  const root = write(join(scratch, "officials"), {
-    "biome.json": "{}",
-    "diary/sdk/bridge.ts": "old",
-    "diary/sdk/own.ts": "",
-    "diary/sdk/.DS_Store": "",
-    "ideas/manifest.json": "{}",
-  });
-  const at = (name) => join(root, "diary", "sdk", name);
-  assert.deepEqual(copiesOf({ "bridge.ts": "new", "line.ts": "line" }, root), {
-    files: { [at("bridge.ts")]: "new", [at("line.ts")]: "line" },
-    spare: [at("own.ts")],
-  });
-});
-
 test("the kit follows the newest version published with its major, and none while there is none", () => {
   const refs = ["1.2.0", "1.10.1", "1.10.0", "2.0.0"].map((one) => `abc\trefs/tags/plugin-api-v${one}`).join("\n");
   assert.equal(newest(refs, 1), "plugin-api-v1.10.1");
@@ -1582,8 +1784,8 @@ const inGit = (at, ...args) => {
 
 const publishedKit = (name, files) => {
   const tisty = join(scratch, name);
-  const kit = join(tisty, "templates/plugin/sdk");
-  kitIn(`${name}/templates/plugin/sdk`, files);
+  const kit = join(tisty, "npm/create-plugin/template/sdk");
+  kitIn(`${name}/npm/create-plugin/template/sdk`, files);
   inGit(tisty, "init", "--quiet", "--initial-branch", "main");
   inGit(tisty, "config", "uploadpack.allowFilter", "true");
   const publish = (tag) => {
@@ -1683,7 +1885,7 @@ test("run from a hook of git, update asks nothing of the author's repository", (
   publish("plugin-api-v1.1.0");
   const author = join(scratch, "author");
   write(author, { "src/index.ts": "" });
-  cpSync(fileURLToPath(new URL("../templates/plugin/sdk", import.meta.url)), join(author, "sdk"), { recursive: true });
+  cpSync(fileURLToPath(new URL("../npm/create-plugin/template/sdk", import.meta.url)), join(author, "sdk"), { recursive: true });
   inGit(author, "init", "--quiet");
   const env = { ...process.env, GIT_DIR: join(author, ".git"), GIT_INDEX_FILE: join(author, ".git", "index") };
   const said = spawnSync(process.execPath, [join(author, "sdk", "update.mjs"), "--check", "--from", from], { cwd: author, encoding: "utf8", env });

@@ -25,22 +25,21 @@ import { BOXES, bytesAt, charsAt, heads, stepLine, steppedTitle } from "tisty-ed
 import { pluginBlock } from "../api/plugins";
 import { copied, copyAttached, type Mend, opened } from "../core";
 import { useDeskActsIfAny } from "../desk";
-import { viewDiagram } from "../drawing";
+import { fencesOf } from "../diagrams";
 import { CATCHES, takesFiles } from "../dropped";
-import { PLUGINS } from "../featureFlags";
 import { fill, t } from "../locales";
 import { DOC, taskCard } from "../markdown";
 import { type Held, type PiecePlace, viewPiece } from "../pieceWindow";
 import { docPlaced, docPlacedNear } from "../placing";
 import type { BlockOpener, BlockReach } from "../plugins/blocks";
-import { useTistyDrawsMermaid } from "../plugins/handed";
+import DiagramsAway from "../plugins/DiagramsAway";
+import { tistyDraws } from "../plugins/handed";
 import { named } from "../previews";
 import { handsOver, settled as savedAll } from "../saving";
 import { inEditor, reanchored, touches } from "./anchoring";
 import { cardedAt, movedCard, putCard } from "./carded";
 import { LANGUAGES, languageAt, spokenIn } from "./codeLanguages";
 import Dateline from "./Dateline";
-import { exportChoices, fileName } from "./drawing/exporting";
 import { type Anchor, nthAt } from "./dressing";
 import { type PageReach, useSheetReach } from "./editorReach";
 import { reachOf } from "./formatChoices";
@@ -90,7 +89,6 @@ import { carried, firstInSight } from "./sighted";
 import { movedBlock } from "./sticking";
 import { useTables } from "./tableSheet";
 import { feedsFrom } from "./tails";
-import { darkNow } from "./theming";
 import { usePictures } from "./usePictures";
 import { useSheetSeek } from "./useSheetSeek";
 
@@ -121,10 +119,10 @@ export default function Sheet(props: Readonly<Props>) {
   const room = useRef<HTMLDivElement>(null);
   const said = useRef(props);
   said.current = props;
-  // An agent's card scrolls as one with its words, so its page grows instead of scrolling inside.
-  const lively = !props.inline && Boolean(props.wholeable) && !props.agent;
+  const wholePage = !props.inline && Boolean(props.wholeable);
+  const lively = wholePage && !props.rolls;
   // The whole-document page and what hangs below it take their width from the document's measure in index.css.
-  const widthOf = props.agent ? "w-full max-w-[760px]" : "w-full";
+  const widthOf = "w-full";
   // A task's page takes its file with its first words, a moment after they are saved.
   const fileNamed = async (): Promise<string | undefined> => {
     for (let waited = 0; waited <= NAMED_WAIT; waited += NAMED_STEP) {
@@ -146,18 +144,6 @@ export default function Sheet(props: Readonly<Props>) {
         viewPiece(held, paper ? place : undefined, paper, source, code).catch(() => {});
       });
 
-  const diagram = (at: number, nth: number, source: string) => {
-    const named = said.current.file;
-    // A page not written yet has no file the diagram could be saved back into.
-    if (!named || named.startsWith("unwritten:")) return;
-    const paper = {
-      id: "",
-      file: named,
-      title: said.current.label,
-      place: said.current.place ?? "",
-    };
-    viewDiagram(paper, at, nth, source).catch((e) => said.current.onFail?.(e));
-  };
   // Rust finds the fence in the file, so the page's last words are saved before its window opens.
   const block: BlockOpener = (plugin, language, at, nth, source) =>
     void savedAll()
@@ -173,25 +159,11 @@ export default function Sheet(props: Readonly<Props>) {
         return pluginBlock({ kind: "open", paper, at, nth, source, plugin, language });
       })
       .catch((e) => said.current.onFail?.(e));
-  const blocks: BlockReach | undefined = PLUGINS
-    ? {
-        still: fixed,
-        open: reading || fixed || !props.wholeable ? undefined : block,
-        title: () => said.current.label,
-      }
-    : undefined;
-  const diagramOut = (nth: number, source: string, at: { x: number; y: number }) =>
-    setMenu({
-      ...at,
-      label: t("diagramExport"),
-      choices: exportChoices({
-        source,
-        name: () => Promise.resolve(fileName(said.current.label, nth)),
-        dark: darkNow(),
-        said: (text) => said.current.onNote?.(text),
-        failed: (e) => said.current.onFail?.(e),
-      }),
-    });
+  const blocks: BlockReach = {
+    still: fixed,
+    open: reading || fixed || !props.wholeable ? undefined : block,
+    title: () => said.current.label,
+  };
   const [drawn, setDrawn] = useState(value);
   const open = useRef<Editing | null>(null);
   // Follows the open block through words written around it from outside; false when they reach it.
@@ -252,7 +224,6 @@ export default function Sheet(props: Readonly<Props>) {
   const [arrived, setArrived] = useState(0);
   // A page asked to be drawn anew with the same words is drawn all the same: the page it shows may not match them.
   const [redrawn, setRedrawn] = useState(0);
-  const tistyDraws = useTistyDrawsMermaid();
   const shownFile = useRef<string | null | undefined>(null);
   const shownBody = useRef<string | null>(null);
   // Drawn another way, the same words are drawn again over the page, so the Markdown view waits for that page.
@@ -630,7 +601,7 @@ export default function Sheet(props: Readonly<Props>) {
       shown.current?.document.documentElement.classList.contains("untitled") ?? false;
     return reachOf(shown.current, {
       formattable: writer.formattable(),
-      limited: Boolean(props.agent),
+      limited: Boolean(props.limited),
       format: (mark, close) => liveWriter(writer).format(mark, close),
       history: liveWriter(writer),
       inserts: (back) => insertsOf(writer, sections, back).choices,
@@ -1056,7 +1027,7 @@ export default function Sheet(props: Readonly<Props>) {
   // On the page written in place, cutting and copying carry the Tisty Markdown of the words chosen.
   const pageMenu = pageMenuOf({
     ...{ pageWriter, shown, menuAsked, showing, latest, rewritten, lost, blockMenu, shownOn },
-    ...{ limited: Boolean(props.agent), offered: pictures.offered },
+    ...{ limited: Boolean(props.limited), offered: pictures.offered },
   });
 
   const offered = (one: Extract<Went, { kind: "more" }>): Choice[] => {
@@ -1133,6 +1104,7 @@ export default function Sheet(props: Readonly<Props>) {
 
   useFrameScroll({
     lively,
+    whole: wholePage,
     frame: framed,
     putting,
     onStuck: setStuck,
@@ -1224,7 +1196,7 @@ export default function Sheet(props: Readonly<Props>) {
         if (sheet.scrollHeight <= sheet.clientHeight) return;
         said.current.onSeen?.(sheet.scrollTop);
       }}
-      className={`scroller gutter flex min-h-0 flex-1 flex-col outline-none${above || below ? " leafed" : ""}${stuck ? " stuck" : ""}${titleGone ? " title-gone" : ""}${props.sheet ? " on-sheets" : ""}${lively && !props.sheet ? " lively-room" : ""}`}
+      className={`scroller gutter flex min-h-0 flex-1 flex-col outline-none${above || below ? " leafed" : ""}${stuck ? " stuck" : ""}${titleGone ? " title-gone" : ""}${props.sheet ? " on-sheets" : ""}${wholePage && !props.sheet ? " lively-room" : ""}${wholePage && props.rolls ? " rolls" : ""}`}
       style={{
         ...(props.sheet && ({ "--sheet-wide": `${props.sheet.wide}px` } as CSSProperties)),
         ...(lively && framed() ? { overflow: "hidden" } : {}),
@@ -1232,6 +1204,10 @@ export default function Sheet(props: Readonly<Props>) {
     >
       {finder}
       {above}
+      <DiagramsAway
+        className={`mx-auto mb-3 shrink-0 ${widthOf}`}
+        holds={() => !tistyDraws(props.lentFile || file) && fencesOf(drawn).length > 0}
+      />
       <div
         ref={kept.ref}
         style={{
@@ -1239,7 +1215,7 @@ export default function Sheet(props: Readonly<Props>) {
           // Until it is drawn the page holds the room it last took, so nothing under it jumps.
           ...(!ready && { minHeight: kept.height ?? 240 }),
         }}
-        className={`tisty-sheet relative mx-auto overflow-hidden ${props.agent ? "border-x border-line bg-sheet " : "rounded-[10px] bg-sheet "}${lively ? "flex min-h-0 flex-1 flex-col" : "shrink-0"} ${widthOf}`}
+        className={`tisty-sheet relative mx-auto overflow-hidden rounded-[10px] bg-sheet ${lively ? "flex min-h-0 flex-1 flex-col" : "shrink-0"} ${widthOf}`}
       >
         {!ready && !shown.current && <Skeleton inset={props.inline ? "46px 32px" : undefined} />}
         {lively && ready && <FrameThumb frame={framed} ready={ready} turned={turned} />}
@@ -1257,9 +1233,9 @@ export default function Sheet(props: Readonly<Props>) {
           label={label}
           folds={file}
           tall={!lively}
+          rolls={wholePage && props.rolls}
           untitled={props.inline}
           shaping={props.shaping}
-          agent={props.agent}
           onDoc={(file, heading) => said.current.onDoc?.(file, heading)}
           onOpen={(reference) => said.current.onOpen?.(reference)}
           onTag={(tag) => said.current.onTag?.(tag)}
@@ -1298,9 +1274,7 @@ export default function Sheet(props: Readonly<Props>) {
           onTaskDone={props.onTaskDone && ((id, title) => said.current.onTaskDone?.(id, title))}
           onTaskStep={props.onTaskStep && ((...asked) => said.current.onTaskStep?.(...asked))}
           again={`${arrived}:${redrawn}:${props.again ?? ""}`}
-          onDiagram={reading || fixed || !props.wholeable || !tistyDraws ? undefined : diagram}
           blocks={blocks}
-          onDiagramExport={fixed || !tistyDraws ? undefined : diagramOut}
           onPiece={piece}
           onOutline={(heads) => said.current.onOutline?.(heads)}
           onShown={(page, body, failed, drawnWith) => {
@@ -1311,7 +1285,7 @@ export default function Sheet(props: Readonly<Props>) {
             undrawn.current = Boolean(failed);
             pageWritten(page?.document ?? null);
             if (page) pageHeard(page.document, () => pageWriter.current, onFile, said);
-            said.current.onPage?.(page);
+            said.current.onPage?.(page, body);
             if (page) setReady(true);
             setTurned((many) => many + 1);
           }}

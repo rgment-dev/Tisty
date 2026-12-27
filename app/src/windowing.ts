@@ -23,6 +23,7 @@ import { useMarking } from "./marking";
 import { useOnly, useOnlyAlive, useWholesAlive } from "./only";
 import { useOpened } from "./opened";
 import type { Creating } from "./plugins/creating";
+import { usePapersKept } from "./plugins/folders";
 import { dropWaiting } from "./plugins/pluginChoices";
 import { saidPlainly } from "./refusal";
 import { useCalledTasks, useWakeOffer } from "./reminding";
@@ -79,7 +80,7 @@ export function useWindow() {
   // Where the new folder goes: a folder's id, or null for the top of the library.
   const [makingFolder, setMakingFolder] = useState<{ into: string | null } | null>(null);
   // Where a diagram being named will be made: a folder, or none for the diagrams' own.
-  const [makingDiagram, setMakingDiagram] = useState<{ into?: string; create?: Creating } | null>(
+  const [makingDiagram, setMakingDiagram] = useState<{ into?: string; create: Creating } | null>(
     null,
   );
   const [renaming, setRenaming] = useState<Folded | null>(null);
@@ -101,12 +102,11 @@ export function useWindow() {
   const carries = useRef<ReturnType<typeof carrying>>(null);
   const paging = useRef<((page: Filed) => boolean) | null>(null);
   const {
-    papers,
+    papers: read,
     board,
     lookPapers,
     papersChanged,
     newDoc,
-    newDiagram,
     newFromPlugin,
     bringIn,
     dropFolder,
@@ -129,6 +129,7 @@ export function useWindow() {
     carries,
     paging,
   });
+  const papers = usePapersKept(read);
   const standing = here ? papers.folders.find((one) => one.id === here) : undefined;
   const [showing, setShowing] = useState<string | null>(null);
   const [carried] = useState(freshness);
@@ -299,7 +300,6 @@ export function useWindow() {
     lookPapers,
     papersChanged,
     newDoc,
-    newDiagram,
     newFromPlugin,
     bringIn,
     dropFolder,

@@ -1,39 +1,42 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { basename, join } from "node:path";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { amiss } from "../templates/create/create.mjs";
-import { touched } from "../templates/plugin/sdk/kit.mjs";
-import { startOf } from "./plugin-kit.mjs";
+import { amiss } from "../npm/create-plugin/create.mjs";
+import { touched } from "../npm/create-plugin/template/sdk/kit.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "plugin-create-"));
-const creator = join(scratch, "creator");
+const creator = join(ROOT, "npm/create-plugin");
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
-const create = (...args) => spawnSync(process.execPath, [join(creator, "create.mjs"), ...args], { cwd: scratch, encoding: "utf8", input: "" });
+const createdBy = (package_, ...args) => spawnSync(process.execPath, [join(package_, "create.mjs"), ...args], { cwd: scratch, encoding: "utf8", input: "" });
+const create = (...args) => createdBy(creator, ...args);
 const json = (folder, name) => JSON.parse(readFileSync(join(scratch, folder, name), "utf8"));
 const text = (folder, name) => readFileSync(join(scratch, folder, name), "utf8");
 
-before(() => {
-  const said = spawnSync(process.execPath, [join(ROOT, "scripts", "plugin-kit.mjs"), "--create", creator], { encoding: "utf8" });
-  assert.equal(said.status, 0, said.stderr);
-});
-
-test("the package carries the command and the template whole, with nothing installed or built", () => {
-  assert.deepEqual(readdirSync(creator).sort(), ["LICENSE", "README.md", "create.mjs", "diary", "package.json", "plugin"]);
-  for (const start of ["plugin", "diary"]) {
-    assert.deepEqual(touched(join(creator, start, "sdk")), []);
-    assert.ok(!existsSync(join(creator, start, "node_modules")));
-    assert.ok(!existsSync(join(creator, start, "package")));
-  }
+const template = (name) => readFileSync(join(ROOT, "npm/create-plugin/template", name), "utf8").replaceAll("\r\n", "\n");
+test("the package carries the command and the template whole, the file npm would leave out among them", () => {
   const packed = spawnSync("npm pack --dry-run --json", { cwd: creator, encoding: "utf8", shell: true });
   const names = JSON.parse(packed.stdout)[0].files.map(({ path }) => path);
-  const wanted = readdirSync(creator, { recursive: true, withFileTypes: true }).filter((one) => one.isFile());
-  assert.equal(names.length, wanted.length, "npm leaves a file out");
+  const tracked = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: creator, encoding: "utf8" }).stdout.split(/\r?\n/).filter(Boolean);
+  assert.deepEqual(names.sort(), tracked.sort());
+  assert.ok(names.includes("template/.gitignore"));
+  assert.deepEqual(touched(join(creator, "template", "sdk")), []);
+  assert.equal(readFileSync(join(creator, "LICENSE"), "utf8").replaceAll("\r\n", "\n"), template("LICENSE").replace("Your name", "Mario Hidalgo García (rgdevment)"));
+});
+
+test("installed by npm, which renames its .gitignore, it still gives the plugin one", () => {
+  const installed = join(scratch, "installed");
+  cpSync(creator, installed, { recursive: true, filter: (at) => !["node_modules", "package"].includes(basename(at)) });
+  renameSync(join(installed, "template", ".gitignore"), join(installed, "template", ".npmignore"));
+  const said = createdBy(installed, "installed-plugin", "--author", "Ana");
+  assert.equal(said.status, 0, said.stderr);
+  assert.equal(text("installed-plugin", ".gitignore"), template(".gitignore"));
+  assert.ok(!existsSync(join(scratch, "installed-plugin", ".npmignore")));
 });
 
 test("a new plugin has its names, its author and its page wherever they are said", () => {
@@ -49,46 +52,10 @@ test("a new plugin has its names, its author and its page wherever they are said
   assert.match(text("my-plugin", "LICENSE"), /Copyright \(c\) \d{4} Ana\n/);
   assert.match(text("my-plugin", "README.md"), /^# My "plug"in\n/);
   assert.match(text("my-plugin", ".gitignore"), /node_modules/);
+  assert.equal(text("my-plugin", ".gitattributes"), "* text=auto eol=lf\n");
   assert.ok(text("my-plugin", "CHANGELOG.md").includes(`\n## ${manifest.version}\n`));
   assert.deepEqual(touched(join(scratch, "my-plugin", "sdk")), []);
   assert.doesNotMatch(said.stdout, /Left for you/);
-});
-
-test("a plugin that starts from the Diary is the author's, works on the person's diary and keeps the notice MIT asks for", () => {
-  const said = create("my-diary", "--from", "diary", "--name", 'My "days"', "--author", "Ana", "--github", "ana");
-  assert.equal(said.status, 0, said.stderr);
-  const [manifest, npm, lock] = ["manifest.json", "package.json", "package-lock.json"].map((name) => json("my-diary", name));
-  assert.deepEqual([manifest.id, manifest.name, manifest.contributes.captures[0].title], ["my-diary", 'My "days"', 'My "days"']);
-  assert.deepEqual([manifest.author, manifest.repository], [{ name: "Ana", url: "https://github.com/ana" }, "https://github.com/ana/my-diary"]);
-  assert.equal(manifest.contributes.sheets[0].kind, "diary");
-  assert.deepEqual(manifest.permissions.filter(({ kind }) => kind).map(({ kind }) => kind), ["diary", "diary", "diary"]);
-  assert.match(text("my-diary", "src/api/diary.ts"), /kind: "diary"/);
-  for (const one of [npm, lock, lock.packages[""]]) assert.deepEqual([one.name, one.version], ["tisty-plugin-my-diary", manifest.version]);
-  assert.deepEqual(npm.scripts, JSON.parse(readFileSync(join(creator, "plugin", "package.json"), "utf8")).scripts);
-  for (const language of ["en", "es", "fr"]) {
-    const { name, captures } = json("my-diary", `locales/${language}.json`);
-    assert.deepEqual([name, captures.day.title], ['My "days"', 'My "days"'], language);
-  }
-  const whys = [manifest.permissions.find(({ id }) => id === "ui.capture").why, ...["es", "fr"].map((one) => json("my-diary", `locales/${one}.json`).permissions["ui.capture"])];
-  for (const why of whys) assert.ok(why.includes('My "days"'), why);
-  assert.match(text("my-diary", "LICENSE"), /Copyright \(c\) \d{4} Ana\nCopyright \(c\) 2026 Mario Hidalgo García \(rgment-dev\)\. Subject to AI Reciprocity Terms 1\.0 in ART\.md\.\n/);
-  const given = JSON.parse(readFileSync(join(ROOT, "core-plugins/diary/manifest.json"), "utf8"));
-  assert.equal(manifest.license, given.license);
-  assert.equal(text("my-diary", "ART.md"), readFileSync(join(ROOT, "core-plugins/diary/ART.md"), "utf8").replaceAll("\r\n", "\n"));
-  for (const one of [manifest, ...["en", "es", "fr"].map((tongue) => json("my-diary", `locales/${tongue}.json`))])
-    if (one.about) assert.doesNotMatch(one.about, /\b(?:Diary|Diario|Journal)\b/);
-  assert.match(text("my-diary", "README.md"), /^# My "days"\n/);
-  assert.match(text("my-diary", ".gitignore"), /node_modules/);
-  assert.equal(text("my-diary", "CHANGELOG.md"), readFileSync(join(ROOT, "templates/plugin/CHANGELOG.md"), "utf8").replaceAll("\r\n", "\n"));
-  assert.ok(existsSync(join(scratch, "my-diary", ".github", "workflows")));
-  const own = readdirSync(join(scratch, "my-diary"), { recursive: true, withFileTypes: true }).filter((one) => one.isFile() && !/[\\/]sdk$/.test(one.parentPath) && one.name !== "LICENSE");
-  for (const one of own) assert.doesNotMatch(readFileSync(join(one.parentPath, one.name), "utf8"), /rgdevment|Mario Hidalgo|github\.com\/rgment|\bofficial\b/i, one.name);
-});
-
-test("a Diary that no longer says something of its owner once is not given away with it", () => {
-  const files = (folder) => Object.fromEntries(["manifest.json", "package.json", "package-lock.json", "LICENSE"].map((name) => [name, readFileSync(join(ROOT, folder, name), "utf8")]));
-  const [diary, template] = [files("core-plugins/diary"), files("templates/plugin")];
-  assert.throws(() => startOf({ ...diary, LICENSE: "MIT" }, template), /LICENSE has to say Copyright \(c\) {2}once/);
 });
 
 test("with the folder alone, it takes the name from it and says what is left to fill in", () => {
@@ -118,10 +85,7 @@ test("a folder with something in it, a bad id and a bad user write nothing", () 
     [["good-one", "--name", "a".repeat(61)], /60 characters at most/],
     [["good-one", "--author", "a".repeat(61)], /60 characters at most/],
     [["tisty-notes"], /is the id of a plugin of Tisty/],
-    [["good-one", "--from", "ideas"], /there is no "ideas" to start from: diary/],
-    [["good-one", "--from", "../plugin"], /there is no "\.\.\/plugin" to start from: diary/],
-    [["good-one", "--from", "plugin"], /there is no "plugin" to start from: diary/],
-    [["diary", "--from", "diary"], /is the id of a plugin of Tisty/],
+    [["good-one", "--from", "diary"], /Unknown option '--from'/],
     [[], /npm create tisty-plugin <folder>/],
     [["one", "two"], /npm create tisty-plugin <folder>/],
   ]) {

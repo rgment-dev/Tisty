@@ -95,6 +95,8 @@ export interface PluginManifest {
   readonly keywords?: readonly string[];
   // What it does, at length: up to 1000 characters of plain text, where "\n" breaks a line.
   readonly about?: string;
+  // One of the icons a view takes, beside its name in Settings; without it, that of its first view or option.
+  readonly icon?: string;
   readonly author: { readonly name: string; readonly url: string };
   readonly repository: string;
   readonly license: PluginLicense;
@@ -115,7 +117,7 @@ export interface PluginManifest {
     readonly trees?: readonly PluginTree[];
     readonly cards?: readonly PluginCard[];
   };
-  // Libraries Tisty lends, as "name@major": `mermaid@12`, and only to a plugin that draws the `mermaid` blocks. Any other
+  // Libraries Tisty lends, as "name@major": `mermaid@13`, and only to a plugin that draws the `mermaid` blocks. Any other
   // carries its own copy, in `bundles`. Its frames load each from `@uses/<name@major>/` beside its own files.
   readonly uses?: readonly string[];
   // What it carries beyond those, which asks for the `libraries.bundled` permission as required.

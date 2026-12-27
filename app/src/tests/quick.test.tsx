@@ -1,10 +1,21 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import diary from "../../../fixtures/officials/diary/manifest.json";
+import ideas from "../../../fixtures/officials/ideas/manifest.json";
 import { every } from "../examples";
 import { t } from "../locales";
 import Quick from "../Quick";
 import { WINKS_ONCE_IN } from "../wink";
+
+const opens = ({ id, name, contributes }: typeof ideas | typeof diary) => ({
+  plugin: id,
+  name,
+  official: true,
+  open: true,
+  captures: contributes.captures,
+  locales: {},
+});
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
@@ -36,10 +47,10 @@ vi.mock("@tauri-apps/api/core", () => ({
           spans: [],
           offers: [],
         });
-      case "jot":
-        return Promise.resolve({ file: "mac0-0001", made: true });
-      case "diary_write":
-        return Promise.resolve({ book: "mac0-0002", page: "mac0-0003" });
+      case "plugin_captures":
+        return Promise.resolve([opens(diary), opens(ideas)]);
+      case "quick_asked":
+        return Promise.resolve({ door: "task", priority: null });
       case "shortcut":
         return Promise.resolve("Ctrl+Shift+Space");
       case "capture":
@@ -66,6 +77,7 @@ vi.mock("@tauri-apps/api/window", () => ({
       win.hidden += 1;
       return Promise.resolve();
     },
+    isVisible: () => Promise.resolve(win.hidden === 0),
     onFocusChanged: (fn: (state: { payload: boolean }) => void) => {
       win.focus = fn;
       return Promise.resolve(() => {});
@@ -93,6 +105,15 @@ beforeEach(() => {
 });
 
 const sent = (cmd: string) => ipc.calls.filter((one) => one.cmd === cmd);
+const modes = () => screen.getAllByRole("button").filter((one) => one.hasAttribute("aria-pressed"));
+const tabTo = async (name: string) => {
+  await screen.findByRole("button", { name });
+  for (const _ of modes()) {
+    if (screen.queryByRole("button", { name, pressed: true })) return;
+    await userEvent.keyboard("{Tab}");
+  }
+  expect(screen.getByRole("button", { name, pressed: true })).toBeTruthy();
+};
 
 describe("capturing without the window", () => {
   it("files what was typed and tells the main window", async () => {
@@ -182,73 +203,76 @@ describe("capturing without the window", () => {
     const task = await screen.findByRole("textbox");
     expect(task.getAttribute("maxlength")).toBeNull();
 
-    await userEvent.keyboard("{Tab}");
+    await tabTo("Idea");
 
     expect(screen.getByRole("textbox").getAttribute("maxlength")).toBe("140");
   });
 
-  it("drops a loose idea in the brainstorm instead of filing a task, after Tab", async () => {
+  it("hands a loose idea to Ideas instead of filing a task, after Tab", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
 
-    await userEvent.keyboard("{Tab}");
+    await tabTo("Idea");
     await userEvent.type(screen.getByRole("textbox"), "call the vet{Enter}");
 
-    await waitFor(() => expect(sent("jot").length).toBe(1));
-    expect(sent("jot")[0].args).toEqual({ idea: "call the vet", title: "Ideas" });
+    await waitFor(() => expect(sent("plugin_capture").length).toBe(1));
+    expect(sent("plugin_capture")[0].args).toEqual({
+      plugin: "ideas",
+      mode: "idea",
+      text: "call the vet",
+    });
     expect(sent("capture")).toEqual([]);
-    expect(win.emitted).toContain("jotted");
     expect(await screen.findByText(/call the vet/)).toBeTruthy();
   });
 
-  it("writes in today's diary after a second Tab, without holding it to an idea's length", async () => {
+  it("hands the day to the Diary after Tab, without holding it to an idea's length", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
 
-    await userEvent.keyboard("{Tab}{Tab}");
-    expect(screen.getByRole("button", { name: t("modeDiary"), pressed: true })).toBeTruthy();
+    await tabTo("Diary");
     const field = screen.getByRole("textbox");
     expect(field.getAttribute("maxlength")).toBeNull();
     await userEvent.type(field, "walked Rina by the hill{Enter}");
 
-    await waitFor(() => expect(sent("diary_write").length).toBe(1));
-    expect(sent("diary_write")[0].args).toEqual({ text: "walked Rina by the hill" });
+    await waitFor(() => expect(sent("plugin_capture").length).toBe(1));
+    expect(sent("plugin_capture")[0].args).toMatchObject({
+      plugin: "diary",
+      text: "walked Rina by the hill",
+    });
     expect(sent("capture")).toEqual([]);
-    expect(sent("jot")).toEqual([]);
-    expect(win.emitted).toContain("jotted");
     expect(await screen.findByText(/walked Rina by the hill/)).toBeTruthy();
   });
 
-  it("comes round to a task after the diary, and Shift+Tab goes back the other way", async () => {
+  it("goes to the last mode on Shift+Tab, and Tab comes round to a task", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
+    await screen.findByRole("button", { name: "Idea" });
 
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    expect(screen.getByRole("button", { name: t("modeDiary"), pressed: true })).toBeTruthy();
+    expect(modes()[modes().length - 1]?.getAttribute("aria-pressed")).toBe("true");
     await userEvent.keyboard("{Tab}");
     await userEvent.type(screen.getByRole("textbox"), "buy milk{Enter}");
 
     await waitFor(() => expect(sent("capture").length).toBe(1));
-    expect(sent("jot")).toEqual([]);
-    expect(sent("diary_write")).toEqual([]);
+    expect(sent("plugin_capture")).toEqual([]);
   });
 
   it("opens ready for an idea from the idea shortcut, and the same shortcut again closes it", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
 
-    act(() => win.heard.door?.({ payload: { door: "idea", again: false } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: false } }));
     expect(await screen.findByRole("button", { name: "Idea", pressed: true })).toBeTruthy();
     win.hidden = 0;
 
-    act(() => win.heard.door?.({ payload: { door: "idea", again: true } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: true } }));
     await waitFor(() => expect(win.hidden).toBeGreaterThan(0));
   });
 
   it("switches to a task, without closing, when the task shortcut comes while an idea is open", async () => {
     render(<Quick />);
     await screen.findByRole("textbox");
-    act(() => win.heard.door?.({ payload: { door: "idea", again: false } }));
+    act(() => win.heard.door?.({ payload: { door: "plugin:ideas/idea", again: false } }));
     await screen.findByRole("button", { name: "Idea", pressed: true });
     win.hidden = 0;
 

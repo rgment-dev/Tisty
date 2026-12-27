@@ -64,7 +64,7 @@ jiff = { version = "1.0", features = ["serde"] }
 directories = "6"
 toml = "1.1"
 toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 fs4 = "1.1"
 same-file = "1"
 winapi-util = "0.1"
@@ -94,6 +94,8 @@ zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] 
 ed25519-dalek = "3"
 # The one-use key a machine asks for the cloud's key with: the curve ed25519-dalek already brings.
 curve25519-dalek = { version = "5", default-features = false, features = ["alloc", "precomputed-tables", "zeroize"] }
+# `hazmat` only to hand it our own randomness: its own way to draw it panics when the system has none.
+ml-kem = { version = "0.3.8", features = ["hazmat", "zeroize"] }
 # The 24 words that bring a person's identity back: BIP39, so the words are a list people already trust.
 bip39 = { version = "3", default-features = false, features = ["std", "spanish", "zeroize"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
@@ -116,7 +118,7 @@ math-core = "0.9"
 emojis = "0.9"
 # What a document carries as html reaches the reader cleaned of anything that could run.
 ammonia = "4"
-htmd = "0.6"
+htmd = "0.8"
 roxmltree = "0.21"
 strsim = "0.11"
 tempfile = "3"

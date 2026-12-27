@@ -47,7 +47,7 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
-import { pluginCaptured, pluginFailed } from "../api/plugins";
+import { pluginCaptured, pluginFailed, pluginsOpen } from "../api/plugins";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "../plugins/bridge";
 import { setOpen } from "../plugins/host";
 import { IDLE_MS, inTheBack, OPENING_MS } from "../plugins/onDemand";
@@ -96,6 +96,7 @@ beforeEach(() => {
   calls.clear();
   said.mockClear();
   vi.mocked(pluginFailed).mockClear();
+  vi.mocked(pluginsOpen).mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
@@ -278,6 +279,16 @@ describe("a plugin that takes what is captured", () => {
 
     expect(said).toHaveBeenCalledWith("ticket-5", { how: "off" });
     expect(callOf("notebook")).not.toHaveBeenCalled();
+  });
+
+  it("is given what was kept before this window knew it was open", async () => {
+    await hosting([]);
+    vi.mocked(pluginsOpen).mockResolvedValue([plugin("notebook")]);
+
+    await handOver("notebook", "note", "early words", "ticket-6");
+
+    expect(callOf("notebook").mock.calls[0][1]).toMatchObject({ text: "early words" });
+    expect(said).toHaveBeenCalledWith("ticket-6", { how: "kept" });
   });
 
   it("answers each ticket once, with its own ending", async () => {

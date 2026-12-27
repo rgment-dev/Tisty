@@ -63,6 +63,21 @@ fn judged_listed(permissions: &[String]) -> (tempfile::TempDir, Judged) {
     (folder, judged)
 }
 
+#[test]
+fn a_look_that_ends_late_never_takes_the_place_of_a_later_one() {
+    let looking = Looking::default();
+    let (_left, late) = judged_loose(&[perm("tasks.read", true)]);
+    let (_right, wanted) = judged_loose(&[perm("docs.read", true)]);
+    let print = wanted.admission.print().to_owned();
+    let (first, second) = (looking.turn(), looking.turn());
+
+    looking.hold(second, Some(wanted));
+    looking.hold(first, Some(late));
+
+    assert_eq!(looking.take().unwrap().admission.print(), print);
+    assert!(looking.take().is_none());
+}
+
 fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),
@@ -995,6 +1010,28 @@ fn a_row_tells_what_it_is_filed_under_and_found_by_in_the_language_of_the_person
 }
 
 #[test]
+fn a_row_wears_the_icon_its_manifest_names_before_that_of_its_view() {
+    let (cache, file) = linked_cache();
+    let mut record: Installed = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let package = cache.path().join(PACKAGES).join(ID);
+    let manifest = package.join("manifest.json");
+    let mut said: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+    let mut worn = |icon: Option<&str>| {
+        if let Some(icon) = icon {
+            said["icon"] = serde_json::json!(icon);
+        }
+        std::fs::write(&manifest, said.to_string()).unwrap();
+        record.print = tisty_plugin::approved::laid(&package).unwrap().print();
+        says_of(cache.path(), &record, None, "en").unwrap().icon
+    };
+
+    let of_its_view = worn(None);
+    assert_ne!(of_its_view.as_deref(), Some("shapes"));
+    assert_eq!(worn(Some("shapes")).as_deref(), Some("shapes"));
+}
+
+#[test]
 fn an_official_nothing_backs_is_not_told_as_tistys_own() {
     let kept = record("agents", "1.0.0", Provenance::ReviewedToChangeTisty);
     let cache = tempfile::tempdir().unwrap();
@@ -1853,6 +1890,31 @@ fn turning_community_off_closes_its_bridge_and_frame_at_once_and_keeps_the_offic
     assert_eq!(held(&session).config.plugins_community, Some(false));
 }
 
+#[test]
+fn turning_an_official_off_and_on_again_and_again_leaves_the_community_as_the_person_left_it() {
+    for chosen in [Some(true), Some(false), None] {
+        let (_room, session, approved, live) = opened_both();
+        held(&session)
+            .keep(|config| config.plugins_community = chosen)
+            .unwrap();
+        let home = held(&session).paths.plugins();
+
+        for _ in 0..5 {
+            crate::plugin_health::turned_off(&home, &approved, Some(&live), "agents").unwrap();
+            assert!(tisty_plugin::approved::is_turned_off(&home, "agents"));
+            crate::plugin_health::cleared(&home, "agents").unwrap();
+            assert!(!tisty_plugin::approved::is_turned_off(&home, "agents"));
+        }
+
+        assert!(approved.record("acme-tidy").is_some());
+        assert!(live.folder("acme-tidy").is_some());
+        let paths = held(&session).paths.clone();
+        let kept = tisty_core::Config::load(&paths.config_file()).unwrap();
+        assert_eq!(held(&session).config.plugins_community, chosen);
+        assert_eq!(kept.and_then(|config| config.plugins_community), chosen);
+    }
+}
+
 #[cfg(not(tisty_flag = "community_plugins"))]
 #[test]
 fn a_build_that_takes_no_community_plugins_never_lets_them_in() {
@@ -2164,10 +2226,10 @@ fn the_new_refusals_have_their_own_words() {
         ("library", Some("d3@7".to_owned()))
     );
     let lent = Refused::NotLent {
-        library: "mermaid@12",
+        library: "mermaid@13",
         fence: "mermaid",
     };
-    assert_eq!(code(&lent), ("libraryLent", Some("mermaid@12".to_owned())));
+    assert_eq!(code(&lent), ("libraryLent", Some("mermaid@13".to_owned())));
     for refusal in [
         Refused::BadField("tisty"),
         Refused::BundlesShared("mermaid".to_owned()),

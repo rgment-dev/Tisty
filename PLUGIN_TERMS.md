@@ -18,7 +18,7 @@ your licence.
   have their permission to publish it.
 - You have the right to pass on everything in it that someone else made. Its
   licence and those of its libraries are among the `licenses` that
-  [`rules.json`](templates/plugin/sdk/rules.json) lists.
+  [`rules.json`](npm/create-plugin/template/sdk/rules.json) lists.
 - It asks only for the permissions it uses, and the reason it gives for each is
   the real one.
 - It sends nothing off the person's computer except to the sites its manifest
@@ -27,6 +27,12 @@ your licence.
 - It hides nothing: the public source at that commit is all there is to it, with
   no obfuscated code and none fetched while it runs. It does not try to get around
   the checks, the permissions or the isolation of Tisty.
+- It shows no advertising. If it needs a paid service, its description says so.
+  If it measures how it is used, that comes turned off and only the person can
+  turn it on.
+- It does not copy the name, the icon or the description of another plugin. If it
+  uses code from another plugin, that plugin's licence allows it and the README
+  names it.
 - Which tools you wrote it with changes none of this.
 
 ## What you let Tisty do

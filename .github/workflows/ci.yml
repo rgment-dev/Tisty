@@ -60,17 +60,21 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rust_os == 'true'
     runs-on: ${{ matrix.os }}
-    # A part takes ten to thirteen minutes: one that is stuck is cut at twenty-five, not at the end of the hour. The flags build and test twice.
-    timeout-minutes: ${{ matrix.part == 'flags' && 40 || 25 }}
+    # A part takes ten to thirteen minutes: one that is stuck is cut at twenty-five, not at the end of the hour.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        # A Windows job builds for five minutes whatever share of the tests it then runs, so four parts take them, and clippy and the flags have a job each.
+        # A Windows job builds for five minutes whatever share of the tests it then runs, so four parts take them, and clippy and each way of the flags have a job each.
         include:
           - os: windows-latest
             part: clippy
           - os: windows-latest
             part: flags
+            flags: relay,phone,community_plugins
+          - os: windows-latest
+            part: no community
+            flags: -community_plugins
           - os: windows-latest
             part: 1/4
           - os: windows-latest
@@ -100,7 +104,7 @@ jobs:
           workspaces: ${{ runner.os == 'Windows' && '. -> ../dev-drive/target' || '. -> target' }}
       - uses: ./.github/actions/officials
       - uses: ./.github/actions/sidecar
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: nextest
       - if: ${{ matrix.part == 'clippy' || (github.ref == 'refs/heads/main' && matrix.part == '1/4') }}
@@ -108,41 +112,25 @@ jobs:
       - name: The contracts hold in Rust too
         if: matrix.part == 'clippy'
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
-      - if: matrix.part != 'clippy' && matrix.part != 'flags'
+      - if: matrix.part != 'clippy' && !matrix.flags
         run: cargo nextest run --workspace --no-tests=pass ${{ matrix.part && format('--partition count:{0}', matrix.part) || '' }}
-      # features.toml keeps relay, phone and both plugin flags off in every shipped build; TISTY_FLAGS turns them on here so they do not rot while off.
-      - name: The build with every flag on still builds
-        if: matrix.part == 'flags'
+      # features.toml ships relay and phone off and community_plugins on; TISTY_FLAGS builds the other side of each here, so it does not rot.
+      - name: The build with these flags still builds
+        if: matrix.flags
         env:
-          TISTY_FLAGS: relay,phone,plugins,community_plugins
+          TISTY_FLAGS: ${{ matrix.flags }}
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
       # Every test and no filter: one behind a flag would be left out of a list of names, and nobody would know.
-      - name: Every GUI test passes with every flag on
-        if: matrix.part == 'flags'
+      - name: Every GUI test passes with these flags
+        if: matrix.flags
         env:
-          TISTY_FLAGS: relay,phone,plugins,community_plugins
-        run: cargo nextest run -p tisty-gui
-      # The five official plugins ship before the community's: here what is not Tisty's own is refused, so its tests differ.
-      - name: The build with the official plugins alone still builds
-        if: matrix.part == 'flags'
-        env:
-          TISTY_FLAGS: plugins,-community_plugins
-        run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
-      - name: Every GUI test passes with the official plugins alone
-        if: matrix.part == 'flags'
-        env:
-          TISTY_FLAGS: plugins,-community_plugins
+          TISTY_FLAGS: ${{ matrix.flags }}
         run: cargo nextest run -p tisty-gui
       # The Dev Drive maps TEMP to a folder of this job alone: a test that left a store in it dropped its folder with a file still open.
       - name: No test left a store in the temp folder
         if: matrix.part != 'clippy'
         shell: bash
         run: node scripts/leftover-stores.mjs "$TEMP"
-      - name: The core and the window still build without the official plugins
-        if: matrix.part == 'clippy'
-        env:
-          TISTY_FLAGS: -brainsty_plugin,-agents_plugin
-        run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
 
   # A macOS runner can keep a pull request waiting for hours, so the owner's own leave macOS to main, where the release requires it.
   test-mac:
@@ -170,7 +158,7 @@ jobs:
           workspaces: ". -> target"
       - uses: ./.github/actions/officials
       - uses: ./.github/actions/sidecar
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: nextest
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -179,17 +167,17 @@ jobs:
       - run: cargo nextest run --workspace --no-tests=pass
       - name: The build with every flag on still builds
         env:
-          TISTY_FLAGS: relay,phone,plugins,community_plugins
+          TISTY_FLAGS: relay,phone,community_plugins
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
       # Built with the probe, so the step after this one compiles nothing again.
       - name: Every GUI test passes with every flag on
         env:
-          TISTY_FLAGS: relay,phone,plugins,community_plugins
+          TISTY_FLAGS: relay,phone,community_plugins
         run: cargo nextest run -p tisty-gui --features isolation-probe --no-fail-fast
       - name: WebKit holds a plugin's frame apart from the window
         timeout-minutes: 15
         env:
-          TISTY_FLAGS: relay,phone,plugins,community_plugins
+          TISTY_FLAGS: relay,phone,community_plugins
           TISTY_ISOLATION_PROBE: 1
         run: cargo test -p tisty-gui --features isolation-probe --test isolation_macos
 
@@ -218,7 +206,7 @@ jobs:
           shared-key: crates-on-linux
           save-if: ${{ github.ref == 'refs/heads/main' && needs.changes.outputs.rust == 'true' }}
       - uses: ./.github/actions/officials
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         if: needs.changes.outputs.rust == 'true'
         with:
           tool: nextest
@@ -237,23 +225,13 @@ jobs:
       - name: Every test of the crates that read the flags passes with every flag on
         if: needs.changes.outputs.rust == 'true'
         env:
-          TISTY_FLAGS: relay,phone,plugins,community_plugins
-        run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-markdown -p tisty-cli
-      - name: The same tests pass with the official plugins alone
+          TISTY_FLAGS: relay,phone,community_plugins
+        run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli
+      - name: Every test of the crates that read the flags passes with community plugins off
         if: needs.changes.outputs.rust == 'true'
         env:
-          TISTY_FLAGS: plugins,-community_plugins
-        run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-markdown -p tisty-cli
-      - name: The core still passes its tests without the official plugins
-        if: needs.changes.outputs.rust == 'true'
-        env:
-          TISTY_FLAGS: -brainsty_plugin,-agents_plugin
-        run: cargo nextest run -p tisty-flags -p tisty-core
-      - name: The CLI's Agents suites still pass without the official plugins
-        if: needs.changes.outputs.rust == 'true'
-        env:
-          TISTY_FLAGS: -brainsty_plugin,-agents_plugin
-        run: node app/scripts/agents-parity.mjs --mode off --only rust --package tisty-cli
+          TISTY_FLAGS: -community_plugins
+        run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli
       - name: news.json parses and matches version rules
         if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.news_data == 'true'
         run: cargo test -p tisty-core --lib news
@@ -487,27 +465,15 @@ jobs:
         run: node --test scripts/plugins-apart.test.mjs
       - name: The official plugins reach the core through app/src/api/, and the core opens them only at their entries
         run: node scripts/plugins-apart.mjs
-      - name: The check on what each plugin takes does what its tests say
-        run: node --test scripts/plugin-deps.test.mjs
-      - name: Each plugin takes only the packages its package.json names, under licences that fit the AGPL and with no install scripts
-        run: node scripts/plugin-deps.mjs
-      - name: The check on which plugins are rebuilt does what its tests say
-        run: node --test scripts/plugins-rebuilt.test.mjs
-      - name: Each plugin's code type-checks and its package is what that code builds, byte for byte
-        run: node scripts/plugins-rebuilt.mjs
-      - name: The Agents parity harness does what its tests say
-        run: node --test scripts/agents-parity.test.mjs
-      - name: The Agents parity list names every agents suite in the window
-        run: node scripts/agents-parity.mjs --check
       - name: The light viewer's own tests
         run: pnpm --filter tisty-light-viewer test
       - name: The light viewer stays light, with no React, and the app has no Solid
         run: node scripts/light-viewer.mjs
 
 
-  # The window as no shipped build has it: without the official plugins, which ship on, and with the flags that ship off.
+  # The window as no shipped build has it: with the flags that ship off, and without the one that ships on.
   window-by-flags:
-    name: frontend ${{ matrix.name }}
+    name: frontend with ${{ matrix.named }}
     needs: changes
     if: >-
       needs.changes.outputs.window == 'true'
@@ -519,12 +485,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: without the official plugins
-            flags: -brainsty_plugin,-agents_plugin
-          - name: with every flag on
-            flags: relay,phone,plugins,community_plugins
-          - name: with the official plugins alone
-            flags: plugins,-community_plugins
+          - named: every flag on
+            flags: relay,phone,community_plugins
+          - named: community plugins off
+            flags: -community_plugins
     defaults:
       run:
         working-directory: app
@@ -889,7 +853,7 @@ jobs:
       - name: Bundle the installer
         working-directory: app
         run: pnpm exec tauri build --bundles nsis
-      - name: The official plugins go in only with their flag on
+      - name: The installer carries the official plugins fixed, and no other
         shell: bash
         run: |
           node --test scripts/installer-officials.test.mjs
@@ -953,23 +917,13 @@ jobs:
   # The debug build opened by tauri-driver and driven through WebDriver, on a store that is thrown away.
   # One job builds the window and the slices drive it, so the build is paid once and the cases split four ways.
   desktop-build:
-    name: the desktop window builds for the cases${{ matrix.named && format(' / with {0} on', matrix.named) || '' }}
+    name: the desktop window builds for the cases
     needs: changes
     if: needs.changes.outputs.window == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        # The window as it ships, and one that takes community plugins for the cases that install one.
-        include:
-          - window: desktop-window
-          - window: desktop-window-plugins
-            named: plugins
-            flags: plugins,community_plugins
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
-      TISTY_FLAGS: ${{ matrix.flags }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -977,7 +931,7 @@ jobs:
       - uses: ./.github/actions/toolchain
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          shared-key: desktop${{ matrix.named && format('-{0}', matrix.named) || '' }}
+          shared-key: desktop
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1003,7 +957,7 @@ jobs:
       - name: The window the slices drive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.window }}
+          name: desktop-window
           path: |
             target/debug/tisty-gui.exe
             target/debug/tisty.exe
@@ -1024,14 +978,10 @@ jobs:
         # app/e2e/shard.test.mjs holds that the slices are one set of files, each once.
         include:
           - shard: "1/4"
-            window: desktop-window
           - shard: "2/4"
-            window: desktop-window
           - shard: "3/4"
-            window: desktop-window
           - shard: "4/4"
-            window: desktop-window
-          - window: desktop-window-plugins
+          - plugins: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1045,7 +995,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ matrix.window }}
+          name: desktop-window
           path: target/debug
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: driver
@@ -1156,6 +1106,11 @@ jobs:
         run: |
           grep -q '<lastmod>' target/guide/sitemap.xml
           ! grep -q '</loc><xhtml:link' target/guide/sitemap.xml
+      - run: node --test app/scripts/plugin-guide.test.mjs app/scripts/plugin-reference.test.mjs
+      # It fails for a link that leads nowhere, and only tells of a page still to be written.
+      - run: node app/scripts/plugin-guide.mjs target/plugin-guide
+        env:
+          GUIDE_DATES: required
 
   # What someone writing a plugin starts from, held to the same command they check theirs with.
   plugin-template:
@@ -1184,16 +1139,15 @@ jobs:
       - uses: ./.github/actions/browsers
         with:
           engines: chromium
-      - run: pnpm exec biome check .
-        working-directory: templates
+      - run: pnpm exec biome check --config-path=biome.template.json npm/create-plugin/template
       - name: The types and the rules it carries are Tisty's of today
         run: node scripts/plugin-kit.mjs --check
       - run: node --test scripts/plugin-contract.test.mjs scripts/plugin-contract-version.test.mjs scripts/contract-apart.test.mjs
       - name: The contract keeps what its last published version promised
         run: node scripts/plugin-contract-version.mjs
       - run: node scripts/contract-apart.mjs
-      - run: node --test scripts/check-plugin.test.mjs scripts/plugin-bridge.test.mjs scripts/plugin-create.test.mjs scripts/community.test.mjs scripts/feed-plugin-keys.test.mjs
-      - run: node scripts/check-plugin.mjs templates/plugin
+      - run: node --test scripts/check-plugin.test.mjs scripts/plugin-deps.test.mjs scripts/plugin-bridge.test.mjs scripts/plugin-create.test.mjs scripts/community.test.mjs scripts/feed-plugin-keys.test.mjs
+      - run: node scripts/check-plugin.mjs npm/create-plugin/template
 
   # The same template in the hands of someone with no clone of Tisty and no Rust, on the systems a plugin is written for; the owner's own pull requests leave macOS to main.
   plugin-template-away:
@@ -1322,10 +1276,10 @@ jobs:
           shared-key: coverage
           # One part writes it: both build the same instrumented crates.
           save-if: ${{ github.ref == 'refs/heads/main' && matrix.index == 1 }}
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-llvm-cov
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: nextest
 
@@ -1449,13 +1403,13 @@ jobs:
           args: >
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
-            -Dsonar.sources=crates,app/src,app/src-tauri/src,packages/tisty-diagrams/src,packages/tisty-editor/src,packages/tisty-sheet/src,packages/tisty-light-viewer/src,packages/tisty-platform/src,packages/tisty-api/src
-            -Dsonar.tests=crates,app/src,packages/tisty-diagrams/tests,packages/tisty-editor/tests,packages/tisty-sheet/tests,packages/tisty-light-viewer/tests,packages/tisty-platform/tests,packages/tisty-api/tests
+            -Dsonar.sources=crates,app/src,app/src-tauri/src,packages/tisty-editor/src,packages/tisty-sheet/src,packages/tisty-light-viewer/src,packages/tisty-platform/src,packages/tisty-api/src
+            -Dsonar.tests=crates,app/src,packages/tisty-editor/tests,packages/tisty-sheet/tests,packages/tisty-light-viewer/tests,packages/tisty-platform/tests,packages/tisty-api/tests
             -Dsonar.test.inclusions=crates/*/tests/**,app/src/tests/**,packages/*/tests/**
             -Dsonar.exclusions=crates/*/tests/**,app/src/tests/**,packages/*/tests/**,locales/**
             -Dsonar.rust.lcov.reportPaths=lcov-rust.info
             -Dsonar.javascript.lcov.reportPaths=app/coverage/lcov.info,packages/tisty-light-viewer/coverage/lcov.info
-            -Dsonar.cpd.exclusions=locales/**,packages/tisty-diagrams/src/words.ts,packages/tisty-light-viewer/src/words.ts,packages/tisty-sheet/src/glyphs.ts,app/src/marks.ts,crates/tisty-core/src/model/icon.rs,crates/tisty-markdown/src/vocab.rs,crates/tisty-core/src/model/mark.rs,crates/tisty-cli/src/mcp/tool_list.rs
+            -Dsonar.cpd.exclusions=locales/**,packages/tisty-light-viewer/src/words.ts,packages/tisty-sheet/src/glyphs.ts,app/src/marks.ts,crates/tisty-core/src/model/icon.rs,crates/tisty-markdown/src/vocab.rs,crates/tisty-core/src/model/mark.rs,crates/tisty-cli/src/mcp/tool_list.rs
             -Dsonar.rust.clippy.enabled=false
             -Dsonar.jasmin.internal.js.ts.disabled=true
             -Dsonar.coverage.exclusions=app/src/main.tsx,app/src-tauri/src/**,crates/*/examples/**,packages/tisty-light-viewer/src/main.tsx,packages/tisty-light-viewer/src/host.ts

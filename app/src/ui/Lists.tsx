@@ -76,7 +76,7 @@ export default function Lists({
 
   return (
     <main className="scroller flex min-w-0 flex-1 flex-col">
-      <div data-tauri-drag-region className="h-9 shrink-0" />
+      <div data-tauri-drag-region className="h-strip shrink-0" />
       <div className="@container w-full px-6 pb-8">
         <div className="flex items-baseline justify-between">
           <h2 className="text-[27px] leading-tight font-semibold -tracking-[0.02em]">

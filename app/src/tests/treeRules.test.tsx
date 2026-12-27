@@ -1,7 +1,9 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Papers } from "../core";
+import { setOpen } from "../plugins/host";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("@tauri-apps/api/core", () => {
   const open = { makes: ["doc"], pages: true, moves: true, copies: true };
@@ -27,6 +29,9 @@ const paper = (id: string, title: string, more: Partial<Filed> = {}): Filed => (
   ...more,
 });
 
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
+
 describe("the tree on its own", () => {
   it("asks the core what each place takes, so Ideas and the diary are no drop targets", async () => {
     document.elementFromPoint = () => null;
@@ -38,7 +43,7 @@ describe("the tree on its own", () => {
         papers={papers}
         unfolded
         pinned={board.file}
-        onDiary={vi.fn()}
+        onRow={vi.fn()}
         onOpen={vi.fn()}
         onFile={vi.fn()}
       />,

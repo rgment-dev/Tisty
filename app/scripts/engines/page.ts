@@ -45,12 +45,13 @@ Object.assign(window, {
   },
 });
 
+const { drawnBy, pictured, tistyDrawsIt } = await import("./drawing.ts");
 const { framed, dressedAsWindow } = await import("/src/ui/framed.ts");
 const { writtenOn } = await import("/src/ui/pageWriting.ts");
 const { NEAR_PATIENCE_MS } = await import("/src/ui/pageLaying.ts");
 const { docPlaced, docPlacedNear } = await import("/src/placing.ts");
 const { wired, worn, fitted } = await import("/src/ui/dressing.ts");
-const { diagrams, sheeting } = await import("tisty-editor/read");
+const { sheeting } = await import("tisty-editor/read");
 const { unnavigated } = await import("/src/unnavigated.ts");
 const { sourceAt } = await import("/src/ui/pageSpots.ts");
 const { colonPairs } = await import("/src/ui/pageColons.ts");
@@ -155,6 +156,7 @@ const answersLet = () => {
 };
 
 const reaching = () => ({
+  tistys: tistyDrawsIt(),
   body: text,
   onDoc: () => {},
   onBegin: (at: number, seed: string, near: Element) => writer?.begin(at, seed, near),
@@ -167,7 +169,6 @@ const dressedUp = (page: Document) => {
   fitted(page);
   worn(page, () => true, reaching());
   sheeting(page, () => undefined);
-  void diagrams(page, false, () => true).catch(noted("diagrams"));
 };
 
 let redrawn = 0;
@@ -251,6 +252,7 @@ const open = async (body: string) => {
     });
     held.srcdoc = framed(html);
   });
+  await pictured(() => held.contentDocument);
 };
 
 // The last keys and compositions the page heard, in order, so a page that never catches up says which path wrote them.
@@ -318,6 +320,7 @@ const colonsDrawn = () => {
 Object.assign(window, {
   engines: {
     open,
+    drawnBy,
     consistent,
     colonsDrawn,
     drawn: () => awaited === 0,

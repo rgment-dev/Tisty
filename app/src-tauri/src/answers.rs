@@ -1,21 +1,20 @@
+pub mod agent_changes;
 pub mod agent_docs;
 pub mod agent_drafts;
-pub mod agent_history;
 pub mod agent_proposals;
 pub(crate) mod agent_rewrite;
 pub mod agent_rows;
 pub mod agent_rule_copy;
 pub mod agent_skills;
 pub mod agents;
-#[cfg(tisty_flag = "plugins")]
 pub mod agents_draft;
 pub mod agents_drop;
-#[cfg(tisty_flag = "plugins")]
 pub mod agents_foreseen;
 pub mod agents_gate;
 pub(crate) mod agents_homes;
 pub mod agents_moving;
 pub mod agents_readers;
+pub mod agents_rest;
 pub mod agents_sync;
 pub mod agents_takeable;
 pub mod agents_vanished;
@@ -23,8 +22,6 @@ pub mod agents_wsl;
 pub mod attaching;
 pub mod born;
 pub mod brainstorming;
-#[cfg(tisty_flag = "brainsty_plugin")]
-pub mod brainsty;
 pub mod calendar;
 pub mod cards;
 #[cfg(test)]
@@ -38,7 +35,6 @@ pub mod clouding;
 pub mod comparing;
 pub mod cursor_copies;
 pub mod diary;
-#[cfg(tisty_flag = "plugins")]
 pub mod directory;
 pub mod document_types;
 pub mod drafting;
@@ -56,7 +52,6 @@ pub mod git_reading;
 pub mod guiding;
 pub mod helping;
 pub mod hook_signals;
-#[cfg(tisty_flag = "plugins")]
 pub mod hooks_foreseen;
 pub mod hooks_found;
 pub mod hooks_original;
@@ -73,7 +68,6 @@ pub mod papers_word;
 pub mod parts;
 pub mod pasting;
 pub mod placing;
-#[cfg(tisty_flag = "plugins")]
 pub mod plugins;
 pub mod policies;
 pub mod printing;

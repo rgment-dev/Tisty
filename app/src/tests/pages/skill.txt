@@ -1,0 +1,15 @@
+---
+agent: claude/skill/review/SKILL.md
+title: claude · review/SKILL.md
+---
+---
+name:  review
+description: "Reads a change: twice"
+allowed-tools: [Read, Grep]
+---
+# Review
+
+Read it all.
+
+- One
+- Two

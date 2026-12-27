@@ -2,6 +2,7 @@ import { opened, shownInFolder } from "../api/attachments";
 import { docAddress } from "../api/documents";
 import { taskAddress, taskOf } from "../api/tasks";
 import { type Desk, seeing } from "../desk";
+import { askHistory } from "../historyAsked";
 import { saidPlainly } from "../refusal";
 import type { Found, Thing } from "./opening";
 
@@ -28,6 +29,14 @@ export const finderOf =
         read: ["docs.get", id],
         open: () => desk.openDoc(id),
         address: () => docAddress(id),
+      };
+    if (kind === "history")
+      return {
+        read: ["docs.get", id],
+        open: () => {
+          askHistory(id);
+          desk.openDoc(id);
+        },
       };
     const open = () =>
       taskOf(id).then(

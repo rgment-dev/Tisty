@@ -6,6 +6,7 @@ use tisty_core::api::syncing::agents::{self, Card, Ledger, Refused, Seen, Standi
 
 use super::agents_moving::{Scope, scope};
 use super::agents_sync::{refused, unled};
+use crate::session::Reads;
 use crate::wiring::agents::{
     Homes, Placed, Stance, assistant, lead_of, sides, stance, stands, targets,
 };
@@ -74,7 +75,7 @@ pub struct TheirsSaid {
 #[derive(serde::Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentDoc {
-    kind: &'static str,
+    pub(crate) kind: &'static str,
     level: String,
     named: Option<String>,
     name: String,
@@ -86,14 +87,14 @@ pub struct AgentDoc {
     /// Documents that would write the same file here: the person chooses which one does.
     rivals: Vec<Named>,
     /// Whether this computer writes it, and if not, why: the person's choice or approval waits.
-    here: &'static str,
+    pub(crate) here: &'static str,
     /// The words the card was drawn from, so an approval names the text the person saw.
-    print: String,
+    pub(crate) print: String,
     places: Vec<Place>,
     /// An assistant's change waiting beside the approved text, shown as a comparison.
-    proposal: Option<Box<super::agent_proposals::Proposal>>,
+    pub(crate) proposal: Option<Box<super::agent_proposals::Proposal>>,
     /// Words waiting for the person's approval: what changed since the last approval, and whose hand wrote them.
-    agreeing: Option<Box<Agreeing>>,
+    pub(crate) agreeing: Option<Box<Agreeing>>,
     /// When the file and the document both changed: whose hand wrote the document's side, and through which agent.
     wrote: Option<Wrote>,
     own: agents::OwnFront,
@@ -107,19 +108,29 @@ pub struct AgentDoc {
 #[derive(serde::Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Agreeing {
-    hand: agents::Hand,
-    approved: &'static str,
+    pub(crate) hand: agents::Hand,
+    pub(crate) approved: &'static str,
     lines: Vec<super::agents_sync::Line>,
 }
 
-fn agreeing_of(session: &Session, file: &str, body: &str) -> Option<Box<Agreeing>> {
-    let kept = session.state.docs.values().find(|one| one.file == file)?;
+/// The words the person approved last, when this computer keeps them.
+pub(crate) fn approved_of(session: &Session, file: &str, body: &str) -> Option<String> {
+    let (state, data) = (&session.state, session.paths.data());
+    let kept = state.docs.values().find(|one| one.file == file)?;
+    match agents::agreeing(state, data, kept, body, session.store.device()).approved {
+        agents::Approved::Kept(was) => Some(was),
+        _ => None,
+    }
+}
+
+fn agreeing_of(session: &impl Reads, file: &str, body: &str) -> Option<Box<Agreeing>> {
+    let kept = session.state().docs.values().find(|one| one.file == file)?;
     let said = agents::agreeing(
-        &session.state,
-        session.paths.data(),
+        session.state(),
+        session.paths().data(),
         kept,
         body,
-        session.store.device(),
+        session.device(),
     );
     let (approved, lines) = match said.approved {
         agents::Approved::Never => ("never", Vec::new()),
@@ -144,14 +155,14 @@ pub struct Wrote {
     at: Option<String>,
 }
 
-fn wrote_of(session: &Session, file: &str, body: &str) -> Option<Wrote> {
-    let kept = session.state.docs.values().find(|one| one.file == file)?;
+fn wrote_of(session: &impl Reads, file: &str, body: &str) -> Option<Wrote> {
+    let kept = session.state().docs.values().find(|one| one.file == file)?;
     let hand = agents::hand(
-        &session.state,
-        session.paths.data(),
+        session.state(),
+        session.paths().data(),
         kept,
         body,
-        session.store.device(),
+        session.device(),
     );
     Some(Wrote {
         hand,
@@ -342,18 +353,18 @@ fn here_word(seen: Seen, agreed_here: bool, stance: Stance) -> &'static str {
     }
 }
 
-fn agreed_here(session: &Session, file: &str) -> bool {
+fn agreed_here(session: &impl Reads, file: &str) -> bool {
     session
-        .state
+        .state()
         .docs
         .values()
         .find(|one| one.file == file)
-        .is_some_and(|kept| kept.agreed_by.as_ref() == Some(session.store.device()))
+        .is_some_and(|kept| kept.agreed_by.as_ref() == Some(session.device()))
 }
 
 // Only a document in AGENTS is written anywhere; elsewhere its card is a property like any other.
 fn opened(
-    session: &Session,
+    session: &impl Reads,
     homes: Option<&Homes>,
     machine: &str,
     file: &str,
@@ -366,7 +377,7 @@ fn opened(
     else {
         return Ok(None);
     };
-    let data = session.paths.data().to_path_buf();
+    let data = session.paths().data().to_path_buf();
     let ledger = Ledger::open(&data, machine);
     let gate = super::agents_sync::gated(session, &ledger);
     let here = gate.seen(file).unwrap_or(Seen::Away);
@@ -411,7 +422,6 @@ fn one_place(session: &Session, file: &str, at: &str) -> Answer<(PathBuf, Target
     Ok((opened.data, target, piece))
 }
 
-#[cfg(tisty_flag = "plugins")]
 pub(crate) struct Spot {
     pub(crate) data: PathBuf,
     pub(crate) ledger: Ledger,
@@ -427,7 +437,6 @@ pub(crate) struct Spot {
     pub(crate) alone: bool,
 }
 
-#[cfg(tisty_flag = "plugins")]
 pub(crate) fn spot(
     session: &Session,
     homes: &Homes,
@@ -447,20 +456,12 @@ pub(crate) fn spot(
         .into_iter()
         .filter(|one| one != file)
         .collect();
-    let title = titled(&session.state, file);
-    let of_whom = |one: &str| {
-        let whose = opened
-            .gate
-            .card_here(one)
-            .and_then(|card| crate::wiring::agents::assistant(&card.level));
-        let title = titled(&session.state, one);
-        whose.map_or(title.clone(), |whose| format!("{title} ({})", whose.name))
-    };
+    let title = called(session, file);
     let taken_into = match twins.is_empty() {
         true => title.clone(),
         false => std::iter::once(file)
             .chain(twins.iter().map(String::as_str))
-            .map(of_whom)
+            .map(|one| called_by(session, one))
             .collect::<Vec<_>>()
             .join(", "),
     };
@@ -477,35 +478,6 @@ pub(crate) fn spot(
         body: opened.body,
         print: opened.print,
     })
-}
-
-/// What Tisty kept of each file this document is written to here, found the way restoring finds it.
-pub(crate) fn kept_for(
-    session: &Session,
-    file: &str,
-) -> Answer<Vec<super::agent_history::FileKept>> {
-    let machine = tisty_core::machine::here().unwrap_or_default();
-    kept_here(session, Homes::here().as_ref(), &machine, file)
-}
-
-pub(crate) fn kept_here(
-    session: &Session,
-    homes: Option<&Homes>,
-    machine: &str,
-    file: &str,
-) -> Answer<Vec<super::agent_history::FileKept>> {
-    let Some(opened) = opened(session, homes, machine, file)? else {
-        return Ok(Vec::new());
-    };
-    Ok(opened
-        .places
-        .iter()
-        .map(|(target, _)| super::agent_history::FileKept {
-            at: target.at.to_string_lossy().into_owned(),
-            named: named(&target.assistant),
-            kept: agents::kept(&opened.data, &target.at),
-        })
-        .collect())
 }
 
 #[derive(serde::Serialize, Debug)]
@@ -602,21 +574,6 @@ pub(crate) fn global_made(session: &mut Session) -> Answer<tisty_core::model::Fo
     Ok(global)
 }
 
-#[tauri::command(async)]
-pub fn agent_rule_new(
-    session: tauri::State<'_, Mutex<Session>>,
-    level: String,
-) -> Answer<docs::Doc> {
-    let mut session = held(&session);
-    match level == agents::GLOBAL {
-        true => super::agent_rule_copy::global_rule_made(
-            &mut session,
-            &tisty_core::machine::here().unwrap_or_default(),
-        ),
-        false => rule_made(&mut session, &level),
-    }
-}
-
 /// The card of a document, or, given a file and something to do there, what doing it gives back.
 #[tauri::command(async)]
 pub fn agent_doc(
@@ -628,7 +585,6 @@ pub fn agent_doc(
     super::agents_sync::joined_here(&mut held(&session))?;
     match (at, asked) {
         (_, Some(Asked::Take { here })) => taken_here(&session, &file, here).map(carded),
-        (_, Some(Asked::Leave)) => left(&session, &file).map(carded),
         (_, Some(Asked::Agree { print })) => agreed(&session, &file, &print).map(carded),
         (_, Some(Asked::Approve { print, over })) => settled(&session, &file, |one| {
             super::agent_proposals::approve(one, &file, &print, &over)
@@ -664,18 +620,6 @@ fn settled(
 fn taken_here(session: &Mutex<Session>, file: &str, here: bool) -> Answer<Option<AgentDoc>> {
     let machine = tisty_core::machine::here().unwrap_or_default();
     take_here(&held(session), Homes::here().as_ref(), &machine, file, here)?;
-    card(session, file)
-}
-
-// A copy that could not be taken away is said, after everything else was done.
-fn left(session: &Mutex<Session>, file: &str) -> Answer<Option<AgentDoc>> {
-    let homes = super::agents_sync::homes()?;
-    let machine = tisty_core::machine::here().unwrap_or_default();
-    let untaken = super::agents_drop::left_here(&held(session), &homes, &machine, file)?;
-    if let Some(first) = untaken.first() {
-        let at: Vec<&str> = untaken.iter().map(|one| one.at.as_str()).collect();
-        return Err(Refusal::about(first.refusal.code, at.join(", ")));
-    }
     card(session, file)
 }
 
@@ -761,6 +705,27 @@ pub(crate) fn titled(state: &tisty_core::State, file: &str) -> String {
         .unwrap_or_else(|| file.to_string())
 }
 
+/// The name the sidebar gives it: a skill is called by its own name, not by the file it is written to.
+pub(crate) fn called(session: &Session, file: &str) -> String {
+    super::agents_homes::read(session, file)
+        .ok()
+        .and_then(|body| agents::shown(&body))
+        .map_or_else(|| titled(&session.state, file), |one| one.label)
+}
+
+/// That name and whose it is, where two assistants may have one of the same name.
+pub(crate) fn called_by(session: &Session, file: &str) -> String {
+    let name = called(session, file);
+    let whose = super::agents_homes::read(session, file)
+        .ok()
+        .and_then(|body| Card::of(&body))
+        .and_then(|card| crate::wiring::agents::assistant(&card.level));
+    match whose {
+        Some(whose) if whose.name != name => format!("{name} ({})", whose.name),
+        _ => name,
+    }
+}
+
 /// A document by its title and whose it is, so two of the same title still read apart.
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -769,8 +734,8 @@ pub struct Named {
     of: Scope,
 }
 
-fn named_doc(session: &Session, file: &str) -> Named {
-    let state = &session.state;
+fn named_doc(session: &impl Reads, file: &str) -> Named {
+    let state = session.state();
     let computer = state
         .docs
         .values()
@@ -784,14 +749,12 @@ fn named_doc(session: &Session, file: &str) -> Named {
 
 fn card(session: &Mutex<Session>, file: &str) -> Answer<Option<AgentDoc>> {
     let machine = tisty_core::machine::here().unwrap_or_default();
-    let mut session = held(session);
-    session.reload()?;
-    super::agents_sync::joined_here(&mut session)?;
-    card_of(&session, Homes::here().as_ref(), &machine, file)
+    let seen = super::agents_rest::seen_joined(session)?;
+    card_of(&seen, Homes::here().as_ref(), &machine, file)
 }
 
 pub(crate) fn card_of(
-    session: &Session,
+    session: &impl Reads,
     homes: Option<&Homes>,
     machine: &str,
     file: &str,
@@ -800,7 +763,7 @@ pub(crate) fn card_of(
 }
 
 pub(crate) fn card_naming(
-    session: &Session,
+    session: &impl Reads,
     homes: Option<&Homes>,
     machine: &str,
     file: &str,
@@ -851,7 +814,7 @@ pub(crate) fn card_naming(
             .places
             .iter()
             .map(|(target, piece)| Place {
-                held_by: held_by(&session.state, &opened.gate, ledger, target, may),
+                held_by: held_by(session.state(), &opened.gate, ledger, target, may),
                 clash: clash(target),
                 theirs: theirs_said(ledger, &card, target),
                 readers: homes.map_or_else(Vec::new, |homes| {
@@ -902,13 +865,6 @@ pub(crate) fn card_naming(
 #[derive(serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", tag = "do")]
 pub enum Asked {
-    /// The document as the file now says it, written in through the core so its history keeps what it said.
-    Bring {
-        #[serde(default)]
-        print: Option<String>,
-        #[serde(default)]
-        file: Option<String>,
-    },
     /// What the file holds now, or one of its backups, as text to look at.
     Held {
         backup: Option<u64>,
@@ -920,8 +876,6 @@ pub enum Asked {
     Take {
         here: bool,
     },
-    /// «Take it out of this computer» once applied: left here, and its untouched copies go with a backup.
-    Leave,
     Agree {
         print: String,
     },
@@ -941,19 +895,16 @@ pub(crate) fn done(
     data: &Path,
     ledger: &Ledger,
     target: &Target,
-    piece: usize,
     asked: &Asked,
 ) -> Answer<Option<String>> {
     match *asked {
         Asked::Held { backup: None } if !ledger.consented() => Err(Refused::NoConsent),
-        Asked::Bring { .. } => agents::bring(ledger, target, piece).map(Some),
         Asked::Held { backup: Some(n) } => {
             agents::read_kept(data, &target.at, n).map(|bytes| Some(text(&bytes)))
         }
         Asked::Held { backup: None } => now(&target.at).map(|bytes| Some(text(&bytes))),
         Asked::Restore { backup } => agents::restore(data, ledger, target, backup).map(|()| None),
         Asked::Take { .. }
-        | Asked::Leave
         | Asked::Agree { .. }
         | Asked::Approve { .. }
         | Asked::Discard { .. }
@@ -973,43 +924,15 @@ fn now(at: &Path) -> Result<Vec<u8>, Refused> {
     Ok(std::fs::read(at)?)
 }
 
-fn still_reads(at: &Path, seen: &str) -> bool {
-    now(at).is_ok_and(|bytes| attach::printed(&bytes) == seen)
-}
-
 fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
 fn done_at(session: &Mutex<Session>, file: &str, at: &str, asked: Asked) -> Answer<Option<String>> {
-    let (data, target, piece) = one_place(&held(session), file, at)?;
+    let (data, target, _) = one_place(&held(session), file, at)?;
     // What writes waits for any sync round, which writes the same files under the lock.
-    let mut writing =
-        matches!(asked, Asked::Restore { .. } | Asked::Bring { .. }).then(|| held(session));
-    if let Asked::Bring {
-        file: Some(seen), ..
-    } = &asked
-        && !still_reads(&target.at, seen)
-    {
-        return Err(Refusal::of("agentFileChangedSince"));
-    }
-    match (
-        done(&data, &ledger(&data), &target, piece, &asked)?,
-        writing.as_deref_mut(),
-        &asked,
-    ) {
-        (Some(body), Some(session), Asked::Bring { print, .. }) => kept_in(
-            session,
-            Homes::here().as_ref(),
-            Brought {
-                file,
-                body: &body,
-                by: &target.assistant,
-                seen: print.as_deref(),
-            },
-        ),
-        (told, _, _) => Ok(told),
-    }
+    let _writing = matches!(asked, Asked::Restore { .. }).then(|| held(session));
+    done(&data, &ledger(&data), &target, &asked)
 }
 
 // Brought words are written as the assistant whose file they come from, so the history keeps what the

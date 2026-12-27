@@ -146,7 +146,21 @@ impl Person {
             Some(tisty_core::agents::ICON),
         );
         let claude = self.makes_folder("Claude", Some(root), None);
+        self.has_plugin("agents", "reviewed-to-change-tisty");
         (root, claude)
+    }
+
+    /// Installed and allowed to show the folder of the agents.
+    pub fn has_plugin(&self, id: &str, provenance: &str) {
+        let shows =
+            serde_json::json!([{ "id": "ui.cards", "required": false, "reach": "everything" }]);
+        let record = serde_json::json!({
+            "id": id, "name": id, "version": "1.0.0", "api": "1.0.0", "print": "abc",
+            "provenance": provenance, "declared": shows, "granted": shows,
+        });
+        let records = self.paths.plugins().join("addon-records");
+        std::fs::create_dir_all(&records).unwrap();
+        std::fs::write(records.join(format!("{id}.json")), record.to_string()).unwrap();
     }
 
     pub fn makes_folder(&self, name: &str, parent: Option<Ulid>, icon: Option<&str>) -> Ulid {

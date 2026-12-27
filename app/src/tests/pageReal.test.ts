@@ -799,3 +799,33 @@ describe("the code field, second review", () => {
     expect(document.querySelector(".page-address")).toBeNull();
   });
 });
+
+describe("the header of a skill with no plugin to draw it", () => {
+  const { body } = real("skill");
+  const header = body.slice(0, body.indexOf("# Review"));
+
+  it("stays as it was with the page only opened", () => {
+    expect(opened("skill")()).toBe(body);
+  });
+
+  it.each([
+    ["typed at the end of a paragraph", "Read it all.", "insertText", "Z"],
+    ["parted into another line", "Read it all.", "insertParagraph", null],
+    ["typed in the title", "Review", "insertText", "Z"],
+    ["added to a list", "Two", "insertParagraph", null],
+  ])("keeps each of its bytes with words %s", (_how, said, inputType, data) => {
+    const text = opened("skill");
+    caretAfter(said);
+    asked(inputType, data);
+    expect(text()).not.toBe(body);
+    expect(text().startsWith(header)).toBe(true);
+  });
+
+  it("is not reached by erasing back from the title under it", () => {
+    const text = opened("skill");
+    caretAfter("Review");
+    document.getSelection()?.collapse(document.getSelection()?.anchorNode ?? null, 0);
+    asked("deleteContentBackward");
+    expect(text().startsWith(header)).toBe(true);
+  });
+});

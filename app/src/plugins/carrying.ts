@@ -1,8 +1,8 @@
 import type { ListOfKey } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginCall } from "../api/plugins";
-import { BRAIN_PLUGIN } from "./host";
 
+const BRAIN_PLUGIN = "brainsty";
 const LEFT: Readonly<Record<string, string>> = {
   "tisty.brainstyTravellers": "off",
   "tisty.brainstySpin": "off",

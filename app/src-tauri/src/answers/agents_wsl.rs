@@ -127,10 +127,11 @@ fn counted(mut out: InDistro, round: &Rounded) -> InDistro {
     out
 }
 
+// `wsl.exe` may take seconds to answer, so all it is asked is asked before the session is taken.
 fn looked_in(
-    session: &Session,
+    session: &Mutex<Session>,
     name: &str,
-    mut ledger: Ledger,
+    ledger: Ledger,
     homes: Option<Homes>,
 ) -> Answer<InDistro> {
     let out = told(name, &ledger, true);
@@ -151,8 +152,10 @@ fn looked_in(
             ..out
         });
     }
+    let session = held(session);
+    let mut ledger = ledger_of(session.paths.data(), name)?;
     let mine = Ledger::open(session.paths.data(), &here());
-    let round = round_in(session, &homes, &mine, &mut ledger, &bundled_here());
+    let round = round_in(&session, &homes, &mine, &mut ledger, &bundled_here());
     Ok(counted(out, &round))
 }
 
@@ -166,8 +169,8 @@ pub fn agents_wsl(
     session: tauri::State<'_, Mutex<Session>>,
     names: Vec<String>,
 ) -> Answer<Vec<InDistro>> {
-    let session = held(&session);
     let up: BTreeSet<String> = wiring::running_distros().into_iter().collect();
+    let session = held(&session);
     names
         .iter()
         .map(|name| {
@@ -185,19 +188,22 @@ pub fn agents_wsl_set(
     skills: Option<bool>,
     wake: bool,
 ) -> Answer<InDistro> {
-    let session = held(&session);
-    if agents == Some(true) {
-        asked_to_write(&session)?;
-    }
-    let data = session.paths.data();
-    let mut ledger = ledger_of(data, &name)?;
-    if let Some(on) = agents {
-        ledger.consent(on);
-    }
-    if let Some(on) = skills {
-        ledger.take_tisty_skills(on);
-    }
-    ledger.keep(data).map_err(refused)?;
+    let ledger = {
+        let session = held(&session);
+        if agents == Some(true) {
+            asked_to_write(&session)?;
+        }
+        let data = session.paths.data();
+        let mut ledger = ledger_of(data, &name)?;
+        if let Some(on) = agents {
+            ledger.consent(on);
+        }
+        if let Some(on) = skills {
+            ledger.take_tisty_skills(on);
+        }
+        ledger.keep(data).map_err(refused)?;
+        ledger
+    };
     let up = running(&name);
     if !(up || wake) {
         return Ok(told(&name, &ledger, up));
@@ -212,8 +218,7 @@ pub fn agents_wsl_round(
     name: String,
     wake: bool,
 ) -> Answer<InDistro> {
-    let session = held(&session);
-    let ledger = ledger_of(session.paths.data(), &name)?;
+    let ledger = ledger_of(held(&session).paths.data(), &name)?;
     match running(&name) || wake {
         true => looked_in(&session, &name, ledger, None),
         false => Ok(told(&name, &ledger, false)),

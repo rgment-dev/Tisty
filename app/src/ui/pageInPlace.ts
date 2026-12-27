@@ -1,4 +1,3 @@
-import { drawnAgain } from "tisty-editor/read";
 import { t, type Word } from "../locales";
 import {
   formulaDrawn,
@@ -97,8 +96,7 @@ const placeIn = (page: Document, block: Element, held: InPlace): InPlaceAt | nul
   return at === undefined || nth < 0 ? null : { at, nth, language };
 };
 
-const opensWindow = (block: Element) =>
-  Boolean(blockOpens(block) ?? block.querySelector('.diagram-bar [data-asked="diagram"]'));
+const opensWindow = (block: Element) => Boolean(blockOpens(block));
 
 export type InPlaceEditing = ReturnType<typeof inPlaceOn>;
 
@@ -136,8 +134,6 @@ export const inPlaceOn = (
     return text;
   };
 
-  const dark = () => page.documentElement.classList.contains("dark");
-
   const formulaShown = (one: Open, now: string, still: () => boolean) =>
     formulaDrawn(now)
       .then((mathml) => {
@@ -148,8 +144,7 @@ export const inPlaceOn = (
       .catch(() => {});
 
   const drawnAs = (one: Open, now: string, still: () => boolean) => {
-    if (one.held === "diagram") void drawnAgain(one.block, now, dark(), still);
-    else if (one.held === "formula") void formulaShown(one, now, still);
+    if (one.held === "formula") void formulaShown(one, now, still);
     else if (one.held === "block") blockChanged(one.block, now);
   };
 
@@ -473,8 +468,7 @@ export const inPlaceOn = (
     const held = block ? heldOf(block) : null;
     const place = block && held ? placeIn(page, block, held) : null;
     pressedOn = block && held && place ? { block, held, place } : null;
-    if (open && target?.closest && open.block.contains(target) && !target.closest(".diagram-bar"))
-      event.preventDefault();
+    if (open && target?.closest && open.block.contains(target)) event.preventDefault();
     if (!leftOpen(open) || !target?.closest) return;
     if (open.box.contains(target)) return;
     if (!open.block.contains(target)) return void close(false);
@@ -503,7 +497,7 @@ export const inPlaceOn = (
       return;
     }
     const figure = target.closest(`${SELECTOR.diagram}, ${SELECTOR.block}`);
-    if (!figure || target.closest(".diagram-bar")) return;
+    if (!figure) return;
     clearTimeout(looking);
     event.stopPropagation();
     if (!opensWindow(figure)) return void opening(figure);

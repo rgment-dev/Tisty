@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beforeEach, mock, test } from "node:test";
-import { isInOrder, isRead, isReplaced, isWrite, openLine } from "../templates/plugin/sdk/line.ts";
-import { wear } from "../templates/plugin/sdk/look.ts";
-import { patienceFor } from "../templates/plugin/sdk/patience.ts";
-import { RULES } from "../templates/plugin/sdk/rules.mjs";
+import { isInOrder, isRead, isReplaced, isWrite, openLine } from "../npm/create-plugin/template/sdk/line.ts";
+import { wear } from "../npm/create-plugin/template/sdk/look.ts";
+import { patienceFor } from "../npm/create-plugin/template/sdk/patience.ts";
+import { RULES } from "../npm/create-plugin/template/sdk/rules.mjs";
 
 const HELLO = {
   kind: "hello",
@@ -16,6 +16,8 @@ const HELLO = {
 const top = { name: "Tisty" };
 const page = { name: "a document" };
 let heard;
+let breaks;
+let body;
 let worn;
 let opened = 0;
 
@@ -23,15 +25,18 @@ const bridgeIn = async (parent) => {
   const window = {
     top,
     parent,
-    addEventListener: (_, hear) => {
-      heard = hear;
+    addEventListener: (kind, hear) => {
+      if (kind === "message") heard = hear;
+      else breaks[kind] = hear;
     },
   };
   worn = {};
+  breaks = {};
+  body = { innerText: "", querySelectorAll: () => [] };
   const documentElement = { dataset: {}, style: { setProperty: (name, value) => (worn[name] = value) } };
-  Object.assign(globalThis, { window, document: { documentElement } });
+  Object.assign(globalThis, { window, document: { documentElement, body } });
   opened += 1;
-  return import(`../templates/plugin/sdk/bridge.ts?${opened}`);
+  return import(`../npm/create-plugin/template/sdk/bridge.ts?${opened}`);
 };
 
 const greets = async (bridge, source) => {
@@ -74,12 +79,12 @@ test("a message of another kind, with no look or with no port is no hello", asyn
   assert.equal(await greets(bridge, top), true);
 });
 
-const talking = async () => {
+const talking = async (page = HELLO.page) => {
   const bridge = await bridgeIn(top);
   const { port1, port2 } = new MessageChannel();
   const said = [];
   port1.onmessage = ({ data }) => said.push(JSON.parse(data));
-  heard({ data: HELLO, source: top, ports: [port2] });
+  heard({ data: { ...HELLO, page }, source: top, ports: [port2] });
   const say = (message) =>
     port1.postMessage(JSON.stringify({ jsonrpc: "2.0", ...message }));
   const next = async (count) => {
@@ -127,6 +132,53 @@ test("Tisty is answered when it asks whether the page lives, and told of a call 
     id: 5,
     error: { code: -32601, message: "unknown" },
   });
+  close();
+});
+
+const pinged = async (page) => {
+  const { say, next, close } = await talking(page);
+  return { close, ping: async (id) => (say({ id, method: "ping", params: {} }), next(id)) };
+};
+const alive = (id) => ({ jsonrpc: "2.0", id, result: null });
+const failed = (id) => ({ jsonrpc: "2.0", id, error: { code: -32603, message: "failed" } });
+const element = ({ tag = "div", boxes = 1, shadowRoot = null } = {}) => ({
+  shadowRoot,
+  matches: (all) => all.split(", ").includes(tag),
+  getClientRects: () => Array(boxes).fill({}),
+});
+
+for (const kind of ["error", "unhandledrejection"])
+  test(`a page left empty by an ${kind} says it failed, until it shows something`, async () => {
+    const { ping, close } = await pinged("folder");
+    assert.deepEqual(await ping(1), alive(1));
+    breaks[kind]();
+    assert.deepEqual(await ping(2), failed(2));
+    body.innerText = "Skills";
+    assert.deepEqual(await ping(3), alive(3));
+    close();
+  });
+
+test("an empty page that broke stands with a picture, a button or a shadow, and not with a box or what is hidden", async () => {
+  const { ping, close } = await pinged("folder");
+  breaks.error();
+  const shown = [
+    [[element({ tag: "div" })], false],
+    [[element({ tag: "svg", boxes: 0 })], false],
+    [[element({ tag: "div" }), element({ tag: "svg" })], true],
+    [[element({ tag: "button" })], true],
+    [[element({ shadowRoot: {} })], true],
+  ];
+  for (const [at, [all, stands]] of shown.entries()) {
+    body.querySelectorAll = () => all;
+    assert.deepEqual(await ping(at + 1), (stands ? alive : failed)(at + 1), `${at}`);
+  }
+  close();
+});
+
+test("the page that shows nothing to anybody is there though its code broke", async () => {
+  const { ping, close } = await pinged("main");
+  breaks.error();
+  assert.deepEqual(await ping(1), alive(1));
   close();
 });
 
@@ -451,7 +503,7 @@ test("the line knows by its name what the contract says of each call", () => {
 });
 
 test("asked while it runs, however many times, it runs once more", async () => {
-  const { oneAtATime } = await import("../templates/plugin/sdk/line.ts");
+  const { oneAtATime } = await import("../npm/create-plugin/template/sdk/line.ts");
   let runs = 0;
   const ends = [];
   const start = oneAtATime(() => new Promise((done) => {
@@ -508,7 +560,7 @@ test("the last one a page holds is asked again when Tisty was busy for it", asyn
 
 test("each call is read, written, shown in order, replaced by the next, or one that may be asked again", () => {
   const asks = (name) => !isRead(name) && !isWrite(name) && !isInOrder(name) && !isReplaced(name) && patienceFor(name) !== null;
-  assert.deepEqual(Object.keys(RULES.methods).filter(asks).sort(), ["block.open", "card.copyPath", "card.openMenu", "notices.show", "sync.run", "ui.copy", "ui.leave", "ui.open"]);
+  assert.deepEqual(Object.keys(RULES.methods).filter(asks).sort(), ["block.open", "card.copyPath", "card.openMenu", "card.setEditing", "docs.openLink", "notices.show", "sync.run", "ui.copy", "ui.leave", "ui.open"]);
   assert.deepEqual(Object.keys(RULES.methods).filter(isReplaced).sort(), [
     "block.hold",
     "block.propose",
@@ -517,13 +569,12 @@ test("each call is read, written, shown in order, replaced by the next, or one t
     "block.update",
     "card.resize",
     "sheet.hold",
-    "sheet.resize",
   ]);
   assert.deepEqual(Object.keys(RULES.methods).filter(isInOrder).sort(), ["tree.show", "ui.setItems"]);
 });
 
 test("one that fails is run again when asked again", async () => {
-  const { oneAtATime } = await import("../templates/plugin/sdk/line.ts");
+  const { oneAtATime } = await import("../npm/create-plugin/template/sdk/line.ts");
   let runs = 0;
   const start = oneAtATime(async () => {
     runs += 1;

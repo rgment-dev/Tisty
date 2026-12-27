@@ -57,6 +57,24 @@ fn a_tree_is_read_with_every_word_it_may_show() {
 }
 
 #[test]
+fn a_section_may_wear_an_icon_and_none_is_told_when_it_does_not() {
+    let plain = with(|_| ()).unwrap().contributes.trees[0].sections[0].clone();
+    assert_eq!(
+        serde_json::to_value(plain).unwrap(),
+        json!({"id": "rules", "title": "Rules"})
+    );
+    for icon in ["wand", "hook", "list-check", "brain"] {
+        let worn = with(|one| one["sections"][0]["icon"] = json!(icon)).unwrap();
+        let section = &worn.contributes.trees[0].sections[0];
+        assert_eq!(section.icon.as_deref(), Some(icon));
+    }
+    for icon in ["", "rocket", "Hook"] {
+        let got = with(|one| one["sections"][0]["icon"] = json!(icon));
+        assert_eq!(why(got), "its icon is not one Tisty draws", "{icon}");
+    }
+}
+
+#[test]
 fn a_tree_alone_brings_the_page_that_says_its_rows() {
     let bare = json!([{"id": "agents", "root": "agents"}]);
     let manifest = manifest_with(bare, &[PERMISSION]).unwrap();
@@ -139,4 +157,48 @@ fn a_tone_or_a_field_tisty_does_not_know_is_refused() {
         })
         .is_err()
     );
+}
+
+#[test]
+fn a_tree_may_say_how_its_folder_looks_what_opens_with_it_and_what_its_menus_leave_out() {
+    let manifest = with(|one| {
+        one["folder"] = json!({"title": "Helpers", "icon": "robot", "hue": "teal"});
+        one["page"] = json!("ui/folder.html");
+        one["opens"] = json!(["new-skill", "new-hook"]);
+        one["hides"] = json!(["new-folder", "pack"]);
+    })
+    .unwrap();
+    let one = &manifest.contributes.trees[0];
+    assert_eq!(one.folder.as_ref().unwrap().title, "Helpers");
+    assert_eq!(one.opens, ["new-skill", "new-hook"]);
+    assert_eq!(one.hides, [FolderOption::NewFolder, FolderOption::Pack]);
+    assert!(manifest.contributes.entries().contains("ui/folder.html"));
+
+    let bare = with(|_| ()).unwrap();
+    let told = serde_json::to_value(&bare.contributes.trees[0]).unwrap();
+    for field in ["folder", "page", "opens", "hides"] {
+        assert!(told.get(field).is_none(), "{field}");
+    }
+}
+
+#[test]
+fn a_folder_page_or_look_that_is_not_right_is_refused() {
+    let looks = |folder: Value| why(with(|one| one["folder"] = folder));
+    assert!(looks(json!({"title": "A", "icon": "none-of-ours"})).contains("icon or hue"));
+    assert!(looks(json!({"title": "A", "hue": "none-of-ours"})).contains("icon or hue"));
+    assert!(looks(json!({"title": "A/B"})).contains("slash"));
+    assert!(why(with(|one| one["opens"] = json!(["new-skill"]))).contains("no page"));
+    assert!(with(|one| one["page"] = json!("../out.html")).is_err());
+    assert!(with(|one| one["hides"] = json!(["delete"])).is_err());
+    for opens in [
+        json!(["New Skill"]),
+        json!(["a", "a"]),
+        json!(vec!["a"; 11]),
+    ] {
+        let said = with(|one| {
+            one["page"] = json!("folder.html");
+            one["opens"] = opens.clone();
+        });
+        assert!(said.is_err(), "{opens}");
+    }
 }

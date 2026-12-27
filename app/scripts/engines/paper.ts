@@ -9,7 +9,12 @@ const { webPage } = await import("/src/ui/webPage.ts");
 const { placeSaid } = await import("/src/ui/pagePlaces.ts");
 const { docDrawn } = await import("/src/core.ts");
 const { seenIn } = await import("/src/ui/printing.ts");
+const { guideFiles } = await import("/src/plugins/handed.ts");
 const { diagrams, sheeting, sheetFor } = await import("tisty-editor/read");
+const { PICTURED } = await import("/src/guide/pictured.ts");
+
+const GUIDE = "guide.md";
+guideFiles([GUIDE]);
 
 type Mode = "lively" | "sheeted" | "tall" | "untitled" | "plain" | "pdf";
 
@@ -156,9 +161,9 @@ const dressedAs = async (page: Document, asked: Asked, body: string) => {
   root.classList.toggle("tall", asked.mode === "tall" || asked.mode === "untitled");
   root.classList.toggle("untitled", asked.mode === "untitled");
   fitted(page, asked.wide);
-  worn(page, () => true, { body, onDoc: () => {} });
+  worn(page, () => true, { tistys: true, body, onDoc: () => {} });
   sheeting(page, () => (asked.mode === "sheeted" ? sheetFor("a4", false, "—") : undefined));
-  await diagrams(page, Boolean(asked.dark), () => true);
+  await diagrams(page, Boolean(asked.dark), () => true, PICTURED);
 };
 
 const rowed = (page: Document) => {
@@ -170,6 +175,10 @@ const rowed = (page: Document) => {
 
 let shown: HTMLIFrameElement | null = null;
 
+// Printed as a page of the guide, whose diagrams Tisty draws, so paper and window show the same blocks.
+const printedPage = async (body: string, opened?: readonly string[]) =>
+  (await webPage([body], "", { leaf: "a4", opened }, undefined, undefined, [], GUIDE)).html;
+
 const lay = async (body: string, asked: Asked) => {
   shown?.remove();
   if (asked.dark) document.documentElement.setAttribute("data-theme", "dark");
@@ -180,7 +189,7 @@ const lay = async (body: string, asked: Asked) => {
   shown = held;
   const drawn =
     asked.mode === "pdf"
-      ? await webPage([body], "", { leaf: "a4" })
+      ? await printedPage(body)
       : framed(await docPlaced(body));
   if (asked.mode === "pdf" && drawn.includes(lively)) throw new Error("the PDF's page carries lively.css");
   if (asked.mode !== "pdf" && !drawn.includes(lively)) throw new Error("the frame carries no lively.css");
@@ -190,6 +199,32 @@ const lay = async (body: string, asked: Asked) => {
   if (asked.row) rowed(page);
   await settled(page);
   return asked.measured ? { needs: needs(page) } : laid(page);
+};
+
+// The words something else is painted over, each told by what lies there, and where every note stands.
+const covered = () => {
+  const page = shown?.contentDocument;
+  const sheet = page?.querySelector(".page");
+  if (!page || !sheet) throw new Error("no page is laid");
+  const words = page.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  const found = new Set<string>();
+  for (let word = words.nextNode(); word; word = words.nextNode()) {
+    const own = word.parentElement;
+    if (!own?.checkVisibility() || !word.textContent?.trim() || own.closest("math, .katex")) continue;
+    const line = page.createRange();
+    line.selectNodeContents(word);
+    for (const box of Array.from(line.getClientRects()))
+      for (const along of [0.05, 0.5, 0.95]) {
+        const there = page.elementFromPoint(box.x + box.width * along, box.y + box.height / 2);
+        if (!there || there.contains(own) || own.contains(there)) continue;
+        const over = there.closest(".page > *")?.textContent?.trim().slice(0, 20);
+        found.add(`"${word.textContent.trim().slice(0, 30)}" lies under "${over}"`);
+      }
+  }
+  return {
+    covered: [...found],
+    notes: Array.from(sheet.querySelectorAll('[data-callout="idea"]')).map(boxOf),
+  };
 };
 
 // The PDF's page of one body, every fold held open on screen, and what it shows of its drawn blocks.
@@ -204,7 +239,7 @@ const printed = async (body: string) => {
     const at = placeSaid(one);
     return at ? [at] : [];
   });
-  const page = await loaded(held, await webPage([body], "", { leaf: "a4", opened }));
+  const page = await loaded(held, await printedPage(body, opened));
   await settled(page);
   const box = (one: Element) => Math.round(one.getBoundingClientRect().height);
   return {
@@ -220,4 +255,4 @@ const printed = async (body: string) => {
   };
 };
 
-Object.assign(window, { paper: { lay, printed }, paperReady: true });
+Object.assign(window, { paper: { lay, printed, covered }, paperReady: true });

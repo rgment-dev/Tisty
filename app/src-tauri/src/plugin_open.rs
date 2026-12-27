@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tisty_markdown::diagrams::handed_over;
 use tisty_plugin::api::SERVED;
 use tisty_plugin::approved::{self, keeps_shut};
 use tisty_plugin::backing::Backs;
@@ -11,6 +10,7 @@ use tisty_plugin::bridge::{PRIVATE, holds};
 use tisty_plugin::bundled::Settled;
 use tisty_plugin::contributes::Contributes;
 use tisty_plugin::fences;
+use tisty_plugin::health::Marks;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::{Manifest, Reach, id_well_formed};
 use tisty_plugin::permission::EVENTS;
@@ -128,6 +128,53 @@ pub fn approved_manifest(cache: &Path, record: &Installed) -> Option<Manifest> {
     approved::package(cache, record).map(|(manifest, _)| manifest)
 }
 
+// Shut by a failure, by a safe start or by an answer it waits for, it is still one the person wants. Turned off, removed or
+// withdrawn by the directory it is not.
+fn still_wanted(cache: &Path, marks: &Marks, community: bool, record: &Installed) -> bool {
+    (community || record.is_official())
+        && !approved::is_turned_off(cache, &record.id)
+        && marks.withdrawn(record).is_none()
+}
+
+/// What the person approves of a plugin they want on, whether it is open, opening or shut.
+pub(crate) fn wanted(cache: &Path, community: bool, id: &str) -> Option<Installed> {
+    let marks = crate::plugin_health::marks(cache);
+    record(cache, id).filter(|record| still_wanted(cache, &marks, community, record))
+}
+
+/// Of what the person picked for each `plugin/mode`, only that of the plugins they want on.
+pub(crate) fn left_on(
+    session: &Session,
+    picked: BTreeMap<String, String>,
+) -> Vec<(String, String)> {
+    let community = crate::answers::plugins::community_on(session);
+    let cache = session.paths.plugins();
+    picked
+        .into_iter()
+        .filter(|(mode, _)| {
+            mode.split_once('/')
+                .is_some_and(|(id, _)| wanted(&cache, community, id).is_some())
+        })
+        .collect()
+}
+
+/// The ones that take words from the quick capture and the person wants on, read from the disk but for those `known`.
+pub(crate) fn capturing(
+    cache: &Path,
+    community: bool,
+    backs: Backs<'_>,
+    known: &[(Installed, Opened)],
+) -> Vec<(Installed, Opened)> {
+    let marks = crate::plugin_health::marks(cache);
+    records(cache)
+        .into_iter()
+        .filter(|record| holds(record, crate::plugin_capture::PERMISSION))
+        .filter(|record| !known.iter().any(|(one, _)| one.id == record.id))
+        .filter(|record| still_wanted(cache, &marks, community, record))
+        .filter_map(|record| opened(cache, &record, backs).map(|one| (record, one)))
+        .collect()
+}
+
 /// What its installed package says in each language: nothing when it is no longer the one approved.
 pub(crate) fn locales_of(cache: &Path, record: &Installed) -> Locales {
     approved::package(cache, record)
@@ -230,24 +277,6 @@ fn drawn_by_one(
     }
 }
 
-// While the window draws the fences itself no plugin claims them, nor is one kept for the day it stops.
-fn shared_out(
-    cache: &Path,
-    all: &mut [(Installed, Opened)],
-    chosen: Option<&str>,
-    handed: bool,
-    backs: Backs<'_>,
-    keep: impl FnOnce(&str) -> bool,
-) {
-    if handed {
-        return drawn_by_one(cache, all, chosen, backs, keep);
-    }
-    for (_, one) in all {
-        one.draws_mermaid = false;
-        fences::withheld(&mut one.contributes);
-    }
-}
-
 // To hear that something changed, and nothing else of it, would still tell when the person writes.
 fn may_read(record: &Installed, kind: &str) -> bool {
     let reads: &[&str] = match kind {
@@ -332,14 +361,13 @@ fn in_force(
     cache: &Path,
     approved: &Approved,
     drawer: Option<&str>,
-    handed: bool,
     backs: Backs<'_>,
 ) -> Vec<Opened> {
     let mut all: Vec<(Installed, Opened)> = listed(cache, backs)
         .into_iter()
         .filter(|(record, _)| approved.record(&record.id).is_some())
         .collect();
-    shared_out(cache, &mut all, drawer, handed, backs, |_| false);
+    drawn_by_one(cache, &mut all, drawer, backs, |_| false);
     all.into_iter().map(|(_, one)| one).collect()
 }
 
@@ -356,7 +384,6 @@ pub fn plugins_in_force(
         &cache,
         &approved,
         drawer.as_deref(),
-        handed_over(),
         &crate::plugin_bundled::backs_at(&cache),
     )
 }
@@ -375,6 +402,7 @@ pub fn plugins_open(
     // Where no frame is held apart from the window, none is served, so no plugin opens.
     let Some(live) = app.try_state::<Live>() else {
         approved.keep([]);
+        captures.keep(std::iter::empty());
         return Vec::new();
     };
     let (cache, runs) = {
@@ -394,27 +422,25 @@ pub fn plugins_open(
     }
     let backs = crate::plugin_bundled::backs_at(&cache);
     let all = listed(&cache, &backs);
+    let shut = capturing(&cache, true, &backs, &all);
     // Read and kept under one hold, so a switch turned off while the packages were read still counts.
     let mut now = held(&session);
     let community = crate::answers::plugins::community_on(&now);
-    let mut all = let_open(all, community, &launch.spared(), &paused);
     let marks = crate::plugin_health::marks(&cache);
+    let left_on = |record: &Installed| still_wanted(&cache, &marks, community, record);
+    let asked =
+        |record: &Installed| holds(record, crate::plugin_capture::PERMISSION) && left_on(record);
+    let both = all.iter().chain(&shut).filter(|(record, _)| asked(record));
+    captures.keep(both.map(|(record, one)| (record, one)));
+    let mut all = let_open(all, community, &launch.spared(), &paused);
     all.retain(|(record, _)| !keeps_shut(&cache, &marks, record));
     let chosen = now.config.plugins_mermaid.clone();
-    shared_out(
-        &cache,
-        &mut all,
-        chosen.as_deref(),
-        handed_over(),
-        &backs,
-        |first| {
-            now.keep(|config| config.plugins_mermaid = Some(first.to_owned()))
-                .is_ok()
-        },
-    );
+    drawn_by_one(&cache, &mut all, chosen.as_deref(), &backs, |first| {
+        now.keep(|config| config.plugins_mermaid = Some(first.to_owned()))
+            .is_ok()
+    });
     approved.keep(all.iter().map(|(record, _)| record.clone()));
     approved.catch_up(|kept| as_written(&cache, kept));
-    captures.keep(all.iter().map(|(record, one)| (record, one)));
     sheets.keep(all.iter().map(|(record, one)| (record, one)));
     crate::plugin_trees::forget_all_but(&now.paths.private(), all.iter().map(|(record, _)| record));
     cards.keep(all.iter().map(|(record, one)| (record, one)));
@@ -428,6 +454,7 @@ pub fn plugins_open(
         (record.id.clone(), served)
     }));
     drop(now);
+    crate::quick_keys::follow(&app, &captures);
     crate::viewing::plugin_setup::tell_open(&app, all.iter().map(|(record, _)| record.id.as_str()));
     all.into_iter().map(|(_, one)| one).collect()
 }

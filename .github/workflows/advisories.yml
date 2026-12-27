@@ -20,7 +20,7 @@ env:
 
 jobs:
   plugins:
-    name: what the official plugins and the template carry has no known vulnerability
+    name: what the plugin template carries has no known vulnerability
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -34,8 +34,7 @@ jobs:
         with:
           scan-args: |-
             --recursive
-            ./core-plugins
-            ./templates/plugin
+            ./npm/create-plugin/template
 
   moved:
     name: the crates an advisory names move past it
@@ -50,7 +49,7 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/toolchain
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-deny
 

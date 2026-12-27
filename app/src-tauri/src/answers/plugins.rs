@@ -7,7 +7,7 @@ use tisty_core::config::COMMUNITY_PLUGINS;
 use tisty_plugin::approved::is_turned_off;
 use tisty_plugin::archive::{self, LIMITS, weighed};
 use tisty_plugin::backing::{self, Against, Backing, Backs, backs};
-use tisty_plugin::bundled::{Prints, carried};
+use tisty_plugin::bundled::{OFFICIAL_ACCOUNT, Prints, carried};
 use tisty_plugin::documents::{DocumentType, Maker, Mode, Rewrite};
 use tisty_plugin::install;
 use tisty_plugin::locale::Locales;
@@ -43,14 +43,43 @@ const MOST_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The package last looked at, so installing takes exactly what the dialog judged.
 #[derive(Default)]
-pub struct Looking(Mutex<Option<Judged>>);
+pub struct Looking(Mutex<Looks>);
+
+#[derive(Default)]
+struct Looks {
+    asked: u64,
+    kept: u64,
+    judged: Option<Judged>,
+}
 
 impl Looking {
-    pub fn hold(&self, judged: Option<Judged>) {
-        *self
-            .0
+    fn looks(&self) -> std::sync::MutexGuard<'_, Looks> {
+        self.0
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = judged;
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub fn turn(&self) -> u64 {
+        let mut looks = self.looks();
+        looks.asked += 1;
+        looks.asked
+    }
+
+    /// A look that ends late, such as a download nobody waits for, never takes the place of a later one.
+    pub fn hold(&self, turn: u64, judged: Option<Judged>) {
+        let mut looks = self.looks();
+        if turn >= looks.kept {
+            looks.kept = turn;
+            looks.judged = judged;
+        }
+    }
+
+    pub fn take(&self) -> Option<Judged> {
+        self.looks().judged.take()
+    }
+
+    fn give_back(&self, judged: Judged) {
+        self.looks().judged = Some(judged);
     }
 }
 
@@ -86,7 +115,7 @@ pub struct Card {
     pub description: String,
     /// What its author wrote as their own name, which nobody checked.
     pub author: String,
-    /// Whose it is in the signed directory, when it came from there.
+    /// Whose it is in the signed directory, when it came from there; Tisty's for one of its own.
     pub account: Option<String>,
     pub provenance: &'static str,
     pub official: bool,
@@ -316,23 +345,7 @@ fn records_at(cache: &Path) -> PathBuf {
     cache.join(RECORDS)
 }
 
-pub(crate) fn installed(cache: &Path) -> Vec<Installed> {
-    let Ok(entries) = std::fs::read_dir(records_at(cache)) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let stem = path.file_stem()?.to_str()?.to_owned();
-            let record: Installed = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
-            (path.extension()? == "json"
-                && record.id == stem
-                && tisty_plugin::manifest::id_well_formed(&record.id))
-            .then_some(record)
-        })
-        .collect()
-}
+pub(crate) use tisty_plugin::approved::installed;
 
 pub fn installed_versions(cache: &Path) -> BTreeMap<String, String> {
     installed(cache)
@@ -341,8 +354,9 @@ pub fn installed_versions(cache: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The person let them in, and nothing a frame of theirs asks for could reach the network.
 pub(crate) fn community_on(session: &Session) -> bool {
-    session.config.community_plugins()
+    session.config.community_plugins() && Current.frames_kept_off_the_network()
 }
 
 /// Whether this start opens a plugin Tisty did not make: only then can one be the reason it fails.
@@ -476,7 +490,7 @@ fn card_of(admission: &Admission) -> Card {
         version: manifest.version.to_string(),
         description: manifest.description.clone(),
         author: manifest.author.name.clone(),
-        account: None,
+        account: official.then(|| OFFICIAL_ACCOUNT.to_owned()),
         provenance: provenance_name(admission.provenance()),
         official,
         required: admission.required().map(asked).collect(),
@@ -594,6 +608,7 @@ pub async fn plugin_look_own(
         .resource_dir()
         .map_err(|_| Refusal::of("unreadable"))?;
     let cache = held(&session).paths.plugins();
+    let turn = looking.turn();
     let (looked, judged) = elsewhere(move || {
         let mut judged = None;
         let looked = match copy_of(&resources, &id) {
@@ -603,7 +618,7 @@ pub async fn plugin_look_own(
         (looked, judged)
     })
     .await?;
-    looking.hold(judged);
+    looking.hold(turn, judged);
     Ok(looked)
 }
 
@@ -619,16 +634,17 @@ pub async fn plugin_look(
     if !COMMUNITY_PLUGINS {
         return Ok(spoken("communityOff"));
     }
+    if !Current.frames_kept_off_the_network() {
+        return Ok(spoken("communityNeedsNewerMac"));
+    }
     let (community, cache) = {
         let now = held(&session);
         (community_on(&now), now.paths.plugins())
     };
     let at = PathBuf::from(at);
+    let turn = looking.turn();
     let (looked, judged) = elsewhere(move || looked_at(&at, community, &cache)).await?;
-    *looking
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = judged;
+    looking.hold(turn, judged);
     Ok(looked)
 }
 
@@ -765,10 +781,7 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
 /// Closing the dialog without installing lets go of what it judged.
 #[tauri::command]
 pub fn plugin_forget(looking: tauri::State<'_, Looking>) {
-    *looking
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    looking.take();
 }
 
 #[tauri::command]
@@ -779,9 +792,6 @@ pub async fn plugin_install(
     looking: tauri::State<'_, Looking>,
 ) -> Answer<String> {
     let judged = looking
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
         .filter(|kept| kept.admission.print() == print)
         .ok_or_else(|| Refusal::of("lookAgain"))?;
@@ -794,10 +804,7 @@ pub async fn plugin_install(
     let record = match chosen {
         Ok(record) => record,
         Err(refusal) => {
-            *looking
-                .0
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(judged);
+            looking.give_back(judged);
             return Err(refusal);
         }
     };
@@ -825,15 +832,12 @@ pub async fn plugin_install(
     Ok(id)
 }
 
-#[derive(Serialize)]
-pub struct Away {
-    id: &'static str,
-    name: String,
-}
-
 /// The officials the person removed, offered back from the installer's own copy, with no network.
 #[tauri::command(async)]
-pub fn plugins_away(app: tauri::AppHandle, session: tauri::State<'_, Mutex<Session>>) -> Vec<Away> {
+pub fn plugins_away(
+    app: tauri::AppHandle,
+    session: tauri::State<'_, Mutex<Session>>,
+) -> Vec<crate::plugin_bundled::Away> {
     use tauri::Manager;
     let Ok(resources) = app.path().resource_dir() else {
         return Vec::new();
@@ -846,9 +850,6 @@ pub fn plugins_away(app: tauri::AppHandle, session: tauri::State<'_, Mutex<Sessi
         )
     };
     crate::plugin_bundled::away(&resources, &cache, tongue)
-        .into_iter()
-        .map(|(id, name)| Away { id, name })
-        .collect()
 }
 
 #[derive(Serialize)]
@@ -1216,7 +1217,7 @@ pub fn plugin_linked_approve(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_linked_approved(
     id: String,
     session: tauri::State<'_, Mutex<Session>>,
@@ -1333,7 +1334,7 @@ fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> Stri
 }
 
 /// The lists and folders a permission can be narrowed to, by their names now and their ids for keeps.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places> {
     let now = held(&session);
     let mut lists: Vec<Place> = now
@@ -1381,7 +1382,7 @@ pub fn plugins_community(
     Ok(closed)
 }
 
-/// The person picks which of their plugins draws the mermaid fences, or none for Tisty to draw them.
+/// The person picks which of their plugins draws the mermaid fences, or none to leave them to Diagrams.
 #[tauri::command(async)]
 pub fn plugin_draws_mermaid(
     id: Option<String>,
@@ -1409,6 +1410,9 @@ fn community_turned(
 ) -> Answer<Vec<String>> {
     if on && !COMMUNITY_PLUGINS {
         return Err(Refusal::of("communityOff"));
+    }
+    if on && !Current.frames_kept_off_the_network() {
+        return Err(Refusal::of("communityNeedsNewerMac"));
     }
     // Held throughout, so a list being opened meanwhile never brings one back.
     let mut now = held(session);

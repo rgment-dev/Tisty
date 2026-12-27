@@ -21,7 +21,8 @@ included, and a check looks for the link. For anything large, wait for a
 maintainer's answer before you write code, so nobody builds what would not be
 merged. Only the maintainer's own pull requests, the ones a bot opens and the ones
 that only add or update a plugin in
-[community-plugins](community-plugins/README.md) are exempt.
+[community-plugins](community-plugins/README.md) are exempt. To write a plugin
+and publish it, follow [its guide](https://plugins.tisty.app/).
 
 Link it by writing `Refs #123` in the description. The check does not read links
 made from the sidebar. Do not write `Closes` or `Fixes` before the number: the
@@ -344,14 +345,10 @@ written, with what it turns off and why. The backend reads it as
 `scripts/flags-tested.test.mjs` fails if a test behind a flag is left out:
 
 ```sh
-TISTY_FLAGS=relay,phone,plugins,community_plugins cargo clippy -p tisty-flags -p tisty-core \
+TISTY_FLAGS=relay,phone,community_plugins cargo clippy -p tisty-flags -p tisty-core \
   -p tisty-cli -p tisty-gui --all-targets -- -D warnings
-TISTY_FLAGS=relay,phone,plugins,community_plugins cargo nextest run -p tisty-flags \
-  -p tisty-core -p tisty-markdown -p tisty-cli -p tisty-gui
-TISTY_FLAGS=plugins,-community_plugins cargo nextest run -p tisty-flags \
-  -p tisty-core -p tisty-markdown -p tisty-cli -p tisty-gui
-TISTY_FLAGS=-brainsty_plugin,-agents_plugin cargo nextest run \
-  -p tisty-flags -p tisty-core
+TISTY_FLAGS=relay,phone,community_plugins cargo nextest run -p tisty-flags \
+  -p tisty-core -p tisty-cli -p tisty-gui
 ```
 
 Turning `relay` on for good also brings back what `PRIVACY.md` and the help said
@@ -359,21 +356,35 @@ about it.
 
 ## The official plugins
 
-An official comes from `core-plugins/<id>/package`, unless
-[`app/src-tauri/officials.json`](app/src-tauri/officials.json) fixes it at a
-version published from its own repository, with the sha256 of its `.zip`:
+Agents, Brainsty, Diagrams, Diary and Ideas live each in a repository of its
+own, `rgment-dev/tisty-plugin-<id>`, and get in as anybody's plugin does. A build
+carries the ones [`app/src-tauri/officials.json`](app/src-tauri/officials.json)
+fixes at a published version, with the sha256 of its `.zip`:
 
 ```json
 { "agents": { "version": "1.2.0", "sha256": "…" } }
 ```
 
-With one fixed, run this once before you build with the `plugins` flag. It
-downloads the `.zip` and checks its signature; the build itself never reaches
-the network, and says so when the `.zip` is missing:
+Tisty draws nothing in their place, and says so with a way back while one is
+shut. With none fixed it builds and opens without them. A stable version
+needs the five: `release.yml` sets `TISTY_ALL_OFFICIALS`, and the build stops if
+one is not fixed.
+
+With one fixed, run this once before you build. It downloads the `.zip` and
+checks its signature; the build itself never reaches the network, and says so
+when the `.zip` is missing:
 
 ```sh
 cargo run -p tisty-officials
 ```
+
+To try one before it is published, zip what its build leaves in `package/`, with
+`manifest.json` at the root, as
+`app/src-tauri/officials-published/<id>-<version>.zip`. Fix that version and the
+sha256 of the file in `officials.json`, build, and do not commit it. A build
+takes it unsigned; only `tisty-officials` asks for the signature.
+
+The tests run over small samples of the five, in `fixtures/officials/`.
 
 ## The contract
 

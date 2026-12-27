@@ -4,6 +4,7 @@ import type { Asked, Asking } from "tisty-editor/edit";
 import { allowedKinds, folderAllows, type Lodged } from "../folderAllows";
 import { keptAll, pastedKept } from "../kept";
 import { t } from "../locales";
+import { drawsDiagrams } from "../plugins/carried";
 import { makesDiagrams } from "../plugins/handed";
 import { useHosted } from "../plugins/host";
 import { saidPlainly } from "../refusal";
@@ -62,7 +63,9 @@ export const useSlashAsks = ({
   onPicked,
 }: Asks): Asking | undefined => {
   const { agents, diary, agentFile } = lodged;
-  const diagrams = makesDiagrams(useHosted().plugins);
+  const { plugins } = useHosted();
+  const diagrams = makesDiagrams(plugins);
+  const drawn = drawsDiagrams(plugins);
   return useMemo<Asking | undefined>(
     () =>
       bolted
@@ -72,6 +75,7 @@ export const useSlashAsks = ({
               leafy ? LEAFY : PAGED,
               folderAllows({ agents, diary, agentFile }),
             ).filter((kind) => diagrams || !DIAGRAMS.has(kind)),
+            drawn,
             tags,
             linkable,
             headsOf,
@@ -113,6 +117,7 @@ export const useSlashAsks = ({
       diary,
       agentFile,
       diagrams,
+      drawn,
       onError,
       onPicked,
       file,

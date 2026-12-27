@@ -1,46 +1,23 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { AGENTS_CHANGED } from "../agentsSync";
+import { useDeskActsIfAny } from "../desk";
 import {
   agentsDrafts,
   type Drafted,
   type DraftWhom,
   draftApprove,
   draftDiscard,
-} from "../agentDrafts";
-import { AGENTS_CHANGED, ASSISTANTS } from "../agentsSync";
-import { useDeskActsIfAny } from "../desk";
-import { stamped } from "../format";
-import { triggerSaid } from "../hookWords";
-import { fill, t, type Word } from "../locales";
+} from "../draftSettling";
+import { t } from "../locales";
 import { saidPlainly } from "../refusal";
-import { sure } from "../sure";
-import { useMinute } from "../today";
-import type { HookEvent, HookTools } from "../userHooks";
-import Action from "./Action";
-import Glyph from "./Glyph";
+import { draftSaid } from "./DraftFacts";
+import DraftWindow from "./DraftWindow";
+import { useSettled } from "./settled";
+import { MILD } from "./Tidied";
+import { plainToSee } from "./unseen";
 
-const KIND_WORD: Record<Drafted["kind"], Word> = {
-  rule: "agentDraftRule",
-  skill: "agentDraftSkill",
-  hook: "agentDraftHook",
-  memory: "agentDraftMemory",
-};
-
-const assistantSaid = (assistant: string | null): string | null => {
-  if (assistant === null) return null;
-  if (assistant === "global") return t("agentDraftAssistantGlobal");
-  if (assistant === "codex") return t("agentDraftAssistantShared");
-  return ASSISTANTS.find(([id]) => id === assistant)?.[1] ?? assistant;
-};
-
-export const whomSaid = (whom: DraftWhom): string =>
-  [t(whom.here ? "agentDraftWhomHere" : "agentDraftWhomEvery"), assistantSaid(whom.assistant)]
-    .filter(Boolean)
-    .join(" · ");
-
-const blockedSaid = (whom: DraftWhom): string | null =>
-  whom.blocked && fill(whom.blocked.code as Word, whom.blocked.said);
-
-export function useDrafts(active: boolean): [Drafted[], () => void] {
+function useDrafts(active: boolean): [Drafted[], () => void] {
   const [drafts, setDrafts] = useState<Drafted[]>([]);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -65,114 +42,70 @@ export function useDrafts(active: boolean): [Drafted[], () => void] {
   return [drafts, () => setTick((one) => one + 1)];
 }
 
-function DraftCard({ draft, onDone }: { draft: Drafted; onDone: () => void }) {
-  const minute = useMinute();
+function Opened({ draft, onClose }: Readonly<{ draft: Drafted; onClose: () => void }>) {
   const desk = useDeskActsIfAny();
-  const first = draft.whoms.findIndex((one) => one.suggested);
-  const [picked, setPicked] = useState(Math.max(first, 0));
-  const [trouble, setTrouble] = useState<string | null>(null);
-  const whom = draft.whoms[picked];
-  const what = fill(KIND_WORD[draft.kind], draft.name);
-  const hook = draft.kind === "hook";
-  const failed = (e: unknown) => setTrouble(saidPlainly(e));
-  const approve = () => {
-    if (!whom) return;
-    void sure(t(hook ? "agentDraftApproveSureHook" : "agentDraftApproveSure"))
-      .then((yes) =>
-        yes
-          ? draftApprove(draft, whom).then(() => {
-              desk?.papersChanged();
-              onDone();
-            })
-          : undefined,
-      )
-      .catch(failed);
+  const settled = useSettled();
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState<string>();
+  const say = (whom: DraftWhom | null) => {
+    setBusy(true);
+    setTrouble(undefined);
+    const made = whom
+      ? draftApprove(draft, whom).then(() => desk?.papersChanged())
+      : draftDiscard(draft);
+    made
+      .then(onClose)
+      .catch((problem) => setTrouble(saidPlainly(problem)))
+      .finally(() => setBusy(false));
   };
-  const discard = () =>
-    void sure(t("agentDraftDiscardSure"))
-      .then((yes) => (yes ? draftDiscard(draft).then(onDone) : undefined))
-      .catch(failed);
-  const files = whom?.files ?? draft.files;
-  const blocked = whom ? blockedSaid(whom) : null;
-  return (
-    <section
-      aria-label={what}
-      className="mt-3 rounded-[10px] bg-hue-purple/10 px-3.5 py-2.5 text-[12.5px] text-ink"
-    >
-      <p className="flex items-center gap-1.5 font-medium text-hue-purple">
-        <Glyph name="pencil" className="h-[14px] w-[14px] shrink-0" />
-        {draft.via ? fill("agentDraftBy", draft.via, what) : fill("agentDraftSomeone", what)}
-        <span className="font-normal text-faint">· {stamped(draft.at, minute)}</span>
-      </p>
-      <p className="mt-1 text-soft">{t(hook ? "agentDraftHookLead" : "agentDraftLead")}</p>
-      {!draft.fits && <p className="mt-1 text-hue-amber">{t("agentDraftUnfitSaid")}</p>}
-      {hook && draft.hook && (
-        <div className="mt-2 rounded-md border border-hue-amber/40 bg-hue-amber/10 px-2.5 py-1.5">
-          <p className="font-medium text-hue-amber">{t("agentDraftHookFront")}</p>
-          <p className="mt-0.5">
-            {triggerSaid({
-              event: draft.hook.event as HookEvent,
-              tools: draft.hook.tools as HookTools,
-              timeout: draft.hook.timeout,
-              agents: [...draft.hook.agents],
-            })}
-          </p>
-        </div>
-      )}
-      {draft.whoms.length > 0 && (
-        <label className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="font-medium">{t("agentDraftWhom")}</span>
-          <select
-            value={picked}
-            onChange={(e) => setPicked(Number(e.target.value))}
-            className="rounded-md border border-line bg-paper px-2 py-0.5"
-          >
-            {draft.whoms.map((one, at) => (
-              <option key={`${one.here}-${one.assistant ?? ""}`} value={at}>
-                {whomSaid(one)}
-                {one.suggested ? ` ${t("agentDraftSuggested")}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {whom && whom.lands.length > 0 && (
-        <p className="mt-1 text-soft">
-          {t("agentDraftLands")} <code>{whom.lands.join(", ")}</code>
-        </p>
-      )}
-      {blocked && <p className="mt-1 text-hue-amber">{blocked}</p>}
-      {files.map((one) => (
-        <div key={one.path} className="mt-2">
-          <p className="font-mono text-[11.5px] text-faint">{one.path}</p>
-          <pre className="mt-0.5 max-h-80 overflow-auto rounded-md bg-paper px-2.5 py-1.5 font-mono text-[11.5px] whitespace-pre-wrap">
-            {one.text}
-          </pre>
-        </div>
-      ))}
-      {trouble && <p className="mt-1 text-hue-red">{trouble}</p>}
-      <div className="mt-2.5 flex flex-wrap gap-2">
-        {draft.fits && whom && !blocked && (
-          <Action glyph="done" label={t("agentDraftApprove")} onClick={approve} />
-        )}
-        <Action glyph="close" label={t("agentDiscardChange")} onClick={discard} />
-      </div>
-    </section>
+  return createPortal(
+    <DraftWindow
+      draft={draft}
+      leaning={null}
+      ready={settled && !busy}
+      busy={busy}
+      trouble={trouble}
+      onSaid={say}
+      onClose={onClose}
+    />,
+    document.body,
   );
 }
 
-export default function AgentDrafts({ active, off = false }: { active: boolean; off?: boolean }) {
+/** What an agent proposed to make, told in the folder of the agents where no plugin draws its page. */
+export default function AgentDrafts({
+  active,
+  off = false,
+}: Readonly<{ active: boolean; off?: boolean }>) {
   const [drafts, again] = useDrafts(active);
-  if (drafts.length === 0) return null;
+  const [open, setOpen] = useState<Drafted | null>(null);
   return (
-    <section aria-label={fill("agentDraftsTitle", String(drafts.length))} className="mt-4">
-      <h2 className="text-[10.5px] font-semibold tracking-[0.05em] text-faint uppercase">
-        {fill("agentDraftsTitle", String(drafts.length))}
-      </h2>
-      {off && <p className="mt-1.5 text-[12.5px] text-soft">{t("agentProposalsOff")}</p>}
-      {drafts.map((one) => (
-        <DraftCard key={`${one.id}-${one.print}`} draft={one} onDone={again} />
-      ))}
-    </section>
+    <>
+      {drafts.length > 0 && (
+        <div role="status" className="mt-4 flex flex-col gap-1.5 text-[11.5px]">
+          {drafts.map((one) => (
+            <div
+              key={`${one.id}-${one.print}`}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1"
+            >
+              <span className="text-soft">{plainToSee(draftSaid(one))}</span>
+              <button type="button" onClick={() => setOpen(one)} className={MILD}>
+                {t("agentDraftSee")}
+              </button>
+            </div>
+          ))}
+          {off && <p className="text-faint">{t("agentProposalsOff")}</p>}
+        </div>
+      )}
+      {open && (
+        <Opened
+          draft={open}
+          onClose={() => {
+            setOpen(null);
+            again();
+          }}
+        />
+      )}
+    </>
   );
 }

@@ -6,7 +6,9 @@ import { cameFrom } from "../guide/help";
 import { useKnocking } from "../knocking";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
+import type { FolderRoot } from "../plugins/folders";
 import type { Shown } from "../plugins/host";
+import type { TypeRow } from "../plugins/rows";
 import SidePluginViews from "../plugins/SidePluginViews";
 import { landedOn } from "../settingsRows";
 import type { Chosen, Lean } from "../views";
@@ -21,7 +23,6 @@ import MoveNotice from "./MoveNotice";
 import { useRelayWaiting } from "./pickingUp";
 import RailNotices from "./RailNotices";
 import SettingsNav, { type Finding } from "./SettingsNav";
-import SideBrainsty from "./SideBrainsty";
 import SideEdge, { FoldButton, useFoldKey } from "./SideEdge";
 import SideLibrary, { type LibraryActs, type Revealed } from "./SideLibrary";
 import SideRail from "./SideRail";
@@ -47,12 +48,11 @@ interface Props {
   onMove: (folder: string, parent?: string, before?: string) => void;
   onFile: (doc: string, folder?: string, before?: string) => void;
   onPage?: (doc: string, pageOf: string) => void;
-  onDiary?: () => void;
-  onIdeas?: () => void;
-  onBrainsty?: () => void;
-  onDiaryMenu?: (at: { x: number; y: number }) => void;
-  onIdeasMenu?: (at: { x: number; y: number }) => void;
+  onRow?: (row: TypeRow) => void;
+  onRowMenu?: (row: TypeRow, at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
+  /// The page of a folder not made yet, which only the plugin that keeps it can show.
+  onRoot?: (root: FolderRoot) => void;
   onPluginViewMenu?: (view: Shown<PluginView>, at: { x: number; y: number }) => void;
   onFolderMenu: (folder: Folded, at: { x: number; y: number }) => void;
   onDocMenu: (doc: Filed, at: { x: number; y: number }, first?: Choice[]) => void;
@@ -83,12 +83,10 @@ export default function Sidebar({
   onMove,
   onFile,
   onPage,
-  onDiary,
-  onIdeas,
-  onBrainsty,
-  onDiaryMenu,
-  onIdeasMenu,
+  onRow,
+  onRowMenu,
   onAgentsMenu,
+  onRoot,
   onPluginViewMenu,
   onFolderMenu,
   onDocMenu,
@@ -132,7 +130,7 @@ export default function Sidebar({
     <aside className="relative flex flex-col overflow-hidden">
       <div
         data-tauri-drag-region
-        className={`flex h-9 shrink-0 items-center ${folded ? "" : "justify-end px-2.5"}`}
+        className={`flex h-strip shrink-0 items-center ${folded ? "" : "justify-end px-2.5"}`}
       >
         {!folded && !keeping && <FoldButton folded={false} />}
       </div>
@@ -155,7 +153,7 @@ export default function Sidebar({
           here={here}
           onChoose={onChoose}
           onReveal={reveal}
-          onBrainsty={onBrainsty}
+          onRoot={onRoot}
           pickup={pickup}
         />
       ) : (
@@ -174,7 +172,6 @@ export default function Sidebar({
             onSearch={onSearch ?? (() => onChoose({ named: "search" }))}
             pickup={pickup}
           />
-          {onBrainsty && <SideBrainsty on={chosen.named === "brainsty"} onOpen={onBrainsty} />}
           <SidePluginViews chosen={chosen} onChoose={onChoose} onMenu={onPluginViewMenu} />
           <SideLibrary
             papers={papers}
@@ -190,14 +187,11 @@ export default function Sidebar({
             onMove={onMove}
             onFile={onFile}
             onPage={onPage}
-            onDiary={onDiary}
-            onIdeas={onIdeas}
-            onDiaryMenu={onDiaryMenu}
-            onIdeasMenu={onIdeasMenu}
+            onRow={onRow}
+            onRowMenu={onRowMenu}
             onAgentsMenu={onAgentsMenu}
+            onRoot={onRoot}
             onFolderMenu={onFolderMenu}
-            agents={finder?.agents?.agents ?? null}
-            known={finder?.agents}
             onTrouble={onTrouble}
             onDocMenu={onDocMenu}
             onDocsMenu={onDocsMenu}

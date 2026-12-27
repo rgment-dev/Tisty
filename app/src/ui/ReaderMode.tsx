@@ -16,14 +16,14 @@ export const readerAsked = (event: KeyboardEvent): boolean =>
 // Esc never leaves it: reading is left only on purpose, by the shortcut, the palette or «Edit».
 type Writer = { readonly held: boolean; readonly doc: unknown; readonly writing: boolean };
 
-// A locked document is read still too; the reader is offered only while no agent holds the page.
+// A locked document is read still too; the reader is of Tisty's own page, never of a sheet a plugin draws.
 export const useStill = (
   doc: string | undefined,
   bolted: boolean,
-  diary: boolean,
+  drawn: boolean,
   agent: Writer,
 ) => {
-  const able = Boolean(doc) && !bolted && !diary && !agent.held && agent.doc === null;
+  const able = Boolean(doc) && !bolted && !drawn && !agent.held && agent.doc === null;
   const reader = useReaderMode(doc, able && !agent.writing);
   return { reader, still: bolted || reader };
 };
@@ -50,8 +50,14 @@ export function useReaderMode(doc: string | undefined, able: boolean): boolean {
   return on && able;
 }
 
+interface Props {
+  readonly doc: string;
+  readonly on: boolean;
+  readonly page: Document | null;
+}
+
 // The way back to writing shows while the mouse moves, over the window or over the page.
-function EditButton({ doc, page }: { readonly doc: string; readonly page: Document | null }) {
+function EditButton({ doc, page }: Omit<Props, "on">) {
   const [awake, setAwake] = useState(false);
   useEffect(() => {
     let rest: ReturnType<typeof setTimeout> | undefined;
@@ -83,15 +89,7 @@ function EditButton({ doc, page }: { readonly doc: string; readonly page: Docume
   );
 }
 
-export function Reader({
-  doc,
-  on,
-  page,
-}: {
-  readonly doc: string;
-  readonly on: boolean;
-  readonly page: Document | null;
-}) {
+export function Reader({ doc, on, page }: Props) {
   const say = useDeskActsIfAny()?.say;
   const was = useRef(on);
   useEffect(() => {

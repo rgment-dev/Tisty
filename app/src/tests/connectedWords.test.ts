@@ -57,12 +57,10 @@ describe("the words of the connected row", () => {
     expect(t("wiredUpdate")).toBe("Actualizar");
   });
 
-  it("says the hooks paused in Door in both languages, for the row and for the card", () => {
+  it("says the hooks paused in Door in both languages, for the row", () => {
     expect(t("wiredHooksPausedAll")).toBe("Paused for every agent in Door");
-    expect(t("tistySkillsHooksMuted")).toBe("Paused in Door");
     adopt("es");
     expect(t("wiredHooksPausedAll")).toBe("En pausa para todos los agentes en Puerta");
-    expect(t("tistySkillsHooksMuted")).toBe("En pausa en Puerta");
   });
 
   it("says no session yet in neutral words, never as a warning", () => {
@@ -85,30 +83,6 @@ describe("the words of the connected row", () => {
     adopt("es");
     expect(fill("wiredSkillsAlsoMore", "A, B, C", "2")).toBe("También la leen A, B, C y 2 más");
     expect(t("wiredSkillsAllOn")).toBe("Encendidas para todos los agentes");
-  });
-
-  it("says each need of an agent in the card, with no placeholder left", () => {
-    const needs = [
-      "ownNeedAstray",
-      "ownNeedTwoServers",
-      "ownNeedHooksTwice",
-      "ownNeedHooksStray",
-      "ownNeedHooksLeft",
-      "ownNeedHooksNewest",
-      "ownNeedApprove",
-    ] as const;
-    for (const key of needs) {
-      expect(t(key).length, key).toBeGreaterThan(10);
-      expect(t(key), key).not.toContain("{");
-    }
-    expect(fill("ownNeedLine", "Codex", t("ownNeedApprove"))).toBe(
-      "Codex: approve its hooks in Codex with /hooks.",
-    );
-    expect(fill("ownHooksSome", "2", "3")).toBe("In 2 of 3 agents");
-    expect(fill("ownAsksSaid", "Codex")).toBe("Needs you: Codex");
-    adopt("es");
-    expect(fill("ownHooksSome", "2", "3")).toBe("En 2 de 3 agentes");
-    expect(fill("ownAsksSaid", "Codex")).toBe("Pide tu atención: Codex");
   });
 
   it("no longer carries the words of the old row", () => {

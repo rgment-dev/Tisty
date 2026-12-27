@@ -1,3 +1,4 @@
+import { guideFences } from "../guideFences.ts";
 import { taken } from "./steps.mjs";
 
 export const WRITING = [
@@ -68,10 +69,14 @@ const KEPT_UNDER_AN_ITEM = {
   CodeBlock: "  ```js\n  x\n  y\n  ```\n",
   Table: "  | a | b |\n  |---|---|\n  | 1 | 2 |\n",
   Diagram: "  ```mermaid\n  flowchart LR\n    A --> B\n  ```\n",
+  UndrawnDiagram: "  ```mermaid\n  flowchart LR\n    A --> B\n  ```\n",
   FormulaBlock: "  ```math\n  x^2\n  ```\n",
   Callout: "  > [!NOTE]\n  > nota\n",
   QuoteOfCode: "  > ```\n  > x\n  > ```\n",
 };
+
+// With no plugin to draw it, a diagram is a block of code, and every key treats it as one.
+const drawsOf = (shape) => (shape.startsWith("Undrawn") ? "nobody" : "plugin");
 
 const DRAWN_WHOLE = new Set(["Table", "Diagram", "FormulaBlock"]);
 
@@ -81,6 +86,7 @@ const keptUnderAnItem = Object.entries(KEPT_UNDER_AN_ITEM).flatMap(([shape, bloc
     {
       name: `deleteAfterWordsBeforeANested${shape}KeepsIt`,
       doc,
+      draws: drawsOf(shape),
       run: async ({ clickAt, press, frame }) => {
         await clickAt("Fin");
         await caretInWords(frame, "uno dos", 7);
@@ -94,6 +100,7 @@ const keptUnderAnItem = Object.entries(KEPT_UNDER_AN_ITEM).flatMap(([shape, bloc
         ? `deleteOnAChoiceOfTheBreakIntoANested${shape}TakesItWhole`
         : `deleteOnAChoiceOfTheBreakIntoANested${shape}KeepsIt`,
       doc,
+      draws: drawsOf(shape),
       run: async ({ clickAt, press, frame }) => {
         await clickAt("Fin");
         await caretInWords(frame, "uno dos", 7);
@@ -217,6 +224,7 @@ const WHOLE_PIECES = [
 ];
 const KEPT_PIECES = [
   ["Code", "```js\nconst a = 1;\n```"],
+  ["UndrawnDiagram", "```mermaid\nflowchart LR\n  A --> B\n```"],
   ["Callout", "> [!NOTE]\n> Un aviso"],
 ];
 const aroundPiece = (piece) => `# Piezas\n\nAntes\n\n${piece}\n\nDespués\n`;
@@ -260,6 +268,7 @@ const takenWhole = WHOLE_PIECES.flatMap(([shape, piece]) =>
 const keptWhole = KEPT_PIECES.flatMap(([shape, piece]) =>
   PLACES.map(([place, words, early, key]) => ({
     name: `${place}LeavesThe${shape}Alone`,
+    draws: drawsOf(shape),
     doc: aroundPiece(piece),
     run: async ({ clickAt, press }) => {
       await clickAt(words, early);
@@ -311,13 +320,18 @@ const lastPiece = {
 
 const MEASURES_ACROSS = [672, 872, 1112, 1640];
 
+// Only the guide comes with its diagrams drawn, so these are its own.
+const inTheSample = (kind) => {
+  const { source } = guideFences().find((one) => one.name.startsWith("es-sample-") && one.source.startsWith(kind));
+  return source.trimEnd();
+};
 const FIXED_CHARTS = {
-  BarChart: 'xychart-beta\n  title "Ventas"\n  x-axis [ene, feb, mar, abr]\n  y-axis "Monto" 0 --> 100\n  bar [30, 55, 70, 90]',
-  RadarChart: "radar-beta\n  axis a, b, c\n  curve x{1, 2, 3}",
-  SankeyChart: "sankey-beta\nA,B,10\nA,C,5\nB,D,7",
+  BarChart: inTheSample("xychart-beta"),
+  Quadrants: inTheSample("quadrantChart"),
+  SankeyChart: inTheSample("sankey-beta"),
 };
 
-const LONG_FLOW = "flowchart LR\n  A --> B --> C --> D --> E --> F --> G --> H";
+const LONG_FLOW = inTheSample("flowchart LR");
 
 const diagramDoc = (body) => `Antes\n\n\`\`\`mermaid\n${body}\n\`\`\`\n\nDespués\n`;
 
@@ -374,7 +388,7 @@ const inPlaceOpened = async ({ page, frame }, asked) => {
   await frame.waitForSelector(".in-place textarea");
 };
 
-const IN_PLACE = { Formula: ["div.math[data-at]", SHUT_BLOCKS.Formula], Diagram: ["figure.diagram[data-at]", SHUT_BLOCKS.Diagram] };
+const IN_PLACE = { Formula: ["div.math[data-at]", SHUT_BLOCKS.Formula], Diagram: ["figure.plugin-block.drawn[data-at]", SHUT_BLOCKS.Diagram] };
 
 const shutInPlace = Object.entries(IN_PLACE).flatMap(([shape, [asked, block]]) => [
   {
@@ -670,7 +684,7 @@ cellsWalked.push({
 
 const DRAWN_IN_PLACE = {
   Formula: { drawn: "div.math", block: SHUT_BLOCKS.Formula, now: (block) => block.replace("c^2", "c^2+d") },
-  Diagram: { drawn: "figure.diagram.drawn", block: "```mermaid\ngraph TD\n  A --> B\n```", now: (block) => block.replace("A --> B", "A --> B+d") },
+  Diagram: { drawn: "figure.plugin-block.drawn", block: "```mermaid\ngraph TD\n  A --> B\n```", now: (block) => block.replace("A --> B", "A --> B+d") },
 };
 
 const otherIntact = async (page) => {
@@ -3081,9 +3095,8 @@ export const CASES = [
   {
     name: "typeInADiagramInAListItemLeavesItsSourceWhole",
     doc: NESTED_WHOLE,
-    run: async ({ clickAt, typed, frame }) => {
-      await frame.waitForSelector("li > figure.diagram.drawn svg");
-      await clickAt("B");
+    run: async ({ typed, frame }) => {
+      await frame.locator("li > figure.plugin-block.drawn").click();
       await typed("X");
     },
     was: "",
@@ -3307,6 +3320,50 @@ export const CASES = [
     was: "```mermaid\nflowchart LR\n  A --> B\n```\n\nDespués y más",
     now: "Z",
   },
+  ...[["PlainCode", "```text\nuna línea\n  la otra\n```", "  la otra"], ["UndrawnDiagram", "```mermaid\nflowchart LR\n  A --> B\n```", "  A --> B"]].flatMap(([shape, block, line]) => [
+    {
+      name: `typeIn${shape}WritesItsCode`,
+      entry: "sheet.tsx",
+      doc: aroundPiece(block),
+      draws: drawsOf(shape),
+      run: async ({ clickAt, typed, press }) => {
+        await clickAt(line);
+        await typed("XYZ");
+        await press("Enter");
+        await typed("fin");
+      },
+      want: aroundPiece(block.replace(line, `${line}XYZ\nfin`)),
+    },
+    {
+      name: `backspaceBelow${shape}ThenTypingAndUndoLeavesItWhole`,
+      entry: "sheet.tsx",
+      doc: aroundPiece(block),
+      draws: drawsOf(shape),
+      run: async ({ clickAt, press, typed, command, page }) => {
+        await clickAt("Después", true);
+        await press("Backspace");
+        await typed("Z");
+        await wrote(page, "Z");
+        await command("z");
+      },
+      want: aroundPiece(block),
+    },
+    {
+      name: `commandAThenTypingOverAPageWith${shape}AndUndoBringsItBack`,
+      entry: "sheet.tsx",
+      doc: aroundPiece(block),
+      draws: drawsOf(shape),
+      run: async ({ clickAt, command, typed, page }) => {
+        await clickAt("Después");
+        await command("a");
+        await command("a");
+        await typed("Z");
+        await pieceGone(page, block);
+        await command("z");
+      },
+      want: aroundPiece(block),
+    },
+  ]),
   {
     name: "aFenceArrivedWholeAtTheEndIsClosedByEnter",
     doc: "# Código\n\nAntes\n",
@@ -3868,6 +3925,7 @@ export const CASES = [
   },
   ...Object.entries(FIXED_CHARTS).map(([kind, body]) => ({
     name: `aFixed${kind}FitsTheColumnAtEveryMeasure`,
+    draws: "tisty",
     doc: diagramDoc(body),
     run: async ({ page, frame }) => {
       await frame.waitForSelector("figure.diagram.drawn svg");
@@ -3884,6 +3942,7 @@ export const CASES = [
   })),
   {
     name: "aLongFlowchartScrollsInsideItsBlockOnANarrowPage",
+    draws: "tisty",
     doc: diagramDoc(LONG_FLOW),
     run: async ({ page, frame }) => {
       await frame.waitForSelector("figure.diagram.drawn svg");
@@ -3895,6 +3954,7 @@ export const CASES = [
   },
   {
     name: "aLongFlowchartFitsThePaperWhenPrinted",
+    draws: "tisty",
     doc: diagramDoc(LONG_FLOW),
     run: async ({ page, frame }) => {
       await frame.waitForSelector("figure.diagram.drawn svg");
@@ -4237,7 +4297,7 @@ const foldOpenedAt = async (frame, clickAt, words) => {
 const drawnWholeUnder = async (frame) => {
   await drawnFirst(frame);
   await frame.evaluate(() => {
-    for (const one of document.querySelectorAll(".page li > :is(.table, figure.diagram, .math)"))
+    for (const one of document.querySelectorAll(".page li > :is(.table, figure.plugin-block, .math)"))
       one.setAttribute("contenteditable", "false");
   });
 };

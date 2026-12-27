@@ -958,7 +958,7 @@ fn an_idea_that_arrived_but_could_not_leave_is_told_and_announced() {
         });
         let method = Method::DocsMoveEntry;
 
-        let done = call(&room.session, &who, method, &args, &meanwhile).unwrap();
+        let done = call(&room.session, &who, method, &args, &at_it(&who), &meanwhile).unwrap();
 
         assert_eq!(asked.get(), 2);
         assert_eq!(done.said["removed"], false);

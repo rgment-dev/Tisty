@@ -1,70 +1,43 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PLUGINS = {
-  brainsty: /^(ui\/brainsty\/|ui\/(Brainsty|BrainstyView|SideBrainsty)\.tsx$|ui\/brainstyLoaded\.ts$|brainsty\.ts$)/,
   agents:
-    /^(ui\/)?(Agent|Agents|agent|agents|useAgent|Hook|Hooks|hook|Skill|Skills|skill|UserHooks|userHooks|BringHooks|NewHookAsk|HomeSkills|TistySkills|DistroAgents|WelcomeAgents|knownAgents)[A-Za-z]*\.tsx?$/,
-  diagrams: /^(diagrams\.ts$|drawing\.ts$|ui\/drawing\/|ui\/(DiagramFinder|DiagramMaking)\.tsx$)/,
-  ideas: /^(brainstorm\.ts$|notes\.ts$|ui\/(Notes|FileIdea|IdeaMark)\.tsx$)/,
-  diary: /^(diary\.ts$|ui\/(DiaryComposer|DiaryHead|DiaryView)\.tsx$|ui\/(diaryLoaded|diaryPaging)\.ts$)/,
+    /^(ui\/)?(Agent|Agents|agent|agents|useAgent|Hook|Hooks|hook|Skill|Skills|skill|userHooks|TistySkills|DistroAgents|WelcomeAgents|knownAgents)[A-Za-z]*\.tsx?$/,
+  diagrams: /^(diagrams\.ts$|ui\/(DiagramFinder|DiagramMaking)\.tsx$)/,
+  ideas: /^brainstorm\.ts$/,
+  diary: /^diary\.ts$/,
 };
 
-// What each plugin keeps in a package of its own: its files name it, and no one else does.
-export const PACKAGES = { "tisty-diagrams": "diagrams" };
-
-// The core opens a plugin only here, behind its flag in `officialPlugins.ts`.
+// The core opens a plugin only here.
 export const ENTRIES = new Set([
-  "ui/BrainstyView.tsx",
-  "ui/SideBrainsty.tsx",
   "ui/AgentsKeeper.tsx",
   "ui/AgentsDropping.tsx",
 ]);
 
 // A count only goes down: a file of a plugin that stops reaching past app/src/api/ lowers it here.
-const PAST_API = {
-  "ui/FileIdea.tsx": 1,
-  "ui/IdeaMark.tsx": 1,
-  "ui/Notes.tsx": 1,
-  "ui/drawing/Diagramming.tsx": 4,
-  "ui/drawing/exporting.ts": 3,
-};
+const PAST_API = {};
 
 // A count only goes down: a core file that stops leaning on a plugin's insides lowers it here.
 const INSIDE_A_PLUGIN = {
-  "Quick.tsx": 3,
-  "Viewing.tsx": 1,
   "agentsMending.ts": 1,
   "attention.ts": 1,
   "desk.tsx": 2,
   "docMenus.ts": 1,
-  "making.ts": 1,
-  "ui/AgentGroupRows.tsx": 1,
-  "ui/Docs.tsx": 9,
-  "ui/Earlier.tsx": 1,
-  "ui/EarlierCopies.tsx": 1,
-  "ui/FileChoice.tsx": 1,
-  "ui/Folder.tsx": 3,
-  "ui/HomeSkills.tsx": 1,
+  "ui/Docs.tsx": 2,
+  "ui/Folder.tsx": 1,
   "ui/Keeping.tsx": 1,
   "ui/KeepingPages.tsx": 1,
   "ui/Layers.tsx": 1,
   "ui/MendAsk.tsx": 1,
-  "ui/OriginalEntries.tsx": 1,
   "ui/Picking.tsx": 2,
-  "ui/Sheet.tsx": 2,
-  "ui/SideRail.tsx": 1,
+  "ui/Sheet.tsx": 1,
   "ui/Sidebar.tsx": 2,
-  "ui/Sparkline.tsx": 1,
   "ui/Tree.tsx": 1,
   "ui/WiredRow.tsx": 1,
   "ui/Wiring.tsx": 2,
-  "ui/dressing.ts": 2,
-  "ui/paging.ts": 1,
   "ui/tableChart.ts": 1,
-  "ui/useRestrips.ts": 1,
-  "usePapers.ts": 2,
   "usePinned.ts": 1,
 };
 
@@ -113,7 +86,6 @@ export const STAYS_IN_THE_CORE = new Set([
   "ui/SkillWhom.tsx",
   "ui/TistySkills.tsx",
   "ui/WelcomeAgents.tsx",
-  "ui/HomeSkills.tsx",
   "ui/SkillReaders.tsx",
   "ui/SkillsShort.tsx",
   "ui/agentRows.ts",
@@ -133,12 +105,6 @@ export const amiss = (found, left) => [
     .filter(([path, allowed]) => (found[path] ?? 0) < allowed)
     .map(([path, allowed]) => `${path} now reaches past app/src/api/ ${found[path] ?? 0} times: lower its count from ${allowed}`),
 ];
-
-export const packagesIn = (code, path) =>
-  [...code.matchAll(FROM)].filter(([, from]) => {
-    const owner = PACKAGES[from.split("/")[0]];
-    return owner && owner !== pluginOf(path);
-  }).length;
 
 const pathOf = (at) => relative(src, at).split(sep).join("/");
 
@@ -165,12 +131,9 @@ export const crossing = () => {
   return files.flatMap((at) => {
     const [path, code] = [pathOf(at), readFileSync(at, "utf8")];
     const own = pluginOf(path);
-    return [
-      ...(packagesIn(code, path) > 0 ? [`${path} names the package of an official plugin, past its own files`] : []),
-      ...(own ? othersIn(code, at, (one) => known.has(one)) : []).map(
-        (other) => `${path} (${own}) leans on ${other} (${pluginOf(other)}): no official plugin takes another`,
-      ),
-    ];
+    return (own ? othersIn(code, at, (one) => known.has(one)) : []).map(
+      (other) => `${path} (${own}) leans on ${other} (${pluginOf(other)}): no official plugin takes another`,
+    );
   });
 };
 
@@ -197,28 +160,6 @@ export const amissInside = (found, left) => [
     .map(([path, allowed]) => `${path} now reaches into a plugin ${found[path] ?? 0} times: lower its count from ${allowed}`),
 ];
 
-// The plugins of core-plugins/ take tisty-api alone, which core-plugins/biome.json holds; a relative path it cannot judge stays here.
-const plugins = fileURLToPath(new URL("../../core-plugins/", import.meta.url));
-
-export const outsideIn = (code, at, own) =>
-  [...code.matchAll(FROM)]
-    .map(([, from]) => from)
-    .filter((from) => from.startsWith(".") && relative(own, resolve(dirname(at), from)).startsWith(".."));
-
-export const astray = (root = plugins) =>
-  existsSync(root)
-    ? readdirSync(root, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .flatMap((entry) => {
-          const own = join(root, entry.name);
-          return filesOf(own).flatMap((at) =>
-            outsideIn(readFileSync(at, "utf8"), at, own).map(
-              (from) => `${relative(root, at).split(sep).join("/")} reaches ${from}, outside its own folder`,
-            ),
-          );
-        })
-    : [];
-
 export const found = () =>
   Object.fromEntries(
     filesOf(src)
@@ -229,7 +170,7 @@ export const found = () =>
   );
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const wrong = [...amiss(found(), PAST_API), ...amissInside(leaning(), INSIDE_A_PLUGIN), ...crossing(), ...astray()];
+  const wrong = [...amiss(found(), PAST_API), ...amissInside(leaning(), INSIDE_A_PLUGIN), ...crossing()];
   if (wrong.length > 0) {
     for (const one of wrong) console.error(`x  ${one}`);
     process.exit(1);

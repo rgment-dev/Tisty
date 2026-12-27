@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 // What someone with no clone of Tisty does: starts a plugin as npm create does it, and checks it there.
-const KIT = fileURLToPath(new URL("plugin-kit.mjs", import.meta.url));
+const CREATOR = fileURLToPath(new URL("../npm/create-plugin", import.meta.url));
 
 // Windows may hand a folder over by its short name, like RUNNER~1, and a tool that asks the disk gets the long one: the template has to build from both.
 function short(path) {
@@ -17,7 +17,6 @@ function short(path) {
 }
 
 const room = mkdtempSync(join(tmpdir(), "a plugin of mine "));
-const creator = join(room, "creator");
 mkdirSync(join(room, "of mine"));
 const mine = short(join(room, "of mine"));
 
@@ -27,23 +26,22 @@ function run(what, cwd) {
   return said;
 }
 
-run(`"${process.execPath}" "${KIT}" --create "${creator}"`, room);
-run("npm pack --silent", creator);
-const packed = join(creator, readdirSync(creator).find((name) => name.endsWith(".tgz")) ?? "nothing.tgz");
-const STARTS = { "first-plugin": "", "my-diary": " --from diary" };
-for (const [id, from] of Object.entries(STARTS)) run(`npm exec --yes --package="${packed}" -- create-tisty-plugin ${id} --author Ana --github ana${from}`, mine);
+run(`npm pack --silent --pack-destination "${room}"`, CREATOR);
+const packed = join(room, readdirSync(room).find((name) => name.endsWith(".tgz")) ?? "nothing.tgz");
+run(`npm exec --yes --package="${packed}" -- create-tisty-plugin first-plugin --author Ana --github ana`, mine);
 
 async function checks(id) {
   const own = join(mine, id);
   if (!existsSync(own)) return [`${id}: npm create made no plugin`];
+  if (!existsSync(join(own, ".gitignore"))) return [`${id} came without its .gitignore`];
   const { code = 0, stdout, stderr } = await promisify(exec)("npm run check", { cwd: own, maxBuffer: 1 << 26 }).catch((why) => why);
   console.log(`${stdout}${stderr}`);
   return code === 0 && stdout.includes("Not checked, and Tisty may still refuse it") ? [] : [`${id} does not check out of Tisty's repository`];
 }
-const wrong = (await Promise.all(Object.keys(STARTS).map(checks))).flat();
+const wrong = await checks("first-plugin");
 rmSync(room, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 if (wrong.length > 0) {
   for (const one of wrong) console.error(`x  ${one}`);
   process.exit(1);
 }
-console.log("ok a plugin just created, from the template or from the Diary, installs, builds and checks in a folder of its own, and says what it could not check");
+console.log(`ok a plugin just created, from the template, installs, builds and checks in a folder of its own, and says what it could not check`);

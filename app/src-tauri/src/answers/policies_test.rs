@@ -107,7 +107,7 @@ fn ask_shuts_the_old_door_then_writes_the_policy_in_one_batch() {
     assert_eq!(told[told.len() - 1].batch, told[told.len() - 2].batch);
     assert!(told[told.len() - 1].batch.is_some());
 
-    crate::answers::diary::agents_turned(&mut session, false).unwrap();
+    session.commit(Op::DiaryAgents { open: false }).unwrap();
     assert_eq!(
         read(&session, cut_passed()).agents,
         "closed",

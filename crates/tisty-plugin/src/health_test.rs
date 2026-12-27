@@ -22,6 +22,31 @@ fn a_call_that_works_starts_the_count_again() {
 }
 
 #[test]
+fn a_ping_answered_takes_back_the_ones_missed_and_no_other_failure() {
+    let mut ward = Ward::default();
+    for _ in 0..5 {
+        assert_eq!(ward.missed("kanban"), Failed::Again);
+        assert_eq!(ward.missed("kanban"), Failed::Again);
+        ward.answered("kanban", 2);
+    }
+    assert_eq!(ward.failed("kanban"), Failed::Again);
+    assert_eq!(ward.missed("kanban"), Failed::Again);
+    ward.answered("kanban", 9);
+    ward.answered("never-failed", 1);
+    assert_eq!(ward.failed("kanban"), Failed::Again);
+    assert_eq!(ward.failed("kanban"), Failed::Stopped);
+}
+
+#[test]
+fn pings_missed_in_a_row_stop_a_plugin_like_any_other_failure() {
+    let mut health = Health::default();
+    for _ in 1..FAILURES_BEFORE_STOP {
+        assert_eq!(health.missed("kanban"), Failed::Again);
+    }
+    assert_eq!(health.missed("kanban"), Failed::Stopped);
+}
+
+#[test]
 fn an_official_that_keeps_failing_brings_back_the_copy_in_the_installer() {
     let mut health = Health::default();
     for _ in 1..FAILURES_BEFORE_STOP {
@@ -53,6 +78,36 @@ fn an_official_whose_installer_copy_keeps_failing_is_stopped() {
     }
 
     assert_eq!(health.failed("agents"), Failed::Stopped);
+}
+
+#[test]
+fn a_plugin_whose_process_ended_opens_again_once_and_stops_the_second_time() {
+    let at = Instant::now();
+    let mut ward = Ward::default();
+
+    for id in ["kanban", "agents"] {
+        assert_eq!(ward.fell(id, "main", at), Some(Failed::BundledBack));
+        ward.worked(id);
+        assert_eq!(ward.fell(id, "main", at), Some(Failed::Stopped));
+    }
+}
+
+#[test]
+fn a_process_two_windows_showed_ends_once() {
+    let at = Instant::now();
+    let mut ward = Ward::default();
+    assert_eq!(ward.fell("agents", "main", at), Some(Failed::BundledBack));
+
+    let soon = at + ONE_FALL / 2;
+    assert_eq!(ward.fell("agents", "block-1", soon), None);
+    assert_eq!(
+        ward.fell("diary", "block-1", soon),
+        Some(Failed::BundledBack)
+    );
+    assert_eq!(
+        ward.fell("agents", "block-1", at + ONE_FALL),
+        Some(Failed::Stopped)
+    );
 }
 
 #[test]
@@ -126,6 +181,13 @@ fn each_fault_is_named_as_it_is_written() {
     ] {
         let said = serde_json::to_value(fault).unwrap();
         assert_eq!(Fault::named(said.as_str().unwrap()), Some(fault));
+    }
+    for (said, fault) in [("fallen", Fault::Fallen), ("missed", Fault::Missed)] {
+        assert_eq!(Fault::named(said), Some(fault));
+        let mut marks = Marks::default();
+        marks.stop("kanban", fault);
+        assert_eq!(Marks::read(&marks.written()), marks);
+        assert_eq!(marks.stopped("kanban"), Some(Fault::Silent));
     }
     for other in ["", "denied", "busy", "timeout", "Silent"] {
         assert_eq!(Fault::named(other), None, "{other}");

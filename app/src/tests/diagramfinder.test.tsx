@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { kindName } from "tisty-diagrams/read";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { kindName } from "../diagrams";
 import { t } from "../locales";
+import { setOpen } from "../plugins/host";
 import Picking from "../ui/Picking";
+import { diagramsOpen } from "./diagramsOpen";
 
 const found = vi.hoisted(() => ({
   all: [] as { file: string; title: string; section: string; nth: number; source: string }[],
@@ -11,17 +13,28 @@ const found = vi.hoisted(() => ({
   drawn: [] as string[],
 }));
 
-vi.mock("../drawing", () => ({
+vi.mock("../api/documents", async (real) => ({
+  ...(await real<typeof import("../api/documents")>()),
   diagramsEverywhere: () =>
     found.fails ? Promise.reject(new Error("refused")) : Promise.resolve(found.all),
 }));
 
-vi.mock("tisty-diagrams/read", async (real) => ({
-  ...(await real<typeof import("tisty-diagrams/read")>()),
-  svgFor: (source: string) => {
-    found.drawn.push(source);
-    return Promise.resolve({ svg: "<svg/>", size: { wide: 10, tall: 10 } });
+vi.mock("../plugins/pictures", () => ({
+  pages: () => new Map(),
+  pictureKey: ({ source }: { source: string }) => source,
+  blockPictures: (blocks: { source: string }[]) => {
+    found.drawn.push(...blocks.map((one) => one.source));
+    return Promise.resolve(new Map(blocks.map((one) => [one.source, { svg: "<svg/>" }])));
   },
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string, args: { files?: string[] }) =>
+    Promise.resolve(
+      cmd === "plugin_blocks_lent"
+        ? Object.fromEntries((args.files ?? []).map((one) => [one, ["diagrams"]]))
+        : null,
+    ),
 }));
 
 const PAGOS = "flowchart TD\n  A[Inicio] --> B[Fin]\n";
@@ -53,7 +66,9 @@ beforeEach(() => {
   ];
   found.fails = false;
   found.drawn = [];
+  setOpen([diagramsOpen]);
 });
+afterEach(() => setOpen(null));
 
 describe("reusing a diagram another document holds", () => {
   it("lists every diagram with its document, section, kind and own title or first words, drawing only the one looked at", async () => {
@@ -61,9 +76,9 @@ describe("reusing a diagram another document holds", () => {
 
     const rows = await screen.findAllByRole("option");
     expect(rows.map((one) => one.textContent)).toEqual([
-      `Pagos › Cobro${kindName("flowchart", "en")} · A[Inicio] --> B[Fin]`,
-      `Tienda${kindName("erDiagram", "en")} · cliente {`,
-      `Tienda${kindName("other", "en")} · Saludo`,
+      `Pagos › Cobro${kindName(PAGOS)} · A[Inicio] --> B[Fin]`,
+      `Tienda${kindName(TIENDA)} · cliente {`,
+      `Tienda${kindName(CON_FENCE)} · Saludo`,
     ]);
     await waitFor(() => expect(found.drawn).toEqual([PAGOS]));
 
@@ -84,7 +99,7 @@ describe("reusing a diagram another document holds", () => {
     const { put } = opened("diagramFrom");
     const field = await screen.findByLabelText(t("diagramFind"));
 
-    await userEvent.type(field, kindName("erDiagram", "en").slice(0, 6));
+    await userEvent.type(field, kindName(TIENDA).slice(0, 6));
     expect(screen.getAllByRole("option")).toHaveLength(1);
     await userEvent.clear(field);
     await userEvent.type(field, "cobro");

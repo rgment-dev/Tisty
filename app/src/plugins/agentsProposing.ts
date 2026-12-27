@@ -2,19 +2,14 @@ import type { Answer } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import {
   type AgentsWritten,
-  type FormMade,
-  type FormSaved,
   pluginAgentsEntry,
-  pluginAgentsForm,
   pluginAgentsHook,
   pluginAgentsWrite,
 } from "../api/plugins";
 import {
   type AgentsAsked,
-  type Asked,
   askPerson,
   type EntryAsked,
-  type FormAsked,
   type HookAsked,
   LEAVES_OUT,
   LeftOut,
@@ -32,15 +27,14 @@ export const AGENTS_WRITES = [
   "agents.copyRule",
   "agents.createSkill",
   "agents.moveSkill",
+  "agents.setHeader",
 ] as const;
 
 export const AGENTS_HOOKS = ["agents.createHook", "agents.setHook"] as const;
 export const AGENTS_ENTRIES = ["agents.setHookEntry"] as const;
 
 type Method =
-  | (typeof AGENTS_WRITES)[number]
-  | (typeof AGENTS_HOOKS)[number]
-  | (typeof AGENTS_ENTRIES)[number];
+  (typeof AGENTS_WRITES)[number] | (typeof AGENTS_HOOKS)[number] | (typeof AGENTS_ENTRIES)[number];
 type Yes = (id: string, ticket: string, marked: readonly string[]) => Promise<AgentsWritten>;
 type Shown<T> = T extends { readonly plugin: string } ? Omit<T, "plugin"> : never;
 
@@ -53,7 +47,6 @@ const MAKES: readonly Method[] = [
 
 type Looked =
   | { readonly kind: "settled" }
-  | ({ readonly kind: "form"; readonly ticket: string } & Pick<FormAsked, "makes" | "told">)
   | ({ readonly ticket: string; readonly print: string } & Shown<
       AgentsAsked | HookAsked | EntryAsked
     >);
@@ -85,27 +78,6 @@ async function changed(
     failed = true;
     throw problem;
   };
-  if (looked.kind === "form") {
-    if (!claim()) throw handless();
-    const { ticket, makes, told } = looked;
-    let made: FormMade | undefined;
-    const save = async (saved: FormSaved) => {
-      made = await pluginAgentsForm(plugin.id, ticket, saved).catch(failing);
-      return made;
-    };
-    const form = { kind: "form", plugin: plugin.name, from: plugin, makes, told, save } as Asked;
-    await waiting(askPerson(form, async () => undefined, signal));
-    if (made) {
-      saidYes(plugin);
-      hand.agreed();
-      return ended("done", made.told ? made.id : null);
-    }
-    if (!signal?.aborted) {
-      saidNo(plugin, []);
-      hand.refused();
-    }
-    return ended(failed ? "failed" : "declined");
-  }
   const { ticket, print, ...shown } = looked;
   if (saidNoTo(plugin, print)) return ended("declined");
   // A command may have ended while Rust looked, or the gesture gone to another call.

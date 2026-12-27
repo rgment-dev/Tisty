@@ -1,9 +1,8 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Asked, Listed, Looked, Row } from "../api/pluginKeeping";
+import type { Asked, Listed, Looked, Row, Shelved } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { PLUGINS } from "../featureFlags";
 import { adopt, fill, t } from "../locales";
 import { held } from "../plugins/health";
 import { openPlugins, setOpen } from "../plugins/host";
@@ -14,11 +13,13 @@ import Plugins from "../ui/Plugins";
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   listed: null as unknown,
+  listing: null as (() => Promise<unknown>) | null,
   looked: null as unknown,
   folder: null as string | null,
   asked: [] as unknown[],
   places: { lists: [], folders: [] } as unknown,
   away: [] as unknown,
+  shelf: null as unknown,
   stopped: [] as string[],
   open: [] as unknown,
   ahead: [] as unknown,
@@ -47,13 +48,14 @@ vi.mock("../featureFlags", async (real) => ({
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
     ipc.calls.push({ cmd, args: args ?? {} });
-    if (cmd === "plugins_listed") return Promise.resolve(ipc.listed);
+    if (cmd === "plugins_listed") return ipc.listing?.() ?? Promise.resolve(ipc.listed);
     if (cmd === "plugin_places") return Promise.resolve(ipc.places);
     if (cmd === "plugins_away") return Promise.resolve(ipc.away);
     if (cmd === "plugin_look" || cmd === "plugin_look_own") return Promise.resolve(ipc.looked);
     if (cmd === "plugins_community") return Promise.resolve(ipc.stopped);
     if (cmd === "plugins_open") return Promise.resolve(ipc.open);
     if (cmd === "plugins_ahead") return Promise.resolve(ipc.ahead);
+    if (cmd === "directory_open") return Promise.resolve(ipc.shelf);
     if (cmd === "directory_install") return Promise.resolve(ipc.delivered);
     if (cmd === "directory_refresh")
       return ipc.renewed instanceof Function ? ipc.renewed() : Promise.resolve(ipc.renewed);
@@ -128,6 +130,7 @@ let yes = true;
 beforeEach(() => {
   adopt("en");
   ipc.calls = [];
+  ipc.listing = null;
   ipc.looked = null;
   ipc.folder = null;
   ipc.asked = [];
@@ -207,6 +210,22 @@ describe("Settings > Plugins", () => {
     expect(plugin("acme.signed").getByText(whose)).toBeTruthy();
     expect(plugin("ideas").getByText(t("welcomePluginIdeasWhy"))).toBeTruthy();
     expect(screen.getByText(fill("pluginsCount", "3", "3"))).toBeTruthy();
+  });
+
+  it("wears the icon a plugin says over the one Tisty knows its own by", async () => {
+    const own = { official: true, provenance: "reviewedToChangeTisty" } as const;
+    const says = { description: "", author: "Ana", icon: "wand" };
+    await mount(
+      listing([
+        row({ id: "diary", name: "Diary", ...own }),
+        row({ id: "diagrams", name: "Diagrams", ...own, says }),
+        row({ says }),
+      ]),
+    );
+    const icon = (id: string) =>
+      document.querySelector(`[data-plugin="${id}"] svg.glyph`)?.innerHTML;
+    expect(icon("diagrams")).toBe(icon("acme.tidy"));
+    expect(icon("diary")).not.toBe(icon("acme.tidy"));
   });
 
   it("turns one off and on again with its switch", async () => {
@@ -347,7 +366,7 @@ describe("Settings > Plugins", () => {
       expect(tell).toHaveBeenCalledWith({ card: "pluginsAdd", text: t("pluginsResumed") }),
     );
     expect(called("plugins_resume")).toHaveLength(1);
-    expect(called("plugins_open")).toHaveLength(PLUGINS ? 1 : 0);
+    expect(called("plugins_open")).toHaveLength(1);
   });
 
   it("shows no notice after a start that opened", async () => {
@@ -461,6 +480,7 @@ describe("Settings > Plugins", () => {
 
     await waitFor(() => expect(called("plugins_community")).toHaveLength(1));
     expect(called("plugins_community")[0].args).toEqual({ on: false });
+    await waitFor(() => expect(called("agents_kept")).toHaveLength(1));
   });
 
   it("stops the community plugins the moment the switch turns them off", async () => {
@@ -491,8 +511,8 @@ describe("Settings > Plugins", () => {
 
     await userEvent.click(screen.getByRole("switch", { name: t("pluginsCommunity") }));
 
-    await waitFor(() => expect(called("plugins_open")).toHaveLength(PLUGINS ? 1 : 0));
-    expect(openPlugins().map((one) => one.id)).toEqual(PLUGINS ? ["acme.tidy"] : []);
+    await waitFor(() => expect(called("plugins_open")).toHaveLength(1));
+    expect(openPlugins().map((one) => one.id)).toEqual(["acme.tidy"]);
   });
 
   it("looks at the folder chosen and opens the install dialog for a plugin it can read", async () => {
@@ -550,7 +570,7 @@ describe("Settings > Plugins", () => {
     await userEvent.click(await screen.findByRole("button", { name: t("pluginInstallAnyway") }));
 
     await waitFor(() => expect(called("plugin_install")).toHaveLength(1));
-    await waitFor(() => expect(called("plugins_open")).toHaveLength(PLUGINS ? 1 : 0));
+    await waitFor(() => expect(called("plugins_open")).toHaveLength(1));
     await waitFor(() =>
       expect(tell).toHaveBeenCalledWith({
         card: "plugins",
@@ -558,9 +578,7 @@ describe("Settings > Plugins", () => {
       }),
     );
     const order = ipc.calls.map((one) => one.cmd);
-    if (PLUGINS) {
-      expect(order.indexOf("plugin_install")).toBeLessThan(order.indexOf("plugins_open"));
-    }
+    expect(order.indexOf("plugin_install")).toBeLessThan(order.indexOf("plugins_open"));
   });
 
   // A plugin's theme never dresses what asks for a plugin's permissions: the page and its dialogs keep Tisty's colours.
@@ -657,6 +675,82 @@ describe("Settings > Plugins", () => {
       expect(screen.queryByRole("button", { name: t(word) })).toBeNull();
   });
 
+  describe("installing from the explorer", () => {
+    const listed = {
+      id: "acme.tidy",
+      name: "Tidy Helper",
+      version: "1.0.0",
+      description: "Tidies the board.",
+      on: "2026-12-10",
+      author: "ana",
+      categories: [],
+      keywords: [],
+      also: [],
+      official: false,
+      carried: false,
+      permissions: [{ id: "tasks.read", required: false, class: "medium" }],
+      installed: null,
+      another: null,
+      opens: true,
+      newest: null,
+    } satisfies Shelved;
+    const open = async () => {
+      ipc.shelf = { standing: "ready", community: true, issued: 5, entries: [listed] };
+      ipc.delivered = {
+        kind: "card",
+        print: "p1",
+        id: "acme.tidy",
+        name: "Tidy Helper",
+        version: "1.0.0",
+        description: "Tidies the board.",
+        author: "Ana Rojas",
+        provenance: "listed",
+        official: false,
+        required: [],
+        optional: [],
+        withheld: [],
+        warnedRequired: null,
+        linked: [],
+        documents: [],
+      } satisfies Looked;
+      await mount(listing([]));
+      const explore = screen.getByRole("button", { name: t("pluginsExplore") });
+      await waitFor(() => expect(explore.hasAttribute("disabled")).toBe(false));
+      await userEvent.click(explore);
+      await userEvent.type(await screen.findByRole("searchbox"), "tidy");
+      await userEvent.click(await screen.findByText("Tidy Helper"));
+      await userEvent.click(screen.getByRole("button", { name: t("pluginChoose") }));
+      return within(await screen.findByRole("dialog", { name: "Install Tidy Helper" }));
+    };
+
+    it.each(["button", "Escape"])(
+      "goes back to the details, on their button, when the permissions are cancelled with %s",
+      async (how) => {
+        const asking = await open();
+        expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+        if (how === "Escape") await userEvent.keyboard("{Escape}");
+        else await userEvent.click(asking.getByRole("button", { name: t("cancel") }));
+
+        const go = await screen.findByRole("button", { name: t("pluginChoose") });
+        expect(document.activeElement).toBe(go);
+        expect(called("plugin_forget")).toHaveLength(1);
+        await userEvent.click(screen.getByRole("button", { name: new RegExp(t("explorerBack")) }));
+        expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("tidy");
+        expect(called("directory_open")).toHaveLength(1);
+      },
+    );
+
+    it("leaves the explorer once it is installed", async () => {
+      const asking = await open();
+
+      await userEvent.click(asking.getByRole("button", { name: t("pluginInstallGo") }));
+
+      await waitFor(() => expect(called("plugin_install")).toHaveLength(1));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+  });
+
   it("puts the community first, and says nothing is missing while it is on", async () => {
     await mount(listing([]));
 
@@ -713,17 +807,25 @@ describe("Settings > Plugins", () => {
   });
 
   it("installs a removed official again from this page, in the card of any other, with community plugins off", async () => {
-    ipc.away = [{ id: "brainsty", name: "Cerebro" }];
+    ipc.away = [{ id: "brainsty", name: "Cerebro", asks: true }];
     ipc.looked = { kind: "refused", code: "reserved", about: "brainsty" } satisfies Looked;
     await mount(listing([], false));
 
     expect(await screen.findByText(t("pluginsMissing"))).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole("button", { name: fill("pluginInstallTitle", "Cerebro") }),
-    );
+    const go = screen.getByRole("button", { name: fill("pluginChooseNamed", "Cerebro") });
+    expect(go.textContent).toBe(t("pluginChoose"));
+    await userEvent.click(go);
 
     expect(await screen.findByText(refusedAs("reserved", "brainsty"))).toBeTruthy();
     expect(called("plugin_look_own")[0].args).toEqual({ id: "brainsty" });
+  });
+
+  it("does not speak of permissions beside a removed official that asks for none", async () => {
+    ipc.away = [{ id: "ideas", name: "Ideas", asks: false }];
+    await mount(listing([], false));
+
+    const go = await screen.findByRole("button", { name: fill("pluginContinueNamed", "Ideas") });
+    expect(go.textContent).toBe(t("pluginContinue"));
   });
 
   it("says nothing of missing ones while all of Tisty's own are installed", async () => {
@@ -1133,6 +1235,63 @@ describe("a newer version of one of the community", () => {
         text: refusedAs("unwritable"),
       }),
     );
-    if (PLUGINS) expect(called("plugins_open").length).toBeGreaterThan(0);
+    expect(called("plugins_open").length).toBeGreaterThan(0);
+  });
+});
+
+describe("while the list is not known", () => {
+  const community = () => screen.queryByRole("switch", { name: t("pluginsCommunity") });
+
+  it("says it is checking, and neither draws the switch off nor the list empty", async () => {
+    let answer: (listed: Listed) => void = () => undefined;
+    ipc.listing = () => new Promise((then) => (answer = then));
+    render(<Plugins tell={vi.fn()} fail={vi.fn()} />);
+    expect(community()).toBeNull();
+    expect(screen.getAllByText(t("checkingNow"))).toHaveLength(2);
+    expect(screen.queryByText(t("pluginsCommunityOff"))).toBeNull();
+    expect(screen.queryByText(t("pluginsNone"))).toBeNull();
+
+    await act(async () => answer(listing([row()])));
+    expect(community()?.ariaChecked).toBe("true");
+    expect(screen.queryByText(t("checkingNow"))).toBeNull();
+  });
+
+  it("offers to ask again once the answer is late", async () => {
+    vi.useFakeTimers();
+    try {
+      ipc.listing = () => new Promise(() => undefined);
+      render(<Plugins tell={vi.fn()} fail={vi.fn()} />);
+      expect(screen.queryByRole("button", { name: t("tryAgain") })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      ipc.listing = () => Promise.resolve(listing([row()]));
+      await act(async () => screen.getAllByRole("button", { name: t("tryAgain") })[0].click());
+      expect(community()?.ariaChecked).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells what failed with a way to ask again, and draws no switch meanwhile", async () => {
+    ipc.listing = () => Promise.reject({ code: "internal" });
+    const fail = vi.fn();
+    render(<Plugins tell={vi.fn()} fail={fail} />);
+    await waitFor(() => expect(fail).toHaveBeenCalled());
+    expect(community()).toBeNull();
+    expect(screen.queryByText(t("checkingNow"))).toBeNull();
+
+    ipc.listing = () => Promise.resolve(listing([row()]));
+    await act(async () => fail.mock.calls[0][0].again());
+    expect(community()?.ariaChecked).toBe("true");
+  });
+
+  it("keeps the last answer asked for when an older one lands after it", async () => {
+    const answers: ((listed: Listed) => void)[] = [];
+    ipc.listing = () => new Promise((then) => answers.push(then));
+    render(<Plugins tell={vi.fn()} fail={vi.fn()} />);
+    await act(async () => ipc.heard.get("pluginsChanged")?.());
+    expect(answers).toHaveLength(2);
+    await act(async () => answers[1](listing([row()], true)));
+    await act(async () => answers[0](listing([row()], false)));
+    expect(community()?.ariaChecked).toBe("true");
   });
 });

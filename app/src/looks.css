@@ -16,6 +16,7 @@
 }
 /* Classic wears no tone, so none of the colours below reach it and the tokens show as they are. */
 :root[data-look="classic"] {
+  --strip-top: 9px;
   --look-block: var(--tisty-panel);
   --look-ground: var(--tisty-rail);
   --look-field: transparent;
@@ -391,12 +392,15 @@
 }
 
 /* Classic keeps the window of 1.60: one flat ground, the page as a card on it, and each group in a frame of its own. */
+[data-look="classic"] [data-shell][data-focused] {
+  --strip-top: 0px;
+}
 [data-look="classic"] [data-shell] > aside {
   box-shadow: none;
 }
 @media screen {
   [data-look="classic"] [data-shell]:not([data-focused]) > [data-pane] {
-    margin: 8px 8px 8px 0;
+    margin: calc(var(--strip-top) - 1px) 8px 8px 0;
     border: 1px solid var(--tisty-hair);
     border-radius: 10px;
     box-shadow: var(--tisty-lift);

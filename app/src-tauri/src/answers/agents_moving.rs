@@ -8,6 +8,7 @@ use tisty_core::model::{DocId, FolderId, Kept};
 
 use super::agents_homes::{approved, earlier_elsewhere, kept_of, read, under};
 use super::agents_sync::{docs_in, gated, here, root_of, tree};
+use crate::session::Reads;
 use crate::wiring::agents::{self as places, Homes};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held};
@@ -264,12 +265,12 @@ fn skill_of(name: &str) -> &str {
     name.split('/').next().unwrap_or(name)
 }
 
-pub(crate) fn scope(session: &Session, computer: Option<&DeviceId>) -> Scope {
+pub(crate) fn scope(session: &impl Reads, computer: Option<&DeviceId>) -> Scope {
     match computer {
         None => Scope::Everyone,
-        Some(one) if one == session.store.device() => Scope::Mine,
+        Some(one) if one == session.device() => Scope::Mine,
         Some(one) => Scope::Other {
-            name: session.state.called(one),
+            name: session.state().called(one),
         },
     }
 }

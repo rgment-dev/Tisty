@@ -3,20 +3,27 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 
 use super::*;
-use crate::answers::agent_docs::{card_of, titled};
+use crate::answers::agent_docs::{called, card_of};
 use crate::answers::agents_homes::tests::rivals;
 use crate::answers::agents_sync::rewritten;
 use crate::answers::agents_sync::tests::shared_rules_tests::{applied, made, round, rules_room};
 use crate::answers::agents_sync::tests::{
     HERE, Room, doc_here, doc_of_file, file_brought_from, from_another_computer_for, gemini_room,
-    put, room, snapshot,
+    nobody_shows_the_folder, put, room, shows_the_folder, snapshot,
 };
 use crate::plugin_agents::tests::{Lent, grant, hide_from_plugins, holding, lend};
-use crate::plugin_native::plugins_run_here;
+use crate::plugin_went::plugins_run_here;
 use tisty_core::Op;
 use tisty_core::agents::{Event, GLOBAL, Tools, Trigger, hook_doc};
+use tisty_core::config::COMMUNITY_PLUGINS;
+#[cfg(tisty_flag = "community_plugins")]
+use tisty_plugin::health::{Fault, HEALTH, Marks};
+use tisty_plugin::keeping::{CHOSEN, Chosen, FOLDER};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::trust::Provenance;
+
+#[path = "plugin_agents_header_test.rs"]
+mod header_tests;
 
 const CLAUDE: &str = ".claude/CLAUDE.md";
 const CODEX: &str = ".codex/AGENTS.md";
@@ -248,6 +255,7 @@ fn every_call() -> (Room, Vec<(Method, Value)>) {
     room.bring(&[CODEX]);
     let file = global_rule(&mut room);
     let skill = doc_here(&mut room, "codex", Kind::Skill, "x/SKILL.md", "Body.\n");
+    let print = docs::print_of_text(&docs::read(&room.session.paths.docs(), &skill).unwrap());
     let calls = vec![
         (Method::AgentsSetHere, here(&file, true)),
         (Method::AgentsAddLead, json!({})),
@@ -260,6 +268,10 @@ fn every_call() -> (Room, Vec<(Method, Value)>) {
         (
             Method::AgentsMoveSkill,
             json!({ "id": skill, "to": "claude" }),
+        ),
+        (
+            Method::AgentsSetHeader,
+            json!({ "id": skill, "print": print, "name": "x", "about": "Reads PDF files." }),
         ),
     ];
     (room, calls)
@@ -326,7 +338,7 @@ fn an_unknown_argument_or_agent_is_refused_and_a_spent_ticket_writes_nothing() {
 }
 
 #[test]
-fn asking_any_of_the_six_changes_writes_nothing_at_all() {
+fn asking_any_of_the_changes_writes_nothing_at_all() {
     let (room, calls) = every_call();
     let lab = lab("asks-only", room);
     let before = lab.all();
@@ -375,20 +387,24 @@ fn leaving_an_applied_document_out_writes_no_file_and_asking_again_is_settled() 
 }
 
 #[test]
-fn the_question_names_the_rival_that_would_lose_its_place_by_its_title() {
+fn the_question_names_the_rival_that_would_lose_its_place_as_the_sidebar_does() {
     let mut room = room();
     let (standing, rival) = rivals(&mut room);
     let title = "The standing one";
-    let state = std::sync::Arc::make_mut(&mut room.session.state);
-    for kept in state.docs.values_mut().filter(|one| one.file == standing) {
-        kept.title = Some(title.to_owned());
-    }
+    let body = docs::read(&room.session.paths.docs(), &standing).unwrap();
+    let named = body.replace("# Claude", &format!("# {title}"));
+    assert_ne!(named, body);
+    rewritten(&mut room.session, &standing, &named).unwrap();
     let lab = lab("loses", room);
     let foreseen = lab.choosing(&rival, true);
 
     let asked = lab.asks(Method::AgentsSetHere, here(&rival, true)).unwrap();
 
-    assert_eq!(asked["loses"], json!([title]), "{asked}");
+    assert_eq!(
+        asked["loses"],
+        json!(["The standing one (Claude)"]),
+        "{asked}"
+    );
     assert_ne!(asked["title"], title, "{asked}");
     lab.writes_as_foreseen(&asked, &foreseen);
 }
@@ -837,7 +853,7 @@ fn copies_to_codex(id: &str, bring_codex: bool) {
         "Other.\n",
     );
     round(&room);
-    let title = titled(&room.session.state, &file);
+    let title = called(&room.session, &file);
     let lab = lab(id, room);
     lab.pending_edit(&other, "Other.", "Other, edited.");
     let foreseen = lab.copying_to(&file, "codex");
@@ -1191,6 +1207,187 @@ impl Lab {
     fn turned_on_again(&self) {
         crate::plugin_health::cleared(&self.plugins(), &self.record.id).unwrap();
     }
+
+    fn install(&self, id: &str, provenance: Provenance) {
+        shows_the_folder(&held(&self.lent.session).paths, id, provenance);
+    }
+
+    fn never_installed(&self) {
+        nobody_shows_the_folder(&held(&self.lent.session).paths);
+    }
+
+    fn chosen_for_the_folder(&self, id: &str) {
+        self.install(id, Provenance::Listed);
+        let mut session = held(&self.lent.session);
+        session.config.plugins_community = Some(true);
+        let mut chosen = Chosen::default();
+        chosen.kinds.insert(FOLDER.to_owned(), Some(id.to_owned()));
+        let private = session.paths.private();
+        std::fs::create_dir_all(&private).unwrap();
+        std::fs::write(private.join(CHOSEN), serde_json::to_vec(&chosen).unwrap()).unwrap();
+    }
+
+    fn rounds(&self, writes: bool, why: &str) {
+        let before = self.home();
+        let told = self.round();
+        assert_eq!(self.home() != before, writes, "{why}");
+        assert_eq!(told.told.is_empty(), !writes, "{why}");
+    }
+}
+
+type Leaving = (&'static str, fn(&Lab));
+
+const GONE: [Leaving; 3] = [
+    ("off", Lab::turned_off_whole),
+    ("removed", Lab::taken_away),
+    ("never installed", Lab::never_installed),
+];
+
+#[test]
+fn one_who_comes_without_agents_installed_sees_nothing_written_nor_taken_out_until_it_is() {
+    let Kept { lab, rule, wrote } = kept_up();
+    lab.never_installed();
+    lab.pending_edit(&rule, "Spanish.", "Spanish always.");
+    let before = lab.all();
+
+    let told = lab.round();
+    if !plugins_run_here() {
+        return assert_ne!(lab.all(), before);
+    }
+    assert!(told.told.is_empty() && told.loose.is_empty() && told.both.is_empty());
+    assert_eq!(lab.all(), before);
+
+    lab.install("agents", Provenance::ReviewedToChangeTisty);
+    lab.round();
+    let resumed = changed(&before.0, &lab.home());
+    assert!(!resumed.is_empty());
+    assert!(resumed.keys().all(|at| wrote.contains_key(at)));
+}
+
+#[cfg(tisty_flag = "community_plugins")]
+#[test]
+fn another_plugin_chosen_for_the_folder_keeps_the_files_up_to_date_while_agents_is_gone() {
+    if !plugins_run_here() {
+        return;
+    }
+    for (why, gone) in GONE {
+        let Kept { lab, rule, wrote } = kept_up();
+        gone(&lab);
+        lab.pending_edit(&rule, "Spanish.", "Spanish always.");
+        lab.install("board", Provenance::Listed);
+        lab.rounds(false, why);
+
+        let before = lab.home();
+        lab.chosen_for_the_folder("board");
+        lab.rounds(true, why);
+        let reached = changed(&before, &lab.home());
+        assert!(reached.keys().all(|at| wrote.contains_key(at)), "{why}");
+
+        let mut marks = Marks::default();
+        marks.stop("board", Fault::Silent);
+        std::fs::write(lab.plugins().join(HEALTH), marks.written()).unwrap();
+        lab.pending_edit(&rule, "Spanish always.", "Spanish once more.");
+        lab.rounds(true, why);
+    }
+}
+
+#[cfg(tisty_flag = "community_plugins")]
+#[test]
+fn the_files_stay_as_they_are_once_the_one_chosen_is_turned_off_removed_or_not_let_in() {
+    if !plugins_run_here() {
+        return;
+    }
+    let leaves: [Leaving; 3] = [
+        ("off", |lab| {
+            let approved = crate::plugin_bridge::Approved::default();
+            crate::plugin_health::turned_off(&lab.plugins(), &approved, None, "board").unwrap();
+        }),
+        ("removed", |lab| {
+            let paths = held(&lab.lent.session).paths.clone();
+            let board = plugin("board");
+            crate::answers::plugins::tests::installed_and_removed(&paths, &board);
+        }),
+        ("community off", |lab| {
+            held(&lab.lent.session).config.plugins_community = Some(false);
+        }),
+    ];
+    for (why, leave) in leaves {
+        let Kept { lab, rule, .. } = kept_up();
+        lab.turned_off_whole();
+        lab.chosen_for_the_folder("board");
+        lab.pending_edit(&rule, "Spanish.", "Spanish always.");
+        lab.rounds(true, why);
+
+        leave(&lab);
+        lab.pending_edit(&rule, "Spanish always.", "Spanish once more.");
+        lab.rounds(false, why);
+
+        lab.turned_on_again();
+        lab.rounds(true, why);
+    }
+}
+
+#[cfg(not(tisty_flag = "community_plugins"))]
+#[test]
+fn a_build_that_takes_no_community_plugins_writes_nothing_for_another_chosen_for_the_folder() {
+    if !plugins_run_here() {
+        return;
+    }
+    for (why, gone) in GONE {
+        let Kept { lab, rule, .. } = kept_up();
+        gone(&lab);
+        lab.chosen_for_the_folder("board");
+        lab.pending_edit(&rule, "Spanish.", "Spanish always.");
+        lab.rounds(false, why);
+    }
+
+    let Kept { lab, rule, .. } = kept_up();
+    lab.turned_off_whole();
+    lab.chosen_for_the_folder("board");
+    lab.pending_edit(&rule, "Spanish.", "Spanish always.");
+    lab.rounds(false, "Agents off");
+    lab.turned_on_again();
+    lab.rounds(true, "Agents back");
+}
+
+#[test]
+fn what_is_approved_one_by_one_is_refused_while_nobody_keeps_the_folder() {
+    if !plugins_run_here() {
+        return;
+    }
+    for (why, gone) in GONE {
+        let mut room = rules_room();
+        let rule = global_rule(&mut room);
+        let lab = lab("board", room);
+        let asked = lab.asks(Method::AgentsSetHere, here(&rule, true)).unwrap();
+        let own = Lab {
+            record: plugin("agents"),
+            lent: lab.lent,
+        };
+        gone(&own);
+        let before = own.all();
+        let refused = own.yes_as(&lab.record, &asked);
+        assert_eq!(refused, Err(Refused::AgentsOff), "{why}");
+        for (method, args) in [
+            (Method::AgentsSetHere, here(&rule, true)),
+            (Method::AgentsCreateRule, new_rule()),
+            (Method::AgentsCreateSkill, new_pdf_skill()),
+        ] {
+            let refused = own.asks(method, args);
+            assert_eq!(refused, Err(Refused::AgentsOff), "{why} {method:?}");
+        }
+        assert_eq!(own.all(), before, "{why}");
+
+        own.chosen_for_the_folder("board");
+        if !COMMUNITY_PLUGINS {
+            let refused = own.asks(Method::AgentsSetHere, here(&rule, true));
+            assert_eq!(refused, Err(Refused::AgentsOff), "{why}");
+            continue;
+        }
+        let asked = own.asks(Method::AgentsSetHere, here(&rule, true)).unwrap();
+        own.yes(&asked).unwrap();
+        assert_ne!(own.home(), before.0, "{why}");
+    }
 }
 
 #[test]
@@ -1211,6 +1408,7 @@ fn taking_agents_away_leaves_what_it_wrote_outside_and_tisty_stops_writing_it() 
     assert_eq!(lab.all(), edited);
 
     crate::plugin_bundled::unmark_removed(&lab.plugins(), "agents").unwrap();
+    lab.install("agents", Provenance::ReviewedToChangeTisty);
     lab.round();
     let resumed = changed(&before.0, &lab.home());
     assert!(!resumed.is_empty());

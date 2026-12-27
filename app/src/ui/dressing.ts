@@ -6,25 +6,24 @@ import {
   charsAt,
   type Design,
   type DrawnCards,
+  type Pictures,
   readAs,
-  sourceOf,
   unfolded,
 } from "tisty-editor/read";
 import { widgetSourceOf, widgetsDrawn } from "tisty-sheet";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { openLink } from "../core";
 import type { Signing } from "../crediting";
-import type { DayAt } from "../diary";
+import { PICTURED } from "../guide/pictured";
 import { askAgain, serve, showing } from "../inUse";
 import { locale, t, told } from "../locales";
 import type { Held, PiecePlace } from "../pieceWindow";
 import { type BlockReach, blockOpens, pluginBlocks } from "../plugins/blocks";
-import { drawsMermaid } from "../plugins/handed";
+import { tistyDraws } from "../plugins/handed";
 import { lentAnywhere } from "../plugins/lending";
 import { pictured } from "../previews";
 import { plainly } from "../refusal";
 import { type Attaching, attachedAs, pressed } from "./attached";
-import { boxKey, entryBlocks, NOTE, signedEntries } from "./diaryPaging";
 import { glancing } from "./glancing";
 import { letterOf, modKey } from "./macKeys";
 import {
@@ -52,6 +51,8 @@ export type Anchor = { x: number; y: number; top?: number; right?: number };
 
 export type Reaching = {
   readonly file?: string;
+  /** A page of the help, which Tisty wrote: its diagrams are drawn though no plugin does. */
+  readonly tistys?: boolean;
   readonly body: string;
   readonly onDoc: (file: string, heading?: string) => void;
   readonly onTask?: (id: string) => void;
@@ -69,13 +70,9 @@ export type Reaching = {
   readonly onPiece?: (held: Held, place?: PiecePlace, source?: string, code?: boolean) => void;
   // A code block's language, chosen from a menu that opens at this point of the page.
   readonly onLanguage?: (at: [number, number], near: Anchor) => void;
-  // Bytes, as the window's own reader counts them, never converted; `nth` and what it says find it when the page is a save behind.
-  readonly onDiagram?: (at: number, nth: number, source: string) => void;
   readonly blocks?: BlockReach;
   /** The plugins the blocks of this page go to; left out, Tisty's own alone. */
   readonly lent?: readonly OpenPlugin[];
-  // Where on the window's own screen its choices open, under the bar of the figure.
-  readonly onDiagramExport?: (nth: number, source: string, at: { x: number; y: number }) => void;
   readonly onMore?: (asked: Extract<Went, { kind: "more" }>) => void;
   readonly onPicture?: (shots: Shot[], nth: number) => void;
   readonly onHere?: (id: string) => void;
@@ -93,11 +90,6 @@ export type Reaching = {
   readonly onMenu?: (asked: Menued) => void;
   readonly onTable?: (asked: TableWent) => void;
   readonly tablesRead?: boolean;
-  readonly onDay?: (at: DayAt) => void;
-  readonly onDayKeep?: () => void;
-  readonly onDayCancel?: () => void;
-  readonly onUnstick?: (at: DayAt, note: number) => void;
-  readonly onStrike?: (at: DayAt, entry: number) => void;
 };
 
 // Each code block on a page written in place says its language, and a press on it offers the others.
@@ -314,6 +306,10 @@ const titled = (page: Document) => {
   sheet.prepend(slot);
 };
 
+/** The guide and the help bring their diagrams drawn; on any other page a plugin draws them, or they are code. */
+export const picturesOf = (reach?: Pick<Reaching, "file" | "tistys">): Pictures | undefined =>
+  reach?.tistys || tistyDraws(reach?.file) ? PICTURED : undefined;
+
 export const worn = (page: Document, live: () => boolean, reach?: Reaching): Worn => {
   const writes = Boolean(reach?.onBegin);
   if (writes) titled(page);
@@ -327,11 +323,7 @@ export const worn = (page: Document, live: () => boolean, reach?: Reaching): Wor
   const tables = Boolean(reach?.onTable);
   const writable = tables && !reach?.tablesRead;
   if (tables) tabled(page, writable);
-  if (reach?.onDiagram || reach?.onDiagramExport)
-    diagramBars(page, { open: Boolean(reach.onDiagram), out: Boolean(reach.onDiagramExport) });
   if (reach?.onPiece) mathBars(page);
-  if (reach?.onUnstick) unstickable(page);
-  if (reach?.onStrike) strikable(page);
   if (reach) glancing(page);
   let held: (() => void)[] = [];
   let lent: Lending[] = [];
@@ -340,7 +332,7 @@ export const worn = (page: Document, live: () => boolean, reach?: Reaching): Wor
     locale: locale(),
     live,
     writable,
-    diagramsAsCode: !drawsMermaid(reach?.file),
+    pictures: picturesOf(reach),
     brought: () => {
       held = pictures(page, live, { more: Boolean(reach?.onMore) });
       lent = [
@@ -363,25 +355,6 @@ export const placedCards = (page: Document, reach: Reaching) => {
   if (missing.length > 0) reach.onCardsMissing?.(missing);
 };
 
-type BarWays = { readonly open: boolean; readonly out: boolean };
-
-export const diagramBar = (figure: HTMLElement, ways: BarWays) => {
-  if (figure.querySelector(":scope > .diagram-bar")) return;
-  const page = figure.ownerDocument;
-  const bar = page.createElement("div");
-  bar.className = "diagram-bar";
-  // The words live in an attribute the stylesheet shows, so finding and copying never meet them.
-  const button = (asked: string, said: string) => {
-    const one = asking(page, asked, "");
-    one.setAttribute("aria-label", said);
-    one.title = said;
-    bar.append(one);
-  };
-  if (ways.out) button("diagramExport", t("diagramExport"));
-  if (ways.open) button("diagram", t("diagramOpen"));
-  figure.append(bar);
-};
-
 // A formula is drawn over its words, so a quiet bar beside it opens them, as a widget's does.
 export const mathBars = (page: Document) => {
   for (const formula of page.querySelectorAll<HTMLElement>("div.math[data-at]")) {
@@ -396,85 +369,14 @@ export const mathBars = (page: Document) => {
   }
 };
 
-const unstickable = (page: Document) => {
-  for (const note of page.querySelectorAll(`.diary-words > ${NOTE}`)) {
-    if (note.querySelector(":scope > .note-off")) continue;
-    const off = asking(page, "unstick", "");
-    off.className = "note-off";
-    off.setAttribute("aria-label", t("diaryUnstick"));
-    off.title = t("diaryUnstick");
-    note.append(off);
-  }
-};
-
-// An entry an agent signed can be taken out whole, from the quiet cross beside its signature.
-// Over any of its blocks the cross shows, and over the cross every block it would take is marked.
-const strikable = (page: Document) => {
-  for (const words of page.querySelectorAll(".diary-words")) {
-    for (const entry of signedEntries(words)) {
-      if (entry.querySelector(":scope > .entry-off")) continue;
-      const off = asking(page, "strike", "");
-      off.className = "entry-off";
-      off.setAttribute("aria-label", t("diaryStrike"));
-      off.title = t("diaryStrike");
-      entry.append(off);
-      const blocks = entryBlocks(entry);
-      const mark = (name: string, on: boolean) => {
-        for (const one of blocks) one.classList.toggle(name, on);
-      };
-      for (const one of blocks) {
-        one.addEventListener("mouseenter", () => mark("entry-near", true));
-        one.addEventListener("mouseleave", () => mark("entry-near", false));
-      }
-      for (const kind of ["mouseenter", "focus"])
-        off.addEventListener(kind, () => mark("entry-going", true));
-      for (const kind of ["mouseleave", "blur"])
-        off.addEventListener(kind, () => mark("entry-going", false));
-    }
-  }
-};
-
-export const diagramBars = (page: Document, ways: BarWays = { open: true, out: false }) => {
-  for (const figure of page.querySelectorAll<HTMLElement>("figure.diagram[data-at]"))
-    diagramBar(figure, ways);
-};
-
-const figureAt = (page: Document, at: [number, number]) => {
-  const figures = Array.from(page.querySelectorAll<HTMLElement>("figure.diagram[data-at]"));
-  const nth = figures.findIndex((one) => samePlace(one, at));
-  return nth >= 0 ? { nth, figure: figures[nth] } : null;
-};
-
-// The page sits in a frame; a menu of the window opens where the bar shows on the window's screen.
-const under = (one: Element) => {
-  const box = one.getBoundingClientRect();
-  const frame = one.ownerDocument.defaultView?.frameElement?.getBoundingClientRect();
-  return { x: box.left + (frame?.left ?? 0), y: box.bottom + 4 + (frame?.top ?? 0) };
-};
-
-const underBar = (figure: HTMLElement) => under(figure.querySelector(".diagram-bar") ?? figure);
-
 export const answered = (page: Document, asked: Went, reach: Reaching) => {
   if (!asked) return;
   if (asked.kind === "table") reach.onTable?.(asked);
-  if (asked.kind === "diagram") {
-    const found = figureAt(page, asked.at);
-    if (found) reach.onDiagram?.(asked.at[0], found.nth, sourceOf(found.figure));
-  }
-  if (asked.kind === "diagramExport") {
-    const found = figureAt(page, asked.at);
-    if (found) reach.onDiagramExport?.(found.nth, sourceOf(found.figure), underBar(found.figure));
-  }
   if (asked.kind === "doc") reach.onDoc(asked.id, asked.at);
   if (asked.kind === "task") reach.onTask?.(asked.id);
   if (asked.kind === "taskDone") reach.onTaskDone?.(asked.id, asked.title);
   if (asked.kind === "taskStep") reach.onTaskStep?.(asked.id, asked.step, asked.done);
   if (asked.kind === "taskSteps") unfolded(page, asked.nth);
-  if (asked.kind === "day") reach.onDay?.(asked.at);
-  if (asked.kind === "dayKeep") reach.onDayKeep?.();
-  if (asked.kind === "dayCancel") reach.onDayCancel?.();
-  if (asked.kind === "unstick") reach.onUnstick?.(asked.at, asked.note);
-  if (asked.kind === "strike") reach.onStrike?.(asked.at, asked.entry);
   if (asked.kind === "part")
     reach.onPart?.([charsAt(reach.body, asked.at[0]), charsAt(reach.body, asked.at[1])]);
   if (asked.kind === "web") openLink(asked.href).catch(() => {});
@@ -592,17 +494,11 @@ export const DOUBLE_MS = 300;
 
 // Formats, links, undo and redo belong to the words written on the page, never to the window's own keys.
 const WRITTEN_KEYS = new Set(["b", "i", "u", "k", "z", "y"]);
-const WRITTEN_ON = '.page[contenteditable="true"], .diary-box';
+const WRITTEN_ON = '.page[contenteditable="true"]';
 
-const DRAWINGS = "figure.diagram, figure.plugin-block";
-
-const opensOf = (target: Element, reach: Reaching): (() => void) | undefined => {
-  const drawn = target.closest<HTMLElement>(DRAWINGS);
-  if (!drawn) return undefined;
-  if (drawn.matches("figure.plugin-block")) return blockOpens(drawn);
-  const at = placeOf(drawn);
-  if (!reach.onDiagram) return undefined;
-  return () => at && answered(drawn.ownerDocument, { kind: "diagram", at }, reach);
+const opensOf = (target: Element): (() => void) | undefined => {
+  const drawn = target.closest<HTMLElement>("figure.plugin-block");
+  return drawn ? blockOpens(drawn) : undefined;
 };
 
 export const wired = (page: Document, reach: () => Reaching) => {
@@ -654,10 +550,10 @@ export const wired = (page: Document, reach: () => Reaching) => {
         : (went(target, selecting) ??
           (!shaping && below(page, target, event) ? { kind: "end" } : null));
     // The second press of a double one on a diagram is the window's, not a press away from the block being written.
-    const second = event.detail >= 2 && opensOf(target, reach());
+    const second = event.detail >= 2 && opensOf(target);
     if (!asked && !second && !target.closest(".editing")) reach().onAway?.();
-    const diagram = asked?.kind === "picture" && target.closest<HTMLElement>(DRAWINGS);
-    const opening = diagram && placeOf(diagram) ? opensOf(diagram, reach()) : undefined;
+    const diagram = asked?.kind === "picture" && target.closest<HTMLElement>("figure.plugin-block");
+    const opening = diagram && placeOf(diagram) ? opensOf(diagram) : undefined;
     // A diagram that opens in its window on a double press waits a moment before it is looked at.
     if (opening && diagram) {
       if (event.detail < 2)
@@ -671,11 +567,9 @@ export const wired = (page: Document, reach: () => Reaching) => {
   // Its own event, since a double press on a label selects a word and the click then reads as a selection.
   page.addEventListener("dblclick", (event) => {
     const target = event.target as Element | null;
-    const figure = target?.closest?.<HTMLElement>(
-      ":is(figure.diagram, figure.plugin-block).drawn[data-at]",
-    );
-    const opens = figure && placeOf(figure) ? opensOf(figure, reach()) : undefined;
-    if (!opens || target?.closest(".diagram-bar")) return;
+    const figure = target?.closest?.<HTMLElement>("figure.plugin-block.drawn[data-at]");
+    const opens = figure && placeOf(figure) ? opensOf(figure) : undefined;
+    if (!opens) return;
     clearTimeout(looking);
     page.getSelection()?.removeAllRanges();
     opens();
@@ -734,14 +628,6 @@ export const wired = (page: Document, reach: () => Reaching) => {
   for (const kind of ["auxclick", "submit", "dragstart"]) {
     page.addEventListener(kind, refused);
   }
-  page.addEventListener(
-    "keydown",
-    (event) => {
-      const asked = boxKey(event);
-      if (asked) answered(page, asked, reach());
-    },
-    true,
-  );
   // The window's own shortcuts listen on the app, which never hears a key pressed in the page.
   page.addEventListener("keydown", (event) => {
     const target = event.target as Element | null;

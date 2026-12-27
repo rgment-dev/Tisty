@@ -1,6 +1,8 @@
 use super::*;
 use crate::viewing::Paper;
 use tisty_markdown::diagrams::Place;
+use tisty_plugin::record::Installed;
+use tisty_plugin::trust::Provenance;
 
 fn fenced(plugin: &str) -> Shown {
     Shown::Block(viewing::Fenced {
@@ -107,16 +109,16 @@ fn closing_a_window_that_already_asks_to_quit_still_quits() {
 }
 
 #[test]
-fn first_unsaved_names_a_window_that_holds_words_and_none_once_they_are_let_go() {
+fn a_window_holds_words_from_when_it_says_so_until_they_are_let_go() {
     let views = Views::default();
-    assert_eq!(viewing::first_unsaved(&views), None);
     show(&views, "block-1", fenced("charts-one"));
+    assert!(!viewing::is_unsaved(&views, "block-1"));
     viewing::mark_unsaved(&views, "block-1", true);
-    assert_eq!(viewing::first_unsaved(&views).as_deref(), Some("block-1"));
+    assert!(viewing::is_unsaved(&views, "block-1"));
 
     let_go(&views, "block-1");
 
-    assert_eq!(viewing::first_unsaved(&views), None);
+    assert!(!viewing::is_unsaved(&views, "block-1"));
 }
 
 #[test]
@@ -297,4 +299,52 @@ fn only_a_window_whose_page_listens_is_waited_for_and_saying_it_again_ends_no_ro
 
     forgotten(&views, "block-1");
     assert!(!may_answer(&views, "block-1"));
+}
+
+#[test]
+fn a_session_held_for_long_leaves_the_question_to_what_is_known_without_it() {
+    let room = tempfile::tempdir().unwrap();
+    let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
+    let mut opened = Session::at(paths).unwrap();
+    opened.locale = Some("es".into());
+    let home = opened.paths.plugins();
+    let session = Mutex::new(opened);
+
+    assert_eq!(known_soon(&session, KNOWN_WITHIN), Some(("es", home)));
+
+    let held = session.lock().unwrap();
+    let began = Instant::now();
+    let known = std::thread::scope(|all| {
+        all.spawn(|| known_soon(&session, KNOWN_WITHIN))
+            .join()
+            .unwrap()
+    });
+    assert_eq!(known, None);
+    assert!(began.elapsed() < ANSWERS_WITHIN);
+    drop(held);
+}
+
+#[test]
+fn a_plugin_is_named_as_approved_when_its_package_is_not_read() {
+    let approved = Approved::default();
+    assert_eq!(named_in(&approved, None, "charts".into(), "es"), "charts");
+
+    assert!(approved.open(Installed {
+        id: "charts".into(),
+        name: "The charts".into(),
+        version: "1.0.0".into(),
+        api: "1.0.0".into(),
+        print: "abc".into(),
+        provenance: Provenance::Listed,
+        sealed_by: None,
+        declared: Vec::new(),
+        granted: Vec::new(),
+        guides: Default::default(),
+        linked: Vec::new(),
+        stated: Default::default(),
+    }));
+    assert_eq!(
+        named_in(&approved, None, "charts".into(), "es"),
+        "The charts"
+    );
 }

@@ -1,17 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Papers } from "../core";
 import { t } from "../locales";
-import { IDEA_AT_MOST } from "../notes";
-import DiaryComposer from "../ui/DiaryComposer";
-import DiaryHead from "../ui/DiaryHead";
+import { setOpen } from "../plugins/host";
+import { setRows } from "../plugins/rows";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
-  open: false,
-  holding: false,
 }));
 
 const TODAY = { book: "a3f1-0010", page: "a3f1-0011" };
@@ -19,20 +17,13 @@ const TODAY = { book: "a3f1-0010", page: "a3f1-0011" };
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
     ipc.calls.push({ cmd, args: args ?? {} });
-    if (cmd === "diary_of") return Promise.resolve({ book: TODAY.book, open: ipc.open });
-    if (cmd === "diary_write" && ipc.holding) return new Promise(() => {});
-    if (cmd === "diary_write" || cmd === "diary_stick") return Promise.resolve(TODAY);
     return Promise.resolve(null);
   },
 }));
 
 beforeEach(() => {
   ipc.calls = [];
-  ipc.open = false;
-  ipc.holding = false;
 });
-
-const asked = (cmd: string) => ipc.calls.filter((one) => one.cmd === cmd);
 
 const papers: Papers = {
   folders: [],
@@ -69,22 +60,19 @@ const papers: Papers = {
   ],
 };
 
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
+
 describe("the diary in the library", () => {
   it("opens today from its own row and keeps its years and months under it", async () => {
-    const onDiary = vi.fn();
+    const onRow = vi.fn();
     render(
-      <Tree
-        papers={papers}
-        open={TODAY.page}
-        onOpen={vi.fn()}
-        onFile={vi.fn()}
-        onDiary={onDiary}
-      />,
+      <Tree papers={papers} open={TODAY.page} onOpen={vi.fn()} onFile={vi.fn()} onRow={onRow} />,
     );
 
     await userEvent.click(screen.getByRole("button", { name: t("diary") }));
 
-    expect(onDiary).toHaveBeenCalledOnce();
+    expect(onRow).toHaveBeenCalledOnce();
     const rows = Array.from(
       document.querySelectorAll<HTMLElement>("#pages-diary [data-row]"),
       (one) => one.getAttribute("aria-label"),
@@ -93,7 +81,7 @@ describe("the diary in the library", () => {
   });
 
   it("never draws a year twice, under the diary and loose", () => {
-    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
 
     const year = screen.getAllByRole("button", { name: "Diario 2026" });
     expect(year).toHaveLength(1);
@@ -125,7 +113,7 @@ describe("the diary in the library", () => {
         },
       ],
     };
-    render(<Tree papers={years} unfolded onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={years} unfolded onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
 
     const rows = Array.from(
       document.querySelectorAll<HTMLElement>("#pages-diary [data-row]"),
@@ -135,8 +123,9 @@ describe("the diary in the library", () => {
   });
 
   it("keeps the tab stop on the diary's own row when only diary books are there", () => {
+    setRows([{ kind: "diary", plugin: "diary" }]);
     const only: Papers = { folders: [], docs: papers.docs.filter((one) => one.diary) };
-    render(<Tree papers={only} onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={only} onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: t("diary") }).tabIndex).toBe(0);
   });
@@ -144,7 +133,7 @@ describe("the diary in the library", () => {
   it("wears its own colour on its row, with books or without", () => {
     const empty: Papers = { folders: [], docs: [] };
     const { unmount } = render(
-      <Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />,
+      <Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />,
     );
     const mark = () =>
       screen
@@ -154,90 +143,15 @@ describe("the diary in the library", () => {
     expect(mark()?.getAttribute("class")).toContain("diary-mark");
     unmount();
 
-    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} />);
+    render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
     expect(mark()?.getAttribute("class")).toContain("diary-mark");
   });
 
   it("shows the books where they sit when nothing gathers them", () => {
+    setRows([]);
     render(<Tree papers={papers} unfolded onOpen={vi.fn()} onFile={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: t("diary") })).toBeNull();
     expect(screen.getByRole("button", { name: "Diario 2026" })).toBeTruthy();
-  });
-});
-
-describe("today's box", () => {
-  const box = (onWritten = vi.fn(), onBefore = vi.fn(() => Promise.resolve())) =>
-    render(<DiaryComposer onBefore={onBefore} onWritten={onWritten} onError={vi.fn()} />);
-
-  it("writes what is said into today and hands back where it landed", async () => {
-    const onWritten = vi.fn();
-    const onBefore = vi.fn(() => Promise.resolve());
-    box(onWritten, onBefore);
-
-    await userEvent.type(
-      screen.getByRole("textbox", { name: t("diaryWriting") }),
-      "Paseo con Rina",
-    );
-    await userEvent.keyboard("{Control>}{Enter}{/Control}");
-
-    await waitFor(() => expect(onWritten).toHaveBeenCalledWith(TODAY));
-    expect(onBefore).toHaveBeenCalledOnce();
-    expect(asked("diary_write")).toEqual([
-      { cmd: "diary_write", args: { text: "Paseo con Rina" } },
-    ]);
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
-  });
-
-  it("writes once however many times the words are kept while the first is on its way", async () => {
-    ipc.holding = true;
-    box();
-
-    await userEvent.type(screen.getByRole("textbox", { name: t("diaryWriting") }), "Paseo");
-    await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    await waitFor(() => expect(asked("diary_write")).toHaveLength(1));
-    await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    await userEvent.click(screen.getByRole("button", { name: t("diaryKeep") }));
-
-    expect(asked("diary_write")).toHaveLength(1);
-  });
-
-  it("sticks a short note in today on Enter once the note is chosen", async () => {
-    const onWritten = vi.fn();
-    box(onWritten);
-
-    await userEvent.click(screen.getByRole("button", { name: t("diaryStick") }));
-    const field = screen.getByRole("textbox", { name: t("diaryStick") });
-    expect(field.getAttribute("maxLength")).toBe(String(IDEA_AT_MOST));
-    await userEvent.type(field, "Comprar pan{Enter}");
-
-    await waitFor(() => expect(onWritten).toHaveBeenCalledWith(TODAY));
-    expect(asked("diary_stick")).toEqual([{ cmd: "diary_stick", args: { note: "Comprar pan" } }]);
-    expect(asked("diary_write")).toEqual([]);
-  });
-});
-
-describe("the diary's head", () => {
-  it("says only you see it, turns the door when asked, and has no pencil to edit the month", async () => {
-    const onTurn = vi.fn();
-    const { rerender } = render(
-      <DiaryHead over="Noviembre 2026" big="Domingo 15" open={false} onTurn={onTurn} />,
-    );
-
-    expect(screen.getByRole("heading", { name: "Domingo 15" })).toBeTruthy();
-    const door = screen.getByRole("button", { name: t("diaryHidden") });
-    expect(door.getAttribute("aria-pressed")).toBe("false");
-    await userEvent.click(door);
-    expect(screen.getAllByRole("button"), "the door is the only button").toHaveLength(1);
-    expect(onTurn).toHaveBeenCalledOnce();
-
-    rerender(<DiaryHead over="" big="Diario 2026" open onTurn={onTurn} />);
-    expect(screen.getByRole("button", { name: t("diaryOpen") })).toBeTruthy();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-  });
-  it("says the agents ask, never that the diary is hidden, while it asks", () => {
-    render(<DiaryHead over="" big="Diario 2026" open={false} asks onTurn={vi.fn()} />);
-    expect(screen.getByRole("button", { name: t("diaryAsks") })).toBeTruthy();
-    expect(screen.queryByText(t("diaryHidden"))).toBeNull();
   });
 });

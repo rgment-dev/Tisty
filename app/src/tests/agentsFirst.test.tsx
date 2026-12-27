@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     // Settings asks first whether this computer said yes; these cards always find it did.
     if (cmd === "agents_state")
       return Promise.resolve({ folder: "f", consented: true, allOn: true, assistants: [] });
+    if (cmd === "agents_skill_readers") return Promise.resolve([]);
     return ipc.answer(cmd, args ?? {});
   },
 }));
@@ -712,6 +713,16 @@ describe("what waits for the person after a rule leaves", () => {
     await waitFor(() => expect(sent("agents_loose")).toHaveLength(1));
     expect(sent("agents_loose")[0].args).toEqual({ at: loose.at, away: false });
     await waitFor(() => expect(closed).toHaveBeenCalled());
+  });
+
+  it("names an agent that only reads skills as people know it", async () => {
+    const left = { ...loose, at: "/h/.kiro/skills/pdf/SKILL.md", assistant: "kiro" };
+    ipc.answer = (cmd) =>
+      cmd === "agents_look"
+        ? Promise.resolve(waiting({ loose: [left] }))
+        : Promise.resolve({ told: [], both: [], loose: [], unled: [] });
+    render(<AgentsFirst onClose={() => {}} onChanged={() => {}} />);
+    expect(await screen.findByText(/Kiro lo sigue leyendo/)).toBeTruthy();
   });
 
   it("shows why a file could not go and keeps asking", async () => {

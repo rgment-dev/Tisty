@@ -42,7 +42,7 @@ pub(crate) fn within(at: i32, length: u32, start: i32, room: u32) -> i32 {
 pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
 
-    if crate::diagramming::holds_back(app) {
+    if crate::viewing::plugin_unsaved::any_holds_back(app) {
         return;
     }
     if app
@@ -60,6 +60,24 @@ pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         std::thread::sleep(WINDOW_ANSWERS_WITHIN);
         if handle.state::<Parting>().leaves_alone(round) {
             leave(&handle);
+        }
+    });
+}
+
+/// Closes the main window the way the person chose, or asks them, on the thread the windows belong to.
+pub(crate) fn closed_as<R: tauri::Runtime>(
+    window: &tauri::Window<R>,
+    how: Option<tisty_core::config::Closing>,
+) {
+    use tauri::Manager;
+    use tisty_core::config::Closing;
+
+    let closing = window.clone();
+    let _ = window.app_handle().run_on_main_thread(move || match how {
+        Some(Closing::Quit) => parting(closing.app_handle()),
+        Some(Closing::Hide) => crate::tray::withdraw(&closing),
+        None => {
+            let _ = ToWindow::Closing.everywhere(&closing);
         }
     });
 }
@@ -128,7 +146,7 @@ pub(crate) struct Leaving(pub(crate) std::sync::atomic::AtomicBool);
 #[derive(Default)]
 pub(crate) struct Departed(std::sync::atomic::AtomicBool);
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn parted(app: tauri::AppHandle) {
     leave(&app);
 }

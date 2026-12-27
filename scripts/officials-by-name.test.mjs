@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { OFFICIALS } from "./installer-officials.mjs";
 import { ALLOWED, IDS, decisions, inTree, judged, said } from "./officials-by-name.mjs";
 
 const hits = (text, path = "app/src/a.ts") => decisions([{ path, text }]).map((hit) => hit.line);
@@ -24,21 +24,31 @@ test("so are a set or a table held by id, a pattern and the start of an id", () 
   assert.deepEqual(hits('if id.starts_with("brain") {', "crates/a.rs"), [1]);
 });
 
-test("asking whether the person turned an official off is not: it gives a plugin nothing", () => {
-  assert.deepEqual(hits('if (hasWent("agents")) return true;'), []);
+test("so is asking where an official stands, a place kept for it, who came with Tisty, and its own icon", () => {
+  assert.deepEqual(hits('if (hasWent("agents")) return true;'), [1]);
+  assert.deepEqual(hits("const went = useWent(id);"), [1]);
+  assert.deepEqual(hits('const at = useWhereabouts("diary");'), [1]);
+  assert.deepEqual(hits('if (chosen.named === "brainsty") return;'), [1]);
+  assert.deepEqual(hits('choose({ named: "brainsty" });'), [1]);
+  assert.deepEqual(hits("if record.came_with_tisty() {", "crates/a.rs"), [1]);
+  assert.deepEqual(hits("<Glyph name={OFFICIAL_ICONS.ideas} />", "app/src/ui/a.tsx"), [1]);
+});
+
+test("where each of these is made is not", () => {
+  assert.deepEqual(hits("export const hasWent = (official: Official): boolean => went.includes(official);"), []);
+  assert.deepEqual(hits("pub fn came_with_tisty(&self) -> bool {", "crates/a.rs"), []);
+  assert.deepEqual(hits("export const OFFICIAL_ICONS = {"), []);
+  assert.deepEqual(hits('if (chosen.named === "docs") return;'), []);
 });
 
 test("it knows every official there is", () => {
-  const all = readdirSync(new URL("../core-plugins", import.meta.url), { withFileTypes: true });
-  const ids = all.filter((one) => one.isDirectory() && one.name !== "node_modules").map((one) => one.name);
-  assert.ok(ids.length > 0);
-  assert.deepEqual(ids.filter((id) => !IDS.includes(id)), []);
+  assert.equal(OFFICIALS.length, 5);
+  assert.deepEqual(OFFICIALS.filter((id) => !IDS.includes(id)), []);
 });
 
 test("a folder, a page or a kind of document with the same word is not", () => {
   assert.deepEqual(hits('if (place === "diary") return;'), []);
   assert.deepEqual(hits('const tile = { page: "agents" };'), []);
-  assert.deepEqual(hits('if (chosen.named === "brainsty") return;'), []);
   assert.deepEqual(hits('pub const DIARY: &str = "diary";'), []);
 });
 

@@ -11,12 +11,13 @@ use tisty_core::model::Kept;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::trees::{MOST_IN_A_SECOND, TreeRow, TreeShow, fits};
 use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::keeping::Chosen;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 use tisty_plugin::trees::PERMISSION;
 
 use crate::plugin_bridge::{Approved, cards, doc_named, doc_reached};
-use crate::plugin_sheets::{Chosen, Sheets};
+use crate::plugin_sheets::Sheets;
 use crate::to_window::ToWindow;
 use crate::{Session, held};
 
@@ -197,7 +198,7 @@ pub fn forget_all_but<'a>(private: &Path, open: impl Iterator<Item = &'a Install
     });
 }
 
-/// The rows of whoever shows the folder, or none where Tisty draws its own.
+/// The rows of whoever shows the folder, or none where nobody does.
 fn standing(private: &Path, approved: &Approved, keeper: &str, state: &State) -> Vec<Standing> {
     let Some(record) = approved.record(keeper) else {
         return Vec::new();

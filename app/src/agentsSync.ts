@@ -1,6 +1,5 @@
 import type { AgentsState } from "./api/linkedFiles";
 import {
-  agentRuleCopy,
   agentsTistyRound,
   agentsTistySkills,
   agentsTistySkillsLeftover,
@@ -8,6 +7,7 @@ import {
 } from "./api/linkedFiles";
 import type { Filed, Folded } from "./core";
 import { fill, t } from "./locales";
+import { folderLook } from "./plugins/folders";
 
 export {
   type AgentRow,
@@ -21,27 +21,22 @@ export {
   agentsLead,
   agentsLook,
   agentsLoose,
-  agentsMemoryWaiting,
   agentsReach,
   agentsRescan,
   agentsRestore,
   agentsRound,
   agentsRows,
   agentsState,
-  agentsTakeable,
   agentsTurn,
   type Both,
   type Brought,
-  type CopyPlan,
   type Dropped,
   type FileSeen,
   type Line,
   type Loose,
-  newRuleForAll,
   type Reach,
   type Refused,
   type Rounded,
-  ruleCopyPlan,
   type Told,
 } from "./api/linkedFiles";
 
@@ -54,7 +49,7 @@ export const ASSISTANTS: readonly (readonly [string, string])[] = [
   ["cursor", "Cursor"],
   ["dsh", "DeepSeek Harness"],
 ];
-export const ASSISTANT_FOLDERS: ReadonlySet<string> = new Set(ASSISTANTS.map(([, name]) => name));
+const ASSISTANT_FOLDERS: ReadonlySet<string> = new Set(ASSISTANTS.map(([, name]) => name));
 export const AGENTS_ICON = "robot";
 // What a plugin's dialog brought is on the disk of Tisty already; the sidebar still has to hear of it.
 export const AGENTS_BROUGHT = "tisty:agents-brought";
@@ -63,8 +58,6 @@ export const AGENTS_MORE = "tisty:agents-more";
 
 export const bringMoreAgents = () => window.dispatchEvent(new Event(AGENTS_MORE));
 export const AGENTS_RESCAN = "tisty:agents-rescan";
-/// «Look again»: the assistants are found anew and only what is new comes ticked.
-export const rescanAgents = () => window.dispatchEvent(new Event(AGENTS_RESCAN));
 export const AGENTS_NAME = "AGENTS";
 
 /// Syncing needs the folder, this computer's yes and its switch on.
@@ -85,9 +78,9 @@ export const agentsStage = (root: string | null, state: AgentsState | null): Age
   return state.held > 0 || state.consented ? "brought" : "unbrought";
 };
 
-/// The coral is Agents' own, and only while it syncs: the purple belongs to Diagrams.
-export const agentsPaint = (stage: AgentsStage | null): string =>
-  stage === "syncs" ? "text-hue-coral" : "text-faint";
+/// The name and the icon the sidebar gives the folder: those of the plugin that keeps it, or Tisty's own.
+export const agentsNamed = ({ title } = folderLook("agents")): string => title ?? t("agentsName");
+export const agentsIcon = ({ icon } = folderLook("agents")): string => icon ?? AGENTS_ICON;
 
 export const isAgentsFolder = (one: Pick<Folded, "parent" | "icon" | "name">): boolean =>
   !one.parent && one.icon === AGENTS_ICON && one.name === AGENTS_NAME;
@@ -97,7 +90,7 @@ export const folderShown = (
   one: Pick<Folded, "parent" | "icon" | "name"> & Partial<Pick<Folded, "agents">>,
   folders?: readonly Folded[],
 ): string => {
-  if (isAgentsFolder(one)) return t("agentsName");
+  if (isAgentsFolder(one)) return agentsNamed();
   if (folders && !one.agents && holdsTistySkills(one as Folded, folders))
     return t("agentsAllComputers");
   const computer = one.agents?.computer;
@@ -135,15 +128,6 @@ export const askAgents = () => window.dispatchEvent(new Event(AGENTS_FIRST));
 export const AGENTS_SYNC = "tisty:agents-sync";
 /// «Sync», from the folder's line, its menu or the settings card: at once where this computer said yes, else the first time.
 export const syncAgents = () => window.dispatchEvent(new Event(AGENTS_SYNC));
-export const ruleCopy = async (
-  file: string,
-  to: string,
-  seen: string,
-): Promise<{ id: string; title: string }> => {
-  const made = await agentRuleCopy(file, to, seen);
-  window.dispatchEvent(new Event(AGENTS_CHANGED));
-  return made;
-};
 export const AGENTS_STAYED = "tisty:agents-stayed";
 export const askAgentsStayed = () => window.dispatchEvent(new Event(AGENTS_STAYED));
 
