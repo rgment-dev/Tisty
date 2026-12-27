@@ -311,7 +311,7 @@ For example, one that stops an `rm -rf` before it runs.
 
 ### Making one
 
-1. In the sidebar, open **Agents › Global › Hooks** and press **+**.
+1. In the sidebar, open **Agents › All your computers › Hooks** and press **+**.
 2. **New hook** asks you for:
    - the name;
    - the kind of script: `.ps1`, `.sh`, `.py` or `.js`;
@@ -320,7 +320,7 @@ For example, one that stops an `rm -rf` before it runs.
    - how many seconds it may take at most;
    - the agents.
 
-   **Only this computer** comes ticked, so the hook is born in your computer's folder. Untick it and it is born in Global, which all your computers share.
+   **Only this computer** comes ticked, so the hook is born in your computer's folder, in its **Hooks** section. Untick it and it is born in **All your computers**.
 3. **Create** opens its page. **Edit** opens only the script.
 4. The card says when it runs. **Change**, beside it, opens the same form for the moment, the tools, the seconds and the agents. The name and the kind of script do not change.
 

@@ -14,7 +14,7 @@ La carpeta **Agentes** junta esos archivos en Tisty, como documentos, para que l
 > - **Traer** copia los archivos de tus agentes a Tisty, para leerlos y ordenarlos. No escribe nada en ellos.
 > - **Sincronizar** hace que, desde ese momento, lo que cambias en Tisty llegue a esos archivos. Y Tisty te avisa si alguien los cambia por fuera.
 >
-> Sincronizando, cada equipo escribe solo lo de su propia carpeta. Las skills de **Global** llegan a todos tus agentes. Lo que escribes en la carpeta de un agente de tu equipo llega solo a él.
+> Sincronizando, cada equipo escribe solo lo de su propia carpeta. Las skills de **Todos tus equipos** llegan a todos tus agentes. Lo que escribes en la carpeta de un agente de tu equipo llega solo a él.
 >
 > Antes de sobrescribir un archivo, Tisty guarda lo que tenía. Un cambio hecho por fuera nunca se pisa. Y un agente no escribe tus reglas: te propone el cambio, y solo tú lo apruebas.
 
@@ -36,7 +36,7 @@ Cada documento que tiene adentro con la propiedad `agent:` es un archivo de un a
 Te sirve cuando:
 
 - **Quieres leer y ordenar las reglas que ya tienes.** Con **Traer**, tu `CLAUDE.md`, tus skills y tus reglas de Copilot entran como documentos, con títulos y búsqueda. Ya no son archivos planos en carpetas ocultas. Tus agentes siguen leyendo sus archivos como estaban.
-- **Usas varios agentes y quieres la misma skill en todos.** Con **Sincronizar**, escribes la skill una vez en **Global**. Llega a Claude Code, a Cursor y a la carpeta que comparten Codex, Copilot, Gemini y DeepSeek Harness. Las reglas, en cambio, son de cada agente: cada uno lee su propio archivo, y lo que dice ese archivo es lo que dice tu documento.
+- **Usas varios agentes y quieres la misma skill en todos.** Con **Sincronizar**, escribes la skill una vez en **Todos tus equipos**. Llega a Claude Code, a Cursor y a la carpeta que comparten Codex, Copilot, Gemini y DeepSeek Harness. Las reglas, en cambio, son de cada agente: cada uno lee su propio archivo, y lo que dice ese archivo es lo que dice tu documento.
 - **Trabajas en más de un equipo.** Cada equipo tiene su propia carpeta dentro de Agentes y escribe solo la suya. Lo del trabajo no pisa lo de la casa. Lo de otro equipo lo lees, pero no lo cambias desde este.
 - **Tienes skills con scripts.** Cada archivo de la skill es un documento. Un script se guarda en un bloque de código, y se escribe tal cual.
 - **Quieres poder volver atrás.** Sincronizando, Tisty guarda el archivo original antes de tocarlo por primera vez. Y guarda los últimos 20 antes de cada sobrescritura.
@@ -75,7 +75,7 @@ Yisset usa Claude Code y Codex. Quiere que los dos sepan que sus ramas van con l
 1. Elige **Traer y sincronizar**.
 2. Dentro de la carpeta de su equipo, escribe la regla en el documento de Claude, y la misma en el de Codex.
 3. Tisty las escribe en su `CLAUDE.md` y en su `AGENTS.md`.
-4. Si lo que quiere compartir es una skill, esa sí la escribe una vez, en **Agentes › Global**.
+4. Si lo que quiere compartir es una skill, esa sí la escribe una vez, en **Agentes › Todos tus equipos**.
 
 **Si cambias de idea**
 
@@ -259,7 +259,7 @@ Debajo, cada agente que encontró sin archivos tiene su línea, como «Codex: to
 
 1. **Traer** queda desactivado, porque no hay nada que traer.
 2. **Traer y sincronizar** sigue disponible. Púlsalo.
-3. Este equipo queda sincronizando. Igual se crea la carpeta **Agentes**, con **Global** y la carpeta de este equipo. Adentro hay una subcarpeta vacía por cada agente que encontró, como **Codex** y **Gemini**.
+3. Este equipo queda sincronizando. Igual se crea la carpeta **Agentes**, con **Todos tus equipos** y la carpeta de este equipo. Adentro hay una subcarpeta vacía por cada agente que encontró, como **Codex** y **Gemini**.
 4. El aviso dice «No entró nada nuevo. La carpeta Agentes ya sincroniza en este equipo: lo que escribas ahí llega a tus agentes.».
 5. Agentes queda en el estado 3. Entrar en ella no vuelve a abrir el aviso.
 
@@ -386,7 +386,7 @@ Codex lee `~/.codex/AGENTS.override.md` en vez de `AGENTS.md` cuando existe. No 
 
 Después de traer, la Biblioteca tiene una carpeta **Agentes**. Adentro hay:
 
-- **Global**;
+- **Todos tus equipos**;
 - una carpeta por cada equipo tuyo;
 - y, a veces, una carpeta de agente suelta en la raíz.
 
@@ -399,6 +399,7 @@ Agentes
 ├── Este equipo · Casa          separada por una línea
 │   ├── Skills
 │   │   └── pr                3 archivos
+│   ├── Hooks                 solo si alguno es solo de este equipo
 │   └── Reglas y memoria
 │       ├── Claude
 │       │   ├── Cómo trabajo
@@ -436,15 +437,15 @@ Agentes
 - Si no tiene nada adentro, no se ve.
 - Qué significa tener un documento en la raíz lo cuenta [En varios equipos](#en-varios-equipos).
 
-**Global guarda lo de todos: reglas por agente, skills y hooks.**
+**Todos tus equipos guarda lo de todos: reglas por agente, skills y hooks.**
 
 - Las skills, las de Tisty y las tuyas, llegan a todos los agentes.
-- Dentro, **Global** muestra lo tuyo, en tres grupos: **Reglas**, **Skills** y **Hooks** (con **+** para **Nuevo hook**).
+- Dentro, **Todos tus equipos** muestra lo tuyo, en tres grupos: **Reglas**, **Skills** y **Hooks** (con **+** para **Nuevo hook**).
 - Lo cuenta [Global y la carpeta de tu equipo](#global-y-la-carpeta-de-tu-equipo).
 
 **El icono de cada agente**
 
-- **Global** lleva un globo azul.
+- **Todos tus equipos** lleva un globo azul.
 - Cada agente lleva un símbolo propio, que no imita su logo, en el mismo color de su etiqueta en la ficha:
   - un globo de conversación naranja para Claude;
   - una terminal verde azulado para Codex;
@@ -495,11 +496,12 @@ Dentro de Agentes no se crean carpetas nuevas.
 
 **La barra no dice nada junto a Agentes**: ninguna palabra, ni cuántos archivos esperan.
 
-Lo que espera tu decisión está en tres lugares:
+Lo que espera tu decisión está en cuatro lugares:
 
 | Dónde | Qué ves |
 | :-- | :-- |
 | **La ficha de cada documento** | Su estado, siempre, en la etiqueta de color: **Cambiado por fuera**, **Cambiado en los dos lados**, **Escrito por un Tisty anterior** o **En espera**; la etiqueta **Propuesta**, si un agente te propone un cambio; o un aviso dentro de la ficha, cuando el documento [viene de otro equipo](#en-varios-equipos), cuando [dos documentos van al mismo archivo](#si-dos-documentos-van-al-mismo-archivo) o cuando su texto [espera tu aprobación](#por-aprobar). La tabla de [cada estado](#cada-estado) dice qué hacer con cada uno |
+| **La página de Agentes**, en **Esperan por ti** | Mientras sincroniza, los archivos que cambiaron por fuera, y los documentos **Por aprobar**, **Por aplicar en este equipo** o **Por decidir**, cada uno con el enlace a su ficha. Un agente con algo en esta lista no sale como **Al día con Tisty** |
 | **Configuración › Agentes › Carpeta Agentes**, en la tarjeta **Agentes** | Los archivos que piden tu decisión: «1 archivo dice algo distinto en Tisty y en el agente.», o «1 archivo ya no es de ninguna regla ni skill de Agentes.», cada uno con **Revisar**; «2 archivos de tus agentes ya no están.», con **Escribirlos otra vez**; y bajo **Sincronizar Gemini**, si falta [su línea](#gemini-en-pausa) |
 | **Al sincronizar** | Si un archivo existe en los dos lados, ya no es de ninguna regla ni skill o perdió la línea de Gemini, Tisty te pregunta por él, uno por uno |
 
@@ -507,13 +509,13 @@ Lo que espera tu decisión está en tres lugares:
 
 ### El botón derecho de una subcarpeta
 
-**Global**, la carpeta de tu equipo, **Claude**, **Codex** y cualquier carpeta dentro de Agentes tienen un menú solo de agentes.
+**Todos tus equipos**, la carpeta de tu equipo, **Claude**, **Codex** y cualquier carpeta dentro de Agentes tienen un menú solo de agentes.
 
 Por ejemplo, haz botón derecho sobre **Agentes › Este equipo · Casa › Claude** . Ofrece esto, y nada más:
 
 | Opción | Qué hace |
 | :-- | :-- |
-| **Documento nuevo** | Crea un documento en esa carpeta que ya nace con su línea `agent:`: en **Claude**, una regla de Claude. En **Global** crea un documento común, sin línea `agent:`, porque Global no es la carpeta de un solo agente; la regla de un agente para todos tus equipos empieza desde el **+** de **Reglas** dentro de Global. Mira [Un documento nuevo ya es una regla](#un-documento-nuevo-ya-es-una-regla) |
+| **Documento nuevo** | Crea un documento en esa carpeta que ya nace con su línea `agent:`: en **Claude**, una regla de Claude. En **Todos tus equipos** crea un documento común, sin línea `agent:`, porque no es la carpeta de un solo agente; la regla de un agente para todos tus equipos empieza desde el **+** de **Reglas** de esa misma carpeta. Mira [Un documento nuevo ya es una regla](#un-documento-nuevo-ya-es-una-regla) |
 | **Ocultar de la barra** | La saca de la barra en este equipo. Si Agentes sincroniza, antes te pide dejar de sincronizar. Mira [Ocultarla de la barra](#ocultarla-de-la-barra) |
 | **Eliminar** | Solo cuando está vacía. Mira [Eliminar una subcarpeta](#eliminar-una-subcarpeta) |
 
@@ -602,7 +604,7 @@ La página no muestra esa línea: el documento se abre en su [ficha](#la-ficha-d
 
 **Un documento es un archivo, palabra por palabra.** Nada se junta con otra cosa. Lo que dice el documento es lo que dice el archivo que lee tu agente.
 
-**Global** guarda lo de todos: reglas por agente, skills y hooks.
+**Todos tus equipos** guarda lo de todos: reglas por agente, skills y hooks.
 
 Una regla de un agente puesta en Global se escribe en cada equipo cuando presionas **Aplicar aquí** en él:
 
@@ -703,7 +705,7 @@ Crea un documento con **Documento nuevo** dentro de la carpeta de un agente de t
 | **Copilot** | `agent: copilot/rule/copilot-instructions.md` mientras ningún documento lo tenga; después, `copilot/rule/instructions/rule.instructions.md`, `rule-2.instructions.md`… |
 | **Gemini** | `agent: gemini/rule/tisty-rules.md` mientras ningún documento lo tenga |
 | **DeepSeek Harness** | `agent: dsh/rule/AGENTS.md` mientras ningún documento lo tenga |
-| **Global**, **Cursor**, Agentes misma o una carpeta tuya dentro de Agentes | Ninguna: es un documento común |
+| **Todos tus equipos**, **Cursor**, Agentes misma o una carpeta tuya dentro de Agentes | Ninguna: es un documento común |
 
 - En cada caso Tisty le suma la marca del equipo.
 - **Codex, Gemini y DeepSeek Harness leen un solo archivo de reglas.** Cuando un documento ya lo tiene, **Documento nuevo** en su carpeta no crea otro. Abre ese mismo documento, para que sumes ahí lo nuevo.
@@ -940,7 +942,7 @@ No hay columna al lado: todo lo útil está en la ficha.
 
 **La cabecera:**
 
-- **Las etiquetas**: el tipo (**Regla**, **Skill**, **Hook** o **Memoria del agente**), el nivel (**Todos tus agentes**, o **Global** en un hook, o el agente) y el estado, con su color. Una skill no muestra la etiqueta del nivel: lo dice su fila **Para quién**.
+- **Las etiquetas**: el tipo (**Regla**, **Skill**, **Hook** o **Memoria del agente**), para quién es (**Todos tus agentes**, **Todos menos Codex** o el agente; en un hook, **Este equipo**, **Todos tus equipos** o **De otro equipo**) y el estado, con su color. Una skill no muestra para quién es en una etiqueta: lo dice su fila **Para quién**.
 - **El nombre**, el mismo que en la barra lateral. En una skill, su `description` va debajo, en una línea discreta.
 
 **El cuadro de datos del archivo**, el único lugar donde aparecen:
@@ -1452,7 +1454,7 @@ Agentes sale de la barra lateral en este equipo sin dejar rastro.
 
 **Las subcarpetas siguen la misma regla.**
 
-- **Ocultar de la barra** está siempre en el botón derecho de **Global**, de la carpeta de un equipo, de **Claude** o de cualquier carpeta dentro de Agentes. En la de otro equipo es lo único que ofrece.
+- **Ocultar de la barra** está siempre en el botón derecho de **Todos tus equipos**, de la carpeta de un equipo, de **Claude** o de cualquier carpeta dentro de Agentes. En la de otro equipo es lo único que ofrece.
 - Mientras Agentes sincroniza, pasa por el mismo aviso. **Dejar de sincronizar y ocultar** deja de sincronizar Agentes entera antes de ocultar esa subcarpeta: lo que tiene no debe quedar escribiendo sin que lo veas.
 - Si una subcarpeta oculta vuelve a sincronizar, por ejemplo con **Sincronizar** en la tarjeta, vuelve sola a la barra.
 
@@ -1472,7 +1474,7 @@ Por eso Agentes no se puede meter dentro de otra carpeta, cambiarle el nombre, d
 
 - Vale igual si lo intentas desde la ventana, si lo pide un agente por MCP o si llega de otro de tus equipos.
 - Tisty no lo hace, y tus reglas siguen llegando a tus agentes como antes.
-- Si lo intentas desde la ventana, por ejemplo arrastrándola dentro de **Trabajo**, Tisty te dice «Agentes se queda arriba, con su nombre y su robot, para seguir cuidando las reglas de tus agentes. Su color y su lugar entre tus carpetas sí los cambias».
+- En la barra lateral, ni siquiera se deja arrastrar.
 
 **Lo que sí es tuyo**
 
@@ -1516,7 +1518,7 @@ Tus documentos de Agentes viajan con tu sincronización, como cualquier otro. Pe
 
 ```text
 Agentes
-├── Global                      lo de todos: reglas por agente, skills y hooks
+├── Todos tus equipos           lo de todos: reglas por agente, skills y hooks
 ├── Codex                       solo si moviste o creaste algo aquí: es para todos tus equipos
 ├── Este equipo · Casa
 │   ├── Claude
@@ -1549,11 +1551,11 @@ Agentes
 
 - Mover algo a la carpeta de tu equipo o a la raíz cuenta como aplicarlo en este equipo. En los demás espera su **Aplicar aquí**.
 - Mover un documento a la carpeta de otro equipo deja de aplicarlo aquí. Tisty te pregunta por su archivo, como cuenta [Sacar una regla y su archivo](#sacar-una-regla-y-su-archivo).
-- Un documento con una propuesta de un agente esperando no se deja mover a otro equipo hasta que la apruebes o la descartes. Tampoco una carpeta que tenga uno.
+- Un documento con una propuesta de un agente esperando no se deja mover a otro equipo hasta que la apruebes o la descartes.
 
 **Tisty pregunta antes de un movimiento que cambia de quién es.**
 
-- Pasa cuando mueves un documento o una carpeta entre la raíz, la carpeta de tu equipo y la de otro equipo, arrastrándolo o con **Mover a**.
+- Pasa cuando mueves un documento entre la raíz, la carpeta de tu equipo y la de otro equipo, arrastrándolo o con **Mover a**.
 - Primero una pregunta dice qué cambia. Nada se mueve hasta que presionas **Mover**.
 - **Cancelar** deja todo como estaba.
 - Un movimiento dentro de la misma carpeta, o que se queda en el mismo equipo, no pregunta nada.
@@ -1730,7 +1732,7 @@ Un texto que cambió sin pasar por tus manos no. Por ejemplo, si alguien editó 
 
 **Lo que ves en la ficha**
 
-Dentro de la ficha del documento, un aviso ámbar dice «Su texto aún no tiene tu aprobación, así que no llega a ningún agente hasta que lo apruebes.».
+Dentro de la ficha del documento, un recuadro morado dice «Su texto aún no tiene tu aprobación, así que no llega a ningún agente hasta que lo apruebes.».
 
 No es una etiqueta de estado: es esa frase. Debajo te muestra, antes del botón, lo que necesitas para decidir:
 
@@ -1750,7 +1752,7 @@ No es una etiqueta de estado: es esa frase. Debajo te muestra, antes del botón,
 
 Jaime tiene un programa que ordena archivos. Sin que él lo supiera, tocó el archivo de la regla **Cómo trabajo** dentro de la carpeta de datos de Tisty, y le sumó una línea.
 
-1. Su ficha muestra el aviso ámbar, «Cambió fuera de Tisty.», y las líneas comparadas: `+ - Usa siempre la rama main.` en verde, bajo **Ahora**.
+1. Su ficha muestra el recuadro morado, «Cambió fuera de Tisty.», y las líneas comparadas: `+ - Usa siempre la rama main.` en verde, bajo **Ahora**.
 2. Jaime no escribió eso, así que no lo aprueba.
 3. Presiona **Editar**, borra la línea y presiona **Listo**.
 4. Lo que escribe en la ventana ya cuenta como aprobado, y su `CLAUDE.md` vuelve a recibirlo.
@@ -2118,7 +2120,7 @@ Mira el estado en la ficha del documento:
 - **«Está en la carpeta de un equipo y su texto dice otro»**: presiona **Según su carpeta**.
 - **En espera**: el texto del documento espera tu aprobación. La ficha lo nombra; [apruébalo](#por-aprobar).
 - **Escrito por un Tisty anterior**: mira el archivo y, si te quedas con el documento, **Descartar**.
-- **Un aviso ámbar sobre otro equipo o tu aprobación**: el documento todavía no se aplica en este equipo. Mira [En varios equipos](#en-varios-equipos).
+- **Un aviso sobre otro equipo o tu aprobación**: el documento todavía no se aplica en este equipo. Mira [En varios equipos](#en-varios-equipos).
 
 **Mi regla no llega a mi otro equipo.**
 
@@ -2172,7 +2174,7 @@ Mira [Tres estados](#tres-estados).
 
 **Ocultar me pide dejar de sincronizar.**
 
-Agentes sincroniza, y nunca queda oculta y sincronizando, ni Agentes ni sus subcarpetas, como **Global**.
+Agentes sincroniza, y nunca queda oculta y sincronizando, ni Agentes ni sus subcarpetas, como **Todos tus equipos**.
 
 - **Dejar de sincronizar y ocultar** hace las dos cosas. Tus archivos de agente no se tocan.
 - Si prefieres que siga sincronizando, **Cancelar**.

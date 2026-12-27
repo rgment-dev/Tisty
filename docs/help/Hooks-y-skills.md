@@ -311,7 +311,7 @@ Por ejemplo, uno que detiene un `rm -rf` antes de que corra.
 
 ### Crear uno
 
-1. En la barra lateral, abre **Agentes › Global › Hooks** y presiona **+**.
+1. En la barra lateral, abre **Agentes › Todos tus equipos › Hooks** y presiona **+**.
 2. **Nuevo hook** te pide:
    - el nombre;
    - el tipo de script: `.ps1`, `.sh`, `.py` o `.js`;
@@ -320,7 +320,7 @@ Por ejemplo, uno que detiene un `rm -rf` antes de que corra.
    - cuántos segundos puede tardar como máximo;
    - los agentes.
 
-   **Solo este equipo** viene marcado, y así el hook nace en la carpeta de tu equipo. Si lo desmarcas, nace en Global, que comparten todos tus equipos.
+   **Solo este equipo** viene marcado, y así el hook nace en la carpeta de tu equipo, en su sección **Hooks**. Si lo desmarcas, nace en **Todos tus equipos**.
 3. **Crear** abre su página. **Editar** abre solo el script.
 4. La ficha dice cuándo corre. **Cambiar**, a su lado, abre el mismo formulario para el momento, las herramientas, los segundos y los agentes. El nombre y el tipo de script no cambian.
 
