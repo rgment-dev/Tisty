@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::process::{Command, Stdio};
 
 use tempfile::TempDir;
@@ -9986,4 +9986,127 @@ fn a_body_with_only_known_icons_has_no_icon_note() {
     );
     let said = made["result"]["content"][0]["text"].as_str().unwrap();
     assert!(!said.contains("No icon is called"), "{said}");
+}
+
+struct Line {
+    child: std::process::Child,
+    said: std::io::Lines<std::io::BufReader<std::process::ChildStdout>>,
+}
+
+impl Line {
+    fn open(served: &Served) -> Self {
+        let mut child = served
+            .command()
+            .arg("mcp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let said = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
+        Self { child, said }
+    }
+
+    fn call(&mut self, name: &str, args: serde_json::Value) -> serde_json::Value {
+        let asked = serde_json::json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": args },
+        });
+        writeln!(self.child.stdin.as_mut().unwrap(), "{asked}").unwrap();
+        let line = self.said.next().expect("an answer").unwrap();
+        serde_json::from_str(&line).expect(&line)
+    }
+
+    fn close(mut self) {
+        drop(self.child.stdin.take());
+        assert!(self.child.wait().unwrap().success());
+    }
+}
+
+#[test]
+fn three_sessions_filing_and_noting_at_once_keep_each_answered_write_exactly_once() {
+    const EACH: usize = 12;
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+
+    let together = std::sync::Barrier::new(3);
+    let answered: Vec<(Vec<String>, Vec<String>)> = std::thread::scope(|scope| {
+        let hands: Vec<_> = (0..3)
+            .map(|who| {
+                let (served, together) = (&served, &together);
+                scope.spawn(move || {
+                    let mut line = Line::open(served);
+                    let (mut filed, mut noted) = (Vec::new(), Vec::new());
+                    together.wait();
+                    for one in 0..EACH {
+                        let title = format!("errand {one} of hand {who}");
+                        let said = line.call(
+                            "task_create",
+                            serde_json::json!({ "for": "agent", "title": title }),
+                        );
+                        let result = &said["result"];
+                        if !result["isError"].is_null() {
+                            continue;
+                        }
+                        let id = result["structuredContent"]["id"]
+                            .as_str()
+                            .unwrap()
+                            .to_owned();
+                        filed.push(title);
+                        let body = format!("remark {one} of hand {who}.");
+                        let said = line.call(
+                            "task_note",
+                            serde_json::json!({ "action": "add", "task": id, "body": body }),
+                        );
+                        if said["result"]["isError"].is_null() {
+                            noted.push(body);
+                        }
+                    }
+                    line.close();
+                    (filed, noted)
+                })
+            })
+            .collect();
+        hands.into_iter().map(|hand| hand.join().unwrap()).collect()
+    });
+
+    let store = tisty_core::Paths::new(
+        served.home.path().join("data"),
+        served.home.path().join("config"),
+    )
+    .store();
+    let (mut titles, mut bodies) = (Vec::new(), Vec::new());
+    for device in std::fs::read_dir(store).unwrap() {
+        let device = device.unwrap().path();
+        if !device.is_dir() {
+            continue;
+        }
+        for segment in tisty_core::store::segments_in(&device).unwrap() {
+            for one in tisty_core::store::read_tail(&segment, 0).unwrap() {
+                match one.op {
+                    tisty_core::Op::TaskAdd { d, .. } => titles.push(d.title),
+                    tisty_core::Op::TaskLog { d, .. } => bodies.push(d.body),
+                    _ => {}
+                }
+            }
+        }
+    }
+    for (filed, noted) in &answered {
+        assert!(filed.len() * 2 >= EACH, "filed {} of {EACH}", filed.len());
+        assert!(noted.len() * 2 >= filed.len(), "noted {}", noted.len());
+        for title in filed {
+            assert_eq!(
+                titles.iter().filter(|one| *one == title).count(),
+                1,
+                "{title}"
+            );
+        }
+        for body in noted {
+            assert_eq!(
+                bodies.iter().filter(|one| *one == body).count(),
+                1,
+                "{body}"
+            );
+        }
+    }
 }

@@ -228,7 +228,7 @@ fn written(
             },
         });
     }
-    let written = store.write_unless(ops, |events| State::gone_from(events, id));
+    let written = store.write_on(ops, id);
     if written.map_err(|e| e.to_string())?.is_none() {
         return Err("the task was erased meanwhile, so its state was not kept".into());
     }
