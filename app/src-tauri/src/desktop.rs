@@ -44,6 +44,7 @@ pub(crate) fn within(at: i32, length: u32, start: i32, room: u32) -> i32 {
 pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
 
+    crate::unfiled::leaves();
     if crate::viewing::plugin_unsaved::any_holds_back(app) {
         return;
     }
@@ -140,6 +141,7 @@ pub fn parting_stays(app: tauri::AppHandle) {
     app.state::<Leaving>()
         .0
         .store(false, std::sync::atomic::Ordering::SeqCst);
+    crate::unfiled::stayed(&app);
 }
 
 /// The window answers in milliseconds and the timer above is only there for the window that

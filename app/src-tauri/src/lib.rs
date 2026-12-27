@@ -94,6 +94,7 @@ mod surviving;
 mod sync_trouble;
 mod to_window;
 mod tray;
+mod unfiled;
 mod unfinished;
 mod unsealing;
 mod update;
@@ -745,6 +746,7 @@ pub(crate) fn opened(
         awaiting::installs(app, &mut session, awaiting::When::Opening);
     }
 
+    unfiled::filed(&mut session);
     answers::agents::opened_by_default(&mut session);
     #[cfg(tisty_flag = "relay")]
     answers::relaying_record::tend(
@@ -797,6 +799,7 @@ pub(crate) fn opened(
         missed: worded(lang, "missed"),
     };
     let watched = session.paths.clone();
+    let private = session.paths.private();
     let nudge = session.nudge.clone();
     let own = session.own.clone();
     let moved = session.brain_moved.clone();
@@ -851,6 +854,7 @@ pub(crate) fn opened(
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
+    unfiled::shown(app, &private);
 
     let seen = app.asset_protocol_scope();
     for at in shown_from {

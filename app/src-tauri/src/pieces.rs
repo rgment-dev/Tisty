@@ -6,7 +6,7 @@ use tisty_markdown::diagrams::{self, Held, Place, Seek, Unwritten};
 use crate::answers::papers::{unwritten, writable};
 use crate::to_window::wrote_in;
 use crate::viewing::brought;
-use crate::viewing::{self, Paper, Shown, Views};
+use crate::viewing::{self, Paper, Shown, Views, plugin_unsaved};
 use crate::{Answer, Refusal, Session, held, signing};
 use tisty_core::api::documents::docs;
 
@@ -81,7 +81,27 @@ pub fn view_piece(
     );
 }
 
+/// Its page hears that Tisty leaves, and with a round, whether what it still had was saved.
 #[tauri::command(async)]
+pub fn piece_answers(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    views: tauri::State<'_, Views>,
+    round: Option<u64>,
+    saved: bool,
+) -> Answer<()> {
+    let Shown::Piece { .. } = viewing::shown_in(&views, window.label())? else {
+        return Err(Refusal::of("notAllowed"));
+    };
+    match round {
+        None => plugin_unsaved::answers(&views, window.label()),
+        Some(round) => plugin_unsaved::piece_heard(&app, window.label(), round, saved),
+    }
+    Ok(())
+}
+
+// In the line of the writes, where leaving Tisty waits for it from the moment it is asked.
+#[tauri::command]
 pub fn piece_save(
     app: AppHandle,
     window: tauri::WebviewWindow,

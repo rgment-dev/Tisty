@@ -424,3 +424,50 @@ fn a_photograph_after_a_commit_shows_the_new_task() {
     assert!(second.tasks.iter().any(|one| one.title == "after"));
     assert!(first.tasks.iter().all(|one| one.title != "after"));
 }
+
+#[test]
+fn a_capture_nobody_can_mend_keeps_its_words_as_they_were_written() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let text = " @mañana ";
+
+    let (task, ops) = as_written(&session, text).unwrap();
+    let task = kept(&mut session, task, ops, |_, _| panic!("it was filed")).unwrap();
+
+    assert_eq!(task.title, text.trim());
+    assert!(as_written(&session, "  ").is_err());
+}
+
+#[test]
+fn a_refused_capture_hands_over_what_was_to_be_filed() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let (task, ops) = planned(
+        &session,
+        "pagar la luz mañana",
+        "es",
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    let held = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(
+            session
+                .paths
+                .store()
+                .join(&session.config.device_id.0)
+                .join(".lock"),
+        )
+        .unwrap();
+    held.lock().unwrap();
+    let mut left = None;
+
+    assert!(kept(&mut session, task, ops.clone(), |_, ops| left = Some(ops)).is_err());
+
+    assert_eq!(left, Some(ops));
+}

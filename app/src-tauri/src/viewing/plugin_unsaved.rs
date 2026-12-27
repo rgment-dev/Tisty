@@ -119,9 +119,49 @@ fn ended(views: &Views, label: &str, round: u64) -> Option<Leaving> {
     }
 }
 
+fn is_piece(views: &Views, label: &str) -> bool {
+    matches!(viewing::shown_in(views, label), Ok(Shown::Piece { .. }))
+}
+
+// Its page saves a moment after the last key, and closing it alone already saves first: only quitting has to ask.
+fn piece_holds_back<R: Runtime>(app: &AppHandle<R>, views: &Views, label: &str) -> bool {
+    let window = app.get_webview_window(label);
+    let Some(window) = window.filter(|_| may_answer(views, label) && !told_just_now(views, label))
+    else {
+        return false;
+    };
+    let Some(round) = awaits(views, label, Leaving::Tisty) else {
+        return true;
+    };
+    let _ = ToWindow::BlockLeaving(round).to(&window, label);
+    let (app, label) = (app.clone(), label.to_owned());
+    std::thread::spawn(move || {
+        std::thread::sleep(ANSWERS_WITHIN);
+        piece_heard(&app, &label, round, true);
+    });
+    true
+}
+
+/// What a piece's window still had is saved, or it was not and stays in sight with its reason.
+pub(crate) fn piece_heard<R: Runtime>(app: &AppHandle<R>, label: &str, round: u64, saved: bool) {
+    if ended(&app.state::<Views>(), label, round).is_none() {
+        return;
+    }
+    if saved {
+        return crate::desktop::parting(app);
+    }
+    crate::unfiled::stayed(app);
+    if let Some(window) = app.get_webview_window(label) {
+        viewing::brought(&window);
+    }
+}
+
 /// What the person just wrote may still be on its way from the plugin's page, so its window hears it before it goes.
 pub(crate) fn holds_back<R: Runtime>(app: &AppHandle<R>, label: &str, leaving: Leaving) -> bool {
     let views = app.state::<Views>();
+    if is_piece(&views, label) {
+        return leaving == Leaving::Tisty && piece_holds_back(app, &views, label);
+    }
     let Some(plugin) = drawn_by(&views, label) else {
         return false;
     };
@@ -286,6 +326,7 @@ fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool) {
     let views = app.state::<Views>();
     let leaving = asked(&views, label);
     if !leaves {
+        crate::unfiled::stayed(app);
         return;
     }
     crate::UNFINISHED.let_go(label);

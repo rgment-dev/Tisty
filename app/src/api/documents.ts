@@ -458,6 +458,10 @@ export const viewPiece = (
     code,
   });
 
+/** With a round, whether what this window still had was saved; without one, that it hears when Tisty leaves. */
+export const pieceAnswers = (saved: boolean, round?: number): Promise<void> =>
+  invoke("piece_answers", { saved, round });
+
 export const pieceSave = (now: string): Promise<void> => invoke("piece_save", { now });
 
 export type InPlace = "formula" | "diagram" | "widget" | "block";

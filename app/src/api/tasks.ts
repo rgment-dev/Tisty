@@ -609,6 +609,11 @@ export const capture = (
 ): Promise<Task> =>
   invoke("capture", { text, locale: navigator.language, view, edits, born, carried });
 
+/** What was captured as Tisty left and could not be filed at the start either. */
+export const captureLeft = (): Promise<string | null> => invoke("capture_left");
+
+export const captureLetGo = (text: string): Promise<void> => invoke("capture_let_go", { text });
+
 export const taskWaiting = (): Promise<string | null> => invoke("task_waiting");
 
 export const wakeDue = (): Promise<Waking | null> => invoke("wake_due");

@@ -7,6 +7,7 @@ export {
   type InPlace,
   type InPlaceAt,
   type PiecePlace,
+  pieceAnswers,
   pieceInPlace,
   piecePutBack,
   pieceSave,

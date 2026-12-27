@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { onTold, tellWindows } from "./api/events";
 import { pluginCapture, pluginCaptures } from "./api/plugins";
 import { quickAsked, quickReady } from "./api/settings";
+import { captureLeft, captureLetGo } from "./api/tasks";
 import { capture } from "./capturing";
 import { copied, type Priority, type Snapshot, shortcut, snapshot } from "./core";
 import { every, turnOf } from "./examples";
@@ -62,6 +63,9 @@ export default function Quick() {
   const [asking, setAsking] = useState(true);
   // Typed while there was no field yet: the first one there is takes it.
   const [early, setEarly] = useState("");
+  // Captured as Tisty left, and refused again as it opened: the field starts with it.
+  const [unfiled, setUnfiled] = useState<string | null>(null);
+  const [starts, setStarts] = useState("");
   const waits = !data || asking;
   useEffect(() => {
     if (!waits) setEarly("");
@@ -139,9 +143,11 @@ export default function Quick() {
     };
 
     const look = (opened = false) =>
-      snapshot({ most: 0 })
-        .then((fresh) => {
+      Promise.all([snapshot({ most: 0 }), captureLeft().catch(() => null)])
+        .then(([fresh, still]) => {
           adopt(fresh.locale);
+          setUnfiled(still);
+          setStarts(still ?? "");
           setData(fresh);
           if (opened) setExample(invited());
         })
@@ -303,6 +309,10 @@ export default function Quick() {
     going.current = setTimeout(() => void getCurrentWindow().hide(), 900);
   };
   finished.current = done;
+  const letGo = (text: string) => {
+    setUnfiled(null);
+    captureLetGo(text).catch(() => {});
+  };
   const switched = (next: Mode) => {
     setMode(next);
     setError(null);
@@ -353,18 +363,22 @@ export default function Quick() {
         />
       ) : (
         <CaptureField
-          key={round}
-          start={early}
+          key={`${round}-${starts}`}
+          start={[unfiled, early].filter(Boolean).join(" ")}
           invite={where === "unset" ? example : fill("addTo", said(where))}
           lists={data.lists}
           tags={data.tags}
           hints={left ? "never" : "always"}
+          onTyped={(text) => {
+            if (unfiled && !text) letGo(unfiled);
+          }}
           onCapture={(written, edits) => {
             setError(null);
             const asked = where === "unset" ? edits : { ...edits, priority: where };
             return capture(written, {}, asked).then((task) => {
               tipUsed("quick-capture").catch(() => {});
               void tellWindows("captured");
+              if (unfiled) letGo(unfiled);
               done(task.title);
               return task;
             });
@@ -373,6 +387,9 @@ export default function Quick() {
         />
       )}
       {error && !orphan && <p className="pt-1 text-[11.5px] text-urgent">{error}</p>}
+      {!error && !kept && !plugin && unfiled && (
+        <p className="pt-1 text-[11.5px] text-soft">{t("captureHeld")}</p>
+      )}
       {!error && unsaved && !orphan && (
         <p className="pt-1 text-[11.5px] text-soft">
           {t(held[unsaved.key].sent ? "captureSlow" : "captureHeld")}
