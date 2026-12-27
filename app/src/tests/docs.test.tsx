@@ -32,6 +32,7 @@ const store = vi.hoisted(() => ({
   delays: [] as number[],
   reads: 0,
   readHeld: null as Promise<void> | null,
+  order: [] as string[],
   mute: false,
   shape: null as string | null,
   agrees: true,
@@ -110,6 +111,7 @@ vi.mock("@tauri-apps/api/core", async () => ({
       args?: Record<string, unknown>,
       options?: { headers: Record<string, string> },
     ) => {
+      if (cmd === "doc_write" || cmd === "doc_back_to_library") store.order.push(cmd);
       switch (cmd) {
         case "plugin_card":
           return store.cardHeld
@@ -2619,6 +2621,66 @@ describe("words that land while another document comes in", () => {
     );
     if (aside) expect(asideWords(`${FIRST}\n`)).toContain(aside);
     await waitFor(() => expect(store.bodies[FIRST]).toBe(editor().value), { timeout: 4000 });
+  });
+
+  const steppedBack = async () => {
+    const page = (fresh: number) => (
+      <Docs open={FIRST} known={known} fresh={fresh} onKept={vi.fn()} onError={vi.fn()} />
+    );
+    const view = render(page(0));
+    await waitFor(() => expect(editor().value).toContain("Compras"));
+    store.bodies[FIRST] = "# Compras\n\nlo que dejo el agente\n";
+    store.before[FIRST] = "# Compras\n\nlo que habia antes\n";
+    view.rerender(page(1));
+    const back = await screen.findByText(/Volver a lo que decía|Put back what it said/);
+    let read: () => void = () => undefined;
+    store.readHeld = new Promise((done) => {
+      read = done;
+    });
+    store.agrees = true;
+    store.backs = [];
+    fireEvent.click(back);
+    await waitFor(() => expect(store.backs).toEqual([FIRST]));
+    return read;
+  };
+
+  it("stay on the page when they are typed while it is read again after a step back", async () => {
+    const read = await steppedBack();
+    typed("# Compras\n\nlo que dejo el agente y pan\n");
+
+    await act(async () => read());
+
+    expect(editor().value).toContain("y pan");
+  });
+
+  it("let the page show the step back once they are taken off again", async () => {
+    const read = await steppedBack();
+    typed("# Compras\n\nlo que dejo el agente y\n");
+    await act(async () => read());
+    typed("# Compras\n\nlo que dejo el agente\n");
+
+    await waitFor(() => expect(editor().value).toContain("lo que habia antes"));
+    expect(store.bodies[FIRST]).toContain("lo que habia antes");
+    expect(screen.queryByText(/Volver a lo que decía|Put back what it said/)).toBeNull();
+  });
+
+  it("are saved before their document goes back to the library", async () => {
+    const gone = [
+      { ...known[0], goneWithTask: true, withTask: { id: "01T", title: "Pan", open: false } },
+    ];
+    store.order = [];
+    render(<Docs open={FIRST} known={gone as never} onKept={vi.fn()} onError={vi.fn()} />);
+    await waitFor(() => expect(editor().value).toContain("Compras"));
+    typed("# Compras\n\npan\n");
+
+    fireEvent.click(screen.getByRole("button", { name: t("asideShow") }));
+    fireEvent.click(await screen.findByText("Info"));
+    fireEvent.click(await screen.findByRole("button", { name: t("backToLibrary") }));
+
+    await waitFor(() => expect(store.order).toContain("doc_back_to_library"));
+    expect(store.order).toEqual(["doc_write", "doc_back_to_library"]);
+    await act(() => settled());
+    expect(editor().value).toContain("pan");
   });
 
   it("never come from a step back of the one before, answered once the next one is open", async () => {
