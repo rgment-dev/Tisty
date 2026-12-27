@@ -286,7 +286,7 @@ Lo cuenta [Paso a paso con tu agente de IA](tisty:agent).
 **Las que Claude Code no recibe, y las que nadie usa.**
 Una skill de **Todos tus equipos** puede ir solo a la carpeta compartida, que Claude Code no lee.
 La página de Agentes las nombra en **Esperan por ti**. **Dárselas a todos** las deja todas para todos tus agentes, y te pregunta una sola vez. **Dejarlas así** no cambia nada y no vuelve a preguntar.
-En la barra, bajo **Skills**, una fila con su número te lleva a ellas. Otra te lleva a las **Skills sin uso en 30 días** de este equipo.
+En la barra, bajo **Skills**, la fila **No llegan a Claude Code** te lleva a ellas. Otra te lleva a las **Skills sin uso en 30 días** de este equipo.
 
 ## Gemini y la línea `@tisty-rules.md`
 
@@ -454,8 +454,8 @@ Escribes en tu editor una regla nueva para Claude Code:
 
 **Buscar de nuevo.**
 Quizás instalaste un agente, o tu agente creó archivos nuevos.
-Abre **Agentes** y, mientras sincroniza, presiona **Buscar de nuevo**, arriba. A su lado ves cuántos archivos nuevos hay, como **2 nuevos**. También está en el botón derecho de **Agentes**, sincronice o no.
-Tisty vuelve a buscar tus agentes en este equipo, crea la subcarpeta del que falte y abre la lista con lo nuevo ya marcado.
+Abre **Agentes** y presiona **Buscar de nuevo**, arriba. A su lado ves cuántos archivos nuevos hay, como **2 nuevos**. También está en el botón derecho de **Agentes**.
+Tisty vuelve a buscar tus agentes en este equipo, crea la subcarpeta del que falte y abre la lista, con las reglas y las skills que faltan ya marcadas.
 Si dejas archivos sin traer, la página lo dice, con **Traer otro archivo**.
 En un equipo que todavía no te dio permiso, la página ofrece en cambio **Sincronizar**, que abre el aviso de la primera vez, con sus nombres y tamaños. No abre ningún archivo ni crea ninguna carpeta antes de tu sí.
 

@@ -286,7 +286,7 @@ They aren't Agents documents:
 **The ones Claude Code doesn't get, and the ones nobody uses.**
 A skill in **All your computers** may go only to the shared folder, which Claude Code doesn't read.
 The Agents page names them under **Waiting for you**. **Give them to all** makes them all for every agent of yours, and asks you only once. **Leave them as they are** changes nothing and doesn't ask again.
-In the sidebar, under **Skills**, a row with their number takes you to them. Another takes you to this computer's **Skills not used in 30 days**.
+In the sidebar, under **Skills**, the row **Not reaching Claude Code** takes you to them. Another takes you to this computer's **Skills not used in 30 days**.
 
 ## Gemini and the `@tisty-rules.md` line
 
@@ -454,8 +454,8 @@ You write a new rule for Claude Code in your editor:
 
 **Look again.**
 Maybe you installed an agent, or your agent made new files.
-Open **Agents** and, while it syncs, press **Look again**, at the top. Beside it you see how many files are new, such as **2 new**. It's also in the right-click of **Agents**, whether it syncs or not.
-Tisty looks for your agents on this computer again, makes the subfolder of any that is missing and opens the list with what is new already ticked.
+Open **Agents** and press **Look again**, at the top. Beside it you see how many files are new, such as **2 new**. It's also in the right-click of **Agents**.
+Tisty looks for your agents on this computer again, makes the subfolder of any that is missing and opens the list, with the missing rules and skills already ticked.
 If you leave files out, the page says so, with **Bring another file**.
 On a computer that hasn't given permission yet, the page offers **Sync** instead, which opens the first-time box, with its names and sizes. It opens no file and makes no folder before your yes.
 
