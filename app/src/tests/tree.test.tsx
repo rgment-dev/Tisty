@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Papers } from "../core";
+import { t } from "../locales";
+import { setOpen } from "../plugins/host";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: () => Promise.resolve([["work", "💼"]]),
@@ -1220,6 +1223,9 @@ describe("putting folders and documents in the order you want", () => {
 });
 
 describe("the brainstorm", () => {
+  beforeEach(() => openCarriers());
+  afterEach(() => setOpen(null));
+
   it("sits above every folder and is not repeated among the loose documents", () => {
     render(
       <Tree papers={papers} pinned="a3f1-0003" unfolded onOpen={() => {}} onFile={() => {}} />,
@@ -1232,32 +1238,6 @@ describe("the brainstorm", () => {
     expect(within(tree).queryByText("Suelto")).toBeNull();
   });
 
-  it("counts the ideas still waiting beside its name, and says nothing when there are none", () => {
-    const { rerender } = render(
-      <Tree
-        papers={papers}
-        pinned="a3f1-0003"
-        ideas={3}
-        unfolded
-        onOpen={() => {}}
-        onFile={() => {}}
-      />,
-    );
-
-    expect(screen.getByTitle("3 ideas waiting to be sorted out").textContent).toBe("3");
-    rerender(
-      <Tree
-        papers={papers}
-        pinned="a3f1-0003"
-        ideas={0}
-        unfolded
-        onOpen={() => {}}
-        onFile={() => {}}
-      />,
-    );
-    expect(screen.queryByTitle(/ideas waiting/)).toBeNull();
-  });
-
   it("is not pinned when it was put away", () => {
     render(
       <Tree papers={papers} pinned="a3f1-0005" unfolded onOpen={() => {}} onFile={() => {}} />,
@@ -1265,5 +1245,52 @@ describe("the brainstorm", () => {
 
     const tree = screen.getByRole("list", { name: "Documents" });
     expect(within(tree).queryByText("Viejo")).toBeNull();
+  });
+});
+
+describe("the Ideas sheet and a diary book that no open plugin draws", () => {
+  const book = {
+    id: "01D",
+    file: "a3f1-0090",
+    title: "Diario 2026",
+    folder: null,
+    archived: false,
+    away: false,
+    diary: true,
+  };
+  const sheet = { ...book, id: "01K", file: "a3f1-0091", title: "Ideas", diary: false };
+  const show = () =>
+    render(
+      <Tree
+        papers={{ ...papers, docs: [...papers.docs, sheet, book] }}
+        pinned="a3f1-0091"
+        unfolded
+        onOpen={() => {}}
+        onFile={() => {}}
+        onRow={vi.fn()}
+      />,
+    );
+  const named = (name: string) => screen.queryAllByRole("button", { name });
+
+  afterEach(() => setOpen(null));
+
+  it("stand among the loose documents, with no rows of their own", () => {
+    setOpen([]);
+    show();
+
+    expect(named("Ideas")).toHaveLength(1);
+    expect(named("Diario 2026")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: t("diary") })).toBeNull();
+    expect(document.querySelector('[data-glyph="brainstorm-mark"]')).toBeNull();
+  });
+
+  it("are shown neither as a row nor loose while the plugins are opening", () => {
+    setOpen(null);
+    show();
+
+    expect(named("Suelto")).toHaveLength(1);
+    expect(named("Ideas")).toHaveLength(0);
+    expect(named("Diario 2026")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: t("diary") })).toBeNull();
   });
 });

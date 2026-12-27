@@ -9,6 +9,7 @@ export interface Erasing {
   going: boolean;
   erased?: Erased;
   gone?: number;
+  left?: number;
   failed?: unknown;
 }
 
@@ -29,7 +30,7 @@ export const erase = async (account: string, email: string, provider?: string) =
     if (now?.going) set({ ...now, erased: step.payload });
   }).catch(() => undefined);
   await cloudWipe(account, email, provider)
-    .then((gone) => set({ account, going: false, gone }))
+    .then(({ gone, left }) => set({ account, going: false, gone, left }))
     .catch((failed) => set({ account, going: false, failed }));
   off?.();
 };

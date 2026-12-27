@@ -10,7 +10,7 @@ If you sync nothing, syncing opens no connection at all. The few other requests 
 
 Tisty offers you two ways:
 
-- **Google Drive, OneDrive, iCloud and Dropbox**: whichever it finds installed, with the folder already worked out.
+- **Google Drive, OneDrive, iCloud and Dropbox**, and on Windows also **Proton Drive, Tresorit, Filen, Sync.com, Syncthing and Resilio Sync**: whichever it finds installed, with the folder already worked out. Tresorit and Filen need their drive connected. Syncthing and Resilio Sync are offered when they share a single folder; with several, choose yours with **Another folder…**.
 - **any other folder** both computers reach: a NAS, Syncthing, an external disk you plug in on Fridays.
 
 > [!IMPORTANT]
@@ -415,9 +415,10 @@ Then **Encrypt my cloud** shows the progress.
 
 **When it is done**
 
-It says **«Your cloud is encrypted»**. The old unencrypted copy stays in the cloud until you press **Delete the unencrypted copy**.
+It says **«Your cloud is encrypted»**. The old unencrypted copy stays in the cloud until you press **Delete the unencrypted copy**. If one of your computers wrote there after the encryption, something is left and Tisty tells you how much: open Tisty on that computer, wait until it syncs, and press it again.
 
-- It deletes only the files whose encrypted copy is already there.
+- It deletes the files whose encrypted copy is already there.
+- It also deletes the copy of a document you deleted after the encryption, once this computer is up to date with the others.
 - Since it can't be undone, it asks you to tick **I understand this can't be undone** first.
 
 A file too big for the provider to take encrypted is left out and stays as it is.

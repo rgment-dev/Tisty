@@ -6,6 +6,7 @@ use serde_json::Value;
 #[cfg(feature = "contract")]
 use super::Maybe;
 use super::{Call, Fault, Refused, Text, read};
+use crate::contributes::ICONS;
 use crate::manifest::hidden_or_reordering;
 use crate::trees::{Tree, takes_a_name};
 
@@ -19,23 +20,6 @@ const LONGEST_NAME: usize = 100;
 const LONGEST_VALUE: usize = 100;
 const MOST_CHOICES: usize = 30;
 const ROWS: &str = "rows";
-
-/// A row Tisty draws and answers for by itself: a plugin only says where it goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(
-    feature = "contract",
-    derive(schemars::JsonSchema),
-    schemars(
-        description = "What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills; skills-short, the skills some agents do not reach; skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks."
-    )
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum TistyRow {
-    SkillReaders,
-    SkillsShort,
-    SkillsUnused,
-    TistyOwn,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(
@@ -113,7 +97,7 @@ pub struct TreeNote {
     feature = "contract",
     derive(schemars::JsonSchema),
     schemars(
-        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or one Tisty draws by itself."
+        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, or a document."
     )
 )]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
@@ -184,13 +168,15 @@ pub enum TreeRow {
             schemars(with = "Maybe<TreeNote>", description = "The few words at its right.")
         )]
         note: Option<TreeNote>,
-    },
-    Tisty {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(
             feature = "contract",
-            schemars(description = "Which one, once in each place.")
+            schemars(
+                with = "Maybe<String>",
+                description = "One of the icons the manifest may name, in place of the one Tisty gives it."
+            )
         )]
-        row: TistyRow,
+        icon: Option<String>,
     },
 }
 
@@ -200,7 +186,7 @@ impl TreeRow {
             Self::Section { rows, .. } | Self::Folder { rows, .. } | Self::Group { rows, .. } => {
                 rows
             }
-            Self::Doc { .. } | Self::Tisty { .. } => &[],
+            Self::Doc { .. } => &[],
         }
     }
 }
@@ -282,7 +268,6 @@ struct Seen {
 impl Seen {
     fn fit(&mut self, tree: &Tree, rows: &[TreeRow]) -> bool {
         let mut sections = BTreeSet::new();
-        let mut tistys = BTreeSet::new();
         rows.iter().all(|row| {
             let own = match row {
                 TreeRow::Section { id, add, .. } => {
@@ -294,14 +279,19 @@ impl Seen {
                     id.len() <= LONGEST_ID && self.folders.insert(id.clone())
                 }
                 TreeRow::Group { name, .. } => line(name, LONGEST_NAME),
-                TreeRow::Doc { id, state, note } => {
+                TreeRow::Doc {
+                    id,
+                    state,
+                    note,
+                    icon,
+                } => {
                     let stated = |id: &String| tree.states.iter().any(|one| one.id == *id);
                     id.len() <= LONGEST_ID
                         && self.docs.insert(id.clone())
                         && state.as_ref().is_none_or(stated)
                         && note.as_ref().is_none_or(|note| noted(tree, note))
+                        && icon.as_deref().is_none_or(|icon| ICONS.contains(&icon))
                 }
-                TreeRow::Tisty { row } => tistys.insert(*row),
             };
             own && self.fit(tree, row.rows())
         })

@@ -147,7 +147,7 @@ describe("a ping still waiting for its answer", () => {
 
     await vi.advanceTimersByTimeAsync(PING_WITHIN_MS);
 
-    expect(told).toHaveBeenCalledWith("kanban-board", "silent");
+    expect(told).toHaveBeenCalledWith("kanban-board", "missed");
   });
 
   it("counts nothing once the plugin is let go", async () => {

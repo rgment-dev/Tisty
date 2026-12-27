@@ -138,6 +138,7 @@ pub fn told(
         let mut ward = warding.0.lock().unwrap_or_else(PoisonError::into_inner);
         let failed = match fault {
             Fault::Fallen => ward.fell(id, window, Instant::now()),
+            Fault::Missed => Some(ward.missed(id)),
             _ => Some(ward.failed(id)),
         };
         // It is still open, so this window opens its page again as the first one did.
@@ -229,7 +230,7 @@ pub fn turned_off(
     Ok(())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn plugin_turn_off(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
@@ -273,7 +274,7 @@ fn stopped_by_tisty(cache: &Path, approved: &Approved, id: &str) -> bool {
         .is_some_and(|record| marks(cache).keeps_out(&record) || approved.fell(id))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_stopped_by_tisty(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
@@ -293,6 +294,15 @@ pub fn plugin_worked(warding: tauri::State<'_, Warding>, id: String) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .worked(&id);
+}
+
+#[tauri::command]
+pub fn plugin_answered(warding: tauri::State<'_, Warding>, id: String, missed: u8) {
+    warding
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .answered(&id, missed);
 }
 
 #[cfg(test)]

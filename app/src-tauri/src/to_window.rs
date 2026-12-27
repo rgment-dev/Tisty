@@ -158,6 +158,19 @@ impl ToWindow {
     }
 }
 
+/// What a plugin or a window of its own just wrote in a document: the main window shows it, and carries it at the pace of
+/// an agent's bell. `Stirred` alone cannot ask for that round, since a round says it too.
+pub(crate) fn wrote_in<R: Runtime>(by: &impl Emitter<R>, stirred: Stirred) {
+    let _ = ToWindow::Stirred(Some(stirred)).to(by, "main");
+    let _ = ToWindow::Rung.to(by, "main");
+}
+
+/// The same for what is not one document: every window looks again.
+pub(crate) fn wrote_beyond<R: Runtime>(by: &impl Emitter<R>) {
+    let _ = ToWindow::Stirred(None).everywhere(by);
+    let _ = ToWindow::Rung.to(by, "main");
+}
+
 #[cfg(test)]
 #[path = "to_window_test.rs"]
 mod tests;

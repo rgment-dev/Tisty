@@ -41,6 +41,7 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { asideWords, letAsideGo, setAside } from "../keptAside";
+import { ON_ITS_WAY_MS } from "../plugins/gesture";
 import { setOpen } from "../plugins/host";
 import { setOpener } from "../plugins/opening";
 import PluginSheet from "../plugins/PluginSheet";
@@ -66,7 +67,6 @@ const mounted = {
   plugin: "ideas",
   kind: "ideas",
   entry: "sheet.html",
-  layout: "own",
   sheet: { doc: DOC, title: "Ideas", book: "", today: "2026-12-22", writable: true },
 } as unknown as Mounted;
 
@@ -335,7 +335,7 @@ describe("the last words of a page the person leaves at once", () => {
         }),
     );
     void its.call("docs.addEntry", { doc: DOC, text: "an entry" });
-    await act(() => new Promise<void>((done) => setTimeout(done, 20)));
+    await act(() => new Promise<void>((done) => setTimeout(done, ON_ITS_WAY_MS + 50)));
 
     view.unmount();
     await act(() => new Promise<void>((done) => setTimeout(done, 20)));

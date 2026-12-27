@@ -102,7 +102,6 @@ The newest comes first.
 - You can also press `Alt` (`Ctrl` + `Alt` on a Mac) and an arrow on it.
 - Once moved, it stays as crooked as it was.
 - It is kept by itself. `Ctrl`/`⌘` + `S` keeps it at once, and the sheet says **Saved**.
-- To read it and change nothing, use reading mode: `Ctrl`/`⌘` + `Shift` + `R`.
 
 **Sort them out later**
 
@@ -197,12 +196,13 @@ Under the row, the years and their months open like any book.
 4. To leave it as it was, use `Esc` or **Cancel**.
 
 - The day's sticky notes stay out of the box. Once kept, they follow the words in their order.
-- Empty the box and the day keeps only its notes. If it has none, it goes.
+- Empty the box and the day keeps only its notes. If it has none, it goes. Tisty asks you first.
+- A day with notes and several entries cannot be emptied at once: take each one out with its **×**.
 
 **A note's ×**
 
 It shows when the pointer is over the note.
-It removes the note after asking you, since the diary keeps no copy.
+It removes the note after asking you. The page as it was stays in **Earlier versions**, in the menu of the month's page.
 
 **An entry's ×**
 
@@ -235,10 +235,10 @@ Open, an agent reads it.
 Only when you ask, it adds to the end of today, or of a day gone by you name, under a line with the minute and its name.
 It never changes what you wrote.
 
-**The box on top belongs to the Diary plugin**
+**The line of days belongs to the Diary plugin**
 
-- If it stops or is paused, Tisty says so in that place, with a button to open it again. Meanwhile you can read your days and correct one where it stands.
-- If you turn it off or remove it, your years and their months open as documents.
+- If it stops, is paused, or you turn it off or remove it, your years and their months open like any document, and Tisty tells you which plugin is missing.
+- So does a month that is locked or put away, unless you let the plugin read what is locked.
 
 **If you have several computers**
 
@@ -576,7 +576,7 @@ Tisty remembers whether you read in light or dark, and your place in the file.
 - A badge sits in its line.
 - Lines an editor cut at a column join up.
 - `#ff0000` or `[[x]]` stay as words.
-- Diagrams and formulas are drawn, and so is a [widget](Widgets), since nothing in it runs.
+- Formulas are drawn, and so is a [widget](Widgets), since nothing in it runs. Diagrams show as code.
 
 **Pictures**
 
@@ -704,7 +704,7 @@ I made it for the day a change, yours or an agent's, took away something you sti
 ### Seeing a version and going back to it
 
 1. Open the document. In the panel beside it, under **Info**, the **History** row says **on this computer**.
-2. Click **See the history**. On a task's page the button is **Versions of this page**.
+2. Click **See the history**, or pick **Earlier versions** in the document's menu. On a task's page the button is **Versions of this page**.
 3. The list sits on the left, newest first. Each row says:
    - when that version was written (only the time if it was today),
    - who wrote it (**you**, **an agent** or its program's name, such as **Claude Code**),
@@ -835,14 +835,14 @@ And it prunes them with its own limit.
 
 - **Deleting a document for good**, by emptying the trash or after its 30 days, deletes its versions too, on every computer. To keep one, go back to it or copy it first.
 - **A task's page** has versions of its own, under **Versions of this page**. Going back to one brings its words and never removes steps (above).
-- **The [Diary](#diary)** keeps versions on this computer too, which count toward what your computer and your backups hold, but its view has no **History** row: they are not listed from the window.
+- **The [Diary](#diary)** keeps versions on this computer too, which count toward what your computer and your backups hold, but its view has no **History** row: open them with **Earlier versions**, in the menu of the month's page.
 - **An archived or locked document, and a closed task's page,** show their versions but do not offer **Go back to this version**. To go back to one:
   - unarchive or unlock the document (or its archived folder, or the locked document it is a page of),
   - or reopen the task with **Reopen**.
 - **Restoring a backup** swaps this computer's versions for the zip's, and their limit counts again from that day.
 - **Your agent never reads the Diary's versions**, not even with the Diary open to agents. Those of any other document it can list, read and go back to, but never empty the history: see [[MCP tools|MCP-Tools#a-documents-earlier-versions]].
 - **Each page of a book and your [Ideas](#ideas) sheet** keep versions of their own, like any document. A page's row says **History**; **Versions of this page** is only a task page's.
-- **A document in the [[Agents|AGENTS-Folder]] folder** keeps its versions the same way. Its card opens them with **History**, which also lists the copies of your agent's file as it was on disk, kept on this computer alone. Its comparison with what is **Approved** reads from this history. If you empty it, or the approved version passes the limit, the card asks you to read the whole text before approving.
+- **A document in the [[Agents|AGENTS-Folder]] folder** keeps its versions the same way. Its card opens them with **History**, and lists apart, in **File copies**, the copies of your agent's file as it was on disk, kept on this computer alone. Its comparison with what is **Approved** reads from this history. If you empty it, or the approved version passes the limit, the card asks you to read the whole text before approving.
 - **Sharing or exporting** a document never carries its versions: not a Folio link, not a `.tistyx`, not an export. Only a full backup carries them.
 - **On updating from a Tisty without the history,** the copy each document used to keep of what it said before became its first version on its own.
 

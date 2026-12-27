@@ -1,4 +1,3 @@
-export { keyOf, modKey, shortcut } from "tisty-diagrams/macKeys";
 export { type Attaching, attachedAs, pressed } from "./attaching";
 export { celled, celledBox, hueOf, sayingDays, today } from "./cells";
 export { colored, coloredAll } from "./coloring";
@@ -8,8 +7,8 @@ export {
   asDiagrams,
   diagramShot,
   diagrams,
-  drawing,
-  drawnAgain,
+  type Pictures,
+  readable,
   sourceOf,
   undrawn,
 } from "./diagrams";
@@ -41,6 +40,7 @@ export {
   saysAny,
   shapeOf,
 } from "./ideas";
+export { keyOf, modKey, shortcut } from "./macKeys";
 export { FONTS, HEADINGS, INKS, OWN, type Own, ownIn, ownSaid, SHEETS, SYSTEM } from "./ownDesign";
 export { drawnGlyph, glyph, piece } from "./pieces";
 export {

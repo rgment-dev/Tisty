@@ -2,14 +2,6 @@ import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: () => {},
-    render: async (_: string, source: string) => ({
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${source}</text></svg>`,
-    }),
-  },
-}));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async () => null,
   convertFileSrc: (path: string) => path,
@@ -22,6 +14,7 @@ vi.mock("../plugins/frame", () => ({
   },
 }));
 
+import { guideFences } from "../../scripts/guideFences";
 import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import Page from "../ui/Page";
@@ -42,10 +35,12 @@ const official = {
 const draw = async (body: string) =>
   `<figure class="diagram" data-at="0-9"><pre><code class="language-mermaid">${body}</code></pre></figure>`;
 
-const shown = (tistys: boolean) => (
+const PIE = guideFences().find(({ name }) => name === "en-reference-3")?.source ?? "";
+
+const shown = (tistys: boolean, body = "gantt") => (
   <Page
     file="a"
-    body="gantt"
+    body={body}
     draw={draw}
     label="x"
     zoom={1}
@@ -104,12 +99,19 @@ it("changes hands on the page in view: its plugin draws it, and without it the p
   expect(seenOn(page)).toEqual(CODE);
 });
 
-it("is drawn by Tisty in its help, with the plugin turned off too", async () => {
+it("comes drawn in the help, with the plugin turned off too", async () => {
+  // Read once here, so the wait below measures the page and not the first reading of the pictures.
+  await import("../guide/drawn");
   tellWent(["diagrams"]);
   setOpen([]);
-  const page = await loaded(render(shown(true)).container);
+  const page = await loaded(render(shown(true, PIE)).container);
 
-  await waitFor(() =>
-    expect(seenOn(page)).toEqual({ kind: "diagram drawn", drawn: "gantt", language: 0 }),
-  );
+  await waitFor(() => expect(seenOn(page)).toMatchObject({ kind: "diagram drawn", language: 0 }));
+  expect(page.querySelector("figure svg")?.textContent).toContain("Spending this month");
+});
+
+it("is code in the help when its words are not the ones that were drawn", async () => {
+  setOpen([]);
+  const page = await loaded(render(shown(true, `${PIE}  "Rent" : 9`)).container);
+  expect(seenOn(page)).toEqual(CODE);
 });

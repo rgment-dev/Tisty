@@ -7,7 +7,7 @@ use crate::Refusal;
 use crate::api;
 use crate::bars;
 use crate::classified;
-use crate::contributes::{self, Contributes, MAIN_ENTRY, SaidContributes, key_well_formed};
+use crate::contributes::{self, Contributes, ICONS, MAIN_ENTRY, SaidContributes, key_well_formed};
 use crate::documents::{self, DocumentType, SaidDocument};
 use crate::libraries::{self, Bundled, Library, SHARED, SaidBundled};
 use crate::license;
@@ -42,6 +42,7 @@ pub struct Manifest {
     pub keywords: Vec<String>,
     /// What it says of itself at length: its author's own words, always shown as plain text.
     pub about: Option<String>,
+    pub icon: Option<String>,
     pub author: Author,
     pub repository: String,
     pub license: String,
@@ -141,6 +142,8 @@ pub(crate) struct Said {
     keywords: Vec<String>,
     #[serde(default)]
     about: Option<String>,
+    #[serde(default)]
+    icon: Option<String>,
     #[cfg_attr(feature = "contract", schemars(required))]
     author: Option<SaidAuthor>,
     #[cfg_attr(feature = "contract", schemars(required))]
@@ -250,6 +253,13 @@ fn judged(
     {
         return Err(Refusal::BadField("about"));
     }
+    if said
+        .icon
+        .as_deref()
+        .is_some_and(|one| !ICONS.contains(&one))
+    {
+        return Err(Refusal::BadField("icon"));
+    }
     let author = author(required(said.author, "author")?)?;
     let repository = address(required(said.repository, "repository")?, "repository")?;
     let license = license::read(required(said.license, "license")?)?;
@@ -295,6 +305,7 @@ fn judged(
         categories,
         keywords: said.keywords,
         about: said.about,
+        icon: said.icon,
         author,
         repository,
         license,

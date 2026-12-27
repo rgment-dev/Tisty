@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::calls::Answer;
+
 #[cfg(feature = "contract")]
 use super::LONGEST_BODY;
 
@@ -374,4 +376,25 @@ pub struct EntryMoved {
         )
     )]
     pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "How it ended when the person was asked to take an entry out.")
+)]
+pub struct EntryDeleted {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Whether the entry went.")
+    )]
+    pub answer: Answer,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The print that names the document now, for the next call. The one asked with when nothing went."
+        )
+    )]
+    pub print: String,
 }

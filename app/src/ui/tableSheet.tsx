@@ -4,6 +4,7 @@ import { charsAt, tablesIn, today } from "tisty-editor/read";
 import { platform } from "tisty-platform";
 import { copied, learnedWord, menuPasted, spelledWord } from "../core";
 import { fill, t } from "../locales";
+import { drawsDiagrams } from "../plugins/carried";
 import {
   refused,
   type TableEdit,
@@ -39,7 +40,7 @@ import {
   type Viewing,
   viewed,
 } from "./tabled";
-import { endAfter, laidOver, rowAskedAgain } from "./tableMeanwhile";
+import { endAfter, laidOver, movedMeanwhile, rowAskedAgain } from "./tableMeanwhile";
 import { wordsBack } from "./wordsBack";
 
 type Ways = {
@@ -321,10 +322,12 @@ export const useTables = (
         if (again) return asked(now, again).catch(() => missed(was, next));
         const laid = laidOver(was, next, now);
         if (laid === null) return missed(was, next);
-        settled?.();
-        pending.current = then ?? wanted.current?.place ?? null;
+        const gone = movedMeanwhile(was, now, table);
+        if (!gone) settled?.();
+        pending.current = gone ? null : (then ?? wanted.current?.place ?? null);
         wanted.current = null;
         said.current.whole(laid);
+        if (gone) handedBack(then?.nth ?? -1);
         if (passing && laid === next) said.current.passed?.(endAfter(was, next, table), table);
       });
     asked(here.was, at)
@@ -461,7 +464,8 @@ export const useTables = (
     };
     // A press out of the table writes there, so the words held are handed back and no more keys are.
     const pointed = (event: MouseEvent) => {
-      if ((event.target as Element | null)?.closest?.(".table")) return;
+      // Writing them redraws the page under the grip's menu, and its choice would then be dropped.
+      if ((event.target as Element | null)?.closest?.(".table, .page-grip")) return;
       if (said.current.seat() === held.seat) handedBack(nth);
       else held.stop();
     };
@@ -738,7 +742,8 @@ export const useTables = (
     const name = names[asked.column] ?? "";
     const type = head.dataset.type ?? "";
     const { column } = asked;
-    const chart = box.closest("li, blockquote") ? null : chartOf(readOf(box, names), column);
+    const drawable = drawsDiagrams() && !box.closest("li, blockquote");
+    const chart = drawable ? chartOf(readOf(box, names), column) : null;
     const rewritten = (change: (text: string, at: [number, number]) => string | null) => {
       if (!fresh()) return said.current.lost(t("tableRefusedMoved"));
       const text = said.current.latest.current;

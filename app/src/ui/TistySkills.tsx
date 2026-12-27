@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { landingSaid, leftAsIs } from "../agentsAmiss";
 import { markOffered, SKILLED, SKILLS_DECLINED } from "../agentsOffered";
@@ -6,7 +6,6 @@ import {
   AGENTS_CHANGED,
   type TistyLanding,
   type TistySkills,
-  tistySkills,
   tistySkillsLeftover,
   tistySkillsTake,
 } from "../agentsSync";
@@ -39,10 +38,13 @@ const NAMES: Record<string, string> = {
   antigravity: "Antigravity",
 };
 
+/** The name people know an agent by, one that only reads skills too. */
+export const agentNamed = (id: string): string => NAMES[id] ?? id;
+
 const shared = (one: TistyLanding): boolean => one.readers.length > 1;
 
 const readersName = (one: TistyLanding): string =>
-  (shared(one) ? one.readers : [one.assistant]).map((id) => NAMES[id] ?? id).join(" · ");
+  (shared(one) ? one.readers : [one.assistant]).map(agentNamed).join(" · ");
 
 const skillSaid = (name: string, about: string | null): string => {
   const key = `tistySkill_${name}` as Word;
@@ -90,21 +92,6 @@ export const teaches = (all: readonly Wired[], skills: TistySkills | null | unde
 export const agentsTaught = (skills: TistySkills): string[] => [
   ...new Set(skills.landing.map(readersName)),
 ];
-
-export function useTistySkills() {
-  const [held, setHeld] = useState<TistySkills>();
-  const ask = useCallback(() => {
-    tistySkills()
-      .then(setHeld)
-      .catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    ask();
-    window.addEventListener(AGENTS_CHANGED, ask);
-    return () => window.removeEventListener(AGENTS_CHANGED, ask);
-  }, [ask]);
-  return [held, setHeld] as const;
-}
 
 const turnedOff = () => {
   markOffered([SKILLS_DECLINED]);
@@ -302,7 +289,7 @@ function alsoReading(agent: string, skills: TistySkills): string | undefined {
         .flatMap((one) => one.readers)
         .filter((id) => id !== agent),
     ),
-  ].map((id) => NAMES[id] ?? id);
+  ].map(agentNamed);
   if (others.length === 0) return undefined;
   if (others.length <= ALSO_SHOWN) return fill("wiredSkillsAlso", others.join(", "));
   return fill(

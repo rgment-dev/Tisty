@@ -890,3 +890,41 @@ fn the_mark_a_plugin_writes_under_is_recognised_as_a_plugins() {
     assert!(!from_a_plugin("plugin"));
     assert!(!from_a_plugin("é plugin:x"));
 }
+
+#[test]
+fn a_line_with_a_secret_is_veiled_by_its_name_and_the_rest_stays() {
+    let key = ["gh", "p_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2"].concat();
+    let text = format!("# Rules\nAPI_TOKEN={key}\nWrite short.");
+    let veils = veils_in(&text);
+    assert_eq!(veils.len(), 1, "{veils:?}");
+    let (line, veil) = veils.first_key_value().unwrap();
+    assert_eq!(*line, format!("API_TOKEN={key}"));
+    assert_eq!(veil, "API_TOKEN••••••••");
+    assert!(veils_in("# Rules\nWrite short.").is_empty());
+}
+
+#[test]
+fn a_private_key_is_veiled_to_its_last_line_and_no_further() {
+    let (opens, ends) = (
+        ["-----BEG", "IN PRIVATE KEY-----"].concat(),
+        "-----END PRIVATE KEY-----",
+    );
+    let veils = veils_in(&format!("Before\n{opens}\nMIIabc\nQ2de\n{ends}\nAfter"));
+    let mut hidden: Vec<&str> = veils.keys().map(String::as_str).collect();
+    hidden.sort_unstable();
+    let mut wanted = vec![opens.as_str(), "MIIabc", "Q2de", ends];
+    wanted.sort_unstable();
+    assert_eq!(hidden, wanted);
+}
+
+#[test]
+fn a_private_key_with_a_blank_line_after_its_header_is_veiled_whole() {
+    let opens = ["-----BEG", "IN PGP PRIVATE KEY BLOCK-----"].concat();
+    let ends = "-----END PGP PRIVATE KEY BLOCK-----";
+    let veils = veils_in(&format!("{opens}\n\nlQOYBF\n=ab12\n{ends}\nAfter"));
+    assert!(veils.contains_key("lQOYBF") && veils.contains_key(ends));
+    assert!(!veils.contains_key("After") && !veils.contains_key(""));
+
+    let endless = veils_in(&format!("{opens}\nlQOYBF\n\nAfter"));
+    assert!(endless.contains_key("lQOYBF") && !endless.contains_key("After"));
+}

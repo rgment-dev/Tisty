@@ -11,6 +11,7 @@ const { docDrawn } = await import("/src/core.ts");
 const { seenIn } = await import("/src/ui/printing.ts");
 const { guideFiles } = await import("/src/plugins/handed.ts");
 const { diagrams, sheeting, sheetFor } = await import("tisty-editor/read");
+const { PICTURED } = await import("/src/guide/pictured.ts");
 
 const GUIDE = "guide.md";
 guideFiles([GUIDE]);
@@ -162,7 +163,7 @@ const dressedAs = async (page: Document, asked: Asked, body: string) => {
   fitted(page, asked.wide);
   worn(page, () => true, { tistys: true, body, onDoc: () => {} });
   sheeting(page, () => (asked.mode === "sheeted" ? sheetFor("a4", false, "—") : undefined));
-  await diagrams(page, Boolean(asked.dark), () => true);
+  await diagrams(page, Boolean(asked.dark), () => true, PICTURED);
 };
 
 const rowed = (page: Document) => {
@@ -200,6 +201,32 @@ const lay = async (body: string, asked: Asked) => {
   return asked.measured ? { needs: needs(page) } : laid(page);
 };
 
+// The words something else is painted over, each told by what lies there, and where every note stands.
+const covered = () => {
+  const page = shown?.contentDocument;
+  const sheet = page?.querySelector(".page");
+  if (!page || !sheet) throw new Error("no page is laid");
+  const words = page.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  const found = new Set<string>();
+  for (let word = words.nextNode(); word; word = words.nextNode()) {
+    const own = word.parentElement;
+    if (!own?.checkVisibility() || !word.textContent?.trim() || own.closest("math, .katex")) continue;
+    const line = page.createRange();
+    line.selectNodeContents(word);
+    for (const box of Array.from(line.getClientRects()))
+      for (const along of [0.05, 0.5, 0.95]) {
+        const there = page.elementFromPoint(box.x + box.width * along, box.y + box.height / 2);
+        if (!there || there.contains(own) || own.contains(there)) continue;
+        const over = there.closest(".page > *")?.textContent?.trim().slice(0, 20);
+        found.add(`"${word.textContent.trim().slice(0, 30)}" lies under "${over}"`);
+      }
+  }
+  return {
+    covered: [...found],
+    notes: Array.from(sheet.querySelectorAll('[data-callout="idea"]')).map(boxOf),
+  };
+};
+
 // The PDF's page of one body, every fold held open on screen, and what it shows of its drawn blocks.
 const printed = async (body: string) => {
   shown?.remove();
@@ -228,4 +255,4 @@ const printed = async (body: string) => {
   };
 };
 
-Object.assign(window, { paper: { lay, printed }, paperReady: true });
+Object.assign(window, { paper: { lay, printed, covered }, paperReady: true });

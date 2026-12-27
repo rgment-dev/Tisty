@@ -10,7 +10,7 @@ Si no sincronizas nada, sincronizar no abre ninguna conexión. Las pocas otras p
 
 Tisty te ofrece dos caminos:
 
-- **Google Drive, OneDrive, iCloud y Dropbox**: los que encuentre instalados, con la carpeta ya resuelta.
+- **Google Drive, OneDrive, iCloud y Dropbox**, y en Windows también **Proton Drive, Tresorit, Filen, Sync.com, Syncthing y Resilio Sync**: los que encuentre instalados, con la carpeta ya resuelta. Tresorit y Filen necesitan su unidad conectada. Syncthing y Resilio Sync se ofrecen cuando comparten una sola carpeta; si tienen varias, elige la tuya con **Otra carpeta…**.
 - **cualquier otra carpeta** que alcancen los dos equipos: un NAS, Syncthing, un disco externo que conectas los viernes.
 
 > [!IMPORTANT]
@@ -415,9 +415,10 @@ Después, **Cifrar mi nube** te muestra el avance.
 
 **Cuando termina**
 
-Dice **«Tu nube está cifrada»**. La copia antigua sin cifrar sigue en la nube hasta que pulses **Borrar la copia sin cifrar**.
+Dice **«Tu nube está cifrada»**. La copia antigua sin cifrar sigue en la nube hasta que pulses **Borrar la copia sin cifrar**. Si uno de tus equipos escribió ahí después de cifrar, queda algo y Tisty te dice cuánto: abre Tisty en ese equipo, espera a que sincronice y vuelve a pulsarlo.
 
-- Borra solo los archivos cuya copia cifrada ya está ahí.
+- Borra los archivos cuya copia cifrada ya está ahí.
+- Borra también la copia de un documento que eliminaste después de cifrar, si este equipo ya está al día con los demás.
 - Como no se deshace, te pide marcar **Entiendo que no se puede deshacer** antes.
 
 Un archivo demasiado grande para que el proveedor lo acepte cifrado queda fuera y sigue como estaba.

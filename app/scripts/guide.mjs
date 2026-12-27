@@ -16,6 +16,11 @@ import {
   robots,
   sheetOf,
 } from "./guide-site.mjs";
+import { oldPictures } from "./guideFences.ts";
+
+// The pages of the guide change with nothing of the window, and then only this script runs in CI.
+const old = oldPictures();
+if (old.length) throw new Error(`the pictures of ${old.join(", ")} are not of what the guide says now: run node app/scripts/guide-pictures.mjs and commit what it draws`);
 
 const out = resolve(process.argv[2] ?? join(root, "target", "guide"));
 
@@ -210,10 +215,10 @@ rmSync(out, { recursive: true, force: true });
 const built = new Map();
 for (const language of LANGUAGES) built.set(language.code, await build(language));
 // The sheet brings its icons and code colours on demand, so the server stays up until the pages are drawn.
+await drawDiagrams([...built.values()].flat());
 await vite.close();
 const logo = readFileSync(join(app, "src", "assets", "tisty.svg"));
 const look = dressedIn(out, sheet);
-await drawDiagrams([...built.values()].flat(), out, look.style);
 for (const language of LANGUAGES) {
   const into = join(out, language.dir);
   mkdirSync(into, { recursive: true });

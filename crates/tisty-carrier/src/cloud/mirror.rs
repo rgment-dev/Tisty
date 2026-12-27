@@ -11,7 +11,7 @@ use super::pace::Pace;
 use crate::{Changes, Expect, Hitch, Remote, Seen};
 
 const COUNTED_FROM: usize = 20;
-const PAPERS: &str = "docs";
+pub(super) const PAPERS: &str = "docs";
 const RACY_NANOS: u128 = 2_000_000_000;
 const MIRRORED_AT_MOST: u64 = 64 * 1024 * 1024;
 const LITTER_AFTER: Duration = Duration::from_secs(24 * 60 * 60);

@@ -1,9 +1,10 @@
 import type { PluginCapture, PluginCaptureWords } from "tisty-api";
-import { brainstormOf } from "../api/documents";
-import { chainOf, t, type Word } from "../locales";
+import type { OpenPlugin } from "../api/pluginOpened";
+import { pluginCaptureWritten } from "../api/plugins";
+import { chainOf } from "../locales";
 import { stored } from "../stored";
 import { BridgeRefusal } from "./bridge";
-import type { Official } from "./went";
+import { offered } from "./host";
 
 export const CAPTURE_METHOD = "capture.keep";
 
@@ -12,6 +13,8 @@ export interface CaptureModes {
   readonly plugin: string;
   readonly name: string;
   readonly official: boolean;
+  /** One that is opening or shut keeps its modes, and what is written waits for it. */
+  readonly open: boolean;
   readonly captures: readonly PluginCapture[];
   readonly locales: Readonly<
     Record<
@@ -45,61 +48,12 @@ export interface CaptureMode extends PluginCapture {
   readonly official: boolean;
 }
 
-export const IDEA_MODE = "plugin:ideas/idea" satisfies ModeKey;
-export const DIARY_MODE = "plugin:diary/day" satisfies ModeKey;
+/** Whether an open plugin has a mode that may have a shortcut of its own. */
+export const anyShortcut = (plugins: readonly OpenPlugin[]): boolean =>
+  plugins.some((plugin) => offered(plugin).captures?.some((one) => one.shortcut));
 
-const OFFICIAL: readonly {
-  readonly key: ModeKey;
-  readonly plugin: Official;
-  readonly id: string;
-  readonly icon: string;
-  readonly name: Word;
-  readonly title: Word;
-  readonly hint: Word;
-  readonly most?: number;
-}[] = [
-  {
-    key: IDEA_MODE,
-    plugin: "ideas",
-    id: "idea",
-    icon: "pencil",
-    name: "welcomePluginIdeas",
-    title: "modeIdea",
-    hint: "jotIdea",
-    most: 140,
-  },
-  {
-    key: DIARY_MODE,
-    plugin: "diary",
-    id: "day",
-    icon: "leaf",
-    name: "welcomePluginDiary",
-    title: "modeDiary",
-    hint: "diaryWriting",
-  },
-];
-
-/**
- * The modes of the capture, those of Ideas and the Diary first: each is there while the person wants its plugin,
- * open or not, so what they write in it is held until the plugin can take it, and never becomes something else.
- */
-export const withOfficials = (
-  added: readonly CaptureMode[],
-  went: readonly Official[],
-): CaptureMode[] => [
-  ...OFFICIAL.filter((one) => !went.includes(one.plugin)).map(
-    ({ name, title, hint, ...one }) =>
-      added.find((mode) => mode.official && mode.key === one.key) ?? {
-        ...one,
-        name: t(name),
-        title: t(title),
-        hint: t(hint),
-        to: t(name),
-        official: true,
-      },
-  ),
-  ...added.filter((mode) => !OFFICIAL.some((one) => one.key === mode.key)),
-];
+/** As the settings keep what was picked for it. */
+export const pickedAs = ({ plugin, id }: CaptureMode): string => `${plugin}/${id}`;
 
 export const isPluginMode = (mode: string): mode is ModeKey => mode.startsWith("plugin:");
 
@@ -134,6 +88,8 @@ export interface Unkept {
   readonly mode: CaptureMode;
   /** Handed to its plugin with no word since, so it may be written already. */
   readonly sent?: boolean;
+  /** When it was handed over. */
+  readonly at?: number;
 }
 
 const sound = (key: string, one: unknown): one is Unkept => {
@@ -153,8 +109,8 @@ export const unkept = stored<Readonly<Record<string, Unkept>>>("tisty.captures",
   ),
 );
 
-export const holdWords = (mode: CaptureMode, text: string, sent = false): void => {
-  unkept.put({ ...unkept.current(), [mode.key]: { text, mode, sent } });
+export const holdWords = (mode: CaptureMode, text: string, at?: number): void => {
+  unkept.put({ ...unkept.current(), [mode.key]: { text, mode, sent: at !== undefined, at } });
 };
 
 export const letWordsGo = (key: ModeKey): void => {
@@ -162,26 +118,15 @@ export const letWordsGo = (key: ModeKey): void => {
   unkept.put(rest);
 };
 
-// The words of an idea as the sheet reads them back once written.
-const onSheet = (text: string): string =>
-  text
-    .trim()
-    .split("\n")
-    .map((line) => line.trimEnd())
-    .join("\n");
-
-// An idea may be written and Tisty close before hearing so: the newest on the sheet is not offered again.
-export const letWrittenIdeasGo = async (): Promise<void> => {
-  const held = Object.values(unkept.current()).filter(
-    ({ mode }) => mode.official && mode.key === IDEA_MODE,
+// A plugin may write the words and Tisty close before hearing so: found where it writes, they are not offered again.
+export const letWrittenGo = (): Promise<unknown> =>
+  Promise.allSettled(
+    Object.values(unkept.current()).map(async ({ text, mode, sent, at }) => {
+      if (!sent || at === undefined) return;
+      const written = await pluginCaptureWritten(mode.plugin, text, at);
+      if (written && unkept.current()[mode.key]?.text === text) letWordsGo(mode.key);
+    }),
   );
-  if (held.length === 0) return;
-  const newest = (await brainstormOf())?.newest;
-  for (const { text, mode } of held) {
-    if (unkept.current()[mode.key]?.text !== text) continue;
-    if (newest && onSheet(text) === onSheet(newest)) letWordsGo(mode.key);
-  }
-};
 
 // Then any that still holds words though its plugin is gone.
 export const withUnkept = (

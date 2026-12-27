@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Doc } from "../core";
 import { docBackTo, type Earlier as Version, whenOf } from "../earlier";
+import { useHistoryAsked } from "../historyAsked";
 import { cut, settled, turned } from "../saving";
 import Earlier from "./Earlier";
 import type { CardsShown } from "./liveCards";
@@ -16,7 +17,6 @@ interface Asked {
   before: () => Promise<unknown>;
   onWentBack: (said: Doc, when: string) => void | Promise<void>;
   onEmptied?: () => void;
-  agentFile?: { restores: boolean };
   onError: (problem: unknown) => void;
 }
 
@@ -31,6 +31,7 @@ export const useEarlier = (asked: Asked) => {
   const [shown, setShown] = useState<string | null>(null);
   // Another document's history is never left open over this one.
   useEffect(() => setShown(null), [file]);
+  useHistoryAsked(file, setShown);
 
   const back = async (one: Version) => {
     if (!file) return;
@@ -56,7 +57,6 @@ export const useEarlier = (asked: Asked) => {
           await settled();
         }}
         onEmptied={asked.onEmptied}
-        agentFile={asked.agentFile}
         onClose={() => setShown(null)}
         onError={asked.onError}
       />

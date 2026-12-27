@@ -126,7 +126,11 @@ fn finished(
 ) -> Answer<Wiped> {
     let now = sealed_now(home)?;
     if now.turned == 0 {
-        return Ok(Wiped { gone: 0, left: 0 });
+        return Ok(Wiped {
+            gone: 0,
+            left: 0,
+            late: false,
+        });
     }
     let key = key_of(session, &now)?;
     let wiped = tisty_carrier::finish_rekey(plain, home, &key, &now.cloud, asked)

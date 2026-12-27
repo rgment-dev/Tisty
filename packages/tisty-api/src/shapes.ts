@@ -255,11 +255,11 @@ export interface InvalidData {
 
 /** What changes of one of the plugin's own entries. What is left out stays as it was. */
 export interface ItemChange {
-  /** Its id in the manifest. */
+  /** Its id in the manifest; for a row, the kind of its sheet. */
   readonly id: string;
   /**
    * view for its entry in the sidebar, bar for its option in a menu or its button in a block's
-   * window.
+   * window, row for the entry a type of document has in the sidebar.
    */
   readonly kind: ItemKind;
   /**
@@ -278,8 +278,11 @@ export interface ItemChange {
   readonly hidden?: boolean;
 }
 
-/** Where the plugin declares it: contributes.views or contributes.bars. */
-export type ItemKind = "view" | "bar";
+/**
+ * Where the plugin declares it: contributes.views, contributes.bars or the row of
+ * contributes.sheets.
+ */
+export type ItemKind = "view" | "bar" | "row";
 
 /** Whether a call would go through. */
 export interface Lacking {
@@ -602,11 +605,22 @@ export type OpenKind =
   /** A file, in the program that opens it on this computer. */
   | "file"
   /**
+   * The earlier versions of a document the plugin reads, beside the document. They open once for a
+   * click or a key in the frame that asks, within a second, or once for a command the person ran
+   * while it runs.
+   */
+  | "history"
+  /**
    * The plugin's own window where the person sets it up, and never another plugin's. It opens once
    * for a click or a key in the frame that asks, within a second, or once for a command they ran
    * while it runs; otherwise nothing opens.
    */
-  | "settings";
+  | "settings"
+  /**
+   * The page of the folder the plugin keeps, at one of the ids its manifest declares in opens when
+   * one is said. Nothing opens while another plugin shows that folder.
+   */
+  | "page";
 
 /** Which page of the plugin this is. */
 export type PageKind =
@@ -623,7 +637,9 @@ export type PageKind =
   /** A document of a type the plugin shows whole. */
   | "sheet"
   /** A card over a document of the AGENTS folder, and over no other. */
-  | "card";
+  | "card"
+  /** What shows on opening a folder of Tisty's own that the plugin keeps. */
+  | "folder";
 
 /** How a script ended. */
 export interface ProcessEnded {
@@ -766,6 +782,11 @@ export type SecretSent =
       readonly user?: never;
     };
 
+/** A page of the settings of Tisty. */
+export type SettingsSection =
+  /** What Tisty writes for the agents of this computer, and in whose folders. */
+  "agents";
+
 /** What the plugin shared. */
 export interface ShareMade {
   /**
@@ -858,13 +879,6 @@ export interface Theme {
   readonly soft: string;
 }
 
-/**
- * What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills;
- * skills-short, the skills some agents do not reach; skills-unused, the line that narrows its
- * section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.
- */
-export type TistyRow = "skill-readers" | "skills-short" | "skills-unused" | "tisty-own";
-
 /** The + of a section, which runs one of the plugin's commands. */
 export interface TreeAdd {
   /** The id of an action of the tree in the manifest. */
@@ -890,8 +904,8 @@ export interface TreeNote {
 }
 
 /**
- * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a
- * document, or one Tisty draws by itself.
+ * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, or
+ * a document.
  */
 export type TreeRow =
   | {
@@ -903,9 +917,9 @@ export type TreeRow =
       /** The + beside it. */
       readonly add?: TreeAdd;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
-      readonly row?: never;
     }
   | {
       /** The id of a folder under the root, once in the whole tree. */
@@ -915,9 +929,9 @@ export type TreeRow =
       readonly rows: readonly TreeRow[];
       readonly add?: never;
       readonly name?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
-      readonly row?: never;
     }
   | {
       readonly kind: "group";
@@ -930,9 +944,9 @@ export type TreeRow =
       readonly rows: readonly TreeRow[];
       readonly add?: never;
       readonly id?: never;
+      readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
-      readonly row?: never;
     }
   | {
       /**
@@ -941,6 +955,8 @@ export type TreeRow =
        */
       readonly id: string;
       readonly kind: "doc";
+      /** One of the icons the manifest may name, in place of the one Tisty gives it. */
+      readonly icon?: string;
       /** The few words at its right. */
       readonly note?: TreeNote;
       /**
@@ -951,18 +967,6 @@ export type TreeRow =
       readonly add?: never;
       readonly rows?: never;
       readonly name?: never;
-      readonly row?: never;
-    }
-  | {
-      readonly kind: "tisty";
-      /** Which one, once in each place. */
-      readonly row: TistyRow;
-      readonly add?: never;
-      readonly id?: never;
-      readonly rows?: never;
-      readonly name?: never;
-      readonly note?: never;
-      readonly state?: never;
     };
 
 /** What a plugin says with words it did not keep. */

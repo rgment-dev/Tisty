@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2020",
     "useDefineForClassFields": true,
-    "lib": ["ES2020", "ES2022.Intl", "DOM", "DOM.Iterable"],
+    "lib": ["ES2020", "ES2021.WeakRef", "ES2022.Intl", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
 
@@ -24,8 +24,6 @@
     "src",
     "mobile/main.tsx",
     "mobile/src",
-    "../packages/tisty-diagrams/src",
-    "../packages/tisty-diagrams/tests",
     "../packages/tisty-editor/src",
     "../packages/tisty-editor/tests",
     "../packages/tisty-sheet/src",

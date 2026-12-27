@@ -95,6 +95,24 @@ fn a_wipe_remembers_how_much_it_had_to_leave_unencrypted() {
 }
 
 #[test]
+fn what_a_wipe_leaves_holds_the_key_back_only_while_a_computer_wrote_late() {
+    let home = tempfile::tempdir().unwrap();
+    let after = |left, late| {
+        let gone = 1;
+        remembered(
+            home.path(),
+            "cloud-a",
+            &tisty_carrier::Wiped { gone, left, late },
+        );
+        plain_kept(home.path(), "cloud-a")
+    };
+
+    assert_eq!(after(2, false), Some(2));
+    assert_eq!(after(2, true), None);
+    assert_eq!(after(0, false), Some(0));
+}
+
+#[test]
 fn a_cloud_sealed_again_never_takes_a_turn_before_the_one_the_log_names() {
     let asked = |logged: Option<&CloudKey>| {
         let home = tempfile::tempdir().unwrap();

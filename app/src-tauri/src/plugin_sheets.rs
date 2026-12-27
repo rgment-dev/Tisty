@@ -1,30 +1,29 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-use serde::{Deserialize, Serialize};
-use tisty_core::State;
-use tisty_core::api::documents::kinds::{self, Mode};
+use serde::Serialize;
+use tisty_core::api::documents::docs;
 use tisty_core::api::documents::policy;
-use tisty_core::api::documents::{diary, docs};
+use tisty_core::api::syncing::holes;
 use tisty_core::model::Kept;
+use tisty_core::{Paths, State};
 use tisty_markdown::front;
-use tisty_plugin::bridge::{holds, unlocks};
+use tisty_plugin::bridge::unlocks;
 use tisty_plugin::calls::sheets::SheetChanged as Told;
+use tisty_plugin::keeping::{
+    CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
+};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
-use tisty_plugin::sheets::{Layout, Sheet, may_show, owner_of};
-use tisty_plugin::{cards, trees};
+use tisty_plugin::sheets::{Sheet, may_show, owner_of};
 
+use crate::answers::brainstorming::made_anew;
 use crate::plugin_bridge::{Approved, doc_judged, doc_reached, doc_writable};
-use crate::plugin_docs::class_reached;
 use crate::plugin_open::Opened;
+use crate::plugin_went::plugins_run_here;
 use crate::{Answer, Refusal, Session, held};
 
-const FILE: &str = "addon-sheets.json";
-/// The folder of the agents, chosen for as a type of document is: who draws the card of its documents and its rows.
-/// No type can be named so.
-pub const FOLDER: &str = "folder:agents";
 const READS: &str = "docs.read";
 const WRITES: &str = "docs.write";
 
@@ -42,55 +41,12 @@ struct Brought {
     tree: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Chosen {
-    #[serde(default)]
-    kinds: BTreeMap<String, Option<String>>,
-    #[serde(default)]
-    told: BTreeMap<String, BTreeSet<String>>,
-}
-
 static CHOOSING: Mutex<()> = Mutex::new(());
 
-impl Chosen {
-    pub fn read(private: &Path) -> Self {
-        std::fs::read(private.join(FILE))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
-    }
-
-    fn write(&self, private: &Path) -> tisty_core::Result<()> {
-        std::fs::create_dir_all(private)?;
-        let bytes = serde_json::to_vec_pretty(self)?;
-        tisty_core::store::write_atomic(&private.join(FILE), &bytes)
-    }
-}
-
-fn holder<'a>(kind: &str, chosen: &Chosen, offered: &'a [Offer]) -> Option<&'a Offer> {
-    let official = || {
-        let maker = |one: &&Offer| Some(one.plugin.as_str()) == owner_of(kind);
-        let made = offered.iter().find(maker);
-        made.or_else(|| offered.iter().find(|one| one.official))
-    };
-    match chosen.kinds.get(kind) {
-        Some(None) if kind != FOLDER => None,
-        Some(Some(id)) => offered
-            .iter()
-            .find(|one| one.plugin == *id)
-            .or_else(official),
-        // The folder of the agents always goes to one: the official, or another only once the person chose it.
-        _ => official().or(match offered {
-            [only] if kind != FOLDER => Some(only),
-            _ => None,
-        }),
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Offer {
-    plugin: String,
-    official: bool,
+fn write(chosen: &Chosen, private: &Path) -> tisty_core::Result<()> {
+    std::fs::create_dir_all(private)?;
+    let bytes = serde_json::to_vec_pretty(chosen)?;
+    tisty_core::store::write_atomic(&private.join(CHOSEN), &bytes)
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -104,11 +60,16 @@ pub struct Way {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Rowed {
+    kind: String,
+    plugin: String,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Mounted {
     plugin: String,
     kind: String,
     entry: String,
-    layout: Layout,
     sheet: Told,
 }
 
@@ -133,10 +94,8 @@ impl Sheets {
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         open.iter()
             .filter(|one| {
-                approved.record(&one.plugin).is_some_and(|record| {
-                    (one.card && cards::may_show(&record))
-                        || (one.tree && holds(&record, trees::PERMISSION))
-                })
+                let record = approved.record(&one.plugin);
+                record.is_some_and(|record| may_keep_folder(&record, one.card, one.tree))
             })
             .map(|one| Offer {
                 plugin: one.plugin.clone(),
@@ -166,10 +125,7 @@ impl Sheets {
         open.iter()
             .filter_map(|one| {
                 let record = approved.record(&one.plugin)?;
-                let sheet = one
-                    .sheets
-                    .iter()
-                    .find(|sheet| sheet.kind == kind && drawable(sheet))?;
+                let sheet = one.sheets.iter().find(|sheet| sheet.kind == kind)?;
                 may_show(&record, kind).then(|| {
                     let offer = Offer {
                         plugin: one.plugin.clone(),
@@ -239,37 +195,63 @@ impl Sheets {
             .find_map(|kind| self.shown_by(approved, chosen, &kind))?;
         let others = owner_of(&sheet.kind) != Some(&record.id);
         let shut = state.shut(kept.id) || state.held_away(kept);
-        let held_back = shut && sheet.layout != Layout::Days && !unlocks(&record);
+        let held_back = shut && !unlocks(&record);
         let reached = |permission| doc_judged(state, &record, kept, permission, held_back);
-        let (writes, writable) = match sheet.layout {
-            Layout::Own => {
-                let writable = !shut && doc_writable(state, &record, kept);
-                (reached(WRITES), writable)
-            }
-            Layout::Days => {
-                let reached = class_reached(state, &record, &sheet.kind);
-                (reached, reached && diary::takes(root, state, today))
-            }
-        };
-        if !reached(READS) || (others && !writes) {
+        if !reached(READS) || (others && !reached(WRITES)) {
             return None;
         }
-        let seen = doc_judged(state, &record, kept, READS, shut);
         let above = kept.page_of.and_then(|up| state.docs.get(&up));
-        let book = above.filter(|up| seen && doc_reached(state, &record, up));
+        let book = above.filter(|up| doc_reached(state, &record, up));
+        let writable = !shut && doc_writable(state, &record, kept);
         Some(Mounted {
             plugin: record.id,
             kind: sheet.kind,
             entry: sheet.entry,
-            layout: sheet.layout,
             sheet: Told {
-                doc: seen.then(|| kept.file.clone()),
-                title: kept.title.clone().filter(|_| seen),
+                doc: kept.file.clone(),
+                title: kept.title.clone(),
                 page_of_title: book.and_then(|up| up.title.clone()),
                 today: today.to_string(),
                 writable,
             },
         })
+    }
+
+    /// Whether the plugin draws that type because the person chose it. What comes with Tisty needs no choice, and
+    /// another that draws it for want of any other was not chosen.
+    pub fn chose(
+        &self,
+        approved: &Approved,
+        chosen: &Chosen,
+        kind: &str,
+        record: &Installed,
+    ) -> bool {
+        let named = || {
+            let one = chosen.kinds.get(kind).and_then(Option::as_ref);
+            one == Some(&record.id)
+        };
+        self.shown_by(approved, chosen, kind)
+            .is_some_and(|(shows, _)| shows.id == record.id)
+            && (record.came_with_tisty() || named())
+    }
+
+    /// The types with an entry in the sidebar, each with the plugin that shows it.
+    pub fn rows(&self, approved: &Approved, chosen: &Chosen) -> Vec<Rowed> {
+        let kinds: BTreeSet<String> = {
+            let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            let all = open.iter().flat_map(|one| one.sheets.iter());
+            all.map(|sheet| sheet.kind.clone()).collect()
+        };
+        kinds
+            .into_iter()
+            .filter_map(|kind| {
+                let (record, sheet) = self.shown_by(approved, chosen, &kind)?;
+                sheet.row.map(|_| Rowed {
+                    kind,
+                    plugin: record.id,
+                })
+            })
+            .collect()
     }
 
     fn shown_by(
@@ -298,16 +280,11 @@ fn shown_kinds(root: &Path, state: &State, kept: &Kept) -> Vec<String> {
     kinds
 }
 
-fn kinds_of(state: &State, kept: &Kept) -> Vec<String> {
+pub fn kinds_of(state: &State, kept: &Kept) -> Vec<String> {
     match policy::class_unread(state, kept) {
         policy::DOC => kept.kinds.clone().unwrap_or_default(),
         class => vec![class.to_owned()],
     }
-}
-
-fn drawable(sheet: &Sheet) -> bool {
-    sheet.layout != Layout::Days
-        || kinds::declared(&sheet.kind).is_some_and(|one| one.write.mode == Mode::AppendDated)
 }
 
 fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {
@@ -315,6 +292,21 @@ fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {
         true => Ok(()),
         false => Err(Refusal::of("notAllowed")),
     }
+}
+
+/// Where no plugin runs none can be turned on, so nobody took the folder of the agents away.
+pub fn folder_kept(paths: &Paths, community: bool) -> bool {
+    !plugins_run_here() || folder_kept_by(&paths.plugins(), &paths.private(), community).is_some()
+}
+
+/// Asked by the window, which offers and runs what writes in the agents' files only while somebody keeps their folder.
+#[tauri::command(async)]
+pub fn agents_kept(session: tauri::State<'_, Mutex<Session>>) -> bool {
+    let (paths, community) = {
+        let now = held(&session);
+        (now.paths.clone(), now.config.community_plugins())
+    };
+    folder_kept(&paths, community)
 }
 
 #[tauri::command(async)]
@@ -325,6 +317,64 @@ pub fn plugin_sheet_ways(
 ) -> Vec<Way> {
     let private = held(&session).paths.private();
     sheets.ways(&approved, &Chosen::read(&private))
+}
+
+#[tauri::command(async)]
+pub fn plugin_sheet_rows(
+    session: tauri::State<'_, Mutex<Session>>,
+    sheets: tauri::State<'_, Sheets>,
+    approved: tauri::State<'_, Approved>,
+) -> Vec<Rowed> {
+    let private = held(&session).paths.private();
+    sheets.rows(&approved, &Chosen::read(&private))
+}
+
+/// Opens the document of a type, made with that title where the person has none yet.
+#[tauri::command(async)]
+pub fn plugin_sheet_begun(
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+    sheets: tauri::State<'_, Sheets>,
+    approved: tauri::State<'_, Approved>,
+    kind: String,
+    title: String,
+) -> Answer<String> {
+    only_main(&window)?;
+    let private = held(&session).paths.private();
+    let rows = sheets.rows(&approved, &Chosen::read(&private));
+    if !rows.iter().any(|one| one.kind == kind) {
+        return Err(Refusal::of("notAllowed"));
+    }
+    begun(&mut held(&session), &kind, &title)
+}
+
+fn begun(session: &mut Session, kind: &str, title: &str) -> Answer<String> {
+    if owner_of(kind).is_none() {
+        return Err(Refusal::of("notAllowed"));
+    }
+    let root = session.paths.docs();
+    let state = &session.state;
+    let mine = |kept: &&Kept| kept.page_of.is_none() && !kept.guest && !state.held_away(kept);
+    let away = |kept: &Kept| docs::resolve(&root, &kept.file).is_ok_and(|at| holes::a_hole(&at));
+    let mut papers: Vec<_> = state.papers().filter(mine).collect();
+    papers.sort_by_key(|kept| kept.id);
+    let read = papers.iter().find(|kept| {
+        kinds_of(state, kept).iter().any(|one| one == kind)
+            && (away(kept) || docs::read(&root, &kept.file).is_ok())
+    });
+    // One whose marks nobody read yet may be of this type too, but none is pulled down to find out.
+    let unread = || {
+        papers.iter().find(|kept| {
+            kept.kinds.is_none()
+                && !away(kept)
+                && docs::read(&root, &kept.file)
+                    .is_ok_and(|body| front::kinds(&body).iter().any(|one| one == kind))
+        })
+    };
+    if let Some(kept) = read.or_else(unread) {
+        return Ok(kept.file.clone());
+    }
+    made_anew(session, &format!("---\nkind: {kind}\n---\n\n# {title}\n\n"))
 }
 
 #[tauri::command(async)]
@@ -364,7 +414,7 @@ fn chose(
         .entry(kind.to_owned())
         .or_default()
         .extend(offered);
-    chosen.write(private)?;
+    write(&chosen, private)?;
     Ok(sheets.ways(approved, &chosen))
 }
 
@@ -393,7 +443,7 @@ fn settled(private: &Path, sheets: &Sheets, approved: &Approved, kind: &str) -> 
         chosen.kinds.entry(way.kind).or_insert(way.plugin);
     }
     if chosen != was {
-        chosen.write(private)?;
+        write(&chosen, private)?;
     }
     Ok(())
 }

@@ -108,6 +108,7 @@ fn worked_out(
     place: &Place,
     wish: Wish,
 ) -> Result<Option<Change>, Refused> {
+    super::kept_up(session)?;
     if !reached(session, record, &wish.file) {
         return Err(Refused::Missing);
     }

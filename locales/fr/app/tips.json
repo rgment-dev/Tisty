@@ -83,9 +83,5 @@
   "tipPaletteHow1": "Appuie sur {{name}} et tape une partie du nom.",
   "tipPaletteHow2": "Commence par « > » pour voir les actions.",
   "tipPaletteHow3": "Entrée ouvre ce que tu as choisi.",
-  "tipPaletteWhy": "Tu vois ceci parce que tu gardes déjà beaucoup de documents.",
-  "tipBrainstyTitle": "Vois comment tout ce que tu gardes est relié",
-  "tipBrainstyBody": "Brainsty dessine tes documents, tes tâches et tes étiquettes en réseau, et te montre ce qui est resté isolé.",
-  "tipBrainstyGo": "Ouvrir Brainsty",
-  "tipBrainstyWhy": "Tu vois ceci parce que tu gardes déjà beaucoup de documents."
+  "tipPaletteWhy": "Tu vois ceci parce que tu gardes déjà beaucoup de documents."
 }

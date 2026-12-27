@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     // Settings asks first whether this computer said yes; these cards always find it did.
     if (cmd === "agents_state")
       return Promise.resolve({ folder: "f", consented: true, allOn: true, assistants: [] });
+    if (cmd === "agents_skill_readers") return Promise.resolve([]);
     return ipc.answer(cmd, args ?? {});
   },
 }));
@@ -714,6 +715,16 @@ describe("what waits for the person after a rule leaves", () => {
     await waitFor(() => expect(closed).toHaveBeenCalled());
   });
 
+  it("names an agent that only reads skills as people know it", async () => {
+    const left = { ...loose, at: "/h/.kiro/skills/pdf/SKILL.md", assistant: "kiro" };
+    ipc.answer = (cmd) =>
+      cmd === "agents_look"
+        ? Promise.resolve(waiting({ loose: [left] }))
+        : Promise.resolve({ told: [], both: [], loose: [], unled: [] });
+    render(<AgentsFirst onClose={() => {}} onChanged={() => {}} />);
+    expect(await screen.findByText(/Kiro lo sigue leyendo/)).toBeTruthy();
+  });
+
   it("shows why a file could not go and keeps asking", async () => {
     ipc.answer = (cmd) => {
       if (cmd === "agents_look") return Promise.resolve(waiting({ loose: [loose] }));
@@ -810,7 +821,7 @@ describe("what Settings offers once this computer said yes", () => {
     );
     expect(
       await screen.findByText(
-        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.",
+        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.",
       ),
     ).toBeTruthy();
   });
@@ -914,7 +925,7 @@ describe("looking again, and an assistant with no files yet", () => {
     render(<AgentsFirst onClose={() => {}} onChanged={() => {}} />);
     expect(
       await screen.findByText(
-        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.",
+        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.",
       ),
     ).toBeTruthy();
   });
@@ -950,7 +961,7 @@ describe("looking again, and an assistant with no files yet", () => {
     expect(screen.getByText("Codex · ya está en Agentes")).toBeTruthy();
     expect(
       screen.getByText(
-        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.",
+        "Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.",
       ),
     ).toBeTruthy();
   });

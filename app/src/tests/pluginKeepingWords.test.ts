@@ -3,6 +3,7 @@ import type { Asked, Card, Place } from "../api/pluginKeeping";
 import { adopt, t } from "../locales";
 import {
   canOf,
+  canSaid,
   firstPick,
   kept,
   mustPick,
@@ -140,8 +141,23 @@ describe("how far a permission reaches", () => {
     expect(reachSaid(asking({ reach: { event: "weird" } }))).toBe("weird");
   });
 
+  it("says in full what one kept to the diary does, and nothing more of its reach", () => {
+    const reading = asking({ id: "docs.private", reach: { type: "diary" } });
+    const writing = asking({ id: "docs.write", reach: "diary" });
+    expect(canSaid(reading)).toBe("Read everything you wrote in your diary");
+    expect(canSaid(writing)).toBe(
+      "Add, correct and remove in your diary. Before removing, Tisty asks you",
+    );
+    expect([reachSaid(reading), reachSaid(writing)]).toEqual([undefined, undefined]);
+    for (const one of [
+      asking({ id: "docs.private", reach: { type: "ideas" } }),
+      asking({ id: "docs.write", reach: "everything" }),
+      asking({ id: "ui.sheets-others", reach: { type: "diary" } }),
+    ])
+      expect(canSaid(one)).toBe(canOf(one.id));
+  });
+
   it("says the list or folder it suggests", () => {
-    expect(reachSaid(asking({ reach: "diary" }))).toBe("Only your diary");
     expect(reachSaid(asking({ reach: { list: "Inbox" } }))).toBe("It suggests “Inbox”.");
     expect(reachSaid(asking({ reach: { folder: "Notes" } }))).toBe("It suggests “Notes”.");
   });
@@ -200,7 +216,9 @@ describe("picking a place for a permission", () => {
     const diary = asking({ id: "docs.private", chosen: null, reach: { type: "diary" } });
     const theirs = asking({ id: "docs.private", chosen: null, reach: { type: "acme/diary" } });
 
-    expect(reachSaid(diary)).toBe("Only those of type “Diary”");
+    const shown = asking({ id: "ui.sheets-others", chosen: null, reach: { type: "diary" } });
+
+    expect(reachSaid(shown)).toBe("Only those of type “Diary”");
     expect(reachSaid(theirs)).toBe("Only those of type “acme/diary”");
     expect(typeSaid("constructor")).toBe("constructor");
     expect(mustPick(diary)).toBe(false);

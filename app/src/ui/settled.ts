@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 // Long enough to have seen the question: a click or a key meant for what was there before never answers it.
 export const SETTLES_MS = 700;
 
-// Counts only while the window is in front, and starts over with every press made before its time.
-export function useSettled(): boolean {
-  const [settled, setSettled] = useState(false);
+// Counts only while the window is in front, and starts over with every press made before its time, or once `shown` is another.
+export function useSettled(shown: unknown = null): boolean {
+  const [seen, setSeen] = useState<{ readonly shown: unknown }>();
+  const settled = seen !== undefined && seen.shown === shown;
   useEffect(() => {
     if (settled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -13,7 +14,7 @@ export function useSettled(): boolean {
     const start = () => {
       stop();
       if (!document.hidden && document.hasFocus())
-        timer = setTimeout(() => setSettled(true), SETTLES_MS);
+        timer = setTimeout(() => setSeen({ shown }), SETTLES_MS);
     };
     start();
     window.addEventListener("focus", start);
@@ -29,6 +30,6 @@ export function useSettled(): boolean {
       window.removeEventListener("pointerdown", start, true);
       window.removeEventListener("keydown", start, true);
     };
-  }, [settled]);
+  }, [settled, shown]);
   return settled;
 }

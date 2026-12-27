@@ -5,6 +5,13 @@ import { DANGERS, type Danger } from "./dangers";
 import type { KeyLeft } from "./useKeyLeft";
 import { ZoneButtons } from "./Zone";
 
+// Google keeps these files where a person cannot reach them, so what is left goes another way there.
+const wipedSaid = (left: number, late: boolean, hidden: boolean) => {
+  if (left === 0) return "sealWiped";
+  if (late) return "sealWipedLate";
+  return hidden ? "sealWipedLeftHidden" : "sealWipedLeft";
+};
+
 export default function SealExits({
   shown,
   keyLeft,
@@ -42,7 +49,10 @@ export default function SealExits({
     run(
       "sealWipe",
       () => during(sealingWipe),
-      (gone) => tell({ card: "sealing", text: fill("sealWiped", String(gone)) }),
+      ({ gone, left, late }) => {
+        const said = wipedSaid(left, late, shown.cloud === "google");
+        tell({ card: "sealing", text: fill(said, String(gone), String(left)) });
+      },
     );
   };
   const wipeOld = async () => {

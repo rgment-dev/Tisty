@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use super::*;
-use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Text, Who};
+use crate::calls::{Answer, Refused};
 
 const DOC: &str = "4nnctnme-0354";
 const FOLDER: &str = "01JH2ZB7E5T8QH3MWK6XVN4D0R";
@@ -113,6 +113,126 @@ impl Described for DocsGet {
     }
 }
 
+impl Described for DocsListEntries {
+    const MAY: &'static [&'static str] = &["docs.locked"];
+    const TEXT: Text = Text {
+        summary: "Lists the entries of one document the plugin reaches.",
+        description: "A day in the diary, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the document, and an answer always holds one at least. A locked or archived document is read only with docs.locked.",
+        who: Who::Tisty,
+        since: "1.0",
+        result: "entries",
+        refusals: &[
+            (Refused::Denied, "The plugin lacks the permission."),
+            (
+                Refused::Behind,
+                "The words of the document have not come down to this computer yet.",
+            ),
+            (
+                Refused::Invalid,
+                "The id is missing, empty or too long, or after is not what next said.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+            ),
+            (Refused::TooBig, "The document is larger than Tisty opens."),
+        ],
+        limits: &[
+            ("itemsAtOnce", MOST_ENTRIES as u64),
+            ("bodyCharacters", LONGEST_BODY as u64),
+        ],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        let said = |text: &str| Body {
+            text: text.to_owned(),
+            cut: false,
+        };
+        vec![Example {
+            name: "A day of the diary with a note",
+            args: json!({ "id": DOC }),
+            value: DocEntries {
+                items: vec![DocEntry {
+                    entry: "0".to_owned(),
+                    heading: Some("Monday 21".to_owned()),
+                    level: Some(2),
+                    day: Some("2026-12-21".to_owned()),
+                    pieces: vec![
+                        DocPiece {
+                            entry: "0.0".to_owned(),
+                            kind: PieceKind::Words,
+                            text: said("The bus left at nine."),
+                            via: None,
+                            at: None,
+                        },
+                        DocPiece {
+                            entry: "0.1".to_owned(),
+                            kind: PieceKind::Note,
+                            text: said("Buy stamps"),
+                            via: None,
+                            at: Some("2026-12-21 18:08".to_owned()),
+                        },
+                    ],
+                }],
+                next: None,
+                print: PRINT.to_owned(),
+            },
+        }]
+    }
+}
+
+impl Described for DocsDraw {
+    const MAY: &'static [&'static str] = &["docs.locked"];
+    const TEXT: Text = Text {
+        summary: "Draws entries of one document the plugin reaches.",
+        description: "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time; a picture too big or too slow for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. A note among the words of a day keeps its paper and its color. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+        who: Who::Tisty,
+        since: "1.0",
+        result: "drawn",
+        refusals: &[
+            (Refused::Denied, "The plugin lacks the permission."),
+            (
+                Refused::Behind,
+                "The words of the document have not come down to this computer yet.",
+            ),
+            (
+                Refused::Changed,
+                "print no longer names what the document says: ask docs.listEntries again.",
+            ),
+            (
+                Refused::Invalid,
+                "The id or print is missing, entries names one the document has not, or after is not what next said.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+            ),
+            (Refused::TooBig, "The document is larger than Tisty opens."),
+        ],
+        limits: &[
+            ("itemsAtOnce", MOST_DRAWN as u64),
+            ("htmlCharacters", MOST_DRAWN_CHARACTERS as u64),
+            ("picturePixels", LONGEST_PICTURE as u64),
+            ("timeoutMs", DRAWN_WITHIN_MS),
+        ],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "A note with a link",
+            args: json!({ "id": DOC, "print": PRINT, "entries": ["0.1"] }),
+            value: DocDrawn {
+                items: vec![DrawnEntry {
+                    entry: "0.1".to_owned(),
+                    html: "<section data-entry=\"0.1\"><p>Buy <a data-link=\"74\">stamps</a></p></section>"
+                        .to_owned(),
+                }],
+                next: None,
+            },
+        }]
+    }
+}
+
 impl Described for DocsListFolders {
     const TEXT: Text = Text {
         summary: "Lists the folders the plugin reaches.",
@@ -135,6 +255,47 @@ impl Described for DocsListFolders {
                 icon: None,
                 color: Some("green".to_owned()),
             }]),
+        }]
+    }
+}
+
+impl Described for DocsOpenLink {
+    const OR: &'static [&'static str] = &["docs.private"];
+    const ALSO: &'static [&'static str] = &["ui.open"];
+    const MAY: &'static [&'static str] = &["docs.locked"];
+    const TEXT: Text = Text {
+        summary: "Opens one link of a document the plugin reads, by its number.",
+        description: "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser.",
+        who: Who::Window,
+        since: "1.0",
+        result: "nothing",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks a permission it needs, or no click, key or command of the person is behind the call.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document, it is out of the reach of the plugin, or no link of it has that number.",
+            ),
+            (
+                Refused::Invalid,
+                "An id is missing, or link is not a whole number from 0.",
+            ),
+            (
+                Refused::Changed,
+                "The document says something else than print names, so its links have other numbers.",
+            ),
+            (Refused::Failed, "Nothing on this computer took the link."),
+        ],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "A link was pressed",
+            args: json!({ "id": DOC, "print": PRINT, "link": 214 }),
+            value: (),
         }]
     }
 }
@@ -240,7 +401,7 @@ impl Described for DocsAppend {
 impl Described for DocsAddEntry {
     const TEXT: Text = Text {
         summary: "Adds an entry to a type, the way that type is written.",
-        description: "Under today for a type written by days, or one more for a type written by entries. Through a plugin that comes with Tisty an entry is the person's own word; through any other it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
+        description: "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
         who: Who::Tisty,
         since: "1.0",
         result: "written",
@@ -366,7 +527,7 @@ impl Described for DocsMoveEntry {
     const MAY: &'static [&'static str] = &["tasks.write"];
     const TEXT: Text = Text {
         summary: "Moves an entry from a document written by entries, such as the ideas, or shown as notes, to a task, another document or the diary.",
-        description: "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. Through a plugin that comes with Tisty it stays the person's own word; through any other it is told as the plugin's. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
+        description: "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's.",
         who: Who::Tisty,
         since: "1.0",
         result: "moved",
@@ -420,6 +581,108 @@ impl Described for DocsMoveEntry {
                 id: "01JH2Z8Q4W3N7RV5KX0M9TCDEF".to_owned(),
                 removed: true,
                 title: Some("A map of every bus stop.".to_owned()),
+            },
+        }]
+    }
+}
+
+const NOT_PRESSED: (Refused, &str) = (
+    Refused::Denied,
+    "The plugin lacks the permission, or no click or key of the person in its sheet is behind the call.",
+);
+const BY_ENTRIES: &[(Refused, &str)] = &[
+    NOT_PRESSED,
+    (
+        Refused::Missing,
+        "There is no such document, it is out of the reach of the plugin, or it has no such entry.",
+    ),
+    (
+        Refused::Changed,
+        "The document says something else than print names. What it says now is in data.print.",
+    ),
+    (
+        Refused::Locked,
+        "The document, or what holds it, is locked or archived.",
+    ),
+    (
+        Refused::Unfit,
+        "The document also lives outside Tisty, is of an assistant, waits for the person to keep a shorter version, or would turn into another type; or the words leave something open that takes in what follows them, as code or a comment.",
+    ),
+    (
+        Refused::Busy,
+        "The document is being written by someone else right now.",
+    ),
+    (
+        Refused::Behind,
+        "The person's computers do not run the same Tisty, and nothing is written until they do.",
+    ),
+];
+
+impl Described for DocsUpdateEntry {
+    const TEXT: Text = Text {
+        summary: "Puts other words in one entry of a document, or in one piece of it.",
+        description: "In any document docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go after the words; the words of others in it go with the ones it had. A note keeps its day, its colour and its side. Once for each click or key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. It is the person's own word on the terms docs.addEntry says.",
+        who: Who::Tisty,
+        since: "1.0",
+        result: "written",
+        refusals: &[
+            BY_ENTRIES[0],
+            BY_ENTRIES[1],
+            BY_ENTRIES[2],
+            BY_ENTRIES[3],
+            BY_ENTRIES[4],
+            BY_ENTRIES[5],
+            BY_ENTRIES[6],
+            (
+                Refused::Invalid,
+                "The text is empty or has control characters, or is too long for an entry of that type.",
+            ),
+            (Refused::TooBig, "The document would pass 500 KB."),
+        ],
+        limits: &[("documentBytes", MOST_BYTES)],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "Other words for a day",
+            args: json!({ "id": DOC, "print": PRINT, "entry": "0", "text": "The bus left at ten." }),
+            value: written(),
+        }]
+    }
+}
+
+impl Described for DocsDeleteEntry {
+    const ASKS_THE_PERSON: bool = true;
+    const TEXT: Text = Text {
+        summary: "Asks the person to take one entry out of a document, or one piece of it.",
+        description: "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
+        who: Who::Window,
+        since: "1.0",
+        result: "deleted",
+        refusals: &[
+            BY_ENTRIES[0],
+            BY_ENTRIES[1],
+            BY_ENTRIES[2],
+            BY_ENTRIES[3],
+            BY_ENTRIES[4],
+            BY_ENTRIES[5],
+            BY_ENTRIES[6],
+            (
+                Refused::Invalid,
+                "The entry is not named as docs.listEntries names them.",
+            ),
+        ],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<<Self as Call>::Value>> {
+        vec![Example {
+            name: "A note taken off a day",
+            args: json!({ "id": DOC, "print": PRINT, "entry": "0.1" }),
+            value: EntryDeleted {
+                answer: Answer::Done,
+                print: "8a1d0c5e7b2f4936a0c1d2e3f4051627384950617283940a1b2c3d4e5f607182"
+                    .to_owned(),
             },
         }]
     }

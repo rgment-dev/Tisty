@@ -76,11 +76,14 @@ What you can choose, and what each implies:
 | **A document you share through a plugin instead of Folio** | The servers that plugin named and you approved, under that plugin's terms. Tisty does not seal it for them, and Folio's limits do not apply. See [Plugins](#plugins) |
 
 With a folder, Tisty only ever reads and writes local paths. It has no network
-code for it, no credentials, and no idea which provider — if any — is behind the
-folder you named. Whatever keeps that folder in step between your machines is
-software you already installed and already trust. Reaching your cloud account
-directly is the one way that changes this, and each provider is described in
-its own section below. Encrypting is offered only for those clouds, never for a
+code for it and no credentials. To offer you that folder and name its provider,
+it looks on this computer for the folders your cloud programs keep: by name, in
+Dropbox's own settings and, on Windows, by drive, in the registry and in
+Syncthing's settings. It uses them only to find the folder, and what it reads
+stays on this computer. Whatever keeps that folder in step between your machines
+is software you already installed and already trust. Reaching your cloud account
+directly is the one way that changes this, and each provider is described in its
+own section below. Encrypting is offered only for those clouds, never for a
 folder.
 
 There is no option where Tisty hosts your store. There is no paid tier that
@@ -776,7 +779,7 @@ above.
 | **What it encrypts** | Every file of your store in that cloud: the history, the documents and the attachments. Each one goes into a `sealed/` folder beside the old copy, under the same name, sealed with XChaCha20-Poly1305 under a key that comes from your phrase. Each seal is bound to the cloud and to the file's name, so a file cannot be passed off as another or moved |
 | **What the provider still sees** | As Tisty itself warns before you start: the provider keeps earlier unencrypted versions for a while, in its history and its bin; the names and sizes of the files and how many computers you have stay visible; and while it encrypts, your cloud takes twice the room, until you delete the old copy. Documents are named by an identifier rather than their title, but an attachment's name is a lowercased form of the file's own name. The provider still sees when files change and the address and time of each request |
 | **What stays unencrypted** | `tisty.toml`, which says what the folder is and now also that it is encrypted, with which store and how many times its key was changed; `moved.json`, the signed note left when a computer moves elsewhere; the store's identifier in `store/`; a small mark, `sealed/sealed.mark`, which lets a phrase be checked before anything comes down; and the `knock/` folder, where your computers ask each other for the key. An ask in `knock/` carries the name you gave that computer in Tisty |
-| **The old copy** | It stays as it was until you press *Delete the unencrypted copy*, which deletes only the files whose encrypted copy is already there. Until the last step, cancelling loses nothing. A file too big for the provider to take encrypted is left out and stays as it is |
+| **The old copy** | It stays as it was until you press *Delete the unencrypted copy*, which deletes only the files whose encrypted copy is already there and the documents you deleted since. Until the last step, cancelling loses nothing. A file too big for the provider to take encrypted is left out and stays as it is |
 | **Where the phrase lives** | On the computer where you made it and on the ones where you press *Keep my phrase on this computer*, in the system keychain on macOS or, on Windows, in a DPAPI-sealed file apart from the cloud tokens, which the installer's uninstaller leaves in place. On a copy from the Microsoft Store that file belongs to the package, so expect it to go when you uninstall: keep your phrase outside Tisty first. It is never synced, backed up or put in a parcel. You can show it again in Settings › Security or save it as a PDF; keep that outside Tisty. It never passes through our hands, so nobody can give it back to you |
 | **Your other computers** | A computer that already syncs with you asks for the key on its own, and another of yours that holds it answers, as soon as one of them has Tisty open. A new computer chooses *Let in from another computer* and shows twenty digits, which you type on one of your computers that already reads the encrypted cloud. Or you can type your 24 words on it with *Open my cloud with the phrase*: only the key of your cloud stays on that computer, never the phrase. Either way the key travels only inside the cloud, sealed for that one computer, and is kept in its keychain or, on Windows, in the same sealed folder as the phrase |
 | **Another key** | Since 1.61, *Encrypt again with another key* seals the cloud again, from the encrypted copy and never through an unencrypted one, with a key that comes from the same phrase. It asks first that you delete the unencrypted copy and that every computer be on 1.61. While it copies, the cloud takes twice the room; then the copy with the earlier key is deleted, and if some of it is left Tisty says so and deletes it when you ask. Whatever the provider kept from before, in its history, its bin or its own copies, still opens with the earlier key |
@@ -1321,8 +1324,11 @@ Tisty's own and for theirs.
   you approved for it. Locked and archived documents need a permission of their
   own. Your diary stays out of every reach, the whole store and the folder that
   holds it included, unless you approve the diary itself. Of Tisty's own, Diary
-  adds what you write in it to today and is never given the words of your days,
-  and Ideas only adds to today the idea you send there. A plugin may ask for
+  reads everything you wrote in your diary, to show your days and let you
+  correct them, and adds what you write in it to today. It does so with the
+  permission **Read everything you wrote in your diary**. If you take it back in
+  Settings › Plugins, Diary stops working and your days open as any other
+  document. Ideas only adds to today the idea you send there. A plugin may ask for
   the AGENTS folder alone, and that is the folder Tisty keeps for assistants on
   each computer, never another one with that name. The links between tasks and
   documents show it only what those reads already reach. The same reads let it
@@ -1364,10 +1370,13 @@ Tisty's own and for theirs.
   if you approved the diary itself. A notice in Tisty's window says which plugin
   did it and opens the document, and the text it replaces stays in the
   document's history. An entry it adds to your diary or your ideas is signed as
-  yours, and one of Tisty's own plugins that shows you that document writes
-  there with no notice. An idea that such a plugin moves out of your ideas, to a
-  document or a task, stays signed as yours, also with no such notice. A locked
-  or archived document is never changed.
+  yours only if you clicked or typed in its page right before, or if it is
+  exactly what you wrote in the quick capture; otherwise it is signed as the
+  plugin's. When a plugin of Tisty's own adds an entry that is yours, Tisty does
+  not show a notice. An idea that such a plugin moves out of your ideas, to a
+  document or a task, stays signed as yours, also with no such notice. A plugin
+  takes an entry out only after Tisty shows you what would go and you accept. A
+  locked or archived document is never changed.
 - **Files outside Tisty.** A plugin may name, behind its `linked`
   permissions, the files outside Tisty it would reach: each one by name, or a
   folder well inside one app's own, never your whole home or an app's whole

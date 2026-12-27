@@ -31,7 +31,7 @@ const skill: Shown = {
     [{ text: "Press " }, { keys: ["Ctrl", "P"] }],
   ],
   why: "Because it saves you the setup.",
-  go: { label: "Open Brainsty", to: "brainsty" },
+  go: { label: "Open settings", to: "notices" },
 };
 
 const typed: Shown = {
@@ -231,9 +231,9 @@ describe("the card of a tip", () => {
   it("goes where the tip says", async () => {
     const fns = shown(skill);
 
-    await userEvent.click(screen.getByRole("button", { name: "Open Brainsty" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open settings" }));
 
-    expect(fns.onGo).toHaveBeenCalledWith("brainsty");
+    expect(fns.onGo).toHaveBeenCalledWith("notices");
   });
 
   it("copies the whole line and says it was copied", async () => {
@@ -287,7 +287,7 @@ describe("the card of a tip", () => {
   });
 
   it("draws a mark for every kind of tip without failing", () => {
-    for (const id of ["skill-define", "quick-capture", "palette", "brainsty", "natural", "other"]) {
+    for (const id of ["skill-define", "quick-capture", "palette", "natural", "other"]) {
       const view = render(<Tip apart="right-3" tip={{ ...bare, id }} {...calls()} />);
       expect(view.container.querySelector("svg path")).not.toBeNull();
       view.unmount();

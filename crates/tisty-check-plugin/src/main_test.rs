@@ -125,6 +125,7 @@ fn a_call_that_needs_a_second_permission_is_told_with_it() {
         ("agents.listSessions", "tasks.read"),
         ("card.copyPath", "ui.copy"),
         ("docs.listBlocks", "ui.blocks"),
+        ("docs.openLink", "ui.open"),
         ("tasks.listNotes", "tasks.read"),
         ("tasks.listRecords", "tasks.read"),
     ];
@@ -480,12 +481,17 @@ fn what_reads_a_document_is_told_with_both_permissions_that_open_it() {
         "docs.get",
         "docs.list",
         "docs.listBlocks",
+        "docs.listEntries",
+        "docs.draw",
         "docs.listFolders",
         "docs.search",
     ] {
         assert_eq!(said[name], ["docs.read", "docs.private"], "{name}");
     }
-    assert_eq!(said["ui.setItems"], ["ui.bars", "ui.views"]);
+    assert_eq!(
+        said["ui.setItems"],
+        ["ui.bars", "ui.views", "ui.sheets", "ui.sheets-others"]
+    );
     assert_eq!(said["linked.check"], LINKED);
 }
 
@@ -526,5 +532,9 @@ fn the_rules_tell_the_icons_and_what_may_only_be_optional() {
     assert_eq!(optional, ["docs.locked", "notices.show", "agents.sessions"]);
     assert!(holds(&said.manifest.icons, "leaf"));
     assert!(holds(&said.manifest.folder_hues, "teal"));
+    assert!(holds(&said.manifest.doc_options, "new-page"));
+    assert!(holds(&said.manifest.folder_options, "new-doc"));
+    assert!(holds(&said.manifest.panels, "shown"));
+    assert!(holds(&said.manifest.card_shows, "proposal"));
     assert_eq!(said.manifest.limits["titleCharacters"], 60);
 }

@@ -357,6 +357,23 @@ fn a_shared_skill_moved_to_everyone_takes_every_file_and_keeps_the_old_copies() 
 }
 
 #[test]
+fn a_skill_is_named_whole_whichever_of_its_files_is_asked_about() {
+    let (room, _, script) = shared_skill();
+    let lab = lab("named-whole", room);
+    let moving = lab
+        .asks(Method::AgentsMoveSkill, moved(&script, GLOBAL))
+        .unwrap();
+    assert_eq!(moving["title"], "x", "{moving}");
+    let leaving = lab
+        .asks(
+            Method::AgentsSetHere,
+            json!({ "id": script, "here": false }),
+        )
+        .unwrap();
+    assert_eq!(leaving["title"], "x", "{leaving}");
+}
+
+#[test]
 fn a_move_names_the_folders_left_behind_and_leaves_their_copies_on_disk() {
     let (room, one, two) = shared_skill();
     let lab = lab("move-loose", room);

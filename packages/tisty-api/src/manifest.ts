@@ -95,6 +95,8 @@ export interface PluginManifest {
   readonly keywords?: readonly string[];
   // What it does, at length: up to 1000 characters of plain text, where "\n" breaks a line.
   readonly about?: string;
+  // One of the icons a view takes, beside its name in Settings; without it, that of its first view or option.
+  readonly icon?: string;
   readonly author: { readonly name: string; readonly url: string };
   readonly repository: string;
   readonly license: PluginLicense;

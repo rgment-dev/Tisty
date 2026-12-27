@@ -1,15 +1,18 @@
-import type { CommandRunArgs, TistyMethods, UiCopyArgs } from "tisty-api";
-import { copied } from "../api/app";
+import type { CommandRunArgs, SettingsSection, TistyMethods, UiCopyArgs } from "tisty-api";
+import { copied, openLink } from "../api/app";
 import { pluginConfigure } from "../api/pluginKeeping";
-import { pluginCall, pluginCopy, pluginSees } from "../api/plugins";
+import { pluginCall, pluginCopy, pluginLink, pluginSees } from "../api/plugins";
 import { argued } from "./argued";
 import { BridgeRefusal, type Method, type Methods } from "./bridge";
+import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
-import { refusalOf } from "./methods";
+import { ledTo } from "./leading";
+import { refusalOf, refused } from "./methods";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
 import { pictured } from "./pictures";
 
 export const OPEN_METHOD = "ui.open";
+export const LINK_METHOD = "docs.openLink";
 export const COPY_METHOD = "ui.copy";
 export const LEAVE_METHOD = "ui.leave";
 const MOVE = "docs.moveEntry" satisfies keyof TistyMethods;
@@ -30,7 +33,20 @@ export function setOpener(next: Finder | null) {
   finder = next;
 }
 
-const THINGS = ["task", "doc", "tag", "file"] as const;
+type SectionOpener = (section: SettingsSection) => void;
+
+let sectionOpener: SectionOpener | null = null;
+
+export function setSectionOpener(next: SectionOpener | null) {
+  sectionOpener = next;
+}
+
+const SECTIONS: readonly SettingsSection[] = ["agents"];
+
+const THINGS = ["task", "doc", "tag", "file", "history"] as const;
+
+// A file leaves Tisty for an app of the computer, and earlier versions cover what is in front: only right after a press.
+const PRESSED: readonly string[] = ["file", "history"] satisfies Thing["kind"][];
 
 export interface Thing {
   readonly kind: (typeof THINGS)[number];
@@ -41,12 +57,27 @@ export interface Thing {
 const isId = (said: unknown): said is string =>
   typeof said === "string" && said.length > 0 && said.length <= LONGEST_ID;
 
-export function askedOf(args: unknown): Thing | { readonly kind: "settings" } | undefined {
+type Asked =
+  | Thing
+  | { readonly kind: "settings"; readonly section?: SettingsSection }
+  | { readonly kind: "page"; readonly id?: string };
+
+export function askedOf(args: unknown): Asked | undefined {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return undefined;
-  const { kind: said, id, inFolder, ...rest } = args as Record<string, unknown>;
+  const { kind: said, id, inFolder, section: at, ...rest } = args as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
-  if (said === "settings")
-    return id === undefined && inFolder === undefined ? { kind: said } : undefined;
+  if (said === "settings") {
+    if (id !== undefined || inFolder !== undefined) return undefined;
+    if (at === undefined) return { kind: said };
+    const section = SECTIONS.find((one) => one === at);
+    return section && { kind: said, section };
+  }
+  if (at !== undefined) return undefined;
+  if (said === "page") {
+    if (inFolder !== undefined) return undefined;
+    if (id === undefined) return { kind: said };
+    return isId(id) ? { kind: said, id } : undefined;
+  }
   const kind = THINGS.find((one) => one === said);
   if (!kind || !isId(id)) return undefined;
   if (inFolder === undefined) return { kind, id };
@@ -161,16 +192,45 @@ export function opens(
         const asked = askedOf(args);
         if (!asked) throw new BridgeRefusal("invalid");
         if (asked.kind === "settings") {
-          if (allowed() && (await hand.claim())?.() && allowed())
-            await pluginConfigure(plugin).catch(() => undefined);
+          const pressed = allowed() && (await hand.claim())?.() && allowed();
+          if (pressed && asked.section) sectionOpener?.(asked.section);
+          else if (pressed) await pluginConfigure(plugin).catch(() => undefined);
           return null;
         }
-        // A file leaves Tisty for an app of the computer, so only right after a press; read or not, it is spent.
-        const pressed = asked.kind !== "file" || (await hand.claim())?.();
+        if (asked.kind === "page") {
+          if (!declaresPage(plugin, asked.id)) throw new BridgeRefusal("invalid");
+          if (allowed()) openPage(plugin, asked.id);
+          return null;
+        }
+        // Read or not, the press is spent.
+        const pressed = !PRESSED.includes(asked.kind) || (await hand.claim())?.();
         const found = pressed && allowed() ? finder?.(asked) : undefined;
         const within =
           found && (went?.has(nameOf(found.read)) || (await reached(plugin, found.read)));
         if (within && allowed()) found.open();
+        return null;
+      },
+    },
+    ...follows(plugin, allowed, hand),
+  };
+}
+
+// The plugin names a link of a document it reads and never where it leads: Rust reads that, once the person pressed.
+function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
+  return {
+    [LINK_METHOD]: {
+      permission: "docs.read",
+      beside: ["docs.private"],
+      run: async (args) => {
+        if (!(await hand.claim())?.() || !allowed()) throw handless();
+        const led = ledTo(await pluginLink(plugin, args).catch(refused));
+        if (!led) throw new BridgeRefusal("missing");
+        if (!allowed()) throw new BridgeRefusal("stopped");
+        if (led.kind !== "web") finder?.(led)?.open();
+        else
+          await openLink(led.href).catch(() => {
+            throw new BridgeRefusal("failed");
+          });
         return null;
       },
     },

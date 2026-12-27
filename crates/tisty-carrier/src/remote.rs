@@ -207,6 +207,10 @@ impl<T: Remote + ?Sized> Remote for std::sync::Arc<T> {
     fn other_keys_emptied(&self, turned: u32) -> Result<usize, Hitch> {
         (**self).other_keys_emptied(turned)
     }
+
+    fn beneath(&self) -> Option<&dyn Remote> {
+        (**self).beneath()
+    }
 }
 
 pub(crate) fn folded(name: &str) -> String {
@@ -357,5 +361,10 @@ pub trait Remote: Send + Sync {
     /// The marks of the keys before `turned`, or before its own, stay and say they are done with.
     fn other_keys_emptied(&self, _turned: u32) -> Result<usize, Hitch> {
         Ok(0)
+    }
+
+    /// The same place as the provider holds it, where this one only shows what is sealed there.
+    fn beneath(&self) -> Option<&dyn Remote> {
+        None
     }
 }

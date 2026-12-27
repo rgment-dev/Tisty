@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::manifest::Root;
-use crate::trees::{Action, Stated, Titled, Tone};
+use crate::trees::{Action, Section, Stated, Titled, Tone};
 
 fn titled(id: &str, title: &str) -> Titled {
     Titled {
@@ -11,11 +11,19 @@ fn titled(id: &str, title: &str) -> Titled {
     }
 }
 
+fn section(id: &str, title: &str) -> Section {
+    Section {
+        id: id.into(),
+        title: title.into(),
+        icon: None,
+    }
+}
+
 fn tree() -> Tree {
     Tree {
         id: "agents".into(),
         root: Root::Agents,
-        sections: vec![titled("rules", "Rules"), titled("skills", "Skills")],
+        sections: vec![section("rules", "Rules"), section("skills", "Skills")],
         states: vec![Stated {
             id: "synced".into(),
             title: "Up to date".into(),
@@ -27,6 +35,10 @@ fn tree() -> Tree {
             title: "New rule".into(),
             command: "rule-new".into(),
         }],
+        folder: None,
+        page: None,
+        opens: Vec::new(),
+        hides: Vec::new(),
     }
 }
 
@@ -43,7 +55,7 @@ fn doc(id: usize) -> Value {
 fn the_rows_agents_needs_are_taken() {
     let rows = json!([
         { "kind": "folder", "id": "f1", "rows": [
-            { "kind": "section", "id": "skills", "rows": [{ "kind": "tisty", "row": "skills-unused" }, { "kind": "doc", "id": "d1", "state": "synced" }] },
+            { "kind": "section", "id": "skills", "rows": [{ "kind": "doc", "id": "d1", "state": "synced" }] },
             { "kind": "section", "id": "rules", "rows": [{ "kind": "folder", "id": "f2", "rows": [
                 { "kind": "section", "id": "rules", "rows": [{ "kind": "doc", "id": "d2" }] },
             ] }] },
@@ -51,12 +63,23 @@ fn the_rows_agents_needs_are_taken() {
         { "kind": "section", "id": "rules",
           "add": { "action": "new-rule", "choices": [{ "name": "Claude", "value": "claude" }] },
           "rows": [{ "kind": "group", "name": "Claude", "rows": [{ "kind": "doc", "id": "d3", "note": { "id": "only", "name": "Claude" } }] }] },
-        { "kind": "section", "id": "skills", "rows": [{ "kind": "doc", "id": "d4", "note": { "id": "all" } }, { "kind": "tisty", "row": "skill-readers" }] },
-        { "kind": "tisty", "row": "tisty-own" },
+        { "kind": "section", "id": "skills", "rows": [{ "kind": "doc", "id": "d4", "note": { "id": "all" } }] },
     ]);
     said(rows.clone()).unwrap();
     let asked = TreeShow::read(&json!({ "tree": "agents", "rows": rows })).unwrap();
     assert_eq!(serde_json::to_value(&asked.rows).unwrap(), rows);
+}
+
+#[test]
+fn a_document_may_wear_an_icon_tisty_draws_and_no_other() {
+    let rows = json!([{ "kind": "doc", "id": "d1", "icon": "list-check" }]);
+    said(rows.clone()).unwrap();
+    let asked = TreeShow::read(&json!({ "tree": "agents", "rows": rows })).unwrap();
+    assert_eq!(serde_json::to_value(&asked.rows).unwrap(), rows);
+    for icon in ["", "rocket", "Hook", "<svg>"] {
+        let rows = json!([{ "kind": "doc", "id": "d1", "icon": icon }]);
+        assert_eq!(said(rows), Err(Fault::invalid("rows")), "{icon}");
+    }
 }
 
 #[test]
@@ -71,7 +94,7 @@ fn what_the_manifest_does_not_declare_is_refused() {
         json!([{ "kind": "section", "id": "rules", "add": { "action": "gone" }, "rows": [] }]),
         json!([{ "kind": "doc", "id": "d1", "state": "gone" }]),
         json!([{ "kind": "doc", "id": "d1", "note": { "id": "gone" } }]),
-        json!([{ "kind": "tisty", "row": "all-of-it" }]),
+        json!([{ "kind": "tisty", "row": "tisty-own" }]),
         json!([{ "text": "free" }]),
         json!([{ "id": "d1" }]),
         json!([{ "kind": "page", "id": "d1" }]),
@@ -91,7 +114,6 @@ fn each_thing_goes_in_one_place() {
         json!([doc(1), { "kind": "group", "name": "Claude", "rows": [doc(1)] }]),
         json!([{ "kind": "folder", "id": "f", "rows": [{ "kind": "folder", "id": "f", "rows": [] }] }]),
         json!([{ "kind": "section", "id": "rules", "rows": [] }, { "kind": "section", "id": "rules", "rows": [] }]),
-        json!([{ "kind": "tisty", "row": "tisty-own" }, { "kind": "tisty", "row": "tisty-own" }]),
         json!([{ "kind": "section", "id": "rules", "rows": [], "add": { "action": "new-rule", "choices": [
             { "name": "A", "value": "a" }, { "name": "B", "value": "a" },
         ] } }]),

@@ -1,8 +1,20 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::thread::ThreadId;
 use tauri::{Manager, Wry, ipc::Invoke};
 
 pub type Call = Box<dyn FnOnce() + Send>;
+
+// Known once the start is over: until then nothing else has the session, so the window's thread may take it.
+static WINDOWS_THREAD: OnceLock<ThreadId> = OnceLock::new();
+
+pub fn over_on_the_windows_thread() {
+    let _ = WINDOWS_THREAD.set(std::thread::current().id());
+}
+
+pub fn on_the_windows_thread() -> bool {
+    WINDOWS_THREAD.get() == Some(&std::thread::current().id())
+}
 
 // Tauri builds the configured windows before the app's own setup, so a page can ask before the store is open.
 pub struct Starting {

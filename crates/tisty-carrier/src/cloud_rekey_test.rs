@@ -805,6 +805,51 @@ fn a_cloud_is_emptied_only_once_the_copy_of_the_key_before_is_gone() {
 }
 
 #[test]
+fn a_turned_cloud_is_emptied_with_what_was_left_in_the_clear_and_not_what_the_person_keeps_there() {
+    // Cut short, an earlier try may have taken the histories in the clear and left the documents they wrote.
+    for cut_short in [false, true] {
+        let (setting, fake) = drive();
+        let one = sealed_on(&setting, &fake);
+        rekeyed(&setting, &fake, 0);
+        planted(&fake, "notas.txt");
+        assert!(!names_under(&fake, "docs").is_empty());
+        if cut_short {
+            for name in names_under(&fake, "store/dev_a") {
+                fake.delete(&name, None).unwrap();
+            }
+        }
+        left_behind(&fake);
+        let last = reading_at(&setting, &fake, "dev_b", &one, 1);
+
+        let wiped = last
+            .carrier
+            .wipe_along(&crate::vouched_for(&last.here), &mut |_, _| {})
+            .unwrap();
+
+        assert_eq!((wiped.left, wiped.late), (1, false), "{cut_short}");
+        let mut left = names_under(&fake, "");
+        left.retain(|name| !crate::marks::is_one(name));
+        left.sort();
+        assert_eq!(left, [tisty_core::moved::NAMED, "notas.txt"], "{cut_short}");
+        only_the_turned_mark_stays(&fake);
+    }
+}
+
+#[test]
+fn nothing_a_turned_cloud_seals_counts_as_left_in_the_clear() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    rekeyed(&setting, &fake, 0);
+
+    let left = crate::cloud::sealing::left_plain(&*fake).unwrap();
+
+    assert_eq!(left.theirs, 0, "nothing sealed counts as the person's");
+    assert!(left.ours.iter().all(|name| !name.name.contains("sealed")));
+    assert!(left.ours.iter().any(|seen| seen.name.starts_with("docs/")));
+    drop(one);
+}
+
+#[test]
 fn nothing_else_turns_until_the_copy_of_the_key_before_is_gone() {
     let (setting, fake) = drive();
     sealed_on(&setting, &fake);

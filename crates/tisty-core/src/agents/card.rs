@@ -350,6 +350,13 @@ pub fn script_split(body: &str) -> Option<(&str, &str, &str)> {
     Some((&body[..start], &body[start..end], &body[end..]))
 }
 
+/// The front that carries the card, and all the words under it.
+pub fn card_split(body: &[u8]) -> Option<(&[u8], &[u8])> {
+    let text = std::str::from_utf8(body).ok()?;
+    Card::of(text)?;
+    Some(body.split_at(front::span(text)?.end))
+}
+
 pub fn invisible(c: char) -> bool {
     matches!(
         c,

@@ -31,6 +31,9 @@ vi.mock("../plugins/pictures", async (original) => ({
   },
 }));
 
+// Any diagram counts as one the guide brings drawn.
+vi.mock("../guide/pictured", () => ({ PICTURED: { has: () => true, draw: async () => null } }));
+
 import { guideFiles } from "../plugins/handed";
 import { setOpen } from "../plugins/host";
 import { webPage } from "../ui/webPage";

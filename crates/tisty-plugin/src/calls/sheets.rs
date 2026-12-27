@@ -6,17 +6,14 @@ use serde::Serialize;
 pub struct SheetChanged {
     #[cfg_attr(
         feature = "contract",
-        schemars(
-            with = "super::Change<String>",
-            description = "The id of the document, or null for a day the person closed: Tisty shows it under the page, which only takes today's words."
-        )
+        schemars(description = "The id of the document.")
     )]
-    pub doc: Option<String>,
+    pub doc: String,
     #[cfg_attr(
         feature = "contract",
         schemars(
             with = "super::Change<String>",
-            description = "Its title, or null when it has none or doc is null."
+            description = "Its title, or null when it has none."
         )
     )]
     pub title: Option<String>,
@@ -35,9 +32,7 @@ pub struct SheetChanged {
     pub today: String,
     #[cfg_attr(
         feature = "contract",
-        schemars(
-            description = "Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an entry, whatever page is on the screen."
-        )
+        schemars(description = "Whether the plugin may write in it now.")
     )]
     pub writable: bool,
 }
@@ -45,4 +40,4 @@ pub struct SheetChanged {
 #[cfg(feature = "contract")]
 mod told;
 #[cfg(feature = "contract")]
-pub use told::{SheetHold, SheetResize};
+pub use told::SheetHold;

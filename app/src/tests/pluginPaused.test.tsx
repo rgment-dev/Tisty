@@ -60,7 +60,7 @@ const update: PausedUpdate = { id: "brainsty", version: "1.1.0" };
 const called = (cmd: string) => ipc.calls.filter((one) => one.cmd === cmd);
 
 const mount = async (rows: Row[]) => {
-  const listed: Listed = { community: true, safe: null, plugins: rows };
+  const listed: Listed = { community: true, safe: null, mermaid: null, plugins: rows };
   ipc.listed = listed;
   ipc.paused = [update];
   render(<Plugins tell={vi.fn()} fail={vi.fn()} />);

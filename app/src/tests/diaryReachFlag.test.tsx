@@ -8,14 +8,6 @@ vi.mock("@tauri-apps/api/core", () => ({
     ipc.calls.push(cmd);
     if (cmd === "diary_policy")
       return Promise.resolve({ agents: "ask", asksFrom: null, behind: [], asks: [] });
-    if (cmd === "diary_of")
-      return Promise.resolve({
-        book: "b-1",
-        page: "p-1",
-        day: "Monday 16",
-        open: false,
-        asks: true,
-      });
     return Promise.resolve(null);
   },
 }));
@@ -61,34 +53,5 @@ describe("the diary's card in Settings", () => {
     );
     expect(offered).toBe(true);
     expect(hits).toContain("diaryReach");
-  });
-});
-
-describe("the diary's own header", () => {
-  const header = async () => {
-    const t = await fresh();
-    const { default: DiaryView } = await import("../ui/DiaryView");
-    render(
-      <DiaryView
-        above={null}
-        file="p-1"
-        body={"# November\n"}
-        title="November"
-        book="Diario 2026"
-        fresh={0}
-        writable
-        onDoc={() => {}}
-        onTask={() => {}}
-        onBefore={() => Promise.resolve()}
-        onWritten={() => {}}
-        onError={() => {}}
-      />,
-    );
-    return t;
-  };
-
-  it("says that the agents ask", async () => {
-    const t = await header();
-    expect(await screen.findByRole("button", { name: t("diaryAsks") })).toBeTruthy();
   });
 });

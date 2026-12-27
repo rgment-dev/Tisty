@@ -6,8 +6,6 @@ import { t } from "../locales";
 import { mayAdd, type TreeShown } from "../plugins/trees";
 import type { SkillGroup } from "./agentRows";
 
-type TistyRow = Extract<TreeRow, { kind: "tisty" }>["row"];
-
 export interface LaidAdd {
   readonly title: string;
   readonly command: string;
@@ -19,6 +17,7 @@ export type LaidRow =
       readonly is: "section";
       readonly id: string;
       readonly title: string;
+      readonly icon?: string;
       readonly add?: LaidAdd;
       readonly rows: readonly LaidRow[];
     }
@@ -30,13 +29,13 @@ export type LaidRow =
       readonly rows: readonly LaidRow[];
     }
   | { readonly is: "skill"; readonly skill: SkillGroup }
-  | { readonly is: "doc"; readonly doc: Filed }
-  | { readonly is: "tisty"; readonly which: TistyRow };
+  | { readonly is: "doc"; readonly doc: Filed };
 
 /** What a plugin says of a document beside its name, in the words of its manifest or, once unsure, in Tisty's. */
 export interface DocSaid {
   readonly dot?: { readonly tone: PluginTone; readonly said: string };
   readonly note?: string;
+  readonly icon?: string;
 }
 
 export interface Laid {
@@ -65,8 +64,6 @@ function skillOver(
     ? { key, label: name, docs }
     : undefined;
 }
-
-const holdsDocs = (row: LaidRow): boolean => row.is !== "tisty";
 
 /** Turns what a plugin said into rows over the documents and folders drawn now. */
 export function layRows(
@@ -110,10 +107,10 @@ export function layRows(
               ? { tone: "off", said: t("pluginTreeUnsure") }
               : { tone: state.tone, said: state.title }),
           note: note?.replace("{name}", () => row.note?.name ?? ""),
+          icon: row.icon,
         });
         return [{ is: "doc", doc }];
       }
-      if (row.kind === "tisty") return [{ is: "tisty", which: row.row }];
       if (row.kind === "folder") {
         const at = byId.get(row.id);
         if (!at || at.id === root || own.has(at.id)) return [];
@@ -121,25 +118,25 @@ export function layRows(
         return [{ is: "folder", folder: at, rows: lay(row.rows, at.id) }];
       }
       const inside = lay(row.rows, folder);
-      const full = inside.some(holdsDocs);
       if (row.kind === "group") {
         const skill = skillOver(row.name, inside, agentRows);
         if (skill) return skill.docs.length === 1 ? inside : [{ is: "skill", skill }];
-        if (!full) return [];
+        if (inside.length === 0) return [];
         const nth = (names.get(row.name) ?? 0) + 1;
         names.set(row.name, nth);
         return [{ is: "name", key: `name:${row.name}:${nth}`, name: row.name, rows: inside }];
       }
       const section = tree.sections?.find((one) => one.id === row.id);
       const plus = add(row.add);
-      if (!section || (!full && !plus)) return [];
+      if (!section || (inside.length === 0 && !plus)) return [];
       return [
         {
           is: "section",
           id: section.id,
           title: section.title,
+          icon: section.icon,
           add: plus,
-          rows: full ? inside : [],
+          rows: inside,
         },
       ];
     });

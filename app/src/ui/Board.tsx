@@ -46,7 +46,7 @@ export default function Board() {
     data,
     found,
     further,
-    load,
+    tasksChanged,
     marking,
     dropping,
     openDoc,
@@ -281,7 +281,7 @@ export default function Board() {
                       (task) => {
                         say(fill("saidFiled", task.title));
                         setCaptured(task);
-                        load();
+                        tasksChanged();
                         return task;
                       },
                     );

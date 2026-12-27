@@ -17,7 +17,7 @@ use crate::plugin_bridge::Approved;
 use crate::plugin_bundled::backs_at;
 use crate::plugin_lending::opens_window;
 use crate::plugin_open::{Opened, listed, record_now};
-use crate::to_window::ToWindow;
+use crate::to_window::{ToWindow, wrote_in};
 use crate::viewing::brought;
 use crate::viewing::known_block::{is_doubtful, known_again};
 use crate::viewing::{self, Fenced, Paper, Shown, Views, plugin_unsaved};
@@ -446,7 +446,7 @@ fn write(
         session.retell_by_plugin(&file, &body, via);
         (viewing::Stirred::of(&file, &before, &body), told)
     };
-    let _ = ToWindow::Stirred(Some(stirred)).to(app, "main");
+    wrote_in(app, stirred);
     if let Some(told) = told {
         let _ = ToWindow::BlockWritten(told).to(app, "main");
     }

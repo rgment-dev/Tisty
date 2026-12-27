@@ -2,14 +2,6 @@ import { asCode, diagrams, finished } from "tisty-editor/read";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: () => {},
-    render: async (_: string, source: string) => ({
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${source}</text></svg>`,
-    }),
-  },
-}));
 const mounts = vi.hoisted(
   () => [] as { methods: Record<string, { run: (args?: unknown) => unknown }> }[],
 );
@@ -22,6 +14,7 @@ vi.mock("../plugins/frame", () => ({
   },
 }));
 
+import { guideFences } from "../../scripts/guideFences";
 import { holdsPluginBlock, pluginBlocks, pluginBlocksAgain } from "../plugins/blocks";
 import { guideFiles } from "../plugins/handed";
 import { setOpen } from "../plugins/host";
@@ -48,7 +41,12 @@ const pageWith = (html: string) => {
   document.body.innerHTML = `<div class="page">${html}</div>`;
   return document;
 };
-const drawnByTisty = () => diagrams(document, false, () => true);
+const PICTURES = {
+  has: () => true,
+  draw: async (source: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>${source}</text></svg>`,
+};
+const drawnByTisty = () => diagrams(document, false, () => true, PICTURES);
 const figures = () =>
   Array.from(document.querySelectorAll("figure"), (one) => ({
     kind: one.className,
@@ -88,7 +86,7 @@ describe("a diagram of the page and the plugin of diagrams", () => {
     expect(await read(1)).toMatchObject({ language: "mmd", source: "pie title Gastos" });
   });
 
-  it("of Tisty's own guide is drawn by the engine alone, with no button on it", async () => {
+  it("of Tisty's own guide is drawn from its pictures alone, with no button on it", async () => {
     const page = pageWith(TWO);
     expect(pluginBlocks(page, [])).toEqual([]);
     await drawnByTisty();
@@ -201,10 +199,19 @@ describe("a diagram of the page and the plugin of diagrams", () => {
     expect(document.querySelector("svg")).toBeNull();
   });
 
-  it("stays drawn in what Tisty wrote itself", async () => {
+  it("comes drawn in the guide, and reads as code there once its words changed", async () => {
     setOpen([]);
+    await import("../guide/drawn");
     guideFiles(["guide.md"]);
-    worn(pageWith(TWO), () => true, { file: "guide.md" } as Reaching);
+    const [walks, dogs] = ["en-guide-3", "en-guide-2"].map(
+      (name) => guideFences().find((one) => one.name === name)?.source ?? "",
+    );
+    const escaped = (source: string) => source.replace(/>/g, "&gt;");
+    const page = [walks, dogs, `${walks}  "Noon" : 1`].map((one, at) =>
+      fence("mermaid", escaped(one), `${at}-${at + 1}`),
+    );
+    worn(pageWith(page.join("")), () => true, { file: "guide.md" } as Reaching);
+    expect(document.querySelectorAll("figure.code")).toHaveLength(1);
 
     await vi.waitFor(() => expect(document.querySelectorAll("figure.drawn")).toHaveLength(2));
   });
@@ -212,11 +219,9 @@ describe("a diagram of the page and the plugin of diagrams", () => {
   it("travels as code when it is shared with the plugin turned off", async () => {
     tellWent(["diagrams"]);
     setOpen([]);
-    const draw = vi.fn();
 
-    const { html, notDrawn } = await finished(TWO, draw, undefined, true);
+    const { html, notDrawn } = await finished(TWO);
 
-    expect(draw).not.toHaveBeenCalled();
     expect(notDrawn).toBe(0);
     const page = new DOMParser().parseFromString(html, "text/html");
     expect(

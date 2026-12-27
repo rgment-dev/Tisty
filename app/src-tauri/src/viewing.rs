@@ -625,6 +625,25 @@ pub fn ics_waiting(views: tauri::State<'_, Views>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// What reaches Tisty on the window's thread may need the session, so once there is one it is answered from another.
+pub(crate) fn apart(app: &AppHandle, work: impl FnOnce(&AppHandle) + Send + 'static) {
+    if app.try_state::<Mutex<Session>>().is_none() {
+        return work(app);
+    }
+    type Work = Box<dyn FnOnce() + Send>;
+    // One line for them all: what is opened in a row opens in that order.
+    static LINE: std::sync::LazyLock<crate::queued::Line<Work>> = std::sync::LazyLock::new(|| {
+        crate::queued::Line::new("tisty-heard", |work: Work| {
+            let _ = crate::surviving::caught("heard", || {
+                work();
+                true
+            });
+        })
+    });
+    let app = app.clone();
+    let _ = LINE.hand(Box::new(move || work(&app)));
+}
+
 pub fn heard(app: &AppHandle, argv: &[String], cwd: Option<&Path>) -> bool {
     told_of_edits(app, argv);
     let tasked = told_of_tasks(app, argv);

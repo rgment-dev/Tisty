@@ -114,6 +114,8 @@ export interface Listed {
   community: boolean;
   // Two starts in a row failed and community plugins wait, with the name of the one then loading when it is known.
   safe: { suspect: string | null } | null;
+  /** The one that draws the diagrams here, by its id, open or not. */
+  mermaid: string | null;
   plugins: Row[];
 }
 

@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import type { Place } from "../agentDocs";
+import { AGENTS_CHANGED, agentsTurn } from "../agentsSync";
+import { useDeskActs } from "../desk";
+import { useCardHere } from "../plugins/cards";
+import { useHosted } from "../plugins/host";
+import PluginCard from "../plugins/PluginCard";
+import { saidPlainly } from "../refusal";
+import type { Anchor } from "./menuKeys";
+import PlaceMenu from "./PlaceMenu";
+import type { CardShown } from "./useProposal";
+
+const turnable = (place: Place, folderOff: boolean) =>
+  !folderOff && place.said.state !== "noConsent";
+
+/** The card of the plugin that shows the folder of a document, over its words. */
+export default function LentCard({
+  card,
+  writing,
+  onDrawn,
+  onFailed,
+}: CardShown & {
+  readonly writing: boolean;
+  /** Told the name of the plugin whose card failed. */
+  readonly onFailed?: ((name: string) => void) | undefined;
+}) {
+  const { doc, file, locked, editing, onEdit, onSettle, onTaken, onError } = card;
+  const { papersChanged } = useDeskActs();
+  const lent = useCardHere(file, JSON.stringify([locked, doc.here]));
+  const [menu, setMenu] = useState<{ place: Place; point: Anchor } | null>(null);
+  const nobodys = lent.known && lent.mounted === null;
+  useEffect(() => {
+    if (nobodys) onDrawn?.();
+  }, [nobodys, onDrawn]);
+  const owner = useHosted().plugins.find((one) => one.id === lent.mounted?.plugin);
+  if (!lent.mounted) return null;
+  const name = owner?.name ?? lent.mounted.plugin;
+  const failed = (problem: unknown) => onError(saidPlainly(problem));
+  const before = () =>
+    onSettle().catch((problem) => {
+      failed(problem);
+      throw problem;
+    });
+  const changed = () => window.dispatchEvent(new Event(AGENTS_CHANGED));
+  const written = () => {
+    if (editing) onEdit(false);
+    void onTaken().then(papersChanged).catch(failed).finally(changed);
+  };
+  const nobodyWrites = locked || doc.kind === "memory" || doc.here === "otherComputer";
+  const turn = (place: Place) =>
+    void agentsTurn(place.assistant, place.said.state === "off")
+      .then(changed)
+      .catch(failed);
+  return (
+    <>
+      <PluginCard
+        file={file}
+        mounted={lent.mounted}
+        locked={locked}
+        editing={writing}
+        rowsAbove={false}
+        stands={JSON.stringify(doc)}
+        onBefore={before}
+        onWritten={written}
+        places={doc.places.map((one) => one.at)}
+        onMenu={(at, point) => {
+          const place = doc.places.find((one) => one.at === at);
+          if (place && turnable(place, doc.folderOff)) setMenu({ place, point });
+        }}
+        onEdit={nobodyWrites ? undefined : onEdit}
+        onFailed={() => {
+          lent.failed();
+          onFailed?.(name);
+        }}
+        onDrawn={onDrawn}
+      />
+      {menu && (
+        <PlaceMenu
+          at={menu.point}
+          place={menu.place}
+          onTurn={() => turn(menu.place)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
+  );
+}

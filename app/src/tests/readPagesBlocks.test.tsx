@@ -22,7 +22,6 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
     switch (cmd) {
       case "doc_drawn":
-      case "diary_laid":
         return Promise.resolve(new TextEncoder().encode(FENCE).buffer);
       case "help_drawn":
         return Promise.resolve(FENCE);
@@ -56,10 +55,8 @@ vi.mock("../plugins/frame", () => ({
 import { forgetPictures } from "../plugins/gallery";
 import { setOpen } from "../plugins/host";
 import { DWELLS_MS } from "../plugins/pictureBlock";
-import DiaryView from "../ui/DiaryView";
 import Earlier from "../ui/Earlier";
 import EarlierCompared from "../ui/EarlierCompared";
-import { CopyShown } from "../ui/EarlierCopies";
 import HelpArticle from "../ui/HelpArticle";
 import MarkdownArticle from "../ui/MarkdownArticle";
 import Page from "../ui/Page";
@@ -83,7 +80,6 @@ const entry = { slug: "a", title: "A" } as ComponentProps<typeof HelpArticle>["e
 const topic = { slug: "t", body: "words", heading: "T" } as ComponentProps<
   typeof MarkdownArticle
 >["topic"];
-const copy = { at: "CLAUDE.md", n: 1, bytes: 4 } as ComponentProps<typeof CopyShown>["one"];
 
 const reached = async (shown: ReactElement) => {
   const { container } = render(shown);
@@ -126,24 +122,6 @@ afterEach(() => {
 
 describe("a block its plugin draws as a picture", () => {
   it.each<[string, ReactElement]>([
-    [
-      "the diary",
-      <DiaryView
-        above={null}
-        key="diary"
-        file="a3f1-0011"
-        body="words"
-        title="December"
-        book="2026"
-        fresh={0}
-        writable
-        onDoc={nothing}
-        onTask={nothing}
-        onBefore={kept}
-        onWritten={nothing}
-        onError={nothing}
-      />,
-    ],
     [
       "a help page",
       <HelpArticle
@@ -196,7 +174,6 @@ describe("a block its plugin draws as a picture", () => {
         onError={nothing}
       />,
     ],
-    ["a copy of a rule file", <CopyShown key="copy" doc="d" one={copy} onError={nothing} />],
   ])("stays that picture on %s, with nothing of the plugin's to press", async (_, shown) => {
     const block = await reached(shown);
 

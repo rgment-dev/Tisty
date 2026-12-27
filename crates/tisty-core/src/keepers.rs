@@ -20,20 +20,31 @@ pub enum Keeper {
 }
 
 pub fn offers() -> Vec<Offer> {
-    let home = Current.home();
-    Current
-        .ordered()
-        .into_iter()
-        .map(|(key, named)| Offer {
-            key,
-            named,
-            at: home.as_deref().and_then(|home| Current.found(key, home)),
-        })
-        .collect()
+    offers_around(None)
 }
 
-pub fn keeper(at: &Path) -> Keeper {
-    whose(at, &offers())
+pub fn keeper(at: &Path) -> (Keeper, Option<&'static str>) {
+    let offers = offers_around(Some(at));
+    let keeper = whose(at, &offers);
+    let named = match keeper {
+        Keeper::Cloud(key) => offers.iter().find(|one| one.key == key),
+        Keeper::Away | Keeper::Plain => None,
+    };
+    (keeper, named.map(|one| one.named))
+}
+
+fn offers_around(around: Option<&Path>) -> Vec<Offer> {
+    let all = match Current.home() {
+        Some(home) => Current.all_found(&home, around),
+        None => Current
+            .ordered()
+            .into_iter()
+            .map(|(key, named)| (key, named, None))
+            .collect(),
+    };
+    all.into_iter()
+        .map(|(key, named, at)| Offer { key, named, at })
+        .collect()
 }
 
 pub fn whose(at: &Path, offers: &[Offer]) -> Keeper {
