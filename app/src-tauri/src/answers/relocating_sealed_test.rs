@@ -162,8 +162,7 @@ fn moved_but(one: &Mutex<Session>, toward: &Toward, before_telling: impl FnOnce(
         ..
     } = end;
     let after = moved_in(&mut held(one), &way, to, opened, joins).unwrap();
-    let paths = held(one).paths.clone();
-    delivered(&paths, after, from)
+    settled_in(one, &way, after, from)
 }
 
 fn moved(one: &Mutex<Session>, toward: &Toward) {
@@ -1889,4 +1888,115 @@ fn a_cloud_that_lost_only_its_word_is_not_left_while_something_sealed_is_in_sigh
     let ready = crate::rekeying::ready_to_leave(&one, &turns, &dav.at);
 
     assert!(ready.is_err());
+}
+
+fn ready_to_rekey(one: &Mutex<Session>, at: &CloudAt) -> Option<&'static str> {
+    let session = held(one);
+    let home = session.reach.home_of(at);
+    crate::rekeying::turning_from(&session, &home)
+        .err()
+        .map(|refused| refused.code)
+}
+
+fn key_changed(one: &Mutex<Session>) {
+    let (plain, home, _) = crate::sealing::plain_of(one).unwrap();
+    let (now, device) = {
+        let session = held(one);
+        let device = session.config.device_id.0.clone();
+        let now = crate::rekeying::turning_from(&session, &home).ok().unwrap();
+        (now, device)
+    };
+    let seed = Seed::from_bytes(&[7; 32]);
+    let keys = [now.turned, now.turned + 1].map(|turned| CloudKey::of_turn(&seed, turned));
+    let mut turning =
+        tisty_carrier::Turning::rekey(plain, &home, keys.into(), &now.cloud, &device).unwrap();
+    let stepped = turning.step().unwrap();
+    assert!(
+        matches!(stepped, tisty_carrier::Stepped::Copying { done, .. } if done > 0),
+        "{stepped:?}"
+    );
+}
+
+fn plain_kept(one: &Mutex<Session>, at: &CloudAt) -> Option<usize> {
+    let home = held(one).reach.home_of(at);
+    crate::sealing::plain_kept(&home, &store_of(one))
+}
+
+#[test]
+fn a_cloud_come_to_sealed_changes_its_key_with_no_plain_copy_to_delete_first() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+
+    assert_eq!(ready_to_rekey(&one, &dav.at), None);
+    key_changed(&one);
+}
+
+#[test]
+fn a_computer_that_comes_later_to_a_cloud_born_sealed_has_no_plain_copy_to_delete_either() {
+    let dav = Dav::serving();
+    let (one, two) = both_in(&dav);
+    assert_eq!(plain_kept(&two, &dav.at), Some(0));
+
+    let three = machine();
+    of_one_store(&two, &three);
+    phrase(&three, 7);
+    log_sealed(&three, 7);
+    vouches_for(&three, &one);
+    vouches_for(&three, &two);
+    chosen(&three, &dav.at);
+    a_round(&three);
+    assert_eq!(plain_kept(&three, &dav.at), Some(0));
+}
+
+#[test]
+fn something_of_tisty_in_the_clear_beside_a_cloud_come_to_still_has_to_be_deleted_first() {
+    for name in ["docs/dev_b-0001.md", "store/dev_b/active.tisty"] {
+        let dav = Dav::serving();
+        let one = sealed_machine(7);
+        filled(&one);
+        moved_but(&one, &toward_cloud(&dav.at), || {
+            dav.put(name, b"in the clear")
+        });
+
+        assert_eq!(
+            ready_to_rekey(&one, &dav.at),
+            Some("sealingPlainFirst"),
+            "{name}"
+        );
+        assert!(dav.stored().contains_key(name));
+    }
+}
+
+#[test]
+fn a_cloud_that_could_not_be_listed_as_a_move_ended_still_asks_for_the_plain_copy_to_be_deleted() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved_but(&one, &toward_cloud(&dav.at), || dav.down(true));
+    dav.down(false);
+    a_round(&one);
+
+    assert_eq!(ready_to_rekey(&one, &dav.at), Some("sealingPlainFirst"));
+}
+
+#[test]
+fn a_cloud_emptied_and_come_back_to_has_no_plain_copy_to_delete_whichever_way() {
+    for by_a_move in [true, false] {
+        let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+        let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+        match by_a_move {
+            true => moved(&one, &toward_cloud(&dav.at)),
+            false => {
+                moved(&one, &Toward::Alone);
+                chosen(&one, &dav.at);
+            }
+        }
+        a_round(&one);
+
+        assert_eq!(plain_kept(&one, &dav.at), Some(0), "a move: {by_a_move}");
+    }
 }

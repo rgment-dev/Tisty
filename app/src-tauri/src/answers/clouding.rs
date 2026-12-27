@@ -475,6 +475,8 @@ pub(super) fn chosen_now(session: &Mutex<Session>, alone: &OneAtATime, at: Cloud
     let rejoined = super::storing::joined_on(&held(session), Some(&chosen))
         || super::relocating::comes_back_to(session, &at);
     let _changing = alone.changing();
+    let in_use = tisty_carrier::cloud_of(held(session).config.sync.as_ref())
+        .is_some_and(|now| now.same_account(&at));
     // A round in between would stop once more on the word about to go; one already going is not waited for.
     let _turn = alone.claim();
     let (after, home) = {
@@ -492,6 +494,17 @@ pub(super) fn chosen_now(session: &Mutex<Session>, alone: &OneAtATime, at: Cloud
     };
     after.done();
     tisty_carrier::round_forgotten(&home);
+    if !in_use {
+        // Its word goes up with the first round, so what it will be born as is known only here.
+        let born = {
+            let session = held(session);
+            crate::keying::in_the_clear(&session, &at, None)
+                .is_none()
+                .then(|| crate::keying::sealed_now(&session))
+                .flatten()
+        };
+        crate::sealing::arrived_sealed(session, &at, born);
+    }
     Ok(())
 }
 

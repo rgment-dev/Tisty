@@ -1336,6 +1336,31 @@ pub fn deleted_whole(plain: &dyn Remote, home: &Path) -> Result<bool, Hitch> {
     Ok(!sealed_in_sight(&metered.list("")?, folds))
 }
 
+/// The cloud a place holds sealed, or `born` where nothing of one is there yet, with none of what emptying its plain copy
+/// would count beside it.
+pub fn only_sealed_in(
+    plain: &dyn Remote,
+    home: &Path,
+    born: Option<String>,
+) -> Result<Option<String>, Hitch> {
+    let metered = Metered::over(plain, home, Class::Sealing);
+    let said = ruling::word(&metered)?.map(|(text, _)| tisty_sync::sealing_in(&text));
+    let newborn = said.is_none();
+    let Some(cloud) = (match said {
+        Some(Sealing::Sealed(said)) => Some(said.cloud),
+        Some(_) => None,
+        None => born,
+    }) else {
+        return Ok(None);
+    };
+    let folds = metered.limits().folds_case;
+    let all = metered.list("")?;
+    let in_the_clear =
+        |one: &Seen| ours_to_turn(&one.name, folds) || super::histories::stray_copy(&one.name);
+    let alone = !all.iter().any(in_the_clear) && !(newborn && sealed_in_sight(&all, folds));
+    Ok(alone.then_some(cloud))
+}
+
 /// The folders of the keys that came before, once the place is past them.
 struct Past<'a> {
     plain: &'a dyn Remote,

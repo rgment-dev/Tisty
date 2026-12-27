@@ -63,7 +63,7 @@ pub(crate) fn behind_a_rekey(session: &Session) -> Vec<String> {
 
 /// The cloud, once every computer knows how to follow and none has to sync what it wrote late in the clear. What stays
 /// readable there for any other reason holds nothing back: a key is turned from what is sealed to what is sealed.
-fn turning_from(session: &Session, home: &Path) -> Answer<SealedAs> {
+pub(crate) fn turning_from(session: &Session, home: &Path) -> Answer<SealedAs> {
     if !behind_a_rekey(session).is_empty() {
         return Err(Refusal::of("sealingBehind"));
     }

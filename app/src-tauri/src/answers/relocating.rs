@@ -746,10 +746,11 @@ async fn moving(
         tisty_carrier::Shift::Ready => {
             let after = moved_in(&mut held(session), &way, to, opened, joins)?;
             pending_kept(&paths, None);
-            let at = paths.clone();
-            let told = tauri::async_runtime::spawn_blocking(move || delivered(&at, after, from))
-                .await
-                .map_err(|_| Refusal::of("internal"))?;
+            let (moved, there) = (app.clone(), way.clone());
+            let told = elsewhere(move || {
+                settled_in(&moved.state::<Mutex<Session>>(), &there, after, from)
+            })
+            .await?;
             let _ = ToWindow::Unstuck.everywhere(&app);
             let left_cloud = left.filter(|was| tisty_carrier::cloud_of(Some(&way)) != Some(was));
             Ok(Moving::Done { left_cloud, told })
@@ -849,6 +850,21 @@ async fn shifting(
     })
     .await
     .map_err(|_| Refusal::of("internal"))
+}
+
+// What the new place holds is told apart once the old one was told, as neither needs the other.
+fn settled_in(
+    session: &Mutex<Session>,
+    way: &Sync,
+    after: After,
+    from: Option<tisty_carrier::Shared>,
+) -> bool {
+    let paths = held(session).paths.clone();
+    let told = delivered(&paths, after, from);
+    if let Some(at) = tisty_carrier::cloud_of(Some(way)) {
+        crate::sealing::arrived_sealed(session, at, None);
+    }
+    told
 }
 
 fn delivered(paths: &tisty_core::Paths, after: After, from: Option<tisty_carrier::Shared>) -> bool {

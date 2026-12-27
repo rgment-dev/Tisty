@@ -595,6 +595,23 @@ fn remembered(home: &Path, cloud: &str, wiped: &tisty_carrier::Wiped) {
     }
 }
 
+/// A place come to sealed, with nothing in the clear beside it, has no copy to wipe before its key is changed. One that
+/// cannot be told stays as it was.
+pub(crate) fn arrived_sealed(session: &Mutex<Session>, at: &CloudAt, born: Option<String>) {
+    let home = held(session).reach.home_of(at);
+    let there = crate::reaching::looked_at(&home, at).ok();
+    let sealed = there.and_then(|there| {
+        tisty_carrier::only_sealed_in(&*there, &home, born)
+            .ok()
+            .flatten()
+    });
+    if let Some(cloud) = sealed
+        && std::fs::create_dir_all(&home).is_ok()
+    {
+        mark_wiped(&home.join(PLAIN_WIPED), &cloud, 0);
+    }
+}
+
 fn mark_wiped(at: &Path, cloud: &str, left: usize) {
     let said = match left {
         0 => cloud.to_string(),
