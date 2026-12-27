@@ -396,19 +396,20 @@
       }
     },
     "ui.open": {
-      "does": "Abre en Tisty una tarea, un documento, sus versiones anteriores, una etiqueta, un archivo o la configuración del plugin.",
+      "does": "Abre en Tisty una tarea, un documento, sus versiones anteriores, una etiqueta, un archivo, la configuración del plugin o la página de su carpeta.",
       "notes": [
         "La respuesta es la misma aunque no se haya abierto nada. Así, el plugin no puede averiguar si existe algo que no puede leer.",
-        "Un archivo, las versiones anteriores de un documento y la configuración del plugin se abren solo si la persona hizo clic o presionó una tecla en la página en el último segundo. Las versiones anteriores y la configuración también se abren desde un comando en ejecución."
+        "Un archivo, las versiones anteriores de un documento y la configuración del plugin se abren solo si la persona hizo clic o presionó una tecla en la página en el último segundo. Las versiones anteriores y la configuración también se abren desde un comando en ejecución.",
+        "La página de la carpeta se abre solo mientras la persona tenga ese plugin para mostrarla. Su `id` llega una vez, en `folder.changed` o en `hello`."
       ],
       "params": {
         "kind": "Tipo de elemento que se abre.",
-        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite.",
+        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.open`.",
-        "invalid": "`kind` no es uno de los valores admitidos, falta `id` o se envió con `settings`, o se envió `inFolder` sin que sea un archivo."
+        "invalid": "`kind` no es uno de los valores admitidos, falta `id` o se envió con `settings`, se envió `inFolder` sin que sea un archivo, o el manifiesto no declara esa página o ese `id` en `opens`."
       }
     },
     "ui.save": {
@@ -1000,13 +1001,14 @@
         "tag": "Las tareas y los documentos con una etiqueta.",
         "file": "Un archivo, con el programa que lo abre en este equipo.",
         "history": "Las versiones anteriores de un documento, junto al documento. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
-        "settings": "La ventana de configuración del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada."
+        "settings": "La ventana de configuración del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
+        "page": "La página de la carpeta que muestra el plugin, declarada en `trees` con `page`."
       }
     },
     "UiOpenArgs": {
       "is": "Parámetros de `ui.open`.",
       "fields": {
-        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite.",
+        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
         "kind": "Tipo de elemento que se abre."
       }
@@ -1114,7 +1116,8 @@
         "near": "Tarea o documento que la persona tenía abierto, con el identificador que usa `links.getCard`. Solo se incluye en una vista, y si el plugin puede leerlo.",
         "page": "Tipo de página del plugin.",
         "permissions": "Permisos que la persona le dio al plugin.",
-        "sheet": "Documento que muestra la hoja. Solo se incluye en una hoja."
+        "sheet": "Documento que muestra la hoja. Solo se incluye en una hoja.",
+        "folder": "Carpeta a la que corresponde la página y qué abrir en ella. Solo se incluye en la página de una carpeta."
       }
     },
     "InvalidData": {
@@ -1144,7 +1147,8 @@
         "block-window": "La ventana propia de un bloque.",
         "block-picture": "Un bloque que se convierte en imagen, sin mostrarse en pantalla.",
         "sheet": "Una hoja: la interfaz completa de un tipo de documento.",
-        "card": "Una tarjeta sobre un documento de la carpeta AGENTS. No aparece en otras carpetas."
+        "card": "Una tarjeta sobre un documento de la carpeta AGENTS. No aparece en otras carpetas.",
+        "folder": "La página de una carpeta: lo que la persona ve al abrirla."
       }
     },
     "Refusal": {

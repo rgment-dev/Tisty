@@ -6,6 +6,7 @@ import { useGoing, useHiddenGoing } from "../dropLater";
 import { capped, exactly } from "../format";
 import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
+import type { FolderRoot } from "../plugins/folders";
 import { type TypeRow, useRows } from "../plugins/rows";
 import { mainsOf } from "../plugins/typed";
 import { landedOn } from "../settingsRows";
@@ -54,6 +55,8 @@ interface Props {
   onRow?: (row: TypeRow) => void;
   onRowMenu?: (row: TypeRow, at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
+  /// The page of a folder not made yet, which only the plugin that keeps it can show.
+  onRoot?: (root: FolderRoot) => void;
   onFolderMenu: (folder: Folded, at: { x: number; y: number }) => void;
   /** `first` goes at the head of the document's own choices: the library's, such as picking it. */
   onDocMenu: (doc: Filed, at: { x: number; y: number }, first?: Choice[]) => void;
@@ -117,6 +120,7 @@ function Wide({
   onRow,
   onRowMenu,
   onAgentsMenu,
+  onRoot,
   onFolderMenu,
   onDocMenu,
   onDocsMenu,
@@ -266,6 +270,7 @@ function Wide({
               onRow={onRow}
               onRowMenu={onRowMenu}
               onAgentsMenu={onAgentsMenu}
+              onRoot={onRoot}
               onFolderMenu={onFolderMenu}
               onHereMenu={onHereMenu}
               onDocMenu={docMenu}

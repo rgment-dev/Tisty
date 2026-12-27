@@ -1,8 +1,8 @@
 {
   "api": "1.1.0",
   "files": {
-    "README.md": "03d970b73e094316e248dffa14c46de0937eb8a4f5c8d4b469158d9f794c8ced",
-    "api.d.ts": "504843c29d6cac055e1d4c3b27835c93e023b3c06b073c29f966b7f36e4b2070",
+    "README.md": "774e2e59a7a587d1ca8ece6503b20968d3dab7ac09cdb19b85682bc23a5b2800",
+    "api.d.ts": "935cc3c161ecdebc74050898b3f2138b2dda15ced64820d8db58dd4ce56781f1",
     "base.mjs": "7f39e3fd69b21cc9fd6560b76c766fb1306dd1f13fcbc3ecefd05c933f29d88b",
     "bridge.ts": "ca08680e7af50e39dcdf5210a0db00394906e1d36b96731c62476169381d402b",
     "changes.mjs": "dba4f8fec62b71c82b4e4f30004922a264bc9c0019495d4afb34900f907ab6b4",
@@ -19,12 +19,12 @@
     "notices.mjs": "db1c538a1a9c6ae8e1eb0abf9bd6230901102940b64441adbda1fb2a20616d1a",
     "pages.mjs": "1d40d2565ebfc1b096ffd2eeabc26cdf4728706b8113614bb9a5d39688e065b3",
     "patience.ts": "367581bcfbd36224c39aa9789e641c49e6cb65299ed571eabd70133bf0bc2fcb",
-    "reading.mjs": "c8d8140663356a407d58fae7209f7795de789b9659b8700fa628a44f112009fd",
-    "rules.json": "9aedbbc26a8b45b0e6cb11b062dde8cee8145b75add20df539bbc9eaf4c5484c",
+    "reading.mjs": "7ee6cf5fa7d9f7ac02e5684c34846ea88b3200723919da00a9528c6eee555c6a",
+    "rules.json": "d40deee7c2dea98d855c4e59003215e3aef94fca76256848c355b46851c65dc3",
     "rules.mjs": "cd4386214c73f4f8258cdf8c22a69d8f2ba20e844f706c3ce5b6675b446e24d1",
     "seal.js": "46596d371844bbbb602e389f66226f20e9c5cd1940d2fc8e4d716c5999fd4389",
-    "simulated.d.mts": "af68c6dc9ce6701f06cfbf6aaff989ba62946019f353b230bbd999cf845d86ef",
-    "simulated.mjs": "3419bf937d4a1b8000e6f3587233b18a427a39d27295adeead36d171fc67b021",
+    "simulated.d.mts": "6332c115c56f7af7ea2a037b71784da22eff67039594e74203e8e97057660668",
+    "simulated.mjs": "72d4577ffe160a9475c24bb74b01bd84aa161383deee867bfe7778ebdc0e6b22",
     "testing.mjs": "7aa58ce8857afe4bd0f891c61d7aed501eda3c81d023d5991ad0e461d10ec705",
     "update.mjs": "c90ed4be8714841bf1dde1e2e72b2f0083051c61d8d89a827b8b188b58dd7c01",
     "words.css": "9b4ca14679493a59dfb4934de169c82084f802adcd9733aef4896c383e103f99"

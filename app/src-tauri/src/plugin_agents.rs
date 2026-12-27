@@ -223,7 +223,11 @@ fn answered(
             json(&Listed::whole(told::drafts(&agent_drafts::told(&session))?))?
         }
         Method::AgentsResolveDraft => {
-            let AgentsResolveDraft { id, print } = read(args)?;
+            let AgentsResolveDraft {
+                id,
+                print,
+                leaning: _,
+            } = read(args)?;
             let mut session = held(session);
             files_told(&session, record)?;
             session.reload().map_err(|_| Refused::Failed)?;

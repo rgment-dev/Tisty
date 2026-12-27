@@ -881,7 +881,8 @@ fn the_greeting_is_declared_with_every_page_a_plugin_has() {
             "block-window",
             "block-picture",
             "sheet",
-            "card"
+            "card",
+            "folder"
         ]
     );
 }

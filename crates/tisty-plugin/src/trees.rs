@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
-use crate::contributes::{Command, ICONS, bad, keyed, title};
+use crate::around::FolderOption;
+use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
+use crate::create::{Home, SaidHome, homed};
 use crate::manifest::Root;
 
 pub const PERMISSION: &str = "ui.trees";
@@ -14,6 +16,7 @@ pub(crate) const MOST_SECTIONS: usize = 12;
 pub(crate) const MOST_STATES: usize = 20;
 pub(crate) const MOST_NOTES: usize = 10;
 pub(crate) const MOST_ACTIONS: usize = 10;
+pub(crate) const MOST_OPENS: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -74,6 +77,16 @@ pub struct Tree {
     pub notes: Vec<Titled>,
     #[serde(default)]
     pub actions: Vec<Action>,
+    /// How the folder looks while the plugin keeps it, in place of Tisty's own name, icon and hue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Home>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+    /// What the page can be asked to open at, by names of the plugin's own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opens: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hides: Vec<FolderOption>,
 }
 
 #[derive(Deserialize)]
@@ -90,6 +103,14 @@ pub(crate) struct SaidTree {
     notes: Vec<Titled>,
     #[serde(default)]
     actions: Vec<Action>,
+    #[serde(default)]
+    folder: Option<SaidHome>,
+    #[serde(default)]
+    page: Option<String>,
+    #[serde(default)]
+    opens: Vec<String>,
+    #[serde(default)]
+    hides: Vec<FolderOption>,
 }
 
 pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree>, Refusal> {
@@ -133,6 +154,18 @@ pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree
             let title = title(it.title, "actions", &it.id)?;
             Ok((it.id.clone(), Action { title, ..it }))
         })?;
+        let folder = one
+            .folder
+            .map(|home| homed(home, KIND, &one.id))
+            .transpose()?;
+        let page = one
+            .page
+            .map(|page| entry(page, KIND, &one.id))
+            .transpose()?;
+        if page.is_none() && !one.opens.is_empty() {
+            return Err(bad(KIND, &one.id, "it opens at something with no page"));
+        }
+        let opens = keyed(one.opens, "opens", MOST_OPENS, |id| Ok((id.clone(), id)))?;
         Ok((
             one.id.clone(),
             Tree {
@@ -142,6 +175,10 @@ pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree
                 states,
                 notes,
                 actions,
+                folder,
+                page,
+                opens,
+                hides: one.hides,
             },
         ))
     })

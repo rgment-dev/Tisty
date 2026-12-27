@@ -1,28 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import type { PluginAhead } from "tisty-api";
 import { fill, t } from "../locales";
-import { importsAgents } from "./agentsImporting";
-import { writesAgents, writesHooks } from "./agentsProposing";
 import { allAhead, allowedOf } from "./ahead";
 import { useBeside } from "./besideOf";
-import { settlesChanges } from "./changesAsking";
-import { settlesDrafts } from "./draftsAsking";
 import { mountPlugin } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { grantsOf, official, useHosted, viewNames, viewOf } from "./host";
 import { escapesIn } from "./keyed";
 import { givesTheKeys } from "./keysKept";
-import { asksTargets } from "./linkedAsking";
-import { proposes } from "./linkedProposing";
 import { reads } from "./methods";
-import { notices } from "./noticing";
-import { copies, leaves, opens } from "./opening";
-import { runs } from "./processAsking";
-import { rounds } from "./rounds";
-import { saves } from "./saving";
+import { leaves } from "./opening";
+import { pageMethods } from "./pageMethods";
 import { settling } from "./settling";
 import { tellsShut } from "./shut";
 import ViewLoading, { ViewCover } from "./ViewLoading";
+import WhoseView from "./WhoseView";
 
 // Past it, a view that never asked for what it said it would is seen as it is, with whatever it says.
 export const OPENS_WITHIN_MS = 10_000;
@@ -43,16 +35,6 @@ const NEAR = "links.getNetwork";
 const inAField = (target: EventTarget | null): boolean =>
   target instanceof Element &&
   target.closest("input, textarea, select, [contenteditable]") !== null;
-
-// On a ground of its own, so the page under it can neither cover it nor lose it in its colours.
-const WhoseView = ({ name }: { readonly name: string }) => (
-  <span
-    data-view-by
-    className="pointer-events-none min-w-0 truncate rounded-md bg-bg px-1.5 py-px text-[11.5px] text-faint"
-  >
-    {fill("pluginSheetBy", name)}
-  </span>
-);
 
 interface Props {
   readonly plugin?: string;
@@ -135,28 +117,11 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
       {
         methods: {
           ...settled.methods,
-          ...opens(owner.id, () => here, hand),
-          ...copies(owner.id, () => here, hand),
-          ...saves(
-            owner.id,
-            () => here,
-            hand,
-            () => owner.name,
-          ),
+          ...pageMethods(owner, () => here, hand),
           ...leaves(
             () => (leaving.current ?? gone.current)(),
             () => here,
           ),
-          ...asksTargets(owner, hand),
-          ...proposes(owner, hand),
-          ...settlesChanges(owner, hand),
-          ...writesAgents(owner, hand),
-          ...writesHooks(owner, hand),
-          ...settlesDrafts(owner, hand),
-          ...importsAgents(owner, hand),
-          ...runs(owner, hand),
-          ...rounds(owner.id, () => here),
-          ...notices(owner.id),
         },
         grants,
         off: owner.off,
@@ -192,7 +157,7 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
           data-tauri-drag-region
           className="absolute inset-x-0 top-0 z-10 flex h-11 items-center justify-end pr-[120px] pl-4"
         >
-          {!official(shown.plugin) && <WhoseView name={shown.plugin.name} />}
+          {!official(shown.plugin) && <WhoseView said={fill("pluginSheetBy", shown.plugin.name)} />}
         </div>
       ) : (
         <header className="flex items-baseline gap-2 px-6 pt-5 pb-3">

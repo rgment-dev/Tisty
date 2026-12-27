@@ -1636,6 +1636,12 @@
       },
       "refusals": []
     },
+    "folder.changed": {
+      "limits": {
+        "timeoutMs": 2000
+      },
+      "refusals": []
+    },
     "linked.ask": {
       "limits": {
         "names": 128
@@ -2457,6 +2463,7 @@
       "linkedMost": 128,
       "nameCharacters": 60,
       "notesMost": 10,
+      "opensMost": 10,
       "optionsMost": 12,
       "packedBytes": 2097152,
       "placeCharacters": 200,
@@ -3910,6 +3917,25 @@
       "pink",
       "brown",
       "gray"
+    ],
+    "doc_options": [
+      "new-page",
+      "move",
+      "duplicate",
+      "languages",
+      "width"
+    ],
+    "folder_options": [
+      "new-doc",
+      "new-folder",
+      "import",
+      "rename",
+      "move",
+      "pack"
+    ],
+    "panels": [
+      "shown",
+      "hidden"
     ]
   },
   "categories": [

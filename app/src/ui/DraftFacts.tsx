@@ -4,6 +4,7 @@ import type { Drafted, DraftWhom } from "../draftSettling";
 import { triggerSaid } from "../hookWords";
 import { fill, t, type Word } from "../locales";
 import type { HookEvent, HookTools } from "../userHooks";
+import { clientNamed } from "../who";
 
 const KIND_WORD: Record<Drafted["kind"], Word> = {
   rule: "agentDraftRule",
@@ -40,7 +41,8 @@ export const draftNamed = (draft: Drafted): string => fill(KIND_WORD[draft.kind]
 
 export const draftSaid = (draft: Drafted): string => {
   const what = draftNamed(draft);
-  return draft.via ? fill("agentDraftBy", draft.via, what) : fill("agentDraftSomeone", what);
+  const by = clientNamed(draft.via);
+  return by ? fill("agentDraftBy", by, what) : fill("agentDraftSomeone", what);
 };
 
 /** All a draft would make, and for whom: what the person reads before they answer. */
