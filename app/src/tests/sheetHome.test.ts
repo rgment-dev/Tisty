@@ -37,7 +37,7 @@ const homed = (
     lost: said.lost,
     aside: said.aside,
   });
-  return { ...said, write: hands.write, late: hands.late ?? (() => {}) };
+  return { ...said, text: hands.text, write: hands.write, late: hands.late ?? (() => {}) };
 };
 
 it("writes on the page while the sheet still shows the document", () => {
@@ -54,6 +54,12 @@ it("keeps the words in their own document once the sheet shows another", () => {
   expect(kept.mock.calls).toEqual([["dos\n", "uno\n"]]);
   expect(aside.mock.calls).toEqual([["tres\n"]]);
   expect(written).not.toHaveBeenCalled();
+});
+
+it("reads its own document as it was left, never the one the sheet shows now", () => {
+  expect(homed({ last: "alfa\n" }).text()).toBe("uno\n");
+  expect(homed({ here: false, last: "alfa\n" }).text()).toBe("alfa\n");
+  expect(homed({ here: false }).text()).toBe("uno\n");
 });
 
 it("tells whoever holds the page when it went away with nobody else to keep it", () => {

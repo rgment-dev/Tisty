@@ -48,6 +48,9 @@ const gone = (file: string) => {
   asideForgotten(file);
 };
 
+/** Lays a page's card in its book; null when that book is not the one being written. */
+export type Paging = (page: Filed, book: string) => boolean | null;
+
 interface Hands {
   chosen: Chosen;
   setChosen: (chosen: Chosen) => void;
@@ -60,7 +63,7 @@ interface Hands {
   noted: (text: string, fades?: number) => void;
   lookForAStar: () => void;
   carries: MutableRefObject<ReturnType<typeof carrying> | null>;
-  paging: MutableRefObject<((page: Filed) => boolean) | null>;
+  paging: MutableRefObject<Paging | null>;
 }
 
 export function usePapers({
@@ -424,9 +427,9 @@ export function usePapers({
         // The line goes in through the editor that holds the book, so its own save carries it and
         // nothing is written behind it. A book that is not open leaves the page in the loose half.
         if (page && under && chosen.doc === under.file) {
-          const put = paging.current;
-          if (!put) setError(t("leafWaitsInIndex"));
-          else if (put(page) === false) setError(t("leafNeedsTitle"));
+          const laid = paging.current?.(page, under.file) ?? null;
+          if (laid === null) setError(t("leafWaitsInIndex"));
+          else if (!laid) setError(t("leafNeedsTitle"));
         }
       })
       .then(papersChanged)

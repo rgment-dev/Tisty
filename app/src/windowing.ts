@@ -37,7 +37,7 @@ import type { Asked, MenuOpen, Shaping, Torn } from "./ui/Layers";
 import { useParcels } from "./ui/Parcels";
 import { SETTLING_MS } from "./ui/Sure";
 import { upcomingKept } from "./upcoming";
-import { usePapers } from "./usePapers";
+import { type Paging, usePapers } from "./usePapers";
 import { type Chosen, useReach } from "./views";
 import { useAloneOffer, useAloud, useTight, useUpdates } from "./watching";
 import { useDress } from "./windowLook";
@@ -100,7 +100,7 @@ export function useWindow() {
   }, []);
   const [here, setHere] = useState<string | null | undefined>(undefined);
   const carries = useRef<ReturnType<typeof carrying>>(null);
-  const paging = useRef<((page: Filed) => boolean) | null>(null);
+  const paging = useRef<Paging | null>(null);
   const {
     papers: read,
     board,

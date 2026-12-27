@@ -75,6 +75,7 @@ import { steady } from "../steady";
 import { useStored } from "../stored";
 import { sure } from "../sure";
 import { chooseTongue, datedAll, dressAll, tonguesOf, twinOf } from "../tongues";
+import type { Paging } from "../usePapers";
 import { type Clash, opening, type Read, remembered } from "../weaving";
 import { useDress } from "../windowLook";
 import { changedIn, MARK_FADES } from "./anchoring";
@@ -133,7 +134,7 @@ interface Props {
   folders?: Folded[];
   onFolder?: (id: string | null) => void;
   onKept: (doc: { id: string; title: string }) => void;
-  onPaging?: (put: ((page: Filed) => boolean) | null) => void;
+  onPaging?: (put: Paging | null) => void;
   onError: (problem: unknown) => void;
   notices?: Notices;
   onNote?: (text: string) => void;
@@ -295,6 +296,8 @@ export default function Docs({
   const drawn = useRef<Window | null>(null);
   const [pageNow, setPageNow] = useState<Document | null>(null);
   const putting = useRef<((page: Filed) => boolean) | null>(null);
+  const bookNow = useRef(open?.file);
+  bookNow.current = open?.file;
   const paged = useRef(onPaging);
   paged.current = onPaging;
   const ordering = useRef<((file: string, before: string | null) => Moved) | null>(null);
@@ -1275,7 +1278,9 @@ export default function Docs({
                     const named =
                       put && !still ? (page: Filed) => put(page.file, page.title) : null;
                     putting.current = named;
-                    paged.current?.(named);
+                    paged.current?.(
+                      named && ((page, book) => (bookNow.current === book ? named(page) : null)),
+                    );
                   }}
                   onOrder={(move) => {
                     ordering.current = move;

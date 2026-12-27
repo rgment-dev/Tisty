@@ -300,6 +300,10 @@ export const useTables = (
     );
   };
 
+  /** What was asked of a cell ends in its own document, wherever the sheet is by the time it is answered. */
+  const endedIn = (here: Opened, edits: TableEdit[]) =>
+    here.still() ? edited(here.at, edits) : movedOff(here, edits);
+
   const edited = (
     at: [number, number],
     edits: TableEdit[],
@@ -878,17 +882,22 @@ export const useTables = (
         const name = headsNamed(now, nth)[place.column] ?? "";
         const column = { label: fill("tableColumn", name), choices: columnMenu(went, nth) };
         const type = cellOf(now, nth, -1, place.column)?.dataset.type ?? "";
-        const words = (then: (was: string) => void) =>
-          void cellWords(place, table).then(then, (why) => said.current.fail(refused(why)));
+        const words = (then: (was: string, asked: Opened) => void) => {
+          const asked: Opened = { ...started(), at: table };
+          void cellWords(place, table).then(
+            (was) => then(was, asked),
+            (why) => said.current.fail(refused(why)),
+          );
+        };
         const into = (said: string): TableEdit =>
           place.row < 0
             ? { kind: "rename", column: place.column, said }
             : { kind: "cell", row: place.row, column: place.column, said };
         const choices = cellChoices(word, spelled, {
           guessed: (guess) =>
-            words((was) => {
+            words((was, asked) => {
               const found = new RegExp(`(?<![\\p{L}\\p{M}])${word}(?![\\p{L}\\p{M}])`, "u");
-              if (found.test(was)) edited(table, [into(was.replace(found, () => guess))]);
+              if (found.test(was)) endedIn(asked, [into(was.replace(found, () => guess))]);
             }),
           learned: () =>
             void learnedWord(word, tongue).then(
@@ -897,8 +906,8 @@ export const useTables = (
           write: () => opened(place),
           copy: () => words((was) => void copied(was)),
           cut: () =>
-            words((was) => {
-              void copied(was).then(() => edited(table, [into("")]));
+            words((was, asked) => {
+              void copied(was).then(() => endedIn(asked, [into("")]));
             }),
           paste: PICKED.has(type)
             ? undefined

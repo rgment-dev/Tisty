@@ -91,7 +91,8 @@ export const pageMenuOf = (needs: Needs) => async (at: { x: number; y: number },
           },
           ...walkedBy(back, () => pageWriter.current?.hands),
           cut: carried(() => {
-            if (liveWriter(writer) === writer) held?.cut?.();
+            // Copied once the page has left, the words stay whole where they were.
+            if (pageWriter.current?.hands === writer) held?.cut?.();
             back();
           }),
           copy: carried(back),
