@@ -14,6 +14,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - `docs.listEntries` devuelve un documento por sus entradas: los días de un diario, las notas de la hoja de ideas o las secciones de cualquier otro.
 - Una hoja o una tarjeta indica con `panel` si el panel lateral del documento se muestra, y con `hides` qué opciones no lleva su menú.
 - Un árbol define el nombre, el icono y el color de su carpeta con `folder`, la página que se abre con ella con `page` y `opens`, y con `hides` qué opciones no llevan sus menús. La página recibe los cambios con `folder.changed`, y `ui.open` la abre con `page`.
+- Si un error deja vacía la página de una carpeta al abrirse, la carpeta se abre como cualquier otra. Requiere la carpeta `sdk` de esta versión.
 - Llamadas nuevas: `agents.listDrafts` y `agents.resolveDraft`, para lo que propusieron los agentes y la persona todavía no responde.
 - `docs.draw` devuelve esas entradas dibujadas en HTML, con las imágenes, las fórmulas y los diagramas dentro, y `words.css`, del SDK, les da el aspecto de Tisty.
 - Una hoja admite `row`, la entrada de su tipo en la barra lateral y en la paleta de comandos.

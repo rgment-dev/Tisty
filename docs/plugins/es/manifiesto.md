@@ -170,7 +170,7 @@ Un árbol define además cómo se ve la carpeta y qué se abre con ella. Todo es
 | `opens` | Identificadores de lo que se le puede pedir a la página que abra, como un formulario. Un comando lo abre con [`ui.open`](api.md) y `page`. |
 | `hides` | Opciones que se quitan de los menús de la carpeta: `new-doc`, `new-folder`, `import`, `rename`, `move` y `pack`. |
 
-Con `page`, la carpeta aparece en la barra lateral aunque todavía no se haya creado. La página sabe qué abrir por [`folder.changed`](api.md). Los 44 píxeles de arriba mueven la ventana, como en una vista con encabezado propio. Si la página rompe su conexión con Tisty o no responde en 10 segundos, o el plugin se apaga o se quita, la carpeta se abre como cualquier otra. La carpeta `sdk` de la plantilla responde por la página aunque falle tu propio código, así que muestra ahí a la persona qué salió mal.
+Con `page`, la carpeta aparece en la barra lateral aunque todavía no se haya creado. La página sabe qué abrir por [`folder.changed`](api.md). Los 44 píxeles de arriba mueven la ventana, como en una vista con encabezado propio. Si la página rompe su conexión con Tisty o no responde en 10 segundos, o el plugin se apaga o se quita, la carpeta se abre como cualquier otra. Lo mismo ocurre si un error de tu código deja la página vacía al abrirse: la carpeta `sdk` de la plantilla se lo indica a Tisty. Cuando la página ya muestra algo, se queda, así que explica ahí a la persona qué salió mal.
 
 Ningún plugin puede quitar las opciones para ocultar, archivar o eliminar la carpeta.
 

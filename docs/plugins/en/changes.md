@@ -14,6 +14,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - `docs.listEntries` returns a document by its entries: the days of a diary, the notes of the ideas sheet or the sections of any other.
 - A sheet or a card says with `panel` whether the side panel of the document shows, and with `hides` which options its menu leaves out.
 - A tree sets the name, the icon and the color of its folder with `folder`, the page that opens with it with `page` and `opens`, and with `hides` which options its menus leave out. The page is told of changes with `folder.changed`, and `ui.open` opens it with `page`.
+- If an error leaves the page of a folder empty as it opens, the folder opens as any other one. It needs the `sdk` folder of this version.
 - New calls: `agents.listDrafts` and `agents.resolveDraft`, for what the agents proposed and the person has not answered.
 - `docs.draw` returns those entries drawn as HTML, with the images, formulas and diagrams inside, and `words.css` in the SDK gives them the look of Tisty.
 - A sheet takes `row`, the entry of its type in the sidebar and in the command palette.

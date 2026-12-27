@@ -91,7 +91,8 @@
       "does": "Checks that a page of the plugin is still responding.",
       "notes": [
         "Tisty makes this call, and any answer is valid. The page has 10 seconds to answer.",
-        "If the page does not answer, Tisty stops it and tells the person."
+        "If the page does not answer, Tisty stops it and tells the person.",
+        "If the page of a folder answers `failed` as it opens, Tisty shows the folder without it. The `sdk` folder of the template answers so when an error left the page empty."
       ],
       "params": {}
     },

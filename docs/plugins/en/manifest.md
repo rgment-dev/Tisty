@@ -170,7 +170,7 @@ A tree also sets how the folder looks and what opens with it. All of it is optio
 | `opens` | Ids of what the page can be asked to open, such as a form. A command opens it with [`ui.open`](api.md) and `page`. |
 | `hides` | Options left out of the menus of the folder: `new-doc`, `new-folder`, `import`, `rename`, `move` and `pack`. |
 
-With `page`, the folder appears in the sidebar even before it is created. The page knows what to open from [`folder.changed`](api.md). The top 44 pixels move the window, as in a view with its own header. If the page breaks its connection with Tisty or does not answer within 10 seconds, or the plugin is turned off or removed, the folder opens as any other one. The `sdk` folder of the template answers for the page even when your own code failed, so tell the person there what went wrong.
+With `page`, the folder appears in the sidebar even before it is created. The page knows what to open from [`folder.changed`](api.md). The top 44 pixels move the window, as in a view with its own header. If the page breaks its connection with Tisty or does not answer within 10 seconds, or the plugin is turned off or removed, the folder opens as any other one. The same happens when an error of your code leaves the page empty as it opens: the `sdk` folder of the template tells Tisty. Once the page shows something, it stays, so tell the person there what went wrong.
 
 No plugin can hide the options to hide, archive or delete the folder.
 

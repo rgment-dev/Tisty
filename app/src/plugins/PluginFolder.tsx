@@ -3,7 +3,7 @@ import type { FolderChangedArgs } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
 import { onFocused } from "../api/events";
 import { fill } from "../locales";
-import type { Bridge } from "./bridge";
+import { type Bridge, BridgeRefusal } from "./bridge";
 import {
   type FolderKept,
   type FolderRoot,
@@ -38,6 +38,10 @@ interface Props {
   readonly folder: string | null;
   readonly onFailed: () => void;
 }
+
+/** Its own code failed before it drew anything, though the page still answers. */
+const isBlank = (why: unknown): boolean =>
+  why instanceof BridgeRefusal && why.theirs?.message === "failed";
 
 const tell = (bridge: Bridge, told: FolderChangedArgs) => {
   if (!bridge.stopped)
@@ -76,11 +80,16 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
     setBusy(true);
-    const settled = settling(reads(mine.id), () => {
-      pageStands(root, page, true);
+    const settled = settling(reads(mine.id), () =>
+      look(() => {
+        pageStands(root, page, true);
+        setBusy(false);
+      }),
+    );
+    const late = setTimeout(() => {
       setBusy(false);
-    });
-    const late = setTimeout(() => setBusy(false), OPENS_WITHIN_MS);
+      look();
+    }, OPENS_WITHIN_MS);
     const falls = () => {
       pageStands(root, page, false);
       fails.current();
@@ -110,16 +119,18 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
     mount.frame.className = "h-full w-full border-0";
     // As a title it would float over the whole page.
     mount.frame.setAttribute("aria-label", tree.folder?.title ?? mine.name);
-    const stands = () => {
-      if (here) settled.loaded();
-    };
-    // A page whose code broke as it started says nothing, not even that: any answer, a refusal too, means it is there.
-    const greeted = () =>
-      void mount.bridge.call(PING_METHOD, null, OPENS_WITHIN_MS).then(stands, () => {
-        if (mount.bridge.heard) stands();
-        else if (here && !mount.bridge.stopped) falls();
-      });
-    mount.frame.addEventListener("load", greeted, { once: true });
+    // Asked as it loads, once it has read what it shows, and a last time: its code may break at any of them. Any other
+    // answer, a refusal too, means it is there.
+    const look = (stands?: () => void) =>
+      void mount.bridge.call(PING_METHOD, null, OPENS_WITHIN_MS).then(
+        () => here && stands?.(),
+        (why: unknown) => {
+          if (!here || mount.bridge.stopped) return;
+          if (!mount.bridge.heard || isBlank(why)) falls();
+          else stands?.();
+        },
+      );
+    mount.frame.addEventListener("load", () => look(settled.loaded), { once: true });
     return () => {
       here = false;
       mounted.current = null;
