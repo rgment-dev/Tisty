@@ -754,7 +754,7 @@ fn emptied_once_cleaned_up(setting: &Setting, fake: &Arc<Fake>) {
 
     let refused = last.carrier.wipe();
 
-    assert!(matches!(refused, Err(Trouble::Sealing(_))), "{refused:?}");
+    assert!(matches!(refused, Err(Trouble::KeyLeft(_))), "{refused:?}");
     assert_eq!(names_under(fake, ""), there);
     finishing(fake.clone(), setting, "dev_b", true).unwrap();
     last.carrier.wipe().unwrap();
@@ -779,7 +779,7 @@ fn nothing_else_turns_until_the_copy_of_the_key_before_is_gone() {
     let home = home_of(&setting, "dev_b");
 
     let again = rekeying(fake.clone(), &setting, "dev_b", 1);
-    assert!(matches!(again, Err(Hitch::Barred(Trouble::Sealing(_)))));
+    assert!(matches!(again, Err(Hitch::Barred(Trouble::KeyLeft(_)))));
 
     assert_eq!(word(&fake), said, "refused before anything is claimed");
     assert_eq!(Turning::left(&home), None);

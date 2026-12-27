@@ -1064,8 +1064,7 @@ impl Carrier for Cloud {
                     .iter()
                     .any(|one| crate::marks::left_over(&one.name, turned, folds).is_some())
                 {
-                    let root = self.root.clone();
-                    return Err(crate::Hitch::Barred(Trouble::Sealing(root)));
+                    return Err(ruling::key_left(&self.root));
                 }
                 crate::marks::retired(remote, &self.root, turned)?;
                 for one in &marks {

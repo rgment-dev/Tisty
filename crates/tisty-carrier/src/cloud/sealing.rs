@@ -97,8 +97,12 @@ pub enum Stepped {
 pub struct Left {
     pub on: bool,
     pub turn: Turn,
+    /// The turn of the key written to, or of the one read when turning off.
+    pub turned: u32,
     pub switched: bool,
     pub cloud: String,
+    /// The name of the key this turn goes on with.
+    pub named: String,
     pub moved: u64,
     pub closed: bool,
     pub giving_up: bool,
@@ -428,10 +432,12 @@ impl Turning {
         Journal::load(home).map(|journal| Left {
             on: journal.on,
             turn: journal.turn(),
+            turned: journal.turned,
             switched: journal.phase == Phase::Switched,
             closed: matches!(journal.phase, Phase::Closed | Phase::Settled),
             giving_up: journal.phase == Phase::GivingUp,
             cloud: journal.cloud,
+            named: journal.named,
             moved: journal.moved,
         })
     }

@@ -33,6 +33,11 @@ fn still_turning(cloud: &str) -> Hitch {
     Hitch::Barred(Trouble::Sealing(cloud.to_string()))
 }
 
+/// What is left of the copy a key done with sealed holds this back until it goes.
+pub(crate) fn key_left(at: &str) -> Hitch {
+    Hitch::Barred(Trouble::KeyLeft(at.to_string()))
+}
+
 fn named_in(text: &str) -> Option<SealedAs> {
     match tisty_sync::sealing_in(text) {
         Sealing::Sealed(said) => Some(said),
@@ -135,7 +140,7 @@ impl<'a> Ruling<'a> {
                 .iter()
                 .any(|one| crate::marks::left_over(&one.name, turned, folds).is_some())
             {
-                return Err(still_turning(self.cloud));
+                return Err(key_left(self.cloud));
             }
         }
         Ok(())
@@ -179,7 +184,7 @@ pub fn key_turn(home: &Path, cloud: &str) -> u32 {
 }
 
 /// From here on this machine never uses a key before this one.
-pub(super) fn used(home: &Path, sealed: &SealedAs) -> Result<(), Hitch> {
+pub fn used(home: &Path, sealed: &SealedAs) -> Result<(), Hitch> {
     if sealed.turned <= key_turn(home, &sealed.cloud) {
         return Ok(());
     }

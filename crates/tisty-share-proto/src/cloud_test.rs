@@ -260,6 +260,22 @@ fn a_turned_key_written_as_text_says_its_turn_and_reads_back() {
 }
 
 #[test]
+fn a_key_is_found_again_by_the_name_the_log_gives_it_and_one_of_another_phrase_never() {
+    let seed = Seed::from_bytes(&[1; 32]);
+    for turned in [0, 1, MOST_TURNS] {
+        let named = CloudKey::of_turn(&seed, turned).named_for(CLOUD);
+
+        let found = CloudKey::of_named(&seed, CLOUD, &named).unwrap();
+
+        assert_eq!(found.turned(), turned);
+    }
+    let past = CloudKey::of_turn(&seed, MOST_TURNS + 1).named_for(CLOUD);
+    assert!(CloudKey::of_named(&seed, CLOUD, &past).is_none());
+    let theirs = CloudKey::of(&Seed::from_bytes(&[2; 32])).named_for(CLOUD);
+    assert!(CloudKey::of_named(&seed, CLOUD, &theirs).is_none());
+}
+
+#[test]
 fn a_turn_is_said_one_way_only() {
     let said = key(1).to_text();
     assert!(CloudKey::from_text(&format!("1.{}", *said)).is_some());

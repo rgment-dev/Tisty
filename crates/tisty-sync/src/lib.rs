@@ -101,6 +101,8 @@ pub enum Trouble {
     Moved(String),
     Sealed(String),
     Sealing(String),
+    /// Something of the copy a key done with sealed is still there, and the place waits for it to go.
+    KeyLeft(String),
     Unsealed(String),
     OtherPhrase(String),
     MarkDamaged(String),
@@ -134,6 +136,7 @@ impl Trouble {
             Trouble::Moved(_) => "moved",
             Trouble::Sealed(_) => "sealed",
             Trouble::Sealing(_) => "sealing",
+            Trouble::KeyLeft(_) => "key-left",
             Trouble::Unsealed(_) => "unsealed",
             Trouble::OtherPhrase(_) => "other-phrase",
             Trouble::MarkDamaged(_) => "mark-damaged",

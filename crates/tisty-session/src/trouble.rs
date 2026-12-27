@@ -68,6 +68,7 @@ fn refused_for(trouble: tisty_carrier::Trouble) -> Refusal {
         tisty_carrier::Trouble::Moved(_) => Refusal::of("movedUnderfoot"),
         tisty_carrier::Trouble::Sealed(_) => Refusal::of("cloudSealed"),
         tisty_carrier::Trouble::Sealing(_) => Refusal::of("cloudSealing"),
+        tisty_carrier::Trouble::KeyLeft(_) => Refusal::of("cloudKeyLeft"),
         tisty_carrier::Trouble::Unsealed(_) => Refusal::of("cloudUnsealed"),
         tisty_carrier::Trouble::OtherPhrase(_) => Refusal::of("cloudOtherPhrase"),
         tisty_carrier::Trouble::MarkDamaged(_) => Refusal::of("cloudMarkDamaged"),

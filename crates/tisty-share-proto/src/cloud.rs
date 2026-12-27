@@ -13,6 +13,8 @@ const MARK: &[u8; 4] = b"\xffTCM";
 const VERSION: u8 = 1;
 /// What a mark says once another key took over: a build that knows no turned key reads a newer one and stops.
 const TURNED: u8 = 2;
+/// More turns than any person makes: whoever tells of a turn past it is not believed.
+pub const MOST_TURNS: u32 = 64;
 pub const LEAD: usize = FILE.len() + 1;
 const _: () = assert!(MARK.len() == FILE.len());
 pub const HEAD: usize = 19;
@@ -37,6 +39,13 @@ impl CloudKey {
             key: seed.cloud_turned(turned),
             turned,
         }
+    }
+
+    /// The key of the phrase that goes by this name in the log, which never says its turn.
+    pub fn of_named(seed: &Seed, cloud: &str, named: &str) -> Option<Self> {
+        (0..=MOST_TURNS)
+            .map(|turned| Self::of_turn(seed, turned))
+            .find(|key| key.named_for(cloud) == named)
     }
 
     pub fn from_bytes(key: &[u8; 32]) -> Self {

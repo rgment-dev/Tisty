@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use tisty_share_proto::cloud::mark_turned;
+use tisty_share_proto::cloud::{MOST_TURNS, mark_turned};
 
 use crate::sealed::{folder, is_folder};
 use crate::{Expect, Hitch, Remote};
@@ -8,8 +8,6 @@ use crate::{Expect, Hitch, Remote};
 pub(crate) const MARK: &str = "sealed.mark";
 const AT_MOST: u64 = 512;
 const TRIES: usize = 3;
-// A provider may say any turn it likes, and each one costs a mark to read or to leave.
-const MOST_TURNS: u32 = 64;
 
 pub(crate) struct Found {
     /// None for one too big to be a mark.
@@ -44,6 +42,7 @@ pub(crate) fn left_over(name: &str, turned: u32, folds: bool) -> Option<&str> {
     (before && crate::cloud::sealing::ours_to_turn(inside, folds)).then_some(inside)
 }
 
+// A provider may say any turn it likes, and each one costs a mark to read or to leave.
 pub(crate) fn within(cloud: &str, turned: u32) -> Result<(), Hitch> {
     match turned <= MOST_TURNS {
         true => Ok(()),

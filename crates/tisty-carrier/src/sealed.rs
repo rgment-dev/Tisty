@@ -417,9 +417,7 @@ impl<R: Remote> Remote for Sealed<R> {
             .iter()
             .any(|one| marks::left_over(&one.name, turned, folds).is_some())
         {
-            return Err(Hitch::Barred(tisty_sync::Trouble::Sealing(
-                self.root.clone(),
-            )));
+            return Err(crate::cloud::ruling::key_left(&self.root));
         }
         marks::retired(&self.inner, &self.cloud, turned)?;
         let mut gone = 0;
