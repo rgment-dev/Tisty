@@ -112,3 +112,71 @@ fn a_file_the_system_let_go_of_is_not_read() {
         assert!(shown.lent(&asked(None)).is_some(), "{name}");
     }
 }
+
+fn a_photo(room: &Path, name: &str) -> PathBuf {
+    let at = room.join(name);
+    image::RgbImage::from_pixel(60, 40, image::Rgb([20, 90, 160]))
+        .save(&at)
+        .unwrap();
+    at
+}
+
+/// What the window lets stay in the page as an address of Tisty's, as `entriesDrawn.ts` says it.
+fn window_keeps(src: &str) -> bool {
+    const PLAYS: &str = r"const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;";
+    assert!(
+        include_str!("../../src/plugins/entriesDrawn.ts").contains(PLAYS),
+        "the window knows the address of a file by another shape: say it here too"
+    );
+    let parts: Vec<_> = src.split('/').collect();
+    let ["", plugin, "@media", ticket] = parts[..] else {
+        return false;
+    };
+    let named = |one: char| one.is_ascii_lowercase() || one.is_ascii_digit() || one == '-';
+    let drawn = |one: char| one.is_ascii_alphanumeric() || one == '_' || one == '-';
+    !plugin.is_empty()
+        && plugin.chars().all(named)
+        && !ticket.is_empty()
+        && ticket.chars().all(drawn)
+}
+
+#[test]
+fn a_photo_lent_to_a_plugin_is_kept_by_the_window_and_comes_whole_at_its_address() {
+    let room = tempfile::tempdir().unwrap();
+    let live = Live::default();
+    assert!(live.open("diary", room.path().to_path_buf()));
+    for nth in 0..64 {
+        let at = a_photo(room.path(), &format!("lake-{nth:08x}.png"));
+        let lent = lent_to(&live, "diary", at.clone(), room.path()).unwrap();
+        assert_eq!((lent.wide, lent.tall), (Some(60), Some(40)));
+        assert!(window_keeps(&lent.src), "{}", lent.src);
+
+        let asked = Request::builder()
+            .uri(format!(
+                "{}{}",
+                crate::plugin_frame::origin_at("diary"),
+                lent.src
+            ))
+            .body(Vec::new())
+            .unwrap();
+        let reply = crate::plugin_frame::serve(&live, &crate::plugin_frame::Shelf::EMPTY, &asked);
+
+        assert_eq!(reply.status(), StatusCode::OK);
+        assert_eq!(told(&reply, "content-type"), "image/png");
+        assert_eq!(reply.body(), &std::fs::read(&at).unwrap());
+    }
+}
+
+#[test]
+fn a_sound_and_a_film_are_lent_only_where_a_page_may_play_them() {
+    let room = tempfile::tempdir().unwrap();
+    let live = Live::default();
+    assert!(live.open("diary", room.path().to_path_buf()));
+    for name in ["song-0a1b2c3d.mp3", "walk-0a1b2c3d.mp4"] {
+        let at = room.path().join(name);
+        std::fs::write(&at, [7; 10]).unwrap();
+        let lent = lent_to(&live, "diary", at, room.path());
+        assert_eq!(lent.is_some(), Current.frames_play_files(), "{name}");
+        assert!(lent.is_none_or(|one| window_keeps(&one.src)), "{name}");
+    }
+}
