@@ -16,7 +16,8 @@ pub(super) fn segment_of(name: &str) -> Option<(&str, Option<u64>)> {
 }
 
 /// The computers whose history in `behind` is not known to stand whole in `kept`. A history only grows, so names and
-/// sizes tell; whatever leaves a doubt counts as not whole.
+/// sizes tell; whatever leaves a doubt counts as not whole. A closed segment missing in `behind` leaves none: it went
+/// already, and there is nothing of it to lose.
 pub(super) fn not_held(
     behind: &[Seen],
     kept: &[Seen],
@@ -25,18 +26,18 @@ pub(super) fn not_held(
     let kept = histories_in(kept);
     let mut late = BTreeSet::new();
     for (device, history) in histories_in(behind) {
-        let held = match kept.get(device) {
-            Some(kept) if kept.closed.is_empty() || !history.closed.is_empty() => {
-                kept.holds(&history, history.closed.len() as u64 + 1)
-            }
-            // The closed ones may have gone in a wipe before this, so only the live one itself tells its number.
-            Some(kept) => match history.live {
-                Some(_) => {
-                    numbered_in(from, device)?.is_some_and(|live| kept.holds(&history, live))
-                }
-                None => kept.holds(&history, 1),
-            },
+        let held = match kept.get(device).filter(|kept| kept.has_closed(&history)) {
             None => false,
+            Some(kept) => match history.live {
+                None => true,
+                Some(live) => {
+                    let number = match history.closed.len() == kept.closed.len() {
+                        true => Some(kept.closed.len() as u64 + 1),
+                        false => numbered_in(from, device)?,
+                    };
+                    number.is_some_and(|number| kept.reaches(number, live))
+                }
+            },
         };
         if !held {
             late.insert(device.to_string());
@@ -45,6 +46,7 @@ pub(super) fn not_held(
     Ok(late)
 }
 
+// Which segment the live one is, as its own last seal says.
 fn numbered_in(from: &dyn Remote, device: &str) -> Result<Option<u64>, Hitch> {
     let mut said = Vec::new();
     match from.fetch(
@@ -93,21 +95,13 @@ fn histories_in(all: &[Seen]) -> BTreeMap<&str, History> {
 }
 
 impl History {
-    fn numbered(&self) -> bool {
-        !self.unclear && self.closed.keys().copied().eq(1..=self.closed.len() as u64)
+    fn has_closed(&self, behind: &Self) -> bool {
+        let whole = self.closed.keys().copied().eq(1..=self.closed.len() as u64);
+        let same = |(number, bytes): (&u64, &u64)| self.closed.get(number) == Some(bytes);
+        whole && !self.unclear && !behind.unclear && behind.closed.iter().all(same)
     }
 
-    fn holds(&self, behind: &Self, live_as: u64) -> bool {
-        self.numbered()
-            && behind.numbered()
-            && behind
-                .closed
-                .iter()
-                .all(|(number, bytes)| self.closed.get(number) == Some(bytes))
-            && behind.live.is_none_or(|live| self.reaches(live_as, live))
-    }
-
-    // Closed over here since, the live segment over there answers to its number; still open, both have to be the same one.
+    // Closed here since, the live segment over there answers to its number; still open, both have to be the same one.
     fn reaches(&self, number: u64, live: u64) -> bool {
         match self.closed.get(&number) {
             Some(closed) => *closed >= live,

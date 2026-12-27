@@ -402,6 +402,32 @@ fn a_computer_that_wrote_in_the_clear_after_the_copy_keeps_its_whole_history_the
     assert_eq!((wiped.gone, wiped.left, wiped.late), (3, 0, false));
 }
 
+// An earlier Tisty stopped half way: the last closed segment went, and the live one tells what was written late.
+#[test]
+fn what_was_written_late_stays_though_an_earlier_wipe_took_the_segment_before_it() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let sealed = sealed_of(&fake);
+    let live = String::from_utf8(read_at(&*fake, LIVE)).unwrap();
+    let third = live.replace("\"seg\":1", "\"seg\":3");
+    let long = [live.as_bytes(), b"and longer than anything below\n"].concat();
+    put_at(&*fake, "store/dev_a/000001.tisty", &long);
+    for closed in ["store/dev_a/000001.tisty", "store/dev_a/000002.tisty"] {
+        put_at(&sealed, closed, &long);
+    }
+    put_at(&sealed, LIVE, third.as_bytes());
+    put_at(&*fake, LIVE, format!("{third}late\n").as_bytes());
+
+    let kept = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((kept.left, kept.late), (2, true));
+    assert_eq!(in_the_clear(&fake), ["store/dev_a/000001.tisty", LIVE]);
+
+    put_at(&*fake, LIVE, third.as_bytes());
+    let gone = wiped(&setting, &fake).unwrap();
+    assert_eq!((gone.gone, gone.left, gone.late), (2, 0, false));
+}
+
 #[test]
 fn a_wipe_of_the_plain_copy_cut_anywhere_goes_on_to_the_end_the_next_time() {
     for cut in 0..40 {

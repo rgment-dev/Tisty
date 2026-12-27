@@ -44,8 +44,13 @@ fn of(device: &str, closed: &[u64], live: Option<u64>) -> Vec<Seen> {
     closed.chain(live).collect()
 }
 
+// The live segment behind says the number it has in a history whose closed ones are all there.
 fn held(behind: &[Seen], kept: &[Seen]) -> bool {
-    held_from(behind, kept, &with_live(sealed_as(1).as_bytes()))
+    let closed = behind
+        .iter()
+        .filter(|one| matches!(segment_of(&one.name), Some((_, Some(_)))));
+    let number = closed.count() as u32 + 1;
+    held_from(behind, kept, &with_live(sealed_as(number).as_bytes()))
 }
 
 fn held_from(behind: &[Seen], kept: &[Seen], from: &Fake) -> bool {
@@ -109,8 +114,10 @@ fn whatever_leaves_a_doubt_is_not_held() {
     let mut strange = whole.clone();
     strange.push(seen("store/dev_a/active (1).tisty", 40));
 
-    for odd in [&gap, &twice, &strange] {
+    for odd in [&twice, &strange] {
         assert!(!held(odd, &whole), "{odd:?}");
+    }
+    for odd in [&gap, &twice, &strange] {
         assert!(!held(&whole, odd), "{odd:?}");
     }
 }
@@ -168,4 +175,26 @@ fn a_number_that_cannot_be_read_now_stops_the_look_instead_of_guessing() {
     );
 
     assert!(matches!(looked, Err(Hitch::Unreachable(..))));
+}
+
+#[test]
+fn a_closed_segment_already_gone_behind_is_no_doubt_and_the_live_one_still_says_its_number() {
+    let kept = of("dev_a", &[900, 950], Some(40));
+    let left = |missing: usize, live| {
+        let mut left = of("dev_a", &[900, 950], Some(live));
+        left.remove(missing);
+        left
+    };
+    let third = with_live(sealed_as(3).as_bytes());
+
+    for missing in [0, 1] {
+        assert!(held_from(&left(missing, 40), &kept, &third));
+        assert!(
+            !held_from(&left(missing, 60), &kept, &third),
+            "written late, though smaller than the closed one that went ({missing})"
+        );
+    }
+    let changed = [seen("store/dev_a/000002.tisty", 951)];
+    assert!(!held_from(&changed, &kept, &third));
+    assert!(held_from(&left(0, 40)[..1], &kept, &Fake::drive()));
 }
