@@ -67,6 +67,10 @@ impl Aside {
             community: session.config.community_plugins(),
         }
     }
+
+    pub(crate) fn photo(&self) -> &Arc<State> {
+        &self.state
+    }
 }
 
 impl Reads for Aside {
