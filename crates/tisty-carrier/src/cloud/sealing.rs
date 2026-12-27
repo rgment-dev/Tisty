@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -757,15 +757,47 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>
     Ok((twins.into_iter().map(|one| one.name).collect(), rest.len()))
 }
 
-/// What Tisty wrote in the clear before the place was sealed, by the names it gives.
+/// What Tisty wrote in the clear before the place was sealed, never a file the person keeps in the same folders.
 pub(super) fn left_plain(beneath: &dyn Remote) -> Result<Vec<Seen>, Hitch> {
     let folds = beneath.limits().folds_case;
-    Ok(beneath
-        .list("")?
+    let all = beneath.list("")?;
+    let writers: BTreeSet<String> = all.iter().filter_map(|one| writer_of(&one.name)).collect();
+    Ok(all
         .into_iter()
-        .filter(|one| ours_to_turn(&one.name, folds))
-        .filter(|one| !super::index::on_shelf(&one.name) || super::shelf::ours_by_name(&one.name))
+        .filter(|one| ours_to_turn(&one.name, folds) && backed(&one.name, &writers))
         .collect())
+}
+
+// Read from the sealed history too, since the one in the clear may have gone before a wipe was cut short.
+fn writer_of(name: &str) -> Option<String> {
+    let name = name
+        .strip_prefix(crate::sealed::INSIDE)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .unwrap_or(name);
+    let (device, leaf) = name
+        .strip_prefix(tisty_sync::STORE)?
+        .strip_prefix('/')?
+        .split_once('/')?;
+    (tisty_core::store::is_device_name(device) && tisty_core::store::is_segment(leaf))
+        .then(|| device.to_string())
+}
+
+fn backed(name: &str, writers: &BTreeSet<String>) -> bool {
+    if super::index::on_shelf(name) {
+        return super::shelf::ours_by_name(name);
+    }
+    let Some((top, rest)) = name.split_once('/') else {
+        return false;
+    };
+    match top == tisty_sync::STORE {
+        true => rest
+            .split_once('/')
+            .is_some_and(|(device, _)| writers.contains(device)),
+        // A document is named after its computer, without the start every computer's name shares.
+        false => rest.rsplit_once('-').is_some_and(|(device, _)| {
+            writers.contains(device) || writers.contains(&format!("dev_{device}"))
+        }),
+    }
 }
 
 pub fn turn_size(plain: &dyn Remote) -> Result<u64, Hitch> {

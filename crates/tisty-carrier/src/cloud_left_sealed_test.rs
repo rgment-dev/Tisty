@@ -1,6 +1,9 @@
 use super::*;
 
-const ALIEN: [&str; 7] = [
+const ALIEN: [&str; 10] = [
+    "docs/informe-2024.md",
+    "docs/dev_sin_carpeta-0001.md",
+    "store/viaje/000001.jpg",
     "attachments/mi foto.jpg",
     "attachments/recibo.pdf",
     "attachments/viaje/playa-0123abcd.jpg",
@@ -137,11 +140,25 @@ fn what_was_deleted_after_sealing_goes_from_the_plain_copy_too() {
     let one = left_sealed(&setting, &fake);
     for name in [
         "docs/dev_a-0002.md",
+        "docs/a-0003.md",
+        "store/dev_a/000001.hilo",
         "attachments/borrada-0123abcd.jpg",
         "attachments/0f/de-una-version-vieja-0123abcd.jpg",
     ] {
         put(&fake, name, b"borrado despues de cifrar");
     }
+
+    emptied(&setting, &one, fake.clone()).unwrap();
+
+    assert!(in_the_clear(&fake).is_empty());
+}
+
+#[test]
+fn a_document_left_in_the_clear_goes_though_the_history_beside_it_already_went() {
+    let (setting, fake) = drive();
+    let one = left_sealed(&setting, &fake);
+    fake.delete("store/dev_a/active.tisty", None).unwrap();
+    assert!(in_the_clear(&fake).contains(&doc_name()));
 
     emptied(&setting, &one, fake.clone()).unwrap();
 
