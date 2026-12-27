@@ -6,7 +6,7 @@ import { erasing } from "../detailing";
 import { draftOf, keepDraft, letDraftGo } from "../drafts";
 import { asideForgotten, asideWords, setAsideToo } from "../keptAside";
 import { t } from "../locales";
-import { cut } from "../saving";
+import { cut, leftUnsaved } from "../saving";
 import { asksSure } from "../sure";
 import type { Seat } from "../ui/pageWriter";
 import TaskWords from "../ui/TaskWords";
@@ -259,6 +259,35 @@ it.each([
   expect(draftOf(KEY)).toBeUndefined();
   expect(told.filter((one) => one === t("inPlaceAside"))).toHaveLength(1);
 });
+
+it.each(["documentHeldOpen", "documentMoved"])(
+  "are kept aside when their save is refused as %s with a newer page already shown",
+  async (code) => {
+    const first = await opened();
+    let refuse: () => void = () => undefined;
+    const refused = new Promise<void>((_, no) => {
+      refuse = () => no({ code, name: FILE });
+    });
+    refused.catch(() => {});
+    disk.saving = refused;
+    await typed(LATE);
+    first.unmount();
+    render(<TaskWords task={task} onError={(e) => told.push(e)} />);
+    await screen.findByTestId("sheet", {}, { timeout: 4500 });
+    await act(async () => refuse());
+    await rests();
+    expect(asideWords(`${KEY}\n`)).toBe(LATE);
+    expect(draftOf(KEY)).toBeUndefined();
+    disk.saving = null;
+    await typed(NEWER);
+    await rests();
+    expect(disk.body).toBe(NEWER);
+    expect(asideWords(`${KEY}\n`)).toBe(LATE);
+    expect(told).toEqual([t("inPlaceAside")]);
+    expect(await leftUnsaved()).toBe(false);
+  },
+  8000,
+);
 
 it("lets a draft go in silence when the closed page already says it", async () => {
   keepDraft(KEY, { words: WAS, base: WAS });

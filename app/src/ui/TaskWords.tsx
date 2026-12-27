@@ -38,6 +38,7 @@ import {
   queued,
   refusedForGood,
   settled as saved,
+  unansweredWords,
   within,
 } from "../saving";
 import { sure } from "../sure";
@@ -415,6 +416,16 @@ function Written({
   const desk = useDeskActsIfAny();
   const landed = useCallback(() => desk?.carries.current?.changed(), [desk]);
   const waiting = useRef<string | null>(null);
+  const round = useRef(roundOf(key));
+  const told = useAsideTold(onError);
+  // The page shown since took the draft there was as it opened, and lets go of any left later once it saves.
+  const owed = useCallback(
+    (words: string, base: string) =>
+      round.current === roundOf(key)
+        ? keepDraft(key, { words, base })
+        : keptAside(key, words, told.current),
+    [key, told],
+  );
   const failed = useRef(onError);
   failed.current = onError;
   const moved = useRef(onMoved);
@@ -512,12 +523,12 @@ function Written({
           readAgain();
           return true;
         }
-        keepDraft(key, { words: typed.current, base });
+        owed(typed.current, base);
         setClash(true);
         return false;
       }).catch(() => false);
     },
-    [key, weave, tookIn, readAgain, called],
+    [key, weave, tookIn, readAgain, called, owed],
   );
 
   // The first words written make the file; whatever comes after waits for it to be there.
@@ -586,7 +597,7 @@ function Written({
     const next = waiting.current;
     waiting.current = null;
     if (next === null) return;
-    if (!live.current) return keepDraft(key, { words: next, base: known.current });
+    if (!live.current) return owed(next, known.current);
     // While a clash waits on the person, what is typed over it stays on this computer, kept up to date.
     if (stale.current) return keepDraft(key, { words: next, base: known.current });
     const base = known.current;
@@ -605,6 +616,10 @@ function Written({
       if (code === "saveLate") return;
       // Words typed since this save went out are newer than what it carried: the draft and the next try hold them.
       const newest = typed.current;
+      if (round.current !== roundOf(key) && !refusedForGood(e)) {
+        if (unansweredWords(key) === next) answered(key);
+        return owed(newest, base);
+      }
       if (!refusedForGood(e)) keepDraft(key, { words: newest, base });
       if (code === "documentMoved") clashed(e);
       else if (refusedForGood(e)) failed.current?.(e);
@@ -616,7 +631,7 @@ function Written({
         heldSaid.current = true;
       }
     });
-  }, [key, ensure, clashed, retry, pace, landed]);
+  }, [key, ensure, clashed, retry, pace, landed, owed]);
   flushing.current = flush;
 
   // Leaving the app, or the page, settles what the view still held: the Markdown view tells its boxes only when it closes.
@@ -709,8 +724,6 @@ function Written({
     pace.soon();
   };
 
-  const round = useRef(roundOf(key));
-  const told = useAsideTold(onError);
   // Words of a field left open answer once the page is gone, and are saved there and then, with no retry.
   const keptLate = (words: string, over = typed.current) => {
     // Opened again since, the page may say more than this one knows: these words go over that, never in its place.
