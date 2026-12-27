@@ -1985,6 +1985,46 @@ describe("an agent's document", () => {
     expect(store.writes[store.writes.length - 1]?.body).toBe(`${front}# Review\n\nMore.\n`);
   });
 
+  const skillOf = (name: string) =>
+    `---\nagent: claude/skill/${name}/SKILL.md\n---\n---\nname: ${name}\ndescription: Does ${name}\n---\n`;
+  it.each([
+    ["a skill", "a plain document", skillOf("review"), ""],
+    ["a plain document", "a skill", "", skillOf("prune")],
+    ["a skill", "another skill", skillOf("review"), skillOf("prune")],
+  ])("keeps the header of %s when its words land once %s is open", async (_a, _b, mine, other) => {
+    const NEXT = "a3f1-0099";
+    const agent = store.agent as object;
+    const of = (header: string) => () =>
+      Promise.resolve(header ? { ...agent, kind: "skill", name: "one/SKILL.md" } : null);
+    store.agentOf = { [FILE]: of(mine), [NEXT]: of(other) };
+    store.bodies[FILE] = `${mine}# First\n`;
+    store.bodies[NEXT] = `${other}# Second\n`;
+    const both = [...agentKnown, { ...agentKnown[0], id: NEXT, file: NEXT, title: "Second" }];
+    const at = (open: string) => (
+      <Docs
+        open={open}
+        known={both}
+        folders={folders as never}
+        onKept={vi.fn()}
+        onError={vi.fn()}
+      />
+    );
+    const { rerender } = render(at(FILE));
+    await waitFor(() => expect(editorNow().value).toBe("# First\n"));
+    if (mine) await pressCardEdit(FILE);
+    const before = store.onWrite;
+    rerender(at(NEXT));
+    await waitFor(() => expect(editorNow().value).toBe("# Second\n"));
+
+    act(() => store.onWrite?.("# First\n\nlate\n", FILE));
+    await waitFor(() => expect(store.bodies[FILE]).toBe(`${mine}# First\n\nlate\n`));
+    act(() => before?.("# First\n\nlater\n", FILE));
+    await waitFor(() => expect(store.bodies[FILE]).toBe(`${mine}# First\n\nlater\n`));
+
+    expect(store.bodies[NEXT]).toBe(`${other}# Second\n`);
+    expect(editorNow().value).toBe("# Second\n");
+  });
+
   it("never shows the header of a skill while what it is arrives, nor makes its page anew", async () => {
     const front =
       "---\nagent: claude/skill/review/SKILL.md\n---\n---\nname: review\ndescription: Reads a diff\n---\n";

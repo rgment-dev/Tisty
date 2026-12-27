@@ -403,8 +403,10 @@ export default function Sheet(props: Readonly<Props>) {
       (text) => {
         const next = spliced(text);
         // Its last keys are told as it closes, and by then the sheet may already show another file.
-        if (own === home.current || !own.keep) written(next);
-        else own.keep(next);
+        if (own === home.current || !own.keep) return written(next);
+        own.keep(next);
+        // An answer of the core still on its way is laid over these words, not over those before them.
+        own.last = next;
       },
       (_, renamed, caret) => {
         leftAt.current = caret?.head ?? null;

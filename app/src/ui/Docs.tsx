@@ -784,12 +784,14 @@ export default function Docs({
   }
   // A card that comes or goes changes which words the page holds, so it starts over rather than keep some under another head.
   const parted = useRef({ file: "", headed: false, turns: 0 });
+  const headOf = useRef(new Map<string, string>());
   const asHeaded = { file: open?.file ?? "", headed: head !== "" };
   const partedNow =
     parted.current.turns +
     Number(parted.current.file === asHeaded.file && parted.current.headed !== asHeaded.headed);
   useLayoutEffect(() => {
     parted.current = { ...asHeaded, turns: partedNow };
+    if (open) headOf.current.set(open.file, head);
   });
   const viewing: Viewing = plain
     ? { markdown: true, onTurn: () => undefined }
@@ -1224,7 +1226,13 @@ export default function Docs({
                         )
                   }
                   onOpen={(reference) => opened(reference).catch((e) => onError(saidPlainly(e)))}
-                  onWrite={head ? (text, from) => wrote(head + text, from) : wrote}
+                  onWrite={(text, from = open.file) =>
+                    // Each document's words go under its own header, never under that of the one on screen.
+                    wrote(
+                      (from === open.file ? head : (headOf.current.get(from) ?? "")) + text,
+                      from,
+                    )
+                  }
                   putsBack={inPage}
                   onKeep={(words) => keptLate(open.file, head + words)}
                   onAside={(words) => setAsideToo(open.file, head + words)}
