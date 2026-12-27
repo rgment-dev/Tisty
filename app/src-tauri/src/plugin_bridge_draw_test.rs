@@ -133,14 +133,23 @@ fn a_day_is_drawn_piece_by_piece_without_its_heading() {
     assert_eq!(said["items"].as_array().unwrap().len(), 1);
     assert_eq!(said["next"], Value::Null);
     assert!(!day.contains("Saturday"), "{day}");
-    assert!(!day.contains("blockquote"), "{day}");
     let cut: Vec<&str> = day.split("<section data-entry=").skip(1).collect();
     assert_eq!(cut.len(), 3, "{day}");
     assert!(cut[0].starts_with("\"0.0\">") && cut[0].contains("Mine"));
     assert!(cut[1].starts_with("\"0.1\">") && cut[1].contains("<strong>stamps</strong>"));
+    assert!(cut[1].contains("data-callout=\"idea\"") && cut[1].contains("data-hue=\"pink\""));
     assert!(cut[2].starts_with("\"0.2\">") && cut[2].contains("Done."));
     let at = DECEMBER.find("[here]").unwrap();
     assert!(day.contains(&format!("<a data-link=\"{at}\">here</a>")));
+}
+
+#[test]
+fn a_note_of_a_sheet_of_notes_comes_without_its_paper() {
+    let room = Room::with("---\nview: notes\n---\n\n# Trip\n\n> [!IDEA] pink\n> Buy **stamps**\n");
+    let said = room.drawn(json!({}));
+    let note = html(&said, 0);
+    assert!(note.contains("<strong>stamps</strong>"), "{note}");
+    assert!(!note.contains("blockquote"), "{note}");
 }
 
 #[test]

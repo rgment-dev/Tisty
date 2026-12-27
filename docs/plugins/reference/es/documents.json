@@ -61,6 +61,7 @@
         "Pon el HTML dentro de un elemento de clase `tisty-words` y enlaza `words.css`, del SDK.",
         "Las imágenes vienen dentro, reducidas a 1280 píxeles; las fórmulas, en MathML; y los diagramas, ya dibujados para el modo claro u oscuro en uso. Si el modo cambia, repite la llamada.",
         "Los enlaces no traen su dirección. Cada uno lleva un número en `data-link`.",
+        "Una nota adhesiva junto a un día viene con su papel y su color. En la hoja de ideas, o en un documento visto como notas, viene solo su texto.",
         "Un audio, un video, una imagen de internet o un archivo es un enlace con su nombre. Un widget se muestra como su código. Una tarea o un documento citado se muestra con el texto escrito en el documento.",
         "Cada respuesta trae hasta 20 entradas y 8 millones de caracteres. Para obtener lo que falta, repite la llamada con el mismo `entries` y el valor de `next` en `after`. Una imagen que no cabe en una respuesta para ella sola, o que tarda demasiado, es un enlace. Esta llamada puede tardar hasta 30 segundos.",
         "La página que dibuja un bloque para un documento (`picture`) no puede hacer esta llamada.",

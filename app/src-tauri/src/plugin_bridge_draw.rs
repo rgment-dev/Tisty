@@ -70,8 +70,10 @@ pub fn found(
         return Err(Refused::Changed.into());
     }
     let place = words.map(Words::place);
+    let by = By::of(asked.class, &whole);
     let sheet = Sheet {
-        all: entries::entries(&whole, By::of(asked.class, &whole)),
+        all: entries::entries(&whole, by),
+        by,
         doc: tisty_markdown::read(&whole),
         whole: &whole,
         place: place.as_ref(),
@@ -115,6 +117,7 @@ struct Sheet<'a> {
     whole: &'a str,
     doc: Doc,
     all: Vec<Entry>,
+    by: By,
     place: Option<&'a Place>,
     stopped: &'a dyn Fn() -> bool,
     begun: Instant,
@@ -150,9 +153,10 @@ impl Sheet<'_> {
             .filter_map(|(id, piece)| {
                 let at = entries::bytes(self.whole, &piece.lines);
                 let said = Stretch::of(&self.doc, at)?;
-                let said = match piece.kind {
-                    PieceKind::Note => said.unboxed(),
-                    PieceKind::Words | PieceKind::Signed => said,
+                // Among the words of a day a note is told by its paper; on a sheet of notes each plugin gives its own.
+                let said = match (self.by, piece.kind) {
+                    (By::Notes, PieceKind::Note) => said.unboxed(),
+                    _ => said,
                 };
                 Some((id.clone(), said))
             })
