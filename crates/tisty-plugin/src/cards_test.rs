@@ -69,6 +69,29 @@ fn a_card_over_the_agents_folder_is_read_and_its_page_is_one_tisty_opens() {
 }
 
 #[test]
+fn a_card_says_what_stands_around_its_document() {
+    let plain = &read_with(&over_agents(), &[card("agent")]).unwrap();
+    let one = &plain.contributes.cards[0];
+    assert_eq!((one.panel, one.hides.len()), (Panel::Hidden, 0));
+
+    let mut said = card("agent");
+    said["panel"] = json!("shown");
+    said["hides"] = json!(["move"]);
+    let read = read_with(&over_agents(), &[said.clone()]).unwrap();
+    let one = &read.contributes.cards[0];
+    assert_eq!(
+        (one.panel, one.hides.as_slice()),
+        (Panel::Shown, &[DocOption::Move][..])
+    );
+
+    said["hides"] = json!(["delete"]);
+    assert!(matches!(
+        read_with(&over_agents(), &[said]),
+        Err(Refusal::Unreadable(_))
+    ));
+}
+
+#[test]
 fn a_card_says_what_it_draws_so_tisty_does_not_draw_it_too() {
     let plain = &read_with(&over_agents(), &[card("agent")]).unwrap();
     assert!(plain.contributes.cards[0].shows.is_empty());

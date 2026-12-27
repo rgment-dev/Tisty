@@ -6,6 +6,7 @@ import { cameFrom } from "../guide/help";
 import { useKnocking } from "../knocking";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
+import type { FolderRoot } from "../plugins/folders";
 import type { Shown } from "../plugins/host";
 import type { TypeRow } from "../plugins/rows";
 import SidePluginViews from "../plugins/SidePluginViews";
@@ -50,6 +51,8 @@ interface Props {
   onRow?: (row: TypeRow) => void;
   onRowMenu?: (row: TypeRow, at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
+  /// The page of a folder not made yet, which only the plugin that keeps it can show.
+  onRoot?: (root: FolderRoot) => void;
   onPluginViewMenu?: (view: Shown<PluginView>, at: { x: number; y: number }) => void;
   onFolderMenu: (folder: Folded, at: { x: number; y: number }) => void;
   onDocMenu: (doc: Filed, at: { x: number; y: number }, first?: Choice[]) => void;
@@ -83,6 +86,7 @@ export default function Sidebar({
   onRow,
   onRowMenu,
   onAgentsMenu,
+  onRoot,
   onPluginViewMenu,
   onFolderMenu,
   onDocMenu,
@@ -149,6 +153,7 @@ export default function Sidebar({
           here={here}
           onChoose={onChoose}
           onReveal={reveal}
+          onRoot={onRoot}
           pickup={pickup}
         />
       ) : (
@@ -185,6 +190,7 @@ export default function Sidebar({
             onRow={onRow}
             onRowMenu={onRowMenu}
             onAgentsMenu={onAgentsMenu}
+            onRoot={onRoot}
             onFolderMenu={onFolderMenu}
             agents={finder?.agents?.agents ?? null}
             known={finder?.agents}

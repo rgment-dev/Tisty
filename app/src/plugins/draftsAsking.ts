@@ -1,4 +1,4 @@
-import type { AgentMade } from "tisty-api";
+import type { AgentLeaning, AgentMade } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSees } from "../api/plugins";
 import { type Drafted, type DraftWhom, draftApprove, draftDiscard } from "../draftSettling";
@@ -11,6 +11,9 @@ import { saidEnough, saidNo, saidYes } from "./noes";
 export const DRAFT_METHOD = "agents.resolveDraft";
 
 const DECLINED: AgentMade = { answer: "declined", id: null };
+
+const leaningOf = (args: unknown): AgentLeaning | null =>
+  (args as { leaning?: AgentLeaning } | null)?.leaning ?? null;
 
 const within = (plugin: string, doc: string): Promise<boolean> =>
   pluginSees("doc", doc).then(
@@ -44,7 +47,14 @@ async function resolved(
       throw problem;
     }
   };
-  const asked = { kind: "draft", plugin: plugin.name, from: plugin, draft, settle } as const;
+  const asked = {
+    kind: "draft",
+    plugin: plugin.name,
+    from: plugin,
+    draft,
+    leaning: leaningOf(args),
+    settle,
+  } as const;
   const settled = await waiting(askPerson(asked, async () => undefined, signal));
   if (made !== null) {
     saidYes(plugin);

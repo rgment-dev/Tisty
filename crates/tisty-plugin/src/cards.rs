@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use crate::Refusal;
 use crate::ahead::{self, Ahead, Fits, SaidAhead, fits};
+use crate::around::{DocOption, Panel};
 use crate::calls::{Call, agents, docs, links};
 use crate::contributes::{bad, entry, keyed, root_read, title};
 use crate::manifest::{Permission, Root};
@@ -47,6 +48,10 @@ pub struct Card {
     pub entry: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ahead: Vec<Ahead>,
+    #[serde(default, skip_serializing_if = "Panel::is_hidden")]
+    pub panel: Panel,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hides: Vec<DocOption>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shows: Vec<Shows>,
     /// Its document opens to be read, until the card opens it for writing.
@@ -64,6 +69,10 @@ pub(crate) struct SaidCard {
     entry: String,
     #[serde(default)]
     ahead: Vec<SaidAhead>,
+    #[serde(default)]
+    panel: Panel,
+    #[serde(default)]
+    hides: Vec<DocOption>,
     #[serde(default)]
     shows: Vec<Shows>,
     #[serde(default)]
@@ -93,6 +102,8 @@ pub(crate) fn read(said: Vec<SaidCard>, permissions: &[Permission]) -> Result<Ve
             root,
             entry,
             ahead,
+            panel: one.panel,
+            hides: one.hides,
             shows: one.shows,
             reading: one.reading,
         };

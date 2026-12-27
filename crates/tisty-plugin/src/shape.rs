@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 use tisty_markdown::vocab;
 
 use crate::archive::LIMITS;
+use crate::around::{DocOption, FolderOption, Panel};
 use crate::bridge::served;
 use crate::contributes::ICONS;
 use crate::documents::INDICES;
@@ -57,15 +58,18 @@ fn first<T>(all: &[(&'static str, T)]) -> Vec<&'static str> {
 fn words() -> Value {
     json!({
         "cardAhead": first(cards::AHEAD),
+        "docOptions": DocOption::ALL,
         "cardShows": cards::Shows::ALL,
         "events": EVENTS,
         "folderHues": vocab::HUES,
         "folderIcons": vocab::ICONS,
+        "folderOptions": FolderOption::ALL,
         "icons": ICONS,
         "indices": INDICES,
         "libraries": SHARED.iter().map(|one| one.named).collect::<Vec<_>>(),
         "licenses": license::all(),
         "locales": TONGUES,
+        "panels": Panel::ALL,
         "platforms": PLATFORMS,
         "roots": ROOTS,
         "settings": SETTINGS,
@@ -121,6 +125,7 @@ fn limits() -> Map<String, Value> {
         ("linkedMost", json!(targets::MOST)),
         ("nameCharacters", json!(manifest::LONGEST_NAME)),
         ("notesMost", json!(trees::MOST_NOTES)),
+        ("opensMost", json!(trees::MOST_OPENS)),
         ("optionsMost", json!(settings::MOST_OPTIONS)),
         ("packedBytes", json!(LIMITS.packed_bytes)),
         ("placeCharacters", json!(manifest::LONGEST_PLACE)),

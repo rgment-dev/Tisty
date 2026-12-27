@@ -1112,7 +1112,10 @@ impl Described for AgentsResolveDraft {
                 Refused::Denied,
                 "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
             ),
-            (Refused::Invalid, "The id or the print is missing."),
+            (
+                Refused::Invalid,
+                "The id or the print is missing, or leaning is neither of its two.",
+            ),
             (
                 Refused::Missing,
                 "There is no such draft on this computer, or the person settled it already.",
@@ -1126,7 +1129,7 @@ impl Described for AgentsResolveDraft {
         vec![
             Example {
                 name: "The person approved it",
-                args: json!({"id": DRAFT, "print": PRINT}),
+                args: json!({"id": DRAFT, "print": PRINT, "leaning": "approve"}),
                 value: AgentMade {
                     answer: Answer::Done,
                     id: Some("2026-12-02-release-notes.md".to_owned()),

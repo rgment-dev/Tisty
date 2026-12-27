@@ -1,5 +1,6 @@
 import { createContext, use, useContext, useLayoutEffect, useRef, useState } from "react";
-import type { PluginView } from "tisty-api";
+import type { PluginDocOption, PluginView } from "tisty-api";
+import { agentsNamed, agentsRoot } from "./agentsSync";
 import { pluginConfigure } from "./api/pluginKeeping";
 import { pluginSheetBegun } from "./api/pluginSheets";
 import { brainstormBegun } from "./brainstorm";
@@ -13,8 +14,10 @@ import { layoutOf } from "./layout";
 import { type ListHands, listChoices } from "./listMenus";
 import { t } from "./locales";
 import { docPlace, placeOf } from "./places";
+import { hiddenIn } from "./plugins/around";
+import type { FolderRoot } from "./plugins/folders";
 import { type Shown, viewNames } from "./plugins/host";
-import { sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
+import { dropWaiting, sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
 import { rowsNow, type TypeRow } from "./plugins/rows";
 import { mainsOf } from "./plugins/typed";
 import { saidPlainly } from "./refusal";
@@ -86,6 +89,7 @@ export function deskOf(state: State, data: Snapshot) {
     openDoc,
     hangIt,
     showing,
+    setHere,
     held,
     show,
     waiting,
@@ -188,7 +192,7 @@ export function deskOf(state: State, data: Snapshot) {
     setMenu({
       at,
       on: AGENTS,
-      label: t("agentsName"),
+      label: agentsNamed(),
       choices: [{ ...hideChoice(AGENTS), apart: false }],
     });
 
@@ -228,10 +232,14 @@ export function deskOf(state: State, data: Snapshot) {
   };
 
   const docMenu = (doc: Filed, at: { x: number; y: number }, first: Choice[] = []) => {
-    if (placeOf(doc, papers) !== "agents") return docMenuOf(doc, at, first, false);
-    docPlace(doc.file)
-      .then(({ cards }) => docMenuOf(doc, at, first, cards))
-      .catch(() => docMenuOf(doc, at, first, false));
+    const ofAgents = placeOf(doc, papers) === "agents";
+    const hides = hiddenIn(doc.file, ofAgents);
+    if (!ofAgents && !(hides instanceof Promise)) return docMenuOf(doc, at, first, false, hides);
+    const last = dropWaiting();
+    const common = ofAgents ? docPlace(doc.file).then(({ cards }) => cards) : false;
+    void Promise.all([Promise.resolve(common).catch(() => false), hides]).then((said) => {
+      if (last()) docMenuOf(doc, at, first, ...said);
+    });
   };
 
   const mainsNow = () => mainsOf(papers.docs, rowsNow(), board);
@@ -248,9 +256,15 @@ export function deskOf(state: State, data: Snapshot) {
     ];
   };
 
-  const docMenuOf = (doc: Filed, at: { x: number; y: number }, first: Choice[], common: boolean) =>
+  const docMenuOf = (
+    doc: Filed,
+    at: { x: number; y: number },
+    first: Choice[],
+    common: boolean,
+    hides: readonly PluginDocOption[],
+  ) =>
     withBars("doc", doc.file, { doc: doc.file }, hands.failWith, (theirs) => {
-      const plain = docChoices(doc, hands, doc.file === board, common);
+      const plain = docChoices(doc, hands, doc.file === board, common, hides);
       const row = rowsNow().find(({ kind }) => mainsNow().get(kind) === doc.file);
       const own = [...(row ? withRow(plain, row) : plain), ...theirs];
       setMenu({
@@ -360,6 +374,12 @@ export function deskOf(state: State, data: Snapshot) {
 
   const choose = (next: Chosen) => (next.named === "plugin" ? toPlugin(next) : letGoFor(next));
 
+  const toFolder = (root: FolderRoot) => {
+    const at = agentsRoot(papers.folders);
+    setHere(at?.id);
+    choose(at ? { named: "docs" } : { named: "docs", root });
+  };
+
   const toRow = ({ kind, title }: TypeRow) => {
     const opening = (): Promise<string> => {
       if (kind === "diary") return diaryToday().then((today) => today.page);
@@ -401,6 +421,7 @@ export function deskOf(state: State, data: Snapshot) {
     detailing,
     opening,
     choose,
+    toFolder,
     toRow,
   };
 }
