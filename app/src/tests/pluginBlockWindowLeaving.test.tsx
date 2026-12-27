@@ -1,6 +1,7 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockShowing } from "../api/app";
+import { t } from "../locales";
 import BlockWindow from "../plugins/BlockWindow";
 import { BridgeRefusal } from "../plugins/bridge";
 import {
@@ -33,7 +34,7 @@ describe("BlockWindow asked for its last words", () => {
     source: "one",
     language: "chart",
     window: "window.html",
-    plugin: plugin(["ui.blocks"], "window.html"),
+    plugin: plugin(["ui.blocks", "blocks.write"], "window.html"),
     asks: false,
   });
   const told = () => pluginBlock.mock.calls.map(([asked]) => asked);
@@ -142,7 +143,7 @@ describe("BlockWindow asked for its last words", () => {
       return got.find((one) => one.method === "ping")?.id as number;
     };
     say({ id: 1, method: "block.get" });
-    return { say, asked, close: () => port.close() };
+    return { say, asked, got, close: () => port.close() };
   };
 
   it("is heard only after Tisty was told of the words held just before the answer", async () => {
@@ -167,6 +168,85 @@ describe("BlockWindow asked for its last words", () => {
     expect(told()).toEqual([{ kind: "unsaved", unsaved: true }, heard(7)]);
     close();
   });
+
+  const saves = () => {
+    let lands = (_: null) => {};
+    pluginBlock.mockImplementation((one: { kind: string }) =>
+      one.kind === "write"
+        ? new Promise<null>((done) => {
+            lands = done;
+          })
+        : Promise.resolve(null),
+    );
+    return { lands: () => act(async () => lands(null)) };
+  };
+  const written = { kind: "write", now: "typed", over: "one" };
+
+  it("goes on holding the words while what saves them waits, and lets go only once they are written", async () => {
+    const { lands } = saves();
+    const { say, close, got } = page();
+    say({ id: 2, method: "block.hold", params: { source: "typed" } });
+    say({ id: 3, method: "block.update", params: { source: "typed" } });
+    await act(() => vi.advanceTimersByTimeAsync(300_000));
+    expect(told()).toEqual([{ kind: "unsaved", unsaved: true }, written]);
+    expect(got.some((one) => one.id === 3)).toBe(false);
+    expect(screen.queryByText(t("pluginBlockSaved"))).toBeNull();
+
+    await lands();
+    await vi.waitFor(() => expect(got).toContainEqual({ jsonrpc: "2.0", id: 3, result: null }));
+    say({ id: 4, method: "block.hold", params: { source: null } });
+    await settle();
+    expect(told()).toEqual([
+      { kind: "unsaved", unsaved: true },
+      written,
+      { kind: "unsaved", unsaved: false },
+    ]);
+    expect(screen.getByText(t("pluginBlockSaved"))).toBeTruthy();
+    close();
+  });
+
+  it("is not heard while a write of words nobody holds still waits, so Tisty asks before it goes", async () => {
+    const { lands } = saves();
+    const { say, asked, close } = page();
+    say({ id: 2, method: "block.update", params: { source: "typed" } });
+    await settle();
+    await leaving();
+    say({ id: await asked(), result: null });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(told()).toEqual([written]);
+
+    await lands();
+    await settle();
+    expect(told()).toEqual([written, heard(7)]);
+    close();
+  });
+
+  it.each([
+    ["is refused", () => Promise.reject(new Error("busy"))],
+    ["finds other words there", () => Promise.resolve("other")],
+  ])(
+    "is not heard when the write it waited for %s, so the words are asked about",
+    async (_, ends) => {
+      let end = () => {};
+      pluginBlock.mockImplementation((one: { kind: string }) =>
+        one.kind === "write"
+          ? new Promise<void>((done) => {
+              end = done;
+            }).then(ends)
+          : Promise.resolve(null),
+      );
+      const { say, asked, close } = page();
+      say({ id: 2, method: "block.update", params: { source: "typed" } });
+      await settle();
+      await leaving();
+      say({ id: await asked(), result: null });
+      await settle();
+      await act(async () => end());
+      await settle();
+      expect(told()).toEqual([written]);
+      close();
+    },
+  );
 
   it("is never heard when a page that spoke stays silent past the wait", async () => {
     const { asked, close } = page();
