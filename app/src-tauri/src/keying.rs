@@ -51,7 +51,22 @@ pub(crate) struct Known {
     pub(crate) cloud: String,
     /// Empty where the key was never in use here.
     pub(crate) named: String,
+    /// When it was said sealed, which a notice that it went back to plain has to be later than.
     pub(crate) at: i64,
+    /// When it was last left sealed, which only a word that it was plain read from elsewhere is held against.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) left: Option<i64>,
+}
+
+impl Known {
+    fn said(cloud: &str, named: &str, at: i64) -> Self {
+        Self {
+            cloud: cloud.to_string(),
+            named: named.to_string(),
+            at,
+            left: None,
+        }
+    }
 }
 
 /// Given only where this machine never knew its copies sealed, where a notice it believes says they went back to plain,
@@ -81,7 +96,7 @@ pub(crate) fn expected(session: &Session) -> Option<Known> {
     (!all.is_empty()).then(|| all.swap_remove(own.unwrap_or(0)))
 }
 
-/// The key's name and when it was last so, for a cloud the log names or this machine wrote down.
+/// The key's name and when it was last said so, for a cloud the log names or this machine wrote down.
 pub(crate) fn said_of(session: &Session, cloud: &str) -> Option<(String, i64)> {
     let noted = noted_of(session, cloud);
     let seen = noted.as_ref().map_or(i64::MIN, |one| one.at);
@@ -147,14 +162,11 @@ fn being_sealed(session: &Session, at: &CloudAt) -> bool {
                 == Sealing::Copying(Turn::On))
 }
 
-// When that cloud was last said plain: by the log, by a notice heard before or by the one told now.
-fn plain_since(session: &Session, notice: Option<&Unsealed>, cloud: &str) -> Option<i64> {
+// When that cloud was last said plain, by the log or by a notice heard before.
+fn plain_since(session: &Session, cloud: &str) -> Option<i64> {
     let logged = session.state.unsealed_at.get(cloud).copied();
     let heard = session.reach.unsealed().filter(|one| one.0 == cloud);
-    let told = notice
-        .filter(|one| one.cloud == cloud && crate::unsealing::believed(session, one))
-        .map(|one| one.at);
-    logged.max(heard.map(|one| one.1)).max(told)
+    logged.max(heard.map(|one| one.1))
 }
 
 // The log, what was written down here and a key handed here, less what went back to plain later than each was said sealed.
@@ -165,16 +177,14 @@ fn known(session: &Session, notice: Option<&Unsealed>) -> Vec<Known> {
     let of_ours = |cloud: &str| ours.as_deref() == Some(cloud) || state.forebears.contains(cloud);
     let mut all: BTreeMap<String, Known> = BTreeMap::new();
     let mut knows = |one: Known| {
-        let at = one.at;
+        let (at, left) = (one.at, one.left);
         let was = all.entry(one.cloud.clone()).or_insert(one);
         was.at = was.at.max(at);
+        was.left = was.left.max(left);
     };
     for (cloud, named) in &state.sealed {
-        knows(Known {
-            cloud: cloud.clone(),
-            named: named.clone(),
-            at: state.sealed_at.get(cloud).copied().unwrap_or_default(),
-        });
+        let at = state.sealed_at.get(cloud).copied();
+        knows(Known::said(cloud, named, at.unwrap_or_default()));
     }
     written(&session.paths)
         .into_iter()
@@ -186,21 +196,19 @@ fn known(session: &Session, notice: Option<&Unsealed>) -> Vec<Known> {
         .as_ref()
         .filter(|one| of_ours(one))
     {
-        knows(Known {
-            cloud: cloud.clone(),
-            named: String::new(),
-            at: 0,
-        });
+        knows(Known::said(cloud, "", 0));
     }
     // The store's own cloud holds what every store taken in brought, so its going back to plain answers for them too.
-    let ours_plain = ours
-        .as_deref()
-        .and_then(|ours| plain_since(session, notice, ours));
+    let ours_plain = ours.as_deref().and_then(|ours| plain_since(session, ours));
+    let told = notice.filter(|one| crate::unsealing::believed(session, one));
+    let told_of = |cloud: &str| {
+        told.is_some_and(|one| one.cloud == cloud || Some(&one.cloud) == ours.as_ref())
+    };
     all.into_values()
         .filter(|one| {
-            plain_since(session, notice, &one.cloud)
-                .max(ours_plain)
-                .is_none_or(|plain| plain < one.at)
+            let sealed = one.left.map_or(one.at, |left| left.max(one.at));
+            let plain = plain_since(session, &one.cloud).max(ours_plain);
+            !told_of(&one.cloud) && plain.is_none_or(|plain| plain < sealed)
         })
         .collect()
 }
@@ -231,11 +239,7 @@ fn unread(paths: &Paths) -> Vec<Known> {
         .map_or_else(now, jiff::Timestamp::as_second);
     let cloud = tisty_core::store::peek_identity(paths.store());
     cloud
-        .map(|cloud| Known {
-            cloud,
-            named: String::new(),
-            at,
-        })
+        .map(|cloud| Known::said(&cloud, "", at))
         .into_iter()
         .collect()
 }
@@ -264,6 +268,7 @@ pub(crate) fn written_down(paths: &Paths, one: Known) -> tisty_core::Result<()> 
             Some(was) => {
                 let was = &mut all[was];
                 was.at = was.at.max(one.at);
+                was.left = was.left.max(one.left);
                 if !one.named.is_empty() {
                     was.named = one.named;
                 }
@@ -274,12 +279,7 @@ pub(crate) fn written_down(paths: &Paths, one: Known) -> tisty_core::Result<()> 
 }
 
 pub(crate) fn noted(paths: &Paths, cloud: &str, named: &str, at: i64) {
-    let one = Known {
-        cloud: cloud.to_string(),
-        named: named.to_string(),
-        at,
-    };
-    if let Err(why) = written_down(paths, one) {
+    if let Err(why) = written_down(paths, Known::said(cloud, named, at)) {
         crate::blamed(
             channel::CLOUD,
             "that the cloud is sealed could not be written down here",
@@ -288,11 +288,29 @@ pub(crate) fn noted(paths: &Paths, cloud: &str, named: &str, at: i64) {
     }
 }
 
-/// The key was found for a cloud known sealed: its name is written down beside when that was so.
+/// The key was found for a cloud known sealed: its name is written down beside when that was so, or was first seen here.
 pub(crate) fn named_now(session: &Session, cloud: &str, named: &str) {
     let logged = session.state.sealed_at.get(cloud).copied();
-    if let Some(at) = logged.max(noted_of(session, cloud).map(|one| one.at)) {
+    let known = logged.max(noted_of(session, cloud).map(|one| one.at));
+    let seen = || (word_in_use(session, None).as_deref() == Some(cloud)).then(now);
+    if let Some(at) = known.or_else(seen) {
         noted(&session.paths, cloud, named, at);
+    }
+}
+
+/// The place in use says itself that it went back to plain, so when it was last left sealed no longer counts.
+pub(crate) fn heard_plain(paths: &Paths, cloud: &str) {
+    let forgotten = rewritten(paths, |all| {
+        for one in all.iter_mut().filter(|one| one.cloud == cloud) {
+            one.left = None;
+        }
+    });
+    if let Err(why) = forgotten {
+        crate::blamed(
+            channel::CLOUD,
+            "that the cloud is plain again could not be written down here",
+            why,
+        );
     }
 }
 
@@ -320,13 +338,19 @@ pub(crate) fn noted_on_leaving(session: &Session) -> Answer<()> {
         .map(|one| one.0)
         .or(in_use)
         .unwrap_or_default();
+    let logged = session.state.sealed_at.get(&cloud).copied();
+    let at = logged
+        .max(noted_of(session, &cloud).map(|one| one.at))
+        .unwrap_or_else(now);
     let ours = tisty_core::store::peek_identity(session.paths.store());
-    let plain = plain_since(session, None, &cloud).max(
-        ours.as_deref()
-            .and_then(|ours| plain_since(session, None, ours)),
-    );
-    let at = plain.map_or_else(now, |plain| now().max(plain.saturating_add(1)));
-    written_down(&session.paths, Known { cloud, named, at }).map_err(|why| {
+    let plain = plain_since(session, &cloud)
+        .max(ours.as_deref().and_then(|ours| plain_since(session, ours)));
+    let left = plain.map_or_else(now, |plain| now().max(plain.saturating_add(1)));
+    let one = Known {
+        left: Some(left),
+        ..Known::said(&cloud, &named, at)
+    };
+    written_down(&session.paths, one).map_err(|why| {
         crate::blamed(
             channel::CLOUD,
             "that the cloud left is sealed could not be written down here",

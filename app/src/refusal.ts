@@ -162,6 +162,8 @@ const KNOWN = [
   "moveToClearHidden",
   "moveNeedsKey",
   "moveWhileSealing",
+  "moveStoppedSealing",
+  "moveStoppedSealingHidden",
   "wipeChosen",
   "wipeNotHome",
   "wipeDamaged",

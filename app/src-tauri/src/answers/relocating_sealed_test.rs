@@ -1071,8 +1071,132 @@ fn a_long_move_stops_when_another_machine_begins_to_seal_the_cloud_it_leaves() {
     old.put(tisty_carrier::NAMED, COPYING);
     let stopped = halfway(&end, None, end.to.clone()).unwrap_err();
 
-    assert_eq!(why_stopped(stopped).code, "moveWhileSealing");
+    assert_eq!(why_ended(&one, &end, stopped), ("moveWhileSealing", None));
     assert_eq!(in_the_clear(&new), Vec::<String>::new());
+}
+
+fn why_ended(
+    one: &Mutex<Session>,
+    end: &Ends,
+    trouble: tisty_carrier::Trouble,
+) -> (&'static str, Option<String>) {
+    let sent = end.sent.load(Ordering::Acquire);
+    let refusal = why_stopped(one, &end.way, trouble, sent);
+    (refusal.code, refusal.name)
+}
+
+#[test]
+fn a_move_stopped_after_copies_went_says_where_they_stayed_in_the_clear() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = machine();
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let toward = toward_cloud(&new.at);
+    let end = ends(&one, &toward).unwrap();
+    let device = held(&one).config.device_id.0.clone();
+    let may = still_plain(&held(&one), &old.at, end.sent.clone()).unwrap();
+    may().unwrap();
+    let page = format!("docs/{}-0009.md", device.trim_start_matches("dev_"));
+    new.put(&page, b"already sent");
+
+    old.put(tisty_carrier::NAMED, COPYING);
+    let stopped = halfway(&end, None, end.to.clone()).unwrap_err();
+
+    let named = Some(new.at.shown().to_string());
+    assert_eq!(
+        why_ended(&one, &end, stopped),
+        ("moveStoppedSealing", named)
+    );
+
+    tried_round(&one);
+    let paths = held(&one).paths.clone();
+    assert_eq!(refusal(&one, &toward), Some("moveWhileSealing"));
+    pending_kept(&paths, Some(&toward));
+    assert_eq!(refusal(&one, &toward), Some("moveStoppedSealing"));
+}
+
+#[test]
+fn a_move_in_the_clear_is_refused_where_the_cloud_it_leaves_cannot_be_watched() {
+    let one = machine();
+    let unknown = CloudAt {
+        provider: "dropbox".into(),
+        account: "1".into(),
+        email: "ana@example.com".into(),
+    };
+
+    let watched = still_plain(&held(&one), &unknown, Arc::default());
+
+    assert_eq!(watched.err().unwrap().code, "moveFromUnreachable");
+}
+
+// Sealed and left for this computer alone, and only then taken to a cloud the other machines had decrypted before that.
+fn alone_after(old: &Dav, new: &Dav) -> Machine {
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let cloud = store_of(&one);
+    sealed_long_ago(&one, &cloud);
+    decrypted_there(&one, new, &cloud);
+    moved_in(
+        &mut held(&one),
+        &Sync::alone(),
+        None,
+        Opened::by(Opening::Withheld),
+        JOINS,
+    )
+    .unwrap()
+    .done();
+    one
+}
+
+const JOINS: Joins = Joins {
+    rejoined: false,
+    left: true,
+};
+
+fn sealed_long_ago(one: &Mutex<Session>, cloud: &str) {
+    let mut session = held(one);
+    crate::keying::let_be_plain(&session.paths, cloud);
+    let long_ago = crate::keying::now() - 3600;
+    std::sync::Arc::make_mut(&mut session.state)
+        .sealed_at
+        .insert(cloud.to_string(), long_ago);
+}
+
+#[test]
+fn a_cloud_decrypted_before_this_machine_went_alone_is_moved_to_in_the_clear() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = alone_after(&old, &new);
+
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert_eq!(sealing_after(&held(&one), &end), Some("opened"));
+    moved_in(&mut held(&one), &end.way, end.to, end.opened, end.joins)
+        .unwrap()
+        .done();
+
+    a_round(&one);
+    assert!(!in_the_clear(&new).is_empty());
+}
+
+#[test]
+fn a_cloud_decrypted_before_this_machine_went_alone_is_chosen_in_the_clear_once_its_notice_is_read()
+{
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = alone_after(&old, &new);
+    syncing(&one, Sync::cloud(new.at.clone()));
+    assert!(tried_round(&one).is_some());
+
+    let home = held(&one).reach.home_of(&new.at);
+    let plain = crate::reaching::plain_at(&home, &new.at).unwrap();
+    let notice = tisty_carrier::knock::unsealed_of(&*plain, &home)
+        .unwrap()
+        .unwrap();
+    assert!(crate::unsealing::heard(&held(&one), &notice));
+
+    a_round(&one);
+    assert!(!in_the_clear(&new).is_empty());
 }
 
 #[test]
@@ -1098,16 +1222,7 @@ fn a_cloud_decrypted_before_this_machine_followed_there_is_still_synced_in_the_c
     moved(&one, &toward_cloud(&old.at));
     a_round(&one);
     let cloud = store_of(&one);
-    let long_ago = |one: &Mutex<Session>| {
-        let mut session = held(one);
-        let paths = session.paths.clone();
-        let state = std::sync::Arc::make_mut(&mut session.state);
-        state
-            .sealed_at
-            .insert(cloud.clone(), crate::keying::now() - 3600);
-        crate::keying::let_be_plain(&paths, &cloud);
-    };
-    long_ago(&one);
+    sealed_long_ago(&one, &cloud);
     decrypted_there(&one, &new, &cloud);
     let end = ends(&one, &toward_cloud(&new.at)).unwrap();
     assert!(end.opened.unsealed.is_some());

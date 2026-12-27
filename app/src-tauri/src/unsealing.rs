@@ -65,6 +65,7 @@ pub(crate) fn heard(session: &Session, notice: &Unsealed) -> bool {
         session
             .reach
             .unsealed_is(Some((notice.cloud.clone(), notice.at)));
+        crate::keying::heard_plain(&session.paths, &notice.cloud);
         session.reach.tried_for(None);
     }
     took

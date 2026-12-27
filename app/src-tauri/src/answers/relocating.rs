@@ -1,4 +1,5 @@
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use tauri::Manager;
 use tisty_core::config::{CloudAt, Leaving, Sync};
@@ -17,7 +18,6 @@ use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::moved;
 
 const PENDING: &str = "moving.json";
-const TURNING: &str = "moveWhileSealing";
 const WAITED: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -154,6 +154,8 @@ struct Ends {
     here: tisty_carrier::Here,
     alive: Vec<String>,
     joins: Joins,
+    /// Whether a copy went up in the clear yet.
+    sent: Arc<AtomicBool>,
 }
 
 /// Why a move did not set out: refused, or only put off by something that passes by itself.
@@ -242,23 +244,50 @@ fn elsewhere_than(now: Option<&Sync>, way: &Sync) -> Answer<()> {
     }
 }
 
+fn home_and_machines(
+    session: &Mutex<Session>,
+    at: &CloudAt,
+) -> (std::path::PathBuf, std::collections::BTreeSet<String>) {
+    let session = held(session);
+    let machines = session.state.devices.iter().map(|one| one.0.clone());
+    (session.reach.home_of(at), machines.collect())
+}
+
+/// The cloud in use began to turn. What this move had sent by then is in the clear at the new one, and the person is told.
+fn while_turning(session: &Mutex<Session>, at: &CloudAt, halfway: bool) -> Refusal {
+    let (home, machines) = home_and_machines(session, at);
+    let sent = halfway
+        .then(|| crate::reaching::looked_at(&home, at).ok())
+        .flatten()
+        .and_then(|there| tisty_carrier::clear_copies_in(&*there, &machines).ok());
+    match sent {
+        Some(true) if at.provider == GOOGLE => Refusal::of("moveStoppedSealingHidden"),
+        Some(true) => Refusal::about("moveStoppedSealing", at.shown().to_string()),
+        _ => Refusal::of("moveWhileSealing"),
+    }
+}
+
 /// A sealed store goes sealed wherever it goes, and is turned away before a byte is copied where it cannot.
 fn opened_toward(session: &Mutex<Session>, at: &CloudAt) -> Result<Opened, Halted> {
-    let (cloud, home, machines) = {
+    if let Some(clear) = crate::keying::in_the_clear(&held(session), at, None) {
+        return Ok(Opened::by(Opening::InTheClear(clear)));
+    }
+    let (sealed, turning, halfway) = {
         let session = held(session);
-        if let Some(clear) = crate::keying::in_the_clear(&session, at, None) {
-            return Ok(Opened::by(Opening::InTheClear(clear)));
-        }
-        let cloud = crate::keying::sealed_now(&session).ok_or_else(|| {
-            let turning = crate::keying::turning_now(&session).is_some();
-            Refusal::of(match turning {
-                true => TURNING,
-                false => "moveNeedsKey",
-            })
-        })?;
-        let machines = session.state.devices.iter().map(|one| one.0.clone());
-        (cloud, session.reach.home_of(at), machines.collect())
+        (
+            crate::keying::sealed_now(&session),
+            crate::keying::turning_now(&session).is_some(),
+            pending_cloud(&session.paths).is_some_and(|toward| toward.same_account(at)),
+        )
     };
+    let Some(cloud) = sealed else {
+        return Err(match turning {
+            true => while_turning(session, at, halfway),
+            false => Refusal::of("moveNeedsKey"),
+        }
+        .into());
+    };
+    let (home, machines) = home_and_machines(session, at);
     let there =
         crate::reaching::looked_at(&home, at).map_err(|_| Refusal::of("moveToUnreachable"))?;
     let halted = |hitch| match tisty_carrier::put_off(hitch, &at.provider) {
@@ -296,14 +325,14 @@ fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {
     if from.is_none() && tisty_carrier::cloud_of(now.as_ref()).is_some() {
         return Err(Refusal::of("moveFromUnreachable"));
     }
+    let clear = matches!(opened.how, Opening::InTheClear(_)) && opened.unsealed.is_none();
+    let sent = Arc::new(AtomicBool::new(false));
+    let may = tisty_carrier::cloud_of(now.as_ref())
+        .filter(|_| clear)
+        .map(|from| still_plain(session, from, sent.clone()))
+        .transpose()?;
     let to = match tisty_carrier::cloud_of(Some(way)) {
-        Some(at) => session.reach.apart_while(
-            at,
-            &opened.how,
-            tisty_carrier::cloud_of(now.as_ref())
-                .filter(|_| opened.unsealed.is_none())
-                .and_then(|from| still_plain(session, from)),
-        ),
+        Some(at) => session.reach.apart_while(at, &opened.how, may),
         None => tisty_carrier::chosen(Some(way)).carrier,
     };
     if *way != Sync::alone() && to.is_none() {
@@ -322,6 +351,7 @@ fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {
         here: session.here(),
         alive: session.alive(),
         joins,
+        sent,
     })
 }
 
@@ -329,10 +359,15 @@ fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {
 const LOOKED_AT_EVERY: std::time::Duration =
     std::time::Duration::from_secs(if cfg!(test) { 0 } else { 30 });
 
-fn still_plain(session: &Session, from: &CloudAt) -> Option<tisty_carrier::May> {
-    let there = crate::reaching::looked_at(&session.reach.home_of(from), from).ok()?;
+fn still_plain(
+    session: &Session,
+    from: &CloudAt,
+    sent: Arc<AtomicBool>,
+) -> Answer<tisty_carrier::May> {
+    let there = crate::reaching::looked_at(&session.reach.home_of(from), from)
+        .map_err(|_| Refusal::of("moveFromUnreachable"))?;
     let looked = Mutex::new(None::<std::time::Instant>);
-    Some(Box::new(move || {
+    Ok(Box::new(move || {
         let mut looked = looked
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -347,6 +382,7 @@ fn still_plain(session: &Session, from: &CloudAt) -> Option<tisty_carrier::May> 
         match tisty_carrier::sealing_in(&String::from_utf8_lossy(&word)) {
             tisty_carrier::Sealing::Plain | tisty_carrier::Sealing::Unsaid => {
                 *looked = Some(std::time::Instant::now());
+                sent.store(true, Ordering::Release);
                 Ok(())
             }
             _ => Err(tisty_carrier::Hitch::Barred(
@@ -356,10 +392,15 @@ fn still_plain(session: &Session, from: &CloudAt) -> Option<tisty_carrier::May> 
     }))
 }
 
-fn why_stopped(trouble: tisty_carrier::Trouble) -> Refusal {
-    match trouble {
-        tisty_carrier::Trouble::Sealing(_) => Refusal::of(TURNING),
-        other => said(other),
+fn why_stopped(
+    session: &Mutex<Session>,
+    way: &Sync,
+    trouble: tisty_carrier::Trouble,
+    sent: bool,
+) -> Refusal {
+    match (trouble, tisty_carrier::cloud_of(Some(way))) {
+        (tisty_carrier::Trouble::Sealing(_), Some(at)) => while_turning(session, at, sent),
+        (other, _) => said(other),
     }
 }
 
@@ -558,8 +599,10 @@ async fn moving(
         left,
         opened,
         joins,
+        sent,
         ..
     } = end;
+    let sent = sent.load(Ordering::Acquire);
     let caught = catching_up(
         session,
         &paths,
@@ -571,7 +614,11 @@ async fn moving(
         Ok(shifted) => shifted,
         Err(trouble) => {
             pending_kept(&paths, None);
-            return Err(why_stopped(trouble));
+            let session = app.clone();
+            return Err(elsewhere(move || {
+                why_stopped(&session.state::<Mutex<Session>>(), &way, trouble, sent)
+            })
+            .await?);
         }
     };
     caught?;
