@@ -28,6 +28,7 @@ const disk = vi.hoisted(() => ({
   body: "",
   held: false,
   unread: false,
+  shut: false,
   landed: undefined as number | undefined,
   hand: "",
   sent: 0,
@@ -48,17 +49,21 @@ vi.mock("@tauri-apps/api/core", () => ({
       disk.hand = args.turn.hand;
       const read = { file: disk.file, body: disk.body, held: disk.held, print: disk.body };
       await disk.opening;
-      if (disk.unread) throw { code: "storeBusy" };
+      if (disk.unread) {
+        disk.unread = false;
+        throw { code: "storeBusy" };
+      }
       return read;
     }
     if (cmd === "task_step_dates") return [];
     if (cmd === "task_doc_make") {
       disk.file = FILE;
       disk.body = args.body;
-      return FILE;
+      return { file: FILE, print: disk.body };
     }
     if (cmd === "doc_write") {
       await disk.saving;
+      if (disk.shut) throw { code: "documentHeldOpen" };
       if (disk.hand !== args.turn.hand) throw { code: "saveLate", name: FILE };
       disk.sent += 1;
       if (args.since !== undefined && args.since !== disk.body)
@@ -71,6 +76,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (cmd === "task_doc_merge") {
       disk.woven += 1;
+      if (disk.shut) throw { code: "documentHeldOpen" };
       disk.wovenOver = args.base;
       const woven = laidOver(args.base, args.mine, disk.body);
       if (woven !== null) disk.body = woven;
@@ -101,6 +107,7 @@ vi.mock("../ui/Sheet", () => ({
 
 const task = { id: "one", title: "Compras", status: "open" } as unknown as Task;
 const DONE = { ...task, status: "done" } as Task;
+const STEPPED = { ...task, volume: { steps: 1, steps_done: 1 } } as Task;
 const told: unknown[] = [];
 
 const opened = async () => {
@@ -127,6 +134,7 @@ beforeEach(() => {
     body: WAS,
     held: false,
     unread: false,
+    shut: false,
     landed: undefined,
     sent: 0,
     woven: 0,
@@ -220,7 +228,7 @@ const readLater = () => {
   return () => act(async () => read());
 };
 
-it("are saved while the page is still being read, and go with whatever is typed on it next", async () => {
+it("are saved while the page is still being read, and shown by it, which would not say them", async () => {
   const view = await opened();
   const { onKeep } = last();
   view.unmount();
@@ -230,12 +238,8 @@ it("are saved while the page is still being read, and go with whatever is typed 
   onKeep(LATE, WAS);
   await rests();
   await read();
-  await screen.findByTestId("sheet");
+  expect((await screen.findByTestId("sheet")).textContent).toBe(LATE);
   expect(disk.body).toBe(LATE);
-  await typed(NEWER);
-  await rests();
-  expect(disk.body).toBe(BOTH);
-  expect(last().value).toBe(BOTH);
   expect(asideWords(`${KEY}\n`)).toBeUndefined();
   expect(told).toEqual([]);
 });
@@ -557,4 +561,92 @@ it("are saved all the same once another window has taken the page, which is take
   expect(disk.body).toBe(`${BOTH}\nsal\n`);
   expect(disk.woven).toBe(1);
   expect(told).toEqual([]);
+});
+
+it.each([
+  ["nobody wrote on it", WAS, NEWER],
+  ["someone else wrote on it", LATE, BOTH],
+])(
+  "left by a page whose file was shut are saved once it opens, with no clash, when %s",
+  async (_, body, end) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+    keepDraft(KEY, { words: NEWER, base: WAS });
+    Object.assign(disk, { body, shut: true });
+    await opened();
+    await rests();
+    expect(last().value).toBe(NEWER);
+    expect(clash()).toBeNull();
+    disk.shut = false;
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(disk.body).toBe(end);
+    expect(last().value).toBe(end);
+    expect(clash()).toBeNull();
+    expect(draftOf(KEY)).toBeUndefined();
+  },
+  8000,
+);
+
+it("given up on that land once their page is gone leave no draft to bring them back", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+  const view = await opened();
+  const save = savesLater();
+  await typed(LATE);
+  view.unmount();
+  await act(() => vi.advanceTimersByTimeAsync(31_000));
+  expect(draftOf(KEY)?.words).toBe(LATE);
+  await save();
+  await rests();
+  expect(disk.body).toBe(LATE);
+  expect(draftOf(KEY)).toBeUndefined();
+}, 8000);
+
+it("typed while a page woven is read again, which fails, are kept", async () => {
+  await opened();
+  disk.body = LATE;
+  const read = readLater();
+  await typed(NEWER);
+  await rests();
+  disk.unread = true;
+  const more = `${NEWER}\nsal\n`;
+  await typed(more);
+  await read();
+  await rests();
+  expect(disk.unread).toBe(false);
+  expect(disk.body).toBe(`${BOTH}\nsal\n`);
+  expect((await screen.findByTestId("sheet")).textContent).toBe(`${BOTH}\nsal\n`);
+});
+
+it("undone while a slow save is out never write over what someone else wrote meanwhile", async () => {
+  const view = await opened();
+  const theirs = `${WAS}\nsal\n`;
+  disk.body = theirs;
+  const read = readLater();
+  view.rerender(<TaskWords task={STEPPED} onError={(e) => told.push(e)} />);
+  await rests();
+  const save = savesLater();
+  for (const words of [NEWER, WAS]) {
+    await typed(words);
+    await act(async () => void window.dispatchEvent(new Event("blur")));
+  }
+  await read();
+  await save();
+  await rests();
+  expect(disk.body).toBe(theirs);
+  expect(last().value).toBe(theirs);
+  expect(clash()).toBeNull();
+});
+
+it("that landed while the page was read for a step are not taken off the screen", async () => {
+  const view = await opened();
+  const read = readLater();
+  view.rerender(<TaskWords task={STEPPED} onError={(e) => told.push(e)} />);
+  await rests();
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(NEWER);
+  await read();
+  await rests();
+  expect(last().value).toBe(NEWER);
+  expect(disk.body).toBe(NEWER);
+  expect(clash()).toBeNull();
 });

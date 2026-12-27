@@ -26,7 +26,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       });
     if (cmd === "task_step_dates") return Promise.resolve([]);
     if (cmd === "piece_in_place") return Promise.resolve("x^2\n");
-    if (cmd === "task_doc_make") return Promise.resolve(`t_${args.id}-0001`);
+    if (cmd === "task_doc_make") return Promise.resolve({ file: `t_${args.id}-0001`, print: "p" });
     if (cmd === "doc_write") return Promise.resolve({ id: args.id, title: "", print: "p" });
     if (cmd === "piece_put_back" && ipc.unread) return Promise.resolve(null);
     if (cmd === "piece_put_back")

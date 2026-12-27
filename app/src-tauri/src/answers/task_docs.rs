@@ -24,6 +24,13 @@ pub struct Opened {
     pub print: String,
 }
 
+#[derive(serde::Serialize)]
+pub struct Made {
+    pub file: String,
+    /// Empty when these words made no page: nothing may be written over the one there without reading it.
+    pub print: String,
+}
+
 fn file_of(session: &Session, id: TaskId) -> Option<String> {
     let owner = task_docs::owner(&session.state, id);
     task_docs::of(&session.state, owner).map(|one| one.file.clone())
@@ -98,11 +105,11 @@ pub fn task_doc_make(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
     body: Option<String>,
-) -> Answer<String> {
+) -> Answer<Made> {
     making(&session, id, body)
 }
 
-pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>) -> Answer<String> {
+pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>) -> Answer<Made> {
     let id = task_id(&id)?;
     let mut session = held(session);
     // Another process may have written since, and a document made twice is two of them.
@@ -113,7 +120,10 @@ pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>)
         if body.is_some() {
             return Err(Refusal::about("documentMoved", file));
         }
-        return Ok(file);
+        return Ok(Made {
+            file,
+            print: String::new(),
+        });
     }
     let task = open_task(&session, id)?;
     let written = body.is_some();
@@ -143,7 +153,11 @@ pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>)
     if created {
         session.mind_body(&file, &docs::settled(&first));
     }
-    Ok(file)
+    let print = match created {
+        true => docs::print_of_text(&first),
+        false => String::new(),
+    };
+    Ok(Made { file, print })
 }
 
 // Each call may write events, so it answers a block left or a box ticked, never a keystroke.

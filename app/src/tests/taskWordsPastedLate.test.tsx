@@ -18,7 +18,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     ipc.calls.push({ cmd, args: args ?? {} });
     if (cmd === "task_doc_open") return Promise.resolve({ file: "", body: BODY, held: false });
     if (cmd === "task_step_dates") return Promise.resolve([]);
-    if (cmd === "task_doc_make") return Promise.resolve("t_one-0001");
+    if (cmd === "task_doc_make") return Promise.resolve({ file: "t_one-0001", print: "p" });
     if (cmd === "doc_write") return Promise.resolve({ id: args.id, title: "", print: "p" });
     if (cmd === "doc_drawn" || cmd === "doc_placed")
       return Promise.resolve(new TextEncoder().encode(DRAWN).buffer);

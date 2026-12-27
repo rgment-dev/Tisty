@@ -264,7 +264,9 @@ export type TaskDoc = {
 export const taskDocOpen = (id: string, turn?: SaveTurn): Promise<TaskDoc | null> =>
   invoke("task_doc_open", { id, turn });
 
-export const taskDocMake = (id: string, body?: string): Promise<string> =>
+export type TaskDocMade = { readonly file: string; readonly print: string };
+
+export const taskDocMake = (id: string, body?: string): Promise<TaskDocMade> =>
   invoke("task_doc_make", { id, body });
 
 export type KeptDraft = { key: string; words: string; base: string; at: number; sent?: string[] };

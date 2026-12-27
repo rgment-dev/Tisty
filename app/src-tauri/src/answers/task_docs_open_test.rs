@@ -30,7 +30,9 @@ fn session() -> (tempfile::TempDir, Mutex<Session>, String, String) {
         ])
         .unwrap();
     let session = Mutex::new(session);
-    let file = making(&session, id.to_string(), Some(RAW.into())).unwrap();
+    let file = making(&session, id.to_string(), Some(RAW.into()))
+        .unwrap()
+        .file;
     held(&session)
         .commit(Op::StepDone {
             id,
@@ -123,13 +125,15 @@ fn a_window_that_opens_the_page_can_save_it_whoever_wrote_it_before() {
 }
 
 #[test]
-fn a_page_read_again_does_not_retire_a_save_of_its_window_still_on_its_way() {
+fn a_page_read_again_keeps_the_turn_its_window_had() {
     let (_tmp, session, id, file) = session();
     let page = opened(&session, &id, "a");
-    written(&session, &file, SHOWN, &page.print, "a", 3).unwrap();
-    let print = opened(&session, &id, "a").print;
+    let print = written(&session, &file, SHOWN, &page.print, "a", 5).unwrap();
+    opened(&session, &id, "a");
 
-    written(&session, &file, "leche\n", &print, "a", 4).unwrap();
+    let older = written(&session, &file, "leche\n", &print, "a", 4);
+    assert_eq!(older.unwrap_err(), "saveLate");
+    written(&session, &file, "leche\n", &print, "a", 6).unwrap();
 
     assert_eq!(on_disk(&session, &file), "leche\n");
 }

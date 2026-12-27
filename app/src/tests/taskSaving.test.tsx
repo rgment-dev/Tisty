@@ -66,7 +66,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (cmd === "task_doc_make") {
       ipc.doc = { file: "t_one-0001", body: args.body, held: false };
-      return Promise.resolve("t_one-0001");
+      return Promise.resolve({ file: "t_one-0001", print: "p" });
     }
     return Promise.resolve({ id: String(args?.id ?? ""), title: "" });
   },

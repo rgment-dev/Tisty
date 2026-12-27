@@ -16,6 +16,7 @@ import {
   stepDates,
   type Task,
   type TaskDoc,
+  type TaskDocMade,
   taskDocMake,
   taskDocMerge,
   taskDocOpen,
@@ -56,7 +57,7 @@ import type { PutsBack } from "./sheetProps";
 import { StirredBar } from "./Tidied";
 import { laidOver } from "./tableMeanwhile";
 import { useTaskAsks } from "./taskAsking";
-import { roundOf, shownAgain, takenLate, takesLate } from "./taskLate";
+import { lateSaves, roundOf, savedLate, shownAgain, takenLate, takesLate } from "./taskLate";
 import { useEarlier } from "./useEarlier";
 import { AT_MOST, SETTLES } from "./useKeeping";
 import { useWholeKeys } from "./wholeKeys";
@@ -89,8 +90,7 @@ const keptAside = (key: string, words: string, told: Told) => {
 };
 
 // A save on its way is read once it lands, but one that hangs does not keep the page from opening.
-const quieted = async (key: string) => {
-  const until = Date.now() + LANDING_MS;
+const quieted = async (key: string, until: number) => {
   for (let line = busy(key); line && Date.now() < until; line = busy(key))
     await within(line, until - Date.now()).catch(() => {});
 };
@@ -147,7 +147,7 @@ export default function TaskWords({
   const [turn, setTurn] = useState(0);
   const seat = useRef<Seat["current"]>(null);
   // Handed the disk's words when they moved outside the page, which takes them in where it stands.
-  const arrived = useRef<(found: TaskDoc) => void>(() => {});
+  const arrived = useRef<(found: TaskDoc, said?: unknown) => void>(() => {});
   const failed = useRef(onError);
   failed.current = onError;
   const holding = useRef(onHeld);
@@ -206,15 +206,18 @@ export default function TaskWords({
   useEffect(() => {
     let live = true;
     const key = taskKey(task.id);
+    const until = Date.now() + LANDING_MS;
     reading.current = true;
     const read = () => pageOf(task.id);
     const load = async (): Promise<void> => {
+      const before = lateSaves(key);
       const [found, ready] = await Promise.all([
-        busy(key) ? quieted(key).then(read) : read(),
+        busy(key) ? quieted(key, until).then(read) : read(),
         sheetLoaded(),
         fromDisk(),
       ]);
       if (!live) return;
+      if (before !== lateSaves(key) && Date.now() < until) return load();
       if (found) holding.current?.(found.held);
       // A closed task's page takes no more words, so what a draft left for it says of its own is kept aside.
       const left = open ? undefined : draftOf(key);
@@ -250,9 +253,9 @@ export default function TaskWords({
     let live = true;
     typed
       .current()
-      .then(() => pageOf(task.id))
-      .then((found) => {
-        if (live && found) arrived.current(found);
+      .then(async (said) => {
+        const found = await pageOf(task.id);
+        if (live && found) arrived.current(found, said);
       })
       .catch(() => {});
     return () => {
@@ -386,7 +389,7 @@ function Written({
   task: Task;
   doc: TaskDoc;
   seat: Seat;
-  make?: (body: string) => Promise<string>;
+  make?: (body: string) => Promise<TaskDocMade>;
   left?: Draft;
   label: string;
   onSettle?: (
@@ -398,7 +401,7 @@ function Written({
   onDoc?: (id: string) => void;
   onMoved: () => void;
   typed: RefObject<() => Promise<unknown>>;
-  arrived: RefObject<(found: TaskDoc) => void>;
+  arrived: RefObject<(found: TaskDoc, said?: unknown) => void>;
   cardsShown: CardsShown;
   shaping?: boolean;
   view?: Viewing;
@@ -472,12 +475,16 @@ function Written({
     async (base: string): Promise<TaskDoc | boolean> => {
       let from = base;
       let mine = typed.current;
-      while (await taskDocMerge(task.id, from, mine).catch(() => false)) {
+      const wove = () =>
+        taskDocMerge(task.id, from, mine).catch((e) => {
+          if (PASSING.has(codeOf(e) ?? "")) throw e;
+          return false;
+        });
+      while (await wove()) {
         landed();
         if (typed.current === mine) {
           const found = await pageOf(task.id).catch(() => null);
-          if (!found) return true;
-          if (typed.current === mine) return found;
+          if (typed.current === mine) return found ?? true;
         }
         from = mine;
         mine = typed.current;
@@ -505,6 +512,14 @@ function Written({
     [key],
   );
 
+  // A page another program holds open is tried again on its own, and said once, not at every try.
+  const flushing = useRef<() => void>(() => {});
+  const retry = useMemo(() => backoff(() => flushing.current()), []);
+  const heldSaid = useRef(false);
+  // A page that is gone sends nothing more: its words wait in the draft, and a late retry would write them over newer ones.
+  const live = useRef(true);
+  useEffect(() => () => retry.reset(), [retry]);
+
   // What was typed is woven into what moved on beneath it, or kept until the person chooses.
   // The weave waits in the save's line, so leaving the app waits for it before asking.
   const clashed = useCallback(
@@ -513,9 +528,9 @@ function Written({
       if (!file.current && named) called(named);
       if (stale.current) return;
       stale.current = true;
-      const base = known.current;
       // Taken in inside the line, so whoever waits on the saves finds the page already settled.
       weaving.current = queued(key, async () => {
+        const base = known.current;
         const woven = await weave(base);
         if (typeof woven === "object") {
           tookIn(woven);
@@ -528,9 +543,19 @@ function Written({
         owed(typed.current, base);
         setClash(true);
         return false;
-      }).catch(() => false);
+      }).catch((problem: unknown) => {
+        // The page could not be reached, which is no clash: it is tried again as any save is.
+        stale.current = false;
+        print.current = "";
+        owed(typed.current, known.current);
+        waiting.current = typed.current;
+        if (live.current) retry.later();
+        if (!heldSaid.current) failed.current?.(problem);
+        heldSaid.current = true;
+        return false;
+      });
     },
-    [key, weave, tookIn, readAgain, called, owed],
+    [key, weave, tookIn, readAgain, called, owed, retry],
   );
 
   // The first words written make the file; whatever comes after waits for it to be there.
@@ -541,8 +566,9 @@ function Written({
       if (!asked) return Promise.reject(new Error("unwritable"));
       made.current ??= asked(body).then(
         (one) => {
-          called(one);
-          return one;
+          called(one.file);
+          print.current = one.print;
+          return one.file;
         },
         (e: unknown) => {
           made.current = null;
@@ -585,14 +611,6 @@ function Written({
     });
   };
 
-  // A page another program holds open is tried again on its own, and said once, not at every try.
-  const flushing = useRef<() => void>(() => {});
-  const retry = useMemo(() => backoff(() => flushing.current()), []);
-  const heldSaid = useRef(false);
-  // A page that is gone sends nothing more: its words wait in the draft, and a late retry would write them over newer ones.
-  const live = useRef(true);
-  useEffect(() => () => retry.reset(), [retry]);
-
   const pace = useMemo(() => beat(() => flushing.current(), SETTLES, AT_MOST), []);
   const flush = useCallback(() => {
     pace.stop();
@@ -608,8 +626,10 @@ function Written({
       const first = !file.current && !made.current;
       const into = await ensure(next);
       if (first) return print.current;
-      const since = print.current || undefined;
-      return (await docWrite(into, next, undefined, since, turn)).print;
+      const fresh = await docWrite(into, next, undefined, print.current, turn);
+      // Its words are on the disk, however late it is answered.
+      if (draftOf(key)?.words === next) letDraftGo(key);
+      return fresh.print;
     });
     // One given up on that lands later tells nothing here: what is known by then may be newer.
     const answers = (fresh: string | undefined) => {
@@ -620,7 +640,7 @@ function Written({
       retry.reset();
       heldSaid.current = false;
     };
-    saving.then(answers).catch((e) => {
+    const refused = (e: unknown) => {
       const code = codeOf(e);
       const { name, landed: nth } = (e ?? {}) as { name?: string; landed?: number };
       // Refused by the core and not called off here: the page was taken by another window, or by this one before it was loaded again.
@@ -645,7 +665,8 @@ function Written({
         if (!heldSaid.current) failed.current?.(e);
         heldSaid.current = true;
       }
-    });
+    };
+    void saving.then(answers, refused);
   }, [key, ensure, clashed, retry, pace, landed, owed]);
   flushing.current = flush;
 
@@ -678,16 +699,19 @@ function Written({
   // Words that moved on the disk reach the page only when nothing typed is waiting; otherwise they are woven.
   // The sheet takes them where they changed, so the caret and the block being written stay put.
   useEffect(() => {
-    arrived.current = (found) => {
+    arrived.current = (found, said) => {
       const { file: named, body } = found;
       // An agent's tick can make the page the template stood for, so the first words typed go into it.
       if (!file.current && named) called(named);
       if (stale.current) return;
+      // Read before a save that has landed since, or with one on its way: what it says is woven, never taken as it is.
+      const older = (typeof said === "string" && said !== known.current) || Boolean(busy(key));
       if (body === known.current) {
-        print.current = found.print;
+        if (!older) print.current = found.print;
         return;
       }
-      if (waiting.current !== null || typed.current !== known.current) return clashed(null);
+      if (older || waiting.current !== null || typed.current !== known.current)
+        return clashed(null);
       taking.current = body === typed.current ? null : { from: typed.current, to: body };
       known.current = body;
       print.current = found.print;
@@ -695,7 +719,7 @@ function Written({
       if (unsettled.current === null) learnt.current = body;
       setText(body);
     };
-  }, [arrived, clashed, called]);
+  }, [arrived, clashed, called, key]);
   useEffect(() => {
     // Words a save or a weave could not place are only on the screen, so whoever would write over the page is refused.
     leaving.current = async () => {
@@ -703,6 +727,7 @@ function Written({
       await saved();
       const placed = stale.current ? await weaving.current : typed.current === known.current;
       if (!placed) return Promise.reject({ code: "unsavedStays" });
+      return known.current;
     };
   }, [leaving, flush]);
   useEffect(() => {
@@ -754,6 +779,7 @@ function Written({
     }
     const next = laidOver(over, words, typed.current);
     if (next === null) return keptAside(key, words, told.current);
+    savedLate(key);
     typed.current = next;
     waiting.current = next;
     const stays = live.current;
