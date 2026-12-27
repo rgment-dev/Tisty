@@ -33,6 +33,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "agent_skill_meters") return Promise.resolve(ipc.meters);
     if (cmd === "agents_state") return Promise.resolve(ipc.state);
     if (cmd === "agents_look") return Promise.resolve(null);
+    if (cmd === "agents_skill_readers") return Promise.resolve([]);
     return Promise.resolve(null);
   },
 }));

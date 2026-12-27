@@ -565,11 +565,6 @@ label:has(> input.sr-only:focus-visible) {
 .lent-above:empty {
   display: none;
 }
-/* A card under the words still to approve gives way first. */
-.proposal-left + * {
-  flex-shrink: 9999;
-  min-height: 48px;
-}
 /* An agent's ribbon is the top of its card: as wide, framed the same, and its folders always shown. */
 .ribbon.agent-ribbon {
   max-width: 760px;
