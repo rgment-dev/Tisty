@@ -55,6 +55,7 @@ pub fn carry_papers(data: &Path, dest: &Path, alive: &[String]) -> Result<Moved,
         false,
         false,
         true,
+        true,
         false,
         &mut |_| {},
     )
@@ -78,6 +79,7 @@ pub fn carry_papers_holding(
         false,
         false,
         true,
+        true,
         false,
         &mut |_| {},
     )
@@ -96,6 +98,7 @@ pub(crate) fn carry_papers_leaning_on(
     again: bool,
     been_here: bool,
     taking: bool,
+    giving: bool,
     flowing: bool,
     saying: &mut dyn FnMut(Reached),
 ) -> Result<Moved, Trouble> {
@@ -248,6 +251,8 @@ pub(crate) fn carry_papers_leaning_on(
                 {
                     done.unanswered.push(id.clone());
                 }
+                // The history that names it stays here this round, and no body goes up ahead of it.
+                Move::Send if !giving => {}
                 Move::Send => {
                     std::fs::create_dir_all(&there).map_err(io)?;
                     copy_onto(&mine, &theirs)?;

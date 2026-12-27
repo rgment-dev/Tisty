@@ -8662,6 +8662,7 @@ fn a_body_that_changed_after_its_print_was_taken_is_not_installed() {
             false,
             false,
             true,
+            true,
             false,
             &mut |_| {},
         )
@@ -8726,6 +8727,7 @@ fn replaced_by_the_folder_under(
         &|_| false,
         false,
         false,
+        true,
         true,
         false,
         &mut |_| {},

@@ -824,6 +824,47 @@ fn a_body_travels_even_when_only_one_direction_was_asked_for(shared: &Shared) {
     );
 }
 
+fn a_round_that_only_takes_leaves_no_document_the_folder_cannot_name(shared: &Shared) {
+    let one = machine("dev_a");
+    shared.carry(&one, Way::Both, &[]).unwrap();
+    filed(&one, "dev_a-0001", "# written here\n");
+    let alive = ["dev_a-0001".to_string()];
+
+    shared.carry(&one, Way::Pull, &alive).unwrap();
+    assert_eq!(
+        unclaimed(shared.path()),
+        Holding::Whole,
+        "a body went up before the history that names it"
+    );
+
+    shared.carry(&one, Way::Push, &alive).unwrap();
+    assert_eq!(body(shared.path(), "dev_a-0001"), "# written here\n");
+    assert_eq!(unclaimed(shared.path()), Holding::Whole);
+}
+
+fn a_body_the_folder_cannot_name_is_claimed_once_its_history_goes_up(shared: &Shared) {
+    let one = machine("dev_a");
+    shared.carry(&one, Way::Both, &[]).unwrap();
+    filed(&one, "dev_a-0001", "# written here\n");
+    let alive = ["dev_a-0001".to_string()];
+    let docs = shared.path().join("docs");
+    std::fs::create_dir_all(&docs).unwrap();
+    std::fs::copy(
+        one.data.join("docs").join("dev_a-0001.md"),
+        docs.join("dev_a-0001.md"),
+    )
+    .unwrap();
+    assert_eq!(unclaimed(shared.path()), Holding::Strays(1));
+
+    shared.carry(&one, Way::Push, &alive).unwrap();
+    assert_eq!(unclaimed(shared.path()), Holding::Whole);
+    assert_eq!(body(shared.path(), "dev_a-0001"), "# written here\n");
+
+    std::fs::write(docs.join("dev_b-0001.md"), "# written elsewhere\n").unwrap();
+    shared.carry(&one, Way::Push, &alive).unwrap();
+    assert_eq!(unclaimed(shared.path()), Holding::Strays(1));
+}
+
 fn settling_a_name_no_document_could_have_is_refused(shared: &Shared) {
     let one = machine("dev_a");
 
@@ -1247,6 +1288,8 @@ both_sides! {
     stitching_twice_never_writes_a_seam_that_joins_a_history_to_itself,
     a_seam_says_which_machines_came_from_each_side,
     a_body_travels_even_when_only_one_direction_was_asked_for,
+    a_round_that_only_takes_leaves_no_document_the_folder_cannot_name,
+    a_body_the_folder_cannot_name_is_claimed_once_its_history_goes_up,
     settling_a_name_no_document_could_have_is_refused,
     the_attachment_ledger_never_lands_in_the_shared_folder,
     what_lands_in_the_shared_folder_is_dated_now_so_a_cloud_client_notices_it,

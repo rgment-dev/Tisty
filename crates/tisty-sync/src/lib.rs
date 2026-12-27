@@ -538,6 +538,7 @@ pub fn carry_through(
             again,
             been_here,
             taking,
+            giving,
             flowing,
             saying,
         )?;

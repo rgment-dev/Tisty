@@ -9,7 +9,7 @@ use ulid::Ulid;
 
 use crate::folder_backed::FolderBacked;
 use crate::{Carrier, Cloud, Here, Keep, Kin, Moved, Round, STORE, Stitched, Trouble, Way};
-use tisty_sync::MARKER;
+use tisty_sync::{Holding, MARKER, unclaimed};
 
 const PAPERS: &str = "docs";
 
