@@ -204,6 +204,10 @@ impl<T: Remote + ?Sized> Remote for std::sync::Arc<T> {
     fn mark_up(&self) -> Result<(), Hitch> {
         (**self).mark_up()
     }
+    fn other_keys_emptied(&self, turned: u32) -> Result<usize, Hitch> {
+        (**self).other_keys_emptied(turned)
+    }
+
     fn beneath(&self) -> Option<&dyn Remote> {
         (**self).beneath()
     }
@@ -351,6 +355,12 @@ pub trait Remote: Send + Sync {
 
     fn mark_up(&self) -> Result<(), Hitch> {
         Ok(())
+    }
+
+    /// Takes away what every key but the one in use still seals, which this side never lists; says how many went.
+    /// The marks of the keys before `turned`, or before its own, stay and say they are done with.
+    fn other_keys_emptied(&self, _turned: u32) -> Result<usize, Hitch> {
+        Ok(0)
     }
 
     /// The same place as the provider holds it, where this one only shows what is sealed there.

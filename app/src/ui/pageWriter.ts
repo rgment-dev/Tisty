@@ -209,6 +209,12 @@ const COMPOSING_KEY = 229;
 export const composingKey = (event: KeyboardEvent) =>
   event.isComposing || event.keyCode === COMPOSING_KEY;
 
+/** Whether a key writes, and so is lost where nothing takes it. */
+export const keyWrites = (event: KeyboardEvent) =>
+  composingKey(event) ||
+  ([...event.key].length === 1 &&
+    (!(event.ctrlKey || event.metaKey || event.altKey) || event.getModifierState("AltGraph")));
+
 export const compositionOpened = (): Composing => {
   let end = () => {};
   const over = new Promise<void>((done) => {

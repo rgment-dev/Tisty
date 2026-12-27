@@ -54,7 +54,7 @@ pub struct Withdrawn {
 pub(super) fn standing(
     record: &Installed,
     community: bool,
-    safe: bool,
+    left_out: bool,
     backed: bool,
 ) -> (&'static str, Option<&'static str>, Option<String>) {
     let own = record.standing(SERVED);
@@ -68,7 +68,7 @@ pub(super) fn standing(
     if !record.is_official() && !community {
         return ("off", Some("communityOff"), None);
     }
-    if safe && !record.came_with_tisty() {
+    if left_out {
         return ("safe", Some("safeStart"), None);
     }
     if let Standing::Short(_) = own {
@@ -86,17 +86,17 @@ pub(super) fn row_of(
     backed: bool,
     locales: &Locales,
 ) -> Row {
-    let (standing, why, about) =
-        match standing(record, community, launches.safe().is_some(), backed) {
-            // Nothing backs what this Tisty cannot read either, and then nobody touched it: its author has to catch up.
-            said @ (_, Some(UNBACKED), _) => {
-                approved::refused(cache, record).map_or(said, |refused| {
-                    let (why, about) = code(&refused);
-                    ("disabled", Some(why), about)
-                })
-            }
-            said => said,
-        };
+    let left_out = launches
+        .safe()
+        .is_some_and(|safe| safe.leaves_out(record.came_with_tisty()));
+    let (standing, why, about) = match standing(record, community, left_out, backed) {
+        // Nothing backs what this Tisty cannot read either, and then nobody touched it: its author has to catch up.
+        said @ (_, Some(UNBACKED), _) => approved::refused(cache, record).map_or(said, |refused| {
+            let (why, about) = code(&refused);
+            ("disabled", Some(why), about)
+        }),
+        said => said,
+    };
     let wont_open = standing == "disabled" && why != Some(UNBACKED) && !record.is_official();
     Row {
         id: record.id.clone(),

@@ -98,6 +98,14 @@ describe("the sync foot in the sidebar", () => {
     expect(ipc.calls).not.toContain("cloud_status");
   });
 
+  it("says another computer is encrypting the cloud again, not decrypting it", async () => {
+    ipc.status = cloud({ sealingElsewhere: "rekey", last: { at: 1, code: "ok" } });
+    render(<SyncFoot onSync={vi.fn()} onOpen={vi.fn()} />);
+
+    const foot = await screen.findByRole("button", { name: /encrypting it again/ });
+    expect(foot.textContent).not.toMatch(/decrypting/i);
+  });
+
   it("resumes with the same turn-on the Sync tab uses", async () => {
     ipc.status = cloud({ pausedHere: true });
     const onSync = vi.fn(() => Promise.resolve());

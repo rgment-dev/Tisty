@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { keyWrites } from "../ui/pageWriter";
 
 // Counted from the click: past it the document is shown with the room its card last took.
 export const SHOWN_WITHIN_MS = 150;
@@ -113,15 +114,33 @@ export function useOverWords<C>(open: string | undefined, left: (card: C) => C) 
   return { over, pageShown };
 }
 
-/** What lost the keys while its document was held gets them back, unless the person took them elsewhere. */
-export function useKeysBack(held: boolean) {
+/**
+ * What lost the keys while its document was held gets them back, unless the person took them elsewhere; those that a page
+ * would have written meanwhile are told once as lost.
+ */
+export function useKeysBack(held: boolean, onLost?: () => void) {
+  const told = useRef(onLost);
+  told.current = onLost;
   const within = useRef<HTMLElement>(null);
   const had = useRef<Element | null>(null);
   useLayoutEffect(() => {
     if (held) {
       const now = document.activeElement;
       had.current = now && within.current?.contains(now) ? now : null;
-      return;
+      // Whether its keys write is known of the page they were on, not of the one that follows.
+      const lostHere = told.current;
+      if (!lostHere || !(had.current instanceof HTMLIFrameElement)) return;
+      let lost = false;
+      const keyed = (event: KeyboardEvent) => {
+        if (event.target !== document.body || !keyWrites(event)) return;
+        event.preventDefault();
+        lost = true;
+      };
+      window.addEventListener("keydown", keyed, true);
+      return () => {
+        window.removeEventListener("keydown", keyed, true);
+        if (lost) lostHere();
+      };
     }
     const was = had.current;
     had.current = null;

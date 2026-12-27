@@ -5,6 +5,11 @@ const DRAWING = "data:image/svg+xml;charset=utf-8,";
 export const SVG = "http://www.w3.org/2000/svg";
 const LABELS = "text, foreignObject";
 const SHORTEST = 40;
+// Drawn by the page, since a bar of the system's may hide and a wide drawing then does not say it goes on.
+const BAR = `.across{overflow-x:auto;overflow-y:hidden;scrollbar-width:auto;scrollbar-color:auto}
+.across::-webkit-scrollbar{height:10px}
+.across::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:999px;background:var(--tisty-line) padding-box}
+.across::-webkit-scrollbar-thumb:hover{background-color:var(--tisty-faint)}`;
 
 export const addressOf = (svg: string): string => `${DRAWING}${encodeURIComponent(svg)}`;
 
@@ -85,7 +90,10 @@ export const shownIn = (page: Document, title: string, scrolled = () => {}): Sho
       latest += 1;
       const mine = latest;
       const scroller = page.createElement("div");
-      scroller.style.cssText = `overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-top:${above ?? 0}px`;
+      scroller.className = "across";
+      scroller.style.cssText = `padding-top:${above ?? 0}px`;
+      const bar = page.createElement("style");
+      bar.textContent = BAR;
       const image = page.createElement("img");
       const address = addressOf(svg);
       image.src = address;
@@ -96,7 +104,7 @@ export const shownIn = (page: Document, title: string, scrolled = () => {}): Sho
       image.draggable = false;
       const wide = letters === undefined ? "auto" : `${letters}em`;
       image.style.cssText = `display:block;margin:0 auto;width:${wide};max-width:${most(picture)};height:auto;aspect-ratio:${ratioOf(svg)};cursor:zoom-in;user-select:none`;
-      scroller.append(image);
+      scroller.append(image, bar);
       scroller.addEventListener("scroll", scrolled);
       // The last picture stands until the next can take its place at once.
       if (root.firstChild) await image.decode?.().catch(() => {});

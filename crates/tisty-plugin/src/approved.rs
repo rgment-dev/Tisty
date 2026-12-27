@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::Refusal;
 use crate::archive::LIMITS;
 use crate::health::{HEALTH, Marks};
+use crate::locale;
 use crate::manifest::{self, Manifest, id_well_formed};
 use crate::package::{Package, names_a_device};
 use crate::record::{Installed, PACKAGES, RECORDS, REMOVED, TURNED_OFF};
@@ -143,6 +144,11 @@ pub fn repository(cache: &Path, record: &Installed) -> Option<String> {
 /// Who made an approved package. None when its files are no longer the ones approved.
 pub fn author(cache: &Path, record: &Installed) -> Option<String> {
     manifest::author_name(untouched(cache, record)?.manifest())
+}
+
+/// What an approved package calls itself in the person's language, whether or not this Tisty still opens it.
+pub fn called(cache: &Path, record: &Installed, tongue: &str) -> Option<String> {
+    locale::called(&untouched(cache, record)?, tongue)
 }
 
 /// Why this Tisty no longer reads an approved package whose files are all as they were. None when it does, or when they changed.

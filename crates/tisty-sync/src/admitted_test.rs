@@ -143,7 +143,7 @@ impl Computer {
 }
 
 fn sealed(shared: &Path) {
-    seal_word(shared, CLOUD).unwrap();
+    seal_word(shared, &crate::SealedAs::of(CLOUD, 0)).unwrap();
 }
 
 fn two_already(shared: &Path) -> (Computer, Computer) {
@@ -323,6 +323,17 @@ fn only_the_cloud_whose_key_was_handed_lets_a_computer_in() {
     Computer::new().round(shared.path()).unwrap();
     assert!(!let_in(shared.path(), Some(CLOUD)));
     sealed(shared.path());
+
+    assert!(let_in(shared.path(), Some(CLOUD)));
+    assert!(!let_in(shared.path(), None));
+    assert!(!let_in(shared.path(), Some("store_other")));
+}
+
+#[test]
+fn a_cloud_whose_key_turned_still_lets_in_a_computer_handed_its_key() {
+    let shared = tempfile::tempdir().unwrap();
+    Computer::new().round(shared.path()).unwrap();
+    crate::seal_word(shared.path(), &crate::SealedAs::of(CLOUD, 1)).unwrap();
 
     assert!(let_in(shared.path(), Some(CLOUD)));
     assert!(!let_in(shared.path(), None));

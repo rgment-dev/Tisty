@@ -306,10 +306,16 @@ impl State {
         {
             return;
         }
-        match key
+        let key = key
             .map(crate::called::cleaned)
-            .filter(|one| !one.is_empty())
-        {
+            .filter(|one| !one.is_empty());
+        let turn = |named: &str| tisty_share_proto::cloud::turn_named(named).unwrap_or(0);
+        let known = self.sealed.get(&store).map_or(0, |named| turn(named));
+        // A clock ahead sorts an older line last, and a cloud past its first key is never in the clear again.
+        if key.as_deref().map_or(0, turn) < known {
+            return;
+        }
+        match key {
             Some(key) => {
                 self.unsealed_at.remove(&store);
                 self.sealed_at

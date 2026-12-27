@@ -145,6 +145,15 @@ impl Dav {
         files.insert(path, (body.to_vec(), version));
     }
 
+    pub(crate) fn emptied_whole(&self) {
+        self.files.lock().unwrap().clear();
+    }
+
+    pub(crate) fn gone(&self, name: &str) {
+        let path = format!("{}{name}", inside());
+        self.files.lock().unwrap().remove(&path);
+    }
+
     pub(crate) fn stored(&self) -> BTreeMap<String, Vec<u8>> {
         self.files
             .lock()

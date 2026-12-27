@@ -11,6 +11,7 @@ struct Input<'a> {
     at: usize,
     flip: u8,
     key: &'a str,
+    turned: u32,
 }
 
 fuzz_target!(|input: Input| {
@@ -34,6 +35,14 @@ fuzz_target!(|input: Input| {
     if !(LEAD..LEAD + KEY_ID).contains(&at) {
         assert_ne!(cloud::mark_says(&ours, input.cloud, &changed), Mark::Holds);
     }
+
+    assert_eq!(
+        cloud::mark_says(&ours, input.cloud, &cloud::mark_turned()),
+        Mark::Turned
+    );
+    let turned = CloudKey::at_turn(&[7; 32], input.turned);
+    let back = CloudKey::from_text(&turned.to_text()).expect("read back");
+    assert_eq!(back.turned(), input.turned);
 
     if let Some(read) = CloudKey::from_text(input.key) {
         assert_eq!(read.to_text().as_str(), input.key);

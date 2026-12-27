@@ -1,6 +1,9 @@
 use super::*;
 
 const CLOUD: &str = "01JSTORE";
+
+#[path = "cloud_frozen_test.rs"]
+mod frozen;
 const NAME: &str = "store/dev_a/active.tisty";
 
 fn key(n: u8) -> CloudKey {
@@ -179,7 +182,7 @@ fn a_damaged_key_id_never_makes_the_right_phrase_look_wrong() {
 #[test]
 fn a_mark_from_a_newer_tisty_says_so() {
     let mut mark = mark(&key(1), CLOUD).unwrap();
-    mark[MARK.len()] = VERSION + 1;
+    mark[MARK.len()] = TURNED + 1;
 
     assert_eq!(mark_says(&key(1), CLOUD, &mark), Mark::Newer);
 }
@@ -239,4 +242,115 @@ fn a_key_written_as_text_reads_back_the_same_and_anything_else_reads_as_none() {
     );
     assert!(CloudKey::from_text("not a key").is_none());
     assert!(CloudKey::from_text(&said[..said.len() - 2]).is_none());
+}
+
+#[test]
+fn a_turned_key_written_as_text_says_its_turn_and_reads_back() {
+    let seed = Seed::from_bytes(&[1; 32]);
+    for turned in [1, 2, u32::MAX] {
+        let key = CloudKey::of_turn(&seed, turned);
+        let said = key.to_text();
+
+        let back = CloudKey::from_text(&said).unwrap();
+
+        assert!(said.starts_with(&format!("{turned}.")), "{}", said.len());
+        assert_eq!(back.turned(), turned);
+        assert_eq!(*back.to_bytes(), *key.to_bytes());
+    }
+}
+
+#[test]
+fn a_key_is_found_again_by_the_name_the_log_gives_it_and_one_of_another_phrase_never() {
+    let seed = Seed::from_bytes(&[1; 32]);
+    for turned in [0, 1, MOST_TURNS] {
+        let named = CloudKey::of_turn(&seed, turned).named_for(CLOUD);
+
+        let found = CloudKey::of_named(&seed, CLOUD, &named).unwrap();
+
+        assert_eq!(found.turned(), turned);
+    }
+    let past = CloudKey::of_turn(&seed, MOST_TURNS + 1).named_for(CLOUD);
+    assert!(CloudKey::of_named(&seed, CLOUD, &past).is_none());
+    let theirs = CloudKey::of(&Seed::from_bytes(&[2; 32])).named_for(CLOUD);
+    assert!(CloudKey::of_named(&seed, CLOUD, &theirs).is_none());
+}
+
+#[test]
+fn the_name_of_a_key_says_its_turn_and_the_first_goes_by_the_one_it_always_had() {
+    let seed = Seed::from_bytes(&[1; 32]);
+
+    let first = CloudKey::of(&seed).named_for(CLOUD);
+    let third = CloudKey::of_turn(&seed, 2).named_for(CLOUD);
+
+    assert_eq!(first.len(), 32);
+    assert!(first.bytes().all(|one| one.is_ascii_hexdigit()));
+    assert_eq!(turn_named(&first), Some(0));
+    assert_eq!(third.len(), 34);
+    assert!(third.starts_with("2."));
+    assert_eq!(turn_named(&third), Some(2));
+    for odd in ["0.ab", "01.ab", "+1.ab", ".ab", "65.ab", "4294967296.ab"] {
+        assert_eq!(turn_named(odd), None, "{odd}");
+    }
+}
+
+#[test]
+fn a_key_follows_the_logged_one_when_it_is_that_very_one_or_comes_later_and_never_from_before() {
+    let seed = Seed::from_bytes(&[1; 32]);
+    let key = |turned| CloudKey::of_turn(&seed, turned);
+    let named = |turned| key(turned).named_for(CLOUD);
+
+    assert!(key(1).follows(CLOUD, &named(0)));
+    assert!(key(2).follows(CLOUD, &named(0)));
+    assert!(key(1).follows(CLOUD, &named(1)));
+    assert!(!key(1).follows(CLOUD, &named(2)));
+    assert!(!key(0).follows(CLOUD, &named(1)));
+    assert!(!key(MOST_TURNS + 1).follows(CLOUD, &named(0)));
+    let theirs = CloudKey::of_turn(&Seed::from_bytes(&[2; 32]), 1);
+    assert!(!theirs.follows(CLOUD, &named(1)));
+    assert!(!key(1).follows(CLOUD, "65.ab"));
+}
+
+#[test]
+fn a_turn_is_said_one_way_only() {
+    let said = key(1).to_text();
+    assert!(CloudKey::from_text(&format!("1.{}", *said)).is_some());
+
+    for turn in ["0.", "01.", "+1.", ".", "1.1.", "4294967296."] {
+        assert!(
+            CloudKey::from_text(&format!("{turn}{}", *said)).is_none(),
+            "{turn}"
+        );
+    }
+}
+
+#[test]
+fn a_mark_left_by_a_turn_says_turned_and_the_version_after_it_is_newer() {
+    let mut left = mark_turned();
+    assert_eq!(left[MARK.len()], 2);
+    assert_eq!(mark_says(&key(1), CLOUD, &left), Mark::Turned);
+    assert_eq!(mark_says(&key(2), "another", &left), Mark::Turned);
+
+    left[MARK.len()] = 3;
+
+    assert_eq!(mark_says(&key(1), CLOUD, &left), Mark::Newer);
+}
+
+#[test]
+fn a_build_from_before_turns_reads_the_mark_of_one_as_newer_and_never_as_damaged() {
+    let old = frozen::CloudKey::from_bytes(&key(1).to_bytes());
+    let holds = mark(&key(1), CLOUD).unwrap();
+    assert_eq!(frozen::mark_says(&old, CLOUD, &holds), frozen::Mark::Holds);
+
+    assert_eq!(
+        frozen::mark_says(&old, CLOUD, &mark_turned()),
+        frozen::Mark::Newer
+    );
+}
+
+#[test]
+fn a_build_from_before_turns_reads_no_key_in_the_text_of_a_turned_one() {
+    let said = key(1).to_text();
+    assert!(frozen::CloudKey::from_text(&said).is_some());
+
+    assert!(frozen::CloudKey::from_text(&format!("1.{}", *said)).is_none());
 }

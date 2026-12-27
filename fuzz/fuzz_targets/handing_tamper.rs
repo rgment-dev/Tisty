@@ -14,7 +14,6 @@ struct Fixed {
     machine: SigningKey,
     giver: SigningKey,
     share: ShareKey,
-    key: CloudKey,
     certificate: Certificate,
     revoked: Revocation,
 }
@@ -28,7 +27,6 @@ static FIXED: LazyLock<Fixed> = LazyLock::new(|| {
         giver: SigningKey::from_bytes(&[2; 32]),
         certificate: root.certify(&share.public(), Timestamp::UNIX_EPOCH),
         revoked: root.revoke(&share.public(), Timestamp::UNIX_EPOCH),
-        key: CloudKey::from_bytes(&[5; 32]),
         share,
     }
 });
@@ -43,6 +41,7 @@ struct Input {
     field: u8,
     text: String,
     number: i64,
+    turned: u32,
 }
 
 fn ask_changed(ask: &Ask, input: &Input) -> Ask {
@@ -111,14 +110,15 @@ fuzz_target!(|input: Input| {
         input.at,
     );
     assert!(ask.holds());
-    let mut handed = handing::handed(&ask, &fixed.key, &input.by, &fixed.giver).expect("handed");
+    let key = CloudKey::at_turn(&[5; 32], input.turned);
+    let mut handed = handing::handed(&ask, &key, &input.by, &fixed.giver).expect("handed");
     assert!(handed.vouch(&ask, &fixed.share, &fixed.certificate));
     assert!(handed.signed_for(&ask));
     assert_eq!(
         handed
             .opened(&ask, &fixed.one_use)
-            .map(|one| *one.to_bytes()),
-        Some([5; 32])
+            .map(|one| (*one.to_bytes(), one.turned())),
+        Some(([5; 32], input.turned))
     );
     assert!(holds(handed.vouched_for(&ask, &[])));
     assert!(matches!(
@@ -138,7 +138,7 @@ fuzz_target!(|input: Input| {
     let other = kem_changed(&ask, &input);
     if other != ask {
         assert!(!other.holds());
-        assert!(handing::handed(&other, &fixed.key, &input.by, &fixed.giver).is_none());
+        assert!(handing::handed(&other, &key, &input.by, &fixed.giver).is_none());
     }
 
     let changed = handed_changed(&handed, &input);

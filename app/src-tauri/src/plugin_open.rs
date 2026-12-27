@@ -334,8 +334,8 @@ fn as_written(cache: &Path, kept: &Installed) -> Option<Installed> {
     )
 }
 
-// With community plugins off only Tisty's own open, whatever was installed before, and after two starts that failed
-// only the ones it came with; one of these whose installer copy failed too stays out until the person asks for it.
+// With community plugins off only Tisty's own open, whatever was installed before. After two starts that failed only the
+// ones it came with do, and none after two that ended held; one whose installer copy failed too stays out until asked for.
 fn let_open(
     all: Vec<(Installed, Opened)>,
     community: bool,
@@ -344,7 +344,10 @@ fn let_open(
 ) -> Vec<(Installed, Opened)> {
     all.into_iter()
         .filter(|(record, _)| community || record.is_official())
-        .filter(|(record, _)| !spared.safe || record.came_with_tisty())
+        .filter(|(record, _)| {
+            let safe = spared.safe.as_ref();
+            !safe.is_some_and(|safe| safe.leaves_out(record.came_with_tisty()))
+        })
         .filter(|(record, _)| !spared.without.contains(&record.id))
         .filter(|(record, _)| !paused.contains(&record.id.as_str()))
         .collect()

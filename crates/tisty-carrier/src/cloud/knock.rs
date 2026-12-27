@@ -3,10 +3,11 @@ use std::path::Path;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use tisty_share_proto::cloud::{CloudKey, Mark};
+use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, Giver, Handed};
 
 use super::budget::{Class, Metered};
+use super::ruling::{self, Ruling};
 use crate::{Expect, Hitch, Remote};
 
 pub const KNOCK: &str = "knock";
@@ -299,11 +300,12 @@ pub fn withdrawn(plain: &dyn Remote, home: &Path, device: &str) -> Result<(), Hi
     unanswered(plain, home, device)
 }
 
-/// Says only that the key is this cloud's; who handed it is the caller's to check, since the mark sits with the provider.
-// A mark that could not be read says nothing, so a key is never judged wrong on a failed fetch.
+/// Says only that the key is the one this cloud uses now; who handed it is the caller's to check, since what tells sits with the provider.
+// What could not be read or does not fit yet is an error, so a key is never judged wrong on it.
 pub fn opens(plain: &dyn Remote, home: &Path, key: &CloudKey, cloud: &str) -> Result<bool, Hitch> {
-    let sealed = crate::Sealed::new(boxed(plain, home), key.clone(), cloud);
-    Ok(matches!(sealed.marked()?, Some(Mark::Holds)))
+    let metered = boxed(plain, home);
+    let said = ruling::word(&metered)?;
+    Ruling::over(&metered, home, cloud).opens(key, said.as_ref().map(|(text, _)| text.as_str()))
 }
 
 #[cfg(test)]

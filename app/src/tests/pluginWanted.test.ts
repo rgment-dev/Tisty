@@ -38,21 +38,35 @@ describe("a plugin the capture waits for", () => {
   });
 
   it.each(["reviewed", "listed", "loose"])(
-    "is not turned on again when Tisty stopped one of others that is %s",
+    "is turned on again too when it is one of others that is %s",
     async (provenance) => {
       asked.kept = { row: row({ stopped: true, provenance }), paused: null };
       await backAgain("notebook");
+
+      expect(asked.did).toEqual(["on notebook", "reopened"]);
+    },
+  );
+
+  it.each(["reviewedToChangeTisty", "listed"])(
+    "is never turned on when the person turned it off, %s",
+    async (provenance) => {
+      asked.kept = { row: row({ stopped: true, turnedOff: true, provenance }), paused: null };
+      await backAgain("ideas");
 
       expect(asked.did).toEqual(["reopened"]);
     },
   );
 
-  it("is never turned on when the person turned it off", async () => {
-    asked.kept = { row: row({ turnedOff: true }), paused: null };
-    await backAgain("ideas");
+  it.each(["reviewedToChangeTisty", "listed"])(
+    "is never turned on over a withdrawal that waits for the person, %s",
+    async (provenance) => {
+      const withdrawn = { reason: "vulnerable", why: null, on: "2026-12-01" };
+      asked.kept = { row: row({ stopped: true, withdrawn, provenance }), paused: null };
+      await backAgain("ideas");
 
-    expect(asked.did).toEqual(["reopened"]);
-  });
+      expect(asked.did).toEqual(["reopened"]);
+    },
+  );
 
   it("is still tried when nothing of it can be read", async () => {
     await backAgain("ideas");

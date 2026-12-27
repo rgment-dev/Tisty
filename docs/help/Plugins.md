@@ -90,7 +90,7 @@ If a plugin stops answering, Tisty turns it off and goes on working without it.
 - If you had it in front of you, a notice at the bottom right tells you, for example **Brainsty closed**.
 - To open it again, use its switch, or **Turn on again** in that notice.
 
-On a Mac, one that gets stuck can hold up Tisty's window too. If it does, close Tisty and open it again.
+On a Mac, one that gets stuck can hold up Tisty's window too. If it does, close Tisty and open it again. If it happens twice in a row, Tisty opens without any plugin and a notice says **Plugins are paused**: press **Load them again** to bring them back. What you had saved is not lost.
 
 What was already saved does not change. If you had something unsaved in a diagram's window, the window offers **Copy**, and Tisty's main window keeps another copy until you close it. Only the name you were typing at that moment is lost.
 

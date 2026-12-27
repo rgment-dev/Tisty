@@ -208,6 +208,21 @@ pub(crate) fn two() -> Two {
     }
 }
 
+// As a build that judges its own key once and for all would, or one that lies.
+fn handed_unchecked(two: &Two, key: &CloudKey) {
+    let ask = knock::ask_of(&*two.plain, &two.giving.home, &two.asking.device.0)
+        .unwrap()
+        .unwrap();
+    let answer = handed(
+        &ask,
+        key,
+        &two.giving.device.0,
+        &signer(&two.giving).unwrap(),
+    )
+    .unwrap();
+    knock::answer(&*two.plain, &two.giving.home, &two.asking.device.0, &answer).unwrap();
+}
+
 #[test]
 fn a_machine_on_the_list_asks_and_takes_the_key_another_hands_it() {
     let two = two();
@@ -242,11 +257,30 @@ fn a_key_that_does_not_open_the_cloud_s_mark_is_never_taken() {
     let knocking = Knocking::default();
     asking(&two.asker, &knocking, &two.asking).unwrap();
 
-    answering(&two.giver, &two.giving, &key(4)).unwrap();
+    handed_unchecked(&two, &key(4));
 
     assert!(!asking(&two.asker, &knocking, &two.asking).unwrap());
     assert_eq!(held(&two.asker).config.key_handed, None);
     assert!(kept(&two.cloud).unwrap().is_none());
+}
+
+#[test]
+fn a_key_that_opened_the_cloud_is_not_handed_once_the_cloud_went_on_to_the_next() {
+    let two = two();
+    sealed_with(&two, &key(7));
+    knows(&two.giver, &two.asking);
+    let (giving, knocking) = (Knocking::default(), Knocking::default());
+    assert!(opened(&giving, &two.giving, &key(7)).unwrap());
+    let next = next_key(7);
+    turned_on(&two, &next);
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    let there = || knock::answered(&*two.plain, &two.asking.home, &two.asking.device.0).unwrap();
+
+    answering(&two.giver, &two.giving, &key(7)).unwrap();
+    assert_eq!(there(), None, "a key done with was handed");
+
+    answering(&two.giver, &two.giving, &next).unwrap();
+    assert!(there().is_some());
 }
 
 #[test]
@@ -326,7 +360,7 @@ fn an_answer_that_does_not_open_is_taken_away_so_another_can_come() {
     knows(&two.asker, &two.giving);
     let knocking = Knocking::default();
     asking(&two.asker, &knocking, &two.asking).unwrap();
-    answering(&two.giver, &two.giving, &key(4)).unwrap();
+    handed_unchecked(&two, &key(4));
     asking(&two.asker, &knocking, &two.asking).unwrap();
 
     answering(&two.giver, &two.giving, &key(7)).unwrap();
@@ -473,4 +507,250 @@ fn forgetting_another_account_keeps_the_key_of_the_cloud_this_machine_syncs_with
 
     let_go_of(&two.asker, &knocking, &at("mario"));
     assert!(kept(&two.cloud).unwrap().is_none());
+}
+
+pub(crate) fn turned_on(two: &Two, next: &CloudKey) {
+    sealed_with(two, next);
+    says(
+        two,
+        &format!("{}.1\"\nsealing = \"rekey:resting", two.cloud),
+    );
+}
+
+pub(crate) fn says(two: &Two, sealed: &str) {
+    let word = format!("shape = 3\nsealed = \"{sealed}\"\n");
+    two.plain
+        .0
+        .lock()
+        .unwrap()
+        .insert(tisty_carrier::NAMED.into(), word.into());
+}
+
+pub(crate) fn done_with_the_first(two: &Two) {
+    let said = tisty_share_proto::cloud::mark_turned().to_vec();
+    two.plain
+        .0
+        .lock()
+        .unwrap()
+        .insert("sealed/sealed.mark".into(), said);
+}
+
+fn next_key(n: u8) -> CloudKey {
+    CloudKey::of_turn(&Seed::from_bytes(&[n; 32]), 1)
+}
+
+pub(crate) fn syncing_over_webdav(session: &Mutex<Session>) -> std::path::PathBuf {
+    let at = tisty_core::config::CloudAt {
+        provider: tisty_core::config::WEBDAV.into(),
+        account: "https://ana@cloud.example.com/dav/Tisty/".into(),
+        email: "ana@cloud.example.com".into(),
+    };
+    let mut session = held(session);
+    let chosen = tisty_core::config::Sync::Cloud(at.clone());
+    session.keep(|config| config.sync = Some(chosen)).unwrap();
+    session.reach.home_of(&at)
+}
+
+#[test]
+fn no_key_of_an_earlier_turn_than_the_word_is_read_with() {
+    let two = two();
+    let home = syncing_over_webdav(&two.asker);
+    let tree = tisty_carrier::mirrored_at(&home);
+    std::fs::create_dir_all(&tree).unwrap();
+    let cloud = &two.cloud;
+    let knocking = Knocking::default();
+    let held_turn = |turned: u32| {
+        std::fs::write(
+            tree.join("tisty.toml"),
+            format!("shape = 3\nsealed = \"{cloud}.1\"\nsealing = \"rekey:resting\"\n"),
+        )
+        .unwrap();
+        let one = CloudKey::of_turn(&Seed::from_bytes(&[7; 32]), turned);
+        let session = held(&two.asker);
+        let at = tisty_carrier::cloud_of(session.config.sync.as_ref())
+            .unwrap()
+            .clone();
+        session.reach.seal_with(Some(crate::reaching::Keyed {
+            locked: crate::reaching::Locked {
+                at,
+                cloud: cloud.clone(),
+                named: one.named_for(cloud),
+            },
+            key: one,
+        }));
+        drop(session);
+        let (_, sealed, keyed) = place_now(&two.asker, &knocking).unwrap();
+        (sealed.turned, keyed.map(|keyed| keyed.key.turned()))
+    };
+
+    assert_eq!(held_turn(1), (1, Some(1)));
+    assert_eq!(held_turn(0), (1, None));
+}
+
+#[test]
+fn a_seated_machine_with_only_the_key_before_takes_the_next_one_from_a_computer_holding_it() {
+    let two = two();
+    let (was, next) = (key(7), next_key(7));
+    syncing_over_webdav(&two.asker);
+    sealed_with(&two, &was);
+    kept_for(&two.asker, &two.cloud, &was).unwrap();
+    held(&two.asker)
+        .commit(tisty_core::Op::CloudSealed {
+            s: two.cloud.clone(),
+            k: Some(was.named_for(&two.cloud)),
+        })
+        .unwrap();
+    turned_on(&two, &next);
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let knocking = Knocking::default();
+
+    assert!(!asking(&two.asker, &knocking, &two.asking).unwrap());
+    answering(&two.giver, &two.giving, &next).unwrap();
+    assert!(asking(&two.asker, &knocking, &two.asking).unwrap());
+
+    assert_eq!(kept(&two.cloud).unwrap().map(|one| one.turned()), Some(1));
+    assert_eq!(held(&two.asker).config.key_handed, Some(two.cloud.clone()));
+}
+
+#[test]
+fn a_machine_that_never_had_the_logged_key_takes_a_later_one_and_opens_the_cloud_with_it() {
+    let two = two();
+    let next = next_key(7);
+    syncing_over_webdav(&two.asker);
+    logged(&two.asker, &two.cloud, &key(7));
+    turned_on(&two, &next);
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let knocking = Knocking::default();
+
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    answering(&two.giver, &two.giving, &next).unwrap();
+
+    assert!(asking(&two.asker, &knocking, &two.asking).unwrap());
+    assert_eq!(kept(&two.cloud).unwrap().map(|one| one.turned()), Some(1));
+}
+
+#[test]
+fn a_locked_machine_that_last_heard_the_first_key_opens_the_cloud_with_the_later_one_handed_to_it()
+{
+    let two = two();
+    let next = next_key(7);
+    let home = syncing_over_webdav(&two.asker);
+    let tree = tisty_carrier::mirrored_at(&home);
+    std::fs::create_dir_all(&tree).unwrap();
+    let heard = format!("shape = 3\nsealed = \"{}\"\n", two.cloud);
+    std::fs::write(tree.join("tisty.toml"), heard).unwrap();
+    logged(&two.asker, &two.cloud, &key(7));
+    tauri::async_runtime::block_on(crate::identity::seal_the_cloud(&two.asker));
+    assert!(held(&two.asker).reach.tried().is_some());
+    turned_on(&two, &next);
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let knocking = Knocking::default();
+
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    answering(&two.giver, &two.giving, &next).unwrap();
+    assert!(asking(&two.asker, &knocking, &two.asking).unwrap());
+
+    let session = held(&two.asker);
+    let reads = session.reach.keyed().map(|one| one.key.turned());
+    assert_eq!(reads, Some(1));
+    assert!(session.reach.tried().is_none());
+}
+
+#[test]
+fn a_key_the_keychain_would_not_keep_is_taken_at_the_next_look() {
+    let two = two();
+    let next = next_key(7);
+    syncing_over_webdav(&two.asker);
+    logged(&two.asker, &two.cloud, &key(7));
+    turned_on(&two, &next);
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let knocking = Knocking::default();
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    answering(&two.giver, &two.giving, &next).unwrap();
+
+    crate::reaching::unwritable(&scope(&two.cloud), true);
+    assert!(asking(&two.asker, &knocking, &two.asking).is_err());
+    assert!(kept(&two.cloud).unwrap().is_none());
+
+    crate::reaching::unwritable(&scope(&two.cloud), false);
+    assert!(asking(&two.asker, &knocking, &two.asking).unwrap());
+    let session = held(&two.asker);
+    let reads = session.reach.keyed().map(|one| one.key.turned());
+    assert_eq!(reads, Some(1));
+}
+
+#[test]
+fn a_key_from_before_the_one_the_log_names_is_never_taken_though_the_log_never_named_it() {
+    let two = two();
+    let older = next_key(7);
+    syncing_over_webdav(&two.asker);
+    let latest = CloudKey::of_turn(&tisty_share_proto::seed::Seed::from_bytes(&[7; 32]), 2);
+    logged(&two.asker, &two.cloud, &latest);
+    turned_on(&two, &older);
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let knocking = Knocking::default();
+
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    answering(&two.giver, &two.giving, &older).unwrap();
+
+    assert!(asking(&two.asker, &knocking, &two.asking).is_err());
+    assert!(kept(&two.cloud).unwrap().is_none());
+    assert_eq!(held(&two.asker).config.key_handed, None);
+}
+
+fn logged(session: &Mutex<Session>, cloud: &str, key: &CloudKey) {
+    held(session)
+        .commit(tisty_core::Op::CloudSealed {
+            s: cloud.to_string(),
+            k: Some(key.named_for(cloud)),
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_look_asked_for_now_is_due_however_lately_the_last_one_was() {
+    let knocking = Knocking::default();
+    assert!(due(&knocking, ANSWERED_EVERY));
+    assert!(!due(&knocking, ANSWERED_EVERY));
+
+    knocking.look_now();
+
+    assert!(due(&knocking, ANSWERED_EVERY));
+}
+
+#[test]
+fn an_ask_that_came_right_after_a_look_is_answered_as_the_person_syncs_and_not_by_a_round_of_tisty()
+{
+    let two = two();
+    sealed_with(&two, &key(7));
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let (giving, taking) = (Knocking::default(), Knocking::default());
+    let gives = |by| {
+        giving.round_by(by);
+        if due(&giving, ANSWERED_EVERY) {
+            answering(&two.giver, &two.giving, &key(7)).unwrap();
+        }
+    };
+    let takes = |by| {
+        taking.round_by(by);
+        due(&taking, ASKED_EVERY) && asking(&two.asker, &taking, &two.asking).unwrap()
+    };
+    gives(tisty_carrier::Consumer::Tisty);
+    assert!(!takes(tisty_carrier::Consumer::Tisty), "only asked for");
+
+    gives(tisty_carrier::Consumer::Tisty);
+    assert!(!takes(tisty_carrier::Consumer::Person), "nobody answered");
+
+    gives(tisty_carrier::Consumer::Person);
+    assert!(
+        !takes(tisty_carrier::Consumer::Tisty),
+        "its time has not come"
+    );
+    assert!(takes(tisty_carrier::Consumer::Person));
 }

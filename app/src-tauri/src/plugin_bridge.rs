@@ -218,14 +218,13 @@ impl Approved {
         });
     }
 
-    /// The ones open now that are not Tisty's own.
-    pub fn community(&self) -> Vec<String> {
+    /// The ones open now, Tisty's own among them.
+    pub fn open_now(&self) -> Vec<String> {
         self.open
             .read()
             .unwrap_or_else(PoisonError::into_inner)
-            .values()
-            .filter(|record| !record.is_official())
-            .map(|record| record.id.clone())
+            .keys()
+            .cloned()
             .collect()
     }
 

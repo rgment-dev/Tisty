@@ -112,8 +112,9 @@ export interface Row {
 
 export interface Listed {
   community: boolean;
-  // Two starts in a row failed and community plugins wait, with the name of the one then loading when it is known.
-  safe: { suspect: string | null } | null;
+  // Two starts in a row failed and community plugins wait, or ended with the window held and all do; with the name of the
+  // one it is laid on when it is known.
+  safe: { suspect: string | null; all: boolean } | null;
   /** The one that draws the diagrams here, by its id, open or not. */
   mermaid: string | null;
   plugins: Row[];

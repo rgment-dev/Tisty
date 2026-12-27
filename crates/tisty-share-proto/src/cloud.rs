@@ -11,6 +11,10 @@ use crate::seed::Seed;
 const FILE: &[u8; 4] = b"\xffTCS";
 const MARK: &[u8; 4] = b"\xffTCM";
 const VERSION: u8 = 1;
+/// What a mark says once another key took over: a build that knows no turned key reads a newer one and stops.
+const TURNED: u8 = 2;
+/// More turns than any person makes: whoever tells of a turn past it is not believed.
+pub const MOST_TURNS: u32 = 64;
 pub const LEAD: usize = FILE.len() + 1;
 const _: () = assert!(MARK.len() == FILE.len());
 pub const HEAD: usize = 19;
@@ -20,46 +24,100 @@ pub const KEY_ID: usize = 16;
 const MARK_SAID: &[u8] = b"this is the person's cloud";
 
 #[derive(Clone)]
-pub struct CloudKey(Zeroizing<[u8; 32]>);
+pub struct CloudKey {
+    key: Zeroizing<[u8; 32]>,
+    turned: u32,
+}
 
 impl CloudKey {
     pub fn of(seed: &Seed) -> Self {
-        Self(seed.cloud())
+        Self::of_turn(seed, 0)
+    }
+
+    pub fn of_turn(seed: &Seed, turned: u32) -> Self {
+        Self {
+            key: seed.cloud_turned(turned),
+            turned,
+        }
+    }
+
+    /// The key of the phrase that goes by this name in the log, or none where the name is of another phrase.
+    pub fn of_named(seed: &Seed, cloud: &str, named: &str) -> Option<Self> {
+        let key = Self::of_turn(seed, turn_named(named)?);
+        (key.named_for(cloud) == named).then_some(key)
+    }
+
+    /// Whether this key may be the one of a cloud whose log names that one: a later turn, or that very key. Never one
+    /// from before, which only a provider bringing back what it had would show.
+    pub fn follows(&self, cloud: &str, named: &str) -> bool {
+        let Some(logged) = turn_named(named).filter(|_| self.turned <= MOST_TURNS) else {
+            return false;
+        };
+        self.turned > logged || self.named_for(cloud) == named
     }
 
     pub fn from_bytes(key: &[u8; 32]) -> Self {
-        Self(Zeroizing::new(*key))
+        Self::at_turn(key, 0)
+    }
+
+    pub fn at_turn(key: &[u8; 32], turned: u32) -> Self {
+        Self {
+            key: Zeroizing::new(*key),
+            turned,
+        }
+    }
+
+    /// How many keys of this cloud came before this one.
+    pub fn turned(&self) -> u32 {
+        self.turned
     }
 
     pub fn to_bytes(&self) -> Zeroizing<[u8; 32]> {
-        self.0.clone()
+        self.key.clone()
     }
 
+    /// A turned key says its turn first, so a build that would hand it over X25519 alone cannot read it.
     pub fn to_text(&self) -> Zeroizing<String> {
         use base64::Engine;
-        Zeroizing::new(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.0.as_ref()))
+        let key = Zeroizing::new(
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.key.as_ref()),
+        );
+        match self.turned {
+            0 => key,
+            turned => Zeroizing::new(format!("{turned}.{}", *key)),
+        }
     }
 
     pub fn from_text(said: &str) -> Option<Self> {
         use base64::Engine;
+        let (turned, said) = match said.split_once('.') {
+            Some((turned, key)) => (turn_said(turned)?, key),
+            None => (0, said),
+        };
         let bytes = Zeroizing::new(
             base64::engine::general_purpose::URL_SAFE_NO_PAD
                 .decode(said)
                 .ok()?,
         );
         let key = Zeroizing::new(<[u8; 32]>::try_from(bytes.as_slice()).ok()?);
-        Some(Self::from_bytes(&key))
+        Some(Self::at_turn(&key, turned))
     }
 
+    /// What the log calls it, with its turn before it from the second key on. The first goes by the name it always had.
     pub fn named_for(&self, cloud: &str) -> String {
-        self.id(cloud)
+        let id: String = self
+            .id(cloud)
             .iter()
             .map(|byte| format!("{byte:02x}"))
-            .collect()
+            .collect();
+        match self.turned {
+            0 => id,
+            turned => format!("{turned}.{id}"),
+        }
     }
 
     fn cipher(&self) -> XChaCha20Poly1305 {
-        XChaCha20Poly1305::new((&*self.0).into())
+        XChaCha20Poly1305::new((&*self.key).into())
     }
 
     /// Tied to the cloud too, so the marks of two clouds never show they share a person.
@@ -68,12 +126,27 @@ impl CloudKey {
         let mut over = Sha256::new();
         over.update(cloud.nfc().collect::<String>().as_bytes());
         over.update(b"tisty.cloud.id.v1\0");
-        over.update(self.0.as_ref());
+        over.update(self.key.as_ref());
         let digest: [u8; 32] = over.finalize().into();
         let mut id = [0u8; KEY_ID];
         id.copy_from_slice(&digest[..KEY_ID]);
         id
     }
+}
+
+/// Said one way only and never as the first key, which carries no turn at all.
+/// Which turn of a cloud's key the log's name for it is of; none for one no person reaches.
+pub fn turn_named(named: &str) -> Option<u32> {
+    match named.split_once('.') {
+        Some((turned, _)) => turn_said(turned),
+        None => Some(0),
+    }
+    .filter(|turned| *turned <= MOST_TURNS)
+}
+
+fn turn_said(said: &str) -> Option<u32> {
+    let turned = said.parse::<u32>().ok().filter(|turned| *turned > 0)?;
+    (turned.to_string() == said).then_some(turned)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -94,6 +167,8 @@ pub enum Mark {
     OtherPhrase,
     /// The mark itself is damaged, which says nothing about the phrase.
     Damaged,
+    /// Another key of the same phrase took over, and nothing is written with this one again.
+    Turned,
     Newer,
 }
 
@@ -307,6 +382,11 @@ pub fn mark(key: &CloudKey, cloud: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Left where the mark of the key before was, so nobody holding that one takes the place for unmarked and marks it again.
+pub fn mark_turned() -> Vec<u8> {
+    [MARK.as_slice(), &[TURNED]].concat()
+}
+
 /// The seal is tried before the key's id, so a damaged id never makes the right phrase look wrong.
 pub fn mark_says(key: &CloudKey, cloud: &str, mark: &[u8]) -> Mark {
     let Some(rest) = mark.strip_prefix(MARK) else {
@@ -317,6 +397,7 @@ pub fn mark_says(key: &CloudKey, cloud: &str, mark: &[u8]) -> Mark {
     };
     match version {
         VERSION => {}
+        TURNED => return Mark::Turned,
         newer if newer > VERSION => return Mark::Newer,
         _ => return Mark::Damaged,
     }

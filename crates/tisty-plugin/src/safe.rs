@@ -36,9 +36,18 @@ struct Held {
     suspect: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Safe {
     pub suspect: Option<String>,
+    /// It ended with the window held, and nothing tells which plugin held it: Tisty's own wait as the rest.
+    #[serde(default)]
+    pub all: bool,
+}
+
+impl Safe {
+    pub fn leaves_out(&self, came_with_tisty: bool) -> bool {
+        self.all || !came_with_tisty
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,7 +79,8 @@ impl Launches {
         self.started()
     }
 
-    // An official never sends Tisty to safe mode: its installer copy comes back once, then it starts without it.
+    // An official that fails to load never sends Tisty to safe mode: its installer copy comes back once, then it starts
+    // without it.
     fn crashed(&mut self, open: Open) {
         match open.loading {
             Some(id) if reserved(&id) && self.restored.contains(&id) => {
@@ -85,7 +95,10 @@ impl Launches {
             loading if open.with_plugins => {
                 self.failed = self.failed.saturating_add(1);
                 if self.safe.is_none() && self.failed >= FAILED_STARTS_BEFORE_SAFE {
-                    self.safe = Some(Safe { suspect: loading });
+                    self.safe = Some(Safe {
+                        suspect: loading,
+                        all: false,
+                    });
                 }
             }
             _ => {}
@@ -94,9 +107,11 @@ impl Launches {
 
     fn ended_held_by(&mut self, held: Held) {
         self.ended_held = self.ended_held.saturating_add(1);
-        if self.safe.is_none() && self.ended_held >= ENDED_HELD_BEFORE_SAFE {
+        let all_out = self.safe.as_ref().is_some_and(|safe| safe.all);
+        if !all_out && self.ended_held >= ENDED_HELD_BEFORE_SAFE {
             self.safe = Some(Safe {
                 suspect: held.suspect,
+                all: true,
             });
         }
     }
@@ -134,7 +149,7 @@ impl Launches {
         self.restored.clear();
     }
 
-    /// Once open, the window stopped answering with community plugins in it. It counts only if Tisty ends like that.
+    /// Once open, the window stopped answering with plugins in it. It counts only if Tisty ends like that.
     pub fn held(&mut self, suspect: Option<String>) {
         if self.held.is_none() {
             self.held = Some(Held { suspect });

@@ -73,6 +73,8 @@ export type SheetProps = {
   readonly looking?: number;
   // Only a document is written whole; a task's page keeps the sections of its template.
   readonly wholeable?: boolean;
+  /** Its blocks offer no window: Rust opens none over the diary. */
+  readonly windowless?: boolean;
   /** What stands over the words scrolls as one with them: the page grows instead of scrolling inside. */
   readonly rolls?: boolean;
   // The folder the document sits in, for the windows it opens.

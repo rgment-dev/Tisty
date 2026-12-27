@@ -249,6 +249,7 @@ vi.mock("../ui/Sheet", () => ({
     above,
     limited,
     rolls,
+    windowless,
     below,
     seek,
     onSeen,
@@ -264,6 +265,7 @@ vi.mock("../ui/Sheet", () => ({
     above?: React.ReactNode;
     limited?: boolean;
     rolls?: boolean;
+    windowless?: boolean;
     below?: React.ReactNode;
     seek?: number;
     onSeen?: (at: number) => void;
@@ -289,6 +291,7 @@ vi.mock("../ui/Sheet", () => ({
           data-testid="sheet"
           data-limited={limited ? "" : undefined}
           data-rolls={rolls ? "" : undefined}
+          data-windowless={windowless ? "" : undefined}
           data-markdown={view?.markdown ? "" : undefined}
           data-seek={seek ?? ""}
           onScroll={(one) => onSeen?.((one.target as HTMLElement).scrollTop)}
@@ -1763,6 +1766,25 @@ describe("a diagram made from the / menu", () => {
         nth: 0,
         source: "flowchart\n",
       });
+    });
+
+    it("offers no window over a block of the diary, and opens none on a new one", async () => {
+      const days = known.map((one) => ({ ...one, diary: true }));
+      render(<Docs open="a3f1-0001" known={days} onKept={() => {}} onError={() => {}} />);
+      await waitFor(() => expect(store.asking?.kinds).toContain("diagram"));
+      expect(screen.getByTestId("sheet").dataset.windowless).toBe("");
+      const editor = screen.getByLabelText("editor") as HTMLTextAreaElement;
+      const put = (text: string) => {
+        fireEvent.change(editor, { target: { value: `${editor.value}\n\n${text}` } });
+        return true;
+      };
+
+      act(() => store.asking?.ask("diagram", { x: 0, y: 0 }, put, false, "Notas "));
+      await userEvent.click(await item("Freeform diagram"));
+
+      await waitFor(() => expect(store.bodies["a3f1-0001"]).toContain("```mermaid"));
+      await settled();
+      expect(store.blocked).toEqual([]);
     });
 
     it("asks for a title before a diagram becomes a document's first thing", async () => {

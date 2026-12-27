@@ -5,11 +5,12 @@ import { countedAs, dateOf, longAgo, shortStamp } from "../format";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { useAgentsWork } from "../plugins/agentsWork";
-import { useFolderLook } from "../plugins/folders";
+import { folderLook, useFolderKept } from "../plugins/folders";
 import { useTyped } from "../plugins/typed";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
+import { agentsPaint, useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
@@ -51,9 +52,11 @@ export default function Folder({
   const forgotten = useForgotten(docs, !folder);
   const root = agentsRoot(folders)?.id ?? null;
   const isAgents = !!folder && folder.id === root;
+  const { stage } = useAgentsStage({ folders: isAgents ? folders : [] });
   const works = useAgentsWork();
   const { holds } = useTyped(docs, pinned);
-  const look = useFolderLook("agents");
+  const keeper = useFolderKept("agents");
+  const look = folderLook("agents", keeper);
   const fold = (id: string) =>
     setShut((was) => {
       const now = new Set(was);
@@ -302,8 +305,8 @@ export default function Folder({
             >
               <span
                 className={
-                  isAgents
-                    ? painted(look.hue ?? folder.color)
+                  isAgents && keeper
+                    ? agentsPaint(stage, look.hue ?? folder.color)
                     : folder
                       ? painted(folder.color)
                       : "text-faint"

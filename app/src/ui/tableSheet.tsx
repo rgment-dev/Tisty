@@ -44,9 +44,9 @@ import { endAfter, laidOver, movedMeanwhile, rowAskedAgain } from "./tableMeanwh
 import { wordsBack } from "./wordsBack";
 
 type Ways = {
-  /** The text as it is now, and as the page on screen was drawn from. */
+  /** The text as it is now, and as the page on screen was drawn from; null while that page is of another document. */
   readonly latest: { readonly current: string };
-  readonly drawn: { readonly current: string };
+  readonly drawn: { readonly current: string | null };
   readonly page: () => Document | null;
   readonly frame: () => DOMRect | undefined;
   readonly whole: (next: string) => void;
@@ -152,6 +152,7 @@ export const useTables = (
   busy: () => boolean;
   walking: () => boolean;
   whenIdle: (then: () => void) => void;
+  gone: () => void;
 } => {
   const views = useRef(new Map<number, Viewing>());
   const counted = useRef(-1);
@@ -535,7 +536,8 @@ export const useTables = (
       return;
     }
     if (!fresh()) {
-      pending.current = place;
+      // With the page still of the document before, its cell is of no table of this one.
+      if (said.current.drawn.current !== null) pending.current = place;
       return;
     }
     const type = cellOf(page, place.nth, -1, place.column)?.dataset.type ?? "";
@@ -1022,6 +1024,17 @@ export const useTables = (
       born.current = byte;
     },
     busy,
+    // Rows and cells are told by where they stand, so nothing asked of these tables waits for those of the next document.
+    gone: () => {
+      setMenu(null);
+      views.current.clear();
+      pending.current = null;
+      born.current = null;
+      settling.current = [];
+      const words = [backed.current?.words, heldWords()].filter(Boolean).join(" ");
+      backed.current = null;
+      if (words) said.current.lost(fill("tableKeysLost", words));
+    },
     walking: () => ahead.current !== null,
     // A cell left open is closed first, and what follows waits until its words are saved.
     whenIdle: (then) => {

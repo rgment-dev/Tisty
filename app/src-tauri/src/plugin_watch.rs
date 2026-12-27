@@ -63,8 +63,8 @@ impl Watch {
 }
 
 // The plugin it is laid on, when only one could be: the frames share a thread, and nothing tells which one keeps it.
-fn suspect(mut loose: Vec<String>) -> Option<String> {
-    (loose.len() == 1).then(|| loose.remove(0))
+fn suspect(mut open: Vec<String>) -> Option<String> {
+    (open.len() == 1).then(|| open.remove(0))
 }
 
 /// Where a plugin's frame runs on the window's thread, one that never yields freezes the window after it opened, and
@@ -105,8 +105,8 @@ fn now(watch: &Mutex<Watch>) -> MutexGuard<'_, Watch> {
 
 fn looked(app: &tauri::AppHandle, watch: &Arc<Mutex<Watch>>) {
     let launch = app.state::<Launch>();
-    let loose = app.state::<Approved>().community();
-    let window = app.get_webview_window("main").filter(|_| !loose.is_empty());
+    let open = app.state::<Approved>().open_now();
+    let window = app.get_webview_window("main").filter(|_| !open.is_empty());
     let at = Instant::now();
     let Some(window) = window else {
         let mut watch = now(watch);
@@ -121,7 +121,7 @@ fn looked(app: &tauri::AppHandle, watch: &Arc<Mutex<Watch>>) {
         (watch.holds(at), watch.asks(at))
     };
     if holds {
-        let _ = launch.held(suspect(loose));
+        let _ = launch.held(suspect(open));
     }
     if asks {
         now(watch).asked(at);

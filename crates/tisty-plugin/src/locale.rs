@@ -139,6 +139,22 @@ pub fn named<'a>(locales: &'a Locales, name: &'a str, tongue: &str) -> &'a str {
         .unwrap_or(name)
 }
 
+#[derive(Deserialize)]
+struct Called {
+    name: String,
+}
+
+/// What a package calls itself, read alone: one this Tisty no longer opens still has its name in the person's language.
+pub fn called(package: &Package, tongue: &str) -> Option<String> {
+    [tongue, FALLBACK].into_iter().find_map(|one| {
+        let bytes = package.locales().get(&file_of(one))?;
+        let Called { name } = (bytes.len() <= LONGEST_LOCALE)
+            .then(|| serde_json::from_slice(bytes).ok())
+            .flatten()?;
+        fits(&name, LONGEST_NAME).then_some(name)
+    })
+}
+
 // A permission asked for twice is told apart by what narrows it, written as its manifest does.
 fn narrowed(id: &str, reach: &Reach) -> Option<String> {
     let by = match reach {

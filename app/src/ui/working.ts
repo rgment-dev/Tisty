@@ -12,6 +12,7 @@ export const YOUR_DATA: readonly Which[] = [
   "cloudRevoke",
   "cloudAbandon",
   "sealWipe",
+  "rekeyWipe",
   "sealOff",
   "backup",
   "restore",

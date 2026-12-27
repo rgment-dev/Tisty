@@ -459,5 +459,11 @@ fn a_cloud_another_computer_is_turning_says_which_way() {
         said("shape = 3\nsealing = \"copying:unseal:dev_hevp3wf9:1793065559443349200\"\n"),
         Some("off")
     );
+    assert_eq!(
+        said(
+            "shape = 3\nsealed = \"cloud-a\"\nsealing = \"rekey:copying:dev_hevp3wf9:1793065559443349200\"\n"
+        ),
+        Some("rekey")
+    );
     assert_eq!(said("shape = 3\nsealed = \"cloud-a\"\n"), None);
 }
