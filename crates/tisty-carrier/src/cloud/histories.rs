@@ -15,28 +15,29 @@ pub(super) fn segment_of(name: &str) -> Option<(&str, Option<u64>)> {
     tisty_core::store::is_segment(leaf).then(|| (device, stem_of(leaf).parse().ok()))
 }
 
-/// The computers whose history in `behind` is not known to stand whole in `kept`. A history only grows, so names and
-/// sizes tell; whatever leaves a doubt counts as not whole. A closed segment missing in `behind` leaves none: it went
-/// already, and there is nothing of it to lose.
-pub(super) fn not_held(
-    behind: &[Seen],
-    kept: &[Seen],
-    from: &dyn Remote,
-) -> Result<BTreeSet<String>, Hitch> {
-    let kept = histories_in(kept);
+/// A copy of a segment under another name, such as `active (1).tisty`: no history has it, so it tells nothing of one.
+pub(super) fn stray_copy(name: &str) -> bool {
+    written_in(name).is_some_and(|(_, leaf)| leaf.ends_with(".tisty")) && segment_of(name).is_none()
+}
+
+/// A place seen once: what it listed, and where to read the few files a size does not tell enough of.
+pub(super) struct Side<'a> {
+    pub listed: &'a [Seen],
+    pub remote: &'a dyn Remote,
+}
+
+/// The computers whose history in `behind` is not known to stand whole in `kept`. A history only grows, so names, sizes
+/// and the number each live segment gives itself tell; whatever leaves a doubt counts as not whole. A closed segment
+/// missing in `behind` leaves none: it went already, and there is nothing of it to lose.
+pub(super) fn not_held(behind: &Side, kept: &Side) -> Result<BTreeSet<String>, Hitch> {
+    let ours = histories_in(kept.listed);
     let mut late = BTreeSet::new();
-    for (device, history) in histories_in(behind) {
-        let held = match kept.get(device).filter(|kept| kept.has_closed(&history)) {
+    for (device, history) in histories_in(behind.listed) {
+        let held = match ours.get(device).filter(|ours| ours.has_closed(&history)) {
             None => false,
-            Some(kept) => match history.live {
+            Some(ours) => match history.live {
                 None => true,
-                Some(live) => {
-                    let number = match history.closed.len() == kept.closed.len() {
-                        true => Some(kept.closed.len() as u64 + 1),
-                        false => numbered_in(from, device)?,
-                    };
-                    number.is_some_and(|number| kept.reaches(number, live))
-                }
+                Some(bytes) => ours.has_live(device, (&history, bytes), behind, kept)?,
             },
         };
         if !held {
@@ -46,25 +47,29 @@ pub(super) fn not_held(
     Ok(late)
 }
 
-// Which segment the live one is, as its own last seal says.
-fn numbered_in(from: &dyn Remote, device: &str) -> Result<Option<u64>, Hitch> {
+struct Live {
+    number: Option<u64>,
+    bytes: u64,
+}
+
+// Read rather than deduced from the closed ones: the two do not go up at once, so the live one may be older or newer.
+fn live_in(remote: &dyn Remote, device: &str) -> Result<Option<Live>, Hitch> {
     let mut said = Vec::new();
-    match from.fetch(
-        &format!("{}/{device}/active.tisty", tisty_sync::STORE),
-        0,
-        &mut said,
-    ) {
+    let named = format!("{}/{device}/active.tisty", tisty_sync::STORE);
+    match remote.fetch(&named, 0, &mut said) {
         Ok(_) => {}
         Err(Hitch::Missing(_)) => return Ok(None),
         Err(other) => return Err(other),
     }
-    Ok(said
-        .split(|one| *one == b'\n')
-        .rev()
-        .find_map(|line| match tisty_core::seal::read(line) {
-            tisty_core::seal::Line::Seal(read) => Some(u64::from(read.seal.seg)),
-            _ => None,
-        }))
+    let number =
+        said.split(|one| *one == b'\n')
+            .rev()
+            .find_map(|line| match tisty_core::seal::read(line) {
+                tisty_core::seal::Line::Seal(read) => Some(u64::from(read.seal.seg)),
+                _ => None,
+            });
+    let bytes = said.len() as u64;
+    Ok(Some(Live { number, bytes }))
 }
 
 fn written_in(name: &str) -> Option<(&str, &str)> {
@@ -87,7 +92,7 @@ fn histories_in(all: &[Seen]) -> BTreeMap<&str, History> {
         let twice = match segment_of(&one.name) {
             Some((_, Some(number))) => history.closed.insert(number, one.bytes).is_some(),
             Some((_, None)) => history.live.replace(one.bytes).is_some(),
-            None => true,
+            None => false,
         };
         history.unclear |= twice;
     }
@@ -101,14 +106,29 @@ impl History {
         whole && !self.unclear && !behind.unclear && behind.closed.iter().all(same)
     }
 
-    // Closed here since, the live segment over there answers to its number; still open, both have to be the same one.
-    fn reaches(&self, number: u64, live: u64) -> bool {
-        match self.closed.get(&number) {
-            Some(closed) => *closed >= live,
-            None => {
-                self.closed.len() as u64 + 1 == number && self.live.is_some_and(|ours| ours >= live)
-            }
+    fn has_live(
+        &self,
+        device: &str,
+        (history, bytes): (&Self, u64),
+        behind: &Side,
+        kept: &Side,
+    ) -> Result<bool, Hitch> {
+        // Only a history that never closed one can go without a number, as it has a single segment.
+        let only = (history.closed.is_empty() && self.closed.is_empty()).then_some(1);
+        let numbered = |side: &Side| -> Result<Option<(u64, u64)>, Hitch> {
+            Ok(live_in(side.remote, device)?
+                .and_then(|live| Some((live.number.or(only)?, live.bytes))))
+        };
+        let Some((number, _)) = numbered(behind)? else {
+            return Ok(false);
+        };
+        if let Some(closed) = self.closed.get(&number) {
+            return Ok(*closed >= bytes);
         }
+        if self.closed.len() as u64 + 1 != number || self.live.is_none() {
+            return Ok(false);
+        }
+        Ok(numbered(kept)?.is_some_and(|(ours, held)| ours == number && held >= bytes))
     }
 }
 

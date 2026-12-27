@@ -1,5 +1,6 @@
 use super::*;
-use crate::{Stepped, Turning};
+use crate::{Seen, Stepped, Turning};
+use std::path::Path;
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::seed::Seed;
 use tisty_sync::Turn;
@@ -318,6 +319,19 @@ fn read_at(remote: &dyn Remote, name: &str) -> Vec<u8> {
     said
 }
 
+// A live segment as its own computer leaves it: these lines, and after them a seal that says its number.
+fn live_of(number: u32, said: &str) -> Vec<u8> {
+    let seal = tisty_core::seal::Seal {
+        seg: number,
+        at: 0,
+        tip: [0; 32],
+        n: 1,
+        closed: false,
+    };
+    let key = tisty_core::signing::SigningKey::from_bytes(&[3; 32]);
+    format!("{said}{}", tisty_core::seal::line(&key, "dev_b", &seal)).into_bytes()
+}
+
 fn in_the_clear(fake: &Fake) -> Vec<String> {
     fake.list("")
         .unwrap()
@@ -378,9 +392,13 @@ fn a_computer_that_wrote_in_the_clear_after_the_copy_keeps_its_whole_history_the
             "store/dev_b/000001.tisty",
             b"a long closed segment\n",
         );
-        put_at(remote, "store/dev_b/active.tisty", b"one\n");
+        put_at(remote, "store/dev_b/active.tisty", &live_of(2, "one\n"));
     }
-    put_at(&*fake, "store/dev_b/active.tisty", b"one\nlate\n");
+    put_at(
+        &*fake,
+        "store/dev_b/active.tisty",
+        &live_of(2, "one\nlate\n"),
+    );
     put_at(&*fake, PAPER, b"other words, of another length");
 
     for _ in 0..2 {
@@ -397,7 +415,11 @@ fn a_computer_that_wrote_in_the_clear_after_the_copy_keeps_its_whole_history_the
         );
     }
 
-    put_at(&sealed, "store/dev_b/active.tisty", b"one\nlate\nand on\n");
+    put_at(
+        &sealed,
+        "store/dev_b/active.tisty",
+        &live_of(2, "one\nlate\nand on\n"),
+    );
     let wiped = wiped(&setting, &fake).unwrap();
     assert_eq!((wiped.gone, wiped.left, wiped.late), (3, 0, false));
 }
@@ -428,6 +450,141 @@ fn what_was_written_late_stays_though_an_earlier_wipe_took_the_segment_before_it
     assert_eq!((gone.gone, gone.left, gone.late), (2, 0, false));
 }
 
+// The closed segment went up and the live one after it did not yet: the sealed one is still the longer one before.
+#[test]
+fn what_was_written_late_stays_though_the_sealed_live_segment_before_it_is_bigger() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let sealed = sealed_of(&fake);
+    let first = live_of(1, "a long segment, that closed since\n");
+    for remote in [&*fake as &dyn Remote, &sealed] {
+        put_at(remote, "store/dev_b/000001.tisty", &first);
+    }
+    put_at(&sealed, "store/dev_b/active.tisty", &first);
+    put_at(&*fake, "store/dev_b/active.tisty", &live_of(2, "late\n"));
+
+    let kept = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((kept.left, kept.late), (2, true));
+    assert_eq!(
+        in_the_clear(&fake),
+        ["store/dev_b/000001.tisty", "store/dev_b/active.tisty"]
+    );
+
+    put_at(&*fake, "store/dev_b/active.tisty", &first);
+    put_at(&sealed, "store/dev_b/active.tisty", &live_of(2, "on\n"));
+    let gone = wiped(&setting, &fake).unwrap();
+    assert_eq!((gone.gone, gone.left, gone.late), (2, 0, false));
+}
+
+/// Someone else writes a file right before it is asked to go.
+struct WrittenMeanwhile {
+    fake: Arc<Fake>,
+    name: &'static str,
+    said: std::sync::Mutex<Option<&'static [u8]>>,
+}
+
+impl Remote for WrittenMeanwhile {
+    fn limits(&self) -> crate::Limits {
+        self.fake.limits()
+    }
+
+    fn list(&self, under: &str) -> Result<Vec<Seen>, Hitch> {
+        self.fake.list(under)
+    }
+
+    fn fetch(&self, name: &str, from: u64, into: &mut dyn std::io::Write) -> Result<Seen, Hitch> {
+        self.fake.fetch(name, from, into)
+    }
+
+    fn put(&self, name: &str, from: &Path, expect: Expect) -> Result<Seen, Hitch> {
+        self.fake.put(name, from, expect)
+    }
+
+    fn delete(&self, name: &str, expect: Option<&str>) -> Result<(), Hitch> {
+        if name == self.name
+            && let Some(said) = self.said.lock().unwrap().take()
+        {
+            put_at(&*self.fake, name, said);
+        }
+        self.fake.delete(name, expect)
+    }
+
+    fn hash_of(&self, local: &Path) -> std::io::Result<String> {
+        self.fake.hash_of(local)
+    }
+
+    fn root(&self) -> &str {
+        self.fake.root()
+    }
+}
+
+#[test]
+fn what_changes_between_the_look_and_the_wipe_stays_and_is_counted() {
+    for (name, late) in [(PAPER, false), (LIVE, true)] {
+        let (setting, fake) = drive();
+        sealed_on(&setting, &fake);
+        let plain = Arc::new(WrittenMeanwhile {
+            fake: fake.clone(),
+            name,
+            said: std::sync::Mutex::new(Some(b"written right then")),
+        });
+
+        let wiped = crate::wipe_behind(plain, &home_of(&setting, "dev_a"), key(), CLOUD).unwrap();
+
+        assert_eq!((wiped.left, wiped.late), (1, late), "{name}");
+        assert_eq!(in_the_clear(&fake), [name]);
+        assert_eq!(read_at(&*fake, name), b"written right then");
+    }
+}
+
+#[test]
+fn a_sealed_file_that_no_key_could_have_made_stands_for_nothing() {
+    for (name, late) in [(PAPER, false), (LIVE, true)] {
+        let (setting, fake) = drive();
+        sealed_on(&setting, &fake);
+        put_at(&*fake, &format!("sealed/{name}"), b"cut");
+
+        let wiped = wiped(&setting, &fake).unwrap();
+
+        assert_eq!(wiped.late, late, "{name}");
+        assert!(in_the_clear(&fake).contains(&name.to_string()));
+    }
+}
+
+#[test]
+fn a_copy_of_a_history_under_another_name_holds_nothing_back_but_itself() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let now = reading_sealed(&setting, &fake, "dev_a", &one);
+    now.edited(DOC, "# Plan\n\nescrito otra vez, después de cifrar\n");
+    now.round(Way::Both);
+    let copy = fake.conflict_copy(LIVE);
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((wiped.left, wiped.late), (1, false));
+    assert!(in_the_clear(&fake).is_empty());
+    assert!(fake.about(&copy).unwrap().is_some());
+}
+
+// The way out where a person cannot reach the files of the cloud by hand.
+#[test]
+fn a_document_deleted_under_the_seal_leaves_the_clear_once_the_cloud_is_decrypted() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    sealed_of(&fake).delete(PAPER, None).unwrap();
+
+    let kept = wiped(&setting, &fake).unwrap();
+    assert_eq!((kept.left, kept.late), (1, false));
+    assert_eq!(in_the_clear(&fake), [PAPER]);
+
+    to_the_end(&mut turning_off(&fake, &setting).unwrap());
+
+    assert!(fake.about(PAPER).unwrap().is_none());
+    assert!(fake.about(LIVE).unwrap().is_some());
+}
+
 #[test]
 fn a_wipe_of_the_plain_copy_cut_anywhere_goes_on_to_the_end_the_next_time() {
     for cut in 0..40 {
@@ -437,12 +594,16 @@ fn a_wipe_of_the_plain_copy_cut_anywhere_goes_on_to_the_end_the_next_time() {
         for remote in [&*fake as &dyn Remote, &sealed] {
             put_at(remote, "store/dev_b/000001.tisty", b"first\n");
             put_at(remote, "store/dev_b/000002.tisty", b"second one\n");
-            put_at(remote, "store/dev_b/active.tisty", b"a live segment\n");
+            put_at(
+                remote,
+                "store/dev_b/active.tisty",
+                &live_of(3, "a live segment\n"),
+            );
         }
         put_at(
             &sealed,
             "store/dev_b/active.tisty",
-            b"a live segment\nthat grew\n",
+            &live_of(3, "a live segment\nthat grew\n"),
         );
         fake.fail_after(cut, Hitch::Unreachable(None, "cut".into()));
         let first = wiped(&setting, &fake);

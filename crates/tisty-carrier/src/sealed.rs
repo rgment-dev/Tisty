@@ -256,6 +256,13 @@ impl<R: Remote> Sealed<R> {
             .collect()
     }
 
+    /// Everything here but what no sealed file could weigh: a damaged one stands for nothing.
+    pub(crate) fn list_sound(&self) -> Result<Vec<Seen>, Hitch> {
+        let mut all = self.inner.list("")?;
+        all.retain(|one| self.is_clear(&one.name) || plain_len(one.bytes).is_some());
+        Ok(self.listed(all))
+    }
+
     fn within(&self, under: &str) -> Result<Vec<Seen>, Hitch> {
         let under = under.trim_matches('/');
         if under.is_empty() {
