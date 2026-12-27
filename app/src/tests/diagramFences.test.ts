@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { fenced, fencesOf, firstWords, freshFence, titleOf } from "../src/starting";
+import { fenced, fencesOf, firstWords, freshFence, kindName, titleOf } from "../diagrams";
+import { t } from "../locales";
 
 // `⏎` is a line break, so a whole document fits on its line.
 const unfolded = (said: string) => said.replace(/⏎/g, "\n");
@@ -7,7 +8,7 @@ const lines = (table: string) => table.split("\n").filter((line) => line.trim())
 
 // One per line: a document → where each diagram block starts, in bytes, and what it says.
 // `diagrams_test.rs` checks the core against the same table.
-const FENCES = String.raw`
+const FENCES = `
 # T⏎⏎${"```"}mermaid⏎a⏎${"```"} → 5:a⏎
 # Ñu⏎${"```"}mmd⏎b⏎c⏎${"```"}⏎${"```"}mermaid⏎d⏎${"```"} → 6:b⏎c⏎ | 21:d⏎
 ~~~~ mermaid⏎x⏎~~~⏎y⏎~~~~ → 0:x⏎~~~⏎y⏎
@@ -46,7 +47,7 @@ describe("finding blocks past what the table holds", () => {
 });
 
 // One per line: the text before → after → which block saying `a` is the new one (-1 for none).
-const FRESH = String.raw`
+const FRESH = `
 # T → # T⏎${"```"}mermaid⏎a⏎${"```"} → 0
 # T⏎${"```"}mermaid⏎a⏎${"```"} → # T⏎${"```"}mermaid⏎a⏎${"```"}⏎${"```"}mermaid⏎a⏎${"```"} → 1
 # T⏎${"```"}mermaid⏎b⏎${"```"} → # T⏎${"```"}mermaid⏎a⏎${"```"}⏎${"```"}mermaid⏎b⏎${"```"} → 0
@@ -79,7 +80,33 @@ flowchart TD⏎  A[title] --> B →
 gantt⏎  title⏎  dateFormat YYYY-MM-DD →
 `;
 
+// One case per line: what the diagram says (`⏎` is a line break) → the kind a list names.
+const KINDS = `
+mindmap⏎  root((Tisty)) → Mindmap
+erDiagram⏎  a ||--o{ b : has → Schema
+flowchart LR⏎  a --> b → Flow
+graph TD;⏎  a --> b → Flow
+flowchart-elk TD⏎  a --> b → Flow
+stateDiagram-v2⏎  [*] --> a → Other
+classDiagram⏎  class A → Classes
+sequenceDiagram⏎  a->>b: hi → Other
+%% a note first⏎⏎mindmap⏎  root → Mindmap
+%%{init: {"theme": "dark"}}%%⏎erDiagram → Schema
+---⏎title: Pagos⏎---⏎erDiagram → Schema
+  ERDIAGRAM → Schema
+⏎⏎ → Other
+`;
+
 describe("telling diagrams apart in a list", () => {
+  it("names each kind by the word that opens it, past comments and front matter", () => {
+    for (const case_ of lines(KINDS)) {
+      const [source, kind] = case_.split(" → ");
+      expect(kindName(unfolded(source)), case_).toBe(
+        t(`diagramDiagram${kind}` as "diagramDiagramFlow"),
+      );
+    }
+  });
+
   it("names a diagram by its own title, from its front matter or its title line", () => {
     for (const case_ of lines(TITLED)) {
       const [source, said = ""] = case_.split(" →");

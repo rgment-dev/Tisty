@@ -1,54 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   asCode,
   asDiagrams,
-  DARK_PIE,
   diagramShot,
   diagrams,
-  drawing,
-  drawnAgain,
-  GANTT_WIDE,
-  LIGHT_PIE,
+  type Pictures,
   readable,
 } from "../src/diagrams";
 import { source } from "./source";
 
-const drawn = vi.hoisted(() => ({
-  themes: [] as string[],
-  variables: [] as (Record<string, string> | undefined)[],
-  gantts: [] as (Record<string, unknown> | undefined)[],
-  sources: [] as string[],
-  busy: false,
-  overlapped: false,
-}));
+const asked: [string, boolean][] = [];
+const SLOW_MS = 5;
 
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: (config: {
-      theme: string;
-      themeVariables?: Record<string, string>;
-      gantt?: Record<string, unknown>;
-    }) => {
-      drawn.themes.push(config.theme);
-      drawn.gantts.push(config.gantt);
-      drawn.variables.push(config.themeVariables);
-    },
-    render: async (_: string, source: string) => {
-      if (drawn.busy) drawn.overlapped = true;
-      drawn.busy = true;
-      drawn.sources.push(source);
-      await new Promise((done) => setTimeout(done, 1));
-      drawn.busy = false;
-      if (source.includes("broken")) throw new Error("Parse error");
-      if (source.includes("wide")) {
-        return {
-          svg: `<svg xmlns="http://www.w3.org/2000/svg" style="max-width: 800px;" viewBox="0 0 800 400"><text>${source}</text></svg>`,
-        };
-      }
-      return { svg: `<svg xmlns="http://www.w3.org/2000/svg"><text>${source}</text></svg>` };
-    },
+const PICTURES: Pictures = {
+  has: (words) => !words.includes("unknown"),
+  draw: async (words, dark) => {
+    asked.push([words, dark]);
+    await new Promise((done) => setTimeout(done, dark ? SLOW_MS : 0));
+    if (words.includes("broken")) return null;
+    return `<svg id="tisty-diagram-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><marker id="tisty-diagram-1-end"></marker><path marker-end="url(#tisty-diagram-1-end)"></path><text>${words}</text></svg>`;
   },
-}));
+};
 
 const sheet = (...sources: string[]) => {
   document.body.innerHTML = `<article class="page">${sources
@@ -60,253 +32,79 @@ const sheet = (...sources: string[]) => {
   return document;
 };
 
-const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const one = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-    return one <= 0.03928 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-const contrast = (one: string, other: string) => {
-  const [hi, lo] = [luminance(one), luminance(other)].sort((a, b) => b - a);
-  return (hi + 0.05) / (lo + 0.05);
-};
-
-describe("a pie on a dark sheet", () => {
-  it("gets slices that stand out from the sheet and from its words", async () => {
-    await drawing('pie\n  "A" : 1\n  "B" : 2', true);
-
-    const said = drawn.variables[drawn.variables.length - 1];
-    expect(DARK_PIE.map((_, at) => said?.[`pie${at + 1}`])).toEqual(DARK_PIE);
-    for (const slice of DARK_PIE) {
-      expect(contrast(slice, "#232326")).toBeGreaterThan(4.5);
-      expect(contrast(slice, said?.pieSectionTextColor ?? "#000000")).toBeGreaterThan(4.5);
-    }
-  });
-
-  it("carries the same palette to a bar chart", async () => {
-    await drawing("xychart-beta\n  bar [1, 2]", true);
-
-    const said = drawn.variables[drawn.variables.length - 1] as Record<string, unknown>;
-    expect((said.xyChart as { plotColorPalette: string }).plotColorPalette).toBe(
-      DARK_PIE.join(","),
-    );
-  });
-});
-
-describe("a pie on a light sheet", () => {
-  it("gets slices that stand out from the paper and from its white words", async () => {
-    await drawing('pie\n  "C" : 1\n  "D" : 2', false);
-
-    const said = drawn.variables[drawn.variables.length - 1];
-    expect(LIGHT_PIE.map((_, at) => said?.[`pie${at + 1}`])).toEqual(LIGHT_PIE);
-    expect(said?.pieSectionTextColor).toBe("#ffffff");
-    expect(said?.pieOpacity).toBe("1");
-    for (const slice of LIGHT_PIE) {
-      expect(contrast(slice, said?.pieSectionTextColor ?? "#000000")).toBeGreaterThan(4.5);
-      expect(contrast(slice, "#ffffff")).toBeGreaterThan(3);
-    }
-  });
-
-  it("carries the same palette to a bar chart", async () => {
-    await drawing("xychart-beta\n  bar [1, 2]", false);
-
-    const said = drawn.variables[drawn.variables.length - 1] as Record<string, unknown>;
-    expect((said.xyChart as { plotColorPalette: string }).plotColorPalette).toBe(
-      LIGHT_PIE.join(","),
-    );
-  });
-});
-
 beforeEach(() => {
-  drawn.themes.length = 0;
-  drawn.variables.length = 0;
-  drawn.sources.length = 0;
-  drawn.overlapped = false;
+  asked.length = 0;
 });
 
-describe("a diagram on a page", () => {
-  it("is drawn in place of its words, once for each look", async () => {
+describe("a diagram that comes drawn", () => {
+  const figureOf = (page: ParentNode) => page.querySelector("figure.diagram") as Element;
+
+  it("takes the place of its words", async () => {
     const page = sheet("journey; Rina-->Walk");
-    await diagrams(page, false, () => true);
-    const figure = page.querySelector("figure.diagram") as Element;
-    expect(figure.classList.contains("drawn")).toBe(true);
-    expect(figure.querySelector(".diagram-sheet svg text")?.textContent).toBe(
+    await diagrams(page, false, () => true, PICTURES);
+    expect(figureOf(page).className).toBe("diagram drawn");
+    expect(figureOf(page).querySelector(".diagram-sheet svg text")?.textContent).toBe(
       "journey; Rina-->Walk",
     );
-    expect(figure.querySelector("pre")).toBeNull();
-
-    await diagrams(sheet("journey; Rina-->Walk"), false, () => true);
-    expect(drawn.sources).toEqual(["journey; Rina-->Walk"]);
-    expect(drawn.themes).toEqual(["classic"]);
+    expect(figureOf(page).querySelector("pre")).toBeNull();
   });
 
-  it("is drawn again when the look turns dark", async () => {
-    const page = sheet("journey; Day-->Night");
-    await diagrams(page, false, () => true);
-    const figure = page.querySelector("figure.diagram") as Element;
-    await diagrams(page, true, () => true);
-    expect(figure.getAttribute("data-theme")).toBe("dark");
-    expect(drawn.themes).toEqual(["classic", "classic-dark"]);
-    expect(decodeURIComponent(diagramShot(figure) ?? "")).toContain("Day--&gt;Night");
+  it("changes with the look, and is not asked for again in the one it has", async () => {
+    const page = sheet("Day");
+    await diagrams(page, false, () => true, PICTURES);
+    await diagrams(page, false, () => true, PICTURES);
+    await diagrams(page, true, () => true, PICTURES);
+    expect(figureOf(page).getAttribute("data-theme")).toBe("dark");
+    expect(asked).toEqual([
+      ["Day", false],
+      ["Day", true],
+    ]);
   });
 
-  it("stays as the words it is made of when it cannot be drawn", async () => {
-    const page = sheet("journey; broken");
-    await diagrams(page, false, () => true);
-    const figure = page.querySelector("figure.diagram") as Element;
-    expect(figure.classList.contains("unreadable")).toBe(true);
-    expect(figure.querySelector("pre code")?.textContent).toBe("journey; broken");
+  it("stays as its words when its picture does not come", async () => {
+    const page = sheet("broken");
+    await diagrams(page, false, () => true, PICTURES);
+    expect(figureOf(page).classList.contains("unreadable")).toBe(true);
+    expect(figureOf(page).querySelector("pre code")?.textContent).toBe("broken");
   });
 
   it("is left alone when the page it was asked for is gone", async () => {
-    const page = sheet("journey; Gone-->Away");
-    await diagrams(page, false, () => false);
+    const page = sheet("Gone");
+    await diagrams(page, false, () => false, PICTURES);
     expect(page.querySelector("figure.diagram.drawn")).toBeNull();
   });
 
-  it("takes its turn, since the drawer keeps one look for the whole window", async () => {
-    await Promise.all([
-      drawing("journey; One-->Two", false),
-      drawing("journey; Two-->Three", true),
-      drawing("journey; Three-->Four", false),
-    ]);
-    expect(drawn.overlapped).toBe(false);
-    expect(drawn.themes).toEqual(["classic", "classic-dark", "classic"]);
-  });
-
-  it("is drawn as the diagram window draws it when the window draws its kind, places and all", async () => {
-    const svg = await drawing(
-      'flowchart LR\n  A@{ shape: cloud, label: "Nube" } --> B[Fin]\n  %% tisty: A 300 100',
-      false,
-    );
-
-    expect(svg).toContain(">Nube<");
-    expect(svg).toMatch(/^<svg style="--diagram-wide:[\d.]+em" /);
-    expect(svg?.match(/^<svg\b[^>]*>/)?.[0] ?? "").not.toContain("max-width");
-    expect(svg?.match(/^<svg\b[^>]*>/)?.[0]).toContain('data-margined=""');
-    expect(drawn.sources).toEqual([]);
-  });
-
-  it("is Mermaid's when a flowchart is written on one line", async () => {
-    const svg = await drawing("graph TD; A-->B; B-->C", false);
-
-    expect(svg).toContain("<text>");
-    expect(drawn.sources).toEqual(["graph TD; A-->B; B-->C"]);
-  });
-
-  it("names its markers apart from another drawing's, so a line never reaches a hidden one", async () => {
-    const flow = "flowchart TD\n  Apart --> Named\n";
-    const markers = (svg: string | null) =>
-      [...(svg ?? "").matchAll(/<marker id="([^"]+)"/g)].map((one) => one[1]);
-
-    const light = await drawing(flow, false);
-    const dark = await drawing(flow, true);
-
-    expect(markers(light).length).toBeGreaterThan(0);
-    expect(markers(light).filter((one) => markers(dark).includes(one))).toEqual([]);
-    expect(markers(light).some((one) => light?.includes(`marker-end="url(#${one})"`))).toBe(true);
-  });
-
-  it("names its markers apart when the same drawing is placed twice", async () => {
-    const page = sheet("flowchart TD\n  Twice --> Placed\n", "flowchart TD\n  Twice --> Placed\n");
-    await diagrams(page, false, () => true);
-
-    const [first, second] = [...page.querySelectorAll("figure.diagram")].map((figure) => ({
-      markers: [...figure.querySelectorAll("marker")].map((one) => one.id),
-      line: figure.querySelector("[marker-end]")?.getAttribute("marker-end"),
-    }));
-
-    expect(first.markers.length).toBeGreaterThan(0);
-    expect(first.markers.filter((one) => second.markers.includes(one))).toEqual([]);
-    expect(first.markers.map((one) => `url(#${one})`)).toContain(first.line);
-    expect(second.markers.map((one) => `url(#${one})`)).toContain(second.line);
-  });
-
-  it("tells its figure how wide it is only while its drawing has a margin of its own", async () => {
-    const page = sheet("flowchart TD\n  Margin --> Own\n", 'pie\n  "wide" : 2');
-    await diagrams(page, false, () => true);
-    const [own, other] = [...page.querySelectorAll<HTMLElement>("figure.diagram")];
-    const wide = own.querySelector<SVGElement>("svg")?.style.getPropertyValue("--diagram-wide");
-    expect(wide).toMatch(/^[\d.]+em$/);
-    expect(own.style.getPropertyValue("--drawing-wide")).toBe(wide);
-    expect(other.style.getPropertyValue("--drawing-wide")).toBe("");
-
-    await drawnAgain(own, "journey; No-->Margin", false, () => true);
-    expect(own.style.getPropertyValue("--drawing-wide")).toBe("");
-  });
-
-  it("is not drawn when it is empty or too long to lay out", async () => {
-    expect(await drawing("   ", false)).toBeNull();
-    expect(await drawing(`graph TD\n${"A-->B\n".repeat(8000)}`, false)).toBeNull();
-    expect(await drawing(`graph TD\n${"A-->B;".repeat(1200)}`, false)).toBeNull();
-    expect(drawn.sources).toEqual([]);
-  });
-
-  it("keeps the look last asked for when an older drawing lands late", async () => {
-    const page = sheet("journey; Late-->Look");
-    await diagrams(page, false, () => true);
-    const figure = page.querySelector("figure.diagram") as Element;
-    const dark = diagrams(page, true, () => true);
-    await diagrams(page, false, () => true);
+  it("keeps the look last asked for when an older picture lands late", async () => {
+    const page = sheet("Late");
+    await diagrams(page, false, () => true, PICTURES);
+    const dark = diagrams(page, true, () => true, PICTURES);
+    await diagrams(page, false, () => true, PICTURES);
     await dark;
-    expect(figure.getAttribute("data-theme")).toBe("light");
+    expect(figureOf(page).getAttribute("data-theme")).toBe("light");
   });
 
-  it("skips a drawing nobody waits for any more", async () => {
-    const page = sheet("journey; Typed-->Once");
-    const first = diagrams(page, false, () => true);
-    sheet("journey; Typed-->Twice");
-    await first;
-    expect(drawn.sources).toEqual([]);
+  it("names its markers apart when the same picture is placed twice", async () => {
+    const page = sheet("Twice", "Twice");
+    await diagrams(page, false, () => true, PICTURES);
+    const [first, second] = [...page.querySelectorAll("figure.diagram")].map((figure) => ({
+      marker: figure.querySelector("marker")?.id,
+      line: figure.querySelector("path")?.getAttribute("marker-end"),
+    }));
+    expect(first.marker).not.toBe(second.marker);
+    expect(first.line).toBe(`url(#${first.marker})`);
+    expect(second.line).toBe(`url(#${second.marker})`);
   });
 
-  it("shows a dark drawing in the viewer on the dark sheet it was drawn for", async () => {
-    const page = sheet("journey; Night-->Owl");
-    await diagrams(page, true, () => true);
-    const shot = decodeURIComponent(
-      diagramShot(page.querySelector("figure.diagram") as Element) ?? "",
-    );
+  it("shows large on the dark sheet it was drawn for", async () => {
+    const page = sheet("Owl");
+    await diagrams(page, true, () => true, PICTURES);
+    const shot = decodeURIComponent(diagramShot(figureOf(page)) ?? "");
     expect(shot).toContain("<rect");
-    expect(shot).toContain("Night--&gt;Owl");
+    expect(shot).toContain("Owl");
   });
 });
 
-const FLOW = [
-  "flowchart LR",
-  '  A["Cuaderno de préstamos: quién tiene qué"] --> B["Depósito de $5.000: se devuelve al entregar"]',
-  '  B --> C["Reponer o pagar la reparación si vuelve rota o no vuelve"]',
-  '  C -.-> D["Herramientas caras como el extractor?"]',
-].join("\n");
-
-const wideOf = (svg: string | null | undefined) =>
-  Number(svg?.match(/^<svg\b[^>]*--diagram-wide:([\d.]+)em/)?.[1]);
-
-describe("a drawing that is never shrunk to its room", () => {
-  it("is as wide as its words at one em for each thirteen units, light or dark", async () => {
-    const light = await drawing(FLOW, false);
-    const dark = await drawing(FLOW, true);
-
-    const box = Number(
-      light?.match(/^<svg\b[^>]*\sviewBox="[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)/)?.[1],
-    );
-    expect(box).toBeGreaterThan(0);
-    expect(wideOf(light)).toBeGreaterThan(0);
-    expect(wideOf(light)).toBe(wideOf(dark));
-    expect(wideOf(light)).toBeCloseTo(box / 13, 2);
-    expect(drawn.sources).toEqual([]);
-  });
-
-  it("is Mermaid's, read at sixteen units for an em, without its old style", async () => {
-    const svg = await drawing('pie\n  "wide" : 1', false);
-
-    const opening = svg?.match(/^<svg\b[^>]*>/)?.[0] ?? "";
-    expect(opening).toContain("--diagram-wide:50em");
-    expect(opening).not.toContain("max-width");
-    expect(opening.match(/\sstyle=/g)).toHaveLength(1);
-  });
-
+describe("the width a drawing is read at", () => {
   it("replaces a style and rounds to two places", () => {
     expect(readable('<svg style="max-width: 5px;" viewBox="0 0 100 50"><g/></svg>', 3)).toBe(
       '<svg style="--diagram-wide:33.33em" viewBox="0 0 100 50"><g/></svg>',
@@ -320,22 +118,6 @@ describe("a drawing that is never shrunk to its room", () => {
     expect(readable(noBox, 13)).toBe(noBox);
     expect(readable(empty, 13)).toBe(empty);
     expect(readable(text, 13)).toBe(text);
-  });
-});
-
-describe("a Gantt chart", () => {
-  it("is drawn for the page's column, not for the whole window", async () => {
-    await drawing("gantt\n  title Mudanza\n  Embalar :a1, 2026-12-14, 3d", false);
-
-    const gantt = drawn.gantts[drawn.gantts.length - 1];
-    expect(gantt?.useWidth).toBe(GANTT_WIDE);
-    expect((GANTT_WIDE / 16) * 15).toBeLessThanOrEqual(820 - 2 * 40);
-  });
-
-  it("names its days briefly enough that they never run into each other", async () => {
-    await drawing("gantt\n  Ordenar :a1, 2026-12-14, 3d", true);
-
-    expect(drawn.gantts[drawn.gantts.length - 1]?.axisFormat).toBe("%m-%d");
   });
 });
 
@@ -371,9 +153,9 @@ describe("the sheet's style for a diagram", () => {
     }
   });
 
-  it("lets only a drawing that stands on the document's page reach into its margin", () => {
+  it("lets only a plugin's drawing that stands on the document's page reach into its margin", () => {
     expect(source("lively.css")).toMatch(
-      /html\.lively:not\(\.tall\):not\(\.sheeted\):not\(\.agent\)\s+\.page\s+> :is\(figure\.diagram, figure\.plugin-block\)\.drawn\[style\*="--drawing-wide"\] \{\s+margin-inline:/,
+      /html\.lively:not\(\.tall\):not\(\.sheeted\):not\(\.agent\)\s+\.page\s+> figure\.plugin-block\.drawn\[style\*="--drawing-wide"\] \{\s+margin-inline:/,
     );
   });
 
@@ -388,13 +170,13 @@ describe("a diagram left as code", () => {
 
   it("is drawn again from the same words once there is somebody to draw it", async () => {
     const page = sheet("graph TD");
-    await diagrams(page, false, () => true);
+    await diagrams(page, false, () => true, PICTURES);
     asCode(page);
     figure().insertAdjacentHTML("beforeend", '<button class="code-lang">mermaid</button>');
     expect([figure().className, figure().querySelector("svg")]).toEqual(["code", null]);
 
     asDiagrams(page);
-    await diagrams(page, false, () => true);
+    await diagrams(page, false, () => true, PICTURES);
 
     expect(figure().className).toBe("diagram drawn");
     expect(figure().querySelector("svg")).not.toBeNull();
@@ -406,5 +188,14 @@ describe("a diagram left as code", () => {
       '<figure class="code"><pre><code class="language-mermaid">gr</code></pre></figure>';
     asDiagrams(document);
     expect(figure().className).toBe("code");
+  });
+
+  it("leaves alone those with a picture", () => {
+    const page = sheet("Known", "unknown");
+    asCode(page, PICTURES);
+    expect([...page.querySelectorAll("figure")].map((one) => one.className)).toEqual([
+      "diagram",
+      "code",
+    ]);
   });
 });

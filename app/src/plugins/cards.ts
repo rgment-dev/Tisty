@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { type MountedCard, pluginCard } from "../api/pluginCards";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { stored } from "../stored";
@@ -30,6 +30,43 @@ export function keepHeight(whose: Whose, file: string, height: number) {
   const kept = Object.entries(others).slice(1 - MOST_HEIGHTS);
   heights.put({ ...Object.fromEntries(kept), [place]: height });
 }
+
+const PROPOSAL = "proposal";
+const READS_CHANGES = "agents.resolve";
+
+/** Whether the card that stands over a document tells by itself that a change of an assistant waits in it. */
+export const drawsProposal = (mounted: Whose | null, plugins: readonly OpenPlugin[]): boolean => {
+  const owner = plugins.find((one) => one.id === mounted?.plugin);
+  // Without that permission it cannot read the change, whatever it says.
+  if (!owner?.granted.includes(READS_CHANGES)) return false;
+  const card = offered(owner).cards?.find((one) => one.id === mounted?.card);
+  return card?.shows?.includes(PROPOSAL) ?? false;
+};
+
+const fallen = new Set<string>();
+const listeners = new Set<() => void>();
+const tell = () => {
+  for (const one of listeners) one();
+};
+
+/** Keeps told that the card of a document failed, so Tisty says again what it said; the answer takes it back. */
+const cardFell = (file: string): (() => void) => {
+  fallen.add(file);
+  tell();
+  return () => {
+    fallen.delete(file);
+    tell();
+  };
+};
+
+export const useCardFell = (file: string): boolean =>
+  useSyncExternalStore(
+    (changed) => {
+      listeners.add(changed);
+      return () => listeners.delete(changed);
+    },
+    () => fallen.has(file),
+  );
 
 const bringing = (plugins: readonly OpenPlugin[]) =>
   plugins.filter((one) => (offered(one).cards ?? []).length > 0);
@@ -71,6 +108,7 @@ export function useCardHere(file: string, stamp: string): CardHere {
   const again = useCallback(() => setFell(null), []);
   // Tried again once the open plugins are another list, as when Tisty puts one of its own back.
   const down = fell !== null && fell.file === file && fell.plugins === plugins;
+  useEffect(() => (down ? cardFell(file) : undefined), [down, file]);
   return {
     mounted: any && answered && !down ? held.mounted : null,
     waiting: taken && !answered && !down,

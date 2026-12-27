@@ -203,6 +203,9 @@
     "agents.get": [
       "agents.read"
     ],
+    "agents.getChanges": [
+      "agents.resolve"
+    ],
     "agents.getCopy": [
       "agents.resolve"
     ],
@@ -244,6 +247,9 @@
     ],
     "agents.planSkill": [
       "agents.read"
+    ],
+    "agents.resolveChange": [
+      "agents.resolve"
     ],
     "agents.resolveDraft": [
       "agents.write"
@@ -479,6 +485,9 @@
     "agents.get": [
       "docs.read"
     ],
+    "agents.getChanges": [
+      "docs.read"
+    ],
     "agents.getCopy": [
       "docs.read"
     ],
@@ -516,6 +525,9 @@
       "docs.read"
     ],
     "agents.planSkill": [
+      "docs.read"
+    ],
+    "agents.resolveChange": [
       "docs.read"
     ],
     "agents.resolveDraft": [
@@ -757,6 +769,24 @@
         "missing"
       ]
     },
+    "agents.getChanges": {
+      "limits": {
+        "lines": 2000,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "arguments": {
+        "id": {
+          "maxLength": 1024,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "denied",
+        "invalid",
+        "missing"
+      ]
+    },
     "agents.getCopy": {
       "limits": {
         "runningAtOnce": 4,
@@ -969,6 +999,26 @@
       "refusals": [
         "denied",
         "invalid"
+      ]
+    },
+    "agents.resolveChange": {
+      "limits": {},
+      "arguments": {
+        "id": {
+          "maxLength": 1024,
+          "minLength": 1
+        },
+        "print": {
+          "maxLength": 1024,
+          "minLength": 1
+        }
+      },
+      "refusals": [
+        "changed",
+        "denied",
+        "invalid",
+        "locked",
+        "missing"
       ]
     },
     "agents.resolveDraft": {
@@ -2396,6 +2446,9 @@
       "list-check",
       "brain",
       "shapes"
+    ],
+    "card_shows": [
+      "proposal"
     ],
     "folder_icons": [
       "home",

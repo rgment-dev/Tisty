@@ -341,7 +341,7 @@ export const webPage = async (
   saidKinds(page, (kind) => t(`said${kind}` as Parameters<typeof t>[0]));
   await iconed(page);
   await coloredAll(page);
-  await diagrams(page, false, () => true, pictures);
+  if (pictures) await diagrams(page, false, () => true, pictures);
   const unread = page.querySelectorAll("figure.diagram.unreadable").length;
   const widgets = sheet ? widgetsOnPaper(page) : [];
   unlinked(page);

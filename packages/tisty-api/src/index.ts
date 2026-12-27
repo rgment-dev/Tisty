@@ -4,6 +4,7 @@ export type * from "./args";
 export type * from "./cards";
 export type * from "./contract";
 export type * from "./contributes";
+export type * from "./hookCards";
 export type * from "./look";
 export type * from "./manifest";
 export type * from "./shapes";

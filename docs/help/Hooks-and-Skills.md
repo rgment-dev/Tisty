@@ -465,12 +465,12 @@ An agent may see another PATH than Tisty. So what runs in the try may not run in
 Through MCP, an agent can propose a change to a hook's script and, when you ask it to, to when it runs, with which tools, for which agents and its timeout.
 
 - Its `agent:` line, its title and every other line outside the script stay yours. No agent can archive it, restore an earlier version, register it or unregister it.
-- If the proposal changes when it runs, the card shows that set apart, before and after, above the compared lines.
-- The proposal waits on the hook's card, like a rule's. The card always warns you that the agent proposing may be one of the agents the hook checks.
+- If the proposal changes when it runs, the window shows that set apart, before and after, above the compared lines.
+- The proposal waits on the hook's document, like a rule's: **See the change** opens it in a window. That window always warns you that the agent proposing may be one of the agents the hook checks.
 - It compares the proposal with the script registered on this computer. If none is registered yet, it compares with the approved text.
-- If the proposal adds [script signals](#how-it-has-run) the one before it did not have, the card lists them: «This script adds signals the one before it did not have. It is only a warning:». With nothing added it says nothing, which is not a guarantee either.
-- **Approve the change** runs nothing. Each computer and each distro keeps running the script it registered until you register the new one there.
-- **Approve and register here** approves it, then opens Register on this computer, with the whole script.
+- If the proposal adds [script signals](#how-it-has-run) the one before it did not have, the window lists them: «This script adds signals the one before it did not have. It is only a warning:». With nothing added it says nothing, which is not a guarantee either.
+- **Approve only** runs nothing. Each computer and each distro keeps running the script it registered until you register the new one there.
+- **Approve and register here** does both at once. The same window shows which files it is written to, and the button waits until you reach the end of the script.
 - While its text is still that one, the hook's card and Register say that it came from an agent's proposal, on every computer.
 
 An agent can also propose a new hook: it waits under **New proposals** in the Agents folder until you approve it ([[Something new your agent proposes|AGENTS-Folder#something-new-your-agent-proposes]]). Approving it doesn't register it either.

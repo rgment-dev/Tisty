@@ -60,7 +60,7 @@ function meansOf(asked: HookAsked): string {
     : t("agentHookUnregisterSaid");
 }
 
-function warningsOf(asked: HookAsked, now: Date): string[] {
+export function hookWarnings(asked: Omit<HookAsked, "kind" | "plugin">, now: Date): string[] {
   const { came, needs, does } = asked;
   const runs = does === "registers";
   const twice = asked.files.filter((one) => one.does === "stays").map((one) => one.at);
@@ -83,13 +83,15 @@ function warningsOf(asked: HookAsked, now: Date): string[] {
 const mayReturn = ({ does, files }: HookAsked): boolean =>
   does === "unregisters" && files.some((one) => one.does === "returns");
 
-function Files({ asked }: Readonly<{ asked: HookAsked }>) {
-  const asks = mayReturn(asked);
+export function HookFiles({
+  files,
+  asks = false,
+}: Readonly<{ files: HookAsked["files"]; asks?: boolean }>) {
   return (
     <>
       {FILES.map(([does, said]) => {
         const word = asks && does === "returns" ? "pluginHookTaken" : said;
-        const all = asked.files.filter((one) => one.does === does);
+        const all = files.filter((one) => one.does === does);
         if (all.length === 0) return null;
         return (
           <div key={does} className="mt-3 text-[12.5px]">
@@ -115,6 +117,19 @@ function Files({ asked }: Readonly<{ asked: HookAsked }>) {
         );
       })}
     </>
+  );
+}
+
+export function HookIdles({ idle }: Readonly<{ idle: HookAsked["idle"] }>) {
+  if (idle.length === 0) return null;
+  return (
+    <ul className="mt-3 text-[12.5px] text-soft">
+      {idle.map((one) => (
+        <li key={one.agent}>
+          {one.agent} · {t(IDLE[one.why])}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -153,22 +168,14 @@ export default function PluginHookAsking({ asked, question }: Asking<HookAsked>)
             <PathSaid at={asked.source} />
           </p>
         )}
-        {warningsOf(asked, minute).map((said) => (
+        {hookWarnings(asked, minute).map((said) => (
           <p key={said} className="mt-2 text-[12.5px] leading-relaxed text-hue-amber">
             {said}
           </p>
         ))}
-        <Files asked={asked} />
+        <HookFiles files={asked.files} asks={returns} />
         {returns && <p className="mt-2 text-[12.5px] text-ink">{t("pluginHookPutBackAsk")}</p>}
-        {asked.idle.length > 0 && (
-          <ul className="mt-3 text-[12.5px] text-soft">
-            {asked.idle.map((one) => (
-              <li key={one.agent}>
-                {one.agent} · {t(IDLE[one.why])}
-              </li>
-            ))}
-          </ul>
-        )}
+        <HookIdles idle={asked.idle} />
         {asked.script !== null && (
           <WholeScript
             flat

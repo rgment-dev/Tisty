@@ -110,6 +110,7 @@ struct Held {
 struct Shape {
     limits: Value,
     icons: Value,
+    card_shows: Value,
     folder_icons: Value,
     folder_hues: Value,
 }
@@ -391,6 +392,7 @@ fn shape(contract: &Value) -> Shape {
     Shape {
         limits: said["limits"].clone(),
         icons: said["words"]["icons"].clone(),
+        card_shows: said["words"]["cardShows"].clone(),
         folder_icons: said["words"]["folderIcons"].clone(),
         folder_hues: said["words"]["folderHues"].clone(),
     }

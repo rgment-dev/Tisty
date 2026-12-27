@@ -37,6 +37,7 @@ export const READS = {
   "agents.getMeters": "agents.read",
   "agents.get": "agents.read",
   "agents.getDiff": "agents.resolve",
+  "agents.getChanges": "agents.resolve",
   "agents.getCopy": "agents.resolve",
   "agents.listHooks": "agents.hooks",
   "agents.getHook": "agents.hooks",

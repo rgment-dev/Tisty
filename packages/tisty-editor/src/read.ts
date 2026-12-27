@@ -18,8 +18,6 @@ export {
   designNamed,
   diagramShot,
   diagrams,
-  drawing,
-  drawnAgain,
   drawnGlyph,
   dressed,
   ending,
