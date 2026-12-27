@@ -2391,6 +2391,7 @@
   "moveUp": "Se suben {{name}} al nuevo lugar, tan rápido como lo permita tu conexión.",
   "moveStaysSealed": "En el nuevo lugar tus copias siguen cifradas, con la misma frase.",
   "moveNotSealed": "En la carpeta tus copias quedan sin cifrar: quien pueda abrirla puede leerlas.",
+  "moveToDecrypted": "En el nuevo lugar tus copias quedan sin cifrar, porque otro de tus equipos descifró esa nube. Si las quieres cifradas, cífrala en Seguridad después de mudarte.",
   "moveHomeFirst": "Primero llega a este equipo todo lo que solo vive en el lugar que dejas, porque después de la mudanza Tisty ya no lo lee.",
   "moveOnDemand": "Ya en la nube, tus otros equipos bajan los adjuntos solo cuando los abres.",
   "moveOldFolderSpace": "Si la carpeta que dejas está en {{cloud}}, sigue ocupando espacio ahí hasta que la vacíes.",

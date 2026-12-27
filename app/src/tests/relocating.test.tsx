@@ -176,13 +176,14 @@ describe("moving to another place", () => {
   it.each([
     ["kept", "moveStaysSealed"],
     ["lost", "moveNotSealed"],
+    ["opened", "moveToDecrypted"],
     [undefined, null],
   ] as const)("says what becomes of encrypted copies when they are %s", async (sealing, said) => {
     ipc.answers.move_plan = () => Promise.resolve({ ...plan, sealing });
     opened();
     await screen.findByRole("button", { name: t("moveGo") });
 
-    for (const key of ["moveStaysSealed", "moveNotSealed"] as const)
+    for (const key of ["moveStaysSealed", "moveNotSealed", "moveToDecrypted"] as const)
       expect(screen.queryByText(t(key)) !== null).toBe(key === said);
   });
 

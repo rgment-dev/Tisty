@@ -2391,6 +2391,7 @@
   "moveUp": "{{name}} montent au nouvel endroit, aussi vite que ta connexion le permet.",
   "moveStaysSealed": "Au nouvel endroit, tes copies restent chiffrées, avec la même phrase.",
   "moveNotSealed": "Dans le dossier, tes copies ne sont pas chiffrées : toute personne qui peut l'ouvrir peut les lire.",
+  "moveToDecrypted": "Au nouvel endroit, tes copies ne sont pas chiffrées, car un autre de tes ordinateurs a déchiffré ce cloud. Si tu les veux chiffrées, chiffre-le dans Sécurité après le déplacement.",
   "moveHomeFirst": "Tout ce qui ne vit qu'à l'endroit que tu quittes arrive d'abord sur cet ordinateur, car après le déplacement, Tisty ne le lit plus.",
   "moveOnDemand": "Une fois dans le cloud, tes autres ordinateurs ne redescendent les pièces jointes que quand tu les ouvres.",
   "moveOldFolderSpace": "Si le dossier que tu quittes est dans {{cloud}}, il y occupe encore de la place jusqu'à ce que tu le vides.",

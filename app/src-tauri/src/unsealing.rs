@@ -63,7 +63,7 @@ pub fn believed_now(session: &Session) -> Option<String> {
     later.then_some(cloud)
 }
 
-fn heard(session: &Session, notice: &Unsealed) -> bool {
+pub(crate) fn heard(session: &Session, notice: &Unsealed) -> bool {
     let took = believed(session, notice);
     if took {
         session
@@ -74,13 +74,15 @@ fn heard(session: &Session, notice: &Unsealed) -> bool {
     took
 }
 
-/// Whether a place not chosen yet carries a notice, believed here, that its cloud went back to plain.
+/// The notice a place not chosen yet carries that this very cloud went back to plain. Only read: nothing changes until the move lands.
 pub(crate) fn told_at(
     session: &Mutex<Session>,
     plain: &dyn Remote,
     home: &Path,
-) -> Result<bool, tisty_carrier::Hitch> {
-    Ok(knock::unsealed_of(plain, home)?.is_some_and(|notice| heard(&held(session), &notice)))
+    cloud: &str,
+) -> Result<Option<Unsealed>, tisty_carrier::Hitch> {
+    Ok(knock::unsealed_of(plain, home)?
+        .filter(|notice| notice.cloud == cloud && believed(&held(session), notice)))
 }
 
 fn hears(session: &Session) -> bool {

@@ -1264,6 +1264,20 @@ fn patiently(mut once: impl FnMut() -> Result<(), crate::Hitch>) -> Result<(), c
     }
 }
 
+/// What passes by itself is told as a wait, with its reason, and only the rest as trouble.
+pub fn put_off(hitch: crate::Hitch, provider: &str) -> Result<Deferred, Trouble> {
+    match judge(hitch, provider) {
+        Judged::Pause(reason, retry_after, cause) => Ok(Deferred {
+            reason,
+            left: 0,
+            retry_after,
+            names: Vec::new(),
+            cause,
+        }),
+        Judged::Stop(trouble) => Err(trouble),
+    }
+}
+
 // A wait the provider named is kept, and one that only the next day or the person ends is not asked about every minute.
 pub fn pause_for(hitch: crate::Hitch, provider: &str) -> Result<Duration, Trouble> {
     match judge(hitch, provider) {

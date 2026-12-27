@@ -63,7 +63,7 @@ pub use cloud::standing::{
     CARRIED, LastRound, OWED_BACK, Standing, cloud_joined, kin_mirrored, mirrored_at,
     round_forgotten, round_noted, standing,
 };
-pub use cloud::{Cloud, forgotten_later, knock, only_up_there, pause_for, policy};
+pub use cloud::{Cloud, forgotten_later, knock, only_up_there, pause_for, policy, put_off};
 pub use folder::Folder;
 #[allow(unused_imports, reason = "Windows hands out nothing of its own here")]
 pub use platform::exports::*;

@@ -262,7 +262,7 @@ export interface MovePlan {
   free: number | null;
   short: number;
   /** What becomes of copies that are encrypted now. */
-  sealing?: "kept" | "lost";
+  sealing?: "kept" | "lost" | "opened";
 }
 
 export type Moving =

@@ -2391,6 +2391,7 @@
   "moveUp": "{{name}} goes up to the new place, as fast as your connection allows.",
   "moveStaysSealed": "In the new place your copies stay encrypted, with the same phrase.",
   "moveNotSealed": "In the folder your copies are not encrypted: anyone who can open it can read them.",
+  "moveToDecrypted": "In the new place your copies are not encrypted, because another of your computers decrypted that cloud. If you want them encrypted, encrypt it in Security after you move.",
   "moveHomeFirst": "Everything that lives only in the place you leave comes to this computer first, because after the move Tisty no longer reads it.",
   "moveOnDemand": "Once in the cloud, your other computers bring attachments down only when you open them.",
   "moveOldFolderSpace": "If the folder you leave is in {{cloud}}, it still takes space there until you empty it.",
