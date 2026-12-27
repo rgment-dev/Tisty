@@ -271,6 +271,7 @@ pub type Fetched = (PathBuf, Option<(String, u64)>);
 pub fn brought(
     remote: &dyn Remote,
     data: &Path,
+    up_there: &str,
     reference: &str,
     logged: Option<&str>,
 ) -> Result<Option<Fetched>, Hitch> {
@@ -294,7 +295,7 @@ pub fn brought(
     {
         return Ok(Some((target, unvouched(read))));
     }
-    let part = match fetched_part(remote, reference, &target) {
+    let part = match fetched_part(remote, up_there, &target) {
         Ok(part) => part,
         Err(Hitch::Missing(_)) => return Ok(None),
         Err(hitch) => return Err(hitch),
@@ -676,13 +677,6 @@ pub(super) fn ours_by_name(name: &str) -> bool {
     name.strip_prefix(&format!("{HELD}/"))
         .is_some_and(attach::stamped)
         || flat_name(name).is_some()
-}
-
-/// A date written at the end of a person's own file reads like the stamp Tisty gives.
-pub(super) fn may_be_a_date(name: &str) -> bool {
-    attach::stamped_by(name)
-        .bytes()
-        .all(|one| one.is_ascii_digit())
 }
 
 pub(super) fn holds_what_its_name_says(remote: &dyn Remote, name: &str) -> Result<bool, Hitch> {

@@ -767,7 +767,7 @@ impl Carrier for Cloud {
             return Ok(if gone { Brought::Gone } else { Brought::Later });
         }
         let metered = Metered::over(&*self.remote, &self.home, Class::Asked);
-        match shelf::brought(&metered, &here.data, reference, logged) {
+        match shelf::brought(&metered, &here.data, reference, reference, logged) {
             Ok(Some((at, None))) => Ok(Brought::At(at)),
             Ok(Some((at, Some((sha256, bytes))))) => Ok(Brought::Unvouched { at, sha256, bytes }),
             Ok(None) => Ok(Brought::Absent),
@@ -1024,33 +1024,43 @@ impl Carrier for Cloud {
             .map(|seen| seen.is_some())
     }
 
-    fn home_from_the_clear(&self, here: &Here) -> Result<bool, Trouble> {
+    fn home_from_the_clear(&self, here: &Here) -> Result<Vec<String>, Trouble> {
         let Some(plain) = self.beneath() else {
-            return Ok(true);
+            return Ok(Vec::new());
         };
-        let shelf: BTreeMap<String, u64> = sealing::left_plain(&plain)
+        // The log names each by one flat name, and an older version laid some in folders up there.
+        let up_there: BTreeMap<String, Seen> = sealing::left_plain(&plain)
             .map_err(|hitch| self.stopped(hitch))?
             .ours
             .into_iter()
             .filter(|one| index::on_shelf(&one.name))
-            .map(|one| (one.name, one.bytes))
+            .filter_map(|one| Some((tisty_core::attach::canonical(&one.name)?, one)))
+            .collect();
+        let shelf = up_there
+            .iter()
+            .map(|(flat, one)| (flat.clone(), one.bytes))
             .collect();
         let away = crate::shift::not_home(&shelf, here);
         if away.is_empty() {
-            return Ok(true);
+            return Ok(away);
         }
         let kept = crate::shift::logged(here).kept;
         for reference in &away {
             let logged = kept.get(reference).map(|(sha256, _)| sha256.as_str());
-            match shelf::brought(&plain, &here.data, reference, logged) {
+            let name = &up_there[reference].name;
+            match shelf::brought(&plain, &here.data, name, reference, logged) {
                 Ok(_) | Err(crate::Hitch::Missing(_) | crate::Hitch::Broke(_)) => {}
                 Err(hitch) => return Err(self.stopped(hitch)),
             }
         }
-        Ok(crate::shift::not_home(&shelf, here).is_empty())
+        Ok(crate::shift::not_home(&shelf, here))
     }
 
-    fn wipe_along(&self, along: &mut dyn FnMut(usize, usize)) -> Result<sealing::Wiped, Trouble> {
+    fn wipe_along(
+        &self,
+        known: &std::collections::BTreeSet<String>,
+        along: &mut dyn FnMut(usize, usize),
+    ) -> Result<sealing::Wiped, Trouble> {
         let stopped = |hitch| self.stopped(hitch);
         let beneath = self.beneath();
         let done = self.with_mirror(None, BINNING, |_, index, remote| {
@@ -1064,7 +1074,7 @@ impl Carrier for Cloud {
                 .filter(|one| one.name != tisty_core::moved::NAMED)
                 .partition(|one| crate::sealed::stays_plain(&one.name, folds));
             let left_plain = match &beneath {
-                Some(plain) => sealing::left_plain_for_sure(plain),
+                Some(plain) => sealing::left_plain_for_sure(plain, known),
                 None => Ok(sealing::InTheClear::default()),
             }
             .map_err(stopped)?;

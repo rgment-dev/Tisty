@@ -160,6 +160,7 @@ const KNOWN = [
   "moveToUnreachable",
   "wipeChosen",
   "wipeNotHome",
+  "wipeDamaged",
   "wipeStopped",
   "wipeGoing",
   "twinsGone",

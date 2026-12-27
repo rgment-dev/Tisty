@@ -145,7 +145,7 @@ pub fn all_home(from: &dyn Carrier, here: &Here, alive: &[String]) -> Result<boo
     Ok(moved.brought == 0
         && holding_back(moved.deferred).is_none()
         && homing(from, here).nothing()
-        && from.home_from_the_clear(here)?)
+        && from.home_from_the_clear(here)?.is_empty())
 }
 
 // What can never go up, too big for the cloud, is already left out of what is owed, so it holds no move back.
@@ -265,6 +265,11 @@ pub(crate) fn logged(here: &Here) -> tisty_core::State {
                 .map(|events| tisty_core::State::replay(&events))
         })
         .unwrap_or_default()
+}
+
+/// The attachments the log vouches for, by the one name each has.
+pub fn vouched_for(here: &Here) -> std::collections::BTreeSet<String> {
+    logged(here).kept.into_keys().collect()
 }
 
 fn known(here: &Here) -> impl Iterator<Item = (String, u64)> {

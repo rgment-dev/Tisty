@@ -2475,6 +2475,7 @@
   "wipeChosen": "That cloud is still the one this copy syncs with, so its copies stay.",
   "wipeGoing": "Tisty is still deleting the copies in the cloud you left. Wait for it to finish, then try again.",
   "wipeStopped": "{{maker}} did not answer, so the deleting stopped. Whatever was deleted stays deleted and everything is still on this computer; press the button again in a while to delete the rest.",
+  "wipeDamaged": "Only a damaged copy of {{name}} is left in that cloud, and this computer doesn't have it, so nothing was deleted. If another of your computers has it, sync that one first and try again. If none does, you can leave the copies there or delete them yourself from that cloud.",
   "wipeNotHome": "Not everything in that cloud is on this computer yet, so its copies stay. Sync, settle anything waiting for you, and try again.",
   "forgetUntold": "Your other computers haven't been told where you went yet, so this computer keeps the cloud's access until they are.",
   "cloudNotLost": "Tisty can still reach this cloud, so leaving it goes through the move that brings everything here first. Nothing was changed.",

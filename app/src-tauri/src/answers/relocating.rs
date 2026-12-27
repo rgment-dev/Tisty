@@ -591,9 +591,11 @@ pub async fn cloud_wipe(
         return Err(Refusal::of("wipeUntold"));
     }
     let checking = carrier.clone();
-    let home = tauri::async_runtime::spawn_blocking(move || all_home(&*checking, &here, &alive))
-        .await
-        .map_err(|_| Refusal::of("internal"))?;
+    let home = tauri::async_runtime::spawn_blocking(move || {
+        all_home(&*checking, &here, &alive).map(|()| tisty_carrier::vouched_for(&here))
+    })
+    .await
+    .map_err(|_| Refusal::of("internal"))?;
     catching_up(
         &session,
         &paths,
@@ -601,12 +603,12 @@ pub async fn cloud_wipe(
         channel::SYNC,
     )
     .await?;
-    home?;
+    let known = home?;
     // Emptying touches only the cloud left behind, whose own lock keeps it apart, so rounds here go on meanwhile.
     drop(done);
     let wiped = tauri::async_runtime::spawn_blocking(move || {
         let mut told = None;
-        emptied(&*carrier, &mut |gone, of| {
+        emptied(&*carrier, &known, &mut |gone, of| {
             // Told by the hundredth, so thousands of copies do not mean thousands of redraws.
             let now = (gone * 100).checked_div(of);
             if now != told {
@@ -662,17 +664,32 @@ pub(crate) fn all_home(
     );
     match tisty_carrier::all_home(carrier, here, alive).map_err(said)? {
         true => Ok(()),
-        false => Err(Refusal::of("wipeNotHome")),
+        false => Err(damaged(&carrier.home_from_the_clear(here).map_err(said)?)),
     }
+}
+
+const DAMAGED_SHOWN: usize = 3;
+
+fn damaged(names: &[String]) -> Refusal {
+    if names.is_empty() {
+        return Refusal::of("wipeNotHome");
+    }
+    let leaves: Vec<&str> = names
+        .iter()
+        .take(DAMAGED_SHOWN)
+        .filter_map(|one| one.rsplit('/').next())
+        .collect();
+    Refusal::about("wipeDamaged", leaves.join(", "))
 }
 
 pub(crate) fn emptied(
     carrier: &dyn tisty_carrier::Carrier,
+    known: &std::collections::BTreeSet<String>,
     along: &mut dyn FnMut(usize, usize),
 ) -> Answer<tisty_carrier::Wiped> {
     use tisty_core::witness::{self, Fact};
     let began = std::time::Instant::now();
-    let wiped = carrier.wipe_along(along);
+    let wiped = carrier.wipe_along(known, along);
     let secs = Fact::Count(usize::try_from(began.elapsed().as_secs()).unwrap_or(usize::MAX));
     match &wiped {
         Ok(wiped) => witness::note(

@@ -72,7 +72,9 @@ fn wiped(setting: &Setting, one: &Desk, remote: Arc<dyn Remote>) -> crate::Wiped
     waited_out(setting, "dev_a");
     let carrier = sealed_carrier(setting, remote);
     assert_eq!(crate::all_home(&carrier, &one.here, &[]), Ok(true));
-    carrier.wipe_along(&mut |_, _| {}).unwrap()
+    carrier
+        .wipe_along(&crate::vouched_for(&one.here), &mut |_, _| {})
+        .unwrap()
 }
 
 struct Away {
@@ -180,14 +182,16 @@ fn emptying_a_sealed_cloud_never_touches_what_tisty_did_not_write() {
 fn what_was_deleted_after_sealing_goes_from_the_plain_copy_too() {
     let (setting, fake) = drive();
     let one = left_sealed(&setting, &fake);
+    let body = b"borrado despues de cifrar";
+    let stamp = &sha_of(body)[2..10];
     for name in [
         "docs/dev_a-0002.md",
         "docs/a-0003.md",
         "store/dev_a/000001.hilo",
-        "attachments/borrada-0123abcd.jpg",
-        "attachments/0f/de-una-version-vieja-0123abcd.jpg",
+        &format!("attachments/borrada-{stamp}.jpg"),
+        &format!("attachments/0f/de-una-version-vieja-{stamp}.jpg"),
     ] {
-        put(&fake, name, b"borrado despues de cifrar");
+        put(&fake, name, body);
     }
 
     emptied(&setting, &one, fake.clone()).unwrap();
@@ -233,6 +237,10 @@ fn an_attachment_whose_clear_copy_holds_other_bytes_holds_the_emptying_back() {
         let held = emptied(&setting, &away.one, fake.clone());
 
         assert!(matches!(held, Err(Trouble::NotNow(_))), "{who}: {held:?}");
+        let missing = sealed_carrier(&setting, fake.clone())
+            .home_from_the_clear(&away.one.here)
+            .unwrap();
+        assert_eq!(missing, [away.name.as_str()], "{who}");
         assert_eq!(names(&fake), before, "{who}");
         assert_eq!(away.one.held(&away.name), None, "{who}");
         assert_eq!(beside(&away.at), here, "{who}");
@@ -276,16 +284,20 @@ fn a_provider_failing_anywhere_never_costs_an_attachment_that_is_not_home_yet() 
     }
 }
 
+fn sha_of(body: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(body)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 /// Bytes whose stamp happens to be all digits, so it reads like a date.
 fn stamped_like_a_date() -> (String, Vec<u8>) {
-    use sha2::{Digest, Sha256};
     (0u32..)
         .find_map(|turn| {
             let body = format!("foto {turn}").into_bytes();
-            let said: String = Sha256::digest(&body)
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect();
+            let said = sha_of(&body);
             let stamp = &said[2..10];
             stamp
                 .bytes()
@@ -296,19 +308,42 @@ fn stamped_like_a_date() -> (String, Vec<u8>) {
 }
 
 #[test]
-fn a_date_in_a_name_is_only_tistys_stamp_when_the_bytes_say_so() {
+fn a_name_that_ends_like_tistys_stamp_is_only_tistys_when_the_log_or_the_bytes_say_so() {
     for (setting, fake) in each_kind(|fake| fake) {
         let who = &setting.name;
         let one = left_sealed(&setting, &fake);
-        let theirs = "attachments/fiesta-20240101.jpg";
+        let theirs = [
+            "attachments/build-4ea7601d.zip",
+            "attachments/fiesta-20240101.jpg",
+        ];
         let (ours, body) = stamped_like_a_date();
-        put(&fake, theirs, b"de la persona");
+        for name in theirs {
+            put(&fake, name, b"de la persona");
+        }
         put(&fake, &ours, &body);
 
         let done = wiped(&setting, &one, fake.clone());
 
-        assert_eq!(done.left, 1, "{who}");
-        assert_eq!(in_the_clear(&fake), [theirs], "{who}");
+        assert_eq!(done.left, 2, "{who}");
+        let mut left = in_the_clear(&fake);
+        left.sort();
+        assert_eq!(left, theirs, "{who}");
+    }
+}
+
+#[test]
+fn an_attachment_only_in_a_folder_of_the_older_layout_is_brought_home_before_it_goes() {
+    for (setting, fake) in each_kind(|fake| fake) {
+        let who = &setting.name;
+        let away = only_in_the_clear(&setting, &fake);
+        let older = away.name.replace("attachments/", "attachments/ab/");
+        fake.delete(&away.name, None).unwrap();
+        put(&fake, &older, &away.body);
+
+        emptied(&setting, &away.one, fake.clone()).unwrap();
+
+        assert_eq!(away.one.held(&away.name), Some(away.body), "{who}");
+        assert!(in_the_clear(&fake).is_empty(), "{who}");
     }
 }
 
@@ -324,6 +359,7 @@ fn what_was_said_at_the_door_goes_and_the_rest_in_that_folder_stays() {
             "knock/dev_z.open",
             "knock/unsealed.json",
             "knock/notas.txt",
+            "knock/claves.key",
             "knock/dentro/dev_z.ask",
         ] {
             put(&fake, name, b"{}");
@@ -333,8 +369,13 @@ fn what_was_said_at_the_door_goes_and_the_rest_in_that_folder_stays() {
 
         let mut left = in_the_clear(&fake);
         left.sort();
-        assert_eq!(left, ["knock/dentro/dev_z.ask", "knock/notas.txt"], "{who}");
-        assert_eq!(done.left, 2, "{who}");
+        let theirs = [
+            "knock/claves.key",
+            "knock/dentro/dev_z.ask",
+            "knock/notas.txt",
+        ];
+        assert_eq!(left, theirs, "{who}");
+        assert_eq!(done.left, 3, "{who}");
     }
 }
 
@@ -386,7 +427,10 @@ fn a_cloud_never_encrypted_leaves_nothing_it_did_not_know() {
         one.carrier.leave_word("se fue").unwrap();
         assert_eq!(crate::all_home(&*one.carrier, &one.here, &[]), Ok(true));
 
-        let done = one.carrier.wipe_along(&mut |_, _| {}).unwrap();
+        let done = one
+            .carrier
+            .wipe_along(&crate::vouched_for(&one.here), &mut |_, _| {})
+            .unwrap();
 
         assert!(done.gone > 0, "{who}");
         assert_eq!(done.left, 0, "{who}");
@@ -433,7 +477,9 @@ fn a_sealed_cloud_says_how_far_its_emptying_went_over_both_copies() {
 
     let gone = one
         .carrier
-        .wipe_along(&mut |gone, of| told.push((gone, of)))
+        .wipe_along(&crate::vouched_for(&one.here), &mut |gone, of| {
+            told.push((gone, of))
+        })
         .unwrap()
         .gone;
 

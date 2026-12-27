@@ -784,15 +784,21 @@ pub(super) fn left_plain(beneath: &dyn Remote) -> Result<InTheClear, Hitch> {
     })
 }
 
-/// The same, with every name that may only look like Tisty's read before anything goes.
-pub(super) fn left_plain_for_sure(beneath: &dyn Remote) -> Result<InTheClear, Hitch> {
+/// The same, with every attachment the log does not know read before anything goes, since a name can only look like Tisty's.
+pub(super) fn left_plain_for_sure(
+    beneath: &dyn Remote,
+    known: &BTreeSet<String>,
+) -> Result<InTheClear, Hitch> {
     let InTheClear { ours, mut theirs } = left_plain(beneath)?;
+    let vouched = |name: &str| {
+        !super::index::on_shelf(name)
+            || tisty_core::attach::canonical(name).is_some_and(|flat| known.contains(&flat))
+    };
     let mut sure = Vec::with_capacity(ours.len());
     for one in ours {
-        let doubtful = super::index::on_shelf(&one.name) && super::shelf::may_be_a_date(&one.name);
-        match doubtful && !super::shelf::holds_what_its_name_says(beneath, &one.name)? {
-            true => theirs += 1,
-            false => sure.push(one),
+        match vouched(&one.name) || super::shelf::holds_what_its_name_says(beneath, &one.name)? {
+            true => sure.push(one),
+            false => theirs += 1,
         }
     }
     Ok(InTheClear { ours: sure, theirs })

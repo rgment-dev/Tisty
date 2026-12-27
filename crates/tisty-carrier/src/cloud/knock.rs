@@ -53,7 +53,9 @@ pub(super) fn is_ours(name: &str) -> bool {
                 [ASK, KEY, GIVER, OPEN]
                     .iter()
                     .filter_map(|end| leaf.strip_suffix(end))
-                    .any(plain_name)
+                    .any(|device| {
+                        device.starts_with("dev_") && tisty_core::store::is_device_name(device)
+                    })
             })
 }
 

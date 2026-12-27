@@ -2475,6 +2475,7 @@
   "wipeChosen": "Ce cloud est encore celui avec lequel cette copie se synchronise, donc ses copies restent.",
   "wipeGoing": "Tisty est encore en train de supprimer les copies dans le cloud que tu as quitté. Attends qu'il ait fini, puis réessaie.",
   "wipeStopped": "{{maker}} n'a pas répondu, donc la suppression s'est arrêtée. Ce qui a été supprimé le reste et tout est toujours sur cet ordinateur ; appuie de nouveau sur le bouton dans un moment pour supprimer le reste.",
+  "wipeDamaged": "Il ne reste dans ce cloud qu'une copie abîmée de {{name}}, et cet ordinateur ne l'a pas, donc rien n'a été supprimé. Si un autre de tes ordinateurs l'a, synchronise-le d'abord et réessaie. Si aucun ne l'a, tu peux laisser les copies là-bas ou les supprimer toi-même depuis ce cloud.",
   "wipeNotHome": "Tout ce qui est dans ce cloud n'est pas encore sur cet ordinateur, donc ses copies restent. Synchronise, règle ce qui attend ta décision, et réessaie.",
   "forgetUntold": "Tes autres ordinateurs n'ont pas encore été prévenus de l'endroit où tu es parti, donc cet ordinateur garde l'accès au cloud jusqu'à ce qu'ils le soient.",
   "cloudNotLost": "Tisty peut encore joindre ce cloud, donc le quitter passe par le déplacement qui ramène d'abord tout ici. Rien n'a été changé.",
