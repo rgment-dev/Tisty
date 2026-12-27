@@ -214,6 +214,8 @@ interface Props {
   /** What the person is told first of whoever opened it. */
   note?: string;
   onBrought?: (made: number) => void;
+  /** Looked again and there is nothing to bring, so closing it turns nothing down. */
+  onNothing?: () => void;
   onClose: () => void;
   onChanged: () => void;
 }
@@ -225,6 +227,7 @@ export default function AgentsFirst({
   lent = false,
   note,
   onBrought,
+  onNothing,
   onClose: closed,
   onChanged,
 }: Readonly<Props>) {
@@ -249,6 +252,7 @@ export default function AgentsFirst({
     (rescan ? agentsRescan() : agentsLook())
       .then((seen) => {
         setLook(seen);
+        if (rescan && !seen.assistants.some((one) => one.files.some(takeable))) onNothing?.();
         // A folder that already syncs has nothing to pick: only what waits for the person, if anything.
         const synced = !more && seen.consented && seen.allOn && !!seen.folder;
         const queue = waitingOf(seen, stayed);
@@ -265,7 +269,7 @@ export default function AgentsFirst({
         );
       })
       .catch((e) => setTrouble(saidPlainly(e)));
-  }, [more, rescan, stayed]);
+  }, [more, rescan, stayed, onNothing]);
 
   // A skill comes whole: its row ticks or unticks every file it holds.
   const toggle = (ats: string[]) => {

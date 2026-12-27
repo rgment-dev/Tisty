@@ -48,7 +48,9 @@ export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promis
   invoke("plugin_entry_yes", { id, args, hand: sheet });
 
 /** Where the link of a document a plugin names leads, for the window alone. */
-export const pluginLink = (id: string, args: unknown): Promise<string> =>
+export type Aimed = { readonly to: string } | { readonly widget: string };
+
+export const pluginLink = (id: string, args: unknown): Promise<Aimed> =>
   invoke("plugin_link", { id, args: args ?? null });
 
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
@@ -253,7 +255,21 @@ export interface ItemNow {
   readonly disabled: boolean;
   readonly active: boolean;
   readonly count: number;
+  /** What the number says, for who asks. */
+  readonly title?: string;
 }
+
+export interface Lent {
+  readonly src: string;
+  readonly wide: number | null;
+  readonly tall: number | null;
+}
+
+/** Where the frames of that plugin show each file, or null for one that is not shown or that this computer does not hold whole. */
+export const pluginMedia = (
+  plugin: string,
+  names: readonly string[],
+): Promise<readonly (Lent | null)[]> => invoke("plugin_media", { plugin, names });
 
 export const pluginItems = (): Promise<ItemNow[]> => invoke("plugin_items");
 export const pluginItemsForget = (id: string): Promise<void> =>

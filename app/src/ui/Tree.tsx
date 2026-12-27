@@ -17,7 +17,7 @@ import { placeOf, rulesOf, useRuling } from "../places";
 import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
-import { countOf, type TypeRow } from "../plugins/rows";
+import { countOf, countTitleOf, type TypeRow } from "../plugins/rows";
 import { runAdd, useTree } from "../plugins/trees";
 import { type Gathered, useTyped } from "../plugins/typed";
 import { compactedBy } from "../tidying";
@@ -735,6 +735,7 @@ export default function Tree({
     const moves = rules.moves && !holds(doc);
     const row = page ? undefined : agentRows.get(doc.file);
     const opens = page ? undefined : rowOpenedBy.get(doc.id);
+    const counted = opens && countTitleOf(opens.row, items);
     const said = laid?.said.get(doc.id);
     const whom = said?.note;
     const name = row
@@ -828,7 +829,9 @@ export default function Tree({
                     ? `${name} — ${t("isArchived")}`
                     : doc.flagged
                       ? `${name} — ${t("docFlagged")}`
-                      : name
+                      : counted
+                        ? `${name} — ${counted}`
+                        : name
             }
             aria-current={open === doc.file ? "true" : undefined}
             className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pl-1.5 pr-2 text-left text-[13px] ${
@@ -884,7 +887,7 @@ export default function Tree({
                 {doc.guest || t("guestNone")}
               </span>
             )}
-            {opens && <RowCount count={countOf(opens.row, items)} />}
+            {opens && <RowCount count={countOf(opens.row, items)} title={counted} />}
             {pages.length > 0 && (
               <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">
                 {perCount("pagesHeld", pages.length)}
@@ -948,7 +951,8 @@ export default function Tree({
           >
             <span className="truncate">{group.label}</span>
             <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">
-              {laid?.said.get(group.docs[0]?.id ?? "")?.note ??
+              {group.note ??
+                laid?.said.get(group.docs[0]?.id ?? "")?.note ??
                 perCount("agentsSkillFiles", group.docs.length)}
             </span>
           </button>
@@ -979,6 +983,7 @@ export default function Tree({
         id={key}
         button={rowOf(key)}
         count={countOf(row, items)}
+        countTitle={countTitleOf(row, items)}
         open={unfolded || spread.has(key)}
         spine={SPINE}
         onTurn={() => unfold(key)}

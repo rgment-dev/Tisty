@@ -49,7 +49,7 @@ mod draw;
 #[path = "plugin_bridge_entries.rs"]
 mod entries;
 #[path = "plugin_bridge_files.rs"]
-mod files;
+pub mod files;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
@@ -862,6 +862,7 @@ fn planned(
         | Method::AgentsCopyRule
         | Method::AgentsCreateSkill
         | Method::AgentsMoveSkill
+        | Method::AgentsResolveShort
         | Method::AgentsListHooks
         | Method::AgentsGetHook
         | Method::AgentsCreateHook

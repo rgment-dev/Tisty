@@ -46,7 +46,11 @@ impl Room {
     }
 
     fn ask(&self, who: &Installed, args: Value) -> Result<String, Refused> {
-        aimed(&self.state, self.docs.path(), who, None, &args).map_err(|fault| fault.why)
+        match aimed(&self.state, self.docs.path(), who, None, &args) {
+            Ok(Aimed::To(to)) => Ok(to),
+            Ok(widget) => panic!("{widget:?}"),
+            Err(fault) => Err(fault.why),
+        }
     }
 }
 
@@ -233,4 +237,33 @@ fn arguments_that_are_not_what_it_takes_are_invalid() {
             "{bad}"
         );
     }
+}
+
+#[test]
+fn the_card_of_a_widget_is_told_by_the_words_of_its_fence() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let body = "# Día\n\n```widget\n{\"kind\":\"clock\"}\n```\n";
+    std::fs::write(room.docs.path().join(format!("{file}.md")), body).unwrap();
+    let from = body.find("```widget").unwrap();
+    let asked = |link: usize| {
+        let args = json!({"id": file, "print": print_of_text(body), "link": link});
+        aimed(&room.state, room.docs.path(), &reader(), None, &args).map_err(|fault| fault.why)
+    };
+
+    let said = asked(from).unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&said).unwrap(),
+        json!({"widget": "{\"kind\":\"clock\"}\n"})
+    );
+    assert_eq!(asked(from + 1), Err(Refused::Missing));
+}
+
+#[test]
+fn an_address_is_told_to_the_window_as_where_it_goes() {
+    assert_eq!(
+        serde_json::to_value(Aimed::To(WEB.to_owned())).unwrap(),
+        json!({"to": WEB})
+    );
 }

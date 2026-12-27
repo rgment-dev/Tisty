@@ -6,6 +6,7 @@ import type {
   AgentWhom,
   HookEvent,
   HookTools,
+  ShortAnswer,
 } from "./agentCards";
 import type { EntryGoes, TaskStatus } from "./cards";
 import type { HookEntryDo, HookKind, HookSource } from "./hookCards";
@@ -157,7 +158,13 @@ export interface AgentsMoveSkillArgs {
   readonly to: AgentWhom;
 }
 
-export type AgentsOpenImportArgs = Record<string, never>;
+export interface AgentsOpenImportArgs {
+  /**
+   * Whether Tisty looks at the files of the assistants again first, and only what is new comes
+   * marked. Left out, nothing comes marked.
+   */
+  readonly again?: boolean;
+}
 
 export interface AgentsPlanSkillArgs {
   /** The name of the skill. */
@@ -188,6 +195,13 @@ export interface AgentsResolveDraftArgs {
   readonly print: string;
   /** The button the person pressed, which stands out in the window of Tisty. It answers nothing. */
   readonly leaning?: AgentLeaning;
+}
+
+export interface AgentsResolveShortArgs {
+  /** What to do with them. */
+  readonly answer: ShortAnswer;
+  /** The ids of the skills, as agents.getReaders gives them in short, each once. */
+  readonly ids: readonly string[];
 }
 
 export interface AgentsRunHookArgs {
@@ -373,6 +387,11 @@ export interface CardSetEditingArgs {
 export interface CommandRunArgs {
   /** The id of the command, as the manifest names it. */
   readonly command: string;
+  /**
+   * The id of the assistant whose folder it was run on, as agents.setSync takes it. It comes only
+   * from an option whose when says assistant in agents.
+   */
+  readonly agent?: string;
   /** The value of the option the person took in the + of a section of tree.show. */
   readonly choice?: string;
   /**
@@ -436,6 +455,11 @@ export interface DocsDeleteEntryArgs {
    * what the document says.
    */
   readonly print: string;
+  /**
+   * Whether the heading and the notes of a whole entry stay, and only its words go. Left out, they
+   * go too. A piece takes none.
+   */
+  readonly keepNotes?: boolean;
 }
 
 export interface DocsDrawArgs {

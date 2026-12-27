@@ -177,14 +177,20 @@ export function deskOf(state: State, data: Snapshot) {
     setMenu({ at, label: t("docsActions"), choices: hereChoices(hands) });
 
   const folderMenu = (folder: Folded, at: { x: number; y: number }) =>
-    stageFor(folder, papers, (stage) =>
-      withBars("folder", folder.id, { folder: folder.id }, hands.failWith, (theirs) =>
-        setMenu({
-          at,
-          on: folder.id,
-          label: t("folderActions"),
-          choices: [...folderChoices(folder, hands, stage), ...theirs],
-        }),
+    stageFor(folder, papers, (stage, agents) =>
+      withBars(
+        "folder",
+        folder.id,
+        { folder: folder.id },
+        hands.failWith,
+        (theirs) =>
+          setMenu({
+            at,
+            on: folder.id,
+            label: t("folderActions"),
+            choices: [...folderChoices(folder, hands, stage), ...theirs],
+          }),
+        agents,
       ),
     );
 

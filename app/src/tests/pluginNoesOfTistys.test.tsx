@@ -44,6 +44,7 @@ const agents = {
   kind: "agents",
   does: "applies",
   title: "Voice",
+  titles: [],
   to: null,
   loses: [],
   loose: [],

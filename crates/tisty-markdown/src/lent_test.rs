@@ -1,13 +1,9 @@
 use super::*;
-use crate::{Span, read};
+use crate::{Block, Mark, Span, read};
 
 fn drawn(text: &str) -> String {
-    drawn_with(text, &Pictures::new())
-}
-
-fn drawn_with(text: &str, pictures: &Pictures) -> String {
     let doc = read(text);
-    Stretch::of(&doc, 0..text.len()).unwrap().html(pictures)
+    Stretch::of(&doc, 0..text.len()).unwrap().html()
 }
 
 fn leading(blocks: &[Block], found: &mut Vec<usize>) {
@@ -44,7 +40,7 @@ fn every_number_is_a_link_of_the_whole_document_in_any_line_ending() {
     let from = text.find("> [!IDEA]").unwrap();
     let rest = Stretch::of(&doc, from..text.len()).unwrap();
 
-    let found = numbers(&rest.html(&Pictures::new()));
+    let found = numbers(&rest.html());
 
     assert_eq!(found.len(), 5);
     assert!(
@@ -63,33 +59,38 @@ fn a_place_in_the_document_and_a_footnote_have_no_number() {
 }
 
 #[test]
-fn a_picture_brought_is_drawn_and_any_other_is_a_link_with_its_words() {
-    let here = Pictures::from([("a.png".to_owned(), "data:image/png;base64,AA".to_owned())]);
-    let said = drawn_with("![One](a.png) ![](attachments/two.mp4)", &here);
+fn a_picture_is_a_link_that_says_which_file_it_is_for_whoever_draws_the_page() {
+    let said = drawn("![One](a.png) ![](attachments/two.mp4)");
     assert!(
-        said.contains("<img src=\"data:image/png;base64,AA\" alt=\"One\">"),
+        said.contains("<a data-link=\"0\" data-to=\"a.png\" data-file>One</a>"),
         "{said}"
     );
-    assert!(said.contains("<a data-link=\"14\">two.mp4</a>"), "{said}");
+    assert!(
+        said.contains("<a data-link=\"14\" data-to=\"attachments/two.mp4\" data-file>two.mp4</a>"),
+        "{said}"
+    );
+    assert!(!said.contains("<img"), "{said}");
 }
 
 #[test]
 fn a_picture_inside_a_link_never_nests_another() {
     let said = drawn("[![Map](map.png)](https://example.org)");
     assert!(
-        said.contains("<a data-link=\"0\"><span>Map</span></a>"),
+        said.contains("<a data-link=\"0\"><span data-to=\"map.png\" data-file>Map</span></a>"),
         "{said}"
     );
-    let here = Pictures::from([("map.png".to_owned(), "data:image/png;base64,AA".to_owned())]);
-    let said = drawn_with("[![Map](map.png)](https://example.org)", &here);
-    assert!(said.contains("<a data-link=\"0\"><img src="), "{said}");
+    assert!(!said.contains("example.org"), "{said}");
 }
 
 #[test]
 fn a_cited_task_shows_the_words_of_the_document_and_not_its_id() {
     let said = drawn("![Buy paint](tisty:task/01ARZ3NDEKTSV4RRFFQ69G5FAV)");
-    assert!(said.contains("<a data-link=\"0\">Buy paint</a>"), "{said}");
-    assert!(!said.contains("01ARZ3"), "{said}");
+    assert!(
+        said.contains(
+            "<a data-link=\"0\" data-to=\"tisty:task/01ARZ3NDEKTSV4RRFFQ69G5FAV\" data-file>Buy paint</a>"
+        ),
+        "{said}"
+    );
 }
 
 #[test]
@@ -115,18 +116,10 @@ fn a_note_is_what_it_holds_without_its_box() {
     let text = "> [!IDEA] pink\n> Buy **stamps**\n";
     let doc = read(text);
     let note = Stretch::of(&doc, 0..text.len()).unwrap().unboxed();
-    let said = note.html(&Pictures::new());
+    let said = note.html();
     assert!(said.contains("Buy <strong>stamps</strong>"), "{said}");
     assert!(!said.contains("blockquote"), "{said}");
     assert!(!said.contains("pink"), "{said}");
-}
-
-#[test]
-fn its_pictures_are_told_wherever_they_are() {
-    let text = "![a](a.png)\n\n- ![b](b.png)\n\n| x |\n|---|\n| ![c](c.png) |\n";
-    let doc = read(text);
-    let all = Stretch::of(&doc, 0..text.len()).unwrap();
-    assert_eq!(all.pictures(), ["a.png", "b.png", "c.png"]);
 }
 
 #[test]
@@ -137,12 +130,41 @@ fn a_stretch_that_cuts_a_letter_is_none() {
 }
 
 #[test]
-fn a_picture_shown_as_a_file_is_a_link_and_is_never_asked_for() {
-    let text = "![Plan](plan.png \"file\") ![Map](map.png)";
-    let doc = read(text);
-    let all = Stretch::of(&doc, 0..text.len()).unwrap();
-    assert_eq!(all.pictures(), ["map.png"]);
-    let here = Pictures::from([("plan.png".to_owned(), "data:image/png;base64,AA".to_owned())]);
-    let said = all.html(&here);
-    assert!(said.contains("<a data-link=\"0\">Plan</a>"), "{said}");
+fn a_picture_written_as_a_file_says_it_stays_a_card() {
+    let said = drawn("![Plan](plan.png \"file\")");
+    assert!(
+        said.contains("<a data-link=\"0\" data-to=\"plan.png\" data-file=\"card\">Plan</a>"),
+        "{said}"
+    );
+}
+
+#[test]
+fn where_a_picture_is_cannot_break_out_of_its_attribute() {
+    let said = drawn("![a](<a\"b&c.png>)");
+    assert!(
+        said.contains("data-to=\"a&quot;b&amp;c.png\" data-file>a</a>"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_widget_of_a_lent_stretch_says_where_its_fence_begins_and_no_other_fence_does() {
+    let text = "# T\n\n```widget\n{\"a\":1}\n```\n\n```js\nx\n```\n";
+    let said = drawn(text);
+    let from = text.find("```widget").unwrap();
+    assert!(
+        said.contains(&format!("<figure class=\"code\" data-widget=\"{from}\">")),
+        "{said}"
+    );
+    assert_eq!(said.matches("data-widget").count(), 1, "{said}");
+    let page = crate::page::html(&read(text));
+    assert!(!page.contains("data-widget"), "{page}");
+    assert_eq!(
+        crate::diagrams::widget_at(text, from).as_deref(),
+        Some("{\"a\":1}\n")
+    );
+    assert_eq!(
+        crate::diagrams::widget_at(text, text.find("```js").unwrap()),
+        None
+    );
 }

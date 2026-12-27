@@ -9,10 +9,15 @@ export type BarPlace = "doc" | "task" | "folder" | "list" | "view" | "block";
 // or the plugin's own, and with `locked` goes only on a document. `archived` goes on a document, a folder or a list.
 // A locked or archived document is read only with docs.locked, and a private one, as the diary is at first, only with
 // docs.private: without it, an option for them never shows.
+// `agents` goes only on a folder: "root" for AGENTS itself, "assistant" for the folder of one in this computer and those in
+// it. `syncs` goes only beside it and says whether AGENTS, or that assistant, is kept in sync now; an assistant has one
+// only while AGENTS syncs. Before the person brings anything to AGENTS, no option for its root shows.
 export interface BarWhen {
   readonly kinds?: readonly string[];
   readonly locked?: boolean;
   readonly archived?: boolean;
+  readonly agents?: "root" | "assistant";
+  readonly syncs?: boolean;
 }
 
 export interface PluginCommand {
@@ -71,6 +76,7 @@ export interface PluginBarItem {
   readonly id: string;
   // In "block", `{document}` stands for the name of the document: Tisty writes it, and the plugin is never told. The
   // button that names it is the one that saves, and Ctrl+S or ⌘S runs it while the keys are out of the page.
+  // With "assistant" in `when.agents`, `{name}` stands for the name of that assistant.
   readonly title: string;
   readonly where: BarPlace;
   // One of `commands`, told to the main page. In "block" it is not declared there: only the page of that window is told.
@@ -201,7 +207,8 @@ export interface PluginCreate {
 // The rows of a folder of Tisty's own in the sidebar, under ui.trees. Tisty draws them as its own; the plugin says which go
 // with `tree.show`, naming what is declared here, so every word that may appear there comes with the package. In a note,
 // `{name}` stands for the name of an agent or a skill, said with the row. An action runs one of the plugin's commands,
-// which asks for ui.commands too. They are drawn while yours is the plugin the person chose to show the folder.
+// from the + of a section or from a row of its own, which asks for ui.commands too. They are drawn while
+// yours is the plugin the person chose to show the folder.
 export interface PluginTree {
   readonly id: string;
   readonly root: "agents";

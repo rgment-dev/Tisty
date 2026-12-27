@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
@@ -100,7 +100,7 @@ pub fn shared_shut(private: &Path, shared: Option<&Path>) -> Option<super::lacks
 
 // Made anew from its pixels, so only what it shows reaches the frame, never the file; a hole a cloud left is never fetched.
 pub fn shrunk(id: &str, data: &Path, shared: Option<&Path>, longest: u32) -> Option<String> {
-    let at = where_it_lies(id, data, shared).filter(|at| !holes::a_hole(at))?;
+    let at = lies_here(id, data, shared)?;
     if std::fs::metadata(&at).ok()?.len() > READ_AT_MOST {
         return None;
     }
@@ -116,6 +116,11 @@ pub fn shrunk(id: &str, data: &Path, shared: Option<&Path>, longest: u32) -> Opt
     ))
 }
 
+/// Where a file of a document lies, when this computer holds it whole.
+pub fn lies_here(id: &str, data: &Path, shared: Option<&Path>) -> Option<PathBuf> {
+    where_it_lies(id, data, shared).filter(|at| !holes::a_hole(at))
+}
+
 pub fn thumb(id: &str, data: &Path, shared: Option<&Path>) -> Option<String> {
     shrunk(id, data, shared, THUMB_LONGEST)
 }
@@ -128,7 +133,7 @@ pub fn for_the_window(id: &str, data: &Path, shared: Option<&Path>) -> Option<St
         "avif" => ("image/avif", AVIF_AT_MOST),
         _ => return None,
     };
-    let at = where_it_lies(id, data, shared).filter(|at| !holes::a_hole(at))?;
+    let at = lies_here(id, data, shared)?;
     if std::fs::metadata(&at).ok()?.len() > most {
         return None;
     }

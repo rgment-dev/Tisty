@@ -4,8 +4,9 @@ use crate::{
 };
 use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
-    plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_open, plugin_rounds,
-    plugin_save, plugin_settings, plugin_sheets, plugin_trees, plugin_went, plugin_written,
+    plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_media, plugin_open,
+    plugin_rounds, plugin_save, plugin_settings, plugin_sheets, plugin_trees, plugin_went,
+    plugin_written,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -120,6 +121,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_items::plugin_items,
         plugin_items::plugin_items_forget,
         plugin_items::plugin_sees,
+        plugin_media::plugin_media,
         plugin_bridge::aimed::plugin_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,

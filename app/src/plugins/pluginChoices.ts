@@ -1,4 +1,5 @@
 import type { BarPlace, CommandRunArgs, PluginBarItem } from "tisty-api";
+import type { AgentsAt } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSees, type Seen } from "../api/plugins";
 import type { Choice } from "../ui/Menu";
@@ -43,9 +44,16 @@ const choice = (
   onPick: () => commandSaid(plugin, asked, failWith),
 });
 
-const holds = (item: PluginBarItem, plugin: string, seen: Seen): boolean => {
+const holds = (
+  item: PluginBarItem,
+  plugin: string,
+  seen: Seen,
+  agents: AgentsAt | null,
+): boolean => {
   if (!(plugin in seen.by)) return false;
   const { kinds, locked = seen.locked, archived = seen.archived } = item.when ?? {};
+  const { agents: at = agents?.at, syncs = agents?.syncs } = item.when ?? {};
+  if (at !== agents?.at || syncs !== agents?.syncs) return false;
   const kind = seen.by[plugin];
   return (
     locked === seen.locked &&
@@ -59,15 +67,18 @@ export const barChoices = (
   seen: Seen,
   context: Context,
   failWith: FailWith,
+  agents: AgentsAt | null = null,
 ): Choice[] =>
   barOf(openPlugins(), where)
-    .filter(({ plugin, item }) => holds(item, plugin.id, seen))
+    .filter(({ plugin, item }) => holds(item, plugin.id, seen, agents))
     .flatMap(({ plugin, item }): Choice[] => {
       const now = itemOf(plugin.id, "bar", item.id);
       if (now?.hidden || !item.command) return [];
       const reason = now?.disabled ? item.reason : undefined;
-      const asked = { ...context, command: item.command };
-      const plain = choice(plugin, item.id, item.title, asked, failWith);
+      const whose = item.when?.agents === "assistant" && agents?.at === "assistant" ? agents : null;
+      const asked = { ...context, command: item.command, ...(whose && { agent: whose.id }) };
+      const title = whose ? item.title.replace("{name}", () => whose.name) : item.title;
+      const plain = choice(plugin, item.id, title, asked, failWith);
       return [
         {
           ...plain,
@@ -97,6 +108,7 @@ export const withBars = (
   context: Context,
   failWith: FailWith,
   open: (theirs: Choice[]) => void,
+  agents: AgentsAt | null = null,
 ) => {
   latest += 1;
   const mine = latest;
@@ -104,7 +116,7 @@ export const withBars = (
   if (theirs.length === 0) return open([]);
   for (const { plugin } of theirs) wake(plugin.id);
   void soon(pluginSees(where, id))
-    .then((seen) => barChoices(where, seen, context, failWith))
+    .then((seen) => barChoices(where, seen, context, failWith, agents))
     .catch((): Choice[] => [])
     .then((choices) => {
       if (mine === latest) open(choices);

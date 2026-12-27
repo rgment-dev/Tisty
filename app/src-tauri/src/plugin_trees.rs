@@ -111,6 +111,7 @@ impl Sight<'_> {
         rows.into_iter()
             .filter_map(|row| match row {
                 TreeRow::Doc { ref id, .. } => self.doc(id).is_some().then_some(row),
+                TreeRow::Action { .. } => Some(row),
                 TreeRow::Folder { id, rows } => self.folder(&id).then(|| TreeRow::Folder {
                     id,
                     rows: self.within(rows),
@@ -120,8 +121,9 @@ impl Sight<'_> {
                     add,
                     rows: self.within(rows),
                 }),
-                TreeRow::Group { name, rows } => Some(TreeRow::Group {
+                TreeRow::Group { name, note, rows } => Some(TreeRow::Group {
                     name,
+                    note,
                     rows: self.within(rows),
                 }),
             })

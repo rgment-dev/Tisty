@@ -90,6 +90,13 @@ pub struct TaskCard {
         schemars(description = "When it was done, or null while it is open.")
     )]
     pub closed_at: Option<String>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The day it counts for once done, as from and to of tasks.list read it, or null while it is open. It is the day it was done on, or the one it was for when the person marked a past turn of a task that repeats."
+        )
+    )]
+    pub closed_on: Option<String>,
     #[cfg_attr(feature = "contract", schemars(description = "Whose task it is."))]
     pub owner: Owner,
 }

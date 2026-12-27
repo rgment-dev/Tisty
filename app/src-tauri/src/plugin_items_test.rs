@@ -640,3 +640,44 @@ fn a_row_needs_the_permission_that_shows_its_type() {
         Err(lacking("ui.sheets", tisty_plugin::calls::Ask::Never).into())
     );
 }
+
+#[test]
+fn a_view_or_a_row_says_what_its_number_means_until_it_is_taken_away() {
+    let room = room();
+    room.set(json!([
+        { "kind": "view", "id": "board", "count": 3, "title": "3 ideas wait" },
+        { "kind": "row", "id": "kanban/card", "title": "2 cards wait" },
+    ]))
+    .unwrap();
+    let told = |room: &Room| {
+        let shown = room.shown();
+        let all = shown.as_array().unwrap().iter();
+        all.map(|one| one["title"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(told(&room), [json!("3 ideas wait"), json!("2 cards wait")]);
+
+    room.set(json!([{ "kind": "view", "id": "board", "count": 4 }]))
+        .unwrap();
+    assert_eq!(told(&room)[0], "3 ideas wait");
+    room.set(json!([
+        { "kind": "view", "id": "board", "title": null },
+        { "kind": "row", "id": "kanban/card", "title": null },
+    ]))
+    .unwrap();
+    assert_eq!(told(&room), [Value::Null]);
+}
+
+#[test]
+fn what_a_number_says_is_one_line_and_no_bar_takes_it() {
+    let room = room();
+    for items in [
+        json!([{ "kind": "view", "id": "board", "title": "two\nlines" }]),
+        json!([{ "kind": "view", "id": "board", "title": "" }]),
+        json!([{ "kind": "row", "id": "kanban/card", "title": "a\u{202e}b" }]),
+        json!([{ "kind": "bar", "id": "send", "title": null }]),
+    ] {
+        let said = room.set(items.clone()).unwrap_err();
+        assert_eq!(said.why, Refused::Invalid, "{items}");
+    }
+    assert_eq!(room.shown(), json!([]));
+}

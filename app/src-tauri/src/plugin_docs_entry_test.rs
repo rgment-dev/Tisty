@@ -333,3 +333,79 @@ fn an_official_with_no_hand_behind_it_signs_as_itself() {
     assert!(told.told);
     assert_eq!(noted_via(&room), Some("plugin:ideas".to_owned()));
 }
+
+fn words_too(mut args: Value) -> Value {
+    args["keepNotes"] = json!(true);
+    args
+}
+
+fn take_words(room: &Room, who: &Installed, page: &Doc, entry: &str) -> Result<Written, Fault> {
+    let args = words_too(room.at(page, entry));
+    let hand = typed(who, "diary");
+    call(
+        &room.session,
+        who,
+        Method::DocsDeleteEntry,
+        &args,
+        &hand,
+        &|| false,
+    )
+}
+
+#[test]
+fn the_words_of_an_entry_go_and_its_heading_and_notes_stay() {
+    let room = room();
+    let page = day_in(&room);
+    let (who, was) = (keeper(), room.body(&page));
+    let args = words_too(room.at(&page, "0"));
+
+    let shown = leaving(&room.session, &who, &args, &typed(&who, "diary"), &|| false).unwrap();
+    assert_eq!(room.body(&page), was);
+    take_words(&room, &who, &page, "0").unwrap();
+
+    let shown = serde_json::to_value(shown).unwrap();
+    let lines: Vec<&str> = shown["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|one| one["text"].as_str())
+        .filter(|one| !one.is_empty())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "Words of mine.",
+            "**2026-12-26 11:30** · Helper",
+            "What it did."
+        ]
+    );
+    let now = room.body(&page);
+    assert!(now.contains("> Buy stamps"), "{now}");
+    for gone in lines {
+        assert!(!now.contains(gone), "{now}");
+    }
+    let heading = was.lines().find(|one| one.starts_with("## ")).unwrap();
+    assert!(now.contains(heading), "{now}");
+    assert!(room.keeps(&page, &was));
+}
+
+#[test]
+fn keeping_the_notes_is_invalid_for_a_piece_and_for_an_entry_with_no_notes() {
+    let noted = room();
+    let page = day_in(&noted);
+    let who = keeper();
+    let bare = room();
+    let plain = bare.diary(&who, "Only words.").unwrap().said;
+    let plain = bare.doc_of(&plain["id"]);
+    for (room, on, entry) in [(&noted, &page, "0.1"), (&bare, &plain, "0")] {
+        let was = room.body(on);
+        let args = words_too(room.at(on, entry));
+        let shown = leaving(&room.session, &who, &args, &typed(&who, "diary"), &|| false);
+
+        let taken = take_words(room, &who, on, entry);
+
+        assert_eq!(shown.unwrap_err(), Fault::invalid("keepNotes"), "{entry}");
+        assert_eq!(taken.unwrap_err(), Fault::invalid("keepNotes"), "{entry}");
+        assert_eq!(room.body(on), was);
+    }
+}

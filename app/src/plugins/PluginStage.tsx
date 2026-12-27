@@ -11,6 +11,7 @@ import { givesTheKeys } from "./keysKept";
 import { reads } from "./methods";
 import { leaves } from "./opening";
 import { pageMethods } from "./pageMethods";
+import { picturesBrought } from "./picturesBrought";
 import { settling } from "./settling";
 import { tellsShut } from "./shut";
 import ViewLoading, { ViewCover } from "./ViewLoading";
@@ -96,7 +97,7 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
     let here = true;
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
-    const reading = reads(owner.id);
+    const reading = picturesBrought(reads(owner.id), gesture);
     const grants = grantsOf(owner);
     const early = allowedOf(asks.current, reading, grants, ({ method, args }) => ({
       ...args,

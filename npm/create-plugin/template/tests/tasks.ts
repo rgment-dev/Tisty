@@ -10,6 +10,7 @@ export function task(title: string, more: Partial<TaskCard> = {}): TaskCard {
     title,
     closed: false,
     closedAt: null,
+    closedOn: null,
     day: null,
     deadline: null,
     list: null,

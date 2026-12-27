@@ -61,6 +61,7 @@ mod plugin_journal;
 mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
+mod plugin_media;
 mod plugin_open;
 mod plugin_own;
 mod plugin_rounds;

@@ -222,6 +222,7 @@ fn state_is_what_the_window_is_told_before_and_after_the_yes() {
         serde_json::to_value(agents_sync::stance(&held(&lent.session), &lent.homes, HERE)).unwrap();
     native["home"] = said["home"].clone();
     native["doorOpen"] = false.into();
+    native["own"] = Value::Null;
     native["hookAgents"] = said["hookAgents"].clone();
     native["agents"] = native
         .as_object_mut()
@@ -1287,6 +1288,7 @@ fn an_argument_no_method_takes_is_named() {
         Method::AgentsCopyRule,
         Method::AgentsCreateSkill,
         Method::AgentsMoveSkill,
+        Method::AgentsResolveShort,
     ] {
         let said = answered(&lent.session, &status(), &lent.homes, HERE, method, &args);
         assert_eq!(said, Err(Fault::invalid("more")), "{method:?}");

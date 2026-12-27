@@ -31,6 +31,7 @@ const TITLE = {
   replaces: "pluginAgentsReplacesTitle",
   heads: "pluginAgentsHeadsTitle",
   retimes: "pluginAgentsRetimesTitle",
+  gives: "pluginAgentsGivesTitle",
 } as const;
 
 const MEANS = {
@@ -45,6 +46,7 @@ const MEANS = {
   replaces: "pluginAgentsReplaces",
   heads: "skillHeadSaid",
   retimes: "agentHookWhenRunsSaid",
+  gives: "pluginAgentsGives",
 } as const;
 
 const YES = {
@@ -59,6 +61,7 @@ const YES = {
   replaces: "pluginAgentsReplacesYes",
   heads: "skillHeadKeep",
   retimes: "agentHookWhenRunsKeep",
+  gives: "pluginAgentsGivesYes",
 } as const;
 
 const LEFT_FOR = [
@@ -191,6 +194,7 @@ export default function PluginAgentsAsking({ asked, question }: Asking<AgentsAsk
         <p className="mt-1.5 text-[11.5px] text-soft">{t("agentCopyAgainNote")}</p>
       )}
       <div className="max-h-[60vh] overflow-auto">
+        <Named why={t("pluginAgentsGivesThese")} all={asked.titles} />
         <Named why={t("pluginAgentsLoses")} all={asked.loses} />
         {LEFT_FOR.map(([why, word]) => (
           <Named

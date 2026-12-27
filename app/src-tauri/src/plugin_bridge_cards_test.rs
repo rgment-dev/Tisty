@@ -999,3 +999,23 @@ fn a_tag_worn_only_by_a_page_the_plugin_may_not_read_is_denied() {
         Ok(())
     );
 }
+
+#[test]
+fn closed_on_is_the_day_a_late_mark_covered_and_the_day_of_closing_otherwise() {
+    let tmp = room();
+    let mut state = State::default();
+    let open = task_in(&mut state, "Open", None);
+    let when = "2026-12-14T12:00:00Z";
+    let plain = done(&mut state, "Plain", when, Some("2026-12-01"), false);
+    let late = done(&mut state, "Late", when, Some("2026-12-01"), true);
+    let record = reader("closed-on");
+
+    let on = |id| get(&state, tmp.path(), &record, id)["closedOn"].clone();
+    assert_eq!(on(open), Value::Null);
+    assert_eq!(on(plain), day_here(when));
+    assert_eq!(on(late), "2026-12-01");
+    let args = json!({"status": "closed", "from": "2026-12-01", "to": "2026-12-01"});
+    let listed = ask(&state, tmp.path(), &record, Method::TasksList, args).unwrap();
+    assert_eq!(items(&listed), [late.to_string()]);
+    assert_eq!(listed["items"][0]["closedOn"], "2026-12-01");
+}

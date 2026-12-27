@@ -185,7 +185,7 @@ impl Described for DocsDraw {
     const MAY: &'static [&'static str] = &["docs.locked"];
     const TEXT: Text = Text {
         summary: "Draws entries of one document the plugin reaches.",
-        description: "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time; a picture too big or too slow for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. A note among the words of a day keeps its paper and its color. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+        description: "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures from an address of the plugin that Tisty serves as the page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time. A task or a document it cites shows the words written in the document. A sound and a film play in place, from an address like those. Each address lasts until the plugin closes, and no page may read its bytes. A file on a line of its own is a card, and so is a picture only the cloud holds. In a sentence they are links, and so is a picture from the internet: nothing is asked of it. A widget is a card that docs.openLink opens in the viewer of Tisty. A note among the words of a day keeps its paper, its color, its tilt and its pin or tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
         who: Who::Tisty,
         since: "1.0",
         result: "drawn",
@@ -212,7 +212,6 @@ impl Described for DocsDraw {
         limits: &[
             ("itemsAtOnce", MOST_DRAWN as u64),
             ("htmlCharacters", MOST_DRAWN_CHARACTERS as u64),
-            ("picturePixels", LONGEST_PICTURE as u64),
             ("timeoutMs", DRAWN_WITHIN_MS),
         ],
     };
@@ -655,7 +654,7 @@ impl Described for DocsDeleteEntry {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Text = Text {
         summary: "Asks the person to take one entry out of a document, or one piece of it.",
-        description: "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
+        description: "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces, unless keepNotes leaves its notes. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
         who: Who::Window,
         since: "1.0",
         result: "deleted",
@@ -669,7 +668,7 @@ impl Described for DocsDeleteEntry {
             BY_ENTRIES[6],
             (
                 Refused::Invalid,
-                "The entry is not named as docs.listEntries names them.",
+                "The entry is not named as docs.listEntries names them, or keepNotes comes with a piece or with an entry that has no notes or no words.",
             ),
         ],
         limits: &[],

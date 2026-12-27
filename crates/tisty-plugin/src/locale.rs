@@ -482,11 +482,11 @@ fn one(file: &str, bytes: &[u8], manifest: &Manifest) -> Result<Said, Refusal> {
     )?;
     let marked = |one: &BarItem| {
         let said = said.bars.get(&one.id);
-        said.is_none_or(|title| bars::marked(title, one.at))
+        said.is_none_or(|title| bars::marked(title, one.at, one.when.as_ref()))
     };
     if !adds.bars.iter().all(marked) {
         return Err(bad(
-            "a title in bars has braces that are not {document} in a block's window",
+            "a title in bars has braces that are neither {document} in a block's window nor {name} in the menu of an assistant's folder",
         ));
     }
     let with_reason = adds.bars.iter().filter(|one| one.reason.is_some());

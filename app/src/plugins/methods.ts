@@ -1,6 +1,8 @@
 import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { callToken, pluginCall, pluginCancel } from "../api/plugins";
+import { withOwn } from "./agentsOwn";
+import { withFresh } from "./agentsSeen";
 import { NUMBERS } from "./api";
 import {
   BridgeRefusal,
@@ -11,6 +13,7 @@ import {
   type Typed,
 } from "./bridge";
 import type { Gesture } from "./gesture";
+import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
 import { drawnHere } from "./pictured";
 import type { Reason } from "./saying";
@@ -147,12 +150,20 @@ export function refused(error: unknown): never {
 }
 
 // What Rust cannot draw is finished by this window, on its way to the plugin.
-const finished = async (name: string, value: unknown, args: unknown): Promise<unknown> => {
+const finished = async (
+  plugin: string,
+  name: string,
+  value: unknown,
+  args: unknown,
+): Promise<unknown> => {
   if (name === "links.getPreview") return drawnHere(value);
+  if (name === "agents.getReaders") return withLeft(value);
+  if (name === "agents.getWaiting") return withFresh(value);
+  if (name === "agents.check") return withOwn(value);
   if (name !== DRAWS) return value;
   // Brought only by who asks: it takes the pages of other plugins, which come back here for what they may call.
   const { entriesDrawn } = await import("./entriesDrawn");
-  return entriesDrawn(value as DocDrawn, (args as { id: string }).id);
+  return entriesDrawn(value as DocDrawn, (args as { id: string }).id, plugin);
 };
 
 export function called(
@@ -173,7 +184,7 @@ export function called(
     ? pluginCall(plugin, name, args, call, sheet)
     : pluginCall(plugin, name, args, call);
   return asked
-    .then(async (value) => seen(name, await finished(name, value, args)), refused)
+    .then(async (value) => seen(name, await finished(plugin, name, value, args)), refused)
     .finally(() => signal?.removeEventListener("abort", stop));
 }
 

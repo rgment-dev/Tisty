@@ -429,11 +429,13 @@ function Import({ asked, question }: Asking<ImportAsked>) {
   return (
     <AgentsFirst
       more
+      rescan={asked.again}
       lent
       note={fill("pluginImportBy", asked.plugin)}
       onClose={question.no}
       onChanged={agentsBrought}
       onBrought={asked.brought}
+      onNothing={asked.nothing}
     />
   );
 }

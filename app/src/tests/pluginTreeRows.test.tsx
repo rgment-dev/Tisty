@@ -547,3 +547,57 @@ describe("a document dropped on a section a plugin put there", () => {
     expect(onFile).toHaveBeenCalledWith("x", "G", undefined);
   });
 });
+
+describe("a row that is an action", () => {
+  const ROW: TreeRow[] = [
+    { kind: "action", id: "new-rule", state: "synced", note: { id: "only", name: "Claude" } },
+  ];
+
+  it("is drawn with its dot and its words, and runs its command when pressed", async () => {
+    await show(ROW);
+    await drawn(PAPERS, {}, "raw hours");
+
+    const action = screen.getByRole("button", { name: /New rule/ });
+    expect(within(action).getByText("only Claude")).toBeTruthy();
+    const dot = within(action.parentElement as HTMLElement).getByRole("img");
+    expect(dot.getAttribute("aria-label")).toBe("Up to date");
+    fireEvent.click(action);
+
+    await waitFor(() => expect(runner).toHaveBeenCalledOnce());
+    expect(JSON.stringify(runner.mock.calls)).toContain('"rule-new"');
+  });
+
+  it("does not show while the plugin may not run commands", async () => {
+    setOpen([{ ...PLUGIN, granted: ["ui.trees"] }]);
+    await show(ROW);
+    await drawn(PAPERS, {}, "raw hours");
+
+    expect(screen.queryByRole("button", { name: /New rule/ })).toBeNull();
+  });
+});
+
+describe("the note of a group", () => {
+  const group = (name: string, rows: TreeRow[]): TreeRow[] => [
+    {
+      kind: "section",
+      id: "rules",
+      rows: [{ kind: "group", name, note: { id: "only", name: "Claude" }, rows }],
+    },
+  ];
+
+  it("shows at the right of its name", async () => {
+    await show(group("Mine", [d("r1"), d("r2")]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect(screen.getByText("only Claude").parentElement?.textContent).toBe("Mineonly Claude");
+  });
+
+  it("takes the place of the count of files over a skill", async () => {
+    await show(group("pr", [d("s2"), d("s3")]));
+    await drawn(PAPERS, {}, "raw hours");
+
+    const skill = screen.getByRole("button", { name: /^pr/ });
+    expect(skill.textContent).toContain("only Claude");
+    expect(skill.textContent).not.toContain("2 files");
+  });
+});

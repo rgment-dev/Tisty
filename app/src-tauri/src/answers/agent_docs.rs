@@ -39,6 +39,7 @@ pub struct Backup {
     n: u64,
     bytes: u64,
     pinned: bool,
+    saved_at: Option<String>,
 }
 
 #[derive(serde::Serialize, Debug)]
@@ -291,6 +292,7 @@ pub(crate) fn place(data: &Path, ledger: &Ledger, target: &Target, piece: usize)
                 n: one.n,
                 bytes: one.bytes,
                 pinned: one.pinned,
+                saved_at: one.at.map(|when| when.to_string()),
             })
             .collect(),
     }

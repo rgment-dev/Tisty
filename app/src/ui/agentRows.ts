@@ -9,6 +9,8 @@ export interface SkillGroup {
   readonly key: string;
   readonly label: string;
   readonly docs: readonly Filed[];
+  /// What the plugin that drew it says at its right.
+  readonly note?: string;
 }
 
 export type Drawn = { readonly doc: Filed } | { readonly skill: SkillGroup };

@@ -102,6 +102,39 @@ export const folderShown = (
 export const ofAnother = (folder: Folded | null | undefined): boolean =>
   !!folder?.agents && !folder.agents.mine;
 
+/// Where in Agents a folder stands for what a plugin adds to its menu: the root, or an assistant of this computer.
+export type AgentsAt =
+  | { readonly at: "root"; readonly syncs: boolean }
+  | {
+      readonly at: "assistant";
+      readonly id: string;
+      readonly name: string;
+      /** Null while the whole folder is paused: no assistant has a sync of its own then. */
+      readonly syncs: boolean | null;
+    };
+
+export const agentsAt = (
+  folder: Folded,
+  folders: readonly Folded[],
+  state: AgentsState,
+): AgentsAt | null => {
+  const root = agentsRoot(folders)?.id;
+  if (!root) return null;
+  const stage = agentsStage(root, state);
+  if (folder.id === root)
+    return stage === "unbrought" ? null : { at: "root", syncs: stage === "syncs" };
+  let top: Folded | undefined = folder;
+  while (top && top.parent !== root && !top.agents?.room) {
+    const parent: string | null = top.parent;
+    top = folders.find((one) => one.id === parent);
+  }
+  if (!top || ofAnother(top) || top.agents?.computer) return null;
+  const [id] = ASSISTANTS.find(([, name]) => name === top.name) ?? [];
+  if (!id) return null;
+  const on = state.assistants.find((one) => one.id === id)?.on ?? false;
+  return { at: "assistant", id, name: top.name, syncs: stage === "syncs" ? on : null };
+};
+
 // An assistant with nothing at the root says nothing: what each computer has sits in its own folder.
 const emptyAtRoot = (one: Folded, folders: readonly Folded[], root: string): boolean =>
   one.parent === root &&

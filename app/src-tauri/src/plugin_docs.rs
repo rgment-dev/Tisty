@@ -146,6 +146,18 @@ pub fn leaving(
     said.shown(&read(args)?)
 }
 
+fn keeps_notes(asked: &DocsDeleteEntry) -> bool {
+    asked.keep_notes.0 == Some(true)
+}
+
+fn whole_when_notes_stay(asked: &DocsDeleteEntry) -> Result<(), Fault> {
+    let piece = At::read(asked.entry.as_str()).is_some_and(|at| at.piece.is_some());
+    match keeps_notes(asked) && piece {
+        true => Err(Fault::invalid("keepNotes")),
+        false => Ok(()),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Told {
     pub plugin: String,
@@ -313,10 +325,14 @@ impl Asked<'_> {
     }
 
     fn deleted(&self, asked: &DocsDeleteEntry) -> Result<Written, Fault> {
+        whole_when_notes_stay(asked)?;
         self.in_place(
             (asked.id.as_str(), &asked.print, asked.entry.as_str()),
             Keeps::EveryOne,
-            entries::without,
+            |was, by, at| match keeps_notes(asked) {
+                true => entries::without_words(was, by, at.entry),
+                false => entries::without(was, by, at),
+            },
         )
     }
 
@@ -356,11 +372,13 @@ impl Asked<'_> {
             make(was, By::of(class, was), at).map_err(|why| match why {
                 Unchanged::Gone => Refused::Missing.into(),
                 Unchanged::Breaks => Refused::Unfit.into(),
+                Unchanged::Whole => Fault::invalid("keepNotes"),
             })
         })
     }
 
     fn shown(&self, asked: &DocsDeleteEntry) -> Result<Looked, Fault> {
+        whole_when_notes_stay(asked)?;
         let now = crate::held(self.session);
         let id = asked.id.as_str();
         let mut goes = String::new();
@@ -368,6 +386,10 @@ impl Asked<'_> {
             &now,
             (id, &asked.print, asked.entry.as_str()),
             |was, by, at| {
+                if keeps_notes(asked) {
+                    goes = entries::shown_words(was, by, at.entry)?;
+                    return entries::without_words(was, by, at.entry);
+                }
                 goes = entries::shown(was, by, at)?;
                 entries::without(was, by, at)
             },

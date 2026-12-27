@@ -39,6 +39,8 @@ pub enum Unchanged {
     Gone,
     /// The words would take in what follows them, as code nobody closed does.
     Breaks,
+    /// It has no words apart from its notes, or no notes to stay.
+    Whole,
 }
 
 /// The document with other words in that entry. A whole one keeps its heading and its notes, which go after the words.
@@ -104,6 +106,44 @@ pub fn shown(body: &str, by: By, at: At) -> Result<String, Unchanged> {
     let (entry, piece) = found(&all, at)?;
     let lines: Vec<&str> = body.lines().collect();
     Ok(unblank(&lines[leaving(entry, piece, by)]).join("\n"))
+}
+
+/// The document without the words of that entry: its heading and its notes stay.
+pub fn without_words(body: &str, by: By, entry: usize) -> Result<String, Unchanged> {
+    let all = entries(body, by);
+    let entry = worded(&all, entry)?;
+    let lines: Vec<&str> = body.lines().collect();
+    let notes = its_notes(entry, &lines);
+    let will: Vec<&str> = notes.iter().map(String::as_str).collect();
+    Ok(put(body, &lines, entry.words..entry.lines.end, &will).whole)
+}
+
+/// The very lines `without_words` takes out.
+pub fn shown_words(body: &str, by: By, entry: usize) -> Result<String, Unchanged> {
+    let all = entries(body, by);
+    let entry = worded(&all, entry)?;
+    let lines: Vec<&str> = body.lines().collect();
+    let words = entry
+        .pieces
+        .iter()
+        .filter(|one| one.kind != PieceKind::Note);
+    let said: Vec<String> = words
+        .map(|one| unblank(&lines[one.lines.clone()]).join("\n"))
+        .collect();
+    Ok(said.join("\n\n"))
+}
+
+fn worded(all: &[Entry], entry: usize) -> Result<&Entry, Unchanged> {
+    let entry = all.get(entry).ok_or(Unchanged::Gone)?;
+    let notes = entry
+        .pieces
+        .iter()
+        .filter(|one| one.kind == PieceKind::Note);
+    match notes.count() {
+        0 => Err(Unchanged::Whole),
+        some if some == entry.pieces.len() => Err(Unchanged::Whole),
+        _ => Ok(entry),
+    }
 }
 
 fn leaving(entry: &Entry, piece: Option<&Piece>, by: By) -> Range<usize> {

@@ -11,6 +11,8 @@ pub(crate) const MOST_TYPES: usize = 10;
 pub(crate) const MOST_BUTTONS: usize = 3;
 /// Where a title of a block's window says the name of the document, which Tisty writes and the plugin never learns.
 const DOCUMENT: &str = "{document}";
+/// Where a title of the menu of an assistant's folder says the name of that assistant.
+const ASSISTANT: &str = "{name}";
 const OF_TISTY: [&str; 3] = ["doc", "diary", "ideas"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -25,6 +27,15 @@ pub enum Bar {
     Block,
 }
 
+/// Which folders of AGENTS an option is for: the folder itself, or those of an assistant in this computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum OfAgents {
+    Root,
+    Assistant,
+}
+
 /// What must hold for an option to show, judged by Tisty without asking the plugin.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -36,6 +47,10 @@ pub struct When {
     pub locked: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archived: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agents: Option<OfAgents>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub syncs: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,11 +107,6 @@ pub(crate) fn read(
     keyed(said, KIND, MOST, |one| {
         let wrong = |why| bad(KIND, &one.id, why);
         runs(&one, commands).map_err(wrong)?;
-        if !marked(&one.title, one.at) {
-            return Err(wrong(
-                "its title takes {document} once, in a block's window, and no other braces",
-            ));
-        }
         if one
             .icon
             .as_deref()
@@ -110,6 +120,11 @@ pub(crate) fn read(
             .map(|said| when(said, one.at, plugin))
             .transpose()
             .map_err(wrong)?;
+        if !marked(&one.title, one.at, when.as_ref()) {
+            return Err(wrong(
+                "its title takes {document} once in a block's window, {name} once in the menu of an assistant's folder, and no other braces",
+            ));
+        }
         let reason = one
             .reason
             .map(|said| title(said, KIND, &one.id))
@@ -156,10 +171,14 @@ fn runs(one: &SaidBar, commands: &[Command]) -> Result<(), &'static str> {
 }
 
 /// Whether what a title says between braces is what Tisty fills in there.
-pub(crate) fn marked(title: &str, at: Bar) -> bool {
-    let most = usize::from(at == Bar::Block);
-    title.matches(DOCUMENT).count() <= most
-        && !title.replacen(DOCUMENT, "", most).contains(['{', '}'])
+pub(crate) fn marked(title: &str, at: Bar, when: Option<&When>) -> bool {
+    let slot = match (at, when.and_then(|when| when.agents)) {
+        (Bar::Block, _) => Some(DOCUMENT),
+        (_, Some(OfAgents::Assistant)) => Some(ASSISTANT),
+        _ => None,
+    };
+    let rest = slot.map_or_else(|| title.to_owned(), |slot| title.replacen(slot, "", 1));
+    !rest.contains(['{', '}'])
 }
 
 fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'static str> {
@@ -171,6 +190,7 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
         let goes = match name.as_str() {
             "kinds" | "locked" => at == Bar::Doc,
             "archived" => matches!(at, Bar::Doc | Bar::Folder | Bar::List),
+            "agents" | "syncs" => at == Bar::Folder,
             _ => return Err("its `when` names a condition Tisty does not know"),
         };
         if !goes {
@@ -179,13 +199,24 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
         let yes_or_no = || {
             value
                 .as_bool()
-                .ok_or("its `when` takes true or false for locked and archived")
+                .ok_or("its `when` takes true or false for locked, archived and syncs")
         };
         match name.as_str() {
             "kinds" => when.kinds = kinds(value, plugin)?,
             "locked" => when.locked = Some(yes_or_no()?),
+            "syncs" => when.syncs = Some(yes_or_no()?),
+            "agents" => {
+                when.agents = Some(match value.as_str() {
+                    Some("root") => OfAgents::Root,
+                    Some("assistant") => OfAgents::Assistant,
+                    _ => return Err("its `when` takes root or assistant for agents"),
+                });
+            }
             _ => when.archived = Some(yes_or_no()?),
         }
+    }
+    if when.syncs.is_some() && when.agents.is_none() {
+        return Err("its `when` takes syncs only beside agents");
     }
     Ok(when)
 }

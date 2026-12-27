@@ -355,7 +355,7 @@ impl<'a> Side<'a> {
             told: Told {
                 change,
                 at,
-                lent: None,
+                lent: false,
             },
             ..self.drawing
         }

@@ -173,6 +173,7 @@ pub enum AgentPlaceState {
     derive(schemars::JsonSchema),
     schemars(description = "A copy Tisty kept of a file before it wrote over it.")
 )]
+#[serde(rename_all = "camelCase")]
 pub struct AgentBackup {
     #[cfg_attr(
         feature = "contract",
@@ -189,6 +190,11 @@ pub struct AgentBackup {
         schemars(description = "Whether it is kept for good.")
     )]
     pub pinned: bool,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "When it was kept, or null when that is not known.")
+    )]
+    pub saved_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]

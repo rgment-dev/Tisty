@@ -3,7 +3,9 @@ import type { PluginDocOption, PluginFolderOption } from "tisty-api";
 import { agentsHideChoice } from "./agentsHiding";
 import { movedOnceSure } from "./agentsMoving";
 import {
+  type AgentsAt,
   type AgentsStage,
+  agentsAt,
   agentsRoot,
   agentsStage,
   agentsState,
@@ -191,14 +193,14 @@ export const hereChoices = (h: Hands, folder?: string): Choice[] => {
 export const stageFor = (
   folder: Folded,
   papers: Papers,
-  then: (stage: AgentsStage | null) => void,
+  then: (stage: AgentsStage | null, at: AgentsAt | null) => void,
 ) => {
   const root = agentsRoot(papers.folders)?.id ?? null;
-  if (root !== folder.id && !inAgents(folder.id, papers.folders)) return then(null);
+  if (root !== folder.id && !inAgents(folder.id, papers.folders)) return then(null, null);
   // Unknown counts as syncing: stopping twice is harmless, hiding a folder that writes is not.
   agentsState()
-    .then((state) => then(agentsStage(root, state)))
-    .catch(() => then("syncs"));
+    .then((state) => then(agentsStage(root, state), agentsAt(folder, papers.folders, state)))
+    .catch(() => then("syncs", null));
 };
 
 const awayChoice = (folder: Folded, h: Hands): Choice => ({

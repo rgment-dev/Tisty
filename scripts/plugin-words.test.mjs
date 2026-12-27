@@ -16,8 +16,8 @@ test("a sheet is cut by its rules, and what is nested in another is left out", (
 });
 
 test("only what docs.draw writes is styled, never the page around it", () => {
-  for (const one of ["h1", "li.task > .check", "figure.code figcaption", ".hljs-title", "li.task > .check ~ :not(ul, .check, .to-part)", 'blockquote[data-callout="idea"]']) assert.ok(lent(one), one);
-  for (const one of ["html.dark", "body", ".page > p", ".doc-card", "figure.code[data-at] > pre", ":focus-visible", ".widget-bar button", "li.task .cm-check"])
+  for (const one of ["h1", "li.task > .check", "figure.code figcaption", ".hljs-title", "li.task > .check ~ :not(ul, .check, .to-part)", 'blockquote[data-callout="idea"]', 'blockquote[data-callout="idea"][data-pin="1"]', ".doc-card.is-file", ".media.is-video :is(video, .media-state)"]) assert.ok(lent(one), one);
+  for (const one of ["html.dark", "body", ".page > p", ".doc-card.is-gone", ".doc-card .chip", ".card-more", "figure.code[data-at] > pre", ":focus-visible", ".widget-bar button", "li.task .cm-check"])
     assert.ok(!lent(one), one);
 });
 

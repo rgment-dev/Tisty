@@ -21,7 +21,6 @@ pub const MOST_ENTRIES: usize = 200;
 pub const LONGEST_ENTRY: usize = 20;
 pub const MOST_DRAWN: usize = 20;
 pub const MOST_DRAWN_CHARACTERS: usize = 8_000_000;
-pub const LONGEST_PICTURE: u32 = 1280;
 pub const DRAWN_WITHIN_MS: u64 = 30_000;
 
 #[derive(Debug, Deserialize)]
@@ -327,7 +326,7 @@ pub struct DocsUpdateEntry {
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocsDeleteEntry {
     #[cfg_attr(
         feature = "contract",
@@ -346,6 +345,14 @@ pub struct DocsDeleteEntry {
         schemars(description = "The entry or the piece, as docs.listEntries names it.")
     )]
     pub entry: Text<LONGEST_ENTRY>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether the heading and the notes of a whole entry stay, and only its words go. Left out, they go too. A piece takes none."
+        )
+    )]
+    pub keep_notes: Maybe<bool>,
 }
 
 impl Call for DocsList {

@@ -16,6 +16,14 @@ use crate::{Session, held};
 
 const OPENS: &str = "ui.open";
 
+/// What a link of a document opens: what its address names, or the widget of its card, by its words.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Aimed {
+    To(String),
+    Widget(String),
+}
+
 // Told to the window alone: the plugin says which link of a document it reads, and never sees or picks the address.
 fn aimed(
     state: &State,
@@ -23,7 +31,7 @@ fn aimed(
     record: &Installed,
     words: Option<&Words<'_>>,
     args: &Value,
-) -> Result<String, Fault> {
+) -> Result<Aimed, Fault> {
     admitted(record, Method::DocsGet)?;
     if !holds(record, OPENS) {
         return Err(lacks::of(record, OPENS).into());
@@ -37,7 +45,10 @@ fn aimed(
         return Err(Refused::Changed.into());
     }
     let at = usize::try_from(link).map_err(|_| Refused::Missing)?;
-    tisty_markdown::link_at(&whole, at).ok_or_else(|| Refused::Missing.into())
+    tisty_markdown::link_at(&whole, at)
+        .map(Aimed::To)
+        .or_else(|| tisty_markdown::diagrams::widget_at(&whole, at).map(Aimed::Widget))
+        .ok_or_else(|| Refused::Missing.into())
 }
 
 #[tauri::command(async)]
@@ -46,7 +57,7 @@ pub fn plugin_link(
     approved: tauri::State<'_, Approved>,
     id: String,
     args: Value,
-) -> Result<String, Fault> {
+) -> Result<Aimed, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     if held(&session).behind() {
         let _ = caught_up(&session);

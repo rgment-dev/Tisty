@@ -2,6 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import type { Filed, Folded } from "../api/documents";
 import { AddMenu, AgentHeading, type RowOf } from "./AgentGroupRows";
 import type { SkillGroup } from "./agentRows";
+import RowDot from "./RowDot";
 import TreeSection, { type Sections, sectionKey } from "./TreeSection";
 import type { LaidAdd, LaidRow } from "./treeLaying";
 
@@ -14,7 +15,7 @@ export interface TreeDraw {
   branch: (folder: Folded, depth: number, rows: readonly LaidRow[]) => ReactNode;
   /// What makes a section take what is dropped on it, as its folder does.
   dropOf: (folder: string, section: string) => HTMLAttributes<HTMLDivElement>;
-  onAdd: (add: LaidAdd, choice?: string) => void;
+  onAdd: (add: Pick<LaidAdd, "command">, choice?: string) => void;
 }
 
 interface Props {
@@ -68,6 +69,38 @@ function Section({
   );
 }
 
+function ActionRow({
+  row,
+  at,
+  depth,
+  draw,
+}: Readonly<{
+  row: Extract<LaidRow, { is: "action" }>;
+  at: string;
+  depth: number;
+  draw: TreeDraw;
+}>) {
+  return (
+    <li>
+      <div className="flex items-center rounded-md has-[:focus-visible]:bg-hover">
+        <button
+          type="button"
+          {...draw.rowOf(at)}
+          onClick={() => draw.onAdd(row)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pr-2 text-left text-[13px] text-soft hover:bg-hover"
+          style={{ paddingLeft: `${8 + depth * draw.step + 24}px` }}
+        >
+          <span className="truncate">{row.title}</span>
+          {row.note && (
+            <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">{row.note}</span>
+          )}
+        </button>
+        {row.dot && <RowDot {...row.dot} />}
+      </div>
+    </li>
+  );
+}
+
 /// The rows a plugin put in a folder of Tisty's own, each drawn with the piece Tisty draws its own with.
 export default function PluginTreeRows({
   rows,
@@ -81,6 +114,10 @@ export default function PluginTreeRows({
     if (row.is === "doc") return draw.paper(row.doc, depth);
     if (row.is === "skill") return draw.skill(row.skill, depth);
     if (row.is === "folder") return draw.branch(row.folder, depth, row.rows);
+    if (row.is === "action") {
+      const at = `${scope}:action:${row.id}`;
+      return <ActionRow key={at} row={row} at={at} depth={depth} draw={draw} />;
+    }
     if (row.is === "section")
       return (
         <Section key={row.id} row={row} folder={folder} scope={scope} depth={depth} draw={draw} />
@@ -88,7 +125,7 @@ export default function PluginTreeRows({
     return (
       <li key={row.key}>
         <ul>
-          <AgentHeading named={row.name} depth={depth} step={step} />
+          <AgentHeading named={row.name} note={row.note} depth={depth} step={step} />
           <PluginTreeRows
             rows={row.rows}
             folder={folder}

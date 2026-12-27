@@ -4,10 +4,13 @@ import { join } from "node:path";
 const SHEETS = ["page.css", "callouts.css", "code.css", "tables.css"];
 const SCOPE = ":where(.tisty-words)";
 
-// What docs.draw writes, and nothing of the page it is lifted from: its paper, its editor and its cards stay behind.
+// What docs.draw writes, and nothing of the page it is lifted from: its paper, its editor and the cards of tasks stay behind.
 const CLASSES =
-  /^(?:blank|callout|check|code|fn-label|fnref|footnote|glyph|hljs-[\w-]+|html-source|ico(?:-[a-z]+)?|math|plugin-block|ref|refdef(?:-label|-to)?|signer|solid|table|tag|task|whole)$/;
-const OTHERS = /(?<![\w.#:"=-])(?:html|body|button|iframe|input|textarea|video|audio)(?![\w-])|:root|::selection|:focus|\[(?:data-(?:at|designed|change|pin|hold|too-many)|aria-sort|hidden)/;
+  /^(?:blank|callout|card(?:-blurb|-go|-meta|-name|-tile)?|check|code|doc-card|fn-label|fnref|footnote|glyph|hljs-[\w-]+|html-source|ico(?:-[a-z]+)?|is-(?:audio|file|video)|kind|math|media(?:-name|-state)?|plugin-block|ref|refdef(?:-label|-to)?|signer|solid|sticky-pin|table|tag|task|whole)$/;
+const OTHERS = /(?<![\w.#:"=-])(?:html|body|button|iframe|input|textarea)(?![\w-])|:root|::selection|:focus|\[(?:data-(?:at|designed|change|too-many)|aria-sort|hidden)/;
+
+// What only the HTML of a pin asks for, in its own styles.
+const ASKED = ["--tisty-idea-needle"];
 
 const BASE = `${SCOPE} {
   color: var(--tisty-ink, CanvasText);
@@ -84,7 +87,8 @@ export function wordsCss(sheets, tokens, worn) {
   });
   const css = rules.join("");
   const own = new Set([...css.matchAll(/(--[\w-]+):/g)].map(([, name]) => name));
-  const missing = [...new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name))].filter((name) => !own.has(name) && !worn.has(name)).sort();
+  const asked = css.includes(".sticky-pin") ? ASKED : [];
+  const missing = [...new Set([...asked, ...[...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name)])].filter((name) => !own.has(name) && !worn.has(name)).sort();
   const all = rulesOf(tokens);
   const [light, dark] = [":root", '[data-theme="dark"]'].map((one) => colorsIn(all, one));
   const lost = missing.filter((name) => !light.has(name));

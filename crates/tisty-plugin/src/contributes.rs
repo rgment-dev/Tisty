@@ -59,6 +59,9 @@ pub const ICONS: &[&str] = &[
     "list-check",
     "brain",
     "shapes",
+    "pause",
+    "refresh",
+    "download",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

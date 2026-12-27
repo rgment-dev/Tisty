@@ -111,12 +111,15 @@ fn overwriting_leaves_a_backup_the_card_counts() {
     let shown = room.place(&codex, 0);
     assert_eq!(shown.said, Said::Synced);
     assert_eq!(shown.shared, 1);
+    let saved_at = shown.kept[0].saved_at.clone();
+    assert!(saved_at.is_some());
     assert_eq!(
         shown.kept,
         vec![Backup {
             n: 1,
             bytes: "Written by hand.\n".len() as u64,
             pinned: true,
+            saved_at,
         }]
     );
     let read = agents::read_kept(room.data.path(), &codex.target.at, 1).unwrap();

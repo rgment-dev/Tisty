@@ -59,11 +59,13 @@
       "notes": [
         "Each item holds an entry, or one of its parts, without its heading. Each part comes in a `<section>` with its identifier in `data-entry`.",
         "Put the HTML inside an element of class `tisty-words` and link `words.css`, from the SDK.",
-        "Images come inside, reduced to 1,280 pixels; formulas, as MathML; and diagrams, already drawn for the light or dark mode in use. If the mode changes, call again.",
+        "Each image comes as an `<img>` with its size and an address of the plugin, and Tisty reads the file when the page shows it. The address works until the plugin closes, so do not save it, and the page can show the image but not read its bytes. Formulas come as MathML; and diagrams, already drawn for the light or dark mode in use. If the mode changes, call again.",
         "Links have no address. Each one carries a number in `data-link`.",
-        "A sticky note beside a day comes with its paper and its color. In the ideas sheet, or in a document seen as notes, only its text comes.",
-        "An audio, a video, an image from the internet or a file is a link with its name. A widget is shown as its code. A cited task or document is shown with the text written in the document.",
-        "Each response holds up to 20 entries and 8 million characters. To get what is left, repeat the call with the same `entries` and the value of `next` in `after`. An image that does not fit in a response of its own, or that takes too long, is a link. This call can take up to 30 seconds.",
+        "A sticky note beside a day comes with its paper, its color, its tilt and its pin or tape. In the ideas sheet, or in a document seen as notes, only its text comes.",
+        "An audio and a video play in place: they come as `<audio>` and `<video>`, with an address of the plugin itself that Tisty serves until it closes. The page can play them, but cannot read their bytes. If the file is only in the cloud, it comes as a card.",
+        "A file on a line of its own comes as a card, and so does an image that is not on this computer. Within a sentence, they are links with their name. An image from the internet is also a link: this call never connects to the internet.",
+        "A widget comes as a card. If the person clicks it, `docs.openLink` opens it in Tisty's viewer. A cited task or document is shown with the text written in the document.",
+        "Each response holds up to 20 entries and 8 million characters. To get what is left, repeat the call with the same `entries` and the value of `next` in `after`. This call can take up to 30 seconds.",
         "The page that draws a block for a document (`picture`) cannot make this call.",
         "A locked or archived document can be read only with `docs.locked`."
       ],
@@ -240,7 +242,8 @@
         "Requires a click or a key press by the person in the page, at most one second earlier, or a running command of the plugin. Each click or key press allows a single call.",
         "The plugin sends the number of the link, never its address. Tisty reads the address from the document.",
         "A link to a task or a document opens in Tisty, a file opens in its program, and a web address opens in the browser.",
-        "The numbers are valid only while the document does not change."
+        "The numbers are valid only while the document does not change.",
+        "It also opens the card of a file or a widget."
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
@@ -446,7 +449,8 @@
       "notes": [
         "The image must be used by a task or document the plugin can read.",
         "Tisty generates a new image from the original. The plugin never receives the file.",
-        "The result is `null` if the file is not an image, if Tisty cannot generate the thumbnail, as can happen with an SVG or an AVIF, or if the file is not on this computer."
+        "The result is `null` if the file is not an image, if Tisty cannot generate the thumbnail, as can happen with an SVG or an AVIF, or if the file is not on this computer.",
+        "If the image is only in the cloud, Tisty downloads it when the person clicked or pressed a key in the page of the plugin in the last second. Each click or key press downloads one. If it takes longer than the call, repeat it later."
       ],
       "params": {
         "id": "Id of the file, as returned by `links.getNetwork`."
@@ -490,19 +494,20 @@
       "does": "Asks the person to remove one entry from a document, or one of its parts.",
       "notes": [
         "Tisty shows the person the lines that would be removed. Nothing changes until they accept.",
-        "A whole entry is removed with its heading. A day is removed along with its last part.",
+        "A whole entry is removed with its heading. A day is removed along with its last part. With `keepNotes`, the notes of the entry stay in the document.",
         "It requires a click or a key in the plugin's sheet in the last second.",
         "Tisty keeps the previous content in the document's history."
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
         "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
-        "entry": "Identifier of the entry or part, as returned by `docs.listEntries`."
+        "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
+        "keepNotes": "If `true`, only the words of the entry are removed, and its heading and its notes stay. Only for a whole entry that has both words and notes. If omitted, they are removed too."
       },
       "errors": {
         "denied": "The plugin does not have `docs.write`, or the person did not click or press a key in the plugin's sheet in the last second.",
         "missing": "The document does not exist, is outside the plugin's reach or does not have that entry.",
-        "invalid": "`entry` is not an identifier.",
+        "invalid": "`entry` is not an identifier, or `keepNotes` was sent with a part, or with an entry without words or without notes.",
         "changed": "The document has changed since `print` was obtained. The current fingerprint is in `data.print`.",
         "locked": "The document, or the item that contains it, is locked or archived.",
         "unfit": "The document is also written to a file outside Tisty, belongs to an agent, has a shortened version waiting for the person's approval, or would change type.",
@@ -1257,7 +1262,8 @@
       "fields": {
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it."
+        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "keepNotes": "If `true`, only the words of the entry are removed, and its heading and its notes stay. Only for a whole entry that has both words and notes. If omitted, they are removed too."
       }
     },
     "EntryDeleted": {

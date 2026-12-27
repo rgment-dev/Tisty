@@ -75,15 +75,17 @@ export function AddMenu({
 
 export function AgentHeading({
   named,
+  note,
   depth,
   step,
-}: Readonly<{ named: string; depth: number; step: number }>) {
+}: Readonly<{ named: string; note?: string; depth: number; step: number }>) {
   return (
     <li
-      className="truncate py-0.5 text-[12.5px] text-soft"
+      className="flex items-baseline gap-1.5 py-0.5 pr-2 text-[12.5px] text-soft"
       style={{ paddingLeft: `${8 + depth * step + 4}px` }}
     >
-      {named}
+      <span className="truncate">{named}</span>
+      {note && <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">{note}</span>}
     </li>
   );
 }

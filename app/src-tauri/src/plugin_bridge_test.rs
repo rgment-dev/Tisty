@@ -3580,6 +3580,7 @@ fn a_task_and_its_list_are_told_field_by_field() {
         "tags": [],
         "partOf": null,
         "closedAt": null,
+        "closedOn": null,
         "owner": "person",
     });
     let told = |method, args| ask(&state, Path::new("."), &everything(), method, args).unwrap();

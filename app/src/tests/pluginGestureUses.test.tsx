@@ -79,6 +79,7 @@ const AGENTS = {
   print: "p",
   does: "applies",
   title: "Voice",
+  titles: [],
   to: null,
   loses: [],
   loose: [],
@@ -184,6 +185,7 @@ const LOOKED: Record<string, unknown> = {
   "agents.resolveChange": CHANGE,
   "agents.createSkill": AGENTS,
   "agents.moveSkill": AGENTS,
+  "agents.resolveShort": AGENTS,
   "agents.setHeader": AGENTS,
   "agents.createHook": HOOK,
   "agents.setHook": HOOK,
@@ -276,6 +278,7 @@ const QUESTIONS: readonly (readonly [string, unknown])[] = [
   ["agents.copyRule", { id: "d1", to: "claude" }],
   ["agents.createSkill", { name: "a", about: "A", to: "claude" }],
   ["agents.moveSkill", { ids: ["d1"], to: "claude" }],
+  ["agents.resolveShort", { ids: ["d1"], answer: "give" }],
   ["agents.setHeader", { id: "d1", print: "p", name: "a" }],
   ["agents.createHook", { kind: "found", key: "k" }],
   ["agents.setHook", { id: "d1", on: true }],
@@ -343,7 +346,7 @@ describe.each(QUESTIONS)("%s from a view", (method, args) => {
 });
 
 describe("a question that takes long to get ready", () => {
-  it.each(QUESTIONS.slice(0, 11))(
+  it.each(QUESTIONS.slice(0, 12))(
     "%s still comes up for the click that asked for it",
     async (method, args) => {
       slow = GESTURE_MS + 200;

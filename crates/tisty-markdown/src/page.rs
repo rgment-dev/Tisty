@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
+use crate::diagrams::Held;
 use crate::inline::{Told, as_written, escaped, signed_sourced, sourced};
 use crate::{Block, Callout, Column, Doc, Holds, Kind, Lean, values};
 
@@ -385,7 +386,7 @@ pub(crate) fn draw_as(block: &Block, text: &str, drawing: &Drawing, at: &str, ou
         }
         Kind::Html => {
             let said = unquoted_lines(&text[block.at.clone()]);
-            let drawn = cleaned(&said, drawing.aligned, drawing.told.lent.is_some());
+            let drawn = cleaned(&said, drawing.aligned, drawing.told.lent);
             match known_tag(&said) || shows_something(&drawn) {
                 true => {
                     let _ = write!(out, "<div {at}>{drawn}</div>");
@@ -483,7 +484,16 @@ fn code(
     if drawn(tongue, &said, (at, &written), out) {
         return;
     }
-    let _ = write!(out, "<figure class=\"code\" {at}>");
+    let widget = tongue.and_then(Held::of_fence) == Some(Held::Widget);
+    match drawing.told.lent && widget {
+        true => {
+            let from = block.at.start;
+            let _ = write!(out, "<figure class=\"code\" data-widget=\"{from}\">");
+        }
+        false => {
+            let _ = write!(out, "<figure class=\"code\" {at}>");
+        }
+    }
     if let Some(title) = title {
         let _ = write!(out, "<figcaption>{}</figcaption>", escaped(title));
     }

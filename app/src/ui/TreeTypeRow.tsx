@@ -15,10 +15,20 @@ export const RowGlyph = ({ row }: { readonly row: TypeRow }) => (
   <Glyph name={row.icon} className={LOOKS[row.kind] ?? "h-[14px] w-[14px]"} />
 );
 
-export const RowCount = ({ count }: { readonly count?: string }) =>
+interface Counted {
+  readonly count?: string;
+  /** What the number says, read out in its place. */
+  readonly title?: string;
+}
+
+export const RowCount = ({ count, title }: Counted) =>
   count ? (
-    <span className="ml-auto shrink-0 rounded-full bg-hover px-1.5 text-[10.5px] tabular-nums text-soft">
-      {count}
+    <span
+      title={title}
+      className="ml-auto shrink-0 rounded-full bg-hover px-1.5 text-[10.5px] tabular-nums text-soft"
+    >
+      <span aria-hidden={title ? true : undefined}>{count}</span>
+      {title && <span className="sr-only">{title}</span>}
     </span>
   ) : null;
 
@@ -27,6 +37,7 @@ interface Props {
   readonly id: string;
   readonly button: ButtonHTMLAttributes<HTMLButtonElement>;
   readonly count?: string;
+  readonly countTitle?: string;
   readonly open: boolean;
   readonly spine: number;
   readonly onTurn: () => void;
@@ -43,6 +54,7 @@ export default function TreeTypeRow({
   id,
   button,
   count,
+  countTitle,
   open,
   spine,
   onTurn,
@@ -103,7 +115,7 @@ export default function TreeTypeRow({
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pl-1.5 pr-2 text-left text-[13px] text-soft hover:bg-hover"
         >
           <span className="truncate">{row.title}</span>
-          <RowCount count={count} />
+          <RowCount count={count} title={countTitle} />
         </button>
       </div>
       {children && open && (

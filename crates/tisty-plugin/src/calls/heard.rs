@@ -124,6 +124,11 @@ pub struct CommandRun {
     pub folder: Maybe<String>,
     #[serde(default)]
     #[schemars(
+        description = "The id of the assistant whose folder it was run on, as agents.setSync takes it. It comes only from an option whose when says assistant in agents."
+    )]
+    pub agent: Maybe<String>,
+    #[serde(default)]
+    #[schemars(
         description = "The id of the list it was run on. It comes only when the plugin may read it."
     )]
     pub list: Maybe<String>,
