@@ -128,11 +128,12 @@ impl<'a> Ruling<'a> {
 
     /// One turning at a time: none starts until the copies of the keys before this turn are gone.
     pub fn cleaned_up(&self, turned: u32) -> Result<(), Hitch> {
+        let folds = self.remote.limits().folds_case;
         for before in 0..turned {
             let there = self.remote.list(&crate::sealed::folder(before))?;
             if there
                 .iter()
-                .any(|one| crate::marks::left_over(&one.name, turned))
+                .any(|one| crate::marks::left_over(&one.name, turned, folds).is_some())
             {
                 return Err(still_turning(self.cloud));
             }

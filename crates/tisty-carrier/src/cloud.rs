@@ -1055,13 +1055,14 @@ impl Carrier for Cloud {
             // Said before anything goes, or an emptied cloud would be sealed again with a key done with.
             patiently(|| {
                 let turned = ruling::reached(remote)?;
+                let folds = remote.limits().folds_case;
                 if crate::sealed::reading(&self.root).is_some() {
                     before += remote.other_keys_emptied(turned)?;
                     return Ok(());
                 }
                 if all
                     .iter()
-                    .any(|one| crate::marks::left_over(&one.name, turned))
+                    .any(|one| crate::marks::left_over(&one.name, turned, folds).is_some())
                 {
                     let root = self.root.clone();
                     return Err(crate::Hitch::Barred(Trouble::Sealing(root)));

@@ -412,7 +412,11 @@ impl<R: Remote> Remote for Sealed<R> {
     fn other_keys_emptied(&self, turned: u32) -> Result<usize, Hitch> {
         let turned = turned.max(self.key.turned());
         let all = self.inner.list("")?;
-        if all.iter().any(|one| marks::left_over(&one.name, turned)) {
+        let folds = self.folds();
+        if all
+            .iter()
+            .any(|one| marks::left_over(&one.name, turned, folds).is_some())
+        {
             return Err(Hitch::Barred(tisty_sync::Trouble::Sealing(
                 self.root.clone(),
             )));

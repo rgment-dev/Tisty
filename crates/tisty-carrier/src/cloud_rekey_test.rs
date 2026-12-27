@@ -796,13 +796,13 @@ fn planted(fake: &Fake, name: &str) {
 }
 
 #[test]
-fn what_another_program_left_beside_the_old_copy_is_told_and_goes_once_the_person_asks() {
+fn what_another_program_left_beside_the_old_copy_is_left_alone_and_holds_nothing_back() {
     let (setting, fake) = drive();
     let one = sealed_on(&setting, &fake);
     let strays = [
+        "sealed/.DS_Store",
         "sealed/desktop.ini",
-        "sealed/knock/.DS_Store",
-        "sealed/tisty.toml",
+        "sealed/store/Thumbs.db",
     ];
     for stray in strays {
         planted(&fake, stray);
@@ -811,13 +811,16 @@ fn what_another_program_left_beside_the_old_copy_is_told_and_goes_once_the_perso
     let mut turning = switched_over(&setting, &fake);
     to_the_end(&mut turning);
 
-    assert_eq!(turning.unswept(), strays.len());
-    let told = finishing(fake.clone(), &setting, "dev_b", false).unwrap();
-    assert_eq!((told.gone, told.left), (0, strays.len()));
-    assert_eq!(names_under(&fake, "sealed").len(), strays.len() + 1);
-    let done = finishing(fake.clone(), &setting, "dev_b", true).unwrap();
-    assert_eq!((done.gone, done.left), (strays.len(), 0));
-    only_the_turned_mark_stays(&fake);
+    assert_eq!(turning.unswept(), 0);
+    let told = finishing(fake.clone(), &setting, "dev_b", true).unwrap();
+    assert_eq!((told.gone, told.left), (0, 0));
+    let there = names_under(&fake, "sealed");
+    assert!(
+        strays
+            .iter()
+            .all(|stray| there.contains(&stray.to_string())),
+        "{there:?}"
+    );
     rekeyed(&setting, &fake, 1);
     left_behind(&fake);
     let last = reading_at(&setting, &fake, "dev_b", &one, 2);

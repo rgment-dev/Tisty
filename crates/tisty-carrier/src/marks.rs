@@ -36,12 +36,12 @@ pub(crate) fn is_one(name: &str) -> bool {
         .is_some_and(|(top, inside)| is_folder(top) && inside == MARK)
 }
 
-/// Whether it belongs to the copy a key before this turn sealed: once that key is done with, only its mark may stay.
-pub(crate) fn left_over(name: &str, turned: u32) -> bool {
-    !is_one(name)
-        && name
-            .split_once('/')
-            .is_some_and(|(top, _)| (0..turned).any(|before| folder(before) == top))
+/// The name inside of what is still there of the copy a key before this turn sealed. What Tisty did not write is no part
+/// of it: it is left alone, and holds nothing back.
+pub(crate) fn left_over(name: &str, turned: u32, folds: bool) -> Option<&str> {
+    let (top, inside) = name.split_once('/')?;
+    let before = (0..turned).any(|before| folder(before) == top);
+    (before && crate::cloud::sealing::ours_to_turn(inside, folds)).then_some(inside)
 }
 
 pub(crate) fn within(cloud: &str, turned: u32) -> Result<(), Hitch> {

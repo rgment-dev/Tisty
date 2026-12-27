@@ -1175,8 +1175,17 @@ fn a_late_upload_of_the_same_size_is_never_swept_by_the_machine_that_copied() {
 fn a_file_of_another_program_never_keeps_a_turned_cloud_from_being_emptied() {
     let switched = Step::Rekeyed(0, Until::Done);
     let hears = [Step::Round(0), Step::Round(0)];
-    let empties = [Step::Finished(0, true), Step::Emptied(0)];
-    assert!(told(&[&[ON, Step::Strayed, switched], &hears[..], &empties].concat()).emptied);
+    assert!(
+        told(
+            &[
+                &[ON, Step::Strayed, switched],
+                &hears[..],
+                &[Step::Emptied(0)]
+            ]
+            .concat()
+        )
+        .emptied
+    );
 }
 
 const CASES: u32 = 24;

@@ -167,7 +167,7 @@ fn sealed_over<'a>(
     crate::Sealed::new(Metered::over(plain, home, Class::Sealing), key, cloud)
 }
 
-fn ours_to_turn(name: &str, folds: bool) -> bool {
+pub(crate) fn ours_to_turn(name: &str, folds: bool) -> bool {
     (super::mirror::mirrored(name) || super::index::on_shelf(name))
         && !crate::sealed::stays_plain(name, folds)
         && !name
@@ -1093,21 +1093,20 @@ impl Past<'_> {
         Ruling::over(&metered, self.home, self.cloud).retired(self.turned)
     }
 
-    // Dead is what a twin says was copied from here just as it is, or with no twins everything, another program's files too.
+    // Dead is what a twin says was copied from here just as it is, or everything when no twins are asked for.
     fn dead(&self, twins: Option<&BTreeMap<String, Twin>>) -> Result<Sweep, Hitch> {
         let metered = Metered::over(self.plain, self.home, Class::Sealing);
+        let folds = metered.limits().folds_case;
         let mut sweep = Sweep {
             dead: Vec::new(),
             gone: 0,
             left: 0,
         };
         for turned in 0..self.turned {
-            let folder = crate::sealed::folder(turned);
-            for one in metered.list(&folder)? {
-                if !crate::marks::left_over(&one.name, self.turned) {
+            for one in metered.list(&crate::sealed::folder(turned))? {
+                let Some(inside) = crate::marks::left_over(&one.name, self.turned, folds) else {
                     continue;
-                }
-                let inside = one.name.get(folder.len() + 1..).unwrap_or_default();
+                };
                 let dead = twins.is_none_or(|twins| {
                     twins
                         .get(inside)
