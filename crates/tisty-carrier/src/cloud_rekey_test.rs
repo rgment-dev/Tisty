@@ -788,6 +788,42 @@ fn nothing_else_turns_until_the_copy_of_the_key_before_is_gone() {
     opens_only_with(&fake, 2);
 }
 
+fn planted(fake: &Fake, name: &str) {
+    let held = tempfile::tempdir().unwrap();
+    let at = held.path().join("planted");
+    std::fs::write(&at, "left by another program").unwrap();
+    fake.put(name, &at, Expect::Any).unwrap();
+}
+
+#[test]
+fn what_another_program_left_beside_the_old_copy_is_told_and_goes_once_the_person_asks() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let strays = [
+        "sealed/desktop.ini",
+        "sealed/knock/.DS_Store",
+        "sealed/tisty.toml",
+    ];
+    for stray in strays {
+        planted(&fake, stray);
+    }
+
+    let mut turning = switched_over(&setting, &fake);
+    to_the_end(&mut turning);
+
+    assert_eq!(turning.unswept(), strays.len());
+    let told = finishing(fake.clone(), &setting, "dev_b", false).unwrap();
+    assert_eq!((told.gone, told.left), (0, strays.len()));
+    assert_eq!(names_under(&fake, "sealed").len(), strays.len() + 1);
+    let done = finishing(fake.clone(), &setting, "dev_b", true).unwrap();
+    assert_eq!((done.gone, done.left), (strays.len(), 0));
+    only_the_turned_mark_stays(&fake);
+    rekeyed(&setting, &fake, 1);
+    left_behind(&fake);
+    let last = reading_at(&setting, &fake, "dev_b", &one, 2);
+    last.carrier.wipe().unwrap();
+}
+
 #[test]
 fn an_emptied_cloud_is_sealed_again_only_with_the_key_its_marks_tell() {
     let (setting, fake) = drive();

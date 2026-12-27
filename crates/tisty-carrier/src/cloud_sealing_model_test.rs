@@ -23,6 +23,7 @@ const MACHINES: usize = 4;
 const SETTLING: usize = 60;
 const MOST_CALLS: usize = 5_000;
 const A_LIE: u32 = 1_000_000;
+const STRAY: &str = "desktop.ini";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Until {
@@ -49,6 +50,8 @@ enum Step {
     Emptied(usize),
     /// An upload that left before the place closed lands in the old copy after the switch.
     Late,
+    /// Another program leaves a file of its own among the sealed ones.
+    Strayed,
     /// The provider says a turn no person makes.
     Lied(usize),
     /// So many of a machine's next reads get the word as it was so many changes ago.
@@ -99,6 +102,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         1 => who().prop_map(Step::WipedBehind),
         2 => who().prop_map(Step::Emptied),
         1 => Just(Step::Late),
+        1 => Just(Step::Strayed),
         1 => who().prop_map(Step::Lied),
         3 => (0..MACHINES, 1usize..5, 1usize..5).prop_map(|(at, ago, reads)| Step::Stale(at, ago, reads)),
         2 => Just(Step::Asked),
@@ -794,6 +798,12 @@ impl World {
         self.planted(&placed(Some(before), &name), &sealed);
     }
 
+    fn strayed(&self) {
+        if let Some(turned) = in_force(&self.said()) {
+            self.planted(&placed(Some(turned), STRAY), b"another program's");
+        }
+    }
+
     fn lied(&self, at: usize) -> Result<(), TestCaseError> {
         let said = self.said();
         if !matches!(tisty_sync::sealing_in(&said), Sealing::Plain) || said.is_empty() {
@@ -906,6 +916,7 @@ impl World {
             Step::WipedBehind(on) => self.wiped_behind(on),
             Step::Emptied(on) => self.emptied(on)?,
             Step::Late => self.late(),
+            Step::Strayed => self.strayed(),
             Step::Lied(on) => self.lied(on)?,
             Step::Stale(on, ago, reads) => self.cutting[on].word_from(ago, reads),
             Step::Asked => self.asked(),
@@ -922,7 +933,9 @@ impl World {
         for name in self.files().iter().filter(|name| split(name).0.is_some()) {
             let body = raw(&self.fake, name).unwrap();
             prop_assert!(
-                crate::marks::is_one(name) || tisty_share_proto::cloud::is_sealed(&body),
+                split(name).1 == STRAY
+                    || crate::marks::is_one(name)
+                    || tisty_share_proto::cloud::is_sealed(&body),
                 "{said}: {name} is not sealed"
             );
         }
@@ -1156,6 +1169,14 @@ fn a_cloud_emptied_while_its_key_turns_keeps_nothing_of_either_copy() {
 fn a_late_upload_of_the_same_size_is_never_swept_by_the_machine_that_copied() {
     let switched = Step::Rekeyed(0, Until::Switched);
     told(&[ON, switched, Step::Late, Step::Rekeyed(0, Until::Done)]);
+}
+
+#[test]
+fn a_file_of_another_program_never_keeps_a_turned_cloud_from_being_emptied() {
+    let switched = Step::Rekeyed(0, Until::Done);
+    let hears = [Step::Round(0), Step::Round(0)];
+    let empties = [Step::Finished(0, true), Step::Emptied(0)];
+    assert!(told(&[&[ON, Step::Strayed, switched], &hears[..], &empties].concat()).emptied);
 }
 
 const CASES: u32 = 24;

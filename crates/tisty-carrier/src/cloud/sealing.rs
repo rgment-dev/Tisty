@@ -122,7 +122,6 @@ struct Sweep {
 }
 
 struct Dead {
-    turned: u32,
     name: String,
     revision: String,
 }
@@ -679,7 +678,6 @@ impl Turning {
         Past {
             plain: &*self.plain,
             home: &self.home,
-            key: &self.key,
             cloud: &self.journal.cloud,
             turned: self.journal.turned,
         }
@@ -1055,7 +1053,6 @@ pub fn finish_rekey(
     let past = Past {
         plain: &*plain,
         home,
-        key,
         cloud,
         turned: key.turned(),
     };
@@ -1078,22 +1075,11 @@ pub fn finish_rekey(
 struct Past<'a> {
     plain: &'a dyn Remote,
     home: &'a Path,
-    key: &'a CloudKey,
     cloud: &'a str,
     turned: u32,
 }
 
 impl Past<'_> {
-    // The key at hand opens nothing of another turn, and listing and taking away need none.
-    fn folder(&self, turned: u32) -> crate::Sealed<Metered<'_>> {
-        crate::Sealed::at_turn(
-            Metered::over(self.plain, self.home, Class::Sealing),
-            self.key.clone(),
-            self.cloud,
-            turned,
-        )
-    }
-
     fn still(&self) -> Result<(), Hitch> {
         let metered = Metered::over(self.plain, self.home, Class::Sealing);
         let past = ruling::word(&metered)?.is_some_and(|(text, _)| {
@@ -1107,29 +1093,28 @@ impl Past<'_> {
         Ruling::over(&metered, self.home, self.cloud).retired(self.turned)
     }
 
-    // Dead is what a twin says was copied from here just as it is, or everything when no twins are asked for.
+    // Dead is what a twin says was copied from here just as it is, or with no twins everything, another program's files too.
     fn dead(&self, twins: Option<&BTreeMap<String, Twin>>) -> Result<Sweep, Hitch> {
-        let folds = self.plain.limits().folds_case;
-        let listed = |turned: u32| -> Result<Vec<Seen>, Hitch> {
-            let mut seen = self.folder(turned).list("")?;
-            seen.retain(|one| ours_to_turn(&one.name, folds));
-            Ok(seen)
-        };
+        let metered = Metered::over(self.plain, self.home, Class::Sealing);
         let mut sweep = Sweep {
             dead: Vec::new(),
             gone: 0,
             left: 0,
         };
         for turned in 0..self.turned {
-            for one in listed(turned)? {
+            let folder = crate::sealed::folder(turned);
+            for one in metered.list(&folder)? {
+                if !crate::marks::left_over(&one.name, self.turned) {
+                    continue;
+                }
+                let inside = one.name.get(folder.len() + 1..).unwrap_or_default();
                 let dead = twins.is_none_or(|twins| {
                     twins
-                        .get(&one.name)
+                        .get(inside)
                         .is_some_and(|twin| twin.from == one.revision)
                 });
                 match dead {
                     true => sweep.dead.push(Dead {
-                        turned,
                         name: one.name,
                         revision: one.revision,
                     }),
@@ -1141,13 +1126,14 @@ impl Past<'_> {
     }
 
     fn buried(&self, sweep: &mut Sweep, most: usize) -> Result<(), Hitch> {
+        let metered = Metered::over(self.plain, self.home, Class::Sealing);
         let some = sweep.dead.len().min(most);
         for (at, one) in sweep.dead.drain(..some).enumerate() {
             if at.is_multiple_of(WIPED_BETWEEN_LOOKS) {
                 self.still()?;
             }
             let as_seen = Some(one.revision.as_str()).filter(|revision| !revision.is_empty());
-            match self.folder(one.turned).delete(&one.name, as_seen) {
+            match metered.delete(&one.name, as_seen) {
                 Ok(()) | Err(Hitch::Missing(_)) => sweep.gone += 1,
                 Err(Hitch::Changed(_)) => sweep.left += 1,
                 Err(other) => return Err(other),
