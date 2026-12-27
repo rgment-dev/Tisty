@@ -61,6 +61,7 @@
         "Put the HTML inside an element of class `tisty-words` and link `words.css`, from the SDK.",
         "Images come inside, reduced to 1,280 pixels; formulas, as MathML; and diagrams, already drawn for the light or dark mode in use. If the mode changes, call again.",
         "Links have no address. Each one carries a number in `data-link`.",
+        "A sticky note beside a day comes with its paper and its color. In the ideas sheet, or in a document seen as notes, only its text comes.",
         "An audio, a video, an image from the internet or a file is a link with its name. A widget is shown as its code. A cited task or document is shown with the text written in the document.",
         "Each response holds up to 20 entries and 8 million characters. To get what is left, repeat the call with the same `entries` and the value of `next` in `after`. An image that does not fit in a response of its own, or that takes too long, is a link. This call can take up to 30 seconds.",
         "The page that draws a block for a document (`picture`) cannot make this call.",
