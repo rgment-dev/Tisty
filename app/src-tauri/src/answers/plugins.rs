@@ -1067,7 +1067,7 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
     }
     std::fs::read(records_at(cache).join(format!("{id}.json")))
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| Installed::read(&bytes))
         .ok_or_else(|| Refusal::of("gone"))
 }
 

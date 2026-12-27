@@ -8,6 +8,8 @@ use crate::record::Grant;
 // What a release stamps over: a copy nobody stamped is a developer's, so no range is held against it.
 const UNSTAMPED: Version = Version::new(0, 1, 0);
 
+const WSL: &str = "platform.wsl";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Platform {
@@ -48,6 +50,12 @@ impl Here {
             version: Version::parse(env!("CARGO_PKG_VERSION")).unwrap_or(UNSTAMPED),
             system: Platform::named(std::env::consts::OS),
         }
+    }
+
+    /// Whether that permission can reach anything on this system. One that cannot is neither asked for nor kept, and no
+    /// plugin is left shut for it.
+    pub fn means(&self, permission: &str) -> bool {
+        permission != WSL || self.system == Some(Platform::Windows)
     }
 }
 

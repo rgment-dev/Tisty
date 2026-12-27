@@ -62,6 +62,7 @@ use semver::Version;
 use crate::manifest::{Manifest, Permission};
 use crate::package::Package;
 use crate::permission::Class;
+use crate::record::Grant;
 use crate::runs::{Here, Stated};
 use crate::trust::{Provenance, SealFault, Vouched};
 
@@ -239,6 +240,7 @@ pub struct Admission {
     print: String,
     guides: BTreeMap<String, String>,
     locales: locale::Locales,
+    declared: Vec<Grant>,
     offered: Vec<Permission>,
     withheld: Vec<Permission>,
 }
@@ -266,6 +268,11 @@ impl Admission {
 
     pub fn locales(&self) -> &locale::Locales {
         &self.locales
+    }
+
+    /// What its manifest asks for that means something on this system.
+    pub fn declared(&self) -> &[Grant] {
+        &self.declared
     }
 
     pub fn offered(&self) -> &[Permission] {
@@ -356,10 +363,15 @@ pub fn admit_on(
     {
         return Err(Refusal::EntryMissing(missing.to_owned()));
     }
+    let asked = || {
+        let all = manifest.permissions.iter();
+        all.filter(|one| here.means(one.rule.id))
+    };
+    let declared = asked().map(Grant::of).collect();
     let mut offered = Vec::new();
     let mut withheld = Vec::new();
     let mut unserved = None;
-    for permission in &manifest.permissions {
+    for permission in asked() {
         let id = permission.rule.id;
         let allowed = provenance.allows(permission.rule);
         match (allowed, bridge::served(id), permission.required) {
@@ -385,6 +397,7 @@ pub fn admit_on(
         print: package.print(),
         guides,
         locales,
+        declared,
         offered,
         withheld,
     })

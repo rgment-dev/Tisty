@@ -302,13 +302,13 @@ fn changing_tisty(version: &str, permissions: &[&str]) -> Admission {
 
 #[test]
 fn a_new_required_permission_still_pauses_a_plugin_reviewed_to_change_tisty() {
-    let (a, b) = (perm("store.own", true), perm("platform.wsl", true));
+    let (a, b) = (perm("store.own", true), perm("agents.hooks", true));
     let was = installed(&changing_tisty("1.0.0", &[&a]), Path::All);
     assert_eq!(was.provenance, Provenance::ReviewedToChangeTisty);
 
     let paused = paused(update(&was, &changing_tisty("1.1.0", &[&a, &b])));
 
-    assert_eq!(ids(&paused.asks), ["platform.wsl"]);
+    assert_eq!(ids(&paused.asks), ["agents.hooks"]);
     assert_eq!(ids(&paused.record.granted), ["store.own"]);
 }
 

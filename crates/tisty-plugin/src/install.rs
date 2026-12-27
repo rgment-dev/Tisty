@@ -83,7 +83,7 @@ pub fn choose_each(
         print: admission.print().to_owned(),
         provenance: admission.provenance(),
         sealed_by: admission.sealed_by().map(str::to_owned),
-        declared: manifest.permissions.iter().map(Grant::of).collect(),
+        declared: admission.declared().to_vec(),
         granted,
         guides: admission.guides().clone(),
         linked: Vec::new(),

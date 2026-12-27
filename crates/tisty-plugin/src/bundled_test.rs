@@ -69,7 +69,7 @@ fn every_optional_is_approved_the_first_time() {
     let manifest = String::from_utf8(all["manifest.json"].clone()).unwrap();
     let wider = manifest.replace(
         r#"{"id":"docs.locked""#,
-        r#"{"id":"platform.wsl","why":"It needs it.","required":false},{"id":"docs.locked""#,
+        r#"{"id":"agents.hooks","why":"It needs it.","required":false},{"id":"docs.locked""#,
     );
     assert_ne!(manifest, wider);
     all.insert("manifest.json".to_owned(), wider.into_bytes());
@@ -80,7 +80,7 @@ fn every_optional_is_approved_the_first_time() {
     };
     assert_eq!(
         granted(&record),
-        vec!["links.read", "platform.wsl", "docs.locked"]
+        vec!["links.read", "agents.hooks", "docs.locked"]
     );
 }
 
@@ -91,7 +91,7 @@ fn a_new_optional_pauses_the_update_until_the_person_answers() {
     let manifest = String::from_utf8(all["manifest.json"].clone()).unwrap();
     let wider = manifest.replace(
         r#"{"id":"docs.locked""#,
-        r#"{"id":"platform.wsl","why":"It needs it.","required":false},{"id":"docs.locked""#,
+        r#"{"id":"agents.hooks","why":"It needs it.","required":false},{"id":"docs.locked""#,
     );
     assert_ne!(manifest, wider);
     all.insert("manifest.json".to_owned(), wider.into_bytes());
@@ -101,7 +101,7 @@ fn a_new_optional_pauses_the_update_until_the_person_answers() {
         panic!("not paused");
     };
     assert_eq!(paused.asks.len(), 1);
-    assert_eq!(paused.asks[0].id, "platform.wsl");
+    assert_eq!(paused.asks[0].id, "agents.hooks");
     assert_eq!(granted(&paused.record), vec!["links.read", "docs.locked"]);
 }
 

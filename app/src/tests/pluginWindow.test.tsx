@@ -1,12 +1,11 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PluginSetting } from "tisty-api";
-import { platform } from "tisty-platform";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Kept, Row } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt, fill, t } from "../locales";
-import { canOf, refusedAs } from "../plugins/keeping";
+import { refusedAs } from "../plugins/keeping";
 import PluginWindow from "../plugins/PluginWindow";
 import { asksSure } from "../sure";
 
@@ -498,38 +497,6 @@ describe("a plugin's own window", () => {
 
     await waitFor(() => expect(called("plugins_resume")).toHaveLength(1));
     expect(called("plugin_turn_on")).toEqual([]);
-  });
-
-  describe("the permission that reaches Linux distributions", () => {
-    const abilities = platform.abilities as { distros: boolean };
-    const before = abilities.distros;
-    afterEach(() => {
-      abilities.distros = before;
-    });
-    const wsl = (over: Partial<Asked> = {}) => asking("platform.wsl", over);
-    const named = () =>
-      plugin("acme.tidy").queryAllByRole("switch", { name: canOf("platform.wsl") });
-
-    it.each([
-      ["granted", { granted: [wsl()] }],
-      ["left off", { off: [wsl()] }],
-    ])("is listed while %s only where the system has them", async (_what, kept) => {
-      abilities.distros = false;
-      await mount(row(kept));
-      expect(named()).toHaveLength(0);
-      expect(document.body.textContent).not.toContain("WSL");
-      cleanup();
-
-      abilities.distros = true;
-      await mount(row(kept));
-      expect(named()).toHaveLength(1);
-    });
-
-    it("is still listed where there are none while the plugin requires it and it is off", async () => {
-      abilities.distros = false;
-      await mount(row({ off: [wsl({ required: true })] }));
-      expect(named()).toHaveLength(1);
-    });
   });
 
   it("shows the why of a permission the plugin left off, as its author's words", async () => {

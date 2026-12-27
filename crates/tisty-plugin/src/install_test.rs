@@ -67,7 +67,7 @@ fn a_loose_plugin_installs_only_once_each_risk_is_accepted_on_its_own() {
     let (a, b, c) = (
         perm("store.own", true),
         perm("sync.run", true),
-        perm("platform.wsl", true),
+        perm("agents.hooks", true),
     );
     let admission = loose(&[&a, &b, &c]);
     let every: Vec<Grant> = admission.offered().iter().map(Grant::of).collect();
@@ -78,20 +78,20 @@ fn a_loose_plugin_installs_only_once_each_risk_is_accepted_on_its_own() {
     let unread = |id: &str| Err(Refusal::WarningUnread(id.to_owned()));
 
     assert_eq!(accepting(&[]), unread("sync.run"));
-    assert_eq!(accepting(&[1]), unread("platform.wsl"));
+    assert_eq!(accepting(&[1]), unread("agents.hooks"));
     assert_eq!(accepting(&[2]), unread("sync.run"));
     assert_eq!(accepting(&[1, 2]), Ok(3));
 }
 
 #[test]
 fn leaving_out_a_required_risk_does_not_install_a_loose_plugin_without_it() {
-    let (a, b) = (perm("store.own", true), perm("platform.wsl", true));
+    let (a, b) = (perm("store.own", true), perm("agents.hooks", true));
     let admission = loose(&[&a, &b]);
     let marked: Vec<Grant> = admission.offered().iter().take(1).map(Grant::of).collect();
 
     assert_eq!(
         choose_each(&admission, &marked, &marked, &[]),
-        Err(Refusal::WarningUnread("platform.wsl".to_owned()))
+        Err(Refusal::WarningUnread("agents.hooks".to_owned()))
     );
 }
 
@@ -126,11 +126,11 @@ fn a_risky_permission_chosen_without_the_warning_is_refused() {
 
 #[test]
 fn a_critical_permission_chosen_without_the_warning_is_refused() {
-    let a = perm("platform.wsl", false);
+    let a = perm("agents.hooks", false);
     let admission = admitted("kanban-board", "1.0.0", &[&a], Provenance::Reviewed);
     assert_eq!(
         choose(&admission, Path::All, false, &[]),
-        Err(Refusal::WarningUnread("platform.wsl".to_owned()))
+        Err(Refusal::WarningUnread("agents.hooks".to_owned()))
     );
 }
 
@@ -164,13 +164,13 @@ fn required_only_with_just_a_risky_optional_needs_no_warning() {
 
 #[test]
 fn an_official_plugin_installs_critical_permissions_without_the_warning() {
-    let a = perm("platform.wsl", true);
+    let a = perm("agents.hooks", true);
     let admission = admitted("agents", "1.0.0", &[&a], Provenance::ReviewedToChangeTisty);
     assert!(admission.is_official());
 
     let record = choose(&admission, Path::All, false, &[]).unwrap().unwrap();
 
-    assert_eq!(ids(&record.granted), ["platform.wsl"]);
+    assert_eq!(ids(&record.granted), ["agents.hooks"]);
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn a_plugin_already_installed_is_refused_so_it_goes_through_an_update() {
 
 #[test]
 fn a_third_party_plugin_reviewed_to_change_tisty_still_needs_the_critical_warning() {
-    let a = perm("platform.wsl", true);
+    let a = perm("agents.hooks", true);
     let admission = admitted(
         "kanban-board",
         "1.0.0",
@@ -216,19 +216,19 @@ fn a_third_party_plugin_reviewed_to_change_tisty_still_needs_the_critical_warnin
     let refused = choose(&admission, Path::All, false, &[]).unwrap_err();
     let record = choose(&admission, Path::All, true, &[]).unwrap().unwrap();
 
-    assert_eq!(refused, Refusal::WarningUnread("platform.wsl".to_owned()));
-    assert_eq!(ids(&record.granted), ["platform.wsl"]);
+    assert_eq!(refused, Refusal::WarningUnread("agents.hooks".to_owned()));
+    assert_eq!(ids(&record.granted), ["agents.hooks"]);
 }
 
 #[test]
 fn an_official_plugin_reviewed_to_change_tisty_installs_critical_permissions_without_the_warning() {
-    let a = perm("platform.wsl", true);
+    let a = perm("agents.hooks", true);
     let admission = admitted("agents", "1.0.0", &[&a], Provenance::ReviewedToChangeTisty);
     assert!(admission.is_official());
 
     let record = choose(&admission, Path::All, false, &[]).unwrap().unwrap();
 
-    assert_eq!(ids(&record.granted), ["platform.wsl"]);
+    assert_eq!(ids(&record.granted), ["agents.hooks"]);
 }
 
 #[test]

@@ -24,7 +24,6 @@ export const macos: Platform = {
     clickAsksFrame: 2,
     clickFocusesButton: false,
     startupSettings: null,
-    distros: false,
     // WebKit serves it as the scheme itself.
     schemeOrigin: (scheme) => `${scheme}://localhost`,
   },

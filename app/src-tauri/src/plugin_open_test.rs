@@ -586,6 +586,30 @@ fn the_approved_manifest_is_none_when_the_package_is_missing() {
 }
 
 #[test]
+fn wsl_kept_from_before_counts_only_where_there_can_be_one_also_once_renewed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut kept = install(dir.path(), "kanban-board");
+    let wsl = Grant {
+        id: "platform.wsl".to_owned(),
+        required: true,
+        reach: Reach::Everything,
+        within: None,
+    };
+    kept.declared.push(wsl.clone());
+    kept.granted.push(wsl);
+    write_record(dir.path(), "kanban-board", &kept);
+
+    let means = tisty_plugin::runs::Here::now().means("platform.wsl");
+    let counted = [
+        record_now(dir.path(), "kanban-board"),
+        as_written(dir.path(), &kept),
+    ];
+    for now in counted {
+        assert_eq!(holds(&now.unwrap(), "platform.wsl"), means);
+    }
+}
+
+#[test]
 fn a_record_is_read_as_it_is_now_and_one_being_written_keeps_what_was_held() {
     let dir = tempfile::tempdir().unwrap();
     let kept = install(dir.path(), "kanban-board");

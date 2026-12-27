@@ -37,7 +37,7 @@ fn offering(paths: &Paths) -> Vec<Installed> {
         .filter_map(|entry| {
             let path = entry.path();
             let stem = path.file_stem()?.to_str()?.to_owned();
-            let record: Installed = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
+            let record = Installed::read(&std::fs::read(&path).ok()?)?;
             (path.extension()? == "json" && record.id == stem && id_well_formed(&record.id))
                 .then_some(record)
         })

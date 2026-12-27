@@ -104,8 +104,6 @@ export interface Abilities {
   readonly clickFocusesButton: boolean;
   /** Where the system lists the apps that open with it, if the window can take the person there. */
   readonly startupSettings: string | null;
-  /** Whether it can have Linux distributions inside, with their own agents. */
-  readonly distros: boolean;
   /** Where the window's engine serves a scheme of Tisty's own; at a place nothing else shares, when named one and the engine has them. */
   readonly schemeOrigin: (scheme: string, place?: string) => string;
 }

@@ -68,7 +68,7 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
         print: incoming.print().to_owned(),
         provenance: incoming.provenance(),
         sealed_by: incoming.sealed_by().map(str::to_owned),
-        declared: manifest.permissions.iter().map(Grant::of).collect(),
+        declared: incoming.declared().to_vec(),
         granted: kept,
         guides: incoming.guides().clone(),
         linked: installed
@@ -161,13 +161,13 @@ pub fn ahead(installed: &Installed, directory: &Directory, here: &Here) -> Optio
     let version = Version::parse(&release.version).ok()?;
     (against(installed, &version)? == Ordering::Greater).then(|| Ahead {
         version: release.version.clone(),
-        asks: asks_more(installed, release),
+        asks: asks_more(installed, release, here),
     })
 }
 
-fn asks_more(installed: &Installed, release: &Release) -> Option<bool> {
+fn asks_more(installed: &Installed, release: &Release, here: &Here) -> Option<bool> {
     let mut narrow = false;
-    for asked in &release.permissions {
+    for asked in release.permissions.iter().filter(|one| here.means(&one.id)) {
         let mut before = installed.declared.iter().filter(|one| one.id == asked.id);
         let known = before.clone().next().is_some();
         let granted = installed.granted.iter().any(|one| one.id == asked.id);

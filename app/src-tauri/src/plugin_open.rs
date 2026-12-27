@@ -96,7 +96,7 @@ fn record(cache: &Path, id: &str) -> Option<Installed> {
         return None;
     }
     let at = cache.join(RECORDS).join(format!("{id}.json"));
-    let record: Installed = serde_json::from_slice(&std::fs::read(at).ok()?).ok()?;
+    let record = Installed::read(&std::fs::read(at).ok()?)?;
     (record.id == id && record.standing(SERVED) == Standing::Ready).then_some(record)
 }
 
@@ -327,9 +327,9 @@ pub fn listed(cache: &Path, backs: Backs<'_>) -> Vec<(Installed, Opened)> {
 // Nothing once its record is gone. One that does not read is being written right now, and whoever writes it renews it.
 fn as_written(cache: &Path, kept: &Installed) -> Option<Installed> {
     let said = std::fs::read(cache.join(RECORDS).join(format!("{}.json", kept.id))).ok()?;
-    let now = serde_json::from_slice(&said).ok();
     Some(
-        now.filter(|now: &Installed| now.id == kept.id)
+        Installed::read(&said)
+            .filter(|now| now.id == kept.id)
             .unwrap_or_else(|| kept.clone()),
     )
 }

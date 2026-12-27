@@ -245,6 +245,39 @@ fn recorded_as(provenance: &str) -> Installed {
 }
 
 #[test]
+fn wsl_is_told_of_a_plugin_and_of_its_newer_version_only_on_windows() {
+    let mut release = release_for(b"x");
+    release.permissions.push(Asking {
+        id: "platform.wsl".to_owned(),
+        required: true,
+    });
+    let all = directory_of(vec![entry_of("kanban-board", vec![release])]);
+    let mut held = recorded_as("listed");
+    held.declared = vec![tisty_plugin::record::Grant {
+        id: "store.own".to_owned(),
+        required: true,
+        reach: tisty_plugin::manifest::Reach::Everything,
+        within: None,
+    }];
+    held.granted = held.declared.clone();
+    let told = |system| {
+        let here = Here {
+            system: Some(system),
+            ..mac("1.61.0")
+        };
+        let shown = shelved(&all, &all.entries[0], &[], &here, "en").unwrap();
+        let named: Vec<_> = shown.permissions.into_iter().map(|one| one.id).collect();
+        (named, update::ahead(&held, &all, &here).unwrap().asks)
+    };
+
+    for system in [Platform::Macos, Platform::Linux] {
+        assert_eq!(told(system), (vec!["store.own".to_owned()], Some(false)));
+    }
+    let both = ["store.own", "platform.wsl"].map(str::to_owned).to_vec();
+    assert_eq!(told(Platform::Windows), (both, Some(true)));
+}
+
+#[test]
 fn the_shelf_marks_what_is_installed() {
     let all = directory_of(vec![entry_of("kanban-board", vec![release_for(b"x")])]);
     let shown_with =

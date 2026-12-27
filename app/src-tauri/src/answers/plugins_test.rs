@@ -443,7 +443,7 @@ fn a_loose_package_installs_only_with_each_risk_accepted_whatever_the_window_sen
     let (_folder, judged) = judged_loose(&[
         perm("store.own", true),
         perm("processes.run", true),
-        perm("platform.wsl", true),
+        perm("agents.hooks", true),
     ]);
     let cache = tempfile::tempdir().unwrap();
     let key = |id: &str| key_of(id, &Reach::Everything);
@@ -457,14 +457,14 @@ fn a_loose_package_installs_only_with_each_risk_accepted_whatever_the_window_sen
         chosen_record(&judged, &marked, true, cache.path(), &State::default())
     };
 
-    for some in [&[][..], &["processes.run"], &["platform.wsl"]] {
+    for some in [&[][..], &["processes.run"], &["agents.hooks"]] {
         let unread = installing(some).unwrap_err();
         assert_eq!(unread.code, "warningUnread", "{some:?}");
     }
-    let record = installing(&["processes.run", "platform.wsl"]).unwrap();
+    let record = installing(&["processes.run", "agents.hooks"]).unwrap();
     assert_eq!(
         granted_ids(&record),
-        ["store.own", "processes.run", "platform.wsl"]
+        ["store.own", "processes.run", "agents.hooks"]
     );
 }
 
