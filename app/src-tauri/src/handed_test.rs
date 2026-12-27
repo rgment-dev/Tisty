@@ -722,3 +722,35 @@ fn a_look_asked_for_now_is_due_however_lately_the_last_one_was() {
 
     assert!(due(&knocking, ANSWERED_EVERY));
 }
+
+#[test]
+fn an_ask_that_came_right_after_a_look_is_answered_as_the_person_syncs_and_not_by_a_round_of_tisty()
+{
+    let two = two();
+    sealed_with(&two, &key(7));
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let (giving, taking) = (Knocking::default(), Knocking::default());
+    let gives = |by| {
+        giving.round_by(by);
+        if due(&giving, ANSWERED_EVERY) {
+            answering(&two.giver, &two.giving, &key(7)).unwrap();
+        }
+    };
+    let takes = |by| {
+        taking.round_by(by);
+        due(&taking, ASKED_EVERY) && asking(&two.asker, &taking, &two.asking).unwrap()
+    };
+    gives(tisty_carrier::Consumer::Tisty);
+    assert!(!takes(tisty_carrier::Consumer::Tisty), "only asked for");
+
+    gives(tisty_carrier::Consumer::Tisty);
+    assert!(!takes(tisty_carrier::Consumer::Person), "nobody answered");
+
+    gives(tisty_carrier::Consumer::Person);
+    assert!(
+        !takes(tisty_carrier::Consumer::Tisty),
+        "its time has not come"
+    );
+    assert!(takes(tisty_carrier::Consumer::Person));
+}

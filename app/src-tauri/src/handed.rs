@@ -551,6 +551,13 @@ impl Knocking {
         *self.looked.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
+    /// The person is told that syncing by hand hands a key over sooner, so only their round looks before its time.
+    pub(crate) fn round_by(&self, by: tisty_carrier::Consumer) {
+        if matches!(by, tisty_carrier::Consumer::Person) {
+            self.look_now();
+        }
+    }
+
     fn reset(&self) {
         *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.trusted.lock().unwrap_or_else(PoisonError::into_inner) = None;
