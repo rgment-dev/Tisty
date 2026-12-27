@@ -770,7 +770,7 @@ fn sealed_since(
 ) -> Result<(Vec<String>, usize, bool), Hitch> {
     let folds = plain.limits().folds_case;
     let (behind, kept) = (plain.list("")?, sealed.list("")?);
-    let late = super::histories::not_held(&behind, &kept);
+    let late = super::histories::not_held(&behind, &kept, plain)?;
     let standing: BTreeMap<&str, u64> = kept
         .iter()
         .filter(|one| ours_to_turn(&one.name, folds))

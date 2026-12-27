@@ -1,4 +1,30 @@
 use super::*;
+use crate::fakes::{Counting, Fake};
+use tisty_core::seal::{Seal, line};
+
+fn with_live(said: &[u8]) -> Fake {
+    let (fake, dir) = (Fake::drive(), tempfile::tempdir().unwrap());
+    let at = dir.path().join("live");
+    std::fs::write(&at, said).unwrap();
+    fake.put("store/dev_a/active.tisty", &at, crate::Expect::Any)
+        .unwrap();
+    fake
+}
+
+fn sealed_as(seg: u32) -> String {
+    let key = tisty_core::signing::SigningKey::from_bytes(&[3; 32]);
+    let seal = Seal {
+        seg,
+        at: 0,
+        tip: [0; 32],
+        n: 1,
+        closed: false,
+    };
+    format!(
+        "{{\"v\":20,\"op\":\"task.add\"}}\n{}",
+        line(&key, "dev_a", &seal)
+    )
+}
 
 fn seen(name: &str, bytes: u64) -> Seen {
     Seen {
@@ -19,7 +45,11 @@ fn of(device: &str, closed: &[u64], live: Option<u64>) -> Vec<Seen> {
 }
 
 fn held(behind: &[Seen], kept: &[Seen]) -> bool {
-    not_held(behind, kept).is_empty()
+    held_from(behind, kept, &with_live(sealed_as(1).as_bytes()))
+}
+
+fn held_from(behind: &[Seen], kept: &[Seen], from: &Fake) -> bool {
+    not_held(behind, kept, from).unwrap().is_empty()
 }
 
 #[test]
@@ -91,8 +121,51 @@ fn a_computer_with_nothing_kept_is_the_only_one_named() {
     behind.extend(of("dev_b", &[], Some(10)));
     behind.push(seen("docs/aaaaaaaa-0001.md", 7));
 
-    let late = not_held(&behind, &of("dev_a", &[], Some(50)));
+    let late = not_held(&behind, &of("dev_a", &[], Some(50)), &Fake::drive()).unwrap();
 
     assert_eq!(late.into_iter().collect::<Vec<_>>(), ["dev_b"]);
     assert!(held(&[], &of("dev_a", &[], Some(50))));
+}
+
+#[test]
+fn a_live_segment_left_alone_answers_to_the_number_its_own_seal_says() {
+    let alone = |live| of("dev_a", &[], Some(live));
+    let kept = of("dev_a", &[900, 950], Some(40));
+    let second = with_live(sealed_as(2).as_bytes());
+    let third = with_live(sealed_as(3).as_bytes());
+
+    assert!(held_from(&alone(930), &kept, &second));
+    assert!(!held_from(&alone(960), &kept, &second));
+    assert!(held_from(&alone(40), &kept, &third));
+    assert!(
+        !held_from(&alone(60), &kept, &third),
+        "bigger than the live one, smaller than the first"
+    );
+}
+
+#[test]
+fn a_live_segment_left_alone_that_says_no_number_is_not_held() {
+    let kept = of("dev_a", &[900], Some(40));
+    let unsealed = with_live(b"{\"v\":20,\"op\":\"task.add\"}\n");
+
+    assert!(!held_from(&of("dev_a", &[], Some(30)), &kept, &unsealed));
+    assert!(!held_from(
+        &of("dev_a", &[], Some(30)),
+        &kept,
+        &Fake::drive()
+    ));
+}
+
+#[test]
+fn a_number_that_cannot_be_read_now_stops_the_look_instead_of_guessing() {
+    let from = with_live(sealed_as(1).as_bytes());
+    from.fail_after(0, Hitch::Unreachable(None, "cut".into()));
+
+    let looked = not_held(
+        &of("dev_a", &[], Some(30)),
+        &of("dev_a", &[900], Some(4)),
+        &from,
+    );
+
+    assert!(matches!(looked, Err(Hitch::Unreachable(..))));
 }
