@@ -26,7 +26,7 @@ pub struct Reaching {
     built: Mutex<Option<Built>>,
     why_not: Mutex<Option<String>>,
     keyed: Mutex<Option<Keyed>>,
-    tried: Mutex<Option<(Locked, usize)>>,
+    tried: Mutex<Option<Tried>>,
     unsealed: Mutex<Option<(String, i64)>>,
     seed_of: Mutex<SeedKnown>,
 }
@@ -52,10 +52,26 @@ impl PartialEq for Locked {
 
 impl Eq for Locked {}
 
+/// What no key here opened, asked again only once the place, its key or the stores taken in change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tried {
+    pub locked: Locked,
+    pub turned: Option<u32>,
+    pub forebears: usize,
+    /// False while the place could not be asked: it stays shut meanwhile, and the next round asks again.
+    pub settled: bool,
+}
+
 #[derive(Clone)]
 pub struct Keyed {
     pub locked: Locked,
     pub key: tisty_share_proto::cloud::CloudKey,
+}
+
+impl Keyed {
+    pub fn reads(&self, sealed: &tisty_carrier::SealedAs) -> bool {
+        self.locked.cloud == sealed.cloud && self.key.turned() == sealed.turned
+    }
 }
 
 struct Built {
@@ -79,7 +95,7 @@ impl Reaching {
         }
     }
 
-    pub fn tried(&self) -> Option<(Locked, usize)> {
+    pub fn tried(&self) -> Option<Tried> {
         self.tried.lock().ok()?.clone()
     }
 
@@ -128,14 +144,10 @@ impl Reaching {
         }
     }
 
-    pub fn tried_for(&self, locked: Option<(Locked, usize)>) {
+    pub fn tried_for(&self, tried: Option<Tried>) {
         if let Ok(mut held) = self.tried.lock() {
-            *held = locked;
+            *held = tried;
         }
-    }
-
-    pub fn sealed(&self) -> Option<Locked> {
-        self.keyed().map(|one| one.locked)
     }
 
     pub fn keyed(&self) -> Option<Keyed> {
@@ -242,6 +254,10 @@ use tisty_session::reach::Reached;
 
 /// The provider itself, for the turn of a cloud and the knocks beside it, which write there under rules of their own.
 pub fn plain_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
+    #[cfg(test)]
+    if let Some(remote) = stood_in(home) {
+        return Ok(remote);
+    }
     tisty_carrier::off::away(|| remote_of(home, at)).map(|(remote, _)| remote)
 }
 
@@ -260,15 +276,9 @@ fn cloud_of(
 ) -> Result<(Shared, Arc<Tokens>), String> {
     let (inner, tokens) = remote_of(home, at)?;
     let remote: Arc<dyn tisty_carrier::Remote> = match opening {
-        Opening::Keyed(keyed) => match tisty_carrier::Sealed::opened(
-            inner,
-            keyed.key.clone(),
-            &keyed.locked.cloud,
-            &keyed.locked.named,
-        ) {
-            Some(sealed) => Arc::new(sealed),
-            None => return Err("the key does not open the cloud the log names".to_string()),
-        },
+        Opening::Keyed(keyed) => sealed_with(inner, keyed)?,
+        // Guarded under the key, so not even its mark is written with one from before.
+        Opening::Outdated(keyed) => sealed_with(tisty_carrier::Guarded::withheld(inner), keyed)?,
         Opening::InTheClear(clear) if clear.covers(at) => match may {
             Some(may) => Arc::new(tisty_carrier::Guarded::asking(inner, may)),
             None => inner,
@@ -278,6 +288,17 @@ fn cloud_of(
         }
     };
     Ok((Arc::new(Cloud::over(remote, home)), tokens))
+}
+
+fn sealed_with(
+    inner: impl tisty_carrier::Remote + 'static,
+    keyed: &Keyed,
+) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
+    let Locked { cloud, named, .. } = &keyed.locked;
+    match tisty_carrier::Sealed::opened(inner, keyed.key.clone(), cloud, named) {
+        Some(sealed) => Ok(Arc::new(sealed)),
+        None => Err("the key does not open the cloud the log names".to_string()),
+    }
 }
 
 fn remote_of(home: &Path, at: &CloudAt) -> Result<Reached, String> {
@@ -372,6 +393,44 @@ impl InMemory {
 }
 
 #[cfg(test)]
+type StandIns = std::collections::BTreeMap<PathBuf, Arc<dyn tisty_carrier::Remote>>;
+
+#[cfg(test)]
+static STAND_INS: Mutex<StandIns> = Mutex::new(StandIns::new());
+
+#[cfg(test)]
+fn stood_in(home: &Path) -> Option<Arc<dyn tisty_carrier::Remote>> {
+    STAND_INS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(home)
+        .cloned()
+}
+
+#[cfg(test)]
+pub(crate) fn stands_in(home: &Path, remote: Arc<dyn tisty_carrier::Remote>) {
+    STAND_INS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(home.to_path_buf(), remote);
+}
+
+#[cfg(test)]
+static UNWRITABLE: Mutex<std::collections::BTreeSet<String>> =
+    Mutex::new(std::collections::BTreeSet::new());
+
+#[cfg(test)]
+pub(crate) fn unwritable(scope: &str, now: bool) {
+    let mut held = UNWRITABLE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    match now {
+        true => held.insert(scope.to_string()),
+        false => held.remove(scope),
+    };
+}
+
+#[cfg(test)]
 static READS: Mutex<std::collections::BTreeMap<String, usize>> =
     Mutex::new(std::collections::BTreeMap::new());
 
@@ -415,6 +474,13 @@ impl Secrets for InMemory {
         Ok(Self::kept().get(&format!("{}/{key}", self.0)).cloned())
     }
     fn write(&self, key: &str, value: &str) -> Result<(), Hitch> {
+        if UNWRITABLE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&self.0)
+        {
+            return Err(Hitch::Broke("the keychain takes nothing".into()));
+        }
         Self::kept().insert(format!("{}/{key}", self.0), value.to_string());
         Ok(())
     }

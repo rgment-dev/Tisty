@@ -106,11 +106,12 @@ describe("what is sought among the installed", () => {
     expect(names({ category: "personal" })).toEqual(["Clima"]);
   });
 
-  it("finds one of Tisty's own by the words its row shows", () => {
+  it("finds one of Tisty's own by what its package says, and by no words of Tisty's", () => {
     const own = { ...rows[0], id: "brainsty", name: "Brainsty", official: true };
-    const shown = t("welcomePluginBrainWhy").split(" ").slice(0, 4).join(" ");
+    const byWelcome = t("welcomePluginBrainWhy").split(" ").slice(0, 4).join(" ");
 
-    const found = installedFor([own], { ...NOTHING_SOUGHT, asked: shown });
+    const found = installedFor([own], { ...NOTHING_SOUGHT, asked: "lluvia" });
     expect(found.map((one) => one.name)).toEqual(["Brainsty"]);
+    expect(installedFor([own], { ...NOTHING_SOUGHT, asked: byWelcome })).toEqual([]);
   });
 });

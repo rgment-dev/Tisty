@@ -90,7 +90,7 @@ Si un complemento deja de responder, Tisty lo apaga y sigue funcionando sin él.
 - Si lo tenías a la vista, un aviso abajo a la derecha te lo dice, por ejemplo **Brainsty se cerró**.
 - Para abrirlo otra vez, usa su interruptor, o **Volver a encender** en ese aviso.
 
-En un Mac, uno que se queda trabado puede trabar también la ventana de Tisty. Si pasa, cierra Tisty y ábrelo otra vez.
+En un Mac, uno que se queda trabado puede trabar también la ventana de Tisty. Si pasa, cierra Tisty y ábrelo otra vez. Si pasa dos veces seguidas, Tisty se abre sin ningún complemento y un aviso dice **Los complementos están en pausa**: usa **Volver a cargarlos** para recuperarlos. Lo que tenías guardado no se pierde.
 
 Lo que ya estaba guardado no cambia. Si tenías algo sin guardar en la ventana de un diagrama, la ventana te ofrece **Copiar**, y la principal de Tisty guarda otra copia hasta que la cierres. Solo se pierde el nombre que estabas escribiendo en ese momento.
 

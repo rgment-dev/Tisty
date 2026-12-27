@@ -65,7 +65,7 @@ fn said_sealed(session: &Mutex<Session>, cloud: &str, by: &Seed) -> String {
 }
 
 fn sealed_now(session: &Mutex<Session>) -> Option<Locked> {
-    held(session).reach.sealed()
+    held(session).reach.keyed().map(|one| one.locked)
 }
 
 #[test]
@@ -99,8 +99,8 @@ fn without_the_phrase_the_cloud_is_read_as_it_stands_and_the_try_is_remembered()
     tauri::async_runtime::block_on(seal_the_cloud(&session));
 
     assert_eq!(sealed_now(&session), None);
-    let (tried, _) = held(&session).reach.tried().unwrap();
-    assert_eq!(tried.cloud, "cloud_one");
+    let tried = held(&session).reach.tried().unwrap();
+    assert_eq!(tried.locked.cloud, "cloud_one");
 }
 
 #[test]
@@ -364,7 +364,7 @@ fn a_key_another_machine_handed_here_opens_a_sealed_cloud_without_the_phrase() {
         Some(key.named_for(&cloud))
     );
     assert_eq!(
-        cloud_key(&session, &cloud)
+        cloud_key(&session, &tisty_carrier::SealedAs::of(cloud.as_str(), 0))
             .unwrap()
             .map(|one| one.named_for(&cloud)),
         Some(key.named_for(&cloud))
@@ -382,7 +382,11 @@ fn a_key_kept_but_never_said_handed_is_not_read() {
     tauri::async_runtime::block_on(seal_the_cloud(&session));
 
     assert_eq!(sealed_now(&session), None);
-    assert!(cloud_key(&session, &cloud).unwrap().is_none());
+    assert!(
+        cloud_key(&session, &tisty_carrier::SealedAs::of(cloud.as_str(), 0))
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -431,7 +435,7 @@ fn a_handed_key_gone_from_the_keychain_falls_back_to_the_phrase() {
     held(&session).config.key_handed = Some(cloud.clone());
 
     assert_eq!(
-        cloud_key(&session, &cloud)
+        cloud_key(&session, &tisty_carrier::SealedAs::of(cloud.as_str(), 0))
             .unwrap()
             .map(|one| one.named_for(&cloud)),
         Some(CloudKey::of(&seed(7)).named_for(&cloud))
@@ -617,4 +621,292 @@ fn a_read_begun_before_the_phrase_was_typed_never_hides_it() {
         seed_person(&session).unwrap(),
         Some(seed(7).root().person())
     );
+}
+
+// The provider shows the place as it was before the key turned: the first word, and nothing kept here says otherwise.
+const BEFORE_THE_TURN: &str = "shape = 3\nneeds = \"1.35.0\"\nsealed = \"cloud_one\"\n";
+
+#[test]
+fn a_log_that_names_the_turned_key_never_lets_the_phrase_s_first_key_read_the_old_place() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    begun(&mut held(&session), &seed(7)).unwrap();
+    held(&session)
+        .commit(Op::CloudSealed {
+            s: "cloud_one".into(),
+            k: Some(CloudKey::of_turn(&seed(7), 1).named_for("cloud_one")),
+        })
+        .unwrap();
+    word_here(&session, BEFORE_THE_TURN);
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(sealed_now(&session), None);
+    assert_eq!(
+        held(&session).carrying().err().map(|refusal| refusal.code),
+        Some("cloudSealed")
+    );
+}
+
+#[test]
+fn a_known_limit_with_no_log_heard_the_phrase_keys_the_place_as_it_was_before_the_turn() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    begun(&mut held(&session), &seed(7)).unwrap();
+    word_here(&session, BEFORE_THE_TURN);
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(
+        sealed_now(&session).map(|one| one.named),
+        Some(CloudKey::of(&seed(7)).named_for("cloud_one"))
+    );
+}
+
+fn turned_word(cloud: &str) -> String {
+    format!("shape = 3\nneeds = \"1.35.0\"\nsealed = \"{cloud}.1\"\nsealing = \"rekey:resting\"\n")
+}
+
+fn turned_key(by: u8, turned: u32) -> CloudKey {
+    CloudKey::of_turn(&seed(by), turned)
+}
+
+fn keyed_turn(session: &Mutex<Session>) -> Option<u32> {
+    held(session).reach.keyed().map(|one| one.key.turned())
+}
+
+fn logged(session: &Mutex<Session>, cloud: &str, named: &str) {
+    held(session)
+        .commit(Op::CloudSealed {
+            s: cloud.to_string(),
+            k: Some(named.to_string()),
+        })
+        .unwrap();
+}
+
+fn handed_here(session: &Mutex<Session>, cloud: &str, key: &CloudKey) {
+    crate::handed::keep(cloud, key).unwrap();
+    held(session).config.key_handed = Some(cloud.to_string());
+}
+
+fn home_here(session: &Mutex<Session>) -> PathBuf {
+    held(session).reach.home_of(&account("mario"))
+}
+
+#[test]
+fn a_machine_with_the_phrase_whose_log_names_the_turned_key_is_keyed_with_it() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    let named = turned_key(7, 1).named_for("cloud_one");
+    logged(&session, "cloud_one", &named);
+    word_here(&session, &turned_word("cloud_one"));
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(keyed_turn(&session), Some(1));
+    assert_eq!(sealed_now(&session).map(|one| one.named), Some(named));
+}
+
+#[test]
+fn an_open_computer_lets_go_of_the_first_key_as_soon_as_the_word_says_the_cloud_went_on() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    said_sealed(&session, "cloud_one", &seed(7));
+    sealed_up_there(&session, "cloud_one");
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+    assert_eq!(keyed_turn(&session), Some(0));
+
+    word_here(&session, &turned_word("cloud_one"));
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(keyed_turn(&session), None);
+    assert_eq!(
+        held(&session).carrying().err().map(|refusal| refusal.code),
+        Some("cloudSealed")
+    );
+    assert_eq!(
+        held(&session).reach.tried().map(|tried| tried.settled),
+        Some(false)
+    );
+}
+
+#[test]
+fn a_computer_holding_only_a_handed_first_key_drops_it_once_the_word_says_the_cloud_went_on() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let cloud = store_of(&session);
+    handed_here(&session, &cloud, &turned_key(7, 0));
+    sealed_up_there(&session, &cloud);
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+    assert_eq!(keyed_turn(&session), Some(0));
+
+    word_here(&session, &turned_word(&cloud));
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(keyed_turn(&session), None);
+    assert_eq!(
+        held(&session).carrying().err().map(|refusal| refusal.code),
+        Some("cloudSealed")
+    );
+}
+
+#[test]
+fn a_handed_key_opens_the_cloud_only_where_it_is_the_logged_one_or_comes_after() {
+    for (named_there, handed, opens) in [(0, 1, true), (1, 1, true), (2, 1, false)] {
+        let kept = tempfile::tempdir().unwrap();
+        let session = opened(&kept);
+        let cloud = store_of(&session);
+        logged(
+            &session,
+            &cloud,
+            &turned_key(7, named_there).named_for(&cloud),
+        );
+        handed_here(&session, &cloud, &turned_key(7, handed));
+        word_here(&session, &turned_word(&cloud));
+
+        tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+        assert_eq!(
+            keyed_turn(&session),
+            opens.then_some(handed),
+            "the log names {named_there}"
+        );
+    }
+}
+
+#[test]
+fn a_word_gone_back_to_the_first_key_never_takes_a_machine_back_once_it_used_the_next() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    begun(&mut held(&session), &seed(7)).unwrap();
+    word_here(&session, BEFORE_THE_TURN);
+    tisty_carrier::key_used(
+        &home_here(&session),
+        &tisty_carrier::SealedAs::of("cloud_one", 1),
+    )
+    .unwrap();
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(keyed_turn(&session), Some(1));
+}
+
+#[test]
+fn a_phrase_is_told_apart_as_later_earlier_fitting_or_another_person_s() {
+    let locked = Locked {
+        at: account("mario"),
+        cloud: "cloud_one".into(),
+        named: turned_key(7, 1).named_for("cloud_one"),
+    };
+    let told = |by: u8, turned: Option<u32>| match picked(&seed(by), &locked, turned) {
+        Picked::Fits(key) => ("fits", Some(key.turned())),
+        Picked::Later(key) => ("later", Some(key.turned())),
+        Picked::Nothing => ("nothing", None),
+    };
+
+    assert_eq!(told(7, Some(2)), ("later", Some(2)));
+    assert_eq!(told(7, Some(0)), ("nothing", None));
+    assert_eq!(told(7, Some(1)), ("fits", Some(1)));
+    assert_eq!(told(7, None), ("fits", Some(1)));
+    assert_eq!(told(4, Some(1)), ("nothing", None));
+}
+
+#[test]
+fn the_key_asked_by_turn_or_by_name_is_that_one_and_never_a_handed_key_of_another() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let cloud = store_of(&session);
+    let handed = turned_key(7, 0);
+    handed_here(&session, &cloud, &handed);
+    let at_turn = |turned: u32| {
+        cloud_key(
+            &session,
+            &tisty_carrier::SealedAs::of(cloud.as_str(), turned),
+        )
+        .unwrap()
+        .map(|key| key.named_for(&cloud))
+    };
+    let by_name = |named: &str| {
+        key_named(&session, &cloud, named)
+            .unwrap()
+            .map(|key| key.named_for(&cloud))
+    };
+    assert_eq!(at_turn(1), None);
+    assert_eq!(by_name(&turned_key(3, 1).named_for(&cloud)), None);
+
+    keep(&held(&session).paths, &seed(3)).unwrap();
+    begun(&mut held(&session), &seed(3)).unwrap();
+
+    assert_eq!(at_turn(0), Some(handed.named_for(&cloud)));
+    assert_eq!(at_turn(1), Some(turned_key(3, 1).named_for(&cloud)));
+    for key in [handed, turned_key(3, 0), turned_key(3, 1)] {
+        let named = key.named_for(&cloud);
+        assert_eq!(by_name(&named), Some(named.clone()));
+    }
+    assert_eq!(by_name("no key"), None);
+}
+
+#[test]
+fn the_log_keeps_the_name_of_a_key_whole_however_late_its_turn() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let named = turned_key(7, tisty_share_proto::cloud::MOST_TURNS).named_for("cloud_one");
+
+    logged(&session, "cloud_one", &named);
+
+    assert_eq!(held(&session).state.sealed.get("cloud_one"), Some(&named));
+}
+
+#[test]
+fn a_cloud_that_still_shows_the_word_from_before_is_asked_again_at_the_next_round() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let cloud = store_name();
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    logged(&session, &cloud, &turned_key(7, 0).named_for(&cloud));
+    word_here(&session, &turned_word(&cloud));
+    let plain: std::sync::Arc<dyn tisty_carrier::Remote> =
+        std::sync::Arc::new(crate::handed::tests::Shelf::default());
+    crate::reaching::stands_in(&home_here(&session), plain.clone());
+    let next = turned_key(7, 1);
+    let named = next.named_for(&cloud);
+    tisty_carrier::Sealed::opened(plain.clone(), next, &cloud, &named)
+        .unwrap()
+        .mark_it()
+        .unwrap();
+    let shows = |word: String| {
+        let at = kept.path().join("word");
+        std::fs::write(&at, word).unwrap();
+        plain
+            .put(tisty_carrier::NAMED, &at, tisty_carrier::Expect::Any)
+            .unwrap();
+        tauri::async_runtime::block_on(seal_the_cloud(&session));
+        keyed_turn(&session)
+    };
+    let closing = format!("shape = 3\nsealed = \"{cloud}\"\nsealing = \"rekey:closed:dev_a:1\"\n");
+
+    assert_eq!(shows(closing), None);
+    assert_eq!(shows(turned_word(&cloud)), Some(1));
+
+    assert_eq!(held(&session).state.sealed.get(&cloud), Some(&named));
+}
+
+#[test]
+fn a_cloud_whose_word_went_missing_is_still_read_with_the_key_handed_here_before_any_log_names_it()
+{
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let cloud = store_of(&session);
+    handed_here(&session, &cloud, &turned_key(7, 0));
+    assert_eq!(held(&session).state.sealed_cloud(), None);
+    word_here(&session, "shape = 3\nneeds = \"1.34.0\"\n");
+
+    tauri::async_runtime::block_on(seal_the_cloud(&session));
+
+    assert_eq!(keyed_turn(&session), Some(0));
 }

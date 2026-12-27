@@ -17,6 +17,7 @@ import { parseArgs } from "node:util";
 
 const HERE = import.meta.dirname;
 const TEMPLATE = join(HERE, "template");
+const EXAMPLES = join(HERE, "examples");
 // Installing a package, npm gives its .gitignore this name.
 const IGNORE = ".npmignore";
 const NOT_ITS_OWN = new Set(["node_modules", "package"]);
@@ -24,7 +25,7 @@ const NOT_ITS_OWN = new Set(["node_modules", "package"]);
 const LONGEST_NAME = 60;
 const NOBODY = "Your name";
 
-const USAGE = `npm create tisty-plugin <folder> [-- --name "My plugin"] [--author "Your name"] [--github you]`;
+const USAGE = `npm create tisty-plugin <folder> [-- --name "My plugin"] [--author "Your name"] [--github you] [--example pull-requests]`;
 
 /// What is wrong with an id, which is the name of the folder, or nothing.
 export function amiss(id, { reserved, reserved_prefix: prefix }) {
@@ -75,8 +76,33 @@ function held(name) {
   return said;
 }
 
+/// The folder of an example, which holds only what it does in another way than the template.
+function exampleOf(name) {
+  const all = readdirSync(EXAMPLES);
+  if (!all.includes(name))
+    throw new Error(`there is no example "${name}": choose ${all.join(" or ")}`);
+  return join(EXAMPLES, name);
+}
+
+/// The template, or an example over it in place of all that is the template's own plugin.
+function laid(folder, example) {
+  const over = example === undefined ? null : exampleOf(example);
+  const replaced = new Set(over ? readdirSync(over) : []);
+  mkdirSync(dirname(folder), { recursive: true });
+  cpSync(TEMPLATE, folder, {
+    recursive: true,
+    filter: (one) => {
+      const name = relative(TEMPLATE, one);
+      return !NOT_ITS_OWN.has(name) && !replaced.has(name);
+    },
+  });
+  if (over) cpSync(over, folder, { recursive: true });
+  if (existsSync(join(folder, IGNORE)))
+    renameSync(join(folder, IGNORE), join(folder, ".gitignore"));
+}
+
 /// A plugin that builds and passes its check, in a folder that is not there or is empty.
-export function created(folder, { name, author, github }) {
+export function created(folder, { name, author, github, example }) {
   const id = free(folder);
   const said = (value) => JSON.stringify(value);
   const title = held(name) ?? spoken(id);
@@ -85,13 +111,8 @@ export function created(folder, { name, author, github }) {
   const by = held(author) ?? NOBODY;
   const page = github ? `https://github.com/${github}` : "https://example.com";
 
-  mkdirSync(dirname(folder), { recursive: true });
-  cpSync(TEMPLATE, folder, {
-    recursive: true,
-    filter: (one) => !NOT_ITS_OWN.has(relative(TEMPLATE, one)),
-  });
-  if (existsSync(join(folder, IGNORE)))
-    renameSync(join(folder, IGNORE), join(folder, ".gitignore"));
+  laid(folder, example);
+  const template = JSON.parse(readFileSync(join(TEMPLATE, "manifest.json"), "utf8"));
   const manifest = readFileSync(join(folder, "manifest.json"), "utf8");
   const was = JSON.parse(manifest);
   changed(join(folder, "manifest.json"), [
@@ -104,7 +125,8 @@ export function created(folder, { name, author, github }) {
     [said(was.repository), said(`${page}/${id}`)],
   ]);
   for (const one of ["package.json", "package-lock.json"])
-    changed(join(folder, one), [[`tisty-plugin-${was.id}`, `tisty-plugin-${id}`]]);
+    changed(join(folder, one), [[`tisty-plugin-${template.id}`, `tisty-plugin-${id}`]]);
+  changed(join(folder, "package.json"), [[said(template.description), said(was.description)]]);
   changed(join(folder, "LICENSE"), [["2026 Your name", `${new Date().getFullYear()} ${by}`]]);
   changed(join(folder, "README.md"), [[`# ${was.name}\n`, `# ${title}\n`]]);
   for (const one of readdirSync(join(folder, "locales"))) {
@@ -140,14 +162,17 @@ async function main() {
       name: { type: "string" },
       author: { type: "string" },
       github: { type: "string" },
+      example: { type: "string" },
     },
   });
   if (positionals.length !== 1) throw new Error(USAGE);
   const folder = resolve(positionals[0]);
+  if (values.example !== undefined) exampleOf(values.example);
   const how = await asked({ ...values, id: free(folder) });
   const { id, title, by } = created(folder, {
     ...how,
     author: how.author ?? ofGit("user.name"),
+    example: values.example,
   });
   const left = [
     ...(by === NOBODY ? ["your name, in manifest.json and LICENSE"] : []),

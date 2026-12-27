@@ -32,7 +32,7 @@ import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
-import { isOn, refusedAs, saidOf, troubleOf } from "../plugins/keeping";
+import { isOn, refusedAs, safeWhy, saidOf, troubleOf } from "../plugins/keeping";
 import MermaidPicker from "../plugins/MermaidPicker";
 import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { NOTHING_NEW, nothingToTell, updated } from "../plugins/updating";
@@ -111,19 +111,21 @@ export default function Plugins({ tell, fail }: Props) {
       .then(last((all) => setAhead(all ?? [])))
       .catch(last(() => setAhead([])));
   }, [fail]);
+  const opened = useHosted().plugins;
+  const openIds = opened.map((one) => one.id).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what opens or closes from elsewhere in this window tells nobody
   useEffect(() => {
     look();
     return () => {
       turn.current += 1;
     };
-  }, [look]);
+  }, [look, openIds]);
   useEffect(() => {
     const heard = onTold("pluginsChanged", look);
     return () => void heard.then((off) => off()).catch(() => undefined);
   }, [look]);
 
   // An open plugin goes by its own name in the language Tisty speaks; one that is not open, by its record's.
-  const opened = useHosted().plugins;
   const spoken = (row: Row): Row => ({
     ...row,
     name: opened.find((one) => one.id === row.id)?.name ?? row.name,
@@ -314,18 +316,18 @@ export default function Plugins({ tell, fail }: Props) {
         <div role="status" className="my-4">
           <Note
             kind="warn"
-            title={t("pluginsSafe")}
+            title={t(listed.safe.all ? "pluginsHeld" : "pluginsSafe")}
             act={
               <NoteButton
                 label={t("pluginsResume")}
-                onPress={() => resume(t("pluginsResumed"))}
+                onPress={() =>
+                  resume(t(listed.safe?.all ? "pluginsHeldResumed" : "pluginsResumed"))
+                }
                 disabled={working}
               />
             }
           >
-            {listed.safe.suspect
-              ? fill("pluginsSafeSuspect", listed.safe.suspect)
-              : t("pluginsSafeWhy")}
+            {safeWhy(listed.safe)}
           </Note>
         </div>
       )}

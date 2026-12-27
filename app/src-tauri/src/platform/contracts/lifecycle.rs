@@ -4,6 +4,8 @@ use tauri::{AppHandle, RunEvent, WebviewWindow};
 pub trait Lifecycle {
     /// On the main thread.
     fn started(&self, app: &AppHandle);
+    /// The person chose another language, a code Tisty has words in. From any thread, with the session let go.
+    fn spoken(&self, _app: &AppHandle, _lang: &'static str) {}
     /// On the main thread.
     fn window_made(&self, window: &WebviewWindow);
     /// Inside the event loop: it never blocks.

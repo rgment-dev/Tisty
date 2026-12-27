@@ -55,19 +55,22 @@ pub(crate) fn here_now(
     session: &Mutex<Session>,
     knocking: &Knocking,
 ) -> Result<(Here, Option<CloudKey>), Unreached> {
-    let (here, keyed) = place_now(session, knocking)?;
-    let key = match keyed.filter(|keyed| keyed.locked.cloud == here.cloud) {
+    let (here, _, keyed) = place_now(session, knocking)?;
+    let key = match keyed {
         Some(keyed) => opened(knocking, &here, &keyed.key)?.then_some(keyed.key),
         None => None,
     };
     Ok((here, key))
 }
 
-// Only the place: taking an ask away needs no key, so it never waits on the mark.
-pub(crate) fn place_now(
-    session: &Mutex<Session>,
-    knocking: &Knocking,
-) -> Result<(Here, Option<crate::reaching::Keyed>), Unreached> {
+type Place = (
+    Here,
+    tisty_carrier::SealedAs,
+    Option<crate::reaching::Keyed>,
+);
+
+// Only the place, and the key this machine reads it with now: taking an ask away needs none, so it never waits on the mark.
+pub(crate) fn place_now(session: &Mutex<Session>, knocking: &Knocking) -> Result<Place, Unreached> {
     let (at, home, device, paths, keyed) = {
         let session = held(session);
         let at = tisty_carrier::cloud_of(session.config.sync.as_ref())
@@ -83,7 +86,7 @@ pub(crate) fn place_now(
             session.reach.keyed(),
         )
     };
-    let Sealing::Sealed(cloud) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
+    let Sealing::Sealed(sealed) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
     else {
         return Err("the cloud is not sealed".into());
     };
@@ -91,11 +94,12 @@ pub(crate) fn place_now(
     let here = Here {
         paths,
         device,
-        cloud,
+        cloud: sealed.cloud.clone(),
         plain,
         home,
     };
-    Ok((here, keyed))
+    let keyed = keyed.filter(|keyed| keyed.reads(&sealed));
+    Ok((here, sealed, keyed))
 }
 
 struct Free<'a>(&'a AtomicBool);
@@ -146,14 +150,13 @@ fn tended(app: &AppHandle, knocking: &Knocking) {
             session.state.sealed.clone(),
         )
     };
-    let Sealing::Sealed(cloud) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
+    let Sealing::Sealed(sealed) = tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home))
     else {
         return;
     };
-    let every = match keyed
-        .as_ref()
-        .is_some_and(|keyed| keyed.locked.cloud == cloud)
-    {
+    // One the cloud went on from is no key of it any more: this machine asks for the next one, as if it held none.
+    let keyed = keyed.filter(|keyed| keyed.reads(&sealed));
+    let every = match keyed.is_some() {
         true => ANSWERED_EVERY,
         false => ASKED_EVERY,
     };
@@ -268,6 +271,10 @@ pub(crate) fn asking(
     let Some(key) = judged else {
         return Ok(false);
     };
+    if !follows_the_log(session, &here.cloud, &key) {
+        knock::unanswered(&*here.plain, &here.home, &here.device.0)?;
+        return Err("the key handed here comes before the one the log names".into());
+    }
     took(session, here, &key)?;
     *asked = None;
     *knocking
@@ -275,6 +282,15 @@ pub(crate) fn asking(
         .lock()
         .unwrap_or_else(PoisonError::into_inner) = None;
     Ok(true)
+}
+
+/// A key the signed log says is done with, or this machine saw done with, is never taken, whoever hands it and whatever
+/// the place shows.
+pub(crate) fn follows_the_log(session: &Mutex<Session>, cloud: &str, key: &CloudKey) -> bool {
+    let session = held(session);
+    let logged = session.state.sealed.get(cloud);
+    logged.is_none_or(|named| key.follows(cloud, named))
+        && key.turned() >= crate::keying::turn_known(&session, cloud)
 }
 
 // Fetched once a key, and a mark that could not be fetched is a hitch, never a wrong key.
@@ -304,6 +320,16 @@ pub(crate) fn kept_for(
     cloud: &str,
     key: &CloudKey,
 ) -> Result<(), String> {
+    // The key opened the place, while the word heard here may still name the one before: no round brings the new one in
+    // to a machine shut out.
+    let home = {
+        let session = held(session);
+        tisty_carrier::cloud_of(session.config.sync.as_ref()).map(|at| session.reach.home_of(at))
+    };
+    if let Some(home) = home {
+        tisty_carrier::key_used(&home, &tisty_carrier::SealedAs::of(cloud, key.turned()))
+            .map_err(|hitch| hitch.code().to_string())?;
+    }
     keep(cloud, key)?;
     let was = {
         let mut session = held(session);
@@ -425,7 +451,11 @@ pub(crate) fn sealed_for(
     key: &CloudKey,
     signer: &SigningKey,
     voucher: Option<&Voucher>,
-) -> Result<Handed, String> {
+) -> Result<Handed, Unreached> {
+    // Asked afresh, as the cloud may have gone on to another key since this machine last judged its own.
+    if !opens(here, key)? {
+        return Err("the key this computer holds is not the one the cloud uses now".into());
+    }
     let mut answer = handed(ask, key, &here.device.0, signer)
         .ok_or("the cloud's key could not be sealed for the machine that asked")?;
     if let Some((share, certificate)) = voucher {
@@ -516,6 +546,18 @@ pub(crate) fn let_go(session: &Mutex<Session>, knocking: &Knocking) {
 }
 
 impl Knocking {
+    /// The next look is due already, however lately the last one was.
+    pub(crate) fn look_now(&self) {
+        *self.looked.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// The person is told that syncing by hand hands a key over sooner, so only their round looks before its time.
+    pub(crate) fn round_by(&self, by: tisty_carrier::Consumer) {
+        if matches!(by, tisty_carrier::Consumer::Person) {
+            self.look_now();
+        }
+    }
+
     fn reset(&self) {
         *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.trusted.lock().unwrap_or_else(PoisonError::into_inner) = None;

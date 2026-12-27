@@ -382,10 +382,8 @@ fn carried_name(resources: &Path, id: &str, tongue: &str) -> Option<String> {
 pub fn named(resources: Option<&Path>, cache: &Path, record: &Installed, tongue: &str) -> String {
     resources
         .and_then(|resources| carried_name(resources, &record.id, tongue))
-        .unwrap_or_else(|| {
-            let locales = crate::plugin_open::locales_of(cache, record);
-            locale::named(&locales, &record.name, tongue).to_owned()
-        })
+        .or_else(|| approved::called(cache, record, tongue))
+        .unwrap_or_else(|| record.name.clone())
 }
 
 // Each official the installer carries: installed once, kept up to date, never back after the person removed it.

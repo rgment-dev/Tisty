@@ -354,6 +354,8 @@ fn run(trial: Trial) -> Ran {
         .build(context)
         .unwrap();
 
+    the_menu_follows_the_language(app.handle());
+
     let answered_in = Arc::new(Mutex::new(Vec::new()));
     asked_from_outside(app.handle(), &answered_in);
 
@@ -388,6 +390,21 @@ fn run(trial: Trial) -> Ran {
         written,
         answered_in,
         report,
+    }
+}
+
+fn the_menu_follows_the_language(app: &AppHandle) {
+    for lang in ["en", "es", "fr"] {
+        crate::language(app, &Some(lang.to_owned()));
+        let titles: Vec<String> = app
+            .menu()
+            .map(|menu| menu.items().unwrap())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|one| one.as_submenu()?.text().ok())
+            .collect();
+        let wanted = ["edit", "windowMenu", "help"].map(|word| crate::worded(lang, word));
+        assert_eq!(titles.get(1..), Some(&wanted[..]), "the menu in {lang}");
     }
 }
 

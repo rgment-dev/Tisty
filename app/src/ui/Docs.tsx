@@ -623,6 +623,7 @@ export default function Docs({
   const reads = opensReading(cardHere, plugins);
   const agent = uncarded(carded, !lentOn, reads);
   const { reader, still } = useStill(open?.file, bolted, ownSheet, agent);
+  const onlyRead = still || agent.held;
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
@@ -880,7 +881,8 @@ export default function Docs({
   const waits = cardFor(carded, own, cardPage);
   const lentCard = keeps ? waits : null;
   const over = overWords({ placed, card: lentCard && { card: lentCard } }, !ownSheet && !settling);
-  const main = useKeysBack(preparing);
+  // Told as of no document: the one still open goes at once, and its notices with it.
+  const main = useKeysBack(preparing, onlyRead ? undefined : () => tell(t("keyNoPlace")));
   const wall = { maxWidth: `${across}px` };
   const sheetOf = useMemo(
     () => (sheets ? sheetFor(leaf, landscape, t("sheetsBreak")) : undefined),
@@ -953,7 +955,7 @@ export default function Docs({
       .then(() => {
         const now = lastRead.current.get(file)?.text ?? "";
         const fresh = freshFence(before, now, source, create.item.language);
-        if (!fresh) return;
+        if (!fresh || own?.diary) return;
         const paper = { id: "", file, title: called, place };
         return openedIn(create, paper, fresh.fence.at, fresh.nth, source);
       })
@@ -1169,6 +1171,7 @@ export default function Docs({
                   file={open.file}
                   place={place}
                   wholeable
+                  windowless={own?.diary}
                   left={{ caret: caretFor(open.file), onCaret: caretLeft }}
                   view={viewing}
                   more={!sheets && pageMore}
@@ -1195,7 +1198,7 @@ export default function Docs({
                   onSeen={(at) => {
                     if (own?.file) stood.current.set(own.file, at);
                   }}
-                  reading={still || agent.held}
+                  reading={onlyRead}
                   limited={ofAgent}
                   rolls={keeps}
                   label={called || t("untitledDoc")}

@@ -706,6 +706,22 @@ fn a_ready_record_is_opened_and_closing_removes_it() {
 }
 
 #[test]
+fn what_is_open_now_names_an_official_as_any_other() {
+    let approved = Approved::default();
+    let mut ours = everything();
+    ours.id = "diary".to_owned();
+    ours.provenance = Provenance::ReviewedToChangeTisty;
+    assert!(ours.is_official());
+    assert!(approved.open(ours));
+    assert_eq!(approved.open_now(), ["diary"]);
+
+    assert!(approved.open(everything()));
+    let mut open = approved.open_now();
+    open.sort();
+    assert_eq!(open, ["diary", "kanban-board"]);
+}
+
+#[test]
 fn renewing_replaces_the_record_of_a_plugin_that_is_open() {
     let approved = Approved::default();
     assert!(approved.open(everything()));

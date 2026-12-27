@@ -89,7 +89,7 @@ fn hears(session: &Session) -> bool {
     said_plain || session.reach.tried().is_some()
 }
 
-/// True when this round was spent looking for the notice, so the rest of the knocking waits for the next.
+/// True when this round was spent on the notice of a cloud turned back to plain, so the rest of the knocking waits.
 pub fn looked_for(app: &AppHandle, session: &Mutex<Session>, knocking: &Knocking) -> bool {
     let (at, home) = {
         let session = held(session);
@@ -108,24 +108,43 @@ pub fn looked_for(app: &AppHandle, session: &Mutex<Session>, knocking: &Knocking
     let Ok(plain) = crate::handed::reached(knocking, &home, &at) else {
         return true;
     };
-    let notice = match knock::unsealed_of(&*plain, &home) {
+    match noticed(session, &*plain, &home) {
+        true => {
+            tauri::async_runtime::block_on(crate::identity::seal_the_cloud(session));
+            let _ = ToWindow::Stirred(None).everywhere(app);
+            true
+        }
+        false => !goes_on(knocking, &home),
+    }
+}
+
+// Whether a notice stood up there that this machine believes.
+fn noticed(session: &Mutex<Session>, plain: &dyn Remote, home: &Path) -> bool {
+    let notice = match knock::unsealed_of(plain, home) {
         Ok(Some(notice)) => notice,
-        Ok(None) => return true,
+        Ok(None) => return false,
         Err(why) => {
             witness::note(
                 channel::CLOUD,
                 "the notice of a cloud turned back to plain could not be read",
                 &[("why", Fact::Why(why.code().to_string()))],
             );
-            return true;
+            return false;
         }
     };
-    let took = heard(&held(session), &notice);
-    if took {
-        tauri::async_runtime::block_on(crate::identity::seal_the_cloud(session));
-        let _ = ToWindow::Stirred(None).everywhere(app);
+    heard(&held(session), &notice)
+}
+
+// While the place still says it is sealed what is missing is its key, so this same look goes on to ask for it.
+fn goes_on(knocking: &Knocking, home: &Path) -> bool {
+    let sealed = matches!(
+        tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(home)),
+        Sealing::Sealed(_)
+    );
+    if sealed {
+        knocking.look_now();
     }
-    true
+    sealed
 }
 
 #[cfg(test)]

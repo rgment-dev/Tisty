@@ -137,16 +137,18 @@ fn nothing_waits(captures: &Captures) {
 }
 
 #[test]
-fn only_plugins_open_and_allowed_are_offered_and_tisty_own_come_first() {
-    let all = [community("zeta"), official(), community("alpha")];
+fn only_plugins_open_and_allowed_are_offered_in_one_list_by_name() {
+    let mut zeta = community("zeta");
+    zeta.0.name = "atlas".to_owned();
+    let all = [zeta, official(), community("alpha")];
     let (captures, approved) = kept_in(&all);
 
     assert_eq!(
         plugins(&captures.offered(&approved, |_| None)),
-        ["diary", "alpha", "zeta"]
+        ["zeta", "alpha", "diary"]
     );
-    assert!(captures.offered(&approved, |_| None)[0].official);
     assert!(!captures.offered(&approved, |_| None)[1].official);
+    assert!(captures.offered(&approved, |_| None)[2].official);
 }
 
 #[test]

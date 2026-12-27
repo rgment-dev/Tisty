@@ -1,9 +1,11 @@
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::Serialize;
+use tisty_core::config::CloudAt;
 use tisty_core::event::DeviceId;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Paths, api::syncing::person};
@@ -13,7 +15,7 @@ use tisty_share_proto::phrase::{self, Words};
 use tisty_share_proto::seed::Seed;
 use zeroize::Zeroizing;
 
-use crate::reaching::{Keyed, Locked};
+use crate::reaching::{Keyed, Locked, Tried};
 use crate::{Answer, Refusal, Session, blamed, elsewhere, held};
 
 const SEED: &str = "seed";
@@ -194,11 +196,13 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
     // Only a copy still being sealed, here or up there, is read plain on the log's word; a place that says plain never is.
     let said = match tisty_carrier::sealing_of(&tisty_carrier::mirrored_at(&home)) {
         _ if sealing_here => None,
-        tisty_carrier::Sealing::Sealed(cloud) => Some(Some(cloud)),
+        tisty_carrier::Sealing::Sealed(said) => Some(Some(said)),
         tisty_carrier::Sealing::Copying(tisty_carrier::Turn::On) => None,
         _ => Some(None),
     };
-    let (paths, forebears, persons, here, handed, locked) = {
+    let heard = said.iter().flatten().map(|said| said.turned).next();
+    let said = said.map(|said| said.map(|said| said.cloud));
+    let (paths, forebears, persons, here, handed, locked, turned, plain_at) = {
         let session = held(session);
         let handed = session.config.key_handed.clone();
         let unsealed = crate::unsealing::believed_now(&session);
@@ -226,21 +230,20 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
             cloud,
             named,
         });
-        let looked = wanted
-            .clone()
-            .map(|locked| (locked, session.state.forebears.len()));
-        let keyed_already = session.reach.sealed().is_some_and(|now| {
-            wanted.as_ref().is_some_and(|wanted| {
-                wanted.named.is_empty()
-                    && now.at.same_account(&wanted.at)
-                    && now.cloud == wanted.cloud
-            })
-        });
         // Nothing wanted is settled before anything is compared, so a try left from a sealed log never outlives it.
-        let Some(locked) = wanted.clone() else {
+        let Some(locked) = wanted else {
             session.reach.tried_for(None);
             session.reach.seal_with(None);
             return;
+        };
+        // The word heard may be behind what this machine did itself, and it never goes back to an earlier key.
+        let used = tisty_carrier::key_turn(&home, &locked.cloud);
+        let turned = heard.max((used > 0).then_some(used));
+        let looked = Tried {
+            locked: locked.clone(),
+            turned,
+            forebears: session.state.forebears.len(),
+            settled: true,
         };
         // A place that says nothing of a seal is never sealed with a key only guessed at.
         if locked.named.is_empty()
@@ -248,15 +251,28 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
             && handed.as_deref() != Some(&*locked.cloud)
             && !session.state.persons.names_a_person()
         {
-            session.reach.tried_for(looked);
+            session.reach.tried_for(Some(looked));
             session.reach.seal_with(None);
             return;
         }
-        if wanted == session.reach.sealed()
-            || keyed_already
-            || (looked.is_some() && looked == session.reach.tried())
-        {
+        let keyed_already = session
+            .reach
+            .keyed()
+            .is_some_and(|now| still_reads(&now, &locked, turned));
+        if keyed_already || session.reach.tried().as_ref() == Some(&looked) {
             return;
+        }
+        // A key the cloud went on from is let go of at once, whether or not the next one is at hand yet.
+        let gone_on = session
+            .reach
+            .keyed()
+            .is_some_and(|now| turned.is_some_and(|turned| now.key.turned() != turned));
+        if gone_on {
+            session.reach.tried_for(Some(Tried {
+                settled: false,
+                ..looked
+            }));
+            session.reach.seal_with(None);
         }
         (
             session.paths.clone(),
@@ -265,13 +281,15 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
             session.config.device_id.clone(),
             handed,
             locked,
+            turned,
+            (home, at),
         )
     };
     let (looking, wanted) = (locked.cloud.clone(), locked.named.clone());
     let asks_the_seed = persons.names_a_person() || !locked.named.is_empty();
     let opens = move |seed: &Seed| match wanted.is_empty() {
         true => persons.names(&seed.root().person(), &here),
-        false => CloudKey::of(seed).named_for(&looking) == wanted,
+        false => CloudKey::of_named(seed, &looking, &wanted).is_some(),
     };
     let known = forebears.len();
     // A phrase guessed rather than named comes only from this store, never one it took in.
@@ -279,8 +297,10 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
         true => BTreeSet::new(),
         false => forebears,
     };
-    let fits =
-        |key: &CloudKey| locked.named.is_empty() || key.named_for(&locked.cloud) == locked.named;
+    let fits = |key: &CloudKey| {
+        turned.is_none_or(|turned| key.turned() == turned)
+            && (locked.named.is_empty() || key.follows(&locked.cloud, &locked.named))
+    };
     // A handed key opened this cloud's mark when it came, while a phrase is only a guess until the log names its key.
     let from_handed = match handed.as_deref() == Some(locked.cloud.as_str()) {
         true => handed_key(locked.cloud.clone()).await.filter(fits),
@@ -298,7 +318,29 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
             Err(_) => None,
         },
     };
-    let key = from_handed.or_else(|| seed.map(|seed| CloudKey::of(&seed)).filter(fits));
+    let picked = match (&from_handed, &seed) {
+        (Some(key), _) => Picked::Fits(key.clone()),
+        (None, Some(seed)) => picked(seed, &locked, turned),
+        (None, None) => Picked::Nothing,
+    };
+    let key = match picked {
+        Picked::Fits(key) => Some(key),
+        Picked::Nothing => None,
+        Picked::Later(key) => match went_on(session, plain_at, &locked.cloud, &key).await {
+            true => Some(key),
+            false => {
+                let session = held(session);
+                session.reach.tried_for(Some(Tried {
+                    locked,
+                    turned,
+                    forebears: known,
+                    settled: false,
+                }));
+                session.reach.seal_with(None);
+                return;
+            }
+        },
+    };
     let session = held(session);
     match key {
         Some(key) => {
@@ -316,8 +358,78 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
                 "the cloud is sealed with a phrase this machine does not hold, so it is read as it stands",
                 &[],
             );
-            session.reach.tried_for(Some((locked, known)));
+            session.reach.tried_for(Some(Tried {
+                locked,
+                turned,
+                forebears: known,
+                settled: true,
+            }));
             session.reach.seal_with(None);
+        }
+    }
+}
+
+fn still_reads(now: &Keyed, wanted: &Locked, turned: Option<u32>) -> bool {
+    now.locked.at.same_account(&wanted.at)
+        && now.locked.cloud == wanted.cloud
+        && turned.is_none_or(|turned| now.key.turned() == turned)
+        && (wanted.named.is_empty() || now.key.follows(&wanted.cloud, &wanted.named))
+}
+
+enum Picked {
+    Fits(CloudKey),
+    /// Later than the one the log names: the place has to prove it went on to it.
+    Later(CloudKey),
+    Nothing,
+}
+
+fn picked(seed: &Seed, locked: &Locked, turned: Option<u32>) -> Picked {
+    if locked.named.is_empty() {
+        return Picked::Fits(CloudKey::of_turn(seed, turned.unwrap_or(0)));
+    }
+    let Some(logged) = CloudKey::of_named(seed, &locked.cloud, &locked.named) else {
+        return Picked::Nothing;
+    };
+    match turned {
+        Some(turned) if turned > logged.turned() => Picked::Later(CloudKey::of_turn(seed, turned)),
+        Some(turned) if turned < logged.turned() => Picked::Nothing,
+        _ => Picked::Fits(logged),
+    }
+}
+
+// Only a mark this very phrase could make tells the place went on, and then the log says so for the other machines. False
+// is asked again at the next round: a provider may still show the word from before.
+async fn went_on(
+    session: &Mutex<Session>,
+    (home, at): (PathBuf, CloudAt),
+    cloud: &str,
+    key: &CloudKey,
+) -> bool {
+    let (asked, named) = (key.clone(), cloud.to_string());
+    let stands = elsewhere(move || {
+        let there = crate::reaching::looked_at(&home, &at)?;
+        tisty_carrier::stands(&*there, &home, &asked, &named).map_err(|e| e.code().to_string())
+    })
+    .await;
+    match stands {
+        Ok(Ok(true)) => {
+            if let Err(why) = crate::sealing::keyed(session, cloud, &key.named_for(cloud)) {
+                witness::warn(
+                    channel::CLOUD,
+                    "the cloud went on to another key and the log could not name it",
+                    &[("why", Fact::Why(why.code.to_string()))],
+                );
+            }
+            true
+        }
+        Ok(Ok(false)) | Err(_) => false,
+        Ok(Err(why)) => {
+            witness::note(
+                channel::CLOUD,
+                "the cloud says it went on to another key and it could not be checked yet",
+                &[("why", Fact::Why(why))],
+            );
+            false
         }
     }
 }
@@ -473,7 +585,7 @@ pub(crate) fn fits(seed: &Seed, session: &Session) -> bool {
     !session.state.persons.names_a_person() || ours(seed, session)
 }
 
-fn seed_here(session: &Mutex<Session>) -> Answer<Option<Seed>> {
+pub(crate) fn seed_here(session: &Mutex<Session>) -> Answer<Option<Seed>> {
     let Some((paths, forebears, persons, here)) =
         gated(session, |session| session.state.persons.names_a_person())
     else {
@@ -509,22 +621,66 @@ fn seed_person_by(
     Ok(person)
 }
 
-pub(crate) fn phrase_key(session: &Mutex<Session>) -> Answer<Option<CloudKey>> {
-    Ok(seed_here(session)?.map(|seed| CloudKey::of(&seed)))
+pub(crate) fn cloud_key(
+    session: &Mutex<Session>,
+    sealed: &tisty_carrier::SealedAs,
+) -> Answer<Option<CloudKey>> {
+    if let Some(key) = handed_for(session, sealed) {
+        return Ok(Some(key));
+    }
+    Ok(seed_here(session)?.map(|seed| CloudKey::of_turn(&seed, sealed.turned)))
 }
 
-pub(crate) fn cloud_key(session: &Mutex<Session>, cloud: &str) -> Answer<Option<CloudKey>> {
+/// As `cloud_key`, and only with the phrase that makes the key that cloud is known by: a later turn alone says nothing of
+/// whose key it is.
+pub(crate) fn cloud_key_after(
+    session: &Mutex<Session>,
+    sealed: &tisty_carrier::SealedAs,
+    named: &str,
+) -> Answer<Option<CloudKey>> {
+    if let Some(key) = handed_for(session, sealed) {
+        return Ok(Some(key));
+    }
+    let Some(seed) = seed_here(session)? else {
+        return Ok(None);
+    };
+    if CloudKey::of_named(&seed, &sealed.cloud, named).is_none() {
+        return Err(Refusal::of("cloudOtherPhrase"));
+    }
+    Ok(Some(CloudKey::of_turn(&seed, sealed.turned)))
+}
+
+// Kept only once it opened that very cloud.
+fn handed_for(session: &Mutex<Session>, sealed: &tisty_carrier::SealedAs) -> Option<CloudKey> {
+    if held(session).config.key_handed.as_deref() != Some(sealed.cloud.as_str()) {
+        return None;
+    }
+    match crate::handed::kept(&sealed.cloud) {
+        Ok(key) => key.filter(|key| key.turned() == sealed.turned),
+        Err(why) => {
+            crate::handed::unread(why);
+            None
+        }
+    }
+}
+
+/// The key that goes by this name, whichever its turn.
+pub(crate) fn key_named(
+    session: &Mutex<Session>,
+    cloud: &str,
+    named: &str,
+) -> Answer<Option<CloudKey>> {
     if held(session).config.key_handed.as_deref() == Some(cloud) {
         match crate::handed::kept(cloud) {
-            Ok(Some(key)) => return Ok(Some(key)),
-            Ok(None) => {}
+            Ok(Some(key)) if key.named_for(cloud) == named => return Ok(Some(key)),
+            Ok(_) => {}
             Err(why) => crate::handed::unread(why),
         }
     }
-    phrase_key(session)
+    Ok(seed_here(session)?.and_then(|seed| CloudKey::of_named(&seed, cloud, named)))
 }
 
-pub(crate) fn confirmed_key(session: &Mutex<Session>) -> Answer<Option<CloudKey>> {
+pub(crate) fn confirmed_seed(session: &Mutex<Session>) -> Answer<Option<Seed>> {
     let began = held(session).reach.seed_drops();
     let Some(seed) = seed_here(session)? else {
         return Ok(None);
@@ -539,7 +695,7 @@ pub(crate) fn confirmed_key(session: &Mutex<Session>) -> Answer<Option<CloudKey>
         .persons
         .names(&person, &session.config.device_id)
         && Some(person.fingerprint()) == session.config.phrase_confirmed;
-    Ok(confirmed.then(|| CloudKey::of(&seed)))
+    Ok(confirmed.then_some(seed))
 }
 
 pub(crate) fn standing(session: &Mutex<Session>) -> Answer<(bool, bool)> {

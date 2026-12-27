@@ -34,7 +34,7 @@ static GENUINE: LazyLock<Genuine> = LazyLock::new(|| {
     let ask = Ask::signed("device", "machine", &machine, &one_use, "Tisty", 0);
     let giver = Giver::of("giver", "desk", &signer.verifying_key());
     let mut handed =
-        handing::handed(&ask, &CloudKey::from_bytes(&KEY), "giver", &signer).expect("handed");
+        handing::handed(&ask, &CloudKey::at_turn(&KEY, 1), "giver", &signer).expect("handed");
     assert!(handed.vouch(&ask, &share, &certificate));
     Genuine {
         asked: serde_json::to_vec(&ask).expect("written"),
@@ -129,12 +129,12 @@ fuzz_target!(|input: Input| {
         let signed = handed.signed_for(&genuine.ask);
         let opened = handed
             .opened(&genuine.ask, &genuine.one_use)
-            .map(|key| *key.to_bytes());
+            .map(|key| (*key.to_bytes(), key.turned()));
         assert!(opened.is_none() || signed);
         if handed.key == genuine.handed.key {
             let alike = says_alike(&handed, &genuine.handed) && handed.sig == genuine.handed.sig;
             assert_eq!(signed, alike);
-            assert_eq!(opened, alike.then_some(KEY));
+            assert_eq!(opened, alike.then_some((KEY, 1)));
         }
         let vouched = holds(handed.vouched_for(&genuine.ask, &revoked));
         if vouched && handed.vouched == genuine.handed.vouched {

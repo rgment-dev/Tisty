@@ -826,6 +826,57 @@ fn a_machine_on_the_list_says_a_store_is_sealed_and_the_last_word_stands() {
     assert_eq!(state.sealed.get("store_two").unwrap(), "key_b");
 }
 
+fn every_order(of: Vec<Option<&'static str>>) -> Vec<Vec<Option<&'static str>>> {
+    if of.len() < 2 {
+        return vec![of];
+    }
+    (0..of.len())
+        .flat_map(|at| {
+            let mut rest = of.clone();
+            let first = rest.remove(at);
+            every_order(rest).into_iter().map(move |mut order| {
+                order.insert(0, first);
+                order
+            })
+        })
+        .collect()
+}
+
+fn sealed_in_order(order: &[Option<&str>]) -> State {
+    let mut events = vec![joined("dev_a", DeviceKind::Machine)];
+    events.extend(
+        order
+            .iter()
+            .zip(1..)
+            .map(|(key, at)| said("dev_a", sealed("store_one", *key), 100 * at)),
+    );
+    State::replay(&events)
+}
+
+#[test]
+fn whatever_order_the_clocks_leave_them_in_the_latest_key_of_a_store_stays_named() {
+    let orders = every_order(vec![Some("aa"), None, Some("1.bb"), Some("2.cc")]);
+
+    assert_eq!(orders.len(), 24);
+    for order in orders {
+        let state = sealed_in_order(&order);
+
+        assert_eq!(state.sealed.get("store_one").unwrap(), "2.cc", "{order:?}");
+        assert!(state.sealed_at.contains_key("store_one"));
+    }
+}
+
+#[test]
+fn between_names_of_a_first_key_the_last_word_stands_and_taking_it_back_clears_it() {
+    for order in every_order(vec![Some("aa"), None, Some("bb"), None]) {
+        let state = sealed_in_order(&order);
+
+        let last = order[3].map(str::to_string);
+        assert_eq!(state.sealed.get("store_one").cloned(), last, "{order:?}");
+        assert_eq!(state.sealed_at.contains_key("store_one"), last.is_some());
+    }
+}
+
 #[test]
 fn only_a_machine_on_the_list_can_say_a_store_is_sealed() {
     let events = vec![

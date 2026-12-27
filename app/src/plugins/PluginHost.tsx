@@ -47,6 +47,7 @@ import {
 import { type Found, opens, setOpener, setSectionOpener, type Thing, withinReach } from "./opening";
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
+import PluginsHeld from "./PluginsHeld";
 import PluginWrote from "./PluginWrote";
 import { runs } from "./processAsking";
 import { setProviders } from "./providing";
@@ -72,7 +73,7 @@ interface Props {
 }
 
 // A start that could not be written down goes on all the same: what is lost is a hint for the next one.
-const noted = (work: Promise<void>): Promise<void> => work.catch(() => undefined);
+const noted = <T,>(work: Promise<T>): Promise<T | undefined> => work.catch(() => undefined);
 
 interface Kept {
   readonly frame: PluginFrame;
@@ -160,6 +161,7 @@ export default function PluginHost({
   const asleep = useRef(new Map<string, string>());
   // While Tisty opens, the plugins whose turn came; null once it opened, when any may run.
   const [turns, setTurns] = useState<ReadonlySet<string> | null>(() => new Set());
+  const [allHeld, setAllHeld] = useState(false);
 
   // Not with a timer: hidden in the tray, this window's run a minute apart.
   const placed = useCallback(async (plugin: string): Promise<Kept | undefined> => {
@@ -320,7 +322,7 @@ export default function PluginHost({
       .finally(() => {
         if (!live) return;
         setTurns(null);
-        void noted(pluginsOpened());
+        void noted(pluginsOpened()).then((heldBack) => live && setAllHeld(heldBack === true));
       });
     return () => {
       live = false;
@@ -403,6 +405,7 @@ export default function PluginHost({
       <div ref={keep} hidden aria-hidden="true" />
       <PluginWrote onOpen={(asked) => opened.current?.(asked)} />
       <PluginShut />
+      {allHeld && <PluginsHeld />}
       <PluginSheetAsk />
       <PluginRunning />
       <PluginAsking />

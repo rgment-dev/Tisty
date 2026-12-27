@@ -46,3 +46,25 @@ fn the_keys_are_what_hkdf_gives() {
 
     assert_eq!(*seed.cloud(), cloud);
 }
+
+// Vectors worked out apart, with Python's `hmac`: HMAC(HMAC("tisty.seed.v1", seed), label || 0x01).
+#[test]
+fn a_turned_key_is_a_fixed_hkdf_of_the_seed_and_no_turn_is_the_key_of_always() {
+    let seed = Seed::from_bytes(&[7; 32]);
+    let hex = |key: &[u8; 32]| {
+        key.iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    };
+
+    assert_eq!(*seed.cloud_turned(0), *seed.cloud());
+    assert_eq!(
+        hex(&seed.cloud_turned(0)),
+        "d7f7bb686374a7bd08cfdb52e4cc1f45829b63982affc05bcbc21012f017b244"
+    );
+    assert_eq!(
+        hex(&seed.cloud_turned(1)),
+        "60e9bfbcf88563a3a148cbb8cd752b613f40c65cf7e12177c98927296b5bdd04"
+    );
+    assert_ne!(*seed.cloud_turned(1), *seed.cloud_turned(2));
+}

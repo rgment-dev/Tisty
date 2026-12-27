@@ -167,9 +167,11 @@ pub enum Looked {
     },
 }
 
-/// Two starts in a row failed, so community plugins wait; the one being loaded then goes by its name.
+/// Two starts in a row failed and community plugins wait, or ended with the window held and all do; the one it is laid on
+/// goes by its name.
 #[derive(Serialize)]
 pub struct SafeStart {
+    all: bool,
     suspect: Option<String>,
 }
 
@@ -1001,6 +1003,7 @@ pub fn plugins_listed(
         .collect();
     plugins.sort_by_cached_key(|row| row.name.to_lowercase());
     let safe = safe.map(|safe| SafeStart {
+        all: safe.all,
         suspect: safe
             .suspect
             .as_ref()

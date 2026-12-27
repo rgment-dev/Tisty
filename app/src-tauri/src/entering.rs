@@ -6,7 +6,7 @@ use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::seed::Seed;
 use zeroize::Zeroizing;
 
-use crate::handed::{Here, Knocking, Unreached, here_now, kept_for, named, opens};
+use crate::handed::{Here, Knocking, Unreached, kept_for, named, opens, place_now};
 use crate::{Answer, Refusal, Session, elsewhere, held};
 use tisty_core::api::syncing::person;
 
@@ -68,10 +68,38 @@ fn checked(here: &Here, key: &CloudKey) -> Answer<()> {
     }
 }
 
+// A machine shut out runs no round, so what it last heard may be a key the cloud already went on from.
+fn turn_there(here: &Here, heard: u32) -> Answer<u32> {
+    tisty_carrier::turn_there(&*here.plain, &here.home, &here.cloud, heard).map_err(|why| {
+        unreached(
+            why.into(),
+            "the cloud could not say which key it is sealed with, to try a phrase",
+        )
+    })
+}
+
 // Only the cloud's key is kept, never the seed: the root signs for this computer once and is let go.
-fn entered(session: &Mutex<Session>, knocking: &Knocking, here: &Here, seed: &Seed) -> Answer<()> {
-    let key = CloudKey::of(seed);
+fn entered(
+    session: &Mutex<Session>,
+    knocking: &Knocking,
+    here: &Here,
+    (seed, turned): (&Seed, u32),
+) -> Answer<()> {
+    let key = CloudKey::of_turn(seed, turned);
     checked(here, &key).map_err(|refusal| named(session, refusal))?;
+    if !crate::handed::follows_the_log(session, &here.cloud, &key) {
+        // The very phrase, and a place that shows a key the log already left behind: nothing is taken from it.
+        let behind = held(session)
+            .state
+            .sealed
+            .get(&here.cloud)
+            .and_then(|logged| CloudKey::of_named(seed, &here.cloud, logged))
+            .is_some();
+        return Err(Refusal::of(match behind {
+            true => "cloudNotNow",
+            false => "phraseNotThisCloud",
+        }));
+    }
     {
         // Checked and signed under one hold, so a round in between never meets a second person.
         let mut session = held(session);
@@ -115,11 +143,13 @@ pub async fn sealing_phrase(app: AppHandle, said: String) -> Answer<()> {
             entering.state::<Mutex<Session>>(),
             entering.state::<Knocking>(),
         );
-        let (here, _) = here_now(&session, &knocking).map_err(|why| {
+        let (here, sealed, _) = place_now(&session, &knocking).map_err(|why| {
             let said = "the sealed cloud could not be reached to enter it with a phrase";
             named(&session, unreached(why, said))
         })?;
-        entered(&session, &knocking, &here, &seed)
+        let turned =
+            turn_there(&here, sealed.turned).map_err(|refusal| named(&session, refusal))?;
+        entered(&session, &knocking, &here, (&seed, turned))
     })
     .await??;
     crate::identity::seal_the_cloud(&app.state::<Mutex<Session>>()).await;

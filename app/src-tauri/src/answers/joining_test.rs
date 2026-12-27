@@ -176,7 +176,7 @@ fn only_the_key_handed_for_the_encrypted_cloud_it_syncs_with_lets_a_machine_in()
     std::fs::write(tree.join(tisty_carrier::NAMED), "shape = 3\n").unwrap();
     assert!(!letting_in(&session), "a plain cloud let a machine in");
 
-    tisty_carrier::seal_word(&tree, "store_cloud").unwrap();
+    tisty_carrier::seal_word(&tree, &tisty_carrier::SealedAs::of("store_cloud", 0)).unwrap();
     assert!(letting_in(&session));
 
     let mine = tree

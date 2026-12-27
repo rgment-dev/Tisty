@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import type { PageKind } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropLater, undo } from "../dropLater";
 import {
   ACTED,
   answersKeys,
@@ -257,6 +259,31 @@ describe("the keys in a plugin's frame", () => {
     press(one.win, field, { key: "k", code: "KeyK", ...CTRL });
     press(one.win, rich, { key: "p", code: "KeyP", ...CTRL });
     expect(one.said).toEqual(["find", "palette"]);
+  });
+
+  it("takes the undo key outside a field while a delete waits, and gives it back after", () => {
+    const field = one.win.document.createElement("input");
+    const area = one.win.document.createElement("textarea");
+    const rich = one.win.document.createElement("div");
+    rich.setAttribute("contenteditable", "true");
+    one.body.append(field, area, rich);
+    const init = { key: "z", code: "KeyZ", ...CTRL };
+    const key = dropLater({ hides: [], said: "gone", run: () => Promise.resolve() });
+    one.tell(told());
+    undo(key);
+
+    for (const at of [field, area, rich]) {
+      expect(press(one.win, at, init).defaultPrevented).toBe(false);
+    }
+    expect(one.said).toEqual([ACTED, ACTED, ACTED]);
+    one.said.length = 0;
+    expect(press(one.win, one.body, init).defaultPrevented).toBe(true);
+    expect(one.said).toEqual(["undo"]);
+
+    one.said.length = 0;
+    one.tell(told());
+    expect(press(one.win, one.body, init).defaultPrevented).toBe(false);
+    expect(one.said).toEqual([ACTED]);
   });
 
   it("is not fooled by a key the plugin makes, nor by one it kept", () => {
@@ -544,7 +571,7 @@ describe("the keys in a plugin's frame", () => {
 
 describe("the window that hears a plugin's frame", () => {
   beforeEach(() => answersKeys(true));
-  const met = (kind?: "view" | "block" | "sheet") => {
+  const met = (kind?: PageKind) => {
     const frame = document.createElement("iframe");
     document.body.append(frame);
     const acted = vi.fn();
@@ -877,6 +904,103 @@ describe("the window that hears a plugin's frame", () => {
     say(KEYS_SAID, [port]);
     expect(port.postMessage).toHaveBeenCalledOnce();
     drop();
+  });
+
+  describe("while a delete waits", () => {
+    const waiting: string[] = [];
+    const deletes = () => {
+      const key = dropLater({ hides: [], said: "gone", run: () => Promise.resolve() });
+      waiting.push(key);
+      return key;
+    };
+    afterEach(() => {
+      for (const key of waiting.splice(0)) undo(key);
+    });
+
+    const named = (list: unknown) => (list as { name: string }[]).map(({ name }) => name);
+    const lastTold = (port: { postMessage: ReturnType<typeof vi.fn> }) =>
+      named(port.postMessage.mock.calls.slice(-1)[0]?.[0]);
+
+    it.each(["view", "sheet", "card", "folder"] as const)(
+      "hands a %s the undo key, and takes it back once nothing waits",
+      (kind) => {
+        const { port, say, drop } = met(kind);
+        say(KEYS_SAID, [port]);
+        expect(lastTold(port)).not.toContain("undo");
+        const key = deletes();
+        expect(lastTold(port)).toContain("undo");
+        expect(port.postMessage.mock.calls.slice(-1)[0][0].slice(-1)[0]).toMatchObject({
+          name: "undo",
+          lower: "z",
+          code: "KeyZ",
+          shift: false,
+          keeps: "fields",
+        });
+        undo(key);
+        expect(lastTold(port)).not.toContain("undo");
+        drop();
+      },
+    );
+
+    it("tells a frame that arrives during the wait of the undo key from the start", () => {
+      deletes();
+      const { port, say, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      expect(port.postMessage).toHaveBeenCalledTimes(1);
+      expect(lastTold(port)).toContain("undo");
+      drop();
+    });
+
+    it.each(["block", "block-window"] as const)("never hands a %s the undo key", (kind) => {
+      const { port, say, heard, drop } = met(kind);
+      say(KEYS_SAID, [port]);
+      const before = port.postMessage.mock.calls.length;
+      deletes();
+      port.onmessage?.({ data: "undo" });
+      expect(port.postMessage).toHaveBeenCalledTimes(before);
+      expect(heard).not.toHaveBeenCalled();
+      expect(named(told(kind))).not.toContain("undo");
+      drop();
+    });
+
+    it("hands no undo key in a window with no shortcuts of Tisty's", () => {
+      answersKeys(false);
+      const { port, say, heard, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      deletes();
+      port.onmessage?.({ data: "undo" });
+      expect(port.postMessage).not.toHaveBeenCalled();
+      expect(heard).not.toHaveBeenCalled();
+      answersKeys(true);
+      drop();
+    });
+
+    it("presses the undo key in the window only while something waits", () => {
+      const { port, say, heard, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      port.onmessage?.({ data: "undo" });
+      expect(heard).not.toHaveBeenCalled();
+
+      const key = deletes();
+      port.onmessage?.({ data: "undo" });
+      const [pressed] = heard.mock.calls[0] as [KeyboardEvent];
+      expect([pressed.key, pressed.ctrlKey, pressed.shiftKey]).toEqual(["z", true, false]);
+      expect(pressed.target).toBe(document.body);
+
+      undo(key);
+      port.onmessage?.({ data: "undo" });
+      expect(heard).toHaveBeenCalledTimes(1);
+      drop();
+    });
+
+    it("sends nothing more to a frame once it is let go", () => {
+      const { port, say, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      drop();
+      const before = port.postMessage.mock.calls.length;
+      undo(deletes());
+      expect(port.postMessage).toHaveBeenCalledTimes(before);
+    });
   });
 
   it("presses nothing for a frame the person is not in, nor for one let go", () => {

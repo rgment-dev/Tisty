@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Asked, Places, Row } from "../api/pluginKeeping";
 import { t } from "../locales";
-import { allowing, canSaid, mayLeave, mustPick, warningFor } from "../plugins/keeping";
+import { allowing, canSaid, mayLeave, meansHere, mustPick, warningFor } from "../plugins/keeping";
 import Modal from "./Modal";
 import PluginAsked, { PluginMayLeave, PluginWarned } from "./PluginAsked";
 import PluginTerms from "./PluginTerms";
@@ -21,6 +21,7 @@ interface Props {
 
 export default function PluginPermissions({ row, places, working, pointed, onTurn }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const granted = row.granted.filter(meansHere);
   const marked = pointed && row.off.find((one) => one.id === pointed.permission)?.key;
   useEffect(() => {
     if (!pointed || !marked) return;
@@ -37,11 +38,11 @@ export default function PluginPermissions({ row, places, working, pointed, onTur
         marked={marked}
         onTurn={onTurn}
       />
-      {row.granted.length > 0 && (
+      {granted.length > 0 && (
         <>
           <Group as="h4" label={t("pluginGranted")} />
           <ul>
-            {row.granted.map((asked) => (
+            {granted.map((asked) => (
               <PluginAsked key={asked.key} asked={asked} places={places}>
                 <Needed asked={asked} />
                 <Knob
@@ -57,7 +58,7 @@ export default function PluginPermissions({ row, places, working, pointed, onTur
       )}
       <TurnedOff
         title={t("pluginOffered")}
-        all={row.off.filter((one) => !one.required)}
+        all={row.off.filter((one) => !one.required && meansHere(one))}
         working={working}
         marked={marked}
         onTurn={onTurn}

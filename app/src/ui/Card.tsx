@@ -61,6 +61,7 @@ export type Which =
   | "cloudRevoke"
   | "cloudAbandon"
   | "sealWipe"
+  | "rekeyWipe"
   | "sealOff"
   | "update"
   | "candidates"
@@ -142,6 +143,7 @@ export const NAMED: Record<Which, Parameters<typeof t>[0]> = {
   cloudRevoke: "cloudRevokeAll",
   cloudAbandon: "cloudAbandon",
   sealWipe: "sealWipe",
+  rekeyWipe: "rekeyWipe",
   sealOff: "sealOff",
   update: "lookNow",
   candidates: "betaTake",

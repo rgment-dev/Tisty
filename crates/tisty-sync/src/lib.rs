@@ -24,10 +24,10 @@ use segments::{
     Alike, Grew, Toward, hand_on_leaving, one_grew_from_the_other, ours_went_missing, sweep,
 };
 pub use shape::{
-    NAMED, NEEDS, OURS as SHAPE, SEALS, Sealing, TURNS, Turn, claim_in, claimed, claimed_by,
-    closed, dropped, later, needs_later, phase, raise_place, raised, raised_told, refuses,
-    seal_word, sealed_against, sealed_in, sealing_in, sealing_of, spoiled, stirred, stirred_in,
-    switched, unseen as forget_shape,
+    NAMED, NEEDS, OURS as SHAPE, REKEYS, SEALS, SealedAs, Sealing, TURNS, Turn, claim_in, claimed,
+    claimed_by, closed, dropped, key_turn_in, later, needs_later, phase, raise_place, raised,
+    raised_told, refuses, seal_word, sealed_against, sealed_here, sealed_in, sealing_in,
+    sealing_of, spoiled, stirred, stirred_in, switched, turn_in, unseen as forget_shape,
 };
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -101,7 +101,11 @@ pub enum Trouble {
     Moved(String),
     Sealed(String),
     Sealing(String),
+    /// Something of the copy a key done with sealed is still there, and the place waits for it to go.
+    KeyLeft(String),
     Unsealed(String),
+    /// Sealed files are there and the word that says so is not, so nobody writes in the clear beside them.
+    Wordless(String),
     OtherPhrase(String),
     MarkDamaged(String),
     /// The place's history is another person's, and a store is only ever one person's.
@@ -134,7 +138,9 @@ impl Trouble {
             Trouble::Moved(_) => "moved",
             Trouble::Sealed(_) => "sealed",
             Trouble::Sealing(_) => "sealing",
+            Trouble::KeyLeft(_) => "key-left",
             Trouble::Unsealed(_) => "unsealed",
+            Trouble::Wordless(_) => "wordless",
             Trouble::OtherPhrase(_) => "other-phrase",
             Trouble::MarkDamaged(_) => "mark-damaged",
             Trouble::OtherPerson(_) => "other-person",

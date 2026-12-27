@@ -1053,6 +1053,29 @@ fn an_official_nothing_backs_is_not_told_as_tistys_own() {
 }
 
 #[test]
+fn an_official_waits_after_two_frozen_ends_and_not_after_two_failed_starts() {
+    let kept = record("diary", "1.0.0", Provenance::ReviewedToChangeTisty);
+    let cache = tempfile::tempdir().unwrap();
+    let told = |launches: &str| {
+        row_of(
+            cache.path(),
+            &kept,
+            true,
+            &tisty_plugin::safe::Launches::read(launches.as_bytes()),
+            &tisty_plugin::health::Marks::default(),
+            true,
+            &Locales::new(),
+        )
+        .standing
+    };
+    let after =
+        |all: bool| format!(r#"{{"failed":0,"open":null,"safe":{{"suspect":null,"all":{all}}}}}"#);
+
+    assert_eq!(told(&after(false)), "ready");
+    assert_eq!(told(&after(true)), "safe");
+}
+
+#[test]
 fn a_reserved_id_that_is_not_reviewed_is_not_official() {
     let kept = record("agents", "1.0.0", Provenance::Loose);
 
@@ -1641,7 +1664,7 @@ fn approving_linked_patterns_of_an_unknown_plugin_is_gone() {
 }
 
 #[test]
-fn a_community_plugin_waits_after_a_safe_start_and_an_official_does_not() {
+fn one_a_safe_start_leaves_out_waits_whoever_made_it() {
     let theirs = record(ID, "1.0.0", Provenance::Loose);
     let ours = record("brainsty", "1.0.0", Provenance::ReviewedToChangeTisty);
 
@@ -1653,7 +1676,11 @@ fn a_community_plugin_waits_after_a_safe_start_and_an_official_does_not() {
         standing(&theirs, false, true, true),
         ("off", Some("communityOff"), None)
     );
-    assert_eq!(standing(&ours, true, true, true), ("ready", None, None));
+    assert_eq!(standing(&ours, true, false, true), ("ready", None, None));
+    assert_eq!(
+        standing(&ours, false, true, true),
+        ("safe", Some("safeStart"), None)
+    );
 }
 
 fn zip_of(folder: &Path) -> (tempfile::TempDir, PathBuf) {

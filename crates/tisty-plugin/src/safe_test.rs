@@ -28,6 +28,7 @@ fn two_crashes_in_a_row_go_safe_naming_the_last_plugin_loading() {
     crash(&mut launches, "b");
     let expected = Safe {
         suspect: Some("b".to_owned()),
+        all: false,
     };
     assert_eq!(launches.begin(true), Start::Safe(expected.clone()));
     assert_eq!(launches.safe(), Some(&expected));
@@ -82,7 +83,8 @@ fn in_safe_mode_loading_records_nothing() {
     assert_eq!(
         launches.safe(),
         Some(&Safe {
-            suspect: Some("b".to_owned())
+            suspect: Some("b".to_owned()),
+            all: false,
         })
     );
 }
@@ -120,7 +122,13 @@ fn a_crash_after_every_plugin_loaded_names_no_suspect() {
         launches.loaded();
     }
 
-    assert_eq!(launches.begin(true), Start::Safe(Safe { suspect: None }));
+    assert_eq!(
+        launches.begin(true),
+        Start::Safe(Safe {
+            suspect: None,
+            all: false
+        })
+    );
 }
 
 #[test]
@@ -291,7 +299,8 @@ fn two_runs_that_ended_with_the_window_held_go_safe_though_both_had_opened() {
     assert_eq!(
         launches.begin(true),
         Start::Safe(Safe {
-            suspect: Some("kanban-board".to_owned())
+            suspect: Some("kanban-board".to_owned()),
+            all: true,
         })
     );
     assert!(launches.failed("kanban-board"));
@@ -338,7 +347,13 @@ fn leaving_a_held_window_on_purpose_still_counts() {
         launches.left();
     }
 
-    assert_eq!(launches.begin(true), Start::Safe(Safe { suspect: None }));
+    assert_eq!(
+        launches.begin(true),
+        Start::Safe(Safe {
+            suspect: None,
+            all: true
+        })
+    );
 }
 
 #[test]
@@ -359,4 +374,50 @@ fn starts_kept_before_the_held_ones_were_counted_still_read() {
     let old =
         br#"{"failed":1,"open":null,"safe":null,"restore":null,"restored":[],"without":["brain"]}"#;
     assert_eq!(Launches::read(old).without(), ["brain"]);
+}
+
+#[test]
+fn a_start_that_failed_spares_what_came_with_tisty_and_one_that_ended_held_spares_nothing() {
+    let mut failed = Launches::default();
+    crash(&mut failed, "a");
+    crash(&mut failed, "a");
+    failed.begin(true);
+    let safe = failed.safe().unwrap();
+    assert!(!safe.leaves_out(true));
+    assert!(safe.leaves_out(false));
+
+    let mut held = Launches::default();
+    ended_held(&mut held, None);
+    ended_held(&mut held, None);
+    held.begin(true);
+    let safe = held.safe().unwrap();
+    assert!(safe.leaves_out(true));
+    assert!(safe.leaves_out(false));
+}
+
+#[test]
+fn what_still_opens_after_a_safe_start_waits_too_once_it_ends_held_twice() {
+    let mut launches = Launches::default();
+    crash(&mut launches, "a");
+    crash(&mut launches, "a");
+    ended_held(&mut launches, Some("diary"));
+    launches.begin(true);
+    assert!(!launches.safe().unwrap().all);
+    launches.opened();
+    launches.held(Some("diary".to_owned()));
+    launches.begin(true);
+
+    assert_eq!(
+        launches.safe(),
+        Some(&Safe {
+            suspect: Some("diary".to_owned()),
+            all: true,
+        })
+    );
+}
+
+#[test]
+fn a_safe_start_kept_before_it_could_leave_all_out_still_reads() {
+    let old = br#"{"failed":2,"open":null,"safe":{"suspect":"a"}}"#;
+    assert!(!Launches::read(old).safe().unwrap().all);
 }
