@@ -191,3 +191,45 @@ fn a_photo_no_page_can_draw_is_lent_only_where_this_computer_draws_it() {
     let lent = lent_to(&live, "diary", at, room.path());
     assert_eq!(lent.is_some(), drawn::draws_heic());
 }
+
+#[test]
+fn a_film_asked_for_whole_comes_whole_and_never_as_a_stretch() {
+    let room = tempfile::tempdir().unwrap();
+    let ask = |long: u64| {
+        let at = room.path().join("walk-0a1b2c3d.mp4");
+        std::fs::File::create(&at).unwrap().set_len(long).unwrap();
+        Shown::new(at, room.path()).lent(&Request::new(Vec::new()))
+    };
+    let long = STRETCH + 1;
+
+    let reply = ask(long).unwrap();
+
+    assert_eq!(reply.status(), StatusCode::OK);
+    assert_eq!(reply.body().len() as u64, long);
+    assert!(!reply.headers().contains_key("content-range"));
+    assert!(ask(WHOLE_AT_MOST + 1).is_none());
+}
+
+#[test]
+fn a_page_full_of_photos_reads_a_few_at_once_and_all_of_them() {
+    static TURNS: Turns = Turns::new();
+    let (now, most) = (Mutex::new((0, 0)), READ_AT_ONCE);
+    let read = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|all| {
+        for _ in 0..40 {
+            all.spawn(|| {
+                let _turn = TURNS.turn();
+                {
+                    let mut now = now.lock().unwrap();
+                    now.0 += 1;
+                    now.1 = now.1.max(now.0);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                now.lock().unwrap().0 -= 1;
+                read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            });
+        }
+    });
+    assert_eq!(read.into_inner(), 40);
+    assert!(now.into_inner().unwrap().1 <= most);
+}

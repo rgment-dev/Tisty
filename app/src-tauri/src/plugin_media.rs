@@ -1,6 +1,6 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex, PoisonError};
 
 use tauri::http::{Request, Response, StatusCode, header};
 use tisty_core::api::documents::attach;
@@ -17,6 +17,10 @@ use crate::{Session, held};
 pub const SEGMENT: &str = "@media";
 /// What one answer carries of a sound or a film: the player asks for the next stretch by itself.
 const STRETCH: u64 = 1024 * 1024;
+const WHOLE_AT_MOST: u64 = PICTURE_AT_MOST;
+/// The photos read at once, so a page full of them never holds them all in memory.
+const READ_AT_ONCE: usize = 4;
+static READING: Turns = Turns::new();
 const PICTURE_AT_MOST: u64 = 40 * 1024 * 1024;
 
 const PLAYED: &[(&str, &str)] = &[
@@ -174,8 +178,42 @@ fn answer(mime: &str) -> tauri::http::response::Builder {
         .header(header::CACHE_CONTROL, "no-store")
 }
 
+struct Turns {
+    taken: Mutex<usize>,
+    freed: Condvar,
+}
+
+struct Turn<'a>(&'a Turns);
+
+impl Turns {
+    const fn new() -> Self {
+        Self {
+            taken: Mutex::new(0),
+            freed: Condvar::new(),
+        }
+    }
+
+    fn turn(&self) -> Turn<'_> {
+        let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut taken = self
+            .freed
+            .wait_while(taken, |taken| *taken >= READ_AT_ONCE)
+            .unwrap_or_else(PoisonError::into_inner);
+        *taken += 1;
+        Turn(self)
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        *self.0.taken.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        self.0.freed.notify_one();
+    }
+}
+
 // Read when the page comes to show it, away from the window: a file of the store never changes under its name.
 fn picture(shown: Shown) -> Option<Response<Vec<u8>>> {
+    let _turn = READING.turn();
     let at = drawn::as_seen(shown.at, &shown.cache)?;
     let mime = kind_in(PICTURES, &at)?;
     answer(mime)
@@ -195,8 +233,13 @@ fn stretch(at: &Path, mime: &str, request: &Request<Vec<u8>>) -> Option<Response
             .body(Vec::new())
             .ok();
     };
+    // Only who asks for a stretch may be answered with one.
+    let whole = range.is_none();
+    if whole && long > WHOLE_AT_MOST {
+        return None;
+    }
+    let to = if whole { long - 1 } else { to };
     let body = read(at, from, to).ok()?;
-    let whole = range.is_none() && to + 1 == long;
     let reply = answer(mime).header(header::ACCEPT_RANGES, "bytes");
     match whole {
         true => reply.status(StatusCode::OK),
