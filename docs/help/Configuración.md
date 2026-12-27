@@ -505,7 +505,6 @@ Arriba, Tisty explica una vez qué hacen la Escucha, los hooks y las skills. Deb
 - **Agentes en este equipo**, con **Buscar de nuevo**.
 - Un buscador para los que Tisty conoce y no encontró.
 - **Escribieron en Tisty desde otros lugares**.
-- La fila **Tisty en tus agentes**, con su punto y **Ver**.
 - **Cómo conectar uno**, plegado, para conectarlo a mano.
 
 Así se ve cada agente:

@@ -466,14 +466,14 @@ Through MCP, an agent can propose a change to a hook's script and, when you ask 
 
 - Its `agent:` line, its title and every other line outside the script stay yours. No agent can archive it, restore an earlier version, register it or unregister it.
 - If the proposal changes when it runs, the window shows that set apart, before and after, above the compared lines.
-- The proposal waits on the hook's document, like a rule's: **See the change** opens it in a window. That window always warns you that the agent proposing may be one of the agents the hook checks.
+- The proposal waits on the hook's card, like a rule's: **Approve the change** opens it in a window. That window always warns you that the agent proposing may be one of the agents the hook checks.
 - It compares the proposal with the script registered on this computer. If none is registered yet, it compares with the approved text.
 - If the proposal adds [script signals](#how-it-has-run) the one before it did not have, the window lists them: «This script adds signals the one before it did not have. It is only a warning:». With nothing added it says nothing, which is not a guarantee either.
 - **Approve only** runs nothing. Each computer and each distro keeps running the script it registered until you register the new one there.
 - **Approve and register here** does both at once. The same window shows which files it is written to, and the button waits until you reach the end of the script.
 - While its text is still that one, the hook's card and Register say that it came from an agent's proposal, on every computer.
 
-An agent can also propose a new hook: it waits under **New proposals** in the Agents folder until you approve it ([[Something new your agent proposes|AGENTS-Folder#something-new-your-agent-proposes]]). Approving it doesn't register it either.
+An agent can also propose a new hook: it waits under **Waiting for you** in the Agents folder until you approve it ([[Something new your agent proposes|AGENTS-Folder#something-new-your-agent-proposes]]). Approving it doesn't register it either.
 
 ### How it has run
 
@@ -736,20 +736,8 @@ A copy you changed, or a folder that is not Tisty's, is left alone.
 
 ### In the Agents folder
 
-If you use the [[Agents|AGENTS-Folder]] folder, **Agents › Global** shows a fixed row under **From Tisty**: **Skills and hooks**.
-Its dot says how they stand:
+Tisty's hooks and skills are not in the [[Agents|AGENTS-Folder]] folder: you see them in **Settings › Agents › Connected**.
 
-- green, when either is on;
-- hollow grey, when they are off;
-- amber, only when an agent asks you for something, such as approving its hooks in Codex.
-
-Hooks in some agents and not in others are not a warning.
-
-**When you click it**
-It opens **Tisty in your agents**, a summary of both parts, such as «Hooks: in 4 of 6 agents».
-It shows what each agent asks of you, and **See in Agents** takes you to **Connected**.
-
-- **It has no menu.** It is not a document.
 - **Bring does not bring them.** If you turned the skills on before opening Agents, their copies show as **Tisty's own**, and never become documents of yours.
 - **Pausing Agents does not reach them.** Pausing an agent, or stopping sync for the whole folder, holds your documents. Tisty's skills follow their own yes.
 
