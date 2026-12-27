@@ -132,6 +132,48 @@ describe("a glance over a plugin's frame", () => {
     expect(shown()).toBeNull();
   });
 
+  it.each([
+    ["presses", () => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))],
+    ["types", () => document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }))],
+    ["scrolls", () => document.body.dispatchEvent(new Event("scroll"))],
+    ["sizes the window", () => window.dispatchEvent(new Event("resize"))],
+  ])("shuts at once when the person %s in Tisty, open or about to", async (_what, does) => {
+    const { look, rests } = watched();
+    rests([ticket, ...AT]);
+    does();
+    await later();
+    expect(look).not.toHaveBeenCalled();
+    rests([ticket, ...AT]);
+    await later();
+    expect(shown()).not.toBeNull();
+    does();
+    expect(shown()).toBeNull();
+  });
+
+  it("shuts when the frame changes size, and not when it is first measured", async () => {
+    let sized = () => {};
+    const letGo = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(seen: () => void) {
+          sized = seen;
+        }
+        observe() {}
+        disconnect = letGo;
+      },
+    );
+    const { rests } = watched();
+    rests([ticket, ...AT]);
+    sized();
+    await later();
+    expect(shown()).not.toBeNull();
+    sized();
+    expect(shown()).toBeNull();
+    expect(letGo).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   it("never opens under a dialog of Tisty", async () => {
     const { rests } = watched();
     const dialog = document.createElement("div");
@@ -297,6 +339,16 @@ describe("the box drawn over the frame", () => {
     sees(frame, 100, -200, 700, 2000);
     const { pane } = drawn(frame, 100, [0, 0.2, 0.21]);
     expect([...px(pane), ...wide(pane)]).toEqual([100, 100, 700, 300]);
+  });
+
+  it("lies in the frame of a page whose text is zoomed", () => {
+    const frame = framed();
+    document.documentElement.style.zoom = "1.5";
+    sees(frame, 150, 90, 600, 450);
+    const { pane, held } = drawn(frame, 120, [0.2, 0.2, 0.3]);
+    document.documentElement.style.zoom = "";
+    expect([...px(pane), ...wide(pane)]).toEqual([100, 60, 400, 300]);
+    expect(px(held)[1]).toBe(0.3 * 300 + 6 - 24);
   });
 
   it("shows nothing where there is no room for a few lines", () => {

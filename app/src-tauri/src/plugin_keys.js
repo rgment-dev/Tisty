@@ -120,6 +120,7 @@
     (event) => {
       if (!real(event)) return
       touch()
+      leaves(['glance', null])
       const held = apply(altOf, event, []) || apply(composingOf, event, [])
       const one = held ? null : asked(event)
       if (!one || written(event, one.keeps)) {
@@ -217,8 +218,15 @@
     const box = apply(getBoundingClientRect, link, [])
     const wide = apply(wideOf, self, [])
     const tall = apply(tallOf, self, [])
-    const place = [apply(boxLeftOf, box, []) / wide, apply(boxTopOf, box, []) / tall, apply(boxBottomOf, box, []) / tall]
-    apply(say, port1, [['glance', apply(getAttribute, link, ['data-glance']), ...place]])
+    apply(say, port1, [
+      [
+        'glance',
+        apply(getAttribute, link, ['data-glance']),
+        apply(boxLeftOf, box, []) / wide,
+        apply(boxTopOf, box, []) / tall,
+        apply(boxBottomOf, box, []) / tall,
+      ],
+    ])
   }
   self.addEventListener('mouseover', rests, true)
   self.addEventListener(
@@ -231,7 +239,7 @@
   const ends = (event) => {
     if (real(event)) leaves(['glance', null])
   }
-  for (const one of ['mousedown', 'keydown', 'scroll']) self.addEventListener(one, ends, true)
+  for (const one of ['mousedown', 'scroll']) self.addEventListener(one, ends, true)
   // Where the person left it is lost with the frame, so Tisty is told once that it moved.
   let moved = false
   self.addEventListener(

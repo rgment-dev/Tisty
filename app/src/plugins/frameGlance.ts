@@ -18,19 +18,40 @@ export const glancesOver = (frame: HTMLIFrameElement, plugin: string, look = doc
   let shown: HTMLElement | undefined;
   let over: string | undefined;
   let asked = 0;
+  let hearing: AbortController | undefined;
   // The page is not told that the pointer left it for the window, which hears it over something else.
   const elsewhere = ({ target }: Event) => {
     if (target !== frame) shut();
   };
   const shut = () => {
     asked += 1;
-    frame.ownerDocument.removeEventListener("mousemove", elsewhere, true);
+    hearing?.abort();
     clearTimeout(opening);
     clearTimeout(leaving);
     leaving = undefined;
     over = undefined;
     shown?.remove();
     shown = undefined;
+  };
+  // It stands where the link was, so whatever moves the frame or is done in the window ends it.
+  const hears = () => {
+    const page = frame.ownerDocument;
+    const view = page.defaultView;
+    hearing = new AbortController();
+    const { signal } = hearing;
+    page.addEventListener("mousemove", elsewhere, { capture: true, signal });
+    for (const ends of ["mousedown", "keydown", "scroll"])
+      page.addEventListener(ends, shut, { capture: true, signal });
+    view?.addEventListener("resize", shut, { signal });
+    let measured = false;
+    const sizes =
+      view?.ResizeObserver &&
+      new view.ResizeObserver(() => {
+        if (measured) shut();
+        measured = true;
+      });
+    sizes?.observe(frame);
+    signal.addEventListener("abort", () => sizes?.disconnect());
   };
   const left = () => {
     if (!shown) return shut();
@@ -53,7 +74,7 @@ export const glancesOver = (frame: HTMLIFrameElement, plugin: string, look = doc
     if (!aimed || !at) return;
     over = link;
     const mine = asked;
-    frame.ownerDocument.addEventListener("mousemove", elsewhere, true);
+    hears();
     opening = setTimeout(() => {
       look(aimed.file, aimed.heading)
         .then(async (told) => {

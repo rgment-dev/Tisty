@@ -1,3 +1,4 @@
+import { zoomOf } from "tisty-editor/read";
 import type { Glance } from "../citing";
 import { dressedAsWindow, framed } from "../ui/framed";
 import { glanceBox } from "../ui/glancing";
@@ -28,6 +29,14 @@ const within = (one: Edges, other: Edges): Edges => ({
   bottom: Math.min(one.bottom, other.bottom),
 });
 
+// Boxes and the window come back zoomed with the page's text, and the lengths set are zoomed again.
+const unzoomed = ({ left, top, right, bottom }: Edges, zoom: number): Edges => ({
+  left: left / zoom,
+  top: top / zoom,
+  right: right / zoom,
+  bottom: bottom / zoom,
+});
+
 /** What of the frame is in sight: less what the window and whatever scrolls it cut. */
 const inSight = (frame: HTMLIFrameElement): Edges => {
   const { clientWidth, clientHeight } = frame.ownerDocument.documentElement;
@@ -53,8 +62,9 @@ const setAt = (one: HTMLElement, left: number, top: number) => {
 /** What a link leads to, dressed as in a page of Tisty, under the link or over it, and never out of the frame. */
 export const glanceDrawn = (frame: HTMLIFrameElement, said: Glance, [left, top, bottom]: Place) => {
   const page = frame.ownerDocument;
-  const at = frame.getBoundingClientRect();
-  const seen = inSight(frame);
+  const zoom = zoomOf(page);
+  const at = unzoomed(frame.getBoundingClientRect(), zoom);
+  const seen = unzoomed(inSight(frame), zoom);
   const wide = Math.min(WIDE, seen.right - seen.left - MARGIN * 2);
   const box = glanceBox(document.implementation.createHTMLDocument(""), said);
   box.style.cssText = `position:absolute;left:${ROOM}px;top:${ROOM}px;width:${wide}px;max-height:${TALL}px;box-sizing:border-box`;
@@ -76,8 +86,8 @@ export const glanceDrawn = (frame: HTMLIFrameElement, said: Glance, [left, top, 
     // Out of the sheet it came in, as a page of Tisty has it: over the sheet, and none of it.
     inner.body.replaceChildren(shown);
     for (const one of [inner.documentElement, inner.body]) one.style.background = "transparent";
-    const under = at.top + bottom * at.height + GAP;
-    const over = at.top + top * at.height - GAP;
+    const under = at.top + bottom * (at.bottom - at.top) + GAP;
+    const over = at.top + top * (at.bottom - at.top) - GAP;
     const below = seen.bottom - under - MARGIN;
     const above = over - seen.top - MARGIN;
     const goesUnder = below >= shown.offsetHeight || below >= above;
@@ -87,7 +97,7 @@ export const glanceDrawn = (frame: HTMLIFrameElement, said: Glance, [left, top, 
     const tall = Math.min(shown.offsetHeight, room);
     const far = Math.max(
       MARGIN,
-      Math.min(at.left + left * at.width, seen.right - wide - MARGIN) - seen.left,
+      Math.min(at.left + left * (at.right - at.left), seen.right - wide - MARGIN) - seen.left,
     );
     setAt(held, far - ROOM, (goesUnder ? under : over - tall) - seen.top - ROOM);
     held.style.visibility = "visible";
@@ -96,7 +106,7 @@ export const glanceDrawn = (frame: HTMLIFrameElement, said: Glance, [left, top, 
   pane.append(held);
   frame.after(pane);
   // An ancestor that is moved or holds its own layout is what a fixed place counts from.
-  const put = pane.getBoundingClientRect();
-  if (put.width) setAt(pane, seen.left * 2 - put.left, seen.top * 2 - put.top);
+  const put = unzoomed(pane.getBoundingClientRect(), zoom);
+  if (put.right > put.left) setAt(pane, seen.left * 2 - put.left, seen.top * 2 - put.top);
   return pane;
 };

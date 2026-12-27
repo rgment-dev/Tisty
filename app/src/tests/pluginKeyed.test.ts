@@ -181,7 +181,6 @@ describe("the keys in a plugin's frame", () => {
       ["mouseover", true],
       ["mouseout", true],
       ["mousedown", true],
-      ["keydown", true],
       ["scroll", true],
       ["scroll", true],
       ["contextmenu", undefined],
@@ -341,6 +340,13 @@ describe("the keys in a plugin's frame", () => {
         expect(glances).toEqual([FIRST, ["glance", null]]);
       },
     );
+
+    it("tells of a key of Tisty's own too, before the key itself", () => {
+      const { bold } = linked();
+      over(bold);
+      press(one.win, bold, { key: "k", code: "KeyK", ...CTRL });
+      expect(one.said).toEqual([FIRST, ["glance", null], "find"]);
+    });
 
     it("measures the link with what the page cannot replace", () => {
       const { bold } = linked();
