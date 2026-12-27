@@ -2046,6 +2046,11 @@ export interface UiOpenArgs {
   readonly id?: string;
   /** Whether to open the folder that holds the file instead of the file. Only for a file. */
   readonly inFolder?: boolean;
+  /**
+   * Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for
+   * settings, and under the same rule of the click. In 1.0 it is refused as invalid.
+   */
+  readonly section?: SettingsSection;
 }
 
 export interface UiSaveArgs {
@@ -5329,6 +5334,11 @@ export type SecretSent =
       readonly setting: string;
       readonly user?: never;
     };
+
+/** A page of the settings of Tisty. */
+export type SettingsSection =
+  /** What Tisty writes for the agents of this computer, and in whose folders. */
+  "agents";
 
 /** What the plugin shared. */
 export interface ShareMade {

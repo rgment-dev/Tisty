@@ -8943,6 +8943,16 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "SettingsSection": {
+        "description": "A page of the settings of Tisty.",
+        "oneOf": [
+          {
+            "const": "agents",
+            "description": "What Tisty writes for the agents of this computer, and in whose folders.",
+            "type": "string"
+          }
+        ]
+      },
       "ShareCheckArgs": {
         "properties": {
           "share": {
@@ -10768,6 +10778,10 @@
           "kind": {
             "$ref": "#/components/schemas/OpenKind",
             "description": "What to open."
+          },
+          "section": {
+            "$ref": "#/components/schemas/SettingsSection",
+            "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid."
           }
         },
         "required": [
@@ -22431,6 +22445,23 @@
           }
         },
         {
+          "name": "What Tisty writes for the agents",
+          "params": [
+            {
+              "name": "kind",
+              "value": "settings"
+            },
+            {
+              "name": "section",
+              "value": "agents"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
           "name": "The form for a new skill, in the page of the folder",
           "params": [
             {
@@ -22497,6 +22528,14 @@
           "schema": {
             "type": "boolean"
           }
+        },
+        {
+          "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid.",
+          "name": "section",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/SettingsSection"
+          }
         }
       ],
       "result": {
@@ -22519,7 +22558,7 @@
       },
       "x-tisty-errors": {
         "denied": "The plugin lacks the permission.",
-        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, or the manifest declares no page or no such id in opens."
+        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, section with what is not settings, or the manifest declares no page or no such id in opens."
       },
       "x-tisty-limits": {
         "timeoutMs": 10000

@@ -8,6 +8,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - A section of a tree and a document sent with `tree.show` can carry an `icon`.
 - New icons: `wand`, `hook`, `list-check`, `brain` and `shapes`.
 - `ui.open` takes `history`, which opens the earlier versions of a document.
+- `ui.open` takes `section` with `settings`, which opens a page of the settings of Tisty: `agents`.
 - `docs.openLink` opens a link of a document, right after the person presses.
 - A sheet or a card says with `panel` whether the side panel of the document shows, and with `hides` which options its menu leaves out.
 - A tree sets the name, the icon and the color of its folder with `folder`, the page that opens with it with `page` and `opens`, and with `hides` which options its menus leave out. The page is told of changes with `folder.changed`, and `ui.open` opens it with `page`.

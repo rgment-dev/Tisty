@@ -15,6 +15,7 @@ import { finderOf } from "./plugins/finding";
 import PluginHost from "./plugins/PluginHost";
 import { seeWent } from "./plugins/went";
 import { saidPlainly } from "./refusal";
+import { landedOn, SECTIONS } from "./settingsRows";
 import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
 import AgentsKeeper from "./ui/AgentsKeeper";
@@ -191,6 +192,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             <PluginHost
               onOpen={findAsked}
               onFolder={desk.toFolder}
+              onSettings={(section) => choose(landedOn(SECTIONS[section]))}
               onView={(plugin, view) => choose({ named: "plugin", plugin, view })}
               groups={() => brainGroups(papers.folders, data.every ?? data.lists)}
             />

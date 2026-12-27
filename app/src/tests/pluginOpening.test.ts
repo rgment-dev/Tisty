@@ -25,6 +25,7 @@ import {
   OPEN_METHOD,
   opens,
   setOpener,
+  setSectionOpener,
   type Thing,
   wentBy,
   withinReach,
@@ -68,7 +69,10 @@ beforeEach(() => {
   setOpener(opener);
 });
 
-afterEach(() => setOpener(null));
+afterEach(() => {
+  setOpener(null);
+  setSectionOpener(null);
+});
 
 describe("askedOf", () => {
   it("accepts a task, a document, a tag or a file, each by its kind and its id", () => {
@@ -133,6 +137,36 @@ describe("ui.open with its own settings", () => {
     expect(configure).toHaveBeenCalledExactlyOnceWith("my-plugin");
     expect(opener).not.toHaveBeenCalled();
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it("opens a page of the settings of Tisty only where the person acted, and never its own with it", async () => {
+    const seen = vi.fn();
+    setSectionOpener(seen);
+    let acted = false;
+    const open = opens(
+      "my-plugin",
+      () => true,
+      handOf(() => acted),
+    )[OPEN_METHOD];
+    const asked = { kind: "settings", section: "agents" };
+    await expect(open.run(asked)).resolves.toBeNull();
+    expect(seen).not.toHaveBeenCalled();
+
+    acted = true;
+    await expect(open.run(asked)).resolves.toBeNull();
+    expect(seen).toHaveBeenCalledExactlyOnceWith("agents");
+    expect(configure).not.toHaveBeenCalled();
+  });
+
+  it("takes a section it knows, and of the settings alone", async () => {
+    for (const bad of [
+      { kind: "settings", section: "sync" },
+      { kind: "settings", section: null },
+      { kind: "settings", section: "agents", id: "t1" },
+      { kind: "task", id: "t1", section: "agents" },
+      { kind: "page", section: "agents" },
+    ])
+      await expect(run(() => true, bad)).rejects.toMatchObject({ code: "invalid" });
   });
 
   it("takes no other plugin's name nor another kind", async () => {
