@@ -34,6 +34,54 @@
         "too-big": "The document is larger than Tisty can open."
       }
     },
+    "docs.listEntries": {
+      "does": "Returns the entries of a document: the days of a diary, the notes of the ideas sheet, or the sections of any other.",
+      "notes": [
+        "In a type written by days, each entry is one day. In the ideas sheet, or in a document seen as notes, each entry is one note. In any other document, it runs from a heading to the next one, whatever their levels.",
+        "The title of the document and its fields at the top are not included.",
+        "Each response holds up to 200 entries and 200,000 characters. To get the following ones, repeat the call with the value of `next` in `after`. If `print` changes between two responses, the document changed: start again.",
+        "A locked or archived document can be read only with `docs.locked`."
+      ],
+      "params": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "after": "Value of `next` from the previous response. Used to get the following entries."
+      },
+      "errors": {
+        "denied": "The plugin has neither `docs.read` nor `docs.private`.",
+        "behind": "The content of the document has not been downloaded to this computer yet.",
+        "invalid": "`id` is missing, empty or too long, or `after` is not a value returned in `next`.",
+        "missing": "The document does not exist, is outside the plugin's reach, or its content is not on this computer.",
+        "too-big": "The document is larger than Tisty can open."
+      }
+    },
+    "docs.draw": {
+      "does": "Returns entries of a document drawn as HTML, with the look Tisty gives to its Markdown.",
+      "notes": [
+        "Each item holds an entry, or one of its parts, without its heading. Each part comes in a `<section>` with its identifier in `data-entry`.",
+        "Put the HTML inside an element of class `tisty-words` and link `words.css`, from the SDK.",
+        "Images come inside, reduced to 1,280 pixels; formulas, as MathML; and diagrams, already drawn for the light or dark mode in use. If the mode changes, call again.",
+        "Links have no address. Each one carries a number in `data-link`.",
+        "A sticky note beside a day comes with its paper and its color. In the ideas sheet, or in a document seen as notes, only its text comes.",
+        "An audio, a video, an image from the internet or a file is a link with its name. A widget is shown as its code. A cited task or document is shown with the text written in the document.",
+        "Each response holds up to 20 entries and 8 million characters. To get what is left, repeat the call with the same `entries` and the value of `next` in `after`. An image that does not fit in a response of its own, or that takes too long, is a link. This call can take up to 30 seconds.",
+        "The page that draws a block for a document (`picture`) cannot make this call.",
+        "A locked or archived document can be read only with `docs.locked`."
+      ],
+      "params": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected.",
+        "entries": "Up to 200 identifiers of entries or parts, as returned by `docs.listEntries`. If omitted, all the entries.",
+        "after": "Value of `next` from the previous response. Used to get what is left."
+      },
+      "errors": {
+        "denied": "The plugin has neither `docs.read` nor `docs.private`.",
+        "behind": "The content of the document has not been downloaded to this computer yet.",
+        "changed": "The document changed since `print` was returned. Call `docs.listEntries` again.",
+        "invalid": "`id` or `print` is missing, `entries` holds an identifier the document does not have, or `after` is not a value returned in `next`.",
+        "missing": "The document does not exist, is outside the plugin's reach, or its content is not on this computer.",
+        "too-big": "The document is larger than Tisty can open."
+      }
+    },
     "docs.listFolders": {
       "does": "Returns the document folders the plugin can read.",
       "notes": [
@@ -1075,6 +1123,72 @@
       "is": "Parameters of `links.getPreview`.",
       "fields": {
         "id": "Id of the file, as returned by `links.getNetwork`."
+      }
+    },
+    "DocEntries": {
+      "is": "Entries of a document, in the order they appear in it.",
+      "fields": {
+        "items": "Entries in this response.",
+        "next": "Value to send in `after` to get the following entries. It is `null` if there are no more.",
+        "print": "Fingerprint of the whole content of the document, the same one `docs.get` returns."
+      }
+    },
+    "DocEntry": {
+      "is": "An entry of a document.",
+      "fields": {
+        "entry": "Identifies the entry while `print` does not change.",
+        "heading": "Heading of the entry. It is `null` in the text before the first heading.",
+        "level": "Level of the heading, from 1 to 6. It is `null` in the text before the first heading and in the notes of the ideas sheet.",
+        "day": "Day of the entry, such as `2026-12-21`, in a type written by days. It is `null` in any other type, or if the heading is not a date of that month. Two entries can have the same day.",
+        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading."
+      }
+    },
+    "DocPiece": {
+      "is": "A part of an entry.",
+      "fields": {
+        "entry": "Identifies the part while `print` does not change.",
+        "kind": "Type of content.",
+        "text": "Content, in Markdown. In a signed part, it starts with the line of the signature. A note comes without the marks that make it one.",
+        "via": "Who signed the part. It is `null` if it is not signed.",
+        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none."
+      }
+    },
+    "PieceKind": {
+      "is": "Type of a part of an entry.",
+      "values": {
+        "words": "Text of the document.",
+        "signed": "Text an agent or a plugin signed, in a type written by days. It runs to the next signature, the next note or the end of the day.",
+        "note": "A short note."
+      }
+    },
+    "DocsListEntriesArgs": {
+      "is": "Parameters of `docs.listEntries`.",
+      "fields": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "after": "Value of `next` from the previous response. Used to get the following entries."
+      }
+    },
+    "DocDrawn": {
+      "is": "Entries of a document, drawn.",
+      "fields": {
+        "items": "Entries in this response, in the order they were requested.",
+        "next": "Value to send in `after`, with the same `entries`, to get what is left. It is `null` if nothing is."
+      }
+    },
+    "DrawnEntry": {
+      "is": "A drawn entry, or a drawn part of one.",
+      "fields": {
+        "entry": "Identifier of the entry or the part.",
+        "html": "HTML of the entry, one `<section>` for each part. It holds no scripts and no addresses."
+      }
+    },
+    "DocsDrawArgs": {
+      "is": "Parameters of `docs.draw`.",
+      "fields": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "print": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected.",
+        "entries": "Up to 200 identifiers of entries or parts, as returned by `docs.listEntries`. If omitted, all the entries.",
+        "after": "Value of `next` from the previous response. Used to get what is left."
       }
     }
   }

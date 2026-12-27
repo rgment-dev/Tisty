@@ -518,6 +518,8 @@ These go in your package:
 
 - `bridge.ts`, `line.ts` and `patience.ts`: how a page talks to Tisty.
 - `look.ts` and `look.css`: how it looks like Tisty.
+- `words.css`: how what `docs.draw` gives looks, inside an element of class
+  `tisty-words`.
 - `draw.ts`: how it draws again without losing the focus.
 - `keys.ts`: which key was pressed, on a Mac and on any keyboard.
 

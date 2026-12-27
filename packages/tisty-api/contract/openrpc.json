@@ -3064,6 +3064,107 @@
         ],
         "type": "object"
       },
+      "DocDrawn": {
+        "description": "Entries of a document, drawn as Tisty draws its Markdown.",
+        "properties": {
+          "items": {
+            "description": "What this answer holds, in the order it was asked for.",
+            "items": {
+              "$ref": "#/components/schemas/DrawnEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "What to send back as after, with the same entries, for what did not fit, or null when nothing is left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "DocEntries": {
+        "description": "The entries of a document, in the order it has them.",
+        "properties": {
+          "items": {
+            "description": "What this page holds.",
+            "items": {
+              "$ref": "#/components/schemas/DocEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "What to send back as after for the entries that follow, or null when these are the last.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "print": {
+            "description": "What the whole document says now, in one mark, the same docs.get gives. When it changes from one page to the next, the document changed: start again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "print"
+        ],
+        "type": "object"
+      },
+      "DocEntry": {
+        "description": "One entry of a document: a day in a type written by days, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one, whatever their levels.",
+        "properties": {
+          "day": {
+            "description": "The day it is, as 2026-12-21, in a type written by days, or null. Two entries may be the same day.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry": {
+            "description": "What names it while print stays the same.",
+            "type": "string"
+          },
+          "heading": {
+            "description": "Its heading, or null for what the document says before the first one. The title of the document is no heading.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "description": "How deep its heading is, from 1 to 6, or null: it has none, or it is the first line of a note.",
+            "format": "uint8",
+            "maximum": 6,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pieces": {
+            "description": "What it holds, in order. An entry with nothing under its heading has none.",
+            "items": {
+              "$ref": "#/components/schemas/DocPiece"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entry",
+          "heading",
+          "level",
+          "day",
+          "pieces"
+        ],
+        "type": "object"
+      },
       "DocFound": {
         "description": "A document that holds the words.",
         "properties": {
@@ -3158,6 +3259,53 @@
           "archived",
           "flagged",
           "line"
+        ],
+        "type": "object"
+      },
+      "DocPiece": {
+        "description": "One piece of an entry.",
+        "properties": {
+          "at": {
+            "description": "When it was written, as 2026-12-21 18:08 on the clock of whoever wrote it, in a signed piece or a note that says so, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry": {
+            "description": "What names it while print stays the same.",
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PieceKind"
+              }
+            ],
+            "description": "What it is."
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Body"
+              }
+            ],
+            "description": "What it says, in Markdown. A signed piece starts with the line that signs it; a note comes without the marks that make it one."
+          },
+          "via": {
+            "description": "Who signed it, in a signed piece, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entry",
+          "kind",
+          "text",
+          "via",
+          "at"
         ],
         "type": "object"
       },
@@ -3372,6 +3520,41 @@
         ],
         "type": "object"
       },
+      "DocsDrawArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "What next said, with the same entries, for what did not fit.",
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          },
+          "entries": {
+            "description": "Which entries or pieces, as docs.listEntries names them, or nothing for every entry.",
+            "items": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "The print docs.listEntries gave: the entries are drawn only while it still names what the document says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "print"
+        ],
+        "type": "object"
+      },
       "DocsGetArgs": {
         "additionalProperties": false,
         "properties": {
@@ -3419,6 +3602,26 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "DocsListEntriesArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "What next said, for the entries that follow.",
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          },
+          "id": {
+            "description": "The id of the document, as docs.list gives it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
         "type": "object"
       },
       "DocsListFoldersArgs": {
@@ -3597,6 +3800,24 @@
         },
         "required": [
           "svg"
+        ],
+        "type": "object"
+      },
+      "DrawnEntry": {
+        "description": "One entry, or one piece of it, drawn.",
+        "properties": {
+          "entry": {
+            "description": "The entry or the piece, as it was asked for.",
+            "type": "string"
+          },
+          "html": {
+            "description": "Each of its pieces in a section that names it in data-entry, without the heading. Still, with its pictures inside: no scripts, no addresses, and a number in data-link on each link.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry",
+          "html"
         ],
         "type": "object"
       },
@@ -8415,6 +8636,26 @@
           "method"
         ],
         "type": "object"
+      },
+      "PieceKind": {
+        "description": "What a piece of an entry is.",
+        "oneOf": [
+          {
+            "const": "words",
+            "description": "Words of the document.",
+            "type": "string"
+          },
+          {
+            "const": "signed",
+            "description": "Words an assistant or a plugin signed, in a type written by days. They go on to the next one signed, the next note or the end of the day.",
+            "type": "string"
+          },
+          {
+            "const": "note",
+            "description": "A short note.",
+            "type": "string"
+          }
+        ]
       },
       "PingArgs": {
         "type": "object"
@@ -15205,6 +15446,306 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "A day in the diary, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the document, and an answer always holds one at least. A locked or archived document is read only with docs.locked.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/too-big"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A day of the diary with a note",
+          "params": [
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            }
+          ],
+          "result": {
+            "name": "entries",
+            "value": {
+              "items": [
+                {
+                  "day": "2026-12-21",
+                  "entry": "0",
+                  "heading": "Monday 21",
+                  "level": 2,
+                  "pieces": [
+                    {
+                      "at": null,
+                      "entry": "0.0",
+                      "kind": "words",
+                      "text": {
+                        "cut": false,
+                        "text": "The bus left at nine."
+                      },
+                      "via": null
+                    },
+                    {
+                      "at": "2026-12-21 18:08",
+                      "entry": "0.1",
+                      "kind": "note",
+                      "text": {
+                        "cut": false,
+                        "text": "Buy stamps"
+                      },
+                      "via": null
+                    }
+                  ]
+                }
+              ],
+              "next": null,
+              "print": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          }
+        }
+      ],
+      "name": "docs.listEntries",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "What next said, for the entries that follow.",
+          "name": "after",
+          "required": false,
+          "schema": {
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "entries",
+        "schema": {
+          "$ref": "#/components/schemas/DocEntries"
+        }
+      },
+      "summary": "Lists the entries of one document the plugin reaches.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsListEntriesArgs"
+      },
+      "x-tisty-errors": {
+        "behind": "The words of the document have not come down to this computer yet.",
+        "denied": "The plugin lacks the permission.",
+        "invalid": "The id is missing, empty or too long, or after is not what next said.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+        "too-big": "The document is larger than Tisty opens."
+      },
+      "x-tisty-limits": {
+        "bodyCharacters": 200000,
+        "itemsAtOnce": 200,
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "may": [
+          {
+            "id": "docs.locked",
+            "risk": "medium"
+          }
+        ],
+        "needs": "any",
+        "of": [
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          },
+          {
+            "id": "docs.private",
+            "reach": "kind",
+            "risk": "risky"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
+      "description": "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time; a picture too big or too slow for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. A note among the words of a day keeps its paper and its color. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/behind"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/too-big"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A note with a link",
+          "params": [
+            {
+              "name": "entries",
+              "value": [
+                "0.1"
+              ]
+            },
+            {
+              "name": "id",
+              "value": "4nnctnme-0354"
+            },
+            {
+              "name": "print",
+              "value": "5f2c1b7a9d3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+            }
+          ],
+          "result": {
+            "name": "drawn",
+            "value": {
+              "items": [
+                {
+                  "entry": "0.1",
+                  "html": "<section data-entry=\"0.1\"><p>Buy <a data-link=\"74\">stamps</a></p></section>"
+                }
+              ],
+              "next": null
+            }
+          }
+        }
+      ],
+      "name": "docs.draw",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as docs.list gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The print docs.listEntries gave: the entries are drawn only while it still names what the document says.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "What next said, with the same entries, for what did not fit.",
+          "name": "after",
+          "required": false,
+          "schema": {
+            "pattern": "^[0-9]{1,15}$",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Which entries or pieces, as docs.listEntries names them, or nothing for every entry.",
+          "name": "entries",
+          "required": false,
+          "schema": {
+            "items": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        }
+      ],
+      "result": {
+        "name": "drawn",
+        "schema": {
+          "$ref": "#/components/schemas/DocDrawn"
+        }
+      },
+      "summary": "Draws entries of one document the plugin reaches.",
+      "tags": [
+        {
+          "name": "docs"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/DocsDrawArgs"
+      },
+      "x-tisty-errors": {
+        "behind": "The words of the document have not come down to this computer yet.",
+        "changed": "print no longer names what the document says: ask docs.listEntries again.",
+        "denied": "The plugin lacks the permission.",
+        "invalid": "The id or print is missing, entries names one the document has not, or after is not what next said.",
+        "missing": "There is no such document, it is out of the reach of the plugin, or its words are not on this computer.",
+        "too-big": "The document is larger than Tisty opens."
+      },
+      "x-tisty-limits": {
+        "htmlCharacters": 8000000,
+        "itemsAtOnce": 20,
+        "picturePixels": 1280,
+        "runningAtOnce": 4,
+        "timeoutMs": 30000
+      },
+      "x-tisty-permissions": {
+        "may": [
+          {
+            "id": "docs.locked",
+            "risk": "medium"
+          }
+        ],
+        "needs": "any",
+        "of": [
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          },
+          {
+            "id": "docs.private",
+            "reach": "kind",
+            "risk": "risky"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "In the person's order. With docs.private alone, the ones that hold a document of its type.",

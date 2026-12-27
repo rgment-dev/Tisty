@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { NUMBERS } from "../plugins/api";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "../plugins/bridge";
-import { refused, writes } from "../plugins/methods";
+import { reads, refused, writes } from "../plugins/methods";
 import { askedOf } from "../plugins/opening";
 import { above } from "./above";
 
@@ -62,7 +62,8 @@ describe("the plugin API contract against the window", () => {
     for (const method of answered) {
       // The window of a block writes this one itself, apart from the ones Tisty does.
       const written = writes(method.name) || method.name === "block.update";
-      const waits = method["x-tisty-asks-the-person"] || written ? undefined : CALL_TIMEOUT_MS;
+      const within = reads("p")[method.name]?.within ?? CALL_TIMEOUT_MS;
+      const waits = method["x-tisty-asks-the-person"] || written ? undefined : within;
       expect(method["x-tisty-limits"].timeoutMs, method.name).toBe(waits);
     }
   });
