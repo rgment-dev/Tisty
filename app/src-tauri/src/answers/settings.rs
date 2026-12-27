@@ -490,10 +490,13 @@ pub fn keep_locale(
     session: tauri::State<'_, Mutex<Session>>,
     locale: Option<String>,
 ) -> Answer<Option<String>> {
-    let mut session = held(&session);
     let wanted = locale.filter(|one| !one.trim().is_empty());
-    session.keep(|config| config.locale = wanted.clone())?;
-    session.locale = wanted.clone();
+    {
+        let mut session = held(&session);
+        session.keep(|config| config.locale = wanted.clone())?;
+        session.locale = wanted.clone();
+    }
+    // The tray's words are set by the window's thread, so the session is let go before asking for them.
     language(&app, &wanted);
     Ok(wanted)
 }
@@ -585,7 +588,7 @@ pub fn keep_calendar(
     Ok(wanted)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn close_window(
     window: tauri::Window,
     session: tauri::State<'_, Mutex<Session>>,
@@ -601,10 +604,7 @@ pub fn close_window(
     if remember == Some(true) {
         held(&session).keep(|c| c.on_close = Some(how))?;
     }
-    match how {
-        tisty_core::config::Closing::Hide => crate::tray::withdraw(&window),
-        tisty_core::config::Closing::Quit => desktop::parting(window.app_handle()),
-    }
+    desktop::closed_as(&window, Some(how));
     Ok(())
 }
 

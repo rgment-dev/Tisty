@@ -538,6 +538,24 @@ pub fn round(data: &Path, ledger: &mut Ledger, targets: &[Target]) -> Vec<Standi
     told
 }
 
+/// How a file stands when a round would write nothing: not the file, nor the ledger, nor what is noted of it.
+pub fn at_rest(data: &Path, ledger: &Ledger, target: &Target) -> Option<Standing> {
+    match standing(ledger, target) {
+        Standing::Write | Standing::Agreed => None,
+        Standing::UpToDate
+            if target.unproven || target.stale_in(ledger) || super::kept::unsaid(data, target) =>
+        {
+            None
+        }
+        other => Some(other),
+    }
+}
+
+/// Whether a round would leave the line that names Tisty's rules as it is in the agent's own file.
+pub fn led_at_rest(ledger: &Ledger, target: &Target, line: &str, key: Option<&str>) -> bool {
+    linked(target) || (ledger.led(&target.at, key) && !lacks(target, line))
+}
+
 // A file just brought in stands for itself, so what joins it later is written over it with a backup, not asked about.
 pub fn adopted(data: &Path, ledger: &mut Ledger, target: &Target, brought: &str) -> bool {
     // Bringing alone touches nothing, the ledger included: only a file Tisty writes is ever recorded as written.

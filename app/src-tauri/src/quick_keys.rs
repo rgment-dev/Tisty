@@ -154,26 +154,26 @@ fn owed(
 }
 
 /// The keys of the modes follow the plugins: one turned off lets go of its own, and has them back once it is on.
-pub(crate) fn follow<R: tauri::Runtime>(app: &tauri::AppHandle<R>, modes: Vec<String>) {
+/// Never on the window's thread: a key is taken and let go there, so whoever holds these waits for it.
+pub(crate) fn follow<R: tauri::Runtime>(app: &tauri::AppHandle<R>, modes: &[String]) {
     use tauri::Manager;
-    let handle = app.clone();
-    // Where every other change of these is made, so none waits for a lock this one holds.
-    let _ = app.run_on_main_thread(move || {
-        let Some(bound) = handle.try_state::<Bound>() else {
-            return;
-        };
-        let picked = held(&handle.state::<Mutex<Session>>()).config.mode_keys();
-        let mut now = bound.now();
-        let (gone, fresh) = owed(&now, &modes, &picked);
-        for door in gone {
-            if let Some(combo) = now.remove(&door).and_then(|keys| door.combo(&keys)) {
-                let _ = handle.global_shortcut().unregister(combo);
-            }
+    let Some(bound) = app.try_state::<Bound>() else {
+        return;
+    };
+    // Kept while the keys change, in the order `keep_shortcut` takes both: keys just turned off never come back.
+    let kept = app.state::<Mutex<Session>>();
+    let session = held(&kept);
+    let picked = session.config.mode_keys();
+    let mut now = bound.now();
+    let (gone, fresh) = owed(&now, modes, &picked);
+    for door in gone {
+        if let Some(combo) = now.remove(&door).and_then(|keys| door.combo(&keys)) {
+            let _ = app.global_shortcut().unregister(combo);
         }
-        for (mode, keys) in fresh {
-            take_for(&handle, &mut now, mode, keys);
-        }
-    });
+    }
+    for (mode, keys) in fresh {
+        take_for(app, &mut now, mode, keys);
+    }
 }
 
 fn free(door: &Door, now: &Keys) -> Vec<&'static str> {
@@ -188,12 +188,12 @@ fn free(door: &Door, now: &Keys) -> Vec<&'static str> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcuts_offered(bound: tauri::State<'_, Bound>, door: Door) -> Vec<&'static str> {
     free(&door, &bound.now())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcut(bound: tauri::State<'_, Bound>, door: Door) -> Option<String> {
     bound.held(&door)
 }

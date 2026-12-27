@@ -5,6 +5,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Reading, State};
 
 pub(crate) use super::laying::{held_alone, saved, written_by_hand, written_open};
+use crate::session::{Aside, Reads};
 use crate::to_window::ToWindow;
 use crate::{
     Answer, Refusal, Session, Task, blamed, caught, doc_out, elsewhere, folder_open, held, placed,
@@ -1022,28 +1023,45 @@ pub fn docs_catch_up(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Fi
                 .map_err(|e| blamed(channel::WINDOW, "the titles could not be written down", e))?;
         }
     }
-    Ok(gathered(&held(&session)))
+    let _turn = listing();
+    let seen = Aside::of(&held(&session));
+    Ok(gathered(&seen))
 }
 
 #[tauri::command(async)]
 pub fn docs(session: tauri::State<'_, Mutex<Session>>) -> Answer<Papers> {
-    let mut session = held(&session);
-    session.reload()?;
+    papers_of(&session)
+}
+
+fn papers_of(session: &Mutex<Session>) -> Answer<Papers> {
+    let _turn = listing();
+    crate::session::caught_up(session)?;
+    let seen = Aside::of(&held(session));
     Ok(Papers {
-        folders: hanging(&session.state, session.store.device(), None),
-        docs: gathered(&session),
-        trashed: trash::picked(&session.state, jiff::Timestamp::now()).len(),
+        folders: hanging(seen.state(), seen.device(), None),
+        docs: gathered(&seen),
+        trashed: trash::picked(seen.state(), jiff::Timestamp::now()).len(),
     })
 }
 
-fn gathered(session: &Session) -> Vec<Filed> {
-    let on_disk = tisty_core::api::documents::docs::names(&session.paths.docs());
-    let mut kept_in_order: Vec<&tisty_core::model::Kept> = session.state.papers().collect();
+static LISTING: Mutex<()> = Mutex::new(());
+
+// One at a time: a list read before a write must never answer after one read since.
+fn listing() -> std::sync::MutexGuard<'static, ()> {
+    LISTING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn gathered(session: &impl Reads) -> Vec<Filed> {
+    crate::session::reads_the_disk();
+    let on_disk = tisty_core::api::documents::docs::names(&session.paths().docs());
+    let mut kept_in_order: Vec<&tisty_core::model::Kept> = session.state().papers().collect();
     kept_in_order.sort_by(|a, b| a.order.cmp(&b.order).then(a.id.cmp(&b.id)));
-    let tongues = super::tongues::standing(&session.state);
-    let diaries = diary::books(&session.paths.docs(), &session.state);
-    let apart = session.state.apart();
-    let shelf = tisty_sharing::remembered(&session.state);
+    let tongues = super::tongues::standing(session.state());
+    let diaries = diary::books(&session.paths().docs(), session.state());
+    let apart = session.state().apart();
+    let shelf = tisty_sharing::remembered(session.state());
 
     kept_in_order
         .into_iter()
@@ -1056,8 +1074,8 @@ fn gathered(session: &Session) -> Vec<Filed> {
             wrote: kept.wrote.map(|at| at.to_string()),
             folder: kept.folder.map(|at| at.to_string()),
             archived: kept.archived,
-            away: session.state.held_away(kept),
-            locked: session.state.shut(kept.id),
+            away: session.state().held_away(kept),
+            locked: session.state().shut(kept.id),
             gone: !on_disk.contains(&kept.file),
             // Empty means it came from elsewhere under nobody's name: the list still has to
             // say so before anybody signs it as their own.
@@ -1087,8 +1105,8 @@ fn gathered(session: &Session) -> Vec<Filed> {
             tongue: tongues.get(&kept.id).cloned(),
             tongue_apart: apart.contains(&kept.id),
             diary: diary::within(&diaries, kept),
-            kinds: crate::plugin_sheets::kinds_of(&session.state, kept),
-            mothered: super::mothers::mothered(&session.state, kept),
+            kinds: crate::plugin_sheets::kinds_of(session.state(), kept),
+            mothered: super::mothers::mothered(session.state(), kept),
         })
         .collect()
 }

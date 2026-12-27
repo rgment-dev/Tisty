@@ -18,6 +18,7 @@ import { useCareful } from "./Careful";
 import { DANGERS } from "./dangers";
 import { Note, NoteButton } from "./RowNotes";
 import { Knob, Line } from "./Rows";
+import StillAsking from "./StillAsking";
 import { tabKeys } from "./tabbing";
 import Wiring from "./Wiring";
 import { held as isHeld, type Working } from "./working";
@@ -145,7 +146,7 @@ export default function Agents({
   );
 }
 
-function Door({ busy, quietly, tell, known }: Props) {
+function Door({ busy, quietly, tell, fail, known }: Props) {
   const held = isHeld(busy, "door");
   const { agent, setAgent } = known;
   const careful = useCareful();
@@ -158,7 +159,18 @@ function Door({ busy, quietly, tell, known }: Props) {
       setAgent(fresh);
       tell({ card, text: t("settingsKept") });
     });
-  const open = agent?.on === true;
+  if (!agent) {
+    return (
+      <Card row="door" which="door">
+        <StillAsking
+          again={() =>
+            void known.lookDoor().catch((e) => fail({ card: "door", text: saidPlainly(e) }))
+          }
+        />
+      </Card>
+    );
+  }
+  const open = agent.on === true;
   return (
     <Card row="door" which="door">
       {careful.shown}

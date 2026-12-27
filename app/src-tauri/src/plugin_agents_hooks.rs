@@ -38,6 +38,7 @@ use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_bridge::why::because;
 use crate::plugin_bridge::{Refused, admitted, doc_reached, json as said};
 use crate::plugin_journal::hand_named;
+use crate::session::{Aside, Reads};
 use crate::wiring::hooks::{Kind as Agent, Why};
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::AgentHook;
@@ -176,11 +177,11 @@ fn answered(
     Ok(match method {
         Method::AgentsListHooks => {
             let AgentsListHooks { kind } = read(args)?;
-            let mut session = held(session);
-            session.reload().map_err(|_| Refused::Failed)?;
+            crate::session::caught_up(session).map_err(|_| Refused::Failed)?;
+            let seen = Aside::of(&held(session));
             said(&match kind {
-                HookKind::Tisty => listed(&session, record)?,
-                HookKind::Found => loose(&session, place)?,
+                HookKind::Tisty => listed(&seen, record)?,
+                HookKind::Found => loose(&seen, place)?,
             })?
         }
         Method::AgentsGetHook => {
@@ -363,8 +364,8 @@ fn known_agent(id: &str) -> bool {
     Agent::named(id).is_some() || id.strip_prefix(COPILOT).is_some_and(home)
 }
 
-fn listed(session: &Session, record: &Installed) -> Result<Listed<HookListed>, Refused> {
-    let ledger = Ledger::open(session.paths.data(), &agents_sync::here());
+fn listed(session: &impl Reads, record: &Installed) -> Result<Listed<HookListed>, Refused> {
+    let ledger = Ledger::open(session.paths().data(), &agents_sync::here());
     let gate = gated(session, &ledger);
     let (_, order) = agent_rows::listed(session);
     let mut bodies: BTreeMap<String, String> = bodies(session).into_iter().collect();
@@ -394,7 +395,7 @@ fn listed(session: &Session, record: &Installed) -> Result<Listed<HookListed>, R
     Ok(Listed::whole(items?))
 }
 
-fn loose(session: &Session, place: &Place) -> Result<Listed<HookListed>, Refused> {
+fn loose(session: &impl Reads, place: &Place) -> Result<Listed<HookListed>, Refused> {
     let taken = hooks_found::hook_names(session);
     let items: Result<_, Refused> = hooks_found::found(place, &taken)
         .into_iter()
@@ -587,9 +588,9 @@ pub(super) fn kebab(word: &str) -> String {
     out
 }
 
-pub(super) fn reached(session: &Session, record: &Installed, file: &str) -> bool {
-    let mut all = session.state.docs.values();
-    all.any(|kept| kept.file == file && doc_reached(&session.state, record, kept))
+pub(super) fn reached(session: &impl Reads, record: &Installed, file: &str) -> bool {
+    let mut all = session.state().docs.values();
+    all.any(|kept| kept.file == file && doc_reached(session.state(), record, kept))
 }
 
 pub(super) fn refused(why: Refusal) -> Refused {
