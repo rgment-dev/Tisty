@@ -59,7 +59,7 @@
       "notes": [
         "Each item holds an entry, or one of its parts, without its heading. Each part comes in a `<section>` with its identifier in `data-entry`.",
         "Put the HTML inside an element of class `tisty-words` and link `words.css`, from the SDK.",
-        "Put the HTML on the page exactly as it arrives. If you remove or change its elements or attributes, an audio, a video or the preview of a link may stop working.",
+        "Put the HTML on the page exactly as it arrives. If you remove or change its elements or attributes, an audio, a video or the preview of a link may stop working. There is a single exception: the page can change `loading` on an image to load it before it is seen.",
         "Each image comes as an `<img>` with its size and an address of the plugin, and Tisty reads the file when the page shows it. The address works until the plugin closes, so do not save it, and the page can show the image but not read its bytes. Formulas come as MathML; and diagrams, already drawn for the light or dark mode in use. If the mode changes, call again.",
         "Links have no address. Each one carries a number in `data-link`.",
         "A sticky note beside a day comes with its paper, its color, its tilt and its pin or tape. In the ideas sheet, or in a document seen as notes, only its text comes.",

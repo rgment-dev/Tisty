@@ -59,7 +59,7 @@
       "notes": [
         "Cada elemento trae una entrada, o una de sus partes, sin su encabezado. Cada parte viene en un `<section>` con su identificador en `data-entry`.",
         "Pon el HTML dentro de un elemento de clase `tisty-words` y enlaza `words.css`, del SDK.",
-        "Pon el HTML en la página tal como llega. Si quitas o cambias sus elementos o sus atributos, un audio, un video o la vista previa de un enlace pueden dejar de funcionar.",
+        "Pon el HTML en la página tal como llega. Si quitas o cambias sus elementos o sus atributos, un audio, un video o la vista previa de un enlace pueden dejar de funcionar. Hay una sola excepción: la página puede cambiar `loading` en una imagen para cargarla antes de que se vea.",
         "Cada imagen viene como un `<img>` con su tamaño y una dirección del plugin, y Tisty lee el archivo cuando la página la muestra. La dirección sirve hasta que el plugin se cierra, así que no la guardes, y la página puede mostrar la imagen pero no leer sus bytes. Las fórmulas vienen en MathML; y los diagramas, ya dibujados para el modo claro u oscuro en uso. Si el modo cambia, repite la llamada.",
         "Los enlaces no traen su dirección. Cada uno lleva un número en `data-link`.",
         "Una nota adhesiva junto a un día viene con su papel, su color, su inclinación y su alfiler o su cinta. En la hoja de ideas, o en un documento visto como notas, viene solo su texto.",
