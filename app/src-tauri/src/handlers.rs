@@ -122,6 +122,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_capture::plugin_captured,
         plugin_written::plugin_capture_written,
         plugin_create::plugin_start,
+        plugin_health::plugin_answered,
         plugin_health::plugin_failed,
         plugin_health::plugin_stopped_by_tisty,
         plugin_health::plugin_worked,
