@@ -3252,6 +3252,18 @@ describe("the quick capture shortcut", () => {
     expect(screen.queryByRole("combobox", { name: fill("quickModeKeys", "Plain") })).toBeNull();
   });
 
+  it("says the name once when a mode is called as its plugin", async () => {
+    shown(
+      (keys) => Promise.resolve(keys),
+      [plugin("notebook", "Jot", [{ ...jot, shortcut: true }])],
+    );
+
+    await pickerOf("Jot");
+
+    expect(screen.getByText("Jot")).toBeTruthy();
+    expect(screen.queryByText("Jot · Jot")).toBeNull();
+  });
+
   it("keeps the keys picked for one mode, and says so on its line alone", async () => {
     shown((keys) => Promise.resolve(keys), both);
     const picker = await pickerOf("Jot");
