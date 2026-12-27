@@ -398,9 +398,10 @@ does. A library named in `uses` draws a square, unless you give its file:
 `mine.open("sheet.html", { sheet: { doc: null } })`, and a view opened beside a
 document, `mine.open("view.html", { near: "2026-01-01-trip.md" })`: `near` comes
 only if your plugin may read it, as in Tisty. The page of a folder opens at one
-of its `opens` with `mine.open("folder.html", { folder: { open: "new-skill" } })`,
-and as before the folder is made with `folder: null` in there. Nobody has saved a
-secret there, so `network.fetch` with one is refused as `unfit`, of cause `unset`: to test it
+of its `opens` with
+`mine.open("folder.html", { folder: { open: "new-skill" } })`, and as before the
+folder is made with `folder: null` in there. Nobody has saved a secret there, so
+`network.fetch` with one is refused as `unfit`, of cause `unset`: to test it
 saved, answer that call yourself. So do with `tasks.create`, to test a page that
 has a task already.
 
