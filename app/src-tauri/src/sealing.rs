@@ -420,7 +420,7 @@ pub(crate) fn deleted_for_good(session: &Mutex<Session>) -> Option<BTreeSet<Stri
         (session.state.clone(), session.paths.store())
     };
     let named = |file: &String| {
-        tisty_core::trash::holds_file(&state, file)
+        tisty_core::api::documents::trash::holds_file(&state, file)
             || state.docs.values().any(|one| one.file == *file)
     };
     let gone: BTreeSet<String> = state
