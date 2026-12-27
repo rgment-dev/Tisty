@@ -1,12 +1,13 @@
 import { createContext, use, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { PluginView } from "tisty-api";
 import { pluginConfigure } from "./api/pluginKeeping";
+import { pluginSheetBegun } from "./api/pluginSheets";
 import { brainstormBegun } from "./brainstorm";
 import type { Filed, Folded, List, Snapshot, Task } from "./core";
 import { detailOf, erasing } from "./detailing";
 import { diaryToday } from "./diary";
 import { docChoices, folderChoices, type Hands, hereChoices, stageFor } from "./docMenus";
-import { AGENTS, BRAINSTORM, DIARY, hideChoice, pluginViewKey } from "./hiding";
+import { AGENTS, hideChoice, pluginViewKey, rowKey } from "./hiding";
 import { askHistory } from "./historyAsked";
 import { layoutOf } from "./layout";
 import { type ListHands, listChoices } from "./listMenus";
@@ -14,6 +15,8 @@ import { t } from "./locales";
 import { docPlace, placeOf } from "./places";
 import { type Shown, viewNames } from "./plugins/host";
 import { sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
+import { rowsNow, type TypeRow } from "./plugins/rows";
+import { mainsOf } from "./plugins/typed";
 import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
 import type { Choice } from "./ui/Menu";
@@ -189,25 +192,18 @@ export function deskOf(state: State, data: Snapshot) {
       choices: [{ ...hideChoice(AGENTS), apart: false }],
     });
 
-  const diaryMenu = (at: { x: number; y: number }) =>
+  const rowMenu = (row: TypeRow, at: { x: number; y: number }) => {
+    const today: Choice[] =
+      row.kind === "diary"
+        ? [{ key: "today", icon: "♡", label: t("diaryOpenToday"), onPick: () => void toRow(row) }]
+        : [];
+    const own = [...today, ...sheetChoices(row.kind, setError)];
+    const key = rowKey(row.kind);
     setMenu({
       at,
-      on: DIARY,
-      label: t("diary"),
-      choices: [
-        { key: "today", icon: "♡", label: t("diaryOpenToday"), onPick: () => void toDiary() },
-        ...sheetChoices("diary", setError),
-        hideChoice(DIARY),
-      ],
-    });
-
-  const ideasMenu = (at: { x: number; y: number }) => {
-    const own = sheetChoices("ideas", setError);
-    setMenu({
-      at,
-      on: BRAINSTORM,
-      label: t("brainstorm"),
-      choices: [...own, { ...hideChoice(BRAINSTORM), apart: own.length > 0 }],
+      on: key,
+      label: row.title,
+      choices: [...own, { ...hideChoice(key), apart: own.length > 0 }],
     });
   };
 
@@ -238,9 +234,25 @@ export function deskOf(state: State, data: Snapshot) {
       .catch(() => docMenuOf(doc, at, first, false));
   };
 
+  const mainsNow = () => mainsOf(papers.docs, rowsNow(), board);
+
+  // The document its row opens is drawn as the row, so its menu is the row's too, with what deletes it last.
+  const withRow = (plain: Choice[], { kind }: TypeRow): Choice[] => {
+    const key = rowKey(kind);
+    const kept = plain.filter((one) => one.key !== "drop" && one.key !== "hide");
+    return [
+      ...kept,
+      ...sheetChoices(kind, setError).map((one, at) => (at ? one : { ...one, apart: true })),
+      hideChoice(key),
+      ...plain.filter((one) => one.key === "drop"),
+    ];
+  };
+
   const docMenuOf = (doc: Filed, at: { x: number; y: number }, first: Choice[], common: boolean) =>
     withBars("doc", doc.file, { doc: doc.file }, hands.failWith, (theirs) => {
-      const own = [...docChoices(doc, hands, doc.file === board, common), ...theirs];
+      const plain = docChoices(doc, hands, doc.file === board, common);
+      const row = rowsNow().find(({ kind }) => mainsNow().get(kind) === doc.file);
+      const own = [...(row ? withRow(plain, row) : plain), ...theirs];
       setMenu({
         at,
         on: doc.id,
@@ -348,21 +360,18 @@ export function deskOf(state: State, data: Snapshot) {
 
   const choose = (next: Chosen) => (next.named === "plugin" ? toPlugin(next) : letGoFor(next));
 
-  const toDiary = () =>
-    diaryToday()
-      .then((today) => {
+  const toRow = ({ kind, title }: TypeRow) => {
+    const opening = (): Promise<string> => {
+      if (kind === "diary") return diaryToday().then((today) => today.page);
+      return kind === "ideas" ? brainstormBegun(title) : pluginSheetBegun(kind, title);
+    };
+    return opening()
+      .then((doc) => {
         papersChanged();
-        choose({ named: "docs", doc: today.page });
+        choose({ named: "docs", doc });
       })
       .catch((e) => setError(saidPlainly(e)));
-
-  const toIdeas = () =>
-    brainstormBegun(t("brainstorm"))
-      .then((sheet) => {
-        papersChanged();
-        choose({ named: "docs", doc: sheet });
-      })
-      .catch((e) => setError(saidPlainly(e)));
+  };
 
   return {
     ...state,
@@ -379,8 +388,7 @@ export function deskOf(state: State, data: Snapshot) {
     taskMenu,
     hereMenu,
     folderMenu,
-    diaryMenu,
-    ideasMenu,
+    rowMenu,
     agentsMenu,
     pluginViewMenu,
     docMenu,
@@ -393,8 +401,7 @@ export function deskOf(state: State, data: Snapshot) {
     detailing,
     opening,
     choose,
-    toDiary,
-    toIdeas,
+    toRow,
   };
 }
 

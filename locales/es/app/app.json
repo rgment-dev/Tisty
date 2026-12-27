@@ -43,7 +43,6 @@
   "captureShut": "No se pudo abrir el complemento {{name}}. Lo que escribiste sigue aquí.",
   "modeNext": "Tab pasa al siguiente modo",
   "captureNew": "Capturar una tarea o una idea",
-  "ideasWaiting": "{{name}} ideas esperan que las ordenes",
   "diary": "Diario",
   "diaryOpenToday": "Abrir hoy en el diario",
   "diaryKeep": "Guardar",

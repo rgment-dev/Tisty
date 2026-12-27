@@ -433,7 +433,7 @@
       }
     },
     "ui.setItems": {
-      "does": "Cambia el estado de las vistas y opciones de menú del plugin: visibles, desactivadas, marcadas o con un número.",
+      "does": "Cambia el estado de las vistas, filas y opciones de menú del plugin: visibles, desactivadas, marcadas o con un número.",
       "notes": [
         "Solo se pueden cambiar elementos declarados en el manifiesto. Sus títulos y motivos no se modifican.",
         "Los cambios duran mientras el plugin está activo. Al iniciarse, el plugin debe aplicarlos de nuevo.",
@@ -444,7 +444,7 @@
         "items": "Elementos que cambian, cada uno una sola vez. Si uno no es válido, no se aplica ningún cambio."
       },
       "errors": {
-        "denied": "Falta un permiso: `ui.views` para una vista; `ui.bars` y `ui.commands` para una opción de menú; `ui.bars` y `ui.blocks` para la ventana de un bloque.",
+        "denied": "Falta un permiso: `ui.views` para una vista; `ui.sheets` o `ui.sheets-others` para una fila; `ui.bars` y `ui.commands` para una opción de menú; `ui.bars` y `ui.blocks` para la ventana de un bloque.",
         "invalid": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, o el botón de la ventana de un bloque se cambia desde otra página.",
         "missing": "El manifiesto no declara ese elemento.",
         "busy": "El plugin hizo la llamada más de 20 veces en 10 segundos."
@@ -1043,15 +1043,16 @@
         "count": "Número que se muestra junto al elemento. Máximo 9999; desde 1000 se ve como `999+`. Con `0` o `null` no se muestra ninguno.",
         "disabled": "Con `true`, la opción sigue visible, pero no se puede usar y muestra el motivo declarado en el manifiesto. Solo con `bar`, y si declara `reason`.",
         "hidden": "Con `true`, el elemento no se muestra. Si la persona lo ocultó, sigue oculto aunque el plugin envíe `false`.",
-        "id": "Identificador del elemento en el manifiesto.",
-        "kind": "Tipo de elemento: `view` o `bar`."
+        "id": "Identificador del elemento en el manifiesto. Con `row`, el `kind` de su hoja.",
+        "kind": "Tipo de elemento: `view`, `row` o `bar`."
       }
     },
     "ItemKind": {
       "is": "Tipo de elemento, según dónde lo declara el manifiesto.",
       "values": {
         "view": "Una vista de la barra lateral, declarada en `contributes.views`.",
-        "bar": "Una opción de menú o un botón de la ventana de un bloque, declarados en `contributes.bars`."
+        "bar": "Una opción de menú o un botón de la ventana de un bloque, declarados en `contributes.bars`.",
+        "row": "La entrada de un tipo de documento en la barra lateral, declarada en el `row` de `contributes.sheets`. Desde la 1.1."
       }
     },
     "UiSetItemsArgs": {

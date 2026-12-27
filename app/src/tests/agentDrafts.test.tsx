@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Drafted } from "../agentDrafts";
+import type { Drafted } from "../draftSettling";
 import { adopt } from "../locales";
 import AgentDrafts from "../ui/AgentDrafts";
 

@@ -465,12 +465,12 @@ Un agente puede ver otro PATH que Tisty. Por eso, lo que corre en la prueba pued
 Un agente puede proponer por el MCP un cambio al script de un hook y, si se lo pides, a cuándo corre, con qué herramientas, para qué agentes y su plazo.
 
 - Su línea `agent:`, su título y cada otra línea fuera del script siguen siendo tuyos. Ningún agente puede archivarlo, restaurar una versión anterior, registrarlo ni desregistrarlo.
-- Si la propuesta cambia cuándo corre, la ficha lo muestra destacado, antes y después, arriba de las líneas comparadas.
-- La propuesta espera en la ficha del hook, como la de una regla. La ficha siempre te avisa que el agente que propone puede ser uno de los que el hook revisa.
+- Si la propuesta cambia cuándo corre, la ventana lo muestra destacado, antes y después, arriba de las líneas comparadas.
+- La propuesta espera en el documento del hook, como la de una regla: **Ver el cambio** la abre en una ventana. Esa ventana siempre te avisa que el agente que propone puede ser uno de los que el hook revisa.
 - Compara la propuesta con el script registrado en este equipo. Si todavía no hay uno registrado, la compara con el texto aprobado.
-- Si la propuesta suma [señales del script](#cómo-ha-corrido) que el anterior no tenía, la ficha las nombra: «Este script suma señales que el anterior no tenía. Es solo un aviso:». Si no suma nada, no dice nada, y eso tampoco es una garantía.
-- **Aprobar el cambio** no corre nada. Cada equipo y cada distro siguen corriendo el script que registraron hasta que registres el nuevo ahí.
-- **Aprobar y registrar aquí** la aprueba y abre Registrar en este equipo, con el script entero.
+- Si la propuesta suma [señales del script](#cómo-ha-corrido) que el anterior no tenía, la ventana las nombra: «Este script suma señales que el anterior no tenía. Es solo un aviso:». Si no suma nada, no dice nada, y eso tampoco es una garantía.
+- **Solo aprobar** no corre nada. Cada equipo y cada distro siguen corriendo el script que registraron hasta que registres el nuevo ahí.
+- **Aprobar y registrar aquí** hace las dos cosas de una vez. La misma ventana te muestra en qué archivos se escribe, y el botón espera a que llegues al final del script.
 - Mientras su texto siga siendo ese, la ficha del hook y Registrar dicen que vino de una propuesta de un agente, en cada equipo.
 
 Un agente también puede proponerte un hook nuevo: queda en **Propuestas nuevas**, en la carpeta Agentes, hasta que lo apruebes ([[Algo nuevo que te propone tu agente|Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente]]). Aprobarlo tampoco lo registra.

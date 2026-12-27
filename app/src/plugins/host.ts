@@ -67,6 +67,7 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
     bars,
     blocks,
     settings = [],
+    sheets = [],
     create = [],
     trees = [],
     cards = [],
@@ -90,6 +91,12 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
       blocks: blocks.map((one) => ({
         ...one,
         title: word((l) => l.blocks?.[one.language], one.title),
+      })),
+      sheets: sheets.map((one) => ({
+        ...one,
+        ...(one.row && {
+          row: { ...one.row, title: word((l) => l.sheets?.[one.kind], one.row.title) },
+        }),
       })),
       create: create.map((one) => ({
         ...one,

@@ -27,6 +27,7 @@ use crate::answers::agents_draft::{Drafts, UNMADE};
 use crate::answers::agents_drop;
 use crate::answers::agents_foreseen::{self as foreseeing, Aside, Expected, Left, Touched};
 use crate::answers::agents_homes::Rooms;
+use crate::answers::agents_readers::Written as Laid;
 use crate::answers::agents_sync::{self, bodies, gated};
 use crate::answers::papers::writable;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part, asked_whole};
@@ -275,25 +276,64 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
     })
 }
 
-fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Refused> {
-    let mut files = Vec::with_capacity(change.touched.len());
-    for one in &change.touched {
-        let does = match (&one.was, &one.will) {
-            (None, _) => "makes",
-            (Some(_), Some(_)) => "changes",
-            (Some(_), None) => "removes",
-        };
-        let sides = (one.was.as_deref(), one.will.as_deref());
-        // A copy as Tisty wrote it, kept as a backup: its length is no reason to refuse to take it away.
-        let looked = match one.will {
-            None => asked_in_part(ticket, does, &one.at, None, sides),
-            Some(_) => asked_whole(ticket, does, &one.at, None, sides),
-        };
-        files.push(Reached {
-            assistant: called(&one.assistant),
-            looked,
-        });
+fn looked(ticket: &str, at: &Path, sides: (Option<&[u8]>, Option<&[u8]>)) -> Looked {
+    let does = match sides {
+        (None, _) => "makes",
+        (Some(_), Some(_)) => "changes",
+        (Some(_), None) => "removes",
+    };
+    // A copy as Tisty wrote it, kept as a backup: its length is no reason to refuse to take it away.
+    match sides.1 {
+        None => asked_in_part(ticket, does, at, None, sides),
+        Some(_) => asked_whole(ticket, does, at, None, sides),
     }
+}
+
+/// What writing Tisty's skill over the one the assistant had would do, file by file.
+pub(super) fn replacing(
+    ticket: &str,
+    title: &str,
+    assistant: &str,
+    all: &[Laid],
+) -> impl Serialize + use<> {
+    let print = all
+        .iter()
+        .map(|one| format!("{:?}", (&one.at, &one.was, &one.will)));
+    Question {
+        ticket: ticket.to_owned(),
+        print: files::printed(print.collect::<Vec<_>>().join("\0").as_bytes()),
+        does: "replaces",
+        title: Some(title.to_owned()),
+        to: Some(called(assistant)),
+        loses: Vec::new(),
+        rule: None,
+        files: all
+            .iter()
+            .map(|one| {
+                let sides = (one.was.as_deref(), one.will.as_deref());
+                Reached {
+                    assistant: called(&one.assistant),
+                    looked: looked(ticket, &one.at, sides).with_veils(),
+                }
+            })
+            .collect(),
+        loose: Vec::new(),
+        untouched: Vec::new(),
+        everywhere: false,
+    }
+}
+
+fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Refused> {
+    let touched = change.touched.iter();
+    let files = touched
+        .map(|one| {
+            let sides = (one.was.as_deref(), one.will.as_deref());
+            Reached {
+                assistant: called(&one.assistant),
+                looked: looked(ticket, &one.at, sides),
+            }
+        })
+        .collect();
     let rule = match &change.rule {
         Some(rule) => {
             let words = |body: &str| agents::rendered(body).map_err(|_| Refused::Unfit);

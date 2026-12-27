@@ -195,7 +195,7 @@ fn a_page_a_save_behind_still_opens_the_diagram_it_drew_and_never_a_neighbour() 
     }
 }
 
-// One per line, the table `starting.test.ts` checks the app's own finder against: a body → where each diagram starts, in bytes, and what it says.
+// One per line, the table `diagramFences.test.ts` checks the app's own finder against: a body → where each diagram starts, in bytes, and what it says.
 const FOUND: &str = "
 # T⏎⏎```mermaid⏎a⏎``` → 5:a⏎
 # Ñu⏎```mmd⏎b⏎c⏎```⏎```mermaid⏎d⏎``` → 6:b⏎c⏎ | 21:d⏎

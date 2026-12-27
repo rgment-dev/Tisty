@@ -141,7 +141,7 @@ describe("the tree of the documents sidebar", () => {
     const board = paper({ id: "i1", file: "ideas-1", title: "Ideas" });
     const { container } = draw(
       { folders: [], docs: [board, book] },
-      { pinned: board.file, open: book.file, onDiary: vi.fn(), onPage: vi.fn() },
+      { pinned: board.file, open: book.file, onRow: vi.fn(), onPage: vi.fn() },
     );
 
     expect(container.querySelector('[data-drop="i1"]')).toBeNull();
@@ -177,10 +177,7 @@ describe("the tree of the documents sidebar", () => {
   });
 
   it("folds the diary group while one of its books is open", () => {
-    const { container } = draw(
-      { folders: [], docs: [book] },
-      { open: book.file, onDiary: vi.fn() },
-    );
+    const { container } = draw({ folders: [], docs: [book] }, { open: book.file, onRow: vi.fn() });
     expect(container.querySelector("#pages-diary")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: fill("hidePages", t("diary")) }));

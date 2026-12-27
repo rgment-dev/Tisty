@@ -107,6 +107,24 @@ pub(super) fn opened(session: &Session, file: &str) -> Answer<Opened> {
     })
 }
 
+impl Opened {
+    /// The same hook once a proposal over it is approved.
+    pub(super) fn saying(self, body: &str) -> Answer<Self> {
+        let card = Card::of(body).ok_or_else(|| Refusal::of("agentHookUnread"))?;
+        let trigger = card
+            .trigger
+            .clone()
+            .ok_or_else(|| Refusal::of("agentHookUnread"))?;
+        Ok(Self {
+            print: docs::print_of_text(body),
+            body: body.to_string(),
+            card,
+            trigger,
+            ..self
+        })
+    }
+}
+
 pub(super) fn hook_of<'a>(card: &'a Card, trigger: &Trigger, wsl: Option<&'a str>) -> Hook<'a> {
     Hook {
         name: &card.name,
@@ -196,7 +214,15 @@ fn looked(session: &Session, file: &str) -> Answer<HookLook> {
 }
 
 pub(crate) fn looked_at(session: &Session, file: &str, at: Option<&Place>) -> Answer<HookLook> {
-    let open = opened(session, file)?;
+    looked_over(session, file, &opened(session, file)?, at)
+}
+
+pub(super) fn looked_over(
+    session: &Session,
+    file: &str,
+    open: &Opened,
+    at: Option<&Place>,
+) -> Answer<HookLook> {
     let script = agents::rendered(&open.body)
         .ok()
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())

@@ -143,12 +143,22 @@ export interface PluginCapture {
 // "own" the page draws the document; with "days", for a type written by days, Tisty draws them and the page sits above
 // them and says its height with `sheet.resize`. Tisty always draws who shows it and a way out to the document as any other,
 // and opens it so when the plugin may not read it, or write it where the type is not its own.
-// `menu` names up to 3 of the plugin's commands for the entry the type has in the sidebar.
+// `row` gives the type an entry of its own in the sidebar and in the palette, drawn by Tisty while yours is the plugin
+// that shows it: pressing it opens the document of that type, made if there is none yet, or today's page of the diary.
+// The others of the type go under it, and its number changes with `ui.setItems`.
+// `menu` names up to 3 of the plugin's commands for that entry.
 export interface PluginSheet {
   readonly kind: string;
   readonly entry: string;
   readonly layout: "own" | "days";
+  readonly row?: PluginRow;
   readonly menu?: readonly string[];
+}
+
+export interface PluginRow {
+  readonly title: string;
+  // One of the icons a view takes.
+  readonly icon: string;
 }
 
 export interface PluginStart {
@@ -196,7 +206,7 @@ export interface PluginTreeAction extends PluginChoice {
 }
 
 // The reads a card may have made ahead, of the document it is of.
-export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get";
+export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get" | "agents.getChanges";
 
 // As `PluginAhead`, but its arguments are never said: Tisty gives the `id` of the document. Let go after 1 s.
 export interface PluginCardAhead {
@@ -204,8 +214,7 @@ export interface PluginCardAhead {
 }
 
 // A card over the text of each document in a folder Tisty itself knows, under ui.cards, for a plugin that reads that folder.
-// Tisty always draws above it what the document is, whose, how it stands and all the person approves, and under the text its
-// own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
+// Tisty always draws above it what the document is, whose and how it stands, and under the text its own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
 export interface PluginCard {
   readonly id: string;
   readonly title: string;
@@ -213,6 +222,8 @@ export interface PluginCard {
   readonly entry: string;
   // Up to three, each method once.
   readonly ahead?: readonly PluginCardAhead[];
+  // What the card draws by itself. With "proposal", it says that a change of an assistant waits, and Tisty no longer does.
+  readonly shows?: readonly "proposal"[];
 }
 
 export interface PluginSettingWords {
@@ -263,6 +274,8 @@ export interface PluginLocale {
   readonly cards?: Readonly<Record<string, string>>;
   // Keyed by the kind of a type of document the manifest declares. Settings shows it over the kind, never instead of it.
   readonly documents?: Readonly<Record<string, string>>;
+  // The title of the row a type has in the sidebar, by its kind.
+  readonly sheets?: Readonly<Record<string, string>>;
 }
 
 export interface PluginTheme {

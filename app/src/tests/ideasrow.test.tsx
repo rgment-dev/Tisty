@@ -28,10 +28,8 @@ afterEach(() => setOpen(null));
 
 describe("Ideas in the library before any idea is written", () => {
   it("stands first with its own mark, holds the tab stop, and opens on a press", async () => {
-    const onIdeas = vi.fn();
-    render(
-      <Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} onIdeas={onIdeas} />,
-    );
+    const onRow = vi.fn();
+    render(<Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onRow={onRow} />);
 
     const [row] = ideas();
     expect(ideas()).toHaveLength(1);
@@ -44,18 +42,18 @@ describe("Ideas in the library before any idea is written", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     await userEvent.setup().click(row);
-    expect(onIdeas).toHaveBeenCalledTimes(1);
+    expect(onRow).toHaveBeenCalledTimes(1);
   });
 
   it("offers its menu to the pointer and to the keys, so it can be hidden before it holds anything", async () => {
-    const onIdeasMenu = vi.fn();
+    const onRowMenu = vi.fn();
     render(
       <Tree
         papers={empty}
         onOpen={vi.fn()}
         onFile={vi.fn()}
-        onIdeas={vi.fn()}
-        onIdeasMenu={onIdeasMenu}
+        onRow={vi.fn()}
+        onRowMenu={onRowMenu}
       />,
     );
     const user = userEvent.setup();
@@ -65,14 +63,12 @@ describe("Ideas in the library before any idea is written", () => {
     row.focus();
     await user.keyboard("{Shift>}{F10}{/Shift}");
 
-    expect(onIdeasMenu).toHaveBeenCalledTimes(2);
+    expect(onRowMenu).toHaveBeenCalledTimes(2);
     expect(row.getAttribute("aria-keyshortcuts")).toBe("Shift+F10");
   });
 
   it("hands the arrows on to the Diary below it and back", async () => {
-    render(
-      <Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onDiary={vi.fn()} onIdeas={vi.fn()} />,
-    );
+    render(<Tree papers={empty} onOpen={vi.fn()} onFile={vi.fn()} onRow={vi.fn()} />);
     const user = userEvent.setup();
     const [row] = ideas();
     row.focus();
@@ -91,7 +87,7 @@ describe("Ideas in the library before any idea is written", () => {
         pinned={sheet.file}
         onOpen={opened}
         onFile={vi.fn()}
-        onIdeas={vi.fn()}
+        onRow={vi.fn()}
       />,
     );
 
@@ -106,11 +102,11 @@ describe("Ideas in the library before any idea is written", () => {
     const { rerender } = render(tree({}));
     expect(ideas()).toHaveLength(0);
 
-    rerender(tree({ onIdeas: vi.fn(), unfolded: true }));
+    rerender(tree({ onRow: vi.fn(), unfolded: true }));
     expect(ideas()).toHaveLength(0);
 
     hide(BRAINSTORM);
-    rerender(tree({ onIdeas: vi.fn() }));
+    rerender(tree({ onRow: vi.fn() }));
     expect(ideas()).toHaveLength(0);
   });
 });

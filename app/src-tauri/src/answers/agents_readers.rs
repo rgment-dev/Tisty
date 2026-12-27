@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -98,6 +99,129 @@ fn files_in(folder: &Path) -> Option<Vec<PathBuf>> {
     Some(out)
 }
 
+/// The folder of a skill the assistant already had where one of Tisty's would go.
+struct Theirs {
+    folder: PathBuf,
+    assistant: String,
+    root: PathBuf,
+}
+
+fn theirs_at(
+    session: &Session,
+    homes: &Homes,
+    ledger: &Ledger,
+    at: &Path,
+) -> Answer<Option<Theirs>> {
+    let gate = gated(session, ledger);
+    Ok(places::targets(homes, &gate, ledger)
+        .into_iter()
+        .filter(|one| agents::same_file(&one.target.at, at))
+        .find_map(|one| {
+            let card = one.target.pieces.first()?.card().clone();
+            let (folder, _) =
+                places::theirs_of(ledger, &card, &one.target.at, &one.target.assistant)?;
+            Some(Theirs {
+                folder,
+                assistant: one.target.assistant,
+                root: one.target.root,
+            })
+        }))
+}
+
+/// What writing Tisty's skill over that folder does: the files it writes, and the ones there it takes away.
+struct Over {
+    ours: Vec<agents::Target>,
+    extra: Vec<agents::Target>,
+}
+
+fn over(session: &Session, homes: &Homes, ledger: &mut Ledger, theirs: &Theirs) -> Answer<Over> {
+    ledger.keep_theirs(&theirs.folder, false);
+    if !ledger.syncs(&theirs.assistant) {
+        return Err(refused(agents::Refused::Off));
+    }
+    let gate = gated(session, ledger);
+    let ours: Vec<agents::Target> = places::targets(homes, &gate, ledger)
+        .into_iter()
+        .map(|one| one.target)
+        .filter(|target| target.at.starts_with(&theirs.folder))
+        .collect();
+    if ours.is_empty() || ours.iter().any(agents::Target::held) {
+        return Err(refused(agents::Refused::Held));
+    }
+    let extra = files_in(&theirs.folder)
+        .ok_or_else(|| refused(agents::Refused::Linked))?
+        .into_iter()
+        .filter(|file| !ours.iter().any(|one| agents::same_file(&one.at, file)))
+        .map(|file| gate.target(ledger, theirs.root.clone(), file, &theirs.assistant))
+        .collect();
+    Ok(Over { ours, extra })
+}
+
+/// A file as it is, and as it would be left: none once it is taken away.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Written {
+    pub(crate) at: PathBuf,
+    pub(crate) assistant: String,
+    pub(crate) was: Option<Vec<u8>>,
+    pub(crate) will: Option<Vec<u8>>,
+}
+
+/// What keeping the assistant's skill there, or writing Tisty's over it, would do; none where it has none of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TheirsForeseen {
+    pub(crate) folder: PathBuf,
+    pub(crate) assistant: String,
+    pub(crate) files: Vec<Written>,
+    /// The documents behind what would be written.
+    pub(crate) docs: BTreeSet<String>,
+}
+
+pub(crate) fn theirs_foreseen(
+    session: &Session,
+    homes: &Homes,
+    here: &str,
+    at: &Path,
+    keep: bool,
+) -> Answer<Option<TheirsForeseen>> {
+    let mut ledger = Ledger::open(session.paths.data(), here);
+    let Some(theirs) = theirs_at(session, homes, &ledger, at)? else {
+        return Ok(None);
+    };
+    let mut files = Vec::new();
+    let mut docs = BTreeSet::new();
+    if !keep {
+        let Over { ours, extra } = over(session, homes, &mut ledger, &theirs)?;
+        let on_disk = |at: &Path| match std::fs::read(at) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(why) => Err(Refusal::about("cannotWrite", why.to_string())),
+        };
+        for target in &ours {
+            docs.extend(target.files().map(str::to_owned));
+            files.push(Written {
+                was: on_disk(&target.at)?,
+                will: Some(agents::wanted(target).map_err(|(_, why)| refused(why))?),
+                at: target.at.clone(),
+                assistant: target.assistant.clone(),
+            });
+        }
+        for target in extra {
+            files.push(Written {
+                was: on_disk(&target.at)?,
+                will: None,
+                at: target.at,
+                assistant: target.assistant,
+            });
+        }
+    }
+    Ok(Some(TheirsForeseen {
+        folder: theirs.folder,
+        assistant: theirs.assistant,
+        files,
+        docs,
+    }))
+}
+
 pub(crate) fn theirs_chosen(
     session: &Session,
     homes: &Homes,
@@ -110,45 +234,18 @@ pub(crate) fn theirs_chosen(
     }
     let data = session.paths.data();
     let mut ledger = Ledger::open(data, here);
-    let gate = gated(session, &ledger);
-    let unheld = || Refusal::about("cannotWrite", at.to_string_lossy().into_owned());
-    let (folder, assistant, root) = places::targets(homes, &gate, &ledger)
-        .into_iter()
-        .filter(|one| agents::same_file(&one.target.at, at))
-        .find_map(|one| {
-            let card = one.target.pieces.first()?.card().clone();
-            let (folder, _) =
-                places::theirs_of(&ledger, &card, &one.target.at, &one.target.assistant)?;
-            Some((folder, one.target.assistant, one.target.root))
-        })
-        .ok_or_else(unheld)?;
-    ledger.keep_theirs(&folder, keep);
+    let theirs = theirs_at(session, homes, &ledger, at)?
+        .ok_or_else(|| Refusal::about("cannotWrite", at.to_string_lossy().into_owned()))?;
     if keep {
+        ledger.keep_theirs(&theirs.folder, true);
         return ledger.keep(data).map_err(refused);
     }
-    if !ledger.syncs(&assistant) {
-        return Err(refused(agents::Refused::Off));
-    }
-    let gate = gated(session, &ledger);
-    let ours: Vec<agents::Target> = places::targets(homes, &gate, &ledger)
-        .into_iter()
-        .map(|one| one.target)
-        .filter(|target| target.at.starts_with(&folder))
-        .collect();
-    if ours.is_empty() || ours.iter().any(agents::Target::held) {
-        return Err(refused(agents::Refused::Held));
-    }
-    let extra: Vec<PathBuf> = files_in(&folder)
-        .ok_or_else(|| refused(agents::Refused::Linked))?
-        .into_iter()
-        .filter(|file| !ours.iter().any(|one| agents::same_file(&one.at, file)))
-        .collect();
+    let Over { ours, extra } = over(session, homes, &mut ledger, &theirs)?;
     for target in &ours {
         agents::overwrite(data, &mut ledger, target).map_err(refused)?;
     }
-    for file in extra {
-        let target = gate.target(&ledger, root.clone(), file, &assistant);
-        agents::removed(data, &mut ledger, &target).map_err(refused)?;
+    for target in &extra {
+        agents::removed(data, &mut ledger, target).map_err(refused)?;
     }
     round_now(session, homes, &mut ledger);
     Ok(())

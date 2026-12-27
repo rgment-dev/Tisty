@@ -5,6 +5,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { Folded, Papers } from "../core";
 import { BRAINSTORM, DIARY, hide, isHidden, pluginViewKey, show, showAll } from "../hiding";
 import { setOpen } from "../plugins/host";
+import { rowsOf } from "../plugins/rows";
 import SidePluginViews from "../plugins/SidePluginViews";
 import HiddenFolders, { hiddenRows } from "../ui/HiddenFolders";
 
@@ -169,30 +170,30 @@ describe.each([
 describe("hiddenRows with plugins", () => {
   it("names a hidden view of an open plugin by view and plugin", () => {
     const key = pluginViewKey("alpha", "main");
-    expect(hiddenRows([key], papers, null, [alpha, beta])).toEqual([
+    expect(hiddenRows([key], papers, [alpha, beta])).toEqual([
       { keys: [key], name: "View alpha · Name alpha" },
     ]);
   });
 
   it("names once a view called as its plugin", () => {
     const key = pluginViewKey("alpha", "main");
-    expect(hiddenRows([key], papers, null, [{ ...alpha, name: "View alpha" }])).toEqual([
+    expect(hiddenRows([key], papers, [{ ...alpha, name: "View alpha" }])).toEqual([
       { keys: [key], name: "View alpha" },
     ]);
   });
 
   it("has no row for a plugin that is not open, and keeps the key hidden", () => {
     hide(pluginViewKey("gone", "main"));
-    expect(hiddenRows([pluginViewKey("gone", "main")], papers, null, [alpha])).toEqual([]);
-    expect(hiddenRows([pluginViewKey("alpha", "main")], papers, null)).toEqual([]);
+    expect(hiddenRows([pluginViewKey("gone", "main")], papers, [alpha])).toEqual([]);
+    expect(hiddenRows([pluginViewKey("alpha", "main")], papers)).toEqual([]);
     expect(isHidden(pluginViewKey("gone", "main"))).toBe(true);
   });
 
   it("has no row for a view the plugin does not offer or may not show", () => {
-    expect(hiddenRows([pluginViewKey("alpha", "nope")], papers, null, [alpha])).toEqual([]);
-    expect(
-      hiddenRows([pluginViewKey("silent", "main")], papers, null, [plugin("silent", [])]),
-    ).toEqual([]);
+    expect(hiddenRows([pluginViewKey("alpha", "nope")], papers, [alpha])).toEqual([]);
+    expect(hiddenRows([pluginViewKey("silent", "main")], papers, [plugin("silent", [])])).toEqual(
+      [],
+    );
   });
 
   const drawing = (kind: string): OpenPlugin => ({
@@ -203,7 +204,9 @@ describe("hiddenRows with plugins", () => {
       views: [],
       bars: [],
       blocks: [],
-      sheets: [{ kind } as never],
+      sheets: [
+        { kind, row: { title: kind === "diary" ? "Diary" : "Ideas", icon: "book" } } as never,
+      ],
     },
     granted: ["ui.sheets"],
   });
@@ -211,7 +214,15 @@ describe("hiddenRows with plugins", () => {
   it("has a row for the diary and Ideas only while a plugin draws them", () => {
     const keys = [DIARY, BRAINSTORM, "F1"];
     const named = (plugins: OpenPlugin[]) =>
-      hiddenRows(keys, papers, null, plugins).map((one) => one.name);
+      hiddenRows(
+        keys,
+        papers,
+        plugins,
+        rowsOf(
+          plugins,
+          plugins.map(({ id }) => ({ kind: id, plugin: id })),
+        ),
+      ).map((one) => one.name);
 
     expect(named([])).toEqual(["trabajo"]);
     expect(named([alpha])).toEqual(["trabajo"]);

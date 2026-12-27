@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AgentLine as Line } from "tisty-api";
+import type { AgentWaits, AgentHand as Hand, AgentLine as Line } from "tisty-api";
 import type { TistySkills } from "../agentsSync";
+import type { HookAsked } from "../plugins/asking";
 import type { Shadow } from "../wiredHooks";
 import type {
   AgentDoc,
@@ -8,6 +9,7 @@ import type {
   AgentsState,
   Meter,
   PlanRow,
+  Proposal,
   Short,
   SkillMeter,
   SkillReader,
@@ -113,6 +115,39 @@ export const agentApprove = (file: string, print: string, over: string): Promise
 
 export const agentDiscard = (file: string, print: string): Promise<AgentDoc | null> =>
   invoke("agent_doc", { file, asked: { do: "discard", print } });
+
+export type AgentChangeKind = AgentWaits;
+
+/** What waits for the person's yes in a document of the agents, with the lines of both sides. */
+export interface AgentChange {
+  readonly kind: AgentChangeKind;
+  readonly file: string;
+  readonly title: string;
+  readonly print: string;
+  /** The words of the document it was read over. */
+  readonly over: string;
+  readonly locked: boolean;
+  readonly lines: readonly Line[];
+  readonly more: boolean;
+  /** The lines with no secret covered, when `lines` covers any. */
+  readonly bare: readonly Line[] | null;
+  readonly against: "registered" | "approved" | null;
+  readonly signals: Proposal["signals"];
+  readonly retimed: readonly [string, string] | null;
+  readonly via: string | null;
+  readonly at: string | null;
+  readonly stale: boolean;
+  readonly unfit: Proposal["unfit"];
+  readonly hand: Hand | null;
+  readonly approved: "never" | "kept" | "elsewhere" | null;
+  /** What registering the hook here with the same yes would do, or why it cannot be. */
+  readonly registers: Omit<HookAsked, "kind" | "plugin"> | null;
+  readonly unregistered: { readonly code: string } | null;
+}
+
+export const agentChange = (file: string, kind: AgentChangeKind): Promise<AgentChange | null> =>
+  invoke("agent_change", { file, kind });
+
 export const agentsDrafts = (): Promise<Drafted[]> => invoke("agents_drafts");
 export interface AgentHistory extends Shelf {
   copies: Copy[];

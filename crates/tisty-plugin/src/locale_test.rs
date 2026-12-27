@@ -775,3 +775,28 @@ fn words_for_a_row_the_manifest_does_not_add_or_a_note_that_loses_its_name_are_r
         );
     }
 }
+
+#[test]
+fn the_row_of_a_type_is_titled_in_each_language_only_where_the_manifest_gives_one() {
+    let said = |row: &str| {
+        let shows = r#"{"id":"ui.sheets","why":"It shows them.","required":true,"kind":"kanban-board/minutes"}"#;
+        let sheet = format!(
+            r#""sheets":[{{"kind":"kanban-board/minutes","entry":"board.html","layout":"own"{row}}}],"views""#
+        );
+        let manifest = MANIFEST
+            .replace(r#""permissions":["#, &format!(r#""permissions":[{shows},"#))
+            .replace(r#""views""#, &sheet);
+        let mut all = contents(&[(
+            "locales/es.json",
+            r#"{"sheets":{"kanban-board/minutes":"Actas"}}"#,
+        )]);
+        all.insert("manifest.json".to_owned(), manifest.into_bytes());
+        admit(&Package::from_contents(all).unwrap(), Provenance::Loose)
+    };
+    let admission = said(r#","row":{"title":"Minutes","icon":"book"}"#).unwrap();
+    assert_eq!(
+        admission.locales()["es"].sheets["kanban-board/minutes"],
+        "Actas"
+    );
+    assert!(matches!(said(""), Err(Refusal::BadLocale { .. })));
+}

@@ -158,8 +158,15 @@ export function misfit(said) {
       drawn(`the icon of ${name}`, one.icon, "icons");
     }
   }
+  for (const { kind, row } of contributes.sheets ?? []) {
+    worded(`the title of the row of ${kind}`, row?.title, limits.titleCharacters);
+    drawn(`the icon of the row of ${kind}`, row?.icon, "icons");
+  }
   for (const { id, icon } of (contributes.trees ?? []).flatMap(({ sections = [] }) => sections)) {
     drawn(`the icon of ${id} of sections`, icon, "icons");
+  }
+  for (const { id, shows } of contributes.cards ?? []) {
+    for (const one of Array.isArray(shows) ? shows : []) drawn(`what ${id} of cards shows`, one, "card_shows");
   }
   for (const { id, folder } of contributes.create ?? []) {
     drawn(`the icon of the folder of ${id}`, folder?.icon, "folder_icons");

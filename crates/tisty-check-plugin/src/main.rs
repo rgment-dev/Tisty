@@ -110,6 +110,7 @@ struct Held {
 struct Shape {
     limits: Value,
     icons: Value,
+    card_shows: Value,
     folder_icons: Value,
     folder_hues: Value,
 }
@@ -274,7 +275,9 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
         // Any linked permission opens what the least of them does.
         let opens = match own == LINKED[0] {
             true => LINKED.to_vec(),
-            false => std::iter::once(own).chain(method.beside()).collect(),
+            false => std::iter::once(own)
+                .chain(method.beside().iter().copied())
+                .collect(),
         };
         (*name, opens)
     });
@@ -389,6 +392,7 @@ fn shape(contract: &Value) -> Shape {
     Shape {
         limits: said["limits"].clone(),
         icons: said["words"]["icons"].clone(),
+        card_shows: said["words"]["cardShows"].clone(),
         folder_icons: said["words"]["folderIcons"].clone(),
         folder_hues: said["words"]["folderHues"].clone(),
     }

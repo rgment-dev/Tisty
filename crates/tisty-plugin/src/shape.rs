@@ -57,6 +57,7 @@ fn first<T>(all: &[(&'static str, T)]) -> Vec<&'static str> {
 fn words() -> Value {
     json!({
         "cardAhead": first(cards::AHEAD),
+        "cardShows": cards::Shows::ALL,
         "events": EVENTS,
         "folderHues": vocab::HUES,
         "folderIcons": vocab::ICONS,

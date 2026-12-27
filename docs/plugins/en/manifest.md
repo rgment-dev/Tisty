@@ -142,7 +142,8 @@ They have no `id` or `title`.
 | `kind` | Type of document it shows. |
 | `entry` | HTML file of the sheet. |
 | `layout` | `own`, if the plugin draws the whole document, or `days`, if Tisty draws the days. |
-| `menu` | Up to 3 commands for the menu of its entry in the sidebar. |
+| `row` | Entry of the type in the sidebar and in the command palette, with its `title` and its [`icon`](#icons). Tisty draws it while your plugin shows the type. It opens the document of that type and creates it if there is none; for the diary, it opens today's page. Its title is translated in `sheets`, by `kind`. Since 1.1. |
+| `menu` | Up to 3 commands for the menu of that entry. |
 
 ### create
 
@@ -154,7 +155,7 @@ They have no `id` or `title`.
 
 ### cards and trees
 
-They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional.
+They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional.
 
 ## Icons
 

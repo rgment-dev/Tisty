@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type {
+  AgentLeaning,
   AgentsCreateHookArgs,
   AgentsCreateSkillArgs,
   HookEvent,
@@ -7,7 +8,7 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
-import type { Line } from "../api/linkedFiles";
+import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { FormMade, FormSaved } from "../api/plugins";
 import { BridgeRefusal } from "./bridge";
@@ -36,7 +37,15 @@ export interface TargetsAsked {
 export interface WriteAsked {
   readonly kind: "write";
   readonly plugin: string;
-  readonly does: "makes" | "changes" | "removes" | "takes" | "restores" | "adopts" | "keeps";
+  readonly does:
+    | "makes"
+    | "changes"
+    | "removes"
+    | "takes"
+    | "restores"
+    | "adopts"
+    | "keeps"
+    | "theirs";
   readonly at: string;
   readonly title: string | null;
   readonly lines: readonly Line[];
@@ -47,6 +56,8 @@ export interface WriteAsked {
   readonly cut?: boolean;
   // All that comes in, when it is too long to compare and the person has to read it.
   readonly whole?: string;
+  // A line that carries a secret is shown with a veil over it.
+  readonly veiled?: boolean;
 }
 
 // A script to run once on this computer, whole.
@@ -68,7 +79,7 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps">;
+    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs">;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 
@@ -85,7 +96,16 @@ export interface Untouched {
 export interface AgentsAsked {
   readonly kind: "agents";
   readonly plugin: string;
-  readonly does: "applies" | "leaves" | "quits" | "leads" | "makes" | "copies" | "starts" | "moves";
+  readonly does:
+    | "applies"
+    | "leaves"
+    | "quits"
+    | "leads"
+    | "makes"
+    | "copies"
+    | "starts"
+    | "moves"
+    | "replaces";
   readonly title: string | null;
   // The assistant a rule or a skill is for; null for all of them.
   readonly to: string | null;
@@ -135,6 +155,15 @@ export interface HookAsked {
   readonly idle: readonly { readonly agent: string; readonly why: HookIdle }[];
 }
 
+/** What waits in a document of the agents: approved, discarded where it can be, or left for later. */
+export interface ChangeAsked {
+  readonly kind: "change";
+  readonly plugin: string;
+  readonly change: AgentChange;
+  /** The button the person pressed in the page of the plugin: it only stands out here. */
+  readonly leaning: AgentLeaning | null;
+}
+
 // Tisty's own form for a new skill or hook, with what the plugin told filled in. The person may change all of it, and
 // `save` makes it.
 export type FormAsked = {
@@ -157,6 +186,14 @@ export interface EntryAsked {
   readonly raw: string;
   readonly script: string;
   readonly codex: boolean;
+}
+
+/** What an assistant proposed to make: the person approves it for somebody, discards it, or leaves it for later. */
+export interface DraftAsked {
+  readonly kind: "draft";
+  readonly plugin: string;
+  readonly draft: Drafted;
+  settle(whom: DraftWhom | null): Promise<void>;
 }
 
 // Tisty's own dialog to bring what the agents have; `brought` hears how many came in: none when it could not be done.
@@ -202,6 +239,8 @@ export type Asked = AskedBy &
     | HookAsked
     | FormAsked
     | EntryAsked
+    | DraftAsked
+    | ChangeAsked
     | ImportAsked
     | SyncAsked
   );

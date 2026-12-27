@@ -6,10 +6,11 @@ use serde_json::{Map, Value, json};
 
 use super::agents::{
     AgentsAddLead, AgentsCheck, AgentsCopyRule, AgentsCreateHook, AgentsCreateRule,
-    AgentsCreateSkill, AgentsGet, AgentsGetCopy, AgentsGetDiff, AgentsGetHook, AgentsGetMeters,
-    AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListHooks,
-    AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill, AgentsRunHook,
-    AgentsRunSync, AgentsSetHere, AgentsSetHook, AgentsSetHookEntry, AgentsSetSync,
+    AgentsCreateSkill, AgentsGet, AgentsGetChanges, AgentsGetCopy, AgentsGetDiff, AgentsGetHook,
+    AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts,
+    AgentsListHooks, AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill,
+    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsRunSync, AgentsSetHere,
+    AgentsSetHook, AgentsSetHookEntry, AgentsSetSync,
 };
 use super::asks::{NoticesShow, ProcessesRun};
 use super::block::{
@@ -435,11 +436,7 @@ impl Made {
             each.collect::<Result<Vec<_>, String>>()
         };
         let mut others = rules(C::OR)?;
-        others.extend(
-            Method::named(name)
-                .and_then(Method::beside)
-                .and_then(rule_of),
-        );
+        others.extend(rules(Method::named(name).map_or(&[][..], Method::beside))?);
         let mut also = rules(C::ALSO)?;
         also.extend(Method::named(name).and_then(Method::also).and_then(rule_of));
         let mut of = Vec::from_iter(permission(name)?);
@@ -629,12 +626,14 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsCreateRule>()?;
     made.method::<AgentsCreateSkill>()?;
     made.method::<AgentsGet>()?;
+    made.method::<AgentsGetChanges>()?;
     made.method::<AgentsGetCopy>()?;
     made.method::<AgentsGetDiff>()?;
     made.method::<AgentsGetHook>()?;
     made.method::<AgentsGetMeters>()?;
     made.method::<AgentsKeep>()?;
     made.method::<AgentsList>()?;
+    made.method::<AgentsListDrafts>()?;
     made.method::<AgentsListHooks>()?;
     made.method::<AgentsGetReaders>()?;
     made.method::<AgentsListSessions>()?;
@@ -642,6 +641,8 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsMoveSkill>()?;
     made.method::<AgentsOpenImport>()?;
     made.method::<AgentsPlanSkill>()?;
+    made.method::<AgentsResolveDraft>()?;
+    made.method::<AgentsResolveChange>()?;
     made.method::<AgentsRunHook>()?;
     made.method::<AgentsRunSync>()?;
     made.method::<AgentsSetHere>()?;

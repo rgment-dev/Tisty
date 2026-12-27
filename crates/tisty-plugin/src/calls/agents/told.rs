@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use super::cards::{
-    AgentBackup, AgentCopy, AgentDoc, AgentFront, AgentHere, AgentLine, AgentNamed, AgentOf,
-    AgentPlace, AgentPlaceState, AgentSide,
+    AgentBackup, AgentChanges, AgentCopy, AgentDoc, AgentFront, AgentHere, AgentLine, AgentNamed,
+    AgentOf, AgentPlace, AgentPlaceState, AgentSide, AgentWords,
 };
 use super::hooks::{
     HookEvent, HookListed, HookLook, HookPlace, HookPlaceState, HookState, HookTools, HookTried,
@@ -10,8 +10,8 @@ use super::hooks::{
 };
 use super::meters::{AgentsMeters, HookMeter, MeterCounts, MeterDay, MeterSlow, SkillMeter};
 use super::rows::{
-    AgentClient, AgentFound, AgentKind, AgentLead, AgentMade, AgentRow, AgentSessions,
-    AgentsImported, AgentsReaders, AgentsState, AgentsWaiting, SkillChange, SkillFolder,
+    AgentClient, AgentDraft, AgentFound, AgentKind, AgentLead, AgentMade, AgentRow, AgentSessions,
+    AgentsImported, AgentsReaders, AgentsState, AgentsWaiting, HookAgent, SkillChange, SkillFolder,
     SkillReader, SkillReaderSaid, SkillShort,
 };
 use super::*;
@@ -22,6 +22,7 @@ use crate::calls::{Answer, Refused};
 const RULE: &str = "2026-12-01-how-i-write.md";
 const SKILL: &str = "2026-12-02-release-notes.md";
 const HOOK: &str = "2026-12-03-guard.md";
+const DRAFT: &str = "01KDDV4Q8ZC7R2M5T9XBWN3HFA";
 const PRINT: &str = "5f1d7a84db00d2fce00b31a7fc73224f";
 
 impl Described for AgentsAddLead {
@@ -106,6 +107,18 @@ impl Described for AgentsCheck {
                         id: "codex".to_owned(),
                         name: "Codex".to_owned(),
                         on: false,
+                    },
+                ],
+                hook_agents: vec![
+                    HookAgent {
+                        id: "claude-code".to_owned(),
+                        name: "Claude Code".to_owned(),
+                        connected: true,
+                    },
+                    HookAgent {
+                        id: "codex".to_owned(),
+                        name: "Codex".to_owned(),
+                        connected: false,
                     },
                 ],
                 home: None,
@@ -659,11 +672,109 @@ impl Described for AgentsGetMeters {
     }
 }
 
+impl Described for AgentsGetChanges {
+    const TEXT: Words = Words {
+        summary: "Gives the words that wait for the person in a document of Agents, beside the ones before.",
+        description: "Both are null when nothing waits. A line that holds a password or a key Tisty knows comes veiled, so what it says is known only to the document. Nothing here approves them: agents.resolveChange asks the person.",
+        who: Who::Tisty,
+        since: "1.1",
+        result: "changes",
+        refusals: &[
+            (Refused::Denied, "The plugin lacks the permission."),
+            (Refused::Invalid, "The id is missing."),
+            (
+                Refused::Missing,
+                "There is no such document, or docs.read does not reach it.",
+            ),
+        ],
+        limits: &[("lines", MOST_LINES as u64)],
+    };
+
+    fn examples() -> Vec<Example<AgentChanges>> {
+        vec![Example {
+            name: "A line an assistant proposes",
+            args: json!({"id": RULE}),
+            value: AgentChanges {
+                proposal: Some(AgentWords {
+                    print: PRINT.to_owned(),
+                    lines: vec![
+                        AgentLine {
+                            side: AgentSide::Same,
+                            text: "Write short.".to_owned(),
+                        },
+                        AgentLine {
+                            side: AgentSide::File,
+                            text: "Say please.".to_owned(),
+                        },
+                    ],
+                    more: false,
+                    against: None,
+                    signals: Vec::new(),
+                }),
+                unagreed: None,
+            },
+        }]
+    }
+}
+
+impl Described for AgentsResolveChange {
+    const ASKS_THE_PERSON: bool = true;
+    const TEXT: Words = Words {
+        summary: "Opens what waits in a document of Agents for the person to approve or discard it.",
+        description: "Tisty shows the lines and they choose there: no plugin answers for them. A proposal is approved or discarded, and one over a hook can be registered on this computer with the same yes. The rest is approved or left for later. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        who: Who::Window,
+        since: "1.1",
+        result: "answered",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (
+                Refused::Invalid,
+                "The id, the kind or the print is missing, or the button is none of the two.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document, docs.read does not reach it, or nothing of that kind waits in it.",
+            ),
+            (
+                Refused::Changed,
+                "It says something else than what print names.",
+            ),
+            (
+                Refused::Locked,
+                "The document is locked or put away, and what waits is no proposal: one can still be discarded.",
+            ),
+        ],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<Answered>> {
+        vec![
+            Example {
+                name: "The person approved it",
+                args: json!({"id": RULE, "kind": "proposal", "print": PRINT, "leaning": "approve"}),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
+            Example {
+                name: "They discarded it, or closed it for later",
+                args: json!({"id": RULE, "kind": "proposal", "print": PRINT, "leaning": "discard"}),
+                value: Answered {
+                    answer: Answer::Declined,
+                },
+            },
+        ]
+    }
+}
+
 impl Described for AgentsKeep {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Words = Words {
         summary: "Asks the person which side stays when a file of an assistant and its document say something else.",
-        description: "Tisty shows what would change, and only their yes does it. A file longer than the lines compared comes in only for a document written to one place alone, and they read all of it first. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        description: "Tisty shows what would change, and only their yes does it. Where the assistant already had a skill of its own, theirs leaves it and tisty writes over it. A file longer than the lines compared comes in only for a document written to one place alone, and they read all of it first. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
         since: "1.0",
         result: "answered",
@@ -959,6 +1070,81 @@ impl Described for AgentsMoveSkill {
                 answer: Answer::Done,
             },
         }]
+    }
+}
+
+impl Described for AgentsListDrafts {
+    const TEXT: Words = Words {
+        summary: "Lists what the assistants of this computer proposed to make and waits for the person.",
+        description: "A draft is no document yet, so agents.list does not tell it. Its words are shown only by Tisty, when the person opens it with agents.resolveDraft.",
+        who: Who::Tisty,
+        since: "1.1",
+        result: "drafts",
+        refusals: &[(
+            Refused::Denied,
+            "The plugin lacks the permission, or docs.read over the AGENTS folder.",
+        )],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<Listed<AgentDraft>>> {
+        vec![Example {
+            name: "A skill Claude Code proposed",
+            args: json!({}),
+            value: Listed::whole(vec![AgentDraft {
+                id: DRAFT.to_owned(),
+                print: PRINT.to_owned(),
+                kind: AgentKind::Skill,
+                name: "release-notes".to_owned(),
+                at: "2026-12-26T14:05:00Z".to_owned(),
+                via: Some("Claude Code".to_owned()),
+            }]),
+        }]
+    }
+}
+
+impl Described for AgentsResolveDraft {
+    const ASKS_THE_PERSON: bool = true;
+    const TEXT: Words = Words {
+        summary: "Opens a draft of an assistant for the person to approve or discard it.",
+        description: "Tisty shows all it would make and whom it would be for, and they choose. Approving makes its documents, and none runs or is registered with it. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+        who: Who::Window,
+        since: "1.1",
+        result: "made",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (Refused::Invalid, "The id or the print is missing."),
+            (
+                Refused::Missing,
+                "There is no such draft on this computer, or the person settled it already.",
+            ),
+            (Refused::Changed, "The draft says something else now."),
+        ],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<AgentMade>> {
+        vec![
+            Example {
+                name: "The person approved it",
+                args: json!({"id": DRAFT, "print": PRINT}),
+                value: AgentMade {
+                    answer: Answer::Done,
+                    id: Some("2026-12-02-release-notes.md".to_owned()),
+                },
+            },
+            Example {
+                name: "They discarded it, or closed it for later",
+                args: json!({"id": DRAFT, "print": PRINT}),
+                value: AgentMade {
+                    answer: Answer::Declined,
+                    id: None,
+                },
+            },
+        ]
     }
 }
 

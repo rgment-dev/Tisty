@@ -6,6 +6,8 @@ import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
 import { allAhead, allowedOf } from "./ahead";
 import { useBeside } from "./besideOf";
+import { settlesChanges } from "./changesAsking";
+import { settlesDrafts } from "./draftsAsking";
 import { mountPlugin } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { grantsOf, official, useHosted, viewNames, viewOf } from "./host";
@@ -148,8 +150,10 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
           ),
           ...asksTargets(owner, hand),
           ...proposes(owner, hand),
+          ...settlesChanges(owner, hand),
           ...writesAgents(owner, hand),
           ...writesHooks(owner, hand),
+          ...settlesDrafts(owner, hand),
           ...importsAgents(owner, hand),
           ...syncsAgents(owner, hand),
           ...runs(owner, hand),

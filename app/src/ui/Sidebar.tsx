@@ -7,6 +7,7 @@ import { useKnocking } from "../knocking";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
 import type { Shown } from "../plugins/host";
+import type { TypeRow } from "../plugins/rows";
 import SidePluginViews from "../plugins/SidePluginViews";
 import { landedOn } from "../settingsRows";
 import type { Chosen, Lean } from "../views";
@@ -46,10 +47,8 @@ interface Props {
   onMove: (folder: string, parent?: string, before?: string) => void;
   onFile: (doc: string, folder?: string, before?: string) => void;
   onPage?: (doc: string, pageOf: string) => void;
-  onDiary?: () => void;
-  onIdeas?: () => void;
-  onDiaryMenu?: (at: { x: number; y: number }) => void;
-  onIdeasMenu?: (at: { x: number; y: number }) => void;
+  onRow?: (row: TypeRow) => void;
+  onRowMenu?: (row: TypeRow, at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
   onPluginViewMenu?: (view: Shown<PluginView>, at: { x: number; y: number }) => void;
   onFolderMenu: (folder: Folded, at: { x: number; y: number }) => void;
@@ -81,10 +80,8 @@ export default function Sidebar({
   onMove,
   onFile,
   onPage,
-  onDiary,
-  onIdeas,
-  onDiaryMenu,
-  onIdeasMenu,
+  onRow,
+  onRowMenu,
   onAgentsMenu,
   onPluginViewMenu,
   onFolderMenu,
@@ -185,10 +182,8 @@ export default function Sidebar({
             onMove={onMove}
             onFile={onFile}
             onPage={onPage}
-            onDiary={onDiary}
-            onIdeas={onIdeas}
-            onDiaryMenu={onDiaryMenu}
-            onIdeasMenu={onIdeasMenu}
+            onRow={onRow}
+            onRowMenu={onRowMenu}
             onAgentsMenu={onAgentsMenu}
             onFolderMenu={onFolderMenu}
             agents={finder?.agents?.agents ?? null}

@@ -38,9 +38,7 @@ describe("the one focus ring", () => {
 
   it("is never redrawn by a component", () => {
     const own = /(focus|focus-visible|focus-within):ring|focus-visible:outline-/;
-    const drawn = [...tsx("src"), ...tsx(above("packages/tisty-diagrams/src"))].filter((one) =>
-      own.test(readFileSync(one, "utf8")),
-    );
+    const drawn = tsx("src").filter((one) => own.test(readFileSync(one, "utf8")));
 
     expect(drawn).toEqual([]);
   });

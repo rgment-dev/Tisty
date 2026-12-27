@@ -175,7 +175,7 @@ impl Approved {
                 Method::LinkedAsk | Method::LinkedCheck => LINKED.contains(&it.id.as_str()),
                 _ => {
                     it.id == method.permission()
-                        || method.beside() == Some(it.id.as_str())
+                        || method.beside().contains(&it.id.as_str())
                         || method.also() == Some(it.id.as_str())
                         || (method == Method::DocsMoveEntry
                             && it.id == crate::plugin_tasks::PERMISSION)
@@ -845,6 +845,8 @@ fn planned(
         | Method::AgentsGetDiff
         | Method::AgentsGetCopy
         | Method::AgentsKeep
+        | Method::AgentsGetChanges
+        | Method::AgentsResolveChange
         | Method::AgentsSetHere
         | Method::AgentsAddLead
         | Method::AgentsCreateRule
@@ -857,6 +859,8 @@ fn planned(
         | Method::AgentsSetHook
         | Method::AgentsRunHook
         | Method::AgentsSetHookEntry
+        | Method::AgentsListDrafts
+        | Method::AgentsResolveDraft
         | Method::AgentsOpenImport
         | Method::AgentsRunSync
         | Method::AgentsSetSync => Err(Refused::Unknown.into()),

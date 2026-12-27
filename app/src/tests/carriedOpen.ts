@@ -1,7 +1,14 @@
+import type { PluginRow } from "tisty-api";
 import type { Asked, Kept, Row } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { setOpen } from "../plugins/host";
+import { setRows } from "../plugins/rows";
 import { diagramsOpen } from "./diagramsOpen";
+
+const ROWS: Readonly<Record<string, PluginRow>> = {
+  diary: { title: "Diary", icon: "book-heart" },
+  ideas: { title: "Ideas", icon: "idea" },
+};
 
 export const sheetsOpen = (
   id: string,
@@ -16,7 +23,9 @@ export const sheetsOpen = (
     views: [],
     bars: [],
     blocks: [],
-    sheets: [{ kind, entry: "sheet.html", layout: kind === "diary" ? "days" : "own" }],
+    sheets: [
+      { kind, entry: "sheet.html", layout: kind === "diary" ? "days" : "own", row: ROWS[kind] },
+    ],
   },
   ...more,
 });
@@ -33,7 +42,13 @@ export const ideasOpen = sheetsOpen("ideas", "ideas", {
   },
 });
 
-export const openCarriers = (...more: OpenPlugin[]) => setOpen([diaryOpen, ideasOpen, ...more]);
+export const openCarriers = (...more: OpenPlugin[]) => {
+  setOpen([diaryOpen, ideasOpen, ...more]);
+  setRows([
+    { kind: "diary", plugin: "diary" },
+    { kind: "ideas", plugin: "ideas" },
+  ]);
+};
 
 export const openDiagrams = () => setOpen([diagramsOpen]);
 

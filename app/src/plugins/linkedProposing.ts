@@ -1,7 +1,14 @@
 import type { LinkedAnswer, LinkedOutcome } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginAgentsYes, pluginLinkedYes } from "../api/plugins";
-import { askPerson, LeftOut, oneAtATime, type TogetherAsked, type WriteAsked } from "./asking";
+import {
+  type AgentsAsked,
+  askPerson,
+  LeftOut,
+  oneAtATime,
+  type TogetherAsked,
+  type WriteAsked,
+} from "./asking";
 import { BridgeRefusal, type Methods, type Waiting } from "./bridge";
 import { type Claim, type Hand, handless } from "./gesture";
 import { called } from "./methods";
@@ -12,7 +19,12 @@ export const RESOLVE_METHOD = "linked.resolve";
 export const KEEP_METHOD = "agents.keep";
 
 type Ask = { kind: "ask"; ticket: string; print: string } & Omit<WriteAsked, "kind" | "plugin">;
-type Looked = { kind: "settled" } | Ask;
+// Tisty's skill over one the assistant had: more than one file may change with the same yes.
+type Over = { kind: "agents"; ticket: string; print: string } & Omit<
+  AgentsAsked,
+  "kind" | "plugin"
+>;
+type Looked = { kind: "settled" } | Ask | Over;
 type AskAmong = Omit<Ask, "does"> & Pick<TogetherAsked["files"][number], "does">;
 type Among = { path: string } & (AskAmong | { kind: "settled" } | { kind: "refused"; why: string });
 type Together = { kind: "together"; files: readonly Among[] };
@@ -30,6 +42,17 @@ function endedAll(args: unknown, answer: LinkedAnswer): Said {
   return changes.flatMap((one: { path?: unknown } | null) =>
     typeof one?.path === "string" ? [{ path: one.path, answer }] : [],
   );
+}
+
+type Shown = Omit<WriteAsked, "plugin"> | Omit<AgentsAsked, "plugin">;
+
+function shownOf(looked: Ask | Over): Shown {
+  if (looked.kind === "agents") {
+    const { ticket: _ticket, print: _print, ...shown } = looked;
+    return shown;
+  }
+  const { ticket: _ticket, print: _print, ...shown } = looked;
+  return { ...shown, kind: "write" };
 }
 
 // Rust hands the change to the window alone: the plugin learns how it ended, never what the file held.
@@ -50,14 +73,14 @@ async function changed(
   if (looked.kind === "settled") return ended("done");
   if (looked.kind === "together")
     return several(plugin, hand, claim, looked.files, signal, waiting);
-  const { ticket, print, ...shown } = looked;
+  const { ticket, print } = looked;
   if (saidNoTo(plugin, print)) return ended("declined");
   // A command may have ended while Rust looked, or the gesture gone to another call.
   if (!claim()) throw handless();
   let failed: LinkedAnswer | null = null;
   const yes = await waiting(
     askPerson(
-      { ...shown, kind: "write", plugin: plugin.name, from: plugin },
+      { ...shownOf(looked), plugin: plugin.name, from: plugin },
       () =>
         write(plugin.id, ticket).catch((problem) => {
           failed = triedAs(problem);

@@ -1,5 +1,6 @@
 use crate::manifest::{DIARY, Reach, Root};
 use crate::record::{Grant, Installed};
+use crate::sheets;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
@@ -43,6 +44,8 @@ pub enum Method {
     AgentsGetDiff,
     AgentsGetCopy,
     AgentsKeep,
+    AgentsGetChanges,
+    AgentsResolveChange,
     AgentsSetHere,
     AgentsAddLead,
     AgentsCreateRule,
@@ -56,6 +59,8 @@ pub enum Method {
     AgentsRunHook,
     AgentsSetHookEntry,
     AgentsOpenImport,
+    AgentsListDrafts,
+    AgentsResolveDraft,
     AgentsRunSync,
     AgentsSetSync,
     DocsUpdate,
@@ -113,6 +118,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
     ("agents.keep", Method::AgentsKeep),
+    ("agents.getChanges", Method::AgentsGetChanges),
+    ("agents.resolveChange", Method::AgentsResolveChange),
     ("agents.setHere", Method::AgentsSetHere),
     ("agents.addLead", Method::AgentsAddLead),
     ("agents.createRule", Method::AgentsCreateRule),
@@ -126,6 +133,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.runHook", Method::AgentsRunHook),
     ("agents.setHookEntry", Method::AgentsSetHookEntry),
     ("agents.openImport", Method::AgentsOpenImport),
+    ("agents.listDrafts", Method::AgentsListDrafts),
+    ("agents.resolveDraft", Method::AgentsResolveDraft),
     ("agents.runSync", Method::AgentsRunSync),
     ("agents.setSync", Method::AgentsSetSync),
     ("docs.update", Method::DocsUpdate),
@@ -289,14 +298,20 @@ impl Method {
             | Self::AgentsGetReaders
             | Self::AgentsPlanSkill
             | Self::AgentsGetMeters
+            | Self::AgentsListDrafts
             | Self::AgentsGet => "agents.read",
-            Self::AgentsGetDiff | Self::AgentsGetCopy | Self::AgentsKeep => "agents.resolve",
+            Self::AgentsGetDiff
+            | Self::AgentsGetCopy
+            | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange => "agents.resolve",
             Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
+            | Self::AgentsResolveDraft
             | Self::AgentsRunSync
             | Self::AgentsSetSync => "agents.write",
             Self::AgentsListHooks
@@ -335,6 +350,8 @@ impl Method {
             | Self::AgentsGetDiff
             | Self::AgentsGetCopy
             | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange
             | Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule
@@ -348,22 +365,24 @@ impl Method {
             | Self::AgentsCreateHook
             | Self::AgentsSetHook
             | Self::AgentsRunHook
-            | Self::AgentsSetHookEntry => Some(READ),
+            | Self::AgentsSetHookEntry
+            | Self::AgentsListDrafts
+            | Self::AgentsResolveDraft => Some(READ),
             Self::DocsListBlocks => Some("ui.blocks"),
             _ => None,
         }
     }
 
-    pub fn beside(self) -> Option<&'static str> {
+    pub fn beside(self) -> &'static [&'static str] {
         match self {
             Self::DocsList
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => Some(PRIVATE),
+            | Self::DocsListBlocks => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
-            Self::UiSetItems => Some("ui.views"),
-            _ => None,
+            Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
+            _ => &[],
         }
     }
 }

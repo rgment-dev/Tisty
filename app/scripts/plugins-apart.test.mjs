@@ -12,7 +12,6 @@ import {
   crossing,
   insidesIn,
   othersIn,
-  packagesIn,
   pastApiIn,
   pluginOf,
 } from "./plugins-apart.mjs";
@@ -153,21 +152,6 @@ test("the files of Diagrams, Ideas and the Diary belong to each", () => {
     assert.equal(pluginOf(path), undefined, path);
 });
 
-test("only Diagrams names its own package, however it is imported", () => {
-  for (const code of [
-    `import { fenced } from "tisty-diagrams/read";`,
-    `const studio = await import("tisty-diagrams/read");`,
-    `type Studio = typeof import("tisty-diagrams");`,
-    `export { modKey } from "tisty-diagrams/macKeys";`,
-  ]) {
-    assert.equal(packagesIn(code, "refusal.ts"), 1, code);
-    assert.equal(packagesIn(code, "ui/Notes.tsx"), 1, code);
-    assert.equal(packagesIn(code, "ui/DiagramFinder.tsx"), 0, code);
-    assert.equal(packagesIn(code, "diagrams.ts"), 0, code);
-  }
-  assert.equal(packagesIn(`import { x } from "tisty-diagrams-more";`, "refusal.ts"), 0);
-});
-
 test("an official plugin that takes another is named, its entry points included", () => {
   const notes = fileURLToPath(new URL("../src/ui/Notes.tsx", import.meta.url));
   const all = new Set(["diary.ts", "notes.ts", "api/documents.ts", "ui/AgentsDropping.tsx"]);
@@ -177,11 +161,11 @@ test("an official plugin that takes another is named, its entry points included"
   assert.deepEqual(others(`import { ordered } from "../notes";\nimport { jot } from "../api/documents";`), []);
 });
 
-test("today no official plugin takes another, and no one else names the package of one", () => {
+test("today no official plugin takes another", () => {
   assert.deepEqual(crossing(), []);
 });
 
-test("app/biome.json refuses the package of Diagrams past its files, and an official plugin that takes another", () => {
+test("app/biome.json refuses an official plugin that takes another", () => {
   const room = mkdtempSync(join(tmpdir(), "window-"));
   const biome = createRequire(import.meta.url).resolve("@biomejs/biome/bin/biome");
   const refusedIn = (path, lines) => {
@@ -197,20 +181,18 @@ test("app/biome.json refuses the package of Diagrams past its files, and an offi
     return [...said.matchAll(/:(\d+):\d+ lint\/style\/noRestrictedImports/g)].map(([, line]) => Number(line)).sort();
   };
   const lines = [
-    `import { fenced } from "tisty-diagrams/read";`,
     `import { diaryFileIdea } from "../diary";`,
     `import { IDEA_AT_MOST } from "../notes";`,
     `import { fencesOf } from "../diagrams";`,
     `import { jot } from "../api/documents";`,
-    `export const all: unknown[] = [fenced, diaryFileIdea, IDEA_AT_MOST, fencesOf, jot];`,
+    `export const all: unknown[] = [diaryFileIdea, IDEA_AT_MOST, fencesOf, jot];`,
   ];
   try {
     copyFileSync(fileURLToPath(new URL("../biome.json", import.meta.url)), join(room, "biome.json"));
-    assert.deepEqual(refusedIn("ui/Sheet.tsx", lines), [1]);
-    assert.deepEqual(refusedIn("ui/Notes.tsx", lines), [1, 2, 4]);
-    assert.deepEqual(refusedIn("ui/DiaryView.tsx", lines), [1, 3, 4]);
-    assert.deepEqual(refusedIn("ui/DiagramFinder.tsx", lines), [2, 3]);
-    assert.deepEqual(refusedIn("diagrams.ts", [lines[0]]), []);
+    assert.deepEqual(refusedIn("ui/Sheet.tsx", lines), []);
+    assert.deepEqual(refusedIn("ui/Notes.tsx", lines), [1, 3]);
+    assert.deepEqual(refusedIn("ui/DiaryView.tsx", lines), [2, 3]);
+    assert.deepEqual(refusedIn("ui/DiagramFinder.tsx", lines), [1, 2]);
   } finally {
     rmSync(room, { recursive: true, force: true });
   }

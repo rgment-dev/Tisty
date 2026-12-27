@@ -1,14 +1,7 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type {
-  AgentKeep,
-  AgentWhom,
-  HookEntryDo,
-  HookEvent,
-  HookKind,
-  HookSource,
-  HookTools,
-} from "./agentCards";
+import type { AgentKeep, AgentLeaning, AgentWaits, AgentWhom } from "./agentCards";
 import type { EntryGoes, TaskStatus } from "./cards";
+import type { HookEntryDo, HookEvent, HookKind, HookSource, HookTools } from "./hookCards";
 import type {
   BlockAnswer,
   CardThing,
@@ -82,6 +75,11 @@ export interface AgentsGetArgs {
   readonly id: string;
 }
 
+export interface AgentsGetChangesArgs {
+  /** The id of the document, as agents.list gives it. */
+  readonly id: string;
+}
+
 export interface AgentsGetCopyArgs {
   /** The id of the document, as agents.list or agents.listHooks gives it. */
   readonly id: string;
@@ -132,6 +130,8 @@ export interface AgentsListArgs {
   readonly only?: readonly string[];
 }
 
+export type AgentsListDraftsArgs = Record<string, never>;
+
 export interface AgentsListHooksArgs {
   /** Which hooks to list. */
   readonly kind: HookKind;
@@ -158,6 +158,26 @@ export interface AgentsPlanSkillArgs {
   readonly to: AgentWhom;
   /** Whom it is for now. Left out, it is a new one. */
   readonly from?: AgentWhom;
+}
+
+export interface AgentsResolveChangeArgs {
+  /** The id of the document, as agents.list gives it. */
+  readonly id: string;
+  /** What the person is asked about. */
+  readonly kind: AgentWaits;
+  /**
+   * What names the words: print of what agents.getChanges gave, or print of agents.get for apart.
+   */
+  readonly print: string;
+  /** The button the person pressed, which stands out in the window of Tisty. It answers nothing. */
+  readonly leaning?: AgentLeaning;
+}
+
+export interface AgentsResolveDraftArgs {
+  /** The id of the draft, as agents.listDrafts gives it. */
+  readonly id: string;
+  /** The print agents.listDrafts gave with it. */
+  readonly print: string;
 }
 
 export interface AgentsRunHookArgs {

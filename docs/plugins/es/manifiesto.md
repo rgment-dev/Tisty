@@ -142,7 +142,8 @@ No tiene `id` ni `title`.
 | `kind` | Tipo de documento que muestra. |
 | `entry` | Archivo HTML de la hoja. |
 | `layout` | `own`, si el plugin dibuja todo el documento, o `days`, si Tisty dibuja los días. |
-| `menu` | Hasta 3 comandos para el menú de su entrada en la barra lateral. |
+| `row` | Entrada del tipo en la barra lateral y en la paleta de comandos, con su `title` y su [`icon`](#iconos). Tisty la dibuja mientras tu plugin muestre el tipo. Abre el documento de ese tipo y lo crea si no hay ninguno; en el diario, abre la página de hoy. Su título se traduce en `sheets`, por `kind`. Desde la 1.1. |
+| `menu` | Hasta 3 comandos para el menú de esa entrada. |
 
 ### create
 
@@ -154,7 +155,7 @@ No tiene `id` ni `title`.
 
 ### cards y trees
 
-Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional.
+Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional.
 
 ## Iconos
 
