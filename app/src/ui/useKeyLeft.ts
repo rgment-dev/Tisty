@@ -26,5 +26,8 @@ export const useKeyLeft = (shown: SealShown | null): { keyLeft: KeyLeft; askAgai
   useEffect(() => {
     if (turned > 0 && !wiping) askAgain();
   }, [turned, cloud, wiping, askAgain]);
-  return { keyLeft: turned === 0 ? null : (heard ?? shown?.keyLeft ?? null), askAgain };
+  // A cloud in the clear is asked only once turned away for what is left, and not knowing there says nothing.
+  const inTheClear = shown?.state === "plain" && typeof heard === "number" ? heard : null;
+  const keyLeft = turned === 0 ? inTheClear : (heard ?? shown?.keyLeft ?? null);
+  return { keyLeft, askAgain };
 };

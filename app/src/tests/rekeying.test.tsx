@@ -31,7 +31,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "sync_state") return Promise.resolve({ mode: "cloud", cloudProvider: "onedrive" });
     if (cmd === "cloud_status") return Promise.resolve(ipc.status);
     if (cmd === "sealing_shown") return Promise.resolve(ipc.shown);
-    if (cmd === "rekey_room") return Promise.resolve(ipc.room);
+    if (cmd === "rekey_room" || cmd === "sealing_room") return Promise.resolve(ipc.room);
     if (cmd === "rekey_finish") return Promise.resolve(ipc.finished);
     if (cmd === "rekey_left") {
       const next = ipc.left.length > 1 ? ipc.left.shift() : ipc.left[0];
@@ -169,6 +169,17 @@ describe("the offer to encrypt again", () => {
     await screen.findByText("Your cloud is encrypted");
     expect(button("Encrypt again…")).toBeNull();
   });
+
+  it.each([
+    ["does not keep the phrase", { held: false, confirmed: false, phraseElsewhere: true }],
+    ["never confirmed it", { confirmed: false }],
+  ])("is not made on a computer that %s", async (_, over) => {
+    ipc.shown = { ...sealed, ...over };
+    render(<Shell />);
+
+    await screen.findByText("Your cloud is encrypted");
+    expect(button("Encrypt again…")).toBeNull();
+  });
 });
 
 describe("the card of a cloud whose key never changed", () => {
@@ -217,7 +228,6 @@ describe("before encrypting again", () => {
       "Delete first the unencrypted copy that is still in OneDrive",
     ],
     ["a computer is too old", { rekey: ["Old laptop"] }, "Old laptop runs an older Tisty"],
-    ["the phrase is not confirmed", { confirmed: false }, "Your phrase is not confirmed yet"],
   ])("will not begin while %s", async (_, over, why) => {
     ipc.shown = { ...sealed, ...over };
     render(<Shell />);
@@ -225,6 +235,18 @@ describe("before encrypting again", () => {
 
     await within(dialog).findByText("There is room in OneDrive");
     expect(within(dialog).getByText(why)).toBeTruthy();
+    expect(isOff("Encrypt again")).toBe(true);
+  });
+
+  it("stops being ready if the phrase is no longer confirmed while it is open", async () => {
+    const { rerender } = render(<Shell round="12:30" />);
+    const dialog = await openBefore();
+    await within(dialog).findByText("There is room in OneDrive");
+
+    ipc.shown = { ...sealed, confirmed: false };
+    rerender(<Shell round="12:31" />);
+
+    expect(await within(dialog).findByText("Your phrase is not confirmed yet")).toBeTruthy();
     expect(isOff("Encrypt again")).toBe(true);
   });
 
@@ -554,6 +576,37 @@ describe("what is left behind after the key changed", () => {
 
     expect(await screen.findByRole("button", { name: "Delete 1 file" })).toBeTruthy();
     expect(sent("rekey_left")).toHaveLength(2);
+  });
+});
+
+describe("a cloud in the clear with files of an earlier key", () => {
+  const refused = async (left: unknown) => {
+    ipc.shown = { ...sealed, state: "plain", rekey: null };
+    ipc.left = [left];
+    ipc.refuse = { sealing_begin: "cloudKeyLeft" };
+    ipc.room = { free: 10_000_000_000, needed: 2_000_000 };
+    render(<Shell />);
+    await userEvent.click(await screen.findByRole("button", { name: "Encrypt my cloud…" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/There is room/);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Encrypt my cloud" }));
+    await screen.findByText(t("cloudKeyLeft"));
+  };
+
+  it("offers to delete them once turned away, and nothing else", async () => {
+    await refused(3);
+
+    expect(await screen.findByRole("button", { name: "Delete 3 files" })).toBeTruthy();
+    expect(button("Decrypt my cloud")).toBeNull();
+    expect(button("Delete the unencrypted copy")).toBeNull();
+  });
+
+  it("offers nothing when it could not be told what is left", async () => {
+    await refused("unread");
+
+    await waitFor(() => expect(sent("rekey_left")).toHaveLength(1));
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
   });
 });
 

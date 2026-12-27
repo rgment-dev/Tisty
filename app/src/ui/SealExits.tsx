@@ -30,6 +30,7 @@ export default function SealExits({
   onUnseal: () => void;
   ask: (danger: Danger) => Promise<boolean>;
 }>) {
+  const sealed = shown.state === "sealed";
   const during = <T,>(work: () => Promise<T>) => {
     setWiping(true);
     return work().finally(() => {
@@ -60,14 +61,15 @@ export default function SealExits({
   return (
     <ZoneButtons
       exits={[
-        (Boolean(shown.plainLeft) || (wiping && !shown.turned)) && {
-          row: "sealWipe",
-          which: "sealWipe",
-          why: t("sealWipeWhy"),
-          label: t("sealWipe"),
-          onPress: () => void wipe(),
-          disabled: held || wiping,
-        },
+        sealed &&
+          (Boolean(shown.plainLeft) || (wiping && !shown.turned)) && {
+            row: "sealWipe",
+            which: "sealWipe",
+            why: t("sealWipeWhy"),
+            label: t("sealWipe"),
+            onPress: () => void wipe(),
+            disabled: held || wiping,
+          },
         Boolean(keyLeft) && {
           row: "rekeyWipe",
           which: "rekeyWipe",
@@ -77,14 +79,15 @@ export default function SealExits({
           onPress: () => void wipeOld(),
           disabled: held || wiping,
         },
-        !shown.turned && {
-          row: "sealOff",
-          which: "sealOff",
-          why: t("sealOffWhy"),
-          label: t("sealOff"),
-          onPress: () => void unseal(),
-          disabled: held || wiping,
-        },
+        sealed &&
+          !shown.turned && {
+            row: "sealOff",
+            which: "sealOff",
+            why: t("sealOffWhy"),
+            label: t("sealOff"),
+            onPress: () => void unseal(),
+            disabled: held || wiping,
+          },
       ]}
     />
   );

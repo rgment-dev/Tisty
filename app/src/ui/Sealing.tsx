@@ -352,7 +352,7 @@ export default function Sealing({
           </>
         )}
       </Card>
-      {sealedNow && (
+      {(sealedNow || keyLeft) && (
         <SealExits
           shown={shown}
           keyLeft={keyLeft}
@@ -449,7 +449,8 @@ function Sealed({
   onRekey: () => void;
   onSync?: () => void;
 }>) {
-  const { reading, plainLeft, rekey } = shown;
+  const { reading, plainLeft } = shown;
+  const rekeyOffered = Boolean(shown.rekey) && shown.held && shown.confirmed;
   const turned = Boolean(shown.turned);
   const wipingKey = rekeyWiping || (turned && !plainLeft);
   return (
@@ -478,7 +479,7 @@ function Sealed({
           {t("admitLetInButton")}
         </button>
       </div>
-      {rekey && !turned && (
+      {rekeyOffered && !turned && (
         <Offered title={t("rekeyTitle")} why={fill("rekeyWhy", provider)}>
           <button type="button" className={mild} disabled={held || wiping} onClick={onRekey}>
             {t("rekeyStart")}
