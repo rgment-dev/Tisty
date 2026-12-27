@@ -208,6 +208,21 @@ pub(crate) fn two() -> Two {
     }
 }
 
+// As a build that judges its own key once and for all would, or one that lies.
+fn handed_unchecked(two: &Two, key: &CloudKey) {
+    let ask = knock::ask_of(&*two.plain, &two.giving.home, &two.asking.device.0)
+        .unwrap()
+        .unwrap();
+    let answer = handed(
+        &ask,
+        key,
+        &two.giving.device.0,
+        &signer(&two.giving).unwrap(),
+    )
+    .unwrap();
+    knock::answer(&*two.plain, &two.giving.home, &two.asking.device.0, &answer).unwrap();
+}
+
 #[test]
 fn a_machine_on_the_list_asks_and_takes_the_key_another_hands_it() {
     let two = two();
@@ -242,11 +257,39 @@ fn a_key_that_does_not_open_the_cloud_s_mark_is_never_taken() {
     let knocking = Knocking::default();
     asking(&two.asker, &knocking, &two.asking).unwrap();
 
-    answering(&two.giver, &two.giving, &key(4)).unwrap();
+    handed_unchecked(&two, &key(4));
 
     assert!(!asking(&two.asker, &knocking, &two.asking).unwrap());
     assert_eq!(held(&two.asker).config.key_handed, None);
     assert!(kept(&two.cloud).unwrap().is_none());
+}
+
+#[test]
+fn a_key_that_opened_the_cloud_is_not_handed_once_the_cloud_went_on_to_the_next() {
+    let two = two();
+    sealed_with(&two, &key(7));
+    knows(&two.giver, &two.asking);
+    let (giving, knocking) = (Knocking::default(), Knocking::default());
+    assert!(opened(&giving, &two.giving, &key(7)).unwrap());
+    let next = CloudKey::of_turn(&Seed::from_bytes(&[7; 32]), 1);
+    sealed_with(&two, &next);
+    let word = format!(
+        "shape = 3\nsealed = \"{}.1\"\nsealing = \"rekey:resting\"\n",
+        two.cloud
+    );
+    two.plain
+        .0
+        .lock()
+        .unwrap()
+        .insert(tisty_carrier::NAMED.into(), word.into());
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    let there = || knock::answered(&*two.plain, &two.asking.home, &two.asking.device.0).unwrap();
+
+    answering(&two.giver, &two.giving, &key(7)).unwrap();
+    assert_eq!(there(), None, "a key done with was handed");
+
+    answering(&two.giver, &two.giving, &next).unwrap();
+    assert!(there().is_some());
 }
 
 #[test]
@@ -326,7 +369,7 @@ fn an_answer_that_does_not_open_is_taken_away_so_another_can_come() {
     knows(&two.asker, &two.giving);
     let knocking = Knocking::default();
     asking(&two.asker, &knocking, &two.asking).unwrap();
-    answering(&two.giver, &two.giving, &key(4)).unwrap();
+    handed_unchecked(&two, &key(4));
     asking(&two.asker, &knocking, &two.asking).unwrap();
 
     answering(&two.giver, &two.giving, &key(7)).unwrap();

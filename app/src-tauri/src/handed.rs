@@ -420,7 +420,11 @@ pub(crate) fn sealed_for(
     key: &CloudKey,
     signer: &SigningKey,
     voucher: Option<&Voucher>,
-) -> Result<Handed, String> {
+) -> Result<Handed, Unreached> {
+    // Asked afresh, as the cloud may have gone on to another key since this machine last judged its own.
+    if !opens(here, key)? {
+        return Err("the key this computer holds is not the one the cloud uses now".into());
+    }
     let mut answer = handed(ask, key, &here.device.0, signer)
         .ok_or("the cloud's key could not be sealed for the machine that asked")?;
     if let Some((share, certificate)) = voucher {
