@@ -175,6 +175,14 @@ describe("what the cloud's state says", () => {
     expect(cloudStanding(status())).toBeNull();
   });
 
+  it("says another computer is changing the key, not decrypting", () => {
+    expect(cloudStanding(status({ sealingElsewhere: "rekey" }))).toMatchObject({
+      said: "stateRekeying",
+      why: "stateRekeyingWhy",
+      pending: true,
+    });
+  });
+
   it("names the other account a copy belongs to", () => {
     const said = cloudStanding(
       status({ last: round("cloudElsewhere", { name: "otra@gmail.com" }) }),
