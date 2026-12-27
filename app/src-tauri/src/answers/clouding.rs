@@ -468,9 +468,12 @@ fn chosen_cloud_now(app: &tauri::AppHandle, at: CloudAt) -> Answer<()> {
     Ok(())
 }
 
-fn chosen_now(session: &Mutex<Session>, alone: &OneAtATime, at: CloudAt) -> Answer<()> {
+pub(super) fn chosen_now(session: &Mutex<Session>, alone: &OneAtATime, at: CloudAt) -> Answer<()> {
     has_access(&at)?;
     super::relocating::not_from_before(session, &at)?;
+    let chosen = Sync::cloud(at.clone());
+    let rejoined = super::storing::joined_on(&held(session), Some(&chosen))
+        || super::relocating::comes_back_to(session, &at);
     let _changing = alone.changing();
     // A round in between would stop once more on the word about to go; one already going is not waited for.
     let _turn = alone.claim();
@@ -479,9 +482,12 @@ fn chosen_now(session: &Mutex<Session>, alone: &OneAtATime, at: CloudAt) -> Answ
         session.refresh_settings();
         let joined = super::storing::cloud_joined(&session);
         let home = session.reach.home_of(&at);
-        let chosen = Sync::cloud(at);
-        let after =
-            super::storing::changed_to(&mut session, chosen, |one| choosing_cloud(one, joined))?;
+        let joins = super::storing::Joins {
+            rejoined,
+            left: joined,
+        };
+        let choosing = |one| choosing_cloud(one, joined);
+        let after = super::storing::changed_with(&mut session, chosen, choosing, joins)?;
         (after, home)
     };
     after.done();

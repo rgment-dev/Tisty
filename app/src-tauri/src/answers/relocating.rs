@@ -247,15 +247,18 @@ fn ends(session: &Mutex<Session>, toward: &Toward) -> Result<Ends, Halted> {
     ))
 }
 
-/// Emptying a cloud takes away here what tells that this machine was ever in it, so the word that the others moved would
-/// stop whoever comes back.
 fn coming_back(session: &Mutex<Session>, mut end: Ends) -> Ends {
-    if let Some(at) = tisty_carrier::cloud_of(Some(&end.way)).filter(|_| !end.joins.rejoined) {
-        let home = held(session).reach.home_of(at);
-        end.joins.rejoined =
-            crate::reaching::looked_at(&home, at).is_ok_and(|there| emptied_there(&home, &*there));
+    if let Some(at) = tisty_carrier::cloud_of(Some(&end.way)) {
+        end.joins.rejoined = end.joins.rejoined || comes_back_to(session, at);
     }
     end
+}
+
+/// Emptying a cloud takes away here what tells that this machine was ever in it, so the word that the others moved would
+/// stop whoever comes back.
+pub(crate) fn comes_back_to(session: &Mutex<Session>, at: &CloudAt) -> bool {
+    let home = held(session).reach.home_of(at);
+    crate::reaching::looked_at(&home, at).is_ok_and(|there| emptied_there(&home, &*there))
 }
 
 // Which word it was is kept beside the mirror, as a move that goes on after a cut finds its own copies there.

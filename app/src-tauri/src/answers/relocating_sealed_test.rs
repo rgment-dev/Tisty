@@ -1700,6 +1700,39 @@ fn a_cloud_all_left_and_one_emptied_is_come_back_to_without_the_word_of_the_othe
     a_round(&one);
 }
 
+fn chosen(one: &Mutex<Session>, at: &CloudAt) {
+    let alone = crate::OneAtATime::idle();
+    crate::answers::clouding::chosen_now(one, &alone, at.clone()).unwrap();
+}
+
+#[test]
+fn a_cloud_emptied_once_all_had_left_is_turned_on_again_without_the_word_of_the_others_in_the_way()
+{
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    moved(&one, &Toward::Alone);
+
+    chosen(&one, &dav.at);
+
+    assert_eq!(stopped_by_a_word(&one, &dav.at), None);
+    assert!(!has_a_word(&dav));
+    a_round(&one);
+    all_sealed(&dav);
+}
+
+#[test]
+fn a_cloud_turned_on_with_anything_beside_the_word_of_the_others_keeps_that_word() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    moved(&one, &Toward::Alone);
+    dav.put("notas.txt", b"a list");
+
+    chosen(&one, &dav.at);
+
+    assert!(has_a_word(&dav));
+    assert!(stopped_by_a_word(&one, &dav.at).is_some());
+}
+
 #[test]
 fn a_move_back_cut_halfway_leaves_the_word_and_takes_it_away_once_it_goes_on_and_ends() {
     let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
