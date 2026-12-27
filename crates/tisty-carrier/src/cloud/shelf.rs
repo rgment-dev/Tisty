@@ -671,6 +671,13 @@ pub fn let_go(remote: &dyn Remote, index: &Index, data: &Path, letting: Letting)
 #[path = "shelf_test.rs"]
 mod tests;
 
+/// Named as Tisty names what it keeps, since the person may leave files of their own in the same folder.
+pub(super) fn ours_by_name(name: &str) -> bool {
+    name.strip_prefix(&format!("{HELD}/"))
+        .is_some_and(attach::stamped)
+        || flat_name(name).is_some()
+}
+
 fn flat_name(name: &str) -> Option<String> {
     let rest = name.strip_prefix(&format!("{HELD}/"))?;
     let (shelf, leaf) = rest.split_once('/')?;

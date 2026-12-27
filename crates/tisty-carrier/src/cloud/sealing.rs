@@ -757,13 +757,14 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>
     Ok((twins.into_iter().map(|one| one.name).collect(), rest.len()))
 }
 
-/// What Tisty wrote in the clear before the place was sealed.
+/// What Tisty wrote in the clear before the place was sealed, by the names it gives.
 pub(super) fn left_plain(beneath: &dyn Remote) -> Result<Vec<Seen>, Hitch> {
     let folds = beneath.limits().folds_case;
     Ok(beneath
         .list("")?
         .into_iter()
         .filter(|one| ours_to_turn(&one.name, folds))
+        .filter(|one| !super::index::on_shelf(&one.name) || super::shelf::ours_by_name(&one.name))
         .collect())
 }
 

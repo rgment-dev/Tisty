@@ -1,6 +1,9 @@
 use super::*;
 
-const ALIEN: [&str; 4] = [
+const ALIEN: [&str; 7] = [
+    "attachments/mi foto.jpg",
+    "attachments/recibo.pdf",
+    "attachments/viaje/playa-0123abcd.jpg",
     "fotos/vacaciones.jpg",
     "notas.txt",
     "docs/informe.pdf",
@@ -107,8 +110,13 @@ fn emptying_a_sealed_cloud_takes_the_plain_copy_nobody_deleted_with_it() {
 fn emptying_a_sealed_cloud_never_touches_what_tisty_did_not_write() {
     for (setting, fake) in each_kind(|fake| fake) {
         let who = &setting.name;
+        // Some were there when the place was sealed, and the rest came after.
+        let (before, after) = ALIEN.split_at(ALIEN.len() / 2);
+        for name in before {
+            put(&fake, name, b"de la persona");
+        }
         let one = left_sealed(&setting, &fake);
-        for name in ALIEN {
+        for name in after {
             put(&fake, name, b"de la persona");
         }
 
@@ -127,7 +135,13 @@ fn emptying_a_sealed_cloud_never_touches_what_tisty_did_not_write() {
 fn what_was_deleted_after_sealing_goes_from_the_plain_copy_too() {
     let (setting, fake) = drive();
     let one = left_sealed(&setting, &fake);
-    put(&fake, "docs/dev_a-0002.md", b"borrado despues de cifrar");
+    for name in [
+        "docs/dev_a-0002.md",
+        "attachments/borrada-0123abcd.jpg",
+        "attachments/0f/de-una-version-vieja-0123abcd.jpg",
+    ] {
+        put(&fake, name, b"borrado despues de cifrar");
+    }
 
     emptied(&setting, &one, fake.clone()).unwrap();
 
