@@ -671,9 +671,10 @@ the log names, and later than the log's word that the cloud was sealed.
 If the file is missing while encrypted files are still there, no computer writes
 beside them unencrypted, not even one that has just arrived. A computer that
 holds the key puts the file back, once the mark shows that its key is still the
-one in use. A provider that hides the encrypted files as well shows what looks
-like an empty place, and a computer that never heard of that cloud cannot tell
-it from a new one.
+one in use. It does the same for the store's identifier, and only once a file
+there opens with that key and nobody has moved away. A provider that hides the
+encrypted files as well shows what looks like an empty place, and a computer
+that never heard of that cloud cannot tell it from a new one.
 
 **How the key reaches your other computers.** It travels only inside the
 cloud, in the plain `knock/` folder, and never as itself. A computer that needs
