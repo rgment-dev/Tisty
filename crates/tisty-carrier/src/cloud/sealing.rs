@@ -987,14 +987,18 @@ fn wiped(
     let rules = Ruling::over(&metered, home, cloud).rules(&text)?;
     let turned = key.turned();
     let sealed = sealed_over(&*plain, home, key, cloud);
+    let under_seal = match rules {
+        Rules::Key(now) if now == turned => true,
+        Rules::NoKey { .. } => false,
+        Rules::Key(_) => return Err(turned_away(cloud)),
+    };
     let revision = rewrite(&metered, &text, &revision)?;
-    let (behind, (goes, left, late)): (&dyn Remote, _) = match rules {
-        Rules::Key(now) if now == turned => (&metered, sealed_since(&metered, &sealed, deleted)?),
-        Rules::NoKey { .. } => {
+    let (behind, (goes, left, late)): (&dyn Remote, _) = match under_seal {
+        true => (&metered, sealed_since(&metered, &sealed, deleted)?),
+        false => {
             let (twins, left) = twins_and_rest(&sealed, &metered)?;
             (&sealed, (twins, left, false))
         }
-        Rules::Key(_) => return Err(turned_away(cloud)),
     };
     let mut wiped = Wiped {
         gone: 0,

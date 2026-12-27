@@ -324,6 +324,20 @@ fn a_rekey_cut_at_any_call_is_taken_up_again_and_loses_nothing() {
     }
 }
 
+#[test]
+fn a_wipe_with_the_key_before_is_refused_with_nothing_written() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    rekeyed(&setting, &fake, 0);
+    let revision = || fake.about(tisty_sync::NAMED).unwrap().unwrap().revision;
+    let (before, there) = (revision(), names_under(&fake, ""));
+
+    let wiped = crate::wipe_behind(fake.clone(), &home_of(&setting, "dev_a"), key(), CLOUD);
+
+    assert!(wiped.is_err(), "{wiped:?}");
+    assert_eq!((revision(), names_under(&fake, "")), (before, there));
+}
+
 fn finishing(
     remote: Arc<dyn Remote>,
     setting: &Setting,
@@ -836,6 +850,60 @@ fn a_turned_cloud_is_emptied_with_what_was_left_in_the_clear_and_not_what_the_pe
 }
 
 #[test]
+fn a_cloud_said_to_be_past_the_key_its_files_are_sealed_with_is_not_emptied() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    rekeyed(&setting, &fake, 0);
+    let ahead = word(&fake).replace(&format!("{CLOUD}.1"), &format!("{CLOUD}.2"));
+    planted_as(&fake, tisty_sync::NAMED, &ahead);
+    left_behind(&fake);
+    let last = reading_at(&setting, &fake, "dev_b", &one, 2);
+    let (there, mark) = (names_under(&fake, ""), body(&fake, "sealed.1/sealed.mark"));
+    assert!(there.iter().any(|name| name.starts_with("docs/")));
+
+    let refused = last.carrier.wipe();
+
+    assert!(matches!(refused, Err(Trouble::KeyLeft(_))), "{refused:?}");
+    let now = names_under(&fake, "");
+    assert!(there.iter().all(|name| now.contains(name)), "{now:?}");
+    assert_eq!(body(&fake, "sealed.1/sealed.mark"), mark);
+    assert_eq!(word(&fake), ahead);
+}
+
+#[test]
+fn a_document_left_in_the_clear_goes_with_the_next_key_as_it_would_with_the_first() {
+    let at = paper_deleted_under_the_seal();
+    let (setting, fake, data) = &at;
+    assert!(super::wiped_knowing(&at, None).left > 0);
+    rekeyed(setting, fake, 0);
+    let sealed = |fake: &Fake| -> Vec<String> {
+        let all = names_under(fake, "").into_iter();
+        all.filter(|name| name.starts_with("sealed")).collect()
+    };
+    let (before, said) = (sealed(fake), word(fake));
+    let wipes = |turned| {
+        crate::wipe_behind_knowing(
+            fake.clone(),
+            &home_of(setting, "dev_a"),
+            keyed(turned),
+            CLOUD,
+            &crate::Deleted {
+                data,
+                said: &|| Some([DOC.to_string()].into()),
+            },
+        )
+    };
+
+    assert!(wipes(0).is_err(), "the key before no longer rules");
+    assert!(names_under(fake, "").contains(&PAPER.to_string()));
+    let wiped = wipes(1).unwrap();
+
+    assert_eq!((wiped.gone, wiped.left, wiped.late), (1, 0, false));
+    assert!(names_under(fake, "docs").is_empty());
+    assert_eq!((sealed(fake), word(fake)), (before, said));
+}
+
+#[test]
 fn nothing_a_turned_cloud_seals_counts_as_left_in_the_clear() {
     let (setting, fake) = drive();
     let one = sealed_on(&setting, &fake);
@@ -868,9 +936,13 @@ fn nothing_else_turns_until_the_copy_of_the_key_before_is_gone() {
 }
 
 fn planted(fake: &Fake, name: &str) {
+    planted_as(fake, name, "left by another program");
+}
+
+fn planted_as(fake: &Fake, name: &str, said: &str) {
     let held = tempfile::tempdir().unwrap();
     let at = held.path().join("planted");
-    std::fs::write(&at, "left by another program").unwrap();
+    std::fs::write(&at, said).unwrap();
     fake.put(name, &at, Expect::Any).unwrap();
 }
 
