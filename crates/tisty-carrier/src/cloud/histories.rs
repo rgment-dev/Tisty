@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use crate::{Hitch, Remote, Seen};
 
@@ -23,7 +24,28 @@ pub(super) fn stray_copy(name: &str) -> bool {
 /// A place seen once: what it listed, and where to read the few files a size does not tell enough of.
 pub(super) struct Side<'a> {
     pub listed: &'a [Seen],
-    pub remote: &'a dyn Remote,
+    pub from: From<'a>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum From<'a> {
+    Cloud(&'a dyn Remote),
+    Here(&'a Path),
+}
+
+impl From<'_> {
+    fn read(self, name: &str) -> Result<Vec<u8>, Hitch> {
+        let mut said = Vec::new();
+        match self {
+            Self::Cloud(remote) => {
+                remote.fetch(name, 0, &mut said)?;
+            }
+            Self::Here(data) => {
+                said = std::fs::read(data.join(name)).map_err(|e| Hitch::Broke(e.to_string()))?;
+            }
+        }
+        Ok(said)
+    }
 }
 
 /// The computers whose history in `behind` is not known to stand whole in `kept`. A history only grows, so names, sizes
@@ -53,14 +75,14 @@ struct Live {
 }
 
 // Read rather than deduced from the closed ones: the two do not go up at once, so the live one may be older or newer.
-fn live_in(remote: &dyn Remote, device: &str) -> Result<Option<Live>, Hitch> {
-    let mut said = Vec::new();
+fn live_in(from: From, device: &str) -> Result<Option<Live>, Hitch> {
     let named = format!("{}/{device}/active.tisty", tisty_sync::STORE);
-    match remote.fetch(&named, 0, &mut said) {
-        Ok(_) => {}
-        Err(Hitch::Missing(_)) => return Ok(None),
+    let said = match from.read(&named) {
+        Ok(said) => said,
+        // One that does not open tells nothing of its own computer, and stops nothing of the others.
+        Err(Hitch::Missing(_) | Hitch::Broke(_)) => return Ok(None),
         Err(other) => return Err(other),
-    }
+    };
     let number =
         said.split(|one| *one == b'\n')
             .rev()
@@ -116,7 +138,7 @@ impl History {
         // Only a history that never closed one can go without a number, as it has a single segment.
         let only = (history.closed.is_empty() && self.closed.is_empty()).then_some(1);
         let numbered = |side: &Side| -> Result<Option<(u64, u64)>, Hitch> {
-            Ok(live_in(side.remote, device)?
+            Ok(live_in(side.from, device)?
                 .and_then(|live| Some((live.number.or(only)?, live.bytes))))
         };
         let Some((number, _)) = numbered(behind)? else {

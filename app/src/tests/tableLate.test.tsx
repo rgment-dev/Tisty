@@ -1023,6 +1023,24 @@ describe("keys held for the next cell while a step on the way takes long", () =>
     expect(caught(page)).toBe(false);
   });
 
+  it("keeps them on a press on a block's grip, whose menu moves the page as it stands", async () => {
+    const { held: room, page, passed, whole } = made();
+    room.onTable(asked("cell", 0, 0));
+    await settle();
+    core.written.mockReturnValueOnce(new Promise(() => {}));
+    press(field(page), "Enter");
+    await settle();
+    typed(page, "ab");
+    const grip = page.body.appendChild(page.createElement("button"));
+    grip.className = "page-grip";
+
+    grip.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+
+    expect(passed).not.toHaveBeenCalled();
+    expect(whole).not.toHaveBeenCalled();
+    expect(caught(page)).toBe(true);
+  });
+
   it("hands them back on a press out of the table, and takes no more", async () => {
     const { held: room, page, passed } = made();
     room.onTable(asked("cell", 0, 0));

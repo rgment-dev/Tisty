@@ -8,6 +8,7 @@ use tisty_share_proto::cloud::{CloudKey, Mark};
 use tisty_sync::{NAMED, Sealing, Trouble, Turn};
 
 use super::budget::{Class, Metered};
+use super::deleted::Deleted;
 use super::lock::{Held, SEALING};
 use super::policy::now;
 use crate::{Expect, Hitch, Remote, Seen};
@@ -718,12 +719,35 @@ pub fn wipe_behind(
     key: CloudKey,
     cloud: &str,
 ) -> Result<Wiped, Hitch> {
+    wiped(plain, home, key, cloud, None)
+}
+
+/// The same, and the plain copy goes too of the documents deleted since, which left no sealed twin to go by.
+pub fn wipe_behind_knowing(
+    plain: Arc<dyn Remote>,
+    home: &Path,
+    key: CloudKey,
+    cloud: &str,
+    deleted: &Deleted,
+) -> Result<Wiped, Hitch> {
+    wiped(plain, home, key, cloud, Some(deleted))
+}
+
+fn wiped(
+    plain: Arc<dyn Remote>,
+    home: &Path,
+    key: CloudKey,
+    cloud: &str,
+    deleted: Option<&Deleted>,
+) -> Result<Wiped, Hitch> {
     let _held = locked(home)?;
     let metered = Metered::over(&*plain, home, Class::Sealing);
     let (text, revision) = word(&metered)?;
     let sealed = sealed_over(&*plain, home, key, cloud);
     let (behind, (goes, left, late)): (&dyn Remote, _) = match tisty_sync::sealing_in(&text) {
-        Sealing::Sealed(said) if said == cloud => (&metered, sealed_since(&metered, &sealed)?),
+        Sealing::Sealed(said) if said == cloud => {
+            (&metered, sealed_since(&metered, &sealed, deleted)?)
+        }
         Sealing::Plain | Sealing::Unsaid => {
             let (twins, left) = twins_and_rest(&sealed, &metered)?;
             (&sealed, (twins, left, false))
@@ -779,23 +803,43 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<Seen>, 
 fn sealed_since<R: Remote>(
     plain: &dyn Remote,
     sealed: &crate::Sealed<R>,
+    deleted: Option<&Deleted>,
 ) -> Result<(Vec<Seen>, usize, bool), Hitch> {
-    use super::histories::{Side, not_held, segment_of, stray_copy};
+    use super::histories::{From, Side, not_held, segment_of, stray_copy};
     let folds = plain.limits().folds_case;
-    let (behind, kept) = (plain.list("")?, sealed.list_sound()?);
-    let side = |listed, remote| Side { listed, remote };
-    let late = not_held(&side(&behind, plain), &side(&kept, sealed))?;
+    let (behind, (kept, damaged)) = (plain.list("")?, sealed.list_sound()?);
+    let side = |listed, remote| Side {
+        listed,
+        from: From::Cloud(remote),
+    };
+    let under_seal = side(&kept, sealed);
+    let late = not_held(&side(&behind, plain), &under_seal)?;
     let standing: BTreeMap<&str, u64> = kept
         .iter()
         .filter(|one| ours_to_turn(&one.name, folds))
         .map(|one| (one.name.as_str(), one.bytes))
         .collect();
+    let cut = damaged.iter().any(|one| segment_of(&one.name).is_some());
+    let shed = match deleted.filter(|_| late.is_empty() && !cut) {
+        Some(deleted) => deleted.papers(&under_seal)?,
+        None => BTreeSet::new(),
+    };
+    // A round moves what an old build left on a shelf to the flat folder, and only under the seal.
+    let moved = |one: &Seen| {
+        let flat = super::shelf::flat_name(&one.name)?;
+        standing
+            .get(flat.as_str())
+            .filter(|bytes| **bytes == one.bytes)
+    };
     let goes = |one: &Seen| {
-        let twin = standing.get(one.name.as_str());
+        let twin = standing.get(one.name.as_str()).or_else(|| moved(one));
         match segment_of(&one.name) {
             Some((device, _)) if late.contains(device) => false,
             Some(_) if late.is_empty() => true,
-            _ => twin.is_some_and(|bytes| late.is_empty() || *bytes == one.bytes),
+            _ => match twin {
+                Some(bytes) => late.is_empty() || *bytes == one.bytes,
+                None => shed.contains(&one.name),
+            },
         }
     };
     // Nothing seals nor reads one of these, so it is only told of.

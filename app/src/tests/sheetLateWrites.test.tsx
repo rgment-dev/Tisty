@@ -497,3 +497,78 @@ describe("Ctrl+Z after words came from an agent into another paragraph", () => {
     expect(writes[writes.length - 1]).toBe("# Compras del día\n\nleche\n");
   });
 });
+
+describe("a table's change answered after its document was left and opened again", () => {
+  const BEFORE = `${TABLED}\ntexto\n`;
+  const MOVED = `# Compras\n\ntexto\n\n${TABLED.slice(TABLED.indexOf("|"))}`;
+
+  const asked = async () => {
+    const kept: [string, string][] = [];
+    const written: [string, string][] = [];
+    const sheet = (file: string, value: string) => (
+      <Sheet
+        file={file}
+        value={value}
+        label={file}
+        asking={telling([])}
+        onAside={() => {}}
+        onKeep={(words) => void kept.push([file, words])}
+        onWrite={(text) => void written.push([file, text])}
+      />
+    );
+    const view = render(sheet("compras.md", BEFORE));
+    pressed(await writable(view.container), "button[data-act='toggle']");
+    await waitFor(() => expect(ipc.edits).toHaveLength(1));
+    view.rerender(sheet("otra.md", "# Otra\n"));
+    const answered = async () => {
+      ipc.edits[0](BEFORE.replace("[ ]", "[x]"));
+      await settled();
+    };
+    return { view, sheet, kept, written, answered };
+  };
+
+  it("lays it over what the document shows now, and keeps the block that was moved", async () => {
+    const { view, sheet, kept, written, answered } = await asked();
+
+    view.rerender(sheet("compras.md", BEFORE));
+    view.rerender(sheet("compras.md", MOVED));
+    await answered();
+
+    expect(written).toEqual([["compras.md", MOVED.replace("[ ]", "[x]")]]);
+    expect(kept).toEqual([]);
+  });
+
+  it("lays it over the words it was last left with, once it is left a second time", async () => {
+    const { view, sheet, kept, written, answered } = await asked();
+
+    view.rerender(sheet("compras.md", BEFORE));
+    view.rerender(sheet("compras.md", MOVED));
+    view.rerender(sheet("otra.md", "# Otra\n"));
+    await answered();
+
+    expect(kept).toEqual([["compras.md", MOVED.replace("[ ]", "[x]")]]);
+    expect(written).toEqual([]);
+  });
+
+  it("lays it over what a sheet drawn anew shows, once the first one is gone", async () => {
+    const { view, sheet, kept, written, answered } = await asked();
+
+    view.unmount();
+    const again = render(sheet("compras.md", BEFORE));
+    again.rerender(sheet("compras.md", MOVED));
+    await answered();
+
+    expect(written).toEqual([["compras.md", MOVED.replace("[ ]", "[x]")]]);
+    expect(kept).toEqual([]);
+  });
+
+  it("lays it on the other sheet that shows the document, when one of two has left", async () => {
+    const { sheet, kept, written, answered } = await asked();
+
+    render(sheet("compras.md", MOVED));
+    await answered();
+
+    expect(written).toEqual([["compras.md", MOVED.replace("[ ]", "[x]")]]);
+    expect(kept).toEqual([]);
+  });
+});

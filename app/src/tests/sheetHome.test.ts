@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { t } from "../locales";
 import type { Seat } from "../ui/pageWriter";
-import { asideTold, homeHands } from "../ui/sheetHome";
+import { asideTold, homeHands, keptHome } from "../ui/sheetHome";
 
 const homed = (
   over: { here?: boolean; ours?: boolean; keep?: boolean; now?: string | null; last?: string } = {},
@@ -27,7 +27,7 @@ const homed = (
           },
   };
   const hands = homeHands({
-    home: { file: "uno.md", keep: keep ? said.kept : undefined, last },
+    home: { file: "uno.md", seats: new Set(), keep: keep ? said.kept : undefined, last },
     seat,
     text: () => "uno\n",
     here: () => here,
@@ -126,4 +126,22 @@ it("tells of words kept aside only whoever has left their page, which offers the
   asideTold(keep, () => true, told)("dos\n");
   expect(told.mock.calls).toEqual([[t("inPlaceAside")]]);
   expect(keep.mock.calls).toEqual([["uno\n"], ["dos\n"]]);
+});
+
+it("writes on the sheet that shows the document again, over what it shows", () => {
+  const shown: string[] = [];
+  const kept = vi.fn();
+  const home = { file: "uno.md", seats: new Set<Seat>(), keep: kept, last: "uno\n" };
+  home.seats.add({
+    current: (next) => {
+      const words = next("uno\n\notro\n");
+      if (words !== null) shown.push(words);
+      return words !== null;
+    },
+  });
+
+  expect(keptHome(home, "Otra\n", "uno\n", "uno dos\n")).toBe(true);
+
+  expect(shown).toEqual(["uno dos\n\notro\n"]);
+  expect(kept).not.toHaveBeenCalled();
 });

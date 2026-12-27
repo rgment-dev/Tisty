@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -376,6 +377,7 @@ async fn cancelled(app: &AppHandle, session: &Mutex<Session>) -> Answer<bool> {
 
 #[tauri::command(async)]
 pub async fn sealing_wipe(
+    app: AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     turns: tauri::State<'_, Turns>,
 ) -> Answer<Cleared> {
@@ -387,7 +389,7 @@ pub async fn sealing_wipe(
         "deleting the old unencrypted copy began",
         &[],
     );
-    let wiped = wiped_behind(&session).await;
+    let wiped = wiped_behind(app, &session).await;
     turns.wiping.store(false, Ordering::Release);
     match &wiped {
         Ok(cleared) => witness::note(
@@ -407,7 +409,73 @@ pub async fn sealing_wipe(
     wiped
 }
 
-async fn wiped_behind(session: &Mutex<Session>) -> Answer<Cleared> {
+/// The documents the log says were deleted for good and nothing names any more, or none where it was not read whole.
+pub(crate) fn deleted_for_good(session: &Mutex<Session>) -> Option<BTreeSet<String>> {
+    let (state, store) = {
+        let mut session = held(session);
+        session.reload().ok()?;
+        if session.set_aside || session.stale() {
+            return None;
+        }
+        (session.state.clone(), session.paths.store())
+    };
+    let named = |file: &String| {
+        tisty_core::api::documents::trash::holds_file(&state, file)
+            || state.docs.values().any(|one| one.file == *file)
+    };
+    let gone: BTreeSet<String> = state
+        .shed
+        .iter()
+        .filter(|file| !named(file))
+        .cloned()
+        .collect();
+    (gone.is_empty() || understood_whole(&store).unwrap_or(false)).then_some(gone)
+}
+
+// An optional event of a later Tisty is skipped as the log is read, and it could be what names a document again.
+fn understood_whole(store: &Path) -> std::io::Result<bool> {
+    use std::io::BufRead;
+    use tisty_core::event::{KNOWN_OPS, RETIRED_OPS};
+    #[derive(serde::Deserialize)]
+    struct Said {
+        #[serde(default)]
+        op: String,
+    }
+    let known = |line: &str| {
+        line.trim().is_empty()
+            || !matches!(
+                tisty_core::seal::read(line.as_bytes()),
+                tisty_core::seal::Line::Other
+            )
+            || serde_json::from_str::<Said>(line).is_ok_and(|said| {
+                KNOWN_OPS.contains(&said.op.as_str()) || RETIRED_OPS.contains(&said.op.as_str())
+            })
+    };
+    for device in std::fs::read_dir(store)? {
+        let device = device?;
+        if !device.file_type()?.is_dir() {
+            continue;
+        }
+        for one in std::fs::read_dir(device.path())? {
+            let one = one?;
+            if !one
+                .file_name()
+                .to_str()
+                .is_some_and(tisty_core::store::is_segment)
+            {
+                continue;
+            }
+            for line in std::io::BufReader::new(std::fs::File::open(one.path())?).lines() {
+                if !known(&line?) {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+    Ok(true)
+}
+
+async fn wiped_behind(app: AppHandle, session: &Mutex<Session>) -> Answer<Cleared> {
     let (plain, home, at) = plain_of(session)?;
     let cloud = match tisty_carrier::sealing_in(&word_here(&home)) {
         Sealing::Sealed(cloud) => cloud,
@@ -415,9 +483,17 @@ async fn wiped_behind(session: &Mutex<Session>) -> Answer<Cleared> {
     };
     let key = key_of(session, &cloud)?;
     let marked = (home.join(PLAIN_WIPED), cloud.clone());
-    let wiped = elsewhere(move || tisty_carrier::wipe_behind(plain, &home, key, &cloud))
-        .await?
-        .map_err(|hitch| refused_by(hitch, &at.provider))?;
+    let data = held(session).paths.data().to_path_buf();
+    let wiped = elsewhere(move || {
+        let said = || deleted_for_good(&app.state::<Mutex<Session>>());
+        let deleted = tisty_carrier::Deleted {
+            data: &data,
+            said: &said,
+        };
+        tisty_carrier::wipe_behind_knowing(plain, &home, key, &cloud, &deleted)
+    })
+    .await?
+    .map_err(|hitch| refused_by(hitch, &at.provider))?;
     if wiped.left == 0 {
         let _ = elsewhere(move || mark_wiped(&marked.0, &marked.1)).await;
     }

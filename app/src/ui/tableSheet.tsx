@@ -464,7 +464,8 @@ export const useTables = (
     };
     // A press out of the table writes there, so the words held are handed back and no more keys are.
     const pointed = (event: MouseEvent) => {
-      if ((event.target as Element | null)?.closest?.(".table")) return;
+      // Writing them redraws the page under the grip's menu, and its choice would then be dropped.
+      if ((event.target as Element | null)?.closest?.(".table, .page-grip")) return;
       if (said.current.seat() === held.seat) handedBack(nth);
       else held.stop();
     };
