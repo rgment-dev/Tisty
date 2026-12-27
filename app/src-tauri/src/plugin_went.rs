@@ -46,7 +46,7 @@ fn all_that_went(plugins: &Path) -> Vec<&'static str> {
 
 /// The officials this copy of Tisty carries and the person kept on: those the welcome tells of, and those a start
 /// puts back.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn officials_carried(
     session: tauri::State<'_, std::sync::Mutex<crate::Session>>,
 ) -> Vec<&'static str> {
