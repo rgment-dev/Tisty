@@ -273,6 +273,11 @@ pub fn said_unsealed(
     written(&boxed(plain, home), UNSEALED, notice, Expect::Any)
 }
 
+/// A cloud sealed again leaves no word that it is plain, which a clock ahead would have made outlive the new seal.
+pub(super) fn sealed_again(metered: &dyn Remote) -> Result<(), Hitch> {
+    gone(metered, UNSEALED)
+}
+
 pub fn unsealed_of(
     plain: &dyn Remote,
     home: &Path,

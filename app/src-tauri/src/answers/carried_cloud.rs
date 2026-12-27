@@ -140,7 +140,9 @@ impl Dav {
             self.folders.lock().unwrap().insert(folder.to_string());
             above = folder;
         }
-        self.files.lock().unwrap().insert(path, (body.to_vec(), 0));
+        let mut files = self.files.lock().unwrap();
+        let version = files.get(&path).map_or(0, |one| one.1 + 1);
+        files.insert(path, (body.to_vec(), version));
     }
 
     pub(crate) fn stored(&self) -> BTreeMap<String, Vec<u8>> {

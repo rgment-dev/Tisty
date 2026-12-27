@@ -158,8 +158,18 @@ impl Reaching {
 
     /// Opened beside the chosen place, only as it is said to be opened.
     pub(crate) fn apart(&self, at: &CloudAt, opening: &Opening) -> Option<Shared> {
+        self.apart_while(at, opening, None)
+    }
+
+    /// As `apart`, and where it is opened in the clear each copy asks first whether it still may be.
+    pub(crate) fn apart_while(
+        &self,
+        at: &CloudAt,
+        opening: &Opening,
+        may: Option<tisty_carrier::May>,
+    ) -> Option<Shared> {
         let home = self.home_of(at);
-        tisty_carrier::off::away(|| cloud_of(&home, at, opening))
+        tisty_carrier::off::away(|| cloud_of(&home, at, opening, may))
             .ok()
             .map(|(carrier, _)| carrier)
     }
@@ -186,7 +196,7 @@ impl Reaching {
             return Some(was.carrier.clone());
         }
         let home = self.home_of(at);
-        let made = tisty_carrier::off::away(|| cloud_of(&home, at, &opening));
+        let made = tisty_carrier::off::away(|| cloud_of(&home, at, &opening, None));
         if let Ok(mut why) = self.why_not.lock() {
             *why = made.as_ref().err().cloned();
         }
@@ -237,11 +247,17 @@ pub fn plain_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remo
 
 /// The provider itself, only to be looked at.
 pub fn looked_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
-    plain_at(home, at)
-        .map(|remote| Arc::new(tisty_carrier::Withheld(remote)) as Arc<dyn tisty_carrier::Remote>)
+    plain_at(home, at).map(|remote| {
+        Arc::new(tisty_carrier::Guarded::withheld(remote)) as Arc<dyn tisty_carrier::Remote>
+    })
 }
 
-fn cloud_of(home: &Path, at: &CloudAt, opening: &Opening) -> Result<(Shared, Arc<Tokens>), String> {
+fn cloud_of(
+    home: &Path,
+    at: &CloudAt,
+    opening: &Opening,
+    may: Option<tisty_carrier::May>,
+) -> Result<(Shared, Arc<Tokens>), String> {
     let (inner, tokens) = remote_of(home, at)?;
     let remote: Arc<dyn tisty_carrier::Remote> = match opening {
         Opening::Keyed(keyed) => match tisty_carrier::Sealed::opened(
@@ -253,8 +269,13 @@ fn cloud_of(home: &Path, at: &CloudAt, opening: &Opening) -> Result<(Shared, Arc
             Some(sealed) => Arc::new(sealed),
             None => return Err("the key does not open the cloud the log names".to_string()),
         },
-        Opening::InTheClear(clear) if clear.covers(at) => inner,
-        Opening::InTheClear(_) | Opening::Withheld => Arc::new(tisty_carrier::Withheld(inner)),
+        Opening::InTheClear(clear) if clear.covers(at) => match may {
+            Some(may) => Arc::new(tisty_carrier::Guarded::asking(inner, may)),
+            None => inner,
+        },
+        Opening::InTheClear(_) | Opening::Withheld => {
+            Arc::new(tisty_carrier::Guarded::withheld(inner))
+        }
     };
     Ok((Arc::new(Cloud::over(remote, home)), tokens))
 }

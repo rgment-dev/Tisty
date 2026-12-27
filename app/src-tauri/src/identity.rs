@@ -243,7 +243,11 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
             return;
         };
         // A place that says nothing of a seal is never sealed with a key only guessed at.
-        if locked.named.is_empty() && !says_sealed && handed.as_deref() != Some(&*locked.cloud) {
+        if locked.named.is_empty()
+            && !says_sealed
+            && handed.as_deref() != Some(&*locked.cloud)
+            && !session.state.persons.names_a_person()
+        {
             session.reach.tried_for(looked);
             session.reach.seal_with(None);
             return;
@@ -299,9 +303,7 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
     match key {
         Some(key) => {
             let named = key.named_for(&locked.cloud);
-            if let Some(at) = session.state.sealed_at.get(&locked.cloud) {
-                crate::keying::noted(&session.paths, &locked.cloud, &named, *at);
-            }
+            crate::keying::named_now(&session, &locked.cloud, &named);
             session.reach.tried_for(None);
             session.reach.seal_with(Some(Keyed {
                 locked: Locked { named, ..locked },

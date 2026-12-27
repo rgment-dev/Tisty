@@ -616,6 +616,7 @@ fn a_sealed_cloud_the_log_does_not_name_here_still_seals_the_next_one() {
     assert_eq!(end.opened.how.keyed().unwrap().locked.named, named(&one, 7));
 
     held(&one).reach.seal_with(None);
+    phrase_gone(&one);
     assert_eq!(refusal(&one, &toward_cloud(&new.at)), Some("moveNeedsKey"));
 }
 
@@ -965,4 +966,111 @@ fn a_store_decrypted_on_purpose_syncs_in_the_clear_again() {
     a_round(&one);
 
     assert!(!in_the_clear(&new).is_empty());
+}
+
+const COPYING: &[u8] = b"shape = 3\nsealing = \"copying:seal:dev_b:1\"\n";
+const CLOSED: &[u8] = b"shape = 3\nsealing = \"closed:dev_b:1\"\n";
+
+// A cloud in use, plain so far, whose word another machine changed and whose log still says nothing of it.
+fn turning_unheard(old: &Dav, word: &[u8]) -> Machine {
+    let one = machine();
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    old.put(tisty_carrier::NAMED, word);
+    tried_round(&one);
+    assert!(held(&one).state.sealed.is_empty());
+    one
+}
+
+#[test]
+fn no_move_goes_in_the_clear_while_the_cloud_in_use_turns() {
+    for word in [COPYING, CLOSED] {
+        let (old, new) = (Dav::serving(), Dav::serving());
+        let one = turning_unheard(&old, word);
+
+        assert_eq!(
+            refusal(&one, &toward_cloud(&new.at)),
+            Some("moveWhileSealing")
+        );
+        assert!(new.stored().is_empty());
+
+        old.put(tisty_carrier::NAMED, b"shape = 3\n");
+        a_round(&one);
+        moved(&one, &toward_cloud(&new.at));
+        assert!(!in_the_clear(&new).is_empty(), "held back for good");
+    }
+}
+
+#[test]
+fn a_cloud_left_while_it_was_being_sealed_is_remembered_as_sealed() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+
+    moved(&one, &Toward::Alone);
+    syncing(&one, Sync::cloud(new.at.clone()));
+
+    assert_eq!(tried_round(&one).as_deref(), Some("cloudSealed"));
+    assert!(new.stored().is_empty());
+}
+
+#[test]
+fn a_seal_seen_as_the_cloud_was_left_outlives_a_word_that_it_was_plain_before() {
+    for ahead in [0, 3600] {
+        let (old, new) = (Dav::serving(), Dav::serving());
+        let one = sealed_machine(7);
+        filled(&one);
+        moved(&one, &toward_cloud(&old.at));
+        a_round(&one);
+        let cloud = store_of(&one);
+
+        moved_but(&one, &Toward::Alone, || {
+            unnamed_in_the_log(&one);
+            let mut session = held(&one);
+            std::sync::Arc::make_mut(&mut session.state)
+                .unsealed_at
+                .insert(cloud, crate::keying::now() + ahead);
+        });
+
+        let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+        assert!(end.opened.how.keyed().is_some(), "{ahead} s ahead");
+        syncing(&one, Sync::cloud(new.at.clone()));
+        a_round(&one);
+        all_sealed(&new);
+    }
+}
+
+#[test]
+fn the_phrase_typed_later_seals_the_next_cloud_when_the_key_of_the_one_left_had_no_name() {
+    let (old, new, chosen) = (Dav::serving(), Dav::serving(), Dav::serving());
+    let one = turning_unheard(&old, COPYING);
+    moved(&one, &Toward::Alone);
+    assert_eq!(refusal(&one, &toward_cloud(&new.at)), Some("moveNeedsKey"));
+
+    phrase(&one, 7);
+    held(&one).reach.tried_for(None);
+
+    moved(&one, &toward_cloud(&new.at));
+    all_sealed(&new);
+    moved(&one, &Toward::Alone);
+    syncing(&one, Sync::cloud(chosen.at.clone()));
+    a_round(&one);
+    all_sealed(&chosen);
+}
+
+#[test]
+fn a_long_move_stops_when_another_machine_begins_to_seal_the_cloud_it_leaves() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = machine();
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let end = ends(&one, &toward_cloud(&new.at)).unwrap();
+    assert!(end.opened.how.keyed().is_none());
+
+    old.put(tisty_carrier::NAMED, COPYING);
+    let stopped = halfway(&end, None, end.to.clone()).unwrap_err();
+
+    assert_eq!(why_stopped(stopped).code, "moveWhileSealing");
+    assert_eq!(in_the_clear(&new), Vec::<String>::new());
 }

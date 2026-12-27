@@ -55,14 +55,16 @@ pub(crate) struct Known {
 }
 
 /// Given only where this machine never knew its copies sealed, where a notice it believes says they went back to plain,
-/// or in the cloud in use while it is still being sealed, whose rounds stay plain until that ends.
+/// or in the cloud in use while it is still being sealed, whose rounds stay plain until that ends. While that one turns,
+/// no other cloud is given it: the log may not have brought the word that the copies are to be sealed.
 pub(crate) fn in_the_clear(
     session: &Session,
     at: &CloudAt,
     notice: Option<&Unsealed>,
 ) -> Option<InTheClear> {
     let never = word_in_use(session, notice).is_none() && known(session, notice).is_empty();
-    (never || being_sealed(session, at)).then(|| InTheClear { at: at.clone() })
+    let elsewhere = turning_now(session).is_some_and(|turning| !turning.at.same_account(at));
+    ((never && !elsewhere) || being_sealed(session, at)).then(|| InTheClear { at: at.clone() })
 }
 
 /// The sealed cloud this store is kept in: what the one in use says of itself first, since the log may not have been
@@ -79,16 +81,48 @@ pub(crate) fn expected(session: &Session) -> Option<Known> {
     (!all.is_empty()).then(|| all.swap_remove(own.unwrap_or(0)))
 }
 
-/// The key's name and when it was so, for a cloud the log names or this machine wrote down.
+/// The key's name and when it was last so, for a cloud the log names or this machine wrote down.
 pub(crate) fn said_of(session: &Session, cloud: &str) -> Option<(String, i64)> {
+    let noted = noted_of(session, cloud);
+    let seen = noted.as_ref().map_or(i64::MIN, |one| one.at);
     if let Some(named) = session.state.sealed.get(cloud) {
         let at = session.state.sealed_at.get(cloud).copied();
-        return Some((named.clone(), at.unwrap_or_default()));
+        return Some((named.clone(), at.unwrap_or_default().max(seen)));
     }
+    noted
+        .filter(|one| !one.named.is_empty())
+        .map(|one| (one.named, one.at))
+}
+
+fn noted_of(session: &Session, cloud: &str) -> Option<Known> {
     written(&session.paths)
         .into_iter()
-        .find(|one| one.cloud == cloud && !one.named.is_empty())
-        .map(|one| (one.named, one.at))
+        .find(|one| one.cloud == cloud)
+}
+
+/// The cloud in use while it goes from plain to sealed or back, here or on another machine.
+pub(crate) struct TurningNow {
+    at: CloudAt,
+    /// What it will hold once it ends, as far as is known here.
+    sealing: bool,
+}
+
+pub(crate) fn turning_now(session: &Session) -> Option<TurningNow> {
+    let at = tisty_carrier::cloud_of(session.config.sync.as_ref())?;
+    let home = session.reach.home_of(at);
+    let sealing = match (
+        Turning::left(&home),
+        tisty_carrier::sealing_in(&crate::sealing::word_here(&home)),
+    ) {
+        (Some(left), _) => left.on && !left.giving_up,
+        (None, Sealing::Copying(turn)) => turn == Turn::On,
+        (None, Sealing::Closed) => true,
+        (None, _) => return None,
+    };
+    Some(TurningNow {
+        at: at.clone(),
+        sealing,
+    })
 }
 
 fn word_in_use(session: &Session, notice: Option<&Unsealed>) -> Option<String> {
@@ -113,6 +147,16 @@ fn being_sealed(session: &Session, at: &CloudAt) -> bool {
                 == Sealing::Copying(Turn::On))
 }
 
+// When that cloud was last said plain: by the log, by a notice heard before or by the one told now.
+fn plain_since(session: &Session, notice: Option<&Unsealed>, cloud: &str) -> Option<i64> {
+    let logged = session.state.unsealed_at.get(cloud).copied();
+    let heard = session.reach.unsealed().filter(|one| one.0 == cloud);
+    let told = notice
+        .filter(|one| one.cloud == cloud && crate::unsealing::believed(session, one))
+        .map(|one| one.at);
+    logged.max(heard.map(|one| one.1)).max(told)
+}
+
 // The log, what was written down here and a key handed here, less what went back to plain later than each was said sealed.
 fn known(session: &Session, notice: Option<&Unsealed>) -> Vec<Known> {
     let state = &session.state;
@@ -121,7 +165,9 @@ fn known(session: &Session, notice: Option<&Unsealed>) -> Vec<Known> {
     let of_ours = |cloud: &str| ours.as_deref() == Some(cloud) || state.forebears.contains(cloud);
     let mut all: BTreeMap<String, Known> = BTreeMap::new();
     let mut knows = |one: Known| {
-        all.entry(one.cloud.clone()).or_insert(one);
+        let at = one.at;
+        let was = all.entry(one.cloud.clone()).or_insert(one);
+        was.at = was.at.max(at);
     };
     for (cloud, named) in &state.sealed {
         knows(Known {
@@ -146,21 +192,13 @@ fn known(session: &Session, notice: Option<&Unsealed>) -> Vec<Known> {
             at: 0,
         });
     }
-    let believed = notice.filter(|one| crate::unsealing::believed(session, one));
-    let plain_since = |cloud: &str| {
-        let heard = session.reach.unsealed().filter(|one| one.0 == cloud);
-        let told = believed.filter(|one| one.cloud == cloud).map(|one| one.at);
-        let logged = state.unsealed_at.get(cloud).copied();
-        [logged, heard.map(|one| one.1), told]
-            .into_iter()
-            .flatten()
-            .max()
-    };
     // The store's own cloud holds what every store taken in brought, so its going back to plain answers for them too.
-    let ours_plain = ours.as_deref().and_then(plain_since);
+    let ours_plain = ours
+        .as_deref()
+        .and_then(|ours| plain_since(session, notice, ours));
     all.into_values()
         .filter(|one| {
-            plain_since(&one.cloud)
+            plain_since(session, notice, &one.cloud)
                 .max(ours_plain)
                 .is_none_or(|plain| plain < one.at)
         })
@@ -184,13 +222,19 @@ fn written(paths: &Paths) -> Vec<Known> {
     }
 }
 
+// Known sealed when it was last written, so that a later word that the cloud is plain still undoes it.
 fn unread(paths: &Paths) -> Vec<Known> {
+    let at = std::fs::metadata(paths.private().join(KNOWN))
+        .and_then(|file| file.modified())
+        .ok()
+        .and_then(|when| jiff::Timestamp::try_from(when).ok())
+        .map_or_else(now, jiff::Timestamp::as_second);
     let cloud = tisty_core::store::peek_identity(paths.store());
     cloud
         .map(|cloud| Known {
             cloud,
             named: String::new(),
-            at: i64::MAX,
+            at,
         })
         .into_iter()
         .collect()
@@ -216,9 +260,14 @@ pub(crate) fn written_down(paths: &Paths, one: Known) -> tisty_core::Result<()> 
     rewritten(paths, |all| {
         let was = all.iter().position(|was| was.cloud == one.cloud);
         match was {
-            // An unnamed one adds nothing to what is known already.
-            Some(_) if one.named.is_empty() => {}
-            Some(was) => all[was] = one,
+            // Never named less nor said earlier than it was.
+            Some(was) => {
+                let was = &mut all[was];
+                was.at = was.at.max(one.at);
+                if !one.named.is_empty() {
+                    was.named = one.named;
+                }
+            }
             None => all.push(one),
         }
     })
@@ -239,23 +288,44 @@ pub(crate) fn noted(paths: &Paths, cloud: &str, named: &str, at: i64) {
     }
 }
 
+/// The key was found for a cloud known sealed: its name is written down beside when that was so.
+pub(crate) fn named_now(session: &Session, cloud: &str, named: &str) {
+    let logged = session.state.sealed_at.get(cloud).copied();
+    if let Some(at) = logged.max(noted_of(session, cloud).map(|one| one.at)) {
+        noted(&session.paths, cloud, named, at);
+    }
+}
+
 pub(crate) fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 
-/// Written before a sealed cloud is left, and the cloud is not left where it cannot be.
+/// Written before a cloud sealed, or being sealed, is left, and the cloud is not left where it cannot be. It was so as it
+/// was left, whatever another machine did before or a clock ahead dated later.
 pub(crate) fn noted_on_leaving(session: &Session) -> Answer<()> {
-    let Some(cloud) = word_in_use(session, None) else {
+    let being = || {
+        turning_now(session)
+            .filter(|turning| turning.sealing)
+            .and_then(|_| tisty_core::store::peek_identity(session.paths.store()))
+    };
+    let Some(cloud) = word_in_use(session, None).or_else(being) else {
         return Ok(());
     };
     let in_use = session
         .reach
         .keyed()
         .filter(|one| one.locked.cloud == cloud)
-        .map(|one| (one.locked.named, now()));
-    let (named, at) = said_of(session, &cloud)
+        .map(|one| one.locked.named);
+    let named = said_of(session, &cloud)
+        .map(|one| one.0)
         .or(in_use)
-        .unwrap_or_else(|| (String::new(), now()));
+        .unwrap_or_default();
+    let ours = tisty_core::store::peek_identity(session.paths.store());
+    let plain = plain_since(session, None, &cloud).max(
+        ours.as_deref()
+            .and_then(|ours| plain_since(session, None, ours)),
+    );
+    let at = plain.map_or_else(now, |plain| now().max(plain.saturating_add(1)));
     written_down(&session.paths, Known { cloud, named, at }).map_err(|why| {
         crate::blamed(
             channel::CLOUD,
@@ -276,7 +346,8 @@ pub(crate) fn let_be_plain(paths: &Paths, cloud: &str) {
     }
 }
 
-/// The key a place not used yet is sealed with: a phrase nothing here vouches for would seal it with the wrong one.
+/// The key a place not used yet is sealed with: the log's name for it, the one in use or handed here, or the person the log
+/// names has to vouch for it, since any other phrase could be the wrong one.
 pub(crate) fn key_for_a_new_place(
     session: &Mutex<Session>,
     at: &CloudAt,
@@ -285,6 +356,8 @@ pub(crate) fn key_for_a_new_place(
     let vouched = {
         let session = held(session);
         said_of(&session, cloud).is_some()
+            || session.config.key_handed.as_deref() == Some(cloud)
+            || session.state.persons.names_a_person()
             || session
                 .reach
                 .keyed()

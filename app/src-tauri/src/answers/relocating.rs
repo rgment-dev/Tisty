@@ -17,6 +17,7 @@ use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::moved;
 
 const PENDING: &str = "moving.json";
+const TURNING: &str = "moveWhileSealing";
 const WAITED: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -248,8 +249,13 @@ fn opened_toward(session: &Mutex<Session>, at: &CloudAt) -> Result<Opened, Halte
         if let Some(clear) = crate::keying::in_the_clear(&session, at, None) {
             return Ok(Opened::by(Opening::InTheClear(clear)));
         }
-        let cloud =
-            crate::keying::sealed_now(&session).ok_or_else(|| Refusal::of("moveNeedsKey"))?;
+        let cloud = crate::keying::sealed_now(&session).ok_or_else(|| {
+            let turning = crate::keying::turning_now(&session).is_some();
+            Refusal::of(match turning {
+                true => TURNING,
+                false => "moveNeedsKey",
+            })
+        })?;
         let machines = session.state.devices.iter().map(|one| one.0.clone());
         (cloud, session.reach.home_of(at), machines.collect())
     };
@@ -291,7 +297,13 @@ fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {
         return Err(Refusal::of("moveFromUnreachable"));
     }
     let to = match tisty_carrier::cloud_of(Some(way)) {
-        Some(at) => session.reach.apart(at, &opened.how),
+        Some(at) => session.reach.apart_while(
+            at,
+            &opened.how,
+            tisty_carrier::cloud_of(now.as_ref())
+                .filter(|_| opened.unsealed.is_none())
+                .and_then(|from| still_plain(session, from)),
+        ),
         None => tisty_carrier::chosen(Some(way)).carrier,
     };
     if *way != Sync::alone() && to.is_none() {
@@ -311,6 +323,44 @@ fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {
         alive: session.alive(),
         joins,
     })
+}
+
+// The word of the cloud being left, asked again while a long move sends in the clear: another machine may begin to seal it.
+const LOOKED_AT_EVERY: std::time::Duration =
+    std::time::Duration::from_secs(if cfg!(test) { 0 } else { 30 });
+
+fn still_plain(session: &Session, from: &CloudAt) -> Option<tisty_carrier::May> {
+    let there = crate::reaching::looked_at(&session.reach.home_of(from), from).ok()?;
+    let looked = Mutex::new(None::<std::time::Instant>);
+    Some(Box::new(move || {
+        let mut looked = looked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if looked.is_some_and(|when| when.elapsed() < LOOKED_AT_EVERY) {
+            return Ok(());
+        }
+        let mut word = Vec::new();
+        match there.fetch(tisty_carrier::NAMED, 0, &mut word) {
+            Ok(_) | Err(tisty_carrier::Hitch::Missing(_)) => {}
+            Err(hitch) => return Err(hitch),
+        }
+        match tisty_carrier::sealing_in(&String::from_utf8_lossy(&word)) {
+            tisty_carrier::Sealing::Plain | tisty_carrier::Sealing::Unsaid => {
+                *looked = Some(std::time::Instant::now());
+                Ok(())
+            }
+            _ => Err(tisty_carrier::Hitch::Barred(
+                tisty_carrier::Trouble::Sealing(there.root().to_string()),
+            )),
+        }
+    }))
+}
+
+fn why_stopped(trouble: tisty_carrier::Trouble) -> Refusal {
+    match trouble {
+        tisty_carrier::Trouble::Sealing(_) => Refusal::of(TURNING),
+        other => said(other),
+    }
 }
 
 async fn accessible(toward: &Toward) -> Answer<()> {
@@ -521,7 +571,7 @@ async fn moving(
         Ok(shifted) => shifted,
         Err(trouble) => {
             pending_kept(&paths, None);
-            return Err(said(trouble));
+            return Err(why_stopped(trouble));
         }
     };
     caught?;
@@ -597,15 +647,21 @@ fn moved_in(
     opened: Opened,
     joins: Joins,
 ) -> Answer<After> {
-    let mut after = changed_with(session, way.clone(), moving_in, joins)?;
+    // Heard before the old place is written down as left sealed, which is later than any notice the new one carries.
+    let heard = session.reach.unsealed();
+    if let Some(notice) = &opened.unsealed {
+        crate::unsealing::heard(session, notice);
+    }
+    let changed = changed_with(session, way.clone(), moving_in, joins);
+    if changed.is_err() {
+        session.reach.unsealed_is(heard);
+    }
+    let mut after = changed?;
     if after.unword.is_some() {
         after.unword = to;
     }
     if tisty_carrier::cloud_of(Some(way)).is_some() {
         session.reach.tried_for(None);
-        if let Some(notice) = &opened.unsealed {
-            crate::unsealing::heard(session, notice);
-        }
         session.reach.seal_with(opened.how.keyed().cloned());
     }
     Ok(after)

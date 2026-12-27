@@ -36,6 +36,7 @@ pub mod folio_pace;
 pub mod folio_reviewed;
 pub mod folio_terms;
 pub mod folio_today;
+mod guarded;
 pub mod handed;
 pub mod loopback;
 #[cfg(feature = "net")]
@@ -53,7 +54,6 @@ mod temp;
 pub mod testing;
 mod tokens;
 pub mod uploads;
-mod withheld;
 
 pub use cloud::budget::Tally;
 pub use cloud::reading::{Reading, reading};
@@ -66,6 +66,7 @@ pub use cloud::standing::{
 };
 pub use cloud::{Cloud, forgotten_later, knock, only_up_there, pause_for, policy, put_off};
 pub use folder::Folder;
+pub use guarded::{Guarded, May};
 #[allow(unused_imports, reason = "Windows hands out nothing of its own here")]
 pub use platform::exports::*;
 pub use remote::{
@@ -77,7 +78,6 @@ pub use shift::{Owed, Shift, all_home, filling, homing, homing_up_to, shift, vou
 pub use syncing::{Consumer, Syncing, spent_by};
 pub use temp::{largest_in_flight, temps_in};
 pub use tokens::{Renew, Renewed, Secrets, Tokens};
-pub use withheld::Withheld;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Here {

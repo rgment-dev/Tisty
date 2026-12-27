@@ -462,6 +462,9 @@ impl Turning {
                 let to_be = on.then_some(cloud.as_str());
                 let switched = tisty_sync::switched(&text, &claim, to_be)
                     .ok_or_else(|| turned_away(&cloud))?;
+                if on {
+                    super::knock::sealed_again(&metered)?;
+                }
                 rewrite(&metered, &switched, &revision)?;
                 if !on {
                     sealed.unmark()?;

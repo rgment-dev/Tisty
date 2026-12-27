@@ -111,6 +111,33 @@ fn what_was_written_down_and_does_not_read_is_never_taken_for_nothing() {
 }
 
 #[test]
+fn what_does_not_read_is_undone_by_a_later_word_that_the_cloud_is_plain() {
+    let (_home, mut session) = a_session();
+    let cloud = ours(&session);
+    std::fs::create_dir_all(session.paths.private()).unwrap();
+    std::fs::write(session.paths.private().join(KNOWN), b"half a li").unwrap();
+    assert!(!allowed(&session));
+
+    session
+        .commit(tisty_core::Op::CloudSealed { s: cloud, k: None })
+        .unwrap();
+
+    assert!(allowed(&session));
+}
+
+#[test]
+fn a_cloud_is_never_written_down_as_sealed_earlier_nor_with_less_of_a_name() {
+    let (_home, session) = a_session();
+    let cloud = ours(&session);
+    noted(&session.paths, &cloud, "its-key", 200);
+    noted(&session.paths, &cloud, "", 300);
+    noted(&session.paths, &cloud, "its-key", 100);
+
+    let one = expected(&session).unwrap();
+    assert_eq!((one.named.as_str(), one.at), ("its-key", 300));
+}
+
+#[test]
 fn a_leave_covers_only_the_account_it_was_given_for() {
     let (_home, session) = a_session();
     let clear = in_the_clear(&session, &somewhere(), None).unwrap();
