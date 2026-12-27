@@ -557,7 +557,7 @@ describe("a row that is an action", () => {
     await show(ROW);
     await drawn(PAPERS, {}, "raw hours");
 
-    const action = screen.getByRole("button", { name: /New rule/ });
+    const action = await screen.findByRole("button", { name: /New rule/ });
     expect(within(action).getByText("only Claude")).toBeTruthy();
     const dot = within(action.parentElement as HTMLElement).getByRole("img");
     expect(dot.getAttribute("aria-label")).toBe("Up to date");
@@ -589,14 +589,16 @@ describe("the note of a group", () => {
     await show(group("Mine", [d("r1"), d("r2")]));
     await drawn(PAPERS, {}, "hours");
 
-    expect(screen.getByText("only Claude").parentElement?.textContent).toBe("Mineonly Claude");
+    expect((await screen.findByText("only Claude")).parentElement?.textContent).toBe(
+      "Mineonly Claude",
+    );
   });
 
   it("takes the place of the count of files over a skill", async () => {
     await show(group("pr", [d("s2"), d("s3")]));
     await drawn(PAPERS, {}, "raw hours");
 
-    const skill = screen.getByRole("button", { name: /^pr/ });
+    const skill = await screen.findByRole("button", { name: /^pr/ });
     expect(skill.textContent).toContain("only Claude");
     expect(skill.textContent).not.toContain("2 files");
   });
