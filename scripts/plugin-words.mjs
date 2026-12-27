@@ -79,11 +79,18 @@ const colorsIn = (rules, selector) =>
 
 const setting = (scope, all) => (all.length ? `${scope} {\n${all.map(([name, value]) => `  ${name}: ${value};`).join("\n")}\n}\n` : "");
 
+// As the formatter of the template breaks it.
+const WIDEST = 100;
+const scoped = (one) => {
+  const line = `${SCOPE} ${one}`;
+  return line.length + " {".length > WIDEST ? `${SCOPE}\n  ${one}` : line;
+};
+
 /** The style of what docs.draw gives, as one sheet that touches nothing outside it. `worn` are the colours a frame already has. */
 export function wordsCss(sheets, tokens, worn) {
   const rules = sheets.flatMap(rulesOf).flatMap(({ selectors, body }) => {
     const kept = selectors.filter(lent);
-    return kept.length ? [`${kept.map((one) => `${SCOPE} ${one}`).join(",\n")} {\n  ${body}\n}\n`] : [];
+    return kept.length ? [`${kept.map(scoped).join(",\n")} {\n  ${body}\n}\n`] : [];
   });
   const css = rules.join("");
   const own = new Set([...css.matchAll(/(--[\w-]+):/g)].map(([, name]) => name));

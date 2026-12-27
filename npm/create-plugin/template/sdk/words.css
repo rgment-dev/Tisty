@@ -645,7 +645,8 @@
   filter: drop-shadow(3px 4px 2px rgb(0 0 0 / 0.35));
   pointer-events: none;
 }
-:where(.tisty-words) blockquote[data-callout="idea"]:is([data-hold="tape"], [data-hold^="corner"])::after {
+:where(.tisty-words)
+  blockquote[data-callout="idea"]:is([data-hold="tape"], [data-hold^="corner"])::after {
   content: "";
   position: absolute;
   top: -9px;
