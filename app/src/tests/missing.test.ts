@@ -70,6 +70,14 @@ describe("the one installed that would draw what nobody open draws", () => {
     expect(await found(keptStopped("acme", { granted: other }))).toBeNull();
   });
 
+  it("is the one of the diagrams while it lacks the permission to draw them", async () => {
+    const off = [askedFor("ui.blocks")];
+    const short = { standing: "short" as const, stopped: false, off };
+    core.installed = [keptStopped("acme", short, { ...diagramsOpen, id: "acme", granted: [] })];
+
+    expect((await missingFor("diagrams"))?.row.id).toBe("acme");
+  });
+
   it("is one that draws the diagrams, by its mermaid block or its grant", async () => {
     for (const kept of [
       keptStopped("acme", {}, { ...diagramsOpen, id: "acme" }),

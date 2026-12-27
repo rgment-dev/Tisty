@@ -197,9 +197,10 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
         .filter(|grant| record.within_ceiling(grant))
         .map(|grant| grant.id.clone())
         .collect();
-    let draws_mermaid =
-        claims_mermaid(record, &manifest) && granted.iter().any(|one| one == BLOCKS);
-    if draws_mermaid {
+    // What it would draw stays said while it lacks the permission: that is how its absence is told.
+    let claims = claims_mermaid(record, &manifest);
+    let draws_mermaid = claims && granted.iter().any(|one| one == BLOCKS);
+    if claims {
         fences::spelled_out(&mut manifest.contributes);
         for said in locales.values_mut() {
             if let Some(title) = said.blocks.get(fences::MERMAID).cloned() {
