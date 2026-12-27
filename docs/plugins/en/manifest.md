@@ -9,7 +9,7 @@
   "id": "my-plugin",
   "name": "My plugin",
   "version": "1.0.0",
-  "api": "1.1.0",
+  "api": "1.0.0",
   "tisty": ">=1.61.0",
   "description": "Lists the open tasks.",
   "categories": ["planning"],
@@ -142,7 +142,7 @@ They have no `id` or `title`.
 | :-- | :-- |
 | `kind` | Type of document it shows. |
 | `entry` | HTML file of the sheet. |
-| `row` | Entry of the type in the sidebar and in the command palette, with its `title` and its [`icon`](#icons). Tisty draws it while your plugin shows the type. It opens the document of that type and creates it if there is none; for the diary, it opens today's page. Its title is translated in `sheets`, by `kind`. Since 1.1. |
+| `row` | Entry of the type in the sidebar and in the command palette, with its `title` and its [`icon`](#icons). Tisty draws it while your plugin shows the type. It opens the document of that type and creates it if there is none; for the diary, it opens today's page. Its title is translated in `sheets`, by `kind`. |
 | `menu` | Up to 3 commands for the menu of that entry. |
 | `panel` | `shown`, to keep the panel at the right of the document, or `hidden` (default). |
 | `hides` | Options left out of the menu of the document: `new-page`, `move`, `duplicate`, `languages` and `width`. |

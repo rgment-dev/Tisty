@@ -124,7 +124,6 @@ impl Sight<'_> {
                     name,
                     rows: self.within(rows),
                 }),
-                TreeRow::Tisty { .. } => Some(row),
             })
             .collect()
     }

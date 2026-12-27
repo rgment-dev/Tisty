@@ -276,11 +276,8 @@ fn a_kind_on_a_permission_that_takes_none_is_unfitting() {
 }
 
 #[test]
-fn a_sheet_made_when_tisty_drew_the_days_installs_and_shows_none() {
-    let old = json!({"kind": "diary", "entry": "sheet.html", "layout": "days"});
-
-    assert_eq!(read_sheets(&[others("diary")], &[old], &[]).unwrap(), []);
-    assert_eq!(read_own(with("layout", json!("own"))).unwrap().len(), 1);
+fn a_sheet_that_says_who_draws_the_document_is_refused() {
+    assert!(read_own(with("layout", json!("own"))).is_err());
 }
 
 #[test]

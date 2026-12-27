@@ -10,7 +10,7 @@ impl Described for AgentsRunSync {
         summary: "Looks at the files of the assistants again and writes in them what is missing.",
         description: "It writes only what the person approved before, and changes no switch: what is paused stays paused, and a file the person changed or deleted themselves stays so. Where they have not said yes to Agents on this computer, it opens the first dialog of Agents, and done says that the folder syncs once it closes. A file that changed on both sides, or was left with no document, is asked about in a dialog of Tisty. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "answered",
         refusals: &[
             (
@@ -43,7 +43,7 @@ impl Described for AgentsSetSync {
         summary: "Pauses the sync with an assistant on this computer, or with all of them, and resumes it.",
         description: "It asks for no confirmation. Pausing touches no file: they stay as they are. Resuming writes what the person approved before, and a file that changed on both sides is left to agents.runSync. Where they have not said yes to Agents on this computer, to resume opens the first dialog of Agents, and done says that it syncs once it closes. Once for a click or a key in the frame that asks, within a second, or while one of its commands runs.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "answered",
         refusals: &[
             (

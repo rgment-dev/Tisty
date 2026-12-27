@@ -9,7 +9,7 @@
   "id": "mi-plugin",
   "name": "My plugin",
   "version": "1.0.0",
-  "api": "1.1.0",
+  "api": "1.0.0",
   "tisty": ">=1.61.0",
   "description": "Lists the open tasks.",
   "categories": ["planning"],
@@ -142,7 +142,7 @@ No tiene `id` ni `title`.
 | :-- | :-- |
 | `kind` | Tipo de documento que muestra. |
 | `entry` | Archivo HTML de la hoja. |
-| `row` | Entrada del tipo en la barra lateral y en la paleta de comandos, con su `title` y su [`icon`](#iconos). Tisty la dibuja mientras tu plugin muestre el tipo. Abre el documento de ese tipo y lo crea si no hay ninguno; en el diario, abre la página de hoy. Su título se traduce en `sheets`, por `kind`. Desde la 1.1. |
+| `row` | Entrada del tipo en la barra lateral y en la paleta de comandos, con su `title` y su [`icon`](#iconos). Tisty la dibuja mientras tu plugin muestre el tipo. Abre el documento de ese tipo y lo crea si no hay ninguno; en el diario, abre la página de hoy. Su título se traduce en `sheets`, por `kind`. |
 | `menu` | Hasta 3 comandos para el menú de esa entrada. |
 | `panel` | `shown`, para conservar el panel derecho del documento, o `hidden` (predeterminado). |
 | `hides` | Opciones que se quitan del menú del documento: `new-page`, `move`, `duplicate`, `languages` y `width`. |

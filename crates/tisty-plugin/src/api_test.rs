@@ -3,8 +3,7 @@ use super::*;
 #[test]
 fn every_minor_of_a_served_major_up_to_the_newest_is_served() {
     assert_eq!(served("1.0.0"), Ok(Version::new(1, 0, 0)));
-    assert_eq!(served("1.1.0"), Ok(Version::new(1, 1, 0)));
-    assert_eq!(newest(), Version::new(1, 1, 0));
+    assert_eq!(newest(), Version::new(1, 0, 0));
 }
 
 #[test]
@@ -45,8 +44,8 @@ fn a_major_newer_than_tisty_knows_is_ahead() {
 #[test]
 fn a_minor_newer_than_tisty_knows_is_ahead() {
     assert_eq!(
-        served("1.2.0"),
-        Err(Refusal::ApiAhead(Version::new(1, 2, 0)))
+        served("1.1.0"),
+        Err(Refusal::ApiAhead(Version::new(1, 1, 0)))
     );
 }
 

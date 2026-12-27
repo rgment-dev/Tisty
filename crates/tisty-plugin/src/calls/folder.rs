@@ -32,7 +32,7 @@ impl Described for FolderChanged {
         summary: "Tells the page of a folder that something it shows may be another now.",
         description: "It comes when the folder is made or goes, when what waits for the person changes, such as a draft, when an assistant is paused or resumed, after each round, when the window gets the focus back, and when the plugin asks for something to open while the page is there. The page reads again what it shows.",
         who: Who::Plugin,
-        since: "1.1",
+        since: "1.0",
         result: "nothing",
         refusals: &[],
         limits: &[("timeoutMs", TOLD_WITHIN_MS)],

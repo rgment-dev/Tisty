@@ -879,14 +879,6 @@ export interface Theme {
   readonly soft: string;
 }
 
-/**
- * Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers,
- * whether an agent may read another's skills; skills-short, the skills some agents do not reach;
- * skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the
- * section of Tisty's own skills and hooks.
- */
-export type TistyRow = "skill-readers" | "skills-short" | "skills-unused" | "tisty-own";
-
 /** The + of a section, which runs one of the plugin's commands. */
 export interface TreeAdd {
   /** The id of an action of the tree in the manifest. */
@@ -912,8 +904,8 @@ export interface TreeNote {
 }
 
 /**
- * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a
- * document, or a retired one that draws nothing.
+ * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, or
+ * a document.
  */
 export type TreeRow =
   | {
@@ -928,7 +920,6 @@ export type TreeRow =
       readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
-      readonly row?: never;
     }
   | {
       /** The id of a folder under the root, once in the whole tree. */
@@ -941,7 +932,6 @@ export type TreeRow =
       readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
-      readonly row?: never;
     }
   | {
       readonly kind: "group";
@@ -957,7 +947,6 @@ export type TreeRow =
       readonly icon?: never;
       readonly note?: never;
       readonly state?: never;
-      readonly row?: never;
     }
   | {
       /**
@@ -978,19 +967,6 @@ export type TreeRow =
       readonly add?: never;
       readonly rows?: never;
       readonly name?: never;
-      readonly row?: never;
-    }
-  | {
-      readonly kind: "tisty";
-      /** Which one, once in each place. */
-      readonly row: TistyRow;
-      readonly add?: never;
-      readonly id?: never;
-      readonly rows?: never;
-      readonly name?: never;
-      readonly icon?: never;
-      readonly note?: never;
-      readonly state?: never;
     };
 
 /** What a plugin says with words it did not keep. */

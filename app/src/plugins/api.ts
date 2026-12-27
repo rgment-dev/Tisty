@@ -1,7 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type { Refusal } from "tisty-api";
 
-export const API_VERSION = "1.1";
+export const API_VERSION = "1.0";
 
 export const NUMBERS: Readonly<Record<Refusal, number>> = {
   absent: 15,

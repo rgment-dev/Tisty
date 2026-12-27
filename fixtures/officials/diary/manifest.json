@@ -46,8 +46,7 @@
     "sheets": [
       {
         "kind": "diary",
-        "entry": "sheet.html",
-        "layout": "days"
+        "entry": "sheet.html"
       }
     ],
     "captures": [

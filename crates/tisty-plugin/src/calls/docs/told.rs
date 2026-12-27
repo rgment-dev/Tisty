@@ -119,7 +119,7 @@ impl Described for DocsListEntries {
         summary: "Lists the entries of one document the plugin reaches.",
         description: "A day in the diary, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the document, and an answer always holds one at least. A locked or archived document is read only with docs.locked.",
         who: Who::Tisty,
-        since: "1.1",
+        since: "1.0",
         result: "entries",
         refusals: &[
             (Refused::Denied, "The plugin lacks the permission."),
@@ -187,7 +187,7 @@ impl Described for DocsDraw {
         summary: "Draws entries of one document the plugin reaches.",
         description: "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time; a picture too big or too slow for an answer of its own is a link. A task or a document it cites shows the words written in the document. A widget is its code, and a sound, a video or a picture from the internet is a link. A note among the words of a day keeps its paper and its color. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries.",
         who: Who::Tisty,
-        since: "1.1",
+        since: "1.0",
         result: "drawn",
         refusals: &[
             (Refused::Denied, "The plugin lacks the permission."),
@@ -267,7 +267,7 @@ impl Described for DocsOpenLink {
         summary: "Opens one link of a document the plugin reads, by its number.",
         description: "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "nothing",
         refusals: &[
             (
@@ -623,7 +623,7 @@ impl Described for DocsUpdateEntry {
         summary: "Puts other words in one entry of a document, or in one piece of it.",
         description: "In any document docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go after the words; the words of others in it go with the ones it had. A note keeps its day, its colour and its side. Once for each click or key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. It is the person's own word on the terms docs.addEntry says.",
         who: Who::Tisty,
-        since: "1.1",
+        since: "1.0",
         result: "written",
         refusals: &[
             BY_ENTRIES[0],
@@ -657,7 +657,7 @@ impl Described for DocsDeleteEntry {
         summary: "Asks the person to take one entry out of a document, or one piece of it.",
         description: "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "deleted",
         refusals: &[
             BY_ENTRIES[0],

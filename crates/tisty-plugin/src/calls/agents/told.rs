@@ -690,7 +690,7 @@ impl Described for AgentsGetChanges {
         summary: "Gives the words that wait for the person in a document of Agents, beside the ones before.",
         description: "Both are null when nothing waits. A line that holds a password or a key Tisty knows comes veiled, so what it says is known only to the document. Nothing here approves them: agents.resolveChange asks the person.",
         who: Who::Tisty,
-        since: "1.1",
+        since: "1.0",
         result: "changes",
         refusals: &[
             (Refused::Denied, "The plugin lacks the permission."),
@@ -736,7 +736,7 @@ impl Described for AgentsResolveChange {
         summary: "Opens what waits in a document of Agents for the person to approve or discard it.",
         description: "Tisty shows the lines and they choose there: no plugin answers for them. A proposal is approved or discarded, and one over a hook can be registered on this computer with the same yes. The rest is approved or left for later. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "answered",
         refusals: &[
             (
@@ -1091,7 +1091,7 @@ impl Described for AgentsListDrafts {
         summary: "Lists what the assistants of this computer proposed to make and waits for the person.",
         description: "A draft is no document yet, so agents.list does not tell it. Its words are shown only by Tisty, when the person opens it with agents.resolveDraft.",
         who: Who::Tisty,
-        since: "1.1",
+        since: "1.0",
         result: "drafts",
         refusals: &[(
             Refused::Denied,
@@ -1122,7 +1122,7 @@ impl Described for AgentsResolveDraft {
         summary: "Opens a draft of an assistant for the person to approve or discard it.",
         description: "Tisty shows all it would make and whom it would be for, and they choose. Approving makes its documents, and none runs or is registered with it. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "made",
         refusals: &[
             (
@@ -1353,7 +1353,7 @@ impl Described for AgentsSetHeader {
         summary: "Asks the person to change the name of a skill or what it is for, or when a hook runs.",
         description: "What is left out stays as it is, and so does the rest of the document. A header of a skill that is missing or cannot be read is written again with what the call says. A hook goes on running as each computer registered it until the person registers it again. Tisty shows the person the lines and every file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
         who: Who::Window,
-        since: "1.1",
+        since: "1.0",
         result: "answered",
         refusals: &[
             (
