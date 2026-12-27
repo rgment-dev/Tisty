@@ -36,6 +36,7 @@ mod mcp_leading;
 mod mcp_link_back;
 mod mcp_links;
 mod mcp_logs;
+mod mcp_made_twice;
 mod mcp_masking;
 mod mcp_named_by_title;
 mod mcp_note_files;

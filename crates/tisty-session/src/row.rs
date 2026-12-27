@@ -97,6 +97,8 @@ fn light(task: &Task) -> Task {
         marks: _,
         layered,
         volume,
+        made: _,
+        twin_of,
     } = task;
     let quoted = [
         resolved.as_ref().map(|one| one.entry),
@@ -156,6 +158,8 @@ fn light(task: &Task) -> Task {
         marks: Default::default(),
         layered: *layered,
         volume: *volume,
+        made: None,
+        twin_of: *twin_of,
     }
 }
 

@@ -51,7 +51,7 @@ fn between(
     let mut owed: Vec<Due> = state
         .tasks
         .values()
-        .filter(|task| task.status == crate::model::Status::Open)
+        .filter(|task| task.is_open() && task.twin_of.is_none())
         .flat_map(|task| {
             task.reminders
                 .iter()

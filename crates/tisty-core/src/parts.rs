@@ -85,7 +85,7 @@ impl State {
             .is_some_and(|whole| self.agents_own(whole));
         let open: Vec<&Task> = self
             .parts_of(id)
-            .filter(|part| part.status == Status::Open)
+            .filter(|part| part.status == Status::Open && part.twin_of.is_none())
             .collect();
         let mut ops = Vec::new();
         for part in open {

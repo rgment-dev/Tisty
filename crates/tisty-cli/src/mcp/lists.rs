@@ -1,8 +1,6 @@
 use tisty_core::State;
 use tisty_core::model::{List, ListId, Task};
 
-use super::chores::still_in_sight;
-
 const INBOX_NAMES: [&str; 8] = [
     "inbox",
     "the inbox",
@@ -59,7 +57,7 @@ fn open_where(state: &State, kept: impl Fn(&Task) -> bool) -> usize {
     state
         .tasks
         .values()
-        .filter(|one| kept(one) && still_in_sight(one))
+        .filter(|one| kept(one) && one.is_open() && !one.folded())
         .count()
 }
 

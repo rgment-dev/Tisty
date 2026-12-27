@@ -67,6 +67,8 @@ pub struct State {
     pub asks: crate::policy::asks::Asks,
     pub(crate) fill: Fill,
     pub(crate) tombstones: BTreeSet<Ulid>,
+    /// The tasks a plugin made from each page, by the plugin and the page.
+    pub(crate) twins: BTreeMap<String, BTreeSet<TaskId>>,
 }
 
 pub(crate) fn here(d: &crate::event::DocAdd, signed: &crate::event::Signature) -> Option<String> {
@@ -296,11 +298,16 @@ impl State {
             return;
         }
         let before = self.placement(event);
+        let leaving = self.leaving_its_copies(event);
+        let mut let_in = false;
         match self.held_in_trash(event) {
-            Some(id) => self.through_the_trash(id, |state| state.applied(event)),
-            None => self.applied(event),
+            Some(id) => self.through_the_trash(id, |state| let_in = state.applied(event)),
+            None => let_in = self.applied(event),
         }
         self.placed(event, before);
+        if let_in {
+            self.twinned(event, leaving);
+        }
     }
 
     // Another computer's older word never undoes a version this log already knows was sent, nor brings back what was stopped.
@@ -337,7 +344,8 @@ impl State {
         self.doc_marked(id, |doc| doc.ideas_flagged.retain(|one| one.idea != *idea));
     }
 
-    fn applied(&mut self, event: &Event) {
+    /// Whether it was let in: what is refused changes nothing.
+    fn applied(&mut self, event: &Event) -> bool {
         if let Some(id) = event.entity_id().filter(|id| self.tombstones.contains(id)) {
             crate::witness::trace(
                 crate::witness::channel::STORE,
@@ -347,7 +355,7 @@ impl State {
                     ("by", crate::witness::Fact::Id(event.device.0.clone())),
                 ],
             );
-            return;
+            return false;
         }
         // Judged at replay so every machine agrees, whatever the server that wrote it believed.
         if self.assistants.contains(&event.device)
@@ -363,7 +371,7 @@ impl State {
                     ("by", crate::witness::Fact::Id(event.device.0.clone())),
                 ],
             );
-            return;
+            return false;
         }
         if event.op.destroys() && self.assistants.contains(&event.device) {
             crate::witness::warn(
@@ -382,7 +390,7 @@ impl State {
                     ("by", crate::witness::Fact::Id(event.device.0.clone())),
                 ],
             );
-            return;
+            return false;
         }
 
         self.traced(event);
@@ -595,6 +603,7 @@ impl State {
             Op::ListDelete { id } => self.list_deleted(*id),
         }
         self.layered_by(event);
+        true
     }
 
     fn list_deleted(&mut self, id: ListId) {
@@ -644,7 +653,9 @@ impl State {
     }
 
     pub fn open_tasks(&self) -> impl Iterator<Item = &Task> {
-        self.tasks.values().filter(|t| t.is_open())
+        self.tasks
+            .values()
+            .filter(|t| t.is_open() && t.twin_of.is_none())
     }
 
     pub fn archived_tasks(&self) -> impl Iterator<Item = &Task> {
@@ -1184,6 +1195,7 @@ impl State {
     pub fn tags(&self) -> BTreeSet<&Tag> {
         self.tasks
             .values()
+            .filter(|t| t.twin_of.is_none())
             .flat_map(|t| &t.tags)
             .chain(self.papers().flat_map(|one| &one.tags))
             .collect()
@@ -1285,7 +1297,8 @@ impl State {
     pub fn tags_counted(&self) -> BTreeMap<&Tag, (usize, usize)> {
         let mut counted: BTreeMap<&Tag, (usize, usize)> =
             self.tags().into_iter().map(|tag| (tag, (0, 0))).collect();
-        for task in self.tasks.values().filter(|task| !task.hidden) {
+        let counting = |task: &&Task| !task.hidden && task.twin_of.is_none();
+        for task in self.tasks.values().filter(counting) {
             for tag in each_once(&task.tags) {
                 if let Some((tasks, _)) = counted.get_mut(tag) {
                     *tasks += 1;

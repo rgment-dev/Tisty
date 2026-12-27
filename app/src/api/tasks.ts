@@ -157,6 +157,8 @@ export interface Snapshot extends Dated {
   machine_here?: string;
   clients?: Record<string, string>;
   wholes?: Record<string, Whole>;
+  /** The same task made on two computers: each with its copies, and each copy with the one it is shown inside of. */
+  twins?: Record<string, string[]>;
 }
 
 export interface Whole {

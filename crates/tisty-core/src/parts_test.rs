@@ -437,3 +437,29 @@ fn an_assistant_hangs_nothing_under_a_closed_whole() {
 
     assert_eq!(whole_of(&state, part), None);
 }
+
+#[test]
+fn closing_a_whole_drops_the_part_shown_and_never_the_copy_inside_it() {
+    let mut state = State::default();
+    let (whole, shown, inside) = (
+        Ulid::from_parts(1, 0),
+        Ulid::from_parts(2, 0),
+        Ulid::from_parts(3, 0),
+    );
+    let born = |state: &mut State, id: TaskId, device: &str, d: TaskAdd| {
+        let mut one = ev(1, device, Op::TaskAdd { id, d });
+        one.via = Some("plugin:feeds".into());
+        state.apply(&one);
+    };
+    born(&mut state, whole, "dev_a", TaskAdd::new("the whole", "a0"));
+    let mut part = TaskAdd::new("a part", "a1");
+    part.part_of = Some(whole);
+    part.source = Some("https://example.com/a".into());
+    born(&mut state, shown, "dev_a", part.clone());
+    born(&mut state, inside, "dev_b", part);
+    assert_eq!(state.tasks[&inside].twin_of, Some(shown));
+
+    let ops = state.open_parts_dropped(whole);
+
+    assert_eq!(ops, [Op::TaskDrop { id: shown }]);
+}

@@ -296,3 +296,22 @@ fn working_travels_to_the_front_end_under_its_own_name() {
 
     assert_eq!(told["working"], true);
 }
+
+#[test]
+fn a_task_made_on_two_computers_names_its_twin_from_either_side_and_one_alone_names_none() {
+    let mut state = State::default();
+    let (kept, copy) = (TaskId::from_parts(1, 1), TaskId::from_parts(2, 2));
+    for (device, id) in [("dev_desk", kept), ("dev_laptop", copy)] {
+        let mut d = TaskAdd::new("Review the change", "a0");
+        d.source = Some("https://github.com/ana/calendar/pull/7".into());
+        let mut event = ev(1, Op::TaskAdd { id, d });
+        event.device = DeviceId(device.into());
+        event.via = Some(tisty_core::agent::through_plugin("kanban-board"));
+        state.apply(&event);
+    }
+    let alone = written(&mut state, 2, "paint", None);
+
+    assert_eq!(state.twins_of(kept), [copy]);
+    assert_eq!(state.twins_of(copy), [kept]);
+    assert!(state.twins_of(alone).is_empty());
+}

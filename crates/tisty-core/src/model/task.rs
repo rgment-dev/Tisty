@@ -402,6 +402,12 @@ pub struct Task {
 
     #[serde(default, skip_serializing_if = "Volume::is_empty")]
     pub volume: Volume,
+    /// Projected at replay, never written to the log.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<crate::twins::Made>,
+    /// The same task made on another computer, which this one is shown inside of while nobody writes on it.
+    #[serde(skip)]
+    pub twin_of: Option<TaskId>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -507,6 +513,8 @@ impl Task {
             marks: std::collections::BTreeMap::new(),
             layered: false,
             volume: Volume::default(),
+            made: None,
+            twin_of: None,
         }
     }
 
@@ -533,6 +541,11 @@ impl Task {
     }
 
     pub fn folded(&self) -> bool {
+        self.put_away() || self.twin_of.is_some()
+    }
+
+    /// Hidden or let go by the person. A copy shown inside its twin is not: named by its id, it still opens.
+    pub fn put_away(&self) -> bool {
         self.hidden || self.is_dropped()
     }
 

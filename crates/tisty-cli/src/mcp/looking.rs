@@ -111,7 +111,7 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
     }
     // Hidden is the person taking something out of sight. An agent reading its journal whole
     // would undo that decision on the one task most likely to deserve it.
-    let Some(task) = state.tasks.get(&id).filter(|one| !one.folded()) else {
+    let Some(task) = state.tasks.get(&id).filter(|one| !one.put_away()) else {
         if state.is_erased(id) {
             return Err(gone(&state, &said));
         }
@@ -859,7 +859,7 @@ pub(super) fn counted_tags(state: &State) -> Vec<(&str, usize)> {
     for one in state
         .tasks
         .values()
-        .filter(|task| !task.hidden)
+        .filter(|task| !task.hidden && task.twin_of.is_none())
         .flat_map(|task| &task.tags)
         .chain(state.papers().flat_map(|one| &one.tags))
     {
