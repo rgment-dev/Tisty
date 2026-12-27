@@ -17,16 +17,17 @@ use crate::{Session, held, worded};
 impl Lifecycle for Current {
     fn started(&self, app: &AppHandle) {
         let locale = held(&app.state::<Mutex<Session>>()).locale.clone();
-        match menued(app, &locale) {
-            Ok(menu) => {
-                let _ = app.set_menu(menu);
-                app.on_menu_event(|app, event| menu_heard(app, &event));
-            }
-            Err(e) => witness::warn(
+        app.on_menu_event(|app, event| menu_heard(app, &event));
+        self.spoken(app, crate::native::lang(locale.as_deref()));
+    }
+
+    fn spoken(&self, app: &AppHandle, lang: &'static str) {
+        if let Err(e) = menued(app, lang).and_then(|menu| app.set_menu(menu)) {
+            witness::warn(
                 channel::WINDOW,
                 "the menu would not build",
                 &[("why", Fact::Why(e.to_string()))],
-            ),
+            );
         }
     }
 
@@ -101,8 +102,7 @@ fn chosen_by_webkit(app: &AppHandle) {
     }
 }
 
-fn menued(app: &AppHandle, locale: &Option<String>) -> tauri::Result<Menu<Wry>> {
-    let locale = crate::native::lang(locale.as_deref());
+fn menued(app: &AppHandle, locale: &'static str) -> tauri::Result<Menu<Wry>> {
     let leave = MenuItem::with_id(app, "leave", worded(locale, "quit"), true, Some("Cmd+Q"))?;
     let keeping = MenuItem::with_id(
         app,

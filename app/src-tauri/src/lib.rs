@@ -214,7 +214,7 @@ struct Carrying {
     frees_space: bool,
 }
 
-fn language<R: tauri::Runtime>(app: &tauri::AppHandle<R>, locale: &Option<String>) {
+fn language(app: &tauri::AppHandle, locale: &Option<String>) {
     let locale = native::lang(locale.as_deref());
     tray::reword(
         app,
@@ -224,6 +224,7 @@ fn language<R: tauri::Runtime>(app: &tauri::AppHandle<R>, locale: &Option<String
             quit: worded(locale, "quit"),
         },
     );
+    Current.spoken(app, locale);
 }
 
 #[derive(serde::Serialize)]
