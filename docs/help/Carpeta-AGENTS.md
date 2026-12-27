@@ -125,7 +125,7 @@ Agentes está en tu barra lateral, en gris, aunque nunca la hayas usado. Así sa
    - Una skill entra entera con su casilla: su `SKILL.md`, sus scripts y sus referencias.
    - Las reglas y las skills ya vienen marcadas.
    - **La memoria del agente viene sin marcar.** Una vez en Tisty, viaja con tu sincronización. Por eso la marcas tú, si la quieres.
-   - Puede que la carpeta de un agente en este equipo todavía no tenga nada, pero que ese agente guarde una memoria que no trajiste, como el `GEMINI.md` de Gemini. Entonces la página de Agentes dice en esa carpeta **memoria sin traer**, con **Traer otro archivo** al lado. La barra también lo dice, en una fila dentro de la carpeta de ese agente.
+   - Puede que la carpeta de un agente en este equipo todavía no tenga nada, pero que ese agente guarde una memoria que no trajiste, como el `GEMINI.md` de Gemini. Entonces la página de Agentes dice en esa carpeta **memoria sin traer**, con **Traer otro archivo** al lado. La barra también lo dice, en la fila **Traerla** dentro de la carpeta de ese agente.
 5. Elige uno de los dos botones:
    - **Traer** copia lo que marcaste y nada más. Los archivos de tus agentes quedan como están. Agentes queda en el [estado 2](#tres-estados): traída, sin sincronizar. El aviso dice, por ejemplo, «Entraron 7 documentos a Agentes. Los archivos de tus agentes quedan como están hasta que elijas Sincronizar.». Este botón no se activa hasta que marcas algo.
    - **Traer y sincronizar**, el destacado, copia lo que marcaste y además sincroniza. Desde ahora, lo que cambias en Agentes llega a los archivos de tus agentes. Agentes queda en el estado 3. El aviso dice «Entraron 7 documentos a Agentes, y desde ahora Tisty los mantiene al día.».
@@ -325,13 +325,13 @@ Puede pasar, por ejemplo, si Agentes llegó traída desde [otro equipo](#en-vari
 
 ### Buscar de nuevo
 
-**Buscar de nuevo** está arriba en la página de Agentes, en el estado 3, sincronizando, y en el botón derecho de **Agentes**, también en el estado 2. A su lado, la página dice cuántos archivos nuevos hay desde la última vez que miraste, como **2 nuevos**.
+**Buscar de nuevo** está arriba en la página de Agentes y en el botón derecho de **Agentes**, sincronice o no. A su lado, la página dice cuántos archivos nuevos hay desde la última vez que miraste, como **2 nuevos**.
 
 Esto es lo que hace:
 
 1. Vuelve a buscar en este equipo tus agentes y sus archivos, como la primera vez.
 2. Si instalaste un agente nuevo, le crea su subcarpeta.
-3. Abre la lista para traer, con lo nuevo ya marcado. Lo que dejas fuera sigue contado en **Esperan por ti**, como «2 archivos de tus agentes todavía no están en Agentes.», con **Traer otro archivo**.
+3. Abre la lista para traer, con las reglas y las skills que faltan ya marcadas. Lo que dejas fuera sigue contado en **Esperan por ti**, como «2 archivos de tus agentes todavía no están en Agentes.», con **Traer otro archivo**.
 4. En esa lista, lo que ya está en Agentes aparece atenuado con **ya está en Agentes**. La memoria del agente viene sin marcar, como siempre.
 5. Marca lo que quieras traer y presiona **Traer**.
 
@@ -441,7 +441,7 @@ Agentes
 
 - Las skills, las de Tisty y las tuyas, llegan a todos los agentes.
 - Dentro, **Todos tus equipos** muestra lo tuyo, en tres grupos: **Reglas**, **Skills** y **Hooks** (con **+** para **Nuevo hook**).
-- Bajo **Skills** puede haber una fila más, con su número: **Skills que Claude Code no recibe**, en **Todos tus equipos**, o **Skills sin uso en 30 días**, en este equipo. Un clic te lleva a ellas.
+- Bajo **Skills** puede haber una fila más, con su número: **No llegan a Claude Code**, en **Todos tus equipos**, o **Skills sin uso en 30 días**, en este equipo. Un clic te lleva a ellas.
 - Lo cuenta [Global y la carpeta de tu equipo](#global-y-la-carpeta-de-tu-equipo).
 
 **El icono de cada agente**

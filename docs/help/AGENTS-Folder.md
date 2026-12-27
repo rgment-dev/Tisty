@@ -125,7 +125,7 @@ Agents is in your sidebar, in grey, even if you never used it. That way you know
    - A skill comes in whole with its box: its `SKILL.md`, its scripts and its references.
    - Rules and skills come ticked.
    - But **agent memory comes unticked**. Once in Tisty, it travels with your sync. So you tick it yourself, if you want it.
-   - An agent's folder on this computer may hold nothing yet, while that agent keeps a memory you have not brought, such as Gemini's `GEMINI.md`. Then the Agents page says **memory not brought in** on that folder, with **Bring another file** beside it. The sidebar says it too, on a row inside that agent's folder.
+   - An agent's folder on this computer may hold nothing yet, while that agent keeps a memory you have not brought, such as Gemini's `GEMINI.md`. Then the Agents page says **memory not brought in** on that folder, with **Bring another file** beside it. The sidebar says it too, on the row **Bring it** inside that agent's folder.
 5. Choose one of the two buttons:
    - **Bring** copies what you ticked and nothing else. Your agents' files stay as they are. Agents is left in [state 2](#three-states): brought, not synced. The box says, for example, «7 documents came into Agents. Your agents' files stay as they are until you choose Sync.». This button stays greyed out until you tick something.
    - **Bring and sync**, the highlighted one, copies what you ticked and also syncs. From now on, what you change in Agents reaches your agents' files. Agents is left in state 3. The box says «7 documents came into Agents, and Tisty keeps them in sync from now on.».
@@ -325,13 +325,13 @@ This can happen, for example, because Agents came in brought from [another compu
 
 ### Look again
 
-**Look again** is at the top of the Agents page, in state 3, syncing, and in the right-click of **Agents**, also in state 2. Beside it, the page says how many files are new since you last looked, such as **2 new**.
+**Look again** is at the top of the Agents page and in the right-click of **Agents**, whether it syncs or not. Beside it, the page says how many files are new since you last looked, such as **2 new**.
 
 This is what it does:
 
 1. It looks again on this computer for your agents and their files, as the first time did.
 2. If you installed a new agent, it makes its subfolder.
-3. It opens the list to bring from, with what is new already ticked. What you leave out is still counted under **Waiting for you**, such as «2 files of your agents are not in Agents yet.», with **Bring another file**.
+3. It opens the list to bring from, with the missing rules and skills already ticked. What you leave out is still counted under **Waiting for you**, such as «2 files of your agents are not in Agents yet.», with **Bring another file**.
 4. In that list, what is already in Agents shows dimmed with **already in Agents**. Agent memory comes unticked, as always.
 5. Tick what you want to bring and press **Bring**.
 
@@ -441,7 +441,7 @@ Agents
 
 - Skills, Tisty's and your own, reach all agents.
 - Inside, **All your computers** shows yours, in three groups: **Rules**, **Skills** and **Hooks** (with **+** for **New hook**).
-- Under **Skills** there may be one more row, with its number: **Skills Claude Code does not get**, in **All your computers**, or **Skills not used in 30 days**, on this computer. A click takes you to them.
+- Under **Skills** there may be one more row, with its number: **Not reaching Claude Code**, in **All your computers**, or **Skills not used in 30 days**, on this computer. A click takes you to them.
 - [Global and your computer's folder](#global-and-your-computers-folder) tells it.
 
 **Each agent's icon**
