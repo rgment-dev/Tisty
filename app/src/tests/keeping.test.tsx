@@ -94,6 +94,7 @@ const DRAWN_BY_THEIR_OWN_TESTS = [
   "sealWipe",
   "sealOff",
   "measure",
+  "readers",
   ...(PICK_UP_AND_RELAY ? [] : ["relay"]),
 ];
 

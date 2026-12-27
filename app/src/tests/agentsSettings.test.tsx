@@ -109,6 +109,7 @@ describe("the agents with a skills folder of their own, in Settings", () => {
   it("asks before the first write, saying the folder and what is there already", async () => {
     await drawn(reader("unasked", ["pdf"]));
     expect(screen.getByText("~/.kiro/skills")).toBeTruthy();
+    expect(document.querySelector('[data-setting="readers"]')).toBeTruthy();
     expect(screen.getByText(/skills of its own named pdf/)).toBeTruthy();
     ipc.readers = [reader("yes")];
     await userEvent.click(screen.getByRole("button", { name: "Yes, write them" }));
