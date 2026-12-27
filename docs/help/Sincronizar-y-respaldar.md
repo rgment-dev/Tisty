@@ -519,7 +519,7 @@ Tisty revisa tu frase, el espacio en la nube y que tus equipos estén al día. S
 - Tu frase es la misma y no tienes que anotar nada.
 - Tu proveedor pudo guardar copias de lo que ya tenías ahí. Esas siguen con la llave anterior y esto no las protege.
 - Mientras se cifra, tu nube ocupa el doble.
-- Al final, tus otros equipos toman la llave nueva y vuelven a traer la nube entera. Si nadie los usa, pueden tardar hasta media hora. Para que tarden menos, presiona **Sincronizar ahora** en ellos.
+- Al final, tus otros equipos toman la llave nueva y vuelven a traer la nube entera. Si nadie los usa, pueden tardar algo más de media hora. Para que tarden menos, presiona **Sincronizar ahora** en ellos.
 - Después no podrás descifrar esta nube desde aquí. Si no la quieres cifrada, tendrás que [mudarte](#mudarte-a-otro-lugar) a una carpeta de tu equipo: ahí tus datos quedan sin cifrar.
 
 **Mientras avanza**
