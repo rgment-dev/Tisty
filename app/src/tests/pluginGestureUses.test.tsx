@@ -149,6 +149,29 @@ const SCRIPT = {
   seconds: 5,
 };
 const LACKS = { by: "person", permission: "docs.read", ask: "settings" };
+const CHANGE = {
+  kind: "proposal",
+  file: "style.md",
+  title: "style",
+  print: "p",
+  over: "o",
+  locked: false,
+  lines: [],
+  more: false,
+  bare: null,
+  against: null,
+  signals: [],
+  retimed: null,
+  via: null,
+  at: null,
+  stale: false,
+  unfit: null,
+  hand: null,
+  approved: null,
+  registers: null,
+  unregistered: null,
+};
+
 const LOOKED: Record<string, unknown> = {
   "linked.ask": [TARGET],
   "linked.propose": WRITE,
@@ -158,6 +181,7 @@ const LOOKED: Record<string, unknown> = {
   "agents.addLead": AGENTS,
   "agents.createRule": AGENTS,
   "agents.copyRule": AGENTS,
+  "agents.resolveChange": CHANGE,
   "agents.createSkill": AGENTS,
   "agents.moveSkill": AGENTS,
   "agents.createHook": HOOK,
@@ -243,6 +267,7 @@ const QUESTIONS: readonly (readonly [string, unknown])[] = [
   ["linked.propose", CHANGES],
   ["linked.resolve", { changes: [{ path: "{home}/a.md", keep: "file" }] }],
   ["agents.keep", KEPT],
+  ["agents.resolveChange", { id: "d1", kind: "proposal", print: "p" }],
   ["agents.setHere", { id: "d1", here: true }],
   ["agents.addLead", {}],
   ["agents.createRule", { to: "claude" }],

@@ -131,7 +131,11 @@ function taken(code, from) {
     .join("");
 }
 
-const APART = { "cards.ts": ["docs", "links", "tasks"], "agentCards.ts": ["agents"] };
+const APART = {
+  "cards.ts": /^(docs|links|tasks)\./,
+  "hookCards.ts": /^agents\.\w*Hook/,
+  "agentCards.ts": /^agents\./,
+};
 
 const namesIn = (value) => {
   if (value === null || typeof value !== "object") return [];
@@ -140,27 +144,30 @@ const namesIn = (value) => {
   );
 };
 
-/** The shapes only the calls of those areas use. */
-function onlyOf(areas, { methods, components: { schemas } }) {
+/** The shapes only those calls use. */
+function onlyOf(calls, { methods, components: { schemas } }) {
   const reached = { inside: new Set(), outside: new Set() };
   const walk = (value, seen) => {
     for (const name of namesIn(value).filter((one) => !seen.has(one))) walk(schemas[name], seen.add(name));
   };
   for (const { name, result, "x-tisty-args": args } of methods)
-    walk([result, args], areas.includes(name.split(".")[0]) ? reached.inside : reached.outside);
+    walk([result, args], calls.test(name) ? reached.inside : reached.outside);
   return new Set([...reached.inside].filter((name) => !reached.outside.has(name)));
 }
 
-/** The types of the contract, in the files the package keeps them in: what is sent, what is told of the workspace and of
- * Agents, what the rest share, and the calls. */
+/** The types of the contract, in the files the package keeps them in: what is sent, what is told of the workspace, of
+ * hooks and of Agents, what the rest share, and the calls. */
 export function typesOf(contract) {
   const all = Object.entries(contract.components.schemas).sort(([a], [b]) => (a < b ? -1 : 1));
   const greeting = contract["x-tisty-hello"];
   const isArgs = ([name]) => name.endsWith("Args") || (greeting && name === refName(greeting.$ref));
   const sent = all.filter(isArgs);
-  const apart = Object.entries(APART).map(([file, areas]) => {
-    const own = onlyOf(areas, contract);
-    return [file, all.filter((one) => !isArgs(one) && own.has(one[0]))];
+  const placed = new Set();
+  const apart = Object.entries(APART).map(([file, calls]) => {
+    const own = onlyOf(calls, contract);
+    const some = all.filter((one) => !isArgs(one) && own.has(one[0]) && !placed.has(one[0]));
+    for (const [name] of some) placed.add(name);
+    return [file, some];
   });
   const shared = all.filter((one) => !isArgs(one) && !apart.some(([, some]) => some.includes(one)));
   const code = (some) => some.map(([name, schema]) => declared(name, schema)).join("\n");

@@ -1,5 +1,6 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
 import type {
+  AgentChanges,
   AgentCopy,
   AgentDoc,
   AgentMade,
@@ -9,11 +10,8 @@ import type {
   AgentsReaders,
   AgentsState,
   AgentsWaiting,
-  HookLook,
-  HookTried,
   ListOfAgentDraft,
   ListOfAgentRow,
-  ListOfHookListed,
   ListOfSkillFolder,
   SomeOfAgentLine,
 } from "./agentCards";
@@ -25,6 +23,7 @@ import type {
   AgentsCreateRuleArgs,
   AgentsCreateSkillArgs,
   AgentsGetArgs,
+  AgentsGetChangesArgs,
   AgentsGetCopyArgs,
   AgentsGetDiffArgs,
   AgentsGetHookArgs,
@@ -39,6 +38,7 @@ import type {
   AgentsMoveSkillArgs,
   AgentsOpenImportArgs,
   AgentsPlanSkillArgs,
+  AgentsResolveChangeArgs,
   AgentsResolveDraftArgs,
   AgentsRunHookArgs,
   AgentsSetHereArgs,
@@ -143,6 +143,7 @@ import type {
   TaskRead,
   TaskWritten,
 } from "./cards";
+import type { HookLook, HookTried, ListOfHookListed } from "./hookCards";
 import type {
   AbsentData,
   Answered,
@@ -257,6 +258,13 @@ export interface TistyMethods {
    */
   "agents.get": { args: AgentsGetArgs; value: AgentDoc | null };
   /**
+   * Gives the words that wait for the person in a document of Agents, beside the ones before. Both
+   * are null when nothing waits. A line that holds a password or a key Tisty knows comes veiled, so
+   * what it says is known only to the document. Nothing here approves them: agents.resolveChange
+   * asks the person. Permission `agents.resolve` (critical) and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.getChanges": { args: AgentsGetChangesArgs; value: AgentChanges };
+  /**
    * Gives the whole text of a file of an assistant, or of a copy kept of it. Nothing with a
    * password or a key Tisty knows is given. A copy remembers the documents its words came from, and
    * docs.read must reach them all. When nobody can tell which, as for one an earlier Tisty kept, or
@@ -287,7 +295,8 @@ export interface TistyMethods {
   "agents.getMeters": { args: AgentsGetMetersArgs; value: AgentsMeters };
   /**
    * Asks the person which side stays when a file of an assistant and its document say something
-   * else. Tisty shows what would change, and only their yes does it. A file longer than the lines
+   * else. Tisty shows what would change, and only their yes does it. Where the assistant already
+   * had a skill of its own, theirs leaves it and tisty writes over it. A file longer than the lines
    * compared comes in only for a document written to one place alone, and they read all of it
    * first. Once for a click or a key in the view that asks, within a second, or while one of its
    * commands runs; a yes makes room for one more. Permission `agents.resolve` (critical) and
@@ -360,6 +369,15 @@ export interface TistyMethods {
    * (critical) and `docs.read` (minimal). Since 1.1.
    */
   "agents.resolveDraft": { args: AgentsResolveDraftArgs; value: AgentMade };
+  /**
+   * Opens what waits in a document of Agents for the person to approve or discard it. Tisty shows
+   * the lines and they choose there: no plugin answers for them. A proposal is approved or
+   * discarded, and one over a hook can be registered on this computer with the same yes. The rest
+   * is approved or left for later. Once for a click or a key in the view that asks, within a
+   * second, or while one of its commands runs; a yes makes room for one more. Permission
+   * `agents.resolve` (critical) and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.resolveChange": { args: AgentsResolveChangeArgs; value: Answered };
   /**
    * Asks the person to run a hook once for real, with a sample of what an assistant would send. It
    * registers nothing. They read the script to its end every time, a notice with a button stops it

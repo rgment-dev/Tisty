@@ -206,7 +206,7 @@ export interface PluginTreeAction extends PluginChoice {
 }
 
 // The reads a card may have made ahead, of the document it is of.
-export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get";
+export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get" | "agents.getChanges";
 
 // As `PluginAhead`, but its arguments are never said: Tisty gives the `id` of the document. Let go after 1 s.
 export interface PluginCardAhead {
@@ -214,8 +214,7 @@ export interface PluginCardAhead {
 }
 
 // A card over the text of each document in a folder Tisty itself knows, under ui.cards, for a plugin that reads that folder.
-// Tisty always draws above it what the document is, whose, how it stands and all the person approves, and under the text its
-// own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
+// Tisty always draws above it what the document is, whose and how it stands, and under the text its own buttons. The rest is the card of the one plugin the person chose to show the folder, under its name.
 export interface PluginCard {
   readonly id: string;
   readonly title: string;
@@ -223,6 +222,8 @@ export interface PluginCard {
   readonly entry: string;
   // Up to three, each method once.
   readonly ahead?: readonly PluginCardAhead[];
+  // What the card draws by itself. With "proposal", it says that a change of an assistant waits, and Tisty no longer does.
+  readonly shows?: readonly "proposal"[];
 }
 
 export interface PluginSettingWords {

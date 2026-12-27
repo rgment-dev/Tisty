@@ -13,6 +13,10 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - Una hoja admite `row`, la entrada de su tipo en la barra lateral y en la paleta de comandos.
 - `ui.setItems` admite `row` como `kind`, para el número de esa entrada o para ocultarla. También funciona con `ui.sheets` o `ui.sheets-others`.
 - El `menu` de una hoja funciona en cualquier tipo de documento.
+- Llamadas nuevas: `agents.getChanges` y `agents.resolveChange`, para el cambio de un agente y las palabras que la persona no aprobó.
+- `agents.keep` admite `theirs`, que deja la skill que el agente ya tenía, y `tisty` ahora escribe sobre ella.
+- `agents.check` entrega `hookAgents`, los agentes que admiten hooks.
+- Una tarjeta indica en `shows` que dibuja el cambio que espera, y puede pedir `agents.getChanges` por adelantado.
 
 ## 1.0.0
 

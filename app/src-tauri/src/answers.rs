@@ -1,3 +1,4 @@
+pub mod agent_changes;
 pub mod agent_docs;
 pub mod agent_drafts;
 pub mod agent_history;

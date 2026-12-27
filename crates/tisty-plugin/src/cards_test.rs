@@ -69,6 +69,23 @@ fn a_card_over_the_agents_folder_is_read_and_its_page_is_one_tisty_opens() {
 }
 
 #[test]
+fn a_card_says_what_it_draws_so_tisty_does_not_draw_it_too() {
+    let plain = &read_with(&over_agents(), &[card("agent")]).unwrap();
+    assert!(plain.contributes.cards[0].shows.is_empty());
+
+    let mut said = card("agent");
+    said["shows"] = json!(["proposal"]);
+    let read = read_with(&over_agents(), &[said.clone()]).unwrap();
+    assert_eq!(read.contributes.cards[0].shows, [Shows::Proposal]);
+
+    said["shows"] = json!(["draft"]);
+    assert!(matches!(
+        read_with(&over_agents(), &[said]),
+        Err(Refusal::Unreadable(_))
+    ));
+}
+
+#[test]
 fn a_card_needs_its_permission_and_to_read_the_folder_it_stands_in() {
     let whole = [asking(PERMISSION), asking("docs.read")];
     assert!(read_with(&whole, &[card("agent")]).is_ok());
@@ -238,8 +255,12 @@ fn what_a_card_asks_ahead_wrong_is_said() {
 #[test]
 fn every_call_a_card_makes_ahead_is_a_read_that_takes_only_its_document() {
     for (name, fits) in AHEAD {
-        let method = crate::bridge::Method::named(name).unwrap_or_else(|| panic!("{name}"));
-        assert!(method.permission().ends_with(".read"), "{name}");
+        assert!(crate::bridge::Method::named(name).is_some(), "{name}");
+        let (_, does) = name.split_once('.').expect(name);
+        assert!(
+            does.starts_with("get") || does.starts_with("list"),
+            "{name}"
+        );
         assert!(fits(&json!({"id": "a-document.md"})).is_ok(), "{name}");
         assert!(fits(&json!({})).is_err(), "{name}");
     }

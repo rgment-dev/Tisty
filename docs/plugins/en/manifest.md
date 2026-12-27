@@ -155,7 +155,7 @@ They have no `id` or `title`.
 
 ### cards and trees
 
-They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional.
+They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional.
 
 ## Icons
 

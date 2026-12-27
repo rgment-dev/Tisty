@@ -155,7 +155,7 @@ No tiene `id` ni `title`.
 
 ### cards y trees
 
-Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional.
+Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional.
 
 ## Iconos
 

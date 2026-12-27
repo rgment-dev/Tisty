@@ -556,5 +556,11 @@
   "welcomePluginDiagrams": "Diagrams",
   "welcomePluginDiagramsWhy": "Draw Mermaid diagrams in your documents and edit them in their own window.",
   "welcomePluginAgents": "Agents",
-  "welcomePluginAgentsWhy": "Keep the rules, skills and hooks of your AI assistants. Tisty writes them to each one's files only if you approve them."
+  "welcomePluginAgentsWhy": "Keep the rules, skills and hooks of your AI assistants. Tisty writes them to each one's files only if you approve them.",
+  "pluginWriteTheirsTitle": "{{name}} wants to keep the skill the agent already had",
+  "pluginWriteTheirs": "Tisty won't write its own in this folder. The files stay as they are, and you can change it later.",
+  "pluginWriteYesTheirs": "Keep it",
+  "pluginAgentsReplacesTitle": "{{name}} wants to write the skill “{{other}}” over the one the agent already had",
+  "pluginAgentsReplaces": "The files {{name}} had in that folder change or are removed. Tisty keeps a backup of each one first.",
+  "pluginAgentsReplacesYes": "Write Tisty's"
 }

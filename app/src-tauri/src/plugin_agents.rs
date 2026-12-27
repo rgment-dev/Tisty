@@ -5,17 +5,19 @@ use serde::Serialize;
 use serde_json::Value;
 use tisty_core::api::syncing::agents::{self, Ledger};
 use tisty_plugin::bridge::{Kind, Method, Target, holds, reaches};
-use tisty_plugin::calls::agents::cards::AgentDoc;
+use tisty_plugin::calls::agents::cards::{AgentChanges, AgentDoc};
 use tisty_plugin::calls::agents::meters::AgentsMeters;
-use tisty_plugin::calls::agents::rows::{AgentWhom, AgentsReaders, AgentsWaiting};
+use tisty_plugin::calls::agents::rows::{AgentWhom, AgentsReaders, AgentsWaiting, HookAgent};
 use tisty_plugin::calls::agents::{
-    AgentsCheck, AgentsGet, AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsList,
-    AgentsListDrafts, AgentsOpenImport, AgentsPlanSkill, AgentsResolveDraft,
+    AgentWaits, AgentsCheck, AgentsGet, AgentsGetChanges, AgentsGetMeters, AgentsGetReaders,
+    AgentsGetWaiting, AgentsList, AgentsListDrafts, AgentsOpenImport, AgentsPlanSkill,
+    AgentsResolveChange, AgentsResolveDraft,
 };
 use tisty_plugin::calls::{Fault, Listed, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
+use crate::answers::agent_changes::{Change, Kind as Waits, change_in};
 use crate::answers::{
     agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, agents_sync,
     agents_takeable, skill_meter, user_hooks,
@@ -60,6 +62,8 @@ pub const fn answers(method: Method) -> bool {
                 | Method::AgentsGetDiff
                 | Method::AgentsGetCopy
                 | Method::AgentsKeep
+                | Method::AgentsGetChanges
+                | Method::AgentsResolveChange
                 | Method::AgentsOpenImport
                 | Method::AgentsListDrafts
                 | Method::AgentsResolveDraft
@@ -73,6 +77,20 @@ struct Stands {
     home: Option<String>,
     #[serde(rename = "doorOpen")]
     door_open: bool,
+    #[serde(rename = "hookAgents")]
+    hook_agents: Vec<HookAgent>,
+}
+
+fn hook_agents(session: &impl Reads, here: &str) -> Vec<HookAgent> {
+    let consented = Ledger::open(session.paths().data(), here).consented();
+    crate::wiring::hook_agents(consented)
+        .into_iter()
+        .map(|(id, name, connected)| HookAgent {
+            id,
+            name,
+            connected,
+        })
+        .collect()
 }
 
 // This computer's own folder in AGENTS, once it is there.
@@ -132,6 +150,7 @@ fn answered(
                 stance: agents_sync::stance(&seen, homes, here),
                 home: own_folder(&seen),
                 door_open,
+                hook_agents: hook_agents(&seen, here),
             })?)?
         }
         Method::AgentsList => {
@@ -219,9 +238,79 @@ fn answered(
             }
             json(&draft)?
         }
+        Method::AgentsGetChanges => {
+            let AgentsGetChanges { id } = read(args)?;
+            waiting(session, record, homes, here, id.as_str(), |waits| {
+                json(&AgentChanges {
+                    proposal: told::words(waits.in_it(Waits::Proposal)?)?,
+                    unagreed: told::words(waits.in_it(Waits::Unagreed)?)?,
+                })
+            })?
+        }
+        Method::AgentsResolveChange => {
+            let AgentsResolveChange {
+                id,
+                kind,
+                print,
+                leaning: _,
+            } = read(args)?;
+            let kind = match kind {
+                AgentWaits::Proposal => Waits::Proposal,
+                AgentWaits::Unagreed => Waits::Unagreed,
+                AgentWaits::Apart => Waits::Apart,
+            };
+            waiting(session, record, homes, here, id.as_str(), |waits| {
+                let change = waits.in_it(kind)?.ok_or(Refused::Missing)?;
+                if change.print != print.as_str() {
+                    return Err(Refused::Changed);
+                }
+                // A proposal on a locked document can still be discarded, and the window offers no more.
+                if change.locked && kind != Waits::Proposal {
+                    return Err(Refused::Locked);
+                }
+                let change = change.registering(waits.session, None);
+                json(&change.map_err(|_| Refused::Failed)?)
+            })?
+        }
         Method::AgentsOpenImport => importing(&held(session), here, args)?,
         one if write::answers(one) => write::answered(session, record, homes, here, one, args)?,
         _ => return Err(Refused::Unknown.into()),
+    })
+}
+
+struct Waiting<'a> {
+    session: &'a Session,
+    file: &'a str,
+    card: Option<agent_docs::AgentDoc>,
+}
+
+impl Waiting<'_> {
+    fn in_it(&self, kind: Waits) -> Result<Option<Change>, Refused> {
+        let Some(card) = &self.card else {
+            return Ok(None);
+        };
+        change_in(self.session, self.file, card, kind).map_err(|_| Refused::Failed)
+    }
+}
+
+fn waiting(
+    session: &Mutex<Session>,
+    record: &Installed,
+    homes: &Homes,
+    here: &str,
+    file: &str,
+    told: impl FnOnce(&Waiting) -> Result<Value, Refused>,
+) -> Result<Value, Refused> {
+    let mut session = held(session);
+    session.reload().map_err(|_| Refused::Failed)?;
+    if !hooks::reached(&session, record, file) {
+        return Err(Refused::Missing);
+    }
+    let card = agent_docs::card_of(&session, Some(homes), here, file);
+    told(&Waiting {
+        session: &session,
+        file,
+        card: card.map_err(|_| Refused::Failed)?,
     })
 }
 

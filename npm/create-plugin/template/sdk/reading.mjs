@@ -165,6 +165,9 @@ export function misfit(said) {
   for (const { id, icon } of (contributes.trees ?? []).flatMap(({ sections = [] }) => sections)) {
     drawn(`the icon of ${id} of sections`, icon, "icons");
   }
+  for (const { id, shows } of contributes.cards ?? []) {
+    for (const one of Array.isArray(shows) ? shows : []) drawn(`what ${id} of cards shows`, one, "card_shows");
+  }
   for (const { id, folder } of contributes.create ?? []) {
     drawn(`the icon of the folder of ${id}`, folder?.icon, "folder_icons");
     drawn(`the hue of the folder of ${id}`, folder?.hue, "folder_hues");

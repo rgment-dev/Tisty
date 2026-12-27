@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { kindName } from "tisty-diagrams/read";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { kindName } from "../diagrams";
 import { t } from "../locales";
 import { setOpen } from "../plugins/host";
 import Picking from "../ui/Picking";
@@ -76,9 +76,9 @@ describe("reusing a diagram another document holds", () => {
 
     const rows = await screen.findAllByRole("option");
     expect(rows.map((one) => one.textContent)).toEqual([
-      `Pagos › Cobro${kindName("flowchart", "en")} · A[Inicio] --> B[Fin]`,
-      `Tienda${kindName("erDiagram", "en")} · cliente {`,
-      `Tienda${kindName("other", "en")} · Saludo`,
+      `Pagos › Cobro${kindName(PAGOS)} · A[Inicio] --> B[Fin]`,
+      `Tienda${kindName(TIENDA)} · cliente {`,
+      `Tienda${kindName(CON_FENCE)} · Saludo`,
     ]);
     await waitFor(() => expect(found.drawn).toEqual([PAGOS]));
 
@@ -99,7 +99,7 @@ describe("reusing a diagram another document holds", () => {
     const { put } = opened("diagramFrom");
     const field = await screen.findByLabelText(t("diagramFind"));
 
-    await userEvent.type(field, kindName("erDiagram", "en").slice(0, 6));
+    await userEvent.type(field, kindName(TIENDA).slice(0, 6));
     expect(screen.getAllByRole("option")).toHaveLength(1);
     await userEvent.clear(field);
     await userEvent.type(field, "cobro");

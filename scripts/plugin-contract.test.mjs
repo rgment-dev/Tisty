@@ -247,7 +247,7 @@ test("a plugin waits as long as it takes for what asks the person or writes, and
   const called = contract.methods.filter((one) => !one["x-implemented-by"].includes("plugin"));
   const endless = called.filter((one) => patienceFor(one.name) === null).map((one) => one.name);
   assert.deepEqual(endless, called.filter((one) => !("timeoutMs" in one["x-tisty-limits"])).map((one) => one.name));
-  for (const one of ["agents.keep", "docs.addEntry", "store.set", "ui.save"]) assert.ok(endless.includes(one), one);
+  for (const one of ["agents.keep", "agents.resolveChange", "docs.addEntry", "store.set", "ui.save"]) assert.ok(endless.includes(one), one);
   assert.equal(patienceFor("docs.get"), 35_000);
   assert.equal(patienceFor("nobody.knows"), 35_000);
   assert.doesNotMatch(code, /["'`]\w+\.\w+["'`]/);
@@ -255,7 +255,7 @@ test("a plugin waits as long as it takes for what asks the person or writes, and
 
 test("each file of the types takes from the others only what it names", () => {
   const files = typesOf(contract);
-  assert.deepEqual(Object.keys(files), ["args.ts", "cards.ts", "agentCards.ts", "shapes.ts", "contract.ts"]);
+  assert.deepEqual(Object.keys(files), ["args.ts", "cards.ts", "hookCards.ts", "agentCards.ts", "shapes.ts", "contract.ts"]);
   assert.match(files["args.ts"], /^import type \{[^}]*\bTheme\b[^}]*\} from "\.\/shapes";$/m);
   assert.doesNotMatch(files["shapes.ts"], /^import /m);
   assert.doesNotMatch(files["shapes.ts"], /^export (?:type|interface) \w+Args\b/m);

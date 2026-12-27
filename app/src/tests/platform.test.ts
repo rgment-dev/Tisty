@@ -39,9 +39,9 @@ describe("which system the window runs on", () => {
 
   it("reaches the window as the very keys the packages answer", async () => {
     const app = await import("../ui/macKeys");
-    const shared = await import("tisty-diagrams/macKeys");
-    expect(app.modKey).toBe(shared.modKey);
+    const shared = await import("tisty-platform");
+    expect(app.modKey).toBe(shared.platform.keys.modKey);
     expect(app.letterOf).toBe(shared.letterOf);
-    expect(app.shortcut).toBe(shared.shortcut);
+    expect(app.shortcut).toBe(shared.platform.keys.shortcut);
   });
 });

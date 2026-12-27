@@ -14,7 +14,7 @@ const typed = (key: string, code: string, altKey = false) => ({ key, code, altKe
 
 describe("the letter a shortcut means", () => {
   it("is the key pressed when the layout writes no Latin letter, and none for a key that holds none", async () => {
-    const { letterOf } = await import("../src/macKeys");
+    const { letterOf } = await import("../src/index");
     expect(letterOf(typed("ภ", "Digit4"))).toBe("");
     expect(letterOf(typed("़", "BracketRight"))).toBe("");
     expect(letterOf(typed("ว", "Semicolon"))).toBe("");
@@ -23,7 +23,7 @@ describe("the letter a shortcut means", () => {
   });
 
   it("is the letter written on a Latin layout, wherever its key sits", async () => {
-    const { letterOf } = await import("../src/macKeys");
+    const { letterOf } = await import("../src/index");
     expect(letterOf(typed("a", "KeyQ"))).toBe("a");
     expect(letterOf(typed("Z", "KeyW"))).toBe("z");
     expect(letterOf(typed("ğ", "KeyE"))).toBe("");
@@ -31,7 +31,7 @@ describe("the letter a shortcut means", () => {
   });
 
   it("is only the letter written with Option or AltGr, which write other letters on a Latin layout", async () => {
-    const { letterOf } = await import("../src/macKeys");
+    const { letterOf } = await import("../src/index");
     expect(letterOf(typed("Ω", "KeyZ", true))).toBe("");
     expect(letterOf(typed("π", "KeyP", true))).toBe("");
     expect(letterOf(typed("z", "KeyZ", true))).toBe("z");
@@ -40,7 +40,7 @@ describe("the letter a shortcut means", () => {
 
 describe("the key a shortcut means", () => {
   it("is the letter by the key pressed, and any other key as written", async () => {
-    const { keyOf } = await import("../src/macKeys");
+    const { keyOf } = await import("../src/index");
     expect(keyOf(typed("ц", "KeyW"))).toBe("w");
     expect(keyOf(typed("F", "KeyF"))).toBe("f");
     expect(keyOf(typed("0", "Digit0"))).toBe("0");
@@ -49,7 +49,7 @@ describe("the key a shortcut means", () => {
   });
 
   it("is the digit of a key that writes a letter there, as AZERTY and Thai do", async () => {
-    const { keyOf } = await import("../src/macKeys");
+    const { keyOf } = await import("../src/index");
     expect(keyOf(typed("à", "Digit0"))).toBe("0");
     expect(keyOf(typed("é", "Digit2"))).toBe("2");
     expect(keyOf(typed("จ", "Digit0"))).toBe("0");
@@ -62,9 +62,9 @@ describe("the key a shortcut means", () => {
 describe("the name of a shortcut", () => {
   it("is Cmd on a Mac and Ctrl on Windows", async () => {
     on(MAC);
-    expect((await import("../src/macKeys")).shortcut("R")).toBe("⌘R");
+    expect((await import("../src/index")).platform.keys.shortcut("R")).toBe("⌘R");
     on(WINDOWS);
-    expect((await import("../src/macKeys")).shortcut("R")).toBe("Ctrl+R");
+    expect((await import("../src/index")).platform.keys.shortcut("R")).toBe("Ctrl+R");
   });
 });
 
@@ -73,13 +73,13 @@ describe("the key that commands", () => {
     const held = (metaKey: boolean, ctrlKey: boolean) => ({ metaKey, ctrlKey });
 
     on(WINDOWS);
-    const windows = (await import("../src/macKeys")).modKey;
+    const windows = (await import("../src/index")).platform.keys.modKey;
     expect(windows(held(false, true))).toBe(true);
     expect(windows(held(true, false))).toBe(true);
     expect(windows(held(false, false))).toBe(false);
 
     on(MAC);
-    const mac = (await import("../src/macKeys")).modKey;
+    const mac = (await import("../src/index")).platform.keys.modKey;
     expect(mac(held(false, true))).toBe(false);
     expect(mac(held(true, false))).toBe(true);
   });

@@ -512,6 +512,7 @@ fn contributions_read_back_from_their_record_as_they_were_written() {
             root: crate::manifest::Root::Agents,
             entry: "card.html".to_owned(),
             ahead: Vec::new(),
+            shows: Vec::new(),
         }],
         settings: vec![crate::settings::Setting {
             id: "days".to_owned(),
