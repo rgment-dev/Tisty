@@ -1,16 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AgentKind } from "../agentDocs";
-import { type AgentRow, ASSISTANTS, agentsPrint, agentsRows, agentsTree } from "../agentsSync";
+import { type AgentRow, agentsPrint, agentsRows, agentsTree } from "../agentsSync";
 import type { Filed, Papers } from "../api/documents";
-import { fill, t } from "../locales";
 import { skillDirs, skillOf } from "../skillFolders";
-
-export const KIND_GLYPH: Record<AgentKind, string> = {
-  rule: "book-text",
-  skill: "puzzle",
-  memory: "brain",
-  hook: "bolt",
-};
 
 const SKILL_FILE = "skill.md";
 
@@ -22,52 +13,10 @@ export interface SkillGroup {
 
 export type Drawn = { readonly doc: Filed } | { readonly skill: SkillGroup };
 
-type Gathering = { key: string; label: string; docs: Filed[] };
-
-const isSkillFile = (row: AgentRow) =>
-  row.skill !== null && row.name.toLowerCase() === `${row.skill}/${SKILL_FILE}`.toLowerCase();
-
-const SHARED_LEVELS = new Set(["codex", "dsh"]);
-
-export const whomOf = (row: AgentRow | undefined): string | undefined => {
-  if (row?.kind !== "skill") return undefined;
-  if (row.level === "global") return t("agentWhomAll");
-  if (SHARED_LEVELS.has(row.level)) return t("agentWhomShared");
-  const named = ASSISTANTS.find(([id]) => id === row.level)?.[1] ?? row.level;
-  return fill("agentWhomOnly", named);
-};
-
 export const inSkill = (row: AgentRow): string =>
   row.skill && row.name.startsWith(`${row.skill}/`)
     ? row.name.slice(row.skill.length + 1)
     : row.name;
-
-export const grouped = (docs: readonly Filed[], rows: ReadonlyMap<string, AgentRow>): Drawn[] => {
-  const groups = new Map<string, Gathering>();
-  const order: (Filed | Gathering)[] = [];
-  for (const doc of docs) {
-    const row = rows.get(doc.file);
-    if (!row?.skill) {
-      order.push(doc);
-      continue;
-    }
-    const key = `skill:${doc.folder ?? ""}:${row.level}:${row.skill}`;
-    let group = groups.get(key);
-    if (!group) {
-      group = { key, label: row.skill, docs: [] };
-      groups.set(key, group);
-      order.push(group);
-    }
-    if (isSkillFile(row)) {
-      group.label = row.label;
-      group.docs.unshift(doc);
-    } else group.docs.push(doc);
-  }
-  return order.map((one) => {
-    if (!("docs" in one)) return { doc: one };
-    return one.docs.length === 1 ? { doc: one.docs[0] } : { skill: one };
-  });
-};
 
 export const NO_ROWS: ReadonlyMap<string, AgentRow> = new Map();
 

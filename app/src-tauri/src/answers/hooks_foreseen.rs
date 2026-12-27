@@ -1,7 +1,9 @@
 use tisty_core::api::syncing::agents::{HookYes, Seen};
 
 use super::hooks_original::sitting;
-use super::user_hooks::{HookLook, Opened, agents_left, hook_of, ledger_at, looked_at, none_here};
+use super::user_hooks::{
+    HookLook, Opened, agents_left, hook_of, ledger_at, looked_at, looked_over, none_here,
+};
 use super::user_hooks::{
     distro_state, opened, place_of, running, state_of, unregistered, yes_kept,
 };
@@ -92,6 +94,50 @@ pub fn registering(
 ) -> Answer<Coming> {
     let now = standing(session, file, distro, at)?;
     let open = opened(session, file)?;
+    let laid = laid(session, file, &open, distro, at)?;
+    Ok(Coming {
+        settled: now.state == "registered" && now.kept && now.rows.iter().all(sound),
+        state: now.state,
+        look: now.look,
+        rows: laid.rows,
+        leaves: laid.leaves,
+        returns: laid.returns,
+    })
+}
+
+/// What registering a hook here would do once the proposal over it, `body`, is approved.
+pub fn registering_proposed(
+    session: &Session,
+    file: &str,
+    body: &str,
+    at: Option<&Place>,
+) -> Answer<Coming> {
+    let open = opened(session, file)?.saying(body)?;
+    let look = looked_over(session, file, &open, at)?;
+    let laid = laid(session, file, &open, None, at)?;
+    Ok(Coming {
+        settled: false,
+        state: look.state,
+        look,
+        rows: laid.rows,
+        leaves: laid.leaves,
+        returns: laid.returns,
+    })
+}
+
+struct Laid {
+    rows: Vec<AgentHook>,
+    leaves: Vec<AgentHook>,
+    returns: Vec<Returned>,
+}
+
+fn laid(
+    session: &Session,
+    file: &str,
+    open: &Opened,
+    distro: Option<&str>,
+    at: Option<&Place>,
+) -> Answer<Laid> {
     if !offered(open.seen) {
         return Err(Refusal::of("agentHookChangedSince"));
     }
@@ -123,13 +169,10 @@ pub fn registering(
             .map(|row| row.agent.clone()),
     );
     let returns = match distro {
-        None => returned(&open, file, &stays),
+        None => returned(open, file, &stays),
         Some(_) => Vec::new(),
     };
-    Ok(Coming {
-        settled: now.state == "registered" && now.kept && now.rows.iter().all(sound),
-        state: now.state,
-        look: now.look,
+    Ok(Laid {
         rows,
         leaves,
         returns,

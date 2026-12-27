@@ -61,11 +61,6 @@ export const dress = async (page: HTMLElement, words: Words, own = false): Promi
   await readAs(document, { ...reading, sites, brought }).drawn;
 };
 
-export const redraw = async (): Promise<void> => {
-  const { diagrams } = await import("./drawing");
-  await diagrams(document, isDark(), () => true);
-};
-
 const shaded = (dark: boolean): void => {
   const root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";
@@ -75,18 +70,9 @@ const shaded = (dark: boolean): void => {
 // Paper is light, and a dark theme's near-white words would be printed on it.
 export const printed = async (): Promise<void> => {
   await document.fonts?.ready;
-  const dark = isDark();
-  if (dark) {
+  if (isDark()) {
     shaded(false);
-    await redraw();
-    window.addEventListener(
-      "afterprint",
-      () => {
-        shaded(true);
-        void redraw();
-      },
-      { once: true },
-    );
+    window.addEventListener("afterprint", () => shaded(true), { once: true });
   }
   window.print();
 };

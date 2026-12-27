@@ -10,6 +10,10 @@ import {
   openBridge,
   type Wiring,
 } from "../plugins/bridge";
+import { CAPTURE_METHOD } from "../plugins/captures";
+import { EVENTS_METHOD } from "../plugins/events";
+import { PING_METHOD } from "../plugins/health";
+import { COMMAND_METHOD } from "../plugins/host";
 import { wordsOf } from "../plugins/saying";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -129,7 +133,7 @@ describe("the bridge answering the plugin", () => {
 
   it("lets a call through by the other permission that opens it, and names the one that can still come", async () => {
     const methods = {
-      "docs.read": { permission: "docs.read", beside: "docs.private", run: async () => 1 },
+      "docs.read": { permission: "docs.read", beside: ["docs.private"], run: async () => 1 },
     };
     const given = granted([{ permission: "docs.private" }], [{ permission: "docs.private" }]);
     expect(await connect(methods, { grants: given }).call(1, "docs.read")).toEqual(result(1, 1));
@@ -188,6 +192,33 @@ describe("the bridge answering the plugin", () => {
     finish("late");
     await nap(50);
     expect(seen).toHaveLength(1);
+  });
+
+  it("waits longer for a call whose work says so", async () => {
+    const run = () => nap(60).then(() => "done");
+    const { call } = connect(
+      { slow: { permission: "read", run, within: 5_000 } },
+      { timeoutMs: 20 },
+    );
+    expect(await call(1, "slow")).toMatchObject({ result: "done" });
+  });
+
+  it("asks for the hand behind a call before its turn comes", async () => {
+    let free = () => {};
+    const first = () => new Promise<void>((done) => (free = done));
+    const hand = vi.fn(async () => ({ kind: "ideas", at: 1, back: () => undefined }));
+    const run = vi.fn(async (_args, _signal, _waiting, typed) => (await typed)?.kind);
+    const { call } = connect({
+      hold: { permission: "read", line: "one", lasting: true, run: first },
+      write: { permission: "read", line: "one", lasting: true, run, hand },
+    });
+    void call(1, "hold");
+    void call(2, "write");
+    await nap(20);
+    expect([hand.mock.calls.length, run.mock.calls.length]).toEqual([1, 0]);
+    free();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
+    await expect(run.mock.results[0].value).resolves.toBe("ideas");
   });
 
   it("aborts the signal of a call that runs out of time, so the work behind it can stop", async () => {
@@ -835,6 +866,90 @@ describe("a method that waits on the person", () => {
     await nap(20);
     bridge.stop();
     expect(heard).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the clock of what Tisty awaits from the plugin", () => {
+  const reading = (ms: number): Methods => ({
+    read: { permission: "read", run: () => nap(ms).then(() => "read") },
+  });
+
+  it.each([COMMAND_METHOD, CAPTURE_METHOD, EVENTS_METHOD])(
+    "stops for %s while Tisty owes it an answer, which it may need to give its own",
+    async (work) => {
+      const { bridge, say, settled } = connect(reading(160), { timeoutMs: 200 });
+      const command = bridge.call(work, null);
+      say({ id: 1, method: "read" });
+      const [asked] = await settled(2);
+      await nap(120);
+      say({ id: asked?.id, result: "done" });
+      await expect(command).resolves.toBe("done");
+    },
+  );
+
+  it.each([PING_METHOD, "block.draw"])(
+    "runs on for %s, which whoever asks waits only so long",
+    async (other) => {
+      const { bridge, say } = connect(reading(300), { timeoutMs: 1_000 });
+      const began = performance.now();
+      const asked = bridge.call(other, null, 60);
+      say({ id: 1, method: "read" });
+      await expect(asked).rejects.toMatchObject({ code: "timeout" });
+      expect(performance.now() - began).toBeLessThan(250);
+    },
+  );
+
+  it("still runs out on a plugin that always has something asked", async () => {
+    const { bridge, plugin, say } = connect(reading(20), { timeoutMs: 40, mostOwedMs: 100 });
+    let id = 1;
+    plugin.onmessage = ({ data }) => {
+      if ("result" in JSON.parse(data)) say({ id: ++id, method: "read" });
+    };
+    say({ id, method: "read" });
+    const began = performance.now();
+    await expect(bridge.call("command.run", null)).rejects.toMatchObject({ code: "timeout" });
+    expect(performance.now() - began).toBeLessThan(5_000);
+  });
+
+  it("does not take for silence an answer this window was held up from hearing", async () => {
+    const { bridge, say, settled } = connect({}, { timeoutMs: 500 });
+    const command = bridge.call("command.run", null);
+    const [asked] = await settled(1);
+    say({ id: asked?.id, result: "done" });
+    vi.setSystemTime(Date.now() + 5_000);
+    vi.advanceTimersByTime(600);
+    await expect(command).resolves.toBe("done");
+  });
+
+  it("tells of an answer that comes once its time ran out, and only of that one", async () => {
+    const { bridge, say, settled } = connect({}, { timeoutMs: 30 });
+    const late = vi.fn();
+    const pinged = bridge.call("ping", null, 30, late);
+    await expect(pinged).rejects.toMatchObject({ code: "timeout" });
+    const [asked] = await settled(1);
+    expect(late).not.toHaveBeenCalled();
+    say({ id: asked?.id, result: null });
+    say({ id: asked?.id, result: null });
+    await vi.waitFor(() => expect(late).toHaveBeenCalled());
+    await nap(20);
+    expect(late).toHaveBeenCalledOnce();
+  });
+
+  it("gives a second wait once after the computer slept, and no third", async () => {
+    vi.useFakeTimers();
+    try {
+      const { bridge } = connect({}, { timeoutMs: 500 });
+      const ended = vi.fn();
+      bridge.call("ping", null).catch((error) => ended(error.code));
+      vi.setSystemTime(Date.now() + 60_000);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(ended).not.toHaveBeenCalled();
+      vi.setSystemTime(Date.now() + 60_000);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(ended).toHaveBeenCalledExactlyOnceWith("timeout");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

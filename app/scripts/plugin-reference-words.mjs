@@ -32,9 +32,9 @@ export const TOPICS = [
   },
   {
     page: { en: "api-cards", es: "api-tarjetas" },
-    areas: ["card", "tree"],
+    areas: ["card", "tree", "folder"],
     title: { en: "Cards and sidebar", es: "Tarjetas y barra lateral" },
-    is: { en: "Calls to show the folder of agents, with a card on each document and rows in the sidebar.", es: "Llamadas para mostrar la carpeta de agentes, con una tarjeta en cada documento y filas en la barra lateral." }
+    is: { en: "Calls to show the folder of agents, with a card on each document, rows in the sidebar and a page of its own.", es: "Llamadas para mostrar la carpeta de agentes, con una tarjeta en cada documento, filas en la barra lateral y una página propia." }
   },
   {
     page: { en: "api-interface", es: "api-interfaz" },
@@ -156,6 +156,8 @@ export const LIMITS = {
   heightMost: { en: "Maximum height", es: "Altura máxima" },
   documentBytes: { en: "Size of the document", es: "Tamaño del documento" },
   bodyCharacters: { en: "Characters per response", es: "Caracteres por respuesta" },
+  htmlCharacters: { en: "HTML characters per response", es: "Caracteres de HTML por respuesta" },
+  picturePixels: { en: "Longest side of each image, in pixels", es: "Lado mayor de cada imagen, en píxeles" },
   itemsAtOnce: { en: "Items per response", es: "Elementos por respuesta" },
   blocks: { en: "Blocks per response", es: "Bloques por respuesta" },
   names: { en: "Names in the manifest", es: "Nombres en el manifiesto" },

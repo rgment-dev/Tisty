@@ -83,9 +83,5 @@
   "tipPaletteHow1": "Presiona {{name}} y escribe parte del nombre.",
   "tipPaletteHow2": "Empieza con «>» para ver acciones.",
   "tipPaletteHow3": "Enter abre lo que elegiste.",
-  "tipPaletteWhy": "Lo ves porque ya guardas muchos documentos.",
-  "tipBrainstyTitle": "Mira cómo se conecta todo lo que guardas",
-  "tipBrainstyBody": "Brainsty dibuja tus documentos, tareas y etiquetas como una red, y te muestra lo que quedó suelto.",
-  "tipBrainstyGo": "Abrir Brainsty",
-  "tipBrainstyWhy": "Lo ves porque ya guardas muchos documentos."
+  "tipPaletteWhy": "Lo ves porque ya guardas muchos documentos."
 }

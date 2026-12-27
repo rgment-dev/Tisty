@@ -1,4 +1,10 @@
-import type { CardChangedArgs, Hello, PageKind, SheetChangedArgs } from "tisty-api";
+import type {
+  CardChangedArgs,
+  FolderChangedArgs,
+  Hello,
+  PageKind,
+  SheetChangedArgs,
+} from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { API_VERSION } from "./api";
@@ -59,6 +65,8 @@ export function mountPlugin(
     near?: string;
     sheet?: SheetChangedArgs;
     card?: CardChangedArgs;
+    /** Asked for as the page is told, so what it is to open at is given once and to a page that is there. */
+    folder?: () => FolderChangedArgs;
     /** Who it is, in a window that holds no list of the open ones. */
     from?: OpenPlugin;
   },
@@ -176,6 +184,7 @@ export function mountPlugin(
       ...(plugin.near === undefined ? {} : { near: plugin.near }),
       ...(plugin.sheet === undefined ? {} : { sheet: plugin.sheet }),
       ...(plugin.card === undefined ? {} : { card: plugin.card }),
+      ...(plugin.folder === undefined ? {} : { folder: plugin.folder() }),
     };
     frame.contentWindow?.postMessage(hello, "*", [channel.port2]); // NOSONAR
   });

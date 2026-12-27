@@ -91,7 +91,8 @@
       "does": "Checks that a page of the plugin is still responding.",
       "notes": [
         "Tisty makes this call, and any answer is valid. The page has 10 seconds to answer.",
-        "If the page does not answer, Tisty stops it and tells the person."
+        "If the page does not answer, Tisty stops it and tells the person.",
+        "If the page of a folder answers `failed` as it opens, Tisty shows the folder without it. The `sdk` folder of the template answers so when an error left the page empty."
       ],
       "params": {}
     },
@@ -396,19 +397,21 @@
       }
     },
     "ui.open": {
-      "does": "Opens a task, a document, a tag, a file or the plugin's settings in Tisty.",
+      "does": "Opens a task, a document, its earlier versions, a tag, a file, the plugin's settings or the page of its folder in Tisty.",
       "notes": [
         "The response is the same even if nothing was opened. This way, the plugin cannot find out whether something it cannot read exists.",
-        "A file and the plugin's settings open only if the person clicked or pressed a key in the page within the last second. The settings also open from a running command."
+        "A file, the earlier versions of a document and the plugin's settings open only if the person clicked or pressed a key in the page within the last second. The earlier versions and the settings also open from a running command.",
+        "The page of the folder opens only while the person has that plugin showing it. Its `id` arrives once, in `folder.changed` or in `hello`."
       ],
       "params": {
         "kind": "Type of item to open.",
-        "id": "Id of the task, document or file, or name of the tag without `#`. Required, except with `settings`, which does not allow it.",
-        "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`."
+        "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
+        "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`. Since 1.1.0: in 1.0.0 it is refused as `invalid`."
       },
       "errors": {
         "denied": "The plugin does not have the permission `ui.open`.",
-        "invalid": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, or `inFolder` was sent for something other than a file."
+        "invalid": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, `inFolder` was sent for something other than a file, `section` was sent without `settings`, or the manifest does not declare that page or that `id` in `opens`."
       }
     },
     "ui.save": {
@@ -433,7 +436,7 @@
       }
     },
     "ui.setItems": {
-      "does": "Changes the state of the plugin's views and menu options: visible, disabled, marked or with a number.",
+      "does": "Changes the state of the plugin's views, rows and menu options: visible, disabled, marked or with a number.",
       "notes": [
         "Only items declared in the manifest can be changed. Their titles and reasons stay the same.",
         "Changes last while the plugin is on. When it starts, the plugin must apply them again.",
@@ -444,7 +447,7 @@
         "items": "Items to change, each one only once. If one is not valid, no change is applied."
       },
       "errors": {
-        "denied": "A permission is missing: `ui.views` for a view; `ui.bars` and `ui.commands` for a menu option; `ui.bars` and `ui.blocks` for a block's window.",
+        "denied": "A permission is missing: `ui.views` for a view; `ui.sheets` or `ui.sheets-others` for a row; `ui.bars` and `ui.commands` for a menu option; `ui.bars` and `ui.blocks` for a block's window.",
         "invalid": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, or the button of a block's window is changed from another page.",
         "missing": "The manifest does not declare that item.",
         "busy": "The plugin made the call more than 20 times in 10 seconds."
@@ -999,15 +1002,24 @@
         "doc": "A document.",
         "tag": "The tasks and documents with a tag.",
         "file": "A file, in the program that opens it on this computer.",
-        "settings": "The plugin's own settings window. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens."
+        "history": "The earlier versions of a document, next to the document. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
+        "settings": "The plugin's own settings window. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
+        "page": "The page of the folder the plugin shows, declared in `trees` with `page`."
       }
     },
     "UiOpenArgs": {
       "is": "Parameters of `ui.open`.",
       "fields": {
-        "id": "Id of the task, document or file, or name of the tag without `#`. Required, except with `settings`, which does not allow it.",
+        "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
-        "kind": "Type of item to open."
+        "kind": "Type of item to open.",
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`. Since 1.1.0: in 1.0.0 it is refused as `invalid`."
+      }
+    },
+    "SettingsSection": {
+      "is": "Page of the settings of Tisty. It is the person's configuration, not the plugin's.",
+      "values": {
+        "agents": "Settings › Agents, with what Tisty writes for each agent."
       }
     },
     "SaveKind": {
@@ -1042,15 +1054,16 @@
         "count": "Number shown beside the item. Up to 9,999; from 1,000 it appears as `999+`. With `0` or `null`, none is shown.",
         "disabled": "With `true`, the option stays visible, but cannot be used and shows the reason declared in the manifest. Only with `bar`, and if it declares `reason`.",
         "hidden": "With `true`, the item is not shown. If the person hid it, it stays hidden even if the plugin sends `false`.",
-        "id": "Id of the item in the manifest.",
-        "kind": "Type of item: `view` or `bar`."
+        "id": "Id of the item in the manifest. With `row`, the `kind` of its sheet.",
+        "kind": "Type of item: `view`, `row` or `bar`."
       }
     },
     "ItemKind": {
       "is": "Type of item, according to where the manifest declares it.",
       "values": {
         "view": "A view in the sidebar, declared in `contributes.views`.",
-        "bar": "A menu option or a button in a block's window, declared in `contributes.bars`."
+        "bar": "A menu option or a button in a block's window, declared in `contributes.bars`.",
+        "row": "The entry of a type of document in the sidebar, declared in the `row` of `contributes.sheets`. Since 1.1."
       }
     },
     "UiSetItemsArgs": {
@@ -1112,7 +1125,8 @@
         "near": "Task or document the person had open, with the id `links.getCard` uses. Included only in a view, and if the plugin can read it.",
         "page": "Type of page of the plugin.",
         "permissions": "Permissions the person gave the plugin.",
-        "sheet": "Document the sheet shows. Included only in a sheet."
+        "sheet": "Document the sheet shows. Included only in a sheet.",
+        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder."
       }
     },
     "InvalidData": {
@@ -1142,7 +1156,8 @@
         "block-window": "The block's own window.",
         "block-picture": "A block being turned into an image, without appearing on screen.",
         "sheet": "A sheet: the full interface of a type of document.",
-        "card": "A card over a document in the AGENTS folder. It does not appear in other folders."
+        "card": "A card over a document in the AGENTS folder. It does not appear in other folders.",
+        "folder": "The page of a folder: what the person sees when they open it."
       }
     },
     "Refusal": {

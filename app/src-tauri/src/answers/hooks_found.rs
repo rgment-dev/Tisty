@@ -1,13 +1,13 @@
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use tisty_core::api::mcp::hook_table::ALL;
 use tisty_core::api::syncing::agents::{self, Card, Event, Tools, Trigger};
 
+use crate::session::Reads;
 use crate::wiring::found_hooks::{self, Entry, UNTIMED, Unfit};
 use crate::wiring::hooks::Kind;
 use crate::wiring::places::Place;
-use crate::{Answer, Refusal, Session, held, wiring};
+use crate::{Answer, Refusal, Session};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::mcp::agent;
@@ -103,7 +103,7 @@ fn unfit_key(why: &str) -> &'static str {
     }
 }
 
-pub(crate) fn hook_names(session: &Session) -> Vec<String> {
+pub(crate) fn hook_names(session: &impl Reads) -> Vec<String> {
     super::agents_sync::bodies(session)
         .iter()
         .filter_map(|(_, body)| Card::of(body))
@@ -332,11 +332,6 @@ pub(crate) fn bringing(session: &Session, place: &Place, key: &str) -> Answer<Br
     })
 }
 
-pub(crate) fn brought(session: &mut Session, place: &Place, key: &str) -> Answer<docs::Doc> {
-    let one = bringing(session, place, key)?;
-    brought_as(session, &one)
-}
-
 pub(crate) fn brought_as(session: &mut Session, it: &Bringing) -> Answer<docs::Doc> {
     let me = session.config.device_id.clone();
     let body = agents::hook_doc(&it.script.name, Some(&me), &it.trigger, &it.script.text)
@@ -381,23 +376,6 @@ fn remembered(session: &Session, file: &str, found: &Script, one: &FoundHook) {
         },
     );
     let _ = ledger.keep(data);
-}
-
-#[tauri::command(async)]
-pub fn agent_hooks_found(session: tauri::State<'_, Mutex<Session>>) -> Vec<FoundHook> {
-    let taken = hook_names(&held(&session));
-    wiring::hooks_place(None)
-        .map(|place| found(&place, &taken))
-        .unwrap_or_default()
-}
-
-#[tauri::command(async)]
-pub fn agent_hook_bring(
-    session: tauri::State<'_, Mutex<Session>>,
-    key: String,
-) -> Answer<docs::Doc> {
-    let place = wiring::hooks_place(None).map_err(super::wired::stuck)?;
-    brought(&mut held(&session), &place, &key)
 }
 
 #[cfg(test)]

@@ -153,12 +153,6 @@ export interface AgentDoc {
 
 export type AgentRow = Omit<ToldRow, "id"> & { readonly file: string };
 
-export interface PlanRow {
-  readonly folder: string;
-  readonly readers: readonly string[];
-  readonly change: "+" | "=" | "-";
-}
-
 export interface Short {
   readonly name: string;
   readonly file: string;

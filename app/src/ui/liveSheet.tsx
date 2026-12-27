@@ -9,6 +9,8 @@ import Menu, { type Choice } from "./Menu";
 
 type Framing = {
   readonly lively: boolean;
+  /** Drawn as a whole document, whether it scrolls inside its frame or not. */
+  readonly whole: boolean;
   readonly frame: () => Window | null;
   readonly putting: RefObject<number>;
   readonly onStuck: (stuck: boolean) => void;
@@ -28,6 +30,7 @@ const titleOf = (page: Document) => {
 
 export const useFrameScroll = ({
   lively,
+  whole,
   frame,
   putting,
   onStuck,
@@ -41,7 +44,7 @@ export const useFrameScroll = ({
     const inner = frame();
     // A frame still navigating to its next page has no root yet; the next drawing runs this again.
     const root = inner?.document.documentElement;
-    root?.classList.toggle("lively", lively);
+    root?.classList.toggle("lively", whole);
     if (!lively || !inner || !root) return;
     const rolled = () => {
       const sheet = inner.document.scrollingElement;
@@ -54,7 +57,7 @@ export const useFrameScroll = ({
     };
     inner.addEventListener("scroll", rolled, { passive: true });
     return () => inner.removeEventListener("scroll", rolled);
-  }, [lively, ready, turned]);
+  }, [lively, whole, ready, turned]);
 };
 
 type Below = {
@@ -85,7 +88,6 @@ export function LivelyBelow({ children, folds, width }: Below) {
 export type Viewing = {
   readonly markdown: boolean;
   readonly onTurn: (markdown: boolean) => void;
-  readonly textOnly?: boolean;
 };
 
 type Row = {
@@ -148,12 +150,7 @@ const historyOf = (markdown: boolean): Choice[] => {
 };
 
 // The page's own choices wait behind one quiet button on the ribbon, first how its words are seen.
-export function PageMore({
-  markdown,
-  onTurn,
-  textOnly,
-  bars,
-}: Viewing & { readonly bars?: AsksBars }) {
+export function PageMore({ markdown, onTurn, bars }: Viewing & { readonly bars?: AsksBars }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{
     x: number;
@@ -230,7 +227,7 @@ export function PageMore({
           at={at}
           label={t("pageMore")}
           choices={[
-            ...(textOnly ? [] : views()),
+            ...views(),
             ...historyOf(markdown),
             // Taking the page out waits here too, not only in the column beside it.
             {

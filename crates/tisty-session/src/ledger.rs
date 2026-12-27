@@ -42,23 +42,28 @@ pub fn projected(paths: &Paths, writes: u64) -> tisty_core::Result<Projected> {
     })
 }
 
-/// A state behind the store must not stamp the cache as current, or the gap loads back.
+/// `was` is the fingerprint the state was read under. A state behind the store must not stamp the cache as
+/// current, or the gap loads back: a line of another computer landing beside this write leaves both behind.
 pub fn advanced(
     store: &Store,
     cache: Option<&mut Cache>,
     state: &State,
     events: &[Event],
-    at: &Path,
+    (at, was): (&Path, &str),
     behind: &mut bool,
 ) -> String {
+    let now = tisty_core::cache::fingerprint(at);
     let overtaken = store.overtaken();
-    let cache = match *behind {
+    let alone = store
+        .left()
+        .is_some_and(|(_, before, after)| tisty_core::cache::grew_alone(was, &now, before, after));
+    let cache = match *behind || !(alone || overtaken) {
         true => None,
         false => cache,
     };
-    let print = tisty_core::cache::advance(cache, state, events, at, overtaken);
-    *behind |= overtaken;
-    print
+    tisty_core::cache::advance_from(cache, state, events, (was, now.clone()), overtaken);
+    *behind |= !alone;
+    now
 }
 
 pub struct Ledger {
@@ -122,7 +127,7 @@ impl Ledger {
             self.cache.as_mut(),
             &self.state,
             events,
-            &self.paths.store(),
+            (&self.paths.store(), &self.print),
             &mut self.behind,
         );
     }

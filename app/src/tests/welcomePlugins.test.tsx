@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { adopt, t } from "../locales";
+import { adopt, perCount, t } from "../locales";
 import news from "../news.json";
 import { OFFICIAL_ICONS } from "../officialIcons";
 import Glyph from "../ui/Glyph";
@@ -31,6 +31,13 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
 
+const FIVE = ["agents", "brainsty", "diagrams", "diary", "ideas"];
+const TITLE = (count = 5) => perCount("welcomePlugins", count);
+
+const carries = (...ids: string[]) => {
+  ipc.answers.officials_carried = () => Promise.resolve(ids);
+};
+
 const sent = (cmd: string) => ipc.calls.filter((one) => one.cmd === cmd);
 
 const press = async (name: string | RegExp) =>
@@ -53,7 +60,7 @@ const toSigning = async () => {
 const toPlugins = async () => {
   await toSigning();
   await press(t("welcomeNotNow"));
-  await screen.findByText(t("welcomePlugins"));
+  await screen.findByText(TITLE());
 };
 
 const toFolder = async () => {
@@ -80,6 +87,7 @@ beforeEach(() => {
     wiring: () => Promise.resolve([]),
     news: () => Promise.resolve([]),
   };
+  carries(...FIVE);
   adopt("en");
 });
 
@@ -111,7 +119,7 @@ describe("the plugins step of the welcome", () => {
 
     await press(t("welcomeSigned"));
 
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
   });
 
   it("remembers they were met and goes on to the agents", async () => {
@@ -144,7 +152,7 @@ describe("the plugins step of the welcome", () => {
     await screen.findByText(t("welcomeAgents"));
 
     await press(t("welcomeBack"));
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
 
     await press(t("welcomeBack"));
     expect(await screen.findByRole("textbox", { name: t("alias") })).toBeTruthy();
@@ -158,14 +166,14 @@ describe("the plugins step of the welcome", () => {
 
     await toFolder();
 
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
     expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
     expect(dots()).toBe("4");
 
     await press(t("welcomeNext"));
     await screen.findByText(t("welcomeAgents"));
     await press(t("welcomeBack"));
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
   });
 
   it("has no way back to the alias once the copying was hidden", async () => {
@@ -175,8 +183,64 @@ describe("the plugins step of the welcome", () => {
 
     await press(t("welcomeKeepWorking"));
 
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
     expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
+  });
+});
+
+describe("the welcome of a copy that does not carry the five", () => {
+  const toAgents = async () => {
+    await toSigning();
+    await press(t("welcomeNotNow"));
+    await screen.findByText(t("welcomeAgents"));
+  };
+
+  it("goes from the alias to the agents with none, and leaves them to be met later", async () => {
+    carries();
+    render(<Welcome onDone={vi.fn()} />);
+    await toAgents();
+
+    expect(dot()).toBe("4");
+    expect(dots()).toBe("4");
+    expect(sent("plugins_met")).toHaveLength(0);
+
+    await press(t("welcomeBack"));
+    expect(await screen.findByRole("textbox", { name: t("alias") })).toBeTruthy();
+  });
+
+  it("has no step to go back to with none and an alias it never asked for", async () => {
+    carries();
+    ipc.answers.place_peek = () => Promise.resolve({ fresh: true, holds: true });
+    ipc.answers.joining = () =>
+      Promise.resolve({ kin: "strangers", fresh: true, holds: true, alias: "someone" });
+    render(<Welcome onDone={vi.fn()} />);
+
+    await toFolder();
+
+    await screen.findByText(t("welcomeAgents"));
+    expect(dots()).toBe("3");
+    expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
+    expect(sent("plugins_met")).toHaveLength(0);
+  });
+
+  it("promises none when what it carries cannot be known", async () => {
+    ipc.answers.officials_carried = () => Promise.reject(new Error("no"));
+    render(<Welcome onDone={vi.fn()} />);
+    await toAgents();
+
+    expect(sent("plugins_met")).toHaveLength(0);
+  });
+
+  it("tells of the one it carries and of no other", async () => {
+    carries("agents");
+    render(<Welcome onDone={vi.fn()} />);
+    await toSigning();
+    await press(t("welcomeNotNow"));
+
+    expect(await screen.findByText("Tisty comes with one plugin")).toBeTruthy();
+    expect(screen.getByText(perCount("welcomePluginsWhy", 1))).toBeTruthy();
+    expect(screen.getByText(t("welcomePluginAgents"))).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 });
 
@@ -189,17 +253,44 @@ describe("the plugins for who was already welcomed", () => {
     due();
     render(<News />);
 
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
     expect(screen.getByText(t("welcomePluginsSame"))).toBeTruthy();
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
     expect(sent("plugins_met")).toHaveLength(0);
   });
 
+  it("stays out with none, is not taken for met, and shows once a copy carries them", async () => {
+    due();
+    carries();
+    const first = render(<News />);
+    await waitFor(() => expect(sent("officials_carried")).toHaveLength(1));
+    await new Promise((later) => setTimeout(later, 20));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sent("plugins_met")).toHaveLength(0);
+    first.unmount();
+
+    carries(...FIVE);
+    render(<News />);
+
+    expect(await screen.findByText("Tisty comes with 5 plugins")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+  });
+
+  it("tells only of those it carries", async () => {
+    due();
+    carries("diary");
+    render(<News />);
+
+    expect(await screen.findByText(TITLE(1))).toBeTruthy();
+    expect(screen.getByText(t("welcomePluginDiary"))).toBeTruthy();
+    expect(screen.queryByText(t("welcomePluginAgents"))).toBeNull();
+  });
+
   it("draws each one with the icon it has in the sidebar", async () => {
     due();
     render(<News />);
-    await screen.findByText(t("welcomePlugins"));
+    await screen.findByText(TITLE());
     const drawn = (name: string) =>
       screen.getByText(name).closest("li")?.querySelector("svg")?.innerHTML;
     const iconOf = (icon: (typeof OFFICIAL_ICONS)[keyof typeof OFFICIAL_ICONS]) =>
@@ -257,7 +348,7 @@ describe("the plugins for who was already welcomed", () => {
     due();
     render(<News />);
 
-    await screen.findByText(t("welcomePlugins"));
+    await screen.findByText(TITLE());
     expect(screen.queryAllByText(t("welcomePluginsMore"))).toHaveLength(times);
   });
 
@@ -275,12 +366,12 @@ describe("the plugins for who was already welcomed", () => {
 
     await screen.findByRole("button", { name: t("newsOk") });
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(screen.queryByText(t("welcomePlugins"))).toBeNull();
+    expect(screen.queryByText(TITLE())).toBeNull();
     expect(sent("sync_state")).toHaveLength(0);
 
     await press(t("newsOk"));
 
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
@@ -289,6 +380,6 @@ describe("the plugins for who was already welcomed", () => {
     ipc.answers.news = () => Promise.reject(new Error("unreadable"));
     render(<News />);
 
-    expect(await screen.findByText(t("welcomePlugins"))).toBeTruthy();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
   });
 });

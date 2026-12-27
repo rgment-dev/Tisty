@@ -51,13 +51,26 @@ pub(crate) fn retired(
     placing: &BTreeSet<String>,
     told: &[Told],
 ) {
-    let settled: BTreeSet<String> = told
-        .iter()
+    let going = leaving(homes, gate, ledger, placing, &settled_in(told));
+    taken_away(data, homes, ledger, going);
+}
+
+fn settled_in(told: &[Told]) -> BTreeSet<String> {
+    told.iter()
         .filter(|one| SETTLED.contains(&one.standing))
         .map(|one| agents::path_key(Path::new(&one.at)))
-        .collect();
-    let going = leaving(homes, gate, ledger, placing, &settled);
-    taken_away(data, homes, ledger, going);
+        .collect()
+}
+
+pub(crate) fn any_leaving(
+    homes: &Homes,
+    gate: &Gate,
+    ledger: &Ledger,
+    placing: &BTreeSet<String>,
+    told: &[Told],
+) -> bool {
+    homes.root("cursor").is_some()
+        && !leaving(homes, gate, ledger, placing, &settled_in(told)).is_empty()
 }
 
 pub(crate) fn taken_away(data: &Path, homes: &Homes, ledger: &mut Ledger, going: Vec<Written>) {

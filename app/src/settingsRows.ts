@@ -1,8 +1,11 @@
+import type { SettingsSection } from "tisty-api";
 import { anyDocumentType } from "./anyDocumentType";
 import { materialHere } from "./backing";
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "./featureFlags";
 import { t } from "./locales";
 import { agentsWork } from "./plugins/agentsWork";
+import { anyShortcut } from "./plugins/captures";
+import { openPlugins } from "./plugins/host";
 import { anySheetWay } from "./plugins/sheets";
 import { GROUPS, pageOf } from "./settingsPages";
 import type { Chosen, Tab } from "./views";
@@ -50,7 +53,7 @@ export const ROWS = {
   wake: row("window", "wake", "wakeOn"),
   hidden: row("window", "hiddenTitle", "hiddenLead"),
   quick: row("notices", "quick", undefined, ["quickKeys", "findKeyboard"]),
-  idea: row("notices", "quickIdea", undefined, ["quickIdeaKeys", "findKeyboard"]),
+  modeKeys: row("notices", "quickModes", undefined, ["quickKeys", "findKeyboard"]),
   screen: row("notices", "noticeScreen", "noticesWhy"),
   chime: row("notices", "noticeChime"),
   urgent: row("notices", "noticeUrgent"),
@@ -95,6 +98,7 @@ export const ROWS = {
   relay: agents("door", "relayRecordTitle", "relayRecordWhy"),
   wired: agents("wired", "wiringTitle"),
   agentsFolder: agents("folder", "agentsTabFolder", undefined, ["agentsSettingsTitle"]),
+  readers: agents("folder", "skillReadersTitle", "skillReadersWhy"),
   measure: agents("folder", "skillUseSetting", "skillUseSettingWhy"),
   credit: agents("credit", "creditTitle"),
   creditRows: agents("credit", "creditRows", "creditRowsWhy", CREDIT_WORDS),
@@ -138,6 +142,7 @@ export const offered = (id: RowId, types = anyDocumentType()): boolean => {
   if (id === "windowTone" && !toneOf(dressNow())) return false;
   if (id === "pluginSheets" && !anySheetWay()) return false;
   if (id === "docTypes" && !types) return false;
+  if (id === "modeKeys" && !anyShortcut(openPlugins())) return false;
   if (id === "rightBar" && !OFFERED.rightBar) return false;
   const shelf = ROWS[id].shelf;
   return shelf === undefined || shelfOffered(shelf);
@@ -148,6 +153,11 @@ export interface Spot {
   shelf?: Shelf;
   row?: RowId;
 }
+
+/** Where each page a plugin may open is. The names are of the API, and outlast the pages. */
+export const SECTIONS: Record<SettingsSection, Spot> = {
+  agents: { page: "agents", shelf: "folder" },
+};
 
 export const landedOn = (spot: Spot): Chosen => ({
   named: "keeping",

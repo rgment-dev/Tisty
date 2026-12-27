@@ -8,10 +8,7 @@ use crate::calls::{Call, Change, Refused};
 use crate::sheets::OTHERS;
 
 const LONGEST_HELD: usize = 500_000;
-const SHORTEST: u64 = 40;
-const TALLEST: u64 = 12_000;
 const HEARD_WITHIN_MS: u64 = 2_000;
-const LACKS: &str = "The plugin may not show this sheet.";
 
 fn said<'de, D: Deserializer<'de>>(from: D) -> Result<Change<String>, D::Error> {
     Change::deserialize(from)
@@ -28,13 +25,6 @@ pub struct SheetHold {
     pub text: Change<String>,
 }
 
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct SheetResize {
-    #[schemars(description = "How tall the sheet is, in pixels.")]
-    pub height: f64,
-}
-
 impl Call for SheetChanged {
     const NAME: &'static str = "sheet.changed";
     type Value = ();
@@ -42,11 +32,6 @@ impl Call for SheetChanged {
 
 impl Call for SheetHold {
     const NAME: &'static str = "sheet.hold";
-    type Value = ();
-}
-
-impl Call for SheetResize {
-    const NAME: &'static str = "sheet.resize";
     type Value = ();
 }
 
@@ -81,13 +66,17 @@ impl Described for SheetHold {
     const OR: &'static [&'static str] = &[OTHERS];
     const TEXT: Text = Text {
         summary: "Says what the sheet holds and has not saved, so Tisty can save it if the page goes.",
-        description: "Only a sheet that draws the document itself has it. Say it at each change, before its docs.update, and null once nothing is left. If the page goes before that write lands, Tisty makes it, under the same rules; refused, the words wait for the person.",
+        description: "Say it at each change, before its docs.update, and null once nothing is left. If the page goes before that write lands, Tisty makes it, under the same rules; refused, the words wait for the person. In the diary it is refused: its days are changed one by one, so keep what is not saved yet in the plugin's own store.",
         who: Who::Window,
         since: "1.0",
         result: "nothing",
         refusals: &[
             (Refused::Denied, "The plugin may not show this sheet."),
             (Refused::Locked, "Nobody may write in the document now."),
+            (
+                Refused::Unfit,
+                "The document is not rewritten whole, as the diary.",
+            ),
             (Refused::Invalid, "The text is missing."),
             (Refused::TooBig, "The text passes the limit."),
         ],
@@ -98,30 +87,6 @@ impl Described for SheetHold {
         vec![Example {
             name: "What was just typed",
             args: json!({ "text": "Rye bread, 20 minutes at 220." }),
-            value: (),
-        }]
-    }
-}
-
-impl Described for SheetResize {
-    const OR: &'static [&'static str] = &[OTHERS];
-    const TEXT: Text = Text {
-        summary: "Makes the sheet as tall as what it draws.",
-        description: "Only a sheet laid out by days has it. Past the limits it stays at them, and one that keeps growing by itself is held where it got to. Tisty opens it at that height the next time.",
-        who: Who::Window,
-        since: "1.0",
-        result: "nothing",
-        refusals: &[
-            (Refused::Denied, LACKS),
-            (Refused::Invalid, "The height is not a number."),
-        ],
-        limits: &[("heightLeast", SHORTEST), ("heightMost", TALLEST)],
-    };
-
-    fn examples() -> Vec<Example<()>> {
-        vec![Example {
-            name: "A page of 640 pixels",
-            args: json!({ "height": 640 }),
             value: (),
         }]
     }

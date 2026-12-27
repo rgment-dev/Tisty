@@ -641,7 +641,7 @@ fn a_card_from_the_directory_tells_the_account_beside_the_name_its_author_wrote(
     let (own, _) = own_with("brainsty", "own", "naming-officials", true);
     let list = directory_of(vec![entry_named("brainsty")]);
     let card = said(&with_its_account(own, Some(&list)));
-    assert_eq!(card["account"], serde_json::Value::Null);
+    assert_eq!(card["account"], OFFICIAL_ACCOUNT);
 }
 
 #[test]
@@ -817,6 +817,7 @@ fn tistys_own_are_offered_with_no_directory_in_the_language_of_the_person() {
     let all = all.as_array().unwrap();
     let ids: Vec<&str> = all.iter().map(|one| one["id"].as_str().unwrap()).collect();
     assert_eq!(ids, OFFICIALS);
+    assert!(all.iter().all(|one| one["author"] == OFFICIAL_ACCOUNT));
     let diary = all.iter().find(|one| one["id"] == "diary").unwrap();
     assert_eq!(diary["name"], "Diario");
     assert_eq!(diary["official"], true);

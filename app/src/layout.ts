@@ -67,7 +67,7 @@ export const layoutOf = ({
     chosen.named === "docs" ||
     chosen.named === "keeping" ||
     chosen.named === "help" ||
-    chosen.named === "brainsty";
+    chosen.named === "plugin";
   const spread = chosen.named === "spread";
   const whole = tight || (open && spread && cramped);
   const sheet = open && !outside && (mode === "sheet" || whole);

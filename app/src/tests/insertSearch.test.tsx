@@ -2,8 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adopt } from "../locales";
+import { setOpen } from "../plugins/host";
 import { insertChoices } from "../ui/InsertMenu";
 import Menu from "../ui/Menu";
+import { openDiagrams } from "./carriedOpen";
 
 const shown = (pick = vi.fn()) =>
   render(
@@ -16,7 +18,10 @@ const shown = (pick = vi.fn()) =>
     />,
   );
 
-afterEach(() => adopt("en"));
+afterEach(() => {
+  adopt("en");
+  setOpen(null);
+});
 
 describe("a callout variant found by its own words in the Insert menu", () => {
   it("opens on the warning, which Spanish labels «Aviso», when «advertencia» is typed", async () => {
@@ -64,6 +69,7 @@ describe("a chart found by the words of its kind in the Insert menu", () => {
     ["en", "bar"],
     ["fr", "camembert"],
   ])("reaches the diagram family in %s for «%s»", async (lang, word) => {
+    openDiagrams();
     adopt(lang as "es" | "en" | "fr");
     const pick = vi.fn();
     shown(pick);

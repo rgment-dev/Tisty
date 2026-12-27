@@ -27,7 +27,7 @@ const host = vi.hoisted(() => ({
   copied: vi.fn(),
   drawsHeic: vi.fn(),
 }));
-const drawing = vi.hoisted(() => ({ diagrams: vi.fn(), readAs: vi.fn() }));
+const drawing = vi.hoisted(() => ({ readAs: vi.fn() }));
 
 vi.mock("../src/host", () => host);
 vi.mock("../src/drawing", () => drawing);
@@ -80,7 +80,6 @@ beforeEach(() => {
   host.reveal.mockResolvedValue(undefined);
   host.follow.mockResolvedValue(undefined);
   host.drawsHeic.mockResolvedValue(false);
-  drawing.diagrams.mockResolvedValue(undefined);
   drawing.readAs.mockReturnValue({ kept: [], drawn: Promise.resolve() });
   window.print = vi.fn();
   jumped.length = 0;
@@ -232,14 +231,22 @@ describe("the bar", () => {
     expect(close).toHaveBeenCalled();
   });
 
-  it("changes the theme, remembers it and draws the diagrams again once the page is whole", async () => {
+  it("brings no pictures of its diagrams, so they read as code", async () => {
+    await open();
+    await waitFor(() => expect(drawing.readAs).toHaveBeenCalled());
+    expect(drawing.readAs).not.toHaveBeenCalledWith(
+      document,
+      expect.objectContaining({ pictures: expect.anything() }),
+    );
+  });
+
+  it("changes the theme and remembers it", async () => {
     await open();
     await waitFor(() => expect(drawing.readAs).toHaveBeenCalled());
     (await button("Cambiar el tema")).click();
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("tisty.viewer.theme")).toBe("dark");
     expect(host.themed).toHaveBeenLastCalledWith(true);
-    await waitFor(() => expect(drawing.diagrams).toHaveBeenCalled());
     pressed({ key: "L", ctrlKey: true, shiftKey: true });
     expect(document.documentElement.dataset.theme).toBe("light");
   });

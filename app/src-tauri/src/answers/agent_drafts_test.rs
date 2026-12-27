@@ -12,7 +12,7 @@ fn consenting(room: &Room) {
     ledger.keep(room.session.paths.data()).unwrap();
 }
 
-fn opened() -> Room {
+pub(crate) fn opened() -> Room {
     let mut room = room();
     room.bring(&[]);
     consenting(&room);
@@ -23,7 +23,7 @@ fn me(room: &Room) -> DeviceId {
     room.session.store.device().clone()
 }
 
-fn agent_hosted_by(room: &mut Room, host: &DeviceId) -> DeviceId {
+pub(crate) fn agent_hosted_by(room: &mut Room, host: &DeviceId) -> DeviceId {
     let agent = DeviceId(tisty_core::config::new_device_id());
     tisty_core::Store::open(room.session.paths.store(), agent.clone())
         .unwrap()
@@ -44,7 +44,7 @@ fn agent_hosted_by(room: &mut Room, host: &DeviceId) -> DeviceId {
     agent
 }
 
-fn said_by(room: &mut Room, agent: &DeviceId, made: &DraftMade) -> (String, String) {
+pub(crate) fn said_by(room: &mut Room, agent: &DeviceId, made: &DraftMade) -> (String, String) {
     let id = DraftId::generate();
     tisty_core::Store::open(room.session.paths.store(), agent.clone())
         .unwrap()
@@ -61,7 +61,7 @@ fn said_by(room: &mut Room, agent: &DeviceId, made: &DraftMade) -> (String, Stri
     (id.to_string(), agents::draft_print(made))
 }
 
-fn proposed(room: &mut Room, made: &DraftMade) -> (String, String) {
+pub(crate) fn proposed(room: &mut Room, made: &DraftMade) -> (String, String) {
     let host = me(room);
     let agent = agent_hosted_by(room, &host);
     said_by(room, &agent, made)
@@ -74,7 +74,7 @@ fn file(path: &str, text: &str) -> DraftFile {
     }
 }
 
-fn rule(room: &Room, assistant: &str, text: &str) -> DraftMade {
+pub(crate) fn rule(room: &Room, assistant: &str, text: &str) -> DraftMade {
     DraftMade {
         kind: "rule".into(),
         name: "style".into(),
@@ -370,6 +370,26 @@ fn a_draft_from_this_computers_assistant_is_listed_with_its_whoms_and_the_sugges
     assert_eq!(suggested[0].assistant.as_deref(), Some("claude"));
     assert!(suggested[0].blocked.is_none());
     assert!(suggested[0].files[0].text.contains("Spanish."));
+}
+
+#[test]
+fn a_draft_is_signed_with_the_name_of_its_client_and_a_plugin_keeps_its_mark() {
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, _) = proposed(&mut room, &made);
+    for (via, shown) in [
+        ("claude-code", "Claude Code"),
+        ("plugin:board", "plugin:board"),
+    ] {
+        let id: DraftId = id.parse().unwrap();
+        std::sync::Arc::make_mut(&mut room.session.state)
+            .drafts
+            .get_mut(&id)
+            .unwrap()
+            .via = Some(via.into());
+        let listed = drafts_of(&room.session, homes(&room));
+        assert_eq!(listed[0].via.as_deref(), Some(shown));
+    }
 }
 
 #[test]

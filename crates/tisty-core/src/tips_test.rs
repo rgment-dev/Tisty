@@ -261,8 +261,7 @@ fn the_catalog_order_decides_between_two_wanted_tips() {
             "earlier",
             "quick-capture",
             "natural",
-            "palette",
-            "brainsty"
+            "palette"
         ]
     );
 }
@@ -283,15 +282,15 @@ fn nothing_wanted_means_nothing_due() {
 }
 
 #[test]
-fn the_catalog_has_eleven_distinct_ids_and_a_quiet_word() {
-    assert_eq!(CATALOG.len(), 11);
+fn the_catalog_has_ten_distinct_ids_and_a_quiet_word() {
+    assert_eq!(CATALOG.len(), 10);
     let distinct: BTreeSet<_> = CATALOG.iter().collect();
-    assert_eq!(distinct.len(), 11);
+    assert_eq!(distinct.len(), 10);
     assert_eq!(QUIET, "tips");
 }
 
 #[test]
-fn palette_and_brainsty_wait_for_two_weeks_at_home() {
+fn palette_waits_for_two_weeks_at_home() {
     let facts = Facts {
         papers: 30,
         ..Facts::default()
@@ -304,18 +303,19 @@ fn palette_and_brainsty_wait_for_two_weeks_at_home() {
 }
 
 #[test]
-fn brainsty_is_due_at_fifteen_papers_and_palette_waits_for_twenty() {
-    let few = Facts {
-        papers: 15,
-        ..Facts::default()
-    };
-    let many = Facts {
+fn a_tip_id_saved_by_an_older_tisty_changes_nothing() {
+    let never = vec!["brainsty".to_string()];
+    let ok = BTreeMap::from([("brainsty".to_string(), ago(1))]);
+    let facts = Facts {
         papers: 20,
         ..Facts::default()
     };
 
-    assert_eq!(plain_due(&few, Some(ago(14))), Some("brainsty"));
-    assert_eq!(plain_due(&many, Some(ago(14))), Some("palette"));
+    assert_eq!(
+        due_with(&facts, &never, &ok, None, Some(ago(14))),
+        Some("palette")
+    );
+    assert!(!on("brainsty", &facts, true));
 }
 
 #[test]
@@ -610,18 +610,6 @@ fn palette_wants_twenty_papers_and_two_weeks() {
 }
 
 #[test]
-fn brainsty_wants_fifteen_papers_and_two_weeks() {
-    let base = Facts {
-        papers: 15,
-        ..Facts::default()
-    };
-
-    assert!(on("brainsty", &base, true));
-    assert!(!on("brainsty", &base, false));
-    assert!(!on("brainsty", &Facts { papers: 14, ..base }, true));
-}
-
-#[test]
 fn an_unknown_id_is_never_wanted() {
     let everything = Facts {
         skills: true,
@@ -718,9 +706,9 @@ fn using_a_feature_twice_says_it_once() {
 
     used(&mut never, "palette");
     used(&mut never, "palette");
-    used(&mut never, "brainsty");
+    used(&mut never, "natural");
 
-    assert_eq!(never, vec!["palette".to_string(), "brainsty".to_string()]);
+    assert_eq!(never, vec!["palette".to_string(), "natural".to_string()]);
 }
 
 #[test]

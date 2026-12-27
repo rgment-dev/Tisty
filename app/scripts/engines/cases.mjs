@@ -1,3 +1,4 @@
+import { guideFences } from "../guideFences.ts";
 import { taken } from "./steps.mjs";
 
 export const WRITING = [
@@ -319,13 +320,18 @@ const lastPiece = {
 
 const MEASURES_ACROSS = [672, 872, 1112, 1640];
 
+// Only the guide comes with its diagrams drawn, so these are its own.
+const inTheSample = (kind) => {
+  const { source } = guideFences().find((one) => one.name.startsWith("es-sample-") && one.source.startsWith(kind));
+  return source.trimEnd();
+};
 const FIXED_CHARTS = {
-  BarChart: 'xychart-beta\n  title "Ventas"\n  x-axis [ene, feb, mar, abr]\n  y-axis "Monto" 0 --> 100\n  bar [30, 55, 70, 90]',
-  RadarChart: "radar-beta\n  axis a, b, c\n  curve x{1, 2, 3}",
-  SankeyChart: "sankey-beta\nA,B,10\nA,C,5\nB,D,7",
+  BarChart: inTheSample("xychart-beta"),
+  Quadrants: inTheSample("quadrantChart"),
+  SankeyChart: inTheSample("sankey-beta"),
 };
 
-const LONG_FLOW = "flowchart LR\n  A --> B --> C --> D --> E --> F --> G --> H";
+const LONG_FLOW = inTheSample("flowchart LR");
 
 const diagramDoc = (body) => `Antes\n\n\`\`\`mermaid\n${body}\n\`\`\`\n\nDespués\n`;
 

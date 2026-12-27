@@ -290,7 +290,7 @@ export default function Beside(props: Props) {
   }, [picksOwn]);
   const hasEarlier = props.onEarlier !== undefined;
   // Arrays a render makes anew are compared by what they say, or every key pressed would draw the column again.
-  const trailSaid = trail.map((one) => `${one.id}:${one.name}`).join("|");
+  const trailSaid = trail.map((one) => `${one.id}:${folderShown(one, trail)}`).join("|");
   const pagesSaid = pages.map((one) => `${one.id}:${one.file}:${one.title}`).join("|");
   const tonguesSaid = (props.tongues ?? []).map((one) => `${one.id}:${one.lang}`).join("|");
   const motherSaidAll = [

@@ -84,10 +84,6 @@ const frames = async () => {
     await vi.advanceTimersByTimeAsync(20);
   });
 };
-const move = (x: number, y: number) =>
-  act(() => {
-    window.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true }));
-  });
 const wait = (ms: number) =>
   act(() => {
     vi.advanceTimersByTime(ms);
@@ -97,9 +93,37 @@ const summon = async () => {
   await frames();
 };
 
+// jsdom moves the focus of the window and of the frame apart, so a caret needs both.
+const written = () => {
+  const sheet = doc.createElement("div");
+  sheet.className = "page";
+  sheet.tabIndex = 0;
+  doc.body.append(sheet);
+  return sheet;
+};
+const enter = (sheet: HTMLElement) =>
+  act(() => {
+    frame.focus();
+    sheet.focus();
+  });
+// jsdom never lets go of a frame that holds the focus.
+const nowhere = () => {
+  const held = vi.spyOn(document, "activeElement", "get").mockReturnValue(document.body);
+  act(() => {
+    doc.defaultView?.dispatchEvent(new Event("blur"));
+  });
+  return held;
+};
+const elsewhere = (markup = "<button>elsewhere</button>") => {
+  const room = document.createElement("div");
+  room.innerHTML = markup;
+  document.body.append(room);
+  act(() => room.querySelector("button")?.focus());
+  wait(200);
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
-  document.documentElement.style.setProperty("--strip", "36px");
   pinBar(false);
   focusTo(false);
   fake.picks = [];
@@ -130,7 +154,6 @@ afterEach(() => {
   vi.useRealTimers();
   delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
   delete (HTMLElement.prototype as { offsetWidth?: unknown }).offsetWidth;
-  document.documentElement.style.removeProperty("--strip");
   document.body.innerHTML = "";
 });
 
@@ -140,7 +163,7 @@ describe("showing the bar", () => {
     expect(bar()).toBeNull();
   });
 
-  it("opens on Ctrl+F1 and focuses its first button, and Ctrl+F1 inside closes it", async () => {
+  it("opens on Ctrl+F1 and focuses its first button, and Ctrl+F1 inside goes back to the text", async () => {
     mount();
     await summon();
     const toolbar = screen.getByRole("toolbar");
@@ -148,7 +171,7 @@ describe("showing the bar", () => {
     expect(document.activeElement).toBe(toolbar.querySelector("button"));
     const closed = press("F1", { ctrlKey: true });
     expect(closed.defaultPrevented).toBe(true);
-    expect(bar()).toBeNull();
+    expect(document.activeElement).toBe(frame);
   });
 
   it("ignores F1 without Ctrl, with Shift or Alt, and repeats", async () => {
@@ -171,6 +194,16 @@ describe("showing the bar", () => {
     expect(bar()).not.toBeNull();
   });
 
+  it("opens on Ctrl+F1 inside a cell of a table", async () => {
+    mount();
+    const block = doc.createElement("div");
+    block.className = "table-input";
+    doc.body.append(block);
+    press("F1", { ctrlKey: true }, block);
+    await frames();
+    expect(bar()).not.toBeNull();
+  });
+
   it("does not open on Ctrl+F1 inside the page outside an editing block", async () => {
     mount();
     press("F1", { ctrlKey: true }, doc.body);
@@ -178,17 +211,76 @@ describe("showing the bar", () => {
     expect(bar()).toBeNull();
   });
 
-  it("opens when the mouse rests in the strip and closes after it leaves", async () => {
+  it("shows once the caret is in the sheet and stays while it is written on", () => {
     mount();
-    move(200, 110);
-    wait(399);
+    const sheet = written();
     expect(bar()).toBeNull();
-    wait(1);
+    enter(sheet);
+    const shown = bar();
+    expect(shown).not.toBeNull();
+    act(() => {
+      doc.dispatchEvent(new Event("beforeinput", { bubbles: true }));
+    });
+    wait(2000);
+    expect(bar()).toBe(shown);
+  });
+
+  it("shows for a sheet that already held the caret", () => {
+    const sheet = written();
+    enter(sheet);
+    mount();
     expect(bar()).not.toBeNull();
-    move(200, 300);
-    wait(699);
-    expect(bar()).not.toBeNull();
-    wait(1);
+  });
+
+  it("goes when the caret leaves for another part of the window", () => {
+    mount();
+    enter(written());
+    elsewhere();
+    expect(bar()).toBeNull();
+  });
+
+  it("goes when a press on an empty place leaves the focus nowhere", () => {
+    mount();
+    enter(written());
+    nowhere();
+    wait(200);
+    expect(bar()).toBeNull();
+  });
+
+  it("stays as it was through another window, a menu, a dialog or the docked format bar", () => {
+    mount();
+    enter(written());
+    const shown = bar();
+    act(() => {
+      doc.defaultView?.dispatchEvent(new Event("blur"));
+    });
+    wait(1000);
+    expect(bar()).toBe(shown);
+    for (const lent of [`role="menu"`, `role="dialog"`, "data-keeps-writing"]) {
+      elsewhere(`<div ${lent}><button>one</button></div>`);
+      expect(bar()).toBe(shown);
+    }
+  });
+
+  it("is not drawn anew when the focus is nowhere for an instant", () => {
+    mount();
+    const sheet = written();
+    enter(sheet);
+    const shown = bar();
+    const adrift = nowhere();
+    wait(100);
+    adrift.mockRestore();
+    enter(sheet);
+    wait(1000);
+    expect(bar()).toBe(shown);
+  });
+
+  it("does not show for a resting mouse", () => {
+    mount();
+    act(() => {
+      window.dispatchEvent(new MouseEvent("mousemove", { clientX: 200, clientY: 110 }));
+    });
+    wait(2000);
     expect(bar()).toBeNull();
   });
 
@@ -215,30 +307,6 @@ describe("showing the bar", () => {
       expect(screen.getByRole("toolbar").style.left).toBe(`${left}px`);
     },
   );
-
-  it("does not open when the mouse rests outside the strip or the frame", () => {
-    mount();
-    move(200, 300);
-    move(500, 110);
-    wait(1000);
-    expect(bar()).toBeNull();
-  });
-
-  it("closes on typing in the page unless it is pinned", async () => {
-    mount();
-    await summon();
-    act(() => {
-      doc.dispatchEvent(new Event("beforeinput", { bubbles: true }));
-    });
-    expect(bar()).toBeNull();
-    pinBar(true);
-    await summon();
-    expect(bar()).not.toBeNull();
-    act(() => {
-      doc.dispatchEvent(new Event("beforeinput", { bubbles: true }));
-    });
-    expect(bar()).not.toBeNull();
-  });
 });
 
 describe("when it must stay hidden", () => {
@@ -349,6 +417,33 @@ describe("the buttons", () => {
     expect(screen.getByText("L-quote")).toBeTruthy();
   });
 
+  it("keep their place where they cannot be used, and do nothing there", async () => {
+    pinBar(true);
+    mount();
+    await frames();
+    const names = () => screen.getAllByRole("button").map((one) => one.getAttribute("aria-label"));
+    const before = names();
+    fake.reach = {
+      ...makeReach(),
+      formattable: false,
+      inserts: () => [choice("h1", { off: true }), ...makeReach().inserts().slice(1)],
+    };
+    wait(750);
+    expect(names()).toEqual(before);
+    for (const name of [/^L-format-bold/, /^L-pen-yellow/, /^L-h1/]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(button);
+    }
+    expect(fake.picks).toEqual([]);
+    fake.reach = makeReach();
+    fireEvent.click(screen.getByRole("button", { name: /^L-format-bold/ }));
+    expect(fake.picks).toEqual(["format-bold"]);
+    expect(screen.getByRole("button", { name: /^L-bullets/ }).hasAttribute("aria-disabled")).toBe(
+      false,
+    );
+  });
+
   it("leave the page selection alone on mousedown", async () => {
     mount();
     await summon();
@@ -408,13 +503,13 @@ describe("walking the bar with the keys", () => {
     mount();
     await frames();
     fireEvent.keyDown(screen.getByRole("toolbar"), { key: "End" });
-    fake.reach = { ...makeReach(), formattable: false, inserts: () => [] };
+    fake.reach = { ...makeReach(), formattable: false, limited: true, inserts: () => [] };
     wait(750);
     expect(stops()).toHaveLength(1);
     expect(screen.getAllByRole("button")).toHaveLength(4);
   });
 
-  it("closes on Escape, stops it there and hands the keys back to the page's sheet", async () => {
+  it("stops Escape there, stays and hands the keys back to the page's sheet", async () => {
     mount();
     await summon();
     const focus = vi.spyOn(frame, "focus");
@@ -430,7 +525,8 @@ describe("walking the bar with the keys", () => {
       screen.getByRole("button", { name: /L-format-bold/ }).dispatchEvent(event);
     });
     window.removeEventListener("keydown", outer);
-    expect(bar()).toBeNull();
+    wait(1000);
+    expect(bar()).not.toBeNull();
     expect(outer).not.toHaveBeenCalled();
     expect(focus).toHaveBeenCalled();
     expect(sheetFocus).toHaveBeenCalled();

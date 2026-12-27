@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Folded, Papers } from "../core";
 import { docChoices, folderChoices, type Hands, hereChoices } from "../docMenus";
 import { showAll } from "../hiding";
 import { adopt, fill, locale, t } from "../locales";
 import { placesRules } from "../places";
+import { setOpen } from "../plugins/host";
 import type { Choice } from "../ui/Menu";
 import Tree from "../ui/Tree";
+import { openCarriers } from "./carriedOpen";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) =>
@@ -82,6 +84,9 @@ beforeEach(() => {
   showAll();
 });
 
+beforeEach(() => openCarriers());
+afterEach(() => setOpen(null));
+
 describe("the menus of the documents sidebar", () => {
   it("gives a diary book only the choices a diary book takes", () => {
     const h = handsFor({ folders: [], docs: [book] });
@@ -136,7 +141,7 @@ describe("the tree of the documents sidebar", () => {
     const board = paper({ id: "i1", file: "ideas-1", title: "Ideas" });
     const { container } = draw(
       { folders: [], docs: [board, book] },
-      { pinned: board.file, open: book.file, onDiary: vi.fn(), onPage: vi.fn() },
+      { pinned: board.file, open: book.file, onRow: vi.fn(), onPage: vi.fn() },
     );
 
     expect(container.querySelector('[data-drop="i1"]')).toBeNull();
@@ -172,10 +177,7 @@ describe("the tree of the documents sidebar", () => {
   });
 
   it("folds the diary group while one of its books is open", () => {
-    const { container } = draw(
-      { folders: [], docs: [book] },
-      { open: book.file, onDiary: vi.fn() },
-    );
+    const { container } = draw({ folders: [], docs: [book] }, { open: book.file, onRow: vi.fn() });
     expect(container.querySelector("#pages-diary")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: fill("hidePages", t("diary")) }));

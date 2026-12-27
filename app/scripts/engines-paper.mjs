@@ -191,6 +191,33 @@ const ON_PAPER = [
   },
 ];
 
+const IDEAS = [
+  ["blue", "Un banco con cajones para las gubias"],
+  ["yellow", "Pintar la reja de verde"],
+  ["lime", "Estantes hasta el techo"],
+];
+const noted = (...sides) =>
+  `# Ideas\n\n${sides
+    .map((side, at) => `> [!IDEA] 2026-11-1${at} 09:40 · ${IDEAS[at][0]}${side ? ` · ${side}` : ""}\n> ${IDEAS[at][1]}`)
+    .join("\n\n")}\n\nFin de la hoja de ideas.\n`;
+
+const NOTES = [
+  { name: "a note after one set to the left", body: noted("left", "") },
+  { name: "a note after one on each side", body: noted("right", "left", "") },
+  { name: "a note after two set to the left", body: noted("left", "left", "") },
+  { name: "two notes after one set to the left", body: noted("left", "", "") },
+  { name: "a note after one set to the right", body: noted("right", ""), beside: true },
+];
+const SHEETS = [
+  { mode: "lively", width: 672 },
+  { mode: "lively", width: 872 },
+  { mode: "sheeted", width: 794 },
+  { mode: "tall", width: 760 },
+  { mode: "pdf", width: 643 },
+];
+
+const besideFirst = ([[, top, , tall], [, next]]) => next < top + tall;
+
 const differs = (one, other, path = "") => {
   if (JSON.stringify(one) === JSON.stringify(other)) return null;
   if (typeof one !== "object" || one === null || typeof other !== "object" || other === null)
@@ -249,6 +276,22 @@ const ranIn = async (engine, url) => {
       const why = one.holds(seen);
       console.log(`${why ? "✗" : "✓"} ${engine.name}: the PDF's page ${one.name}${why ? `\n    ${why}` : ""}`);
       if (why) failed.push(one.name);
+    }
+    for (const sheet of SHEETS) {
+      await page.emulateMedia({ media: sheet.mode === "pdf" ? "print" : "screen" });
+      for (const one of NOTES) {
+        const { covered, notes } = await page.evaluate(
+          async ([body, asked]) => {
+            await window.paper.lay(body, asked);
+            return window.paper.covered();
+          },
+          [one.body, sheet],
+        );
+        const parted = one.beside && !besideFirst(notes) ? "the second no longer stands beside the first" : null;
+        const why = covered.join("; ") || parted;
+        console.log(`${why ? "✗" : "✓"} ${engine.name}: ${one.name} covers no words, ${sheet.mode} at ${sheet.width}${why ? `\n    ${why}` : ""}`);
+        if (why) failed.push(one.name);
+      }
     }
     for (const one of READS) {
       const seen = await lay(one.asked);

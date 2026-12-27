@@ -10,7 +10,7 @@ If you sync nothing, syncing opens no connection at all. The few other requests 
 
 Tisty offers you two ways:
 
-- **Google Drive, OneDrive, iCloud and Dropbox**: whichever it finds installed, with the folder already worked out.
+- **Google Drive, OneDrive, iCloud and Dropbox**, and on Windows also **Proton Drive, Tresorit, Filen, Sync.com, Syncthing and Resilio Sync**: whichever it finds installed, with the folder already worked out. Tresorit and Filen need their drive connected. Syncthing and Resilio Sync are offered when they share a single folder; with several, choose yours with **Another folder…**.
 - **any other folder** both computers reach: a NAS, Syncthing, an external disk you plug in on Fridays.
 
 > [!IMPORTANT]

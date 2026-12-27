@@ -11,6 +11,7 @@ The SDK is the folder `sdk/` of the template. It holds the functions to communic
 | `keys.ts` | Keyboard on Windows and macOS |
 | `line.ts` | Order and repetition of asynchronous work |
 | `look.css`, `look.ts` | Tisty's styles and colours |
+| `words.css` | The look of what `docs.draw` returns |
 | `api.d.ts` | Types of the API and of the manifest |
 | `rules.json` | Permissions, limits, categories and licences |
 | `simulated.mjs` | The simulated Tisty of the tests |

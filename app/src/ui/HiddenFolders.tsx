@@ -1,20 +1,12 @@
-import { agentsRoot } from "../agentsSync";
+import { agentsNamed, agentsRoot } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Papers } from "../core";
 import { trail } from "../folders";
-import {
-  agentsHidden,
-  agentsKeys,
-  BRAINSTORM,
-  DIARY,
-  pluginViewKey,
-  show,
-  useHidden,
-} from "../hiding";
+import { agentsHidden, agentsKeys, pluginViewKey, rowKey, show, useHidden } from "../hiding";
 import { fill, t } from "../locales";
 import { useHosted, viewNames, viewsOf } from "../plugins/host";
+import { type TypeRow, useRows } from "../plugins/rows";
 import { settingAt } from "../settingsRows";
-import { usePinned } from "../usePinned";
 import { Band, Line, mild } from "./Rows";
 import { Scope } from "./Zone";
 
@@ -27,10 +19,10 @@ interface Row {
 export const hiddenRows = (
   hidden: readonly string[],
   papers: Papers,
-  board?: string | null,
   plugins: readonly OpenPlugin[] = [],
+  rows: readonly TypeRow[] = [],
 ): Row[] => {
-  // A view of a plugin that is not open now stays hidden, with no row, as a folder gone does.
+  // What a plugin that is not open now adds stays hidden, with no row, as a folder gone does.
   const views = new Map(
     viewsOf(plugins).map((shown) => [
       pluginViewKey(shown.plugin.id, shown.item.id),
@@ -38,20 +30,18 @@ export const hiddenRows = (
     ]),
   );
   const root = agentsRoot(papers.folders)?.id ?? null;
-  const ideas = papers.docs.find((one) => board && one.file === board)?.title;
+  const types = new Map(rows.map((one) => [rowKey(one.kind), one.title]));
   const shelf = (key: string): Row | null => {
-    if (key === BRAINSTORM) return { keys: [key], name: ideas || t("brainstorm") };
-    if (key === DIARY) return { keys: [key], name: t("diary") };
-    const view = views.get(key);
+    const view = types.get(key) ?? views.get(key);
     if (view) return { keys: [key], name: view };
     const folder = papers.folders.find((one) => one.id === key && !one.away);
     if (!folder || folder.id === root) return null;
     return { keys: [key], name: trail(papers.folders, key) };
   };
-  const rows = hidden.map(shelf).filter((one): one is Row => one !== null);
+  const drawn = hidden.map(shelf).filter((one): one is Row => one !== null);
   return agentsHidden(hidden, root)
-    ? [{ keys: agentsKeys(root), name: t("agentsName"), agents: true }, ...rows]
-    : rows;
+    ? [{ keys: agentsKeys(root), name: agentsNamed(), agents: true }, ...drawn]
+    : drawn;
 };
 
 interface Props {
@@ -59,8 +49,7 @@ interface Props {
 }
 
 export default function HiddenFolders({ papers }: Readonly<Props>) {
-  // The sheet goes by its own title in the sidebar, so it does here too.
-  const rows = hiddenRows(useHidden(), papers, usePinned(papers)?.file, useHosted().plugins);
+  const rows = hiddenRows(useHidden(), papers, useHosted().plugins, useRows().rows);
   return (
     <div {...settingAt("hidden")}>
       <Band label={t("hiddenTitle")} tag={<Scope here />} />

@@ -3,6 +3,7 @@ import type { Axis } from "./archive";
 import type { List, Reading, View } from "./core";
 import { ahead, every, repeating, turnOf, unlisted } from "./examples";
 import { fill, t } from "./locales";
+import type { FolderRoot } from "./plugins/folders";
 import { openPlugins, viewOf } from "./plugins/host";
 import type { RowId, Shelf } from "./settingsRows";
 
@@ -19,7 +20,6 @@ export type Named =
   | "weekly"
   | "pickup"
   | "help"
-  | "brainsty"
   | "plugin";
 
 export type Tab =
@@ -74,9 +74,11 @@ export const axisWord = (axis: Axis) =>
 export interface Chosen {
   named?: Named;
   doc?: string;
+  /// A folder of Tisty's own whose page opens even before the folder is made.
+  root?: FolderRoot;
   near?: string;
   besideTask?: string;
-  /// Where the person was before a view of a plugin, or the brain, which goes back there.
+  /// Where the person was before a view of a plugin, which goes back there.
   before?: Chosen;
   tab?: Tab;
   shelf?: Shelf;
@@ -169,7 +171,6 @@ export function accepts(chosen: Chosen): boolean {
   if (chosen.named === "weekly") return false;
   if (chosen.named === "pickup") return false;
   if (chosen.named === "help") return false;
-  if (chosen.named === "brainsty") return false;
   if (chosen.named === "plugin") return false;
 
   if (chosen.named === "tags") return (chosen.tags?.length ?? 0) > 0;

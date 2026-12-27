@@ -1,21 +1,30 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import diary from "../../../fixtures/officials/diary/manifest.json";
-import ideas from "../../../fixtures/officials/ideas/manifest.json";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BridgeRefusal } from "../plugins/bridge";
 import {
+  anyShortcut,
   type CaptureModes,
-  DIARY_MODE,
   endedAs,
   holdWords,
-  IDEA_MODE,
   isPluginMode,
   letWordsGo,
+  letWrittenGo,
   modesOf,
   notKept,
+  pickedAs,
   unkept,
-  withOfficials,
   withUnkept,
 } from "../plugins/captures";
+
+const found = vi.hoisted(() => ({
+  asked: [] as unknown[][],
+  answer: (): Promise<boolean> => Promise.resolve(false),
+}));
+vi.mock("../api/plugins", () => ({
+  pluginCaptureWritten: (...said: unknown[]) => {
+    found.asked.push(said);
+    return found.answer();
+  },
+}));
 
 const note = {
   id: "note",
@@ -29,6 +38,7 @@ const open = (over: Partial<CaptureModes> = {}): CaptureModes => ({
   plugin: "notebook",
   name: "Notebook",
   official: false,
+  open: true,
   captures: [note],
   locales: {},
   ...over,
@@ -37,6 +47,8 @@ const open = (over: Partial<CaptureModes> = {}): CaptureModes => ({
 beforeEach(() => {
   localStorage.clear();
   unkept.put({});
+  found.asked = [];
+  found.answer = () => Promise.resolve(false);
 });
 
 describe("the modes the plugins add", () => {
@@ -123,6 +135,8 @@ describe("the words not yet kept", () => {
   it("are held with their mode and let go by key", () => {
     holdWords(mode, "hello");
     expect(unkept.current()[mode.key]).toEqual({ text: "hello", mode, sent: false });
+    holdWords(mode, "hello", 1234);
+    expect(unkept.current()[mode.key]).toEqual({ text: "hello", mode, sent: true, at: 1234 });
     expect(JSON.parse(localStorage.getItem("tisty.captures") ?? "{}")[mode.key].text).toBe("hello");
 
     letWordsGo(mode.key);
@@ -192,20 +206,77 @@ describe("how the plugin ended", () => {
   });
 });
 
-describe("the modes of Ideas and the Diary while their plugins do not run", () => {
-  it.each([
-    [ideas, IDEA_MODE],
-    [diary, DIARY_MODE],
-  ])("are the ones each brings once it is open", ({ id, contributes }, key) => {
-    const [one] = contributes.captures;
-    const mode = withOfficials([], []).find((mode) => mode.key === key);
+describe("the words a plugin may have written before Tisty closed", () => {
+  const [mode, other] = modesOf([open({ captures: [note, { ...note, id: "other" }] })], ["en"]);
+  const held = () => unkept.current()[mode.key]?.text;
 
-    expect(key).toBe(`plugin:${id}/${one.id}`);
-    expect(mode).toMatchObject({ id: one.id, icon: one.icon, title: one.title, hint: one.hint });
-    expect(mode?.most).toBe("most" in one ? one.most : undefined);
+  it("are let go once they are found where the plugin writes", async () => {
+    holdWords(mode, "milk", 1234);
+    found.answer = () => Promise.resolve(true);
+
+    await letWrittenGo();
+
+    expect(found.asked).toEqual([["notebook", "milk", 1234]]);
+    expect(unkept.current()).toEqual({});
   });
 
-  it("go with the plugin the person turned off", () => {
-    expect(withOfficials([], ["ideas"]).map((one) => one.key)).toEqual([DIARY_MODE]);
+  it("stay when they are not found, or the look fails", async () => {
+    holdWords(mode, "milk", 1234);
+
+    await letWrittenGo();
+    expect(held()).toBe("milk");
+
+    found.answer = () => Promise.reject(new Error("unread"));
+    await letWrittenGo();
+    expect(held()).toBe("milk");
+  });
+
+  it("are not asked about when they were never handed over", async () => {
+    holdWords(mode, "milk");
+    holdWords(other, "bread");
+    found.answer = () => Promise.resolve(true);
+
+    await letWrittenGo();
+
+    expect(found.asked).toEqual([]);
+    expect(held()).toBe("milk");
+  });
+
+  it("stay when other words took their place meanwhile", async () => {
+    holdWords(mode, "milk", 1234);
+    let answer = (_: boolean) => {};
+    found.answer = () =>
+      new Promise((done) => {
+        answer = done;
+      });
+
+    const looking = letWrittenGo();
+    holdWords(mode, "milk and eggs");
+    answer(true);
+    await looking;
+
+    expect(held()).toBe("milk and eggs");
+  });
+});
+
+describe("the modes that may have a shortcut of their own", () => {
+  const plugin = (granted: string[], captures: (typeof note & { shortcut?: boolean })[]) => ({
+    id: "notebook",
+    name: "Notebook",
+    contributes: { commands: [], views: [], bars: [], blocks: [], captures },
+    granted,
+  });
+
+  it("are those of an open plugin allowed to capture that say so", () => {
+    const keyed = { ...note, shortcut: true };
+
+    expect(anyShortcut([plugin(["ui.capture"], [note, keyed])])).toBe(true);
+    expect(anyShortcut([])).toBe(false);
+    expect(anyShortcut([plugin(["ui.capture"], [note])])).toBe(false);
+    expect(anyShortcut([plugin([], [keyed])])).toBe(false);
+  });
+
+  it("are kept in the settings by plugin and id", () => {
+    expect(pickedAs(modesOf([open()], ["en"])[0])).toBe("notebook/note");
   });
 });

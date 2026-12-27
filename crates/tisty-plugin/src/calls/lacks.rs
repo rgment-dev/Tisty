@@ -102,6 +102,13 @@ impl Lacks {
         }
     }
 
+    /// A click or a key of the person, right before the call.
+    pub const GESTURE: Self = Self {
+        by: By::Person,
+        permission: "gesture",
+        ask: Ask::Now,
+    };
+
     pub const fn system(ask: Ask) -> Self {
         Self {
             by: By::System,

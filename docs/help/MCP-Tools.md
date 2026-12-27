@@ -96,8 +96,8 @@ An agent reads them like any document, with `workspace_search`, `workspace_read`
   - You approve or discard it on its card ([[A proposal from your agent|AGENTS-Folder#a-proposal-from-your-agent]]).
   - On the agent's own memory, not even that: it is refused.
 - **`doc_create` with `agent`** proposes something new: a rule, a skill with its files, a hook or a memory, with the file's text in `body`.
-  - It is no document until you approve it: it waits under **New proposals** in the Agents folder ([[Something new your agent proposes|AGENTS-Folder#something-new-your-agent-proposes]]).
-  - The agent only suggests whom it is for (`for`, `assistant`); you choose on the card, and Tisty builds the `agent:` line from your choice.
+  - It is no document until you approve it: it waits under **Waiting for you** in the Agents folder ([[Something new your agent proposes|AGENTS-Folder#something-new-your-agent-proposes]]).
+  - The agent only suggests whom it is for (`for`, `assistant`); you choose in the window, and Tisty builds the `agent:` line from your choice.
   - `workspace_read` with the proposal's id returns it with `approved: false` and `read_as`.
 - **`workspace_read`** of a document with a proposal brings `proposal`, with `approved: false`, so the agent knows what it reads is not what reaches your agents.
 - **Every other tool that names them is refused**, touching nothing. These are the ones: `doc_create` inside `AGENTS` (without `agent`), `doc_edit` (`compact`, `restore`), `doc_edit_table`, `doc_organize` (including `create_folder` inside `AGENTS` or named `AGENTS`), `doc_annotate` (every action: `archive`, `unarchive`, `flag`, `unflag`, `summarize`), and `file_transfer` (`attach`, `import_doc`). It holds the same when the document comes through `doc`, `docs`, `parent`, `page_of`, `translation_of`, `after`, `before`, `order`, `instead`, `of`, `folder`, or `inside`.

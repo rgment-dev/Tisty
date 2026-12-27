@@ -5,7 +5,10 @@ import type { AgentsLook, AgentsState } from "../agentsSync";
 import type { Folded, Papers } from "../core";
 import { AGENTS, BRAINSTORM, DIARY, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
+import { setOpen } from "../plugins/host";
+import { rowsOf } from "../plugins/rows";
 import HiddenFolders, { hiddenRows } from "../ui/HiddenFolders";
+import { ideasOpen, openCarriers } from "./carriedOpen";
 
 const seen = vi.hoisted(() => ({
   look: null as unknown,
@@ -66,6 +69,7 @@ const settle = () => act(() => new Promise((ready) => setTimeout(ready, 0)));
 const listed = () => within(screen.getByRole("list", { name: "Hidden folders" }));
 
 beforeEach(() => {
+  setOpen([]);
   adopt("en");
   showAll();
   seen.asked = [];
@@ -83,6 +87,7 @@ describe("the hidden folders in Settings", () => {
     hide("C");
     hide(DIARY);
     hide(BRAINSTORM);
+    openCarriers();
     render(<HiddenFolders papers={papers} />);
     expect(listed().getByText("trabajo / claude")).toBeTruthy();
     expect(listed().getByText("Diary")).toBeTruthy();
@@ -92,6 +97,7 @@ describe("the hidden folders in Settings", () => {
   it("brings one back to the sidebar and leaves the others hidden", async () => {
     hide("W");
     hide(DIARY);
+    openCarriers();
     render(<HiddenFolders papers={papers} />);
     await userEvent.click(
       listed().getByRole("button", { name: "Show trabajo in the sidebar again" }),
@@ -101,16 +107,24 @@ describe("the hidden folders in Settings", () => {
     expect(listed().queryByText("trabajo")).toBeNull();
   });
 
-  it("names the ideas sheet by its own title when it has one", () => {
-    const withIdeas: Papers = {
-      ...papers,
-      docs: [
-        { id: "I", file: "ideas-1", title: "Ideas", folder: null, archived: false, away: false },
-      ],
-    };
-    expect(hiddenRows([BRAINSTORM], withIdeas, "ideas-1")).toEqual([
-      { keys: [BRAINSTORM], name: "Ideas" },
-    ]);
+  it("names a row as its plugin does", () => {
+    expect(hiddenRows([BRAINSTORM], papers, [ideasOpen], rowsOf([ideasOpen], []))).toEqual([]);
+    expect(
+      hiddenRows(
+        [BRAINSTORM],
+        papers,
+        [ideasOpen],
+        rowsOf([ideasOpen], [{ kind: "ideas", plugin: "ideas" }]),
+      ),
+    ).toEqual([{ keys: [BRAINSTORM], name: "Ideas" }]);
+  });
+
+  it("has no row for the diary or the ideas while no plugin draws them", () => {
+    hide(DIARY);
+    hide(BRAINSTORM);
+    render(<HiddenFolders papers={papers} />);
+    expect(listed().getByText("No folder is hidden.")).toBeTruthy();
+    expect(isHidden(DIARY)).toBe(true);
   });
 
   it("skips a folder that is gone or put away", () => {

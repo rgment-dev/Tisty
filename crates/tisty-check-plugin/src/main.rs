@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tisty_plugin::api;
 use tisty_plugin::archive::{LIMITS, weighed};
-use tisty_plugin::bridge::{FREE, LINKED, METHODS, WINDOW_METHODS, served};
+use tisty_plugin::bridge::{FREE, LINKED, METHODS, PRIVATE, READ, WINDOW_METHODS, served};
 use tisty_plugin::calls;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::trees;
@@ -110,8 +110,12 @@ struct Held {
 struct Shape {
     limits: Value,
     icons: Value,
+    card_shows: Value,
     folder_icons: Value,
     folder_hues: Value,
+    doc_options: Value,
+    folder_options: Value,
+    panels: Value,
 }
 
 /// What the next major version lets go of, since when, and what to use instead.
@@ -274,12 +278,15 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
         // Any linked permission opens what the least of them does.
         let opens = match own == LINKED[0] {
             true => LINKED.to_vec(),
-            false => std::iter::once(own).chain(method.beside()).collect(),
+            false => std::iter::once(own)
+                .chain(method.beside().iter().copied())
+                .collect(),
         };
         (*name, opens)
     });
     let shown = WINDOW_METHODS.iter().map(|(name, own)| match *own {
         sheets::OWN => (*name, vec![sheets::OWN, sheets::OTHERS]),
+        READ => (*name, vec![READ, PRIVATE]),
         own => (*name, vec![own]),
     });
     let free = FREE.iter().map(|name| (*name, vec![]));
@@ -388,8 +395,12 @@ fn shape(contract: &Value) -> Shape {
     Shape {
         limits: said["limits"].clone(),
         icons: said["words"]["icons"].clone(),
+        card_shows: said["words"]["cardShows"].clone(),
         folder_icons: said["words"]["folderIcons"].clone(),
         folder_hues: said["words"]["folderHues"].clone(),
+        doc_options: said["words"]["docOptions"].clone(),
+        folder_options: said["words"]["folderOptions"].clone(),
+        panels: said["words"]["panels"].clone(),
     }
 }
 

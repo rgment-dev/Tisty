@@ -180,6 +180,18 @@
         "rowsAbove": "Indica si Tisty muestra filas propias encima, en un recuadro abierto por abajo que la tarjeta debe continuar: su primer recuadro va sin margen superior ni esquinas superiores redondeadas. Si se omite, no hay filas."
       }
     },
+    "folder.changed": {
+      "does": "Avisa a la página de una carpeta de que puede haber cambiado lo que muestra.",
+      "notes": [
+        "Llega cuando la carpeta se crea o se quita, cuando cambia lo que espera a la persona, como una propuesta de un agente, cuando se pausa o se reanuda un agente, después de cada sincronización, cuando la persona vuelve a la ventana, y cuando el plugin llama a `ui.open` con `page`.",
+        "No indica qué cambió: vuelve a leer los datos de la página.",
+        "Los valores iniciales llegan en el campo `folder` de `hello`, el mensaje con el que empieza la página."
+      ],
+      "params": {
+        "folder": "Identificador de la carpeta, o `null` si todavía no se ha creado.",
+        "open": "Identificador que el plugin pasó a `ui.open`, uno de los declarados en `opens`. Llega una sola vez. Es `null` si no se pidió nada."
+      }
+    },
     "card.copyPath": {
       "does": "Copia al portapapeles la ruta completa de un archivo del documento, para que la persona pueda abrirlo.",
       "notes": [
@@ -229,6 +241,21 @@
       "errors": {
         "denied": "El plugin no puede mostrar una tarjeta, o la página no es una tarjeta.",
         "invalid": "`height` no es un número."
+      }
+    },
+    "card.setEditing": {
+      "does": "Abre el documento de la tarjeta para que la persona escriba en él, o lo cierra para escribir.",
+      "notes": [
+        "Requiere un clic o una tecla de la persona dentro de la tarjeta, como máximo un segundo antes. Cada acción permite una sola llamada.",
+        "La persona escribe en el editor de Tisty. `card.changed` indica a la tarjeta, en `editing`, si está escribiendo."
+      ],
+      "params": {
+        "on": "`true` para escribir en el documento; `false` para volver a leerlo."
+      },
+      "errors": {
+        "denied": "El plugin no puede mostrar una tarjeta, o no hubo un clic o una tecla reciente de la persona.",
+        "invalid": "Falta `on`.",
+        "locked": "El documento está bloqueado o archivado, o no se escribe en este equipo: la memoria de un agente o un archivo de otro equipo."
       }
     },
     "command.run": {
@@ -341,19 +368,19 @@
         "Los valores iniciales llegan en el campo `sheet` de `hello`, el mensaje con el que empieza la página."
       ],
       "params": {
-        "doc": "Identificador del documento, o `null` si es un día bloqueado o archivado. En ese caso, Tisty muestra ese día debajo de la hoja, que solo sirve para escribir en el día de hoy.",
+        "doc": "Identificador del documento.",
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
-        "title": "Título del documento, o `null` si no tiene título o si `doc` es `null`.",
+        "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento. En una hoja organizada por días, indica si se puede escribir en el día de hoy, sea cual sea el día que se muestra."
+        "writable": "Indica si el plugin puede escribir ahora en el documento."
       }
     },
     "sheet.hold": {
       "does": "Entrega a Tisty el texto que la hoja aún no ha guardado, para que lo guarde si la página se cierra.",
       "notes": [
-        "Está disponible solo en las hojas que dibujan el documento completo, con `layout` igual a `own`.",
         "Llámala en cada cambio, antes de `docs.update`, y con `null` cuando no quede nada pendiente.",
-        "Si la página se cierra antes de que termine `docs.update`, Tisty guarda el texto con las mismas reglas. Si no puede guardarlo, lo conserva para la persona."
+        "Si la página se cierra antes de que termine `docs.update`, Tisty guarda el texto con las mismas reglas. Si no puede guardarlo, lo conserva para la persona.",
+        "No sirve en el diario, cuyos días se cambian uno por uno. Guarda lo pendiente con `store.set`."
       ],
       "params": {
         "text": "Texto completo del documento, tal como lo guardaría el plugin, o `null` cuando no quede nada pendiente."
@@ -362,22 +389,8 @@
         "denied": "El plugin no puede mostrar esta hoja.",
         "locked": "No se puede escribir en el documento en este momento.",
         "invalid": "Falta `text`, o no es un texto ni `null`.",
+        "unfit": "El documento no se puede reescribir entero, como el diario.",
         "too-big": "El texto supera el máximo de caracteres."
-      }
-    },
-    "sheet.resize": {
-      "does": "Ajusta la altura de la hoja a su contenido.",
-      "notes": [
-        "Está disponible solo en las hojas organizadas por días, con `layout` igual a `days`.",
-        "Si la altura está fuera de los límites, se aplica el límite más cercano. Si la hoja crece sola una y otra vez, Tisty detiene el crecimiento en la altura alcanzada.",
-        "Tisty usa la última altura la próxima vez que abre la hoja."
-      ],
-      "params": {
-        "height": "Altura de la hoja, en píxeles."
-      },
-      "errors": {
-        "denied": "El plugin no puede mostrar esta hoja.",
-        "invalid": "`height` no es un número."
       }
     },
     "tree.show": {
@@ -539,6 +552,13 @@
         "rowsAbove": "Indica si Tisty muestra filas propias encima, en un recuadro abierto por abajo que la tarjeta debe continuar: su primer recuadro va sin margen superior ni esquinas superiores redondeadas. Si se omite, no hay filas."
       }
     },
+    "FolderChangedArgs": {
+      "is": "Parámetros de `folder.changed`. También llegan en el campo `folder` de `hello`.",
+      "fields": {
+        "folder": "Identificador de la carpeta, o `null` si todavía no se ha creado.",
+        "open": "Identificador que el plugin pasó a `ui.open`, uno de los declarados en `opens`. Llega una sola vez. Es `null` si no se pidió nada."
+      }
+    },
     "CardThing": {
       "is": "Tipo de elemento al que se refiere una tarjeta.",
       "values": {
@@ -565,6 +585,12 @@
       "is": "Parámetros de `card.resize`.",
       "fields": {
         "height": "Altura del contenido de la tarjeta, en píxeles. Con `0`, la tarjeta no ocupa espacio; úsalo cuando no haya nada que mostrar."
+      }
+    },
+    "CardSetEditingArgs": {
+      "is": "Parámetros de `card.setEditing`.",
+      "fields": {
+        "on": "`true` para escribir en el documento; `false` para volver a leerlo."
       }
     },
     "CommandDone": {
@@ -687,11 +713,11 @@
     "SheetChangedArgs": {
       "is": "Parámetros de `sheet.changed`. También llegan en el campo `sheet` de `hello`.",
       "fields": {
-        "doc": "Identificador del documento, o `null` si es un día bloqueado o archivado. En ese caso, Tisty muestra ese día debajo de la hoja, que solo sirve para escribir en el día de hoy.",
+        "doc": "Identificador del documento.",
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
-        "title": "Título del documento, o `null` si no tiene título o si `doc` es `null`.",
+        "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento. En una hoja organizada por días, indica si se puede escribir en el día de hoy, sea cual sea el día que se muestra."
+        "writable": "Indica si el plugin puede escribir ahora en el documento."
       }
     },
     "SheetHoldArgs": {
@@ -700,23 +726,18 @@
         "text": "Texto completo del documento, tal como lo guardaría el plugin, o `null` cuando no quede nada pendiente."
       }
     },
-    "SheetResizeArgs": {
-      "is": "Parámetros de `sheet.resize`.",
-      "fields": {
-        "height": "Altura de la hoja, en píxeles."
-      }
-    },
     "TreeRow": {
       "is": "Una fila de la barra lateral, dibujada por Tisty. `kind` indica de qué tipo es y qué campos admite.",
       "fields": {
         "add": "Botón + de la sección. Solo en filas `section`.",
         "id": "En `section`, identificador de una sección declarada en el manifiesto, sin repetirla en el mismo nivel. En `folder` y `doc`, identificador de una carpeta o un documento de la carpeta de agentes, una sola vez en todas las filas.",
-        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `tisty`, una fila que Tisty gestiona por su cuenta.",
+        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `tisty`, retirada desde la 1.1.0: se acepta y no muestra nada.",
         "rows": "Filas que contiene. En `folder`, lo que la carpeta contiene y no se nombra aparece después, dibujado por Tisty.",
         "name": "Nombre de un agente o de una skill, en una línea. Si el grupo reúne los archivos de una sola skill, se puede plegar. Solo en filas `group`.",
         "note": "Texto breve a la derecha del documento. Solo en filas `doc`.",
+        "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
         "state": "Identificador de un estado declarado en el manifiesto. Si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc`.",
-        "row": "Fila propia de Tisty que se muestra, sin repetirla en el mismo nivel. Solo en filas `tisty`."
+        "row": "Fila que Tisty dibujaba por su cuenta, sin repetirla en el mismo nivel. Solo en filas `tisty`, que ya no muestran nada."
       }
     },
     "TreeAdd": {
@@ -741,11 +762,11 @@
       }
     },
     "TistyRow": {
-      "is": "Filas de la carpeta de agentes que Tisty dibuja por su cuenta.",
+      "is": "Filas de la carpeta de agentes que Tisty dibujaba por su cuenta. Retiradas desde la 1.1.0: se aceptan y no muestran nada.",
       "values": {
-        "skill-readers": "Pregunta a la persona si Tisty debe escribir sus skills también en la carpeta de otro agente que las lee.",
+        "skill-readers": "Preguntaba a la persona si Tisty debía escribir sus skills también en la carpeta de otro agente que las lee.",
         "skills-short": "Skills que no llegan a algunos agentes.",
-        "skills-unused": "Línea que filtra la sección para mostrar solo las skills sin uso reciente.",
+        "skills-unused": "Línea que filtraba la sección para mostrar solo las skills sin uso reciente.",
         "tisty-own": "Sección con las skills y los hooks propios de Tisty."
       }
     },

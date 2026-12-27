@@ -20,7 +20,6 @@ use tisty_plugin::calls::agents::{
 use tisty_plugin::calls::{Fault, Listed, Maybe, Text, read};
 use tisty_plugin::record::Installed;
 
-use super::form::Blank;
 use super::named_places::hook_named;
 use super::tickets::Tickets;
 use super::told::as_declared;
@@ -38,6 +37,7 @@ use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_bridge::why::because;
 use crate::plugin_bridge::{Refused, admitted, doc_reached, json as said};
 use crate::plugin_journal::hand_named;
+use crate::session::{Aside, Reads};
 use crate::wiring::hooks::{Kind as Agent, Why};
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::AgentHook;
@@ -64,7 +64,7 @@ enum Wish {
 /// All the person is shown, so a yes is only for this.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Shown {
+pub(crate) struct Shown {
     does: &'static str,
     name: String,
     script: Option<String>,
@@ -81,6 +81,16 @@ struct Shown {
     door: bool,
     files: Vec<Reached>,
     idle: Vec<Idle>,
+}
+
+impl Shown {
+    /// For a window that shows the script by itself.
+    pub(crate) fn without_script(self) -> Self {
+        Self {
+            script: None,
+            ..self
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -166,11 +176,11 @@ fn answered(
     Ok(match method {
         Method::AgentsListHooks => {
             let AgentsListHooks { kind } = read(args)?;
-            let mut session = held(session);
-            session.reload().map_err(|_| Refused::Failed)?;
+            crate::session::caught_up(session).map_err(|_| Refused::Failed)?;
+            let seen = Aside::of(&held(session));
             said(&match kind {
-                HookKind::Tisty => listed(&session, record)?,
-                HookKind::Found => loose(&session, place)?,
+                HookKind::Tisty => listed(&seen, record)?,
+                HookKind::Found => loose(&seen, place)?,
             })?
         }
         Method::AgentsGetHook => {
@@ -194,14 +204,7 @@ fn answered(
             )?)?
         }
         _ => {
-            let wish = match wished(record, method, args)? {
-                Ok(wish) => wish,
-                Err(blank) => {
-                    let mut session = held(session);
-                    session.reload().map_err(|_| Refused::Failed)?;
-                    return super::form::asked(&session, record, blank);
-                }
-            };
+            let wish = wished(record, method, args)?;
             let mut session = held(session);
             session.reload().map_err(|_| Refused::Failed)?;
             let Some(change) = worked_out(&session, record, place, wish)? else {
@@ -242,8 +245,7 @@ pub(super) fn misread(name: &str, script: &str) -> bool {
     ends_a_line_unseen(script) || read_as_other_words(name, script)
 }
 
-// A new one told in part is a form: the person fills in the rest, so what is told has to fit as if all of it were.
-fn wished(record: &Installed, method: Method, args: &Value) -> Result<Result<Wish, Blank>, Fault> {
+fn wished(record: &Installed, method: Method, args: &Value) -> Result<Wish, Fault> {
     if method == Method::AgentsSetHook {
         let AgentsSetHook {
             id,
@@ -252,10 +254,10 @@ fn wished(record: &Installed, method: Method, args: &Value) -> Result<Result<Wis
         } = read(args)?;
         let file = id.into_string();
         let distro = distro(record, asked)?;
-        return Ok(Ok(match on {
+        return Ok(match on {
             true => Wish::On { file, distro },
             false => Wish::Off { file, distro },
-        }));
+        });
     }
     let asked: AgentsCreateHook = read(args)?;
     if asked.kind == HookSource::Found {
@@ -271,60 +273,45 @@ fn wished(record: &Installed, method: Method, args: &Value) -> Result<Result<Wis
             return Err(Fault::invalid(field));
         }
         let key = asked.key.0.ok_or_else(|| Fault::invalid("key"))?;
-        return Ok(Ok(Wish::Bring(key.into_string())));
+        return Ok(Wish::Bring(key.into_string()));
     }
     if asked.key.0.is_some() {
         return Err(Fault::invalid("key"));
     }
-    let whole = asked.name.0.is_some()
-        && asked.event.0.is_some()
-        && asked.tools.0.is_some()
-        && asked.timeout_seconds.0.is_some()
-        && asked.agents.0.is_some()
-        && asked.everyone.0.is_some();
-    let filled = new(asked)?;
-    Ok(match whole {
-        true => Ok(Wish::New(filled)),
-        false => Err(Blank::Hook {
-            told: args.clone(),
-            filled,
-        }),
-    })
+    Ok(Wish::New(new(asked)?))
 }
 
 fn new(asked: AgentsCreateHook) -> Result<NewHook, Fault> {
-    let event = asked.event.0.map_or(Event::BeforeTool, event_of);
-    let tools = asked.tools.0.map_or_else(
-        || match event.on_tools() {
-            true => Tools::Shell,
-            false => Tools::Any,
-        },
-        tools_of,
-    );
-    let agents = asked
+    let missing = |field| move || Fault::invalid(field);
+    let agents: Vec<_> = asked
         .agents
         .0
-        .map(|all| all.into_iter().map(Text::into_string).collect())
-        .unwrap_or_else(|| vec!["codex".to_owned()]);
+        .ok_or_else(missing("agents"))?
+        .into_iter()
+        .map(Text::into_string)
+        .collect();
     if agents.is_empty() || !agents.iter().all(|id| known_agent(id)) {
         return Err(Fault::invalid("agents"));
     }
-    let timeout = asked.timeout_seconds.0.unwrap_or(TIMEOUT_AT_MOST);
-    if !(1..=TIMEOUT_AT_MOST).contains(&timeout) {
-        return Err(Fault::invalid("timeoutSeconds"));
-    }
-    let free = || format!("{}.sh", ulid::Ulid::generate()).to_lowercase();
+    let timeout = asked
+        .timeout_seconds
+        .0
+        .filter(|seconds| (1..=TIMEOUT_AT_MOST).contains(seconds))
+        .ok_or_else(missing("timeoutSeconds"))?;
+    let event = event_of(asked.event.0.ok_or_else(missing("event"))?);
+    let tools = tools_of(asked.tools.0.ok_or_else(missing("tools"))?);
+    let name = asked.name.0.ok_or_else(missing("name"))?;
     Ok(NewHook {
-        name: asked.name.0.map_or_else(free, Text::into_string),
+        name: name.into_string(),
         event: event.word().to_owned(),
         tools: tools.word().to_owned(),
         timeout,
         agents,
-        everyone: asked.everyone.0.unwrap_or(false),
+        everyone: asked.everyone.0.ok_or_else(missing("everyone"))?,
     })
 }
 
-const fn event_of(asked: HookEvent) -> Event {
+pub(super) const fn event_of(asked: HookEvent) -> Event {
     match asked {
         HookEvent::Start => Event::Start,
         HookEvent::Prompt => Event::Prompt,
@@ -334,7 +321,7 @@ const fn event_of(asked: HookEvent) -> Event {
     }
 }
 
-const fn tools_of(asked: HookTools) -> Tools {
+pub(super) const fn tools_of(asked: HookTools) -> Tools {
     match asked {
         HookTools::Any => Tools::Any,
         HookTools::Shell => Tools::Shell,
@@ -343,7 +330,7 @@ const fn tools_of(asked: HookTools) -> Tools {
     }
 }
 
-fn known_agent(id: &str) -> bool {
+pub(super) fn known_agent(id: &str) -> bool {
     let home = |one: &str| {
         !one.is_empty()
             && one
@@ -353,8 +340,8 @@ fn known_agent(id: &str) -> bool {
     Agent::named(id).is_some() || id.strip_prefix(COPILOT).is_some_and(home)
 }
 
-fn listed(session: &Session, record: &Installed) -> Result<Listed<HookListed>, Refused> {
-    let ledger = Ledger::open(session.paths.data(), &agents_sync::here());
+fn listed(session: &impl Reads, record: &Installed) -> Result<Listed<HookListed>, Refused> {
+    let ledger = Ledger::open(session.paths().data(), &agents_sync::here());
     let gate = gated(session, &ledger);
     let (_, order) = agent_rows::listed(session);
     let mut bodies: BTreeMap<String, String> = bodies(session).into_iter().collect();
@@ -384,7 +371,7 @@ fn listed(session: &Session, record: &Installed) -> Result<Listed<HookListed>, R
     Ok(Listed::whole(items?))
 }
 
-fn loose(session: &Session, place: &Place) -> Result<Listed<HookListed>, Refused> {
+fn loose(session: &impl Reads, place: &Place) -> Result<Listed<HookListed>, Refused> {
     let taken = hooks_found::hook_names(session);
     let items: Result<_, Refused> = hooks_found::found(place, &taken)
         .into_iter()
@@ -577,9 +564,9 @@ pub(super) fn kebab(word: &str) -> String {
     out
 }
 
-pub(super) fn reached(session: &Session, record: &Installed, file: &str) -> bool {
-    let mut all = session.state.docs.values();
-    all.any(|kept| kept.file == file && doc_reached(&session.state, record, kept))
+pub(super) fn reached(session: &impl Reads, record: &Installed, file: &str) -> bool {
+    let mut all = session.state().docs.values();
+    all.any(|kept| kept.file == file && doc_reached(session.state(), record, kept))
 }
 
 pub(super) fn refused(why: Refusal) -> Refused {
@@ -603,6 +590,10 @@ fn worked_out(
     place: &Place,
     wish: Wish,
 ) -> Result<Option<Change>, Fault> {
+    // One that runs can always be taken out.
+    if !matches!(wish, Wish::Off { .. }) {
+        super::kept_up(session)?;
+    }
     match wish.clone() {
         Wish::New(asked) => Ok(Some(made(session, record, wish, &asked)?)),
         Wish::Bring(key) => brought(session, record, place, wish, &key).map(Some),
@@ -666,7 +657,7 @@ fn made(
     })
 }
 
-pub(super) fn worded(session: &Session, asked: &NewHook) -> Result<String, Refused> {
+fn worded(session: &Session, asked: &NewHook) -> Result<String, Refused> {
     user_hooks::worded(session, asked).map_err(|why| match why.code {
         "agentHookNameTaken" => Refused::Unfit,
         _ => Refused::Invalid,
@@ -728,6 +719,16 @@ fn mine(session: &Session, record: &Installed) -> Result<(), Refused> {
 }
 
 fn turned(wish: Wish, on: bool, distro: Option<String>, coming: Coming) -> Change {
+    let print = coming.look.print.clone();
+    Change {
+        wish,
+        print,
+        shown: shown(on, distro, coming),
+    }
+}
+
+/// What the person is shown before a hook is registered, or taken out of the agents.
+pub(crate) fn shown(on: bool, distro: Option<String>, coming: Coming) -> Shown {
     let Coming {
         look,
         rows,
@@ -755,34 +756,30 @@ fn turned(wish: Wish, on: bool, distro: Option<String>, coming: Coming) -> Chang
         does: "returns",
         raw: Some(seen(&one.raw)),
     }));
-    Change {
-        wish,
-        print: look.print,
-        shown: Shown {
-            does: if on { "registers" } else { "unregisters" },
-            name: look.name,
-            script: on.then(|| seen(&look.script)),
-            event: look.event,
-            tools: look.tools,
-            seconds: look.timeout,
-            agents: look.agents.iter().map(|id| called(id)).collect(),
-            source: None,
-            needs: look.missing.filter(|_| on && distro.is_none()),
-            distro,
-            came: look.came.filter(|_| on),
-            warns: Vec::new(),
-            everywhere: false,
-            door: look.door,
-            files,
-            idle: rows
-                .iter()
-                .filter(|row| !writes(row))
-                .map(|row| Idle {
-                    agent: row.name.clone(),
-                    why: idles(row),
-                })
-                .collect(),
-        },
+    Shown {
+        does: if on { "registers" } else { "unregisters" },
+        name: look.name,
+        script: on.then(|| seen(&look.script)),
+        event: look.event,
+        tools: look.tools,
+        seconds: look.timeout,
+        agents: look.agents.iter().map(|id| called(id)).collect(),
+        source: None,
+        needs: look.missing.filter(|_| on && distro.is_none()),
+        distro,
+        came: look.came.filter(|_| on),
+        warns: Vec::new(),
+        everywhere: false,
+        door: look.door,
+        files,
+        idle: rows
+            .iter()
+            .filter(|row| !writes(row))
+            .map(|row| Idle {
+                agent: row.name.clone(),
+                why: idles(row),
+            })
+            .collect(),
     }
 }
 
@@ -883,7 +880,6 @@ fn done(
 }
 
 pub fn disown(plugin: &str) {
-    super::form::disown(plugin);
     WAITING.drop(plugin);
     super::entry::disown(plugin);
     super::trying::disown(plugin);

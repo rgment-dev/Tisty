@@ -149,7 +149,7 @@ fn the_first_words_of_a_year_make_its_book_and_its_month_and_the_book_names_the_
     assert_eq!(page.title.as_deref(), Some("Noviembre"));
     let held = books(room.path(), &state);
     assert!(within(&held, page) && within(&held, book));
-    assert_eq!(month_of_page(room.path(), &state, page), Some((2026, 11)));
+    assert_eq!(month_of(&state, page), Some((2026, 11)));
 
     let whole = named(
         room.path(),
@@ -185,21 +185,6 @@ fn the_last_day_of_a_year_and_the_first_of_the_next_write_in_their_own_books() {
     assert_eq!(book.title.as_deref(), Some("Diario 2027"));
     let found = book_of(room.path(), &state, 2026).unwrap();
     assert_eq!(found.file, december.book);
-}
-
-#[test]
-fn a_book_s_newest_page_is_its_latest_month_whatever_language_each_is_named_in() {
-    let room = tempfile::tempdir().unwrap();
-    let mut state = State::default();
-    let november = opened_into(room.path(), &mut state, day("2026-11-15"), &SPANISH);
-    let december = opened_into(room.path(), &mut state, day("2026-12-01"), &ENGLISH);
-    opened_into(room.path(), &mut state, day("2026-03-02"), &SPANISH);
-    let id_of = |file: &str| state.docs.values().find(|one| one.file == file).unwrap().id;
-
-    let newest = newest_page(&state, id_of(&november.book)).unwrap();
-
-    assert_eq!(newest.file, december.page);
-    assert_eq!(newest_page(&state, id_of(&november.page)), None);
 }
 
 #[test]
@@ -281,75 +266,6 @@ fn only_the_person_opens_the_diary_to_agents() {
     assert!(state.diary_open);
     state.apply(&ev(4, "dev_here", Op::DiaryAgents { open: false }));
     assert!(!state.diary_open);
-}
-
-#[test]
-fn the_tasks_closed_on_a_day_are_the_ones_done_that_day_and_not_hidden() {
-    let mut state = State::default();
-    let zone = jiff::tz::TimeZone::UTC;
-    let noon = day("2026-11-15")
-        .at(12, 0, 0, 0)
-        .to_zoned_datetime(zone.clone())
-        .unwrap();
-    let ms = noon.timestamp().as_millisecond();
-    let mut add = |title: &str, at: i64| {
-        let id = ulid::Ulid::generate();
-        state.apply(&ev(
-            at,
-            "dev_here",
-            Op::TaskAdd {
-                id,
-                d: crate::event::TaskAdd::new(title, "a0"),
-            },
-        ));
-        id
-    };
-    let walk = add("Pasear a Rina", ms - 10);
-    let vet = add("Vacuna de Roger", ms - 9);
-    let hidden = add("Algo mío", ms - 8);
-    let dropped = add("Ya no", ms - 7);
-    let yesterday = add("Ayer", ms - 6);
-    let open = add("Abierta", ms - 5);
-    state.apply(&ev(
-        ms + 2,
-        "dev_here",
-        Op::TaskDone {
-            id: vet,
-            filled: false,
-        },
-    ));
-    state.apply(&ev(
-        ms + 1,
-        "dev_here",
-        Op::TaskDone {
-            id: walk,
-            filled: false,
-        },
-    ));
-    state.apply(&ev(
-        ms + 3,
-        "dev_here",
-        Op::TaskDone {
-            id: hidden,
-            filled: false,
-        },
-    ));
-    state.apply(&ev(ms + 4, "dev_here", Op::TaskHide { id: hidden }));
-    state.apply(&ev(ms + 5, "dev_here", Op::TaskDrop { id: dropped }));
-    state.apply(&ev(
-        ms - 86_400_000,
-        "dev_here",
-        Op::TaskDone {
-            id: yesterday,
-            filled: false,
-        },
-    ));
-    let closed: Vec<_> = closed_on(&state, day("2026-11-15"), &zone)
-        .into_iter()
-        .map(|task| task.id)
-        .collect();
-    assert_eq!(closed, vec![walk, vet]);
-    assert!(!closed.contains(&open));
 }
 
 #[test]

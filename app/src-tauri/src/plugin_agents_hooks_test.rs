@@ -1181,3 +1181,41 @@ fn an_entry_changed_by_hand_gives_way_to_tistys_once_the_person_deletes_it() {
     lab.yes(&asked).unwrap();
     assert_eq!(in_droid(&lab)["state"], "there");
 }
+
+#[test]
+fn the_plugin_lists_the_hooks_with_the_session_free() {
+    let lab = lab("agents");
+    let read = crate::answers::agents_rest::tests::read_with_it_free(&lab.lent.session);
+
+    for kind in ["tisty", "found"] {
+        read.set(0);
+        lab.asks(Method::AgentsListHooks, json!({ "kind": kind }))
+            .unwrap();
+        assert!(read.get() > 0, "{kind} read nothing, so it proves nothing");
+    }
+}
+
+#[test]
+fn with_nobody_keeping_the_folder_a_hook_goes_in_nowhere_and_one_that_runs_can_still_be_taken_out()
+{
+    if !crate::plugin_went::plugins_run_here() {
+        return;
+    }
+    let lab = lab("hooks-nobody-keeps");
+    lab.registered();
+    let asked = lab.turns(true).ok();
+    crate::answers::agents_sync::tests::nobody_shows_the_folder(&held(&lab.lent.session).paths);
+    let before = lab.everything();
+
+    assert_eq!(lab.turns(true).unwrap_err(), Refused::AgentsOff);
+    let new = lab.asks(Method::AgentsCreateHook, new_hook());
+    assert_eq!(new.unwrap_err(), Refused::AgentsOff);
+    if let Some(ticket) = asked.filter(|one| one["ticket"].is_string()) {
+        assert_eq!(lab.yes(&ticket).unwrap_err(), Refused::AgentsOff);
+    }
+    assert_eq!(lab.everything(), before);
+
+    let out = lab.turns(false).unwrap();
+    lab.yes(&out).unwrap();
+    assert!(!lab.agents_file().contains("\"run-hook\""));
+}

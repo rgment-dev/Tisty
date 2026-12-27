@@ -2,7 +2,8 @@ import type { DocRead, DocWritten, TistyMethods } from "tisty-api";
 import { draftLanded, draftSetAside, draftTyped, letDraftGo, pageWrites } from "../drafts";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { holds, PATIENCE, queued, within } from "../saving";
-import { BridgeRefusal, type Method } from "./bridge";
+import { BridgeRefusal, type Method, type Typed } from "./bridge";
+import type { Press } from "./gesture";
 import { called } from "./methods";
 import { keepsWords, landedIn } from "./writing";
 
@@ -10,11 +11,15 @@ const READ = "docs.get" satisfies keyof TistyMethods;
 const WRITE = "docs.update" satisfies keyof TistyMethods;
 const TEXT_AT_MOST = 500_000;
 
+type Typing = Pick<Press, "at"> & { readonly kind: string };
+
 interface Shown {
   readonly plugin: string;
   readonly doc: string;
   readonly file: string;
   readonly writable: () => boolean;
+  // The type of the sheet, when the person was at it right now.
+  readonly typed: () => Promise<Typing | undefined>;
 }
 
 interface Hold {
@@ -32,8 +37,12 @@ const told = (args: unknown): string | null => {
 };
 
 export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
-  const { plugin, doc, file, writable } = shown;
+  const { plugin, doc, file, writable, typed } = shown;
   let text: string | null = null;
+  // Who typed those words, when the person did.
+  let hand: Promise<Typing | undefined> | undefined;
+  // The last key a write stood for.
+  let used = Number.NEGATIVE_INFINITY;
   let print: string | undefined;
   let over: string | undefined;
   let landed: string | undefined;
@@ -63,8 +72,29 @@ export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
       return said;
     },
   };
+  // A page writes one at a time, so the words it holds may be written long after their last key.
+  const handOf = async (args: unknown): Typed => {
+    const asked = args as { id?: unknown; text?: unknown } | null;
+    const typing = asked?.id === doc && asked.text === text ? hand : undefined;
+    const press = await write.hand?.(args);
+    if (press) {
+      used = Math.max(used, press.at);
+      return press;
+    }
+    const one = await typing;
+    if (!one || one.at <= used) return undefined;
+    const before = used;
+    used = one.at;
+    return {
+      ...one,
+      back: () => {
+        used = before;
+      },
+    };
+  };
   methods[WRITE] = {
     ...write,
+    hand: handOf,
     run: (args, ...rest) => {
       const asked = args as { id?: unknown; print?: unknown; text?: unknown } | null;
       if (asked?.id !== doc) return write.run(args, ...rest);
@@ -90,12 +120,14 @@ export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
   const land = async () => {
     // A page that is gone leaves its words to Tisty alone, so nothing here waits for good.
     await (closed ? within(writing).catch(() => undefined) : writing);
+    const typing = await hand;
     const words = text;
     if (words === null) return;
     if (landed !== words) {
       const on = basis ? basis.print : print;
       try {
-        const asked = called(plugin, WRITE, { id: doc, print: on, text: words });
+        const args = { id: doc, print: on, text: words };
+        const asked = called(plugin, WRITE, args, undefined, typing?.kind);
         const said = (await within(asked)) as DocWritten;
         over = print;
         print = said.print;
@@ -145,6 +177,8 @@ export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
     say: async (args) => {
       if (!writable()) throw new BridgeRefusal("locked");
       const said = told(args);
+      const before = text === null ? undefined : hand;
+      hand = said === null ? undefined : typed().then(async (now) => now ?? (await before));
       text = said === landed && sent === 0 ? null : said;
       basis = undefined;
       // On the disk at every key, so a crash before the page writes them loses none.

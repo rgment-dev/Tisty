@@ -149,6 +149,29 @@ const SCRIPT = {
   seconds: 5,
 };
 const LACKS = { by: "person", permission: "docs.read", ask: "settings" };
+const CHANGE = {
+  kind: "proposal",
+  file: "style.md",
+  title: "style",
+  print: "p",
+  over: "o",
+  locked: false,
+  lines: [],
+  more: false,
+  bare: null,
+  against: null,
+  signals: [],
+  retimed: null,
+  via: null,
+  at: null,
+  stale: false,
+  unfit: null,
+  hand: null,
+  approved: null,
+  registers: null,
+  unregistered: null,
+};
+
 const LOOKED: Record<string, unknown> = {
   "linked.ask": [TARGET],
   "linked.propose": WRITE,
@@ -158,13 +181,27 @@ const LOOKED: Record<string, unknown> = {
   "agents.addLead": AGENTS,
   "agents.createRule": AGENTS,
   "agents.copyRule": AGENTS,
+  "agents.resolveChange": CHANGE,
   "agents.createSkill": AGENTS,
   "agents.moveSkill": AGENTS,
+  "agents.setHeader": AGENTS,
   "agents.createHook": HOOK,
   "agents.setHook": HOOK,
   "agents.setHookEntry": ENTRY,
   "agents.runHook": TRY,
   "processes.run": SCRIPT,
+  "agents.resolveDraft": {
+    id: "d1",
+    kind: "rule",
+    name: "style",
+    print: "p",
+    at: "2026-12-17T10:00:00Z",
+    via: null,
+    fits: true,
+    files: [],
+    hook: null,
+    whoms: [],
+  },
 };
 
 class Watching {
@@ -189,6 +226,7 @@ beforeEach(() => {
   forgetRequests();
   tauri.invoke.mockReset().mockImplementation(async (cmd: string, args?: { method?: string }) => {
     if (cmd === "plugin_standing") return LACKS;
+    if (cmd === "agents_state") return { folder: null, consented: false, assistants: [] };
     if (cmd !== "plugin_call") return null;
     if (slow) await new Promise((done) => setTimeout(done, slow));
     return LOOKED[args?.method ?? ""] ?? {};
@@ -231,17 +269,21 @@ const QUESTIONS: readonly (readonly [string, unknown])[] = [
   ["linked.propose", CHANGES],
   ["linked.resolve", { changes: [{ path: "{home}/a.md", keep: "file" }] }],
   ["agents.keep", KEPT],
+  ["agents.resolveChange", { id: "d1", kind: "proposal", print: "p" }],
   ["agents.setHere", { id: "d1", here: true }],
   ["agents.addLead", {}],
   ["agents.createRule", { to: "claude" }],
   ["agents.copyRule", { id: "d1", to: "claude" }],
   ["agents.createSkill", { name: "a", about: "A", to: "claude" }],
   ["agents.moveSkill", { ids: ["d1"], to: "claude" }],
+  ["agents.setHeader", { id: "d1", print: "p", name: "a" }],
   ["agents.createHook", { kind: "found", key: "k" }],
   ["agents.setHook", { id: "d1", on: true }],
   ["agents.openImport", {}],
+  ["agents.runSync", {}],
   ["agents.setHookEntry", { id: "d1", agent: "claude-code", at: "~/a.json", do: "take" }],
   ["agents.runHook", { id: "d1" }],
+  ["agents.resolveDraft", { id: "d1", print: "p" }],
   ["processes.run", { name: "a.sh", script: "x" }],
   ["permissions.ask", { method: "docs.read" }],
 ];

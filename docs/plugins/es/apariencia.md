@@ -25,6 +25,8 @@ Los elementos HTML básicos ya tienen estilo: títulos, párrafos, enlaces, boto
 
 Tus estilos siempre tienen prioridad sobre los de `look.css`.
 
+Para mostrar lo que devuelve `docs.draw`, enlaza también `words.css` y pon el HTML dentro de un elemento de clase `tisty-words`. No cambia nada fuera de ese elemento, y una clase tuya tiene prioridad sobre sus estilos.
+
 ## Usar los colores
 
 Usa las variables `--tisty-*` en lugar de colores fijos:

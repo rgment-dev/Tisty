@@ -38,6 +38,7 @@ pub(super) fn gate_of(
     going: &BTreeSet<String>,
     bundled: impl FnOnce() -> Vec<agents::Bundled>,
 ) -> Gate {
+    crate::session::reads_the_disk();
     let mut gate = agents::gate(&agents::Asked {
         state,
         docs: &paths.docs(),

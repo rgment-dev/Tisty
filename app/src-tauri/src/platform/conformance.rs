@@ -190,10 +190,10 @@ pub fn pictures(system: &impl Pictures, room: &Path) {
 }
 
 pub fn global_shortcut<G: GlobalShortcut>(system: &G) {
-    let task = system.offered(Door::Task);
-    let idea = system.offered(Door::Idea);
+    let task = system.offered(&Door::Task);
+    let mode = system.offered(&Door::Mode("notebook/jot".to_owned()));
     assert!(
-        !task.is_empty() && !idea.is_empty(),
+        !task.is_empty() && !mode.is_empty(),
         "each door offers some"
     );
     assert_eq!(
@@ -201,14 +201,14 @@ pub fn global_shortcut<G: GlobalShortcut>(system: &G) {
         G::OFFERS_ALT_SPACE,
         "Ctrl+Alt+Space is offered exactly when the system says so"
     );
-    let all: Vec<_> = task.iter().chain(&idea).collect();
+    let all: Vec<_> = task.iter().chain(&mode).collect();
     let names: HashSet<_> = all.iter().map(|(name, _)| *name).collect();
     let combos: HashSet<_> = all.iter().map(|(_, combo)| combo.id()).collect();
     assert_eq!(names.len(), all.len(), "no name is offered twice");
     assert_eq!(
         combos.len(),
         all.len(),
-        "the two doors never share a combination"
+        "a task and a mode never share a combination"
     );
 }
 

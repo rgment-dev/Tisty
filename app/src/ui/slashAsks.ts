@@ -4,9 +4,9 @@ import type { Asked, Asking } from "tisty-editor/edit";
 import { allowedKinds, folderAllows, type Lodged } from "../folderAllows";
 import { keptAll, pastedKept } from "../kept";
 import { t } from "../locales";
+import { drawsDiagrams } from "../plugins/carried";
 import { makesDiagrams } from "../plugins/handed";
 import { useHosted } from "../plugins/host";
-import { diagramsAt, diagramsOpenedOrWhy, standsIn, useDiagramsAt } from "../plugins/whereabouts";
 import { saidPlainly } from "../refusal";
 import { attachedPicked } from "../reshaping";
 import type { Picked } from "./Picking";
@@ -63,8 +63,9 @@ export const useSlashAsks = ({
   onPicked,
 }: Asks): Asking | undefined => {
   const { agents, diary, agentFile } = lodged;
-  const at = useDiagramsAt();
-  const diagrams = makesDiagrams(useHosted().plugins) || standsIn(at);
+  const { plugins } = useHosted();
+  const diagrams = makesDiagrams(plugins);
+  const drawn = drawsDiagrams(plugins);
   return useMemo<Asking | undefined>(
     () =>
       bolted
@@ -74,6 +75,7 @@ export const useSlashAsks = ({
               leafy ? LEAFY : PAGED,
               folderAllows({ agents, diary, agentFile }),
             ).filter((kind) => diagrams || !DIAGRAMS.has(kind)),
+            drawn,
             tags,
             linkable,
             headsOf,
@@ -105,9 +107,7 @@ export const useSlashAsks = ({
                           : "leafNeedsTitle",
                   ),
                 );
-              const picked = () => onPicked({ kind, at, put, file, before });
-              if (!DIAGRAMS.has(kind) || diagramsAt() === "open") return picked();
-              void diagramsOpenedOrWhy().then((why) => (why ? onError(why) : picked()));
+              onPicked({ kind, at, put, file, before });
             },
           },
     [
@@ -117,6 +117,7 @@ export const useSlashAsks = ({
       diary,
       agentFile,
       diagrams,
+      drawn,
       onError,
       onPicked,
       file,

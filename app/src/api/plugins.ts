@@ -1,8 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Answered, BarPlace, Body, Lacks, SaveKind } from "tisty-api";
+import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
 import type { Official } from "../plugins/went";
-import type { NewHook, Whom } from "./linkedFiles";
 import type { OpenPlugin } from "./pluginOpened";
 
 export interface ProcessRan {
@@ -30,8 +29,27 @@ export const callToken = (): string =>
 
 // Rust holds what each plugin was approved for and answers only within that reach.
 // `call` names this one call, so the window can stop it in Rust once it stops waiting.
-export const pluginCall = (id: string, method: string, args: unknown, call: string = callToken()) =>
-  invoke<unknown>("plugin_call", { id, call, method, args: args ?? null });
+export const pluginCall = (
+  id: string,
+  method: string,
+  args: unknown,
+  call: string = callToken(),
+  sheet?: string,
+) =>
+  invoke<unknown>("plugin_call", {
+    id,
+    call,
+    method,
+    args: args ?? null,
+    ...(sheet && { hand: sheet }),
+  });
+
+export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
+  invoke("plugin_entry_yes", { id, args, hand: sheet });
+
+/** Where the link of a document a plugin names leads, for the window alone. */
+export const pluginLink = (id: string, args: unknown): Promise<string> =>
+  invoke("plugin_link", { id, args: args ?? null });
 
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
@@ -109,22 +127,6 @@ export const pluginAgentsHook = (
   back: boolean,
 ): Promise<AgentsWritten> => invoke("plugin_agents_hook", { id, ticket, back });
 
-// What the person saved in the form a plugin opened.
-export type FormSaved =
-  | { kind: "skill"; name: string; about: string; level: Whom; here: boolean }
-  | { kind: "hook"; asked: NewHook }
-  | { kind: "found"; key: string };
-
-export interface FormMade {
-  readonly id: string;
-  readonly title: string;
-  // Whether the plugin may read it, and so hear of it.
-  readonly told: boolean;
-}
-
-export const pluginAgentsForm = (id: string, ticket: string, saved: FormSaved): Promise<FormMade> =>
-  invoke("plugin_agents_form", { id, ticket, saved });
-
 export const pluginAgentsEntry = (id: string, ticket: string): Promise<AgentsWritten> =>
   invoke("plugin_agents_entry", { id, ticket });
 
@@ -147,6 +149,9 @@ export const pluginLinkedWithdraw = (id: string, pattern: string): Promise<void>
   invoke("plugin_linked_withdraw", { id, pattern });
 
 export const pluginsInForce = (): Promise<OpenPlugin[]> => invoke("plugins_in_force");
+
+// Whether some plugin keeps the folder of the agents, so Tisty keeps their files up to date.
+export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
 
 // The yes to the script that ticket showed, which runs now; `call` names the run, so the window can stop it.
 export const pluginProcessYes = (id: string, ticket: string, call: string): Promise<ProcessRan> =>
@@ -199,15 +204,25 @@ export const pluginsOpen = (): Promise<OpenPlugin[]> => invoke("plugins_open");
 // The officials the person turned off or removed, where plugins can run.
 export const officialsWent = (): Promise<readonly Official[]> => invoke("officials_went");
 
+// The officials this copy of Tisty carries and the person kept on: a release candidate may carry none.
+export const officialsCarried = (): Promise<readonly Official[]> => invoke("officials_carried");
+
 // Whether this computer can run any plugin at all.
 export const pluginsRun = (): Promise<boolean> => invoke("plugins_run");
 
-// What the open plugins add to the quick capture.
+// What the plugins the person wants on add to the quick capture, open or not.
 export const pluginCaptures = (): Promise<readonly CaptureModes[]> => invoke("plugin_captures");
 
 // Settles once the plugin says it wrote the words; refused, they are still the person's to send again.
 export const pluginCapture = (plugin: string, mode: string, text: string): Promise<void> =>
   invoke("plugin_capture", { plugin, mode, text });
+
+/** Whether these words, handed over at that moment, are already where the plugin writes. */
+export const pluginCaptureWritten = (
+  plugin: string,
+  text: string,
+  since: number,
+): Promise<boolean> => invoke("plugin_capture_written", { plugin, text, since });
 
 // Said by the main window, which runs the plugin, for the capture that waits on it.
 export const pluginCaptured = (ticket: string, ended: CaptureEnded): Promise<void> =>
@@ -225,10 +240,14 @@ export const pluginStoppedByTisty = (id: string): Promise<boolean> =>
 
 export const pluginWorked = (id: string): Promise<void> => invoke("plugin_worked", { id });
 
+/** A page that had missed that many pings answers again. */
+export const pluginAnswered = (id: string, missed: number): Promise<void> =>
+  invoke("plugin_answered", { id, missed });
+
 /** What a plugin changed of one of its own entries; one it left as declared is not listed. */
 export interface ItemNow {
   readonly plugin: string;
-  readonly kind: "view" | "bar";
+  readonly kind: "view" | "bar" | "row";
   readonly id: string;
   readonly hidden: boolean;
   readonly disabled: boolean;

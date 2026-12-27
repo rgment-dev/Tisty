@@ -1,19 +1,23 @@
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { Line } from "../agentsSync";
+import { t } from "../locales";
 
 interface Props {
   readonly lines: readonly Line[];
   readonly gone: string;
   readonly came: string;
-  readonly tall?: boolean;
+  /** Whole has no scroll of its own: the window around it scrolls. */
+  readonly tall?: boolean | "whole";
   // Opens at the first line that changes, however far down it is.
   readonly jumps?: boolean;
+  /** A mark under the last line, for who has to tell it was reached. */
+  readonly end?: RefObject<HTMLSpanElement | null>;
 }
 
 const MARK = { same: " ", tisty: "−", file: "+" } as const;
 const TONE = { same: "text-soft", tisty: "text-hue-red", file: "text-hue-green" } as const;
 
-export default function ComparedLines({ lines, gone, came, tall, jumps }: Props) {
+export default function ComparedLines({ lines, gone, came, tall, jumps, end }: Props) {
   const box = useRef<HTMLPreElement>(null);
   const first = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -22,6 +26,7 @@ export default function ComparedLines({ lines, gone, came, tall, jumps }: Props)
       first.current.offsetTop - box.current.offsetTop - box.current.clientHeight / 3;
   }, [jumps]);
   const firstMoved = lines.findIndex((line) => line.side !== "same");
+  const height = tall === "whole" ? "" : `${tall ? "max-h-[55vh]" : "max-h-64"} overflow-auto`;
   return (
     <div className="mt-3 rounded-[10px] border border-hair">
       <div className="flex gap-4 border-b border-hair px-3 py-1.5 text-[11.5px] text-faint">
@@ -30,7 +35,7 @@ export default function ComparedLines({ lines, gone, came, tall, jumps }: Props)
       </div>
       <pre
         ref={box}
-        className={`${tall ? "max-h-[55vh]" : "max-h-64"} overflow-auto px-3 py-2 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]`}
+        className={`${height} px-3 py-2 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]`}
       >
         {lines.map((line, n) => (
           <span
@@ -42,6 +47,16 @@ export default function ComparedLines({ lines, gone, came, tall, jumps }: Props)
             {MARK[line.side]} {line.text}
           </span>
         ))}
+        {end && (
+          <span
+            ref={end}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a screen reader that does not scroll gets to the end by Tab
+            tabIndex={0}
+            className="mt-2 block text-faint"
+          >
+            {t("pluginRunEnd")}
+          </span>
+        )}
       </pre>
     </div>
   );

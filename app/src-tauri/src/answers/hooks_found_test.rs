@@ -19,6 +19,11 @@ fn place(home: &Path) -> Place {
     }
 }
 
+fn brought(session: &mut Session, place: &Place, key: &str) -> Answer<docs::Doc> {
+    let one = bringing(session, place, key)?;
+    brought_as(session, &one)
+}
+
 // A home whose path is already the canonical one the checks compare against.
 fn a_home() -> (tempfile::TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();

@@ -1,5 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { API_VERSION } from "../plugins/api";
 import { BridgeRefusal, granted } from "../plugins/bridge";
 import { mountPlugin, PLUGIN_ORIGIN, pluginAddress } from "../plugins/frame";
 import { handless } from "../plugins/gesture";
@@ -133,7 +134,7 @@ describe("mountPlugin", () => {
     ];
     expect(message).toEqual({
       kind: "hello",
-      api: "1.0",
+      api: API_VERSION,
       page: "main",
       permissions: [],
       look: expect.any(Object),
@@ -159,7 +160,7 @@ describe("mountPlugin", () => {
         .mockImplementation(() => {});
       frame.dispatchEvent(new Event("load"));
       expect(post.mock.calls[0]?.[0]).toMatchObject({
-        api: "1.0",
+        api: API_VERSION,
         page,
         permissions: ["tasks.read"],
       });

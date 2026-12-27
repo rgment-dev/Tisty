@@ -3,7 +3,6 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error the build's own script carries no types
 import * as site from "../../scripts/guide-site.mjs";
-import { drawAll } from "../guide/diagramming";
 import { topicsOf } from "../guide/reference";
 
 const {
@@ -30,40 +29,11 @@ const referenceFile = (file: string) => {
   return join(at, "crates", "tisty-markdown", "reference", file);
 };
 
-vi.mock("tisty-editor/read", () => ({
-  drawing: async (source: string, dark: boolean) => `${dark ? "dark" : "light"} ${source}`,
-}));
-
 describe("the guide's pages", () => {
   it("wear the page's own CSS, tables included, as the reader hands it", () => {
     const guide = readFileSync("scripts/guide.mjs", "utf8");
     expect(guide).toMatch(/PAGE_CSS: sheet/);
     expect(guide).not.toMatch(/page\.css\?raw/);
-  });
-});
-
-describe("the guide's diagrams", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("are drawn in both looks, in fonts that cover their words, and handed back", async () => {
-    const posted: { at: string; body?: string }[] = [];
-    vi.stubGlobal("fetch", async (at: string, asked?: { body: string }) => {
-      posted.push({ at, body: asked?.body });
-      return { json: async () => ["one", "ñandú"] };
-    });
-    const load = vi.fn(async () => []);
-    vi.stubGlobal("document", { fonts: { load } });
-
-    await drawAll();
-
-    expect(load).toHaveBeenCalledWith('16px "Inter Variable"', "oneñandú");
-    expect(posted.map((one) => one.at)).toEqual(["/sources", "/drawn"]);
-    expect(JSON.parse(posted[1].body ?? "")).toEqual([
-      { source: "one", light: "light one", dark: "dark one" },
-      { source: "ñandú", light: "light ñandú", dark: "dark ñandú" },
-    ]);
   });
 });
 

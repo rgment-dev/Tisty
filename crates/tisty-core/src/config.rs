@@ -252,6 +252,7 @@ fn said_once(named: &str) -> bool {
         .insert(named.to_string())
 }
 
+const IDEA_MODE: &str = "ideas/idea";
 /// Whether this build takes plugins Tisty did not make.
 pub const COMMUNITY_PLUGINS: bool = cfg!(tisty_flag = "community_plugins");
 
@@ -263,6 +264,26 @@ impl Config {
     /// Whether plugins from outside Tisty may load: this build has to take them, and the person to let them in.
     pub fn community_plugins(&self) -> bool {
         COMMUNITY_PLUGINS && self.plugins_community == Some(true)
+    }
+
+    /// The shortcuts picked for the modes of the quick capture, with the one 1.60 and before kept for an idea.
+    pub fn mode_keys(&self) -> std::collections::BTreeMap<String, String> {
+        let mut all = self.mode_keys.clone();
+        if let Some(keys) = &self.idea_keys {
+            all.entry(IDEA_MODE.to_owned())
+                .or_insert_with(|| keys.clone());
+        }
+        all
+    }
+
+    /// Keeps the keys of one mode. Whichever other had them, shut by now or it would still hold them, is left with none.
+    pub fn keep_mode_keys(&mut self, mode: &str, keys: &str, off: &str) {
+        for (other, had) in self.mode_keys() {
+            if other != mode && had == keys && keys != off {
+                self.mode_keys.insert(other, off.to_owned());
+            }
+        }
+        self.mode_keys.insert(mode.to_owned(), keys.to_owned());
     }
 
     pub fn asks_open_task(&self) -> bool {
@@ -559,6 +580,9 @@ pub struct Config {
     pub tip_shown_at: Option<jiff::Timestamp>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub tips_ok: std::collections::BTreeMap<String, jiff::Timestamp>,
+    /// By `plugin/mode`, the shortcut the person picked for a mode of the quick capture, or `off`.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub mode_keys: std::collections::BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub homes: std::collections::BTreeMap<String, crate::machine::Home>,
     /// What a later build wrote and this one has no name for. Serde drops what it cannot name
@@ -631,6 +655,7 @@ impl Config {
             door_chosen: None,
             quick_keys: None,
             idea_keys: None,
+            mode_keys: Default::default(),
             tags_read: None,
             dressed: None,
             took_quietly: None,

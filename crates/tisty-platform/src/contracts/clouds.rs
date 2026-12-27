@@ -6,6 +6,12 @@ pub mod cloud {
     pub const ONEDRIVE: &str = "onedrive";
     pub const ICLOUD: &str = "icloud";
     pub const DROPBOX: &str = "dropbox";
+    pub const PROTON: &str = "proton";
+    pub const TRESORIT: &str = "tresorit";
+    pub const FILEN: &str = "filen";
+    pub const SYNC_COM: &str = "synccom";
+    pub const SYNCTHING: &str = "syncthing";
+    pub const RESILIO: &str = "resilio";
 }
 
 use cloud::{DRIVE, DROPBOX, ICLOUD, ONEDRIVE};
@@ -21,7 +27,8 @@ const MINE: [&str; 8] = [
     "マイドライブ",
 ];
 
-/// Where each cloud leaves its folder. It reads names and attributes only, and talks to no cloud.
+/// Where each cloud leaves its folder. It reads folder names, the registry and the settings where a
+/// cloud's own program says where its folder is. It keeps nothing else and talks to no cloud.
 pub trait CloudFolders {
     fn ordered(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -43,6 +50,19 @@ pub trait CloudFolders {
                 .or_else(|| here(home.join("Dropbox"))),
             _ => None,
         }
+    }
+
+    /// Every cloud in order, each with its folder, in one look at this computer. With `around`, a
+    /// system may leave out the folders that cannot hold that path.
+    fn all_found(
+        &self,
+        home: &Path,
+        _around: Option<&Path>,
+    ) -> Vec<(&'static str, &'static str, Option<PathBuf>)> {
+        self.ordered()
+            .into_iter()
+            .map(|(key, named)| (key, named, self.found(key, home)))
+            .collect()
     }
 
     fn away(&self, at: &Path) -> bool;
