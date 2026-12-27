@@ -2961,6 +2961,10 @@
         "said": "un complemento es una parte de Tisty que puedes encender, apagar o quitar. Vienen cinco: Diario, para contar tu día; Ideas, para lo que se te ocurre; Brainsty, el mapa de lo que se enlaza; Diagramas, para dibujar en tus documentos; y Agentes, para ordenar las reglas de tus asistentes de IA. Ya vienen encendidos y no tienes que hacer nada."
       },
       {
+        "title": "Si cifraste tu nube y luego te mudaste a otra, revísala",
+        "said": "hasta ahora, las copias llegaban a la nube nueva sin cifrar y Tisty no lo decía. Abre Configuración › Seguridad: si no está cifrada, presiona «Cifrar mi nube…» y, al terminar, «Borrar la copia sin cifrar». Desde esta versión, lo cifrado llega cifrado a la otra nube, o la mudanza no empieza."
+      },
+      {
         "title": "Quita lo que no usas",
         "said": "en Configuración › Complementos apagas uno con su interruptor o lo eliminas. Tus tareas y documentos se quedan contigo, y lo vuelves a instalar cuando quieras, sin internet."
       },
@@ -2985,6 +2989,22 @@
         "said": "tu texto te espera si sales del Diario sin guardar o cierras con una fórmula o un diagrama a medias. Si un diagrama o una fórmula cambia en otro sitio mientras lo editas, eliges cuál queda o Tisty guarda el tuyo aparte."
       },
       {
+        "title": "La llave de tu nube, preparada para lo que viene",
+        "said": "cuando un equipo le pasa la llave a otro, va protegida también contra los computadores cuánticos del futuro. Y si ya la pasaste con una versión anterior, puedes cifrar otra vez tu nube con otra llave: tu frase no cambia."
+      },
+      {
+        "title": "Borrar tu copia de la nube la borra entera",
+        "said": "vaciar una nube cifrada que dejaste y quitar la copia sin cifrar ya no dejan restos sin avisarte. Si algo no se puede borrar desde Tisty, te dice cuánto queda y qué hacer."
+      },
+      {
+        "title": "Seis servicios más en Windows",
+        "said": "al elegir una carpeta, Tisty encuentra también Proton Drive, Tresorit, Filen, Sync.com, Syncthing y Resilio Sync."
+      },
+      {
+        "title": "Lo que creas llega antes a tus otros equipos",
+        "said": "una tarea nueva, una lista o la página de una tarea se envían en segundos, sin esperar a la siguiente ronda."
+      },
+      {
         "title": "Y además",
         "said": "los avisos de Resumen se pueden dejar para más adelante, hay más que puedes hacer solo con el teclado, y un diagrama que no se puede guardar te dice por qué."
       }
@@ -2993,6 +3013,10 @@
       {
         "title": "Tisty now has plugins",
         "said": "a plugin is a part of Tisty that you can turn on, turn off or remove. Five come with it: Diary, to tell your day; Ideas, for whatever comes to mind; Brainsty, the map of what links to what; Diagrams, to draw in your documents; and Agents, to keep the rules of your AI assistants in order. They come turned on and you don't have to do anything."
+      },
+      {
+        "title": "If you encrypted your cloud and then moved to another, check it",
+        "said": "until now the copies reached the new cloud unencrypted and Tisty did not say so. Open Settings › Security: if it is not encrypted, press «Encrypt my cloud…» and, when it ends, «Delete the unencrypted copy». From this version on, what is encrypted reaches the other cloud encrypted, or the move does not start."
       },
       {
         "title": "Remove what you don't use",
@@ -3019,6 +3043,22 @@
         "said": "your words wait for you if you leave the Diary without keeping them, or close with a formula or a diagram half written. If a diagram or a formula changes somewhere else while you edit it, you choose which one stays, or Tisty keeps yours aside."
       },
       {
+        "title": "The key to your cloud, ready for what comes",
+        "said": "when one computer hands the key to another, it is protected against the quantum computers of the future too. If you already handed it over with an earlier version, you can encrypt your cloud again with another key: your phrase stays the same."
+      },
+      {
+        "title": "Deleting your copy from the cloud deletes all of it",
+        "said": "emptying an encrypted cloud you left, and deleting the unencrypted copy, no longer leave anything behind without telling you. If something cannot be deleted from Tisty, it says how much is left and what to do."
+      },
+      {
+        "title": "Six more services on Windows",
+        "said": "when you choose a folder, Tisty also finds Proton Drive, Tresorit, Filen, Sync.com, Syncthing and Resilio Sync."
+      },
+      {
+        "title": "What you create reaches your other computers sooner",
+        "said": "a new task, a list or a task's page is sent within seconds, without waiting for the next round."
+      },
+      {
         "title": "And also",
         "said": "notices in Overview can wait until later, there is more you can do with just the keyboard, and a diagram that cannot be saved tells you why."
       }
@@ -3027,6 +3067,10 @@
       {
         "title": "Tisty a maintenant des extensions",
         "said": "une extension est une partie de Tisty que tu peux activer, désactiver ou désinstaller. Il y en a cinq : Journal, pour raconter ta journée ; Idées, pour ce qui te passe par la tête ; Brainsty, la carte de ce qui est relié ; Diagrammes, pour dessiner dans tes documents ; et Agents, pour ranger les règles de tes assistants d'IA. Elles sont déjà activées et tu n'as rien à faire."
+      },
+      {
+        "title": "Si tu as chiffré ton cloud puis changé de cloud, vérifie-le",
+        "said": "jusqu'ici, les copies arrivaient non chiffrées dans le nouveau cloud et Tisty ne le disait pas. Ouvre Réglages › Sécurité : s'il n'est pas chiffré, appuie sur « Chiffrer mon cloud… » puis, à la fin, sur « Supprimer la copie non chiffrée ». À partir de cette version, ce qui est chiffré arrive chiffré dans l'autre cloud, ou le déplacement ne commence pas."
       },
       {
         "title": "Retire ce que tu n'utilises pas",
@@ -3051,6 +3095,22 @@
       {
         "title": "Ce que tu écris ne se perd plus en route",
         "said": "ton texte t'attend si tu quittes le Journal sans enregistrer, ou si tu fermes avec une formule ou un diagramme à moitié écrit. Si un diagramme ou une formule change ailleurs pendant que tu l'écris, tu choisis lequel reste, ou Tisty met le tien de côté."
+      },
+      {
+        "title": "La clé de ton cloud, prête pour la suite",
+        "said": "quand un ordinateur donne la clé à un autre, elle est aussi protégée contre les ordinateurs quantiques du futur. Et si tu l'as déjà donnée avec une version plus ancienne, tu peux chiffrer de nouveau ton cloud avec une autre clé : ta phrase ne change pas."
+      },
+      {
+        "title": "Supprimer ta copie du cloud la supprime en entier",
+        "said": "vider un cloud chiffré que tu as quitté et supprimer la copie non chiffrée ne laissent plus rien derrière sans te le dire. Si quelque chose ne peut pas être supprimé depuis Tisty, il te dit combien il en reste et quoi faire."
+      },
+      {
+        "title": "Six services de plus sur Windows",
+        "said": "quand tu choisis un dossier, Tisty trouve aussi Proton Drive, Tresorit, Filen, Sync.com, Syncthing et Resilio Sync."
+      },
+      {
+        "title": "Ce que tu crées arrive plus vite sur tes autres ordinateurs",
+        "said": "une nouvelle tâche, une liste ou la page d'une tâche partent en quelques secondes, sans attendre la prochaine synchronisation."
       },
       {
         "title": "Et aussi",
