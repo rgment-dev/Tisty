@@ -628,15 +628,17 @@ pub(crate) fn as_asked_for(at: &std::path::Path) -> std::path::PathBuf {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 fn settled(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let done = settling(app);
+    // The move answers the pages itself once it is over: until then there is no store to answer from.
+    let moves = tisty_core::paths::home_moves();
+    let done = settling(app, moves);
+    if moves {
+        return done;
+    }
     // What the pages asked meanwhile is answered once setup has returned, never inside it.
     let handle = app.handle().clone();
     if app
         .handle()
-        .run_on_main_thread(move || {
-            handle.state::<starting::Starting>().finish();
-            starting::over_on_the_windows_thread();
-        })
+        .run_on_main_thread(move || starting::answer(&handle))
         .is_err()
     {
         app.state::<starting::Starting>().finish();
@@ -644,7 +646,7 @@ fn settled(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     done
 }
 
-fn settling(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+fn settling(app: &mut tauri::App, moves: bool) -> Result<(), Box<dyn std::error::Error>> {
     std::thread::spawn(|| answers::printing::swept(&std::env::temp_dir()));
     let argv = waking::said();
     let here = std::env::current_dir().ok();
@@ -652,7 +654,8 @@ fn settling(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.state::<viewing::Views>().started(&mut wanted);
     app.manage(booking::here(app.handle()));
     let docs = viewing::docs_asked(app.handle(), &argv);
-    if tisty_core::paths::home_moves() {
+    if moves {
+        app.state::<starting::Starting>().moves();
         moving::begin(app.handle().clone(), docs);
         viewing::show(app.handle(), wanted);
         return Ok(());

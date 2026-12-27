@@ -8,8 +8,14 @@ pub type Call = Box<dyn FnOnce() + Send>;
 // Known once the start is over: until then nothing else has the session, so the window's thread may take it.
 static WINDOWS_THREAD: OnceLock<ThreadId> = OnceLock::new();
 
-pub fn over_on_the_windows_thread() {
+fn over_on_the_windows_thread() {
     let _ = WINDOWS_THREAD.set(std::thread::current().id());
+}
+
+/// The start is over: what the pages asked meanwhile is answered. Only on the window's thread, and outside setup.
+pub fn answer(app: &tauri::AppHandle) {
+    app.state::<Starting>().finish();
+    over_on_the_windows_thread();
 }
 
 pub fn on_the_windows_thread() -> bool {
@@ -19,6 +25,7 @@ pub fn on_the_windows_thread() -> bool {
 // Tauri builds the configured windows before the app's own setup, so a page can ask before the store is open.
 pub struct Starting {
     open: AtomicBool,
+    moving: AtomicBool,
     kept: Mutex<Option<Vec<Call>>>,
 }
 
@@ -26,6 +33,7 @@ impl Default for Starting {
     fn default() -> Self {
         Self {
             open: AtomicBool::new(false),
+            moving: AtomicBool::new(false),
             kept: Mutex::new(Some(Vec::new())),
         }
     }
@@ -34,6 +42,17 @@ impl Default for Starting {
 impl Starting {
     pub fn over(&self) -> bool {
         self.open.load(Ordering::Acquire)
+    }
+
+    /// The store is on its way to its new home, which may take minutes.
+    pub fn moves(&self) {
+        self.moving.store(true, Ordering::Release);
+    }
+
+    // A file opened on its own is read with no store, so it is not made to wait for the move.
+    fn holds(&self, window: &str) -> bool {
+        let apart = window.starts_with(crate::viewing::VIEWER);
+        !self.over() && !(apart && self.moving.load(Ordering::Acquire))
     }
 
     pub fn keep(&self, call: Call) -> Option<Call> {
@@ -80,7 +99,9 @@ where
         let app = invoke.message.webview().app_handle().clone();
         let starting = app.state::<Starting>();
         // Closing asks nothing of the session, so it never waits for the start either.
-        if starting.over() || invoke.message.command() == "window_closes" {
+        if !starting.holds(invoke.message.webview().label())
+            || invoke.message.command() == "window_closes"
+        {
             return handler(invoke);
         }
         let later = Arc::clone(&handler);

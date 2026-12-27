@@ -49,3 +49,20 @@ fn gives_back_what_is_asked_once_the_start_is_over() {
     now.expect("a call after the start runs at once")();
     assert_eq!(*said.lock().unwrap(), ["snapshot"]);
 }
+
+#[test]
+fn while_the_store_moves_only_a_file_opened_on_its_own_is_answered() {
+    let starting = Starting::default();
+    for window in ["main", "quick", "view-1"] {
+        assert!(starting.holds(window), "{window}");
+    }
+
+    starting.moves();
+    assert!(starting.holds("main"));
+    assert!(starting.holds("quick"));
+    assert!(!starting.holds("view-1"));
+
+    starting.finish();
+    assert!(!starting.holds("main"));
+    assert!(!starting.holds("quick"));
+}

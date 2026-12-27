@@ -57,14 +57,10 @@ fn settled_in(app: &tauri::AppHandle, docs: Vec<String>) {
         app.exit(1);
         return;
     }
-    // They loaded while nothing was there to answer them, so they start over now that everything is.
-    for label in ["main", "quick"] {
-        if let Some(window) = app.get_webview_window(label) {
-            let _ = window.reload();
-        }
-    }
     if let Some(moving) = app.get_webview_window("moving") {
         let _ = moving.close();
     }
     crate::viewing::to_docs(app, docs);
+    // Asked while there was nothing to answer from, and kept whole, so no page has to load again.
+    crate::starting::answer(app);
 }
