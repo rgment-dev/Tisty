@@ -1,5 +1,5 @@
 import { chromium, webkit } from "playwright";
-import { againstBase, BASELINE, baseline, baseOf, goalsShown, measuredOf, p95 } from "./engines/budgets.mjs";
+import { againstBase, BASELINE, baseline, baseOf, goalsShown, machineOf, measuredOf, p95 } from "./engines/budgets.mjs";
 import { PIECES } from "./engines/cases.mjs";
 import { handsOn, launched, opened, sheetOf } from "./engines/hands.mjs";
 import { pageOf, SPOTS } from "./engines/lengthy.mjs";
@@ -285,6 +285,8 @@ const windowed = async () => {
     goalsShown(name, ran.keys, ran.acts);
     measuredBy[name] = measuredOf(Object.keys(DOCS), KINDS, ran.keys, ran.acts);
     if (!base) continue;
+    const machine = machineOf(name, measuredBy[name], base);
+    if (machine) console.log(`${name}: a key on the short page takes ${machine.toFixed(2)} x its base, and the base of a key on a longer one goes by it`);
     const held = againstBase(name, measuredBy[name], base);
     faults.push(...held.over.filter((one) => one.blocking).map((one) => one.said));
     informed.push(...held.over.filter((one) => !one.blocking).map((one) => one.said));

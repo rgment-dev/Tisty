@@ -8,6 +8,11 @@ const BLOCKING = new Set(["Chromium"]);
 // A frame p95 moves by whole frames, so one more frame than its base is never a regression on its own.
 const FRAME_MS = 1000 / 60;
 const FLOORS = { key: 2, frame: FRAME_MS, act: 25, ratio: 0.5 };
+// The short page pays for the machine and hardly for the page, and is itself held to its base as it is.
+const SHORT = "short ";
+const MACHINE = `${SHORT}every key: work`;
+// No runner seen goes faster than this: a short page under it got better, and that is no reason to ask more of the others.
+const FASTEST = 0.8;
 
 const GOALS = {
   short: { frame: [8, 16], acts: { open: 300, "Ctrl+E in": 300, "Ctrl+E out": 300, "paste 3 KB": 100, "paste 100 KB": 1000 } },
@@ -62,22 +67,32 @@ export const baseOf = (engines, measuredBy) => ({
   ...Object.fromEntries(engines.map((engine) => [engine, Object.fromEntries(measuredBy[engine].map((one) => [one.name, one.value]))])),
 });
 
+export const machineOf = (engine, measured, base) => {
+  const here = measured.find((one) => one.name === MACHINE)?.value;
+  const was = base?.[engine]?.[MACHINE];
+  return here && was ? here / was : null;
+};
+
 // Past the margin and a floor both, so a few ms of noise on a small number never fails the run.
 export const againstBase = (engine, measured, base) => {
   const held = base?.[engine] ?? {};
   const blocking = BLOCKING.has(engine);
+  const machine = Math.max(FASTEST, machineOf(engine, measured, base) ?? 1);
   const over = [];
   const lower = [];
   for (const one of measured) {
-    const was = held[one.name];
-    if (was === undefined) {
+    const written = held[one.name];
+    if (written === undefined) {
       over.push({ blocking, said: `${engine} ${one.name}: ${shown(one.value)} has no base yet` });
       continue;
     }
+    const weighed = one.unit === "key" && !one.name.startsWith(SHORT);
+    const was = weighed ? written * machine : written;
+    const based = weighed && machine !== 1 ? `${shown(written)}, ${shown(was)} on this machine,` : shown(was);
     if (one.value > was * MARGIN && one.value - was > FLOORS[one.unit])
-      over.push({ blocking, said: `${engine} ${one.name}: ${shown(one.value)}, over its base ${shown(was)} and the ${Math.round((MARGIN - 1) * 100)} % margin` });
-    else if (one.value * MARGIN < was && was - one.value > FLOORS[one.unit])
-      lower.push(`${engine} ${one.name}: ${shown(one.value)}, under its base ${shown(was)}`);
+      over.push({ blocking, said: `${engine} ${one.name}: ${shown(one.value)}, over its base ${based} and the ${Math.round((MARGIN - 1) * 100)} % margin` });
+    else if (one.value * MARGIN < Math.min(was, written) && Math.min(was, written) - one.value > FLOORS[one.unit])
+      lower.push(`${engine} ${one.name}: ${shown(one.value)}, under its base ${based.replace(/,$/, "")}`);
   }
   const measuredNames = new Set(measured.map((one) => one.name));
   for (const name of Object.keys(held).filter((one) => !measuredNames.has(one)))
