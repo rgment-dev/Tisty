@@ -3,7 +3,7 @@ import { materialHere } from "./backing";
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "./featureFlags";
 import { t } from "./locales";
 import { agentsWork } from "./plugins/agentsWork";
-import { takesIdeas } from "./plugins/captures";
+import { anyShortcut } from "./plugins/captures";
 import { openPlugins } from "./plugins/host";
 import { anySheetWay } from "./plugins/sheets";
 import { GROUPS, pageOf } from "./settingsPages";
@@ -52,7 +52,7 @@ export const ROWS = {
   wake: row("window", "wake", "wakeOn"),
   hidden: row("window", "hiddenTitle", "hiddenLead"),
   quick: row("notices", "quick", undefined, ["quickKeys", "findKeyboard"]),
-  idea: row("notices", "quickIdea", undefined, ["quickIdeaKeys", "findKeyboard"]),
+  modeKeys: row("notices", "quickModes", undefined, ["quickKeys", "findKeyboard"]),
   screen: row("notices", "noticeScreen", "noticesWhy"),
   chime: row("notices", "noticeChime"),
   urgent: row("notices", "noticeUrgent"),
@@ -140,7 +140,7 @@ export const offered = (id: RowId, types = anyDocumentType()): boolean => {
   if (id === "windowTone" && !toneOf(dressNow())) return false;
   if (id === "pluginSheets" && !anySheetWay()) return false;
   if (id === "docTypes" && !types) return false;
-  if (id === "idea" && !takesIdeas(openPlugins())) return false;
+  if (id === "modeKeys" && !anyShortcut(openPlugins())) return false;
   if (id === "rightBar" && !OFFERED.rightBar) return false;
   const shelf = ROWS[id].shelf;
   return shelf === undefined || shelfOffered(shelf);

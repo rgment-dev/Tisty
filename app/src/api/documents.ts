@@ -343,8 +343,6 @@ export interface Pinned {
   file: string;
   ideas: number;
   marked: number;
-  // The words of the last idea on it.
-  newest?: string | null;
 }
 
 export const brainstormOf = (): Promise<Pinned | null> => invoke("brainstorm_of");

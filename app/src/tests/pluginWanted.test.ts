@@ -20,6 +20,7 @@ const row = (over: Record<string, unknown>) => ({
   id: "ideas",
   standing: "ready",
   stopped: false,
+  provenance: "reviewedToChangeTisty",
   ...over,
 });
 
@@ -35,6 +36,16 @@ describe("a plugin the capture waits for", () => {
 
     expect(asked.did).toEqual(["on ideas", "reopened"]);
   });
+
+  it.each(["reviewed", "listed", "loose"])(
+    "is not turned on again when Tisty stopped one of others that is %s",
+    async (provenance) => {
+      asked.kept = { row: row({ stopped: true, provenance }), paused: null };
+      await backAgain("notebook");
+
+      expect(asked.did).toEqual(["reopened"]);
+    },
+  );
 
   it("is never turned on when the person turned it off", async () => {
     asked.kept = { row: row({ turnedOff: true }), paused: null };

@@ -275,6 +275,7 @@ fn a_table_valued_field_does_not_swallow_what_follows_it() {
         door_chosen: Some(false),
         quick_keys: Some("Ctrl+Shift+T".into()),
         idea_keys: Some("Ctrl+Alt+I".into()),
+        mode_keys: [("notebook/jot".to_owned(), "Ctrl+Alt+J".to_owned())].into(),
         tags_read: Some(true),
         dressed: None,
         took_quietly: Some("a1b2".into()),
@@ -431,6 +432,7 @@ fn bare() -> Config {
         door_chosen: None,
         quick_keys: None,
         idea_keys: None,
+        mode_keys: Default::default(),
         tags_read: None,
         dressed: None,
         took_quietly: None,
@@ -1067,4 +1069,123 @@ fn community_plugins_load_only_in_a_build_that_takes_them_and_once_the_person_le
 
     config.plugins_community = Some(false);
     assert!(!config.community_plugins());
+}
+
+mod mode_keys {
+    use super::*;
+
+    const OFF: &str = "off";
+
+    fn picked(all: &[(&str, &str)]) -> std::collections::BTreeMap<String, String> {
+        all.iter()
+            .map(|(mode, keys)| ((*mode).to_owned(), (*keys).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn the_keys_an_older_build_kept_for_an_idea_are_those_of_the_ideas_mode() {
+        let read: Config =
+            toml::from_str("device_id = \"dev_a\"\nidea_keys = \"Ctrl+Alt+N\"\n").unwrap();
+
+        assert_eq!(read.mode_keys(), picked(&[("ideas/idea", "Ctrl+Alt+N")]));
+    }
+
+    #[test]
+    fn a_later_pick_wins_over_the_one_of_the_older_build() {
+        let mut config = bare();
+        config.idea_keys = Some("Ctrl+Alt+I".into());
+
+        config.keep_mode_keys("ideas/idea", OFF, OFF);
+
+        assert_eq!(config.mode_keys(), picked(&[("ideas/idea", OFF)]));
+    }
+
+    #[test]
+    fn the_keys_of_the_modes_survive_a_round_trip_beside_the_other_tables() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = paths(&tmp);
+        let mut config = Config::load_or_init(&p).unwrap();
+        config.keep_mode_keys("notebook/jot", "Ctrl+Alt+J", OFF);
+        config.keep_mode_keys("ideas/idea", OFF, OFF);
+        config.tips_ok = std::collections::BTreeMap::from([(
+            "earlier".to_string(),
+            "2026-11-01T08:30:00Z".parse().unwrap(),
+        )]);
+        config.homes = std::collections::BTreeMap::from([(
+            "dev_a".to_string(),
+            crate::machine::Home {
+                device: crate::event::DeviceId("dev_b".into()),
+                agent: None,
+                called: Some("Desk".into()),
+            },
+        )]);
+        config.history_days = Some(9);
+        config.save(&p).unwrap();
+
+        let read = Config::load(&p.config_file()).unwrap().unwrap();
+        let written = std::fs::read_to_string(p.config_file()).unwrap();
+
+        assert_eq!(read, config, "{written}");
+        assert_eq!(
+            read.mode_keys(),
+            picked(&[("ideas/idea", OFF), ("notebook/jot", "Ctrl+Alt+J")])
+        );
+    }
+
+    #[test]
+    fn keys_given_to_a_mode_are_taken_from_the_one_that_had_them_and_no_other() {
+        let mut config = bare();
+        config.keep_mode_keys("notebook/jot", "Ctrl+Alt+J", OFF);
+        config.keep_mode_keys("diary/note", "Ctrl+Alt+K", OFF);
+
+        config.keep_mode_keys("ledger/line", "Ctrl+Alt+J", OFF);
+
+        assert_eq!(
+            config.mode_keys(),
+            picked(&[
+                ("diary/note", "Ctrl+Alt+K"),
+                ("ledger/line", "Ctrl+Alt+J"),
+                ("notebook/jot", OFF),
+            ])
+        );
+    }
+
+    #[test]
+    fn keys_the_older_build_kept_are_taken_from_the_ideas_mode_too() {
+        let mut config = bare();
+        config.idea_keys = Some("Ctrl+Alt+I".into());
+
+        config.keep_mode_keys("notebook/jot", "Ctrl+Alt+I", OFF);
+
+        assert_eq!(
+            config.mode_keys(),
+            picked(&[("ideas/idea", OFF), ("notebook/jot", "Ctrl+Alt+I")])
+        );
+    }
+
+    #[test]
+    fn keys_picked_again_for_the_same_mode_stay_its_own() {
+        let mut config = bare();
+        config.keep_mode_keys("notebook/jot", "Ctrl+Alt+J", OFF);
+
+        config.keep_mode_keys("notebook/jot", "Ctrl+Alt+J", OFF);
+
+        assert_eq!(
+            config.mode_keys(),
+            picked(&[("notebook/jot", "Ctrl+Alt+J")])
+        );
+    }
+
+    #[test]
+    fn a_mode_left_without_keys_takes_nothing_from_the_others() {
+        let mut config = bare();
+        config.idea_keys = Some("Ctrl+Alt+I".into());
+        config.keep_mode_keys("diary/note", OFF, OFF);
+
+        config.keep_mode_keys("notebook/jot", OFF, OFF);
+
+        assert_eq!(config.mode_keys["diary/note"], OFF);
+        assert_eq!(config.mode_keys["notebook/jot"], OFF);
+        assert_eq!(config.mode_keys()["ideas/idea"], "Ctrl+Alt+I");
+    }
 }

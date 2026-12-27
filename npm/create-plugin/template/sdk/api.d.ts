@@ -3818,6 +3818,7 @@ export type PluginSetting = {
 // A mode of the quick capture, beside Tisty's own, under ui.capture. The window, its keys and the field are Tisty's:
 // the plugin hears nothing until the person keeps the words, and then only those kept in its own mode, sent to its main
 // page as a `capture.keep` call. `to` tells the person where they go. `most` holds them to that many characters.
+// With `shortcut`, Settings lets the person pick the keys that open the capture in this mode; until then it has none.
 export interface PluginCapture {
   readonly id: string;
   readonly title: string;
@@ -3825,6 +3826,7 @@ export interface PluginCapture {
   readonly hint: string;
   readonly to: string;
   readonly most?: number;
+  readonly shortcut?: boolean;
 }
 
 // What a plugin may take out of the menu of a document it draws. What keeps the words with the person never goes: copy,

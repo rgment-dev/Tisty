@@ -20,8 +20,8 @@ beforeEach(() => {
 describe("searching a setting", () => {
   it("matches a title, a description or a keyword, accents or not, in the language spoken", () => {
     expect(found("idioma").map((hit) => hit.id)).toEqual(["tongue", "greet"]);
-    expect(found("atajo").map((hit) => hit.id)).toEqual(["quick", "idea"]);
-    expect(found("teclado").map((hit) => hit.id)).toEqual(["quick", "idea"]);
+    expect(found("atajo").map((hit) => hit.id)).toEqual(["quick", "modeKeys"]);
+    expect(found("teclado").map((hit) => hit.id)).toEqual(["quick", "modeKeys"]);
     expect(found("RESPALDO").map((hit) => hit.id)).toContain("backup");
     expect(found("sincronizacion").map((hit) => hit.id)).toContain("syncOff");
     adopt("en");
@@ -30,8 +30,8 @@ describe("searching a setting", () => {
   });
 
   it("asks every word to turn up, in any order", () => {
-    expect(found("rápida idea").map((hit) => hit.id)).toEqual(["idea"]);
-    expect(found("idea zzz")).toEqual([]);
+    expect(found("rápida complementos").map((hit) => hit.id)).toEqual(["modeKeys"]);
+    expect(found("complementos zzz")).toEqual([]);
   });
 
   it("names each result and the page that holds it, in the order of the bar", () => {
@@ -113,12 +113,19 @@ describe("the rows", () => {
     });
   });
 
-  it("offer the shortcut for an idea only while an open plugin takes ideas", () => {
-    expect(offered("idea")).toBe(true);
+  it("offer the shortcuts of the modes only while an open plugin has one that may have its own", () => {
+    expect(offered("modeKeys")).toBe(true);
+    const without = {
+      ...ideasOpen,
+      contributes: {
+        ...ideasOpen.contributes,
+        captures: ideasOpen.contributes.captures?.map(({ shortcut: _none, ...one }) => one),
+      },
+    };
 
-    for (const open of [null, [], [diaryOpen], [{ ...ideasOpen, granted: [] }]]) {
+    for (const open of [null, [], [diaryOpen], [without], [{ ...ideasOpen, granted: [] }]]) {
       setOpen(open);
-      expect(offered("idea")).toBe(false);
+      expect(offered("modeKeys")).toBe(false);
       expect(found("atajo").map((hit) => hit.id)).toEqual(["quick"]);
     }
   });
