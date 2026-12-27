@@ -59,4 +59,5 @@ zeroize.workspace = true
 [dev-dependencies]
 getrandom.workspace = true
 tempfile.workspace = true
+tisty-carrier = { workspace = true, features = ["testing"] }
 ulid.workspace = true

@@ -234,13 +234,16 @@ impl rustls::sign::Signer for NoKey {
     }
 }
 
-fn greeting_with(certificate: Vec<u8>) -> (std::net::SocketAddr, std::thread::JoinHandle<bool>) {
+pub(crate) fn greeting_with(
+    provider: rustls::crypto::CryptoProvider,
+    versions: &[&'static rustls::SupportedProtocolVersion],
+    certificate: Vec<u8>,
+) -> (std::net::SocketAddr, std::thread::JoinHandle<bool>) {
     let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let at = door.local_addr().unwrap();
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let shown = rustls::sign::CertifiedKey::new(vec![certificate.into()], Arc::new(NoKey));
-    let config = rustls::ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(versions)
         .unwrap()
         .with_no_client_auth()
         .with_cert_resolver(Arc::new(rustls::sign::SingleCertAndKey::from(shown)));
@@ -270,7 +273,11 @@ fn a_certificate_never_sends_anyone_to_the_address_it_names() {
         .position(|one| one == b"00000")
         .unwrap();
     certificate[place..place + 5].copy_from_slice(named.as_bytes());
-    let (at, met) = greeting_with(certificate);
+    let (at, met) = greeting_with(
+        rustls::crypto::aws_lc_rs::default_provider(),
+        rustls::DEFAULT_VERSIONS,
+        certificate,
+    );
 
     let said = client(Duration::from_secs(5))
         .unwrap()

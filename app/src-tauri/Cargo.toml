@@ -98,8 +98,8 @@ tauri-plugin-clipboard-manager = "2.3.2"
 # Without its zip feature: the Windows update is the NSIS setup itself, and zip 4 there carries advisories.
 tauri-plugin-updater = { version = "~2.14", default-features = false, features = ["rustls-tls", "system-proxy"] }
 url.workspace = true
-# What weighs a server met at an address someone else chose, in this process and without the system's own verifier.
-rustls = { version = "0.23", default-features = false, features = ["std"] }
+# Sets the exchange every connection asks for, and weighs a server at an address someone else chose, without the system's verifier.
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
 rustls-native-certs = "0.8"
 webpki-root-certs = "1"
 percent-encoding = "2"
@@ -123,7 +123,9 @@ required-features = ["isolation-probe"]
 tempfile.workspace = true
 image.workspace = true
 proptest.workspace = true
-rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
+# The updater is tried for real, in an app with no window.
+tauri = { version = "2", features = ["test"] }
+tisty-carrier = { workspace = true, features = ["testing"] }
 
 [target."cfg(windows)".dev-dependencies]
 windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_System_Threading"] }
