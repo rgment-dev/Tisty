@@ -747,6 +747,10 @@ impl World {
         let there = self.files();
         let sealed = in_force(&self.said()).is_some();
         if self.desk(at).carrier.wipe().is_err() {
+            // One another machine emptied before is refused, with nothing left there but the word of who left.
+            if crate::only_word_in(&*self.fake) {
+                let _ = self.fake.delete(tisty_core::moved::NAMED, None);
+            }
             return Ok(());
         }
         // The copy from before the cloud was first sealed is not emptied with it yet: known, mended apart, and tidied here.
@@ -1186,6 +1190,15 @@ fn a_file_of_another_program_never_keeps_a_turned_cloud_from_being_emptied() {
         )
         .emptied
     );
+}
+
+#[test]
+fn a_cloud_another_machine_emptied_already_is_come_back_to_all_the_same() {
+    let hears = [1, 1, 0, 0].map(Step::Round);
+    let twice = [Step::Emptied(1), Step::Emptied(0)];
+    for before in [vec![ON], vec![ON, Step::Rekeyed(0, Until::Done)]] {
+        assert!(told(&[&before[..], &hears, &twice].concat()).emptied);
+    }
 }
 
 const CASES: u32 = 24;
