@@ -352,7 +352,7 @@ export default function Sealing({
           </>
         )}
       </Card>
-      {(sealedNow || keyLeft) && (
+      {sealedNow && (
         <SealExits
           shown={shown}
           keyLeft={keyLeft}

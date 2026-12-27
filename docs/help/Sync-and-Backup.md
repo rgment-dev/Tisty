@@ -519,7 +519,7 @@ Tisty checks your phrase, the room in the cloud and that your computers are up t
 - Your provider may have kept copies of what you already had there. Those stay with the previous key, and this does not protect them.
 - While it encrypts, your cloud takes twice the room.
 - At the end, your other computers wait a few minutes and bring the whole cloud again.
-- Afterwards you cannot decrypt this cloud from here. To leave it unencrypted, you will have to [move to another place](#moving-to-another-place).
+- Afterwards you cannot decrypt this cloud from here. If you do not want it encrypted, you will have to [move](#moving-to-another-place) to a folder on your computer.
 
 **While it goes on**
 
@@ -548,7 +548,7 @@ It never passes through anybody's hands, so nobody can give it back to you. With
 
 Your other computers notice and keep syncing without you doing anything on each one. Your phrase stays yours.
 
-If you [encrypted it again with another key](#encrypting-it-again-with-another-key), that cloud cannot be decrypted from here: **Decrypt my cloud** says so and takes you to Sync, to move to another place.
+If you [encrypted it again with another key](#encrypting-it-again-with-another-key), that cloud cannot be decrypted from here: **Decrypt my cloud** says so and takes you to Sync, to move to a folder on your computer.
 
 ## Moving to another place
 

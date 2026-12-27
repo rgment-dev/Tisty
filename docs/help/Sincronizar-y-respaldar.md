@@ -519,7 +519,7 @@ Tisty revisa tu frase, el espacio en la nube y que tus equipos estén al día. S
 - Tu proveedor pudo guardar copias de lo que ya tenías ahí. Esas siguen con la llave anterior y esto no las protege.
 - Mientras se cifra, tu nube ocupa el doble.
 - Al final, tus otros equipos esperan unos minutos y vuelven a traer la nube entera.
-- Después no podrás descifrar esta nube desde aquí. Para dejarla sin cifrar, tendrás que [mudarte a otro lugar](#mudarte-a-otro-lugar).
+- Después no podrás descifrar esta nube desde aquí. Si no la quieres cifrada, tendrás que [mudarte](#mudarte-a-otro-lugar) a una carpeta de tu equipo.
 
 **Mientras avanza**
 
@@ -548,7 +548,7 @@ Nunca pasa por las manos de nadie, así que nadie te la puede devolver. Sin ella
 
 Tus otros equipos se dan cuenta y siguen sincronizando sin que hagas nada en cada uno. Tu frase sigue siendo tuya.
 
-Si la [cifraste otra vez con otra llave](#cifrarla-otra-vez-con-otra-llave), esa nube no se puede descifrar desde aquí: **Descifrar mi nube** lo explica y te lleva a Sincronización, para mudarte a otro lugar.
+Si la [cifraste otra vez con otra llave](#cifrarla-otra-vez-con-otra-llave), esa nube no se puede descifrar desde aquí: **Descifrar mi nube** lo explica y te lleva a Sincronización, para mudarte a una carpeta de tu equipo.
 
 ## Mudarte a otro lugar
 

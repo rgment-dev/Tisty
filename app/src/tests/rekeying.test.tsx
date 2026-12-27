@@ -31,7 +31,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "sync_state") return Promise.resolve({ mode: "cloud", cloudProvider: "onedrive" });
     if (cmd === "cloud_status") return Promise.resolve(ipc.status);
     if (cmd === "sealing_shown") return Promise.resolve(ipc.shown);
-    if (cmd === "rekey_room" || cmd === "sealing_room") return Promise.resolve(ipc.room);
+    if (cmd === "rekey_room") return Promise.resolve(ipc.room);
     if (cmd === "rekey_finish") return Promise.resolve(ipc.finished);
     if (cmd === "rekey_left") {
       const next = ipc.left.length > 1 ? ipc.left.shift() : ipc.left[0];
@@ -208,7 +208,7 @@ describe("before encrypting again", () => {
       /OneDrive may have kept copies/,
       /takes twice the room/,
       /bring the whole cloud again/,
-      /you cannot decrypt this cloud from here.*move to another place/,
+      /you cannot decrypt this cloud from here.*move to a folder on your computer/,
     ];
     for (const one of known) expect(within(dialog).getByText(one)).toBeTruthy();
     expect(within(dialog).queryByText(/scan a computer's code again/) !== null).toBe(PHONE_JOINING);
@@ -576,37 +576,6 @@ describe("what is left behind after the key changed", () => {
 
     expect(await screen.findByRole("button", { name: "Delete 1 file" })).toBeTruthy();
     expect(sent("rekey_left")).toHaveLength(2);
-  });
-});
-
-describe("a cloud in the clear with files of an earlier key", () => {
-  const refused = async (left: unknown) => {
-    ipc.shown = { ...sealed, state: "plain", rekey: null };
-    ipc.left = [left];
-    ipc.refuse = { sealing_begin: "cloudKeyLeft" };
-    ipc.room = { free: 10_000_000_000, needed: 2_000_000 };
-    render(<Shell />);
-    await userEvent.click(await screen.findByRole("button", { name: "Encrypt my cloud…" }));
-    const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/There is room/);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Encrypt my cloud" }));
-    await screen.findByText(t("cloudKeyLeft"));
-  };
-
-  it("offers to delete them once turned away, and nothing else", async () => {
-    await refused(3);
-
-    expect(await screen.findByRole("button", { name: "Delete 3 files" })).toBeTruthy();
-    expect(button("Decrypt my cloud")).toBeNull();
-    expect(button("Delete the unencrypted copy")).toBeNull();
-  });
-
-  it("offers nothing when it could not be told what is left", async () => {
-    await refused("unread");
-
-    await waitFor(() => expect(sent("rekey_left")).toHaveLength(1));
-    await act(async () => {});
-    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
   });
 });
 
