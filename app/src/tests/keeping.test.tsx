@@ -261,6 +261,8 @@ beforeEach(() => {
         signing.mine = 0;
         return Promise.resolve(many);
       }
+      case "officials_carried":
+        return Promise.resolve(["agents", "brainsty", "diagrams", "diary", "ideas"]);
       case "sync_state":
         return Promise.resolve({
           ...carrying,

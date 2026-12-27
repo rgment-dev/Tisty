@@ -22,6 +22,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
     ipc.calls.push(cmd);
     if (cmd === "plugin_kept") return Promise.resolve(null);
+    if (cmd === "officials_carried") return Promise.resolve(["agents"]);
     if (cmd === "plugin_trees") return Promise.resolve(ipc.trees);
     if (cmd === "places_rules") {
       const open = { makes: ["doc"], pages: true, moves: true, copies: true };

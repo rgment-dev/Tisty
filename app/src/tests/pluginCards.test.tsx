@@ -266,7 +266,7 @@ beforeEach(() => {
   ipc.held = [];
   ipc.asked = [];
   ipc.cancelled = [];
-  ipc.replies = {};
+  ipc.replies = { officials_carried: async () => ["agents"] };
   ipc.sent = [];
   asks.answer = { answer: "done" };
   asks.order = [];

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { officialsWent } from "../api/plugins";
+import { officialsCarried, officialsWent } from "../api/plugins";
 
 export type Official = "agents" | "brainsty" | "diagrams" | "diary" | "ideas";
 
@@ -22,6 +22,13 @@ export const askWent = (): Promise<readonly Official[]> =>
     .then(() => officialsWent())
     .then((said) => said ?? went)
     .catch(() => went);
+
+/** The ones this copy of Tisty carries and the person kept on; none when it cannot be known, so nothing is promised. */
+export const askCarried = (): Promise<readonly Official[]> =>
+  Promise.resolve()
+    .then(() => officialsCarried())
+    .then((said) => said ?? [])
+    .catch(() => []);
 
 let seen: Promise<void> = Promise.resolve();
 
