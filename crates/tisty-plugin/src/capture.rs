@@ -43,7 +43,6 @@ pub(crate) struct SaidCapture {
     #[serde(default)]
     most: Option<usize>,
     #[serde(default)]
-    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     shortcut: bool,
 }
 

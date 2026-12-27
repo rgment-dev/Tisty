@@ -783,7 +783,7 @@ fn the_row_of_a_type_is_titled_in_each_language_only_where_the_manifest_gives_on
     let said = |row: &str| {
         let shows = r#"{"id":"ui.sheets","why":"It shows them.","required":true,"kind":"kanban-board/minutes"}"#;
         let sheet = format!(
-            r#""sheets":[{{"kind":"kanban-board/minutes","entry":"board.html","layout":"own"{row}}}],"views""#
+            r#""sheets":[{{"kind":"kanban-board/minutes","entry":"board.html"{row}}}],"views""#
         );
         let manifest = MANIFEST
             .replace(r#""permissions":["#, &format!(r#""permissions":[{shows},"#))

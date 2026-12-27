@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::api::SERVED;
+use crate::record::Standing;
 
 fn contents(version: &str, code: &str) -> BTreeMap<String, Vec<u8>> {
     let manifest = format!(
@@ -143,6 +145,20 @@ fn a_newer_copy_updates_and_keeps_on_and_off_what_the_person_left_so() {
         assert_eq!(record.version, "1.1.0");
         assert_eq!(granted(&record), kept);
     }
+}
+
+#[test]
+fn a_newer_copy_takes_the_place_of_one_that_asks_for_an_api_tisty_does_not_serve() {
+    let mut was = installed("1.0.0", "a");
+    was.api = "1.1.0".to_owned();
+    assert!(matches!(was.standing(SERVED), Standing::Disabled(_)));
+
+    let Settled::Updated(record) = settled(&package("1.1.0", "b"), Some(&was), false) else {
+        panic!("not updated");
+    };
+
+    assert_eq!(record.standing(SERVED), Standing::Ready);
+    assert_eq!(granted(&record), granted(&was));
 }
 
 #[test]

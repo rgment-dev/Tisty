@@ -111,7 +111,6 @@ export function layRows(
         });
         return [{ is: "doc", doc }];
       }
-      if (row.kind === "tisty") return [];
       if (row.kind === "folder") {
         const at = byId.get(row.id);
         if (!at || at.id === root || own.has(at.id)) return [];

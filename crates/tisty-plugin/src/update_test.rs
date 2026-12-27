@@ -19,7 +19,7 @@ fn contents_with(
         .collect();
     let sheets: Vec<String> = kinds
         .iter()
-        .map(|kind| format!(r#"{{"kind":"{kind}","entry":"sheet.html","layout":"own"}}"#))
+        .map(|kind| format!(r#"{{"kind":"{kind}","entry":"sheet.html"}}"#))
         .collect();
     let contributes = format!(r#"{{"sheets":[{}]}}"#, sheets.join(","));
     let manifest = format!(
