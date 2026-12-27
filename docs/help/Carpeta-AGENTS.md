@@ -1480,7 +1480,7 @@ Agentes sale de la barra lateral en este equipo sin dejar rastro.
 
 - No escribe ningún archivo de tus agentes, y nada de esos archivos espera tu decisión.
 - Tus documentos siguen ahí: la búsqueda y **Mover a** los encuentran.
-- Si un agente te propone un cambio, la propuesta queda en la ficha de su documento hasta que la apruebas o la descartas.
+- Si un agente te propone un cambio, la propuesta espera en su documento hasta que la apruebas o la descartas.
 
 **Si en la versión anterior la habías ocultado mientras escribía los archivos de tus agentes**, ahora la encuentras otra vez en la barra, sincronizando. Desde ahí, si no la quieres ver, **Dejar de sincronizar** y **Ocultar de la barra**.
 
@@ -1709,7 +1709,7 @@ En un equipo donde un documento espera, solo la segunda lo escribe.
 
 Jaime tiene **Cómo trabajo** en la raíz. En el trabajo todavía espera su **Aplicar aquí**. Mientras tanto, Claude Code propone cambiarlo. Como Jaime está en el trabajo, lo aprueba ahí mismo:
 
-1. **Aprobar el cambio** pregunta «¿Apruebas este cambio? Se escribe en el documento, y llega a los archivos de tus agentes en cada equipo donde Agentes sincroniza y lo aplicaste.». Con tu sí, el documento dice lo nuevo en todos tus equipos.
+1. **Aprobar el cambio** lo escribe en el documento, que dice lo nuevo en todos tus equipos.
 2. En la casa, que ya lo aplicaba, Tisty escribe el cambio en sus archivos como siempre, con su respaldo antes.
 3. En el trabajo no se escribe nada todavía.
    - La ficha cambia su aviso ámbar a «Aprobaste su texto en este equipo, pero aplicarlo aquí es aparte. ¿Lo aplicas a los agentes de este?».
@@ -1904,12 +1904,14 @@ Usa `doc_edit` (`mode: "patch"`, `"append"` o `"rewrite"` con `print` y el texto
 
 **2. La ves en Tisty.**
 
-Abre el documento. La ficha suma la etiqueta **Propuesta** y, debajo, un recuadro morado con:
+Abre el documento. Al pie dice «Un agente (Claude Code) propone un cambio», y la ficha suma la etiqueta **Propuesta**. Presiona **Ver el cambio** y se abre una ventana con:
 
-- «Un agente (Claude Code) propone un cambio», con cuándo lo propuso;
+- quién lo propuso, y cuándo;
 - «Nada de esto llega a los archivos de tus agentes hasta que lo apruebes. Lo que cambia en el texto aprobado:»;
 - las líneas comparadas: en rojo, con `−`, lo **Aprobado** que se va; en verde, con `+`, lo **Propuesto** que llega;
 - los botones **Aprobar el cambio** y **Descartar**.
+
+Una línea con una contraseña o una clave que Tisty reconoce se muestra tapada, y **Mostrar** la destapa: sin verla no puedes aprobar. Si cierras la ventana, la propuesta sigue esperando.
 
 Si Tisty está abierto mientras el agente propone, la propuesta aparece sola en uno o dos segundos. Aunque la ventana no esté al frente.
 
@@ -1917,22 +1919,20 @@ Si Tisty está abierto mientras el agente propone, la propuesta aparece sola en 
 
 **Si apruebas**
 
-1. Presiona **Aprobar el cambio**. Tisty pregunta «¿Apruebas este cambio? Se escribe en el documento, y llega a los archivos de tus agentes en cada equipo donde Agentes sincroniza y lo aplicaste.».
-2. Di que sí. El documento pasa a decir lo propuesto, con tu aprobación.
-3. En cada equipo donde Agentes sincroniza y ese documento se aplica, Tisty lo escribe en `~/.claude/CLAUDE.md`. Lo hace como cualquier cambio tuyo, con su respaldo antes.
+1. Presiona **Aprobar el cambio**. El documento pasa a decir lo propuesto, con tu aprobación.
+2. En cada equipo donde Agentes sincroniza y ese documento se aplica, Tisty lo escribe en `~/.claude/CLAUDE.md`. Lo hace como cualquier cambio tuyo, con su respaldo antes.
 
 Lo que decía antes queda en su historial.
 
 **Si descartas**
 
-1. Presiona **Descartar**. Tisty pregunta «¿Descartas esta propuesta? El documento queda como lo aprobaste.».
-2. Di que sí. La propuesta se va y nada más cambia.
+Presiona **Descartar**. La propuesta se va, y el documento queda como lo aprobaste.
 
-**Cada botón actúa solo sobre lo que la ficha te mostró**
+**Cada botón actúa solo sobre lo que la ventana te mostró**
 
-- Si el agente volvió a escribir mientras mirabas, Tisty no elige por ti: «La propuesta cambió desde que la ficha la mostró. Revísala de nuevo antes de elegir.».
-- Mientras editas el documento, **Aprobar el cambio** sigue disponible. Antes de aprobar, Tisty guarda lo que escribiste y cierra la edición. Si cambiaste el texto, la ficha se vuelve a dibujar y eliges de nuevo.
-- Si el documento está bloqueado o archivado, la ficha te lo dice. No puedes aprobar, traer ni sobrescribir hasta que lo desbloquees o lo saques del archivo.
+- Si el agente volvió a escribir mientras mirabas, Tisty no elige por ti: «La propuesta cambió desde que la viste. Revísala de nuevo antes de elegir.».
+- Mientras editas el documento, **Ver el cambio** sigue disponible. Antes de abrir la ventana, Tisty guarda lo que escribiste; al aprobar, cierra la edición.
+- Si el documento está bloqueado o archivado, la ventana te lo dice. No puedes aprobar, traer ni sobrescribir hasta que lo desbloquees o lo saques del archivo.
 - Una propuesta y un cambio por fuera pueden esperar al mismo tiempo. Apruebas la propuesta, y llega a las copias que están al día. La copia que cambió por fuera queda en **Cambiado en los dos lados**, con **Quedarse con el archivo** y **Sobrescribir con Tisty**.
 
 **Lo que conviene saber:**
@@ -1940,8 +1940,8 @@ Lo que decía antes queda en su historial.
 - **Las propiedades que un agente rompería van entre comillas.** Si el agente escribe en las propiedades propias del archivo un valor que el YAML de tus agentes leería mal, como un `: ` dentro, un ` #` dentro de una `description`, o un comienzo con `` ` ``, `@` o una comilla sin cerrar, Tisty lo pone entre comillas simples antes de proponerlo, y le dice al agente cuáles. Una línea ahí que no es `clave: valor` se rechaza, y no se propone nada.
 - **Una propuesta por documento.** Si el agente vuelve a escribir, su cambio va encima de su propia propuesta. `workspace_read` se la entrega aparte del texto aprobado, en `proposal`. Si escribe de vuelta el texto aprobado, la retira.
 - **Lo aprobado sigue llegando a tus agentes** mientras una propuesta espera. Una propuesta en una regla no detiene nada más. El cuadro de datos de la ficha lo dice: «Sí · un cambio propuesto por un agente espera tu aprobación».
-- **Si el texto aprobado cambió después**, la ficha avisa «Se propuso sobre una versión anterior, así que aprobarla puede deshacer un cambio hecho después.». Mira bien las líneas antes de aprobar.
-- **Si el texto del documento [espera tu aprobación](#por-aprobar)**, primero apruebas su texto con **Aprobar este texto**, y después la propuesta. La ficha dice: «El texto de este documento aún no tiene tu aprobación. Apruébalo primero y después la propuesta.».
+- **Si el texto aprobado cambió después**, la ventana avisa «Se propuso sobre una versión anterior, así que aprobarla puede deshacer un cambio hecho después.». Mira bien las líneas antes de aprobar.
+- **Si el texto del documento [espera tu aprobación](#por-aprobar)**, primero apruebas su texto con **Aprobar este texto**, y después la propuesta. Tisty dice: «El texto de este documento aún no tiene tu aprobación. Apruébalo primero y después la propuesta.».
 - **Los `#palabras` de un documento de agente no son etiquetas de Tisty.** Una regla que dice «usa #rust» no aparece bajo esa etiqueta.
 
 ### Algo nuevo que te propone tu agente
@@ -2101,7 +2101,7 @@ Tus agentes siguen leyendo lo que Tisty escribió la última vez, y tus document
 
 **¿Mi agente puede proponerme un cambio con Agentes oculta o sin sincronizar?**
 
-Sí. La propuesta queda en la ficha de su documento, y la apruebas o la descartas ahí.
+Sí. La propuesta espera en su documento: al pie, **Ver el cambio** la abre para que la apruebes o la descartes.
 
 Aprobada, cambia el documento. Llega a los archivos de tus agentes cuando Agentes sincroniza.
 

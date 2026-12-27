@@ -48,6 +48,7 @@ export const READS = {
   "agents.getMeters": "agents.read",
   "agents.get": "agents.read",
   "agents.getDiff": "agents.resolve",
+  "agents.getChanges": "agents.resolve",
   "agents.getCopy": "agents.resolve",
   "agents.listHooks": "agents.hooks",
   "agents.getHook": "agents.hooks",
@@ -65,15 +66,15 @@ const LONGEST_ANSWER: Readonly<Record<string, number>> = {
 // Photos reduced and blocks drawn by other plugins: more than a call that only reads.
 const WITHIN: Readonly<Record<string, number>> = { [DRAWS]: 30_000 };
 
-const BESIDE: Readonly<Record<string, string>> = {
-  "docs.list": "docs.private",
-  "docs.get": "docs.private",
-  "docs.listEntries": "docs.private",
-  "docs.draw": "docs.private",
-  "docs.listFolders": "docs.private",
-  "docs.search": "docs.private",
-  "docs.listBlocks": "docs.private",
-  "ui.setItems": "ui.views",
+const BESIDE: Readonly<Record<string, readonly string[]>> = {
+  "docs.list": ["docs.private"],
+  "docs.get": ["docs.private"],
+  "docs.listEntries": ["docs.private"],
+  "docs.draw": ["docs.private"],
+  "docs.listFolders": ["docs.private"],
+  "docs.search": ["docs.private"],
+  "docs.listBlocks": ["docs.private"],
+  "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
 };
 
 // The plugin's own store: written by Tisty in Rust, so these too are only passed along.

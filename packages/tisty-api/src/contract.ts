@@ -1,5 +1,6 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
 import type {
+  AgentChanges,
   AgentCopy,
   AgentDoc,
   AgentMade,
@@ -9,11 +10,8 @@ import type {
   AgentsReaders,
   AgentsState,
   AgentsWaiting,
-  HookLook,
-  HookTried,
   ListOfAgentDraft,
   ListOfAgentRow,
-  ListOfHookListed,
   ListOfSkillFolder,
   SomeOfAgentLine,
 } from "./agentCards";
@@ -25,6 +23,7 @@ import type {
   AgentsCreateRuleArgs,
   AgentsCreateSkillArgs,
   AgentsGetArgs,
+  AgentsGetChangesArgs,
   AgentsGetCopyArgs,
   AgentsGetDiffArgs,
   AgentsGetHookArgs,
@@ -39,6 +38,7 @@ import type {
   AgentsMoveSkillArgs,
   AgentsOpenImportArgs,
   AgentsPlanSkillArgs,
+  AgentsResolveChangeArgs,
   AgentsResolveDraftArgs,
   AgentsRunHookArgs,
   AgentsSetHereArgs,
@@ -77,6 +77,7 @@ import type {
   DocsUpdateArgs,
   DocsUpdateEntryArgs,
   EventsChangedArgs,
+  FolderChangedArgs,
   LinkedAskArgs,
   LinkedCheckArgs,
   LinkedGetArgs,
@@ -150,6 +151,7 @@ import type {
   TaskRead,
   TaskWritten,
 } from "./cards";
+import type { HookLook, HookTried, ListOfHookListed } from "./hookCards";
 import type {
   AbsentData,
   Answered,
@@ -264,6 +266,13 @@ export interface TistyMethods {
    */
   "agents.get": { args: AgentsGetArgs; value: AgentDoc | null };
   /**
+   * Gives the words that wait for the person in a document of Agents, beside the ones before. Both
+   * are null when nothing waits. A line that holds a password or a key Tisty knows comes veiled, so
+   * what it says is known only to the document. Nothing here approves them: agents.resolveChange
+   * asks the person. Permission `agents.resolve` (critical) and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.getChanges": { args: AgentsGetChangesArgs; value: AgentChanges };
+  /**
    * Gives the whole text of a file of an assistant, or of a copy kept of it. Nothing with a
    * password or a key Tisty knows is given. A copy remembers the documents its words came from, and
    * docs.read must reach them all. When nobody can tell which, as for one an earlier Tisty kept, or
@@ -294,7 +303,8 @@ export interface TistyMethods {
   "agents.getMeters": { args: AgentsGetMetersArgs; value: AgentsMeters };
   /**
    * Asks the person which side stays when a file of an assistant and its document say something
-   * else. Tisty shows what would change, and only their yes does it. A file longer than the lines
+   * else. Tisty shows what would change, and only their yes does it. Where the assistant already
+   * had a skill of its own, theirs leaves it and tisty writes over it. A file longer than the lines
    * compared comes in only for a document written to one place alone, and they read all of it
    * first. Once for a click or a key in the view that asks, within a second, or while one of its
    * commands runs; a yes makes room for one more. Permission `agents.resolve` (critical) and
@@ -367,6 +377,15 @@ export interface TistyMethods {
    * (critical) and `docs.read` (minimal). Since 1.1.
    */
   "agents.resolveDraft": { args: AgentsResolveDraftArgs; value: AgentMade };
+  /**
+   * Opens what waits in a document of Agents for the person to approve or discard it. Tisty shows
+   * the lines and they choose there: no plugin answers for them. A proposal is approved or
+   * discarded, and one over a hook can be registered on this computer with the same yes. The rest
+   * is approved or left for later. Once for a click or a key in the view that asks, within a
+   * second, or while one of its commands runs; a yes makes room for one more. Permission
+   * `agents.resolve` (critical) and `docs.read` (minimal). Since 1.1.
+   */
+  "agents.resolveChange": { args: AgentsResolveChangeArgs; value: Answered };
   /**
    * Asks the person to run a hook once for real, with a sample of what an assistant would send. It
    * registers nothing. They read the script to its end every time, a notice with a button stops it
@@ -826,11 +845,11 @@ export interface TistyMethods {
    */
   "ui.leave": { args: UiLeaveArgs; value: null };
   /**
-   * Opens a task, a document, its earlier versions, a tag, a file or the plugin's own settings in
-   * Tisty. It answers the same whether or not there is such a thing, so a plugin learns nothing it
-   * could not read. A file, the earlier versions of a document and the plugin's own settings open
-   * only right after the person presses something in the page. Permission `ui.open` (minimal).
-   * Since 1.0.
+   * Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the
+   * page of its folder in Tisty. It answers the same whether or not there is such a thing, so a
+   * plugin learns nothing it could not read. A file, the earlier versions of a document and the
+   * plugin's own settings open only right after the person presses something in the page.
+   * Permission `ui.open` (minimal). Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
   /**
@@ -845,8 +864,8 @@ export interface TistyMethods {
    * declares, and never its words: titles and reasons come from the manifest. It lasts while the
    * plugin is on, so a plugin says it again when it starts. What is in a block's window changes
    * from the page of that window and only there: each window has its own. Permission `ui.bars`
-   * (minimal) or `ui.views` (minimal). Part of it needs `ui.blocks` (minimal) and `ui.commands`
-   * (minimal) too. Since 1.0.
+   * (minimal) or `ui.views` (minimal) or `ui.sheets` (medium) or `ui.sheets-others` (risky). Part
+   * of it needs `ui.blocks` (minimal) and `ui.commands` (minimal) too. Since 1.0.
    */
   "ui.setItems": { args: UiSetItemsArgs; value: null };
 }
@@ -896,6 +915,14 @@ export interface PluginMethods {
    * `ui.cards` (minimal). Since 1.0.
    */
   "card.changed": { args: CardChangedArgs; value: null };
+  /**
+   * Tells the page of a folder that something it shows may be another now. It comes when the folder
+   * is made or goes, when what waits for the person changes, such as a draft, when an assistant is
+   * paused or resumed, after each round, when the window gets the focus back, and when the plugin
+   * asks for something to open while the page is there. The page reads again what it shows.
+   * Permission `ui.trees` (minimal). Since 1.1.
+   */
+  "folder.changed": { args: FolderChangedArgs; value: null };
   /**
    * Runs one of the plugin's commands, which the person chose. Answer when it is done, with null
    * unless it opened a menu. If it fails, Tisty tells the person that the plugin did not do it.

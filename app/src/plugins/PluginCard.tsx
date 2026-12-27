@@ -11,6 +11,7 @@ import { type Ahead, allAhead, allowedOf } from "./ahead";
 import { sized } from "./blocks";
 import { type Bridge, BridgeRefusal, type Method, ungranted } from "./bridge";
 import { heightOf, keepHeight } from "./cards";
+import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
 import { mountPlugin } from "./frame";
 import { type Hand, handless, handWhile, oneGesture } from "./gesture";
@@ -142,6 +143,7 @@ export default function PluginCard(props: Props) {
     }
     const asks = {
       ...proposes(owner, asking),
+      ...settlesChanges(owner, asking),
       ...writesAgents(owner, asking),
       ...writesHooks(owner, asking),
       ...settlesDrafts(owner, asking),

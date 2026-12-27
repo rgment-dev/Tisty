@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use tisty_core::api::mcp::hook_table::ALL;
 use tisty_core::api::syncing::agents::{self, Card, Event, Tools, Trigger};
 
+use crate::session::{Aside, Reads};
 use crate::wiring::found_hooks::{self, Entry, UNTIMED, Unfit};
 use crate::wiring::hooks::Kind;
 use crate::wiring::places::Place;
@@ -103,7 +104,7 @@ fn unfit_key(why: &str) -> &'static str {
     }
 }
 
-pub(crate) fn hook_names(session: &Session) -> Vec<String> {
+pub(crate) fn hook_names(session: &impl Reads) -> Vec<String> {
     super::agents_sync::bodies(session)
         .iter()
         .filter_map(|(_, body)| Card::of(body))
@@ -383,9 +384,10 @@ fn remembered(session: &Session, file: &str, found: &Script, one: &FoundHook) {
     let _ = ledger.keep(data);
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agent_hooks_found(session: tauri::State<'_, Mutex<Session>>) -> Vec<FoundHook> {
-    let taken = hook_names(&held(&session));
+    let seen = Aside::of(&held(&session));
+    let taken = hook_names(&seen);
     wiring::hooks_place(None)
         .map(|place| found(&place, &taken))
         .unwrap_or_default()

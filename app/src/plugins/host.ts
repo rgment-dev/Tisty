@@ -67,6 +67,7 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
     bars,
     blocks,
     settings = [],
+    sheets = [],
     create = [],
     trees = [],
     cards = [],
@@ -91,6 +92,12 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
         ...one,
         title: word((l) => l.blocks?.[one.language], one.title),
       })),
+      sheets: sheets.map((one) => ({
+        ...one,
+        ...(one.row && {
+          row: { ...one.row, title: word((l) => l.sheets?.[one.kind], one.row.title) },
+        }),
+      })),
       create: create.map((one) => ({
         ...one,
         title: word((l) => l.create?.[one.id]?.title, one.title),
@@ -105,7 +112,7 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
       })),
       trees: trees.map((one) => {
         const inTongue = <T extends PluginChoice>(
-          kind: keyof PluginTreeWords,
+          kind: Exclude<keyof PluginTreeWords, "folder">,
           all?: readonly T[],
         ) =>
           all?.map((it) => ({
@@ -114,6 +121,10 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
           }));
         return {
           ...one,
+          folder: one.folder && {
+            ...one.folder,
+            title: word((l) => l.trees?.[one.id]?.folder, one.folder.title),
+          },
           sections: inTongue("sections", one.sections),
           states: inTongue("states", one.states),
           notes: inTongue("notes", one.notes),

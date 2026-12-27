@@ -180,6 +180,18 @@
         "rowsAbove": "Indica si Tisty muestra filas propias encima, en un recuadro abierto por abajo que la tarjeta debe continuar: su primer recuadro va sin margen superior ni esquinas superiores redondeadas. Si se omite, no hay filas."
       }
     },
+    "folder.changed": {
+      "does": "Avisa a la página de una carpeta de que puede haber cambiado lo que muestra.",
+      "notes": [
+        "Llega cuando la carpeta se crea o se quita, cuando cambia lo que espera a la persona, como una propuesta de un agente, cuando se pausa o se reanuda un agente, después de cada sincronización, cuando la persona vuelve a la ventana, y cuando el plugin llama a `ui.open` con `page`.",
+        "No indica qué cambió: vuelve a leer los datos de la página.",
+        "Los valores iniciales llegan en el campo `folder` de `hello`, el mensaje con el que empieza la página."
+      ],
+      "params": {
+        "folder": "Identificador de la carpeta, o `null` si todavía no se ha creado.",
+        "open": "Identificador que el plugin pasó a `ui.open`, uno de los declarados en `opens`. Llega una sola vez. Es `null` si no se pidió nada."
+      }
+    },
     "card.copyPath": {
       "does": "Copia al portapapeles la ruta completa de un archivo del documento, para que la persona pueda abrirlo.",
       "notes": [
@@ -537,6 +549,13 @@
         "editing": "Indica si la persona está escribiendo en el documento.",
         "locked": "Indica si el documento está bloqueado o archivado. En ese caso, no se guarda nada de lo que pida la tarjeta.",
         "rowsAbove": "Indica si Tisty muestra filas propias encima, en un recuadro abierto por abajo que la tarjeta debe continuar: su primer recuadro va sin margen superior ni esquinas superiores redondeadas. Si se omite, no hay filas."
+      }
+    },
+    "FolderChangedArgs": {
+      "is": "Parámetros de `folder.changed`. También llegan en el campo `folder` de `hello`.",
+      "fields": {
+        "folder": "Identificador de la carpeta, o `null` si todavía no se ha creado.",
+        "open": "Identificador que el plugin pasó a `ui.open`, uno de los declarados en `opens`. Llega una sola vez. Es `null` si no se pidió nada."
       }
     },
     "CardThing": {

@@ -19,7 +19,7 @@ const HERE_SAID = {
 } as const;
 
 // What keeps this computer from writing the document, and what the person can do about it here.
-const HAND_SAID = {
+export const HAND_SAID = {
   here: "agentHandHere",
   elsewhere: "agentHandElsewhere",
   agent: "agentHandAgent",

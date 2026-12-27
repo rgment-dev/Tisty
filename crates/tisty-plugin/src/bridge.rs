@@ -1,5 +1,6 @@
 use crate::manifest::{DIARY, Reach, Root};
 use crate::record::{Grant, Installed};
+use crate::sheets;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
@@ -45,6 +46,8 @@ pub enum Method {
     AgentsGetDiff,
     AgentsGetCopy,
     AgentsKeep,
+    AgentsGetChanges,
+    AgentsResolveChange,
     AgentsSetHere,
     AgentsAddLead,
     AgentsCreateRule,
@@ -119,6 +122,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
     ("agents.keep", Method::AgentsKeep),
+    ("agents.getChanges", Method::AgentsGetChanges),
+    ("agents.resolveChange", Method::AgentsResolveChange),
     ("agents.setHere", Method::AgentsSetHere),
     ("agents.addLead", Method::AgentsAddLead),
     ("agents.createRule", Method::AgentsCreateRule),
@@ -190,6 +195,7 @@ pub const PLUGIN_METHODS: &[(&str, Option<&str>)] = &[
     ("block.draw", Some("ui.blocks")),
     ("sheet.changed", Some(crate::sheets::OWN)),
     ("card.changed", Some(crate::cards::PERMISSION)),
+    ("folder.changed", Some(crate::trees::PERMISSION)),
     ("share.create", Some("share.provider")),
     ("share.renew", Some("share.provider")),
     ("share.delete", Some("share.provider")),
@@ -301,7 +307,11 @@ impl Method {
             | Self::AgentsGetMeters
             | Self::AgentsListDrafts
             | Self::AgentsGet => "agents.read",
-            Self::AgentsGetDiff | Self::AgentsGetCopy | Self::AgentsKeep => "agents.resolve",
+            Self::AgentsGetDiff
+            | Self::AgentsGetCopy
+            | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange => "agents.resolve",
             Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule
@@ -347,6 +357,8 @@ impl Method {
             | Self::AgentsGetDiff
             | Self::AgentsGetCopy
             | Self::AgentsKeep
+            | Self::AgentsGetChanges
+            | Self::AgentsResolveChange
             | Self::AgentsSetHere
             | Self::AgentsAddLead
             | Self::AgentsCreateRule
@@ -366,7 +378,7 @@ impl Method {
         }
     }
 
-    pub fn beside(self) -> Option<&'static str> {
+    pub fn beside(self) -> &'static [&'static str] {
         match self {
             Self::DocsList
             | Self::DocsGet
@@ -374,10 +386,10 @@ impl Method {
             | Self::DocsSearch
             | Self::DocsListBlocks
             | Self::DocsListEntries
-            | Self::DocsDraw => Some(PRIVATE),
+            | Self::DocsDraw => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
-            Self::UiSetItems => Some("ui.views"),
-            _ => None,
+            Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
+            _ => &[],
         }
     }
 }

@@ -1,13 +1,14 @@
+import type { OpenPlugin } from "./api/pluginOpened";
 import { type Hands, hereChoices } from "./docMenus";
 import { docActions, pageActions } from "./editorActions";
 import { PICK_UP_AND_RELAY } from "./featureFlags";
 import { FOCUS_ASKED, focused, focusOffered } from "./focusing";
 import { waysOut } from "./leaving";
 import { soughtBy, t } from "./locales";
-import { carriedNow } from "./plugins/carried";
 import { official, openPlugins } from "./plugins/host";
 import { shownViewsOf } from "./plugins/items";
 import { commandChoices } from "./plugins/pluginChoices";
+import { rowsNow, type TypeRow } from "./plugins/rows";
 import { READER_ASKED, readerHere, readerOffered } from "./readerMode";
 import { openTrash } from "./trashing";
 import type { DocReach, PageReach } from "./ui/editorReach";
@@ -28,11 +29,10 @@ export interface Acting {
   chosen: Chosen;
   here: string | null | undefined;
   hands: Hands;
-  board: string | null;
   folded: boolean;
   choose: (next: Chosen) => void;
   library: () => void;
-  diary: () => void;
+  toRow: (row: TypeRow) => void;
   capture: () => void;
   find: () => void;
   fold: () => void;
@@ -59,6 +59,9 @@ const choices = (group: string, all: Choice[]): Pickable[] =>
       onPick: one.onPick as () => void,
     }));
 
+const namedIn = (plugin: OpenPlugin, title: string): string =>
+  official(plugin) ? title : `${title} · ${plugin.name}`;
+
 export function actions(a: Acting): Pickable[] {
   const go = (key: string, label: string, onPick: () => void, keys?: string): Choice => ({
     key,
@@ -68,7 +71,6 @@ export function actions(a: Acting): Pickable[] {
     onPick,
   });
   const reading = a.chosen.named === "docs" && a.chosen.doc && a.hands.showing === a.chosen.doc;
-  const board = a.board;
   return [
     ...pageActions(a.page ?? null),
     ...(reading
@@ -126,17 +128,15 @@ export function actions(a: Acting): Pickable[] {
         ? [go("pickup", t("pickup"), () => a.choose({ named: "pickup" }))]
         : []),
       go("library", t("library"), a.library),
-      ...(board && carriedNow("ideas")
-        ? [go("brainstorm", t("brainstorm"), () => a.choose({ named: "docs", doc: board }))]
-        : []),
-      ...(carriedNow("diary") ? [go("diary", t("paletteDiary"), a.diary)] : []),
+      ...rowsNow().map((row) => ({
+        ...go(`row:${row.kind}`, namedIn(row.plugin, row.title), () => a.toRow(row)),
+        words: row.kind === "diary" ? t("paletteDiary") : row.plugin.name,
+      })),
       go("keeping", t("keeping"), () => a.choose({ named: "keeping" })),
       go("help", t("help"), () => a.choose({ named: "help" }), "F1"),
       ...shownViewsOf(openPlugins()).map(({ plugin, item }) => ({
-        ...go(
-          `plugin:${plugin.id}:${item.id}`,
-          official(plugin) ? item.title : `${item.title} · ${plugin.name}`,
-          () => a.choose({ named: "plugin", plugin: plugin.id, view: item.id }),
+        ...go(`plugin:${plugin.id}:${item.id}`, namedIn(plugin, item.title), () =>
+          a.choose({ named: "plugin", plugin: plugin.id, view: item.id }),
         ),
         words: plugin.name,
       })),

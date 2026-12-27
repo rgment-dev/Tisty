@@ -289,13 +289,13 @@ fn the_permission_and_risk_told_match_the_bridge_and_the_table() {
             continue;
         };
         let rule = rule_of(id).unwrap();
-        let beside = Method::named(name).and_then(Method::beside);
+        let beside = Method::named(name).map_or(&[][..], Method::beside);
         let either = EITHER.iter().find(|(one, _)| *one == name);
         let others: Vec<&str> = either
             .map_or(&[][..], |(_, others)| others)
             .iter()
-            .copied()
             .chain(beside)
+            .copied()
             .collect();
         assert_eq!(
             told["needs"],
@@ -696,6 +696,7 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.moveSkill",
             "agents.openImport",
             "agents.resolveDraft",
+            "agents.resolveChange",
             "agents.runHook",
             "agents.setHere",
             "agents.setHook",
@@ -881,7 +882,8 @@ fn the_greeting_is_declared_with_every_page_a_plugin_has() {
             "block-window",
             "block-picture",
             "sheet",
-            "card"
+            "card",
+            "folder"
         ]
     );
 }

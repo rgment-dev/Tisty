@@ -626,6 +626,29 @@ describe("the menu of a document", () => {
     expect(here.hint).toBeUndefined();
   });
 
+  it("leaves out what the one that draws it hides, and nothing that keeps the words", () => {
+    const every = ["new-page", "move", "duplicate", "languages", "width"] as const;
+    const whole = docChoices(doc, hands());
+    const left = docChoices(doc, hands(), false, false, every);
+
+    expect(left.map((one) => one.key)).toEqual([
+      "copyAs",
+      "exportAs",
+      "history",
+      "lock",
+      "away",
+      "drop",
+    ]);
+    expect(left[0]?.apart).toBeFalsy();
+    const copies = pick(left, "copyAs").into?.choices ?? [];
+    expect(copies.map((one) => one.key)).toEqual(["asPlain", "asLink"]);
+    expect(copies[0]?.apart).toBeFalsy();
+    expect(pick(whole, "copyAs").into?.choices.map((one) => one.key)).toContain("copy");
+    expect(docChoices(doc, hands(), false, true, every).map((one) => one.key)).toEqual(
+      whole.map((one) => one.key),
+    );
+  });
+
   it("offers the idea board only its shelving, hiding it and its deletion", () => {
     openCarriers();
     const board = docChoices(doc, hands(), true);

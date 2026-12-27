@@ -7,6 +7,8 @@ import {
 } from "./api/linkedFiles";
 import type { Filed, Folded } from "./core";
 import { fill, t } from "./locales";
+import { folderLook } from "./plugins/folders";
+import { painted } from "./ui/Hue";
 
 export {
   type AgentRow,
@@ -82,8 +84,14 @@ export const agentsStage = (root: string | null, state: AgentsState | null): Age
 };
 
 /// The coral is Agents' own, and only while it syncs: the purple belongs to Diagrams.
-export const agentsPaint = (stage: AgentsStage | null): string =>
-  stage === "syncs" ? "text-hue-coral" : "text-faint";
+export const agentsPaint = (stage: AgentsStage | null, { hue } = folderLook("agents")): string => {
+  if (stage !== "syncs") return "text-faint";
+  return hue ? painted(hue) : "text-hue-coral";
+};
+
+/// The name and the icon the sidebar gives the folder: those of the plugin that keeps it, or Tisty's own.
+export const agentsNamed = ({ title } = folderLook("agents")): string => title ?? t("agentsName");
+export const agentsIcon = ({ icon } = folderLook("agents")): string => icon ?? AGENTS_ICON;
 
 export const isAgentsFolder = (one: Pick<Folded, "parent" | "icon" | "name">): boolean =>
   !one.parent && one.icon === AGENTS_ICON && one.name === AGENTS_NAME;
@@ -93,7 +101,7 @@ export const folderShown = (
   one: Pick<Folded, "parent" | "icon" | "name"> & Partial<Pick<Folded, "agents">>,
   folders?: readonly Folded[],
 ): string => {
-  if (isAgentsFolder(one)) return t("agentsName");
+  if (isAgentsFolder(one)) return agentsNamed();
   if (folders && !one.agents && holdsTistySkills(one as Folded, folders))
     return t("agentsAllComputers");
   const computer = one.agents?.computer;

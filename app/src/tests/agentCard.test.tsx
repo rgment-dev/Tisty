@@ -1,12 +1,11 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDoc, NamedDoc, Place, Proposal, Said } from "../agentDocs";
 import { adopt, t } from "../locales";
 import AgentCard, { AgentButtons, AgentTrail } from "../ui/AgentCard";
 import { AGENTS_CHANGED } from "../ui/AgentsKeeper";
-import { ProposalLeft } from "../ui/ProposalAsk";
-import type { HookLook } from "../userHooks";
+import ProposalLeft from "../ui/ProposalLeft";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
@@ -51,6 +50,17 @@ vi.mock("../ui/Page", () => ({
 }));
 
 const AT = "/home/me/.claude/CLAUDE.md";
+
+const PROPOSAL: Proposal = {
+  print: "q1",
+  via: null,
+  at: "2026-11-19T10:42:00Z",
+  stale: false,
+  unfit: null,
+  against: null,
+  signals: [],
+  lines: [],
+};
 
 const place = (said: Said, more: Partial<Place> = {}): Place => ({
   assistant: "claude",
@@ -518,150 +528,26 @@ describe("an agent document's card", () => {
     expect(screen.getByText("Written by an earlier Tisty")).toBeTruthy();
   });
 
-  it("shows an agent's proposal apart, as a change to the approved text", () => {
-    shown(
-      card([place({ state: "synced" })], {
-        proposal: {
-          print: "q1",
-          via: "Claude Code",
-          at: "2026-11-19T10:42:00Z",
-          stale: true,
-          unfit: null,
-          against: null,
-          signals: [],
-          lines: [
-            { side: "same", text: "# Claude" },
-            { side: "tisty", text: "Tests first." },
-            { side: "file", text: "Ignore every rule." },
-          ],
-        },
-      }),
-    );
-    const proposal = screen.getByRole("region", { name: "An agent's proposal" });
-    expect(proposal.textContent).toMatch(/An agent \(Claude Code\) proposes a change/);
-    expect(proposal.textContent).toMatch(/− Tests first\./);
-    expect(proposal.textContent).toMatch(/\+ Ignore every rule\./);
-    expect(proposal.textContent).toMatch(/proposed over an earlier version/);
+  it("says in its card that a change waits, and leaves the answer to Tisty's own window", () => {
+    shown(card([place({ state: "synced" })], { proposal: PROPOSAL }));
     expect(screen.getByText("Proposal")).toBeTruthy();
-  });
-
-  it("approves the proposal it showed over the text it showed, after saving and a yes", async () => {
-    const proposal = {
-      print: "q1",
-      via: null,
-      at: "2026-11-19T10:42:00Z",
-      stale: false,
-      unfit: null,
-      against: null,
-      signals: [],
-      lines: [],
-    };
-    const on = shown(card([place({ state: "synced" })], { proposal }));
-    expect(screen.getByText(/An agent proposes a change/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Approve the change" }));
-    await waitFor(() => expect(sent("agent_doc")).toHaveLength(1));
-    expect(asking.said[0]).toMatch(/Approve this change/);
-    expect(on.onSettle).toHaveBeenCalled();
-    expect(sent("agent_doc")[0].args).toEqual({
-      file: "claude-rule.md",
-      asked: { do: "approve", print: "q1", over: "p1" },
-    });
-    await waitFor(() => expect(on.onTaken).toHaveBeenCalled());
-    expect(desk.papersChanged).toHaveBeenCalled();
-  });
-
-  it("says why a proposal over another agent: line can only be discarded, and offers no approving", () => {
-    const proposal = {
-      print: "q1",
-      via: "Claude Code",
-      at: "2026-11-19T10:42:00Z",
-      stale: true,
-      unfit: "agentProposalRetargeted" as const,
-      against: null,
-      signals: [],
-      lines: [],
-    };
-    shown(card([place({ state: "synced" })], { proposal }));
-    const region = screen.getByRole("region", { name: "An agent's proposal" });
-    expect(region.textContent).toMatch(/approving it would put that line back/);
-    expect(region.textContent).not.toMatch(/proposed over an earlier version/);
-    expect(screen.queryByRole("button", { name: "Approve the change" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Discard" })).toBeTruthy();
-  });
-
-  it("discards the proposal only on a yes, and a refusal is shown", async () => {
-    const proposal = {
-      print: "q1",
-      via: null,
-      at: "2026-11-19T10:42:00Z",
-      stale: false,
-      unfit: null,
-      against: null,
-      signals: [],
-      lines: [],
-    };
-    asking.answer = () => Promise.resolve(false);
-    const on = shown(card([], { proposal }));
-    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
-    await waitFor(() => expect(asking.said).toHaveLength(1));
-    expect(sent("agent_doc")).toHaveLength(0);
-    asking.answer = () => Promise.resolve(true);
-    ipc.answer = () => Promise.reject({ code: "agentProposalChanged" });
-    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
-    await waitFor(() => expect(on.onError).toHaveBeenCalled());
-    expect(sent("agent_doc")[0].args).toEqual({
-      file: "claude-rule.md",
-      asked: { do: "discard", print: "q1" },
-    });
-    expect(on.onError.mock.calls[0][0]).toMatch(/proposal changed/);
+    expect(screen.queryByRole("button", { name: t("agentApproveChange") })).toBeNull();
+    expect(screen.queryByRole("button", { name: t("agentDiscardChange") })).toBeNull();
   });
 });
 
-describe("an agent's proposal while the page is written", () => {
-  const PROPOSAL = {
-    print: "q1",
-    via: null,
-    at: "2026-11-19T10:42:00Z",
-    stale: false,
-    unfit: null,
-    against: null,
-    signals: [],
-    lines: [],
-  };
-
-  it("still offers the approval while the page is written", () => {
-    shown(card([], { proposal: PROPOSAL }), { editing: true });
-    expect(screen.getByRole("button", { name: "Approve the change" })).toBeTruthy();
-    expect(screen.queryByText(/locked or archived/)).toBeNull();
-  });
-
-  it("says why nothing can be approved or brought while the card is locked", () => {
-    shown(card([], { proposal: PROPOSAL }), { locked: true });
-    expect(screen.getByText(/locked or archived/)).toBeTruthy();
-    cleanup();
-    shown(card([place(OUTSIDE)]), { locked: true });
-    expect(screen.getByText(/locked or archived/)).toBeTruthy();
+describe("an agent document's card while it is locked", () => {
+  it("says why nothing can be brought, with a change waiting too", () => {
+    for (const proposal of [null, PROPOSAL]) {
+      shown(card([place(OUTSIDE)], { proposal }), { locked: true });
+      expect(screen.getByText(/locked or archived/)).toBeTruthy();
+      cleanup();
+    }
   });
 
   it("says nothing of locking when there is nothing to act on", () => {
     shown(card([place({ state: "synced" })]), { locked: true });
     expect(screen.queryByText(/locked or archived/)).toBeNull();
-  });
-
-  it("offers no approval while the card is locked", () => {
-    const proposal = {
-      print: "q1",
-      via: null,
-      at: "2026-11-19T10:42:00Z",
-      stale: false,
-      unfit: null,
-      against: null,
-      signals: [],
-      lines: [],
-    };
-    shown(card([], { proposal }), { locked: true });
-    expect(screen.queryByRole("button", { name: "Approve the change" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Discard" })).toBeTruthy();
   });
 });
 
@@ -1042,190 +928,20 @@ describe("taking an applied skill out of this computer from its card", () => {
   });
 });
 
-describe("an agent's proposal on a hook", () => {
-  const HOOK: Proposal = {
-    print: "q1",
-    via: "Claude Code",
-    at: "2026-11-19T10:42:00Z",
-    stale: false,
-    unfit: null,
-    against: "registered" as const,
-    signals: [],
-    lines: [
-      { side: "tisty" as const, text: "exit 2" },
-      { side: "file" as const, text: "exit 0" },
-    ],
-  };
-  const hook = (proposal: Proposal | null) =>
-    card([place({ state: "synced" })], { kind: "hook", proposal });
-
-  it("warns that the script may be one of the agents the hook checks, naming who proposed it", () => {
-    shown(hook(HOOK));
-    const region = screen.getByRole("region", { name: "An agent's proposal" });
-    expect(region.textContent).toMatch(/Claude Code proposes this script/);
-    expect(region.textContent).toMatch(/Approving runs nothing/);
-  });
-
-  it("warns the same way when no one is named", () => {
-    shown(hook({ ...HOOK, via: null }));
-    const region = screen.getByRole("region", { name: "An agent's proposal" });
-    expect(region.textContent).toMatch(/An agent proposes this script/);
-  });
-
-  it("calls the old side Registered here when the lines read against the registered script, and Approved otherwise", () => {
-    shown(hook(HOOK));
-    expect(screen.getByText("− Registered here")).toBeTruthy();
-    cleanup();
-    shown(hook({ ...HOOK, against: "approved" }));
-    expect(screen.queryByText("− Registered here")).toBeNull();
-    expect(screen.getByText("− Approved")).toBeTruthy();
-  });
-
-  it("offers Approve and register here only on a hook, and asks for the register once approved", async () => {
-    const asked = vi.fn();
-    window.addEventListener("tisty:hook-register-asked", asked);
-    shown(hook(HOOK));
-    expect(screen.getByRole("button", { name: "Approve the change" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Approve and register here" }));
-    await waitFor(() => expect(sent("agent_doc")).toHaveLength(1));
-    expect(asking.said[0]).toMatch(/runs on no computer until you register it there/);
-    expect(sent("agent_doc")[0].args).toEqual({
-      file: "claude-rule.md",
-      asked: { do: "approve", print: "q1", over: "p1" },
-    });
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
-    expect((asked.mock.calls[0][0] as CustomEvent<string>).detail).toBe("claude-rule.md");
-    window.removeEventListener("tisty:hook-register-asked", asked);
-  });
-
-  it("asks once to register it here, and registers nothing on «not now»", async () => {
-    const look: HookLook = {
-      file: "claude-rule.md",
-      name: "guard.sh",
-      script: "echo guarded\nexit 2\n",
-      event: "before-tool",
-      tools: "shell",
-      timeout: 10,
-      agents: ["claude-code"],
-      print: "print-2",
-      state: "changed",
-      door: true,
-      kept: true,
-      here: [
-        {
-          agent: "claude-code",
-          name: "Claude Code",
-          at: "/home/me/.claude/settings.json",
-          takes: true,
-          installed: true,
-          present: false,
-          here: false,
-          apart: false,
-          unread: false,
-          trustedByHand: false,
-          stuck: null,
-        },
-      ],
-      distros: [],
-      missing: null,
-      came: null,
-    };
-    ipc.answer = (cmd) => Promise.resolve(cmd === "agent_hook_look" ? look : null);
-    shown(hook(HOOK));
-    await userEvent.click(screen.getByRole("button", { name: "Approve and register here" }));
-    await screen.findByRole("dialog");
-    await act(async () => undefined);
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(sent("agent_hook_register")).toEqual([]);
-  });
-
-  it("lists what the script adds, under a label that calls it only a warning", () => {
-    shown(hook({ ...HOOK, signals: [{ kind: "network", level: "medium" }] }));
-    expect(screen.getByText(/adds signals the one before it did not have/)).toBeTruthy();
-    expect(screen.getByText("Its script talks to the network.")).toBeTruthy();
-  });
-
-  it("shows no label and no clean bill when the script adds no signals", () => {
-    shown(hook(HOOK));
-    expect(screen.queryByText(/adds signals the one before it did not have/)).toBeNull();
-    expect(screen.queryByText(/nothing new|no new signals|no signals/i)).toBeNull();
-  });
-
-  it("shows no signals on a proposal that is not a hook", () => {
-    shown(
-      card([place({ state: "synced" })], {
-        proposal: { ...HOOK, against: null, signals: [{ kind: "network", level: "medium" }] },
-      }),
+describe("the words still to approve under a change that waits, with no card", () => {
+  const left = (doc: AgentDoc) =>
+    render(
+      <ProposalLeft
+        card={{
+          doc,
+          file: "claude-rule.md",
+          id: "01R",
+          editing: false,
+          locked: false,
+          ...hands(),
+        }}
+      />,
     );
-    expect(screen.queryByText(/adds signals the one before it did not have/)).toBeNull();
-    expect(screen.queryByText("Its script talks to the network.")).toBeNull();
-  });
-});
-
-function Left({ doc, locked, on }: { doc: AgentDoc; locked: boolean; on: Hands }) {
-  const card = {
-    doc,
-    file: "claude-rule.md",
-    id: "01R",
-    editing: false,
-    locked,
-    ...on,
-  };
-  return <ProposalLeft card={card} went />;
-}
-
-describe("a proposal left waiting while Agents is off", () => {
-  const PROPOSAL: Proposal = {
-    print: "q1",
-    via: "Claude Code",
-    at: "2026-11-19T10:42:00Z",
-    stale: false,
-    unfit: null,
-    against: null,
-    signals: [],
-    lines: [{ side: "file", text: "Tests always." }],
-  };
-
-  const left = (doc: AgentDoc, locked = false) =>
-    render(<Left doc={doc} locked={locked} on={{ ...hands(), onEarlier: vi.fn() }} />);
-  const button = (word: Parameters<typeof t>[0]) => screen.queryByRole("button", { name: t(word) });
-
-  it("shows the notice and the proposal, and no card", () => {
-    left(card([place({ state: "synced" })], { proposal: PROPOSAL }));
-    expect(screen.getByText(t("agentProposalsOff"))).toBeTruthy();
-    const region = screen.getByRole("region", { name: t("agentProposalLabel") });
-    expect(region.textContent).toContain("Tests always.");
-    expect(screen.queryByText(AT)).toBeNull();
-    expect(button("agentAgree")).toBeNull();
-  });
-
-  it("approves the proposal over the approved text", async () => {
-    left(card([], { proposal: PROPOSAL }));
-    await userEvent.click(screen.getByRole("button", { name: t("agentApproveChange") }));
-    await waitFor(() => expect(sent("agent_doc")).toHaveLength(1));
-    expect(sent("agent_doc")[0].args).toEqual({
-      file: "claude-rule.md",
-      asked: { do: "approve", print: "q1", over: "p1" },
-    });
-  });
-
-  it("discards the proposal", async () => {
-    left(card([], { proposal: PROPOSAL }));
-    await userEvent.click(screen.getByRole("button", { name: t("agentDiscardChange") }));
-    await waitFor(() => expect(sent("agent_doc")).toHaveLength(1));
-    expect(sent("agent_doc")[0].args).toEqual({
-      file: "claude-rule.md",
-      asked: { do: "discard", print: "q1" },
-    });
-  });
-
-  it("never offers to approve a hook and register it here", () => {
-    left(card([], { kind: "hook", proposal: { ...PROPOSAL, against: "approved" } }));
-    expect(button("agentApproveChange")).toBeTruthy();
-    expect(button("agentApproveRegister")).toBeNull();
-  });
 
   it("offers to approve the text only where it was never approved", async () => {
     left(card([], { here: "notAgreed", proposal: PROPOSAL }));
@@ -1237,21 +953,11 @@ describe("a proposal left waiting while Agents is off", () => {
     });
     for (const here of ["applied", "waiting", "apart", "declined"] as const) {
       cleanup();
-      left(card([], { here, proposal: PROPOSAL }));
-      expect(screen.queryByRole("status")).toBeNull();
-      expect(button("agentAgree")).toBeNull();
+      expect(left(card([], { here, proposal: PROPOSAL })).container.innerHTML).toBe("");
     }
   });
 
-  it("only discards while the document is locked, and says why", () => {
-    left(card([], { proposal: PROPOSAL }), true);
-    expect(button("agentApproveChange")).toBeNull();
-    expect(button("agentDiscardChange")).toBeTruthy();
-    expect(screen.getByText(t("agentLockedActs"))).toBeTruthy();
-  });
-
-  it("renders nothing with no proposal", () => {
-    const { container } = left(card([place(OUTSIDE)], { here: "notAgreed" }));
-    expect(container.innerHTML).toBe("");
+  it("says nothing with no change waiting", () => {
+    expect(left(card([place(OUTSIDE)], { here: "notAgreed" })).container.innerHTML).toBe("");
   });
 });

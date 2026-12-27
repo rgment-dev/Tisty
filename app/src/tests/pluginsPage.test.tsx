@@ -13,6 +13,7 @@ import Plugins from "../ui/Plugins";
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   listed: null as unknown,
+  listing: null as (() => Promise<unknown>) | null,
   looked: null as unknown,
   folder: null as string | null,
   asked: [] as unknown[],
@@ -47,7 +48,7 @@ vi.mock("../featureFlags", async (real) => ({
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
     ipc.calls.push({ cmd, args: args ?? {} });
-    if (cmd === "plugins_listed") return Promise.resolve(ipc.listed);
+    if (cmd === "plugins_listed") return ipc.listing?.() ?? Promise.resolve(ipc.listed);
     if (cmd === "plugin_places") return Promise.resolve(ipc.places);
     if (cmd === "plugins_away") return Promise.resolve(ipc.away);
     if (cmd === "plugin_look" || cmd === "plugin_look_own") return Promise.resolve(ipc.looked);
@@ -129,6 +130,7 @@ let yes = true;
 beforeEach(() => {
   adopt("en");
   ipc.calls = [];
+  ipc.listing = null;
   ipc.looked = null;
   ipc.folder = null;
   ipc.asked = [];
@@ -1233,5 +1235,62 @@ describe("a newer version of one of the community", () => {
       }),
     );
     expect(called("plugins_open").length).toBeGreaterThan(0);
+  });
+});
+
+describe("while the list is not known", () => {
+  const community = () => screen.queryByRole("switch", { name: t("pluginsCommunity") });
+
+  it("says it is checking, and neither draws the switch off nor the list empty", async () => {
+    let answer: (listed: Listed) => void = () => undefined;
+    ipc.listing = () => new Promise((then) => (answer = then));
+    render(<Plugins tell={vi.fn()} fail={vi.fn()} />);
+    expect(community()).toBeNull();
+    expect(screen.getAllByText(t("checkingNow"))).toHaveLength(2);
+    expect(screen.queryByText(t("pluginsCommunityOff"))).toBeNull();
+    expect(screen.queryByText(t("pluginsNone"))).toBeNull();
+
+    await act(async () => answer(listing([row()])));
+    expect(community()?.ariaChecked).toBe("true");
+    expect(screen.queryByText(t("checkingNow"))).toBeNull();
+  });
+
+  it("offers to ask again once the answer is late", async () => {
+    vi.useFakeTimers();
+    try {
+      ipc.listing = () => new Promise(() => undefined);
+      render(<Plugins tell={vi.fn()} fail={vi.fn()} />);
+      expect(screen.queryByRole("button", { name: t("tryAgain") })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      ipc.listing = () => Promise.resolve(listing([row()]));
+      await act(async () => screen.getAllByRole("button", { name: t("tryAgain") })[0].click());
+      expect(community()?.ariaChecked).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells what failed with a way to ask again, and draws no switch meanwhile", async () => {
+    ipc.listing = () => Promise.reject({ code: "internal" });
+    const fail = vi.fn();
+    render(<Plugins tell={vi.fn()} fail={fail} />);
+    await waitFor(() => expect(fail).toHaveBeenCalled());
+    expect(community()).toBeNull();
+    expect(screen.queryByText(t("checkingNow"))).toBeNull();
+
+    ipc.listing = () => Promise.resolve(listing([row()]));
+    await act(async () => fail.mock.calls[0][0].again());
+    expect(community()?.ariaChecked).toBe("true");
+  });
+
+  it("keeps the last answer asked for when an older one lands after it", async () => {
+    const answers: ((listed: Listed) => void)[] = [];
+    ipc.listing = () => new Promise((then) => answers.push(then));
+    render(<Plugins tell={vi.fn()} fail={vi.fn()} />);
+    await act(async () => ipc.heard.get("pluginsChanged")?.());
+    expect(answers).toHaveLength(2);
+    await act(async () => answers[1](listing([row()], true)));
+    await act(async () => answers[0](listing([row()], false)));
+    expect(community()?.ariaChecked).toBe("true");
   });
 });

@@ -5,7 +5,7 @@ import { brainGroups } from "./brainGroups";
 import { chosenWidth, railed, useBreadth } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
 import { DeskActsProvider, DeskProvider, deskOf, useDeskActsHeld } from "./desk";
-import { deleteKey, hereChoices, NEW_DOC_KEY } from "./docMenus";
+import { deleteKey, hereChoices, NEW_DOC_KEY, newDocAt } from "./docMenus";
 import { useFilled, useFocused } from "./focusing";
 import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
@@ -86,8 +86,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     folderMenu,
     docMenu,
     hereMenu,
-    diaryMenu,
-    ideasMenu,
+    rowMenu,
     agentsMenu,
     pluginViewMenu,
     listMenu,
@@ -99,8 +98,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     query,
     setQuery,
     choose,
-    toDiary,
-    toIdeas,
+    toRow,
   } = desk;
   const side = chosenWidth(railed(kept, chosen.named === "keeping"));
   const columns = focused ? { gridTemplateColumns: "minmax(0,1fr)" } : undefined;
@@ -119,11 +117,13 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
       );
     });
   const awayDocs = (docs: Filed[]) => eachOf(docs, (doc) => docAway(doc.id, true));
+  const newAt = newDocAt(here, papers);
+  const newIn = newAt ? standing : undefined;
   const acts: LibraryActs = {
-    newDoc: () => hands.newDoc(here ?? undefined),
+    newDoc: () => hands.newDoc(newDocAt(here, papers)),
     newTitle: `${fill(
-      inAgents(standing?.id, papers.folders) ? "agentsNewRuleIn" : "newDocIn",
-      standing ? folderShown(standing, papers.folders) : t("unfiled"),
+      inAgents(newIn?.id, papers.folders) ? "agentsNewRuleIn" : "newDocIn",
+      newIn ? folderShown(newIn, papers.folders) : t("unfiled"),
     )} · ${NEW_DOC_KEY}`,
     dropDocs: (docs) => (docs.length === 1 ? desk.dropDoc(docs[0]) : desk.dropDocs(docs)),
     dropFolder: desk.dropFolder,
@@ -190,6 +190,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             {agentsWork && <AgentsDropping />}
             <PluginHost
               onOpen={findAsked}
+              onFolder={desk.toFolder}
               onView={(plugin, view) => choose({ named: "plugin", plugin, view })}
               groups={() => brainGroups(papers.folders, data.every ?? data.lists)}
             />
@@ -234,11 +235,10 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
               ).catch((e) => setError(saidPlainly(e)))
             }
             onPage={(doc, pageOf) => hangIt(doc, pageOf)}
-            onDiary={toDiary}
-            onIdeas={toIdeas}
-            onDiaryMenu={diaryMenu}
-            onIdeasMenu={ideasMenu}
+            onRow={toRow}
+            onRowMenu={rowMenu}
             onAgentsMenu={agentsMenu}
+            onRoot={desk.toFolder}
             onPluginViewMenu={pluginViewMenu}
             onFolderMenu={folderMenu}
             onDocMenu={docMenu}

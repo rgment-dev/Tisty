@@ -6,6 +6,7 @@ import type { Folded, Papers } from "../core";
 import { AGENTS, BRAINSTORM, DIARY, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
 import { setOpen } from "../plugins/host";
+import { rowsOf } from "../plugins/rows";
 import HiddenFolders, { hiddenRows } from "../ui/HiddenFolders";
 import { ideasOpen, openCarriers } from "./carriedOpen";
 
@@ -106,16 +107,16 @@ describe("the hidden folders in Settings", () => {
     expect(listed().queryByText("trabajo")).toBeNull();
   });
 
-  it("names the ideas sheet by its own title when it has one", () => {
-    const withIdeas: Papers = {
-      ...papers,
-      docs: [
-        { id: "I", file: "ideas-1", title: "Ideas", folder: null, archived: false, away: false },
-      ],
-    };
-    expect(hiddenRows([BRAINSTORM], withIdeas, "ideas-1", [ideasOpen])).toEqual([
-      { keys: [BRAINSTORM], name: "Ideas" },
-    ]);
+  it("names a row as its plugin does", () => {
+    expect(hiddenRows([BRAINSTORM], papers, [ideasOpen], rowsOf([ideasOpen], []))).toEqual([]);
+    expect(
+      hiddenRows(
+        [BRAINSTORM],
+        papers,
+        [ideasOpen],
+        rowsOf([ideasOpen], [{ kind: "ideas", plugin: "ideas" }]),
+      ),
+    ).toEqual([{ keys: [BRAINSTORM], name: "Ideas" }]);
   });
 
   it("has no row for the diary or the ideas while no plugin draws them", () => {

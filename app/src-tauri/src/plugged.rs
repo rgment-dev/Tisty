@@ -3,9 +3,11 @@ pub(crate) fn plugged() -> tauri::Builder<tauri::Wry> {
     let mut building = tauri::Builder::default();
     if tisty_core::paths::profile().is_none() {
         building = building.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            if !crate::viewing::heard(app, &argv, Some(std::path::Path::new(&cwd))) {
-                crate::tray::surface(app);
-            }
+            crate::viewing::apart(app, move |app| {
+                if !crate::viewing::heard(app, &argv, Some(std::path::Path::new(&cwd))) {
+                    crate::tray::surface(app);
+                }
+            });
         }));
     }
     building

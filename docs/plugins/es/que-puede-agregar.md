@@ -86,7 +86,7 @@ Las claves se guardan en el sistema y el plugin no puede leerlas. Cuando necesit
 
 ## Carpeta de agentes
 
-Un plugin también puede mostrar tarjetas (`cards`) y filas en la barra lateral (`trees`) para la carpeta **Agentes**, que guarda las reglas, las skills y los hooks de los agentes de IA. Se usan solo si la persona elige ese plugin para mostrar la carpeta.
+Un plugin también puede mostrar tarjetas (`cards`) y filas en la barra lateral (`trees`) para la carpeta **Agentes**, que guarda las reglas, las skills y los hooks de los agentes de IA. También puede mostrar una página propia al abrir la carpeta. Se usan solo si la persona elige ese plugin para mostrar la carpeta.
 
 ## Ejemplos
 

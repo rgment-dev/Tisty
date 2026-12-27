@@ -1181,3 +1181,16 @@ fn an_entry_changed_by_hand_gives_way_to_tistys_once_the_person_deletes_it() {
     lab.yes(&asked).unwrap();
     assert_eq!(in_droid(&lab)["state"], "there");
 }
+
+#[test]
+fn the_plugin_lists_the_hooks_with_the_session_free() {
+    let lab = lab("agents");
+    let read = crate::answers::agents_rest::tests::read_with_it_free(&lab.lent.session);
+
+    for kind in ["tisty", "found"] {
+        read.set(0);
+        lab.asks(Method::AgentsListHooks, json!({ "kind": kind }))
+            .unwrap();
+        assert!(read.get() > 0, "{kind} read nothing, so it proves nothing");
+    }
+}

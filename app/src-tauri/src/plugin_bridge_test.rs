@@ -3319,10 +3319,10 @@ fn the_settings_are_read_only_with_settings_own_and_only_with_folders_tisty_know
 }
 
 fn all_but(method: Option<Method>) -> Installed {
-    let ways = method.map(|one| [Some(one.permission()), one.beside()]);
+    let opens = |id| method.is_some_and(|one| one.permission() == id || one.beside().contains(&id));
     let granted = tisty_plugin::permission::TABLE
         .iter()
-        .filter(|rule| !ways.is_some_and(|ways| ways.contains(&Some(rule.id))))
+        .filter(|rule| !opens(rule.id))
         .map(|rule| grant(rule.id, Reach::Everything))
         .collect();
     let mut record = holding(granted);

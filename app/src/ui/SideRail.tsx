@@ -1,13 +1,20 @@
 import { useRef } from "react";
-import { type AgentsStage, agentsPaint, askAgents, folderShown } from "../agentsSync";
+import {
+  type AgentsStage,
+  agentsIcon,
+  agentsNamed,
+  agentsPaint,
+  askAgents,
+  folderShown,
+} from "../agentsSync";
 import { fold } from "../breadth";
 import type { List, Papers } from "../core";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { capped } from "../format";
 import { AGENTS, agentsHidden, useHidden } from "../hiding";
 import { fill, t } from "../locales";
-import { OFFICIAL_ICONS } from "../officialIcons";
 import { useAgentsWork } from "../plugins/agentsWork";
+import { type FolderRoot, folderLook, useFolderKept } from "../plugins/folders";
 import SidePluginViews from "../plugins/SidePluginViews";
 import type { Chosen, Named } from "../views";
 import { useAgentsStage } from "./AgentsMark";
@@ -47,6 +54,7 @@ interface Props {
   here?: string | null;
   onChoose: (chosen: Chosen) => void;
   onReveal: (folder?: string) => void;
+  onRoot?: (root: FolderRoot) => void;
   /// Pick up rows that came after its last look.
   pickup?: number;
 }
@@ -64,6 +72,7 @@ export default function SideRail({
   here,
   onChoose,
   onReveal,
+  onRoot,
   pickup = 0,
 }: Props) {
   const shelf = useRef<HTMLDivElement>(null);
@@ -73,16 +82,29 @@ export default function SideRail({
   // Without its plugin nobody answers askAgents(): the AGENTS folder is drawn and opened like any other.
   const works = useAgentsWork();
   const stage = works ? seen : undefined;
+  const kept = useFolderKept("agents");
+  const paged = kept?.tree.page !== undefined;
+  const look = folderLook("agents", kept);
   const agentsAway = agentsHidden(veiled, root);
+  const opens = (folder: Shelved) => {
+    if (folder.stage !== "unbrought") return unfoldTo(folder.id);
+    if (!paged) return askAgents();
+    return onRoot?.("agents");
+  };
   const top: Shelved[] = papers.folders
     .filter((one) => one.parent === null && !one.away && !veiled.includes(one.id))
     .filter((one) => one.id !== root || !agentsAway)
-    .map((one) => ({ ...one, name: folderShown(one), stage: one.id === root ? stage : undefined }));
-  if (works && !root && !agentsAway)
+    .map((one) => ({
+      ...one,
+      name: one.id === root ? agentsNamed(look) : folderShown(one),
+      icon: one.id === root ? agentsIcon(look) : one.icon,
+      stage: one.id === root ? stage : undefined,
+    }));
+  if ((works || paged) && !root && !agentsAway)
     top.push({
       id: AGENTS,
-      name: t("agentsName"),
-      icon: OFFICIAL_ICONS.agents,
+      name: agentsNamed(look),
+      icon: agentsIcon(look),
       stage: "unbrought",
     });
   const fits = fitting(top.length, room, STEP);
@@ -154,7 +176,7 @@ export default function SideRail({
           <button
             key={folder.id}
             type="button"
-            onClick={() => (folder.stage === "unbrought" ? askAgents() : unfoldTo(folder.id))}
+            onClick={() => opens(folder)}
             aria-label={railSaid(folder)}
             title={folder.name}
             className={`grid size-9 shrink-0 place-items-center rounded-[10px] hover:bg-hover ${
@@ -162,7 +184,7 @@ export default function SideRail({
             }`}
           >
             <span
-              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage)}`}
+              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage, look)}`}
             >
               <Glyph name={folder.icon ?? "folder"} className="h-[13px] w-[13px]" />
             </span>

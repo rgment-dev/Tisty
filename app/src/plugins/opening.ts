@@ -4,6 +4,7 @@ import { pluginConfigure } from "../api/pluginKeeping";
 import { pluginCall, pluginCopy, pluginLink, pluginSees } from "../api/plugins";
 import { argued } from "./argued";
 import { BridgeRefusal, type Method, type Methods } from "./bridge";
+import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
 import { ledTo } from "./leading";
 import { refusalOf, refused } from "./methods";
@@ -46,12 +47,20 @@ export interface Thing {
 const isId = (said: unknown): said is string =>
   typeof said === "string" && said.length > 0 && said.length <= LONGEST_ID;
 
-export function askedOf(args: unknown): Thing | { readonly kind: "settings" } | undefined {
+type Asked =
+  Thing | { readonly kind: "settings" } | { readonly kind: "page"; readonly id?: string };
+
+export function askedOf(args: unknown): Asked | undefined {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return undefined;
   const { kind: said, id, inFolder, ...rest } = args as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
   if (said === "settings")
     return id === undefined && inFolder === undefined ? { kind: said } : undefined;
+  if (said === "page") {
+    if (inFolder !== undefined) return undefined;
+    if (id === undefined) return { kind: said };
+    return isId(id) ? { kind: said, id } : undefined;
+  }
   const kind = THINGS.find((one) => one === said);
   if (!kind || !isId(id)) return undefined;
   if (inFolder === undefined) return { kind, id };
@@ -170,6 +179,11 @@ export function opens(
             await pluginConfigure(plugin).catch(() => undefined);
           return null;
         }
+        if (asked.kind === "page") {
+          if (!declaresPage(plugin, asked.id)) throw new BridgeRefusal("invalid");
+          if (allowed()) openPage(plugin, asked.id);
+          return null;
+        }
         // Read or not, the press is spent.
         const pressed = !PRESSED.includes(asked.kind) || (await hand.claim())?.();
         const found = pressed && allowed() ? finder?.(asked) : undefined;
@@ -188,7 +202,7 @@ function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
   return {
     [LINK_METHOD]: {
       permission: "docs.read",
-      beside: "docs.private",
+      beside: ["docs.private"],
       run: async (args) => {
         if (!(await hand.claim())?.() || !allowed()) throw handless();
         const led = ledTo(await pluginLink(plugin, args).catch(refused));
