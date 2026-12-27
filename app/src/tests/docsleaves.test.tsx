@@ -199,6 +199,20 @@ describe("a page, open", () => {
     expect(onError).not.toHaveBeenCalledWith(expect.stringContaining("drag"));
   });
 
+  it("lays a page only in the book it was asked for, never in the one open by then", async () => {
+    const paging = vi.fn();
+    render(
+      <Docs open="a3f1-0001" known={known} onKept={vi.fn()} onError={vi.fn()} onPaging={paging} />,
+    );
+    await waitFor(() => expect(paging.mock.lastCall?.[0]).toBeTruthy());
+    const put = paging.mock.lastCall?.[0];
+
+    expect(put(known[2], "a3f1-0004")).toBeNull();
+    expect(store.put).toEqual([]);
+    expect(put(known[2], "a3f1-0001")).toBeTruthy();
+    expect(store.put).toEqual([{ file: "a3f1-0003", title: "El túnel" }]);
+  });
+
   it("hands up no way to put a page in a document nothing can be written into", async () => {
     store.bodies["a3f1-0001"] =
       "# Bases de datos\n\n![El pod](tisty:doc/a3f1-0002)\n\n![El túnel](tisty:doc/a3f1-0003)";

@@ -818,6 +818,78 @@ const FIELDS_LEFT_OPEN = [
     },
     want: "Antesab\n\nluego\n",
   })),
+  // What starts in a document ends there, or nowhere, though the next one is shown by then.
+  {
+    name: "linkFieldLeftAsAnotherIsDrawnWritesNowhere",
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page, frame, clickAt, press, command }) => {
+      await clickAt("Antes", true);
+      await press("End");
+      await press("Shift+Home");
+      await command("k");
+      await frame.waitForSelector(".page-address");
+      await page.keyboard.type("https://tisty.app");
+      await drawnLate(page, () => page.keyboard.press("Enter"));
+      await page.waitForTimeout(1500);
+      await otherIntact(page);
+      if (await frame.$(".page-address")) throw new Error("the field stays over the next document");
+    },
+    want: "Antes\n\nluego\n",
+  },
+  {
+    name: "formulaAskedAsAnotherComesInOpensFromItsOwnDocument",
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego $x^2$ y más\n",
+    run: async ({ page, frame, clickAt, press }) => {
+      await clickAt("Antes", true);
+      await press("End");
+      await page.evaluate(() => window.engines.lag("doc_write", 900));
+      await page.keyboard.type("ab");
+      await page.waitForTimeout(100);
+      await frame.locator(".page math").click();
+      await page.evaluate(() => window.engines.leave());
+      await page.waitForFunction(() => window.engines.shown().includes("Lo del otro"));
+      if (await page.evaluate(() => window.engines.openedOf().length)) throw new Error("it opened before its words were saved");
+      await page.waitForFunction(() => window.engines.openedOf().length > 0);
+      const opened = await page.evaluate(() => window.engines.openedOf());
+      if (opened.join() !== "its own") throw new Error(`it opened from ${opened}`);
+      await otherIntact(page);
+    },
+    want: "Antesab\n\nluego $x^2$ y más\n",
+  },
+  ...["AsAnotherIsDrawn", "BeforeAnotherComesIn"].map((when) => ({
+    name: `fileLetGo${when}EntersItsOwnDocument`,
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page }) => {
+      const letGo = () => page.evaluate(() => window.engines.letGo());
+      if (when === "BeforeAnotherComesIn") await letGo();
+      await drawnLate(page, when === "AsAnotherIsDrawn" ? letGo : async () => {});
+      if (!(await page.evaluate(() => window.engines.attached("![](foto.png)")))) throw new Error("the file entered nowhere");
+      await page.waitForTimeout(1500);
+      await otherIntact(page);
+    },
+    want: "Antes\n\nluego\n\n![](foto.png)\n",
+  })),
+  {
+    name: "cellCutAsAnotherComesInIsCutFromItsOwnTable",
+    entry: "docs.tsx",
+    doc: "Antes\n\n| uno | dos |\n| --- | --- |\n| a | b |\n",
+    run: async ({ page, frame }) => {
+      await page.evaluate(() => {
+        window.engines.otherIs("Otro\n\n| uno | dos |\n| --- | --- |\n| c | d |\n\nLo del otro\n");
+        window.engines.lag("plugin:clipboard-manager|write_text", 900);
+      });
+      await frame.locator("tbody td").first().click({ button: "right" });
+      await page.getByRole("menuitem", { name: /Cut the cell|Cortar la celda/ }).click();
+      await page.evaluate(() => window.engines.leave());
+      await page.waitForFunction(() => window.engines.shown().includes("Lo del otro"));
+      await page.waitForTimeout(3000);
+      await otherIntact(page);
+    },
+    want: "Antes\n\n| uno | dos |\n| --- | --- |\n|   | b |\n",
+  },
   {
     name: "boxPressedAsAnotherIsDrawnTicksNeither",
     entry: "docs.tsx",

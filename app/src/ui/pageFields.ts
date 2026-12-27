@@ -1,3 +1,8 @@
+const asking = new WeakMap<Document, () => void>();
+
+/** A field open on a page whose document is left goes with it, and answers nobody. */
+export const fieldGone = (page: Document) => asking.get(page)?.();
+
 // What the page does not show, as a link's address or a section's hint, is asked for in a field of its own under it.
 export const fieldAsked = (
   page: Document,
@@ -18,10 +23,15 @@ export const fieldAsked = (
     field.style.left = `${(near.left + (view?.scrollX ?? 0)) / zoom}px`;
     page.body.append(field);
     let over = false;
+    const gone = () => {
+      over = true;
+      if (asking.get(page) === gone) asking.delete(page);
+      field.remove();
+    };
+    asking.set(page, gone);
     const finish = (to: string | null) => {
       if (over) return;
-      over = true;
-      field.remove();
+      gone();
       done(to?.trim() || null);
     };
     field.addEventListener("keydown", (event) => {

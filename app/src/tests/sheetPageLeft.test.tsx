@@ -1,14 +1,16 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Asking } from "tisty-editor/edit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { caughtBy } from "../dropped";
 import { t } from "../locales";
+import { queued } from "../saving";
 import Sheet from "../ui/Sheet";
 
 const core = vi.hoisted(() => ({
   held: new Map<string, Promise<void>>(),
   fails: new Set<string>(),
-  written: null as Promise<void> | null,
+  waits: new Map<string, Promise<void>>(),
+  pieces: [] as string[],
 }));
 
 const drawnOf = (body: string) => {
@@ -36,18 +38,25 @@ const drawnOf = (body: string) => {
 };
 
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (cmd: string, args: { body?: string; text?: string }) => {
+  invoke: async (cmd: string, args: { body?: string; from?: { file: string } }) => {
+    await core.waits.get(cmd);
+    if (cmd === "view_piece") core.pieces.push(args.from?.file ?? "");
     if (cmd === "doc_placed" || cmd === "doc_drawn") {
       const body = args.body ?? "";
       await core.held.get(body);
       if (core.fails.has(body)) throw new Error("not drawn");
       return new TextEncoder().encode(drawnOf(body)).buffer;
     }
-    if (cmd === "table_edit") return `${args.text ?? ""}edited\n`;
-    if (cmd === "table_written") return { heads: ["Hecho"], rows: [["[ ]"]] };
+    if (cmd === "table_edit") return `${args.body ?? ""}edited\n`;
+    if (cmd === "table_written") return { heads: ["Hecho"], rows: [["leche"]] };
     return null;
   },
   convertFileSrc: (path: string) => path,
+}));
+
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  writeText: async () => core.waits.get("copied"),
+  writeHtml: async () => core.waits.get("copied"),
 }));
 
 const A = "# Alfa\n\nleche\n";
@@ -150,6 +159,8 @@ const NOTHING = { writes: [], keeps: [], asides: [], told: [] };
 beforeEach(() => {
   core.held.clear();
   core.fails.clear();
+  core.waits.clear();
+  core.pieces = [];
 });
 
 describe("the page of a document already left, in sight until the next one is drawn", () => {
@@ -259,10 +270,10 @@ describe("the page of a document already left, in sight until the next one is dr
     const draw = drawnLater(B);
     view.rerender(sheet("b.md", B));
     const room = view.container.firstElementChild as HTMLElement;
-    expect(caughtBy(room)?.("![](foto.png)")).toBe(false);
+    act(() => expect(caughtBy(room)?.("![](foto.png)")).toBe(true));
     await draw();
     await written(page);
-    expect(heard.writes).toEqual([]);
+    expect(heard).toEqual({ ...NOTHING, keeps: [["a.md", `${A}\n![](foto.png)\n`]] });
     act(() => void caughtBy(room)?.("![](foto.png)"));
     expect(heard.writes).toEqual([["b.md", `${B}\n![](foto.png)\n`]]);
   });
@@ -291,6 +302,7 @@ describe("the page of a document already left, in sight until the next one is dr
 
   it("is of no document when it is drawn just as the next one is asked for", async () => {
     const { heard, sheet, view, page } = await shown("# Zeta\n\nuno\n");
+    const room = view.container.firstElementChild as HTMLElement;
     let draw: () => void = () => undefined;
     core.held.set(
       A,
@@ -300,7 +312,7 @@ describe("the page of a document already left, in sight until the next one is dr
     );
     view.rerender(sheet("a.md", A));
     await rests();
-    drawnLater(B);
+    const next = drawnLater(B);
     await act(async () => {
       draw();
       for (let turn = 0; turn < 60; turn++) await Promise.resolve();
@@ -310,8 +322,14 @@ describe("the page of a document already left, in sight until the next one is dr
     expect(pageOf(page).textContent).toBe("Alfaleche");
     expect(pageOf(page).hasAttribute("inert")).toBe(true);
     typed(page, "x");
+    const landing = caughtBy(room);
+    act(() => expect(caughtBy(room)?.("![](foto.png)")).toBe(false));
     await rests();
     expect(heard).toEqual(NOTHING);
+    await next();
+    await written(page);
+    act(() => expect(landing?.("![](foto.png)")).toBe(false));
+    expect(heard).toEqual({ ...NOTHING, told: [LOST] });
   });
 
   it("writes again only on its own new page when the person comes back before the next is drawn", async () => {
@@ -370,4 +388,216 @@ it("keeps every key while the same document is drawn again", async () => {
   expect(heard.writes[heard.writes.length - 1]).toEqual(["a.md", more.replace("leche", "leches")]);
   expect(heard.told).toEqual([]);
   expect(pageOf(page).hasAttribute("inert")).toBe(false);
+});
+
+const answeredLater = (cmd: string) => {
+  let answer: () => void = () => undefined;
+  core.waits.set(
+    cmd,
+    new Promise((done) => {
+      answer = done;
+    }),
+  );
+  return () => act(async () => answer());
+};
+
+const PHOTO = "![](foto.png)";
+const WITH_TABLE = "# Alfa\n\n| Hecho |\n| --- |\n| leche |\n";
+
+const chosen = (page: Document, from: number, to: number) => {
+  const words = page.querySelector(".page p span")?.firstChild as Text;
+  page.getSelection()?.setBaseAndExtent(words, from, words, to);
+  page.dispatchEvent(new Event("selectionchange"));
+};
+
+const fieldOn = async (page: Document) => {
+  const { Range } = page.defaultView as Window & typeof globalThis;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+  chosen(page, 0, 5);
+  const key = { key: "k", code: "KeyK", ctrlKey: true, bubbles: true, cancelable: true };
+  pageOf(page).dispatchEvent(new KeyboardEvent("keydown", key));
+  await rests();
+  return page.querySelector(".page-address") as HTMLInputElement;
+};
+
+const entered = (field: HTMLInputElement) => {
+  field.value = "https://tisty.app";
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+  );
+};
+
+const menuOn = async (page: Document, selector: string) => {
+  await act(async () => {
+    page
+      .querySelector(selector)
+      ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  });
+};
+
+const picks = async (name: RegExp) => {
+  const one = await screen.findByRole("menuitem", { name });
+  await act(async () => fireEvent.click(one));
+};
+
+const roomOf = (within: HTMLElement) => within.firstElementChild as HTMLElement;
+
+describe("what starts in a document that is left before it ends", () => {
+  it.each([
+    ["while the next one is on its way", false],
+    ["once the next one is drawn", true],
+  ])("closes the field of a link and writes it nowhere, %s", async (_, drawn) => {
+    const { heard, sheet, view, page } = await shown(A);
+    const field = await fieldOn(page);
+    const draw = drawnLater(B);
+    view.rerender(sheet("b.md", B));
+    if (drawn) await draw();
+    await rests();
+    expect(page.querySelector(".page-address")).toBeNull();
+    entered(field);
+    await rests();
+    expect(heard).toEqual(NOTHING);
+  });
+
+  it("opens its table as Markdown from its own document", async () => {
+    const { sheet, view, page } = await shown(WITH_TABLE);
+    let saved: () => void = () => undefined;
+    void queued("a.md", () => new Promise<void>((done) => (saved = done)));
+    pressed(page, "[data-act='column']");
+    await picks(new RegExp(t("tableAsMarkdown")));
+    view.rerender(sheet("b.md", B));
+    await written(page);
+    await act(async () => saved());
+    await waitFor(() => expect(core.pieces).toEqual(["a.md"]));
+  });
+
+  it("takes a file let go on its page, though the next one is asked for by then", async () => {
+    const { heard, sheet, view, page } = await shown(A);
+    const draw = drawnLater(B);
+    view.rerender(sheet("b.md", B));
+    const landing = caughtBy(roomOf(view.container));
+    await draw();
+    await written(page);
+    act(() => expect(landing?.(PHOTO)).toBe(true));
+    expect(heard).toEqual({ ...NOTHING, keeps: [["a.md", `${A}\n${PHOTO}\n`]] });
+  });
+
+  it("takes a file that is kept once the next one is drawn, or once its sheet is gone", async () => {
+    const { heard, sheet, view, page } = await shown(A);
+    const first = caughtBy(roomOf(view.container));
+    const second = caughtBy(roomOf(view.container));
+    view.rerender(sheet("b.md", B));
+    await written(page);
+    act(() => expect(first?.(PHOTO)).toBe(true));
+    view.unmount();
+    expect(second?.("![](otra.png)")).toBe(true);
+    const once = `${A}\n${PHOTO}\n`;
+    expect(heard).toEqual({
+      ...NOTHING,
+      keeps: [
+        ["a.md", once],
+        ["a.md", `${once}\n![](otra.png)\n`],
+      ],
+    });
+  });
+
+  it("refuses a file kept once a page lent its seat is gone, so it never goes over newer words", async () => {
+    const heard: string[] = [];
+    const seat = { current: null };
+    const view = render(
+      <Sheet
+        file="unwritten:t1"
+        seat={seat}
+        value={A}
+        label="t1"
+        onKeep={(words) => heard.push(words)}
+        onAside={() => {}}
+        onWrite={(words) => heard.push(words)}
+      />,
+    );
+    await written(loaded(await frameOf(view.container)));
+    const landing = caughtBy(roomOf(view.container));
+    view.unmount();
+    expect(landing?.(PHOTO)).toBe(false);
+    expect(heard).toEqual([]);
+  });
+
+  it("refuses a file let go on a page that was only read, so it is told", async () => {
+    const { heard, sheet } = desk();
+    const view = render(sheet("a.md", A, true));
+    loaded(await frameOf(view.container));
+    drawnLater(B);
+    await rests();
+    view.rerender(sheet("b.md", B));
+    expect(caughtBy(roomOf(view.container))?.(PHOTO)).toBe(false);
+    expect(heard).toEqual(NOTHING);
+  });
+
+  it.each([
+    ["its words are read", "table_written"],
+    ["they are copied", "copied"],
+  ])("ends the cut of a cell in its own table when it is left before %s", async (_, cmd) => {
+    const { heard, sheet, view, page } = await shown(WITH_TABLE);
+    await menuOn(page, "td");
+    const answer = answeredLater(cmd);
+    await picks(new RegExp(t("tableCellCut")));
+    view.rerender(sheet("b.md", WITH_TABLE.replace("Alfa", "Beta")));
+    await written(page);
+    await answer();
+    await rests();
+    expect(heard).toEqual({ ...NOTHING, keeps: [["a.md", `${WITH_TABLE}edited\n`]] });
+  });
+
+  it.each([
+    ["while the next one is on its way", false],
+    ["once the next one is drawn", true],
+  ])("leaves the words cut from its page whole where they were, %s", async (_, drawn) => {
+    const { heard, sheet, view, page } = await shown(A);
+    chosen(page, 0, 5);
+    await menuOn(page, ".page p span");
+    const answer = answeredLater("copied");
+    await picks(new RegExp(`^${t("cutIt")}`));
+    const draw = drawnLater(B);
+    view.rerender(sheet("b.md", B));
+    if (drawn) await draw();
+    await answer();
+    await rests();
+    expect(heard).toEqual(NOTHING);
+  });
+});
+
+describe("what starts in a document that is still the one shown when it ends", () => {
+  it("writes its link", async () => {
+    const { heard, page } = await shown(A);
+    entered(await fieldOn(page));
+    await rests();
+    expect(heard.writes).toEqual([["a.md", "# Alfa\n\n[leche](https://tisty.app)\n"]]);
+  });
+
+  it("cuts its words and its cells", async () => {
+    const words = await shown(A);
+    chosen(words.page, 0, 5);
+    await menuOn(words.page, ".page p span");
+    await picks(new RegExp(`^${t("cutIt")}`));
+    await rests();
+    expect(words.heard.writes.map(([, said]) => said).join("")).not.toContain("leche");
+    expect(words.heard.writes).toHaveLength(1);
+    words.view.unmount();
+
+    const cells = await shown(WITH_TABLE);
+    await menuOn(cells.page, "td");
+    await picks(new RegExp(t("tableCellCut")));
+    await rests();
+    expect(cells.heard.writes).toEqual([["a.md", `${WITH_TABLE}edited\n`]]);
+  });
+
+  it("takes a file kept late, though its page is drawn again meanwhile", async () => {
+    const { heard, sheet, view } = await shown(A);
+    const landing = caughtBy(roomOf(view.container));
+    const longer = `${A}\npan\n`;
+    drawnLater(longer);
+    view.rerender(sheet("a.md", longer));
+    act(() => expect(landing?.(PHOTO)).toBe(true));
+    expect(heard.writes).toEqual([["a.md", `${longer}\n${PHOTO}\n`]]);
+  });
 });

@@ -57,6 +57,7 @@ import Page from "./Page";
 import { usePageFinder } from "./PageFinder";
 import PastedNotice from "./PastedNotice";
 import { calloutIn } from "./pageCallouts";
+import { fieldGone } from "./pageFields";
 import { rebasedOver } from "./pageHistory";
 import { seatedNow } from "./pageLate";
 import { blockChoices } from "./pageMenu";
@@ -81,7 +82,16 @@ import { seatedChoices, useSeated } from "./seated";
 import { ASIDE_MARGIN, settles } from "./seeking";
 import { editorAsking } from "./sheetAsking";
 import { caretPlaced, pageHeard, useCaretWish, useWordsBackHere } from "./sheetCaret";
-import { asideTold, homeHands, homeOf, keptHome, leftBehind, sameDocument } from "./sheetHome";
+import {
+  asideTold,
+  type Home,
+  homeHands,
+  homeOf,
+  keptHome,
+  landedHome,
+  leftBehind,
+  sameDocument,
+} from "./sheetHome";
 import { cameInto, cameTo, caretHeadIn, caretTopIn, openedAt } from "./sheetMarkdown";
 import { pageMenuOf } from "./sheetPageMenu";
 import type { SheetProps as Props } from "./sheetProps";
@@ -127,41 +137,36 @@ export default function Sheet(props: Readonly<Props>) {
   const lively = wholePage && !props.rolls;
   // The whole-document page and what hangs below it take their width from the document's measure in index.css.
   const widthOf = "w-full";
-  // A task's page takes its file with its first words, a moment after they are saved.
-  const fileNamed = async (): Promise<string | undefined> => {
-    for (let waited = 0; waited <= NAMED_WAIT; waited += NAMED_STEP) {
-      const now = said.current.fileNow?.() || said.current.file;
-      if (now && !now.startsWith("unwritten:")) return now;
-      await new Promise((done) => setTimeout(done, NAMED_STEP));
-    }
-    return undefined;
+  // A window opens on the document it was asked from, once its last words are saved, whichever one is shown by then.
+  const paperAsked = () => {
+    const { file: asked, fileNow, label: title, place = "" } = said.current;
+    // A task's page takes its file with its first words, a moment after they are saved.
+    const named = () =>
+      fileNow?.() || (asked?.startsWith("unwritten:") ? said.current.file : asked);
+    return async () => {
+      await savedAll();
+      for (let waited = 0; waited <= NAMED_WAIT; waited += NAMED_STEP) {
+        const file = named();
+        if (file && !file.startsWith("unwritten:")) return { id: "", file, title, place };
+        await new Promise((done) => setTimeout(done, NAMED_STEP));
+      }
+      return undefined;
+    };
   };
 
-  // The window reads the piece from the file, so the page's last words are saved before it opens.
-  const piece = (held: Held, place?: PiecePlace, source?: string, code = true) =>
-    void savedAll()
-      .then(fileNamed)
-      .then((from) => {
-        const paper = from
-          ? { id: "", file: from, title: said.current.label, place: said.current.place ?? "" }
-          : undefined;
-        viewPiece(held, paper ? place : undefined, paper, source, code).catch(() => {});
-      });
+  const pieceOf =
+    (paperNamed: ReturnType<typeof paperAsked>) =>
+    (held: Held, place?: PiecePlace, source?: string, code = true) =>
+      void paperNamed().then((paper) =>
+        viewPiece(held, paper ? place : undefined, paper, source, code).catch(() => {}),
+      );
+  const piece: ReturnType<typeof pieceOf> = (...asked) => pieceOf(paperAsked())(...asked);
 
-  // Rust finds the fence in the file, so the page's last words are saved before its window opens.
   const block: BlockOpener = (plugin, language, at, nth, source) =>
-    void savedAll()
-      .then(fileNamed)
-      .then((file) => {
-        if (!file) return;
-        const paper = {
-          id: "",
-          file,
-          title: said.current.label,
-          place: said.current.place ?? "",
-        };
-        return pluginBlock({ kind: "open", paper, at, nth, source, plugin, language });
-      })
+    void paperAsked()()
+      .then(
+        (paper) => paper && pluginBlock({ kind: "open", paper, at, nth, source, plugin, language }),
+      )
       .catch((e) => said.current.onFail?.(e));
   const blocks: BlockReach = {
     still: fixed,
@@ -206,6 +211,8 @@ export default function Sheet(props: Readonly<Props>) {
   const [first] = useState(() => homeOf(file));
   const home = useRef(first);
   const keeper = useRef(props.onKeep);
+  // Whose page is in sight until the next one is drawn; null when it came once its document was already left.
+  const homeShown = useRef<Home | null>(first);
   const arrival = useRef(0);
   if (home.current.file !== file) {
     if (!sameDocument(home.current.file, file)) arrival.current += 1;
@@ -367,9 +374,13 @@ export default function Sheet(props: Readonly<Props>) {
     // The same words as the document before draw no page by themselves, and it would never be written on.
     alreadyShown.current = null;
     shownFile.current = another ? null : file;
-    if (!another) return setRedrawn((many) => many + 1);
+    if (!another) {
+      homeShown.current = home.current;
+      return setRedrawn((many) => many + 1);
+    }
     // Once whoever wrote on it is gone: some engines tell the page at once that it loses the keys.
     stilled(shown.current);
+    if (shown.current) fieldGone(shown.current.document);
     setArrived(arrival.current);
   }, [file, value, left]);
 
@@ -832,12 +843,19 @@ export default function Sheet(props: Readonly<Props>) {
   useEffect(() => {
     const box = room.current;
     if (!box || reading) return;
+    // A file let go over a page is of the document in sight, and enters there however late it is kept.
     return takesFiles(box, (at) => {
-      const asked = seated.current;
-      return (text) =>
-        asked && asked === seated.current
-          ? dropping.current(text, at)
-          : (asked?.current?.((now) => laid(now, now.length, text)) ?? false);
+      const own = shown.current ? homeShown.current : home.current;
+      if (!own) return () => false;
+      const seat = own === home.current ? seated.current : null;
+      if (!seat && onlyRead.current) return () => false;
+      return (text) => {
+        if (seat && seat === seated.current) return dropping.current(text, at);
+        const under = (now: string) => laid(now, now.length, text);
+        if (seat?.current) return seat.current(under);
+        // A page lent its seat is read again as it comes back, over whatever its keeper wrote meanwhile.
+        return said.current.seat ? false : landedHome(own, under);
+      };
     });
   }, [reading, seated]);
 
@@ -940,7 +958,8 @@ export default function Sheet(props: Readonly<Props>) {
       const page = shown.current?.document;
       const nth = page ? nthAt(page, BOXES, at) : 0;
       // A cell still open holds words the window would miss, so it is saved first.
-      tables.whenIdle(() => piece("table", { at: at[0], nth }));
+      const opens = pieceOf(paperAsked());
+      tables.whenIdle(() => opens("table", { at: at[0], nth }));
     },
     fail: (problem) => toldInPassing(problem, said.current),
     seat: () => seated.current,
@@ -1330,8 +1349,12 @@ export default function Sheet(props: Readonly<Props>) {
           onShown={(page, body, failed, drawnWith, theirs) => {
             shown.current = page;
             if (page) pageHeard(page.document, () => pageWriter.current, onFile, said, unwritten);
-            if (theirs) return stilled(page);
+            if (theirs) {
+              homeShown.current = null;
+              return stilled(page);
+            }
             shownFile.current = file;
+            homeShown.current = home.current;
             showing.current = drawn;
             onlyRead.current = reading;
             shownBody.current = body ?? null;
