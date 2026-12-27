@@ -320,9 +320,8 @@ pub async fn seal_the_cloud(session: &Mutex<Session>) {
         Picked::Fits(key) => Some(key),
         Picked::Nothing => None,
         Picked::Later(key) => match went_on(session, plain_at, &locked.cloud, &key).await {
-            Some(true) => Some(key),
-            Some(false) => None,
-            None => {
+            true => Some(key),
+            false => {
                 let session = held(session);
                 session.reach.tried_for(Some(Tried {
                     locked,
@@ -390,13 +389,14 @@ fn picked(seed: &Seed, locked: &Locked, turned: Option<u32>) -> Picked {
     }
 }
 
-// Only a mark this very phrase could make tells the place went on, and then the log says so for the other machines.
+// Only a mark this very phrase could make tells the place went on, and then the log says so for the other machines. False
+// is asked again at the next round: a provider may still show the word from before.
 async fn went_on(
     session: &Mutex<Session>,
     (home, at): (PathBuf, CloudAt),
     cloud: &str,
     key: &CloudKey,
-) -> Option<bool> {
+) -> bool {
     let (asked, named) = (key.clone(), cloud.to_string());
     let stands = elsewhere(move || {
         let plain = crate::reaching::plain_at(&home, &at)?;
@@ -412,18 +412,17 @@ async fn went_on(
                     &[("why", Fact::Why(why.code.to_string()))],
                 );
             }
-            Some(true)
+            true
         }
-        Ok(Ok(false)) => Some(false),
+        Ok(Ok(false)) | Err(_) => false,
         Ok(Err(why)) => {
             witness::note(
                 channel::CLOUD,
                 "the cloud says it went on to another key and it could not be checked yet",
                 &[("why", Fact::Why(why))],
             );
-            None
+            false
         }
-        Err(_) => None,
     }
 }
 
