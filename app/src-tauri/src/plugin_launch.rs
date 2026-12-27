@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use tisty_plugin::safe::{LAUNCHES, Launches};
+use tisty_plugin::safe::{LAUNCHES, Launches, Safe};
 
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal};
@@ -22,8 +22,8 @@ pub struct Launch(Mutex<Option<Start>>);
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Spared {
-    /// Two starts in a row failed: only Tisty's own open until the person says otherwise.
-    pub safe: bool,
+    /// Two starts in a row failed, or ended with the window held: what it leaves out waits for the person.
+    pub safe: Option<Safe>,
     /// The officials whose installer copy failed too.
     pub without: Vec<String>,
 }
@@ -128,7 +128,7 @@ impl Launch {
         self.now()
             .as_ref()
             .map(|start| Spared {
-                safe: start.launches.safe().is_some(),
+                safe: start.launches.safe().cloned(),
                 without: start.launches.without().to_vec(),
             })
             .unwrap_or_default()

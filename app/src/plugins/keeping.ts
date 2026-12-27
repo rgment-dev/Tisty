@@ -2,6 +2,7 @@ import type {
   Asked,
   Card,
   Class,
+  Listed,
   PausedUpdate,
   Place,
   Provenance,
@@ -195,6 +196,12 @@ const AHEAD = "apiAhead";
 
 export const lackedBy = (row: Row): Asked[] =>
   row.standing === "short" ? row.off.filter((one) => one.required) : [];
+
+/** Why this start left plugins out, naming the one it is laid on when only one could be. */
+export const safeWhy = ({ all, suspect }: NonNullable<Listed["safe"]>): string => {
+  if (suspect) return fill(all ? "pluginsHeldSuspect" : "pluginsSafeSuspect", suspect);
+  return t(all ? "pluginsHeldWhy" : "pluginsSafeWhy");
+};
 
 /** Why this one is not open, in the words its settings give; nothing when it is, or when it only waits with the rest. */
 export const shutFor = (row: Row, paused: PausedUpdate | null): Shut[] => {

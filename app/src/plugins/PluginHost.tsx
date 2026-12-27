@@ -47,6 +47,7 @@ import {
 import { type Found, opens, setOpener, setSectionOpener, type Thing, withinReach } from "./opening";
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
+import PluginsHeld from "./PluginsHeld";
 import PluginWrote from "./PluginWrote";
 import { runs } from "./processAsking";
 import { setProviders } from "./providing";
@@ -403,6 +404,7 @@ export default function PluginHost({
       <div ref={keep} hidden aria-hidden="true" />
       <PluginWrote onOpen={(asked) => opened.current?.(asked)} />
       <PluginShut />
+      <PluginsHeld />
       <PluginSheetAsk />
       <PluginRunning />
       <PluginAsking />
