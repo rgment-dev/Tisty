@@ -1,9 +1,7 @@
 use crate::agent::{
     SHORTEST_KNOWN, a_key_named, a_link_with_a_password, a_secret_of_a_source, holds_a_secret,
 };
-use crate::record_link::{
-    decoded, is_web, secret_params, weakly_secret, without_params, without_user,
-};
+use crate::record_link::{decoded, is_web, weakly_secret, without_secrets, without_user};
 use crate::{State, TaskId};
 
 const TRACKING: [&str; 12] = [
@@ -25,20 +23,15 @@ const TRACKING: [&str; 12] = [
 pub fn kept(source: &str) -> (String, Vec<String>) {
     let one = source.trim();
     let one = github_page(one).unwrap_or_else(|| one.to_string());
-    let mut dropped: Vec<String> = secret_params(&one)
+    let password = a_link_with_a_password(&one);
+    let (one, names) = without_secrets(&without_user(&one), a_secret_of_a_source, tracking);
+    let mut dropped: Vec<String> = names
         .into_iter()
-        .filter(|param| a_secret_of_a_source(param))
-        .map(|param| {
-            let name = param.split('=').next().unwrap_or_default();
-            format!("the `{name}` parameter of `source`")
-        })
+        .map(|name| format!("the `{name}` parameter of `source`"))
         .collect();
-    if a_link_with_a_password(&one) {
+    if password {
         dropped.push("the password before the host of `source`".into());
     }
-    let one = without_params(&without_user(&one), |param| {
-        tracking(param) || a_secret_of_a_source(param)
-    });
     (untracked_ahead(&one), dropped)
 }
 

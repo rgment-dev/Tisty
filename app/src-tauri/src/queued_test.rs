@@ -194,6 +194,7 @@ const ON_THE_WINDOW: &[(&str, &[&str])] = &[
             "open_notice_settings",
             "parting_waits",
             "pasted_plainly",
+            "quick_ready",
             "reachable",
             "sow",
             "urgent_offered",

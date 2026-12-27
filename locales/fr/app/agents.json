@@ -178,7 +178,7 @@
   "agentsCountHooks_other": "{{count}} hooks",
   "agentsFirstHeld": "déjà dans Agents",
   "agentsFirstAllHeld": "{{name}} · déjà dans Agents",
-  "agentsNothingYet": "{{name}} : pas encore de règles, de skills ni de mémoire. Il reçoit ce que tu écris dans Global ou dans son dossier.",
+  "agentsNothingYet": "{{name}} : pas encore de règles, de skills ni de mémoire. Il reçoit ce que tu écris dans Tous tes ordinateurs ou dans son dossier.",
   "agentsRescanNone": "Rien de nouveau trouvé. Voici ce que chaque agent a :",
   "agentsFirstAllHere": "Tout ce que j'ai trouvé est déjà dans Agents. Synchronise cet ordinateur pour le tenir à jour :",
   "agentsBroughtMany": "{{name}} documents sont arrivés dans Agents, et Tisty les tient synchronisés désormais.",

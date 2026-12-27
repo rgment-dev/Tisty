@@ -1,6 +1,5 @@
-import { fill, t } from "../locales";
-import type { Official } from "./went";
-import { CALLED, useGoingBack, useQuiet, useShutting, type Whereabouts } from "./whereabouts";
+import { t } from "../locales";
+import { useQuiet } from "./whereabouts";
 
 interface Said {
   readonly plugin: string;
@@ -40,30 +39,6 @@ export function AwayLine({ plugin, title, why, label, trouble, busy, onGo }: Sai
   );
 }
 
-interface Props {
-  readonly plugin: Official;
-  /** What of the person's stays as it is while it is shut, in the words of the place that says it. */
-  readonly rest?: string;
-}
-
-function Shut({ plugin, rest }: Props) {
-  const shutting = useShutting(plugin);
-  const { trouble, going, goes } = useGoingBack();
-  if (!shutting) return null;
-  const { name = t(CALLED[plugin]), whys, back } = shutting;
-  return (
-    <AwayLine
-      plugin={plugin}
-      title={fill("pluginNotOpen", name)}
-      why={[...whys, rest].filter(Boolean).join(" ")}
-      label={back?.label}
-      trouble={trouble}
-      busy={going}
-      onGo={back ? () => goes(back.go) : undefined}
-    />
-  );
-}
-
 /** Said only once the wait is long enough to be worth a word. */
 export function PluginOpening() {
   if (useQuiet(true)) return null;
@@ -72,10 +47,4 @@ export function PluginOpening() {
       {t("viewOpening")}
     </p>
   );
-}
-
-/** What stands where one of Tisty's own would draw and does not: a wait while it opens, or why it is shut and a way back. */
-export default function PluginAway({ at, ...props }: Props & { readonly at: Whereabouts }) {
-  if (at === "shut") return <Shut {...props} />;
-  return at === "opening" ? <PluginOpening /> : null;
 }

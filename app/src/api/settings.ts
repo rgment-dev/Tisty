@@ -47,6 +47,9 @@ export type Door = "task" | `plugin:${string}/${string}`;
 export const quickAsked = (): Promise<{ door: string; priority: Priority | null } | null> =>
   invoke("quick_asked");
 
+/** The quick window can take what is typed, so it may be shown. */
+export const quickReady = (): Promise<void> => invoke("quick_ready");
+
 export const shortcut = (door: Door = "task"): Promise<string | null> =>
   invoke("shortcut", { door });
 

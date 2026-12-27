@@ -95,7 +95,16 @@ struct Read {
     bare: Option<Vec<Line>>,
 }
 
+// A card that differs is shown whole: what changes in it is part of what the person approves.
+fn past_an_equal_card<'a>(was: &'a [u8], now: &'a [u8]) -> (&'a [u8], &'a [u8]) {
+    match (agents::card_split(was), agents::card_split(now)) {
+        (Some((before, was)), Some((after, now))) if before == after => (was, now),
+        _ => (was, now),
+    }
+}
+
 fn read_apart(was: &[u8], now: &[u8]) -> Read {
+    let (was, now) = past_an_equal_card(was, now);
     let (was, now) = (&plain_to_see(was), &plain_to_see(now));
     let bare = compared(was, now);
     let (lines, any) = veiled(bare.clone());

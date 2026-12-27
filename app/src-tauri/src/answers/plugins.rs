@@ -178,6 +178,7 @@ pub struct SafeStart {
 pub struct Listed {
     community: bool,
     safe: Option<SafeStart>,
+    mermaid: Option<String>,
     plugins: Vec<Row>,
 }
 
@@ -964,9 +965,10 @@ pub fn plugins_listed(
     app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Listed> {
-    let (cache, community) = {
+    let (cache, community, mermaid) = {
         let now = held(&session);
-        (now.paths.plugins(), community_on(&now))
+        let mermaid = now.config.plugins_mermaid.clone();
+        (now.paths.plugins(), community_on(&now), mermaid)
     };
     let tongue = crate::native::lang(held(&session).locale.as_deref());
     let launches = crate::plugin_launch::read(&cache);
@@ -1008,6 +1010,7 @@ pub fn plugins_listed(
     Ok(Listed {
         community,
         safe,
+        mermaid,
         plugins,
     })
 }
