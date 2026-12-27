@@ -781,13 +781,10 @@ export default function Docs({
   useLayoutEffect(() => {
     parted.current = { ...asHeaded, turns: partedNow };
   });
-  // A skill's own header would be read as Markdown it is not, so with no card it stays as text.
-  const headed = !keeps && carded.doc?.kind === "skill";
   const viewing: Viewing = plain
     ? { markdown: true, onTurn: () => undefined }
     : {
-        textOnly: headed,
-        markdown: headed || (Boolean(open) && markdownOf === open?.file),
+        markdown: Boolean(open) && markdownOf === open?.file,
         onTurn: (markdown) => setMarkdownOf(markdown ? (open?.file ?? null) : null),
       };
   const bars: AsksBars | undefined = open

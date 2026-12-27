@@ -258,7 +258,7 @@ vi.mock("../ui/Sheet", () => ({
     seek?: number;
     onSeen?: (at: number) => void;
     asking?: Asking;
-    view?: { markdown: boolean; textOnly?: boolean };
+    view?: { markdown: boolean };
     onPage?: (page: Window | null, words: string) => void;
   }) => {
     store.onPage = onPage ?? null;
@@ -277,7 +277,7 @@ vi.mock("../ui/Sheet", () => ({
           data-testid="sheet"
           data-limited={limited ? "" : undefined}
           data-rolls={rolls ? "" : undefined}
-          data-text-only={view?.textOnly && view.markdown ? "" : undefined}
+          data-markdown={view?.markdown ? "" : undefined}
           data-seek={seek ?? ""}
           onScroll={(one) => onSeen?.((one.target as HTMLElement).scrollTop)}
         />
@@ -2123,7 +2123,7 @@ describe("an agent's document", () => {
     },
   );
 
-  it("keeps a skill as text while Agents is off", async () => {
+  it("shows a skill as any other document while Agents is off, and opening it keeps nothing", async () => {
     store.agent = { ...(store.agent as object), kind: "skill", name: "x/SKILL.md" };
     tellWent(["agents"]);
     takeCardBack();
@@ -2137,7 +2137,9 @@ describe("an agent's document", () => {
       />,
     );
     const page = await screen.findByTestId("sheet");
-    await waitFor(() => expect(page.hasAttribute("data-text-only")).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(editorNow().value).toBe(RULE), { timeout: 3000 });
+    await new Promise((done) => setTimeout(done, 100));
+    expect(page.hasAttribute("data-markdown")).toBe(false);
     expect(store.writes).toEqual([]);
   });
 
