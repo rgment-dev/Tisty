@@ -169,7 +169,7 @@ fn a_cloud_built_apart_leaves_the_one_kept_for_the_chosen_account_alone() {
         email: "otra@example.com".into(),
     };
 
-    assert!(reaching.apart(&other).is_none());
+    assert!(reaching.apart_with(&other, None).is_none());
     assert!(reaching.built.lock().unwrap().is_none());
 }
 

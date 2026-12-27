@@ -153,10 +153,7 @@ impl Reaching {
         self.why_not.lock().ok().and_then(|held| held.clone())
     }
 
-    pub fn apart(&self, at: &CloudAt) -> Option<Shared> {
-        self.apart_with(at, None)
-    }
-
+    /// Opened beside the chosen place, and only with the key it is given: `None` says it is to be read in the clear.
     pub fn apart_with(&self, at: &CloudAt, keyed: Option<&Keyed>) -> Option<Shared> {
         let home = self.home_of(at);
         tisty_carrier::off::away(|| cloud_of(&home, at, keyed))

@@ -1,7 +1,6 @@
 use std::sync::Mutex;
 
 use tauri::Manager;
-use tisty_carrier::Sealing;
 use tisty_core::config::{CloudAt, Leaving, Sync};
 use tisty_core::witness::channel;
 
@@ -9,7 +8,7 @@ use super::choosing::{folder_way, restored_store, went_back_on};
 use super::storing::{
     After, Joins, Telling, catching_up, changed_with, cloud_joined, forget_word_in, joined_on,
 };
-use crate::reaching::{GOOGLE, Keyed, Locked};
+use crate::reaching::{GOOGLE, Keyed};
 use crate::to_window::ToWindow;
 use crate::{Answer, Erasing, OneAtATime, Refusal, Session, elsewhere, held, said};
 use tisty_core::api::documents::attach;
@@ -92,6 +91,9 @@ pub struct Plan {
     /// What the cloud can still take, where it says, and how much of the upload would not fit.
     free: Option<u64>,
     short: u64,
+    /// What becomes of copies that are encrypted now: they stay so in another cloud, and not in a folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sealing: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -130,11 +132,11 @@ fn way_of(data: &std::path::Path, toward: &Toward) -> Answer<Sync> {
     }
 }
 
-/// The carrier a way would use, built without choosing it.
+/// The carrier a way would use, only to ask whether a store stands there: its name is never sealed.
 pub(crate) fn carrier_toward(session: &Session, toward: &Toward) -> Answer<tisty_carrier::Shared> {
     let way = way_of(session.paths.data(), toward)?;
     match tisty_carrier::cloud_of(Some(&way)) {
-        Some(at) => session.reach.apart(at),
+        Some(at) => session.reach.apart_with(at, None),
         None => tisty_carrier::chosen_with(Some(&way), Some(&session.reach)).carrier,
     }
     .ok_or_else(|| Refusal::of("moveToUnreachable"))
@@ -145,6 +147,7 @@ struct Ends {
     to: Option<tisty_carrier::Shared>,
     way: Sync,
     left: Option<CloudAt>,
+    keyed: Option<Keyed>,
     here: tisty_carrier::Here,
     alive: Vec<String>,
     joins: Joins,
@@ -158,9 +161,16 @@ async fn ends_of(app: &tauri::AppHandle, toward: &Toward) -> Answer<Ends> {
 fn ends(session: &Mutex<Session>, toward: &Toward) -> Answer<Ends> {
     let data = held(session).paths.data().to_path_buf();
     let way = way_of(&data, toward)?;
+    let keyed = match tisty_carrier::cloud_of(Some(&way)) {
+        Some(at) => key_toward(session, at)?,
+        None => None,
+    };
     let (end, restored) = {
         let mut session = held(session);
-        (ends_now(&mut session, &way)?, restored_store(&session))
+        (
+            ends_now(&mut session, &way, keyed.clone())?,
+            restored_store(&session),
+        )
     };
     let Some((restored, to)) = restored.zip(end.to.clone()) else {
         return Ok(end);
@@ -169,14 +179,42 @@ fn ends(session: &Mutex<Session>, toward: &Toward) -> Answer<Ends> {
         return Err(Refusal::about("restoredApart", towards(toward)));
     }
     // The answer may have taken as long as a whole history, so the rest is read as it stands now.
-    let end = ends_now(&mut held(session), &way)?;
+    let end = ends_now(&mut held(session), &way, keyed)?;
     Ok(Ends {
         to: Some(to),
         ..end
     })
 }
 
-fn ends_now(session: &mut Session, way: &Sync) -> Answer<Ends> {
+/// A store the log names sealed goes sealed wherever it goes, and is turned away before a byte is copied where it cannot.
+fn key_toward(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<Keyed>> {
+    let (cloud, home, machines) = {
+        let session = held(session);
+        let Some(cloud) = crate::keying::sealed_by_the_log(&session) else {
+            return Ok(None);
+        };
+        let machines = session.state.devices.iter().map(|one| one.0.clone());
+        (cloud, session.reach.home_of(at), machines.collect())
+    };
+    let plain =
+        crate::reaching::plain_at(&home, at).map_err(|_| Refusal::of("moveToUnreachable"))?;
+    let reached = |hitch| crate::sealing::refused_by(hitch, &at.provider);
+    if tisty_carrier::clear_copies_in(&*plain, &machines).map_err(reached)? {
+        // Another machine may have turned that very cloud back to plain while this one was away.
+        return match crate::unsealing::told_at(session, &*plain, &home).map_err(reached)? {
+            true => Ok(None),
+            false => Err(match at.provider == GOOGLE {
+                true => Refusal::of("moveToClearHidden"),
+                false => Refusal::about("moveToClear", at.shown().to_string()),
+            }),
+        };
+    }
+    crate::keying::key_of(session, at, &cloud)?
+        .map(Some)
+        .ok_or_else(|| Refusal::of("moveNeedsKey"))
+}
+
+fn ends_now(session: &mut Session, way: &Sync, keyed: Option<Keyed>) -> Answer<Ends> {
     session.refresh_settings();
     let now = session.config.sync.clone();
     if now
@@ -197,7 +235,7 @@ fn ends_now(session: &mut Session, way: &Sync) -> Answer<Ends> {
         return Err(Refusal::of("moveFromUnreachable"));
     }
     let to = match tisty_carrier::cloud_of(Some(way)) {
-        Some(at) => session.reach.apart(at),
+        Some(at) => session.reach.apart_with(at, keyed.as_ref()),
         None => tisty_carrier::chosen_with(Some(way), Some(&session.reach)).carrier,
     };
     if *way != Sync::alone() && to.is_none() {
@@ -212,6 +250,7 @@ fn ends_now(session: &mut Session, way: &Sync) -> Answer<Ends> {
         to,
         way: way.clone(),
         left: tisty_carrier::cloud_of(now.as_ref()).cloned(),
+        keyed,
         here: session.here(),
         alive: session.alive(),
         joins,
@@ -235,10 +274,23 @@ fn towards(toward: &Toward) -> String {
     }
 }
 
+fn sealing_after(session: &Session, toward: &Toward, keyed: bool) -> Option<&'static str> {
+    match toward {
+        Toward::Cloud { .. } => keyed.then_some("kept"),
+        Toward::Folder { .. } => crate::keying::sealed_by_the_log(session).map(|_| "lost"),
+        Toward::Alone => None,
+    }
+}
+
 #[tauri::command(async)]
 pub async fn move_plan(app: tauri::AppHandle, toward: Toward) -> Answer<Plan> {
     accessible(&toward).await?;
     let ends = ends_of(&app, &toward).await?;
+    let sealing = sealing_after(
+        &held(&app.state::<Mutex<Session>>()),
+        &toward,
+        ends.keyed.is_some(),
+    );
     tauri::async_runtime::spawn_blocking(move || {
         let down = ends
             .from
@@ -271,6 +323,7 @@ pub async fn move_plan(app: tauri::AppHandle, toward: Toward) -> Answer<Plan> {
             up,
             free,
             short: free.map_or(0, |free| up.bytes.saturating_sub(free)),
+            sealing,
             from_cloud: ends.from.as_ref().is_some_and(|from| from.frees_space()),
             to_cloud: ends.to.as_ref().is_some_and(|to| to.frees_space()),
             others: ends
@@ -373,8 +426,10 @@ async fn moving(
     }
     let Ends {
         from,
+        to,
         way,
         left,
+        keyed,
         joins,
         ..
     } = end;
@@ -411,7 +466,7 @@ async fn moving(
             cause: None,
         }),
         tisty_carrier::Shift::Ready => {
-            let after = changed_with(&mut held(session), way.clone(), moving_in, joins)?;
+            let after = moved_in(&mut held(session), &way, to, keyed, joins)?;
             pending_kept(&paths, None);
             let at = paths.clone();
             let told = tauri::async_runtime::spawn_blocking(move || delivered(&at, after, from))
@@ -422,6 +477,25 @@ async fn moving(
             Ok(Moving::Done { left_cloud, told })
         }
     }
+}
+
+// The new place is read with its key from this moment on, and a word left there is taken away through the way already open.
+fn moved_in(
+    session: &mut Session,
+    way: &Sync,
+    to: Option<tisty_carrier::Shared>,
+    keyed: Option<Keyed>,
+    joins: Joins,
+) -> Answer<After> {
+    let mut after = changed_with(session, way.clone(), moving_in, joins)?;
+    if after.unword.is_some() {
+        after.unword = to;
+    }
+    if tisty_carrier::cloud_of(Some(way)).is_some() {
+        session.reach.tried_for(None);
+        session.reach.seal_with(keyed);
+    }
+    Ok(after)
 }
 
 async fn shifting(
@@ -576,7 +650,7 @@ pub async fn cloud_wipe(
     {
         return Err(Refusal::of("wipeChosen"));
     }
-    let keyed = key_left(&session, &at)?;
+    let keyed = crate::keying::key_left(&session, &at)?;
     let (carrier, paths, here, alive) = {
         let session = held(&session);
         (
@@ -621,34 +695,6 @@ pub async fn cloud_wipe(
     .map_err(|_| Refusal::of("internal"))??;
     super::clouding::let_go_of(&at);
     Ok(wiped)
-}
-
-/// A cloud left sealed opens only with its key: read in the clear it is refused, and every copy would stay there.
-fn key_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<Keyed>> {
-    let home = held(session).reach.home_of(at);
-    let Sealing::Sealed(cloud) = tisty_carrier::sealing_in(&crate::sealing::word_here(&home))
-    else {
-        return Ok(None);
-    };
-    let key =
-        crate::identity::cloud_key(session, &cloud)?.ok_or_else(|| Refusal::of("cloudSealed"))?;
-    let named = key.named_for(&cloud);
-    if held(session)
-        .state
-        .sealed
-        .get(&cloud)
-        .is_some_and(|said| *said != named)
-    {
-        return Err(Refusal::of("cloudOtherPhrase"));
-    }
-    Ok(Some(Keyed {
-        locked: Locked {
-            at: at.clone(),
-            cloud,
-            named,
-        },
-        key,
-    }))
 }
 
 /// Asked of the cloud itself, never of the mirror here: emptied only once all is home and the word is up there.

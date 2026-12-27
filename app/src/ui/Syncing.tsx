@@ -37,6 +37,7 @@ interface Props {
   carry: (way?: "again") => void;
   pickFolder: () => void;
   onMove: (resume?: Toward) => void;
+  onSecurity?: () => void;
   children?: ReactNode;
 }
 
@@ -99,6 +100,7 @@ export default function Syncing({
   carry,
   pickFolder,
   onMove,
+  onSecurity,
   children,
 }: Props) {
   const minute = useMinute();
@@ -129,6 +131,7 @@ export default function Syncing({
           fail={fail}
           carry={carry}
           onMove={() => onMove()}
+          onSecurity={onSecurity}
           lead={<Pending state={state} onMove={onMove} />}
         >
           {children}

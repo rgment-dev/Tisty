@@ -63,6 +63,26 @@ pub fn believed_now(session: &Session) -> Option<String> {
     later.then_some(cloud)
 }
 
+fn heard(session: &Session, notice: &Unsealed) -> bool {
+    let took = believed(session, notice);
+    if took {
+        session
+            .reach
+            .unsealed_is(Some((notice.cloud.clone(), notice.at)));
+        session.reach.tried_for(None);
+    }
+    took
+}
+
+/// Whether a place not chosen yet carries a notice, believed here, that its cloud went back to plain.
+pub(crate) fn told_at(
+    session: &Mutex<Session>,
+    plain: &dyn Remote,
+    home: &Path,
+) -> Result<bool, tisty_carrier::Hitch> {
+    Ok(knock::unsealed_of(plain, home)?.is_some_and(|notice| heard(&held(session), &notice)))
+}
+
 fn hears(session: &Session) -> bool {
     let Some(at) = tisty_carrier::cloud_of(session.config.sync.as_ref()) else {
         return false;
@@ -112,17 +132,7 @@ pub fn looked_for(app: &AppHandle, session: &Mutex<Session>, knocking: &Knocking
             return true;
         }
     };
-    let took = {
-        let session = held(session);
-        let took = believed(&session, &notice);
-        if took {
-            session
-                .reach
-                .unsealed_is(Some((notice.cloud.clone(), notice.at)));
-            session.reach.tried_for(None);
-        }
-        took
-    };
+    let took = heard(&held(session), &notice);
     if took {
         tauri::async_runtime::block_on(crate::identity::seal_the_cloud(session));
         let _ = ToWindow::Stirred(None).everywhere(app);

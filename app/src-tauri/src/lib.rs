@@ -29,6 +29,7 @@ mod herald;
 #[cfg(test)]
 mod housed;
 mod identity;
+mod keying;
 mod leaving;
 mod light_view;
 mod linking;

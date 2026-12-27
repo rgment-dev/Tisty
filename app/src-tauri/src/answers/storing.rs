@@ -226,7 +226,7 @@ pub async fn settle_in(
     let mut brought = false;
     let mut stuck = None;
     if let Some(carrier) = keeping.carrier.as_ref()
-        && let Err(refusal) = heeded_first(carrier, &home, owing, place).await
+        && let Err(refusal) = heeded_first(&app, carrier, &home, owing, place).await
     {
         stuck = Some(refusal);
         keeping.carrier = None;
@@ -746,15 +746,16 @@ pub fn place_raised_told(session: tauri::State<'_, Mutex<Session>>) {
 
 // The place left behind is told first, and a place others left stops this machine before it writes there alone.
 async fn heeded_first(
+    app: &tauri::AppHandle,
     carrier: &tisty_carrier::Shared,
     home: &tisty_carrier::Here,
     owing: Vec<crate::leaving::Owing>,
     place: String,
 ) -> Answer<()> {
-    let (carrier, home) = (carrier.clone(), home.clone());
+    let (app, carrier, home) = (app.clone(), carrier.clone(), home.clone());
     tauri::async_runtime::spawn_blocking(move || {
         for owed in owing {
-            owed.delivered();
+            owed.opened(&app.state::<Mutex<Session>>()).delivered();
         }
         let me = tisty_core::DeviceId(home.device.clone());
         match crate::leaving::heeded(carrier.word_left().as_deref(), &home.data, &me, &place) {
@@ -859,7 +860,7 @@ pub(crate) async fn carried_round(
         let app = app.clone();
         elsewhere(move || setting_out(&app.state::<Mutex<Session>>())).await??
     };
-    heeded_first(&carrier, &home, owing, place).await?;
+    heeded_first(app, &carrier, &home, owing, place).await?;
 
     let before = tisty_core::cache::fingerprint(&store);
     let way = tisty_session::round::way_of(way.as_deref());

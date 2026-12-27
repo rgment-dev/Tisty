@@ -187,7 +187,7 @@ fn plain_of(session: &Mutex<Session>) -> Answer<(Arc<dyn Remote>, PathBuf, Cloud
     Ok((reached(&home, &at)?, home, at))
 }
 
-fn refused_by(hitch: Hitch, provider: &str) -> Refusal {
+pub(crate) fn refused_by(hitch: Hitch, provider: &str) -> Refusal {
     if matches!(hitch, Hitch::Busy { .. }) {
         return Refusal::of("sealingBusy");
     }

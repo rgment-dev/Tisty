@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { Checked, Waiting } from "../attention";
+import { useContext, useEffect, useRef, useState } from "react";
+import { type Checked, syncStands, type Waiting } from "../attention";
 import {
   checked,
   type Repeated,
@@ -17,7 +17,7 @@ import { useSkipped } from "./Heeding";
 import { waiting } from "./Keys";
 import Leftovers, { lookAt, printsOf } from "./Leftovers";
 import { ReportOpen } from "./Reporting";
-import { Feedback, Heeded, Note, useRows } from "./RowNotes";
+import { Feedback, HeedContext, Heeded, Note, useRows } from "./RowNotes";
 import { Band, Line, mild } from "./Rows";
 import Tools from "./Tools";
 import { useSince } from "./useSince";
@@ -119,20 +119,23 @@ export default function Upkeep({
   const many = audit && seen ? checkedOf(audit, seen).many : -1;
   const missed = seen?.missed;
   const skipped = useSkipped().some((one) => one.key === "health");
+  const stands = syncStands(useContext(HeedContext));
   const health =
     !audit || !at
       ? t("reviewWhat")
       : missed && many === 0
         ? t("reviewPartly")
         : many === 0
-          ? fill("healthy", stamped(at))
+          ? stands
+            ? t("healthSyncStands")
+            : fill("healthy", stamped(at))
           : many === 1
             ? t("healthOne")
             : fill("healthMany", String(many));
   const [dot, ink] =
     many < 0
       ? ["bg-hair", "text-faint"]
-      : many === 0 && !missed
+      : many === 0 && !missed && !stands
         ? ["bg-hue-green", "text-hue-green"]
         : skipped && !missed
           ? ["bg-line", "text-soft"]
