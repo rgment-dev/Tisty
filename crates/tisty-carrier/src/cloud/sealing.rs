@@ -184,6 +184,13 @@ fn sealed_inside(name: &str) -> Option<&str> {
     crate::sealed::is_folder(top).then_some(inside)
 }
 
+/// Whether any of these is a file some key seals. Marks alone are what an emptied cloud keeps, and tell of nothing left.
+pub(super) fn sealed_in_sight(all: &[Seen], folds: bool) -> bool {
+    all.iter()
+        .filter_map(|one| sealed_inside(&one.name))
+        .any(|inside| ours_to_turn(inside, folds))
+}
+
 fn deleted(remote: &dyn Remote, name: &str) -> Result<(), Hitch> {
     match remote.delete(name, None) {
         Ok(()) | Err(Hitch::Missing(_)) => Ok(()),

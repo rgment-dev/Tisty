@@ -40,7 +40,7 @@ pub fn pull(
     data: Option<&Path>,
     homing: bool,
     along: &mut dyn FnMut(crate::Reached),
-    marked: &dyn Fn() -> Result<(), Hitch>,
+    heard: &dyn Fn(&Changes, &Index) -> Result<(), Hitch>,
 ) -> Result<usize, Hitch> {
     if let Some(trouble) = still_barred(remote, tree, index)? {
         return Err(Hitch::Barred(trouble));
@@ -59,7 +59,7 @@ pub fn pull(
         told => told?,
     };
     heeded(remote, tree, index, data, &told)?;
-    marked()?;
+    heard(&told, index)?;
     // Under a sealed root the three plain files stay up there, so only what is sealed tells an emptied store.
     let sealed = crate::sealed::reading(remote.root()).is_some();
     let folds = remote.limits().folds_case;
@@ -186,6 +186,17 @@ pub fn word_moved(remote: &dyn Remote, index: &Index) -> Result<bool, Hitch> {
         .map(|kept| kept.seen.revision.as_str());
     let up_there = remote.about(NAMED)?.map(|seen| seen.revision);
     Ok(up_there.as_deref() != kept)
+}
+
+/// Whether the place still has its word, from what it just told and what was known of it.
+pub(super) fn word_there(told: &Changes, index: &Index) -> bool {
+    let named = |seen: &[Seen]| seen.iter().any(|one| one.name == NAMED);
+    match told {
+        Changes::Whole { seen, .. } => named(seen),
+        Changes::Since { changed, gone, .. } => {
+            named(changed) || index.tree.contains_key(NAMED) && !gone.iter().any(|one| one == NAMED)
+        }
+    }
 }
 
 fn word_listed(told: &Changes) -> Option<&[Seen]> {

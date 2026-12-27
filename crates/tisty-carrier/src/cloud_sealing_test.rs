@@ -1191,6 +1191,9 @@ fn giving_up_a_turn_that_already_switched_says_so_and_undoes_nothing() {
     );
 }
 
+#[path = "cloud_wordless_test.rs"]
+mod wordless;
+
 #[path = "cloud_rekey_test.rs"]
 mod rekey;
 

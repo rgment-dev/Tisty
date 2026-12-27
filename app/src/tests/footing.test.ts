@@ -210,7 +210,13 @@ describe("the sync foot", () => {
   });
 
   it("asks the person to look when an encrypted cloud will not open here", () => {
-    for (const code of ["cloudSealed", "cloudOtherPhrase", "cloudUnsealed", "cloudMarkDamaged"]) {
+    for (const code of [
+      "cloudSealed",
+      "cloudOtherPhrase",
+      "cloudUnsealed",
+      "cloudWordless",
+      "cloudMarkDamaged",
+    ]) {
       expect(footing(seen({ status: cloud({ last: round(code) }) })), code).toEqual({
         kind: "look",
         putOff: false,

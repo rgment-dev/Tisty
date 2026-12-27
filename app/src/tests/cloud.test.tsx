@@ -135,6 +135,7 @@ describe("what the cloud's state says", () => {
     expect(of("cloudSealing")?.urgent).toBeUndefined();
     expect(of("cloudOtherPhrase")).toMatchObject({ said: "stateOtherPhrase", urgent: true });
     expect(of("cloudUnsealed")).toMatchObject({ said: "stateUnsealed", urgent: true });
+    expect(of("cloudWordless")).toMatchObject({ said: "stateWordless", urgent: true });
     expect(of("cloudMarkDamaged")).toMatchObject({ said: "stateMarkDamaged", urgent: true });
   });
 

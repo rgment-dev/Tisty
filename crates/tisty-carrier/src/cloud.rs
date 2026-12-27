@@ -207,6 +207,28 @@ impl Cloud {
         Ok(())
     }
 
+    // Sealed files with no word of them are a place whose word went missing, never one to write in the clear, whoever asks.
+    // One that says it is plain is left alone: it was decrypted, and what is sealed there is still going.
+    fn never_sealed(
+        &self,
+        remote: &dyn Remote,
+        told: &crate::Changes,
+        index: &Index,
+    ) -> Result<(), crate::Hitch> {
+        if crate::sealed::reading(&self.root).is_some() || mirror::word_there(told, index) {
+            return Ok(());
+        }
+        let folds = remote.limits().folds_case;
+        let sealed = match told {
+            crate::Changes::Whole { seen, .. } => sealing::sealed_in_sight(seen, folds),
+            crate::Changes::Since { .. } => sealing::sealed_in_sight(&remote.list("")?, folds),
+        };
+        match sealed {
+            true => Err(crate::Hitch::Barred(Trouble::Wordless(self.root.clone()))),
+            false => Ok(()),
+        }
+    }
+
     fn announced(&self, remote: &dyn Remote, tree: &Path) -> Result<(), crate::Hitch> {
         let Some(sealed) = crate::sealed::reading(&self.root) else {
             return Ok(());
@@ -305,9 +327,14 @@ impl Cloud {
         let mut index = self.index();
         let data = here.map(|here| here.data.as_path());
         mirror::heal(&tree, &mut index);
-        let pulled = mirror::pull(remote, &tree, &mut index, data, turn.homes, along, &|| {
-            self.marked_up(remote)
-        });
+        let heard = |told: &crate::Changes, index: &Index| {
+            self.marked_up(remote)?;
+            match turn.sends {
+                true => self.never_sealed(remote, told, index),
+                false => Ok(()),
+            }
+        };
+        let pulled = mirror::pull(remote, &tree, &mut index, data, turn.homes, along, &heard);
         // A store deleted whole leaves nothing to bring home, so a move away goes on, while a round here still says it is gone.
         if self.still_emptied(&pulled, &index) && (turn.homes || here.is_some()) {
             return match turn.homes {

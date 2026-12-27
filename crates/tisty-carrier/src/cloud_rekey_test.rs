@@ -36,7 +36,7 @@ fn rekeying(
     )
 }
 
-fn rekeyed(setting: &Setting, fake: &Arc<Fake>, from: u32) {
+pub(super) fn rekeyed(setting: &Setting, fake: &Arc<Fake>, from: u32) {
     to_the_end(&mut rekeying(fake.clone(), setting, "dev_a", from).unwrap());
 }
 

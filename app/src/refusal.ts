@@ -196,6 +196,7 @@ const KNOWN = [
   "sealingWiping",
   "sealingBusy",
   "cloudUnsealed",
+  "cloudWordless",
   "cloudOtherPhrase",
   "otherPerson",
   "importedFromTisty",
