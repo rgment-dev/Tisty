@@ -53,6 +53,36 @@ fn what_an_assistant_proposes_is_read_beside_the_approved_words() {
 }
 
 #[test]
+fn the_card_is_left_out_while_it_does_not_change_and_the_front_of_the_file_is_not() {
+    let (mut room, file, words) = ruled();
+    let end = tisty_core::api::syncing::agents::card_split(words.as_bytes())
+        .unwrap()
+        .0
+        .len();
+    let (card, own) = words.split_at(end);
+    let with = |said: &str| format!("{card}---\nname: rules\ndescription: {said}\n---\n{own}");
+    crate::answers::agents_sync::rewritten(&mut room.session, &file, &with("One.")).unwrap();
+    proposed(&mut room, &file, &with("Two."));
+
+    let said = told(&waiting(&room.session, &room.homes, &file, Kind::Proposal).unwrap());
+    assert!(!said["lines"].to_string().contains("agent:"), "{said}");
+    assert!(has(&said, "same", "name: rules"), "{said}");
+    assert!(has(&said, "tisty", "description: One."), "{said}");
+    assert!(has(&said, "file", "description: Two."), "{said}");
+}
+
+#[test]
+fn a_card_that_changes_is_shown_whole() {
+    let (mut room, file, words) = ruled();
+    let after = words.replacen("---\n", "---\ntags: [mine]\n", 1);
+    proposed(&mut room, &file, &after);
+
+    let said = told(&waiting(&room.session, &room.homes, &file, Kind::Proposal).unwrap());
+    assert!(has(&said, "file", "tags: [mine]"), "{said}");
+    assert!(said["lines"].to_string().contains("agent:"), "{said}");
+}
+
+#[test]
 fn a_secret_comes_covered_and_apart_and_one_that_changes_still_reads_as_a_change() {
     let (mut room, file, words) = ruled();
     let with = |end: &str| format!("{words}API_TOKEN={}\n", token(end));

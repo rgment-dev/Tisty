@@ -21,8 +21,8 @@ mod trigger;
 pub use agreeing::{Agreeing, Approved, Hand, agreeing, hand};
 pub use builtin::{BUILTIN, Bundled, builtin, shipped, shipped_skills, skill_of, taught};
 pub use card::{
-    Card, Endings, GLOBAL, KEY, Kind, brought, claimed, doc_of, hook_doc, invisible, leveled,
-    meant_for, rendered, script_split,
+    Card, Endings, GLOBAL, KEY, Kind, brought, card_split, claimed, doc_of, hook_doc, invisible,
+    leveled, meant_for, rendered, script_split,
 };
 pub use draft::{
     COPILOT_ENVELOPE, DRAFT_BYTES_AT_MOST, DRAFT_FILES_AT_MOST, DRAFTS_WAITING_AT_MOST, MEMORY,
