@@ -312,15 +312,15 @@ De arriba abajo ves:
 - **las etiquetas**: **Regla**, **Skill** o **Memoria del agente**; **Todos tus agentes** o el agente, salvo en una skill; y el estado, como **Al día**;
 - **el nombre**, **Cómo trabajo**. En una skill, su `description` va debajo, en gris;
 - **el cuadro de datos del archivo**: **Lo lee**; **Se escribe en**, con su botón para copiar la ruta, y una fila por archivo en una skill de **Todos tus equipos**; **Tamaño**; **Copias del archivo** con **Ver**, como «1 en este equipo, con el original · Ver»; **Formato**; **Última escritura**; **Sincroniza en este equipo**, con **Pausar Claude**; y, en filas chicas, las demás propiedades del archivo, como `disable-model-invocation`;
-- **el texto del agente**, tal como lo escribiste, con encabezados compactos y sin hoja aparte. Tisty no le impone secciones ni convierte su primera línea en un título. El archivo sigue siendo el mismo, byte a byte;
+- **el texto del agente**, tal como lo escribiste, en su propia hoja. Tisty no le impone secciones. El archivo sigue siendo el mismo, byte a byte;
 - **los avisos y las propuestas**, dentro de la misma ficha, bajo el cuadro de datos: un archivo cambiado por fuera, un documento que viene de otro equipo, dos documentos que van al mismo archivo, un texto que espera tu aprobación, o el cambio que te propone un agente;
-- **los botones**, arriba, a la derecha de las etiquetas: **Editar**, **Historial** y **Copiar enlace**. Al editar, el texto se corre a la derecha para dejar sitio a la barra del editor, como en cualquier documento. Un documento de otro equipo no tiene **Editar**, **Aplicar aquí**, **Eliminar** ni pausa: la ficha dice «Es de otro de tus equipos: en este solo se lee.».
+- **los botones**, arriba, a la derecha de las etiquetas: **Editar**, **Historial** y **Copiar enlace**. Un documento de otro equipo no tiene **Editar**, **Aplicar aquí**, **Eliminar** ni pausa: la ficha dice «Es de otro de tus equipos: en este solo se lee.».
 
 Codex lee su `AGENTS.md` solo hasta 32 KiB.
 Cuando el archivo se acerca a ese tope, **Tamaño** lo dice en ámbar: «cerca de los 32 KiB que lee Codex».
 Si lo pasa, se pone en rojo. Es el momento de pasar lo largo a una skill.
 
-![La ficha de la regla Reglas sin columna al lado: arriba las etiquetas Regla, Claude y Al día y, a su derecha, los botones Editar, Historial y Copiar enlace; el nombre en grande; el cuadro de datos con Lo lee Claude, Se escribe en con la ruta de CLAUDE.md y su botón de copiar, Tamaño, Copias del archivo con 1 en este equipo, con el original · Ver, Formato Markdown · LF, Última escritura y Sincroniza en este equipo Sí, con Pausar Claude; debajo, el texto de la regla con encabezados compactos y sin hoja aparte; en la barra lateral, Agentes abierta, con Todos tus equipos, la carpeta de este equipo, Claude y la regla](agents-ficha.png)
+![La ficha de la regla Reglas sin columna al lado: arriba las etiquetas Regla, Claude y Al día y, a su derecha, los botones Editar, Historial y Copiar enlace; el nombre en grande; el cuadro de datos con Lo lee Claude, Se escribe en con la ruta de CLAUDE.md y su botón de copiar, Tamaño, Copias del archivo con 1 en este equipo, con el original · Ver, Formato Markdown · LF, Última escritura y Sincroniza en este equipo Sí, con Pausar Claude; debajo, el texto de la regla en su propia hoja; en la barra lateral, Agentes abierta, con Todos tus equipos, la carpeta de este equipo, Claude y la regla](agents-ficha.png)
 
 ## Un cambio por fuera: traer o sobrescribir
 

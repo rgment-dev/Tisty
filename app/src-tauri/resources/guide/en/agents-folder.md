@@ -312,15 +312,15 @@ From top to bottom you see:
 - **the labels**: **Rule**, **Skill** or **Agent memory**; **All your agents** or the agent, except on a skill; and the standing, such as **In sync**;
 - **the name**, **How I work**. On a skill, its `description` sits under it, in grey;
 - **the file's facts box**: **Read by**; **Written to**, with its button to copy the path, and one row per file on a skill in **All your computers**; **Size**; **File copies** with **See**, such as «1 on this computer, with the original · See»; **Format**; **Last written**; **Syncs on this computer**, with **Pause Claude**; and, in small rows, the file's other properties, such as `disable-model-invocation`;
-- **the agent's text**, just as you wrote it, with compact headings and no separate sheet. Tisty imposes no sections on it and never turns its first line into a title. The file stays the same, byte for byte;
+- **the agent's text**, just as you wrote it, on its own sheet. Tisty imposes no sections on it. The file stays the same, byte for byte;
 - **the notices and the proposals**, inside the same card, under the facts box: a file changed outside, a document that comes from another computer, two documents that go to the same file, words waiting for your approval, or the change an agent proposes;
-- **the buttons**, at the top, to the right of the labels: **Edit**, **History** and **Copy link**. While you edit, the text moves right to leave room for the editor's bar, as in any document. Another computer's document has no **Edit**, **Apply here**, **Delete** or pause: the card says «It belongs to another of your computers: on this one it is only read.».
+- **the buttons**, at the top, to the right of the labels: **Edit**, **History** and **Copy link**. Another computer's document has no **Edit**, **Apply here**, **Delete** or pause: the card says «It belongs to another of your computers: on this one it is only read.».
 
 Codex reads its `AGENTS.md` only up to 32 KiB.
 When the file nears that cap, **Size** says so in amber: «close to the 32 KiB Codex reads».
 Past it, it turns red. That's the time to move the long part into a skill.
 
-![The card of the rule Rules with no column beside it: at the top the labels Rule, Claude and In sync and, to their right, the buttons Edit, History and Copy link; the name in large type; the facts box with Read by Claude, Written to with the path of CLAUDE.md and its copy button, Size, File copies with 1 on this computer, with the original · See, Format Markdown · LF, Last written and Syncs on this computer Yes, with Pause Claude; below, the rule's text with compact headings and no separate sheet; in the sidebar, Agents open, with All your computers, this computer's folder, Claude and the rule](agents-card.png)
+![The card of the rule Rules with no column beside it: at the top the labels Rule, Claude and In sync and, to their right, the buttons Edit, History and Copy link; the name in large type; the facts box with Read by Claude, Written to with the path of CLAUDE.md and its copy button, Size, File copies with 1 on this computer, with the original · See, Format Markdown · LF, Last written and Syncs on this computer Yes, with Pause Claude; below, the rule's text on its own sheet; in the sidebar, Agents open, with All your computers, this computer's folder, Claude and the rule](agents-card.png)
 
 ## A change made outside: bring it in or overwrite
 
