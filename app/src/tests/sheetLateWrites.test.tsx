@@ -87,6 +87,15 @@ const telling = (told: unknown[]): Asking => ({
   lost: (notice) => told.push(notice ?? t("attachmentLost")),
 });
 
+const typedOn = (page: Document, data: string) => {
+  const words = page.querySelector(".page p span")?.firstChild as Text;
+  page.getSelection()?.collapse(words, words.length);
+  const event = new InputEvent("beforeinput", {
+    ...{ inputType: "insertText", data, bubbles: true, cancelable: true },
+  });
+  page.querySelector(".page")?.dispatchEvent(event);
+};
+
 const settled = () => act(() => new Promise((done) => setTimeout(done, 50)));
 
 const TICKED = TABLED.replace("[ ]", "[x]");
@@ -224,6 +233,40 @@ describe("a table's change answered after the sheet moved to another document", 
     await settled();
 
     expect(writes).toEqual([TICKED]);
+  });
+});
+
+describe("a key typed on the page still in sight as the sheet moves to another document", () => {
+  const moving = async (keeps: boolean) => {
+    const intoNext: string[] = [];
+    const saved: [string, string][] = [];
+    const sheet = (file: string, value: string, into: string[]) => (
+      <Sheet
+        file={file}
+        value={value}
+        label={file}
+        asking={telling([])}
+        onKeep={keeps ? (words) => saved.push([file, words]) : undefined}
+        onAside={() => {}}
+        onWrite={(text) => into.push(text)}
+      />
+    );
+    const view = render(sheet("words.md", WORDS, []));
+    const page = await writable(view.container);
+    view.rerender(sheet("otra.md", "# Otra\n", intoNext));
+    typedOn(page, "s");
+    await settled();
+    return { intoNext, saved };
+  };
+
+  it("is saved in the document of that page", async () => {
+    const { intoNext, saved } = await moving(true);
+    expect(saved).toEqual([["words.md", WORDS.replace("leche", "leches")]]);
+    expect(intoNext).toEqual([]);
+  });
+
+  it("never reaches the next document where nobody keeps the words of the one before", async () => {
+    expect((await moving(false)).intoNext).toEqual([]);
   });
 });
 

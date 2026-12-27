@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { t } from "../locales";
 import type { Seat } from "../ui/pageWriter";
-import { asideTold, homeHands, keptHome } from "../ui/sheetHome";
+import { asideTold, homeHands, homeOf, keptHome } from "../ui/sheetHome";
 
 const homed = (
   over: { here?: boolean; ours?: boolean; keep?: boolean; now?: string | null; last?: string } = {},
@@ -147,4 +147,21 @@ it("writes on the sheet that shows the document again, over what it shows", () =
 
   expect(shown).toEqual(["uno dos\n\notro\n"]);
   expect(kept).not.toHaveBeenCalled();
+});
+
+it("lays each key of a page being left after the ones before it, where its document shows again", () => {
+  let there = "uno\ndos\n";
+  const seat = {
+    current: (next: (now: string) => string | null) => {
+      there = next(there) ?? there;
+      return true;
+    },
+  };
+  const home = { ...homeOf("again.md"), seats: new Set([seat]), last: "uno\ndos\n" };
+  for (const key of ["c", "d"]) {
+    const was = home.last;
+    keptHome(home, "", was, was.replace("\ndos", `${key}\ndos`));
+  }
+  expect(there).toBe("unocd\ndos\n");
+  expect(home.last).toBe("unocd\ndos\n");
 });

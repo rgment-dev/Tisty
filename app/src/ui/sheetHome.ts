@@ -30,7 +30,12 @@ export const leftBehind = (home: Home, words: string, keep: Home["keep"]) => {
 
 export const keptHome = (home: Home, now: string, was: string, next: string): boolean => {
   const shown = [...home.seats].reverse().find((one) => one.current);
-  if (shown) return shown.current?.((there) => laidOver(was, next, there)) ?? false;
+  if (shown) {
+    const landed = shown.current?.((there) => laidOver(was, next, there)) ?? false;
+    // Whoever still writes on the page it left counts from its own words, so each key is counted there too.
+    if (landed) home.last = laidOver(was, next, home.last ?? was) ?? home.last;
+    return landed;
+  }
   const over = home.last ?? now;
   const laid = home.keep ? laidOver(was, next, over) : null;
   if (laid === null) return false;

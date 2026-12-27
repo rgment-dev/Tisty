@@ -771,6 +771,37 @@ const FIELDS_LEFT_OPEN = [
     },
     want: "Antes\n\n```widget\n<b>42</b>\n```\n\nluego\n",
   })),
+  // The page before stays in sight until the next one is drawn, and what is typed meanwhile is still written on it.
+  ...["Page", "MarkdownView"].map((view) => ({
+    name: `keysTypedOnThe${view}AsAnotherIsDrawnStayInTheirDocument`,
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page, frame, clickAt, press, command }) => {
+      const late = async (route) => {
+        if (route.request().postDataJSON().cmd === "doc_placed") await new Promise((done) => setTimeout(done, 400));
+        await route.continue();
+      };
+      await clickAt("Antes", true);
+      await press("End");
+      if (view === "MarkdownView") {
+        await command("e");
+        await frame.waitForSelector(".cm-content");
+        await page.waitForTimeout(400);
+        await page.keyboard.press("End");
+      }
+      await page.keyboard.type("ab");
+      await page.route("**/bridge", late);
+      try {
+        await page.evaluate(() => window.engines.leave());
+        await page.waitForTimeout(100);
+        for (const key of "cdefg") await page.keyboard.press(key);
+        await goneToTheOther(page);
+      } finally {
+        await page.unroute("**/bridge", late);
+      }
+    },
+    want: "Antesabcdefg\n\nluego\n",
+  })),
   // The Markdown view hands its keys a moment later, so another document may come in before the last ones are told.
   ...[0, 10, 60, 140].map((ms) => ({
     name: `markdownKeysAreSavedInTheirDocumentAsAnotherComesInAfter${ms}ms`,

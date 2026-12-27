@@ -197,7 +197,9 @@ export default function Sheet(props: Readonly<Props>) {
   const [first] = useState(() => homeOf(file));
   const home = useRef(first);
   const keeper = useRef(props.onKeep);
+  const keepsLate = useRef(false);
   if (home.current.file !== file) {
+    keepsLate.current = Boolean(keeper.current);
     leftBehind(home.current, latest.current, keeper.current);
     home.current = homeOf(file);
   }
@@ -219,6 +221,17 @@ export default function Sheet(props: Readonly<Props>) {
   );
   const onPage = writable && !markdown;
   const pageWriter = useRef<{ page: Document; file?: string; hands: PageWriting } | null>(null);
+  // The page of the document before stays in sight until the next one is drawn, and what is typed on it is still its own.
+  const leaving = useRef<typeof pageWriter.current>(null);
+  const leavingView = useRef<Editing | null>(null);
+  const goneFrom = useCallback(() => {
+    leavingView.current?.leave();
+    leavingView.current = null;
+    // The page may show the next document by now, so a key that still waits is told as lost, not laid on it.
+    const was = leaving.current;
+    leaving.current = null;
+    was?.hands.stop();
+  }, []);
   const menuAsked = useRef(0);
   const undrawn = useRef(false);
   const turnsOn = useRef<{ file?: string; turns: Turns }>({ turns: turnsAnew() });
@@ -335,10 +348,16 @@ export default function Sheet(props: Readonly<Props>) {
     onFile.current = file;
     // Not every engine tells a field that it leaves with its page, so the cell open there is closed first.
     tablesNow.current.whenIdle(() => {});
-    pageWriter.current?.hands.stop();
+    // A field open in the page hands its words as it goes, so there the page is let go at once.
+    if (leaving.current || pageWriter.current?.hands.fieldOpen()) pageWriter.current?.hands.stop();
+    else leaving.current = pageWriter.current;
     pageWriter.current = null;
     turnsOn.current = { file, turns: turnsAnew() };
-    left();
+    if (open.current && !leavingView.current && keepsLate.current) {
+      leavingView.current = open.current as Editing;
+      open.current = null;
+      follows.current = null;
+    } else left();
     latest.current = value;
     settledOn.current = value;
     echoes.current = [];
@@ -391,10 +410,14 @@ export default function Sheet(props: Readonly<Props>) {
     if (reading || showing.current !== latest.current) return;
     const tail = latest.current.slice(feedsFrom(latest.current));
     const own = home.current;
+    let laid: Editing | null = null;
+    // Left for another document, even if this one is asked for again before that one is drawn.
+    const away = () => own !== home.current || (laid !== null && leavingView.current === laid);
     let end = latest.current.length;
     let mine = latest.current;
     const spliced = (text: string) => {
-      const next = `${text}${tail}${latest.current.slice(end)}`;
+      const whole = away() ? mine : latest.current;
+      const next = `${text}${tail}${whole.slice(end)}`;
       end = text.length + tail.length;
       mine = next;
       return next;
@@ -406,19 +429,21 @@ export default function Sheet(props: Readonly<Props>) {
         const over = mine;
         const next = spliced(text);
         // Its last keys are told as it closes, and by then the sheet may already show another file.
-        if (own === home.current || !own.keep) return written(next);
+        if (!away() || !own.keep) return written(next);
         own.keep(next, over);
         // An answer of the core still on its way is laid over these words, not over those before them.
         own.last = next;
       },
       (_, renamed, caret) => {
-        leftAt.current = caret?.head ?? null;
-        open.current = null;
-        follows.current = null;
+        if (!away()) {
+          leftAt.current = caret?.head ?? null;
+          open.current = null;
+          follows.current = null;
+        }
         veiled.current?.();
         veiled.current = null;
         // Only words left by the person are told: text from outside or another file is not its own.
-        const ours = own === home.current && latest.current === mine;
+        const ours = !away() && latest.current === mine;
         setDrawn(latest.current);
         if (ours) settled(latest.current, renamed);
       },
@@ -429,6 +454,7 @@ export default function Sheet(props: Readonly<Props>) {
           () => latest.current,
         ),
     );
+    laid = open.current as Editing;
     follows.current = (_, now) => {
       // The words come in place, the caret carried along, instead of the view ending; Ctrl+Z never takes them back.
       const writing = (open.current as Editing | null)?.view;
@@ -505,6 +531,7 @@ export default function Sheet(props: Readonly<Props>) {
       return;
     }
     if (writable && markdown && fieldHeld()) return;
+    if (shownFile.current === file) goneFrom();
     const unlaid = pageWriter.current?.hands.stop();
     pageWriter.current = null;
     // A key still on its way to the page was never drawn there, so the page is drawn anew with it.
@@ -1009,6 +1036,7 @@ export default function Sheet(props: Readonly<Props>) {
   // The page is drawn anew after every key, so its listeners stay and only the caret is laid again.
   const pageWritten = (shownPage: Document | null) => {
     const page = undrawn.current ? null : shownPage;
+    goneFrom();
     const was = pageWriter.current;
     if (was && (was.page !== page || was.file !== file)) {
       was.hands.stop();
@@ -1023,18 +1051,35 @@ export default function Sheet(props: Readonly<Props>) {
       if (onFile.current === file) settled(latest.current);
     };
     const ours = () => said.current.file === file;
+    const isLeaving = () => Boolean(own.keep && mine && leaving.current?.hands === mine);
+    const takesKeys = () => ours() || isLeaving();
     const seat = seated.current;
+    const here = () => seated.current === seat;
+    const own = home.current;
     const homed = homeHands({
-      ...{ home: home.current, seat, ours, written, lost, aside: blockAside(props) },
-      here: () => seated.current === seat,
+      ...{ home: own, seat, here, ours, written, lost, aside: blockAside(props) },
       text: () => latest.current,
       told: (words) => said.current.onWrite(words, file),
     });
-    pageWriter.current ??= {
-      page,
-      file,
-      hands: writtenOn(page, { ...pageHands, ...homed, turns, settle, ours }),
+    // Once its document is left, what it draws is only on the page about to go, never on the sheet.
+    const onSheet: Pick<Hands, "text" | "shown" | "redraw" | "ask" | "seat"> = {
+      seat: () => (isLeaving() ? seat : seated.current),
+      text: () => (here() ? latest.current : (own.last ?? latest.current)),
+      shown: (now) => here() && pageHands.shown(now),
+      redraw: (now) => here() && pageHands.redraw(now),
+      ask: (...asked) => here() && pageHands.ask?.(...asked),
     };
+    let mine: PageWriting | null = pageWriter.current?.hands ?? null;
+    if (!mine)
+      mine = writtenOn(page, {
+        ...pageHands,
+        ...homed,
+        ...onSheet,
+        turns,
+        settle,
+        ours: takesKeys,
+      });
+    pageWriter.current ??= { page, file, hands: mine };
     pageWriter.current.hands.drawn();
     caretPlaced(page, pageWriter.current.hands, { caretWish, file, latest, putting, startedOn });
   };
@@ -1176,9 +1221,10 @@ export default function Sheet(props: Readonly<Props>) {
   useEffect(
     () => () => {
       tablesNow.current.whenIdle(() => {});
+      goneFrom();
       pageWriter.current?.hands.stop();
     },
-    [],
+    [goneFrom],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `markIn` reads only refs, so the count alone decides.

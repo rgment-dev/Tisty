@@ -146,6 +146,20 @@ describe("an agent's words woven into a save while the page keeps typing", () =>
     expect(disk.text).toBe(second.replace(PLAIN, AGENT));
   });
 
+  it("stay when a key comes from the page being left once they are woven", async () => {
+    const given = hands();
+    const { result } = renderHook(() => useKeeping(given as never));
+    stamped(TYPED.replace(PLAIN, AGENT));
+    given.onScreen.current = "b.md";
+    const first = TYPED.replace("Primero vivo", "Primero vivo uno");
+    const second = first.replace("uno", "uno dos");
+
+    for (const words of [first, second]) await act(async () => result.current.keep("a.md", words));
+
+    expect(disk.text).toBe(second.replace(PLAIN, AGENT));
+    expect(given.onWoven).not.toHaveBeenCalled();
+  });
+
   it("stay when the very same words are sent twice", async () => {
     const given = hands();
     const { result } = renderHook(() => useKeeping(given as never));
