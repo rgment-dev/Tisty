@@ -42,6 +42,7 @@ export default function Board() {
     byList,
     cameFrom,
     captured,
+    carries,
     chosen,
     data,
     found,
@@ -282,6 +283,7 @@ export default function Board() {
                         say(fill("saidFiled", task.title));
                         setCaptured(task);
                         load();
+                        carries.current?.changed();
                         return task;
                       },
                     );
