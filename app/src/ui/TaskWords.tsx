@@ -1,4 +1,12 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Asking } from "tisty-editor/edit";
 import {
   addPart,
@@ -22,6 +30,7 @@ import { fill, t } from "../locales";
 import { backoff, beat } from "../pacing";
 import {
   answered,
+  busy,
   codeOf,
   cut,
   holds,
@@ -29,6 +38,7 @@ import {
   queued,
   refusedForGood,
   settled as saved,
+  within,
 } from "../saving";
 import { sure } from "../sure";
 import type { StepsSeen } from "./dressing";
@@ -41,11 +51,15 @@ import Skeleton from "./Skeleton";
 import { type LoadedSheet, sheetLoaded } from "./sheetLoaded";
 import type { PutsBack } from "./sheetProps";
 import { StirredBar } from "./Tidied";
+import { laidOver } from "./tableMeanwhile";
 import { useTaskAsks } from "./taskAsking";
+import { openedAgain, roundOf, takenLate, takesLate } from "./taskLate";
 import { useEarlier } from "./useEarlier";
 import { AT_MOST, SETTLES } from "./useKeeping";
 import { useWholeKeys } from "./wholeKeys";
 
+const ASIDE_SAID_MS = 8000;
+const LANDING_MS = 3000;
 const UNSEEN: StepsSeen = { said: {}, steps: [] };
 
 // Refusals that a later try can get past; any other waits for the next words or for leaving the app.
@@ -56,6 +70,27 @@ const PASSING = new Set([
   "saveStuck",
   "internal",
 ]);
+
+type Told = (notice: string) => void;
+
+const useAsideTold = (onError?: (problem: unknown) => void): RefObject<Told> => {
+  const desk = useDeskActsIfAny();
+  const told = useRef<Told>(() => {});
+  told.current = (notice) => (desk ? desk.noted(notice, ASIDE_SAID_MS) : onError?.(notice));
+  return told;
+};
+
+const keptAside = (key: string, words: string, told: Told) => {
+  setAsideToo(key, words);
+  told(t("inPlaceAside"));
+};
+
+// A save on its way is read once it lands, but one that hangs does not keep the page from opening.
+const quieted = async (key: string) => {
+  const until = Date.now() + LANDING_MS;
+  for (let line = busy(key); line && Date.now() < until; line = busy(key))
+    await within(line, until - Date.now()).catch(() => {});
+};
 
 interface Props {
   task: Task;
@@ -146,9 +181,29 @@ export default function TaskWords({
     };
   }, [task.id, steps]);
 
+  // While the page is read again, the one still shown is about to go with whatever it is given.
+  const reading = useRef(true);
+  useLayoutEffect(
+    () =>
+      takesLate(
+        taskKey(task.id),
+        ({ words, over }) =>
+          !reading.current && (seat.current?.((now) => laidOver(over, words, now)) ?? false),
+      ),
+    [task.id],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each page just read is the one shown from now on.
+  useLayoutEffect(() => {
+    reading.current = !doc;
+  }, [seen]);
+
   useEffect(() => {
     let live = true;
-    Promise.all([taskDocOpen(task.id).then(real), sheetLoaded(), fromDisk()])
+    const key = taskKey(task.id);
+    openedAgain(key);
+    reading.current = true;
+    const read = () => taskDocOpen(task.id).then(real);
+    Promise.all([busy(key) ? quieted(key).then(read) : read(), sheetLoaded(), fromDisk()])
       .then(([found, ready]) => {
         if (!live) return;
         if (found) holding.current?.(found.held);
@@ -159,7 +214,9 @@ export default function TaskWords({
         setSeen((one) => one + 1);
       })
       .catch((e) => {
-        if (live) failed.current?.(e);
+        if (!live) return;
+        reading.current = false;
+        failed.current?.(e);
       });
     return () => {
       live = false;
@@ -642,8 +699,17 @@ function Written({
     pace.soon();
   };
 
+  const round = useRef(roundOf(key));
+  const told = useAsideTold(onError);
   // Words of a field left open answer once the page is gone, and are saved there and then, with no retry.
-  const keptLate = (next: string) => {
+  const keptLate = (words: string, over = typed.current) => {
+    // Opened again since, the page may say more than this one knows: these words go over that, never in its place.
+    if (round.current !== roundOf(key)) {
+      if (!takenLate(key, { words, over })) keptAside(key, words, told.current);
+      return;
+    }
+    const next = laidOver(over, words, typed.current);
+    if (next === null) return keptAside(key, words, told.current);
     typed.current = next;
     waiting.current = next;
     const stays = live.current;

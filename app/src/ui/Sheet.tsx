@@ -840,9 +840,11 @@ export default function Sheet(props: Readonly<Props>) {
     return true;
   });
 
+  // The page before stays in sight and takes its files until the next one is drawn, though that one only reads.
+  const catches = !reading || (ofAnother() && !onlyRead.current);
   useEffect(() => {
     const box = room.current;
-    if (!box || reading) return;
+    if (!box || !catches) return;
     // A file let go over a page is of the document in sight, and enters there however late it is kept.
     return takesFiles(box, (at) => {
       const own = shown.current ? homeShown.current : home.current;
@@ -853,11 +855,11 @@ export default function Sheet(props: Readonly<Props>) {
         if (seat && seat === seated.current) return dropping.current(text, at);
         const under = (now: string) => laid(now, now.length, text);
         if (seat?.current) return seat.current(under);
-        // A page lent its seat is read again as it comes back, over whatever its keeper wrote meanwhile.
+        // A page lent its seat may be closed for good by now, as a task's is, and would take no more.
         return said.current.seat ? false : landedHome(own, under);
       };
     });
-  }, [reading, seated]);
+  }, [catches, seated]);
 
   // On the page written in place a change from beside it is laid block by block, so nothing above it moves.
   const rewritten = (next: string) => {
@@ -1254,7 +1256,7 @@ export default function Sheet(props: Readonly<Props>) {
   return (
     <div
       ref={room}
-      {...(reading ? {} : { [CATCHES]: "" })}
+      {...(catches ? { [CATCHES]: "" } : {})}
       tabIndex={-1}
       onScroll={(one) => {
         const sheet = one.currentTarget;
