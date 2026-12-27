@@ -49,7 +49,11 @@ pub const IN_LINE: &[&str] = &[
     "keep_calendar",
     "keep_closing",
     "keep_history_days",
+    "keep_locale",
     "keep_settings",
+    "keep_shortcut",
+    "keep_theme",
+    "keep_translucent",
     "leave_closed",
     "list_add",
     "list_archive",
@@ -66,6 +70,13 @@ pub const IN_LINE: &[&str] = &[
     "owner_seen",
     "patch",
     "place_raised_told",
+    "plugin_failed",
+    "plugin_linked_withdraw",
+    "plugin_remove",
+    "plugin_turn_off",
+    "plugin_turn_on",
+    "plugin_worked",
+    "plugins_community",
     "read",
     "read_as",
     "relay_hand_over",
@@ -110,6 +121,23 @@ pub const IN_LINE: &[&str] = &[
 // Never behind a write that waits, nor on the shared threads, which may all be waiting for the session.
 pub const DRAFTS: &[&str] = &["draft_drop", "draft_edits", "draft_keep", "drafts_kept"];
 
+// Each reads every document of AGENTS and is asked again at every change: on the shared threads a few of them
+// leave none for whatever the person presses.
+pub const AGENTS: &[&str] = &[
+    "agent_hook_meters",
+    "agent_hooks_found",
+    "agent_skill_meters",
+    "agents_look",
+    "agents_memory_waiting",
+    "agents_round",
+    "agents_rows",
+    "agents_skill_readers",
+    "agents_skills_short",
+    "agents_takeable",
+    "agents_tisty_round",
+    "agents_tisty_skills",
+];
+
 pub struct Line<T: Send + 'static>(Sender<T>);
 
 impl<T: Send + 'static> Line<T> {
@@ -144,12 +172,15 @@ where
     let handler = Arc::new(handler);
     let writes = line_of("tisty-in-line", &handler);
     let drafts = line_of("tisty-drafts", &handler);
+    let agents = line_of("tisty-agents", &handler);
     move |invoke: Invoke<Wry>| {
         let command = invoke.message.command();
         let line = if drafts_named(command) {
             &drafts
         } else if in_line_named(command) {
             &writes
+        } else if agents_named(command) {
+            &agents
         } else {
             return handler(invoke);
         };
@@ -182,6 +213,10 @@ pub fn in_line_named(command: &str) -> bool {
 
 pub fn drafts_named(command: &str) -> bool {
     DRAFTS.contains(&command)
+}
+
+pub fn agents_named(command: &str) -> bool {
+    AGENTS.contains(&command)
 }
 
 #[cfg(test)]

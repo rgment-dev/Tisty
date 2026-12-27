@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tisty_core::api::syncing::agents::{self, GLOBAL, Kind, Ledger};
 
 use super::agents_sync::{asked_to_write, gated, here, homes, joined_here, refused, round_now};
+use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
 use crate::wiring::skill_readers;
 use crate::{Answer, Refusal, Session, held};
@@ -19,8 +20,8 @@ pub struct ReaderSaid {
     pub clashes: Vec<String>,
 }
 
-pub(crate) fn readers_said(session: &Session, homes: &Homes, here: &str) -> Vec<ReaderSaid> {
-    let ledger = Ledger::open(session.paths.data(), here);
+pub(crate) fn readers_said(session: &impl Reads, homes: &Homes, here: &str) -> Vec<ReaderSaid> {
+    let ledger = Ledger::open(session.paths().data(), here);
     if !ledger.consented() {
         return Vec::new();
     }
@@ -47,11 +48,11 @@ pub(crate) fn readers_said(session: &Session, homes: &Homes, here: &str) -> Vec<
         .collect()
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agents_skill_readers(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<ReaderSaid>> {
     let homes = homes()?;
-    let session = held(&session);
-    Ok(readers_said(&session, &homes, &here()))
+    let seen = Aside::of(&held(&session));
+    Ok(readers_said(&seen, &homes, &here()))
 }
 
 pub(crate) fn reader_let(

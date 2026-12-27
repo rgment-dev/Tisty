@@ -23,6 +23,7 @@ use crate::answers::{
     agents_takeable, skill_meter, user_hooks,
 };
 use crate::plugin_bridge::{Refused, doc_reached, json, lacks};
+use crate::session::{Aside, Reads};
 use crate::wiring::agents::Homes;
 use crate::{Session, held};
 use named_places::place_named;
@@ -80,8 +81,8 @@ struct Stands {
     hook_agents: Vec<HookAgent>,
 }
 
-fn hook_agents(session: &Session, here: &str) -> Vec<HookAgent> {
-    let consented = Ledger::open(session.paths.data(), here).consented();
+fn hook_agents(session: &impl Reads, here: &str) -> Vec<HookAgent> {
+    let consented = Ledger::open(session.paths().data(), here).consented();
     crate::wiring::hook_agents(consented)
         .into_iter()
         .map(|(id, name, connected)| HookAgent {
@@ -93,9 +94,9 @@ fn hook_agents(session: &Session, here: &str) -> Vec<HookAgent> {
 }
 
 // This computer's own folder in AGENTS, once it is there.
-fn own_folder(session: &Session) -> Option<String> {
-    let root = agents_sync::root_of(&session.state)?;
-    let (at, unmade) = agents::computer_folder(&session.state, root, session.store.device());
+fn own_folder(session: &impl Reads) -> Option<String> {
+    let root = agents_sync::root_of(session.state())?;
+    let (at, unmade) = agents::computer_folder(session.state(), root, session.device());
     unmade.is_none().then(|| at.to_string())
 }
 
@@ -140,13 +141,16 @@ fn answered(
     Ok(match method {
         Method::AgentsCheck => {
             let AgentsCheck {} = read(args)?;
-            let session = held(session);
-            files_told(&session, record)?;
+            let (seen, door_open) = {
+                let session = held(session);
+                (Aside::of(&session), session.config.agent_id.is_some())
+            };
+            files_told(&seen, record)?;
             json(&told::state(&Stands {
-                stance: agents_sync::stance(&session, homes, here),
-                home: own_folder(&session),
-                door_open: session.config.agent_id.is_some(),
-                hook_agents: hook_agents(&session, here),
+                stance: agents_sync::stance(&seen, homes, here),
+                home: own_folder(&seen),
+                door_open,
+                hook_agents: hook_agents(&seen, here),
             })?)?
         }
         Method::AgentsList => {
@@ -156,12 +160,12 @@ fn answered(
         }
         Method::AgentsGetWaiting => {
             let AgentsGetWaiting {} = read(args)?;
-            let session = held(session);
-            files_told(&session, record)?;
+            let seen = Aside::of(&held(session));
+            files_told(&seen, record)?;
             json(&AgentsWaiting {
-                files: agents_takeable::takeable(&session, homes, here)
+                files: agents_takeable::takeable(&seen, homes, here)
                     .map(|all| all.iter().map(|at| place_named(homes, at)).collect()),
-                memories: agents_takeable::memory_waiting(&session, homes, here)
+                memories: agents_takeable::memory_waiting(&seen, homes, here)
                     .iter()
                     .map(ToString::to_string)
                     .collect(),
@@ -169,15 +173,15 @@ fn answered(
         }
         Method::AgentsGetReaders => {
             let AgentsGetReaders {} = read(args)?;
-            files_told(&held(session), record)?;
+            let seen = Aside::of(&held(session));
+            files_told(&seen, record)?;
             let named = Named::of(&rows(session, record, None));
-            let session = held(session);
-            let mut readers = agents_readers::readers_said(&session, homes, here);
+            let mut readers = agents_readers::readers_said(&seen, homes, here);
             for one in &mut readers {
                 one.folder = place_named(homes, &one.folder);
                 one.clashes.retain(|skill| named.skills.contains(skill));
             }
-            let mut short = agent_skills::short_here(&session, homes, here);
+            let mut short = agent_skills::short_here(&seen, homes, here);
             short.retain(|one| named.files.contains(&one.file));
             json(&AgentsReaders {
                 readers: told::readers(&readers)?,
@@ -323,8 +327,8 @@ const fn level(whom: AgentWhom) -> &'static str {
 }
 
 // Where the assistants keep their files is let known only to who reads AGENTS.
-fn files_told(session: &Session, record: &Installed) -> Result<(), Refused> {
-    let folder = agents_sync::root_of(&session.state).map(|at| at.to_string());
+fn files_told(session: &impl Reads, record: &Installed) -> Result<(), Refused> {
+    let folder = agents_sync::root_of(session.state()).map(|at| at.to_string());
     let target = Target::Doc {
         folders: folder.as_slice(),
         root: Some(Root::Agents),
@@ -354,16 +358,16 @@ fn card(
     here: &str,
     file: &str,
 ) -> Result<Option<AgentDoc>, Refused> {
-    let mut session = held(session);
-    session.reload().map_err(|_| Refused::Failed)?;
+    crate::session::caught_up(session).map_err(|_| Refused::Failed)?;
+    let seen = Aside::of(&held(session));
     let may = |file: &str| {
-        let mut all = session.state.docs.values();
-        all.any(|kept| kept.file == file && doc_reached(&session.state, record, kept))
+        let mut all = seen.state().docs.values();
+        all.any(|kept| kept.file == file && doc_reached(seen.state(), record, kept))
     };
     if !may(file) {
         return Err(Refused::Missing);
     }
-    let card = agent_docs::card_naming(&session, Some(homes), here, file, &may);
+    let card = agent_docs::card_naming(&seen, Some(homes), here, file, &may);
     let Some(card) = card.map_err(|_| Refused::Failed)? else {
         return Ok(None);
     };

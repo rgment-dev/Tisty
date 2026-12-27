@@ -13,6 +13,7 @@ use tisty_core::api::mcp::hook_runs::{self, Call, Calls};
 use tisty_core::processes::Held;
 use tisty_core::witness::{self, Fact, channel};
 
+use crate::session::{Aside, Reads};
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::{self, AgentHook, Hook};
 use crate::{Answer, Refusal, Session, held, wiring};
@@ -136,11 +137,11 @@ pub(super) fn hook_of<'a>(card: &'a Card, trigger: &Trigger, wsl: Option<&'a str
 }
 
 pub(super) fn ledger_at(
-    session: &Session,
+    session: &impl Reads,
     distro: Option<&str>,
 ) -> Answer<(Ledger, Option<String>)> {
     let machine = super::agents_sync::here();
-    let data = session.paths.data();
+    let data = session.paths().data();
     let Some(name) = distro else {
         return Ok((Ledger::open(data, &machine), None));
     };
@@ -791,10 +792,22 @@ fn hooks_of(ledger: &Ledger) -> Vec<(String, HookYes)> {
         .collect()
 }
 
-fn gone_from(session: &Session, gate: &agents::Gate, file: &str) -> bool {
-    let kept = session.state.docs.values().find(|one| one.file == file);
-    let gone = kept.is_none_or(|one| one.archived || !agents::holds(&session.state, one));
+fn gone_from(session: &impl Reads, gate: &agents::Gate, file: &str) -> bool {
+    let kept = session.state().docs.values().find(|one| one.file == file);
+    let gone = kept.is_none_or(|one| one.archived || !agents::holds(session.state(), one));
     gone || matches!(gate.seen(file), Some(Seen::OtherComputer | Seen::Apart))
+}
+
+/// Whether a round would take no hook out, here or in a distro.
+pub(crate) fn none_retired(session: &impl Reads, gate: &agents::Gate, ledger: &Ledger) -> bool {
+    let stays = |file: &str| !gone_from(session, gate, file);
+    ledger.hooks().all(|(file, _)| stays(file))
+        && ledger.all_brought().all(|(file, _)| stays(file))
+        && wiring::distros().iter().all(|name| {
+            ledger_at(session, Some(name)).map_or(true, |(ledger, _)| {
+                ledger.hooks().all(|(file, _)| stays(file))
+            })
+        })
 }
 
 pub(crate) fn retired_in_distros(session: &Session, gate: &agents::Gate) {
@@ -865,8 +878,8 @@ pub struct HookMeter {
 }
 
 // Two computers may each have a hook of the same name: the one registered here goes first.
-fn hook_files(session: &Session) -> Vec<(String, String)> {
-    let ledger = Ledger::open(session.paths.data(), &super::agents_sync::here());
+fn hook_files(session: &impl Reads) -> Vec<(String, String)> {
+    let ledger = Ledger::open(session.paths().data(), &super::agents_sync::here());
     let mut files: Vec<(String, String)> = super::agents_sync::bodies(session)
         .into_iter()
         .filter_map(|(file, body)| {
@@ -878,20 +891,18 @@ fn hook_files(session: &Session) -> Vec<(String, String)> {
     files
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn agent_hook_meters(session: tauri::State<'_, Mutex<Session>>) -> Vec<HookMeter> {
     hook_meters(&session)
 }
 
 pub(crate) fn hook_meters(session: &Mutex<Session>) -> Vec<HookMeter> {
-    let (cache, data, files) = {
-        let session = held(session);
-        (
-            session.paths.cache().to_path_buf(),
-            session.paths.data().to_path_buf(),
-            hook_files(&session),
-        )
-    };
+    let seen = Aside::of(&held(session));
+    let (cache, data) = (
+        seen.paths().cache().to_path_buf(),
+        seen.paths().data().to_path_buf(),
+    );
+    let files = hook_files(&seen);
     let ledger = Ledger::open(&data, &super::agents_sync::here());
     let distros = distro_ledgers(&data);
     let home = crate::wiring::agents::Homes::here().map(|homes| homes.home().to_path_buf());

@@ -101,7 +101,7 @@ pub fn shortcuts_offered(door: Option<Door>) -> Vec<&'static str> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcut(bound: tauri::State<'_, Bound>, door: Option<Door>) -> Option<String> {
     bound.held(door.unwrap_or_default())
 }
