@@ -1,10 +1,11 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::Mutex;
 
 use tauri::http::{Request, Response, StatusCode, header};
 use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::holes;
+use tokio::sync::Semaphore;
 
 use tisty_envelope::pictures;
 
@@ -20,9 +21,9 @@ const STRETCH: u64 = 1024 * 1024;
 const WHOLE_AT_MOST: u64 = PICTURE_AT_MOST;
 /// The files read whole at once, so a page full of photos never holds them all in memory.
 const AT_ONCE: usize = 4;
-static READING: Turns = Turns::new();
+static READING: Semaphore = Semaphore::const_new(AT_ONCE);
 // Apart, since one takes seconds and what only has to be read would wait behind it.
-static DRAWING: Turns = Turns::new();
+static DRAWING: Semaphore = Semaphore::const_new(AT_ONCE);
 const PICTURE_AT_MOST: u64 = 40 * 1024 * 1024;
 
 const PLAYED: &[(&str, &str)] = &[
@@ -158,20 +159,24 @@ impl Shown {
         }
     }
 
+    /// Where it waits its turn before it is read, if it does: a stretch is small and never does.
+    pub fn waits(&self, request: &Request<Vec<u8>>) -> Option<&'static Semaphore> {
+        if kind_in(PLAYED, &self.at).is_some() {
+            return (!request.headers().contains_key(header::RANGE)).then_some(&READING);
+        }
+        let drawn = self.at.to_str().is_some_and(ends_in_heic);
+        Some(if drawn { &DRAWING } else { &READING })
+    }
+
     /// The file, for a page to show or play and no more: with no word of who may read it, a page never gets its bytes.
-    /// `open` says whether the plugin it was lent to still is, once its turn comes.
-    pub fn lent(
-        self,
-        request: &Request<Vec<u8>>,
-        open: &dyn Fn() -> bool,
-    ) -> Option<Response<Vec<u8>>> {
+    pub fn lent(self, request: &Request<Vec<u8>>) -> Option<Response<Vec<u8>>> {
         // The system may have let go of it since: read now, it would come down with nobody asking.
         if holes::a_hole(&self.at) {
             return None;
         }
         match kind_in(PLAYED, &self.at) {
-            Some(mime) => stretch(&self.at, mime, request, open),
-            None => picture(self, open),
+            Some(mime) => stretch(&self.at, mime, request),
+            None => picture(self),
         }
     }
 }
@@ -185,53 +190,9 @@ fn answer(mime: &str) -> tauri::http::response::Builder {
         .header(header::CACHE_CONTROL, "no-store")
 }
 
-struct Turns {
-    taken: Mutex<usize>,
-    freed: Condvar,
-}
-
-struct Turn<'a>(&'a Turns);
-
-impl Turns {
-    const fn new() -> Self {
-        Self {
-            taken: Mutex::new(0),
-            freed: Condvar::new(),
-        }
-    }
-
-    fn turn(&self) -> Turn<'_> {
-        let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut taken = self
-            .freed
-            .wait_while(taken, |taken| *taken >= AT_ONCE)
-            .unwrap_or_else(PoisonError::into_inner);
-        *taken += 1;
-        Turn(self)
-    }
-
-    fn turn_while(&self, open: &dyn Fn() -> bool) -> Option<Turn<'_>> {
-        let turn = self.turn();
-        open().then_some(turn)
-    }
-}
-
-impl Drop for Turn<'_> {
-    fn drop(&mut self) {
-        *self.0.taken.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
-        self.0.freed.notify_one();
-    }
-}
-
 // Read when the page comes to show it, away from the window: a file of the store never changes under its name.
-fn picture(shown: Shown, open: &dyn Fn() -> bool) -> Option<Response<Vec<u8>>> {
-    let at = if ends_in_heic(shown.at.to_str()?) {
-        let _turn = DRAWING.turn_while(open)?;
-        drawn::as_seen(shown.at, &shown.cache)?
-    } else {
-        shown.at
-    };
-    let _turn = READING.turn_while(open)?;
+fn picture(shown: Shown) -> Option<Response<Vec<u8>>> {
+    let at = drawn::as_seen(shown.at, &shown.cache)?;
     let mime = kind_in(PICTURES, &at)?;
     answer(mime)
         .header(header::CONTENT_SECURITY_POLICY, STILL)
@@ -239,12 +200,7 @@ fn picture(shown: Shown, open: &dyn Fn() -> bool) -> Option<Response<Vec<u8>>> {
         .ok()
 }
 
-fn stretch(
-    at: &Path,
-    mime: &str,
-    request: &Request<Vec<u8>>,
-    open: &dyn Fn() -> bool,
-) -> Option<Response<Vec<u8>>> {
+fn stretch(at: &Path, mime: &str, request: &Request<Vec<u8>>) -> Option<Response<Vec<u8>>> {
     let long = std::fs::metadata(at).ok()?.len();
     let range = request.headers().get(header::RANGE);
     let range = range.and_then(|one| one.to_str().ok());
@@ -260,10 +216,6 @@ fn stretch(
     if whole && long > WHOLE_AT_MOST {
         return None;
     }
-    let _turn = match whole {
-        true => Some(READING.turn_while(open)?),
-        false => None,
-    };
     let to = if whole { long - 1 } else { to };
     let body = read(at, from, to).ok()?;
     let reply = answer(mime).header(header::ACCEPT_RANGES, "bytes");

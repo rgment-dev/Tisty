@@ -13,7 +13,7 @@ fn of(name: &str, bytes: usize) -> (tempfile::TempDir, Shown) {
 }
 
 fn reply(shown: &Shown, range: Option<&str>) -> Response<Vec<u8>> {
-    shown.clone().lent(&asked(range), &|| true).unwrap()
+    shown.clone().lent(&asked(range)).unwrap()
 }
 
 fn asked(range: Option<&str>) -> Request<Vec<u8>> {
@@ -78,7 +78,7 @@ fn a_picture_goes_whole_and_still_with_no_leave_to_read_it() {
 #[test]
 fn what_is_neither_shown_nor_played_is_not_lent() {
     let (_room, at) = of("notes-0a1b2c3d.pdf", 10);
-    assert!(at.lent(&asked(None), &|| true).is_none());
+    assert!(at.lent(&asked(None)).is_none());
 }
 
 #[test]
@@ -107,12 +107,9 @@ fn a_file_the_system_let_go_of_is_not_read() {
         let (room, shown) = of(name, 10);
         let away = room.path().join(format!(".{name}.icloud"));
         std::fs::write(&away, "").unwrap();
-        assert!(
-            shown.clone().lent(&asked(None), &|| true).is_none(),
-            "{name}"
-        );
+        assert!(shown.clone().lent(&asked(None)).is_none(), "{name}");
         std::fs::remove_file(&away).unwrap();
-        assert!(shown.lent(&asked(None), &|| true).is_some(), "{name}");
+        assert!(shown.lent(&asked(None)).is_some(), "{name}");
     }
 }
 
@@ -201,7 +198,7 @@ fn a_film_asked_for_whole_comes_whole_and_never_as_a_stretch() {
     let ask = |long: u64| {
         let at = room.path().join("walk-0a1b2c3d.mp4");
         std::fs::File::create(&at).unwrap().set_len(long).unwrap();
-        Shown::new(at, room.path()).lent(&Request::new(Vec::new()), &|| true)
+        Shown::new(at, room.path()).lent(&Request::new(Vec::new()))
     };
     let long = STRETCH + 1;
 
@@ -214,35 +211,14 @@ fn a_film_asked_for_whole_comes_whole_and_never_as_a_stretch() {
 }
 
 #[test]
-fn a_page_full_of_photos_reads_a_few_at_once_and_all_of_them() {
-    static TURNS: Turns = Turns::new();
-    let (now, most) = (Mutex::new((0, 0)), AT_ONCE);
-    let read = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|all| {
-        for _ in 0..40 {
-            all.spawn(|| {
-                let _turn = TURNS.turn();
-                {
-                    let mut now = now.lock().unwrap();
-                    now.0 += 1;
-                    now.1 = now.1.max(now.0);
-                }
-                std::thread::sleep(std::time::Duration::from_millis(2));
-                now.lock().unwrap().0 -= 1;
-                read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            });
-        }
-    });
-    assert_eq!(read.into_inner(), 40);
-    assert!(now.into_inner().unwrap().1 <= most);
-}
+fn photos_wait_their_turn_and_those_to_convert_wait_apart() {
+    let (_room, photo) = laid("lake-0a1b2c3d.jpg", b"");
+    let (_other, drawn) = laid("lake-0a1b2c3d.HEIC", b"");
+    let (_third, film) = of("walk-0a1b2c3d.mp4", 10);
+    let waits = |file: &Shown, range| file.waits(&asked(range));
 
-#[test]
-fn what_waited_for_its_turn_is_not_read_once_its_plugin_closed() {
-    let (_room, photo) = laid("lake-0a1b2c3d.svg", b"<svg/>");
-    let (_other, film) = of("walk-0a1b2c3d.mp4", 10);
-    for file in [photo, film] {
-        assert!(file.clone().lent(&asked(None), &|| true).is_some());
-        assert!(file.lent(&asked(None), &|| false).is_none());
-    }
+    assert!(std::ptr::eq(waits(&photo, None).unwrap(), &READING));
+    assert!(std::ptr::eq(waits(&drawn, None).unwrap(), &DRAWING));
+    assert!(std::ptr::eq(waits(&film, None).unwrap(), &READING));
+    assert!(waits(&film, Some("bytes=0-")).is_none());
 }

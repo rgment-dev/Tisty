@@ -756,3 +756,25 @@ fn a_name_does_not_outlive_a_plugin_that_is_no_longer_kept_open() {
     let path = format!("/demo/@media/{ticket}");
     assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND);
 }
+
+#[test]
+fn only_what_a_plugin_was_lent_waits_for_a_turn() {
+    let (_dir, _films, live, _, ticket) = filmed();
+    let waits = |path: &str| {
+        let asked = Request::builder().uri(format!("{}{path}", origin_at("demo")));
+        live.waits(&asked.body(Vec::new()).unwrap()).is_some()
+    };
+    assert!(waits(&format!("/demo/@media/{ticket}")));
+    for path in [
+        "/demo/view.html",
+        "/demo/@media/made-up",
+        "/other/@media/x",
+        "/demo",
+        "/",
+    ] {
+        assert!(!waits(path), "{path}");
+    }
+    assert!(!waits(&format!("/other/@media/{ticket}")));
+    live.close("demo");
+    assert!(!waits(&format!("/demo/@media/{ticket}")));
+}

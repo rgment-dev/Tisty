@@ -7,6 +7,7 @@ use tisty_plugin::frame;
 use tisty_plugin::libraries::{self, Library, SHARED};
 pub use tisty_plugin::manifest::id_well_formed;
 use tisty_plugin::package::sha256;
+use tokio::sync::Semaphore;
 
 use crate::plugin_media::{self, Shown};
 
@@ -174,6 +175,15 @@ impl Live {
             .map(|(_, file)| file.clone())
     }
 
+    fn waits(&self, request: &Request<Vec<u8>>) -> Option<&'static Semaphore> {
+        let mut said = request.uri().path().strip_prefix('/')?.splitn(3, '/');
+        let (id, segment, ticket) = (said.next()?, said.next()?, said.next()?);
+        (segment == plugin_media::SEGMENT)
+            .then(|| self.played(id, ticket))
+            .flatten()?
+            .waits(request)
+    }
+
     fn guards(&self, window: &str, holds: bool) {
         let mut guarded = self
             .guarded
@@ -306,7 +316,7 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
     {
         return live
             .played(id, ticket)
-            .and_then(|file| file.lent(request, &|| live.played(id, ticket).is_some()))
+            .and_then(|file| file.lent(request))
             .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
     }
     let found = shared(&open, shelf, rest).or_else(|| {
@@ -412,16 +422,25 @@ pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>, window: &str) -> t
         .register_asynchronous_uri_scheme_protocol(SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             let window = context.webview_label().to_owned();
-            tauri::async_runtime::spawn_blocking(move || {
-                let live = app.state::<Live>();
-                let assets = app.asset_resolver();
-                let shelf = Shelf {
-                    read: &|at| Some(assets.get(format!("{LIBRARIES}/{at}"))?.bytes),
-                    shared: SHARED,
+            tauri::async_runtime::spawn(async move {
+                // It waits here, where it holds no thread, and what closed meanwhile is told so once it is served.
+                let waits = app.state::<Live>().waits(&request);
+                let _turn = match waits {
+                    Some(turns) => turns.acquire().await.ok(),
+                    None => None,
                 };
-                use crate::platform::{Current, PluginFrames};
-                let hints_held = Current.frames_kept_off_the_network();
-                responder.respond(serve_in(&window, &live, &shelf, &request, hints_held));
+                let served = tauri::async_runtime::spawn_blocking(move || {
+                    let live = app.state::<Live>();
+                    let assets = app.asset_resolver();
+                    let shelf = Shelf {
+                        read: &|at| Some(assets.get(format!("{LIBRARIES}/{at}"))?.bytes),
+                        shared: SHARED,
+                    };
+                    use crate::platform::{Current, PluginFrames};
+                    let hints_held = Current.frames_kept_off_the_network();
+                    responder.respond(serve_in(&window, &live, &shelf, &request, hints_held));
+                });
+                let _ = served.await;
             });
         })
 }
