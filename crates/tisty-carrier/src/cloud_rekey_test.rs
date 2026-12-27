@@ -1276,3 +1276,126 @@ fn an_empty_place_opened_with_the_key_of_a_cloud_is_born_sealed_with_that_very_k
         assert_eq!(three.titles(), two.titles());
     }
 }
+
+fn the_same_at(desk: &Desk, elsewhere: &Setting, there: Arc<dyn Remote>, turned: u32) -> Desk {
+    let sealed: Arc<dyn Remote> = Arc::new(crate::Sealed::new(there, keyed(turned), CLOUD));
+    Desk {
+        here: Here {
+            data: desk.here.data.clone(),
+            aside: desk.here.aside.clone(),
+            device: desk.here.device.clone(),
+        },
+        carrier: Arc::new(Cloud::over(sealed, home_of(elsewhere, &desk.here.device))),
+    }
+}
+
+// One that went on to the next key, and one that never heard the key changed.
+fn one_ahead_and_one_behind() -> (Desk, Desk, Setting) {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let behind = reading_at(&setting, &fake, "dev_old", &one, 0);
+    behind.round(Way::Both);
+    crate::wipe_behind(fake.clone(), &home_of(&setting, "dev_a"), key(), CLOUD).unwrap();
+    rekeyed(&setting, &fake, 0);
+    let ahead = reading_at(&setting, &fake, "dev_b", &one, 1);
+    ahead.vouches_for(&behind);
+    ahead.round(Way::Both);
+    behind.vouches_for(&ahead);
+    behind.wrote("with the key before");
+    (ahead, behind, setting)
+}
+
+fn turned_away_at(desk: &Desk, elsewhere: &Setting, place: &Arc<Fake>) {
+    let behind = the_same_at(desk, elsewhere, place.clone(), 0);
+    let said = behind.carry(Way::Both, Holds::Everywhere);
+    assert!(matches!(said, Err(Trouble::Sealed(_))), "{said:?}");
+    assert_eq!(names_under(place, "sealed"), [MARK_AT.to_string()]);
+}
+
+#[test]
+fn a_place_born_with_a_later_key_keeps_the_key_before_out_even_without_its_word() {
+    let (ahead, behind, _setting) = one_ahead_and_one_behind();
+    let (elsewhere, place) = drive();
+    let there = the_same_at(&ahead, &elsewhere, place.clone(), 1);
+    there.round(Way::Both);
+    place.delete(tisty_sync::NAMED, None).unwrap();
+
+    turned_away_at(&behind, &elsewhere, &place);
+
+    there.round(Way::Both);
+    let ours = tisty_sync::SealedAs::of(CLOUD, 1);
+    assert_eq!(
+        tisty_sync::sealing_in(&word(&place)),
+        tisty_sync::Sealing::Sealed(ours)
+    );
+}
+
+#[test]
+fn a_place_cut_anywhere_while_it_is_born_with_a_later_key_never_lets_the_key_before_in() {
+    let mut cuts = 0;
+    for passing in 0.. {
+        let (ahead, behind, _setting) = one_ahead_and_one_behind();
+        let (elsewhere, place) = drive();
+        let look = |fake: &Fake, _: Did<'_>| {
+            let own = names_under(fake, "sealed.1");
+            assert!(
+                own.is_empty() || body(fake, MARK_AT) == tisty_share_proto::cloud::mark_turned(),
+                "the key before is not done with yet: {own:?}"
+            );
+        };
+        let cutting = Cutting::watched_by(&place, Arc::new(look));
+        cutting.cut_after(passing);
+        let went =
+            the_same_at(&ahead, &elsewhere, cutting.clone(), 1).carry(Way::Both, Holds::Everywhere);
+        if place.about(MARK_AT).unwrap().is_some() {
+            turned_away_at(&behind, &elsewhere, &place);
+        }
+        if cutting.calls() <= passing {
+            went.unwrap();
+            break;
+        }
+        cuts += 1;
+    }
+    assert!(cuts > 5, "only {cuts} cuts");
+}
+
+#[test]
+fn a_cloud_sent_again_whole_after_its_key_changed_still_says_the_key_before_is_done_with() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    crate::wipe_behind(fake.clone(), &home_of(&setting, "dev_a"), key(), CLOUD).unwrap();
+    rekeyed(&setting, &fake, 0);
+    let two = reading_at(&setting, &fake, "dev_b", &one, 1);
+    two.round(Way::Both);
+    for name in names_under(&fake, "") {
+        fake.delete(&name, None).unwrap();
+    }
+    let said = two.carry(Way::Both, Holds::Everywhere);
+    assert!(
+        matches!(said, Err(Trouble::CloudEmptied { .. })),
+        "{said:?}"
+    );
+
+    two.round(Way::Again);
+
+    assert_eq!(
+        body(&fake, MARK_AT),
+        tisty_share_proto::cloud::mark_turned()
+    );
+}
+
+#[test]
+fn a_place_still_sealed_with_the_key_before_is_never_marked_with_a_later_one() {
+    let (ahead, _, _setting) = one_ahead_and_one_behind();
+    let (elsewhere, place) = drive();
+    sealed_on(&elsewhere, &place);
+    place.delete(tisty_sync::NAMED, None).unwrap();
+    let (before, mark) = (names_under(&place, ""), body(&place, MARK_AT));
+
+    let said =
+        the_same_at(&ahead, &elsewhere, place.clone(), 1).carry(Way::Both, Holds::Everywhere);
+
+    assert!(matches!(said, Err(Trouble::Wordless(_))), "{said:?}");
+    assert_eq!(names_under(&place, ""), before);
+    assert_eq!(body(&place, MARK_AT), mark);
+}

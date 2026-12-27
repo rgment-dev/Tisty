@@ -1296,7 +1296,11 @@ fn sealed_at_turn(dav: &Dav, cloud: &str, turned: u32) {
         .keys()
         .filter(|name| name.starts_with("sealed") && !name.starts_with(&folder))
         .collect();
-    assert!(elsewhere.is_empty(), "{elsewhere:?}");
+    assert_eq!(elsewhere, ["sealed/sealed.mark"]);
+    assert_eq!(
+        stored["sealed/sealed.mark"],
+        tisty_share_proto::cloud::mark_turned()
+    );
 }
 
 #[test]
@@ -1753,4 +1757,30 @@ fn a_computer_that_never_left_syncs_again_with_whoever_came_back_and_keeps_what_
     assert_eq!(titles(&two), all);
     assert_eq!(titles(&one), all);
     all_sealed(&dav);
+}
+
+#[test]
+fn a_computer_that_missed_the_change_never_seals_with_the_key_before_where_the_word_is_not_up_yet()
+{
+    let dav = Dav::serving();
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    let two = machine();
+    of_one_store(&one, &two);
+    phrase(&two, 7);
+    log_turned(&two, 7, 0);
+    vouches_for(&two, &one);
+    wrote(&two, "written on two");
+    dav.gone(tisty_carrier::NAMED);
+
+    let _ = across(&two, &toward_cloud(&dav.at));
+
+    let stored = dav.stored();
+    assert!(
+        !stored.keys().any(|name| name.starts_with("sealed/store/")),
+        "{:?}",
+        stored.keys().collect::<Vec<_>>()
+    );
 }

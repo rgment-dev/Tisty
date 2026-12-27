@@ -157,6 +157,24 @@ impl<R: Remote> Sealed<R> {
         Hitch::Barred(tisty_sync::Trouble::MarkDamaged(self.root.clone()))
     }
 
+    fn none_before_in_use(&self) -> Result<(), Hitch> {
+        for before in 0..self.turned {
+            if marks::read(&self.inner, &marks::at(before))?.is_some_and(|one| one.done_with()) {
+                continue;
+            }
+            let there = self.inner.list(&folder(before))?;
+            let left =
+                |one: &Seen| marks::left_over(&one.name, self.turned, self.folds()).is_some();
+            if there.iter().any(left) {
+                return Err(match self.inner.about(tisty_sync::NAMED)? {
+                    Some(_) => crate::cloud::ruling::key_left(&self.root),
+                    None => Hitch::Barred(tisty_sync::Trouble::Wordless(self.root.clone())),
+                });
+            }
+        }
+        Ok(())
+    }
+
     fn mark_holds(&self, said: Option<Mark>) -> Result<(), Hitch> {
         let at = || self.root.clone();
         match said {
@@ -412,7 +430,17 @@ impl<R: Remote> Remote for Sealed<R> {
         &self.root
     }
 
+    // The keys before are said done with first: with its word not up yet, or lost, a place born with a later key would be
+    // taken for one of theirs.
     fn mark_up(&self) -> Result<(), Hitch> {
+        if self.turned > 0 {
+            match self.marked()? {
+                Some(Mark::Holds) => {}
+                None | Some(Mark::Damaged) => self.none_before_in_use()?,
+                said => return self.mark_holds(said),
+            }
+            marks::retired(&self.inner, &self.cloud, self.turned)?;
+        }
         self.mark_it()
     }
 

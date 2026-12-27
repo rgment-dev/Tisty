@@ -457,7 +457,8 @@ impl Remote for Metered<'_> {
         self.allowed()?;
         let marked = self.remote.mark_up();
         if went_out(&marked) {
-            self.charge(2, self.limits.costs.about, 0);
+            let turned = crate::sealed::reading(self.root()).map_or(0, |sealed| sealed.turned);
+            self.charge(2 * (1 + u64::from(turned)), self.limits.costs.about, 0);
         }
         marked
     }
