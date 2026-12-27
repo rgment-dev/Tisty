@@ -10,7 +10,7 @@ import Glyph from "./Glyph";
 import Modal from "./Modal";
 import { Dots } from "./WelcomeAgents";
 
-const OFFICIALS = [
+const FIVE = [
   ["diary", "welcomePluginDiary"],
   ["ideas", "welcomePluginIdeas"],
   ["brainsty", "welcomePluginBrain"],
@@ -48,7 +48,7 @@ export default function WelcomePlugins({ carried, path, onBack, onNext }: Props)
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">{t("welcomePluginsSame")}</p>
       )}
       <ul className="mt-5 flex flex-col gap-3">
-        {OFFICIALS.filter(([id]) => carried.includes(id)).map(([id, name]) => (
+        {FIVE.filter(([id]) => carried.includes(id)).map(([id, name]) => (
           <li key={name} className="flex items-start gap-2.5">
             <Glyph name={OFFICIAL_ICONS[id]} className="mt-0.5 h-4 w-4 shrink-0 text-soft" />
             <span className="min-w-0">
