@@ -40,6 +40,8 @@ pub enum Method {
     DocsListFolders,
     DocsSearch,
     DocsListBlocks,
+    DocsListEntries,
+    DocsDraw,
     AgentsGet,
     AgentsGetDiff,
     AgentsGetCopy,
@@ -113,6 +115,8 @@ pub const METHODS: &[(&str, Method)] = &[
     ("docs.listFolders", Method::DocsListFolders),
     ("docs.search", Method::DocsSearch),
     ("docs.listBlocks", Method::DocsListBlocks),
+    ("docs.listEntries", Method::DocsListEntries),
+    ("docs.draw", Method::DocsDraw),
     ("agents.get", Method::AgentsGet),
     ("agents.getDiff", Method::AgentsGetDiff),
     ("agents.getCopy", Method::AgentsGetCopy),
@@ -270,7 +274,9 @@ impl Method {
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => READ,
+            | Self::DocsListBlocks
+            | Self::DocsListEntries
+            | Self::DocsDraw => READ,
             // A file is seen only beside a task or a document the network shows.
             Self::LinksGetNetwork
             | Self::LinksGetCard
@@ -377,7 +383,9 @@ impl Method {
             | Self::DocsGet
             | Self::DocsListFolders
             | Self::DocsSearch
-            | Self::DocsListBlocks => &[PRIVATE],
+            | Self::DocsListBlocks
+            | Self::DocsListEntries
+            | Self::DocsDraw => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
             Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
             _ => &[],

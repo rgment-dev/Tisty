@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::ops::Range;
 
+use crate::lent::Pictures;
 use crate::ranges::{Nearby, outside};
 use crate::{Mark, Span};
 
@@ -10,6 +11,7 @@ use crate::{Mark, Span};
 pub(crate) struct Told<'a> {
     pub change: &'static str,
     pub at: &'a [Range<usize>],
+    pub lent: Option<&'a Pictures>,
 }
 
 impl Told<'_> {
@@ -102,11 +104,11 @@ pub(crate) fn signed_sourced(
             continue;
         }
         while open.last().is_some_and(|one| one.at.end <= at) {
-            shut(open.pop().map(|one| &one.mark), out);
+            shut(open.pop(), told.lent.is_some(), out);
         }
         while next < containers.len() && containers[next].at.start <= at {
             if containers[next].at.end > at {
-                opening(&containers[next].mark, out);
+                opening(containers[next], told.lent.is_some(), out);
                 open.push(containers[next]);
             }
             next += 1;
@@ -136,17 +138,26 @@ pub(crate) fn signed_sourced(
             (Item::Words(piece), _) => words_of(piece, text, placed, told, out),
             (Item::Atom(one), _) if placed => {
                 let mut drawn = String::new();
-                atomic(one, spans, text, &kept, &mut drawn);
+                atomic(
+                    one,
+                    spans,
+                    text,
+                    &kept,
+                    told.lent.map(|all| (all, false)),
+                    &mut drawn,
+                );
                 placed_atom(&drawn, &one.at, out);
             }
             (Item::Atom(one), _) => {
                 let tells = tellable(&one.mark) && told.touches(&one.at);
-                told.marked(tells, out, |out| atomic(one, spans, text, &kept, out));
+                let linked = open.iter().any(|one| matches!(one.mark, Mark::Link { .. }));
+                let lent = told.lent.map(|all| (all, linked));
+                told.marked(tells, out, |out| atomic(one, spans, text, &kept, lent, out));
             }
         }
     }
     while let Some(one) = open.pop() {
-        shut(Some(&one.mark), out);
+        shut(Some(one), told.lent.is_some(), out);
     }
 }
 
@@ -235,13 +246,23 @@ pub(crate) fn walls(spans: &[Span], text: &str) -> Vec<Range<usize>> {
         .collect()
 }
 
-fn opening(mark: &Mark, out: &mut String) {
-    match mark {
+// Lent to a page that is not Tisty's, a link says where it is written and never where it goes.
+fn numbered(to: &str) -> bool {
+    let to = safe(to);
+    !to.is_empty() && !to.starts_with('#')
+}
+
+fn opening(one: &Span, lent: bool, out: &mut String) {
+    match &one.mark {
         Mark::Emphasis => out.push_str("<em>"),
         Mark::Strong => out.push_str("<strong>"),
         Mark::Strike => out.push_str("<s>"),
         Mark::Underline => out.push_str("<u>"),
         Mark::Link { to } if crate::nowhere(to) => out.push_str("<span>"),
+        Mark::Link { to } if lent && !numbered(to) => out.push_str("<span>"),
+        Mark::Link { .. } if lent => {
+            let _ = write!(out, "<a data-link=\"{}\">", one.at.start);
+        }
         Mark::Link { to } => {
             let _ = write!(out, "<a href=\"{}\">", escaped(&safe(to)));
         }
@@ -255,27 +276,47 @@ fn opening(mark: &Mark, out: &mut String) {
     }
 }
 
-fn shut(mark: Option<&Mark>, out: &mut String) {
-    out.push_str(match mark {
+fn shut(one: Option<&Span>, lent: bool, out: &mut String) {
+    out.push_str(match one.map(|one| &one.mark) {
         Some(Mark::Emphasis) => "</em>",
         Some(Mark::Strong) => "</strong>",
         Some(Mark::Strike) => "</s>",
         Some(Mark::Underline) => "</u>",
         Some(Mark::Link { to }) if crate::nowhere(to) => "</span>",
+        Some(Mark::Link { to }) if lent && !numbered(to) => "</span>",
         Some(Mark::Link { .. }) => "</a>",
         Some(Mark::Pen { .. }) => "</mark>",
         _ => "",
     });
 }
 
-fn atomic(one: &Span, spans: &[Span], text: &str, kept: &HashSet<usize>, out: &mut String) {
+fn atomic(
+    one: &Span,
+    spans: &[Span],
+    text: &str,
+    kept: &HashSet<usize>,
+    lent: Option<(&Pictures, bool)>,
+    out: &mut String,
+) {
     let said = &text[one.at.clone()];
     match &one.mark {
         Mark::Code { celled } => {
             let words = code_words(said, *celled);
             let _ = write!(out, "<code>{}</code>", spaced(&escaped(&words)));
         }
-        Mark::Image { src } => pictured(src, &alt(one, spans, text), filed(said), out),
+        Mark::Image { src } => match lent {
+            Some((all, linked)) => {
+                let all = (!filed(said)).then_some(all);
+                lent_picture(
+                    src,
+                    one.at.start,
+                    &alt(one, spans, text),
+                    (all, linked),
+                    out,
+                );
+            }
+            None => pictured(src, &alt(one, spans, text), filed(said), out),
+        },
         Mark::Icon { name, hue } => {
             let hue = hue.as_deref().map(escaped).unwrap_or_default();
             let _ = write!(
@@ -308,6 +349,9 @@ fn atomic(one: &Span, spans: &[Span], text: &str, kept: &HashSet<usize>, out: &m
                 "<span class=\"ref\" data-ref=\"{0}\">{0}</span>",
                 escaped(name)
             );
+        }
+        Mark::NoteRef { label } if lent.is_some() => {
+            let _ = write!(out, "<sup class=\"fnref\">{}</sup>", escaped(label));
         }
         Mark::NoteRef { label } => {
             let _ = write!(
@@ -526,6 +570,30 @@ fn pictured(src: &str, alt: &str, filed: bool, out: &mut String) {
             );
         }
     }
+}
+
+// A picture nobody could bring reads as a link to it, and inside a link as its words alone.
+fn lent_picture(
+    src: &str,
+    at: usize,
+    alt: &str,
+    (all, linked): (Option<&Pictures>, bool),
+    out: &mut String,
+) {
+    if let Some(data) = all.and_then(|all| all.get(src)) {
+        let (data, alt) = (escaped(data), escaped(alt));
+        let _ = write!(out, "<img src=\"{data}\" alt=\"{alt}\">");
+        return;
+    }
+    let words = match alt.trim() {
+        "" => src.rsplit(['/', '\\']).next().unwrap_or(src),
+        said => said,
+    };
+    let words = escaped(words);
+    let _ = match linked || !numbered(src) {
+        true => write!(out, "<span>{words}</span>"),
+        false => write!(out, "<a data-link=\"{at}\">{words}</a>"),
+    };
 }
 
 pub(crate) fn math_wall(said: &str) -> usize {

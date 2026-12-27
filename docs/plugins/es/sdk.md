@@ -11,6 +11,7 @@ El SDK es la carpeta `sdk/` de la plantilla. Contiene las funciones para comunic
 | `keys.ts` | Teclado en Windows y macOS |
 | `line.ts` | Orden y repetición de las tareas asíncronas |
 | `look.css`, `look.ts` | Estilos y colores de Tisty |
+| `words.css` | Aspecto de lo que devuelve `docs.draw` |
 | `api.d.ts` | Tipos de la API y del manifiesto |
 | `rules.json` | Permisos, límites, categorías y licencias |
 | `simulated.mjs` | El Tisty simulado de las pruebas |

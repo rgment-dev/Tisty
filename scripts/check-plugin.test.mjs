@@ -293,7 +293,7 @@ test("docs.locked is for docs.read, which it widens", () => {
 const judged = (ids, contributes, ...calls) => unmatched({ ...told(ids, contributes), methods: RULES.methods, also: RULES.also, may: RULES.may }, calling(...calls));
 
 test("docs.private opens what reads documents, and docs.locked may widen it alone", () => {
-  for (const method of ["docs.get", "docs.list", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
+  for (const method of ["docs.get", "docs.draw", "docs.list", "docs.listEntries", "docs.listFolders", "docs.search"]) assert.deepEqual(judged(["docs.private"], {}, method), [], method);
   assert.deepEqual(judged(["docs.private", "docs.locked"], {}, "docs.list"), []);
   assert.match(judged([], {}, "docs.list")[0], /ask for docs\.read or docs\.private/);
 });
