@@ -34,7 +34,6 @@ const INSIDE_A_PLUGIN = {
   "ui/Picking.tsx": 2,
   "ui/Sheet.tsx": 1,
   "ui/Sidebar.tsx": 2,
-  "ui/Tree.tsx": 1,
   "ui/WiredRow.tsx": 1,
   "ui/Wiring.tsx": 2,
   "ui/tableChart.ts": 1,
@@ -57,7 +56,8 @@ export const pastApiIn = (code) =>
     .length;
 
 // The core's, whatever their names say: the protected AGENTS folder, connecting MCP clients, Tisty's own skills, the
-// forms and the import Tisty itself opens for a plugin, and the pieces it draws the rows of a plugin with.
+// forms and the import Tisty itself opens for a plugin, the pieces it draws the rows of a plugin with, and the state it
+// paints their folder by.
 export const STAYS_IN_THE_CORE = new Set([
   "agentDocs.ts",
   "agentGroups.ts",
@@ -77,6 +77,7 @@ export const STAYS_IN_THE_CORE = new Set([
   "skillReaders.ts",
   "ui/AgentGroupRows.tsx",
   "ui/AgentWord.tsx",
+  "ui/AgentsMark.tsx",
   "ui/AgentsFirst.tsx",
   "ui/AgentsReview.tsx",
   "ui/BringHooks.tsx",

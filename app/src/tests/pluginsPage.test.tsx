@@ -359,7 +359,7 @@ describe("Settings > Plugins", () => {
 
   it("says why community plugins were left out, names the suspect and loads them again", async () => {
     const listed = listing([row({ standing: "safe", failed: true })]);
-    const { tell } = await mount({ ...listed, safe: { suspect: "Tidy Helper" } });
+    const { tell } = await mount({ ...listed, safe: { suspect: "Tidy Helper", all: false } });
 
     expect(screen.getByText(t("pluginsSafe"))).toBeTruthy();
     expect(screen.getByText(fill("pluginsSafeSuspect", "Tidy Helper"))).toBeTruthy();
@@ -372,6 +372,34 @@ describe("Settings > Plugins", () => {
     );
     expect(called("plugins_resume")).toHaveLength(1);
     expect(called("plugins_open")).toHaveLength(1);
+  });
+
+  it("says every plugin waits after Tisty ended frozen twice, and loads them all again", async () => {
+    const listed = listing([row({ standing: "safe", official: true })]);
+    const { tell } = await mount({ ...listed, safe: { suspect: null, all: true } });
+
+    expect(screen.getByText(t("pluginsHeld"))).toBeTruthy();
+    expect(screen.getByText(t("pluginsHeldWhy"))).toBeTruthy();
+    expect(screen.queryByText(t("pluginsSafe"))).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: t("pluginsResume") }));
+
+    await waitFor(() =>
+      expect(tell).toHaveBeenCalledWith({ card: "pluginsAdd", text: t("pluginsHeldResumed") }),
+    );
+  });
+
+  it("stops saying they wait once they are loaded again from elsewhere in the window", async () => {
+    const waits = listing([row({ standing: "safe", official: true })]);
+    await mount({ ...waits, safe: { suspect: null, all: true } });
+    expect(await screen.findByText(t("pluginsHeld"))).toBeTruthy();
+
+    ipc.listed = listing([row({ official: true })]);
+    await act(async () =>
+      setOpen([{ id: "acme.tidy", name: "Tidy", granted: [] } as unknown as OpenPlugin]),
+    );
+
+    await waitFor(() => expect(screen.queryByText(t("pluginsHeld"))).toBeNull());
   });
 
   it("shows no notice after a start that opened", async () => {
@@ -804,7 +832,7 @@ describe("Settings > Plugins", () => {
   });
 
   it("says above everything else that community plugins were left out", async () => {
-    await mount({ ...listing([row({ standing: "safe" })]), safe: { suspect: null } });
+    await mount({ ...listing([row({ standing: "safe" })]), safe: { suspect: null, all: false } });
 
     const said = await screen.findByText(t("pluginsSafe"));
     const knob = screen.getByRole("switch", { name: t("pluginsCommunity") });

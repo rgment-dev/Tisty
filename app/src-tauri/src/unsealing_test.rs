@@ -137,3 +137,50 @@ fn a_notice_believed_before_a_later_seal_counts_for_nothing() {
 
     assert_eq!(believed_now(&held(&here.session)), None);
 }
+
+const TURNED: &str =
+    "shape = 3\nneeds = \"1.61.0\"\nsealed = \"store_one.1\"\nsealing = \"rekey:resting\"\n";
+
+fn locked_out(word: &str) -> (Here, std::path::PathBuf, Knocking) {
+    let here = sealed_here();
+    word_here(&here, word);
+    tauri::async_runtime::block_on(crate::identity::seal_the_cloud(&here.session));
+    assert!(hears(&held(&here.session)));
+    let home = held(&here.session).reach.home_of(&account());
+    let knocking = Knocking::default();
+    assert!(crate::handed::due(&knocking, crate::handed::ASKED_EVERY));
+    (here, home, knocking)
+}
+
+#[test]
+fn a_machine_without_the_key_the_cloud_went_on_to_goes_on_to_ask_for_it_in_the_same_look() {
+    let (here, home, knocking) = locked_out(TURNED);
+    let plain = crate::handed::tests::Shelf::default();
+
+    assert!(!noticed(&here.session, &plain, &home));
+
+    assert!(goes_on(&knocking, &home));
+    assert!(crate::handed::due(&knocking, crate::handed::ASKED_EVERY));
+}
+
+#[test]
+fn an_old_notice_nobody_believes_any_more_never_keeps_a_machine_from_asking_for_the_key() {
+    let (here, home, knocking) = locked_out(TURNED);
+    let plain = crate::handed::tests::Shelf::default();
+    let old = notice(&here, "named", here.sealed_at - 60);
+    knock::said_unsealed(&plain, &home, &old).unwrap();
+
+    assert!(!noticed(&here.session, &plain, &home));
+    assert!(goes_on(&knocking, &home));
+}
+
+#[test]
+fn a_place_that_says_plain_against_the_log_is_only_looked_at_for_the_notice() {
+    let (here, home, knocking) = locked_out("shape = 3\n");
+    let plain = crate::handed::tests::Shelf::default();
+
+    assert!(!noticed(&here.session, &plain, &home));
+
+    assert!(!goes_on(&knocking, &home));
+    assert!(!crate::handed::due(&knocking, crate::handed::ASKED_EVERY));
+}

@@ -353,7 +353,7 @@ fn sealed_in_turn(word: &str, needs: &str, said_by_this_build: impl FnOnce(&Path
 #[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
 fn an_earlier_release_stops_at_a_place_sealed_to_a_cloud_and_leaves_it_as_it_was() {
     sealed_in_turn("sealed", tisty_carrier::SEALS, |shared| {
-        tisty_carrier::seal_word(shared, "store_one").unwrap();
+        tisty_carrier::seal_word(shared, &tisty_carrier::SealedAs::of("store_one", 0)).unwrap();
     });
 }
 
@@ -365,6 +365,36 @@ fn an_earlier_release_stops_at_a_place_being_sealed_and_leaves_it_as_it_was() {
         let said = std::fs::read_to_string(&named).unwrap();
         let phase = tisty_carrier::phase(tisty_carrier::Turn::On, "dev_a", "n1");
         std::fs::write(&named, tisty_carrier::claimed(&said, &phase).unwrap()).unwrap();
+    });
+}
+
+fn said_again(shared: &Path, change: impl FnOnce(&str) -> String) {
+    let named = shared.join(tisty_carrier::NAMED);
+    let said = std::fs::read_to_string(&named).unwrap();
+    std::fs::write(&named, change(&said)).unwrap();
+}
+
+fn claiming_a_rekey(said: &str) -> String {
+    let phase = tisty_carrier::phase(tisty_carrier::Turn::Rekey, "dev_a", "n1");
+    tisty_carrier::claimed(said, &phase).unwrap()
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn an_earlier_release_stops_at_a_place_whose_key_is_turning_and_leaves_it_as_it_was() {
+    sealed_in_turn("rekey:", tisty_carrier::REKEYS, |shared| {
+        tisty_carrier::seal_word(shared, &tisty_carrier::SealedAs::of("store_one", 0)).unwrap();
+        said_again(shared, claiming_a_rekey);
+    });
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn an_earlier_release_stops_at_a_place_whose_key_has_turned_and_leaves_it_as_it_was() {
+    sealed_in_turn("rekey:resting", tisty_carrier::REKEYS, |shared| {
+        tisty_carrier::seal_word(shared, &tisty_carrier::SealedAs::of("store_one", 1)).unwrap();
+        let said = std::fs::read_to_string(shared.join(tisty_carrier::NAMED)).unwrap();
+        assert!(said.contains("rekey:resting"), "{said}");
     });
 }
 

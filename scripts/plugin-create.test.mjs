@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { amiss } from "../npm/create-plugin/create.mjs";
@@ -95,6 +95,39 @@ test("a folder with something in it, a bad id and a bad user write nothing", () 
   }
   assert.deepEqual(readdirSync(join(scratch, "taken")), ["mine.txt"]);
   for (const name of ["My_Plugin", "diary", "good-one"]) assert.ok(!existsSync(join(scratch, name)), name);
+});
+
+const read = (at) => readFileSync(at, "utf8").replaceAll("\r\n", "\n");
+const filesIn = (at) => Object.fromEntries(readdirSync(at, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => join(one.parentPath, one.name)).sort().map((one) => [relative(at, one), read(one)]));
+
+test("an example has the plugin's names and author, and nothing of the template's own plugin", () => {
+  const said = create("labelled-prs", "--name", "Labelled", "--author", "Ana", "--github", "ana", "--example", "pull-requests");
+  assert.equal(said.status, 0, said.stderr);
+  const example = JSON.parse(read(join(creator, "examples", "pull-requests", "manifest.json")));
+  const manifest = json("labelled-prs", "manifest.json");
+  assert.deepEqual([manifest.id, manifest.name, manifest.repository], ["labelled-prs", "Labelled", "https://github.com/ana/labelled-prs"]);
+  assert.deepEqual(manifest.author, { name: "Ana", url: "https://github.com/ana" });
+  const { name, description } = json("labelled-prs", "package.json");
+  assert.deepEqual([name, description], ["tisty-plugin-labelled-prs", example.description]);
+  assert.equal(json("labelled-prs", "package-lock.json").packages[""].name, "tisty-plugin-labelled-prs");
+  assert.match(text("labelled-prs", "README.md"), /^# Labelled\r?\n/);
+  for (const language of ["en", "es", "fr"]) assert.equal(json("labelled-prs", `locales/${language}.json`).name, "Labelled");
+  assert.match(text("labelled-prs", ".gitignore"), /node_modules/);
+  for (const gone of ["src/ui/task-list.ts", "src/handlers/add-review.ts", "tests/tasks.ts", "tests/unit/overdue.test.ts"]) assert.ok(!existsSync(join(scratch, "labelled-prs", gone)), gone);
+  assert.deepEqual(touched(join(scratch, "labelled-prs", "sdk")), []);
+});
+
+test("an example there is none of writes nothing", () => {
+  const said = create("no-example", "--author", "Ana", "--example", "nothing");
+  assert.equal(said.status, 1);
+  assert.match(said.stderr, /there is no example "nothing": choose pull-requests/);
+  assert.ok(!existsSync(join(scratch, "no-example")));
+});
+
+test("without an example, the code is the template's", () => {
+  const said = create("plain-plugin", "--author", "Ana");
+  assert.equal(said.status, 0, said.stderr);
+  assert.deepEqual(filesIn(join(scratch, "plain-plugin", "src")), filesIn(join(creator, "template", "src")));
 });
 
 const NONE = { reserved: [], reserved_prefix: "tisty-" };

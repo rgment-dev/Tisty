@@ -6,6 +6,7 @@ use tisty_plugin::archive::LIMITS;
 use tisty_plugin::manifest::{self, Reach};
 use tisty_plugin::package::Package;
 use tisty_plugin::record::Grant;
+use tisty_plugin::safe::Safe;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
@@ -690,7 +691,7 @@ fn after_a_safe_start_only_officials_open_though_community_is_on() {
     install_as(tmp.path(), "brainsty", Provenance::ReviewedToChangeTisty);
     install(tmp.path(), "kanban-board");
     let spared = Spared {
-        safe: true,
+        safe: Some(Safe::default()),
         without: Vec::new(),
     };
 
@@ -700,12 +701,30 @@ fn after_a_safe_start_only_officials_open_though_community_is_on() {
 }
 
 #[test]
+fn after_two_runs_that_ended_held_nothing_opens_not_even_an_official() {
+    let tmp = tempfile::tempdir().unwrap();
+    install_as(tmp.path(), "brainsty", Provenance::ReviewedToChangeTisty);
+    install(tmp.path(), "kanban-board");
+    let spared = Spared {
+        safe: Some(Safe {
+            suspect: None,
+            all: true,
+        }),
+        without: Vec::new(),
+    };
+
+    let kept = let_open(listed(tmp.path()), true, &spared, &[]);
+
+    assert!(ids_of(kept).is_empty());
+}
+
+#[test]
 fn an_official_left_out_stays_out_and_the_rest_open() {
     let tmp = tempfile::tempdir().unwrap();
     install_as(tmp.path(), "brainsty", Provenance::ReviewedToChangeTisty);
     install(tmp.path(), "kanban-board");
     let spared = Spared {
-        safe: false,
+        safe: None,
         without: vec!["brainsty".to_owned()],
     };
 

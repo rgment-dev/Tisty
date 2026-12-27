@@ -10,6 +10,14 @@ npm create tisty-plugin my-plugin
 It asks for the name of the plugin, the author and your GitHub user. It writes
 that folder and nothing else.
 
+To start from an example that connects to a site, with settings, a token and
+work in the background, add `--example`. This one adds a task for each pull
+request on GitHub with a label:
+
+```sh
+npm create tisty-plugin my-plugin -- --example pull-requests
+```
+
 **Next:** follow the [guide](https://plugins.tisty.app/first-plugin) to
 build the plugin, install it in Tisty and change it.
 

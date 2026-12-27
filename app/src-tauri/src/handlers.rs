@@ -1,6 +1,6 @@
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
-    linking, material, news, pieces, quick_keys, sealing, spelling, tray, viewing,
+    linking, material, news, pieces, quick_keys, rekeying, sealing, spelling, tray, viewing,
 };
 use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
@@ -318,6 +318,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         sealing::sealing_cancel,
         sealing::sealing_wipe,
         sealing::sealing_resume,
+        rekeying::rekey_room,
+        rekeying::rekey_begin,
+        rekeying::rekey_left,
+        rekeying::rekey_finish,
         admitting::admitting_ask,
         admitting::admitting_shown,
         admitting::admitting_trust,

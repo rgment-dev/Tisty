@@ -39,6 +39,12 @@ const DOT: Record<Footing["kind"], string> = {
   sealing: "bg-accent",
 };
 
+const SEALING = {
+  on: { line: "footSealingOn", why: "stateSealingOnWhy" },
+  off: { line: "footSealingOff", why: "stateSealingOffWhy" },
+  rekey: { line: "footRekeying", why: "stateRekeyingWhy" },
+} as const;
+
 const until = (secs: number, now: Date): string =>
   stamped(new Date(secs * 1000).toISOString(), now);
 
@@ -75,9 +81,7 @@ export function told(
     case "first":
       return { line: t("footFirst"), why: t("stateFirstWhy") };
     case "sealing":
-      return foot.turn === "on"
-        ? { line: t("footSealingOn"), why: t("stateSealingOnWhy") }
-        : { line: t("footSealingOff"), why: t("stateSealingOffWhy") };
+      return { line: t(SEALING[foot.turn].line), why: t(SEALING[foot.turn].why) };
     default:
       return {
         line: fill("footUpToDate", state.last ? stamped(state.last, now) : t("syncNever")),

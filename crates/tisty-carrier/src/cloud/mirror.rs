@@ -40,7 +40,7 @@ pub fn pull(
     data: Option<&Path>,
     homing: bool,
     along: &mut dyn FnMut(crate::Reached),
-    marked: &dyn Fn() -> Result<(), Hitch>,
+    heard: &dyn Fn(&Changes, &Index) -> Result<(), Hitch>,
 ) -> Result<usize, Hitch> {
     if let Some(trouble) = still_barred(remote, tree, index)? {
         return Err(Hitch::Barred(trouble));
@@ -59,7 +59,7 @@ pub fn pull(
         told => told?,
     };
     heeded(remote, tree, index, data, &told)?;
-    marked()?;
+    heard(&told, index)?;
     // Under a sealed root the three plain files stay up there, so only what is sealed tells an emptied store.
     let sealed = crate::sealed::reading(remote.root()).is_some();
     let folds = remote.limits().folds_case;
@@ -161,7 +161,9 @@ pub(crate) fn barred(
         index
             .tree
             .contains_key(NAMED)
-            .then(|| tisty_sync::sealed_against(tree, crate::sealed::reading(remote.root())))
+            .then(|| {
+                tisty_sync::sealed_against(tree, crate::sealed::reading(remote.root()).as_ref())
+            })
             .flatten()
     })
 }
@@ -184,6 +186,17 @@ pub fn word_moved(remote: &dyn Remote, index: &Index) -> Result<bool, Hitch> {
         .map(|kept| kept.seen.revision.as_str());
     let up_there = remote.about(NAMED)?.map(|seen| seen.revision);
     Ok(up_there.as_deref() != kept)
+}
+
+/// Whether the place still has its word, from what it just told and what was known of it.
+pub(super) fn word_there(told: &Changes, index: &Index) -> bool {
+    let named = |seen: &[Seen]| seen.iter().any(|one| one.name == NAMED);
+    match told {
+        Changes::Whole { seen, .. } => named(seen),
+        Changes::Since { changed, gone, .. } => {
+            named(changed) || index.tree.contains_key(NAMED) && !gone.iter().any(|one| one == NAMED)
+        }
+    }
 }
 
 fn word_listed(told: &Changes) -> Option<&[Seen]> {
@@ -540,6 +553,32 @@ pub fn push(
         }
     }
     (done, None)
+}
+
+/// One file of the mirror sent ahead of the rest. False where the place took none, as something was there already.
+pub(super) fn sent(
+    remote: &dyn Remote,
+    tree: &Path,
+    index: &mut Index,
+    name: &str,
+) -> Result<bool, Hitch> {
+    let at = tree.join(name);
+    let meta = std::fs::metadata(&at)?;
+    let one = Found {
+        name: name.to_string(),
+        at,
+        len: meta.len(),
+        stamp: stamp_of(&meta),
+    };
+    let mut pushed = Pushed::default();
+    upload(
+        remote,
+        index,
+        &one,
+        &mut pushed,
+        &mut Pace::new(None, &mut |_| {}),
+    )?;
+    Ok(pushed.put > 0)
 }
 
 fn is_dirty(index: &mut Index, one: &Found) -> bool {

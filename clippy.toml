@@ -8,5 +8,7 @@ disallowed-methods = [
     { path = "tisty_core::store::Store::append_batch_marked", reason = "write through tisty_core::Pen" },
     { path = "tisty_core::store::Store::append_batch_tagged", reason = "write through tisty_core::Pen" },
     { path = "tisty_core::store::Store::append_batch_unless", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::store::Store::append_batch_on", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::store::Store::append_batch_last", reason = "write through tisty_core::Pen" },
     { path = "tisty_core::store::Store::append_event", reason = "write through tisty_core::Pen" },
 ]

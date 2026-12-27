@@ -23,6 +23,8 @@ const HYBRID: &[u8] = b"tisty.handed.x25519-mlkem768.v1\0";
 const HYBRID_SALT: [u8; 22] = *b"tisty.handed.hybrid.v1";
 const KEM_KEY: usize = 1184;
 const KEM_SENT: usize = 1088;
+const KEY: usize = 32;
+const TURN: usize = 4;
 // X25519 ignores this bit, so an older build answers the same, and signed it tells a giver that a key was taken out.
 const MARK: u8 = 0x80;
 const CODE: &[u8] = b"tisty.ask.code.v1\0";
@@ -327,6 +329,28 @@ fn hybrid_cipher(
     XChaCha20Poly1305::new((&*key).into())
 }
 
+/// A turned key goes with its turn behind it, which a build that knows none refuses for its length.
+#[cfg(feature = "mint")]
+fn key_said(key: &CloudKey) -> Zeroizing<Vec<u8>> {
+    let mut said = Zeroizing::new(Vec::with_capacity(KEY + TURN + crate::cloud::TAG));
+    said.extend_from_slice(key.to_bytes().as_ref());
+    if key.turned() > 0 {
+        said.extend_from_slice(&key.turned().to_be_bytes());
+    }
+    said
+}
+
+fn said_key(said: &[u8]) -> Option<CloudKey> {
+    let (key, turned) = said.split_first_chunk::<KEY>()?;
+    let turned = match turned {
+        [] => 0,
+        turned => {
+            Some(u32::from_be_bytes(<[u8; TURN]>::try_from(turned).ok()?)).filter(|one| *one > 0)?
+        }
+    };
+    Some(CloudKey::at_turn(key, turned))
+}
+
 /// Each answer is sealed under a key made for it alone, so the nonce never has to change.
 const NONCE: [u8; 24] = [0; 24];
 
@@ -381,16 +405,18 @@ impl Handed {
         }
         let from = URL_SAFE_NO_PAD.decode(&self.from).ok()?;
         // A build from before ML-KEM answers with its X25519 key alone.
-        let cipher = match <[u8; 32]>::try_from(from.as_slice()) {
-            Ok(from) => cipher(&*shared(&one_use.secret, from)?, &digest, &from),
-            Err(_) => one_use.hybrid_with(&digest, &from)?,
+        let (hybrid, cipher) = match <[u8; 32]>::try_from(from.as_slice()) {
+            Ok(from) => (
+                false,
+                cipher(&*shared(&one_use.secret, from)?, &digest, &from),
+            ),
+            Err(_) => (true, one_use.hybrid_with(&digest, &from)?),
         };
         let mut key = Zeroizing::new(URL_SAFE_NO_PAD.decode(&self.sealed).ok()?);
         cipher
             .decrypt_in_place(&NONCE.into(), &digest, &mut *key)
             .ok()?;
-        let bytes = <[u8; 32]>::try_from(key.as_slice()).ok()?;
-        Some(CloudKey::from_bytes(&bytes))
+        said_key(&key).filter(|key| hybrid || key.turned() == 0)
     }
 }
 
@@ -405,7 +431,7 @@ fn encapsulated(key: &[u8; KEM_KEY]) -> Option<([u8; KEM_SENT], Zeroizing<[u8; 3
 
 #[cfg(feature = "mint")]
 pub fn handed(ask: &Ask, key: &CloudKey, by: &str, signer: &SigningKey) -> Option<Handed> {
-    if !ask.holds() {
+    if !ask.holds() || (key.turned() > 0 && ask.kem.is_none()) {
         return None;
     }
     let asked = decoded::<32>(&ask.one_use)?;
@@ -415,16 +441,15 @@ pub fn handed(ask: &Ask, key: &CloudKey, by: &str, signer: &SigningKey) -> Optio
     let digest = ask.digest();
     let (from, cipher) = match &ask.kem {
         Some(kem) => {
-            let key = decoded::<KEM_KEY>(&kem.key)?;
-            let (sent, secret) = encapsulated(&key)?;
+            let asked = decoded::<KEM_KEY>(&kem.key)?;
+            let (sent, secret) = encapsulated(&asked)?;
             let from = [sent.as_slice(), &public].concat();
-            let cipher = hybrid_cipher(&secret, &point, &digest, &key, &from);
+            let cipher = hybrid_cipher(&secret, &point, &digest, &asked, &from);
             (from, cipher)
         }
         None => (public.to_vec(), cipher(&point, &digest, &public)),
     };
-    let mut sealed = Zeroizing::new(Vec::with_capacity(48));
-    sealed.extend_from_slice(key.to_bytes().as_ref());
+    let mut sealed = key_said(key);
     cipher
         .encrypt_in_place(&NONCE.into(), &digest, &mut *sealed)
         .ok()?;

@@ -17,10 +17,13 @@ pub use here::{as_if_written_here, written_here};
 pub(crate) mod identity;
 pub(crate) mod kept_sealed;
 pub use identity::guarded as keys_guarded;
+mod checked;
 pub mod introduced;
+mod known;
 mod sealing;
 mod torn;
 mod whole;
+pub use known::Doubt;
 pub use torn::{
     TORN_KEPT_DAYS, Tended, emptied, forget_old_tail, forget_old_tails, tend, tend_each, tend_own,
 };
@@ -68,6 +71,7 @@ pub struct Store {
     newest: u32,
     crossed: bool,
     left: Option<(String, String)>,
+    doubt: Option<Doubt>,
 }
 
 impl Store {
@@ -128,6 +132,7 @@ impl Store {
             crowded: None,
             signs: None,
             covers: None,
+            doubt: None,
         })
     }
 
@@ -352,47 +357,6 @@ impl Store {
             s.write_all(&written)?;
             Ok(written)
         })
-    }
-
-    /// Writes only if `settled` still agrees once the lock is held. Reading the store, deciding,
-    /// and then writing lets two callers both decide yes on the same absent thing.
-    pub fn append_batch_unless(
-        &mut self,
-        ops: Vec<Op>,
-        settled: impl FnOnce(&[Event]) -> bool,
-    ) -> Result<Option<Vec<Event>>> {
-        let batch = (ops.len() > 1).then(ulid::Ulid::generate);
-        let root = self.root.clone();
-
-        self.locked(|s| {
-            let held = read_all(&root)?;
-            if settled(&held) {
-                return Ok(None);
-            }
-            // Judged against the whole log, written after the whole log: a clock behind another
-            // machine's would otherwise stamp this before the event that let it through, and
-            // the replay — sorted by stamp — would let it go everywhere.
-            if let Some(newest) = held.iter().map(|one| one.timestamp).max() {
-                s.after(newest);
-            }
-            let mut written = Vec::with_capacity(ops.len());
-            for op in ops {
-                let mut event = s.minted(op);
-                event.batch = batch;
-                written.push(event);
-            }
-            s.write_all(&written)?;
-            Ok(Some(written))
-        })
-    }
-
-    fn after(&mut self, newest: jiff::Timestamp) {
-        if newest >= self.head {
-            self.head = newest
-                .checked_add(jiff::SignedDuration::from_micros(1))
-                .unwrap_or(newest);
-            self.seq = 0;
-        }
     }
 
     pub fn append_event(&mut self, event: &Event) -> Result<()> {

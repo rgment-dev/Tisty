@@ -202,7 +202,7 @@ export interface CloudStatus {
   lost?: boolean;
   adopts?: boolean;
   running?: boolean;
-  sealingElsewhere?: "on" | "off" | null;
+  sealingElsewhere?: SealTurn | null;
   reading?: ReadSoFar | null;
 }
 
@@ -411,9 +411,11 @@ export const stillAtOdds = (ids: string[]): Promise<string[]> => invoke("still_a
 
 export const leaveHere = (anyway?: boolean): Promise<string[]> => invoke("leave_here", { anyway });
 
+export type SealTurn = "on" | "off" | "rekey";
+
 export interface SealTold {
-  on: boolean;
-  step: "claimed" | "copying" | "closed" | "settling" | "done";
+  turn: SealTurn;
+  step: "claimed" | "copying" | "closed" | "settling" | "wiping" | "done";
   done: number;
   left: number;
   refused: number;
@@ -434,6 +436,14 @@ export interface SealShown {
   wiping?: boolean;
   orphan: boolean;
   plainLeft?: boolean;
+  /** Files still unencrypted after a wipe no computer has to finish; null until one ends so. */
+  plainKept?: number | null;
+  /** How many times the key of this cloud changed. */
+  turned?: number;
+  /** The computers too old to follow another key, or null where changing it is not offered. */
+  rekey?: string[] | null;
+  /** Files left with the key before, as last heard; null until the cloud is asked. */
+  keyLeft?: number | null;
   reading?: ReadSoFar | null;
 }
 
@@ -457,6 +467,14 @@ export interface Cleared {
 }
 
 export const sealingWipe = (): Promise<Cleared> => invoke("sealing_wipe");
+
+export const rekeyBegin = (): Promise<void> => invoke("rekey_begin");
+
+export const rekeyRoom = (): Promise<SealRoom> => invoke("rekey_room");
+
+export const rekeyLeft = (): Promise<number> => invoke("rekey_left");
+
+export const rekeyFinish = (): Promise<number> => invoke("rekey_finish");
 
 export const sealingResume = (): Promise<void> => invoke("sealing_resume");
 

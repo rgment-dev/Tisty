@@ -418,7 +418,9 @@ One single list with every computer that writes where you sync. The one in front
 - With the cloud encrypted, **Let a new computer in** shows up.
 - On a computer that cannot open your encrypted cloud yet, you see the steps it is missing, with **Reconnect** and **Open my cloud with the phrase** ([how](Sync-and-Backup#syncing-again-on-a-computer)).
 - Without a direct cloud, the row carries the **Missing** note: «Connect a cloud in Sync to encrypt what Tisty keeps there.», with **Go to Sync**.
-- With the cloud encrypted, the **Handle with care** zone keeps **Delete the unencrypted copy** and **Decrypt my cloud**.
+- With the cloud encrypted, **Encrypt again…** gives it another key, if you have had more than one computer and this one keeps your phrase ([how](Sync-and-Backup#encrypting-it-again-with-another-key)).
+- With the cloud encrypted, the **Handle with care** zone keeps **Delete the unencrypted copy**, **Delete the copy with the previous key** and **Decrypt my cloud**, each while it applies.
+- After encrypting it again with another key, **Decrypt my cloud** moves to this card: it explains why it cannot be decrypted from here and brings **Go to Sync**.
 
 Step by step in [Confirming your machines](Sync-and-Backup#confirming-your-machines) and [Encrypting your cloud](Sync-and-Backup#encrypting-your-cloud).
 
@@ -656,7 +658,7 @@ What cannot be undone, or changes a lot at once, lives in a red box at the end o
 | Page | In Handle with care |
 |---|---|
 | **Sync** | With a folder, **Turn syncing off**. With a direct cloud, **Disconnect this computer**; **Leave without Google Drive** when your cloud no longer lets Tisty in; and, with Google Drive or OneDrive, **Remove Tisty's access on every computer** |
-| **Security** | **Delete the unencrypted copy**, while that copy is left, and **Decrypt my cloud**, with the cloud encrypted |
+| **Security** | **Delete the unencrypted copy**, while that copy is left, **Delete the copy with the previous key**, while any of it is left, and **Decrypt my cloud**, with the cloud encrypted, unless you encrypted it again with another key |
 | **Copies** | **Restore**, unless you sync directly with Google Drive, OneDrive or WebDAV, and **Leave Tisty** |
 
 - Its buttons are red.
@@ -685,6 +687,7 @@ No red button does anything on the first click.
 | **Remove Tisty's access on every computer** | «Google takes Tisty's access away from this account on every computer at once.» Your copies stay in your Google Drive, and each computer will have to connect again. | **Remove access** | No |
 | **Leave without Google Drive** | «Google Drive can no longer be reached from this computer.» Tisty keeps your tasks and documents here and syncs with nothing. Before asking, it counts the attachments that stay only in the cloud, for example «3 attachments are only in Google Drive and stay there, out of Tisty's reach.», or tells you «Every attachment is already on this computer.». | **Leave without Google Drive** | Yes |
 | **Delete the unencrypted copy** | **Delete the old unencrypted copy?**: «Only files whose new copy is already in Google Drive are deleted.» It may take a few minutes, and you can keep working. This can't be undone. | **Delete the copy** | Yes |
+| **Delete 3 files**, in **Delete the copy with the previous key** | **Delete the copy with the previous key?**: «Tisty cannot check from here that the new copy already has everything.» If another of your computers sent something at the last moment, let it sync before you delete it. What you have on your computers is not deleted. It may take a few minutes, and you can keep working. This can't be undone. | **Delete the copy** | Yes |
 | **Decrypt my cloud** | «Google Drive will see your data unencrypted again. Your phrase stays yours.» It takes a few minutes, and you can keep working. | **Decrypt** | No |
 | **Restore from a file…**, after choosing the zip | **Restore from a file**: «Restore goes back to that moment, and everything after it is lost.» It replaces everything on this computer, and this computer stops sharing its folder: choosing it again asks you which side wins. | **Restore** | Yes |
 | **Leave…** | The usual guided dialog, step by step: the backup, the cloud, what Tisty left on this computer and what is left in your hands. | **Close Tisty** | No |

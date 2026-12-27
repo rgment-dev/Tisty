@@ -10,7 +10,7 @@ import {
   type Shelved,
 } from "../api/pluginKeeping";
 import { fill, t, type Word } from "../locales";
-import { CLASS_WORD, canOf, refusedAs, troubleOf } from "../plugins/keeping";
+import { CLASS_WORD, canOf, meansHere, refusedAs, troubleOf } from "../plugins/keeping";
 import { filedUnder, NOTHING_SOUGHT, shelvedFor } from "../plugins/sifting";
 import { dateSaid, stamp } from "../spreadDays";
 import Modal from "./Modal";
@@ -317,6 +317,7 @@ interface ChosenProps {
 function Chosen({ entry, onBack, onKeyword }: ChosenProps) {
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), []);
+  const asks = entry.permissions.filter(meansHere);
   return (
     <div>
       <button
@@ -350,11 +351,11 @@ function Chosen({ entry, onBack, onKeyword }: ChosenProps) {
         </div>
       )}
       {entry.installed === null && entry.newest && <Newest entry={entry} newest={entry.newest} />}
-      {entry.permissions.length > 0 && (
+      {asks.length > 0 && (
         <>
           <h4 className="mt-4 text-[12.5px] font-semibold text-soft">{t("explorerAsks")}</h4>
           <ul>
-            {entry.permissions.map((one) => (
+            {asks.map((one) => (
               <li
                 key={`${one.id} ${one.required}`}
                 className="flex items-center gap-3 border-b border-hair py-1.5 text-[13px]"

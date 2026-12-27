@@ -24,6 +24,7 @@ export const linux: Platform = {
     clickAsksFrame: 1,
     clickFocusesButton: true,
     startupSettings: "ms-settings:startupapps",
+    distros: false,
     schemeOrigin: (scheme) => `http://${scheme}.localhost`,
   },
 };

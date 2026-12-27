@@ -2,7 +2,6 @@ use super::*;
 use crate::answers::carried_cloud::{
     a_session, carried_cloud, cloud_that, forgotten, holding_our_store, restored,
 };
-use crate::keying::key_left;
 use crate::reaching::Locked;
 
 fn config_with(sync: Option<Sync>) -> (tempfile::TempDir, tisty_core::Config) {
@@ -250,9 +249,30 @@ fn left_sealed(session: &Mutex<Session>, at: &CloudAt, cloud: &str) {
     .unwrap();
 }
 
-fn handed_key(session: &Mutex<Session>, cloud: &str) -> tisty_share_proto::cloud::CloudKey {
+/// What the place itself says now, whatever this computer last heard of it.
+fn place_says(session: &Mutex<Session>, at: &CloudAt, sealed: &str) {
+    let place: std::sync::Arc<dyn tisty_carrier::Remote> =
+        std::sync::Arc::new(crate::handed::tests::Shelf::default());
+    let held_at = tempfile::tempdir().unwrap();
+    let word = held_at.path().join("word");
+    std::fs::write(&word, format!("shape = 3\nsealed = \"{sealed}\"\n")).unwrap();
+    place
+        .put(tisty_carrier::NAMED, &word, tisty_carrier::Expect::Any)
+        .unwrap();
+    crate::reaching::stands_in(&held(session).reach.home_of(at), place);
+}
+
+fn key_left(session: &Mutex<Session>, at: &CloudAt) -> Answer<Option<crate::reaching::Keyed>> {
+    crate::keying::opening_left(session, at).map(|opening| opening.keyed().cloned())
+}
+
+fn handed_key(
+    session: &Mutex<Session>,
+    cloud: &str,
+    turned: u32,
+) -> tisty_share_proto::cloud::CloudKey {
     let seed = tisty_share_proto::seed::Seed::from_bytes(&[7; 32]);
-    let key = tisty_share_proto::cloud::CloudKey::of(&seed);
+    let key = tisty_share_proto::cloud::CloudKey::of_turn(&seed, turned);
     crate::handed::keep(cloud, &key).unwrap();
     held(session).config.key_handed = Some(cloud.to_string());
     key
@@ -265,10 +285,11 @@ fn a_cloud_left_sealed_is_emptied_with_its_key_and_one_left_plain_with_none() {
     let at = cloud_that(&session, || {});
     syncing(&session, Sync::alone());
     let cloud = "store_left_with_its_key";
-    let key = handed_key(&session, cloud);
+    let key = handed_key(&session, cloud, 0);
 
     assert!(key_left(&session, &at).unwrap().is_none());
     left_sealed(&session, &at, cloud);
+    place_says(&session, &at, cloud);
     let keyed = key_left(&session, &at).unwrap().unwrap();
 
     assert_eq!(
@@ -289,6 +310,31 @@ fn a_cloud_left_sealed_is_emptied_with_its_key_and_one_left_plain_with_none() {
 }
 
 #[test]
+fn a_cloud_whose_key_changed_after_this_computer_left_is_emptied_with_the_one_it_has_now() {
+    let home = tempfile::tempdir().unwrap();
+    let session = a_session(home.path());
+    let at = cloud_that(&session, || {});
+    syncing(&session, Sync::alone());
+    let cloud = "store_turned_once_left";
+    left_sealed(&session, &at, cloud);
+    place_says(&session, &at, &format!("{cloud}.1"));
+    handed_key(&session, cloud, 0);
+
+    let before = key_left(&session, &at).err().map(|one| one.code);
+    assert_eq!(before, Some("cloudSealed"), "only the key before is here");
+
+    let key = handed_key(&session, cloud, 1);
+    let keyed = key_left(&session, &at).unwrap().unwrap();
+
+    assert_eq!(keyed.locked.named, key.named_for(cloud));
+    assert_eq!(
+        (keyed.locked.cloud.as_str(), keyed.key.turned()),
+        (cloud, 1)
+    );
+    forgotten(&at);
+}
+
+#[test]
 fn a_cloud_left_sealed_is_not_emptied_without_its_key_nor_with_another() {
     let home = tempfile::tempdir().unwrap();
     let session = a_session(home.path());
@@ -296,11 +342,12 @@ fn a_cloud_left_sealed_is_not_emptied_without_its_key_nor_with_another() {
     syncing(&session, Sync::alone());
     let cloud = "store_left_with_another_key";
     left_sealed(&session, &at, cloud);
+    place_says(&session, &at, cloud);
     let refusal = || key_left(&session, &at).err().map(|one| one.code);
 
     assert_eq!(refusal(), Some("cloudSealed"));
 
-    handed_key(&session, cloud);
+    handed_key(&session, cloud, 0);
     let here = held(&session).config.device_id.clone();
     held(&session)
         .commit(tisty_core::Op::DeviceJoin {

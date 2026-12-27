@@ -5615,6 +5615,7 @@ dependencies = [
  "tisty-sync",
  "tokio",
  "toml",
+ "toml_edit",
  "ulid",
  "url",
  "zbus-secret-service-keyring-store",

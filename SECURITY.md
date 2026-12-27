@@ -653,9 +653,10 @@ that they belong to one person.
 change and how many computers you have stay in view; documents are named by an
 identifier, but an attachment's name is a lowercased form of its file's own.
 `tisty.toml`, `moved.json`, the store's identifier and the `knock/` folder stay
-plain. Whatever the provider kept before you encrypted — its version history,
-its bin, the unencrypted copy until you delete it — is still there. A file too
-big for the provider to take encrypted is left out and stays as it was.
+plain, and `tisty.toml` also shows how many times the key was changed. Whatever
+the provider kept before you encrypted — its version history, its bin, the
+unencrypted copy until you delete it — is still there. A file too big for the
+provider to take encrypted is left out and stays as it was.
 
 **The provider cannot turn it off for you.** The log, which every machine
 signs, says that the cloud is sealed and with which key, and only that key —
@@ -666,6 +667,14 @@ notice that it turned encryption off, Tisty writes nothing there unencrypted
 and tells you. That notice, `knock/unsealed.json`, is believed only from a
 machine the log seats, signed with the key the log knows for it, naming the key
 the log names, and later than the log's word that the cloud was sealed.
+
+If the file is missing while encrypted files are still there, no computer writes
+beside them unencrypted, not even one that has just arrived. A computer that
+holds the key puts the file back, once the mark shows that its key is still the
+one in use. It does the same for the store's identifier, and only once a file
+there opens with that key and nobody has moved away. A provider that hides the
+encrypted files as well shows what looks like an empty place, and a computer
+that never heard of that cloud cannot tell it from a new one.
 
 **How the key reaches your other computers.** It travels only inside the
 cloud, in the plain `knock/` folder, and never as itself. A computer that needs
@@ -691,9 +700,10 @@ gets no answer at all, rather than one with X25519 alone. This leaves out:
   provider can put it up again: for up to seven days if it comes from a
   computer in your log, for an hour from a new one, which still needs the
   twenty digits.
-- **A key already handed over.** The cloud's key comes from your phrase and
-  stays the same, so whoever kept an earlier answer still has only X25519 to
-  break.
+- **A key already handed over.** Whoever kept an earlier answer still has only
+  X25519 to break to reach the key it carries. Encrypting the cloud again with
+  another key, described below, leaves that one without use for what comes
+  after.
 - **Someone with a quantum computer at the very moment of the handover.** The
   signatures are Ed25519, and that computer could forge them.
 
@@ -721,6 +731,36 @@ neither, you can type your 24 words instead. The mark is checked first, the
 identity signs for that computer once, and only the cloud's key is kept, in
 the keychain or the sealed folder; the phrase is not.
 
+**Another key, if you ask for it.** Since 1.61, *Encrypt again with another key*
+copies the cloud from one sealed folder to the next, `sealed.1/`, never
+unencrypted on the way. The new key comes from the same phrase, by HKDF-SHA256
+under a label of its own that carries its number, so there is nothing new to
+write down. It is handed over only with both exchanges: a computer that knows
+X25519 alone is neither given it nor believed when it offers one. Tisty asks
+first that you delete the unencrypted copy and that every computer be on 1.61.
+If a computer wrote late to that copy, the change waits until it syncs. A file
+that stays unencrypted for another reason, such as one too big to encrypt, does
+not stop it: Tisty says how many there are, and another key does not protect
+them. The one that copies deletes what it knows came along; anything else left
+with the earlier key is deleted only when you say so, from any computer that
+reads the cloud, and until then the cloud cannot be emptied.
+
+A computer goes on to the new key only after the mark in the new folder opens
+with it, and the signed log then names that key for the others. Each one also
+keeps the number of the last key it used and never takes an earlier one, and the
+mark in the old folder is replaced by one that says that key is done with. A
+cloud you left before the change is still opened with its earlier key, made
+again from the phrase, only to read it, check it and empty it: no copy is ever
+sent there with that key. What this leaves out:
+
+- **What the provider already kept.** Its history, its bin and any copy of its
+  own still open with the earlier key.
+- **A computer that never heard of the new key, while the provider brings
+  everything back.** If the provider puts back the old word, folder and mark, a
+  computer that is new, was off during the change or lost its folder for that
+  cloud cannot tell. It opens the old copy, with the key it holds or the phrase
+  you type, and writes there. Once its log names the new key, it refuses.
+
 **Nobody else can open it.** There is no copy of the key outside your
 computers and the phrase. If you lose the phrase and every computer that holds
 the key, the encrypted cloud cannot be opened by you, by the provider or by
@@ -730,7 +770,9 @@ this project.
 the signed notice so your other computers follow, lets go of a key it was
 handed, and deletes the encrypted copy. While a turn either way is under way,
 `tisty.toml` says so, and for its last steps the other computers wait rather
-than write; until the very last, cancelling loses nothing.
+than write; until the very last, cancelling loses nothing. A cloud whose key was
+changed cannot be decrypted in place yet: to leave it unencrypted, move to a
+folder on your computer from Settings › Sync.
 
 ## A shared document
 

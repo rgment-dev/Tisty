@@ -83,6 +83,7 @@ mod quick_keys;
 mod reaching;
 mod refused_leaving;
 mod refusing;
+mod rekeying;
 mod report;
 mod runs;
 mod sealing;

@@ -1,9 +1,10 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { platform } from "tisty-platform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Card, Looked, Shelf, Shelved } from "../api/pluginKeeping";
 import { adopt, fill, t, type Word } from "../locales";
-import { refusedAs } from "../plugins/keeping";
+import { canOf, refusedAs } from "../plugins/keeping";
 import PluginExplorer from "../ui/PluginExplorer";
 
 const ipc = vi.hoisted(() => ({
@@ -101,6 +102,34 @@ beforeEach(() => {
 });
 
 describe("The plugin explorer", () => {
+  it.each([false, true])(
+    "names WSL among what a plugin asks only where the system has distributions: %s",
+    async (distros) => {
+      const abilities = platform.abilities as { distros: boolean };
+      const before = abilities.distros;
+      abilities.distros = distros;
+      try {
+        await mount(
+          shelf([
+            entry({
+              permissions: [
+                { id: "store.own", required: true, class: "minimal" },
+                { id: "platform.wsl", required: false, class: "medium" },
+              ],
+            }),
+          ]),
+        );
+        await choose("Kanban Board");
+
+        expect(screen.getByText(canOf("store.own"))).toBeTruthy();
+        expect(screen.queryAllByText(canOf("platform.wsl"))).toHaveLength(distros ? 1 : 0);
+        expect(document.body.textContent?.includes("WSL")).toBe(distros);
+      } finally {
+        abilities.distros = before;
+      }
+    },
+  );
+
   it("lists each entry with who makes it and marks what is installed", async () => {
     await mount(
       shelf([

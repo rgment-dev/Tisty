@@ -300,18 +300,17 @@ pub(super) fn proposed(
     let source = text(args, "source");
     let taken = source.clone();
     // Checked again under the lock: two agents reading one thread must not both get through.
-    let written = store
-        .write_unless(ops, move |events| {
-            if taken.is_none() && sourced.is_empty() {
-                return false;
-            }
+    let written = match taken.is_none() && sourced.is_empty() {
+        true => store.write_last(ops).map(Some),
+        false => store.write_unless(ops, move |events| {
             let held = State::replay(events);
             taken
                 .iter()
                 .chain(sourced.iter())
                 .any(|one| standing(&held, one, again).is_some())
-        })
-        .map_err(hitch)?;
+        }),
+    }
+    .map_err(hitch)?;
 
     let Some(_) = written else {
         let held = State::replay(&store.read_all().map_err(hitch)?);

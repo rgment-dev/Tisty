@@ -43,4 +43,5 @@ zbus-secret-service-keyring-store.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 toml.workspace = true
+toml_edit.workspace = true
 ulid.workspace = true

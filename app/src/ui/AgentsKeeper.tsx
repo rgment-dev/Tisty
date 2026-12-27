@@ -4,11 +4,11 @@ import {
   AGENTS_CHANGED,
   AGENTS_FIRST,
   AGENTS_MORE,
-  AGENTS_RESCAN,
   AGENTS_STAYED,
   AGENTS_SYNC,
   agentsEmpty,
   agentsLit,
+  agentsLook,
   agentsPrint,
   agentsRoot,
   agentsRoots,
@@ -36,7 +36,7 @@ export { AGENTS_CHANGED, askAgents } from "../agentsSync";
 
 const SETTLE_MS = 800;
 
-type Asking = "first" | "more" | "rescan" | "stayed" | null;
+type Asking = "first" | "more" | "stayed" | null;
 
 export default function AgentsKeeper() {
   const { papers, here, setHere, papersChanged, setError } = useDesk();
@@ -78,16 +78,13 @@ export default function AgentsKeeper() {
   useEffect(() => {
     const first = () => setAsking("first");
     const more = () => setAsking("more");
-    const rescan = () => setAsking("rescan");
     const stayed = () => setAsking("stayed");
     window.addEventListener(AGENTS_FIRST, first);
     window.addEventListener(AGENTS_MORE, more);
-    window.addEventListener(AGENTS_RESCAN, rescan);
     window.addEventListener(AGENTS_STAYED, stayed);
     return () => {
       window.removeEventListener(AGENTS_FIRST, first);
       window.removeEventListener(AGENTS_MORE, more);
-      window.removeEventListener(AGENTS_RESCAN, rescan);
       window.removeEventListener(AGENTS_STAYED, stayed);
     };
   }, []);
@@ -114,6 +111,22 @@ export default function AgentsKeeper() {
 
   const inside = inAgents(here, papers.folders);
   const root = agentsRoot(papers.folders)?.id;
+  // Entering the folder is when what the agents have and Tisty does not is asked about, once each time.
+  const entered = useRef<string | null>(null);
+  useEffect(() => {
+    if (!inside || !works) {
+      entered.current = null;
+      return;
+    }
+    if (entered.current === (root ?? null)) return;
+    entered.current = root ?? null;
+    agentsLook()
+      .then((look) => {
+        // Answered late, whoever already left is not asked elsewhere.
+        if (look.asks && entered.current && !asksNow()) setAsking((now) => now ?? "first");
+      })
+      .catch(() => undefined);
+  }, [inside, works, root]);
   const tree = agentsTree(papers.folders);
   // A hidden folder that syncs came from before hiding needed it unsynced; it shows again rather than write unseen.
   const stance = useAgentsState(root ?? null);
@@ -196,8 +209,7 @@ export default function AgentsKeeper() {
   if (!asking || !works) return null;
   return (
     <AgentsFirst
-      more={asking === "more" || asking === "rescan"}
-      rescan={asking === "rescan"}
+      more={asking === "more"}
       stayed={asking === "stayed"}
       onClose={() => {
         setAsking(null);

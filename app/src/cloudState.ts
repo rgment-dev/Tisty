@@ -1,6 +1,6 @@
 import { CLOUDS, cloudOf } from "./clouds";
 import { apartWaits } from "./coming";
-import { type CloudStatus, cloudForget, cloudStatus } from "./core";
+import { type CloudStatus, cloudForget, cloudStatus, type SealTurn } from "./core";
 import { budgetResets } from "./format";
 import { cloudNamed, fill, t } from "./locales";
 import { plainly } from "./refusal";
@@ -79,6 +79,7 @@ const BY_CODE: Record<string, Standing> = {
     exitSaid: "seeInSecurity",
     urgent: true,
   },
+  cloudWordless: { said: "stateWordless", why: "stateWordlessWhy", urgent: true },
   cloudMarkDamaged: { said: "stateMarkDamaged", why: "stateMarkDamagedWhy", urgent: true },
 };
 
@@ -92,9 +93,10 @@ const APART: Standing = {
   exitSaid: "stateApartDo",
 };
 
-const ELSEWHERE: Record<"on" | "off", Standing> = {
+const ELSEWHERE: Record<SealTurn, Standing> = {
   on: { said: "stateSealingOn", why: "stateSealingOnWhy", pending: true },
   off: { said: "stateSealingOff", why: "stateSealingOffWhy", pending: true },
+  rekey: { said: "stateRekeying", why: "stateRekeyingWhy", pending: true },
 };
 
 const unfinished = (status: CloudStatus): Standing | null => {

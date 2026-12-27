@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "shape_frozen_test.rs"]
+mod frozen;
+
 fn a_place() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
     let room = tempfile::tempdir().unwrap();
     let data = room.path().join("data");
@@ -148,7 +151,7 @@ fn a_release_is_later_only_when_its_numbers_say_so_and_one_unread_is_taken_for_l
     assert!(!needs_later("1.35.0-rc.1"));
     assert!(!needs_later(SEALS));
     assert!(!needs_later(TURNS));
-    assert!(needs_later("1.61.1"));
+    assert!(needs_later("1.62.1"));
     assert!(needs_later("1.100.0"));
     assert!(needs_later("2.0.0"));
     assert!(needs_later("pronto"));
@@ -490,7 +493,7 @@ fn a_place_says_whether_it_is_plain_being_sealed_closed_or_sealed() {
     assert_eq!(says(""), Sealing::Plain);
     assert_eq!(
         says("sealed = \"store_one\"\nbroken = = =\n"),
-        Sealing::Sealed("store_one".into())
+        Sealing::Sealed(SealedAs::of("store_one", 0))
     );
     assert_eq!(
         says("sealing = \"copying:seal:dev_a:n1\"\n"),
@@ -508,7 +511,7 @@ fn a_place_says_whether_it_is_plain_being_sealed_closed_or_sealed() {
     assert_eq!(says("sealing = \"closed:dev_a:n1\"\n"), Sealing::Closed);
     assert_eq!(
         says("sealed = \"store_one\"\n"),
-        Sealing::Sealed("store_one".into())
+        Sealing::Sealed(SealedAs::of("store_one", 0))
     );
     assert_eq!(
         says("sealed = \"store_one\"\nsealing = \"closed:dev_a:n2\"\n"),
@@ -522,10 +525,13 @@ fn a_reader_stops_where_the_place_is_sealed_another_way_and_never_writes_in_the_
     let (_room, _data, dest) = a_place();
     let against = |word: &str, reading: Option<&str>| {
         std::fs::write(dest.join(NAMED), format!("shape = 3\n{word}")).unwrap();
-        sealed_against(&dest, reading).map(|trouble| trouble.code())
+        sealed_against(&dest, reading.map(SealedAs::read).as_ref()).map(|trouble| trouble.code())
     };
 
-    assert_eq!(sealed_against(&dest, Some("store_one")), None);
+    assert_eq!(
+        sealed_against(&dest, Some(&SealedAs::of("store_one", 0))),
+        None
+    );
     assert_eq!(against("", None), None);
     assert_eq!(against("", Some("store_one")), Some("unsealed"));
     assert_eq!(against("sealed = \"store_one\"\n", None), Some("sealed"));
@@ -568,14 +574,17 @@ fn a_reader_stops_where_the_place_is_sealed_another_way_and_never_writes_in_the_
 #[test]
 fn a_word_written_for_a_sealed_place_says_so_once_raises_needs_and_keeps_the_rest() {
     let (_room, _data, dest) = a_place();
-    seal_word(&dest, "store_one").unwrap();
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
     assert!(
         !dest.join(NAMED).exists(),
         "a word was made up where none was said"
     );
     std::fs::write(dest.join(NAMED), "shape = 03\nneeds = 1.30.0\n").unwrap();
-    seal_word(&dest, "store_one").unwrap();
-    assert_eq!(sealing_of(&dest), Sealing::Sealed("store_one".into()));
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
+    assert_eq!(
+        sealing_of(&dest),
+        Sealing::Sealed(SealedAs::of("store_one", 0))
+    );
     assert!(matches!(
         told(&dest),
         Told::Shape {
@@ -590,13 +599,16 @@ fn a_word_written_for_a_sealed_place_says_so_once_raises_needs_and_keeps_the_res
     )
     .unwrap();
 
-    seal_word(&dest, "store_one").unwrap();
-    seal_word(&dest, "store_two").unwrap();
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
+    seal_word(&dest, &SealedAs::of("store_two", 0)).unwrap();
 
     let said = std::fs::read_to_string(dest.join(NAMED)).unwrap();
     assert!(said.contains("kept = 1"), "{said}");
     assert!(said.contains(&format!("needs = \"{SEALS}\"")), "{said}");
-    assert_eq!(sealing_of(&dest), Sealing::Sealed("store_one".into()));
+    assert_eq!(
+        sealing_of(&dest),
+        Sealing::Sealed(SealedAs::of("store_one", 0))
+    );
 }
 
 #[test]
@@ -621,7 +633,7 @@ fn a_word_read_only_line_by_line_that_already_seals_is_left_as_it_is() {
     let said = "shape = 3\nsealing = \"copying:dev_b:n1\"\nbroken = = =\n";
     std::fs::write(dest.join(NAMED), said).unwrap();
 
-    seal_word(&dest, "store_one").unwrap();
+    seal_word(&dest, &SealedAs::of("store_one", 0)).unwrap();
 
     assert_eq!(std::fs::read_to_string(dest.join(NAMED)).unwrap(), said);
 }
@@ -640,14 +652,24 @@ fn a_turn_is_claimed_closed_and_switched_only_by_the_machine_that_claimed_it() {
     assert_eq!(sealing_in(&closed_word), Sealing::Closed);
     assert!(closed_word.contains("needs = \"1.36.0\""));
 
-    let sealed_word = switched(&closed_word, "dev_a:n1", Some("store_one")).unwrap();
+    let sealed_word = switched(
+        &closed_word,
+        "dev_a:n1",
+        Some(&SealedAs::of("store_one", 0)),
+    )
+    .unwrap();
     assert_eq!(
         sealing_in(&sealed_word),
-        Sealing::Sealed("store_one".into())
+        Sealing::Sealed(SealedAs::of("store_one", 0))
     );
     assert!(sealed_word.contains("unknown = \"kept\""));
     assert!(
-        switched(&claimed_word, "dev_a:n1", Some("store_one")).is_none(),
+        switched(
+            &claimed_word,
+            "dev_a:n1",
+            Some(&SealedAs::of("store_one", 0))
+        )
+        .is_none(),
         "switched before it closed"
     );
 }
@@ -695,7 +717,12 @@ fn a_turn_stirs_only_its_own_claim_and_the_stir_goes_with_it() {
     let back = dropped(&stirred_word, "dev_a:n1").unwrap();
     assert_eq!(stirred_in(&back), None);
     let closed_word = closed(&stirred_word, "dev_a:n1").unwrap();
-    let sealed_word = switched(&closed_word, "dev_a:n1", Some("store_one")).unwrap();
+    let sealed_word = switched(
+        &closed_word,
+        "dev_a:n1",
+        Some(&SealedAs::of("store_one", 0)),
+    )
+    .unwrap();
     assert_eq!(stirred_in(&sealed_word), None);
 }
 
@@ -710,4 +737,116 @@ fn a_store_with_a_doc_policy_is_not_handed_to_a_build_before_it() {
     told.policies.told_by_doc_policy = true;
     assert_eq!(floor(&told), tisty_core::policy::POLICY_SINCE);
     assert!(needs_earlier(tisty_core::diary::SINCE, floor(&told)));
+}
+
+const TURNED_CLAIM: &str = "dev_a:n1";
+
+struct Build {
+    named: &'static str,
+    against: fn(&Path, Option<&str>) -> Option<Trouble>,
+    claim: fn(&str) -> Option<String>,
+    later: fn(&str) -> bool,
+}
+
+const BEFORE_TURNS: [Build; 2] = [
+    Build {
+        named: "1.60.0",
+        against: frozen::v1_60::sealed_against,
+        claim: frozen::v1_60::claim_in,
+        later: frozen::v1_60::needs_later,
+    },
+    Build {
+        named: "1.61.0-rc.2",
+        against: frozen::rc2::sealed_against,
+        claim: frozen::rc2::claim_in,
+        later: frozen::rc2::needs_later,
+    },
+];
+
+// Every word a rekey from the first key writes, then those of the one after it.
+fn words_of_a_turned_key() -> Vec<(&'static str, String)> {
+    let plain = "shape = 3\nneeds = \"1.35.0\"\nsealed = \"store_one\"\n";
+    let copying = claimed(plain, &phase(Turn::Rekey, "dev_a", "n1")).unwrap();
+    let shut = closed(&copying, TURNED_CLAIM).unwrap();
+    let done = switched(&shut, TURNED_CLAIM, Some(&SealedAs::of("store_one", 1))).unwrap();
+    let again = claimed(&done, &phase(Turn::Rekey, "dev_a", "n1")).unwrap();
+    let again_shut = closed(&again, TURNED_CLAIM).unwrap();
+    vec![
+        ("rekey copying", copying),
+        ("rekey closed", shut),
+        ("rekey done", done),
+        ("second rekey copying", again),
+        ("second rekey closed", again_shut),
+    ]
+}
+
+fn lowered(word: &str) -> String {
+    let mut said = word.parse::<toml_edit::DocumentMut>().unwrap();
+    said["needs"] = toml_edit::value("1.36.0");
+    said.to_string()
+}
+
+fn placed(word: &str) -> tempfile::TempDir {
+    let room = tempfile::tempdir().unwrap();
+    std::fs::write(room.path().join(NAMED), word).unwrap();
+    room
+}
+
+#[test]
+fn a_build_from_before_turns_stops_at_every_word_of_one_even_without_needs() {
+    for build in &BEFORE_TURNS {
+        assert!(!(build.later)("1.36.0"), "{}", build.named);
+        for (which, word) in words_of_a_turned_key() {
+            let word = lowered(&word);
+            let room = placed(&word);
+            for reading in [Some("store_one"), Some("store_one.1"), None] {
+                assert!(
+                    (build.against)(room.path(), reading).is_some(),
+                    "{} went on at {which}, reading {reading:?}: {word}",
+                    build.named
+                );
+            }
+            assert_eq!((build.claim)(&word), None, "{} {which}", build.named);
+        }
+    }
+}
+
+// The candidate takes itself for the release that turns keys, so only the word stops it: the test above is all it has.
+#[test]
+fn the_needs_of_a_turned_word_are_later_for_the_release_before_but_not_for_the_candidate() {
+    let [released, candidate] = &BEFORE_TURNS;
+    for (which, word) in words_of_a_turned_key() {
+        let needs = word.lines().find_map(needs_in).unwrap();
+        assert_eq!(needs, REKEYS, "{which}");
+        assert!((released.later)(&needs), "{} {which}", released.named);
+        assert!(!(candidate.later)(&needs), "{} {which}", candidate.named);
+    }
+}
+
+// Why the finished word keeps `sealing`: `sealed` alone is just a cloud's id to an older build, which would go on.
+#[test]
+fn without_resting_an_older_reader_of_the_turned_word_would_not_stop() {
+    let (_, done) = words_of_a_turned_key().remove(2);
+    assert!(done.contains("sealing = \"rekey:resting\""), "{done}");
+    let mut said = lowered(&done).parse::<toml_edit::DocumentMut>().unwrap();
+    said.remove(SEALING);
+    let room = placed(&said.to_string());
+
+    for build in &BEFORE_TURNS {
+        let went = (build.against)(room.path(), Some("store_one.1"));
+        assert_eq!(went, None, "{}", build.named);
+    }
+}
+
+#[test]
+fn a_rekey_of_a_turned_cloud_given_up_rests_on_the_key_it_had() {
+    let again = words_of_a_turned_key().remove(3).1;
+    let dropped = dropped(&again, TURNED_CLAIM).unwrap();
+    assert!(dropped.contains("rekey:resting"), "{dropped}");
+    assert_eq!(
+        sealing_in(&dropped),
+        Sealing::Sealed(SealedAs::of("store_one", 1)),
+        "{dropped}"
+    );
+    assert_eq!(key_turn_in(&dropped), 1);
 }

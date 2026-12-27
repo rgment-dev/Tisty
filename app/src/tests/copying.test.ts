@@ -21,6 +21,7 @@ vi.mock("../saving", () => ({
     await Promise.resolve();
     if (disk.pending) disk.body = disk.pending;
   },
+  holds: () => () => {},
 }));
 
 import { asLink, asPlain } from "../copying";

@@ -457,9 +457,20 @@ impl Remote for Metered<'_> {
         self.allowed()?;
         let marked = self.remote.mark_up();
         if went_out(&marked) {
-            self.charge(2, self.limits.costs.about, 0);
+            let turned = crate::sealed::reading(self.root()).map_or(0, |sealed| sealed.turned);
+            self.charge(2 * (1 + u64::from(turned)), self.limits.costs.about, 0);
         }
         marked
+    }
+
+    fn other_keys_emptied(&self, turned: u32) -> Result<usize, Hitch> {
+        self.allowed()?;
+        let gone = self.remote.other_keys_emptied(turned);
+        if went_out(&gone) {
+            let files = gone.as_ref().map_or(0, |gone| *gone as u64);
+            self.charge(files.max(1), self.limits.costs.delete, 0);
+        }
+        gone
     }
 }
 
