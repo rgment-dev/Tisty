@@ -274,6 +274,8 @@ export const pluginMedia = (
 export const pluginItems = (): Promise<ItemNow[]> => invoke("plugin_items");
 export const pluginItemsForget = (id: string): Promise<void> =>
   invoke("plugin_items_forget", { id });
+/** Lets go of what each number says, leaves the number and answers which plugins showed one. */
+export const pluginItemsUnlabel = (): Promise<string[]> => invoke("plugin_items_unlabel");
 
 /** What a menu opens on, with the type each plugin that may read it knows it by; the others are left out. */
 export interface Seen {

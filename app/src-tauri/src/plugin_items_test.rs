@@ -668,6 +668,38 @@ fn a_view_or_a_row_says_what_its_number_means_until_it_is_taken_away() {
 }
 
 #[test]
+fn a_number_stays_when_what_it_says_is_let_go() {
+    let room = room();
+    room.set(json!([
+        { "kind": "view", "id": "board", "count": 3, "countLabel": "3 ideas wait" },
+        { "kind": "row", "id": "kanban/card", "count": 2, "countLabel": "2 cards wait" },
+    ]))
+    .unwrap();
+    assert!(room.items.unlabel(ONE).is_empty());
+    assert_eq!(room.shown()[0]["countLabel"], "3 ideas wait");
+
+    assert_eq!(room.items.unlabel(None), ["kanban".to_owned()].into());
+    let shown = room.shown();
+    let all = shown.as_array().unwrap();
+    assert_eq!(all.len(), 2);
+    for one in all {
+        assert_eq!(one["countLabel"], Value::Null);
+        assert!(one["count"].as_u64().unwrap() > 1);
+    }
+}
+
+#[test]
+fn nobody_is_asked_to_say_again_what_no_number_shows() {
+    let room = room();
+    room.set(json!([
+        { "kind": "view", "id": "board", "countLabel": "nothing waits" },
+        { "kind": "row", "id": "kanban/card", "count": 2 },
+    ]))
+    .unwrap();
+    assert!(room.items.unlabel(None).is_empty());
+}
+
+#[test]
 fn what_a_number_says_is_one_line_and_no_bar_takes_it() {
     let room = room();
     for items in [

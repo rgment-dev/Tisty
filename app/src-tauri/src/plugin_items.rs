@@ -212,6 +212,22 @@ impl Items {
         }
     }
 
+    fn unlabel(&self, at: At) -> BTreeSet<String> {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut whose = BTreeSet::new();
+        for ((plugin, window), said) in all.iter_mut() {
+            if window.as_deref() != at {
+                continue;
+            }
+            for now in said.now.values_mut() {
+                if now.count_label.take().is_some() && now.count > 0 {
+                    whose.insert(plugin.clone());
+                }
+            }
+        }
+        whose
+    }
+
     pub fn closed(&self, window: &str) {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         all.retain(|(_, at), _| at.as_deref() != Some(window));
@@ -307,6 +323,16 @@ pub fn plugin_items_forget(
     id: String,
 ) {
     items.forget(&id, beside_main(window.label()));
+}
+
+/// Lets go of what each number says: it is in the language Tisty spoke before. The number stays, and
+/// it answers which plugins have one to say again.
+#[tauri::command]
+pub fn plugin_items_unlabel(
+    window: tauri::WebviewWindow,
+    items: tauri::State<'_, Items>,
+) -> BTreeSet<String> {
+    items.unlabel(beside_main(window.label()))
 }
 
 /// What a menu opens on, as each plugin that may read it sees it; the others are left out.

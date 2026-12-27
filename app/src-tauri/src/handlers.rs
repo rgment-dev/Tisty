@@ -120,6 +120,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_health::plugin_turn_off,
         plugin_items::plugin_items,
         plugin_items::plugin_items_forget,
+        plugin_items::plugin_items_unlabel,
         plugin_items::plugin_sees,
         plugin_media::plugin_media,
         plugin_bridge::aimed::plugin_link,

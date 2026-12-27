@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { PluginView } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { type ItemNow, pluginItems, pluginItemsForget } from "../api/plugins";
+import { type ItemNow, pluginItems, pluginItemsForget, pluginItemsUnlabel } from "../api/plugins";
 import { type Shown, viewsOf } from "./host";
 
 export type Items = ReadonlyMap<string, ItemNow>;
@@ -28,6 +28,13 @@ export const forgetItems = (plugin: string): Promise<void> =>
   pluginItemsForget(plugin)
     .catch(() => undefined)
     .then(readItems);
+
+/** Lets go of what the numbers say once Tisty speaks another language, and tells whose they were. */
+export async function unlabel(): Promise<readonly string[]> {
+  const whose = await pluginItemsUnlabel().catch(() => []);
+  await readItems();
+  return whose;
+}
 
 export const itemOf = (
   plugin: string,
