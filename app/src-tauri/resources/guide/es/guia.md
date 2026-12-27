@@ -255,7 +255,7 @@ Con un día en la frase, te espera en **Hoy** o en **Próximo**. Sin día, en **
 Tisty toma otro y te dice cuál quedó en **Configuración › Tareas y avisos**.
 
 **Si lo que se te ocurrió todavía no es una tarea**
-`Tab` en esa misma ventanita lo vuelve una idea, y otro `Tab`, una línea en el diario de hoy.
+`Tab` en esa misma ventanita lo vuelve una idea, o una línea en el diario de hoy.
 Los dos están más abajo, en **Las ideas** y **El diario**.
 
 ### Hoy, Próximo, Se repiten y Todas
@@ -430,7 +430,7 @@ Espera a que la ordenes: se vuelve tarea, va al documento de su tema o se aparta
 ### Anótala en cuanto llega
 
 1. Abre la captura rápida.
-2. `Tab` cambia de **Tarea** a **Idea**.
+2. Presiona `Tab` hasta **Idea**.
 3. Escríbela, y `Enter` la deja en **Ideas**, el documento anclado arriba en la **Biblioteca**. Queda con su fecha, y no eliges carpeta.
 
 Para tener su propio atajo, elige uno en **Configuración › Tareas y avisos**, como `Ctrl` + `Alt` + `I`. Abre el mismo campo listo para una idea.
@@ -438,7 +438,7 @@ Para tener su propio atajo, elige uno en **Configuración › Tareas y avisos**,
 En la barra lateral se llama siempre **Ideas** y lleva una ampolleta, diga lo que diga su título.
 Así no la confundes con **Brainsty**, justo arriba.
 
-**Pruébalo:** abre la captura rápida, presiona `Tab` y escribe lo primero que se te ocurra.
+**Pruébalo:** abre la captura rápida, presiona `Tab` hasta **Idea** y escribe lo primero que se te ocurra.
 
 ### Ordénalas cuando llegue su momento
 
@@ -476,7 +476,7 @@ Bajo lo que escribiste cada día, se pliegan las tareas que completaste ese día
 Un día en el que no escribiste no aparece: nadie te lleva la cuenta.
 
 **Pruébalo:** abre **Diario** y cuenta en una línea cómo va tu día.
-O sin salir de esta guía: abre la captura rápida, presiona `Tab` dos veces y escríbela ahí.
+O sin salir de esta guía: abre la captura rápida, presiona `Tab` hasta **Diario** y escríbela ahí.
 
 - **Pegar nota**, el botón junto al cuadro, lo vuelve una nota adhesiva corta, de 140 caracteres como máximo: `Enter` la guarda, con el minuto en que llegó.
 - Un clic en lo que escribiste corrige ese día, y la × de una entrada que firmó un agente la borra.
@@ -544,7 +544,7 @@ Un manual para la gente con la que trabajas, en español y en inglés; un contra
 Cada idioma es un documento propio, con su archivo, y Tisty los muestra como uno solo.
 Es una fila en el árbol, abierta en el idioma de la app.
 
-![Esta guía con su selector Español / English, el papel de sus hojas y su índice en el panel de al lado](idiomas.png)
+![Esta guía con su selector Español / English y su índice en el panel de al lado](idiomas.png)
 
 **Para traducir uno**, abre el menú del documento y elige **Traducir a…**.
 Tisty crea una copia de su texto y de sus páginas, lista para que la traduzcas sección por sección.

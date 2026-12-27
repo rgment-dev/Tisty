@@ -205,7 +205,7 @@ A hook of yours is a script your agent runs at a moment you choose.
    Pick the moment: when a session starts, when you send a message, before or after a tool, or when a turn ends.
    Then pick the tools and the agents.
    It starts as **Only this computer**.
-2. Write the script on its page, like any document.
+2. On its page, press **Edit** and write the script.
 3. Press **Register**. It shows you the whole script and the files it will touch.
    **Yes, register** puts it in each chosen agent.
    - It's one yes per hook and per computer. If you change its words, it asks again, on every computer.

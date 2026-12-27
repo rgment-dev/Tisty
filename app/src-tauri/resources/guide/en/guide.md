@@ -255,7 +255,7 @@ With a day in the sentence, it waits in **Today** or **Upcoming**. With none, in
 Tisty takes another one and tells you which in **Settings › Tasks and reminders**.
 
 **If what came to mind isn't a task yet**
-`Tab` in that same small window makes it an idea, and another `Tab`, a line in today's diary.
+`Tab` in that same small window makes it an idea, or a line in today's diary.
 Both are further down, in **Ideas** and **The diary**.
 
 ### Today, Upcoming, Repeating and All
@@ -430,7 +430,7 @@ It waits for you to sort it out: it becomes a task, goes into the document on it
 ### Jot it down the moment it comes
 
 1. Open the quick capture.
-2. `Tab` switches from **Task** to **Idea**.
+2. Press `Tab` until **Idea**.
 3. Type it, and `Enter` drops it in **Ideas**, the document pinned at the top of the **Library**. It gets its date, and you don't choose a folder.
 
 For a shortcut of its own, pick one in **Settings › Tasks and reminders**, such as `Ctrl` + `Alt` + `I`. It opens the same field ready for an idea.
@@ -438,7 +438,7 @@ For a shortcut of its own, pick one in **Settings › Tasks and reminders**, suc
 In the sidebar it's always called **Ideas** and wears a light bulb, whatever its title says.
 That way you never mistake it for **Brainsty**, just above.
 
-**Try it:** open the quick capture, press `Tab` and write the first thing that comes to mind.
+**Try it:** open the quick capture, press `Tab` until **Idea** and write the first thing that comes to mind.
 
 ### Sort them out when their moment comes
 
@@ -476,7 +476,7 @@ Under what you wrote each day, the tasks you completed that day are folded.
 A day you wrote nothing on never shows: nobody keeps count.
 
 **Try it:** open **Diary** and say in one line how your day is going.
-Or without leaving this guide: open the quick capture, press `Tab` twice and write it there.
+Or without leaving this guide: open the quick capture, press `Tab` until **Diary** and write it there.
 
 - **Stick a note**, the button beside the box, turns it into a short sticky note, 140 characters at most: `Enter` keeps it, with the minute it came.
 - A click on what you wrote corrects that day, and the × of an entry an agent signed deletes it.
@@ -544,7 +544,7 @@ A manual for the people you work with, in Spanish and English; a contract in two
 Each language is a document of its own, with its own file, and Tisty shows them as one.
 That's one row in the tree, opened in the app's language.
 
-![This guide with its Español / English selector, the paper of its sheets and its outline in the side panel](languages.png)
+![This guide with its Español / English selector and its outline in the side panel](languages.png)
 
 **To translate one**, open the document's menu and choose **Translate into…**.
 Tisty makes a copy of its text and its pages, ready for you to translate section by section.

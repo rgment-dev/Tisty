@@ -205,7 +205,7 @@ Un hook tuyo es un script que tu agente corre en un momento que eliges.
    Elige el momento: al empezar una sesión, al enviar un mensaje, antes o después de una herramienta, o al terminar un turno.
    Después elige las herramientas y los agentes.
    Nace como **Solo este equipo**.
-2. Escribe el script en su página, como cualquier documento.
+2. En su página, presiona **Editar** y escribe el script.
 3. Presiona **Registrar**. Te muestra el script entero y los archivos que va a tocar.
    **Sí, registrar** lo pone en cada agente elegido.
    - Es un sí por hook y por equipo. Si cambias su texto, vuelve a preguntarlo, en cada equipo.

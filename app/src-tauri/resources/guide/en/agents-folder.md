@@ -109,7 +109,7 @@ From `~/.claude/rules` the `.md` files come in. From `~/.copilot/instructions`, 
 Nothing starting with a dot shows, such as Codex's `skills/.system/`.
 Neither does Claude Code's `skills/synced/`: it's the copy of the skills in your claude.ai account, which Claude Code may overwrite or delete.
 Each agent's row counts rules, skills and memories, not files. With nothing to bring, it says **Claude · nothing to bring**.
-An agent it found with no file yet has a line of its own: «Gemini: no rules, skills or memory yet. It gets what you write in Global or in its folder.».
+An agent it found with no file yet has a line of its own: «Gemini: no rules, skills or memory yet. It gets what you write in All your computers or in its folder.».
 
 **If you have no agent files yet**
 The box says «I found no agent files on this computer. You can still sync: Agents fills up as you write your rules.».

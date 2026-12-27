@@ -109,7 +109,7 @@ De `~/.claude/rules` entran los `.md`. De `~/.copilot/instructions`, los `.instr
 Nada que empiece con un punto aparece, como `skills/.system/` de Codex.
 Tampoco aparece `skills/synced/` de Claude Code: es la copia de las skills de tu cuenta de claude.ai, que Claude Code puede sobrescribir o borrar.
 La fila de cada agente cuenta reglas, skills y memorias, no archivos. Con nada que traer, dice **Claude · nada para traer**.
-Un agente que encontró sin ningún archivo todavía tiene su propia línea: «Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Global o en su carpeta.».
+Un agente que encontró sin ningún archivo todavía tiene su propia línea: «Gemini: todavía sin reglas, skills ni memoria. Recibe lo que escribas en Todos tus equipos o en su carpeta.».
 
 **Si todavía no tienes archivos de agentes**
 El aviso dice «No encontré archivos de agentes en este equipo. Igual puedes sincronizar: Agentes se llena a medida que escribes tus reglas.».
