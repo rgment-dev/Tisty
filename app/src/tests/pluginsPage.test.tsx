@@ -453,6 +453,31 @@ describe("Settings > Plugins", () => {
     expect(plugin("acme.tidy").queryByRole("button", { name: t("pluginAuthorsPage") })).toBeNull();
   });
 
+  it("says an official is paused, why and what to do while all of the community are off", async () => {
+    ipc.ahead = [{ id: "agents", version: "0.5.13", asks: false }];
+    const provenance = "reviewedToChangeTisty";
+    const ahead = row({ id: "agents", name: "Agentes", provenance, standing: "disabled" });
+    await mount(listing([{ ...ahead, why: "apiAhead", about: "1.1.0" }], false));
+
+    const mine = plugin("agents");
+    const [why] = mine.getAllByRole("status");
+    expect(why.textContent).toBe(`${t("pluginPaused")} · ${t("pluginAheadHereWhy")}`);
+    expect(mine.getByRole("button", { name: fill("pluginUpdateNamed", "Agentes") })).toBeTruthy();
+    expect(mine.getByRole("switch", { name: "Agentes" }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+  });
+
+  it("says why one that claims to be an official and nothing backs is paused, without calling it so", async () => {
+    const provenance = "reviewedToChangeTisty";
+    const claimed = row({ id: "agents", provenance, standing: "disabled", why: "unbacked" });
+    await mount(listing([claimed], false));
+
+    const mine = plugin("agents");
+    expect(mine.getByRole("status").textContent).toContain(t("pluginPaused"));
+    expect(mine.queryByText(t("pluginOfficial"))).toBeNull();
+  });
+
   it("says a plugin made for another system is paused and names the systems", async () => {
     const disabled = row({ standing: "disabled", why: "systemOther", about: "Windows, macOS" });
     await mount(listing([disabled]));

@@ -73,7 +73,7 @@ const saidBy = (row: Row): string => {
 function PluginRow(props: RowProps) {
   const { row, paused, ahead, bringing, working, community } = props;
   const { onTurn, onConfigure, onRemove, onUpdate } = props;
-  const still = !community && !row.official;
+  const still = !community && !row.official && row.provenance !== "reviewedToChangeTisty";
   // The one that came with Tisty is answered first: until then it stays closed.
   const newer = still || paused ? undefined : ahead.find((one) => one.id === row.id);
   const on = still ? row.turnedOff !== true : isOn(row, paused);
