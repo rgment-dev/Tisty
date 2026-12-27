@@ -1040,6 +1040,7 @@ fn the_only_one_that_draws_mermaid_is_kept_for_it() {
 
     assert_eq!(kept.as_deref(), Some("diagrams"));
     assert_eq!(languages_of(&all[0].1), ["mermaid", "mmd"]);
+    assert!(all[0].1.lent_everywhere);
 }
 
 #[test]
