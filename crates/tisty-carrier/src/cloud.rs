@@ -207,6 +207,11 @@ impl Cloud {
         Ok(())
     }
 
+    // Its silence stops whoever reads it in the clear. One whose key the mark just proved knows what the place is, and says so.
+    fn puts_the_word_back(&self, index: &Index) -> bool {
+        crate::sealed::reading(&self.root).is_some() && !index.tree.contains_key(tisty_sync::NAMED)
+    }
+
     // Sealed files with no word of them are a place whose word went missing, never one to write in the clear, whoever asks.
     // One that says it is plain is left alone: it was decrypted, and what is sealed there is still going.
     fn never_sealed(
@@ -328,6 +333,10 @@ impl Cloud {
         let data = here.map(|here| here.data.as_path());
         mirror::heal(&tree, &mut index);
         let heard = |told: &crate::Changes, index: &Index| {
+            // The key may have changed before the word went, so the mark is read again and not only remembered.
+            if !mirror::word_there(told, index) {
+                self.marked.store(false, Ordering::Relaxed);
+            }
             self.marked_up(remote)?;
             match turn.sends {
                 true => self.never_sealed(remote, told, index),
@@ -374,6 +383,10 @@ impl Cloud {
         {
             forget_shape(&here.data, &tree);
             forget_carried_to(&here.aside, &tree);
+        } else if let Some(here) = here
+            && self.puts_the_word_back(&index)
+        {
+            forget_shape(&here.data, &tree);
         }
         metered.as_class(Class::Attachments);
         let mut pace = Pace::new(Some(&self.home), along);

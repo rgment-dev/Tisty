@@ -92,3 +92,76 @@ fn a_cloud_never_sealed_is_begun_as_ever_whatever_else_is_in_a_folder_of_that_na
         assert!(names(&fake).contains(&tisty_sync::NAMED.to_string()));
     }
 }
+
+fn everyone_reads_again(setting: &Setting, fake: &Arc<Fake>, turned: u32, all: [&Desk; 2]) {
+    let said = tisty_sync::Sealing::Sealed(tisty_sync::SealedAs::of(CLOUD, turned));
+    assert_eq!(
+        tisty_sync::sealing_in(&word(fake)),
+        said,
+        "{}",
+        setting.name
+    );
+    let three = rekey::reading_at(setting, fake, "dev_c", all[0], turned);
+    three.vouches_for(all[1]);
+    three.round(Way::Both);
+    assert_eq!(
+        three.titles(),
+        ["antes de cifrar", "escrito sin la palabra"]
+    );
+}
+
+#[test]
+fn a_computer_with_the_key_puts_the_word_back_at_its_turn_and_the_round_goes_on() {
+    for turned in [0, 1] {
+        for (setting, fake) in each_kind(|fake| fake) {
+            let one = sealed_on(&setting, &fake);
+            if turned == 1 {
+                rekey::rekeyed(&setting, &fake, 0);
+            }
+            let two = rekey::reading_at(&setting, &fake, "dev_b", &one, turned);
+            two.round(Way::Both);
+            fake.delete(tisty_sync::NAMED, None).unwrap();
+            two.wrote("escrito sin la palabra");
+
+            two.round(Way::Both);
+
+            everyone_reads_again(&setting, &fake, turned, [&one, &two]);
+        }
+    }
+}
+
+#[test]
+fn a_computer_left_with_the_key_before_never_puts_the_word_back() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let two = rekey::reading_at(&setting, &fake, "dev_b", &one, 0);
+    two.round(Way::Both);
+    rekey::rekeyed(&setting, &fake, 0);
+    fake.delete(tisty_sync::NAMED, None).unwrap();
+    two.wrote("con la llave de antes");
+    let there = names(&fake);
+
+    let said = two.carry(Way::Both, Holds::Everywhere);
+
+    assert!(matches!(said, Err(Trouble::Sealed(_))), "{said:?}");
+    assert_eq!(names(&fake), there);
+}
+
+#[test]
+fn a_computer_with_the_key_never_puts_back_the_word_of_a_cloud_deleted_whole() {
+    let (setting, fake) = drive();
+    let one = sealed_on(&setting, &fake);
+    let two = rekey::reading_at(&setting, &fake, "dev_b", &one, 0);
+    two.round(Way::Both);
+    for name in names(&fake) {
+        fake.delete(&name, None).unwrap();
+    }
+
+    let said = two.carry(Way::Both, Holds::Everywhere);
+
+    assert!(
+        matches!(said, Err(Trouble::CloudEmptied { .. })),
+        "{said:?}"
+    );
+    assert!(!names(&fake).contains(&tisty_sync::NAMED.to_string()));
+}

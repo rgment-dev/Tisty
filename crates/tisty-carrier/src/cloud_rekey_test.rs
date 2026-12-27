@@ -50,7 +50,13 @@ fn switched_over(setting: &Setting, fake: &Arc<Fake>) -> Turning {
     panic!("the place never switched");
 }
 
-fn reading_at(setting: &Setting, fake: &Arc<Fake>, device: &str, from: &Desk, turned: u32) -> Desk {
+pub(super) fn reading_at(
+    setting: &Setting,
+    fake: &Arc<Fake>,
+    device: &str,
+    from: &Desk,
+    turned: u32,
+) -> Desk {
     let base = desk(setting, device);
     let sealed: Arc<dyn Remote> = Arc::new(crate::Sealed::new(fake.clone(), keyed(turned), CLOUD));
     let reader = Desk {
