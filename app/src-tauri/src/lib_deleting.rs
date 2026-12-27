@@ -751,7 +751,12 @@ fn nothing_is_said_deleted_for_good_from_a_history_that_does_not_read_whole() {
 
     let theirs = desk.paths.store().join("dev_zz");
     std::fs::create_dir_all(&theirs).unwrap();
-    let later = "{\"v\":9999,\"op\":\"doc.brought\",\"ts\":\"2026-12-27T00:00:00Z\"}\n";
-    std::fs::write(theirs.join("active.tisty"), later).unwrap();
-    assert_eq!(said(), None, "a later Tisty wrote there");
+    for opt in ["", "\"opt\":true,"] {
+        let later =
+            format!("{{\"v\":9999,{opt}\"op\":\"doc.brought\",\"ts\":\"2026-12-27T00:00:00Z\"}}\n");
+        std::fs::write(theirs.join("active.tisty"), later).unwrap();
+        assert_eq!(said(), None, "a later Tisty wrote there: {opt}");
+    }
+    std::fs::remove_dir_all(theirs).unwrap();
+    assert!(said().is_some());
 }

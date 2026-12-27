@@ -815,7 +815,8 @@ fn sealed_since<R: Remote>(
         .filter(|one| ours_to_turn(&one.name, folds))
         .map(|one| (one.name.as_str(), one.bytes))
         .collect();
-    let shed = match deleted.filter(|_| late.is_empty() && damaged == 0) {
+    let cut = damaged.iter().any(|one| segment_of(&one.name).is_some());
+    let shed = match deleted.filter(|_| late.is_empty() && !cut) {
         Some(deleted) => deleted.papers(&kept),
         None => BTreeSet::new(),
     };

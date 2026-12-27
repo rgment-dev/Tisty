@@ -411,24 +411,68 @@ pub async fn sealing_wipe(
 
 /// The documents the log says were deleted for good and nothing names any more, or none where it was not read whole.
 pub(crate) fn deleted_for_good(session: &Mutex<Session>) -> Option<BTreeSet<String>> {
-    let mut session = held(session);
-    session.reload().ok()?;
-    if session.set_aside || session.stale() {
-        return None;
-    }
-    let state = &session.state;
+    let (state, store) = {
+        let mut session = held(session);
+        session.reload().ok()?;
+        if session.set_aside || session.stale() {
+            return None;
+        }
+        (session.state.clone(), session.paths.store())
+    };
     let named = |file: &String| {
-        tisty_core::trash::holds_file(state, file)
+        tisty_core::trash::holds_file(&state, file)
             || state.docs.values().any(|one| one.file == *file)
     };
-    Some(
-        state
-            .shed
-            .iter()
-            .filter(|file| !named(file))
-            .cloned()
-            .collect(),
-    )
+    let gone: BTreeSet<String> = state
+        .shed
+        .iter()
+        .filter(|file| !named(file))
+        .cloned()
+        .collect();
+    (gone.is_empty() || understood_whole(&store).unwrap_or(false)).then_some(gone)
+}
+
+// An optional event of a later Tisty is skipped as the log is read, and it could be what names a document again.
+fn understood_whole(store: &Path) -> std::io::Result<bool> {
+    use std::io::BufRead;
+    use tisty_core::event::{KNOWN_OPS, RETIRED_OPS};
+    #[derive(serde::Deserialize)]
+    struct Said {
+        #[serde(default)]
+        op: String,
+    }
+    let known = |line: &str| {
+        line.trim().is_empty()
+            || !matches!(
+                tisty_core::seal::read(line.as_bytes()),
+                tisty_core::seal::Line::Other
+            )
+            || serde_json::from_str::<Said>(line).is_ok_and(|said| {
+                KNOWN_OPS.contains(&said.op.as_str()) || RETIRED_OPS.contains(&said.op.as_str())
+            })
+    };
+    for device in std::fs::read_dir(store)? {
+        let device = device?;
+        if !device.file_type()?.is_dir() {
+            continue;
+        }
+        for one in std::fs::read_dir(device.path())? {
+            let one = one?;
+            if !one
+                .file_name()
+                .to_str()
+                .is_some_and(tisty_core::store::is_segment)
+            {
+                continue;
+            }
+            for line in std::io::BufReader::new(std::fs::File::open(one.path())?).lines() {
+                if !known(&line?) {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+    Ok(true)
 }
 
 async fn wiped_behind(app: AppHandle, session: &Mutex<Session>) -> Answer<Cleared> {

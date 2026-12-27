@@ -656,6 +656,14 @@ fn a_document_deleted_stays_while_a_history_in_the_clear_or_a_sealed_one_leaves_
 }
 
 #[test]
+fn a_damaged_file_that_is_no_history_leaves_no_doubt_of_what_was_deleted() {
+    let at = paper_deleted_under_the_seal();
+    put_at(&*at.1, "sealed/docs/dev_a-0009.md", b"cut");
+
+    assert_eq!(wiped_knowing(&at, Some(&[DOC])).left, 0);
+}
+
+#[test]
 fn a_live_segment_that_does_not_open_holds_back_only_its_own_computer() {
     let (setting, fake) = drive();
     sealed_on(&setting, &fake);
