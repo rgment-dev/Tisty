@@ -53,6 +53,7 @@ mod temp;
 pub mod testing;
 mod tokens;
 pub mod uploads;
+mod withheld;
 
 pub use cloud::budget::Tally;
 pub use cloud::reading::{Reading, reading};
@@ -76,6 +77,7 @@ pub use shift::{Owed, Shift, all_home, filling, homing, homing_up_to, shift, vou
 pub use syncing::{Consumer, Syncing, spent_by};
 pub use temp::{largest_in_flight, temps_in};
 pub use tokens::{Renew, Renewed, Secrets, Tokens};
+pub use withheld::Withheld;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Here {

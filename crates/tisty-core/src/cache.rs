@@ -320,6 +320,8 @@ impl Cache {
             .and_then(|said| serde_json::from_str(&said).ok())
             .unwrap_or_default();
         state.sealed = serde_json::from_str(&self.meta("sealed")?).ok()?;
+        // Whole or not at all: a cloud said back to plain and lost here would be held for sealed for good.
+        state.unsealed_at = serde_json::from_str(&self.meta("unsealed_at")?).ok()?;
         // Read back whole or not at all: an empty person here would quietly unsay every certificate.
         state.persons = serde_json::from_str(&self.meta("persons")?).ok()?;
         state.sharing = serde_json::from_str(&self.meta("sharing")?).ok()?;
@@ -531,7 +533,7 @@ impl Cache {
                 }
             }
             tx.execute(
-                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?), ('drafts', ?), ('guards', ?), ('policies', ?), ('asks', ?)",
+                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('unsealed_at', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?), ('drafts', ?), ('guards', ?), ('policies', ?), ('asks', ?)",
                 rusqlite::params![
                     SCHEMA.to_string(),
                     fingerprint,
@@ -551,6 +553,7 @@ impl Cache {
                     serde_json::to_string(&state.heard).unwrap_or_default(),
                     serde_json::to_string(&state.sealed_at).unwrap_or_default(),
                     serde_json::to_string(&state.sealed).unwrap_or_default(),
+                    serde_json::to_string(&state.unsealed_at).unwrap_or_default(),
                     serde_json::to_string(&state.persons).unwrap_or_default(),
                     serde_json::to_string(&state.sharing).unwrap_or_default(),
                     serde_json::to_string(&state.sharing_stopped).unwrap_or_default(),
