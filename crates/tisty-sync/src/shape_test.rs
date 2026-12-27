@@ -763,20 +763,20 @@ const BEFORE_TURNS: [Build; 2] = [
     },
 ];
 
-// Every word a rekey from the first key writes, then those of turning the cloud off from the next one.
+// Every word a rekey from the first key writes, then those of the one after it.
 fn words_of_a_turned_key() -> Vec<(&'static str, String)> {
     let plain = "shape = 3\nneeds = \"1.35.0\"\nsealed = \"store_one\"\n";
     let copying = claimed(plain, &phase(Turn::Rekey, "dev_a", "n1")).unwrap();
     let shut = closed(&copying, TURNED_CLAIM).unwrap();
     let done = switched(&shut, TURNED_CLAIM, Some(&SealedAs::of("store_one", 1))).unwrap();
-    let off = claimed(&done, &phase(Turn::Off, "dev_a", "n1")).unwrap();
-    let off_shut = closed(&off, TURNED_CLAIM).unwrap();
+    let again = claimed(&done, &phase(Turn::Rekey, "dev_a", "n1")).unwrap();
+    let again_shut = closed(&again, TURNED_CLAIM).unwrap();
     vec![
         ("rekey copying", copying),
         ("rekey closed", shut),
         ("rekey done", done),
-        ("unseal copying", off),
-        ("unseal closed", off_shut),
+        ("second rekey copying", again),
+        ("second rekey closed", again_shut),
     ]
 }
 
@@ -838,23 +838,14 @@ fn without_resting_an_older_reader_of_the_turned_word_would_not_stop() {
 }
 
 #[test]
-fn turning_a_turned_cloud_off_keeps_the_turn_and_drops_resting_with_sealed() {
-    let done = words_of_a_turned_key().remove(2).1;
-    let off = claimed(&done, &phase(Turn::Off, "dev_a", "n1")).unwrap();
-    let dropped = dropped(&off, TURNED_CLAIM).unwrap();
+fn a_rekey_of_a_turned_cloud_given_up_rests_on_the_key_it_had() {
+    let again = words_of_a_turned_key().remove(3).1;
+    let dropped = dropped(&again, TURNED_CLAIM).unwrap();
     assert!(dropped.contains("rekey:resting"), "{dropped}");
     assert_eq!(
         sealing_in(&dropped),
         Sealing::Sealed(SealedAs::of("store_one", 1)),
         "{dropped}"
     );
-
-    let shut = closed(&off, TURNED_CLAIM).unwrap();
-    let plain = switched(&shut, TURNED_CLAIM, None).unwrap();
-
-    assert_eq!(sealing_in(&plain), Sealing::Plain, "{plain}");
-    assert!(!plain.contains("sealing"), "{plain}");
-    assert!(!plain.contains("sealed"), "{plain}");
-    assert!(plain.contains("key_turn = 1"), "{plain}");
-    assert_eq!(key_turn_in(&plain), 1);
+    assert_eq!(key_turn_in(&dropped), 1);
 }

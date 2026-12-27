@@ -37,7 +37,7 @@ enum Until {
 enum Step {
     Wrote(usize),
     Round(usize),
-    /// Turned on, or off when the place is sealed.
+    /// Turned on, or off when the place is sealed with its first key; with a later one that is only tried.
     Turned(usize, Until),
     Rekeyed(usize, Until),
     Cut(usize, usize, Goes),
@@ -119,7 +119,21 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
             rekeyed(Until::Done),
         ]
     });
-    let some = prop_oneof![8 => step.prop_map(|one| vec![one]), 1 => handing, 1 => switching];
+    let sealed_again = who().prop_map(|at| {
+        vec![
+            Step::Round(at),
+            Step::Round(at),
+            Step::Emptied(at),
+            Step::Round(at),
+            Step::Turned(at, Until::Done),
+        ]
+    });
+    let some = prop_oneof![
+        8 => step.prop_map(|one| vec![one]),
+        1 => handing,
+        1 => switching,
+        1 => sealed_again,
+    ];
     proptest::collection::vec(some, 1..24).prop_map(|some| some.concat())
 }
 
@@ -283,7 +297,7 @@ impl Watch {
                     .push(format!("{name} did not come along to {side:?}"));
             }
         }
-        // In the clear the word is all that says how far the keys went, so the marks have to say it by themselves.
+        // In the clear the word says no key, so the marks have to say by themselves which ones are done with.
         if side.is_none() && !(0..self.highest).all(|before| self.done_with.contains(&before)) {
             self.wrong
                 .push("in the clear, and an earlier key is not said done with".into());
@@ -457,7 +471,27 @@ impl World {
         })
     }
 
-    fn turned(&mut self, at: usize, until: Until) {
+    fn turned_off_refused(&self, at: usize) -> Result<(), TestCaseError> {
+        let home = self.home(at);
+        if Turning::left(&home).is_some() {
+            return Ok(());
+        }
+        caught_up(&self.fake);
+        let (there, held) = (self.fake.list("").unwrap(), key(named_in(&self.said())));
+        let device = &self.devices[at];
+        let begun = Turning::begin(self.plain(at), &home, held, CLOUD, device, Turn::Off);
+        prop_assert!(begun.is_err(), "a turned cloud was taken to the clear");
+        prop_assert_eq!(self.fake.list("").unwrap(), there);
+        prop_assert_eq!(Turning::left(&home), None);
+        Ok(())
+    }
+
+    fn turned(&mut self, at: usize, until: Until) -> Result<(), TestCaseError> {
+        if let Sealing::Sealed(said) = self.word()
+            && said.turned > 0
+        {
+            self.turned_off_refused(at)?;
+        }
         let way = match self.word() {
             Sealing::Sealed(_) => Turn::Off,
             _ => Turn::On,
@@ -473,6 +507,7 @@ impl World {
             let device = &world.devices[at];
             Turning::begin(world.plain(at), &world.home(at), key, CLOUD, device, way)
         });
+        Ok(())
     }
 
     fn rekeyed(&mut self, at: usize, until: Until) {
@@ -608,9 +643,9 @@ impl World {
         match self.opens(NEWCOMER, &held) {
             Ok(true) => {}
             Ok(false) => {
-                let (turned, highest) = (held.turned(), self.watch().highest);
+                let turned = held.turned();
                 prop_assert!(
-                    turned < highest,
+                    in_force(&self.said()) != Some(turned),
                     "key {turned} is in use and its answer was thrown away"
                 );
                 let _ = crate::knock::unanswered(&*plain, &home, &newcomer);
@@ -765,11 +800,7 @@ impl World {
             return Ok(());
         }
         self.doing(Doing::Turning);
-        let lie = format!("{said}\nkey_turn = 4000000000\n");
-        let lie = match said.contains("key_turn") {
-            true => said.replace("key_turn = ", "key_turn = 400000000"),
-            false => lie,
-        };
+        let lie = format!("{said}\nsealed = \"{CLOUD}.4000000000\"\nsealing = \"rekey:resting\"\n");
         self.planted(tisty_sync::NAMED, lie.as_bytes());
         let home = self.home(at);
         let far = tisty_sync::key_turn_in(&lie);
@@ -865,7 +896,7 @@ impl World {
                 wrote = Some(title);
             }
             Step::Round(on) => self.round(on),
-            Step::Turned(on, until) => self.turned(on, until),
+            Step::Turned(on, until) => self.turned(on, until)?,
             Step::Rekeyed(on, until) => self.rekeyed(on, until),
             Step::Cut(on, after, how) => self.cutting[on].ends_after(after, how),
             Step::Crashed(on) => self.turning[on] = None,
@@ -1052,19 +1083,28 @@ fn no_machine_hands_a_key_done_with() {
 const ON: Step = Step::Turned(0, Until::Done);
 
 #[test]
-fn a_cloud_back_in_the_clear_and_emptied_keeps_the_marks_of_keys_done_with() {
-    let rekey = Step::Rekeyed(0, Until::Done);
-    let off = Step::Turned(0, Until::Done);
-    let world = told(&[ON, rekey, off, Step::WipedBehind(0), Step::Emptied(0), ON]);
-    assert!(world.emptied);
+fn a_cloud_whose_key_turned_stays_sealed_whoever_tries_to_turn_it_off() {
+    let off = Until::Done;
+    let hears = [Step::Round(1), Step::Round(1)];
+    let world = told(
+        &[
+            &[ON, Step::Rekeyed(0, Until::Done), Step::Turned(0, off)],
+            &hears[..],
+            &[Step::Turned(1, off)],
+        ]
+        .concat(),
+    );
+    assert_eq!(in_force(&world.said()), Some(1));
 }
 
 #[test]
-fn a_cloud_turned_off_elsewhere_before_the_old_copy_went_keeps_them_too() {
-    let switched = Step::Rekeyed(0, Until::Switched);
-    let off = Step::Turned(1, Until::Done);
-    let world = told(&[ON, switched, off, Step::WipedBehind(1), Step::Emptied(1)]);
+fn an_emptied_cloud_is_sealed_again_with_no_key_done_with() {
+    let rekey = Step::Rekeyed(0, Until::Done);
+    let hears = [Step::Round(0), Step::Round(0)];
+    let back = [Step::Emptied(0), Step::Round(0), Step::Round(1), ON];
+    let world = told(&[&[ON, rekey, rekey][..], &hears, &back, &[Step::Older]].concat());
     assert!(world.emptied);
+    assert_eq!(in_force(&world.said()), Some(2));
 }
 
 #[test]
@@ -1096,7 +1136,8 @@ fn giving_up_taken_up_late_never_takes_the_mark_of_a_key_done_with() {
             Step::Orphaned(1),
             Step::Turned(1, Until::Done),
             Step::Rekeyed(1, Until::Done),
-            Step::Turned(1, Until::Done),
+            Step::Emptied(1),
+            Step::Round(1),
             Step::GaveUp(0),
         ]);
     }

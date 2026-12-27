@@ -51,15 +51,9 @@ const REKEY: Way = Way {
     copying: "rekey:copying:",
     closed: "rekey:closed:",
 };
-const REKEYED_OFF: Way = Way {
-    turn: Turn::Off,
-    copying: "rekey:unseal:",
-    closed: "rekey:unseal-closed:",
-};
-const WAYS: [Way; 4] = [ON, OFF, REKEY, REKEYED_OFF];
+const WAYS: [Way; 3] = [ON, OFF, REKEY];
 // Stays while a turned key seals the place: `sealed` alone would read to an older build as just another cloud's id.
 const RESTING: &str = "rekey:resting";
-const KEY_TURN: &str = "key_turn";
 
 enum Told {
     Shape {
@@ -289,23 +283,16 @@ impl SealedAs {
     }
 }
 
-/// The last turn the place says its key took, kept through a time in the clear so no earlier key seals it again.
+/// The turn of the key the place says seals it, and 0 for one in the clear.
 pub fn key_turn_in(text: &str) -> u32 {
     text.parse::<toml_edit::DocumentMut>()
         .map_or(0, |said| turned_of(&said))
 }
 
 fn turned_of(said: &toml_edit::DocumentMut) -> u32 {
-    let sealed = said
-        .get(SEALED)
+    said.get(SEALED)
         .and_then(toml_edit::Item::as_str)
-        .map_or(0, |word| SealedAs::read(word).turned);
-    let kept = said
-        .get(KEY_TURN)
-        .and_then(toml_edit::Item::as_integer)
-        .and_then(|turned| u32::try_from(turned).ok())
-        .unwrap_or(0);
-    sealed.max(kept)
+        .map_or(0, |word| SealedAs::read(word).turned)
 }
 
 pub fn sealing_of(dest: &Path) -> Sealing {
@@ -393,13 +380,16 @@ pub fn seal_word(dest: &Path, sealed: &SealedAs) -> std::io::Result<()> {
         }
         _ => return Ok(()),
     };
-    let turned = sealed.turned;
-    if said.contains_key(SEALED) || said.contains_key(SEALING) || turned_of(&said) > turned {
+    if said.contains_key(SEALED) || said.contains_key(SEALING) {
         return Ok(());
     }
     said[SEALED] = toml_edit::value(sealed.word());
     rested(&mut said);
-    raise_needs(&mut said, if turned > 0 { REKEYS } else { SEALS });
+    let needs = match sealed.turned > 0 {
+        true => REKEYS,
+        false => SEALS,
+    };
+    raise_needs(&mut said, needs);
     tisty_core::store::write_atomic(&dest.join(NAMED), said.to_string().as_bytes())
         .map_err(std::io::Error::other)
 }
@@ -434,11 +424,7 @@ fn claim_of(phase: &str) -> Option<&str> {
 
 // What `sealing` says once no turn is under way.
 fn rested(said: &mut toml_edit::DocumentMut) {
-    let turned = said
-        .get(SEALED)
-        .and_then(toml_edit::Item::as_str)
-        .is_some_and(|word| SealedAs::read(word).turned > 0);
-    match turned {
+    match turned_of(said) > 0 {
         true => said[SEALING] = toml_edit::value(RESTING),
         false => {
             said.remove(SEALING);
@@ -490,19 +476,13 @@ pub fn claimed_by(text: &str, claim: &str) -> bool {
 // `needs` rises with the claim, so a build that knows no way of turning stops before the copy starts.
 pub fn claimed(text: &str, phase: &str) -> Option<String> {
     let mut said = text.parse::<toml_edit::DocumentMut>().ok()?;
-    let (way, claim) = way_of(phase)?;
+    let (way, _) = way_of(phase)?;
     if phase_of(&said).is_some() {
         return None;
     }
-    let turned = turned_of(&said) > 0;
-    // Read as a plain unsealing, an older build would write on with the first key.
-    let phase = match (way.turn, turned) {
-        (Turn::Off, true) => format!("{}{claim}", REKEYED_OFF.copying),
-        _ => phase.to_string(),
-    };
     said[SEALING] = toml_edit::value(phase);
     said.remove(STIRRED);
-    let needs = match turned || way.turn == Turn::Rekey {
+    let needs = match way.turn == Turn::Rekey {
         true => REKEYS,
         false => TURNS,
     };
@@ -527,20 +507,15 @@ pub fn switched(text: &str, claim: &str, sealed: Option<&SealedAs>) -> Option<St
     if !ours(&said, claim) || !shut {
         return None;
     }
-    let turned = turned_of(&said);
     match sealed {
         Some(sealed) => {
             said[SEALED] = toml_edit::value(sealed.word());
-            said.remove(KEY_TURN);
             if sealed.turned > 0 {
                 raise_needs(&mut said, REKEYS);
             }
         }
         None => {
             said.remove(SEALED);
-            if turned > 0 {
-                said[KEY_TURN] = toml_edit::value(i64::from(turned));
-            }
         }
     }
     rested(&mut said);

@@ -339,6 +339,11 @@ impl Turning {
             crate::marks::within(cloud, key.turned())?;
             let ruling = Ruling::over(&metered, home, cloud);
             match (reads, ruling.rules(&text)?) {
+                (_, Rules::Key(turned)) if turn == Turn::Off && turned > 0 => {
+                    return Err(Hitch::Barred(Trouble::Refused(
+                        "a cloud whose key was turned is not taken back to the clear".into(),
+                    )));
+                }
                 (None, Rules::NoKey { next }) if key.turned() == next => {}
                 (Some(reads), Rules::Key(turned)) if follows && reads.turned() == turned => {
                     ruling.holds(reads)?;
