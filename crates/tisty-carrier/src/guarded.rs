@@ -29,9 +29,12 @@ impl<R: Remote> Guarded<R> {
     }
 }
 
-// The word that everyone moved on and the shape of a place already there hold nothing of the person's.
-fn holds_no_copy(name: &str, expect: &Expect) -> bool {
-    name == tisty_core::moved::NAMED || (name == NAMED && matches!(expect, Expect::Revision(_)))
+// The word that everyone moved on, the shape of a place already there and the mark of a key done with hold nothing of the
+// person's.
+fn holds_no_copy(name: &str, from: &Path, expect: &Expect) -> bool {
+    name == tisty_core::moved::NAMED
+        || (name == NAMED && matches!(expect, Expect::Revision(_)))
+        || crate::marks::says_done_with(name, from)
 }
 
 impl<R: Remote> Remote for Guarded<R> {
@@ -48,7 +51,7 @@ impl<R: Remote> Remote for Guarded<R> {
     }
 
     fn put(&self, name: &str, from: &Path, expect: Expect) -> Result<Seen, Hitch> {
-        if !holds_no_copy(name, &expect) {
+        if !holds_no_copy(name, from, &expect) {
             (self.may)()?;
         }
         self.inner.put(name, from, expect)

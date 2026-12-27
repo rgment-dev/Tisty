@@ -1457,6 +1457,30 @@ fn left_before_its_key_changed(first: &Dav, second: &Dav) -> Machine {
     one
 }
 
+#[test]
+fn a_cloud_born_with_a_later_key_is_emptied_once_that_one_changed_too() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    sealed_at_turn(&first, &store_of(&one), 1);
+    moved(&one, &Toward::Alone);
+    log_turned(&one, 7, 2);
+    moved(&one, &toward_cloud(&second.at));
+
+    wiped(&one, &first.at);
+
+    assert_eq!(
+        left_there(&first),
+        [
+            tisty_core::moved::NAMED,
+            "sealed.1/sealed.mark",
+            "sealed/sealed.mark"
+        ]
+    );
+}
+
 fn left_there(dav: &Dav) -> Vec<String> {
     dav.stored().into_keys().collect()
 }

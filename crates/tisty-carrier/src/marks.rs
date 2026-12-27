@@ -34,6 +34,14 @@ pub(crate) fn is_one(name: &str) -> bool {
         .is_some_and(|(top, inside)| is_folder(top) && inside == MARK)
 }
 
+/// Whether what is about to go up only says that a key is done with, which no key makes.
+pub(crate) fn says_done_with(name: &str, from: &std::path::Path) -> bool {
+    let turned = mark_turned();
+    is_one(name)
+        && std::fs::metadata(from).is_ok_and(|one| one.len() == turned.len() as u64)
+        && std::fs::read(from).is_ok_and(|said| said == turned)
+}
+
 /// The name inside of what is still there of the copy a key before this turn sealed. What Tisty did not write is no part
 /// of it: it is left alone, and holds nothing back.
 pub(crate) fn left_over(name: &str, turned: u32, folds: bool) -> Option<&str> {
