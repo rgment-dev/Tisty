@@ -433,7 +433,8 @@ pub struct Loose {
     pub stayed: bool,
 }
 
-// A document gone, uncarded, declined here or sent elsewhere frees its file; a Global rule only follows where the assistant reads.
+// A document gone, uncarded, declined here or sent elsewhere frees its file, and so does an agent no longer let to get
+// the skills; a Global rule only follows where the assistant reads.
 fn frees(
     homes: &Homes,
     gate: &Gate,
@@ -452,7 +453,8 @@ fn frees(
                 elsewhere
                     || places::wordless(piece)
                     || stands.aside_at(homes, card, file, at)
-                    || places::left_for_shared(homes, card, at),
+                    || places::left_for_shared(homes, card, at)
+                    || stands.let_no_more(homes, card, at),
             )
         }
         Some(_) => None,

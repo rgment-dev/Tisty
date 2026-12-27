@@ -9,7 +9,6 @@ import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
-import { seeAgentsWork } from "./agentsWork";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
 import {
   CAPTURE_METHOD,
@@ -52,6 +51,7 @@ import PluginWrote from "./PluginWrote";
 import { runs } from "./processAsking";
 import { setProviders } from "./providing";
 import { rounds } from "./rounds";
+import { seeAgentsWork } from "./seeingAgentsWork";
 import { seeWays } from "./sheets";
 import { started } from "./starting";
 import { tended } from "./tended";

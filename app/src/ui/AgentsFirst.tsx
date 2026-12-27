@@ -22,13 +22,14 @@ import {
   LooseReview,
   primary,
   UnledReview,
+  useTooSoon,
   type Waiting,
   waitingOf,
 } from "./AgentsReview";
 import { AssistantMark } from "./AssistantMark";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
-import { useSettled } from "./settled";
+import { agentNamed } from "./TistySkills";
 import { plainToSee } from "./unseen";
 
 const takeable = (one: FileSeen) => !one.skip && !one.held;
@@ -239,8 +240,7 @@ export default function AgentsFirst({
   const held = lent && busy;
   // To bring one more file they have to tick it first, so no stray press does it.
   const shown = waiting[0];
-  const settled = useSettled(shown ?? look);
-  const early = lent && !more && !settled;
+  const early = useTooSoon(lent && !more, shown ?? look);
   const onClose = useCallback(() => {
     if (!held) closed();
   }, [held, closed]);
@@ -334,7 +334,8 @@ export default function AgentsFirst({
   }, [reviewing, shown, onClose]);
   if (reviewing && !shown) return null;
 
-  const nameOf = (id: string) => look?.assistants.find((one) => one.id === id)?.name ?? id;
+  const nameOf = (id: string) =>
+    look?.assistants.find((one) => one.id === id)?.name ?? agentNamed(id);
   if (shown?.kind === "both") {
     const at = shown.both.at;
     const bringable = !!look?.assistants.some((one) =>

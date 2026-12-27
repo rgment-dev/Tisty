@@ -9,9 +9,9 @@ import {
   type SheetWay,
 } from "../api/pluginSheets";
 import { t, type Word } from "../locales";
-import { seeAgentsWork } from "./agentsWork";
 import { offered, official, openPlugins, useHosted } from "./host";
 import { readRows } from "./rows";
+import { seeAgentsWork } from "./seeingAgentsWork";
 import { readTrees } from "./trees";
 
 /** The folder of the agents, chosen for as a type of document is. Rust names it so too. */
