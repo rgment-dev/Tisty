@@ -42,6 +42,7 @@ import type {
   AgentsResolveDraftArgs,
   AgentsRunHookArgs,
   AgentsRunSyncArgs,
+  AgentsSetHeaderArgs,
   AgentsSetHereArgs,
   AgentsSetHookArgs,
   AgentsSetHookEntryArgs,
@@ -61,6 +62,7 @@ import type {
   CardCopyPathArgs,
   CardOpenMenuArgs,
   CardResizeArgs,
+  CardSetEditingArgs,
   CommandRunArgs,
   DocsAddEntryArgs,
   DocsAppendArgs,
@@ -419,6 +421,17 @@ export interface TistyMethods {
    */
   "agents.setHere": { args: AgentsSetHereArgs; value: Answered };
   /**
+   * Asks the person to change the name of a skill or what it is for, or when a hook runs. What is
+   * left out stays as it is, and so does the rest of the document. A header of a skill that is
+   * missing or cannot be read is written again with what the call says. A hook goes on running as
+   * each computer registered it until the person registers it again. Tisty shows the person the
+   * lines and every file that would change, and only their yes does it, for what was shown alone.
+   * Once for a click or a key in the view that asks, within a second, or while one of its commands
+   * runs; a yes makes room for one more. Permission `agents.write` (critical) and `docs.read`
+   * (minimal). Part of it needs `agents.hooks` (critical) too. Since 1.1.
+   */
+  "agents.setHeader": { args: AgentsSetHeaderArgs; value: Answered };
+  /**
    * Asks the person to register a hook in the assistants it names, or to take it out of them. It
    * registers what its document says now. Taken out, the person says whether the entries it was
    * brought from go back. In a distribution, which starts if it was stopped, it does so there. Once
@@ -700,6 +713,13 @@ export interface TistyMethods {
    * so the next time. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.resize": { args: CardResizeArgs; value: null };
+  /**
+   * Opens the document under the card for the person to write in it, or leaves it for reading. Once
+   * for a click or a key in the card, within a second, and never out of the card. What is written
+   * stays with Tisty: the card is told in card.changed whether the person is writing. Permission
+   * `ui.cards` (minimal). Since 1.1.
+   */
+  "card.setEditing": { args: CardSetEditingArgs; value: null };
   /**
    * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
    * itself. A redirect is followed only to another approved host, and with a secret only to its

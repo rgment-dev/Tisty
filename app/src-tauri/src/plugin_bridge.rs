@@ -865,6 +865,7 @@ fn planned(
         | Method::AgentsListHooks
         | Method::AgentsGetHook
         | Method::AgentsCreateHook
+        | Method::AgentsSetHeader
         | Method::AgentsSetHook
         | Method::AgentsRunHook
         | Method::AgentsSetHookEntry

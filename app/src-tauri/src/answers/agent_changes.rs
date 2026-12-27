@@ -5,7 +5,7 @@ use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::mcp::hook_meter::Signal;
 use tisty_core::api::syncing::agents::{self, Hand};
 
-use super::agent_docs::{self, AgentDoc, titled};
+use super::agent_docs::{self, AgentDoc, called};
 use super::agent_proposals;
 use super::agents_homes;
 use super::agents_sync::{self, Line, compared, too_long};
@@ -117,7 +117,7 @@ pub(crate) fn change_in(
     let blank = Change {
         kind,
         file: file.to_string(),
-        title: titled(&session.state, file),
+        title: called(session, file),
         print: doc.print.clone(),
         over: doc.print.clone(),
         locked: writable(&session.state, file).is_err(),

@@ -9,8 +9,8 @@ use super::agents::{
     AgentsCreateSkill, AgentsGet, AgentsGetChanges, AgentsGetCopy, AgentsGetDiff, AgentsGetHook,
     AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts,
     AgentsListHooks, AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill,
-    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsRunSync, AgentsSetHere,
-    AgentsSetHook, AgentsSetHookEntry, AgentsSetSync,
+    AgentsResolveChange, AgentsResolveDraft, AgentsRunHook, AgentsRunSync, AgentsSetHeader,
+    AgentsSetHere, AgentsSetHook, AgentsSetHookEntry, AgentsSetSync,
 };
 use super::asks::{NoticesShow, ProcessesRun};
 use super::block::{
@@ -18,7 +18,7 @@ use super::block::{
     BlockResize, BlockSetDrawing, BlockUpdate,
 };
 use super::blocks::DocsListBlocks;
-use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize};
+use super::cards::{CardChanged, CardCopyPath, CardOpenMenu, CardResize, CardSetEditing};
 use super::computer::{NetworkFetch, PlatformListWsl, SyncCheck};
 use super::docs::{
     DocsAddEntry, DocsAppend, DocsCreate, DocsDeleteEntry, DocsDraw, DocsGet, DocsList,
@@ -654,6 +654,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsRunHook>()?;
     made.method::<AgentsRunSync>()?;
     made.method::<AgentsSetHere>()?;
+    made.method::<AgentsSetHeader>()?;
     made.method::<AgentsSetHook>()?;
     made.method::<AgentsSetHookEntry>()?;
     made.method::<AgentsSetSync>()?;
@@ -700,6 +701,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<CardCopyPath>()?;
     made.method::<CardOpenMenu>()?;
     made.method::<CardResize>()?;
+    made.method::<CardSetEditing>()?;
     made.method::<CommandRun>()?;
     made.method::<LookChanged>()?;
     made.method::<NetworkFetch>()?;

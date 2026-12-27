@@ -266,7 +266,7 @@ beforeEach(() => {
   ipc.held = [];
   ipc.asked = [];
   ipc.cancelled = [];
-  ipc.replies = {};
+  ipc.replies = { officials_carried: async () => ["agents"] };
   ipc.sent = [];
   asks.answer = { answer: "done" };
   asks.order = [];
@@ -692,6 +692,42 @@ describe("the menu of a folder a card asks Tisty to open", () => {
     await opened({ one: skill() });
     const under = screen.getByRole("navigation", { name: t("agentCardActions") });
     expect(under.textContent).not.toContain(fill("agentPause", "Claude"));
+  });
+});
+
+describe("a document a card opens to be written in", () => {
+  const ask = (args: unknown = { on: true }) => last().methods["card.setEditing"].run(args);
+
+  it("opens and closes for a click or a key of the person, once for each", async () => {
+    await opened();
+    expect(last().methods["card.setEditing"].permission).toBe("ui.cards");
+    await expect(ask()).rejects.toMatchObject({ code: "denied" });
+    expect(hands.onEdit).not.toHaveBeenCalled();
+
+    last().acted();
+    expect(await ask()).toBeNull();
+    await expect(ask()).rejects.toMatchObject({ code: "denied" });
+    last().acted();
+    expect(await ask({ on: false })).toBeNull();
+    expect(hands.onEdit.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it.each([
+    ["it is locked", { locked: true }],
+    ["it is the memory of an assistant", { one: doc({ kind: "memory" }) }],
+    ["it is a file of another computer", { one: doc({ here: "otherComputer" }) }],
+  ])("stays closed where %s", async (_, more) => {
+    await opened(more);
+    last().acted();
+    await expect(ask()).rejects.toMatchObject({ code: "locked" });
+    expect(hands.onEdit).not.toHaveBeenCalled();
+  });
+
+  it("refuses what does not say whether", async () => {
+    await opened();
+    last().acted();
+    for (const wrong of [null, {}, { on: 1 }])
+      await expect(ask(wrong)).rejects.toMatchObject({ code: "invalid" });
   });
 });
 

@@ -436,6 +436,7 @@
   "pluginTurnedOffWhy": "Lo apagaste tú. Tus tareas y documentos quedan como están.",
   "pluginNotOpen": "El complemento {{name}} no está abierto",
   "pluginNotRead": "No se pudo leer su copia. Si reintentar no ayuda, cierra Tisty y ábrelo: repone la suya.",
+  "pluginNotReadInstall": "No se pudo leer su copia. Reintenta, o vuelve a instalarlo en Configuración › Complementos.",
   "pluginShut": "{{name}} se cerró",
   "pluginWithdrawnSecurity": "Se retiró del directorio por seguridad: «{{name}}». Tú decides si lo enciendes o lo eliminas.",
   "pluginWithdrawnTerms": "Se retiró del directorio por incumplir los términos: «{{name}}». Tú decides si lo enciendes o lo eliminas.",
@@ -546,8 +547,10 @@
   "pluginSaidUnreadable": "El complemento le envió a Tisty un mensaje que no se puede leer.",
   "pluginSaidSilenced": "Apagaste las notificaciones de Tisty. Se encienden en Configuración.",
   "pluginSaidNoticesOff": "El sistema no deja que Tisty muestre notificaciones.",
-  "welcomePlugins": "Tisty trae cinco complementos",
-  "welcomePluginsWhy": "Ya vienen encendidos. En Configuración › Complementos puedes apagar o eliminar los que no uses, y volver a instalarlos.",
+  "welcomePlugins_one": "Tisty trae un complemento",
+  "welcomePlugins_other": "Tisty trae {{count}} complementos",
+  "welcomePluginsWhy_one": "Ya viene encendido. En Configuración › Complementos puedes apagarlo o eliminarlo, y volver a instalarlo.",
+  "welcomePluginsWhy_other": "Ya vienen encendidos. En Configuración › Complementos puedes apagar o eliminar los que no uses, y volver a instalarlos.",
   "welcomePluginsSame": "Tus tareas y documentos siguen donde estaban.",
   "welcomePluginsMore": "Más adelante podrás instalar también los de la comunidad.",
   "welcomePluginDiary": "Diario",
@@ -565,5 +568,7 @@
   "pluginWriteYesTheirs": "Conservarla",
   "pluginAgentsReplacesTitle": "{{name}} quiere escribir la skill «{{other}}» sobre la que el agente ya tenía",
   "pluginAgentsReplaces": "Los archivos que {{name}} tenía en esa carpeta cambian o se quitan. Tisty guarda antes un respaldo de cada uno.",
-  "pluginAgentsReplacesYes": "Escribir la de Tisty"
+  "pluginAgentsReplacesYes": "Escribir la de Tisty",
+  "pluginAgentsHeadsTitle": "{{name}} quiere cambiar el encabezado de la skill «{{other}}»",
+  "pluginAgentsRetimesTitle": "{{name}} quiere cambiar cuándo corre el hook «{{other}}»"
 }

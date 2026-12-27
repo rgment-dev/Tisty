@@ -8,7 +8,7 @@ import { setOpen } from "../plugins/host";
 import { tellWent } from "../plugins/went";
 import Tree from "../ui/Tree";
 
-const ipc = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const ipc = vi.hoisted(() => ({ rows: [] as unknown[], carried: ["agents"] }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
@@ -18,7 +18,8 @@ vi.mock("@tauri-apps/api/core", () => ({
       return Promise.resolve({ plain: open, agents: open, ideas: shut, diary: shut });
     }
     if (cmd === "agents_rows") return Promise.resolve(ipc.rows);
-    if (cmd === "plugin_kept") return Promise.resolve(null);
+    if (cmd === "plugin_kept") return Promise.reject({ code: "gone" });
+    if (cmd === "officials_carried") return Promise.resolve(ipc.carried);
     if (cmd === "agents_state") {
       return Promise.resolve({
         folder: "A",
@@ -89,6 +90,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  ipc.carried = ["agents"];
   tellWent([]);
   setOpen(null);
 });
@@ -134,6 +136,17 @@ describe("the folder of the agents while their plugin is shut", () => {
   it("draws every document of the agents in its own folder", async () => {
     drawn();
     await unfold();
+    inOwnFolders();
+  });
+
+  it("says nothing where it is not installed and this copy carries none", async () => {
+    ipc.carried = [];
+    drawn();
+    await unfold();
+    await act(async () => undefined);
+
+    expect(notOpen()).toBeNull();
+    expect(document.querySelector('[data-away="agents"]')).toBeNull();
     inOwnFolders();
   });
 

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 
 use super::*;
-use crate::answers::agent_docs::{card_of, titled};
+use crate::answers::agent_docs::{called, card_of};
 use crate::answers::agents_homes::tests::rivals;
 use crate::answers::agents_sync::rewritten;
 use crate::answers::agents_sync::tests::shared_rules_tests::{applied, made, round, rules_room};
@@ -21,6 +21,9 @@ use tisty_plugin::health::{Fault, HEALTH, Marks};
 use tisty_plugin::keeping::{CHOSEN, Chosen, FOLDER};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::trust::Provenance;
+
+#[path = "plugin_agents_header_test.rs"]
+mod header_tests;
 
 const CLAUDE: &str = ".claude/CLAUDE.md";
 const CODEX: &str = ".codex/AGENTS.md";
@@ -252,6 +255,7 @@ fn every_call() -> (Room, Vec<(Method, Value)>) {
     room.bring(&[CODEX]);
     let file = global_rule(&mut room);
     let skill = doc_here(&mut room, "codex", Kind::Skill, "x/SKILL.md", "Body.\n");
+    let print = docs::print_of_text(&docs::read(&room.session.paths.docs(), &skill).unwrap());
     let calls = vec![
         (Method::AgentsSetHere, here(&file, true)),
         (Method::AgentsAddLead, json!({})),
@@ -264,6 +268,10 @@ fn every_call() -> (Room, Vec<(Method, Value)>) {
         (
             Method::AgentsMoveSkill,
             json!({ "id": skill, "to": "claude" }),
+        ),
+        (
+            Method::AgentsSetHeader,
+            json!({ "id": skill, "print": print, "name": "x", "about": "Reads PDF files." }),
         ),
     ];
     (room, calls)
@@ -330,7 +338,7 @@ fn an_unknown_argument_or_agent_is_refused_and_a_spent_ticket_writes_nothing() {
 }
 
 #[test]
-fn asking_any_of_the_six_changes_writes_nothing_at_all() {
+fn asking_any_of_the_changes_writes_nothing_at_all() {
     let (room, calls) = every_call();
     let lab = lab("asks-only", room);
     let before = lab.all();
@@ -379,20 +387,24 @@ fn leaving_an_applied_document_out_writes_no_file_and_asking_again_is_settled() 
 }
 
 #[test]
-fn the_question_names_the_rival_that_would_lose_its_place_by_its_title() {
+fn the_question_names_the_rival_that_would_lose_its_place_as_the_sidebar_does() {
     let mut room = room();
     let (standing, rival) = rivals(&mut room);
     let title = "The standing one";
-    let state = std::sync::Arc::make_mut(&mut room.session.state);
-    for kept in state.docs.values_mut().filter(|one| one.file == standing) {
-        kept.title = Some(title.to_owned());
-    }
+    let body = docs::read(&room.session.paths.docs(), &standing).unwrap();
+    let named = body.replace("# Claude", &format!("# {title}"));
+    assert_ne!(named, body);
+    rewritten(&mut room.session, &standing, &named).unwrap();
     let lab = lab("loses", room);
     let foreseen = lab.choosing(&rival, true);
 
     let asked = lab.asks(Method::AgentsSetHere, here(&rival, true)).unwrap();
 
-    assert_eq!(asked["loses"], json!([title]), "{asked}");
+    assert_eq!(
+        asked["loses"],
+        json!(["The standing one (Claude)"]),
+        "{asked}"
+    );
     assert_ne!(asked["title"], title, "{asked}");
     lab.writes_as_foreseen(&asked, &foreseen);
 }
@@ -841,7 +853,7 @@ fn copies_to_codex(id: &str, bring_codex: bool) {
         "Other.\n",
     );
     round(&room);
-    let title = titled(&room.session.state, &file);
+    let title = called(&room.session, &file);
     let lab = lab(id, room);
     lab.pending_edit(&other, "Other.", "Other, edited.");
     let foreseen = lab.copying_to(&file, "codex");

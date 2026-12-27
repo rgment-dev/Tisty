@@ -160,7 +160,7 @@ Ningún plugin puede ocultar las opciones que conservan lo escrito: copiar, expo
 
 ### cards y trees
 
-Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional. Una tarjeta admite también `panel` y `hides`, como una [hoja](#sheets).
+Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Con `"reading": true`, el documento se abre para leer, y la tarjeta lo abre para escribir con [`card.setEditing`](api.md). Sin eso, el documento se abre para escribir. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional. Una tarjeta admite también `panel` y `hides`, como una [hoja](#sheets).
 
 Un árbol define además cómo se ve la carpeta y qué se abre con ella. Todo es opcional.
 

@@ -9,6 +9,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - Un modo de captura admite `shortcut`: la persona elige las teclas que lo abren.
 - Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
 - `ui.open` admite `history`, que abre las versiones anteriores de un documento.
+- `ui.open` admite `section` con `settings`, que abre una página de la configuración de Tisty: `agents`.
 - `docs.openLink` abre un enlace de un documento, justo después de un clic de la persona.
 - `docs.listEntries` devuelve un documento por sus entradas: los días de un diario, las notas de la hoja de ideas o las secciones de cualquier otro.
 - Una hoja o una tarjeta indica con `panel` si el panel lateral del documento se muestra, y con `hides` qué opciones no lleva su menú.
@@ -22,6 +23,8 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - `agents.keep` admite `theirs`, que deja la skill que el agente ya tenía, y `tisty` ahora escribe sobre ella.
 - `agents.check` entrega `hookAgents`, los agentes que admiten hooks.
 - Una tarjeta indica en `shows` que dibuja el cambio que espera, y puede pedir `agents.getChanges` por adelantado.
+- Una tarjeta indica en `reading` que su documento se abre para leer.
+- Llamadas nuevas: `agents.setHeader`, para cambiar el nombre y la descripción de una skill o cuándo se ejecuta un hook, y `card.setEditing`, para abrir el documento de una tarjeta y escribir en él.
 - `agents.runSync` vuelve a sincronizar los archivos de los agentes, y `agents.setSync` pausa o reanuda la sincronización.
 - `docs.updateEntry` cambia el texto de una de esas entradas y `docs.deleteEntry` pide a la persona quitarla. Las dos sirven también en el diario.
 - Lo que un plugin escribe en el diario o en las ideas queda a nombre de la persona si hizo clic o tecleó en su hoja justo antes, o si es exactamente lo que escribió en la captura rápida. La regla es la misma para todos los plugins.

@@ -259,6 +259,8 @@ export interface PluginCard extends PluginAround {
   readonly ahead?: readonly PluginCardAhead[];
   // What the card draws by itself. With "proposal", it says that a change of an assistant waits, and Tisty no longer does.
   readonly shows?: readonly "proposal"[];
+  // The document opens to be read, until the card opens it for writing with `card.setEditing`. Left out, it opens for writing.
+  readonly reading?: boolean;
 }
 
 export interface PluginSettingWords {

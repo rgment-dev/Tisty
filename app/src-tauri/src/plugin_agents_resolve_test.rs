@@ -1705,6 +1705,8 @@ fn writing_over_the_skill_the_assistant_had_shows_every_file_it_changes_or_takes
     let question = desk.question("tisty");
     assert_eq!(question["kind"], "agents", "{question}");
     assert_eq!(question["does"], "replaces", "{question}");
+    assert_eq!(question["to"], "Kiro", "{question}");
+    assert_eq!(question["files"][0]["assistant"], "Kiro", "{question}");
     let does = |end: &str| {
         let files = question["files"].as_array().unwrap();
         let one = files

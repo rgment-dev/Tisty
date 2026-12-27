@@ -19,6 +19,7 @@ use super::named_places::place_named;
 use super::tickets::Tickets;
 use super::told::as_declared;
 use crate::answers::agent_docs::{self, Brought, Spot, as_brought};
+use crate::answers::agent_skills;
 use crate::answers::agents_readers::{TheirsForeseen, theirs_chosen, theirs_foreseen};
 use crate::answers::agents_sync::{self, Line, compared, too_long};
 use crate::answers::papers::writable;
@@ -359,7 +360,7 @@ fn over_theirs(
 }
 
 fn ask_theirs(session: &Session, record: &Installed, change: OverTheirs) -> Result<Value, Refused> {
-    let title = agent_docs::titled(&session.state, &change.asked.file);
+    let title = agent_skills::whole_called(session, &change.asked.file);
     let foreseen = change.foreseen.clone();
     let stays = change.asked.side == Side::Theirs;
     let ticket = WAITING_THEIRS.put(&record.id, change);

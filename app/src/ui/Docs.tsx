@@ -57,6 +57,7 @@ import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
 import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
+import { opensReading, useCardHere } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import { useHosted } from "../plugins/host";
@@ -577,7 +578,10 @@ export default function Docs({
   const agentsWent = useWent("agents");
   const agentsWork = useAgentsWork();
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
-  const agent = agentsWent ? uncarded(carded) : carded;
+  const cardDown = useCardFell(open?.file);
+  const { plugins } = useHosted();
+  const overIt = useCardHere(open && carded.held ? open.file : "", String(bolted));
+  const agent = agentsWent ? uncarded(carded, cardDown, opensReading(overIt, plugins)) : carded;
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
@@ -734,9 +738,7 @@ export default function Docs({
   const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting && !stays);
   const settling = kind !== null && !sheetHere.plain && awaited;
   const staged = inDiary || ownSheet || settling;
-  const { plugins } = useHosted();
   const ways = useSheetWays();
-  const cardDown = useCardFell(open?.file);
   const ofCard = agentShown || (agentsWent && carded.doc !== null);
   const around = shows ? aroundSheet(shows, plugins) : ofCard ? aroundCard(plugins, ways) : null;
   const panelled = around ? around.panel || (ofCard && cardDown) : !settling && !agentShown;
@@ -1187,7 +1189,7 @@ export default function Docs({
                       <>
                         {placed}
                         <div className="lent-above">
-                          <AgentCardLent card={leftHere} />
+                          <AgentCardLent card={leftHere} writing={!still && !agent.held} />
                         </div>
                       </>
                     ) : (

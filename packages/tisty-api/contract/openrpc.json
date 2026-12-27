@@ -2104,6 +2104,65 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "AgentsSetHeaderArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "description": "What a skill is for. It is written on one line.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "agents": {
+            "description": "The ids of the assistants a hook is for.",
+            "items": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "event": {
+            "$ref": "#/components/schemas/HookEvent",
+            "description": "When a hook runs."
+          },
+          "id": {
+            "description": "The id of the document, as agents.list or agents.listHooks gives it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of a skill: lowercase letters, digits and dashes.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "print": {
+            "description": "What names its words, as print of agents.get.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "description": "How many seconds a hook may take.",
+            "format": "uint32",
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/HookTools",
+            "description": "Which tools a hook runs around. Only any when it runs around none."
+          }
+        },
+        "required": [
+          "id",
+          "print"
+        ],
+        "type": "object"
+      },
       "AgentsSetHereArgs": {
         "additionalProperties": false,
         "properties": {
@@ -2793,6 +2852,19 @@
         },
         "required": [
           "height"
+        ],
+        "type": "object"
+      },
+      "CardSetEditingArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "description": "Whether the person writes in the document, or only reads it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
         ],
         "type": "object"
       },
@@ -9217,6 +9289,16 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "SettingsSection": {
+        "description": "A page of the settings of Tisty.",
+        "oneOf": [
+          {
+            "const": "agents",
+            "description": "What Tisty writes for the agents of this computer, and in whose folders.",
+            "type": "string"
+          }
+        ]
+      },
       "ShareCheckArgs": {
         "properties": {
           "share": {
@@ -11042,6 +11124,10 @@
           "kind": {
             "$ref": "#/components/schemas/OpenKind",
             "description": "What to open."
+          },
+          "section": {
+            "$ref": "#/components/schemas/SettingsSection",
+            "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid."
           }
         },
         "required": [
@@ -14310,6 +14396,223 @@
         ]
       },
       "x-tisty-since": "1.0"
+    },
+    {
+      "description": "What is left out stays as it is, and so does the rest of the document. A header of a skill that is missing or cannot be read is written again with what the call says. A hook goes on running as each computer registered it until the person registers it again. Tisty shows the person the lines and every file that would change, and only their yes does it, for what was shown alone. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/agents-off"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        },
+        {
+          "$ref": "#/components/errors/changed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "What a skill is for",
+          "params": [
+            {
+              "name": "about",
+              "value": "Writes the notes of a release"
+            },
+            {
+              "name": "id",
+              "value": "2026-12-02-release-notes.md"
+            },
+            {
+              "name": "print",
+              "value": "5f0c1e"
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        },
+        {
+          "name": "When a hook runs",
+          "params": [
+            {
+              "name": "event",
+              "value": "stop"
+            },
+            {
+              "name": "id",
+              "value": "2026-12-03-guard.md"
+            },
+            {
+              "name": "print",
+              "value": "9b2d7a"
+            },
+            {
+              "name": "timeoutSeconds",
+              "value": 30
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        }
+      ],
+      "name": "agents.setHeader",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of the document, as agents.list or agents.listHooks gives it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "What names its words, as print of agents.get.",
+          "name": "print",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "What a skill is for. It is written on one line.",
+          "name": "about",
+          "required": false,
+          "schema": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "The ids of the assistants a hook is for.",
+          "name": "agents",
+          "required": false,
+          "schema": {
+            "items": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          }
+        },
+        {
+          "description": "When a hook runs.",
+          "name": "event",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/HookEvent"
+          }
+        },
+        {
+          "description": "The name of a skill: lowercase letters, digits and dashes.",
+          "name": "name",
+          "required": false,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "How many seconds a hook may take.",
+          "name": "timeoutSeconds",
+          "required": false,
+          "schema": {
+            "format": "uint32",
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Which tools a hook runs around. Only any when it runs around none.",
+          "name": "tools",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/HookTools"
+          }
+        }
+      ],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Asks the person to change the name of a skill or what it is for, or when a hook runs.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsSetHeaderArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "agents-off": "Agents is off on this computer.",
+        "changed": "Its words are no longer the ones print names, or something moved while the person looked. Nothing was written.",
+        "denied": "The plugin lacks the permission, or agents.hooks for a hook, or no click or key of the person, nor a command they ran, is behind the call.",
+        "invalid": "It says nothing to change, or something the document does not have, or what it says does not fit, or it leaves out what the header lacks.",
+        "locked": "The document is locked or put away.",
+        "missing": "There is no such document, or docs.read does not reach every document it touches.",
+        "unfit": "It is neither the main file of a skill nor a hook, it holds words the person has not approved, it is of another computer, or the name is one of Tisty's."
+      },
+      "x-tisty-limits": {
+        "aboutCharacters": 2000,
+        "agents": 32,
+        "timeoutSecondsMost": 600
+      },
+      "x-tisty-permissions": {
+        "may": [
+          {
+            "id": "agents.hooks",
+            "risk": "critical"
+          }
+        ],
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.write",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
     },
     {
       "description": "It registers what its document says now. Taken out, the person says whether the entries it was brought from go back. In a distribution, which starts if it was stopped, it does so there. Once for a click or a key in the view that asks, within a second, or while one of its commands runs; a yes makes room for one more.",
@@ -19367,6 +19670,83 @@
       "x-tisty-since": "1.0"
     },
     {
+      "description": "Once for a click or a key in the card, within a second, and never out of the card. What is written stays with Tisty: the card is told in card.changed whether the person is writing.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/locked"
+        }
+      ],
+      "examples": [
+        {
+          "name": "The button to edit was pressed",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        }
+      ],
+      "name": "card.setEditing",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "Whether the person writes in the document, or only reads it.",
+          "name": "on",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "nothing",
+        "schema": {
+          "type": "null"
+        }
+      },
+      "summary": "Opens the document under the card for the person to write in it, or leaves it for reading.",
+      "tags": [
+        {
+          "name": "card"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/CardSetEditingArgs"
+      },
+      "x-tisty-errors": {
+        "denied": "The plugin may not show a card, this page is not one, or no click or key of the person is behind the call.",
+        "invalid": "It does not say whether.",
+        "locked": "The document is locked or put away, or nobody writes it on this computer, as the memory of an assistant or a file of another computer."
+      },
+      "x-tisty-limits": {
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "ui.cards",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "Answer when it is done, with null unless it opened a menu. If it fails, Tisty tells the person that the plugin did not do it. When it failed because Tisty refused one of its calls meanwhile, answer with the code and the message of that refusal, and Tisty tells them why in its own words; it shows no words of the plugin. Until then the plugin may open and ask what a click of the person lets it.",
       "errors": [
         {
@@ -23187,6 +23567,23 @@
           }
         },
         {
+          "name": "What Tisty writes for the agents",
+          "params": [
+            {
+              "name": "kind",
+              "value": "settings"
+            },
+            {
+              "name": "section",
+              "value": "agents"
+            }
+          ],
+          "result": {
+            "name": "nothing",
+            "value": null
+          }
+        },
+        {
           "name": "The form for a new skill, in the page of the folder",
           "params": [
             {
@@ -23253,6 +23650,14 @@
           "schema": {
             "type": "boolean"
           }
+        },
+        {
+          "description": "Since 1.1. A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click. In 1.0 it is refused as invalid.",
+          "name": "section",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/SettingsSection"
+          }
         }
       ],
       "result": {
@@ -23275,7 +23680,7 @@
       },
       "x-tisty-errors": {
         "denied": "The plugin lacks the permission.",
-        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, or the manifest declares no page or no such id in opens."
+        "invalid": "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, section with what is not settings, or the manifest declares no page or no such id in opens."
       },
       "x-tisty-limits": {
         "timeoutMs": 10000
@@ -24045,6 +24450,10 @@
                       "hidden"
                     ],
                     "type": "string"
+                  },
+                  "reading": {
+                    "default": false,
+                    "type": "boolean"
                   },
                   "root": {
                     "type": "string"
