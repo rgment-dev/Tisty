@@ -5,6 +5,7 @@ use tisty_carrier::{Hitch, Reached, Secrets, Tokens, Way};
 use tisty_core::config::{CloudAt, Config, Sync, WEBDAV};
 use tisty_core::witness;
 use tisty_core::{Paths, State};
+use tisty_session::past_key;
 use tisty_session::round::Settled;
 use tisty_session::{Desk, Ledger, Refusal, phone};
 
@@ -107,14 +108,24 @@ fn opened() -> Result<Ledger, String> {
     Ok(ledger)
 }
 
-// The log's word wins; before it names the cloud, the key a computer handed this phone opens it.
+// The log's word wins, unless this phone already left the key it names for a later one; before it names the cloud, the
+// key a computer handed this phone opens it.
 pub(crate) fn sealed_of(
     state: &State,
     config: &Config,
     paths: &Paths,
 ) -> Result<Option<(String, String)>, String> {
     if let Some((cloud, named)) = state.sealed_cloud() {
-        return Ok(Some((cloud.to_string(), named.to_string())));
+        let past = tisty_carrier::cloud_of(config.sync.as_ref())
+            .is_some_and(|at| past_key::is_past(&reaching::home_of(paths, at), named));
+        let later = past
+            .then(|| reaching::kept_key(paths, cloud))
+            .flatten()
+            .map(|key| key.named_for(cloud));
+        return Ok(Some((
+            cloud.to_string(),
+            later.unwrap_or_else(|| named.to_string()),
+        )));
     }
     let Some(cloud) = config.key_handed.as_deref() else {
         return Ok(None);

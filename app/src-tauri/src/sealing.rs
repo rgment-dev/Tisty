@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
-use tisty_carrier::{Hitch, Left, Remote, Sealing, Stepped, Turn, Turning};
+use tisty_carrier::{Hitch, Left, Remote, SealedAs, Sealing, Stepped, Turn, Turning};
 use tisty_core::Op;
 use tisty_core::config::CloudAt;
 use tisty_core::witness::{self, Fact, channel};
@@ -28,13 +28,15 @@ pub struct Turns {
     driven: AtomicU64,
     last: Mutex<Option<Told>>,
     keying: Mutex<()>,
-    wiping: AtomicBool,
+    pub(crate) wiping: AtomicBool,
+    /// How much of the copy of the key before is still up there, as last heard, for the word it was heard under.
+    pub(crate) key_left: Mutex<Option<(SealedAs, usize)>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Told {
-    pub on: bool,
+    pub turn: &'static str,
     pub step: &'static str,
     pub done: usize,
     pub left: usize,
@@ -59,6 +61,10 @@ pub struct Shown {
     pub wiping: bool,
     pub plain_left: bool,
     pub reading: Option<tisty_carrier::Reading>,
+    pub turned: u32,
+    /// The other computers whose Tisty does not know how a key turns, or none where turning it is not offered.
+    pub rekey: Option<Vec<String>>,
+    pub key_left: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -68,7 +74,7 @@ pub struct Room {
     pub needed: u64,
 }
 
-fn turned_at(session: &Session) -> Option<(CloudAt, PathBuf)> {
+pub(crate) fn turned_at(session: &Session) -> Option<(CloudAt, PathBuf)> {
     let at = tisty_carrier::cloud_of(session.config.sync.as_ref())?.clone();
     let home = session.reach.home_of(&at);
     Some((at, home))
@@ -79,24 +85,32 @@ pub(crate) fn word_here(home: &Path) -> String {
 }
 
 // This machine runs a build that knows how a cloud turns, so only the others are waited for.
-fn behind(session: &Session) -> Vec<String> {
+pub(crate) fn behind(session: &Session, release: &str) -> Vec<String> {
     let here = &session.config.device_id;
     session
         .state
-        .not_yet_on(tisty_carrier::TURNS)
+        .not_yet_on(release)
         .into_iter()
         .filter(|device| device != here)
         .map(|device| session.state.called(&device))
         .collect()
 }
 
-fn told_last(turns: &Turns, on: bool) -> Option<Told> {
+fn said_of(turn: Turn) -> &'static str {
+    match turn {
+        Turn::On => "on",
+        Turn::Off => "off",
+        Turn::Rekey => "rekey",
+    }
+}
+
+fn told_last(turns: &Turns, turn: Turn) -> Option<Told> {
     turns
         .last
         .lock()
         .ok()
         .and_then(|last| last.clone())
-        .filter(|told| told.on == on)
+        .filter(|told| told.turn == said_of(turn))
 }
 
 #[tauri::command(async)]
@@ -121,6 +135,9 @@ pub fn sealing_shown(
             wiping: false,
             plain_left: false,
             reading: None,
+            turned: 0,
+            rekey: None,
+            key_left: None,
         });
     };
     let word = word_here(&home);
@@ -139,9 +156,14 @@ pub fn sealing_shown(
         (Sealing::Copying(_) | Sealing::Closed, None) => "elsewhere",
         (Sealing::Plain | Sealing::Unsaid, None) => "plain",
     };
-    let turning = ours.map(|left| told_last(&turns, left.on).unwrap_or_else(|| standing_of(&left)));
+    let turning =
+        ours.map(|left| told_last(&turns, left.turn).unwrap_or_else(|| standing_of(&left)));
     let orphan = state == "elsewhere"
         && tisty_carrier::idle_for(&word).is_some_and(|idle| idle >= ORPHANED_AFTER);
+    let named = tisty_carrier::sealed_in(&word);
+    let turned = named.as_ref().map_or(0, |said| said.turned);
+    let rekey = (state == "sealed" && turned == 0 && crate::rekeying::worth_it(&session))
+        .then(|| behind(&session, tisty_carrier::REKEYS));
     Ok(Shown {
         cloud: Some(at.provider),
         state,
@@ -149,7 +171,7 @@ pub fn sealing_shown(
         held: kept,
         confirmed,
         phrase_elsewhere,
-        behind: behind(&session),
+        behind: behind(&session, tisty_carrier::TURNS),
         turning,
         orphan,
         wiping: turns.wiping.load(Ordering::Acquire),
@@ -158,6 +180,9 @@ pub fn sealing_shown(
             _ => false,
         },
         reading: tisty_carrier::reading(&home),
+        turned,
+        rekey,
+        key_left: named.and_then(|said| crate::rekeying::left_heard(&turns, &said)),
     })
 }
 
@@ -173,12 +198,12 @@ fn reached(home: &Path, at: &CloudAt) -> Answer<Arc<dyn Remote>> {
     })
 }
 
-fn plain_of(session: &Mutex<Session>) -> Answer<(Arc<dyn Remote>, PathBuf, CloudAt)> {
+pub(crate) fn plain_of(session: &Mutex<Session>) -> Answer<(Arc<dyn Remote>, PathBuf, CloudAt)> {
     let (at, home) = turned_at(&held(session)).ok_or_else(|| Refusal::of("sealingNoCloud"))?;
     Ok((reached(&home, &at)?, home, at))
 }
 
-fn refused_by(hitch: Hitch, provider: &str) -> Refusal {
+pub(crate) fn refused_by(hitch: Hitch, provider: &str) -> Refusal {
     if matches!(hitch, Hitch::Busy { .. }) {
         return Refusal::of("sealingBusy");
     }
@@ -200,7 +225,7 @@ fn said_sealed(session: &Mutex<Session>, cloud: String, named: Option<String>) -
         })
 }
 
-fn keyed(session: &Mutex<Session>, cloud: &str, named: &str) -> Answer<()> {
+pub(crate) fn keyed(session: &Mutex<Session>, cloud: &str, named: &str) -> Answer<()> {
     let known = held(session).state.sealed.get(cloud).cloned();
     match known.as_deref() == Some(named) {
         true => Ok(()),
@@ -208,8 +233,28 @@ fn keyed(session: &Mutex<Session>, cloud: &str, named: &str) -> Answer<()> {
     }
 }
 
-fn key_of(session: &Mutex<Session>, cloud: &str) -> Answer<CloudKey> {
-    crate::identity::cloud_key(session, cloud)?.ok_or_else(|| Refusal::of("sealingPhrase"))
+pub(crate) fn key_of(session: &Mutex<Session>, sealed: &SealedAs) -> Answer<CloudKey> {
+    crate::identity::cloud_key(session, sealed)?.ok_or_else(|| Refusal::of("sealingPhrase"))
+}
+
+// While the key turns both are needed: the one before opens what is copied, and the next one seals it.
+fn resumed(
+    session: &Mutex<Session>,
+    plain: Arc<dyn Remote>,
+    home: &Path,
+    left: &Left,
+) -> Answer<(Turning, CloudKey)> {
+    let other = || Refusal::of("cloudOtherPhrase");
+    let key = crate::identity::key_named(session, &left.cloud, &left.named)?.ok_or_else(other)?;
+    let copies = left.turn == Turn::Rekey && !left.switched && !left.giving_up;
+    let turning = match (copies, left.turned.checked_sub(1)) {
+        (true, Some(before)) => {
+            let was = key_of(session, &SealedAs::of(left.cloud.as_str(), before))?;
+            Turning::resume_rekey(plain, home, (was, key.clone()))
+        }
+        _ => Turning::resume(plain, home, key.clone()),
+    };
+    Ok((turning.ok_or_else(other)?, key))
 }
 
 #[tauri::command(async)]
@@ -225,12 +270,15 @@ pub async fn sealing_room(session: tauri::State<'_, Mutex<Session>>) -> Answer<R
 }
 
 fn chosen_cloud(session: &Session, on: bool) -> Answer<String> {
-    if !behind(session).is_empty() {
+    if !behind(session, tisty_carrier::TURNS).is_empty() {
         return Err(Refusal::of("sealingBehind"));
     }
     let (_, home) = turned_at(session).ok_or_else(|| Refusal::of("sealingNoCloud"))?;
     match (on, tisty_carrier::sealing_in(&word_here(&home))) {
         (true, _) => tisty_core::store::peek_identity(session.paths.store()),
+        (false, Sealing::Sealed(said)) if said.turned > 0 => {
+            return Err(Refusal::of("sealingTurned"));
+        }
         (false, Sealing::Sealed(said)) => Some(said.cloud),
         (false, _) => None,
     }
@@ -253,6 +301,17 @@ fn claim_keyed(app: &AppHandle, home: &Path, cloud: &str, named: &str) {
     }
 }
 
+// An emptied cloud may have lost every sign of the keys done with, and the signed log still names the last one.
+fn turn_to_seal(
+    (plain, home, cloud): (Arc<dyn Remote>, PathBuf, String),
+    logged: Option<&CloudKey>,
+) -> Result<u32, Hitch> {
+    if let Some(logged) = logged {
+        tisty_carrier::key_used(&home, &SealedAs::of(cloud.as_str(), logged.turned()))?;
+    }
+    tisty_carrier::turn_to_seal(&*plain, &home, &cloud)
+}
+
 #[tauri::command(async)]
 pub async fn sealing_begin(
     app: AppHandle,
@@ -267,9 +326,21 @@ pub async fn sealing_begin(
             session.config.device_id.0.clone(),
         )
     };
-    let key =
-        crate::identity::confirmed_key(&session)?.ok_or_else(|| Refusal::of("sealingPhrase"))?;
+    let seed =
+        crate::identity::confirmed_seed(&session)?.ok_or_else(|| Refusal::of("sealingPhrase"))?;
     let (plain, home, at) = plain_of(&session)?;
+    let turned = match on {
+        true => {
+            let logged = held(&session).state.sealed.get(&cloud).cloned();
+            let asked = (plain.clone(), home.clone(), cloud.clone());
+            let past = logged.and_then(|named| CloudKey::of_named(&seed, &cloud, &named));
+            elsewhere(move || turn_to_seal(asked, past.as_ref()))
+                .await?
+                .map_err(|hitch| refused_by(hitch, &at.provider))?
+        }
+        false => 0,
+    };
+    let key = CloudKey::of_turn(&seed, turned);
     let named = key.named_for(&cloud);
     let turn = if on { Turn::On } else { Turn::Off };
     let (said, there) = (cloud.clone(), home.clone());
@@ -282,9 +353,7 @@ pub async fn sealing_begin(
     }
     let unmarked = home.clone();
     let _ = elsewhere(move || unmark_wiped(&unmarked)).await;
-    if let (Some(left), Ok(mut last)) = (Turning::left(&home), turns.last.lock()) {
-        *last = Some(going_from(&left));
-    }
+    set_going(&turns, &home);
     if on {
         let keying = app.clone();
         elsewhere(move || claim_keyed(&keying, &home, &cloud, &named)).await?;
@@ -303,7 +372,6 @@ fn given_up(
     app: &AppHandle,
     plain: Arc<dyn Remote>,
     home: &Path,
-    key: CloudKey,
     store: &str,
     provider: &str,
 ) -> Answer<bool> {
@@ -321,14 +389,17 @@ fn given_up(
         })
     };
     let done = match Turning::left(home) {
-        Some(left) => match Turning::resume(plain, home, key) {
-            Some(turning) => turning.abort(|| unkeyed(left.on, &left.cloud)),
-            None => return Err(Refusal::of("sealingPhrase")),
-        },
-        None => Turning::orphaned(plain, home, key, store, ORPHANED_AFTER, |turn| {
-            unkeyed(turn == Turn::On, store)
-        })
-        .map(|turn| turn.is_some()),
+        Some(left) => resumed(&session, plain, home, &left)?
+            .0
+            .abort(|| unkeyed(left.on, &left.cloud)),
+        None => {
+            let turned = tisty_carrier::sealed_in(&word_here(home)).map_or(0, |said| said.turned);
+            let key = key_of(&session, &SealedAs::of(store, turned))?;
+            Turning::orphaned(plain, home, key, store, ORPHANED_AFTER, |turn| {
+                unkeyed(turn == Turn::On, store)
+            })
+            .map(|turn| turn.is_some())
+        }
     };
     done.map_err(|hitch| {
         refused
@@ -359,10 +430,8 @@ async fn cancelled(app: &AppHandle, session: &Mutex<Session>) -> Answer<bool> {
     let (plain, home, at) = plain_of(session)?;
     let store = tisty_core::store::peek_identity(held(session).paths.store())
         .ok_or_else(|| Refusal::of("sealingNoCloud"))?;
-    let cloud = Turning::left(&home).map_or_else(|| store.clone(), |left| left.cloud);
-    let key = key_of(session, &cloud)?;
     let app = app.clone();
-    elsewhere(move || given_up(&app, plain, &home, key, &store, &at.provider)).await?
+    elsewhere(move || given_up(&app, plain, &home, &store, &at.provider)).await?
 }
 
 #[tauri::command(async)]
@@ -397,11 +466,12 @@ pub async fn sealing_wipe(
 
 async fn wiped_behind(session: &Mutex<Session>) -> Answer<usize> {
     let (plain, home, at) = plain_of(session)?;
-    let cloud = match tisty_carrier::sealing_in(&word_here(&home)) {
-        Sealing::Sealed(said) => said.cloud,
+    let sealed = match tisty_carrier::sealing_in(&word_here(&home)) {
+        Sealing::Sealed(said) => said,
         _ => return Err(Refusal::of("sealingNoCloud")),
     };
-    let key = key_of(session, &cloud)?;
+    let key = key_of(session, &sealed)?;
+    let cloud = sealed.cloud;
     let marked = (home.join(PLAIN_WIPED), cloud.clone());
     let wiped = elsewhere(move || tisty_carrier::wipe_behind(plain, &home, key, &cloud))
         .await?
@@ -421,7 +491,7 @@ fn unmark_wiped(home: &Path) {
 }
 
 // Asking the provider whether old files are left would list the whole cloud, so this computer remembers it wiped them.
-fn plain_left(home: &Path, cloud: &str) -> bool {
+pub(crate) fn plain_left(home: &Path, cloud: &str) -> bool {
     std::fs::read_to_string(home.join(PLAIN_WIPED)).map_or(true, |said| said.trim() != cloud)
 }
 
@@ -434,14 +504,25 @@ fn told(app: &AppHandle, turns: &Turns, said: Option<Told>) {
 
 fn standing_of(left: &Left) -> Told {
     Told {
-        on: left.on,
-        step: if left.closed { "closed" } else { "copying" },
+        turn: said_of(left.turn),
+        step: match (left.switched, left.closed) {
+            (true, _) => "wiping",
+            (false, true) => "closed",
+            (false, false) => "copying",
+        },
         done: 0,
         left: 0,
         refused: 0,
         stopped: true,
         why: None,
         waiting: None,
+    }
+}
+
+// Said at once, so a card looked at before the first step never takes the turn for a stopped one.
+pub(crate) fn set_going(turns: &Turns, home: &Path) {
+    if let (Some(left), Ok(mut last)) = (Turning::left(home), turns.last.lock()) {
+        *last = Some(going_from(&left));
     }
 }
 
@@ -455,13 +536,13 @@ fn going_from(left: &Left) -> Told {
 fn retold(
     app: &AppHandle,
     turns: &Turns,
-    on: bool,
+    turn: Turn,
     stopped: bool,
     why: Option<String>,
     waiting: Option<&'static str>,
 ) {
-    let mut said = told_last(turns, on).unwrap_or(Told {
-        on,
+    let mut said = told_last(turns, turn).unwrap_or(Told {
+        turn: said_of(turn),
         step: "copying",
         done: 0,
         left: 0,
@@ -478,7 +559,7 @@ fn retold(
 
 pub fn stopped_here(app: &AppHandle, home: &Path) -> Option<bool> {
     let left = Turning::left(home)?;
-    Some(told_last(&app.state::<Turns>(), left.on).is_none_or(|said| said.stopped))
+    Some(told_last(&app.state::<Turns>(), left.turn).is_none_or(|said| said.stopped))
 }
 
 fn waiting_on(hitch: &Hitch) -> &'static str {
@@ -498,12 +579,12 @@ fn told_of(turning: &Turning, stepped: &Stepped) -> Told {
         Stepped::Copying { done, left } => ("copying", *done, *left),
         Stepped::Closed | Stepped::Settled => ("closed", 0, 0),
         Stepped::Settling { left } => ("settling", 0, *left),
-        Stepped::Switched => ("closed", 0, 0),
-        Stepped::Wiping { gone, left } => ("settling", *gone, *left),
+        Stepped::Switched => ("wiping", 0, 0),
+        Stepped::Wiping { gone, left } => ("wiping", *gone, *left),
         Stepped::Done | Stepped::GaveUp => ("done", 0, 0),
     };
     Told {
-        on: turning.turn() == Turn::On,
+        turn: said_of(turning.turn()),
         step,
         done,
         left,
@@ -545,22 +626,23 @@ fn driven(app: &AppHandle, ours: u64) {
     let Some(left) = Turning::left(&home) else {
         return;
     };
-    match told_last(&turns, left.on) {
+    match told_last(&turns, left.turn) {
         None => told(app, &turns, Some(going_from(&left))),
-        Some(_) => retold(app, &turns, left.on, false, None, None),
+        Some(_) => retold(app, &turns, left.turn, false, None, None),
     }
-    let halted = |why: &str| retold(app, &turns, left.on, true, Some(why.to_string()), None);
-    let key = match key_of(&session, &left.cloud) {
-        Ok(key) => key,
-        Err(refusal) => return halted(refusal.code),
-    };
+    let halted = |why: &str| retold(app, &turns, left.turn, true, Some(why.to_string()), None);
     let plain = match reached(&home, &at) {
         Ok(plain) => plain,
         Err(refusal) => return halted(refusal.code),
     };
-    let Some(mut turning) = Turning::resume(plain.clone(), &home, key.clone()) else {
-        return halted("cloudOtherPhrase");
+    let (mut turning, key) = match resumed(&session, plain.clone(), &home, &left) {
+        Ok(both) => both,
+        Err(refusal) => return halted(refusal.code),
     };
+    // Cut between the switch and the log: said now, as nothing else would say it.
+    if left.switched {
+        now_reads(&session, &turning, &at, &key);
+    }
     let mut broken = 0;
     while still(&turns, ours) {
         let stepped = turning.step();
@@ -579,6 +661,10 @@ fn driven(app: &AppHandle, ours: u64) {
                     key,
                     at,
                 );
+                if turning.turn() == Turn::Rekey {
+                    let now = SealedAs::of(left.cloud.as_str(), left.turned);
+                    crate::rekeying::heard_left(&turns, now, turning.unswept());
+                }
                 let _ = ToWindow::Told.everywhere(app);
                 return;
             }
@@ -592,7 +678,12 @@ fn driven(app: &AppHandle, ours: u64) {
                     return;
                 }
             }
-            Ok(stepped) => told(app, &turns, Some(told_of(&turning, &stepped))),
+            Ok(stepped) => {
+                if stepped == Stepped::Switched {
+                    now_reads(&session, &turning, &at, &key);
+                }
+                told(app, &turns, Some(told_of(&turning, &stepped)));
+            }
             Err(Hitch::Broke(why)) if broken < BROKE_TRIES => {
                 broken += 1;
                 witness::note(
@@ -600,7 +691,7 @@ fn driven(app: &AppHandle, ours: u64) {
                     "a step of the turn failed and is tried again",
                     &[("why", Fact::Why(why))],
                 );
-                retold(app, &turns, left.on, false, None, Some("local"));
+                retold(app, &turns, left.turn, false, None, Some("local"));
                 if !rested(&turns, ours, BROKE_AGAIN * broken) {
                     return;
                 }
@@ -609,7 +700,7 @@ fn driven(app: &AppHandle, ours: u64) {
                 let on_what = waiting_on(&hitch);
                 match tisty_carrier::pause_for(hitch, &at.provider) {
                     Ok(wait) => {
-                        retold(app, &turns, left.on, false, None, Some(on_what));
+                        retold(app, &turns, left.turn, false, None, Some(on_what));
                         if !rested(&turns, ours, wait) {
                             return;
                         }
@@ -624,6 +715,28 @@ fn driven(app: &AppHandle, ours: u64) {
 }
 
 // The carrier is built from the turn itself, since the mirror only learns the new word at its next pull.
+fn now_reads(session: &Mutex<Session>, turning: &Turning, at: &CloudAt, key: &CloudKey) {
+    let (cloud, named) = turning.said();
+    // A claim whose key could not be named then is named now, since the place is sealed whatever happens next.
+    if let Err(why) = keyed(session, cloud, named) {
+        witness::warn(
+            channel::CLOUD,
+            "the cloud was sealed and the log could not name its key",
+            &[("why", Fact::Why(why.code.to_string()))],
+        );
+    }
+    let session = held(session);
+    session.reach.tried_for(None);
+    session.reach.seal_with(Some(crate::reaching::Keyed {
+        locked: crate::reaching::Locked {
+            at: at.clone(),
+            cloud: cloud.to_string(),
+            named: named.to_string(),
+        },
+        key: key.clone(),
+    }));
+}
+
 fn ended(
     session: &Mutex<Session>,
     knocking: &crate::handed::Knocking,
@@ -633,27 +746,13 @@ fn ended(
     key: CloudKey,
     at: CloudAt,
 ) {
+    if turning.turn() != Turn::Off {
+        return now_reads(session, turning, &at, &key);
+    }
     let (cloud, named) = {
         let (cloud, named) = turning.said();
         (cloud.to_string(), named.to_string())
     };
-    if turning.turn() == Turn::On {
-        // A claim whose key could not be named then is named now, since the place is sealed whatever happens next.
-        if let Err(why) = keyed(session, &cloud, &named) {
-            witness::warn(
-                channel::CLOUD,
-                "the cloud was sealed and the log could not name its key",
-                &[("why", Fact::Why(why.code.to_string()))],
-            );
-        }
-        let session = held(session);
-        session.reach.tried_for(None);
-        session.reach.seal_with(Some(crate::reaching::Keyed {
-            locked: crate::reaching::Locked { at, cloud, named },
-            key,
-        }));
-        return;
-    }
     if let Err(why) = said_sealed(session, cloud.clone(), None) {
         witness::warn(
             channel::CLOUD,

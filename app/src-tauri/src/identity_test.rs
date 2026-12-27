@@ -65,7 +65,7 @@ fn said_sealed(session: &Mutex<Session>, cloud: &str, by: &Seed) -> String {
 }
 
 fn sealed_now(session: &Mutex<Session>) -> Option<Locked> {
-    held(session).reach.sealed()
+    held(session).reach.keyed().map(|one| one.locked)
 }
 
 #[test]
@@ -99,8 +99,8 @@ fn without_the_phrase_the_cloud_is_read_as_it_stands_and_the_try_is_remembered()
     tauri::async_runtime::block_on(seal_the_cloud(&session));
 
     assert_eq!(sealed_now(&session), None);
-    let (tried, _) = held(&session).reach.tried().unwrap();
-    assert_eq!(tried.cloud, "cloud_one");
+    let tried = held(&session).reach.tried().unwrap();
+    assert_eq!(tried.locked.cloud, "cloud_one");
 }
 
 #[test]
@@ -364,7 +364,7 @@ fn a_key_another_machine_handed_here_opens_a_sealed_cloud_without_the_phrase() {
         Some(key.named_for(&cloud))
     );
     assert_eq!(
-        cloud_key(&session, &cloud)
+        cloud_key(&session, &tisty_carrier::SealedAs::of(cloud.as_str(), 0))
             .unwrap()
             .map(|one| one.named_for(&cloud)),
         Some(key.named_for(&cloud))
@@ -382,7 +382,11 @@ fn a_key_kept_but_never_said_handed_is_not_read() {
     tauri::async_runtime::block_on(seal_the_cloud(&session));
 
     assert_eq!(sealed_now(&session), None);
-    assert!(cloud_key(&session, &cloud).unwrap().is_none());
+    assert!(
+        cloud_key(&session, &tisty_carrier::SealedAs::of(cloud.as_str(), 0))
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -431,7 +435,7 @@ fn a_handed_key_gone_from_the_keychain_falls_back_to_the_phrase() {
     held(&session).config.key_handed = Some(cloud.clone());
 
     assert_eq!(
-        cloud_key(&session, &cloud)
+        cloud_key(&session, &tisty_carrier::SealedAs::of(cloud.as_str(), 0))
             .unwrap()
             .map(|one| one.named_for(&cloud)),
         Some(CloudKey::of(&seed(7)).named_for(&cloud))

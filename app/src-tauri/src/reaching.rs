@@ -24,7 +24,7 @@ pub struct Reaching {
     built: Mutex<Option<Built>>,
     why_not: Mutex<Option<String>>,
     keyed: Mutex<Option<Keyed>>,
-    tried: Mutex<Option<(Locked, usize)>>,
+    tried: Mutex<Option<Tried>>,
     unsealed: Mutex<Option<(String, i64)>>,
     seed_of: Mutex<SeedKnown>,
 }
@@ -49,6 +49,16 @@ impl PartialEq for Locked {
 }
 
 impl Eq for Locked {}
+
+/// What no key here opened, asked again only once the place, its key or the stores taken in change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tried {
+    pub locked: Locked,
+    pub turned: Option<u32>,
+    pub forebears: usize,
+    /// False while the place could not be asked: it stays shut meanwhile, and the next round asks again.
+    pub settled: bool,
+}
 
 #[derive(Clone)]
 pub struct Keyed {
@@ -82,7 +92,7 @@ impl Reaching {
         }
     }
 
-    pub fn tried(&self) -> Option<(Locked, usize)> {
+    pub fn tried(&self) -> Option<Tried> {
         self.tried.lock().ok()?.clone()
     }
 
@@ -131,14 +141,10 @@ impl Reaching {
         }
     }
 
-    pub fn tried_for(&self, locked: Option<(Locked, usize)>) {
+    pub fn tried_for(&self, tried: Option<Tried>) {
         if let Ok(mut held) = self.tried.lock() {
-            *held = locked;
+            *held = tried;
         }
-    }
-
-    pub fn sealed(&self) -> Option<Locked> {
-        self.keyed().map(|one| one.locked)
     }
 
     pub fn keyed(&self) -> Option<Keyed> {

@@ -55,19 +55,22 @@ pub(crate) fn here_now(
     session: &Mutex<Session>,
     knocking: &Knocking,
 ) -> Result<(Here, Option<CloudKey>), Unreached> {
-    let (here, keyed) = place_now(session, knocking)?;
-    let key = match keyed.filter(|keyed| keyed.locked.cloud == here.cloud) {
+    let (here, _, keyed) = place_now(session, knocking)?;
+    let key = match keyed {
         Some(keyed) => opened(knocking, &here, &keyed.key)?.then_some(keyed.key),
         None => None,
     };
     Ok((here, key))
 }
 
-// Only the place: taking an ask away needs no key, so it never waits on the mark.
-pub(crate) fn place_now(
-    session: &Mutex<Session>,
-    knocking: &Knocking,
-) -> Result<(Here, Option<crate::reaching::Keyed>), Unreached> {
+type Place = (
+    Here,
+    tisty_carrier::SealedAs,
+    Option<crate::reaching::Keyed>,
+);
+
+// Only the place, and the key this machine reads it with now: taking an ask away needs none, so it never waits on the mark.
+pub(crate) fn place_now(session: &Mutex<Session>, knocking: &Knocking) -> Result<Place, Unreached> {
     let (at, home, device, paths, keyed) = {
         let session = held(session);
         let at = tisty_carrier::cloud_of(session.config.sync.as_ref())
@@ -91,11 +94,12 @@ pub(crate) fn place_now(
     let here = Here {
         paths,
         device,
-        cloud: sealed.cloud,
+        cloud: sealed.cloud.clone(),
         plain,
         home,
     };
-    Ok((here, keyed))
+    let keyed = keyed.filter(|keyed| keyed.reads(&sealed));
+    Ok((here, sealed, keyed))
 }
 
 struct Free<'a>(&'a AtomicBool);
@@ -150,7 +154,9 @@ fn tended(app: &AppHandle, knocking: &Knocking) {
     else {
         return;
     };
-    let every = match keyed.as_ref().is_some_and(|keyed| keyed.reads(&sealed)) {
+    // One the cloud went on from is no key of it any more: this machine asks for the next one, as if it held none.
+    let keyed = keyed.filter(|keyed| keyed.reads(&sealed));
+    let every = match keyed.is_some() {
         true => ANSWERED_EVERY,
         false => ASKED_EVERY,
     };
@@ -301,9 +307,18 @@ pub(crate) fn kept_for(
     cloud: &str,
     key: &CloudKey,
 ) -> Result<(), String> {
+    let was = kept(cloud).ok().flatten();
     keep(cloud, key)?;
     let was = {
         let mut session = held(session);
+        if let Some(was) = was
+            && let Some(at) = tisty_carrier::cloud_of(session.config.sync.as_ref())
+        {
+            let home = session.reach.home_of(at);
+            let logged = session.state.sealed.get(cloud).map(String::as_str);
+            tisty_session::past_key::went_on(&home, cloud, logged, (&was, key))
+                .map_err(|e| e.to_string())?;
+        }
         let was = session.config.key_handed.clone();
         let named = cloud.to_string();
         session
@@ -515,6 +530,11 @@ pub(crate) fn let_go(session: &Mutex<Session>, knocking: &Knocking) {
 }
 
 impl Knocking {
+    /// The next look is due already, however lately the last one was.
+    pub(crate) fn look_now(&self) {
+        *self.looked.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     fn reset(&self) {
         *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.trusted.lock().unwrap_or_else(PoisonError::into_inner) = None;

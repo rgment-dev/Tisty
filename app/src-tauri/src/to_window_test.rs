@@ -128,7 +128,7 @@ fn a_stuck_round_is_sent_as_its_code_and_name() {
 #[test]
 fn a_sealing_is_sent_as_the_told_it_holds() {
     let told = Told {
-        on: true,
+        turn: "rekey",
         step: "scan",
         done: 1,
         left: 2,
@@ -141,7 +141,7 @@ fn a_sealing_is_sent_as_the_told_it_holds() {
     let word = ToWindow::Sealing(Some(told));
     assert_eq!(word.name(), "sealing");
     assert_eq!(payload(&word), inner);
-    assert_eq!(inner["on"], json!(true));
+    assert_eq!(inner["turn"], json!("rekey"));
 }
 
 #[test]

@@ -844,6 +844,23 @@ pub(crate) async fn carried_round(
     way: Option<String>,
     by: tisty_carrier::Consumer,
 ) -> Answer<Settled> {
+    let settled = carried(app, session, way, by).await;
+    let refused = match &settled {
+        Ok(settled) => settled.refused.as_ref().map(|refused| refused.code),
+        Err(refusal) => Some(refusal.code),
+    };
+    if refused == Some("cloudSealed") {
+        crate::rekeying::let_go_of_the_past(app, session).await;
+    }
+    settled
+}
+
+async fn carried(
+    app: &tauri::AppHandle,
+    session: &tauri::State<'_, Mutex<Session>>,
+    way: Option<String>,
+    by: tisty_carrier::Consumer,
+) -> Answer<Settled> {
     crate::identity::seal_the_cloud(session).await;
     crate::handed::tend(app.clone());
     let Setting {

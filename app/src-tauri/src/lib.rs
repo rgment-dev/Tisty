@@ -80,6 +80,7 @@ mod queued;
 mod quick_keys;
 mod reaching;
 mod refusing;
+mod rekeying;
 mod report;
 mod runs;
 mod sealing;

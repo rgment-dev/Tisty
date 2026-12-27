@@ -353,6 +353,10 @@ async fn moving(
     }
     accessible(&toward).await?;
     let mut end = ends_of(&app, &toward).await?;
+    if let Some(at) = &end.left {
+        let home = held(session).reach.home_of(at);
+        crate::rekeying::ready_to_leave(&app, home).await?;
+    }
     let paths = held(session).paths.clone();
     pending_kept(&paths, Some(&toward));
 

@@ -6,6 +6,7 @@ use tisty_core::config::{CloudAt, GOOGLE, ONEDRIVE, Sync, WEBDAV};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_session::Desk;
 use tisty_session::knock::{self, Door};
+use tisty_session::past_key;
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, OneUse};
 use tisty_share_proto::invite::Invite;
@@ -267,6 +268,12 @@ impl Phone {
             .ok_or("what lets this phone in went missing while the computer answered")?;
         self.with(|ledger| {
             let paths = ledger.paths().clone();
+            // The log goes on naming the key this phone had until the new one reads what the others wrote since.
+            if let Some(was) = reaching::kept_key(&paths, &cloud) {
+                let home = reaching::home_of(&paths, &joining.at);
+                let logged = ledger.state().sealed.get(&cloud).map(String::as_str);
+                past_key::went_on(&home, &cloud, logged, (&was, key)).map_err(|e| e.to_string())?;
+            }
             reaching::keep_key(&paths, &cloud, key)?;
             let tokens = reaching::tokens_of(&paths, &joining.at).map_err(|e| format!("{e:?}"))?;
             password_kept_with(&*tokens, &password, || {

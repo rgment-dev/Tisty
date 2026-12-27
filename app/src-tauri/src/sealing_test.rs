@@ -37,7 +37,7 @@ fn this_machine_is_never_waited_for_and_one_on_an_old_release_is() {
             .unwrap();
     }
 
-    let waited = behind(&session);
+    let waited = behind(&session, tisty_carrier::TURNS);
 
     assert_eq!(waited, vec![tisty_core::config::nicknamed(&other.0)]);
 }

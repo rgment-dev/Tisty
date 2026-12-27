@@ -765,7 +765,8 @@ fn turned_elsewhere(home: &std::path::Path) -> Option<&'static str> {
         return None;
     }
     match tisty_carrier::turn_of(&crate::sealing::word_here(home))? {
-        tisty_carrier::Turn::On | tisty_carrier::Turn::Rekey => Some("on"),
+        tisty_carrier::Turn::On => Some("on"),
+        tisty_carrier::Turn::Rekey => Some("rekey"),
         tisty_carrier::Turn::Off => Some("off"),
     }
 }

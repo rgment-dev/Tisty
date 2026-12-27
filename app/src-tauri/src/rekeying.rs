@@ -1,0 +1,194 @@
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+
+use tauri::AppHandle;
+use tisty_carrier::{Remote, SealedAs, Sealing, Turn, Turning, Wiped};
+use tisty_core::config::CloudAt;
+use tisty_core::witness::{self, Fact, channel};
+use tisty_share_proto::cloud::CloudKey;
+
+use crate::sealing::{Room, Turns, behind, key_of, plain_left, plain_of, refused_by, word_here};
+use crate::{Answer, Refusal, Session, elsewhere, held};
+
+/// Only a cloud more than one computer was let into may have had its key handed over without ML-KEM.
+pub(crate) fn worth_it(session: &Session) -> bool {
+    let state = &session.state;
+    let gone = state.dropped.difference(&state.assistants).count();
+    tisty_core::api::syncing::person::machines(state).len() + gone > 1
+}
+
+pub(crate) fn heard_left(turns: &Turns, now: SealedAs, left: usize) {
+    if let Ok(mut held) = turns.key_left.lock() {
+        *held = Some((now, left));
+    }
+}
+
+pub(crate) fn left_heard(turns: &Turns, now: &SealedAs) -> Option<usize> {
+    let held = turns.key_left.lock().ok()?;
+    held.as_ref()
+        .filter(|(heard, _)| heard == now)
+        .map(|(_, left)| *left)
+}
+
+fn sealed_now(home: &Path) -> Answer<SealedAs> {
+    match tisty_carrier::sealing_in(&word_here(home)) {
+        Sealing::Sealed(said) => Ok(said),
+        _ => Err(Refusal::of("sealingNoCloud")),
+    }
+}
+
+/// The cloud, what is asked of it, and whether anything of the plain copy may still be there.
+fn turning_from(session: &Session, home: &Path) -> Answer<SealedAs> {
+    if !behind(session, tisty_carrier::REKEYS).is_empty() {
+        return Err(Refusal::of("sealingBehind"));
+    }
+    let now = sealed_now(home)?;
+    match plain_left(home, &now.cloud) {
+        true => Err(Refusal::of("sealingPlainFirst")),
+        false => Ok(now),
+    }
+}
+
+#[tauri::command(async)]
+pub async fn rekey_room(session: tauri::State<'_, Mutex<Session>>) -> Answer<Room> {
+    let (plain, home, at) = plain_of(&session)?;
+    let turned = sealed_now(&home)?.turned;
+    elsewhere(move || {
+        let free = plain.room().ok().flatten();
+        let needed = tisty_carrier::rekey_size(&*plain, turned)
+            .map_err(|hitch| refused_by(hitch, &at.provider))?;
+        Ok(Room { free, needed })
+    })
+    .await?
+}
+
+#[tauri::command(async)]
+pub async fn rekey_begin(
+    app: AppHandle,
+    session: tauri::State<'_, Mutex<Session>>,
+    turns: tauri::State<'_, Turns>,
+) -> Answer<()> {
+    let seed =
+        crate::identity::confirmed_seed(&session)?.ok_or_else(|| Refusal::of("sealingPhrase"))?;
+    let (plain, home, at) = plain_of(&session)?;
+    let (now, device) = {
+        let session = held(&session);
+        (
+            turning_from(&session, &home)?,
+            session.config.device_id.0.clone(),
+        )
+    };
+    let keys = (
+        CloudKey::of_turn(&seed, now.turned),
+        CloudKey::of_turn(&seed, now.turned + 1),
+    );
+    let there = home.clone();
+    let begun = elsewhere(move || Turning::rekey(plain, &there, keys, &now.cloud, &device)).await?;
+    if let Err(hitch) = begun
+        && Turning::left(&home).is_none()
+    {
+        return Err(refused_by(hitch, &at.provider));
+    }
+    crate::sealing::set_going(&turns, &home);
+    crate::sealing::drive(app);
+    Ok(())
+}
+
+fn finished(
+    session: &Mutex<Session>,
+    turns: &Turns,
+    (plain, home, at): (Arc<dyn Remote>, &Path, &CloudAt),
+    asked: bool,
+) -> Answer<Wiped> {
+    let now = sealed_now(home)?;
+    if now.turned == 0 {
+        return Ok(Wiped { gone: 0, left: 0 });
+    }
+    let key = key_of(session, &now)?;
+    let wiped = tisty_carrier::finish_rekey(plain, home, &key, &now.cloud, asked)
+        .map_err(|hitch| refused_by(hitch, &at.provider))?;
+    heard_left(turns, now, wiped.left);
+    Ok(wiped)
+}
+
+/// Asked when the card opens, as only the provider tells what of the key before is still there.
+#[tauri::command(async)]
+pub async fn rekey_left(app: AppHandle) -> Answer<usize> {
+    finishing(app, false).await.map(|wiped| wiped.left)
+}
+
+#[tauri::command(async)]
+pub async fn rekey_finish(app: AppHandle, turns: tauri::State<'_, Turns>) -> Answer<usize> {
+    if turns.wiping.swap(true, Ordering::AcqRel) {
+        return Err(Refusal::of("sealingWiping"));
+    }
+    let wiped = finishing(app, true).await;
+    turns.wiping.store(false, Ordering::Release);
+    match &wiped {
+        Ok(wiped) => witness::note(
+            channel::CLOUD,
+            "the copy of the key before was deleted",
+            &[
+                ("gone", Fact::Count(wiped.gone)),
+                ("left", Fact::Count(wiped.left)),
+            ],
+        ),
+        Err(refusal) => witness::warn(
+            channel::CLOUD,
+            "the copy of the key before could not be deleted",
+            &[("why", Fact::Code(refusal.code))],
+        ),
+    }
+    wiped.map(|wiped| wiped.gone)
+}
+
+async fn finishing(app: AppHandle, asked: bool) -> Answer<Wiped> {
+    use tauri::Manager;
+    elsewhere(move || {
+        let session = app.state::<Mutex<Session>>();
+        let (plain, home, at) = plain_of(&session)?;
+        finished(&session, &app.state::<Turns>(), (plain, &home, &at), asked)
+    })
+    .await?
+}
+
+/// A round that heard the cloud went on to another key lets go of this one at once and asks for the next, rather than
+/// waiting for the round after.
+pub(crate) async fn let_go_of_the_past(app: &AppHandle, session: &Mutex<Session>) {
+    use tauri::Manager;
+    if dropped(session).await {
+        app.state::<crate::handed::Knocking>().look_now();
+        crate::handed::tend(app.clone());
+    }
+}
+
+/// Whether this machine held a key and now holds none.
+async fn dropped(session: &Mutex<Session>) -> bool {
+    let had = held(session).reach.keyed().is_some();
+    crate::identity::seal_the_cloud(session).await;
+    had && held(session).reach.keyed().is_none()
+}
+
+/// Asked before a cloud is left: once the word is there nobody can turn its key any more, nor empty it with a copy of
+/// the key before still in it.
+pub(crate) async fn ready_to_leave(app: &AppHandle, home: PathBuf) -> Answer<()> {
+    let word = word_here(&home);
+    if Turning::left(&home).is_some_and(|left| left.turn == Turn::Rekey) {
+        return Err(Refusal::of("cloudSealingHere"));
+    }
+    if tisty_carrier::turn_of(&word) == Some(Turn::Rekey) {
+        return Err(Refusal::of("cloudSealing"));
+    }
+    if tisty_carrier::sealed_in(&word).is_none_or(|now| now.turned == 0) {
+        return Ok(());
+    }
+    match finishing(app.clone(), false).await?.left {
+        0 => Ok(()),
+        _ => Err(Refusal::of("cloudKeyLeft")),
+    }
+}
+
+#[cfg(test)]
+#[path = "rekeying_test.rs"]
+mod tests;
