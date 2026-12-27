@@ -606,7 +606,7 @@ fn a_file_changed_since_its_plugin_was_judged_is_not_served_nor_one_that_was_not
 #[test]
 fn the_script_in_every_frame_names_the_window_its_port_is_for() {
     let said = seal("tauri://localhost", true);
-    assert!(said.contains("postMessage('tisty-keys', 'tauri://localhost', [port2])"));
+    assert!(said.contains("around.postMessage('tisty-keys', 'tauri://localhost', [port2])"));
     assert!(!said.contains(WINDOW));
 }
 
@@ -755,4 +755,89 @@ fn a_name_does_not_outlive_a_plugin_that_is_no_longer_kept_open() {
 
     let path = format!("/demo/@media/{ticket}");
     assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND);
+}
+
+fn framed() -> (tempfile::TempDir, tempfile::TempDir, Live, String, String) {
+    let (dir, films, live, at, _) = filmed();
+    let name = live.plays_framed("demo", at).unwrap();
+    let (ticket, _) = live.player("demo", &name).unwrap();
+    (dir, films, live, name, ticket)
+}
+
+#[test]
+fn a_film_played_in_a_frame_is_given_by_the_name_of_its_page_alone() {
+    let (dir, _films, live, name, ticket) = framed();
+    assert!(live.open("other", dir.path().to_path_buf()));
+    assert_ne!(name, ticket);
+
+    let page = get(&live, &format!("/demo/@player/{name}"));
+    assert_eq!(page.status(), StatusCode::OK);
+    let words = String::from_utf8(page.body().clone()).unwrap();
+    assert!(words.contains(&format!("/@played/{ticket}\"")), "{words}");
+    assert_eq!(
+        get(&live, &format!("/@played/{ticket}")).body(),
+        b"0123456789"
+    );
+    for refused in [
+        format!("/other/@player/{name}"),
+        format!("/demo/@player/{ticket}"),
+        format!("/demo/@media/{ticket}"),
+        format!("/demo/@media/{name}"),
+        format!("/@played/{name}"),
+    ] {
+        assert_eq!(
+            get(&live, &refused).status(),
+            StatusCode::NOT_FOUND,
+            "{refused}"
+        );
+    }
+}
+
+#[test]
+fn a_file_lent_to_the_page_itself_is_not_served_outside_its_address() {
+    let (_dir, _films, live, at, ticket) = filmed();
+    let name = live.plays_framed("demo", at.clone()).unwrap();
+    assert_ne!(name, ticket);
+    assert_eq!(live.plays("demo", at.clone()), Some(ticket.clone()));
+    assert_eq!(live.plays_framed("demo", at), Some(name));
+    let outside = format!("/@played/{ticket}");
+    assert_eq!(get(&live, &outside).status(), StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn a_player_and_its_file_go_with_the_plugin() {
+    let (dir, _films, live, name, ticket) = framed();
+    live.close("demo");
+    assert!(live.open("demo", dir.path().to_path_buf()));
+    for gone in [
+        format!("/demo/@player/{name}"),
+        format!("/@played/{ticket}"),
+    ] {
+        assert_eq!(get(&live, &gone).status(), StatusCode::NOT_FOUND, "{gone}");
+    }
+}
+
+#[test]
+fn where_hints_go_out_a_file_is_played_for_tistys_own_plugins_alone() {
+    let (_dir, _films, live, _, ticket) = framed();
+    live.guards("main", true);
+    let path = format!("/@played/{ticket}");
+    let asked = || {
+        Request::builder()
+            .uri(format!("{}{path}", origin()))
+            .body(Vec::new())
+            .unwrap()
+    };
+    let said = |held| serve_in("main", &live, &Shelf::EMPTY, &asked(), held).status();
+    assert_eq!(said(true), StatusCode::OK);
+    assert_eq!(said(false), StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn only_where_a_page_reads_what_it_plays_may_it_frame_a_player_and_nothing_else() {
+    let home = origin_at("demo");
+    let framed = policy_where(&home, "demo", true);
+    assert!(framed.contains(&format!("; frame-src {home}/demo/@player/; ")));
+    assert!(!framed.contains("@played"));
+    assert!(policy_where(&home, "demo", false).contains("; frame-src 'none'; "));
 }

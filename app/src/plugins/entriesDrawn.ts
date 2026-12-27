@@ -17,9 +17,10 @@ const DRAWN_WITHIN_MS = 10_000;
 
 const FENCES = "figure.code > pre > code[class*='language-']";
 const NEVER =
-  "script, style, link, meta, base, iframe, object, embed, form, input, button, select, textarea, source, template";
+  "script, style, link, meta, base, object, embed, form, input, button, select, textarea, source, template";
 const DRAWN_HERE = /^data:image\//i;
 const PLAYED = "audio, video";
+const PLAYERS = `${PLAYED}, iframe`;
 
 type Room = { left: number };
 
@@ -68,15 +69,19 @@ const leads = (name: string) =>
   );
 
 const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;
+const FRAMED = /^\/[a-z0-9-]+\/@player\/[\w-]+$/;
 
-const shows = (one: Element, src: string) =>
-  one.localName === "img"
-    ? DRAWN_HERE.test(src) || PLAYS.test(src)
-    : one.matches(PLAYED) && PLAYS.test(src);
+const shows = (one: Element, src: string) => {
+  if (one.localName === "iframe") return FRAMED.test(src);
+  if (one.localName === "img") return DRAWN_HERE.test(src) || PLAYS.test(src);
+  return one.matches(PLAYED) && PLAYS.test(src);
+};
 
 // The last hand on it, whatever made it: nothing that leads out, runs or clashes with the page it goes to.
 const swept = (page: Document) => {
   for (const one of page.querySelectorAll(NEVER)) one.remove();
+  for (const one of page.querySelectorAll("iframe"))
+    if (!shows(one, one.getAttribute("src") ?? "")) one.remove();
   for (const one of page.body.querySelectorAll("*")) {
     for (const { name, value } of Array.from(one.attributes)) {
       const out =
@@ -109,7 +114,7 @@ export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): 
   const room = { left: MOST_ADDED };
   const until = Date.now() + DRAWN_WITHIN_MS;
   saidKinds(page, (kind) => t(`said${kind}` as Parameters<typeof t>[0]));
-  for (const one of page.querySelectorAll(PLAYED)) one.remove();
+  for (const one of page.querySelectorAll(PLAYERS)) one.remove();
   await before(until, () => entriesCarded(page, plugin));
   await blocks(page, id, room, until);
   await iconed(page);

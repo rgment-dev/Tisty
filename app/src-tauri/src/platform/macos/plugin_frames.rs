@@ -11,8 +11,8 @@ impl PluginFrames for Current {
         super::frame_guard::hints_held()
     }
 
-    fn frames_play_files(&self) -> bool {
-        false
+    fn players_come_in_a_frame(&self) -> bool {
+        true
     }
 
     // A document's page is a frame, so what it loads is asked about; `frame_guard` answers first for a plugin's.

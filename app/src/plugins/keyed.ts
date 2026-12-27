@@ -131,17 +131,51 @@ export interface Heard {
   onGlance?(said: readonly unknown[]): void;
   /** The keys came to the frame, or left it. */
   onTurned?(): void;
+  /** They walked to the next button of a player inside the frame, which is no press for its plugin. */
+  onWalked?(): void;
+  /** Whether a page of Tisty's that plays a file may be inside the frame. */
+  plays?(): boolean;
 }
+
+// A cross-origin window tells its parent and nothing else.
+const inside = (source: MessageEventSource | null, frame: HTMLIFrameElement): boolean =>
+  source !== null && "parent" in source && source.parent === frame.contentWindow;
 
 export function hearsKeys(
   frame: HTMLIFrameElement,
   kind: PageKind = "view",
-  { onActed, onGlance, onMoved, onPressed, onTurned }: Heard = {},
+  { onActed, onGlance, onMoved, onPressed, onTurned, onWalked, plays }: Heard = {},
 ): () => void {
   const page = frame.ownerDocument;
   const window = page.defaultView;
   let port: MessagePort | undefined;
-  let unheard: (() => void) | undefined;
+  const players: MessagePort[] = [];
+  const unheard: (() => void)[] = [];
+  const press = (whole: boolean, name: unknown) => {
+    const one = heardIn(kind, whole).find((shortcut) => shortcut.name === name);
+    if (one && page.activeElement === frame && page.hasFocus())
+      document.body.dispatchEvent(pressed(one));
+  };
+  const tellsKeys = (to: MessagePort, whole: boolean) => {
+    const tells = () => to.postMessage(told(kind, whole));
+    if (heardIn(kind, whole).length) tells();
+    if (whole && !BLOCKS.has(kind)) unheard.push(onGoing(tells));
+  };
+  // What is done in a player is done to it, and is no press of the person's for the plugin to use.
+  const metPlayer = (event: MessageEvent) => {
+    if (event.origin !== SEALED_ORIGIN || event.data !== KEYS_SAID || !event.ports[0]) return;
+    if (!inside(event.source, frame) || !plays?.()) return;
+    const its = event.ports[0];
+    const whole = answering;
+    players.push(its);
+    its.onmessage = ({ data }) => {
+      if (data === PRESSED) return onPressed?.();
+      if (data === TURNED) return onTurned?.();
+      if (data === STEPPED) return onWalked?.();
+      press(whole, data);
+    };
+    tellsKeys(its, whole);
+  };
   const met = (event: MessageEvent) => {
     if (!event.source || event.source !== frame.contentWindow) return;
     window?.removeEventListener("message", met);
@@ -149,7 +183,6 @@ export function hearsKeys(
     if (event.data !== KEYS_SAID || !event.ports[0]) return;
     port = event.ports[0];
     const whole = answering;
-    const tells = () => port?.postMessage(told(kind, whole));
     const menus = kind === "block";
     port.onmessage = ({ data }) => {
       if (data === ACTED || data === STEPPED) return onActed?.(data === STEPPED);
@@ -159,13 +192,10 @@ export function hearsKeys(
       if (Array.isArray(data) && data[0] === GLANCE) return onGlance?.(data.slice(1));
       if (Array.isArray(data) && data[0] === MENU)
         return menus ? asksMenu(frame, data[1], data[2]) : undefined;
-      const one = heardIn(kind, whole).find(({ name }) => name === data);
-      if (one && page.activeElement === frame && page.hasFocus())
-        document.body.dispatchEvent(pressed(one));
+      press(whole, data);
     };
     if (menus) port.postMessage(MENU);
-    if (heardIn(kind, whole).length) tells();
-    if (whole && !BLOCKS.has(kind)) unheard = onGoing(tells);
+    tellsKeys(port, whole);
   };
   const points = (event: Event) =>
     port?.postMessage((event as CustomEvent<boolean>).detail ? OVER : AWAY);
@@ -175,13 +205,15 @@ export function hearsKeys(
     event.preventDefault();
   };
   window?.addEventListener("message", met);
+  if (plays) window?.addEventListener("message", metPlayer);
   frame.addEventListener(ESCAPES, escapes);
   if (kind === "block") frame.addEventListener(POINTED, points);
   return () => {
     frame.removeEventListener(POINTED, points);
     frame.removeEventListener(ESCAPES, escapes);
     window?.removeEventListener("message", met);
-    unheard?.();
-    port?.close();
+    window?.removeEventListener("message", metPlayer);
+    for (const ends of unheard) ends();
+    for (const one of [port, ...players]) one?.close();
   };
 }

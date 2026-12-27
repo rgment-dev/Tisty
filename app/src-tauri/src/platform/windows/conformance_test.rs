@@ -65,5 +65,5 @@ fn plugin_frames_keep_their_contract() {
     );
     assert!(Current.frames_held_apart());
     assert!(Current.frames_kept_off_the_network());
-    assert!(Current.frames_play_files());
+    assert!(!Current.players_come_in_a_frame());
 }

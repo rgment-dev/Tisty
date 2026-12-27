@@ -2,7 +2,10 @@
   'use strict'
   if (self.origin !== 'null' || self.parent === self || self.location.protocol === 'about:') return
   const { port1, port2 } = new self.MessageChannel()
-  self.parent.postMessage('tisty-keys', '{{window}}', [port2])
+  // The page that plays a file is a frame of Tisty's inside the plugin's, and its keys are for the same window.
+  const plays = /^\/[a-z0-9-]+\/@player\//.test(self.location.pathname)
+  const around = plays ? self.parent.parent : self.parent
+  around.postMessage('tisty-keys', '{{window}}', [port2])
   const trust = Reflect.getOwnPropertyDescriptor(new self.Event('keydown'), 'isTrusted')
   if (!trust || trust.configurable) return
   const apply = Reflect.apply

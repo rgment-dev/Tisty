@@ -261,6 +261,8 @@ export interface ItemNow {
 
 export interface Lent {
   readonly src: string;
+  /** Whether it is the page that plays the file, for a frame, and not the file. */
+  readonly framed: boolean;
   readonly wide: number | null;
   readonly tall: number | null;
 }

@@ -6,8 +6,8 @@ pub trait PluginFrames {
     /// Whether nothing a frame asks for reaches an address, its hints to connect ahead included. Where they do, only
     /// Tisty's own plugins may open, which ask for none.
     fn frames_kept_off_the_network(&self) -> bool;
-    /// Whether a page is lent the sounds and films of a document, to play in place. Where not, each is a card that opens it.
-    fn frames_play_files(&self) -> bool;
+    /// Whether a sound or a film plays in a frame of Tisty's inside the plugin's, and not in the plugin's own page.
+    fn players_come_in_a_frame(&self) -> bool;
     /// Whether the window's own rule on where it may go is asked about the frames inside it too, Tisty's among them.
     fn frames_ask_the_window(&self) -> bool;
     /// Where the engine serves a scheme Tauri registers: a plugin's policy names its own whole.

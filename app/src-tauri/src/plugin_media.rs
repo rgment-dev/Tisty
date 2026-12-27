@@ -15,6 +15,10 @@ use crate::plugin_frame::Live;
 use crate::{Session, held};
 
 pub const SEGMENT: &str = "@media";
+/// Under a plugin's address, the page of Tisty's that plays one file and that the plugin may only put in a frame.
+pub const PLAYER: &str = "@player";
+/// Outside every plugin's address, the files those pages play.
+pub const PLAYED_AT: &str = "@played";
 /// What one answer carries of a sound or a film: the player asks for the next stretch by itself.
 const STRETCH: u64 = 1024 * 1024;
 const PICTURE_AT_MOST: u64 = 40 * 1024 * 1024;
@@ -59,14 +63,14 @@ fn kind_in(all: &[(&str, &'static str)], name: &Path) -> Option<&'static str> {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Lent {
     src: String,
+    framed: bool,
     wide: Option<u32>,
     tall: Option<u32>,
 }
 
 fn lent_to(live: &Live, plugin: &str, at: PathBuf, cache: &Path) -> Option<Lent> {
     let picture = kind_in(PICTURES, &at).is_some();
-    let plays = || Current.frames_play_files() && kind_in(PLAYED, &at).is_some();
-    if !picture && !plays() {
+    if !picture && kind_in(PLAYED, &at).is_none() {
         return None;
     }
     if picture && std::fs::metadata(&at).ok()?.len() > PICTURE_AT_MOST {
@@ -76,9 +80,16 @@ fn lent_to(live: &Live, plugin: &str, at: PathBuf, cache: &Path) -> Option<Lent>
         return None;
     }
     let across = picture.then(|| pictures::measured(&at)).flatten();
-    let ticket = live.plays(plugin, Shown::new(at, cache))?;
+    let framed = !picture && Current.players_come_in_a_frame();
+    let shown = Shown::new(at, cache);
+    let src = if framed {
+        format!("/{plugin}/{PLAYER}/{}", live.plays_framed(plugin, shown)?)
+    } else {
+        format!("/{plugin}/{SEGMENT}/{}", live.plays(plugin, shown)?)
+    };
     Some(Lent {
-        src: format!("/{plugin}/{SEGMENT}/{ticket}"),
+        src,
+        framed,
         wide: across.map(|(wide, _)| wide),
         tall: across.map(|(_, tall)| tall),
     })
@@ -150,6 +161,28 @@ impl Shown {
             at,
             cache: cache.to_path_buf(),
         }
+    }
+
+    /// The page that plays this file from that address, with the engine's own controls and no script to run.
+    pub fn player(&self, from: &str) -> Option<Response<Vec<u8>>> {
+        let film = kind_in(PLAYED, &self.at)?.starts_with("video/");
+        let (tag, preload) = if film {
+            ("video", "metadata")
+        } else {
+            ("audio", "none")
+        };
+        let page = format!(
+            r#"<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>html,body{{margin:0;height:100%;overflow:hidden}}{tag}{{display:block;width:100%;height:100%}}</style><{tag} controls playsinline preload="{preload}" src="{from}"></{tag}>"#
+        );
+        // WebKit draws no working controls in a frame held to no scripts, so what stops one here is that none is named.
+        let policy = format!(
+            "default-src 'none'; style-src 'unsafe-inline'; media-src {from}; form-action 'none'; base-uri 'none'; webrtc 'block'; sandbox allow-scripts"
+        );
+        answer("text/html; charset=utf-8")
+            .header(header::CONTENT_SECURITY_POLICY, policy)
+            .header(header::REFERRER_POLICY, "no-referrer")
+            .body(page.into_bytes())
+            .ok()
     }
 
     /// The file, for a page to show or play and no more: with no word of who may read it, a page never gets its bytes.
