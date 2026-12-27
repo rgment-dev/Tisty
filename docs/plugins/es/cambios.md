@@ -6,6 +6,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 
 - El manifiesto admite `icon`, el icono del plugin.
 - Una sección de un árbol y un documento enviado con `tree.show` pueden llevar `icon`.
+- Un modo de captura admite `shortcut`: la persona elige las teclas que lo abren.
 - Iconos nuevos: `wand`, `hook`, `list-check`, `brain` y `shapes`.
 - `ui.open` admite `history`, que abre las versiones anteriores de un documento.
 - `docs.openLink` abre un enlace de un documento, justo después de un clic de la persona.

@@ -1,22 +1,24 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
-use tisty_plugin::capture::{Capture, Kept, PERMISSION, reason, taking};
+use tisty_plugin::bridge::holds;
+pub use tisty_plugin::capture::PERMISSION;
+use tisty_plugin::capture::{Capture, Kept, reason, taking};
 use tisty_plugin::locale::SaidCapture;
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::Approved;
 use crate::plugin_open::Opened;
 use crate::to_window::ToWindow;
-use crate::{Answer, Refusal};
+use crate::{Answer, Refusal, Session, held};
 
 // Past what the window gives a plugin to start and to answer, so the window's own word on it comes first.
 // The page waits for its own write however long that takes: given up on sooner, the same words would be sent twice.
 const WITHIN: Duration = Duration::from_secs(60);
-const FROM: &str = "quick";
+pub(crate) const FROM: &str = "quick";
 const TO: &str = "main";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -25,6 +27,8 @@ pub struct Modes {
     pub plugin: String,
     pub name: String,
     pub official: bool,
+    // Whether it is open now: one that is opening or shut keeps its modes, and what is written waits for it.
+    pub open: bool,
     pub captures: Vec<Capture>,
     // By language, the plugin's name and its modes in it.
     pub locales: BTreeMap<String, Words>,
@@ -43,6 +47,7 @@ impl Modes {
             plugin: record.id.clone(),
             name: record.name.clone(),
             official: record.is_official(),
+            open: false,
             captures: opened.contributes.captures.clone(),
             locales: opened
                 .locales
@@ -82,14 +87,33 @@ pub struct Handed {
 
 #[derive(Default)]
 pub struct Captures {
-    modes: Mutex<Vec<Modes>>,
+    // None until the plugins are read for the first time.
+    modes: Mutex<Option<Vec<Modes>>>,
     waiting: Mutex<HashMap<String, Sender<Ended>>>,
 }
 
 impl Captures {
+    fn now(&self) -> MutexGuard<'_, Option<Vec<Modes>>> {
+        self.modes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     // Read with the packages as the window opens them: showing the capture reads no package from the disk.
-    pub fn keep<'a>(&self, open: impl Iterator<Item = (&'a Installed, &'a Opened)>) {
-        let mut fresh: Vec<Modes> = open
+    pub fn keep<'a>(&self, wanted: impl Iterator<Item = (&'a Installed, &'a Opened)>) {
+        *self.now() = Some(Self::sorted(wanted));
+    }
+
+    // Asked for before the window opened any: what it reads later is newer, so it stands.
+    fn begin(&self, read: impl FnOnce() -> Vec<(Installed, Opened)>) {
+        if self.now().is_some() {
+            return;
+        }
+        let read = read();
+        let fresh = Self::sorted(read.iter().map(|(record, one)| (record, one)));
+        self.now().get_or_insert(fresh);
+    }
+
+    fn sorted<'a>(wanted: impl Iterator<Item = (&'a Installed, &'a Opened)>) -> Vec<Modes> {
+        let mut fresh: Vec<Modes> = wanted
             .filter(|(_, opened)| !opened.contributes.captures.is_empty())
             .map(|(record, opened)| Modes::of(record, opened))
             .collect();
@@ -97,38 +121,47 @@ impl Captures {
         fresh.sort_by(|one, other| {
             (!one.official, &one.plugin).cmp(&(!other.official, &other.plugin))
         });
-        *self.modes.lock().unwrap_or_else(PoisonError::into_inner) = fresh;
+        fresh
     }
 
-    // Judged at every look: what was closed or taken back since the packages were read offers nothing.
-    pub fn offered(&self, approved: &Approved) -> Vec<Modes> {
-        self.modes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .filter(|one| {
-                approved
-                    .record(&one.plugin)
-                    .is_some_and(|record| tisty_plugin::bridge::holds(&record, PERMISSION))
+    // Judged at every look: what was turned off or taken back since the packages were read offers nothing.
+    pub fn offered(
+        &self,
+        approved: &Approved,
+        wanted: impl Fn(&str) -> Option<Installed>,
+    ) -> Vec<Modes> {
+        let known = self.now().clone().unwrap_or_default();
+        known
+            .into_iter()
+            .filter_map(|one| {
+                let running = approved.record(&one.plugin);
+                let open = running.is_some();
+                running
+                    .or_else(|| wanted(&one.plugin))
+                    .filter(|record| holds(record, PERMISSION))
+                    .map(|_| Modes { open, ..one })
             })
-            .cloned()
             .collect()
     }
 
-    /// Whether an open plugin takes what the shortcut for an idea writes: with none, there is nothing for it to open.
-    pub fn takes_ideas(&self, approved: &Approved) -> bool {
-        self.offered(approved)
-            .iter()
-            .any(|one| one.plugin == "ideas" && one.captures.iter().any(|mode| mode.id == "idea"))
+    /// Each `plugin/mode` that may have a shortcut of its own.
+    pub fn with_shortcut(&self) -> Vec<String> {
+        let now = self.now();
+        let each = now.iter().flatten().flat_map(|one| {
+            let its = one.captures.iter().filter(|mode| mode.shortcut);
+            its.map(|mode| format!("{}/{}", one.plugin, mode.id))
+        });
+        each.collect()
     }
 
     fn admitted(&self, approved: &Approved, plugin: &str, mode: &str, text: &str) -> Answer<()> {
         let record = approved
             .record(plugin)
             .ok_or_else(|| Refusal::of("captureOff"))?;
-        let modes = self.modes.lock().unwrap_or_else(PoisonError::into_inner);
+        let modes = self.now();
         let captures = modes
             .iter()
+            .flatten()
             .find(|one| one.plugin == plugin)
             .map_or(&[][..], |one| &one.captures);
         taking(&record, captures, mode, text)
@@ -208,21 +241,39 @@ pub(crate) fn only(window: &tauri::WebviewWindow, label: &str) -> Answer<()> {
     }
 }
 
-pub fn takes_ideas<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> bool {
+/// Whether the shortcut of a mode has something to open. Before the plugins are read the window finds out by itself.
+pub fn may_take<R: tauri::Runtime>(app: &tauri::AppHandle<R>, mode: &str) -> bool {
     use tauri::Manager;
-    let (captures, approved) = (app.try_state::<Captures>(), app.try_state::<Approved>());
-    captures
-        .zip(approved)
-        .is_some_and(|(captures, approved)| captures.takes_ideas(&approved))
+    app.try_state::<Captures>().is_some_and(|captures| {
+        captures.now().is_none() || captures.with_shortcut().iter().any(|one| one == mode)
+    })
 }
 
-/// The modes the plugins open now add to the quick capture.
-#[tauri::command]
+/// The modes that the plugins the person wants on add to the quick capture.
+#[tauri::command(async)]
 pub fn plugin_captures(
+    app: tauri::AppHandle,
+    session: tauri::State<'_, Mutex<Session>>,
     captures: tauri::State<'_, Captures>,
     approved: tauri::State<'_, Approved>,
 ) -> Vec<Modes> {
-    captures.offered(&approved)
+    use tauri::Manager;
+    let (cache, community) = {
+        let now = held(&session);
+        (
+            now.paths.plugins(),
+            crate::answers::plugins::community_on(&now),
+        )
+    };
+    if app.try_state::<crate::plugin_frame::Live>().is_some() {
+        captures.begin(|| {
+            let backs = crate::plugin_bundled::backs_at(&cache);
+            crate::plugin_open::capturing(&cache, community, &backs, &[])
+        });
+    }
+    captures.offered(&approved, |id| {
+        crate::plugin_open::wanted(&cache, community, id)
+    })
 }
 
 /// The person kept these words in a plugin's mode; it answers once the plugin says it wrote them.
