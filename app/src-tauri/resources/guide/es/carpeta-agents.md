@@ -309,7 +309,7 @@ Un documento de Agentes no se ve como un documento más.
 Se abre para leer, en una sola **ficha** del complemento **Agentes**, sin columna al lado.
 De arriba abajo ves:
 
-- **las etiquetas**: **Regla**, **Skill** o **Memoria del agente**; **Todos tus agentes** o el agente, salvo en una skill; y el estado, como **Al día**;
+- **las etiquetas**: **Regla**, **Skill** o **Memoria del agente**; **Todos tus agentes**, **Todos menos…** o el agente, salvo en una skill; y el estado, como **Al día**;
 - **el nombre**, **Cómo trabajo**. En una skill, su `description` va debajo, en gris;
 - **el cuadro de datos del archivo**: **Lo lee**; **Se escribe en**, con su botón para copiar la ruta, y una fila por archivo en una skill de **Todos tus equipos**; **Tamaño**; **Copias del archivo** con **Ver**, como «1 en este equipo, con el original · Ver»; **Formato**; **Última escritura**; **Sincroniza en este equipo**, con **Pausar Claude**; y, en filas chicas, las demás propiedades del archivo, como `disable-model-invocation`;
 - **el texto del agente**, tal como lo escribiste, en su propia hoja. Tisty no le impone secciones. El archivo sigue siendo el mismo, byte a byte;
