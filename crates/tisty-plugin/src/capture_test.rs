@@ -88,6 +88,7 @@ fn mode(id: &str, most: Option<usize>) -> Capture {
         hint: "Say it".to_owned(),
         to: "the notebook".to_owned(),
         most,
+        shortcut: false,
     }
 }
 
@@ -103,6 +104,37 @@ fn the_most_a_mode_takes_is_read_back() {
     let got = read_modes(&MODE.replace('}', r#","most":80}"#)).unwrap();
 
     assert_eq!(got[0].most, Some(80));
+}
+
+#[test]
+fn a_mode_may_have_a_shortcut_only_when_it_says_so() {
+    let saying = |said: &str| MODE.replace('}', &format!(r#","shortcut":{said}}}"#));
+
+    assert!(!read_modes(MODE).unwrap()[0].shortcut);
+    assert!(!read_modes(&saying("false")).unwrap()[0].shortcut);
+    assert!(read_modes(&saying("true")).unwrap()[0].shortcut);
+}
+
+#[test]
+fn a_shortcut_is_written_only_when_the_mode_may_have_one() {
+    let without = serde_json::to_value(mode("note", None)).unwrap();
+    let with = serde_json::to_value(Capture {
+        shortcut: true,
+        ..mode("note", None)
+    })
+    .unwrap();
+
+    assert!(without.get("shortcut").is_none(), "{without}");
+    assert_eq!(with["shortcut"], true);
+}
+
+#[test]
+fn a_shortcut_that_is_not_a_yes_or_a_no_is_refused() {
+    for said in [r#""true""#, "1", "null", r#""Ctrl+Alt+I""#] {
+        let mode = MODE.replace('}', &format!(r#","shortcut":{said}}}"#));
+
+        assert!(read_modes(&mode).is_err(), "{said}");
+    }
 }
 
 #[test]

@@ -6,6 +6,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 
 - The manifest takes `icon`, the icon of the plugin.
 - A section of a tree and a document sent with `tree.show` can carry an `icon`.
+- A capture mode takes `shortcut`: the person picks the keys that open it.
 - New icons: `wand`, `hook`, `list-check`, `brain` and `shapes`.
 - `ui.open` takes `history`, which opens the earlier versions of a document.
 - `docs.openLink` opens a link of a document, right after the person presses.
@@ -21,6 +22,7 @@ It requires Tisty 1.61.0 or later. A plugin created for 1.0.0 works without chan
 - `agents.keep` takes `theirs`, to leave the skill the agent already had, and `tisty` now writes over it.
 - `agents.check` gives `hookAgents`, the agents that run hooks.
 - A card says in `shows` that it draws the change that waits, and can ask for `agents.getChanges` ahead.
+- `agents.runSync` syncs the agents' files again, and `agents.setSync` pauses or resumes syncing.
 - `docs.updateEntry` changes the text of one of those entries, and `docs.deleteEntry` asks the person to remove it. Both also work in the diary.
 - What a plugin writes in the diary or the ideas is recorded as the person's own if they clicked or typed in its sheet right before, or if it is exactly what they wrote in the quick capture. The rule is the same for every plugin.
 - The page of a sheet takes the whole place of the document, the diary too. `layout` is no longer needed, and `sheet.resize` is gone.

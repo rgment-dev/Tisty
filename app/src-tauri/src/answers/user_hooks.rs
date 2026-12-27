@@ -382,6 +382,7 @@ fn registered(
     print: &str,
     distro: Option<&str>,
 ) -> Answer<HookLook> {
+    super::agents_sync::asked_to_write(session)?;
     yes_kept(session, file, print, distro, true, None)?;
     looked_at(session, file, None)
 }

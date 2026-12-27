@@ -5,6 +5,7 @@ use tisty_core::State;
 use tisty_core::api::syncing::agents;
 use tisty_core::model::Kept;
 use tisty_plugin::cards::{Card, may_show};
+use tisty_plugin::keeping::Chosen;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
@@ -12,7 +13,7 @@ use crate::answers::agents_sync;
 use crate::plugin_agents::named_places::place_named;
 use crate::plugin_bridge::{Approved, doc_reached};
 use crate::plugin_open::Opened;
-use crate::plugin_sheets::{Chosen, Sheets};
+use crate::plugin_sheets::Sheets;
 use crate::wiring::agents::Homes;
 use crate::{Session, held};
 

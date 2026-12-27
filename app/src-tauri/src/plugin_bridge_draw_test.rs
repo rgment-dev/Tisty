@@ -17,8 +17,8 @@ use crate::plugin_bridge::call_until;
 const PHOTO: &str = "attachments/lake-1a2b3c4d.jpg";
 
 struct Room {
-    tmp: tempfile::TempDir,
     session: Mutex<Session>,
+    tmp: tempfile::TempDir,
 }
 
 impl Room {
@@ -37,8 +37,8 @@ impl Room {
         let id = Ulid::generate();
         session.commit(Op::DocAdd { id, d }).unwrap();
         Self {
-            tmp,
             session: Mutex::new(session),
+            tmp,
         }
     }
 

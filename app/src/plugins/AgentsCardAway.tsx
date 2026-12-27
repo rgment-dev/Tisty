@@ -1,5 +1,6 @@
 import { pluginConfigure } from "../api/pluginKeeping";
 import { fill, t } from "../locales";
+import { useAgentsWork } from "./agentsWork";
 import type { CardHere } from "./cards";
 import PluginAway, { AwayLine } from "./PluginAway";
 import { standsIn, useGoingBack, useWhereabouts } from "./whereabouts";
@@ -8,7 +9,7 @@ import { standsIn, useGoingBack, useWhereabouts } from "./whereabouts";
 export default function AgentsCardAway({ card }: { readonly card: CardHere }) {
   const at = useWhereabouts("agents");
   const { trouble, going, goes } = useGoingBack();
-  const rest = t("agentsStillSynced");
+  const rest = useAgentsWork() ? t("agentsStillSynced") : undefined;
   if (standsIn(at)) return <PluginAway plugin="agents" at={at} rest={rest} />;
   if (at !== "open" || card.waiting) return null;
   if (card.fell)
@@ -16,7 +17,7 @@ export default function AgentsCardAway({ card }: { readonly card: CardHere }) {
       <AwayLine
         plugin="agents"
         title={fill("pluginCardStopped", t("welcomePluginAgents"))}
-        why={rest}
+        why={rest ?? ""}
         label={t("tryAgain")}
         onGo={card.again}
       />
@@ -25,7 +26,7 @@ export default function AgentsCardAway({ card }: { readonly card: CardHere }) {
     <AwayLine
       plugin="agents"
       title={fill("pluginCardUnread", t("welcomePluginAgents"))}
-      why={`${t("pluginCardUnreadWhy")} ${rest}`}
+      why={[t("pluginCardUnreadWhy"), rest].filter(Boolean).join(" ")}
       label={t("pluginConfigure")}
       trouble={trouble}
       busy={going}

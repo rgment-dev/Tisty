@@ -701,6 +701,8 @@ fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
         Method::AgentsOpenImport,
         Method::AgentsListDrafts,
         Method::AgentsResolveDraft,
+        Method::AgentsRunSync,
+        Method::AgentsSetSync,
         Method::DocsUpdate,
         Method::DocsAddEntry,
         Method::DocsAppend,

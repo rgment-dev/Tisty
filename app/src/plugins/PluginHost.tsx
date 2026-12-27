@@ -8,6 +8,8 @@ import PluginAsking from "../ui/PluginAsking";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { writesAgents, writesHooks } from "./agentsProposing";
+import { syncsAgents } from "./agentsSyncing";
+import { seeAgentsWork } from "./agentsWork";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
 import {
   CAPTURE_METHOD,
@@ -127,10 +129,14 @@ export default function PluginHost({
     [],
   );
 
-  const { plugins } = useHosted();
+  const { plugins, loaded } = useHosted();
   useEffect(() => {
     void seeWays(plugins).catch(() => undefined);
   }, [plugins]);
+  // The first opening may install one that keeps the folder of the agents.
+  useEffect(() => {
+    if (loaded) void seeAgentsWork();
+  }, [loaded]);
   const wanted = useThemeChosen();
   useEffect(() => {
     wearTheme(plugins);
@@ -202,7 +208,10 @@ export default function PluginHost({
   // It is no command: it moves the window, asks or syncs nothing.
   useEffect(() => {
     const handed = async ({ plugin, mode, text }: CaptureHanded): Promise<CaptureEnded> => {
-      if (!openPlugins().some((one) => one.id === plugin)) return { how: "off" };
+      const here = () => openPlugins().some((one) => one.id === plugin);
+      // It is open, or its words would not be here: this window still has to read the list that says so.
+      if (!here()) await reopened().catch(() => undefined);
+      if (!here()) return { how: "off" };
       const release = hold(plugin);
       try {
         const frame = (await placed(plugin))?.frame;
@@ -362,6 +371,7 @@ export default function PluginHost({
             ...writesHooks(plugin, hand),
             ...settlesDrafts(plugin, hand),
             ...importsAgents(plugin, hand),
+            ...syncsAgents(plugin, hand),
             ...runs(plugin, hand),
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),

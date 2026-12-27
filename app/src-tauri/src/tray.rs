@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use tauri::{
     AppHandle, Manager, Runtime,
@@ -57,7 +57,7 @@ pub fn raise<R: Runtime>(app: &AppHandle<R>, words: &Words) -> Option<TrayIcon<R
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "capture" => quicken(app, "task"),
+            "capture" => quicken(app, &Door::Task),
             "show" => surface(app),
             "quit" => crate::desktop::parting(app),
             _ => {}
@@ -102,19 +102,53 @@ pub fn repaint<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &str) {
-    if door == Door::Idea.named() && !crate::plugin_capture::takes_ideas(app) {
+/// What the quick window was last opened for: it asks each time it is in front, as the event that says so can be missed.
+#[derive(Default)]
+pub struct Asked(Mutex<Option<Opening>>);
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Opening {
+    door: String,
+    priority: Option<String>,
+}
+
+impl Asked {
+    fn keep(&self, door: &Door, priority: Option<String>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Opening {
+            door: door.named(),
+            priority,
+        });
+    }
+
+    fn last(&self) -> Option<Opening> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+#[tauri::command]
+pub fn quick_asked(asked: tauri::State<'_, Asked>) -> Option<Opening> {
+    asked.last()
+}
+
+pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
+    if let Door::Mode(mode) = door
+        && !crate::plugin_capture::may_take(app, mode)
+    {
         return;
     }
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
+    app.state::<Asked>().keep(door, None);
     let again = window.is_visible().unwrap_or(false);
     if !again {
         Current.bring(&window);
     }
     let _ = ToWindow::Door {
-        door: door.to_string(),
+        door: door.named(),
         again,
     }
     .everywhere(&window);
@@ -124,6 +158,7 @@ pub fn sow<R: Runtime>(app: &AppHandle<R>, priority: Option<String>) {
     let Some(window) = app.get_webview_window("quick") else {
         return;
     };
+    app.state::<Asked>().keep(&Door::Task, priority.clone());
     Current.bring(&window);
     let _ = ToWindow::Sow(priority).everywhere(&window);
 }
@@ -166,6 +201,8 @@ pub fn surface<R: Runtime>(app: &AppHandle<R>) {
 
 #[cfg(test)]
 mod tests {
+    use super::{Asked, Door};
+
     fn body(here: &'static str, way: &str) -> &'static str {
         here.split(way)
             .nth(1)
@@ -226,5 +263,21 @@ mod tests {
             started.find("window.show()"),
         );
         assert!(told.is_some() && told < shown);
+    }
+
+    #[test]
+    fn the_last_thing_the_window_was_opened_for_is_told_as_often_as_it_asks() {
+        let asked = Asked::default();
+        assert_eq!(asked.last(), None);
+
+        asked.keep(&Door::Task, Some("do".to_owned()));
+        assert_eq!(asked.last().unwrap().priority.as_deref(), Some("do"));
+
+        asked.keep(&Door::Mode("notebook/jot".to_owned()), None);
+        for _ in 0..2 {
+            let last = asked.last().unwrap();
+            assert_eq!(last.door, "plugin:notebook/jot");
+            assert_eq!(last.priority, None);
+        }
     }
 }

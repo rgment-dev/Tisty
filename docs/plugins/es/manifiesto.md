@@ -132,6 +132,7 @@ No tiene `id`.
 | `hint` | Texto de ayuda del campo. |
 | `to` | Texto que indica dónde se guarda lo escrito. |
 | `most` | Cantidad máxima de caracteres. |
+| `shortcut` | `true` si el modo puede tener un atajo propio. La persona elige las teclas en Configuración; hasta entonces no tiene ninguno. |
 
 ### sheets
 

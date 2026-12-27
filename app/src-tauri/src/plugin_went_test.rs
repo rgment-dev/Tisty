@@ -40,9 +40,9 @@ fn the_window_is_told_whether_plugins_run_here() {
 #[test]
 fn an_official_goes_only_where_plugins_run() {
     let plugins = tempfile::tempdir().unwrap();
-    marked(plugins.path(), REMOVED, AGENTS);
+    marked(plugins.path(), REMOVED, "agents");
 
-    assert_eq!(went(plugins.path(), AGENTS), plugins_run_here());
+    assert_eq!(went(plugins.path(), "agents"), plugins_run_here());
 }
 
 #[test]

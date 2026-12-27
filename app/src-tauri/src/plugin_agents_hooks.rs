@@ -614,6 +614,10 @@ fn worked_out(
     place: &Place,
     wish: Wish,
 ) -> Result<Option<Change>, Fault> {
+    // One that runs can always be taken out.
+    if !matches!(wish, Wish::Off { .. }) {
+        super::kept_up(session)?;
+    }
     match wish.clone() {
         Wish::New(asked) => Ok(Some(made(session, record, wish, &asked)?)),
         Wish::Bring(key) => brought(session, record, place, wish, &key).map(Some),

@@ -9,6 +9,7 @@ import {
   type SheetWay,
 } from "../api/pluginSheets";
 import { t, type Word } from "../locales";
+import { seeAgentsWork } from "./agentsWork";
 import { offered, official, openPlugins, useHosted } from "./host";
 import { readRows } from "./rows";
 import { readTrees } from "./trees";
@@ -70,7 +71,10 @@ export async function seeWays(plugins: readonly OpenPlugin[]): Promise<void> {
 export const chooseSheet = (kind: string, plugin: string | null): Promise<void> =>
   pluginSheetChoose(kind, plugin)
     .then(put)
-    .then(() => (kind === FOLDER ? readTrees() : readRows(openPlugins())));
+    .then(async () => {
+      if (kind === FOLDER) await Promise.all([readTrees(), seeAgentsWork()]);
+      else await readRows(openPlugins());
+    });
 
 export const settleSheet = (kind: string): Promise<void> =>
   pluginSheetTold(kind).then(() =>

@@ -38,6 +38,8 @@ pub mod hooks;
 pub(crate) mod named_places;
 #[path = "plugin_agents_resolve.rs"]
 pub mod resolve;
+#[path = "plugin_agents_syncing.rs"]
+mod syncing;
 #[path = "plugin_agents_tickets.rs"]
 mod tickets;
 #[path = "plugin_agents_told.rs"]
@@ -67,6 +69,8 @@ pub const fn answers(method: Method) -> bool {
                 | Method::AgentsOpenImport
                 | Method::AgentsListDrafts
                 | Method::AgentsResolveDraft
+                | Method::AgentsRunSync
+                | Method::AgentsSetSync
         )
 }
 
@@ -221,10 +225,8 @@ fn answered(
         }
         Method::AgentsListDrafts => {
             let AgentsListDrafts {} = read(args)?;
-            let mut session = held(session);
-            files_told(&session, record)?;
-            session.reload().map_err(|_| Refused::Failed)?;
-            json(&Listed::whole(told::drafts(&agent_drafts::told(&session))?))?
+            let seen = caught_up_for(session, record)?;
+            json(&Listed::whole(told::drafts(&agent_drafts::told(&seen))?))?
         }
         Method::AgentsResolveDraft => {
             let AgentsResolveDraft {
@@ -232,11 +234,9 @@ fn answered(
                 print,
                 leaning: _,
             } = read(args)?;
-            let mut session = held(session);
-            files_told(&session, record)?;
-            session.reload().map_err(|_| Refused::Failed)?;
-            let draft = agent_drafts::draft_of(&session, Some(homes), id.as_str())
-                .ok_or(Refused::Missing)?;
+            let seen = caught_up_for(session, record)?;
+            let draft =
+                agent_drafts::draft_of(&seen, Some(homes), id.as_str()).ok_or(Refused::Missing)?;
             if draft.print != print.as_str() {
                 return Err(Refused::Changed.into());
             }
@@ -277,6 +277,8 @@ fn answered(
             })?
         }
         Method::AgentsOpenImport => importing(&held(session), here, args)?,
+        Method::AgentsRunSync => syncing::checked(&held(session), record, here, args)?,
+        Method::AgentsSetSync => syncing::turning(&held(session), record, homes, here, args)?,
         one if write::answers(one) => write::answered(session, record, homes, here, one, args)?,
         _ => return Err(Refused::Unknown.into()),
     })
@@ -341,13 +343,34 @@ fn files_told(session: &impl Reads, record: &Installed) -> Result<(), Refused> {
     }
 }
 
+fn caught_up_for(session: &Mutex<Session>, record: &Installed) -> Result<Aside, Refused> {
+    files_told(&held(session), record)?;
+    crate::session::caught_up(session).map_err(|_| Refused::Failed)?;
+    Ok(Aside::of(&held(session)))
+}
+
 // The first yes to Agents is Tisty's own to ask for: a plugin only opens the dialog that comes after it.
 fn importing(session: &Session, here: &str, args: &Value) -> Result<Value, Fault> {
     let AgentsOpenImport {} = read(args)?;
     let ledger = Ledger::open(session.paths.data(), here);
-    match agents_sync::root_of(&session.state).is_some() && ledger.consented() {
-        true => Ok(Value::Null),
+    match said_yes(session, &ledger) {
+        true => {
+            kept_up(session)?;
+            Ok(Value::Null)
+        }
         false => Err(Refused::AgentsOff.into()),
+    }
+}
+
+fn said_yes(session: &Session, ledger: &Ledger) -> bool {
+    agents_sync::root_of(&session.state).is_some() && ledger.consented()
+}
+
+// With nobody keeping the folder, what the person approves here would be written once and never brought up to date.
+fn kept_up(session: &Session) -> Result<(), Refused> {
+    match agents_sync::agents_write(session) {
+        true => Ok(()),
+        false => Err(Refused::AgentsOff),
     }
 }
 
