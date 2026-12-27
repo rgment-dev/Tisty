@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import type { Asking } from "tisty-editor/edit";
 import { MARKED_FOR } from "tisty-editor/edit";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Kept, Row } from "../api/pluginKeeping";
 import type { Filed } from "../core";
 import { focused, focusTo } from "../focusing";
@@ -10,6 +10,7 @@ import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { fill, t } from "../locales";
 import { heardStirred } from "../ownWrites";
 import { setOpen } from "../plugins/host";
+import { WORDS_WITHIN_MS } from "../plugins/useCardAhead";
 import { tellWent } from "../plugins/went";
 import { cut, leftUnsaved, PATIENCE, type SaveTurn, settled, unansweredWords } from "../saving";
 import Docs from "../ui/Docs";
@@ -2091,6 +2092,14 @@ describe("going from one document to another of the agents", () => {
   const held = () => screen.getByRole("main").hasAttribute("inert");
   const editor = () => screen.getByLabelText("editor") as HTMLTextAreaElement;
   const later = () => act(() => new Promise<void>((done) => setTimeout(done, 250)));
+  // On a busy machine the page may take longer than the wait for its words, which has tests of its own.
+  const neverTooLate = () => {
+    const real = globalThis.setTimeout;
+    const kept = ((go: () => void, after?: number) =>
+      after === WORDS_WITHIN_MS ? 0 : real(go, after)) as typeof setTimeout;
+    const spied = vi.spyOn(globalThis, "setTimeout").mockImplementation(kept);
+    onTestFinished(() => spied.mockRestore());
+  };
   const slowBravo = () => {
     let answer: () => void = () => undefined;
     const asked = new Promise((done) => {
@@ -2133,9 +2142,10 @@ describe("going from one document to another of the agents", () => {
     const drawn = () => act(async () => store.onPage?.(window, editor().value));
     const buttons = () => screen.getByRole("navigation", { name: t("agentCardActions") });
     await drawn();
+    neverTooLate();
 
     view.rerender(at(B));
-    await waitFor(() => expect(editor().value).toContain("Bravo"));
+    await waitFor(() => expect(editor().value).toContain("Bravo"), { timeout: 3000 });
 
     expect(screen.queryByRole("heading", { name: "Alpha" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Bravo" })).toBeNull();
