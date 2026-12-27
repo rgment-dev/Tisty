@@ -132,7 +132,7 @@ export default function ProposalBar({
   return (
     <>
       {!told &&
-        waitingIn(doc).map((one) => (
+        waitingIn(doc).map((one, at, all) => (
           <div
             key={one.kind}
             role="status"
@@ -145,7 +145,9 @@ export default function ProposalBar({
             <button type="button" onClick={() => see(one.kind)} className={MILD}>
               {t(one.see)}
             </button>
-            {went && <span className="text-faint">{t("agentProposalsOff")}</span>}
+            {went && at === all.length - 1 && (
+              <span className="text-faint">{t("agentProposalsOff")}</span>
+            )}
           </div>
         ))}
       {/* It outlives the notice: approved and not registered here, there is still why to read. */}

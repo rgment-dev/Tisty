@@ -1,10 +1,10 @@
 import { onTold } from "../api/events";
 import { pluginAnswered, pluginFailed, pluginsOpen, pluginWorked } from "../api/plugins";
-import { seeAgentsWork } from "./agentsWork";
 import type { Bridge, Fault as Broke } from "./bridge";
 import { openedWith } from "./carrying";
 import { movesOut, parts, partsOnSilence } from "./homes";
 import { openPlugins, setOpen } from "./host";
+import { seeAgentsWork } from "./seeingAgentsWork";
 import { askWent, tellWent } from "./went";
 
 // The watch asks each frame that talks to Tisty whether it is still there; any answer will do.
