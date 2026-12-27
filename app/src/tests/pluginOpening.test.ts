@@ -601,6 +601,16 @@ describe("withinReach", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it("hands over the agent beside what it may read, and without what it may not", async () => {
+    const asked = { command: "c", choice: "pause", agent: "claude" };
+    expect(await withinReach("kanban", asked)).toEqual(asked);
+    call.mockRejectedValue(new BridgeRefusal("denied"));
+    expect(await withinReach("kanban", { command: "c", doc: "D", agent: "codex" })).toEqual({
+      command: "c",
+      agent: "codex",
+    });
+  });
+
   it("keeps a folder and a list only when Rust says the plugin may read them, and its own entry", async () => {
     vi.mocked(pluginSees).mockImplementation((at) =>
       at === "folder"

@@ -555,7 +555,7 @@ describe("a row that is an action", () => {
 
   it("is drawn with its dot and its words, and runs its command when pressed", async () => {
     await show(ROW);
-    await drawn(PAPERS, {}, "raw hours");
+    await drawn(PAPERS, {}, "hours");
 
     const action = await screen.findByRole("button", { name: /New rule/ });
     expect(within(action).getByText("only Claude")).toBeTruthy();
@@ -570,7 +570,7 @@ describe("a row that is an action", () => {
   it("does not show while the plugin may not run commands", async () => {
     setOpen([{ ...PLUGIN, granted: ["ui.trees"] }]);
     await show(ROW);
-    await drawn(PAPERS, {}, "raw hours");
+    await drawn(PAPERS, {}, "hours");
 
     expect(screen.queryByRole("button", { name: /New rule/ })).toBeNull();
   });
@@ -596,10 +596,62 @@ describe("the note of a group", () => {
 
   it("takes the place of the count of files over a skill", async () => {
     await show(group("pr", [d("s2"), d("s3")]));
-    await drawn(PAPERS, {}, "raw hours");
+    await drawn(PAPERS, {}, "hours");
 
     const skill = await screen.findByRole("button", { name: /^pr/ });
     expect(skill.textContent).toContain("only Claude");
     expect(skill.textContent).not.toContain("2 files");
+  });
+
+  const solo = (rows: TreeRow[]): TreeRow[] => [
+    {
+      kind: "section",
+      id: "skills",
+      rows: [{ kind: "group", name: "solo", note: { id: "only", name: "Claude" }, rows }],
+    },
+  ];
+
+  const soloRow = async () => (await screen.findByRole("button", { name: /^solo/ })).textContent;
+
+  it("goes to the row of the document over a skill of one file", async () => {
+    await show(solo([d("s1")]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect(await soloRow()).toContain("only Claude");
+    expect(screen.getAllByText("only Claude")).toHaveLength(1);
+  });
+
+  it("gives way to the note of that document", async () => {
+    await show(solo([{ kind: "doc", id: "f-s1", note: { id: "all" } }]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect(await soloRow()).toContain("all");
+    expect(screen.queryByText("only Claude")).toBeNull();
+  });
+});
+
+describe("the folder of the agents before what its files are is known", () => {
+  it("shows no file of a skill loose, and then the skill whole", async () => {
+    let answer: (rows: unknown[]) => void = () => {};
+    const rows = ipc.rows;
+    ipc.rows = new Promise((done) => {
+      answer = done;
+    }) as unknown as unknown[];
+    await show([
+      {
+        kind: "section",
+        id: "skills",
+        rows: [{ kind: "group", name: "pr", rows: [d("s2"), d("s3")] }],
+      },
+    ]);
+    render(<Tree papers={PAPERS} onOpen={vi.fn()} onFile={vi.fn()} unfolded />);
+    await waitFor(() => expect(ipc.calls).toContain("agents_rows"));
+
+    expect(only("s2")).toHaveLength(0);
+    expect(document.getElementById("holds-A")).toBeNull();
+    await act(async () => answer(rows));
+
+    expect(await screen.findByRole("button", { name: /^pr, 2/ })).toBeTruthy();
+    ipc.rows = rows;
   });
 });

@@ -314,6 +314,9 @@ test("what an option of a menu, a card or a link to copy needs to read is not sp
   for (const where of ["task", "list"]) assert.deepEqual(judged([...menu, "tasks.read"], at(where)), [], where);
   assert.match(judged([...menu, "docs.read"], at("task"))[0], /asks for docs\.read and the package calls none/);
   assert.match(judged([...menu, "tasks.read"], at("doc"))[0], /asks for tasks\.read and the package calls none/);
+  const waits = { ...at("folder"), bars: [{ id: "a", where: "folder", when: { agents: "assistant" } }] };
+  assert.deepEqual(judged([...menu, "agents.read"], waits), []);
+  assert.match(judged([...menu, "agents.read"], at("folder"))[0], /asks for agents\.read and the package calls none/);
   assert.deepEqual(judged(["ui.cards", "docs.read"], { cards: [{ id: "a" }] }), []);
   assert.deepEqual(judged(["ui.copy", "docs.read", "tasks.read"], {}, "ui.copy"), []);
   assert.deepEqual(judged(["linked.write", "docs.read"], {}, "linked.propose"), []);

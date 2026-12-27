@@ -669,10 +669,30 @@ fn a_file_is_played_by_one_name_that_the_window_takes() {
     assert!(
         ticket
             .chars()
-            .all(|one| one.is_ascii_lowercase() || one.is_ascii_digit()),
+            .all(|one| one.is_ascii_alphanumeric() || one == '-' || one == '_'),
         "{ticket}"
     );
     assert_eq!(live.plays("nobody", at), None);
+}
+
+#[test]
+fn the_name_of_a_film_is_drawn_at_random_and_never_twice() {
+    let (_dir, films, live, at, ticket) = filmed();
+    assert_eq!(ticket.len(), 32, "{ticket}");
+    let other = Shown::new(films.path().join("other-0a1b2c3d.mp4"), films.path());
+    assert_ne!(live.plays("demo", other), Some(ticket.clone()));
+    let (_again, _others, _live, _, theirs) = filmed();
+    assert_ne!(theirs, ticket);
+    assert_eq!(live.plays("demo", at), Some(ticket));
+}
+
+#[test]
+fn a_film_the_system_let_go_of_is_not_served_by_the_name_it_had() {
+    let (_dir, films, live, _, ticket) = filmed();
+    let path = format!("/demo/@media/{ticket}");
+    assert_eq!(get(&live, &path).status(), StatusCode::OK);
+    std::fs::write(films.path().join(".walk-0a1b2c3d.mp4.icloud"), "").unwrap();
+    assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND);
 }
 
 #[test]

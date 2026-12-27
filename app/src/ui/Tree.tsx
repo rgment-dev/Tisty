@@ -17,7 +17,7 @@ import { placeOf, rulesOf, useRuling } from "../places";
 import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
-import { countOf, countTitleOf, type TypeRow } from "../plugins/rows";
+import { countLabelOf, countOf, type TypeRow } from "../plugins/rows";
 import { runAdd, useTree } from "../plugins/trees";
 import { type Gathered, useTyped } from "../plugins/typed";
 import { compactedBy } from "../tidying";
@@ -25,7 +25,7 @@ import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";
 import { useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
-import { inSkill, NO_ROWS, type SkillGroup, useAgentRows } from "./agentRows";
+import { inSkill, NO_ROWS, type SkillGroup, UNREAD_ROWS, useAgentRows } from "./agentRows";
 import {
   type Carried,
   fits,
@@ -155,6 +155,8 @@ export default function Tree({
   const hosted = useTree("agents", papers);
   // With no plugin that draws them, the documents of AGENTS stand in their folders like any other.
   const agentRows = hosted ? read : NO_ROWS;
+  // The files of a skill would show loose for a moment and then fold under its name.
+  const gathering = agentRows === UNREAD_ROWS;
   const laid = useMemo(
     () => (root && hosted ? layRows(hosted, papers, agentRows, root) : null),
     [papers, agentRows, root, hosted],
@@ -735,7 +737,7 @@ export default function Tree({
     const moves = rules.moves && !holds(doc);
     const row = page ? undefined : agentRows.get(doc.file);
     const opens = page ? undefined : rowOpenedBy.get(doc.id);
-    const counted = opens && countTitleOf(opens.row, items);
+    const counted = opens && countLabelOf(opens.row, items);
     const said = laid?.said.get(doc.id);
     const whom = said?.note;
     const name = row
@@ -887,7 +889,7 @@ export default function Tree({
                 {doc.guest || t("guestNone")}
               </span>
             )}
-            {opens && <RowCount count={countOf(opens.row, items)} title={counted} />}
+            {opens && <RowCount count={countOf(opens.row, items)} label={counted} />}
             {pages.length > 0 && (
               <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">
                 {perCount("pagesHeld", pages.length)}
@@ -983,7 +985,7 @@ export default function Tree({
         id={key}
         button={rowOf(key)}
         count={countOf(row, items)}
-        countTitle={countTitleOf(row, items)}
+        countLabel={countLabelOf(row, items)}
         open={unfolded || spread.has(key)}
         spine={SPINE}
         onTurn={() => unfold(key)}
@@ -1106,7 +1108,7 @@ export default function Tree({
             style={{ left: `${SPINE + depth * STEP}px`, top: "26px" }}
           />
         )}
-        {!closed && (
+        {!closed && !(isRoot && gathering) && (
           <ul id={`holds-${folder.id}`}>
             {hosted && given && folder.id === root && !official(hosted.plugin) && (
               <li

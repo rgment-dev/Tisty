@@ -46,7 +46,7 @@ export default function SidePluginViews({ chosen, onChoose, onMenu, rail = false
         const open = () => onChoose({ named: "plugin", plugin: plugin.id, view: item.id });
         const now = itemOf(plugin.id, "view", item.id, items);
         const count = countSaid(now?.count);
-        const said = [...viewNames(shown), count && (now?.title ?? count)]
+        const said = [...viewNames(shown), count && (now?.countLabel ?? count)]
           .filter(Boolean)
           .join(" · ");
         const told = [said, aboutOf(plugin)].filter(Boolean).join("\n");
@@ -81,8 +81,8 @@ export default function SidePluginViews({ chosen, onChoose, onMenu, rail = false
             <span className="truncate">{item.title}</span>
             {count && (
               <span className="ml-auto pl-2 text-[11.5px] tabular-nums text-faint">
-                <span aria-hidden={now?.title ? true : undefined}>{count}</span>
-                {now?.title && <span className="sr-only">{now.title}</span>}
+                <span aria-hidden={now?.countLabel ? true : undefined}>{count}</span>
+                {now?.countLabel && <span className="sr-only">{now.countLabel}</span>}
               </span>
             )}
           </button>

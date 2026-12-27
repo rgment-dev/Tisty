@@ -80,3 +80,35 @@ fn what_is_neither_shown_nor_played_is_not_lent() {
     let (_room, at) = of("notes-0a1b2c3d.pdf", 10);
     assert!(at.lent(&asked(None)).is_none());
 }
+
+#[test]
+fn nothing_that_is_lent_stays_in_the_engine() {
+    let (_room, film) = of("walk-0a1b2c3d.mp4", 10);
+    let (_other, picture) = laid("lake-0a1b2c3d.svg", b"<svg/>");
+    for (shown, range) in [(&film, None), (&film, Some("bytes=2-5")), (&picture, None)] {
+        let said = reply(shown, range);
+        let kept: Vec<_> = said.headers().get_all("cache-control").iter().collect();
+        assert_eq!(kept, ["no-store"], "{range:?}");
+    }
+}
+
+#[test]
+fn a_refused_range_does_not_stay_in_the_engine_either() {
+    let (_room, film) = of("walk-0a1b2c3d.mp4", 10);
+    let said = reply(&film, Some("bytes=10-"));
+    assert_eq!(said.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+    let kept: Vec<_> = said.headers().get_all("cache-control").iter().collect();
+    assert_eq!(kept, ["no-store"]);
+}
+
+#[test]
+fn a_file_the_system_let_go_of_is_not_read() {
+    for name in ["walk-0a1b2c3d.mp4", "lake-0a1b2c3d.png"] {
+        let (room, shown) = of(name, 10);
+        let away = room.path().join(format!(".{name}.icloud"));
+        std::fs::write(&away, "").unwrap();
+        assert!(shown.clone().lent(&asked(None)).is_none(), "{name}");
+        std::fs::remove_file(&away).unwrap();
+        assert!(shown.lent(&asked(None)).is_some(), "{name}");
+    }
+}

@@ -410,7 +410,7 @@
       "errors": {
         "denied": "The plugin does not have the `ui.trees` permission.",
         "missing": "The manifest does not declare that id under `trees`.",
-        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, or a name does not fit on one line.",
+        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line.",
         "too-big": "There are too many rows or levels, or the data is too large.",
         "busy": "Too many calls were made in one second."
       }

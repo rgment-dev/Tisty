@@ -96,6 +96,20 @@ describe("offered", () => {
     expect(offered(plugin(["ui.commands"])).bars).toEqual([]);
   });
 
+  it("offers an option that waits for agents only with agents.read granted", () => {
+    const bars = [
+      { id: "plain", title: "Plain", where: "folder", command: "send" },
+      { id: "root", title: "Root", where: "folder", command: "send", when: { agents: "root" } },
+      { id: "one", title: "One", where: "folder", command: "send", when: { agents: "assistant" } },
+    ] as const;
+    const waiting = (granted: string[]) =>
+      offered(
+        plugin(granted, "one-plugin", { contributes: { ...contributes, bars: [...bars] } }),
+      ).bars.map((one) => one.id);
+    expect(waiting(["ui.bars", "ui.commands"])).toEqual(["plain"]);
+    expect(waiting(["ui.bars", "ui.commands", "agents.read"])).toEqual(["plain", "root", "one"]);
+  });
+
   it("keeps the entries of a block's window out of every menu and the palette, with no ui.commands", () => {
     const inBlock = plugin(["ui.bars", "ui.blocks"], "block-one", {
       contributes: {

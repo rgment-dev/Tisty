@@ -331,7 +331,7 @@
       "does": "Settles the skills that do not reach Claude Code: gives them to all the agents, or leaves them as they are.",
       "notes": [
         "With `give`, Tisty asks the person only once for all the skills. It shows their names and every file that would change. The change is made only if they accept, and only as shown.",
-        "With `leave`, it does not ask and writes no file. From then on, `agents.getReaders` returns them with `left` set to `true` on this computer. They can still be given later.",
+        "With `leave`, it does not ask and writes no file. From then on, `agents.getReaders` returns them with `left` set to `true` on this computer. No call takes it back, though they can still be given later.",
         "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more."
       ],
       "params": {

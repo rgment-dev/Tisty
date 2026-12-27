@@ -20,6 +20,7 @@ const HINTLESS: &str = include_str!("plugin_hints.js");
 // Where the script names the origin of Tisty's window, the only page its port may go to.
 const WINDOW: &str = "{{window}}";
 const LONGEST_PATH: usize = 512;
+const TICKET_BYTES: usize = 24;
 // Among what the window is served from, a folder for each library Tisty brings: the very files the window loads.
 const LIBRARIES: &str = "libraries";
 
@@ -157,11 +158,11 @@ impl Live {
             .iter()
             .find(|(_, (whose, was))| whose == id && *was == file)
             .map(|(ticket, _)| ticket.clone());
-        Some(had.unwrap_or_else(|| {
-            let ticket = ulid::Ulid::generate().to_string().to_lowercase();
+        had.or_else(|| {
+            let ticket = tisty_carrier::loopback::random_text(TICKET_BYTES).ok()?;
             playing.insert(ticket.clone(), (id.to_owned(), file));
-            ticket
-        }))
+            Some(ticket)
+        })
     }
 
     fn played(&self, id: &str, ticket: &str) -> Option<Shown> {

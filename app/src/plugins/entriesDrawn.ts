@@ -67,7 +67,7 @@ const leads = (name: string) =>
     name,
   );
 
-const PLAYS = /^\/[a-z0-9-]+\/@media\/[a-z0-9]+$/;
+const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;
 
 const shows = (one: Element, src: string) =>
   one.localName === "img"

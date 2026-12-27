@@ -1337,7 +1337,14 @@ Tisty's own and for theirs.
   `ui.blocks` too, it may list the blocks of its own languages in those
   documents, never in an archived one. A task's page is a document, so it takes
   both reads. A command of a plugin, or a view of its own as you open it, learns
-  which task or document you have open only when it may read it.
+  which task or document you have open only when it may read it. A plugin that
+  may read your links gets a small copy of a picture, never the file. If the
+  picture is only in your cloud, Tisty downloads it when you click or press a
+  key in that plugin's page, one for each time. Of a task you completed, it also
+  sees the day it counts for.
+- **What it is told.** With `events.hear`, a plugin is told when a task, a
+  document, a link or the sync changes, only if it may read what changed. For
+  tasks it is told which ones; for the rest, only that something changed.
 - **The blocks it draws.** With `ui.blocks`, a plugin draws the blocks of its own
   languages and is handed the words of each of those, never the document's title
   nor anything else in it. That holds also where it may not read the document,
@@ -1348,6 +1355,10 @@ Tisty's own and for theirs.
   its words for later. It can copy them only after you click or press a key
   inside the diagram, and save them to a file only through your computer's own
   dialog.
+- **The pictures, sounds and films of a document.** A plugin that draws your
+  entries can show in its page the pictures they hold, and play their sounds
+  and films. Tisty serves each file from this computer, only to that plugin and
+  until it closes. The page can show it or play it, but cannot read it.
 - **What was written on your tasks.** With `tasks.journal`, a plugin sees the
   pull requests, issues, pending items and notes of the tasks it may also read,
   when each was written, and whether by you, by an assistant or by a plugin,
@@ -1435,7 +1446,9 @@ Tisty's own and for theirs.
   in this computer and which assistants it found, the name and kind of each
   rule, skill, memory and hook in AGENTS that it may also read as a document,
   which assistants read those skills, how often those hooks and skills ran in
-  the last month, and which files of yours could still come in. It never sees
+  the last month, and which files of yours could still come in. It also
+  sees whether Tisty's own skills and hooks are on, and which skills you chose to
+  leave as they are. It never sees
   what a file outside Tisty says, nor a WSL distribution without
   `platform.wsl`. Places on the disk are told from `~`, so your user's folder is
   not named; one you moved out of it is told whole.

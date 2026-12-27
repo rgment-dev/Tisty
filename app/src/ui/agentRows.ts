@@ -21,6 +21,8 @@ export const inSkill = (row: AgentRow): string =>
     : row.name;
 
 export const NO_ROWS: ReadonlyMap<string, AgentRow> = new Map();
+/** What stands until the first answer comes: with it, which documents are one skill is not known yet. */
+export const UNREAD_ROWS: ReadonlyMap<string, AgentRow> = new Map();
 
 /// A skill inside a category folder belongs to the folder of its SKILL.md, not to the category.
 export const nested = (rows: ReadonlyMap<string, AgentRow>): ReadonlyMap<string, AgentRow> => {
@@ -61,7 +63,12 @@ export function useAgentRows(papers: Papers): ReadonlyMap<string, AgentRow> {
   const hereNow = useRef(here);
   hereNow.current = here;
   const asked = useRef(new Map<string, string>());
-  const [held, setHeld] = useState<ReadonlyMap<string, AgentRow>>(NO_ROWS);
+  const [held, setHeld] = useState<ReadonlyMap<string, AgentRow>>(UNREAD_ROWS);
+  // Nothing to read in it: its first document must not close what is already open.
+  const bare = useMemo(() => !print && agentsTree(papers.folders).size > 0, [print, papers]);
+  useEffect(() => {
+    if (bare) setHeld((was) => (was === UNREAD_ROWS ? NO_ROWS : was));
+  }, [bare]);
   useEffect(() => {
     if (!print) return;
     const now = hereNow.current;
@@ -79,14 +86,16 @@ export function useAgentRows(papers: Papers): ReadonlyMap<string, AgentRow> {
           return next;
         });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!gone) setHeld((was) => (was === UNREAD_ROWS ? NO_ROWS : was));
+      });
     return () => {
       gone = true;
     };
   }, [print]);
-  return useMemo(
-    () =>
-      here.size === 0 ? NO_ROWS : nested(new Map([...held].filter(([file]) => here.has(file)))),
-    [held, here],
-  );
+  return useMemo(() => {
+    if (here.size === 0) return NO_ROWS;
+    if (held === UNREAD_ROWS) return held;
+    return nested(new Map([...held].filter(([file]) => here.has(file))));
+  }, [held, here]);
 }

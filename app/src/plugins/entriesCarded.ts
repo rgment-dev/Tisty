@@ -42,6 +42,7 @@ function played(page: Document, link: Element, as: "audio" | "video", src: strin
   const box = page.createElement("span");
   box.className = `media is-${as}`;
   const player = page.createElement(as);
+  player.className = "media-player";
   player.setAttribute("controls", "");
   player.setAttribute("preload", as === "video" ? "metadata" : "none");
   player.setAttribute("aria-label", name);

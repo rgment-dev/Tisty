@@ -256,7 +256,7 @@ export interface ItemNow {
   readonly active: boolean;
   readonly count: number;
   /** What the number says, for who asks. */
-  readonly title?: string;
+  readonly countLabel?: string;
 }
 
 export interface Lent {

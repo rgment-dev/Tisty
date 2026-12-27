@@ -9,7 +9,7 @@ use tisty_core::State;
 use tisty_plugin::bridge::{Target, holds, reaches};
 use tisty_plugin::calls::fault::InvalidData;
 use tisty_plugin::calls::items::{
-    A_WHILE_MS, HIGHEST_COUNT, ItemChange, ItemKind, LONGEST_COUNT_TITLE, MOST_AT_A_TIME,
+    A_WHILE_MS, HIGHEST_COUNT, ItemChange, ItemKind, LONGEST_COUNT_LABEL, MOST_AT_A_TIME,
     UiSetItems,
 };
 use tisty_plugin::calls::trees::line;
@@ -36,8 +36,8 @@ pub struct Standing {
     disabled: bool,
     active: bool,
     count: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    title: Option<String>,
+    #[serde(rename = "countLabel", skip_serializing_if = "Option::is_none")]
+    count_label: Option<String>,
 }
 
 #[derive(Default)]
@@ -128,14 +128,14 @@ fn judged(
             }
         };
         let high = matches!(one.count, Change::Set(count) if count > HIGHEST_COUNT);
-        let titled = match &one.title {
-            Change::Set(title) => {
-                one.kind != ItemKind::Bar && line(title.as_str(), LONGEST_COUNT_TITLE)
+        let labelled = match &one.count_label {
+            Change::Set(label) => {
+                one.kind != ItemKind::Bar && line(label.as_str(), LONGEST_COUNT_LABEL)
             }
             Change::Clear => one.kind != ItemKind::Bar,
             Change::Keep => true,
         };
-        if !fits || high || !titled || !seen.insert(named.clone()) {
+        if !fits || high || !labelled || !seen.insert(named.clone()) {
             return Err(invalid());
         }
         all.push(Changed {
@@ -158,10 +158,10 @@ impl Standing {
                 Change::Clear => 0,
                 Change::Set(count) => count,
             },
-            title: match &change.title {
-                Change::Keep => self.title,
+            count_label: match &change.count_label {
+                Change::Keep => self.count_label,
                 Change::Clear => None,
-                Change::Set(title) => Some(title.as_str().to_owned()),
+                Change::Set(label) => Some(label.as_str().to_owned()),
             },
         }
     }

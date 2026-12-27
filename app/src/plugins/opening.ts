@@ -143,7 +143,7 @@ async function surelyReadable(plugin: string, [method, id]: Found["read"]): Prom
 }
 
 export async function withinReach(plugin: string, asked: CommandRunArgs): Promise<CommandRunArgs> {
-  const { command, doc, task, folder, list, view, choice } = asked;
+  const { command, doc, task, folder, list, view, choice, agent } = asked;
   const [seenDoc, seenTask, seenFolder, seenList] = await Promise.all([
     doc !== undefined && surelyReadable(plugin, ["docs.get", doc]),
     task !== undefined && surelyReadable(plugin, ["tasks.get", task]),
@@ -158,6 +158,7 @@ export async function withinReach(plugin: string, asked: CommandRunArgs): Promis
     ...(seenList && { list }),
     ...(view !== undefined && { view }),
     ...(choice !== undefined && { choice }),
+    ...(agent !== undefined && { agent }),
   };
 }
 
