@@ -8,6 +8,10 @@ import { type Reason, wordsOf } from "./saying";
 export const PAGE_GONE = "page gone";
 export const CALL_TIMEOUT_MS = 10_000;
 export const TURN_TIMEOUT_MS = 20_000;
+// What one call of Tisty's may wait beyond its limit for answers Tisty owed the plugin, so one that always asks is still watched.
+export const MOST_OWED_MS = 60_000;
+// A clock this late is this window's own, held up or asleep: the answer may be in line right behind it.
+const BEHIND_MS = 1_000;
 export const MOST_PENDING = LIMITS.callsAtOnce;
 export const MOST_PER_SECOND = LIMITS.messagesASecond;
 const LONGEST_METHOD = 64;
@@ -98,6 +102,7 @@ export interface Wiring {
   onLacking?: (method: string, args: unknown, lacks: Lacks, acting: boolean) => void;
   timeoutMs?: number;
   turnMs?: number;
+  mostOwedMs?: number;
   mostPending?: number;
   mostPerSecond?: number;
   // With the fault when the plugin broke the bridge; without one when the window let it go.
@@ -105,7 +110,8 @@ export interface Wiring {
 }
 
 export interface Bridge {
-  call(method: string, args?: unknown, withinMs?: number): Promise<unknown>;
+  // `onLate` hears the answer that came once its time had run out.
+  call(method: string, args?: unknown, withinMs?: number, onLate?: () => void): Promise<unknown>;
   /** What the page had already asked to write is still written. */
   stop(fault?: Fault): void;
   readonly stopped: boolean;
@@ -219,6 +225,7 @@ function cutOff<T>(work: Promise<T>, ms: number): Promise<T> {
 export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
   const timeoutMs = wiring.timeoutMs ?? CALL_TIMEOUT_MS;
   const turnMs = wiring.turnMs ?? TURN_TIMEOUT_MS;
+  const mostOwedMs = wiring.mostOwedMs ?? MOST_OWED_MS;
   const mostPending = wiring.mostPending ?? MOST_PENDING;
   const mostPerSecond = wiring.mostPerSecond ?? MOST_PER_SECOND;
   let second = 0;
@@ -232,6 +239,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       since: number;
     }
   >();
+  const overdue = new Map<number, () => void>();
   let refusals = 0;
   const gave = new Map<string, { readonly turn: number; readonly said: string }>();
   // While the person answers a question of this plugin, what Tisty awaits from it waits too: the plugin may be
@@ -239,6 +247,11 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
   let withPerson = 0;
   const held = new Set<() => void>();
   const unanswered = new Set<number>();
+  // How long Tisty has owed the plugin some answer, one or many at once. What waits on the person is counted by `withPerson`.
+  let owing = 0;
+  let owedMs = 0;
+  let owingSince = 0;
+  const owed = () => owedMs + (owing > 0 ? performance.now() - owingSince : 0);
   const halting = new Set<AbortController>();
   let running = 0;
   let asked = 0;
@@ -322,6 +335,9 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     }
     if (method.lasting && wiring.full?.()) return no("busy");
     running += 1;
+    const owes = !method.patient;
+    if (owes && owing === 0) owingSince = performance.now();
+    if (owes) owing += 1;
     const halt = new AbortController();
     halting.add(halt);
     let begun = () => {};
@@ -347,7 +363,10 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       halting.delete(halt);
     };
     work.then(release, release);
-    reply(await outcome(id, work, halt, method, turn));
+    const answers = await outcome(id, work, halt, method, turn);
+    if (owes) owing -= 1;
+    if (owes && owing === 0) owedMs += performance.now() - owingSince;
+    reply(answers);
   };
 
   const oversized = ({ id, method }: Record<string, unknown>) => {
@@ -360,8 +379,11 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
   };
 
   const settle = ({ id, ...said }: Record<string, unknown>): boolean => {
-    const pending = usable(id) ? waiting.get(id) : undefined;
-    if (!pending || !usable(id)) return false;
+    if (!usable(id)) return false;
+    overdue.get(id)?.();
+    overdue.delete(id);
+    const pending = waiting.get(id);
+    if (!pending) return false;
     waiting.delete(id);
     clearTimeout(pending.timer);
     if ("error" in said) {
@@ -411,7 +433,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     get usedAt() {
       return unanswered.size > 0 || running > 0 ? performance.now() : lastUsed;
     },
-    call(method, args, withinMs = timeoutMs) {
+    call(method, args, withinMs = timeoutMs, onLate) {
       if (stopped) return Promise.reject(new BridgeRefusal("stopped"));
       if (waiting.size >= mostPending) return Promise.reject(new BridgeRefusal("busy"));
       asked += 1;
@@ -423,16 +445,36 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
         return Promise.reject(error);
       }
       return new Promise((done, refuse) => {
+        let lends = mostOwedMs;
+        let excused = false;
+        let owedBefore = 0;
+        let due = { ran: 0, clock: 0 };
         const late = () => {
-          if (withPerson > 0) return void held.add(restart);
+          if (withPerson > 0) return void held.add(() => again(withinMs));
+          const behind = Math.max(performance.now() - due.ran, Date.now() - due.clock);
+          if (!excused && behind > BEHIND_MS) {
+            excused = true;
+            return again(withinMs);
+          }
+          const lent = Math.min(owed() - owedBefore, lends);
+          if (lent >= 1) {
+            lends -= lent;
+            return again(lent);
+          }
           waiting.delete(id);
+          if (onLate) overdue.set(id, onLate);
           refuse(new BridgeRefusal("timeout"));
         };
-        const restart = () => {
-          const pending = waiting.get(id);
-          if (pending) pending.timer = setTimeout(late, withinMs);
+        const timed = (ms: number) => {
+          owedBefore = owed();
+          due = { ran: performance.now() + ms, clock: Date.now() + ms };
+          return setTimeout(late, ms);
         };
-        waiting.set(id, { done, refuse, timer: setTimeout(late, withinMs), since: refusals });
+        const again = (ms: number) => {
+          const pending = waiting.get(id);
+          if (pending) pending.timer = timed(ms);
+        };
+        waiting.set(id, { done, refuse, timer: timed(withinMs), since: refusals });
         send(text);
       });
     },
@@ -449,6 +491,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       pending.refuse(new BridgeRefusal("stopped"));
     }
     waiting.clear();
+    overdue.clear();
     held.clear();
     for (const halt of halting) halt.abort(left);
     halting.clear();

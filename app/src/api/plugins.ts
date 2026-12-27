@@ -236,6 +236,10 @@ export const pluginStoppedByTisty = (id: string): Promise<boolean> =>
 
 export const pluginWorked = (id: string): Promise<void> => invoke("plugin_worked", { id });
 
+/** A page that had missed that many pings answers again. */
+export const pluginAnswered = (id: string, missed: number): Promise<void> =>
+  invoke("plugin_answered", { id, missed });
+
 /** What a plugin changed of one of its own entries; one it left as declared is not listed. */
 export interface ItemNow {
   readonly plugin: string;
