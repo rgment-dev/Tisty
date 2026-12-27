@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAsked } from "../asked";
 import { openLink, revealed, taskLeft } from "../core";
+import { useDeskActsIfAny } from "../desk";
 import { weigh } from "../format";
 import { t } from "../locales";
 import RefPick from "./RefPick";
@@ -21,6 +22,7 @@ const GLYPH = { doc: "▤", file: "⧉", link: "↗", named: "◈", task: "○" 
 export default function Left({ task, heading, onDoc, onTask, onError, refers, moved }: Props) {
   const [added, setAdded] = useState(0);
   const [adding, setAdding] = useState(false);
+  const desk = useDeskActsIfAny();
   const left = useAsked(() => taskLeft(task), [task, added, moved], onError, true);
 
   if (!left?.length && !refers) return null;
@@ -65,6 +67,7 @@ export default function Left({ task, heading, onDoc, onTask, onError, refers, mo
             onAdded={() => {
               setAdding(false);
               setAdded((n) => n + 1);
+              desk?.carries.current?.changed();
             }}
             onCancel={() => setAdding(false)}
             onError={onError}

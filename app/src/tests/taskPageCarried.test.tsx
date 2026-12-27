@@ -6,6 +6,7 @@ import type { Task } from "../core";
 import { type DeskActs, DeskActsProvider } from "../desk";
 import { draftOf, letDraftGo } from "../drafts";
 import { cut } from "../saving";
+import Left from "../ui/Left";
 import TaskWords from "../ui/TaskWords";
 
 const KEY = "task:one";
@@ -50,7 +51,11 @@ vi.mock("@tauri-apps/api/core", () => ({
         ipc.moved = false;
         ipc.disk = `${ipc.disk}${String(args.mine)}`;
         return true;
+      case "task_refer":
+        if (ipc.refuses) throw { code: ipc.refuses };
+        return null;
       case "task_step_dates":
+      case "task_left":
         return [];
       default:
         return null;
@@ -226,5 +231,29 @@ describe("a round that ends while the person still types on a task's page", () =
     expect(ipc.disk).toBe("[x] from afar\none a b\n");
     expect(shown()).toBe("[x] from afar\none a b\n");
     expect(draftOf(KEY)).toBeUndefined();
+  });
+});
+
+describe("a reference added to a task", () => {
+  const refers = async () => {
+    await opened(() => <Left task="one" refers onError={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Add a reference" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Web address" }), {
+      target: { value: "https://example.org" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await pass(60_000);
+    expect(sent("task_refer")).toHaveLength(1);
+  };
+
+  it("is carried once", async () => {
+    await refers();
+    expect(pushes()).toHaveLength(1);
+  });
+
+  it("is not carried when it is refused", async () => {
+    ipc.refuses = "referNotALink";
+    await refers();
+    expect(pushes()).toHaveLength(0);
   });
 });
