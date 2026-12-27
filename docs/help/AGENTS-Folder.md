@@ -390,7 +390,7 @@ After bringing, your Library has an **Agents** folder. Inside it there is:
 - one folder for each of your computers;
 - and, sometimes, a loose agent folder at the root.
 
-In the sidebar, each document shows with its name and an icon that says what it is:
+In the sidebar, each document shows with its name, in its section:
 
 ```text
 Agents
@@ -398,14 +398,14 @@ Agents
 ├── Codex                       only if you moved or made something here: it is for every computer
 ├── This computer · Home        set apart by a line
 │   ├── Skills
-│   │   └── [piece]    pr                3 files
+│   │   └── pr                3 files
 │   └── Rules and memory
 │       ├── Claude
-│       │   ├── [book]     How I work
-│       │   ├── [book]     Code style
-│       │   └── [brain]    MEMORY.md
+│       │   ├── How I work
+│       │   ├── Code style
+│       │   └── MEMORY.md
 │       └── Codex
-│           └── [book]     Codex rules
+│           └── Codex rules
 └── Work                        another of your computers: faint
     └── Claude
 ```
@@ -543,12 +543,13 @@ So its menu offers only what reaches that file:
 | **Move to…** | Takes it to another folder of Agents, such as from Global to a computer. See [On several computers](#on-several-computers) |
 | **Copy** | **Copy as Markdown** or **Copy link** |
 | **Export as Markdown…** | Saves a copy of its file in a folder you choose |
+| **Earlier versions** | Opens its history. See [The copies and the versions](#the-copies-and-the-versions) |
 | **Archive** | Puts it away: Tisty stops writing its file. **Unarchive** brings it back |
 | **Delete** | Asks first, and asks about the files it wrote. See [Deleting a rule or skill](#deleting-a-rule-or-skill) |
 
 - **There is no New page, Duplicate, Languages, Lock, PDF, HTML, Word or Pack.** A page, a second copy or another language would be a document no agent reads. And a duplicate would write the same file twice.
 - **A document locked before** still shows **Unlock it**, so the lock can come off.
-- **Another computer's document** offers only **Move to…**, **Copy** and **Export as Markdown…**.
+- **Another computer's document** offers only **Move to…**, **Copy**, **Export as Markdown…** and **Earlier versions**.
 
 ### The `agent:` line
 
@@ -939,7 +940,7 @@ There is no column beside it: everything useful is on the card.
 
 **The heading:**
 
-- **The labels**: the kind (**Rule**, **Skill**, **Hook** or **Agent memory**), the level (**Global** or the agent) and the standing, in its colour. A skill shows no level label: its **For whom** row says it.
+- **The labels**: the kind (**Rule**, **Skill**, **Hook** or **Agent memory**), the level (**All your agents**, or **Global** on a hook, or the agent) and the standing, in its colour. A skill shows no level label: its **For whom** row says it.
 - **The name**, the same as in the sidebar. On a skill, its `description` sits under it, in a quiet line.
 
 **The file's facts box**, the only place they show:

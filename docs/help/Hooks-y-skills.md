@@ -553,7 +553,7 @@ En contexto   unos 45 tokens siempre · unos 1 200 más al usarla
 
 - **Uso**: las veces que un agente la activó en los últimos 30 días, la última y quién la eligió: el agente solo, o tú al escribirla. Un uso que anotan dos hooks, como los del plugin y los de Tisty, cuenta una vez.
 - **En contexto**: lo que el agente carga en cada sesión, su descripción, y lo que carga al usarla, el resto del texto. Es una cuenta aproximada, de unos 4 caracteres por token.
-- En el grupo **Skills**, una línea como «3 skills sin uso en 30 días» las junta. Cada skill sin uso cuesta su descripción en todas las sesiones.
+- En la página de Agentes, una lista como «3 skills sin uso en 30 días» las junta. Cada skill sin uso cuesta su descripción en todas las sesiones.
 - No tienen nota. Para saber si una skill se activa cuando debe y mejora el resultado, existen herramientas que la evalúan con un modelo, como `claude plugin eval`.
 - La ficha avisa cuando algo puede impedir que tus agentes la usen bien: su `name` no es el de su carpeta, su descripción pasa de 1024 caracteres, su cuerpo de 500 líneas, o en 30 días solo la elegiste tú y nunca el agente. Esto último no se dice de una skill que solo tú puedes llamar (`disable-model-invocation: true`), ni de una usada en un agente donde Tisty no ve su uso.
 

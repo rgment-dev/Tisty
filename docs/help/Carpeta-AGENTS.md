@@ -390,7 +390,7 @@ Después de traer, la Biblioteca tiene una carpeta **Agentes**. Adentro hay:
 - una carpeta por cada equipo tuyo;
 - y, a veces, una carpeta de agente suelta en la raíz.
 
-En la barra lateral, cada documento se ve con su nombre y un icono que dice qué es:
+En la barra lateral, cada documento se ve con su nombre, en su sección:
 
 ```text
 Agentes
@@ -398,14 +398,14 @@ Agentes
 ├── Codex                       solo si moviste o creaste algo aquí: es para todos tus equipos
 ├── Este equipo · Casa          separada por una línea
 │   ├── Skills
-│   │   └── [pieza]    pr                3 archivos
+│   │   └── pr                3 archivos
 │   └── Reglas y memoria
 │       ├── Claude
-│       │   ├── [libro]    Cómo trabajo
-│       │   ├── [libro]    Estilo de código
-│       │   └── [cerebro]  MEMORY.md
+│       │   ├── Cómo trabajo
+│       │   ├── Estilo de código
+│       │   └── MEMORY.md
 │       └── Codex
-│           └── [libro]    Reglas de Codex
+│           └── Reglas de Codex
 └── Trabajo                     otro equipo tuyo: en gris tenue
     └── Claude
 ```
@@ -543,12 +543,13 @@ Por eso su menú ofrece solo lo que llega a ese archivo:
 | **Mover a…** | Lo lleva a otra carpeta de Agentes, como de Global a un equipo. Mira [En varios equipos](#en-varios-equipos) |
 | **Copiar** | **Copiar como Markdown** o **Copiar enlace** |
 | **Exportar como Markdown…** | Guarda una copia de su archivo en la carpeta que elijas |
+| **Versiones anteriores** | Abre su historial. Mira [Las copias y las versiones](#las-copias-y-las-versiones) |
 | **Archivar** | Lo guarda: Tisty deja de escribir su archivo. **Desarchivar** lo trae de vuelta |
 | **Eliminar** | Pregunta antes, y pregunta por los archivos que escribía. Mira [Eliminar una regla o una skill](#eliminar-una-regla-o-una-skill) |
 
 - **No hay Nueva página, Duplicar, Idiomas, Bloquear, PDF, HTML, Word ni Empaquetar.** Una página, una segunda copia u otro idioma serían documentos que ningún agente lee. Y un duplicado escribiría el mismo archivo dos veces.
 - **Un documento que ya estaba bloqueado** sigue mostrando **Desbloquear**, para quitarle el candado.
-- **El documento de otro equipo** ofrece solo **Mover a…**, **Copiar** y **Exportar como Markdown…**.
+- **El documento de otro equipo** ofrece solo **Mover a…**, **Copiar**, **Exportar como Markdown…** y **Versiones anteriores**.
 
 ### La línea `agent:`
 
@@ -939,7 +940,7 @@ No hay columna al lado: todo lo útil está en la ficha.
 
 **La cabecera:**
 
-- **Las etiquetas**: el tipo (**Regla**, **Skill**, **Hook** o **Memoria del agente**), el nivel (**Global** o el agente) y el estado, con su color. Una skill no muestra la etiqueta del nivel: lo dice su fila **Para quién**.
+- **Las etiquetas**: el tipo (**Regla**, **Skill**, **Hook** o **Memoria del agente**), el nivel (**Todos tus agentes**, o **Global** en un hook, o el agente) y el estado, con su color. Una skill no muestra la etiqueta del nivel: lo dice su fila **Para quién**.
 - **El nombre**, el mismo que en la barra lateral. En una skill, su `description` va debajo, en una línea discreta.
 
 **El cuadro de datos del archivo**, el único lugar donde aparecen:
