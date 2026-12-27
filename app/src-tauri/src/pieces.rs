@@ -4,7 +4,7 @@ use tauri::{AppHandle, Manager};
 use tisty_markdown::diagrams::{self, Held, Place, Seek, Unwritten};
 
 use crate::answers::papers::{unwritten, writable};
-use crate::to_window::ToWindow;
+use crate::to_window::wrote_in;
 use crate::viewing::brought;
 use crate::viewing::{self, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, held, signing};
@@ -133,7 +133,7 @@ pub fn piece_save(
         );
         viewing::Stirred::of(&file, &before, &body)
     };
-    let _ = ToWindow::Stirred(Some(stirred)).to(&app, "main");
+    wrote_in(&app, stirred);
     Ok(())
 }
 

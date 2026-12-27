@@ -38,7 +38,7 @@ use crate::plugin_bridge::{
 };
 use crate::plugin_capture::Captures;
 use crate::plugin_sheets::Sheets;
-use crate::to_window::ToWindow;
+use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};
 
@@ -154,10 +154,10 @@ pub struct Told {
 
 pub fn said(app: &tauri::AppHandle, record: &Installed, written: Written) -> Value {
     for stirred in written.stirred {
-        let _ = ToWindow::Stirred(Some(stirred)).to(app, "main");
+        wrote_in(app, stirred);
     }
     if let Some(Made { id, title }) = written.task {
-        let _ = ToWindow::Stirred(None).everywhere(app);
+        wrote_beyond(app);
         if written.told {
             let told = crate::plugin_tasks::Told {
                 plugin: record.id.clone(),

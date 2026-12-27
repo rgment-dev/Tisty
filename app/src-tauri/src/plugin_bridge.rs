@@ -1419,7 +1419,7 @@ async fn said_yes<T: Send + 'static>(
     .await?
     .map_err(|why| crate::Refusal::of(undone(why)))?;
     if moved {
-        let _ = crate::to_window::ToWindow::Stirred(None).everywhere(&window);
+        crate::to_window::wrote_beyond(&window);
     }
     Ok(done)
 }
