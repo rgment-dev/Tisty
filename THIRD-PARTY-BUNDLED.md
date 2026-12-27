@@ -10,7 +10,7 @@ The crates are named with the licence each one declares; the licence texts they
 carry are in [THIRD-PARTY-LICENSES.md](https://github.com/rgment-dev/Tisty/blob/main/THIRD-PARTY-LICENSES.md), each
 written once with the crates that carry it.
 
-## In the window (94 packages)
+## In the window (92 packages)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -78,8 +78,8 @@ written once with the crates that carry it.
 | `@mermaid-js/diagram-zenuml` | 13.0.0 | MIT |
 | `@mermaid-js/mermaid-base` | 13.0.0 | MIT |
 | `@mermaid-js/shared` | 13.0.0 | MIT |
-| `@solidjs/signals` | 2.0.5 | MIT |
-| `@solidjs/web` | 2.0.5 | MIT |
+| `@solidjs/signals` | 2.0.6 | MIT |
+| `@solidjs/web` | 2.0.6 | MIT |
 | `@tanstack/react-virtual` | 3.15.4 | MIT |
 | `@tanstack/virtual-core` | 3.22.2 | MIT |
 | `@tauri-apps/api` | 2.13.0 | Apache-2.0 OR MIT |
@@ -87,16 +87,14 @@ written once with the crates that carry it.
 | `@tauri-apps/plugin-dialog` | 2.9.0 | MIT OR Apache-2.0 |
 | `@tauri-apps/plugin-opener` | 2.7.3 | MIT OR Apache-2.0 |
 | `@types/hast` | 3.0.5 | MIT |
-| `@types/trusted-types` | 2.0.7 | MIT |
 | `@types/unist` | 3.0.3 | MIT |
 | `commander` | 15.1.0 | MIT |
 | `crelt` | 1.0.7 | MIT |
 | `csstype` | 3.2.4 | MIT |
 | `dequal` | 2.0.3 | MIT |
 | `devlop` | 1.1.0 | MIT |
-| `dompurify` | 3.5.1 | (MPL-2.0 OR Apache-2.0) |
 | `highlight.js` | 11.11.2 | BSD-3-Clause |
-| `i18next` | 27.2.15 | MIT |
+| `i18next` | 27.2.16 | MIT |
 | `katex` | 0.19.1 | MIT |
 | `lowlight` | 3.3.0 | MIT |
 | `mermaid` | 13.0.0 | MIT |
@@ -105,7 +103,7 @@ written once with the crates that carry it.
 | `scheduler` | 0.28.0 | MIT |
 | `seroval` | 1.8.5 | MIT |
 | `seroval-plugins` | 1.8.1 | MIT |
-| `solid-js` | 2.0.5 | MIT |
+| `solid-js` | 2.0.6 | MIT |
 | `style-mod` | 4.1.5 | MIT |
 | `w3c-keyname` | 2.2.8 | MIT |
 
@@ -2996,32 +2994,6 @@ MIT License
     SOFTWARE
 ```
 
-### `@types/trusted-types` — MIT
-
-```text
-MIT License
-
-    Copyright (c) Microsoft Corporation.
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE
-```
-
 ### `@types/unist` — MIT
 
 ```text
@@ -3174,86 +3146,6 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### `dompurify` — (MPL-2.0 OR Apache-2.0)
-
-```text
-Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
-
-   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-
-   1. Definitions.
-
-      "License" shall mean the terms and conditions for use, reproduction,
-      and distribution as defined by Sections 1 through 9 of this document.
-
-      "Licensor" shall mean the copyright owner or entity authorized by
-      the copyright owner that is granting the License.
-
-      "Legal Entity" shall mean the union of the acting entity and all
-      other entities that control, are controlled by, or are under common
-      control with that entity. For the purposes of this definition,
-      "control" means (i) the power, direct or indirect, to cause the
-      direction or management of such entity, whether by contract or
-      otherwise, or (ii) ownership of fifty percent (50%) or more of the
-      outstanding shares, or (iii) beneficial ownership of such entity.
-
-      "You" (or "Your") shall mean an individual or Legal Entity
-      exercising permissions granted by this License.
-
-      "Source" form shall mean the preferred form for making modifications,
-      including but not limited to software source code, documentation
-      source, and configuration files.
-
-      "Object" form shall mean any form resulting from mechanical
-      transformation or translation of a Source form, including but
-      not limited to compiled object code, generated documentation,
-      and conversions to other media types.
-
-      "Work" shall mean the work of authorship, whether in Source or
-      Object form, made available under the License, as indicated by a
-      copyright notice that is included in or attached to the work
-      (an example is provided in the Appendix below).
-
-      "Derivative Works" shall mean any work, whether in Source or Object
-      form, that is based on (or derived from) the Work and for which the
-      editorial revisions, annotations, elaborations, or other modifications
-      represent, as a whole, an original work of authorship. For the purposes
-      of this License, Derivative Works shall not include works that remain
-      separable from, or merely link (or bind by name) to the interfaces of,
-      the Work and Derivative Works thereof.
-
-      "Contribution" shall mean any work of authorship, including
-      the original version of the Work and any modifications or additions
-      to that Work or Derivative Works thereof, that is intentionally
-      submitted to Licensor for inclusion in the Work by the copyright owner
-      or by an individual or Legal Entity authorized to submit on behalf of
-      the copyright owner. For the purposes of this definition, "submitted"
-      means any form of electronic, verbal, or written communication sent
-      to the Licensor or its representatives, including but not limited to
-      communication on electronic mailing lists, source code control systems,
-      and issue tracking systems that are managed by, or on behalf of, the
-      Licensor for the purpose of discussing and improving the Work, but
-      excluding communication that is conspicuously marked or otherwise
-      designated in writing by the copyright owner as "Not a Contribution."
-
-      "Contributor" shall mean Licensor and any individual or Legal Entity
-      on behalf of whom a Contribution has been received by Licensor and
-      subsequently incorporated within the Work.
-
-   2. Grant of Copyright License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      copyright license to reproduce, prepare Derivative Works of,
-      publicly display, publicly perform, sublicense, and distribute the
-      Work and such Derivative Works in Source or Object form.
-
-   3. Grant of Patent License. Subject to the terms and conditions of
-      this License, each Contributor hereby 
-…
 ```
 
 ### `highlight.js` — BSD-3-Clause
