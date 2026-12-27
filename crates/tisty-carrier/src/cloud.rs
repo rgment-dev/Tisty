@@ -21,6 +21,7 @@ mod index;
 mod judge;
 pub mod knock;
 pub(crate) mod lock;
+mod mending;
 mod mirror;
 mod pace;
 pub mod policy;
@@ -344,6 +345,12 @@ impl Cloud {
             }
         };
         let pulled = mirror::pull(remote, &tree, &mut index, data, turn.homes, along, &heard);
+        let pulled = match (here, &pulled) {
+            (Some(here), Ok(_)) if turn.sends => self
+                .id_put_back(here, &tree, &mut index, remote)
+                .and(pulled),
+            _ => pulled,
+        };
         // A store deleted whole leaves nothing to bring home, so a move away goes on, while a round here still says it is gone.
         if self.still_emptied(&pulled, &index) && (turn.homes || here.is_some()) {
             return match turn.homes {

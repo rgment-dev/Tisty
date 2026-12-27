@@ -555,6 +555,32 @@ pub fn push(
     (done, None)
 }
 
+/// One file of the mirror sent ahead of the rest. False where the place took none, as something was there already.
+pub(super) fn sent(
+    remote: &dyn Remote,
+    tree: &Path,
+    index: &mut Index,
+    name: &str,
+) -> Result<bool, Hitch> {
+    let at = tree.join(name);
+    let meta = std::fs::metadata(&at)?;
+    let one = Found {
+        name: name.to_string(),
+        at,
+        len: meta.len(),
+        stamp: stamp_of(&meta),
+    };
+    let mut pushed = Pushed::default();
+    upload(
+        remote,
+        index,
+        &one,
+        &mut pushed,
+        &mut Pace::new(None, &mut |_| {}),
+    )?;
+    Ok(pushed.put > 0)
+}
+
 fn is_dirty(index: &mut Index, one: &Found) -> bool {
     match index.tree.get_mut(&one.name) {
         None => true,
