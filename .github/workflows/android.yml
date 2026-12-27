@@ -174,10 +174,13 @@ jobs:
           lib="$RUNNER_TEMP/libtisty_mobile_lib.so"
           unzip -p "$apk" lib/arm64-v8a/libtisty_mobile_lib.so > "$lib"
           [ -s "$lib" ] || { echo "::error::the APK has no libtisty_mobile_lib.so"; exit 1; }
-          if grep -aq phone_trust "$lib"; then
-            echo "::error::the release library still registers phone_trust, which trusts any key"
-            exit 1
-          fi
+          # One joins a cloud with no key, and the other trusts any.
+          for debug in phone_connect phone_trust; do
+            if grep -aq "$debug" "$lib"; then
+              echo "::error::the release library still registers $debug, which only a debug build may carry"
+              exit 1
+            fi
+          done
 
           if [ "$SIGNED" = "true" ]; then
             certs=$("$tools/apksigner" verify --print-certs "$apk") || { echo "::error::the APK's signature does not verify"; exit 1; }

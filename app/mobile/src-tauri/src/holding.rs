@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tisty_carrier::{Hitch, Reached, Secrets, Tokens, Way};
-use tisty_core::config::{CloudAt, Config, Sync, WEBDAV};
+use tisty_core::config::{CloudAt, Config};
+#[cfg(debug_assertions)]
+use tisty_core::config::{Sync, WEBDAV};
 use tisty_core::witness;
 use tisty_core::{Paths, State};
 use tisty_session::round::Settled;
@@ -171,6 +173,7 @@ impl Phone {
     }
 
     /// Kept only once the server took the password and showed it refuses a write over another copy.
+    #[cfg(debug_assertions)]
     pub fn connect(&self, address: &str, user: &str, password: &str) -> Result<String, String> {
         let _alone = self.alone();
         let dav = tisty_webdav::DavAt::under(address, user).map_err(|e| format!("{e:?}"))?;
@@ -197,6 +200,7 @@ impl Phone {
         })
     }
 
+    #[cfg(debug_assertions)]
     pub(crate) fn kept_once_tried(
         &self,
         paths: &Paths,
