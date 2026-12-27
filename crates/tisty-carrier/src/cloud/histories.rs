@@ -58,7 +58,8 @@ fn live_in(remote: &dyn Remote, device: &str) -> Result<Option<Live>, Hitch> {
     let named = format!("{}/{device}/active.tisty", tisty_sync::STORE);
     match remote.fetch(&named, 0, &mut said) {
         Ok(_) => {}
-        Err(Hitch::Missing(_)) => return Ok(None),
+        // One that does not open tells nothing of its own computer, and stops nothing of the others.
+        Err(Hitch::Missing(_) | Hitch::Broke(_)) => return Ok(None),
         Err(other) => return Err(other),
     }
     let number =

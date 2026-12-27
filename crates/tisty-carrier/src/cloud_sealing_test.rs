@@ -568,6 +568,25 @@ fn a_copy_of_a_history_under_another_name_holds_nothing_back_but_itself() {
     assert!(fake.about(&copy).unwrap().is_some());
 }
 
+#[test]
+fn a_live_segment_that_does_not_open_holds_back_only_its_own_computer() {
+    let (setting, fake) = drive();
+    sealed_on(&setting, &fake);
+    let live = live_of(1, "a line\n");
+    for remote in [&*fake as &dyn Remote, &sealed_of(&fake)] {
+        put_at(remote, "store/dev_b/active.tisty", &live);
+    }
+    let broken = "sealed/store/dev_b/active.tisty";
+    let mut said = read_at(&*fake, broken);
+    *said.last_mut().unwrap() ^= 1;
+    put_at(&*fake, broken, &said);
+
+    let wiped = wiped(&setting, &fake).unwrap();
+
+    assert_eq!((wiped.left, wiped.late), (1, true));
+    assert_eq!(in_the_clear(&fake), ["store/dev_b/active.tisty"]);
+}
+
 // The way out where a person cannot reach the files of the cloud by hand.
 #[test]
 fn a_document_deleted_under_the_seal_leaves_the_clear_once_the_cloud_is_decrypted() {
