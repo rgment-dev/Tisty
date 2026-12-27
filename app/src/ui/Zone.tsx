@@ -4,7 +4,7 @@ import { type Article, articleOf, pageOf } from "../settingsPages";
 import type { RowId } from "../settingsRows";
 import type { Tab } from "../views";
 import type { Which } from "./Card";
-import { Line, mild, risky } from "./Rows";
+import { Line, risky } from "./Rows";
 
 export function PageHead({ tab, onHelp }: { tab: Tab; onHelp?: (article?: Article) => void }) {
   const page = pageOf(tab);
@@ -53,8 +53,6 @@ export interface Exit {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** A way elsewhere, not a dangerous step. */
-  mild?: boolean;
 }
 
 export function ZoneButtons({ exits }: { exits: (Exit | false)[] }) {
@@ -64,12 +62,7 @@ export function ZoneButtons({ exits }: { exits: (Exit | false)[] }) {
     <Zone>
       {shown.map((one) => (
         <Line key={one.row} row={one.row} why={one.why} which={one.which}>
-          <button
-            type="button"
-            disabled={one.disabled}
-            onClick={one.onPress}
-            className={one.mild ? mild : risky}
-          >
+          <button type="button" disabled={one.disabled} onClick={one.onPress} className={risky}>
             {one.label}
           </button>
         </Line>

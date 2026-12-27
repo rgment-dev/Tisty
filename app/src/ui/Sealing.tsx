@@ -15,6 +15,7 @@ import { numbered } from "../format";
 import { identityBegin, identityPhrase, identityShown } from "../identity";
 import { cloudNamed, fill, t } from "../locales";
 import { plainly, saidPlainly } from "../refusal";
+import { type RowId, settingAt } from "../settingsRows";
 import { sure } from "../sure";
 import { lookAgain, useSyncSeen } from "../syncSeen";
 import { LetMeIn, LetThemIn } from "./Admitting";
@@ -146,6 +147,12 @@ export default function Sealing({
     onPhrased?.();
   };
 
+  const { keyLeft, askAgain } = useKeyLeft(shown);
+  const lookWhole = () => {
+    look();
+    askAgain();
+  };
+
   const begin = (turn: SealTurn) => {
     setAsking(null);
     run(
@@ -155,7 +162,7 @@ export default function Sealing({
         return (turn === "rekey" ? rekeyBegin() : sealingBegin(turn === "on"))
           .then(() => sealingShown())
           .catch((e) => {
-            look();
+            lookWhole();
             throw e;
           })
           .finally(() => setStarting(false));
@@ -192,8 +199,6 @@ export default function Sealing({
   const gone = (lostSaid && status?.last?.code !== "ok") || accessGone(status, state?.clouds);
   const barred = !gone && notOffered(status, state?.clouds);
 
-  const { keyLeft, askAgain } = useKeyLeft(shown);
-
   if (!shown)
     return (
       <Card row="sealing" which={card}>
@@ -207,6 +212,7 @@ export default function Sealing({
   const provider = cloudNamed(shown.cloud);
 
   const sealedNow = shown.state === "sealed" && !starting;
+  const rekeyElsewhere = status?.sealingElsewhere === "rekey";
   const wipingNow = wiping || Boolean(shown.wiping);
   return (
     <>
@@ -311,13 +317,19 @@ export default function Sealing({
             rekeyWiping={busy.has("rekeyWipe")}
             onLetIn={() => setLetting("them")}
             onRekey={() => setAsking("rekeying")}
+            onSync={onSync}
           />
         )}
         {shown.state === "elsewhere" && (
           <>
             <p className="text-[12.5px] leading-relaxed text-soft">
-              {t(status?.sealingElsewhere === "rekey" ? "rekeyElsewhere" : "sealElsewhere")}
+              {t(rekeyElsewhere ? "rekeyElsewhere" : "sealElsewhere")}
             </p>
+            {rekeyElsewhere && !shown.orphan && (
+              <p className="mt-1 text-[12.5px] leading-relaxed text-soft">
+                {t("rekeyElsewhereWhy")}
+              </p>
+            )}
             {shown.orphan && (
               <>
                 <p className="mt-1 text-[12.5px] text-urgent">{t("sealOrphan")}</p>
@@ -350,11 +362,7 @@ export default function Sealing({
           setWiping={setWiping}
           run={run}
           tell={tell}
-          look={() => {
-            look();
-            askAgain();
-          }}
-          onSync={onSync}
+          look={lookWhole}
           onUnseal={() => begin("off")}
           ask={careful.ask}
         />
@@ -430,6 +438,7 @@ function Sealed({
   rekeyWiping,
   onLetIn,
   onRekey,
+  onSync,
 }: Readonly<{
   shown: SealShown;
   provider: string;
@@ -438,6 +447,7 @@ function Sealed({
   rekeyWiping: boolean;
   onLetIn: () => void;
   onRekey: () => void;
+  onSync?: () => void;
 }>) {
   const { reading, plainLeft, rekey } = shown;
   const turned = Boolean(shown.turned);
@@ -469,23 +479,39 @@ function Sealed({
         </button>
       </div>
       {rekey && !turned && (
-        <div className="mt-3 flex items-center gap-4 border-t border-hair pt-3">
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-medium">{t("rekeyTitle")}</span>
-            <span className="mt-px block text-[12.5px] leading-snug text-faint">
-              {fill("rekeyWhy", provider)}
-            </span>
-          </span>
-          <button
-            type="button"
-            className={`shrink-0 ${mild}`}
-            disabled={held || wiping}
-            onClick={onRekey}
-          >
+        <Offered title={t("rekeyTitle")} why={fill("rekeyWhy", provider)}>
+          <button type="button" className={mild} disabled={held || wiping} onClick={onRekey}>
             {t("rekeyStart")}
           </button>
-        </div>
+        </Offered>
+      )}
+      {turned && (
+        <Offered row="sealOff" title={t("sealOff")} why={t("rekeyOffWhy")}>
+          <button type="button" className={mild} onClick={onSync}>
+            {t("goToSync")}
+          </button>
+        </Offered>
       )}
     </>
+  );
+}
+
+function Offered({
+  row,
+  title,
+  why,
+  children,
+}: Readonly<{ row?: RowId; title: string; why: string; children: ReactNode }>) {
+  return (
+    <div
+      {...(row && settingAt(row))}
+      className="mt-3 flex items-center gap-4 border-t border-hair pt-3"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium">{title}</span>
+        <span className="mt-px block text-[12.5px] leading-snug text-faint">{why}</span>
+      </span>
+      <span className="shrink-0">{children}</span>
+    </div>
   );
 }

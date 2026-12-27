@@ -48,9 +48,9 @@ export const DANGERS = {
     go: t("carefulWipeGo"),
     undone: true,
   }),
-  rekeyWipe: (provider: string): Danger => ({
+  rekeyWipe: (): Danger => ({
     title: t("carefulRekeyWipeTitle"),
-    lead: fill("carefulRekeyWipeLead", provider),
+    lead: t("carefulRekeyWipeLead"),
     points: [
       t("carefulRekeyWipeLate"),
       t("carefulRekeyWipeOne"),

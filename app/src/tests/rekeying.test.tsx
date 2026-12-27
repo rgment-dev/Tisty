@@ -374,6 +374,30 @@ describe("a cloud whose key has changed", () => {
     expect(onSync).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the careful zone out while there is nothing to delete", async () => {
+    ipc.shown = turnedOnce;
+    render(<Shell />);
+
+    await screen.findByText(t("rekeyOffWhy"));
+    await waitFor(() => expect(sent("rekey_left")).toHaveLength(1));
+    expect(screen.queryByRole("region", { name: t("delicateZone") })).toBeNull();
+  });
+
+  it("shows the deletion it was turned away for, with no way to try in vain", async () => {
+    ipc.left = [3];
+    ipc.refuse = { rekey_begin: "cloudKeyLeft" };
+    render(<Shell />);
+    const dialog = await openBefore();
+    await within(dialog).findByText(/There is room/);
+    ipc.shown = turnedOnce;
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Encrypt again" }));
+
+    expect(await screen.findByText(t("cloudKeyLeft"))).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Delete 3 files" })).toBeTruthy();
+    expect(button("Try again")).toBeNull();
+  });
+
   it.each([
     [3, "Delete 3 files"],
     [1, "Delete 1 file"],
@@ -534,12 +558,21 @@ describe("what is left behind after the key changed", () => {
 });
 
 describe("another computer changing the key", () => {
+  it("says work can go on and what this computer will do at the end", async () => {
+    ipc.shown = { ...sealed, state: "elsewhere", rekey: null };
+    ipc.status = status({ sealingElsewhere: "rekey" });
+    render(<Shell />);
+
+    expect(await screen.findByText(t("rekeyElsewhereWhy"))).toBeTruthy();
+  });
+
   it("is told apart, and an orphaned change can be cancelled", async () => {
     ipc.shown = { ...sealed, state: "elsewhere", rekey: null, orphan: true };
     ipc.status = status({ sealingElsewhere: "rekey" });
     render(<Shell />);
 
     expect(await screen.findByText(t("rekeyElsewhere"))).toBeTruthy();
+    expect(screen.queryByText(t("rekeyElsewhereWhy"))).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel it from here" }));
 

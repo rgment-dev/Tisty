@@ -16,7 +16,6 @@ export default function SealExits({
   tell,
   look,
   onUnseal,
-  onSync,
   ask,
 }: Readonly<{
   shown: SealShown;
@@ -29,7 +28,6 @@ export default function SealExits({
   tell: (word?: Word) => void;
   look: () => void;
   onUnseal: () => void;
-  onSync?: () => void;
   ask: (danger: Danger) => Promise<boolean>;
 }>) {
   const during = <T,>(work: () => Promise<T>) => {
@@ -48,7 +46,7 @@ export default function SealExits({
     );
   };
   const wipeOld = async () => {
-    if (!(await ask(DANGERS.rekeyWipe(provider)))) return;
+    if (!(await ask(DANGERS.rekeyWipe()))) return;
     run(
       "rekeyWipe",
       () => during(rekeyFinish),
@@ -79,23 +77,14 @@ export default function SealExits({
           onPress: () => void wipeOld(),
           disabled: held || wiping,
         },
-        shown.turned
-          ? {
-              row: "sealOff",
-              which: "sealOff",
-              why: t("rekeyOffWhy"),
-              label: t("goToSync"),
-              onPress: () => onSync?.(),
-              mild: true,
-            }
-          : {
-              row: "sealOff",
-              which: "sealOff",
-              why: t("sealOffWhy"),
-              label: t("sealOff"),
-              onPress: () => void unseal(),
-              disabled: held || wiping,
-            },
+        !shown.turned && {
+          row: "sealOff",
+          which: "sealOff",
+          why: t("sealOffWhy"),
+          label: t("sealOff"),
+          onPress: () => void unseal(),
+          disabled: held || wiping,
+        },
       ]}
     />
   );
