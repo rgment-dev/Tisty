@@ -861,3 +861,37 @@ fn the_log_keeps_the_name_of_a_key_whole_however_late_its_turn() {
 
     assert_eq!(held(&session).state.sealed.get("cloud_one"), Some(&named));
 }
+
+#[test]
+fn a_cloud_that_still_shows_the_word_from_before_is_asked_again_at_the_next_round() {
+    let kept = tempfile::tempdir().unwrap();
+    let session = opened(&kept);
+    let cloud = store_name();
+    keep(&held(&session).paths, &seed(7)).unwrap();
+    logged(&session, &cloud, &turned_key(7, 0).named_for(&cloud));
+    word_here(&session, &turned_word(&cloud));
+    let plain: std::sync::Arc<dyn tisty_carrier::Remote> =
+        std::sync::Arc::new(crate::handed::tests::Shelf::default());
+    crate::reaching::stands_in(&home_here(&session), plain.clone());
+    let next = turned_key(7, 1);
+    let named = next.named_for(&cloud);
+    tisty_carrier::Sealed::opened(plain.clone(), next, &cloud, &named)
+        .unwrap()
+        .mark_it()
+        .unwrap();
+    let shows = |word: String| {
+        let at = kept.path().join("word");
+        std::fs::write(&at, word).unwrap();
+        plain
+            .put(tisty_carrier::NAMED, &at, tisty_carrier::Expect::Any)
+            .unwrap();
+        tauri::async_runtime::block_on(seal_the_cloud(&session));
+        keyed_turn(&session)
+    };
+    let closing = format!("shape = 3\nsealed = \"{cloud}\"\nsealing = \"rekey:closed:dev_a:1\"\n");
+
+    assert_eq!(shows(closing), None);
+    assert_eq!(shows(turned_word(&cloud)), Some(1));
+
+    assert_eq!(held(&session).state.sealed.get(&cloud), Some(&named));
+}

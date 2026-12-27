@@ -229,6 +229,10 @@ pub fn offers(provider: &str) -> bool {
 use tisty_session::reach::Reached;
 
 pub fn plain_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
+    #[cfg(test)]
+    if let Some(remote) = stood_in(home) {
+        return Ok(remote);
+    }
     tisty_carrier::off::away(|| remote_of(home, at)).map(|(remote, _)| remote)
 }
 
@@ -345,6 +349,44 @@ impl InMemory {
 }
 
 #[cfg(test)]
+type StandIns = std::collections::BTreeMap<PathBuf, Arc<dyn tisty_carrier::Remote>>;
+
+#[cfg(test)]
+static STAND_INS: Mutex<StandIns> = Mutex::new(StandIns::new());
+
+#[cfg(test)]
+fn stood_in(home: &Path) -> Option<Arc<dyn tisty_carrier::Remote>> {
+    STAND_INS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(home)
+        .cloned()
+}
+
+#[cfg(test)]
+pub(crate) fn stands_in(home: &Path, remote: Arc<dyn tisty_carrier::Remote>) {
+    STAND_INS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(home.to_path_buf(), remote);
+}
+
+#[cfg(test)]
+static UNWRITABLE: Mutex<std::collections::BTreeSet<String>> =
+    Mutex::new(std::collections::BTreeSet::new());
+
+#[cfg(test)]
+pub(crate) fn unwritable(scope: &str, now: bool) {
+    let mut held = UNWRITABLE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    match now {
+        true => held.insert(scope.to_string()),
+        false => held.remove(scope),
+    };
+}
+
+#[cfg(test)]
 static READS: Mutex<std::collections::BTreeMap<String, usize>> =
     Mutex::new(std::collections::BTreeMap::new());
 
@@ -388,6 +430,13 @@ impl Secrets for InMemory {
         Ok(Self::kept().get(&format!("{}/{key}", self.0)).cloned())
     }
     fn write(&self, key: &str, value: &str) -> Result<(), Hitch> {
+        if UNWRITABLE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&self.0)
+        {
+            return Err(Hitch::Broke("the keychain takes nothing".into()));
+        }
         Self::kept().insert(format!("{}/{key}", self.0), value.to_string());
         Ok(())
     }

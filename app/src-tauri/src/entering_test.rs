@@ -1,5 +1,7 @@
 use super::*;
-use crate::handed::tests::{Shut, Two, key, sealed_with, syncing_with_onedrive, turned_on, two};
+use crate::handed::tests::{
+    Shut, Two, key, says, sealed_with, syncing_over_webdav, syncing_with_onedrive, turned_on, two,
+};
 use tisty_core::Op;
 
 fn seed(n: u8) -> Seed {
@@ -192,4 +194,37 @@ fn a_phrase_is_tried_at_the_turn_the_place_is_on_and_not_the_one_last_heard() {
     turned_on(&two, &CloudKey::of_turn(&seed(7), 1));
 
     assert_eq!(turn_there(&two.asking, 0).unwrap(), 1);
+}
+
+#[test]
+fn a_place_brought_back_to_the_first_key_never_takes_a_machine_whose_log_names_the_next() {
+    let two = two();
+    syncing_over_webdav(&two.asker);
+    let next = CloudKey::of_turn(&seed(7), 1);
+    crate::handed::keep(&two.cloud, &next).unwrap();
+    held(&two.asker)
+        .commit(Op::CloudSealed {
+            s: two.cloud.clone(),
+            k: Some(next.named_for(&two.cloud)),
+        })
+        .unwrap();
+    sealed_with(&two, &key(7));
+    says(&two, &two.cloud);
+
+    let turned = turn_there(&two.asking, 1).unwrap();
+    let refused = entered(
+        &two.asker,
+        &Knocking::default(),
+        &two.asking,
+        (&seed(7), turned),
+    )
+    .unwrap_err();
+
+    assert_eq!(turned, 0, "the place shows the key from before");
+    assert_eq!(refused.code, "cloudNotNow");
+    let kept = crate::handed::kept(&two.cloud).unwrap().unwrap();
+    assert_eq!(kept.turned(), 1);
+    let session = held(&two.asker);
+    let logged = session.state.sealed.get(&two.cloud);
+    assert_eq!(logged, Some(&next.named_for(&two.cloud)));
 }

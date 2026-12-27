@@ -511,10 +511,14 @@ fn forgetting_another_account_keeps_the_key_of_the_cloud_this_machine_syncs_with
 
 pub(crate) fn turned_on(two: &Two, next: &CloudKey) {
     sealed_with(two, next);
-    let word = format!(
-        "shape = 3\nsealed = \"{}.1\"\nsealing = \"rekey:resting\"\n",
-        two.cloud
+    says(
+        two,
+        &format!("{}.1\"\nsealing = \"rekey:resting", two.cloud),
     );
+}
+
+pub(crate) fn says(two: &Two, sealed: &str) {
+    let word = format!("shape = 3\nsealed = \"{sealed}\"\n");
     two.plain
         .0
         .lock()
@@ -526,7 +530,7 @@ fn next_key(n: u8) -> CloudKey {
     CloudKey::of_turn(&Seed::from_bytes(&[n; 32]), 1)
 }
 
-fn syncing_over_webdav(session: &Mutex<Session>) -> std::path::PathBuf {
+pub(crate) fn syncing_over_webdav(session: &Mutex<Session>) -> std::path::PathBuf {
     let at = tisty_core::config::CloudAt {
         provider: tisty_core::config::WEBDAV.into(),
         account: "https://ana@cloud.example.com/dav/Tisty/".into(),
@@ -644,6 +648,30 @@ fn a_locked_machine_that_last_heard_the_first_key_opens_the_cloud_with_the_later
     let reads = session.reach.keyed().map(|one| one.key.turned());
     assert_eq!(reads, Some(1));
     assert!(session.reach.tried().is_none());
+}
+
+#[test]
+fn a_key_the_keychain_would_not_keep_is_taken_at_the_next_look() {
+    let two = two();
+    let next = next_key(7);
+    syncing_over_webdav(&two.asker);
+    logged(&two.asker, &two.cloud, &key(7));
+    turned_on(&two, &next);
+    knows(&two.giver, &two.asking);
+    knows(&two.asker, &two.giving);
+    let knocking = Knocking::default();
+    asking(&two.asker, &knocking, &two.asking).unwrap();
+    answering(&two.giver, &two.giving, &next).unwrap();
+
+    crate::reaching::unwritable(&scope(&two.cloud), true);
+    assert!(asking(&two.asker, &knocking, &two.asking).is_err());
+    assert!(kept(&two.cloud).unwrap().is_none());
+
+    crate::reaching::unwritable(&scope(&two.cloud), false);
+    assert!(asking(&two.asker, &knocking, &two.asking).unwrap());
+    let session = held(&two.asker);
+    let reads = session.reach.keyed().map(|one| one.key.turned());
+    assert_eq!(reads, Some(1));
 }
 
 #[test]
