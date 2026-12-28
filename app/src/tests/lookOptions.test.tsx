@@ -62,7 +62,7 @@ describe("LookOptions", () => {
 
     expect(kept()).toMatchObject({ look: "serene", tone: null });
     expect(look(t("lookSerene")).checked).toBe(true);
-    expect(tone(t("windowToneWarm")).checked).toBe(true);
+    expect(tone(t("windowToneCool")).checked).toBe(true);
   });
 
   it("keeps a picked tone across a change of theme", () => {
