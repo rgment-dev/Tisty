@@ -1342,7 +1342,10 @@ fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> Stri
 /// The lists and folders a permission can be narrowed to, by their names now and their ids for keeps.
 #[tauri::command(async)]
 pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places> {
-    let now = held(&session);
+    Ok(places_in(&held(&session)))
+}
+
+pub(crate) fn places_in(now: &Session) -> Places {
     let mut lists: Vec<Place> = now
         .state
         .lists
@@ -1365,7 +1368,7 @@ pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places
         .collect();
     lists.sort_by(|a, b| a.name.cmp(&b.name));
     folders.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(Places { lists, folders })
+    Places { lists, folders }
 }
 
 #[tauri::command(async)]

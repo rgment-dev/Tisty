@@ -1,5 +1,6 @@
 use super::*;
 use tisty_core::event::{Event, FolderAdd, Name};
+use tisty_core::model::FolderId;
 
 fn with_agents() -> (State, ulid::Ulid) {
     let mut state = State::default();
@@ -44,7 +45,7 @@ fn the_window_says_agents_stays_instead_of_seeming_to_rename_it() {
     assert!(stays_hooked(&state, &[named_again]).is_ok());
 }
 
-fn diagrams_made(session: &mut Session, keeps_it: bool) -> tisty_core::model::FolderId {
+fn diagrams_made(session: &mut Session, keeps_it: bool) -> FolderId {
     let folder = ulid::Ulid::generate();
     session
         .commit(Op::FolderAdd {
@@ -86,25 +87,21 @@ fn diagrams_made(session: &mut Session, keeps_it: bool) -> tisty_core::model::Fo
     folder
 }
 
-fn windowed(keeps_it: bool) -> (tempfile::TempDir, tauri::App<tauri::test::MockRuntime>) {
-    use tauri::Manager;
+fn with_diagrams(keeps_it: bool) -> (tempfile::TempDir, Session, FolderId) {
     let tmp = tempfile::tempdir().unwrap();
     let paths = tisty_core::Paths::new(tmp.path().join("data"), tmp.path().join("config"));
     std::fs::create_dir_all(paths.docs()).unwrap();
     let mut session = Session::at(paths).unwrap();
-    diagrams_made(&mut session, keeps_it);
-    let app = tauri::test::mock_app();
-    app.manage(Mutex::new(session));
-    (tmp, app)
+    let folder = diagrams_made(&mut session, keeps_it);
+    (tmp, session, folder)
 }
 
 #[test]
 fn a_plugin_is_offered_the_diagrams_folder_only_while_it_holds_something() {
-    use tauri::Manager;
     for keeps_it in [false, true] {
-        let (_tmp, app) = windowed(keeps_it);
+        let (_tmp, session, _) = with_diagrams(keeps_it);
 
-        let places = crate::answers::plugins::plugin_places(app.state()).unwrap();
+        let places = crate::answers::plugins::places_in(&session);
 
         let told = serde_json::to_string(&places).unwrap();
         assert_eq!(told.contains("Diagramas"), keeps_it, "{told}");
@@ -113,25 +110,15 @@ fn a_plugin_is_offered_the_diagrams_folder_only_while_it_holds_something() {
 
 #[test]
 fn renaming_or_shelving_the_diagrams_folder_keeps_it_without_a_look() {
-    use tauri::Manager;
     for how in ["renamed", "put away"] {
-        let (_tmp, app) = windowed(true);
-        let folder = *held(&app.state::<Mutex<Session>>())
-            .state
-            .folders
-            .keys()
-            .next()
-            .unwrap();
+        let (_tmp, mut session, folder) = with_diagrams(true);
 
         match how {
-            "renamed" => folder_rename(app.state(), folder.to_string(), "Bocetos".into()).unwrap(),
-            _ => folder_away(app.state(), folder.to_string(), true).unwrap(),
+            "renamed" => renamed(&mut session, &folder.to_string(), "Bocetos").unwrap(),
+            _ => put_away(&mut session, &folder.to_string(), true).unwrap(),
         }
 
-        let state = app.state::<Mutex<Session>>();
-        let session = held(&state);
-        let paths = session.paths.clone();
-        let read = State::replay(&tisty_core::store::read_all(paths.store()).unwrap());
+        let read = State::replay(&tisty_core::store::read_all(session.paths.store()).unwrap());
         let kept = &read.folders[&folder];
         assert_eq!((&kept.icon, &kept.color), (&None, &None), "{how}");
     }
