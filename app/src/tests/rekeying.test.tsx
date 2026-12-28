@@ -9,6 +9,7 @@ import { asksSure } from "../sure";
 import { RowsContext } from "../ui/RowNotes";
 import Sealing from "../ui/Sealing";
 import { useCards } from "../ui/useCards";
+import { asksOnScreen } from "./askedOnScreen";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as string[],
@@ -371,11 +372,26 @@ describe("encrypting again under way", () => {
   });
 
   it("cancels once confirmed", async () => {
+    asksOnScreen();
     await turning(copying);
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, cancel" }));
 
     await waitFor(() => expect(sent("sealing_cancel")).toHaveLength(1));
+  });
+
+  it("goes on when the answer is to keep going", async () => {
+    asksOnScreen();
+    await turning(copying);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText(t("sealCancelSure"))).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "No, keep going" }));
+
+    await waitFor(() => expect(screen.queryByText(t("sealCancelSure"))).toBeNull());
+    expect(sent("sealing_cancel")).toHaveLength(0);
+    expect(button("Cancel")).toBeTruthy();
   });
 
   it("can no longer be cancelled while the old copy is deleted", async () => {
@@ -612,6 +628,7 @@ describe("another computer changing the key", () => {
   });
 
   it("is told apart, and an orphaned change can be cancelled", async () => {
+    asksOnScreen();
     ipc.shown = { ...sealed, state: "elsewhere", rekey: null, orphan: true };
     ipc.status = status({ sealingElsewhere: "rekey" });
     render(<Shell />);
@@ -620,6 +637,7 @@ describe("another computer changing the key", () => {
     expect(screen.queryByText(t("rekeyElsewhereWhy"))).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel it from here" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, cancel" }));
 
     await waitFor(() => expect(sent("sealing_cancel")).toHaveLength(1));
   });

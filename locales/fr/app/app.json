@@ -2697,6 +2697,8 @@
   "sealStepSwitchOff": "Revenir au cloud non chiffré",
   "sealIntact": "Jusqu'à la dernière étape, ce qui était là reste tel quel : annuler ne fait rien perdre.",
   "sealCancelSure": "Annuler ? Ce qui était là reste tel quel, et rien n'est perdu.",
+  "sealCancelYes": "Oui, annuler",
+  "sealCancelNo": "Non, continuer",
   "sealRefused": "{{name}} fichiers sont trop gros pour être chiffrés et restent tels quels.",
   "sealDamagedSoFar_one": "{{count}} fichier endommagé ne s'ouvre pas : il est mis de côté et le reste continue.",
   "sealDamagedSoFar_other": "{{count}} fichiers endommagés ne s'ouvrent pas : ils sont mis de côté et le reste continue.",

@@ -215,6 +215,10 @@ export default function Sealing({
   const sealedNow = shown.state === "sealed" && !starting;
   const rekeyElsewhere = status?.sealingElsewhere === "rekey";
   const wipingNow = wiping || Boolean(shown.wiping);
+  const cancel = () =>
+    sure(t("sealCancelSure"), { yes: t("sealCancelYes"), no: t("sealCancelNo") })
+      .then((yes) => (yes ? sealingCancel().then(look) : undefined))
+      .catch(failed);
   return (
     <>
       {careful.shown}
@@ -302,11 +306,7 @@ export default function Sealing({
             told={shown.turning}
             provider={provider}
             onAgain={() => sealingResume().catch(failed)}
-            onCancel={() =>
-              sure(t("sealCancelSure"))
-                .then((yes) => (yes ? sealingCancel().then(look) : undefined))
-                .catch(failed)
-            }
+            onCancel={cancel}
           />
         )}
         {sealedNow && (
@@ -336,16 +336,7 @@ export default function Sealing({
               <>
                 <p className="mt-1 text-[12.5px] text-urgent">{t("sealOrphan")}</p>
                 <div className="mt-3 flex justify-end">
-                  <button
-                    type="button"
-                    className={risky}
-                    disabled={held}
-                    onClick={() =>
-                      sure(t("sealCancelSure"))
-                        .then((yes) => (yes ? sealingCancel().then(look) : undefined))
-                        .catch(failed)
-                    }
-                  >
+                  <button type="button" className={risky} disabled={held} onClick={cancel}>
                     {t("sealOrphanCancel")}
                   </button>
                 </div>

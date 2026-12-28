@@ -7,6 +7,7 @@ import { asksSure } from "../sure";
 import { RowsContext } from "../ui/RowNotes";
 import Sealing from "../ui/Sealing";
 import { useCards } from "../ui/useCards";
+import { asksOnScreen } from "./askedOnScreen";
 
 const WORDS = Array.from({ length: 24 }, (_, at) => `word${at + 1}`).join(" ");
 
@@ -265,6 +266,7 @@ describe("a turn under way", () => {
   });
 
   it("shows how far the copy went, follows what the turn says and can be cancelled", async () => {
+    asksOnScreen();
     ipc.shown = { ...plain, state: "turning", turning: copying };
     render(<Shell />);
 
@@ -279,6 +281,7 @@ describe("a turn under way", () => {
     await waitFor(() => expect(sent("sealing_resume")).toHaveLength(1));
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, cancel" }));
     await waitFor(() => expect(sent("sealing_cancel")).toHaveLength(1));
   });
 
@@ -381,6 +384,7 @@ describe("an encrypted cloud", () => {
   );
 
   it("leaves another machine's turn alone until it has stood still for a week", async () => {
+    asksOnScreen();
     ipc.shown = { ...plain, state: "elsewhere" };
     const { unmount } = render(<Shell />);
     expect(await screen.findByText(/Another of your computers is encrypting/)).toBeTruthy();
@@ -390,6 +394,7 @@ describe("an encrypted cloud", () => {
     ipc.shown = { ...plain, state: "elsewhere", orphan: true };
     render(<Shell />);
     await userEvent.click(await screen.findByRole("button", { name: "Cancel it from here" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, cancel" }));
     await waitFor(() => expect(sent("sealing_cancel")).toHaveLength(1));
   });
 });

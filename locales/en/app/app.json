@@ -2697,6 +2697,8 @@
   "sealStepSwitchOff": "Switch back to the unencrypted cloud",
   "sealIntact": "Until the last step, what was there stays as it was: cancelling loses nothing.",
   "sealCancelSure": "Cancel this? What was there stays as it was, and nothing is lost.",
+  "sealCancelYes": "Yes, cancel",
+  "sealCancelNo": "No, keep going",
   "sealRefused": "{{name}} files are too big to encrypt and stay as they are.",
   "sealDamagedSoFar_one": "{{count}} damaged file does not open: it is set aside and the rest goes on.",
   "sealDamagedSoFar_other": "{{count}} damaged files do not open: they are set aside and the rest goes on.",

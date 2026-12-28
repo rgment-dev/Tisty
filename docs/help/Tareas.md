@@ -155,7 +155,7 @@ Las vistas te muestran tus tareas de distintas maneras.
 
 **Para ver menos, o en otro orden**
 
-- **Sólo de**, junto a las vistas, deja las listas que marcas.
+- **Solo de**, junto a las vistas, deja las listas que marcas.
 - **Proyecto** deja las partes de las tareas que marcas. Aparece cuando hay una tarea con partes en marcha.
 - **Por tiempo**, arriba de la lista, la agrupa por lista, tema o naturaleza.
 
