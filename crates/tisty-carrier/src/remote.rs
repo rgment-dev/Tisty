@@ -211,6 +211,9 @@ impl<T: Remote + ?Sized> Remote for std::sync::Arc<T> {
     fn beneath(&self) -> Option<&dyn Remote> {
         (**self).beneath()
     }
+    fn damaged(&self, one: &Seen) -> Result<bool, Hitch> {
+        (**self).damaged(one)
+    }
 }
 
 pub(crate) fn folded(name: &str) -> String {
@@ -366,5 +369,10 @@ pub trait Remote: Send + Sync {
     /// The same place as the provider holds it, where this one only shows what is sealed there.
     fn beneath(&self) -> Option<&dyn Remote> {
         None
+    }
+
+    /// Whether this very revision comes whole and still does not open. Only a sealed place can tell.
+    fn damaged(&self, _one: &Seen) -> Result<bool, Hitch> {
+        Ok(false)
     }
 }

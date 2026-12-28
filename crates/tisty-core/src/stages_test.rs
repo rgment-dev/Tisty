@@ -1,4 +1,4 @@
-use super::{reconciled, stages, ticked, ticked_in_place, title};
+use super::{reconciled, stages, ticked, ticked_as_left, ticked_in_place, title};
 use crate::event::Op;
 use crate::model::{STEP_AT_MOST, Step, Task};
 use ulid::Ulid;
@@ -571,4 +571,67 @@ fn ticking_in_place_marks_the_boxes_there_and_adds_no_line() {
 
     assert_eq!(read, "Words.\n\n- [x] pay\n\nMore.\n");
     assert!(ticked(&task, body).contains("post the form"));
+}
+
+#[test]
+fn a_page_is_ticked_as_it_was_left_and_as_the_log_has_what_was_not_touched() {
+    let task = task(&[
+        ("pan", false, "a0"),
+        ("cajas", false, "a1"),
+        ("sal", true, "a2"),
+    ]);
+    let seen = "- [ ] pan\n- [ ] cajas\n- [ ] sal\n";
+    let left = "- [x] pan\n- [ ] cajas grandes\n- [ ] sal\n";
+    let body = "- [x] pan\n- [ ] cajas grandes\n- [ ] sal\n- [ ] luz\n";
+
+    assert_eq!(
+        ticked_as_left(&task, seen, left, body).0,
+        "- [x] pan\n- [ ] cajas grandes\n- [x] sal\n- [ ] luz\n"
+    );
+}
+
+#[test]
+fn a_step_added_since_the_page_was_seen_keeps_its_line() {
+    let task = task(&[("pan", false, "a0"), ("luz", false, "a1")]);
+    let seen = "- [ ] pan\n";
+    let left = "- [ ] pan de molde\n";
+
+    assert_eq!(
+        ticked_as_left(&task, seen, left, left).0,
+        "- [ ] pan de molde\n- [ ] luz\n"
+    );
+}
+
+#[test]
+fn what_was_told_already_adds_no_step_when_told_again() {
+    let task = task(&[("cajas grandes", true, "a0"), ("luz", false, "a1")]);
+    let before = "- [ ] cajas\n";
+    let now = "- [x] cajas grandes\n- [ ] luz\n";
+
+    assert_eq!(reconciled(&task, Some(before), now), []);
+}
+
+#[test]
+fn a_box_written_like_one_there_is_a_step_of_its_own() {
+    let task = task(&[("pan", false, "a0")]);
+
+    let ops = reconciled(&task, Some("- [ ] pan\n"), "- [ ] pan\n- [ ] pan\n");
+
+    assert!(matches!(ops.as_slice(), [Op::StepAdd { .. }]), "{ops:?}");
+}
+
+#[test]
+fn boxes_reworded_side_by_side_go_each_with_its_own_step() {
+    let task = task(&[("pan", false, "a0"), ("sal", false, "a1")]);
+    let seen = "- [ ] pan\n- [ ] sal\n";
+    let left = "- [ ] pan de molde\n- [ ] sal fina\n- [ ] luz\n";
+
+    let (page, renamed) = ticked_as_left(&task, seen, left, left);
+
+    assert_eq!(page, left);
+    let told = |a: &str, b: &str| (a.to_string(), b.to_string());
+    assert_eq!(
+        renamed,
+        [told("pan", "pan de molde"), told("sal", "sal fina")]
+    );
 }

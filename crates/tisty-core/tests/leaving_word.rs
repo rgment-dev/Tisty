@@ -220,6 +220,15 @@ Text",
 }
 
 #[test]
+fn no_day_over_an_agents_file_whose_first_line_is_no_title() {
+    let xml = word_with(
+        &["---\nagent: claude/rule/CLAUDE.md\n---\n\nBe brief.\n\nText"],
+        Some(&day()),
+    );
+    assert!(!xml.contains("Dateline"), "{xml}");
+}
+
+#[test]
 fn the_day_is_said_once_and_not_on_the_second_page() {
     let xml = word_with(
         &[

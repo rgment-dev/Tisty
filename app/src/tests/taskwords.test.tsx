@@ -53,7 +53,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       ipc.doc = { ...(ipc.doc as object), body: args.body };
     if (cmd === "task_doc_make") {
       ipc.doc = { file: "t_one-0001", body: "Words it held.\n", held: false };
-      return Promise.resolve("t_one-0001");
+      return Promise.resolve({ file: "t_one-0001", print: "p" });
     }
     return Promise.resolve({ id: String(args?.id ?? ""), title: "" });
   },
@@ -100,7 +100,7 @@ describe("an open task", () => {
     );
 
     await screen.findByText("sheet:Template.");
-    expect(sent("task_doc_open")[0].args).toEqual({ id: "one" });
+    expect(sent("task_doc_open")[0].args).toMatchObject({ id: "one", turn: { n: 0 } });
     expect(sent("task_doc_make")).toHaveLength(0);
 
     const sheet = ipc.sheets[ipc.sheets.length - 1];
@@ -171,8 +171,8 @@ describe("a task with its document", () => {
 
     await waitFor(
       () =>
-        expect(sent("doc_write")).toEqual([
-          { cmd: "doc_write", args: { id: "t_one-0001", body: "- [x] uno\n", anyway: undefined } },
+        expect(sent("doc_write").map((one) => one.args)).toEqual([
+          expect.objectContaining({ id: "t_one-0001", body: "- [x] uno\n", anyway: undefined }),
         ]),
       { timeout: 2000 },
     );

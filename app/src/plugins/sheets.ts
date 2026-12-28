@@ -31,6 +31,9 @@ export const plainNamed = (kind: string): string =>
 
 const NONE: readonly SheetWay[] = [];
 let ways: readonly SheetWay[] = NONE;
+// The open plugins whose ways were last asked for: with others, what is known may not hold.
+let readFor: readonly OpenPlugin[] | null = null;
+let askedFor: readonly OpenPlugin[] | null = null;
 const listeners = new Set<() => void>();
 
 const put = (next: readonly SheetWay[]) => {
@@ -39,16 +42,18 @@ const put = (next: readonly SheetWay[]) => {
 };
 
 const now = () => ways;
+const readNow = () => readFor;
 
-export const useSheetWays = (): readonly SheetWay[] =>
-  useSyncExternalStore(
-    (changed) => {
-      listeners.add(changed);
-      return () => listeners.delete(changed);
-    },
-    now,
-    now,
-  );
+const heard = (changed: () => void) => {
+  listeners.add(changed);
+  return () => listeners.delete(changed);
+};
+
+/** Whether it is known whom the person chose to draw each thing, among these plugins. */
+export const useWaysRead = (plugins: readonly OpenPlugin[]): boolean =>
+  useSyncExternalStore(heard, readNow, readNow) === plugins;
+
+export const useSheetWays = (): readonly SheetWay[] => useSyncExternalStore(heard, now, now);
 
 export const anySheetWay = (): boolean => ways.length > 0;
 
@@ -61,9 +66,18 @@ const bringWays = (plugins: readonly OpenPlugin[]): boolean =>
 
 export async function seeWays(plugins: readonly OpenPlugin[]): Promise<void> {
   const rows = readRows(plugins);
-  if (!bringWays(plugins)) return put(NONE);
-  const next = await pluginSheetWays();
-  put(next);
+  askedFor = plugins;
+  const known = (next: readonly SheetWay[]) => {
+    if (askedFor !== plugins) return;
+    readFor = plugins;
+    put(next);
+  };
+  if (!bringWays(plugins)) return known(NONE);
+  const next = await pluginSheetWays().catch((why) => {
+    known(ways);
+    throw why;
+  });
+  known(next);
   for (const { kind, fresh } of next) if (fresh.length === 0) await pluginSheetTold(kind);
   await rows;
 }

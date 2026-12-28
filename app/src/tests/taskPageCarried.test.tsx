@@ -40,12 +40,12 @@ vi.mock("@tauri-apps/api/core", () => ({
       case "task_doc_make":
         ipc.file = "t_one-0001";
         ipc.disk = String(args.body);
-        return ipc.file;
+        return { file: ipc.file, print: "p" };
       case "doc_write":
         if (ipc.refuses) throw { code: ipc.refuses };
         if (ipc.moved) throw { code: "documentMoved", name: ipc.file };
         ipc.disk = String(args.body);
-        return null;
+        return { id: ipc.file, title: "", print: "p" };
       case "task_doc_merge":
         if (ipc.clashes && args.prefer !== "mine") return false;
         ipc.moved = false;

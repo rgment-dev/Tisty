@@ -54,7 +54,8 @@ describe("the proof shown on the confirm row", () => {
   it("shows the branch the work landed on", () => {
     const { container } = show(task({ branch: "feat/close-itself" }));
 
-    expect(proof(container)?.textContent).toBe("⎇ feat/close-itself");
+    expect(proof(container)?.textContent?.trim()).toBe("feat/close-itself");
+    expect(proof(container)?.querySelector("p > svg")).not.toBeNull();
   });
 
   it("shows the pull request", () => {
@@ -66,9 +67,13 @@ describe("the proof shown on the confirm row", () => {
   it("shows branch and pull request together, after the proof lines", () => {
     const { container } = show(task({ branch: "fix/x", pr: "7" }, "all green"));
 
-    const text = proof(container)?.textContent ?? "";
+    const lines = [...(proof(container)?.querySelectorAll("p") ?? [])];
 
-    expect(text).toBe(`all green⎇ fix/x · ${fill("saidPr", "7")}`);
+    expect(lines.map((line) => line.textContent?.trim())).toEqual([
+      "all green",
+      `fix/x · ${fill("saidPr", "7")}`,
+    ]);
+    expect(lines[1]?.querySelector("svg")).not.toBeNull();
   });
 
   it("keeps the confirm and keep-open buttons whether or not there is proof", () => {

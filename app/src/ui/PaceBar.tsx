@@ -34,6 +34,30 @@ export function PaceTally({ paces }: { paces: (Paced | undefined)[] }) {
   ));
 }
 
+/** How far a task is, small enough for its row; a deadline in the balance colours it and marks today. */
+export function RowPace({ done, paced }: { done: number; paced?: Paced }) {
+  const said = paced && paceSaid(paced);
+  const tone = paced && paced.pace !== "on_track" ? SAID[paced.pace].tone : "bg-faint";
+  return (
+    <span
+      {...(said ? { role: "img", "aria-label": said, title: said } : { "aria-hidden": true })}
+      className={`task-bar h-[3px] w-8 min-w-3 rounded-full bg-line ${paced ? "relative" : ""}`}
+    >
+      <span
+        className={`block h-full rounded-full ${tone}`}
+        style={{ width: `${paced?.done ?? done}%` }}
+      />
+      {paced && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 h-[7px] w-px bg-soft"
+          style={{ left: `${paced.time}%` }}
+        />
+      )}
+    </span>
+  );
+}
+
 export default function PaceBar({ paced, wide = false }: { paced: Paced; wide?: boolean }) {
   const { tone } = SAID[paced.pace];
   const said = paceSaid(paced);

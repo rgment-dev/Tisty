@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { stored } from "../stored";
 import { cardFell } from "./around";
 import { offered, official, useHosted } from "./host";
-import { FOLDER, useSheetWays } from "./sheets";
+import { FOLDER, useSheetWays, useWaysRead } from "./sheets";
 
 const MOST_HEIGHTS = 200;
 
@@ -74,12 +74,13 @@ export interface CardHere {
 }
 
 export function useCardHere(file: string, stamp: string): CardHere {
-  const { plugins } = useHosted();
+  const { plugins, loaded } = useHosted();
   const all = bringing(plugins);
   const any = all.length > 0;
   const ways = useSheetWays();
   const way = ways.find((one) => one.kind === FOLDER);
-  const taken = way ? way.plugin !== undefined : all.some(official);
+  const read = useWaysRead(plugins);
+  const taken = way ? way.plugin !== undefined : all.some(official) || (any && !read);
   const [held, setHeld] = useState<{ file: string; mounted: MountedCard | null } | null>(null);
   const [fell, setFell] = useState<{ file: string; plugins: readonly OpenPlugin[] } | null>(null);
   useEffect(() => {
@@ -101,8 +102,8 @@ export function useCardHere(file: string, stamp: string): CardHere {
   useEffect(() => (down ? cardFell(file) : undefined), [down, file]);
   return {
     mounted: any && answered && !down ? held.mounted : null,
-    waiting: file !== "" && taken && !answered && !down,
-    known: !any || answered || down,
+    waiting: file !== "" && (taken || !loaded) && !answered && !down,
+    known: (loaded && !any) || answered || down,
     fell: down,
     failed,
     again,

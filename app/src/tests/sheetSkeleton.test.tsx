@@ -1,6 +1,7 @@
 import { render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Sheet from "../ui/Sheet";
+import Skeleton from "../ui/Skeleton";
 
 const ipc = vi.hoisted(() => ({ holding: false }));
 
@@ -40,6 +41,13 @@ describe("the loading skeleton of a sheet", () => {
     );
 
     await waitFor(() => expect(pulsing(view.container)).toBeTruthy());
+  });
+
+  it("ends where the room kept for the page does, and never lies over what is under it", () => {
+    const { container } = render(<Skeleton inset="46px 32px" />);
+    const shape = pulsing(container);
+    expect(shape?.className).toMatch(/\bmax-h-full\b.*\boverflow-hidden\b/);
+    expect(shape?.querySelectorAll("span:not(.shrink-0)")).toHaveLength(0);
   });
 
   it("stays away when the open document is switched, until the new page is drawn", async () => {

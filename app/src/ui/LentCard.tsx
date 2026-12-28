@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Place } from "../agentDocs";
 import { AGENTS_CHANGED, agentsTurn } from "../agentsSync";
 import { useDeskActs } from "../desk";
@@ -17,10 +17,14 @@ const turnable = (place: Place, folderOff: boolean) =>
 export default function LentCard({
   card,
   writing,
+  asleep,
   onDrawn,
+  onGone,
   onFailed,
 }: CardShown & {
   readonly writing: boolean;
+  readonly asleep?: boolean;
+  readonly onGone?: () => void;
   /** Told the name of the plugin whose card failed. */
   readonly onFailed?: ((name: string) => void) | undefined;
 }) {
@@ -28,6 +32,9 @@ export default function LentCard({
   const { papersChanged } = useDeskActs();
   const lent = useCardHere(file, JSON.stringify([locked, doc.here]));
   const [menu, setMenu] = useState<{ place: Place; point: Anchor } | null>(null);
+  const leaves = useRef(onGone);
+  leaves.current = onGone;
+  useEffect(() => () => leaves.current?.(), []);
   const nobodys = lent.known && lent.mounted === null;
   useEffect(() => {
     if (nobodys) onDrawn?.();
@@ -59,6 +66,7 @@ export default function LentCard({
         locked={locked}
         editing={writing}
         rowsAbove={false}
+        asleep={asleep}
         stands={JSON.stringify(doc)}
         onBefore={before}
         onWritten={written}

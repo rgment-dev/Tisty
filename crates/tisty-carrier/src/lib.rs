@@ -92,6 +92,8 @@ pub struct Here {
     pub data: PathBuf,
     pub aside: PathBuf,
     pub device: String,
+    /// The agents of this computer, who write in a history of their own.
+    pub agent: Option<String>,
 }
 
 impl Here {
@@ -100,6 +102,7 @@ impl Here {
             data: paths.data().to_path_buf(),
             aside: paths.cache().to_path_buf(),
             device: config.device_id.0.clone(),
+            agent: config.agent_id.as_ref().map(|agent| agent.0.clone()),
         }
     }
 }

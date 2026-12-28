@@ -511,6 +511,20 @@ impl<R: Remote> Remote for Sealed<R> {
     fn beneath(&self) -> Option<&dyn Remote> {
         Some(&self.inner)
     }
+
+    // Read twice, in case it was the way here and not the file.
+    fn damaged(&self, one: &Seen) -> Result<bool, Hitch> {
+        if self.is_clear(&one.name) {
+            return Ok(false);
+        }
+        for _ in 0..2 {
+            match self.opened_from(&one.name, 0, &mut std::io::sink())? {
+                Opened::Damaged(got, _) if got.revision == one.revision => {}
+                _ => return Ok(false),
+            }
+        }
+        Ok(true)
+    }
 }
 
 #[cfg(test)]

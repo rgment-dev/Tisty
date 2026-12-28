@@ -13,6 +13,7 @@ import {
 import Axis from "./Axis";
 import Cover from "./Cover";
 import Only, { type Choice, type OnlyWords } from "./Only";
+import { Diamond } from "./RowIcons";
 import Tally from "./Tally";
 
 const sliceWord = (slice: Slice) =>
@@ -85,46 +86,44 @@ export function SliceBar({
               if (SLICES.includes(slice)) window.localStorage.setItem("tisty.slice", slice);
               setChosen({ named: "tasks", slice, lists: chosen.lists, wholes: chosen.wholes });
             }}
-            className={`rounded-md px-2 py-0.5 text-[12.5px] ${
-              on ? "font-semibold text-ink" : "text-faint hover:bg-hover hover:text-ink"
+            className={`rounded-md px-2 py-1 text-[12.5px] ${
+              on ? "bg-active font-medium text-ink" : "text-faint hover:bg-hover hover:text-ink"
             }`}
           >
-            {spoken && (
-              <span aria-hidden="true" className={`mr-1 ${on ? "" : "text-hue-teal"}`}>
-                ◆
-              </span>
-            )}
+            {spoken && <Diamond full className="mr-1 inline-block size-3 align-[-1.5px]" />}
             {t(sliceWord(slice))}
-            {many ? <span className="ml-1 tabular-nums">{many}</span> : null}
+            {many ? <span className="ml-1 font-normal text-faint tabular-nums">{many}</span> : null}
           </button>
         );
       })}
-      <Only
-        lists={lists}
-        chosen={chosen.lists ?? []}
-        onChange={(lists) => {
-          setSelected(undefined);
-          keepOnly(lists);
-          setChosen({ ...chosen, named: "tasks", lists, wholes: undefined });
-        }}
-      />
-      <Only
-        lists={projects(wholes, chosen.wholes ?? [])}
-        chosen={chosen.wholes ?? []}
-        words={PROJECTS}
-        onChange={(picked) => {
-          setSelected(undefined);
-          // One way of narrowing at a time, so the counts beside each slice stay true;
-          // the lists kept aside come back when the project goes.
-          const some = picked.length > 0;
-          setChosen({
-            ...chosen,
-            named: "tasks",
-            wholes: some ? picked : undefined,
-            lists: some ? undefined : chosen.wholes?.length ? onlyKept() : chosen.lists,
-          });
-        }}
-      />
+      <div className="ml-auto flex items-center gap-1">
+        <Only
+          lists={lists}
+          chosen={chosen.lists ?? []}
+          onChange={(lists) => {
+            setSelected(undefined);
+            keepOnly(lists);
+            setChosen({ ...chosen, named: "tasks", lists, wholes: undefined });
+          }}
+        />
+        <Only
+          lists={projects(wholes, chosen.wholes ?? [])}
+          chosen={chosen.wholes ?? []}
+          words={PROJECTS}
+          onChange={(picked) => {
+            setSelected(undefined);
+            // One way of narrowing at a time, so the counts beside each slice stay true;
+            // the lists kept aside come back when the project goes.
+            const some = picked.length > 0;
+            setChosen({
+              ...chosen,
+              named: "tasks",
+              wholes: some ? picked : undefined,
+              lists: some ? undefined : chosen.wholes?.length ? onlyKept() : chosen.lists,
+            });
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -161,12 +160,14 @@ export function ArchiveBar({
                 setFound(null);
                 setChosen({ named: "archive", layer });
               }}
-              className={`rounded-md px-2 py-0.5 text-[12.5px] ${
-                on ? "font-semibold text-ink" : "text-faint hover:bg-hover hover:text-ink"
+              className={`rounded-md px-2 py-1 text-[12.5px] ${
+                on ? "bg-active font-medium text-ink" : "text-faint hover:bg-hover hover:text-ink"
               }`}
             >
               {t(layerWord(layer))}
-              {many ? <span className="ml-1 tabular-nums">{many}</span> : null}
+              {many ? (
+                <span className="ml-1 font-normal text-faint tabular-nums">{many}</span>
+              ) : null}
             </button>
           );
         })}
@@ -180,12 +181,16 @@ export function ArchiveBar({
               setFound(null);
               setChosen({ named: "archive", folded: !chosen.folded });
             }}
-            className={`rounded-md px-2 py-0.5 text-[12.5px] ${
-              chosen.folded ? "font-semibold text-ink" : "text-faint hover:bg-hover hover:text-ink"
+            className={`rounded-md px-2 py-1 text-[12.5px] ${
+              chosen.folded
+                ? "bg-active font-medium text-ink"
+                : "text-faint hover:bg-hover hover:text-ink"
             }`}
           >
             {t("hiddenOnes")}
-            {counts.folded ? <span className="ml-1 tabular-nums">{counts.folded}</span> : null}
+            {counts.folded ? (
+              <span className="ml-1 font-normal text-faint tabular-nums">{counts.folded}</span>
+            ) : null}
           </button>
         ) : null}
         {!chosen.folded && (chosen.layer ?? "story") !== "routine" && (

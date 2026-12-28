@@ -1261,6 +1261,7 @@ fn an_empty_place_opened_with_the_key_of_a_cloud_is_born_sealed_with_that_very_k
                 data: two.here.data.clone(),
                 aside: two.here.aside.clone(),
                 device: two.here.device.clone(),
+                agent: None,
             },
             carrier: Arc::new(Cloud::over(sealed, home_of(&elsewhere, "dev_b"))),
         };
@@ -1284,6 +1285,7 @@ fn the_same_at(desk: &Desk, elsewhere: &Setting, there: Arc<dyn Remote>, turned:
             data: desk.here.data.clone(),
             aside: desk.here.aside.clone(),
             device: desk.here.device.clone(),
+            agent: None,
         },
         carrier: Arc::new(Cloud::over(sealed, home_of(elsewhere, &desk.here.device))),
     }
@@ -1402,3 +1404,6 @@ fn a_place_still_sealed_with_the_key_before_is_never_marked_with_a_later_one() {
 
 #[path = "cloud_damaged_test.rs"]
 mod damaged;
+
+#[path = "cloud_heals_test.rs"]
+mod heals;

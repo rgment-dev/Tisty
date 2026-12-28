@@ -75,8 +75,10 @@ export type SheetProps = {
   readonly wholeable?: boolean;
   /** Its blocks offer no window: Rust opens none over the diary. */
   readonly windowless?: boolean;
-  /** What stands over the words scrolls as one with them: the page grows instead of scrolling inside. */
+  /** A card stands over the words and they go on from it: the page grows, and all of it scrolls as one. */
   readonly rolls?: boolean;
+  /** The card over them is not drawn yet, so they wait out of sight. */
+  readonly veiled?: boolean;
   // The folder the document sits in, for the windows it opens.
   readonly place?: string;
   // Each new count opens the whole document, or leaves it when it is open.

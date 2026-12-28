@@ -17,7 +17,6 @@ import {
   type Freeing,
   type Reach,
   type Ready,
-  type Reviewed,
   reachable,
   settings as readSettings,
   type Settings,
@@ -50,6 +49,7 @@ import { useSigning } from "./Signing";
 import Summary from "./Summary";
 import { PANEL } from "./settingsPanel";
 import type { Seen } from "./Upkeep";
+import { useAudit } from "./useAudit";
 import { useCards } from "./useCards";
 import { useCarry } from "./useCarry";
 import { useExtras } from "./useExtras";
@@ -107,7 +107,7 @@ export default function Keeping({
   const [read, setRead] = useState(false);
   // What another view read before this one opened may be old, so the settings wait for their own look.
   const state = read ? shared.state : null;
-  const [audit, setAudit] = useState<Reviewed | null>(null);
+  const [audit, setAudit] = useAudit();
   const [kept, setKept] = useState<Settings | null>(null);
   const [freeing, setFreeing] = useFreeing();
   const [freeDays, setFreeDays] = useState(90);

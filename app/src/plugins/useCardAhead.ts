@@ -12,11 +12,17 @@ interface Asked<C> {
   readonly room: boolean;
 }
 
-/** The card of the document on its way, drawn unseen over the one still shown, so both change at once. */
+/**
+ * The card of the document on its way, drawn unseen over the one still shown, so both change at once. `stands` is whether
+ * that of a document is still drawn since it was last open.
+ */
 export function useCardAhead<C extends { readonly file: string }>(
   asked: string | undefined,
   open: string | undefined,
+  stands: (file: string) => boolean = () => false,
 ) {
+  const standing = useRef(stands);
+  standing.current = stands;
   const [ahead, setAhead] = useState<C | null>(null);
   const [preparing, setPreparing] = useState<string | null>(null);
   const clicked = useRef({ file: asked, at: performance.now() });
@@ -41,7 +47,7 @@ export function useCardAhead<C extends { readonly file: string }>(
           if (wait.current?.go !== go) return;
           if (!card) return go();
           setAhead(card);
-          if (!room || drawnOne.current === file) go();
+          if (!room || standing.current(file) || drawnOne.current === file) go();
         })
         .catch(go);
     });
@@ -111,7 +117,7 @@ export function useOverWords<C>(open: string | undefined, left: (card: C) => C) 
     if (itsOwn) setPage(now.current.open ?? null);
     else if (itsOwn === null && !now.current.behind) setPage(null);
   }, []);
-  return { over, pageShown };
+  return { over, pageShown, behind };
 }
 
 /**

@@ -53,6 +53,8 @@ interface Props {
   /** Opens the document to be written in, or leaves it; without it, nobody writes it here. */
   readonly onEdit?: ((on: boolean) => void) | undefined;
   readonly onFailed: () => void;
+  /** Out of sight after its document was left: it hears of nothing until it stands again. */
+  readonly asleep?: boolean;
   /** Once it said how tall it is, and each time it says so again. */
   readonly onDrawn?: (() => void) | undefined;
 }
@@ -90,7 +92,7 @@ const pointIn = (frame: HTMLElement, x: number, y: number): Anchor => {
 };
 
 export default function PluginCard(props: Props) {
-  const { file, mounted, locked, editing, rowsAbove, stands } = props;
+  const { file, mounted, locked, editing, rowsAbove, stands, asleep = false } = props;
   const into = useRef<HTMLDivElement>(null);
   const owner = useHosted().plugins.find((one) => one.id === mounted.plugin);
   const card = owner && offered(owner).cards?.find((one) => one.id === mounted.card);
@@ -267,12 +269,14 @@ export default function PluginCard(props: Props) {
       first.current = false;
       return;
     }
+    if (asleep) return;
     ahead.current?.stop();
     tell(bridge.current, told.current);
-  }, [locked, editing, rowsAbove, stands]);
+  }, [locked, editing, rowsAbove, stands, asleep]);
 
   useEffect(() => {
     const again = () => {
+      if (now.current.asleep) return;
       ahead.current?.stop();
       tell(bridge.current, told.current);
     };

@@ -2,6 +2,7 @@ import type { Task } from "../core";
 import { fill, t } from "../locales";
 import { asksToReopen } from "../owners";
 import { clientNamed } from "../who";
+import Glyph from "./Glyph";
 
 const WHY_LINES = 2;
 
@@ -40,7 +41,7 @@ export default function ReopenAsk({ task, onReopen, onLeaveClosed, compact }: Pr
       }
     >
       <p className="font-medium text-hue-amber">
-        <span aria-hidden="true">↺ </span>
+        <Glyph name="undo" className="mr-1 inline-block size-3 align-[-2px]" />
         {named ? fill("agentNamedAsksReopen", named) : t("agentAsksReopen")}
       </p>
       {why.length > 0 && (
@@ -63,7 +64,7 @@ export default function ReopenAsk({ task, onReopen, onLeaveClosed, compact }: Pr
           }}
           className={`${seat} font-medium text-accent`}
         >
-          <span aria-hidden="true">↺</span> {t("reopenIt")}
+          {!compact && <span aria-hidden="true">↺</span>} {t("reopenIt")}
         </button>
         <button
           type="button"
@@ -76,7 +77,7 @@ export default function ReopenAsk({ task, onReopen, onLeaveClosed, compact }: Pr
           }}
           className={`${seat} text-soft hover:text-ink`}
         >
-          <span aria-hidden="true">▣</span> {t("leaveClosed")}
+          {!compact && <span aria-hidden="true">▣</span>} {t("leaveClosed")}
         </button>
       </div>
     </div>

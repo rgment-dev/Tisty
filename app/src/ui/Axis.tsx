@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AXES, type Axis as Grouping } from "../archive";
 import { t } from "../locales";
 import { axisWord } from "../views";
+import { Chevron } from "./RowIcons";
 
 interface Props {
   axis: Grouping;
@@ -45,7 +46,7 @@ export default function Axis({ axis, onChange }: Props) {
         }`}
       >
         {t(PILL[axis])}
-        <span aria-hidden="true">▾</span>
+        <Chevron open />
       </button>
 
       {open && (

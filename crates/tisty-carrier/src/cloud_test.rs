@@ -76,6 +76,7 @@ fn desk(setting: &Setting, device: &str) -> Desk {
         data: base.join("data"),
         aside: base.join("cache"),
         device: device.to_string(),
+        agent: None,
     };
     let carrier: Shared = match &setting.place {
         Place::Folder(shared) => Arc::new(Folder::at(shared.clone())),
@@ -800,6 +801,7 @@ fn a_name_that_cannot_be_a_path_is_left_alone() {
         data: room.path().join("dev_a").join("data"),
         aside: room.path().join("dev_a").join("cache"),
         device: "dev_a".to_string(),
+        agent: None,
     };
 
     let mut saying = |_| {};

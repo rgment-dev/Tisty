@@ -298,10 +298,10 @@ The interface keeps one scale, and `app/src/tests/manners.test.ts` fails when
 something falls outside it, so no view feels like another application.
 
 - **Eight type sizes, one role each:** `27` a view title, `21` the title of a
-  task or a card and a large figure, `14.5` a task in a list and the name of a
-  priority, `13` a heading or emphasised body, `12.5` body, `11.5` secondary,
-  `10.5` chips, pills and small caps, `9` the smallest annotation. A sidebar may
-  sit one role lower.
+  task or a card and a large figure, `14.5` the name of a priority, `13` a task
+  in a list, a heading or emphasised body, `12.5` body, `11.5` secondary, `10.5`
+  chips, pills and small caps, `9` the smallest annotation. A sidebar may sit one
+  role lower.
 - **One hand:** an idea shown as a note is written in `--font-hand` at `16`, and
   nothing else uses either.
 - **Three corners:** `rounded-md` for controls, rows and chips, `rounded-[10px]`

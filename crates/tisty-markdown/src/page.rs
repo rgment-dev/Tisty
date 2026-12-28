@@ -19,13 +19,24 @@ pub(crate) struct Drawing<'a> {
 }
 
 // A sibling rule reaching the block past the properties restyles every block of its kind as blocks come and go.
-pub(crate) fn titled(blocks: &[Block]) -> Option<usize> {
+pub(crate) fn titled(doc: &Doc) -> Option<usize> {
+    let blocks = doc.blocks();
     let fronts = blocks
         .iter()
         .take_while(|one| matches!(one.kind, Kind::Front))
         .count();
     let words = blocks.get(fronts).filter(|_| fronts > 0)?;
-    matches!(words.kind, Kind::Paragraph | Kind::Heading(1..=3)).then_some(words.at.start)
+    let titles = matches!(words.kind, Kind::Paragraph | Kind::Heading(1..=3));
+    (titles && !agents(doc)).then_some(words.at.start)
+}
+
+/// An agent's file is called by its name and never by its first line, so none of its words is a title.
+pub fn agents(doc: &Doc) -> bool {
+    doc.blocks()
+        .first()
+        .filter(|one| matches!(one.kind, Kind::Front))
+        .and_then(|one| doc.text().get(one.at.clone()))
+        .is_some_and(crate::front::carded)
 }
 
 /// A paragraph holding only this is a blank line kept where it was written.
@@ -56,7 +67,7 @@ pub(crate) fn html_as(doc: &Doc, placed: bool) -> String {
         signers: &signers,
         aligned: false,
         placed,
-        title: titled(doc.blocks()),
+        title: titled(doc),
         named: true,
         told: Told::default(),
     };
@@ -152,7 +163,7 @@ pub fn placed_near(
         signers: &signers,
         aligned: false,
         placed: true,
-        title: titled(blocks),
+        title: titled(doc),
         named: true,
         told: Told::default(),
     };
@@ -180,7 +191,7 @@ pub fn pieces(doc: &Doc, about: usize) -> Vec<String> {
         signers: &signers,
         aligned: true,
         placed: false,
-        title: titled(doc.blocks()),
+        title: titled(doc),
         named: true,
         told: Told::default(),
     };

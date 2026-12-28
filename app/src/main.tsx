@@ -17,6 +17,7 @@ import "./sideFrame.css";
 import "./index.css";
 import "./looks.css";
 import "./material.css";
+import "./taskLine.css";
 
 document.addEventListener("contextmenu", (e) => {
   const writes = (e.target as HTMLElement).closest("input, textarea, [contenteditable]");

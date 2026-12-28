@@ -27,6 +27,7 @@ const list = (tasks: Task[], selected?: string) => (
   <TaskList tasks={tasks} lists={[]} title="Open" onSelect={() => {}} selected={selected} />
 );
 
+const ROW = 44;
 const mounted = () => Array.from(document.querySelectorAll<HTMLElement>("[data-row]"));
 const rowOf = (at: number) =>
   mounted().find((row) => new RegExp(`row number ${at}$`).test(row.textContent ?? ""));
@@ -80,7 +81,7 @@ describe("a long sheet of tasks, kept honest", () => {
       vi.advanceTimersByTime(2_000);
     });
     still = false;
-    scroll(12_800);
+    scroll(246 * ROW);
 
     expect(rowOf(250)).toBeDefined();
     expect(into).not.toHaveBeenCalled();
@@ -100,10 +101,10 @@ describe("a long sheet of tasks, kept honest", () => {
 
   it("measures the list again when the window resizes", () => {
     render(list(many(300)));
-    scroll(3_000);
+    scroll(58 * ROW);
     expect(rowOf(57)).toBeDefined();
 
-    above = 2_000;
+    above = 39 * ROW;
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
@@ -114,11 +115,11 @@ describe("a long sheet of tasks, kept honest", () => {
 
   it("measures the list again when the sheet scrolls", () => {
     render(list(many(300)));
-    scroll(3_000);
+    scroll(58 * ROW);
     expect(rowOf(57)).toBeDefined();
 
-    above = 2_000;
-    scroll(3_000);
+    above = 39 * ROW;
+    scroll(58 * ROW);
 
     expect(rowOf(57)).toBeUndefined();
     expect(rowOf(25)).toBeDefined();

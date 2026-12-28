@@ -25,6 +25,8 @@ const task = (extra: Partial<Task> = {}): Task =>
     ...extra,
   }) as unknown as Task;
 
+const mine = (extra: Partial<Task> = {}) => task({ owner: "person", ...extra });
+
 const detail = (one: Task, expanded = true) =>
   render(
     <Detail
@@ -59,7 +61,7 @@ describe("a task an agent filed carries its signature", () => {
       { dev_agent: "canelo 39" },
       { clients: { "claude-code": "Claude Code", codex: "Codex" } },
     );
-    render(<TaskList tasks={[task()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
+    render(<TaskList tasks={[mine()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
 
     expect(screen.getByText("by an agent").getAttribute("title")).toBe("Claude Code wrote it");
     expect(screen.getByText("#seguridad")).toBeTruthy();
@@ -74,7 +76,7 @@ describe("a task an agent filed carries its signature", () => {
     );
     render(
       <TaskList
-        tasks={[task({ created_via: undefined })]}
+        tasks={[mine({ created_via: undefined })]}
         lists={[]}
         title="Open"
         bands="day"
@@ -86,7 +88,7 @@ describe("a task an agent filed carries its signature", () => {
   });
 
   it("keeps the tag, and signs nothing, when the writer is not a known agent", () => {
-    render(<TaskList tasks={[task()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
+    render(<TaskList tasks={[mine()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
 
     expect(screen.queryByText(/by /)).toBeNull();
     expect(screen.getByText("#agent #seguridad")).toBeTruthy();
@@ -124,7 +126,7 @@ describe("a task an agent filed carries its signature", () => {
     knowAgents({ dev_agent: "canelo 39" });
     render(
       <TaskList
-        tasks={[task({ created_via: "kiro" })]}
+        tasks={[mine({ created_via: "kiro" })]}
         lists={[]}
         title="Open"
         bands="day"
@@ -175,7 +177,7 @@ describe("a task an agent filed carries its signature", () => {
         },
       );
       const { unmount } = render(
-        <TaskList tasks={[task()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />,
+        <TaskList tasks={[mine()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />,
       );
       const said = screen.getByText("by an agent").getAttribute("title");
       unmount();
@@ -196,7 +198,7 @@ describe("a task an agent filed carries its signature", () => {
       },
     );
     credit("rows", "named");
-    render(<TaskList tasks={[task()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
+    render(<TaskList tasks={[mine()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
 
     expect(screen.getByText("by Claude Code").getAttribute("title")).toBe("from this machine");
     expect(screen.queryByText("by an agent")).toBeNull();
@@ -245,7 +247,7 @@ describe("a task an agent filed carries its signature", () => {
     credit("rows", "mark");
     credit("inside", "mark");
     const { unmount } = render(
-      <TaskList tasks={[task()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />,
+      <TaskList tasks={[mine()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />,
     );
     expect(screen.queryByText(/by /)).toBeNull();
     expect(screen.getByRole("img", { name: "Claude Code wrote it" }).textContent).toBe("◆");
@@ -296,7 +298,7 @@ describe("each place follows its own signature", () => {
   const known = () =>
     knowAgents({ dev_agent: "canelo 39" }, { clients: { "claude-code": "Claude Code" } });
   const list = () =>
-    render(<TaskList tasks={[task()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
+    render(<TaskList tasks={[mine()]} lists={[]} title="Open" bands="day" onSelect={() => {}} />);
 
   it("names the agent in the list while the task's own page shows only a diamond", () => {
     known();

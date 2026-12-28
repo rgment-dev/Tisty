@@ -2,6 +2,7 @@ import type { Task } from "../core";
 import { fill, t } from "../locales";
 import { handedOver, noteLines } from "../owners";
 import { clientNamed } from "../who";
+import Glyph from "./Glyph";
 
 const WHY_LINES = 2;
 
@@ -29,7 +30,7 @@ export default function Handed({ task, onSeen, onHandBack, compact }: Props) {
       }
     >
       <p className="font-medium text-hue-teal">
-        <span aria-hidden="true">⇄ </span>
+        <Glyph name="swap" className="mr-1 inline-block size-3 align-[-2px]" />
         {named ? fill("agentNamedHandedYou", named) : t("agentHandedYou")}
         {why.length > 0 && <span className="font-normal text-soft"> · {why[0]}</span>}
       </p>
@@ -53,7 +54,7 @@ export default function Handed({ task, onSeen, onHandBack, compact }: Props) {
           }}
           className={`${seat} font-medium text-accent`}
         >
-          <span aria-hidden="true">✓</span> {t("gotIt")}
+          {!compact && <span aria-hidden="true">✓</span>} {t("gotIt")}
         </button>
         <button
           type="button"
@@ -66,7 +67,7 @@ export default function Handed({ task, onSeen, onHandBack, compact }: Props) {
           }}
           className={`${seat} text-soft hover:text-ink`}
         >
-          <span aria-hidden="true">↩</span> {t("handBack")}
+          {!compact && <span aria-hidden="true">↩</span>} {t("handBack")}
         </button>
       </div>
     </div>

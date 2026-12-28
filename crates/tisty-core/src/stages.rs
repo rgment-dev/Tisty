@@ -219,6 +219,19 @@ pub fn reconciled_with(
         .iter()
         .map(|one| one.and_then(|w| step_of[w].map(|s| (w, s))))
         .collect();
+    // What was told already is told again when a save is tried anew: a box whose step says its words is that step's.
+    let mut told: Vec<Option<usize>> = vec![None; is.len()];
+    for (at, one) in is.iter().enumerate().filter(|_| before.is_some()) {
+        if bound[at].is_some() {
+            continue;
+        }
+        let words = title(&one.text);
+        told[at] = (0..steps.len()).find(|s| {
+            !step_of.contains(&Some(*s))
+                && !told.contains(&Some(*s))
+                && title(&steps[*s].text) == words
+        });
+    }
     let in_doc: Vec<usize> = bound.iter().flatten().map(|(_, s)| *s).collect();
     let mut by_was: Vec<(usize, usize)> = bound.iter().flatten().copied().collect();
     by_was.sort_unstable();
@@ -231,6 +244,9 @@ pub fn reconciled_with(
         false => reordered(task, &steps, &in_doc),
     };
 
+    let touched = |at: usize| {
+        was_of[at].is_none_or(|w| was[w].text != is[at].text || was[w].done != is[at].done)
+    };
     let mut before_key: Option<String> = None;
     for (at, one) in is.iter().enumerate() {
         if let Some((w, s)) = bound[at] {
@@ -254,9 +270,16 @@ pub fn reconciled_with(
             before_key = Some(keys[s].clone());
             continue;
         }
+        if let Some(s) = told[at] {
+            if one.done && !steps[s].done && touched(at) {
+                let d = StepRef { step: steps[s].id };
+                ops.push(Op::StepDone { id: task.id, d });
+            }
+            before_key = Some(keys[s].clone());
+            continue;
+        }
         // A box with no step that nobody touched may be one whose step was taken away on purpose.
-        let touched = was_of[at].is_none_or(|w| was[w].text != one.text || was[w].done != one.done);
-        if before.is_some() && !touched {
+        if before.is_some() && !touched(at) {
             continue;
         }
         // Every step bounds the new key, the ones the document never had included, so none is shared.
@@ -489,6 +512,76 @@ fn slot(body: &str, found: &[Stage]) -> Option<Slot> {
 /// The file's own boxes may be stale, so a document going out is ticked as the log has it.
 pub fn ticked(task: &Task, body: &str) -> String {
     ticked_boxes(task, body).0
+}
+
+/// Ticked as the log has it but for what was changed between the page as it was seen and as it was left:
+/// a box marked there stays marked, and one reworded keeps its step.
+/// Says as well what each box reworded said before and says now, which the page alone does not tell.
+pub fn ticked_as_left(
+    task: &Task,
+    seen: &str,
+    left: &str,
+    body: &str,
+) -> (String, Vec<(String, String)>) {
+    let (was, is) = (stages(seen), stages(left));
+    let step_of: Vec<Option<StepId>> = steps_of(task, &was)
+        .iter()
+        .map(|one| one.map(|one| one.id))
+        .collect();
+    let mut after = task.clone();
+    let mut renamed = Vec::new();
+    let mut was_of = paired(&texts(&was), &texts(&is), true);
+    alike(&was, &is, &mut was_of);
+    for (one, at) in is.iter().zip(was_of) {
+        let Some((seen, id)) = at.and_then(|at| step_of[at].map(|id| (&was[at], id))) else {
+            continue;
+        };
+        let Some(step) = after.steps.iter_mut().find(|step| step.id == id) else {
+            continue;
+        };
+        if one.done != seen.done {
+            step.done = one.done;
+        }
+        if one.text != seen.text {
+            step.text = title(&one.text);
+            renamed.push((seen.text.clone(), one.text.clone()));
+        }
+    }
+    (ticked(&after, body), renamed)
+}
+
+// Of several boxes reworded side by side, each goes with the one that still says most of what it said.
+fn alike(was: &[Stage], is: &[Stage], was_of: &mut [Option<usize>]) {
+    let mut near = Vec::new();
+    for (w, old) in was.iter().enumerate() {
+        for (at, new) in is.iter().enumerate() {
+            let shared = kept_ends(&old.text, &new.text);
+            let least = old.text.chars().count().min(new.text.chars().count());
+            if shared > 0 && shared * 2 >= least {
+                near.push((shared, w, at));
+            }
+        }
+    }
+    near.sort_by_key(|(shared, w, at)| (std::cmp::Reverse(*shared), *w, *at));
+    for (_, w, at) in near {
+        if was_of[at].is_none() && !was_of.contains(&Some(w)) {
+            was_of[at] = Some(w);
+        }
+    }
+}
+
+fn kept_ends(old: &str, new: &str) -> usize {
+    let (old, new): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
+    let most = old.len().min(new.len());
+    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let tail = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take(most - head)
+        .take_while(|(a, b)| a == b)
+        .count();
+    head + tail
 }
 
 /// The boxes already on the page marked as the log has them, no line added: a read that is

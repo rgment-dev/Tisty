@@ -165,7 +165,8 @@ describe("the card under a task an agent spoke about", () => {
 
     const words = screen.getByText(t("saidMarkDone"));
 
-    expect(words.textContent).toBe(`◆ ${t("saidMarkDone")}`);
+    expect(words.textContent).toBe(t("saidMarkDone"));
+    expect(words.querySelector('[data-diamond="full"]')).not.toBeNull();
     expect(words.getAttribute("title")).toBe(t("agentSaidDone"));
   });
 

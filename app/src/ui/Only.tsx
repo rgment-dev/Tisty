@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fill, t, type Word } from "../locales";
 import Glyph from "./Glyph";
+import { Chevron } from "./RowIcons";
 
 export interface Choice {
   id: string;
@@ -115,7 +116,7 @@ export default function Only({ lists, chosen, onChange, words = LISTS }: Props) 
         }`}
       >
         <span className="max-w-[16rem] truncate">{said(lists, chosen, words)}</span>
-        <span aria-hidden="true">▾</span>
+        <Chevron open />
       </button>
       {some && words.drop && (
         <button

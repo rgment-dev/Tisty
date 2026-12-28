@@ -338,19 +338,7 @@
   background: none;
 }
 
-/* A list lies on the ground with a hairline between rows; Serene lays it on a card of its own. */
-[data-list] [data-row] {
-  position: relative;
-}
-:root:not([data-look="serene"], [data-look="classic"])
-  [data-list]
-  [data-row]:not(.bg-active)::after {
-  content: "";
-  position: absolute;
-  inset: auto 10px 0 40px;
-  height: 1px;
-  background: var(--tisty-hair);
-}
+/* A list lies on the ground, parted by space alone; Serene lays it on a card of its own. */
 [data-look="serene"] [data-list],
 [data-group] {
   border-radius: 10px;

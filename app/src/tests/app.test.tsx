@@ -645,8 +645,18 @@ describe("a task opens beside the list, and whole when asked", () => {
     expect(document.querySelector('[data-row="01A"]')).toBeTruthy();
   });
 
-  it("takes the whole window below 1308, and going back closes the task", async () => {
-    wide(1307);
+  it("stands beside the list in the narrowest window there is", async () => {
+    wide(1200);
+    const user = userEvent.setup();
+    await started();
+
+    await user.click(screen.getByText("write the report"));
+    expect(await screen.findByRole("button", { name: t("expand") })).toBeTruthy();
+    expect(document.querySelector('[data-row="01A"]')).toBeTruthy();
+  });
+
+  it("takes the whole window below 1200, and going back closes the task", async () => {
+    wide(1199);
     const user = userEvent.setup();
     await started();
 

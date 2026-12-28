@@ -608,6 +608,171 @@ fn a_waiting_assistant_names_the_computer_it_runs_on() {
     assert_eq!(one.host.as_deref(), Some("ESCRITORIO-MARIO"));
 }
 
+fn agent_beside_its_host(
+    agent: &str,
+    kind: tisty_core::event::DeviceKind,
+    vouched: bool,
+) -> (tempfile::TempDir, tempfile::TempDir, tisty_core::Paths) {
+    let (room, folder, paths, _) = waiting_in_folder("dev_host");
+    let store = folder.path().join(tisty_carrier::STORE);
+    let who = tisty_core::DeviceId(agent.into());
+    let host = tisty_core::DeviceId("dev_host".into());
+    let said = tisty_core::signing::shown(&tisty_core::signing::mine(&paths, &who).unwrap());
+    let mut theirs = tisty_core::Store::open(&store, who.clone()).unwrap();
+    for op in [
+        tisty_core::Op::DeviceJoin {
+            d: who.clone(),
+            k: Some(kind),
+            p: Some(said.clone()),
+        },
+        tisty_core::Op::DeviceHost {
+            d: who.clone(),
+            of: host.clone(),
+            p: None,
+        },
+    ] {
+        theirs.append(op).unwrap();
+    }
+    drop(theirs);
+    if vouched {
+        tisty_core::Store::open(&store, host.clone())
+            .unwrap()
+            .append(tisty_core::Op::DeviceHost {
+                d: who,
+                of: host.clone(),
+                p: Some(said),
+            })
+            .unwrap();
+    }
+    let away = tisty_carrier::turned::Away::Unconfirmed;
+    tisty_carrier::turned::keep(
+        paths.data(),
+        &[("dev_host".to_string(), away), (agent.to_string(), away)].into(),
+    );
+    (room, folder, paths)
+}
+
+fn waiting_ids(paths: &tisty_core::Paths, folder: &std::path::Path) -> Vec<String> {
+    machines(
+        &[],
+        "mac0",
+        &Known {
+            gone: &Default::default(),
+            assistants: &Default::default(),
+            keys: &Default::default(),
+            named: &Default::default(),
+            hosts: &Default::default(),
+        },
+        paths,
+        Some(folder),
+    )
+    .into_iter()
+    .map(|one| one.id)
+    .collect()
+}
+
+#[test]
+fn an_agent_its_waiting_computer_answers_for_is_not_offered_as_another_computer() {
+    use tisty_core::event::DeviceKind::Agent;
+    let (_room, folder, paths) = agent_beside_its_host("dev_agent", Agent, true);
+
+    assert_eq!(waiting_ids(&paths, folder.path()), ["dev_host"]);
+}
+
+#[test]
+fn an_agent_does_not_turn_up_between_confirming_its_computer_and_the_next_round() {
+    use tisty_core::event::DeviceKind::Agent;
+    let (_room, folder, paths) = agent_beside_its_host("dev_agent", Agent, true);
+    let host = tisty_core::DeviceId("dev_host".into());
+    let at = folder.path().join(tisty_carrier::STORE).join(&host.0);
+    let key = tisty_core::store::key_said_in(&at, &host).unwrap();
+    assert!(vouched::confirm(paths.data(), &host, &key));
+    tisty_carrier::turned::let_through(paths.data(), &host.0);
+
+    assert!(waiting_ids(&paths, folder.path()).is_empty());
+}
+
+#[test]
+fn an_agent_nobody_answers_for_is_still_offered() {
+    use tisty_core::event::DeviceKind::{Agent, Machine};
+    let (_room, folder, paths) = agent_beside_its_host("dev_agent", Agent, false);
+    assert!(waiting_ids(&paths, folder.path()).contains(&"dev_agent".to_string()));
+
+    let (_room, folder, paths) = agent_beside_its_host("dev_agent", Machine, true);
+    assert!(waiting_ids(&paths, folder.path()).contains(&"dev_agent".to_string()));
+}
+
+#[test]
+fn an_agent_this_store_knows_by_another_key_is_still_offered() {
+    use tisty_core::event::DeviceKind::Agent;
+    let (_room, folder, paths) = agent_beside_its_host("dev_agent", Agent, true);
+    let other = tisty_core::DeviceId("dev_other".into());
+    let key = tisty_core::signing::shown(&tisty_core::signing::mine(&paths, &other).unwrap());
+
+    let all = machines(
+        &[],
+        "mac0",
+        &Known {
+            gone: &Default::default(),
+            assistants: &Default::default(),
+            keys: &[(tisty_core::DeviceId("dev_agent".into()), key)].into(),
+            named: &Default::default(),
+            hosts: &Default::default(),
+        },
+        &paths,
+        Some(folder.path()),
+    );
+
+    assert!(all.iter().any(|one| one.id == "dev_agent"));
+}
+
+#[test]
+fn an_agent_that_answers_for_itself_is_still_offered() {
+    let (_room, folder, paths, said) = waiting_in_folder("dev_agent");
+    let who = tisty_core::DeviceId("dev_agent".into());
+    let store = folder.path().join(tisty_carrier::STORE);
+    let mut theirs = tisty_core::Store::open(store, who.clone()).unwrap();
+    for op in [
+        tisty_core::Op::DeviceJoin {
+            d: who.clone(),
+            k: Some(tisty_core::event::DeviceKind::Agent),
+            p: Some(said.clone()),
+        },
+        tisty_core::Op::DeviceHost {
+            d: who.clone(),
+            of: who.clone(),
+            p: Some(said),
+        },
+    ] {
+        theirs.append(op).unwrap();
+    }
+    drop(theirs);
+
+    assert_eq!(waiting_ids(&paths, folder.path()), ["dev_agent"]);
+}
+
+#[test]
+fn an_agent_whose_computer_was_turned_away_is_still_offered() {
+    use tisty_core::event::DeviceKind::Agent;
+    let (_room, folder, paths) = agent_beside_its_host("dev_agent", Agent, true);
+    tisty_carrier::turned::keep(
+        paths.data(),
+        &[
+            (
+                "dev_host".to_string(),
+                tisty_carrier::turned::Away::Disowned,
+            ),
+            (
+                "dev_agent".to_string(),
+                tisty_carrier::turned::Away::Unconfirmed,
+            ),
+        ]
+        .into(),
+    );
+
+    assert_eq!(waiting_ids(&paths, folder.path()), ["dev_agent"]);
+}
+
 #[test]
 fn a_copy_opened_from_the_disk_image_says_so_whatever_else_it_looks_like() {
     use crate::update::Route;

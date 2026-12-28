@@ -365,6 +365,7 @@ export {
   stillOpen,
   type Task,
   type TaskDoc,
+  type TaskDocMade,
   type Trace,
   type Turn,
   taskDocMake,

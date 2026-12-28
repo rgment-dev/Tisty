@@ -22,7 +22,7 @@ const ENGINES = [
   ["Chromium", chromium],
   ["WebKit", webkit],
 ];
-const BUTTON = '[data-row][data-task] button[tabindex="-1"][aria-label]';
+const BUTTON = '[data-row][data-task] button[tabindex="-1"][aria-label]:not([aria-expanded])';
 
 const photographed = (into) => {
   const made = spawnSync("cargo", ["run", "-q", "-p", "tisty-gauge", "--release", "--", "photo", "--open", String(OPEN), "--into", into], {
