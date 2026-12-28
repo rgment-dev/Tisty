@@ -15,7 +15,7 @@ import { CARD_WITHIN_MS, CARDS_KEPT } from "../plugins/useCardStanding";
 import { tellWent } from "../plugins/went";
 import { cut, leftUnsaved, PATIENCE, type SaveTurn, settled, unansweredWords } from "../saving";
 import Docs from "../ui/Docs";
-import { keptStopped, sheetsOpen } from "./carriedOpen";
+import { askedFor, keptStopped, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 
 const store = vi.hoisted(() => ({
@@ -61,6 +61,7 @@ const store = vi.hoisted(() => ({
   card: null as unknown,
   cardHeld: null as Promise<void> | null,
   slow: null as (() => void)[] | null,
+  lentSheet: null as unknown,
   share: null as unknown,
   cards: [] as {
     doc: string;
@@ -121,6 +122,8 @@ vi.mock("@tauri-apps/api/core", async () => ({
           return store.cardHeld
             ? store.cardHeld.then(() => store.card)
             : Promise.resolve(store.card);
+        case "plugin_sheet":
+          return Promise.resolve(store.lentSheet);
         case "doc_share_card":
           return Promise.resolve(store.share);
         case "plugins_listed":
@@ -317,6 +320,7 @@ vi.mock("../ui/Sheet", () => ({
 
 beforeEach(() => {
   store.installed = null;
+  store.lentSheet = null;
   store.turnedOn = [];
   store.listed = 0;
   tellWent([]);
@@ -2268,6 +2272,48 @@ describe("an agent's document", () => {
       expect(screen.queryByRole("button", { name: t("tryAgain") })).toBeNull();
     },
   );
+
+  it.each([
+    ["stopped", {}, "pluginStoppedWhy", "pluginTurnOn"],
+    [
+      "not the one approved",
+      { standing: "disabled", why: "unbacked" },
+      "pluginNoUnbacked",
+      "pluginConfigure",
+    ],
+  ] as const)(
+    "says why its card is away while the plugin that draws it is %s, and the way back",
+    async (_, row, why, way) => {
+      const granted = [askedFor("ui.trees")];
+      store.installed = keptStopped("board", { name: "Board", granted, ...row });
+      takeCardBack();
+      setOpen([]);
+      opened();
+
+      expect(await screen.findByText(fill("pluginNotOpen", "Board"))).toBeTruthy();
+      expect(screen.getByText(t(why))).toBeTruthy();
+      expect(screen.getByRole("button", { name: t(way) })).toBeTruthy();
+      expect(editorNow().value).toBe(RULE);
+
+      act(() => lendCard());
+      await cardShown(FILE);
+      expect(screen.queryByText(fill("pluginNotOpen", "Board"))).toBeNull();
+    },
+  );
+
+  it("says nothing of its card over the sheet of a plugin that draws it", async () => {
+    const granted = [askedFor("ui.trees")];
+    store.installed = keptStopped("board", { name: "Board", granted });
+    takeCardBack();
+    const sheet = { doc: FILE, locked: false };
+    store.lentSheet = { plugin: "acme-notes", kind: "ideas", entry: "sheet.html", sheet };
+    setOpen([sheetsOpen("acme-notes", "ideas")]);
+    opened();
+
+    await waitFor(() => expect(document.querySelector("[data-sheet-border]")).not.toBeNull());
+    await new Promise((done) => setTimeout(done, 100));
+    expect(screen.queryByText(fill("pluginNotOpen", "Board"))).toBeNull();
+  });
 
   it("shows a skill as any other document while Agents is off, and opening it keeps nothing", async () => {
     store.agent = { ...(store.agent as object), kind: "skill", name: "x/SKILL.md" };

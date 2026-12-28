@@ -366,3 +366,30 @@ fn what_is_coming_names_its_task() {
         }
     );
 }
+
+#[test]
+fn a_task_made_on_two_computers_rings_once() {
+    let mut state = crate::State::default();
+    let mut add = crate::event::TaskAdd::new("call".to_string(), "a0".to_string());
+    add.reminders = vec![at("2026-08-11T09:45:00")];
+    add.source = Some("https://example.com/a".into());
+    for (n, device) in [(1, "a"), (2, "b")] {
+        let mut born = fired(crate::Op::TaskAdd {
+            id: ulid::Ulid::from_parts(n, 0),
+            d: add.clone(),
+        });
+        born.device = crate::DeviceId(device.into());
+        born.via = Some("plugin:feeds".into());
+        state.apply(&born);
+    }
+
+    let owed = owed(
+        &state,
+        moment("2026-08-11T09:44:00"),
+        moment("2026-08-11T09:46:00"),
+        &zone(),
+    );
+
+    assert_eq!(state.tasks.len(), 2);
+    assert_eq!(owed.len(), 1);
+}

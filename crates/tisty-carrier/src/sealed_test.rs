@@ -510,3 +510,82 @@ fn a_sealed_download_shows_its_progress_in_the_temporary_file_before_anything_re
     assert!(seen.len() >= 4, "{seen:?}");
     assert!(seen.iter().all(|held| *held), "{seen:?}");
 }
+
+/// Damages the bytes on the way, whole and with no hash to tell, in the reads it is told to.
+struct Flaky {
+    inner: Fake,
+    bad: std::sync::Mutex<Vec<bool>>,
+}
+
+impl Remote for Flaky {
+    fn limits(&self) -> crate::Limits {
+        self.inner.limits()
+    }
+
+    fn list(&self, under: &str) -> Result<Vec<Seen>, Hitch> {
+        self.inner.list(under)
+    }
+
+    fn fetch(&self, name: &str, from: u64, into: &mut dyn Write) -> Result<Seen, Hitch> {
+        let mut said = Vec::new();
+        let got = self.inner.fetch(name, from, &mut said)?;
+        if self.bad.lock().unwrap().pop().unwrap_or(false) {
+            let middle = said.len() / 2;
+            said[middle] ^= 1;
+        }
+        into.write_all(&said).map_err(broke)?;
+        Ok(Seen {
+            hash: String::new(),
+            ..got
+        })
+    }
+
+    fn put(&self, name: &str, from: &std::path::Path, expect: Expect) -> Result<Seen, Hitch> {
+        self.inner.put(name, from, expect)
+    }
+
+    fn delete(&self, name: &str, expect: Option<&str>) -> Result<(), Hitch> {
+        self.inner.delete(name, expect)
+    }
+
+    fn hash_of(&self, local: &std::path::Path) -> std::io::Result<String> {
+        self.inner.hash_of(local)
+    }
+}
+
+#[test]
+fn only_what_fails_to_open_in_both_reads_of_the_revision_asked_is_damaged() {
+    for (bad, damaged) in [
+        (vec![false, false], false),
+        (vec![false, true], false),
+        (vec![true, false], false),
+        (vec![true, true], true),
+    ] {
+        let flaky = Flaky {
+            inner: Fake::drive(),
+            bad: std::sync::Mutex::new(bad.clone()),
+        };
+        let sealed = Sealed::new(flaky, key(7), "store_one");
+        let seen = put(&sealed, "docs/one.md", b"hola");
+
+        assert_eq!(sealed_damaged(&sealed, &seen), damaged, "{bad:?}");
+    }
+}
+
+fn sealed_damaged(sealed: &dyn Remote, one: &Seen) -> bool {
+    sealed.damaged(one).unwrap()
+}
+
+#[test]
+fn a_damaged_file_of_another_revision_than_the_one_asked_is_not_the_one_damaged() {
+    let sealed = over_drive();
+    let before = put(&sealed, "docs/one.md", b"hola");
+    let spoiled = put(&sealed.inner, &format!("{INSIDE}/docs/one.md"), &[3; 90]);
+
+    assert!(!sealed_damaged(&sealed, &before));
+    let now = Seen {
+        revision: spoiled.revision,
+        ..before
+    };
+    assert!(sealed_damaged(&sealed, &now));
+}

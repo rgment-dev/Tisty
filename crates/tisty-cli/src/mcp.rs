@@ -595,10 +595,28 @@ const UNSETTLED: &str = " Where its pages sit could not be settled just now — 
                          this again.";
 
 fn retold(state: &State, store: &mut Store, doc: &str, body: &str) -> Result<(), Refused> {
+    told_of(state, store, doc, body, false)
+}
+
+/// The same for a body read and not written: one another computer wrote over since is not told as the last.
+fn reread(state: &State, store: &mut Store, doc: &str, body: &str) -> Result<(), Refused> {
+    told_of(state, store, doc, body, true)
+}
+
+fn told_of(
+    state: &State,
+    store: &mut Store,
+    doc: &str,
+    body: &str,
+    read: bool,
+) -> Result<(), Refused> {
     let mut told = state.settling(doc, body);
     if let Some(kept) = state.docs.values().find(|one| one.file == doc) {
         let said = tisty_core::event::Said::of(body).by(state.signed.alias.clone());
-        if said.news_for(kept) {
+        let left =
+            |data: &std::path::Path| docs::outwritten(data, state, store.device(), kept, &said);
+        let behind = read && store.root().parent().is_some_and(left);
+        if said.news_for(kept) && !behind {
             told.push(Op::DocSaid {
                 id: kept.id,
                 d: said,

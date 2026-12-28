@@ -14,6 +14,7 @@ fn desk() -> Desk {
         data: room.path().join("data"),
         aside: room.path().join("cache"),
         device: "dev_a".to_string(),
+        agent: None,
     };
     let mut store =
         tisty_core::Store::open(here.data.join(STORE), DeviceId("dev_a".into())).unwrap();

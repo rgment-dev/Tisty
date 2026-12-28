@@ -182,3 +182,95 @@ fn words_by_a_box_the_disk_shows_open_are_woven_with_what_was_written_below() {
         "{now:?}"
     );
 }
+
+fn steps(session: &Mutex<Session>, id: &str) -> Vec<(String, bool)> {
+    let session = held(session);
+    let task = &session.state.tasks[&task_id(id).unwrap()];
+    task.steps
+        .iter()
+        .map(|one| (one.text.clone(), one.done))
+        .collect()
+}
+
+fn someone_writes_below(session: &Mutex<Session>, file: &str) {
+    let theirs = "- [ ] cajas\n\nleche y pan\n";
+    docs::write(&held(session).paths.docs(), file, theirs).unwrap();
+}
+
+#[test]
+fn a_box_reworded_and_woven_is_the_same_step_said_once() {
+    for below in [false, true] {
+        let (_tmp, session, id, file) = session();
+        let page = opened(&session, &id, "a");
+        if below {
+            someone_writes_below(&session, &file);
+        }
+        let mine = "- [x] cajas grandes\n\nleche\n";
+
+        assert!(merging(&session, id.clone(), page.body, mine.into(), false).unwrap());
+
+        assert_eq!(steps(&session, &id), [("cajas grandes".to_string(), true)]);
+        assert_eq!(on_disk(&session, &file).matches("cajas").count(), 1);
+    }
+}
+
+#[test]
+fn a_box_marked_by_hand_and_woven_stays_as_it_was_left() {
+    for below in [false, true] {
+        let (_tmp, session, id, file) = session();
+        let page = opened(&session, &id, "a");
+        if below {
+            someone_writes_below(&session, &file);
+        }
+
+        assert!(merging(&session, id.clone(), page.body, RAW.into(), false).unwrap());
+
+        assert_eq!(steps(&session, &id), [("cajas".to_string(), false)]);
+        assert!(on_disk(&session, &file).starts_with("- [ ] cajas\n"));
+    }
+}
+
+#[test]
+fn a_box_ticked_elsewhere_and_left_alone_on_the_page_stays_ticked_when_woven() {
+    let (_tmp, session, id, file) = session();
+    let mine = "- [ ] cajas\n\nleche y pan\n";
+
+    assert!(merging(&session, id.clone(), RAW.into(), mine.into(), false).unwrap());
+
+    assert_eq!(steps(&session, &id), [("cajas".to_string(), true)]);
+    assert_eq!(on_disk(&session, &file), "- [x] cajas\n\nleche y pan\n");
+}
+
+#[test]
+fn a_page_woven_and_then_settled_from_what_it_said_before_counts_each_box_once() {
+    let (_tmp, session, id, file) = session();
+    let page = opened(&session, &id, "a");
+    someone_writes_below(&session, &file);
+    let mine = "- [x] cajas grandes\n- [ ] luz\n\nleche\n";
+    let step = held(&session).state.tasks[&task_id(&id).unwrap()].steps[0].id;
+    assert!(merging(&session, id.clone(), page.body.clone(), mine.into(), false).unwrap());
+    let woven = opened(&session, &id, "a").body;
+
+    settling(&session, id.clone(), Some(page.body), woven, None).unwrap();
+    let first = held(&session).state.tasks[&task_id(&id).unwrap()].steps[0].id;
+    assert_eq!(first, step);
+
+    assert_eq!(
+        steps(&session, &id),
+        [
+            ("cajas grandes".to_string(), true),
+            ("luz".to_string(), false)
+        ]
+    );
+}
+
+#[test]
+fn a_box_emptied_to_be_written_anew_keeps_its_step_when_woven() {
+    let (_tmp, session, id, _file) = session();
+    let page = opened(&session, &id, "a");
+
+    let mine = "- [x] \n\nleche\n";
+    assert!(merging(&session, id.clone(), page.body, mine.into(), false).unwrap());
+
+    assert_eq!(steps(&session, &id), [("cajas".to_string(), true)]);
+}

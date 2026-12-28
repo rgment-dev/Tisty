@@ -31,9 +31,9 @@ impl Sought {
 
 /// The person's parts on the top task still open to take steps.
 fn theirs(state: &State, anchor: TaskId) -> impl Iterator<Item = &Task> {
-    state
-        .parts_of(anchor)
-        .filter(|part| part.for_person && still_in_sight(part) && part.resolved.is_none())
+    state.parts_of(anchor).filter(|part| {
+        part.for_person && !part.folded() && part.is_open() && part.resolved.is_none()
+    })
 }
 
 pub(super) fn anchor_of<'a>(state: &'a State, task: &'a Task) -> &'a Task {

@@ -1232,3 +1232,7 @@ fn still_asked(session: &tauri::State<'_, Mutex<Session>>, undecided: &[tisty_ca
 #[cfg(test)]
 #[path = "storing_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "storing_damaged_test.rs"]
+mod damaged_tests;

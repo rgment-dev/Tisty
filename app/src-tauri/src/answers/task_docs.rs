@@ -267,7 +267,7 @@ fn merging(
                 return Ok(false);
             }
         };
-        let whole = stages::ticked(&task, &merged);
+        let (whole, renamed) = stages::ticked_as_left(&task, &base, &mine, &merged);
         let changed = !docs::unchanged(&raw, &whole);
         if changed {
             let seen = docs::print_of_text(&raw);
@@ -289,7 +289,7 @@ fn merging(
             session.retell(&file, &whole, hand);
         }
         session.mind_body(&file, &docs::settled(&whole));
-        reconciled_into(&mut session, &task, &theirs, &whole)?;
+        reconciled_into(&mut session, &task, &theirs, &whole, &renamed)?;
         return Ok(true);
     }
     Err(Refusal::about("documentMoved", file))
@@ -310,8 +310,9 @@ pub(crate) fn reconciled_into(
     task: &Task,
     theirs: &str,
     whole: &str,
+    renamed: &[(String, String)],
 ) -> Answer<()> {
-    let mut ops = stages::reconciled(task, Some(theirs), whole);
+    let mut ops = stages::reconciled_with(task, Some(theirs), whole, renamed);
     let at = jiff::Timestamp::now().as_second();
     let paged = paged::paged(task.id, theirs, whole);
     ops.extend(paged::quieted(paged, &session.written, at));

@@ -203,7 +203,7 @@ fn task_out<'s>(state: &'s tisty_core::State, said: &str) -> Result<&'s Task, Re
             named_task(state, task)
         )));
     }
-    match state.tasks.get(&id).filter(|one| !one.folded()) {
+    match state.tasks.get(&id).filter(|one| !one.put_away()) {
         Some(task) => Ok(task),
         None if state.is_erased(id) => Err(gone(state, said)),
         None => Err(Refused::Tool(format!(

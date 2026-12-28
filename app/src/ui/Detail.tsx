@@ -32,6 +32,7 @@ import LayerView from "./LayerView";
 import { PartsSection, StateNote, TurnsLine } from "./LayerWhole";
 import Left from "./Left";
 import { type Viewing, ViewTurn } from "./liveSheet";
+import MadeTwice from "./MadeTwice";
 import Menu, { type Choice } from "./Menu";
 import Origin from "./Origin";
 import OwnerAsk from "./OwnerAsk";
@@ -77,6 +78,7 @@ interface Props {
   papers?: readonly Filed[];
   whole?: Whole;
   pace?: Paced;
+  twins?: readonly string[];
   partOf?: string;
   onAddPart?: (title: string) => void;
   onOpenPart?: (id: string) => void;
@@ -128,6 +130,7 @@ export default function Detail({
   papers,
   whole,
   pace,
+  twins,
   partOf,
   onAddPart,
   onOpenPart,
@@ -230,6 +233,7 @@ export default function Detail({
       />
       <TaskDocs task={task.id} papers={papers} onDoc={onDoc} onError={onError} />
       <Origin source={task.source} papers={papers} onDoc={onDoc} />
+      <MadeTwice twins={twins} onTask={onOpenPart} />
       {layered && (
         <>
           <LayerPages task={task} layers={layers} at={layer} onGo={setLayer} />

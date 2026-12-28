@@ -23,6 +23,9 @@ pub enum Scope {
 
 impl Scope {
     pub fn keeps(self, task: &crate::model::Task) -> bool {
+        if task.twin_of.is_some() {
+            return false;
+        }
         match self {
             Scope::Open => task.is_open(),
             Scope::Archived => task.is_archived(),
@@ -58,7 +61,7 @@ impl Filter {
         if !fits {
             return false;
         }
-        if task.folded() != self.hidden {
+        if task.twin_of.is_some() || task.folded() != self.hidden {
             return false;
         }
         if self.inbox && task.list.is_some() {
