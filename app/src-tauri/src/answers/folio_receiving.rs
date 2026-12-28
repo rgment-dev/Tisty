@@ -231,6 +231,7 @@ fn guest_added(
             page_of,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     })?;
     Ok(id)

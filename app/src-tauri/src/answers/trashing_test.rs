@@ -39,6 +39,7 @@ fn a_doc(
                 page_of: up,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

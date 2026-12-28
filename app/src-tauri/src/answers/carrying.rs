@@ -384,6 +384,7 @@ pub(crate) fn imported_as(
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     };
     session.commit_new(&made.id, added)?;

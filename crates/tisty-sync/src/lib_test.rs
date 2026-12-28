@@ -298,6 +298,7 @@ fn a_document_that_is_a_link_to_a_secret_never_becomes_one_of_ours() {
                 task_of: None,
                 step_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     );
@@ -4024,6 +4025,7 @@ fn a_document_arrives_with_its_name_before_its_body_is_read() {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     );
@@ -4227,6 +4229,7 @@ fn papered(who: &Machine, file: &str, guest: bool, by: Option<&str>) -> Ulid {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     );
@@ -6627,6 +6630,7 @@ fn a_diary_filed(who: &Machine) {
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     })
     .unwrap();

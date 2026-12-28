@@ -35,6 +35,7 @@ fn doc(state: &mut State, made: impl FnOnce(&mut DocAdd)) -> Ulid {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     made(&mut d);
     apply(state, Op::DocAdd { id, d });

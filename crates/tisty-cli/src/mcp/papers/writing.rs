@@ -143,6 +143,7 @@ pub(super) fn written_doc(
             page_of,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     };
     let added = match imported {

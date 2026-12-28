@@ -1097,6 +1097,7 @@ fn taken_in(
                     paper.edited_in.as_deref(),
                     paper.editors.as_ref(),
                 ),
+                born_open: false,
             },
         });
         // A folder that lands closed answers for what it holds; marking the document again would

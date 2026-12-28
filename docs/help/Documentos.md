@@ -223,13 +223,15 @@ Sirve, por ejemplo, para una que un agente dejó en el día equivocado.
 - Un día en el que no escribiste no muestra ninguna.
 - Solo se ven. Nunca se escriben en el texto.
 
-**Solo tú.**
+**Quién lo lee.**
 
-Ningún agente ve tu diario hasta que tú lo abres a los agentes.
+Un diario nuevo viene abierto a tus agentes. Uno que empezaste antes de Tisty 1.61 sigue como lo tenías.
 
-1. Arriba del diario, presiona **Solo tú**.
-2. Elige **Abierto**. Ahora dice **Abierto a los agentes**.
-3. Para guardarlo solo para ti otra vez, presiónalo y elige **Cerrado**.
+1. Arriba del diario, presiona **Abierto a los agentes**.
+2. Elige **Cerrado**. Ahora dice **Solo tú**, y ningún agente lo ve.
+3. Para abrirlo otra vez, presiónalo y elige **Abierto**.
+
+Si traes un diario desde un archivo o un paquete y nunca elegiste quién lee el tuyo, se cierra hasta que elijas.
 
 Abierto, un agente lo lee.
 Solo cuando se lo pides, agrega al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.
@@ -373,7 +375,7 @@ Lo que conviene saber:
 - **No se borra ni se mueve nada.** La carpeta conserva sus documentos y sus subcarpetas. La búsqueda, la paleta y **Mover a** la siguen encontrando. Puedes mover un documento a una carpeta oculta, y entra igual.
 - **Se oculta de tu vista, no de tu agente.** Tu agente de IA sigue leyendo y escribiendo en una carpeta oculta, y Brainsty la sigue dibujando. Lo que tu agente nunca alcanza es otra cosa:
   - una tarea que ocultaste (una que descartaste la ve solo como tu decisión de no hacerla),
-  - tu Diario, mientras no lo abras,
+  - tu Diario, mientras está cerrado,
   - los documentos de Agentes, donde solo propone.
 - **El filtro de la barra la muestra.** Mientras escribes en el filtro de la Biblioteca, las carpetas ocultas aparecen también. Así un resultado nunca queda escondido. Al cerrar el filtro con `Esc`, vuelven a ocultarse.
 - **Una subcarpeta sola.** Puedes ocultar **Trabajo / Clientes** y dejar **Trabajo** a la vista. Su fila en Carpetas ocultas nombra el camino entero, para que sepas cuál es.

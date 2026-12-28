@@ -84,11 +84,11 @@ It is a book a year, with a page a month and a section a day.
 See [Diary](Documents#diary).
 
 **Can my agent read my diary?**
-Not until you open it up:
-1. At the top of the Diary, press **Only you**.
-2. Choose **Open**. Now it reads **Open to agents**.
+A new diary comes open to it. One you began before Tisty 1.61 stays as you had it. To close it:
+1. At the top of the Diary, press **Open to agents**.
+2. Choose **Closed**. Now it reads **Only you**.
 
-Even then, your agent only adds to the end of today, or of a day gone by you name, and only when you ask.
+Open, your agent only adds to the end of today, or of a day gone by you name, and only when you ask.
 **Diary** does not start your diary while any computer of yours runs a Tisty older than 1.48.
 And once it exists, a computer on an older version stops syncing before it receives it.
 

@@ -1147,10 +1147,12 @@ happens on its own:
   task you hid, or read more of one you dropped than its title, its day and the
   reason noted, which it gets only as your decision not to do it — where you
   linked either, it reads «a task out of sight», and your link comes back
-  intact if it rewrites that document — read your diary until you open it to
-  agents, from the Diary itself or in Settings › Agents, change what you wrote
-  in it once you do — open, it only adds to the end of today, signed, and makes
-  the month's page if today has none — or start a diary where there is none, or
+  intact if it rewrites that document — read your diary while it is closed to
+  agents — a new diary comes open to them, one begun before Tisty 1.61 stays as
+  you had it, and you close or open it from the Diary itself or in Settings ›
+  Agents — change what you wrote in it while it is open — it only adds to the
+  end of today, signed, and makes the month's page if today has none — or start
+  a diary where there is none, or
   take files from anywhere but Downloads, Documents, Pictures, the desktop and
   the temporary folder. The diary's door holds on Tisty 1.48 or later, so the
   Diary does not start one while a computer of yours runs an older version, and

@@ -177,6 +177,7 @@ fn shelving_a_folder_needs_no_rebuild_because_no_documents_row_changes() {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -225,6 +226,7 @@ fn deleting_a_document_with_pages_leaves_no_page_behind_in_the_cache() {
                     page_of,
                     task_of: None,
                     edited: None,
+                    born_open: false,
                 },
             })
             .unwrap();
@@ -278,6 +280,7 @@ fn a_second_launch_still_has_its_folders_and_documents() {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -1468,6 +1471,7 @@ fn an_agent_s_note_survives_the_cache_whether_built_whole_or_advanced_by_a_write
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -2106,6 +2110,7 @@ fn a_word_about_a_trashed_document_reaches_the_row_the_cache_keeps_of_it() {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -2540,5 +2545,34 @@ fn whatever_two_computers_write_and_however_it_is_read_the_cache_says_what_the_l
             assert_eq!(seen, whole, "seed {seed}, step {step}");
         }
         assert_eq!(rereads(), [], "seed {seed}: something was read again whole");
+    }
+}
+
+#[test]
+fn a_book_that_shuts_the_diary_is_still_told_by_the_cache_the_next_time() {
+    use crate::event::{DocAdd, Said};
+    let room = tempfile::tempdir().unwrap();
+    let (root, cache) = (room.path().join("store"), room.path().join("cache"));
+    let body = crate::diary::book(2026, &crate::diary::SPANISH);
+    let book = |file: &str, born_open| crate::Op::DocAdd {
+        id: ulid::Ulid::generate(),
+        d: DocAdd {
+            file: file.into(),
+            order: "a0".into(),
+            said: Some(Said::of(&body)),
+            born_open,
+            ..DocAdd::default()
+        },
+    };
+    let mut here = crate::Store::open(&root, crate::DeviceId("dev_here".into())).unwrap();
+    let mut there = crate::Store::open(&root, crate::DeviceId("dev_there".into())).unwrap();
+    here.append(book("here-0001", true)).unwrap();
+    there.append(book("there-0001", true)).unwrap();
+    assert!(project(&root, &cache).unwrap().diary_open);
+
+    there.append(book("there-0002", false)).unwrap();
+
+    for _ in 0..2 {
+        assert!(!project(&root, &cache).unwrap().diary_open);
     }
 }

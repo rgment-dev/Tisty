@@ -429,7 +429,7 @@ All 42 earlier tool names (the 36 of that surface and six retired before it) map
   - A task you hid is never named: not in a search, not as a neighbour on a card, not as an alike pair, not at the start of a session.
   - One you dropped reaches it only as decided not to do. A search by its words lists it apart, at most three, with its title, its day and the reason noted. One an agent dropped, in an earlier version, comes as dropped by an agent, not by you.
   - Proposing the same work again is held back unless it sets `again`.
-  - Your Diary, while you do not open it to agents, is never named either.
+  - Your Diary, while it is closed to agents, is never named either.
 - **Where you linked it, it reads «a task out of sight».**
   - If a document cites or mentions one of those tasks, the agent reads it with those words in place of the link, with no title or id.
   - If it later rewrites the document, Tisty puts your link back as it was, byte for byte. What is hidden is not lost because the agent did not see it.

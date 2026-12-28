@@ -712,6 +712,7 @@ fn a_newer_machine_stops_a_parcel_from_landing() {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     ));

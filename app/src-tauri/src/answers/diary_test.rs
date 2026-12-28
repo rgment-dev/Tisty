@@ -212,3 +212,51 @@ fn a_busy_store_leaves_no_loose_book_or_page_however_many_times_it_is_asked() {
     let kept = writing_held(&mut session, "first", day("2026-01-01")).unwrap();
     assert!(body(&session, &kept.page).contains("first"));
 }
+
+fn doors_told(session: &Session) -> usize {
+    tisty_core::store::read_all(session.paths.store())
+        .unwrap()
+        .iter()
+        .filter(|one| matches!(one.op, Op::DiaryAgents { .. }))
+        .count()
+}
+
+#[test]
+fn the_first_diary_comes_open_and_goes_on_so_with_no_word_of_the_person() {
+    let (_tmp, mut session) = session("es-CL");
+    for on in ["2026-11-15", "2026-12-01", "2027-01-01"] {
+        opening_here(&mut session, day(on)).unwrap();
+        assert!(session.state.diary_open, "{on}");
+    }
+    assert_eq!(doors_told(&session), 0);
+
+    let id = session
+        .state
+        .docs
+        .values()
+        .find(|one| one.diary)
+        .unwrap()
+        .id;
+    session.copy_doc(&id.to_string()).unwrap();
+    assert!(
+        session.state.diary_open,
+        "a copy of its book is the same diary"
+    );
+}
+
+#[test]
+fn a_diary_brought_from_a_file_shuts_a_door_nobody_chose() {
+    let (_tmp, mut session) = session("es-CL");
+    opening_here(&mut session, day("2026-11-15")).unwrap();
+    crate::answers::carrying::imported(
+        &mut session,
+        "---\ndiary: on\n---\n\n# Diario 2019\n",
+        None,
+    )
+    .unwrap();
+
+    assert!(!session.state.diary_open);
+    session.reload().unwrap();
+    assert!(!session.state.diary_open);
+    assert_eq!(doors_told(&session), 0);
+}

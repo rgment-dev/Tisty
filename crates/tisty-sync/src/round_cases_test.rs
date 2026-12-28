@@ -62,6 +62,7 @@ fn filed(who: &Machine, file: &str, body: &str) {
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     })
     .unwrap();

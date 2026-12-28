@@ -226,6 +226,7 @@ fn a_doc(n: u64, shape: impl FnOnce(&mut DocAdd)) -> Op {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     shape(&mut d);
     Op::DocAdd { id: id(n), d }

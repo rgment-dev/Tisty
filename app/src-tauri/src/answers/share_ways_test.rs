@@ -332,6 +332,7 @@ fn a_doc(state: &mut State, diary: bool, brainstorm: bool) -> String {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     let at = jiff::Timestamp::from_millisecond(1).unwrap();
     state.apply(&Event::new(

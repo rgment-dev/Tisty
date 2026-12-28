@@ -27,6 +27,7 @@ fn added(file: &str, page_of: Option<DocId>) -> (DocId, Op) {
         page_of,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     (id, Op::DocAdd { id, d })
 }

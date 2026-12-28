@@ -196,6 +196,18 @@ pub struct Policies {
     pub kinds: BTreeMap<String, Policy>,
     #[serde(default)]
     pub told_by_doc_policy: bool,
+    #[serde(default)]
+    pub diary_books: Books,
+}
+
+/// How every book of the diary ever seen was begun, thrown away ones included. It only goes forward.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Books {
+    #[default]
+    None,
+    AllBornOpen,
+    SomeNot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,7 +254,21 @@ pub fn of(state: &State, kind: &str) -> Effective {
     if kind == TISTY {
         return under;
     }
-    under.said_over(state.policies.kinds.get(kind).copied().unwrap_or_default())
+    let mut said = state.policies.kinds.get(kind).copied().unwrap_or_default();
+    // What the person chose rules. Until they do, a diary is open only if every book of it was born so.
+    if kind == DIARY && state.policies.diary_books == Books::AllBornOpen {
+        said.agents = said.agents.or(Some(Agents::Open));
+    }
+    under.said_over(said)
+}
+
+pub(crate) fn book_seen(state: &mut State, born_open: bool) {
+    let so = match born_open {
+        true => Books::AllBornOpen,
+        false => Books::SomeNot,
+    };
+    state.policies.diary_books = state.policies.diary_books.max(so);
+    diary_door_settled(state);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -94,7 +94,7 @@ How each one is written is in the Tisty Markdown guide. The pages here are about
 
 - [[Documents]] — folders, tags, several languages, attachments, import and export, and reading a Markdown file from outside.
 - [Ideas](Documents#ideas) — ideas of the moment as sticky notes, sorted out later into a task or a document.
-- [Diary](Documents#diary) — what happened today, a book a year, kept from your agent until you open it.
+- [Diary](Documents#diary) — what happened today, a book a year, open to your agent until you close it.
 - [Earlier versions](Documents#earlier-versions) — what a document said before a change, yours or your agent's, what changed and going back to it, on each computer.
 - [A document's link](Documents#a-documents-link) — reaching it from a chat, your browser or your agent.
 - [[The editor|Markdown-Editor]] — writing where you read, the bar, the `/` menu, tables and shortcuts.

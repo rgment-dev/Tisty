@@ -29,6 +29,7 @@ pub(super) fn filed(session: &mut Session, body: &str) -> String {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -163,6 +164,7 @@ fn arrived(session: &mut Session, by: &str, guest: bool) -> tisty_core::model::K
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -504,6 +506,7 @@ fn filed_under(
                 page_of: book,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

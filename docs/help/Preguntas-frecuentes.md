@@ -84,11 +84,11 @@ Es un libro por año, con una página por mes y una sección por día.
 Mira [Diario](Documentos#diario).
 
 **¿Mi agente puede leer mi diario?**
-No, hasta que tú lo abras:
-1. Arriba en el Diario, presiona **Solo tú**.
-2. Elige **Abierto**. Ahora dice **Abierto a los agentes**.
+Uno nuevo viene abierto a él. Uno que empezaste antes de Tisty 1.61 sigue como lo tenías. Para cerrarlo:
+1. Arriba en el Diario, presiona **Abierto a los agentes**.
+2. Elige **Cerrado**. Ahora dice **Solo tú**.
 
-Aun así, tu agente solo agrega al final de hoy, o de un día pasado que nombres, y solo cuando se lo pides.
+Abierto, tu agente solo agrega al final de hoy, o de un día pasado que nombres, y solo cuando se lo pides.
 **Diario** no empieza tu diario mientras alguno de tus equipos use un Tisty anterior a la 1.48.
 Y desde que existe, un equipo con una versión anterior deja de sincronizar antes de recibirlo.
 

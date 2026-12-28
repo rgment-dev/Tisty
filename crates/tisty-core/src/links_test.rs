@@ -72,6 +72,7 @@ pub(crate) fn doc(
                 page_of,
                 task_of,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

@@ -144,6 +144,7 @@ fn a_document_out_of_that_folder_gets_none_whatever_the_plugin_reads() {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     let id = Ulid::generate();
     now.commit(Op::DocAdd { id, d }).unwrap();

@@ -79,6 +79,7 @@ fn doc_with(
         page_of,
         task_of,
         edited: None,
+        born_open: false,
     };
     apply(state, Op::DocAdd { id, d });
     id
@@ -1258,6 +1259,7 @@ fn lived_in(tmp: &Path) -> (Paths, State, TaskId, TaskId, String, Ulid) {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     let id = Ulid::generate();
     store.append(Op::DocAdd { id, d }).unwrap();
@@ -1372,6 +1374,7 @@ fn walled(tmp: &Path) -> Walled {
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         };
         store
             .append(Op::DocAdd {
@@ -1773,6 +1776,7 @@ fn diary_book(state: &mut State, docs: &Path, folder: Option<Ulid>) -> Ulid {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     apply(state, Op::DocAdd { id, d });
     id
@@ -1945,6 +1949,7 @@ fn diaried(tmp: &Path) -> Diaried {
             page_of,
             task_of: None,
             edited: None,
+            born_open: false,
         };
         store.append(Op::DocAdd { id, d }).unwrap();
         (id, made.id)
@@ -2073,6 +2078,7 @@ fn filed(session: &Mutex<crate::Session>, body: &str) -> String {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     now.commit(Op::DocAdd {
         id: Ulid::generate(),
@@ -2290,6 +2296,7 @@ fn ideas_sheet(state: &mut State, docs: &Path) -> Ulid {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     apply(state, Op::DocAdd { id, d });
     id

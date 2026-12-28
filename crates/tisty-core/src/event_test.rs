@@ -796,6 +796,7 @@ fn an_unsigned_op_loses_the_persons_name_and_approval_and_nothing_else() {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     let Op::DocAdd { d, .. } = (Op::DocAdd { id: id(), d: added }).unsigned() else {
         panic!("not an add");

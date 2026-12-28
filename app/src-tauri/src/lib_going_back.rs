@@ -35,6 +35,7 @@ fn wrote(session: &mut Session, body: &str) -> String {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

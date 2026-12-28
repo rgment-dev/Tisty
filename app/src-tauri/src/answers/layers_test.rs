@@ -261,6 +261,7 @@ mod closing_words {
                     page_of: None,
                     task_of: Some(id),
                     edited: None,
+                    born_open: false,
                 },
             })
             .unwrap();

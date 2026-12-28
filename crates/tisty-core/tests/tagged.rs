@@ -56,6 +56,7 @@ fn the_tags_of_a_body_settle_after_one_note() {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

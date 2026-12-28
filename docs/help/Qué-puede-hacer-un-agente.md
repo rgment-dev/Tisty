@@ -51,7 +51,7 @@ Terminar, descartar y borrar siempre es tuyo.
 
 - **Anotar ideas en Ideas** cuando se lo pides, y ordenarlas contigo. Una idea que anexa a un documento o convierte en tarea sale de la hoja, como cuando lo haces tú.
 - **Guardar una copia de un archivo** que le indiques, en una tarea o dentro de un documento.
-- **Agregar a tu Diario**, una vez que lo abres a los agentes y solo cuando se lo pides. Sus palabras van al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.
+- **Agregar a tu Diario**, mientras está abierto a los agentes y solo cuando se lo pides. Sus palabras van al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.
 - **Leer y buscar** lo que ya hay, incluido el archivo.
 - **Proponer un cambio a tus reglas y skills de [Agentes](Carpeta-AGENTS#una-propuesta-de-tu-agente)**: queda aparte, en la ficha del documento, hasta que lo apruebas o lo descartas.
 - **Proponerte [algo nuevo](Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente)** cuando se lo pides: una regla, una skill, un hook o una memoria. Espera en **Esperan por ti** y no es un documento hasta que lo apruebas.
@@ -215,13 +215,13 @@ Anota el mismo trabajo otra vez solo si tú lo pides. Una que descartó un agent
 
 ## Tu Diario sigue siendo tuyo
 
-El [Diario](Documentos#diario) queda fuera de la vista de todo agente hasta que tú lo abres.
+El [Diario](Documentos#diario) viene abierto a tus agentes cuando es nuevo. Uno que empezaste antes de Tisty 1.61 sigue como lo tenías.
 
-**Para abrirlo a los agentes**
+**Para cerrarlo a los agentes**
 
-1. Presiona **Solo tú**, arriba.
-2. Elige **Abierto**. Ahora dice **Abierto a los agentes**.
-3. Para guardarlo solo para ti otra vez, presiónalo y elige **Cerrado**.
+1. Presiona **Abierto a los agentes**, arriba.
+2. Elige **Cerrado**. Ahora dice **Solo tú**, y ningún agente lo ve.
+3. Para abrirlo otra vez, presiónalo y elige **Abierto**.
 
 **Mientras está cerrado**
 

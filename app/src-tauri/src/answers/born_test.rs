@@ -26,6 +26,7 @@ fn kept(state: &mut State, file: &str) {
         page_of: None,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     state.apply(&ev(
         1,

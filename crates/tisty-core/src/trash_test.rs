@@ -34,6 +34,7 @@ fn added(file: &str, folder: Option<FolderId>, page_of: Option<DocId>) -> (DocId
         page_of,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     (id, Op::DocAdd { id, d })
 }

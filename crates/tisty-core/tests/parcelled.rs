@@ -140,6 +140,7 @@ impl Room {
                 page_of,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         });
         (id, made.id)

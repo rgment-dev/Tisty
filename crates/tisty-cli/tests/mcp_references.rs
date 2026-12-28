@@ -206,6 +206,7 @@ fn what_is_hidden_from_the_agent_is_never_linked_nor_named() {
     let (book, _) = served
         .person()
         .writes_in_the_diary(jiff::civil::date(2026, 11, 17), "Mine alone.");
+    served.person().opens_the_diary_to_agents(false);
     let diary = served
         .person()
         .state()

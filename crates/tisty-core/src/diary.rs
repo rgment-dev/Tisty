@@ -7,6 +7,7 @@ use jiff::civil::Date;
 use crate::event::{DeviceId, DocAdd, Said};
 use crate::i18n;
 use crate::model::{DocId, Kept};
+use crate::policy;
 use crate::{Error, Op, Result, State};
 
 /// The first release that keeps the diary from agents; an older one hands it to them like any page.
@@ -290,6 +291,50 @@ pub fn begun(state: &State) -> bool {
     state.docs.values().any(|one| one.diary)
 }
 
+/// Whether the person ever said who reads it.
+pub fn door_told(state: &State) -> bool {
+    let said = state.policies.kinds.get(policy::DIARY);
+    said.is_some_and(|one| one.agents.is_some())
+}
+
+/// Whether a book begun now is born open: nobody chose who reads the diary, and no book of it was ever begun shut.
+pub fn born_open(state: &State) -> bool {
+    !door_told(state) && state.policies.diary_books != policy::Books::SomeNot
+}
+
+/// Who reads the diary, or would read the first one where there was never any.
+pub fn door(state: &State) -> policy::Agents {
+    match born_open(state) {
+        true => policy::Agents::Open,
+        false => policy::of(state, policy::DIARY).agents,
+    }
+}
+
+/// What writes who reads the diary, in words an older Tisty reads too.
+pub fn chosen_as(state: &State, wanted: policy::Agents) -> Vec<Op> {
+    if wanted != policy::Agents::Ask {
+        return vec![Op::DiaryAgents {
+            open: wanted == policy::Agents::Open,
+        }];
+    }
+    let shut = state.diary_open.then_some(Op::DiaryAgents { open: false });
+    let asks = Op::DocPolicy(policy::Declared {
+        kind: policy::DIARY.into(),
+        d: policy::Word::from(serde_json::json!({ "agents": "ask" })),
+    });
+    shut.into_iter().chain([asks]).collect()
+}
+
+/// What to say over a copy put back in the place of `before`, so the diary is never more open than it stood.
+/// The person's own word is said again even where the copy agrees: an older opening may still arrive from elsewhere.
+pub fn said_over_a_copy(before: &State, copy: &State) -> Vec<Op> {
+    let was = door(before);
+    match was != policy::Agents::Open && (door_told(before) || door(copy) > was) {
+        true => chosen_as(copy, was),
+        false => Vec::new(),
+    }
+}
+
 // Once it has begun, the place each round raises stops an older machine, so nothing waits on it here.
 pub fn held_by(state: &State, here: &DeviceId) -> Vec<DeviceId> {
     if begun(state) {
@@ -329,7 +374,13 @@ pub fn opened(maker: &Maker, state: &State, date: Date, words: &Words) -> Result
                     .filter(|one| one.page_of.is_none() && one.folder.is_none())
                     .map(|one| one.order.as_str()),
             );
-            let (id, file, op) = made(maker, &book(date.year(), words), order, None)?;
+            let (id, file, op) = made(
+                maker,
+                &book(date.year(), words),
+                order,
+                None,
+                born_open(state),
+            )?;
             ops.push(op);
             (id, file)
         }
@@ -346,7 +397,7 @@ pub fn opened(maker: &Maker, state: &State, date: Date, words: &Words) -> Result
                     .filter(|one| one.page_of == Some(book_id))
                     .map(|one| one.order.as_str()),
             );
-            let (_, file, op) = made(maker, &page(month, words), order, Some(book_id))?;
+            let (_, file, op) = made(maker, &page(month, words), order, Some(book_id), false)?;
             ops.push(op);
             (file, true)
         }
@@ -364,6 +415,7 @@ fn made(
     body: &str,
     order: String,
     page_of: Option<DocId>,
+    born_open: bool,
 ) -> Result<(DocId, String, Op)> {
     let file = crate::docs::create_by(maker.root, maker.writer, maker.device, body)?.id;
     let id = ulid::Ulid::generate();
@@ -383,6 +435,7 @@ fn made(
             page_of,
             task_of: None,
             edited: None,
+            born_open,
         },
     };
     Ok((id, file, op))

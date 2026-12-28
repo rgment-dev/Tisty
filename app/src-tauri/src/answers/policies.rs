@@ -3,8 +3,9 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use serde::Serialize;
 use tisty_core::Op;
+use tisty_core::api::documents::diary;
 use tisty_core::api::documents::policy::asks::{self, Asking, Reach, Step};
-use tisty_core::api::documents::policy::{self, Agents, Declared, Word};
+use tisty_core::api::documents::policy::{self, Agents};
 
 use crate::session::{caught_up, chosen};
 use crate::to_window::ToWindow;
@@ -97,7 +98,7 @@ pub(super) fn may_choose(session: &Session, now: Timestamp) -> Answer<()> {
 pub(crate) fn read(session: &Session, now: Timestamp) -> DiaryPolicy {
     let state = &session.state;
     DiaryPolicy {
-        agents: said(policy::of(state, policy::DIARY).agents),
+        agents: said(diary::door(state)),
         asks_from: (now < policy::POLICY_FROM).then(|| policy::POLICY_FROM.to_string()),
         behind: behind(session),
         asks: asks_of(session),
@@ -118,25 +119,15 @@ pub(crate) fn set(session: &mut Session, agents: &str, now: Timestamp) -> Answer
         "open" => Agents::Open,
         _ => return Err(Refusal::of("invalid")),
     };
-    if was == wanted {
+    // With nothing said yet, choosing what already shows is a choice too: it holds whatever diary appears later.
+    if was == wanted && diary::door_told(&session.state) {
         return Ok(());
     }
-    if wanted != Agents::Ask {
-        session.commit(Op::DiaryAgents {
-            open: wanted == Agents::Open,
-        })?;
-        return Ok(());
+    if wanted == Agents::Ask {
+        may_choose(session, now)?;
     }
-    may_choose(session, now)?;
-    let mut ops = Vec::new();
-    if session.state.diary_open {
-        ops.push(Op::DiaryAgents { open: false });
-    }
-    ops.push(Op::DocPolicy(Declared {
-        kind: policy::DIARY.into(),
-        d: Word::from(serde_json::json!({ "agents": "ask" })),
-    }));
-    session.commit_all(ops)?;
+    // Dated last: a clock ahead elsewhere would take the word back as soon as the log is read again.
+    session.commit_last(diary::chosen_as(&session.state, wanted))?;
     Ok(())
 }
 
