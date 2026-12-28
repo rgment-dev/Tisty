@@ -8,7 +8,7 @@ Esta guía parte de una plantilla que muestra tus tareas abiertas. Al terminar, 
 
 - Node.js 22.18 o posterior
 - Git
-- Tisty 1.61 o posterior. Hasta que sea la versión estable, descarga una versión de prueba en [GitHub](https://github.com/rgment-dev/Tisty/releases).
+- [Tisty 1.61](https://www.tisty.app/es/) o posterior
 - Edge o Chrome, para ejecutar las pruebas
 - Conocimientos básicos de TypeScript
 
