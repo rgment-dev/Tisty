@@ -3,6 +3,10 @@
     "version": "0.5.13",
     "sha256": "db8ef8fe83162d9a6c257285cc09fe522a0d59453d0c4aa5f2934974a30f058a"
   },
+  "brainsty": {
+    "version": "0.4.26",
+    "sha256": "4b65fab7d66c8ec22c2e98e2fc55945d1e3858361ed81f409992373dfec31e19"
+  },
   "ideas": {
     "version": "0.1.11",
     "sha256": "1b17c8bad2e7d89917a39735d6a1a1a7489b4980eefc058903bfda6008ae39dc"
