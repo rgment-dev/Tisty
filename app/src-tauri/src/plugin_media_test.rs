@@ -222,6 +222,7 @@ fn a_player_may_load_its_file_and_run_nothing() {
     assert!(picture.player(from).is_none());
 }
 
+#[test]
 fn a_film_asked_for_whole_comes_whole_and_never_as_a_stretch() {
     let room = tempfile::tempdir().unwrap();
     let ask = |long: u64| {
