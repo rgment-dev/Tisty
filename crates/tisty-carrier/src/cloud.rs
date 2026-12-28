@@ -129,6 +129,16 @@ fn stir_kept(home: &Path, stir: &Stir) {
     }
 }
 
+// A turn of this computer may have ended while the provider was asked, and its mark is the one that counts.
+fn stir_asked(home: &Path, read: u64, mut stir: Stir) -> u64 {
+    let kept = stir_at(home).mark;
+    if kept != read {
+        stir.mark = kept;
+    }
+    stir_kept(home, &stir);
+    stir.mark
+}
+
 /// This computer just changed what the cloud says, so the next glance brings it in without waiting for the pace.
 pub fn stirred_here(home: &Path) {
     let mut stir = stir_at(home);
@@ -631,6 +641,7 @@ impl Cloud {
     fn asked_again(&self) -> u64 {
         let poll = self.remote.limits().poll_every;
         let mut stir = self.stirred_last();
+        let read = stir.mark;
         let now = now_ms();
         if stir.asked_ms > 0 && now >= stir.asked_ms && now - stir.asked_ms < stir.every_ms {
             return stir.mark;
@@ -669,8 +680,7 @@ impl Cloud {
             Err(_) => every.max(poll),
         };
         stir.every_ms = u64::try_from(next.as_millis()).unwrap_or(u64::MAX);
-        stir_kept(&self.home, &stir);
-        stir.mark
+        stir_asked(&self.home, read, stir)
     }
 
     fn fresh(&self) -> PathBuf {

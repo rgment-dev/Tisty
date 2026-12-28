@@ -85,6 +85,19 @@ fn a_finished_turn_is_brought_in_without_waiting_for_the_provider_s_pace() {
 }
 
 #[test]
+fn a_look_under_way_when_the_turn_ends_does_not_take_its_mark_back() {
+    let room = tempfile::tempdir().unwrap();
+    let home = room.path();
+    let looking = crate::cloud::stir_at(home);
+    let read = looking.mark;
+
+    crate::stirred_here(home);
+
+    assert_ne!(crate::cloud::stir_asked(home, read, looking), read);
+    assert_ne!(crate::cloud::stir_at(home).mark, read);
+}
+
+#[test]
 fn a_cloud_turned_on_holds_everything_sealed_and_says_so() {
     let (setting, fake) = drive();
     let one = written(&setting);
