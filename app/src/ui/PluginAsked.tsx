@@ -1,5 +1,5 @@
 import type { Asked, Places, Warning } from "../api/pluginKeeping";
-import { fill, inTongue, t } from "../locales";
+import { fill, inTongue, t, type Word } from "../locales";
 import { CLASS_WORD, canSaid, mustPick, reachSaid, warnSaid } from "../plugins/keeping";
 
 const TONE: Record<Asked["class"], string> = {
@@ -101,10 +101,10 @@ export default function PluginAsked({
   );
 }
 
-export function PluginMayLeave() {
+export function PluginMayLeave({ said }: { said: Word }) {
   return (
     <p role="alert" className="mt-3 text-[12.5px] leading-relaxed text-hue-amber">
-      {t("pluginSheetLeaves")}
+      {t(said)}
     </p>
   );
 }

@@ -16,7 +16,7 @@
   "ui.views": "Agregar vistas a la barra lateral.",
   "ui.bars": "Agregar opciones a los menús de Tisty.",
   "ui.blocks": "Mostrar bloques propios dentro de los documentos.",
-  "ui.open": "Abrir una tarea, un documento, una etiqueta, un archivo o los ajustes del plugin.",
+  "ui.open": "Abrir una tarea, un documento, una etiqueta, un archivo o los ajustes del plugin, y los enlaces de un documento, los de la web en el navegador.",
   "ui.sheets": "Mostrar los documentos de su propio tipo con una interfaz propia.",
   "ui.sheets-others": "Mostrar con una interfaz propia los documentos de un tipo que no es suyo, como el diario.",
   "ui.trees": "Mostrar filas en la barra lateral, dentro de la carpeta Agentes.",

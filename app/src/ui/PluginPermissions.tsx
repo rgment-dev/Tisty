@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Asked, Places, Row } from "../api/pluginKeeping";
 import { t } from "../locales";
-import { allowing, canSaid, mayLeave, mustPick, warningFor } from "../plugins/keeping";
+import { allowing, canSaid, leavingBy, mustPick, warningFor } from "../plugins/keeping";
 import Modal from "./Modal";
 import PluginAsked, { PluginMayLeave, PluginWarned } from "./PluginAsked";
 import PluginTerms from "./PluginTerms";
@@ -113,13 +113,16 @@ export function Allowing({ row, asked, places, onClose, onAllow }: AllowingProps
   const warning = warningFor(row.official, asked);
   const [read, setRead] = useState(false);
   const [picked, setPicked] = useState<string>();
+  const leaves = leavingBy([...row.granted, asked]);
   const ready = (!warning || read) && (!mustPick(asked) || Boolean(picked));
   return (
     <Modal title={allowing(row.name, asked.id)} onClose={onClose}>
       <ul>
         <PluginAsked asked={asked} places={places} picked={picked} onPick={setPicked} titled />
       </ul>
-      {mayLeave([...row.granted, asked]) && <PluginMayLeave />}
+      {leaves.map(({ said }) => (
+        <PluginMayLeave key={said} said={said} />
+      ))}
       {warning && <PluginWarned warning={warning} read={read} onRead={setRead} />}
       <div className="mt-5 flex items-center justify-end gap-2">
         {warning && (
