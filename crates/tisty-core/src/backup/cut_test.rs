@@ -467,3 +467,34 @@ fn an_empty_note_is_over_and_only_swept() {
         assert!(!old.exists(), "{out:?}");
     }
 }
+
+/// Something nobody expected stands where a folder of the copy goes, so the restore fails with no cut.
+fn in_the_way_of_the_documents(data: PathBuf) {
+    crate::cache::step_in("swapping", move || {
+        if there(&data.join("docs")) {
+            return in_the_way_of_the_documents(data);
+        }
+        std::fs::create_dir_all(data.join("docs/in the way")).unwrap();
+    });
+}
+
+/// A page saves the first version of a document while the restore reads both histories.
+#[test]
+fn what_is_begun_while_a_restore_that_fails_was_reading_is_still_here() {
+    let (one, zip) = before_restoring(false);
+    let data = one.paths.data().to_owned();
+    assert!(!data.join("history").exists());
+    let first = data.join("history/uno/first.md");
+    crate::cache::step_in("saving", move || {
+        std::fs::create_dir_all(first.parent().unwrap()).unwrap();
+        std::fs::write(first, "what it said before").unwrap();
+    });
+    in_the_way_of_the_documents(data.clone());
+
+    let failed = backup::read(&one.paths, &zip);
+
+    assert!(matches!(failed, Err(Error::Io(_))), "{failed:?}");
+    one.opens();
+    assert!(data.join("history/uno/first.md").exists());
+    assert_eq!(one.titles(), ["in the copy", "since the copy"]);
+}

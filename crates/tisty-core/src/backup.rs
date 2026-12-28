@@ -360,13 +360,6 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
     };
 
     let was = Config::load_or_init(paths)?;
-    let replacing = match cut::Replacing::begun(paths, old.clone()) {
-        Ok(replacing) => replacing,
-        Err(e) => {
-            let _ = std::fs::remove_dir_all(&staged);
-            return Err(e);
-        }
-    };
     let mut config = was.clone();
     config.device_id = crate::DeviceId(crate::config::new_device_id());
     // The agent now runs on the machine's new id, which has to say so again for others to place it.
@@ -388,13 +381,21 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
     });
     crate::cache::seam("saving");
     // Said in the copy before it takes its place, so there is no moment, nor a cut halfway, in which the diary stands more open.
-    let landed = diary_kept_as_it_stood(paths, &staged.join("store"), &config.device_id)
-        .and_then(|()| config.save(paths))
-        .and_then(|()| {
-            store::kept_before_the_store_goes(paths);
-            swap(data, &staged, &old)?;
-            replacing.done()
-        });
+    // Noted last: what the pages begin while both histories are read is the person's too.
+    let replacing = match diary_kept_as_it_stood(paths, &staged.join("store"), &config.device_id)
+        .and_then(|()| cut::Replacing::begun(paths, old.clone()))
+    {
+        Ok(replacing) => replacing,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&staged);
+            return Err(e);
+        }
+    };
+    let landed = config.save(paths).and_then(|()| {
+        store::kept_before_the_store_goes(paths);
+        swap(data, &staged, &old)?;
+        replacing.done()
+    });
     if let Err(e) = landed {
         let undone = replacing.undone(paths);
         if undone.is_err() {
