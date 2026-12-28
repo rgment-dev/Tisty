@@ -29,7 +29,7 @@ pub fn shape(
     let mut shape = Shape::default();
     let mut months: std::collections::BTreeMap<String, usize> = Default::default();
 
-    for task in state.tasks.values().filter(|one| one.is_archived()) {
+    for task in state.archived_tasks() {
         if task.status == Status::Dropped {
             shape.dropped += 1;
             continue;

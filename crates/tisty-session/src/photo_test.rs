@@ -207,3 +207,38 @@ fn tags_in_use_keeps_the_order_and_the_counts_of_each_tag() {
         ]
     );
 }
+
+#[test]
+fn a_task_made_on_two_computers_is_counted_once() {
+    let born = |id: Ulid, device: &str, d: TaskAdd| {
+        let mut one = tisty_core::Event::new(
+            tisty_core::event::DeviceId(device.into()),
+            jiff::Timestamp::UNIX_EPOCH,
+            Op::TaskAdd { id, d },
+        );
+        one.via = Some("plugin:feeds".into());
+        one
+    };
+    let whole = Ulid::from_parts(1, 0);
+    let mut part = TaskAdd::new("read it", "a1");
+    part.part_of = Some(whole);
+    part.source = Some("https://example.com/a".into());
+    part.tags = vec!["feed".parse().unwrap()];
+    let mut events = vec![
+        born(whole, "dev_a", TaskAdd::new("the whole", "a0")),
+        born(Ulid::from_parts(2, 0), "dev_a", part.clone()),
+    ];
+    let once = tisty_core::State::replay(&events);
+    events.push(born(Ulid::from_parts(3, 0), "dev_b", part));
+    let twice = tisty_core::State::replay(&events);
+
+    assert_eq!(twice.tasks.len(), 3);
+    assert_eq!(
+        summing::tally(&twice, TODAY),
+        summing::tally(&once, TODAY),
+        "no count of the window moves for the copy"
+    );
+    let counted = wholes(&twice);
+    assert_eq!(counted[&whole.to_string()].open, 1);
+    assert_eq!(counted[&whole.to_string()].closed, 0);
+}

@@ -1028,7 +1028,7 @@ pub(super) fn named_at_end(
         // back together unless the settling runs anyway.
         docs::Naming::Nothing => {
             if let Ok(body) = docs::read(&paths.docs(), &parent.file) {
-                retold(state, store, &parent.file, &body)?;
+                super::super::reread(state, store, &parent.file, &body)?;
             }
             Ok((Vec::new(), false))
         }

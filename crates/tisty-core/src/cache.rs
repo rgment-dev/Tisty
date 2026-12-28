@@ -14,7 +14,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 55;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 56;
 
 pub struct Cache {
     db: Connection,
@@ -362,7 +362,7 @@ impl Cache {
                 if into {
                     let task: crate::Task = serde_json::from_str(&doc).ok()?;
                     if let Some(source) = &task.source {
-                        state.sourced.insert(source.clone(), task.id);
+                        state.written_from(source.clone(), task.id);
                     }
                     state.tasks.insert(task.id, task);
                 } else {
@@ -427,21 +427,15 @@ impl Cache {
             })
             .ok()?
             .filter_map(|r| r.ok());
-        // A source filed again and erased again has two graves: the later one is the one the
-        // log leaves it pointing at, and a task still alive under it wins over both.
         for (id, source) in gone {
             if let Ok(id) = id.parse::<ulid::Ulid>() {
                 state.mark_erased(id);
-                if let Some(source) = source
-                    && state
-                        .sourced
-                        .get(&source)
-                        .is_none_or(|held| state.is_erased(*held) && *held < id)
-                {
-                    state.sourced.insert(source, id);
+                if let Some(source) = source {
+                    state.written_from(source, id);
                 }
             }
         }
+        state.pair_all();
         Some(state)
     }
 
@@ -1182,8 +1176,7 @@ fn carried(cache: &mut Cache, state: &State, events: &[crate::Event], was: &str,
     let carried = events
         .iter()
         // A part hung on a task writes on that task too, so its row is carried with the part's.
-        .flat_map(|event| [event.entity_id(), crate::layered::hung_on(&event.op)])
-        .flatten()
+        .flat_map(|event| state.written_on_by(event))
         .all(|id| cache.touch(state, id, now).is_ok())
         && cache.heard_up(state).is_ok()
         && cache.passed_up(state).is_ok()

@@ -22,7 +22,7 @@ pub struct Whole {
 
 pub fn wholes(state: &State) -> BTreeMap<String, Whole> {
     let mut all: BTreeMap<TaskId, Whole> = BTreeMap::new();
-    for part in state.tasks.values() {
+    for part in state.tasks.values().filter(|one| one.twin_of.is_none()) {
         let Some(whole) = part.part_of.and_then(|id| state.tasks.get(&id)) else {
             continue;
         };
@@ -64,6 +64,8 @@ pub struct Snapshot {
     pub machine_here: String,
     pub clients: std::collections::BTreeMap<String, String>,
     pub wholes: std::collections::BTreeMap<String, Whole>,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub twins: std::collections::BTreeMap<TaskId, Vec<TaskId>>,
     pub standings: std::collections::BTreeMap<String, standing::Standing>,
     pub paces: std::collections::BTreeMap<String, pace::Paced>,
     pub held_up: std::collections::BTreeMap<String, bool>,
@@ -121,6 +123,7 @@ pub fn taken(
         machine_here: config.device_id.0.clone(),
         clients: named_clients(state),
         wholes,
+        twins: state.made_twice(),
         standings,
         paces,
         held_up,

@@ -153,7 +153,7 @@ pub fn leaving(state: &State, ids: &[TaskId], drop: bool) -> Vec<Leaving> {
             .collect();
         let mut after = state.clone();
         let ops = match drop {
-            true => vec![Op::TaskDrop { id }],
+            true => state.dropping(id),
             false => state.completing(id, jiff::ZonedDateTime::now()),
         };
         let at = jiff::Timestamp::now();

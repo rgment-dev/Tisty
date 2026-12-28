@@ -231,7 +231,12 @@ fn laid_on_the_others(
         .map(|one| (one.id, one.file.clone()))
         .collect();
     for (other, file) in others {
-        if session.state.shut(other) || doc_out(&session.state, other).is_err() {
+        let behind = session
+            .state
+            .docs
+            .get(&other)
+            .is_some_and(|kept| session.holds_behind(kept));
+        if behind || session.state.shut(other) || doc_out(&session.state, other).is_err() {
             continue;
         }
         let written = docs::amend(&session.paths.docs(), &session.writer(), &file, |was| {
