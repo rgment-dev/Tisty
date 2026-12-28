@@ -58,20 +58,20 @@ Solo vale dentro de la carpeta **Agentes**, y solo se escribe mientras sincroniz
 En esta hoja, como en cualquier otra, es una propiedad más, y nada se escribe.
 Dentro de Agentes:
 
-- **En la barra lateral**, el documento se llama por su primer título, o por el `name` de su skill, con un icono: un libro para una regla, una pieza para una skill y un cerebro para la memoria.
+- **En la barra lateral**, el documento se llama por su primer título, o por el `name` de su skill, y va en su sección: skills, reglas, hooks o memoria.
   Los archivos de una skill van juntos en una sola fila.
 - **Al crearlo** con **Documento nuevo** dentro de la carpeta de un agente de tu equipo, ya empieza con su línea `agent:` puesta.
   Tú solo escribes la regla.
-  En **Global**, que no es la carpeta de un solo agente, crea un documento común, sin línea `agent:`.
+  En **Todos tus equipos**, que no es la carpeta de un solo agente, crea un documento común, sin línea `agent:`.
 - **Al abrirlo**, el documento no se ve como esta hoja.
-  Se abre en su propia ficha, sin nada al lado.
+  Se abre en su propia ficha, la del complemento **Agentes**, sin nada al lado.
   Arriba: las etiquetas del tipo, el nivel y el estado, como **Regla**, **Claude** y **Al día**, y el nombre en grande.
   Debajo: el cuadro de datos del archivo, con **Lo lee**, una fila **Se escribe en** por cada archivo, con su ruta, y su **Tamaño**, **Copias del archivo**, **Formato** y **Sincroniza en este equipo**.
   Las propiedades del archivo mismo, como `name` y `description`, se ven como campos.
 - **Dentro de la misma ficha** aparecen los avisos, como un archivo **Cambiado por fuera** o un texto que espera tu aprobación.
   Ahí también aparece la propuesta de un agente, con **Aprobar el cambio** y **Descartar**.
   Después va el texto del agente, tal cual.
-  Al pie, los botones **Editar**, **Historial**, **Copiar enlace** y **Pausar la sincronización con Claude**.
+  Arriba, a la derecha de las etiquetas, los botones **Editar**, **Historial** y **Copiar enlace**.
 
 Encuentras todo, con ejemplos, en [Agentes: las reglas de tus agentes](tisty:agents).
 
@@ -625,7 +625,7 @@ Del código hay más en [su propia página](tisty:code).
 
 ## Diagramas
 
-Un bloque cuyo lenguaje es `mermaid` se dibuja.
+Un bloque cuyo lenguaje es `mermaid` lo dibuja el complemento **Diagramas**.
 En **Diagrama**, en el menú `/`, **Diagrama nuevo** abre la ventana de diagramas.
 **Diagrama existente…** copia uno de otro documento.
 **Bloque Mermaid como texto** deja uno de muestra, ya dibujado.

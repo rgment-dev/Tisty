@@ -261,6 +261,80 @@ describe("the pictures, sounds and films of a document", () => {
     }
   });
 
+  it.each([
+    ["a script", "<script>go()</script>"],
+    ["a script of the plugin", '<script src="/diary/sheet.js"></script>'],
+    ["a script in a picture", "<svg><script>go()</script></svg>"],
+    ["a photo that fails", '<img src="/none" onerror="go()">'],
+    ["a picture that loads", '<svg onload="go()"></svg>'],
+    ["a list that opens", '<details open ontoggle="go()">x</details>'],
+    ["an animation that begins", '<svg><animate onbegin="go()" attributeName="x"></animate></svg>'],
+    ["a style and its animation", '<style>b{}</style><b onanimationstart="go()">x</b>'],
+    ["a frame of code", '<iframe src="javascript:go()"></iframe>'],
+    ["a frame with its page", '<iframe srcdoc="<script>go()</script>"></iframe>'],
+    ["a player with its page", `<iframe src="${PLAYER}" srcdoc="<p>x</p>"></iframe>`],
+    ["an object", '<object data="data:text/html,x"></object>'],
+    ["an embed", '<embed src="data:text/html,x">'],
+    ["a link of code", '<a href="javascript:go()">x</a>'],
+    ["a link in a picture", '<svg><a xlink:href="javascript:go()"><path></path></a></svg>'],
+    ["a link in a formula", '<math><mi href="javascript:go()">x</mi></math>'],
+    ["a link to another page", '<a target="_top" href="/away">x</a>'],
+    ["a form", '<form action="javascript:go()"><button formaction="/away">x</button></form>'],
+    ["a page that moves on", '<meta http-equiv="refresh" content="0;url=/away">'],
+    ["another base", '<base href="https://b.org/">'],
+    ["a photo from outside", '<img src="https://b.org/a.png" srcset="https://b.org/b.png 2x">'],
+    ["a background from outside", '<b style="background:url(https://b.org/a.png)">x</b>'],
+    [
+      "a background of several sizes",
+      "<b style=\"background:image-set('https://b.org/a.png' 1x)\">x</b>",
+    ],
+    ["a background with escapes", '<b style="background:u\\72l(https://b.org/a.png)">x</b>'],
+    ["a link that is set", '<svg><a><set attributeName="href" to="/away"></set></a></svg>'],
+    [
+      "a link that is animated",
+      '<svg><a><animate attributeName="href" values="/away"></animate></a></svg>',
+    ],
+    [
+      "a picture that turns",
+      '<svg><g><animateTransform attributeName="transform" to="go()"></animateTransform></g></svg>',
+    ],
+    [
+      "a picture that moves",
+      '<svg><g><animateMotion path="go()"><mpath href="/away"></mpath></animateMotion></g></svg>',
+    ],
+  ])("lets out nothing of %s, and brings the player beside it", async (_, hostile) => {
+    playable.mockResolvedValue([1080, 1920]);
+    const at = "attachments/song-1a2b3c4d.mp3";
+    lent[at] = { src: PLAYER, framed: true, wide: null, tall: null };
+    const box = await boxed(hostile + alone(file(at, "Mine")));
+    const frames = [...box.querySelectorAll("iframe")];
+    expect(frames.map((one) => one.getAttribute("src"))).toEqual([PLAYER]);
+    expect(frames[0].closest(".media.is-audio")).not.toBeNull();
+    expect(box.querySelector("script, style, meta, base, object, embed, form, button")).toBeNull();
+    const said = [...box.querySelectorAll("*")].flatMap((one) => one.getAttributeNames());
+    expect(said.filter((name) => /^on|href$|^src(?:doc|set)$|action$/.test(name))).toEqual([]);
+    expect(box.innerHTML).not.toMatch(/go\(\)|b\.org|\/away/);
+  });
+
+  it("keeps the styles and the pictures it draws itself", async () => {
+    const table =
+      '<table><colgroup><col style="width:120px"></colgroup><tbody><tr><td style="text-align:right">1</td></tr></tbody></table>';
+    expect(await only(table)).toBe(table);
+    const formula =
+      '<math><mtd style="padding-left:0.5em;color:rgb(1, 2, 3)"><mi>x</mi></mtd></math>';
+    expect(await only(formula)).toBe(formula);
+    const code =
+      '<figure class="code"><pre><code class="language-js">const a = 1;</code></pre></figure>';
+    expect(await only(code)).toContain('<span class="hljs-keyword">const</span>');
+    lentIn.mockResolvedValue(() => [DRAWER]);
+    const key = pictureKey({ language: "mermaid", source: "graph TD" });
+    const moving = SVG.replace("></svg>", '><style>a{b:url("#c")}</style><animate/></svg>');
+    blockPictures.mockResolvedValue(new Map([[key, { svg: moving, title: "Diagram" }]]));
+    const image = (await boxed(FENCE)).querySelector("img");
+    const drawing = decodeURIComponent(image?.getAttribute("src") ?? "");
+    expect(drawing).toBe(`data:image/svg+xml;charset=utf-8,${moving}`);
+  });
+
   it("lets no player or source of the document itself through", async () => {
     const html = await only(
       `<audio src="${FROM}" controls></audio><video src="https://b.org/a.mp4"></video><p>x</p>`,

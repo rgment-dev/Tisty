@@ -183,7 +183,7 @@ pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<docs::Doc>
     named_anew(session, &docs, book, id, &title);
     if let Some(task) = &task {
         let theirs = stages::ticked(task, &now);
-        super::task_docs::reconciled_into(session, task, &theirs, &whole)?;
+        super::task_docs::reconciled_into(session, task, &theirs, &whole, &[])?;
     }
     // The body is back already; a mark left standing is a lesser wrong than reporting the undo as failed.
     if let Some(doc) = undone

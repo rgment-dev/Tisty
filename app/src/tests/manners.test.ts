@@ -111,6 +111,26 @@ describe("a tinted head", () => {
   });
 });
 
+describe("a change of focus", () => {
+  it("asks a row for what it holds, never for what lies under it, which restyles the window", () => {
+    const sheets = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => ({ name, body: readFileSync(`src/${name}`, "utf8") }));
+    const slow = [
+      ...sheets.filter(({ body }) => /:has\([^{}]*:focus[\w-]*\)+[ >+~]+[^\s,{]/.test(body)),
+      ...sources().filter(({ body }) => /group-has-\[[^\]]*:focus/.test(body)),
+    ];
+    expect(slow.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("still shows what a row keeps for whoever holds it", () => {
+    const sheet = readFileSync("src/index.css", "utf8");
+    expect(sheet).toMatch(/:has\(:focus-visible\) \{\s*--row-focused: 1;/);
+    expect(sheet).toMatch(/\.leaf-moves \{[^}]*opacity: var\(--row-focused, 0\.7\);/);
+    expect(sheet).toMatch(/\.leaf-put \{[^}]*opacity: var\(--row-focused, 0\);/);
+  });
+});
+
 describe("a column with a design of one's own", () => {
   it("scrolls whole where it does not fit, so its fonts are never cut", () => {
     const sheet = readFileSync(SIDE, "utf8");
@@ -126,5 +146,20 @@ describe("the font of a design", () => {
     expect(sheet).toMatch(/html\[data-designed\] \.page \{\s*font-family: var\(--design-font\);/);
     expect(sheet).not.toMatch(/html\[data-designed\] body \{[^}]*font-family/);
     expect(sheet).toMatch(/figure\.code,[^{]*\{\s*font-family: var\(--own-font\);/);
+  });
+});
+
+describe("a list that scrolls", () => {
+  const sheet = readFileSync("src/index.css", "utf8");
+
+  it("asks nothing of what it holds, which would restyle every row at each tick", () => {
+    expect(sheet).not.toMatch(/\.scroller[^\s{,>+~]*:has\(/);
+  });
+
+  it("keeps the tree's rows clear of its pinned head, and lets a drag through it", () => {
+    expect(sheet).toMatch(
+      /\[data-tree\]:has\(\.pinned-head\) \[data-row\] \{\s*scroll-margin-top: calc\(/,
+    );
+    expect(sheet).toMatch(/\[data-tree\]\.carrying \.pinned-head \{\s*pointer-events: none;/);
   });
 });

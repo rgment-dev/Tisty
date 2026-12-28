@@ -357,19 +357,40 @@ fn web_page(link: &str) -> Option<String> {
 // Spellings of one source filed apart before they were read alike: the live one answers for all, and one the person let
 // go only when there is no other.
 pub fn already(state: &State, source: &str) -> Option<TaskId> {
-    let want = one_number(&alike(source));
-    let same = |one: &str| one_number(&alike(one)) == want;
+    let want = one(source);
+    let same = |other: &str| one(other) == want;
     let here = state
         .tasks
         .values()
         .filter(|task| task.source.as_deref().is_some_and(same))
-        .max_by_key(|task| (task.is_open(), !task.folded(), task.id))
+        .max_by_key(|task| {
+            (
+                task.twin_of.is_none(),
+                task.is_open(),
+                !task.folded(),
+                task.id,
+            )
+        })
         .map(|task| task.id);
     here.or_else(|| {
         let gone = state.sourced.iter().filter(|(one, _)| same(one));
         gone.map(|(_, id)| *id)
             .max_by_key(|id| (!state.is_erased(*id), *id))
     })
+}
+
+impl State {
+    // Of two under one source, the later by its id, however they are read: a cache keeps them in no order.
+    pub(crate) fn written_from(&mut self, source: String, id: TaskId) {
+        if self.sourced.get(&source).is_none_or(|held| *held < id) {
+            self.sourced.insert(source, id);
+        }
+    }
+}
+
+/// What every spelling of one source shares.
+pub(crate) fn one(source: &str) -> String {
+    one_number(&alike(source))
 }
 
 // On GitHub a pull request and an issue share their numbers, and `owner/repo#n` names either.

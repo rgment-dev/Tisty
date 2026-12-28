@@ -199,3 +199,48 @@ fn a_closing_in_the_window_remembers_the_parts_it_added_there() {
 
     assert_eq!(said(whole), ["book the van", "pack the books"]);
 }
+
+#[test]
+fn a_whole_closed_over_a_part_made_twice_lets_go_of_one_and_undo_leaves_the_pair() {
+    let _turn = turn();
+    let (whole, first) = added("move house", None, "a0");
+    let (kept, copy) = (Ulid::from_parts(1, 1), Ulid::from_parts(2, 2));
+    let mut log = vec![first];
+    for (device, id) in [("dev_desk", kept), ("dev_laptop", copy)] {
+        let mut d = TaskAdd::new("book the van", "b0");
+        d.part_of = Some(whole);
+        d.source = Some("https://github.com/ana/calendar/pull/7".into());
+        let mut event = ev(2, Op::TaskAdd { id, d });
+        event.device = DeviceId(device.into());
+        event.via = Some(tisty_core::agent::through_plugin("kanban-board"));
+        log.push(event);
+    }
+    let held = Held {
+        state: State::replay(&log),
+        whole,
+        parts: vec![kept, copy],
+    };
+    assert_eq!(held.state.tasks[&copy].twin_of, Some(kept));
+    let ops = closing(&held);
+
+    remember(&held.state, whole, &ops);
+
+    assert_eq!(said(whole), ["book the van"]);
+    let closed = last().take().expect("remembered");
+    assert!(ops.contains(&Op::TaskDrop { id: copy }));
+    let mut now = held.state.clone();
+    for (n, op) in ops.iter().enumerate() {
+        now.apply(&ev(10 + n as i64, op.clone()));
+    }
+    for (n, op) in still_let_go(&now, &closed).into_iter().enumerate() {
+        let mut one = ev(100 + n as i64, op);
+        one.undo = true;
+        now.apply(&one);
+    }
+
+    for part in &held.parts {
+        assert_eq!(now.tasks[part].status, Status::Open);
+    }
+    assert_eq!(now.tasks[&kept].twin_of, None);
+    assert_eq!(now.tasks[&copy].twin_of, Some(kept));
+}

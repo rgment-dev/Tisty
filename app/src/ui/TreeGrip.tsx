@@ -28,12 +28,12 @@ export default function TreeGrip({
       style={{ marginLeft: `${at}px` }}
       className="grid h-5 w-[18px] shrink-0 place-items-center rounded-md text-faint hover:text-ink"
     >
-      <span className="col-start-1 row-start-1 flex items-center transition-opacity group-hover/row:opacity-0 group-has-[:focus-visible]/row:opacity-0 motion-reduce:transition-none">
+      <span className="col-start-1 row-start-1 flex items-center transition-opacity group-hover/row:opacity-0 opacity-[calc(1-var(--row-focused,0))] motion-reduce:transition-none">
         {children}
       </span>
       <Glyph
         name="chevron"
-        className={`col-start-1 row-start-1 h-[13px] w-[13px] opacity-0 transition-[opacity,transform] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 motion-reduce:transition-none ${
+        className={`col-start-1 row-start-1 h-[13px] w-[13px] opacity-(--row-focused,0) transition-[opacity,transform] group-hover/row:opacity-100 motion-reduce:transition-none ${
           open ? "" : "-rotate-90"
         }`}
       />

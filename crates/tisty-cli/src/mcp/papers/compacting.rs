@@ -312,7 +312,7 @@ pub(super) fn page_to_restore(paths: &Paths, which: &str) -> Result<(String, boo
         return Ok((which.to_string(), false));
     };
     let (state, _) = opened(paths)?;
-    let Some(task) = state.tasks.get(&id).filter(|one| !one.folded()) else {
+    let Some(task) = state.tasks.get(&id).filter(|one| !one.put_away()) else {
         return Ok((which.to_string(), false));
     };
     if !task.is_open() {

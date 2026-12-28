@@ -27,6 +27,7 @@ import Phrasing from "./Phrasing";
 import { Note, NoteButton } from "./RowNotes";
 import { mild, risky, strong } from "./Rows";
 import { BeforeRekeying, BeforeSealing } from "./SealBefore";
+import SealDamaged from "./SealDamaged";
 import SealExits from "./SealExits";
 import SealProgress from "./SealProgress";
 import { useKeyLeft } from "./useKeyLeft";
@@ -320,6 +321,7 @@ export default function Sealing({
             onSync={onSync}
           />
         )}
+        <SealDamaged shown={shown} provider={provider} round={round} />
         {shown.state === "elsewhere" && (
           <>
             <p className="text-[12.5px] leading-relaxed text-soft">

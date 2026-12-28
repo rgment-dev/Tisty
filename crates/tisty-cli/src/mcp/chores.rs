@@ -661,7 +661,7 @@ pub(super) fn remind(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Ok(id) = said.parse::<TaskId>() else {
         return Err(Refused::Tool(not_a_task_id(&state, &said)));
     };
-    let Some(task) = state.tasks.get(&id).filter(|one| !one.folded()) else {
+    let Some(task) = state.tasks.get(&id).filter(|one| !one.put_away()) else {
         return Err(gone(&state, &said));
     };
     if !task.is_open() {
@@ -1166,7 +1166,7 @@ pub(super) fn reaching<'a>(state: &'a State, said: &str) -> Result<(TaskId, &'a 
     let Ok(id) = said.parse::<TaskId>() else {
         return Err(Refused::Tool(not_a_task_id(state, said)));
     };
-    let Some(task) = state.tasks.get(&id).filter(|one| !one.folded()) else {
+    let Some(task) = state.tasks.get(&id).filter(|one| !one.put_away()) else {
         return Err(gone(state, said));
     };
     if !task.is_open() {
@@ -1187,14 +1187,14 @@ pub(super) fn seen_task<'a>(state: &'a State, said: &str) -> Result<(TaskId, &'a
     let Ok(id) = said.parse::<TaskId>() else {
         return Err(Refused::Tool(not_a_task_id(state, said)));
     };
-    match state.tasks.get(&id).filter(|one| !one.folded()) {
+    match state.tasks.get(&id).filter(|one| !one.put_away()) {
         Some(task) => Ok((id, task)),
         None => Err(gone(state, said)),
     }
 }
 
 pub(super) fn still_in_sight(now: &Task) -> bool {
-    now.is_open() && !now.folded()
+    now.is_open() && !now.put_away()
 }
 
 // The person may not look for days, so the step waits unticked rather than ticked in their name.

@@ -253,7 +253,7 @@ fn task_of<'a>(state: &'a State, record: &Installed, id: Id) -> Result<&'a Task,
     let task = state
         .tasks
         .get(&id.0)
-        .filter(|task| !task.folded() && reached(record, task.list))
+        .filter(|task| !task.put_away() && reached(record, task.list))
         .ok_or(Refused::Missing)?;
     task.is_open().then_some(task).ok_or(Refused::Locked)
 }

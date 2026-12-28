@@ -414,7 +414,7 @@ pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         .parse::<TaskId>()
         .ok()
         .and_then(|id| state.tasks.get(&id));
-    let Some(task) = held.filter(|one| !one.folded()) else {
+    let Some(task) = held.filter(|one| !one.put_away()) else {
         return Err(match held.filter(|one| one.hidden && !one.is_dropped()) {
             Some(_) => Refused::Tool(format!(
                 "no task here has the id {said}. Look it up again with `workspace_search`."

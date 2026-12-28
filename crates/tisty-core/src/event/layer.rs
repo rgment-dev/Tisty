@@ -175,7 +175,7 @@ fn lengths(print: &str) -> Vec<(PathBuf, u64)> {
 }
 
 /// What grew between two prints of the store, read only past where each segment stood.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Written {
     pub layers: BTreeSet<Layer>,
     pub tasks: BTreeSet<TaskId>,

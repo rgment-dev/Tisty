@@ -17,7 +17,7 @@ const DRAWN_WITHIN_MS = 10_000;
 
 const FENCES = "figure.code > pre > code[class*='language-']";
 const NEVER =
-  "script, style, link, meta, base, object, embed, form, input, button, select, textarea, source, template";
+  "script, style, link, meta, base, object, embed, form, input, button, select, textarea, source, template, set, animate, animateTransform, animateMotion";
 const DRAWN_HERE = /^data:image\//i;
 const PLAYED = "audio, video";
 const PLAYERS = `${PLAYED}, iframe`;
@@ -71,6 +71,9 @@ const leads = (name: string) =>
 const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;
 const FRAMED = /^\/([a-z0-9-]+)\/@player\/[\w-]+$/;
 
+// CSS says an address in url() or between quotes, and may spell either with escapes.
+const FETCHES = /url\s*\(|["'\\]/i;
+
 const shows = (one: Element, src: string, plugin: string) => {
   if (one.localName === "iframe") return FRAMED.exec(src)?.[1] === plugin;
   if (one.localName === "img") return DRAWN_HERE.test(src) || PLAYS.test(src);
@@ -87,7 +90,7 @@ const swept = (page: Document, plugin: string) => {
       const out =
         leads(name.toLowerCase()) ||
         (name === "src" && !shows(one, value, plugin)) ||
-        (name === "style" && /url\s*\(/i.test(value));
+        (name === "style" && FETCHES.test(value));
       if (out) one.removeAttribute(name);
     }
   }

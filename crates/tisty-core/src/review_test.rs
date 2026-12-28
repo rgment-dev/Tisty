@@ -335,3 +335,25 @@ fn a_class_the_person_takes_out_of_the_review_is_not_counted_as_waiting() {
         assert_eq!(counted.marked, marked, "{indices:?}");
     }
 }
+
+#[test]
+fn a_task_made_on_two_computers_waits_once() {
+    let mut state = State::default();
+    let mut add = TaskAdd::new("read it".to_string(), "a0".to_string());
+    add.source = Some("https://example.com/a".into());
+    for (n, device) in [(1, "dev_a"), (2, "dev_b")] {
+        let mut born = Event::new(
+            DeviceId(device.into()),
+            jiff::Timestamp::UNIX_EPOCH,
+            Op::TaskAdd {
+                id: ulid::Ulid::from_parts(n, 0),
+                d: add.clone(),
+            },
+        );
+        born.via = Some("plugin:feeds".into());
+        state.apply(&born);
+    }
+
+    assert_eq!(state.tasks.len(), 2);
+    assert_eq!(unlisted(&state).count(), 1);
+}

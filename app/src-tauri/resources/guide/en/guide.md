@@ -68,7 +68,7 @@ When someone needs what you know, you share the document with them.
 
 ### Everything joined: Brainsty
 
-Brainsty is Tisty's brain: everything you keep, with what joins it, drawn as one network.
+Brainsty is Tisty's brain: everything you keep, with what joins it, drawn as one network by the **Brainsty** plugin.
 You see it from afar, as a map of all your projects, and up close, each document with its tasks.
 Your agent reads it as an index that tells it where to look without reading everything.
 
@@ -117,7 +117,7 @@ flowchart TD
   D --> G[Read, correct and add to it<br/>for years]
 ```
 
-**Try it:** click the drawing and it opens large.
+**Try it:** the **Diagrams** plugin made this drawing. Click it and it opens large.
 Double-click it and you're in the diagram window. Then:
 
 1. Move a box or change a label.
@@ -163,7 +163,7 @@ When something writes in the document you have open, the window tells you and of
 What your agent replaced is also kept as a version in its history. **Going back to what it said before**, further down, tells you more.
 
 When you connect it, Tisty gives you two helps.
-They come ticked, and one card, **Tisty in your agents**, turns them on together:
+They come ticked, and you turn them on together when you connect it:
 
 - **The hooks**: when it starts, they bring your agent the tasks it left open. When a turn ends, they remind it to write things down.
 - **Tisty's skills**: they teach it to save an idea, define a project, turn it into a task, tell you what you did today and leave work ready for the next agent. Asking in your own words is enough, like “Grill me on this”.
@@ -177,7 +177,7 @@ How to connect it, how to let it in or keep it out, and how to ask it for things
 ### Your agents' rules, in one place
 
 Each agent reads its rules from its own file: Claude Code from `CLAUDE.md`, Codex from `AGENTS.md`, Gemini from `GEMINI.md`.
-The **Agents** folder, at the top of the Library, gathers them in Tisty as documents.
+The **Agents** folder, at the top of the Library, gathers them in Tisty as documents, and the **Agents** plugin looks after it.
 
 **To start**
 It sits in your sidebar from the start, in grey.
@@ -189,7 +189,7 @@ You can use it in two ways:
 - **Bring** copies them, to read and arrange them, writing nothing into them.
 - **Sync** also makes what you write in each document reach that agent's file, word for word, with a backup before touching it.
 
-With **Sync**, a skill written once in **Global** reaches all of them.
+With **Sync**, a skill written once in **All your computers** reaches all of them.
 
 **What it never does**
 Your rules stay safe:
@@ -255,7 +255,7 @@ With a day in the sentence, it waits in **Today** or **Upcoming**. With none, in
 Tisty takes another one and tells you which in **Settings › Tasks and reminders**.
 
 **If what came to mind isn't a task yet**
-`Tab` in that same small window makes it an idea, and another `Tab`, a line in today's diary.
+`Tab` in that same small window makes it an idea, or a line in today's diary.
 Both are further down, in **Ideas** and **The diary**.
 
 ### Today, Upcoming, Repeating and All
@@ -424,13 +424,13 @@ Neither changes anything.
 
 Between what you'll do and what you'll keep, there's something looser.
 An idea is a thought caught on the fly, before you know whether it's something to do or something to keep.
-It's a few words, 140 characters at most, dated, on the **Ideas** sheet.
+It's a few words, 140 characters at most, dated, on the **Ideas** plugin's sheet.
 It waits for you to sort it out: it becomes a task, goes into the document on its subject, or is set aside.
 
 ### Jot it down the moment it comes
 
 1. Open the quick capture.
-2. `Tab` switches from **Task** to **Idea**.
+2. Press `Tab` until **Idea**.
 3. Type it, and `Enter` drops it in **Ideas**, the document pinned at the top of the **Library**. It gets its date, and you don't choose a folder.
 
 For a shortcut of its own, pick one in **Settings › Tasks and reminders**, such as `Ctrl` + `Alt` + `I`. It opens the same field ready for an idea.
@@ -438,7 +438,7 @@ For a shortcut of its own, pick one in **Settings › Tasks and reminders**, suc
 In the sidebar it's always called **Ideas** and wears a light bulb, whatever its title says.
 That way you never mistake it for **Brainsty**, just above.
 
-**Try it:** open the quick capture, press `Tab` and write the first thing that comes to mind.
+**Try it:** open the quick capture, press `Tab` until **Idea** and write the first thing that comes to mind.
 
 ### Sort them out when their moment comes
 
@@ -462,7 +462,7 @@ Your AI agent can also brainstorm with you and help you sort them out: [your age
 
 Some things are neither to do nor to look up later: they simply happened.
 The visit to the vet, what a meeting decided, how the day went.
-That goes in the **Diary**, a row of its own at the top of the **Library**.
+That goes in the **Diary**, a row its plugin puts at the top of the **Library**.
 
 ### Today first
 
@@ -476,10 +476,10 @@ Under what you wrote each day, the tasks you completed that day are folded.
 A day you wrote nothing on never shows: nobody keeps count.
 
 **Try it:** open **Diary** and say in one line how your day is going.
-Or without leaving this guide: open the quick capture, press `Tab` twice and write it there.
+Or without leaving this guide: open the quick capture, press `Tab` until **Diary** and write it there.
 
 - **Stick a note**, the button beside the box, turns it into a short sticky note, 140 characters at most: `Enter` keeps it, with the minute it came.
-- A click on what you wrote corrects that day, and the × of an entry an agent signed deletes it.
+- A click on what you wrote corrects that day, and the × of a note, or of an entry an agent signed, deletes it.
 - Inside, it isn't 365 loose notes: it's a book per year, with a page per month and a section per day, in Markdown like everything else.
 
 ### Only yours
@@ -544,7 +544,7 @@ A manual for the people you work with, in Spanish and English; a contract in two
 Each language is a document of its own, with its own file, and Tisty shows them as one.
 That's one row in the tree, opened in the app's language.
 
-![This guide with its Español / English selector, the paper of its sheets and its outline in the side panel](languages.png)
+![This guide with its Español / English selector and its outline in the side panel](languages.png)
 
 **To translate one**, open the document's menu and choose **Translate into…**.
 Tisty makes a copy of its text and its pages, ready for you to translate section by section.
@@ -636,7 +636,7 @@ In print and in the PDF, it comes out in the light colors, over white paper.
 ### Diagrams by hand
 
 A diagram tells at a glance what a paragraph takes a while to explain, like the one in "How does it work?" at the start.
-You write it as text, in a code block with the language `mermaid`, and Tisty draws it.
+You write it as text, in a code block with the language `mermaid`, and the **Diagrams** plugin draws it.
 A click enlarges it.
 A double-click opens it in the diagram window, where you can also draw mind maps, schemas, freeform diagrams or class diagrams by hand.
 
@@ -823,7 +823,7 @@ That way, what your agent left and what you wrote never mix in a single version.
 
 - **A task's page** has the same under **Versions of this page**, and the words come back without removing any step.
 - **Each page of a book and your Ideas sheet** carry a history of their own.
-- **An Agents document** opens it with **History**, at the foot of its card. The same list holds the file's copies, which are something else: what your agent's file held before Tisty wrote in it. **Empty the history** doesn't remove them. [Agents: your agents' rules](tisty:agents) tells it.
+- **An Agents document** opens it with **History**, at the top of its card. The file's copies are apart, in **File copies**, and are something else: what your agent's file held before Tisty wrote in it. **Empty the history** doesn't remove them. [Agents: your agents' rules](tisty:agents) tells it.
 - **An archived document** shows its history but doesn't offer to go back: unarchive it first.
 - **A greyed row** is a version another of your computers keeps, «Not on this computer; … keeps it». It's read there.
 - **Your agent** can also list the versions, read one and go back to it. It can never empty the history or see your diary's. [Your agent's page](tisty:agent) tells it.

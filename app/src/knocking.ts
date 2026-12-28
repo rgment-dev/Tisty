@@ -6,9 +6,11 @@ export interface Knocking {
   quiet: boolean;
   asking: boolean;
   asked: number;
+  /** Goes up whenever an answer may have changed what the lists of computers say. */
+  answered: number;
 }
 
-let now: Knocking = { waiting: [], quiet: false, asking: false, asked: 0 };
+let now: Knocking = { waiting: [], quiet: false, asking: false, asked: 0, answered: 0 };
 const told = new Set<() => void>();
 
 const set = (next: Partial<Knocking>) => {
@@ -26,6 +28,8 @@ export const knock = (): Promise<void> =>
     .catch(() => undefined);
 
 export const settled = () => set({ waiting: [] });
+
+export const answered = () => set({ answered: now.answered + 1 });
 
 export const hush = () => set({ quiet: true });
 

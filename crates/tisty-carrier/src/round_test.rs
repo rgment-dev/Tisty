@@ -41,6 +41,7 @@ impl Shared {
             data: data.to_path_buf(),
             aside: home.join("cache"),
             device: device.to_string(),
+            agent: None,
         };
         (Cloud::over(self.remote.clone(), home.join("cloud")), here)
     }
