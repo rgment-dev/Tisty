@@ -781,7 +781,7 @@ export default function Docs({
   const panelled = around ? around.panel : !settling && !(lentOn && ofAgent);
   // Whoever draws the words lays them out too, so the paper is only how this computer shows them.
   const unlaid = laidHere || staged;
-  const focused = useFocusMode(Boolean(open) && !staged);
+  const focused = useFocusMode(Boolean(open));
   const laid = useMemo(() => laidIn(body), [body]);
   const design = above ? (aboveWears ?? "tisty") : laid.design;
   const leaf =
@@ -1140,7 +1140,7 @@ export default function Docs({
               data-keeps-writing=""
               className="absolute top-2 left-full z-10 ml-3"
             />
-            {drawnBy && (
+            {drawnBy && !focused && (
               <SheetBorder
                 plugin={drawnBy}
                 plain={sheetHere.asked}

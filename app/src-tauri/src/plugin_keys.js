@@ -19,6 +19,7 @@
   const altOf = getter(KEYS, 'altKey')
   const repeatOf = getter(KEYS, 'repeat')
   const composingOf = getter(KEYS, 'isComposing')
+  const takenOf = getter(self.Event, 'defaultPrevented')
   const dataOf = getter(self.MessageEvent, 'data')
   const buttonOf = getter(self.MouseEvent, 'button')
   const leftOf = getter(self.MouseEvent, 'clientX')
@@ -31,6 +32,7 @@
   const { dispatchEvent } = self.EventTarget.prototype
   const { toggleAttribute } = self.Element.prototype
   const say = self.MessagePort.prototype.postMessage
+  const wait = self.setTimeout
   const letterAt = String.prototype.charCodeAt
 
   let list = []
@@ -111,6 +113,10 @@
       new KEYS('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }),
     ])
 
+  // Said once the page has met it: what it used for something of its own is not for the window.
+  const weighed = (event) =>
+    apply(wait, self, [() => !apply(takenOf, event, []) && apply(say, port1, ['untaken']), 0])
+
   port1.onmessage = (event) => {
     const told = apply(dataOf, event, [])
     if (told === 'menu') menus = true
@@ -128,6 +134,7 @@
       const one = held ? null : asked(event)
       if (!one || written(event, one.keeps)) {
         const key = apply(keyOf, event, [])
+        if (key === 'Escape' && !held) weighed(event)
         if (!apply(repeatOf, event, []) && !idle(key) && !asksMenu(event, key)) (key === 'Tab' ? stepped : acted)()
         return
       }

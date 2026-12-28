@@ -4,6 +4,7 @@ import { focusTo } from "../focusing";
 import { letterOf, modKey, shortcut } from "./macKeys";
 
 export const FINDER = "side-finder";
+export const SEEKER = "page-seeker";
 export const FIND_KEY = shortcut("K");
 
 export function useFindKey(shown: boolean, onFind: () => void) {
@@ -22,6 +23,15 @@ export function useFindKey(shown: boolean, onFind: () => void) {
 }
 
 export const covered = (): boolean => document.querySelector('[aria-modal="true"]') !== null;
+
+// Its own field closes it, so the words found stay chosen as they would by hand.
+export const shutSeeker = (): boolean => {
+  const field = document.getElementById(SEEKER);
+  field?.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
+  return field !== null;
+};
 
 export const focusFinder = () => document.getElementById(FINDER)?.focus();
 

@@ -521,7 +521,8 @@ The full list is in the Tisty Markdown guide, under [what is outside the languag
 
 - The sidebar, the column beside the page and its margins go away.
 - A faint word count sits at the foot of the sheet and hides while you type.
-- `Esc` leaves, once nothing on the page is waiting for it, and so does the same shortcut.
+- `Esc` leaves, and so does the same shortcut. If a menu, a box or a list of suggestions is open, the first `Esc` only closes it.
+- It works in the Diary and in Ideas too: it leaves the sheet alone. Dimming the other paragraphs and the typewriter do not apply there.
 - It is not kept: Tisty always opens with the sidebar. Its options are in [Settings › Look and window](Settings#look-and-window).
 
 **The toolbar** stays out of sight until you look for it.

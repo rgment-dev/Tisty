@@ -5,8 +5,13 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel as answering};
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
+use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, sel};
-use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType};
+use objc2_app_kit::{
+    NSEvent, NSEventMask, NSEventModifierFlags, NSEventType,
+    NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification,
+};
+use objc2_foundation::{NSNotification, NSNotificationCenter};
 use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, Wry};
 use tisty_core::config::Closing;
@@ -46,7 +51,35 @@ impl Lifecycle for Current {
         }
     }
 
-    fn window_made(&self, _window: &WebviewWindow) {}
+    /// tao hands the keyboard to a view of its own as a window enters or leaves full screen, and the page hears no more keys.
+    #[allow(unsafe_code)]
+    fn window_made(&self, window: &WebviewWindow) {
+        let Ok(ours) = window.ns_window() else {
+            return;
+        };
+        // SAFETY: Both names are constants of AppKit, there for as long as it runs.
+        let settled = unsafe {
+            [
+                NSWindowDidEnterFullScreenNotification,
+                NSWindowDidExitFullScreenNotification,
+            ]
+        };
+        for told in settled {
+            let page: tauri::Webview = window.as_ref().clone();
+            let heard = RcBlock::new(move |_: NonNull<NSNotification>| {
+                let _ = page.set_focus();
+            });
+            // SAFETY: Tauri gives the window that is open, and the block runs on the main thread, where AppKit posts it.
+            let _ = unsafe {
+                NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+                    Some(told),
+                    Some(&*ours.cast::<AnyObject>()),
+                    None,
+                    &heard,
+                )
+            };
+        }
+    }
 
     fn ran(&self, app: &AppHandle, event: &RunEvent) {
         if matches!(event, RunEvent::Reopen { .. }) {

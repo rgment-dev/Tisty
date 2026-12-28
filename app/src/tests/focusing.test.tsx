@@ -18,7 +18,7 @@ import { t } from "../locales";
 import { ROWS } from "../settingsRows";
 import { FOCUS_KEY, Focused, FocusSaid, focusRules, useFocusMode } from "../ui/Focusing";
 import FocusOptions from "../ui/FocusOptions";
-import { findNow } from "../ui/finding";
+import { findNow, SEEKER } from "../ui/finding";
 import { above } from "./above";
 import { owned } from "./theme";
 
@@ -373,24 +373,30 @@ describe("the full screen left by hand", () => {
 });
 
 describe("the rules written for the page", () => {
-  it("dim every block but the one with the caret", () => {
-    expect(focusRules({ dim: true, typewriter: false }, 3).split("\n")).toEqual([
-      ".page > [data-at]:not(:nth-child(3)), .page > [data-at]:not(:nth-child(3)) *, .page > [data-at]:not(:nth-child(3)) *::before, .page > [data-at]:not(:nth-child(3)) *::after, .page > [data-at]:not(:nth-child(3)) ::marker { color: var(--tisty-soft) !important; }",
-      ".page > [data-at]:not(:nth-child(3)) :is(img, svg, canvas, video) { opacity: 0.5; }",
-    ]);
+  it("dim the day of the title and its menu with it, in the ink of the page", () => {
+    const rules = focusRules(".page > p", null, true);
+    expect(rules).toContain(".page-dateline:not(:hover, :focus-within)");
+    expect(rules).toContain(".page-more-row > button:not(:hover, :focus-within)");
+    expect(rules).toContain("color: var(--tisty-ink) !important");
+    expect(focusRules("", null, true)).toBe("");
   });
 
-  it("dim nothing while no block holds the caret", () => {
-    expect(focusRules({ dim: true, typewriter: false }, 0)).toBe("");
+  it("fade every block named, text and pictures alike", () => {
+    expect(focusRules(".page > p", null)).toBe(".page > p { opacity: 0.5; }");
   });
 
-  it("leave room under the last line for the typewriter", () => {
-    expect(focusRules({ dim: false, typewriter: true }, 2)).toBe(".page { padding-bottom: 50vh; }");
+  it("write nothing while no block holds the caret and no room is asked for", () => {
+    expect(focusRules("", null)).toBe("");
   });
 
-  it("write both, and neither when neither is chosen", () => {
-    expect(focusRules({ dim: true, typewriter: true }, 1).split("\n")).toHaveLength(3);
-    expect(focusRules({ dim: false, typewriter: false }, 1)).toBe("");
+  it("make room over the first line and under the last, past what the sheet says", () => {
+    const [body, row] = focusRules("", "around").split("\n");
+    expect(body).toBe("body { padding-block: calc(50vh / var(--text-zoom, 1)) !important; }");
+    expect(row).toBe(".page-more-row { margin-top: calc(50vh / var(--text-zoom, 1)); }");
+  });
+
+  it("measure the room apart from a frame that grows with its page", () => {
+    expect(focusRules("", { tall: 400 })).toBe(".page { padding-bottom: 400px !important; }");
   });
 });
 
@@ -513,11 +519,35 @@ describe("the style the mode writes into the page", () => {
     expect(rules()).toContain(":not(:nth-child(3))");
   });
 
-  it("pads the page for the typewriter", () => {
+  it("makes room for the typewriter once the caret stands on the page", () => {
     focusWay("typewriter", true);
+    const page = sheet();
+    window.getSelection()?.removeAllRanges();
     render(<Focused body="x" page={document} />);
     act(() => focusTo(true));
-    expect(rules()).toBe(".page { padding-bottom: 50vh; }");
+    expect(rules()).toBe("");
+    chooseIn(page.children[1].firstChild as Node);
+    expect(rules()).toContain("padding-block");
+  });
+
+  it("fades the lines out of the caret's paragraph in the Markdown view", () => {
+    focusWay("dim", true);
+    const page = document.createElement("div");
+    page.className = "page whole";
+    page.innerHTML =
+      '<div class="editing"><div class="cm-content"><div class="cm-line"># Title</div><div class="cm-line"><br></div><div class="cm-line">one</div><div class="cm-line">two</div><div class="cm-line"><br></div><div class="cm-line">three</div></div></div>';
+    document.body.append(page);
+    render(<Focused body="x" page={document} />);
+    act(() => focusTo(true));
+    chooseIn(page.querySelectorAll(".cm-line")[3].firstChild as Node);
+    const lines = [...page.querySelectorAll(".cm-line")];
+    const faint = rules()?.split(" { ")[0] ?? "";
+    expect(lines.filter((one) => one.matches(faint)).map((one) => one.textContent)).toEqual([
+      "# Title",
+      "",
+      "",
+      "three",
+    ]);
   });
 
   it("keeps a single style, and takes it away with the mode", () => {
@@ -600,23 +630,128 @@ describe("the keys of a page shown in its own frame", () => {
     }
   });
 
-  it("does not leave while the caret is in a block being written", () => {
+  // As the page answers Esc: one chooses the block of the caret, the next lets it go.
+  it("leaves on the first Esc from a block being written", () => {
     const page = framed();
     page.body.innerHTML = '<div class="page" contenteditable="true"><p data-at="1">hola</p></div>';
     render(<Focused body="hola" page={page} />);
     act(() => focusTo(true));
     caretIn(page, page.querySelector("p")?.firstChild as Node);
-    keyIn(page, "Escape");
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(focused()).toBe(false);
+  });
+
+  it("leaves with the same Esc that lets go of blocks already chosen", () => {
+    const page = framed();
+    page.body.innerHTML = '<div class="page"><p data-at="1" class="chosen-block">hola</p></div>';
+    page.addEventListener("keydown", (event) => {
+      event.preventDefault();
+      page.querySelector("p")?.classList.remove("chosen-block");
+    });
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(focused()).toBe(false);
+  });
+
+  it("leaves the Markdown view on the first Esc, before its editor chooses the paragraph", () => {
+    const page = framed();
+    page.body.innerHTML =
+      '<div class="page whole"><div class="editing cm-editor"><p class="cm-line">hola</p></div></div>';
+    const met = vi.fn();
+    page.querySelector("p")?.addEventListener("keydown", met);
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    expect(focused()).toBe(false);
+    expect(met).not.toHaveBeenCalled();
+  });
+
+  it("shuts the menu of the Markdown bar first, and leaves on the next Esc", () => {
+    const page = framed();
+    page.body.innerHTML =
+      '<div class="page whole"><div class="cm-editor"><p class="cm-line">hola</p><div class="cm-bar-menu"></div></div></div>';
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(page.querySelector<HTMLElement>(".cm-bar-menu")?.hidden).toBe(true);
+    expect(focused()).toBe(true);
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    expect(focused()).toBe(false);
+  });
+
+  it("shuts the calendar of the day first", () => {
+    const page = framed();
+    page.body.innerHTML =
+      '<div class="page"><p data-at="1">hola</p></div><div class="page-dateline"><button aria-expanded="true"></button></div>';
+    const day = page.querySelector("button") as HTMLElement;
+    day.addEventListener("click", () => day.setAttribute("aria-expanded", "false"));
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(day.getAttribute("aria-expanded")).toBe("false");
+    expect(focused()).toBe(true);
+  });
+
+  it("shuts the finder of the page first, with the caret back on the sheet", () => {
+    const page = framed();
+    page.body.innerHTML = '<div class="page"><p data-at="1">hola</p></div>';
+    const field = document.createElement("input");
+    field.id = SEEKER;
+    field.addEventListener("keydown", () => field.remove());
+    document.body.append(field);
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(field.isConnected).toBe(false);
+    expect(focused()).toBe(true);
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(focused()).toBe(false);
+  });
+
+  it("closes the suggestions of the Markdown view first", () => {
+    const page = framed();
+    page.body.innerHTML =
+      '<div class="page whole"><div class="cm-editor"><p class="cm-line">/</p><ul class="cm-tooltip-autocomplete"></ul></div></div>';
+    page.querySelector("p")?.addEventListener("keydown", (event) => {
+      event.preventDefault();
+      page.querySelector("ul")?.remove();
+    });
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(focused()).toBe(true);
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    expect(focused()).toBe(false);
+  });
+
+  it("stays on an Esc that only closed something of a block open in its place", () => {
+    const page = framed();
+    page.body.innerHTML = '<div class="page"><div class="editing"><p>hola</p></div></div>';
+    page.querySelector(".editing")?.addEventListener("keydown", (event) => event.preventDefault());
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
     tick();
     expect(focused()).toBe(true);
   });
 
-  it("does not leave while a block is chosen", () => {
+  it("stays on an Esc that ends a word still being composed", () => {
     const page = framed();
-    page.body.innerHTML = '<div class="page"><p data-at="1" class="chosen-block">hola</p></div>';
+    page.body.innerHTML = '<div class="page"><p data-at="1">hola</p></div>';
     render(<Focused body="hola" page={page} />);
     act(() => focusTo(true));
-    keyIn(page, "Escape");
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, isComposing: true });
+    act(() => {
+      page.body.dispatchEvent(event);
+    });
     tick();
     expect(focused()).toBe(true);
   });
@@ -689,6 +824,13 @@ describe("the typewriter in a page that cannot scroll itself", () => {
     view.scrollBy = vi.fn() as never;
     const page = frame.contentDocument as Document;
     page.body.innerHTML = '<div class="page"><p data-at="1">hola</p></div>';
+    if (scrolls) {
+      page.documentElement.classList.add("tall");
+      // The frame may stay a little shorter than its page, and still nothing in it scrolls.
+      Object.defineProperty(page.documentElement, "scrollHeight", { value: 1949 });
+      Object.defineProperty(page.documentElement, "clientHeight", { value: 1841 });
+      Object.defineProperty(page, "scrollingElement", { value: page.documentElement });
+    }
     return { page, by, own: view.scrollBy as unknown as ReturnType<typeof vi.fn> };
   };
   const typed = (page: Document) => {
@@ -701,6 +843,27 @@ describe("the typewriter in a page that cannot scroll itself", () => {
       page.dispatchEvent(new Event("input"));
     });
   };
+
+  it("leaves the page where a press or the wheel put it, until a key moves the caret", () => {
+    const { page, own } = framed(false);
+    focusWay("typewriter", true);
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    typed(page);
+    own.mockClear();
+    const moves = () =>
+      act(() => {
+        page.dispatchEvent(new Event("selectionchange"));
+      });
+    page.dispatchEvent(new Event("pointerdown"));
+    moves();
+    own.mockClear();
+    moves();
+    expect(own).not.toHaveBeenCalled();
+    page.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
+    moves();
+    expect(own).toHaveBeenCalled();
+  });
 
   it("scrolls the box around the frame instead", () => {
     const { page, by, own } = framed(true);

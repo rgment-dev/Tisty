@@ -1,5 +1,5 @@
 import { type FocusWay, focusWay, useFocusWays } from "../focusing";
-import { t } from "../locales";
+import { fill, t } from "../locales";
 import type { Word } from "./Card";
 import { FOCUS_KEY } from "./Focusing";
 import { Band, Knob, Line } from "./Rows";
@@ -16,7 +16,7 @@ export default function FocusOptions({ tell }: { readonly tell: (word?: Word) =>
   const ways = useFocusWays();
   return (
     <>
-      <Band label={t("focusMode")} tag={<span className="text-faint">{FOCUS_KEY}</span>} />
+      <Band label={t("focusMode")} tag={fill("focusWhen", FOCUS_KEY)} />
       <div className="border-t border-hair">
         {LINES.map(({ way, row, why }) => (
           <Line key={way} row={row} why={t(why)} which="focus">

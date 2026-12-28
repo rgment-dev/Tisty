@@ -1,5 +1,6 @@
 import type { PageKind } from "tisty-api";
 import { goingNow, onGoing } from "../dropLater";
+import { focused, focusWays } from "../focusing";
 import { modKey } from "../ui/macKeys";
 
 export const KEYS_SAID = "tisty-keys";
@@ -13,6 +14,7 @@ export const TURNED = "turned";
 export const OVER = "over";
 export const AWAY = "away";
 export const ESCAPED = "escape";
+export const UNTAKEN = "untaken";
 const POINTED = "tisty:frame-pointed";
 const ESCAPES = "tisty:frame-escapes";
 const SEALED_ORIGIN = "null";
@@ -52,6 +54,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   letter("even", "0", { code: "Numpad0", shift: null }),
   letter("seek", "f", { only: "block" }),
   letter("reader", "r", { shift: true, only: "sheet" }),
+  letter("focus", "f", { shift: true, only: "sheet" }),
+  letter("full", "F11", { code: "F11", shift: null, command: false, only: "sheet" }),
 ];
 
 // An editor of a block undoes its own words.
@@ -62,9 +66,11 @@ const UNDO = letter("undo", "z", { keeps: "fields" });
 
 const ctrlCommands = modKey({ ctrlKey: true, metaKey: false });
 
+const asked = ({ name }: Shortcut) => name !== "full" || focusWays().full;
+
 const heardIn = (kind: PageKind, whole: boolean) =>
-  [...SHORTCUTS, ...(goingNow() && !BLOCKS.has(kind) ? [UNDO] : [])].filter(({ only }) =>
-    only ? only === kind : whole,
+  [...SHORTCUTS, ...(goingNow() && !BLOCKS.has(kind) ? [UNDO] : [])].filter(
+    (one) => (one.only ? one.only === kind : whole) && asked(one),
   );
 
 export const told = (kind: PageKind = "view", whole = true) =>
@@ -89,6 +95,8 @@ const pressed = ({ key, code, shift, command }: Shortcut) =>
     bubbles: true,
     cancelable: true,
   });
+
+const ESCAPE = letter("leave", "Escape", { code: "Escape", command: false });
 
 const share = (said: unknown) => (typeof said === "number" && said > 0 ? Math.min(said, 1) : 0);
 
@@ -177,6 +185,11 @@ export function hearsKeys(
     if (one && page.activeElement === frame && page.hasFocus())
       document.body.dispatchEvent(pressed(one));
   };
+  // The page took it for nothing of its own, so with focus mode on it leaves the mode, as over a page of Tisty's.
+  const untaken = () => {
+    if (kind === "sheet" && focused() && page.activeElement === frame)
+      document.body.dispatchEvent(pressed(ESCAPE));
+  };
   const tellsKeys = (to: MessagePort, whole: boolean): (() => void) => {
     const tells = () => to.postMessage(told(kind, whole));
     if (heardIn(kind, whole).length) tells();
@@ -210,6 +223,7 @@ export function hearsKeys(
       if (data === MOVED) return onMoved?.();
       if (data === PRESSED) return onPressed?.();
       if (data === TURNED) return onTurned?.();
+      if (data === UNTAKEN) return untaken();
       if (Array.isArray(data) && data[0] === GLANCE) return onGlance?.(data.slice(1));
       if (Array.isArray(data) && data[0] === MENU)
         return menus ? asksMenu(frame, data[1], data[2]) : undefined;

@@ -2,6 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import type { Editing } from "tisty-editor/edit";
 import { fill, t } from "../locales";
 import { BLOCK_DRAWN } from "../plugins/blocks";
+import { SEEKER } from "./finding";
 import { pageSeeker, type Seeker, type Sought, textSeeker } from "./pageSeeking";
 import { searchField } from "./searchField";
 import { findAsked } from "./wholeKeys";
@@ -136,6 +137,7 @@ function Finder({
         <input
           {...searchField}
           ref={field}
+          id={SEEKER}
           type="search"
           value={said}
           placeholder={t("seekPage")}

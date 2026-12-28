@@ -160,6 +160,8 @@ export default function Dateline({ frame, turned, dated }: Props) {
     const seeing = view.ResizeObserver ? new view.ResizeObserver(lay) : null;
     const sheet = page.querySelector(".page");
     if (sheet) seeing?.observe(sheet);
+    // Focus mode makes room over the title, which moves it and keeps its size.
+    seeing?.observe(page.documentElement);
     const title = titleOf(page);
     if (title) seeing?.observe(title);
     seeing?.observe(row);
