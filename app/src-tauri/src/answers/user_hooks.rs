@@ -890,12 +890,23 @@ pub fn agent_hook_meters(session: tauri::State<'_, Mutex<Session>>) -> Vec<HookM
     hook_meters(&session, Period::Change)
 }
 
-/// The name its calls are kept under, for the one document those are told of.
-pub(crate) fn measured_as(session: &impl Reads, file: &str) -> Option<String> {
+// The name its calls are kept under, for the one document those are told of.
+fn measured_as(session: &impl Reads, file: &str) -> Option<String> {
     let files = hook_files(session);
     let (name, _) = files.iter().find(|(_, one)| one == file)?;
     let (_, told) = files.iter().find(|(one, _)| one == name)?;
     (told == file).then(|| name.clone())
+}
+
+/// Marks from when the calls of the hook of a document count; `None` where that document has no calls of its own.
+pub(crate) fn meter_marked(
+    session: &impl Reads,
+    file: &str,
+    on: bool,
+) -> Option<tisty_core::Result<()>> {
+    let hook = measured_as(session, file)?;
+    let now = jiff::Timestamp::now();
+    Some(hook_meter::mark(session.paths().cache(), &hook, on, now))
 }
 
 pub(crate) fn hook_meters(session: &Mutex<Session>, period: Period) -> Vec<HookMeter> {

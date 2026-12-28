@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use serde_json::Value;
-use tisty_core::api::mcp::hook_meter::{self, Period};
+use tisty_core::api::mcp::hook_meter::Period;
 use tisty_plugin::calls::agents::AgentsSetMeterMark;
 use tisty_plugin::calls::agents::meters::MeterPeriod;
 use tisty_plugin::calls::{Answer, Answered, Fault, read};
@@ -28,9 +28,9 @@ pub fn call(session: &Mutex<Session>, record: &Installed, args: &Value) -> Resul
     if !reached(&session, record, id.as_str()) {
         return Err(Refused::Missing.into());
     }
-    let hook = user_hooks::measured_as(&*session, id.as_str()).ok_or(Refused::Missing)?;
-    let now = jiff::Timestamp::now();
-    hook_meter::mark(session.paths.cache(), &hook, on, now).map_err(|_| Refused::Failed)?;
+    user_hooks::meter_marked(&*session, id.as_str(), on)
+        .ok_or(Refused::Missing)?
+        .map_err(|_| Refused::Failed)?;
     Ok(said(&Answered {
         answer: Answer::Done,
     })?)
