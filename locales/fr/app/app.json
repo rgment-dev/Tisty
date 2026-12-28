@@ -2710,6 +2710,7 @@
   "sealMissingHere": "Utilise la version de cet ordinateur : modifie un peu le document et réessaie. Les changements plus récents faits sur un autre ordinateur restent de côté, et tu ne les verras que dans l'historique des versions de cet autre ordinateur.",
   "sealMissingDelete": "Supprime le document définitivement, si tu n'en as plus besoin, et réessaie.",
   "sealMissingUnread": "Cet ordinateur n'a pas encore lu tout ce qu'il y a dans ton cloud. Synchronise et réessaie.",
+  "sealMissingUnreadClosed": "Un autre ordinateur a écrit pendant la copie, et celui-ci ne l'a pas encore lu. Annule, synchronise et recommence.",
   "sealSealed": "Ton cloud est chiffré",
   "sealOldCopy": "L'ancienne copie non chiffrée reste dans {{name}} jusqu'à ce que tu la supprimes.",
   "sealLocked": "Ton cloud est chiffré, et cet ordinateur n'a pas encore sa clé",

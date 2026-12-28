@@ -2710,6 +2710,7 @@
   "sealMissingHere": "Usa la versión de este equipo: cambia algo en el documento y reintenta. Los cambios más nuevos que hiciste en otro equipo quedan atrás, y solo los verás en el historial de versiones de ese equipo.",
   "sealMissingDelete": "Elimina el documento para siempre, si ya no lo necesitas, y reintenta.",
   "sealMissingUnread": "Este equipo todavía no ha leído todo lo que hay en tu nube. Sincroniza y reintenta.",
+  "sealMissingUnreadClosed": "Otro equipo escribió mientras se hacía la copia, y este todavía no lo ha leído. Cancela, sincroniza y vuelve a empezar.",
   "sealSealed": "Tu nube está cifrada",
   "sealOldCopy": "La copia antigua sin cifrar sigue en {{name}} hasta que la borres.",
   "sealLocked": "Tu nube está cifrada y este equipo todavía no tiene su llave",

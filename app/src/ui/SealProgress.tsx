@@ -115,7 +115,7 @@ export default function SealProgress({
         </p>
       )}
       {told.stopped && told.missing && told.missing.length > 0 && (
-        <SealMissing missing={told.missing} unread={Boolean(told.unread)} />
+        <SealMissing missing={told.missing} unread={Boolean(told.unread)} closed={at > 0} />
       )}
       <p className="mt-3 text-[11.5px] text-faint">{t(footSaid)}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2 empty:hidden">

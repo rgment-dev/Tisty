@@ -729,4 +729,11 @@ describe("files of the cloud that do not open", () => {
     expect(screen.getByText(/Sync and try again/)).toBeTruthy();
     expect(screen.queryByText(/Use the version on this computer/)).toBeNull();
   });
+
+  it("ask to start again once the cloud is closed, where no sync reads", async () => {
+    await turning({ ...copying, ...why, step: "settling", missing, unread: true });
+
+    expect(screen.getByText(/Cancel, sync and start again/)).toBeTruthy();
+    expect(screen.queryByText(/Sync and try again/)).toBeNull();
+  });
 });

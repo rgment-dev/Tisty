@@ -2710,6 +2710,7 @@
   "sealMissingHere": "Use the version on this computer: change something in the document and try again. The newer changes you made on another computer are left behind, and you will only see them in the version history of that computer.",
   "sealMissingDelete": "Delete the document for good, if you no longer need it, and try again.",
   "sealMissingUnread": "This computer has not read everything in your cloud yet. Sync and try again.",
+  "sealMissingUnreadClosed": "Another computer wrote while the copy was being made, and this one has not read it yet. Cancel, sync and start again.",
   "sealSealed": "Your cloud is encrypted",
   "sealOldCopy": "The old unencrypted copy stays in {{name}} until you delete it.",
   "sealLocked": "Your cloud is encrypted, and this computer does not hold its key yet",
