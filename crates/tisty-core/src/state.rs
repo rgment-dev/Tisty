@@ -104,14 +104,6 @@ pub fn short_enough(text: &str) -> crate::Result<()> {
 }
 
 impl State {
-    pub fn replay(events: &[Event]) -> Self {
-        let mut state = Self::default();
-        for event in events {
-            state.apply(event);
-        }
-        state
-    }
-
     pub fn shut(&self, id: DocId) -> bool {
         self.docs.get(&id).is_some_and(|one| {
             one.locked
