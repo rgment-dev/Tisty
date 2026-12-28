@@ -243,7 +243,15 @@ fn merging(
     for _ in 0..WEAVES_AT_MOST {
         let raw =
             docs::read(&root, &file).map_err(|e| failed(e, "a task's page could not be read"))?;
-        let merged = match merge::merged(&base, &mine, &raw) {
+        // The page was shown with the task's ticks on, which the disk may lack: alike but for them, nobody wrote.
+        let theirs = stages::ticked(&task, &raw);
+        let woven = match docs::unchanged(&stages::ticked(&task, &base), &theirs) {
+            true => Some(mine.clone()),
+            false => {
+                merge::merged(&base, &mine, &raw).or_else(|| merge::merged(&base, &mine, &theirs))
+            }
+        };
+        let merged = match woven {
             Some(merged) => merged,
             None if mine_stands => super::weaving::ended_as(
                 &raw,
@@ -260,7 +268,6 @@ fn merging(
             }
         };
         let whole = stages::ticked(&task, &merged);
-        let theirs = stages::ticked(&task, &raw);
         let changed = !docs::unchanged(&raw, &whole);
         if changed {
             let seen = docs::print_of_text(&raw);

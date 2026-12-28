@@ -34,9 +34,11 @@ const disk = vi.hoisted(() => ({
   sent: 0,
   woven: 0,
   wovenOver: "",
+  asked: [] as { n: number; body: string }[],
   opening: null as Promise<void> | null,
   saving: null as Promise<void> | null,
   answering: null as Promise<void> | null,
+  weaving: null as Promise<void> | null,
   sheets: [] as Sheeted[],
 }));
 
@@ -62,11 +64,12 @@ vi.mock("@tauri-apps/api/core", () => ({
       return { file: FILE, print: disk.body };
     }
     if (cmd === "doc_write") {
+      disk.asked.push({ n: args.turn.n, body: args.body });
       await disk.saving;
       if (disk.shut) throw { code: "documentHeldOpen" };
       if (disk.hand !== args.turn.hand) throw { code: "saveLate", name: FILE };
       disk.sent += 1;
-      if (args.since !== undefined && args.since !== disk.body)
+      if (args.body !== disk.body && args.since !== undefined && args.since !== disk.body)
         throw { code: "documentMoved", name: FILE, landed: disk.landed };
       disk.body = args.body;
       disk.landed = args.turn.n;
@@ -77,6 +80,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "task_doc_merge") {
       disk.woven += 1;
       if (disk.shut) throw { code: "documentHeldOpen" };
+      await disk.weaving;
       disk.wovenOver = args.base;
       const woven = laidOver(args.base, args.mine, disk.body);
       if (woven !== null) disk.body = woven;
@@ -141,6 +145,8 @@ beforeEach(() => {
     opening: null,
     saving: null,
     answering: null,
+    weaving: null,
+    asked: [],
   });
   disk.sheets = [];
   told.length = 0;
@@ -649,4 +655,89 @@ it("that landed while the page was read for a step are not taken off the screen"
   expect(last().value).toBe(NEWER);
   expect(disk.body).toBe(NEWER);
   expect(clash()).toBeNull();
+});
+
+const givesUp = () => act(() => vi.advanceTimersByTimeAsync(31_000));
+const slowly = () =>
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+
+it("given up on with their page closed, that land under the next one before it is shown, stay there", async () => {
+  slowly();
+  const first = await opened();
+  const save = savesLater();
+  await typed(LATE);
+  first.unmount();
+  await givesUp();
+  const read = readLater();
+  render(<TaskWords task={task} onError={(e) => told.push(e)} />);
+  await rests();
+  await save();
+  await read();
+  await screen.findByTestId("sheet");
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("given up on three times are what the next ones go over, though only the second landed", async () => {
+  slowly();
+  await opened();
+  disk.saving = new Promise(() => {});
+  const words = [1, 2, 3].map((one) => `${WAS}\nsal ${one}\n`);
+  for (const one of words) {
+    await typed(one);
+    await rests();
+    await givesUp();
+  }
+  const second = disk.asked.find((one) => one.body === words[1]);
+  Object.assign(disk, { body: words[1], landed: second?.n, saving: null });
+  await typed(`${WAS}\nsal 4\n`);
+  await rests();
+  await act(() => vi.advanceTimersByTimeAsync(31_000));
+  expect(disk.wovenOver).toBe(words[1]);
+  expect(disk.body).toBe(`${WAS}\nsal 4\n`);
+}, 8000);
+
+it("that wait on a weave with no answer are saved once it is given up on", async () => {
+  slowly();
+  await opened();
+  disk.body = LATE;
+  disk.weaving = new Promise(() => {});
+  await typed(NEWER);
+  await rests();
+  disk.weaving = null;
+  await givesUp();
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("are said to wait again when the file is held once more after a weave", async () => {
+  slowly();
+  await opened();
+  Object.assign(disk, { body: LATE, shut: true });
+  await typed(NEWER);
+  await rests();
+  expect(told).toHaveLength(1);
+  disk.shut = false;
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(disk.body).toBe(BOTH);
+  disk.shut = true;
+  await typed(`${BOTH}\nsal\n`);
+  await rests();
+  expect(told).toHaveLength(2);
+}, 8000);
+
+it("are saved with no clash once another window has only read the page", async () => {
+  await opened();
+  disk.hand = "another";
+  await typed(NEWER);
+  await rests();
+  expect(disk.body).toBe(NEWER);
+  expect(last().value).toBe(NEWER);
+  expect(clash()).toBeNull();
+  expect(told).toEqual([]);
 });

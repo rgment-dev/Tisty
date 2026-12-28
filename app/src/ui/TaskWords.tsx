@@ -36,7 +36,6 @@ import {
   cut,
   holds,
   kept as keptOnce,
-  landedWords,
   queued,
   refusedForGood,
   settled as saved,
@@ -125,7 +124,8 @@ const real = (said: unknown): TaskDoc | null => {
   return typeof one?.file === "string" && typeof one.body === "string" ? (one as TaskDoc) : null;
 };
 
-const pageOf = (id: string): Promise<TaskDoc | null> => taskDocOpen(id, turnHeld()).then(real);
+const pageOf = (id: string): Promise<TaskDoc | null> =>
+  within(taskDocOpen(id, turnHeld())).then(real);
 
 export default function TaskWords({
   task,
@@ -451,6 +451,8 @@ function Written({
   const known = useRef(left?.base ?? doc.body);
   // Of the body last read or saved here: a save goes over that one alone, and is refused when the disk holds another.
   const print = useRef(doc.print);
+  // What this page sent and was not answered, by turn: one that landed all the same is what the next words were typed over.
+  const sent = useRef(new Map<number, string>());
   const learnt = useRef(doc.body);
   const typed = useRef(left?.words ?? doc.body);
   // A settle this page made on its own leaves the sheet's «before» behind, so the next one starts from what was learnt.
@@ -476,7 +478,7 @@ function Written({
       let from = base;
       let mine = typed.current;
       const wove = () =>
-        taskDocMerge(task.id, from, mine).catch((e) => {
+        within(taskDocMerge(task.id, from, mine)).catch((e) => {
           if (PASSING.has(codeOf(e) ?? "")) throw e;
           return false;
         });
@@ -494,12 +496,23 @@ function Written({
     [task.id, landed],
   );
 
+  // A page another program holds open is tried again on its own, and said once, not at every try.
+  const flushing = useRef<() => void>(() => {});
+  const retry = useMemo(() => backoff(() => flushing.current()), []);
+  const heldSaid = useRef(false);
+  // A page that is gone sends nothing more: its words wait in the draft, and a late retry would write them over newer ones.
+  const live = useRef(true);
+  useEffect(() => () => retry.reset(), [retry]);
+
   // The woven page replaces the words where they changed: the sheet stays, and so do its caret and focus.
   const tookIn = useCallback(
     ({ body, print: seen }: TaskDoc) => {
       waiting.current = null;
       stale.current = false;
       print.current = seen;
+      sent.current.clear();
+      retry.reset();
+      heldSaid.current = false;
       // What the agent wrote is the task's already: only what is typed after it is still to settle.
       if (unsettled.current === null) learnt.current = body;
       answered(key);
@@ -509,16 +522,8 @@ function Written({
       typed.current = body;
       setText(body);
     },
-    [key],
+    [key, retry],
   );
-
-  // A page another program holds open is tried again on its own, and said once, not at every try.
-  const flushing = useRef<() => void>(() => {});
-  const retry = useMemo(() => backoff(() => flushing.current()), []);
-  const heldSaid = useRef(false);
-  // A page that is gone sends nothing more: its words wait in the draft, and a late retry would write them over newer ones.
-  const live = useRef(true);
-  useEffect(() => () => retry.reset(), [retry]);
 
   // What was typed is woven into what moved on beneath it, or kept until the person chooses.
   // The weave waits in the save's line, so leaving the app waits for it before asking.
@@ -623,6 +628,7 @@ function Written({
     const base = known.current;
     // Kept, so a save that failed is still owed when the app is left, and a draft holds the words.
     const saving = keptOnce(key, next, async (turn) => {
+      sent.current.set(turn.n, next);
       const first = !file.current && !made.current;
       const into = await ensure(next);
       if (first) return print.current;
@@ -634,6 +640,7 @@ function Written({
     // One given up on that lands later tells nothing here: what is known by then may be newer.
     const answers = (fresh: string | undefined) => {
       print.current = fresh;
+      sent.current.clear();
       landed();
       known.current = next;
       letDraftGo(key);
@@ -654,8 +661,8 @@ function Written({
       }
       if (!refusedForGood(e)) keepDraft(key, { words: newest, base });
       if (code === "documentMoved" || taken) {
-        // A save given up on that landed after all: these words were typed over those, not over what was known before.
-        known.current = landedWords(key, nth) ?? known.current;
+        // One given up on that landed after all: this page's words were typed over those, not over what was known before.
+        known.current = sent.current.get(nth ?? 0) ?? known.current;
         clashed(e);
       } else if (refusedForGood(e)) failed.current?.(e);
       else {
@@ -715,6 +722,7 @@ function Written({
       taking.current = body === typed.current ? null : { from: typed.current, to: body };
       known.current = body;
       print.current = found.print;
+      sent.current.clear();
       typed.current = body;
       if (unsettled.current === null) learnt.current = body;
       setText(body);
@@ -793,7 +801,7 @@ function Written({
     setClash(false);
     // What the page moved on with stays wherever it does not clash with these words.
     ensure(mine)
-      .then(() => taskDocMerge(task.id, known.current, mine, "mine"))
+      .then(() => within(taskDocMerge(task.id, known.current, mine, "mine")))
       .then(() => {
         landed();
         known.current = mine;

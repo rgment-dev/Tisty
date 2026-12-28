@@ -153,3 +153,32 @@ fn a_task_without_a_page_has_no_print_to_save_over() {
 
     assert_eq!((page.file.as_str(), page.print.as_str()), ("", ""));
 }
+
+#[test]
+fn words_by_a_box_ticked_elsewhere_clash_with_nobody_when_nobody_wrote() {
+    let (_tmp, session, id, file) = session();
+    let page = opened(&session, &id, "a");
+    let mine = "- [x] cajas grandes\n\nleche\n";
+    assert_eq!(on_disk(&session, &file), RAW);
+
+    assert!(merging(&session, id, page.body, mine.into(), false).unwrap());
+
+    assert!(on_disk(&session, &file).contains("cajas grandes"));
+}
+
+#[test]
+fn words_by_a_box_the_disk_shows_open_are_woven_with_what_was_written_below() {
+    let (_tmp, session, id, file) = session();
+    let page = opened(&session, &id, "a");
+    let theirs = "- [ ] cajas\n\nleche y pan\n";
+    docs::write(&held(&session).paths.docs(), &file, theirs).unwrap();
+    let mine = "- [x] cajas grandes\n\nleche\n";
+
+    assert!(merging(&session, id, page.body, mine.into(), false).unwrap());
+
+    let now = on_disk(&session, &file);
+    assert!(
+        now.contains("cajas grandes") && now.contains("leche y pan"),
+        "{now:?}"
+    );
+}
