@@ -521,7 +521,8 @@ El **modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`, o la paleta) te deja a solas 
 
 - Se van la barra lateral, la columna junto a la página y sus márgenes.
 - Un contador de palabras tenue queda al pie de la hoja y se oculta mientras escribes.
-- `Esc` sale, y el mismo atajo también. Con el cursor en la hoja, el primer `Esc` elige el bloque y el segundo sale.
+- `Esc` sale, y el mismo atajo también. Si hay abierto un menú, un cuadro o una lista de sugerencias, el primer `Esc` solo lo cierra.
+- También funciona en el Diario y en Ideas: deja sola la hoja. Atenuar los demás párrafos y la máquina de escribir no se aplican ahí.
 - No se guarda: Tisty siempre abre con la barra lateral. Sus opciones están en [Configuración › Aspecto y ventana](Configuración#aspecto-y-ventana).
 
 La **barra de herramientas** no se ve hasta que la buscas.

@@ -3561,6 +3561,7 @@
   "closingDocTitle": "Son document",
   "closingClose": "Fermer",
   "focusMode": "Mode concentration",
+  "focusWhen": "{{name}} · Avec un document ouvert",
   "focusOn": "Entrer en mode concentration",
   "focusOff": "Quitter le mode concentration",
   "focusEntered": "Mode concentration, la feuille seule. {{name}} ou Échap pour en sortir",

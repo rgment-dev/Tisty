@@ -26,9 +26,9 @@ const RESTS = 1200;
 const STYLE = "tisty-focus";
 const OWN_KEYS = "input, textarea, select, [contenteditable], .cm-editor, [role='menu']";
 const FIELDS = "input, textarea, select";
-const PAGE_KEYS = `${FIELDS}, .editing, .cm-editor`;
 const MARKDOWN = ".page.whole";
 const HELD = `.${CHOSEN}, .cm-chosen`;
+const SUGGESTED = ".cm-tooltip-autocomplete";
 
 export const focusAsked = (event: KeyboardEvent): boolean =>
   modKey(event) && event.shiftKey && !event.altKey && !event.repeat && letterOf(event) === "f";
@@ -58,13 +58,20 @@ const pageKeys = (page: Document) => {
       return;
     }
     if (event.key !== "Escape" || composingKey(event) || !focused()) return;
-    // One Esc chooses the block of the caret and the next lets it go: that one leaves too, or the two would take turns forever.
-    const held = page.querySelector(HELD) !== null;
-    const own = page.querySelector(MARKDOWN) ? FIELDS : PAGE_KEYS;
     weighNotice(event);
+    const markdown = page.querySelector(MARKDOWN) !== null;
+    if (markdown && !page.querySelector(SUGGESTED) && leaving(event, FIELDS)) {
+      // The Markdown view would choose the paragraph with it.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      focusTo(false);
+      return;
+    }
+    // Blocks chosen before are let go with this same key, which the page then takes for itself.
+    const held = page.querySelector(HELD) !== null;
     setTimeout(() => {
-      if (!focused() || page.querySelector(HELD)) return;
-      if (held ? !noticed.has(event) && !covered() : leaving(event, own)) focusTo(false);
+      if (!focused()) return;
+      if (held ? !noticed.has(event) && !covered() : leaving(event, FIELDS)) focusTo(false);
     });
   };
   page.addEventListener("keydown", keyed, true);
@@ -187,6 +194,15 @@ const others = (page: Document): string => {
   return block ? `.page > [data-at]:not(:nth-child(${placeIn(block)}))` : "";
 };
 
+// The day of the title and its ⋯ lie outside the page, and are as faint as the title they belong to.
+const BESIDE_TITLE = [".page-dateline", ".page-more-row > button"];
+
+const aside = (page: Document): boolean => {
+  const caret = caretAt(page);
+  const block = caret?.closest(`${MARKDOWN} .cm-content > .cm-line, .page > [data-at]`);
+  return !block || placeIn(block) !== 1;
+};
+
 // A page drawn whole in a tall frame does not scroll itself; the box around the frame does.
 const scrollerAround = (view: Window): HTMLElement | null => {
   for (let up = view.frameElement?.parentElement; up; up = up.parentElement) {
@@ -207,8 +223,22 @@ const roomFor = (room: FocusRoom): string =>
     ? `body { padding-block: ${HALF} !important; }\n.page-more-row { margin-top: ${HALF}; }`
     : `.page { padding-bottom: ${room.tall}px !important; }`;
 
-export const focusRules = (faint: string, room: FocusRoom | null): string =>
-  [faint && `${faint} { opacity: 0.4; }`, room && roomFor(room)].filter(Boolean).join("\n");
+const FAINT = "opacity: 0.5;";
+
+/** `faint` is dimmed to half, which leaves the text at 3:1 or more on every paper; `untitled` when the title is among it. */
+export const focusRules = (faint: string, room: FocusRoom | null, untitled = false): string =>
+  [
+    faint && `${faint} { ${FAINT} }`,
+    ...(faint && untitled
+      ? [
+          `${BESIDE_TITLE.map((one) => `${one}:not(:hover, :focus-within)`).join(", ")} { ${FAINT} }`,
+          `${BESIDE_TITLE.flatMap((one) => [one, `${one} *`]).join(", ")} { color: var(--tisty-ink) !important; }`,
+        ]
+      : []),
+    room && roomFor(room),
+  ]
+    .filter(Boolean)
+    .join("\n");
 
 // The page watches its own body and its root's classes, so the mode writes one style of its own in the head.
 const dressed = (page: Document, ways: FocusWays): (() => void) => {
@@ -258,7 +288,7 @@ const dressed = (page: Document, ways: FocusWays): (() => void) => {
     room = roomNow();
     // Scrolled far away, the Markdown view no longer draws the caret's line: then every line is another.
     const faint = others(page) || (content ? `${MARKDOWN} .cm-content > *` : "");
-    const rules = focusRules(ways.dim ? faint : "", room);
+    const rules = focusRules(ways.dim ? faint : "", room, aside(page));
     if (style.textContent !== rules) style.textContent = rules;
     if (opens && room) centred();
   };

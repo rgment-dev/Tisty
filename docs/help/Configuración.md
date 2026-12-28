@@ -254,7 +254,7 @@ Lo que se ve y se oye en el equipo que tienes delante.
 - **Tamaño del texto**: qué tan grandes se leen los documentos y las tareas en este equipo, de 80 a 175 %. `Ctrl`/`⌘` + `+` y `-` también lo cambian, y `Ctrl`/`⌘` + `0` lo devuelve a su tamaño.
 - **Que Tisto se asome**: el castor que se asoma sobre la barra mientras escribes una tarea.
 
-**Modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`)
+**Modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`, con un documento abierto)
 
 - **Contador de palabras**: un contador tenue al pie de la hoja, también de lo que eliges. Se oculta mientras escribes. Viene encendido.
 - **Atenuar los demás párrafos**: todo menos el párrafo en que escribes se ve más tenue.

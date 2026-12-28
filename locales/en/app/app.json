@@ -3561,6 +3561,7 @@
   "closingDocTitle": "Its document",
   "closingClose": "Close",
   "focusMode": "Focus mode",
+  "focusWhen": "{{name}} · With a document open",
   "focusOn": "Enter focus mode",
   "focusOff": "Leave focus mode",
   "focusEntered": "Focus mode: the sheet alone. {{name}} or Esc to leave",

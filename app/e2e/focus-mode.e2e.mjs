@@ -4,7 +4,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { driving, inSheet, keyed, newPage, SLOW, welcomed, written } from "./session.mjs";
 
 const run = driving("focus-mode");
-const FAINT = 0.4;
+const FAINT = 0.5;
 // Half a line of text, more than a caret at the middle is ever off by.
 const NEAR = 14;
 
@@ -34,6 +34,7 @@ const stood = () =>
         off: Math.abs(top + height / 2 - innerHeight / 2),
         own: Number(getComputedStyle(line).opacity),
         others: [...new Set(drawn.filter((one) => one !== line).map((one) => Number(getComputedStyle(one).opacity)))],
+        aside: [...document.querySelectorAll(".page-dateline:not([hidden]), .page-more-row > button")].map((one) => Number(getComputedStyle(one).opacity)),
         dated: !row || !title?.height || (row.top > title.top && row.bottom < title.bottom),
       };
     }),
@@ -44,6 +45,7 @@ const centredAndAlone = async (where) => {
   assert.ok(now.off <= NEAR, `${where}: the line is ${now.off} px off the middle`);
   assert.equal(now.own, 1, `${where}: the line being written is faint`);
   assert.deepEqual(now.others, [FAINT], `${where}: the others are not faint`);
+  assert.ok(now.aside.every((one) => one === FAINT), `${where}: the date or its menu is not faint: ${now.aside}`);
   assert.ok(now.dated, `${where}: the date left its title`);
 };
 
@@ -80,10 +82,7 @@ describe("focus mode", { concurrency: false }, () => {
     await centredAndAlone("first line");
   });
 
-  it("leaves on the second Esc, once the first has chosen the block", async () => {
-    await run.browser.keys(["Escape"]);
-    await run.browser.pause(300);
-    assert.equal(await inMode(), true);
+  it("leaves on the first Esc", async () => {
     await run.browser.keys(["Escape"]);
     await becomes(false);
   });
@@ -96,8 +95,6 @@ describe("focus mode", { concurrency: false }, () => {
     await keyed(run.browser, " en Markdown");
     await run.browser.pause(500);
     await centredAndAlone("Markdown view");
-    await run.browser.keys(["Escape"]);
-    await run.browser.pause(300);
     await run.browser.keys(["Escape"]);
     await becomes(false);
   });

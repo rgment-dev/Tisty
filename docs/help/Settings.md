@@ -254,7 +254,7 @@ What you see and hear on the computer in front of you.
 - **Text size**: how large documents and tasks read on this computer, from 80 to 175 %. `Ctrl`/`⌘` + `+` and `-` change it too, and `Ctrl`/`⌘` + `0` puts it back.
 - **Let Tisto peek in**: the beaver that peeks over the bar while you type a task.
 
-**Focus mode** (`Ctrl`/`⌘` + `Shift` + `F`)
+**Focus mode** (`Ctrl`/`⌘` + `Shift` + `F`, with a document open)
 
 - **Word count**: a faint count at the foot of the sheet, of what you select too. It hides while you type. On at first.
 - **Dim the other paragraphs**: all but the paragraph you write in looks fainter.

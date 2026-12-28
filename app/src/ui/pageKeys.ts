@@ -679,12 +679,8 @@ export const keysOn = (
     if (jump && (loose || onSheet(page, event))) return jumped(event, jump === "start");
     if (!onSheet(page, event)) return;
     if (event.key === "Escape") {
-      if (event.defaultPrevented) return;
-      if (leftHere()) {
-        // Focus mode leaves on an Esc nobody took, and this one took a step out.
-        if (focused()) event.preventDefault();
-        return;
-      }
+      // In focus mode Esc leaves the mode, so it chooses no block first.
+      if (event.defaultPrevented || leftHere() || focused()) return;
       if (writer.kept?.lead === undefined && !noticeWaiting()) choosing.choose(event);
       return;
     }

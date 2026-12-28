@@ -373,8 +373,16 @@ describe("the full screen left by hand", () => {
 });
 
 describe("the rules written for the page", () => {
+  it("dim the day of the title and its menu with it, in the ink of the page", () => {
+    const rules = focusRules(".page > p", null, true);
+    expect(rules).toContain(".page-dateline:not(:hover, :focus-within)");
+    expect(rules).toContain(".page-more-row > button:not(:hover, :focus-within)");
+    expect(rules).toContain("color: var(--tisty-ink) !important");
+    expect(focusRules("", null, true)).toBe("");
+  });
+
   it("fade every block named, text and pictures alike", () => {
-    expect(focusRules(".page > p", null)).toBe(".page > p { opacity: 0.4; }");
+    expect(focusRules(".page > p", null)).toBe(".page > p { opacity: 0.5; }");
   });
 
   it("write nothing while no block holds the caret and no room is asked for", () => {
@@ -623,46 +631,65 @@ describe("the keys of a page shown in its own frame", () => {
   });
 
   // As the page answers Esc: one chooses the block of the caret, the next lets it go.
-  const choosesOnEsc = (page: Document, name = "chosen-block") =>
-    page.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      page.querySelector("p")?.classList.toggle(name);
-    });
-
-  it("leaves on the second Esc from a block being written, once the first has chosen it", () => {
+  it("leaves on the first Esc from a block being written", () => {
     const page = framed();
     page.body.innerHTML = '<div class="page" contenteditable="true"><p data-at="1">hola</p></div>';
-    choosesOnEsc(page);
     render(<Focused body="hola" page={page} />);
     act(() => focusTo(true));
     caretIn(page, page.querySelector("p")?.firstChild as Node);
     keyIn(page, "Escape", page.querySelector("p") as Element);
     tick();
-    expect(focused()).toBe(true);
+    expect(focused()).toBe(false);
+  });
+
+  it("leaves with the same Esc that lets go of blocks already chosen", () => {
+    const page = framed();
+    page.body.innerHTML = '<div class="page"><p data-at="1" class="chosen-block">hola</p></div>';
+    page.addEventListener("keydown", (event) => {
+      event.preventDefault();
+      page.querySelector("p")?.classList.remove("chosen-block");
+    });
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
     keyIn(page, "Escape", page.querySelector("p") as Element);
     tick();
     expect(focused()).toBe(false);
   });
 
-  it("leaves on the second Esc in the Markdown view too", () => {
+  it("leaves the Markdown view on the first Esc, before its editor chooses the paragraph", () => {
     const page = framed();
     page.body.innerHTML =
       '<div class="page whole"><div class="editing cm-editor"><p class="cm-line">hola</p></div></div>';
-    choosesOnEsc(page, "cm-chosen");
+    const met = vi.fn();
+    page.querySelector("p")?.addEventListener("keydown", met);
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    expect(focused()).toBe(false);
+    expect(met).not.toHaveBeenCalled();
+  });
+
+  it("closes the suggestions of the Markdown view first", () => {
+    const page = framed();
+    page.body.innerHTML =
+      '<div class="page whole"><div class="cm-editor"><p class="cm-line">/</p><ul class="cm-tooltip-autocomplete"></ul></div></div>';
+    page.querySelector("p")?.addEventListener("keydown", (event) => {
+      event.preventDefault();
+      page.querySelector("ul")?.remove();
+    });
     render(<Focused body="hola" page={page} />);
     act(() => focusTo(true));
     keyIn(page, "Escape", page.querySelector("p") as Element);
     tick();
     expect(focused()).toBe(true);
     keyIn(page, "Escape", page.querySelector("p") as Element);
-    tick();
     expect(focused()).toBe(false);
   });
 
   it("stays on an Esc that only closed something of a block open in its place", () => {
     const page = framed();
     page.body.innerHTML = '<div class="page"><div class="editing"><p>hola</p></div></div>';
+    page.querySelector(".editing")?.addEventListener("keydown", (event) => event.preventDefault());
     render(<Focused body="hola" page={page} />);
     act(() => focusTo(true));
     keyIn(page, "Escape", page.querySelector("p") as Element);

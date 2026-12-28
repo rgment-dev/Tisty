@@ -3561,6 +3561,7 @@
   "closingDocTitle": "Su documento",
   "closingClose": "Cerrar",
   "focusMode": "Modo enfoque",
+  "focusWhen": "{{name}} · Con un documento abierto",
   "focusOn": "Entrar al modo enfoque",
   "focusOff": "Salir del modo enfoque",
   "focusEntered": "Modo enfoque: solo la hoja. {{name}} o Esc para salir",
