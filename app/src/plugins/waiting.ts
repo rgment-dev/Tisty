@@ -7,6 +7,8 @@ import { drew, type Undrawn } from "./missing";
 const TOLD = "tisty.pluginsWaitingTold";
 const NONE: readonly Kept[] = [];
 
+export const AGENTS_FOLDER = { folder: "agents" } as const satisfies Undrawn;
+
 let waiting = NONE;
 let asked = 0;
 const listeners = new Set<() => void>();

@@ -8,6 +8,7 @@ import { useAgentsWork } from "../plugins/agentsWork";
 import { folderLook, useFolderKept } from "../plugins/folders";
 import PluginMissing from "../plugins/PluginMissing";
 import { useTyped } from "../plugins/typed";
+import { AGENTS_FOLDER } from "../plugins/waiting";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
@@ -18,7 +19,6 @@ import { painted } from "./Hue";
 import { asksForMenu, menuAt } from "./menuKeys";
 
 const PEEK = 8;
-const AGENTS_FOLDER = { folder: "agents" } as const;
 const FORGOTTEN_AT_A_GLANCE = 5;
 
 const INDEX = "columns-1 gap-x-8 md:columns-2 xl:columns-3";
