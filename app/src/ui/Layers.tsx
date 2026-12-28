@@ -87,6 +87,8 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
     dismiss,
     editingList,
     error,
+    chosen,
+    selected,
     greet,
     leaving,
     load,
@@ -131,6 +133,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
     underway,
   } = useDesk();
   const foot = useFoot();
+  const [arrived, setArrived] = useState(false);
   const leaveWelcome = () => setGreet(false);
   useNoticesKeepWords();
   const quietGone = () => {
@@ -281,7 +284,13 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
       <Passing settling={settling} error={Boolean(error)} note={note} afoot={afoot} />
       <Raised />
       <PluginsWaiting />
-      <GuideReady held={!!greet} onReady={papersChanged} onOpen={openDoc} />
+      <GuideReady
+        held={!!greet}
+        arrived={arrived}
+        place={JSON.stringify([chosen, selected])}
+        onReady={papersChanged}
+        onOpen={openDoc}
+      />
 
       {leaving && (
         <Closing onDismiss={() => setLeaving(false)} onError={(e) => setError(saidPlainly(e))} />
@@ -384,6 +393,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
         <Welcome
           onDone={(paper) => {
             setGreet(false);
+            setArrived(true);
             setGreeted((n) => n + 1);
             load();
             lookPapers();

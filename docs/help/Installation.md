@@ -74,9 +74,9 @@ Tisty asks up to four things:
 3. **What should Tisty call you?**: an optional alias to sign what you share. **Not now** skips it. It is not asked when the Tisty you join already has one.
 4. **Do you use AI agents?**: **Yes, turn them on** turns on listening, skills and hooks for the agents it finds on this computer. **No, thanks** leaves them as they are. You can change it whenever you want in **Settings › Agents**.
 
-Before the last one it shows you the five [[plugins|Plugins]] it comes with, already on.
+Before the last one it shows you the five [[plugins|Plugins]] it comes with, already on. At the end it invites you to create your own or explore others, and **Start** lets you in.
 
-Then it **writes you a guide**. When it is there, a notice at the bottom right says **The guide is ready**: press **Open it** to read it.
+Then it **writes you a guide** and opens it. If you had already opened something else or begun to write, it does not move you: a notice at the bottom right says **The guide is ready**, and **Open it** takes you to it.
 There is one exception: if the place you chose already holds your Tisty, it brings that instead.
 The guide is an ordinary document in your own store, in a folder of its own. It is yours: read it, edit it or throw it away.
 It shows from the inside what a document can hold.
