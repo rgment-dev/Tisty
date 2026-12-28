@@ -493,3 +493,149 @@ fn the_diary_and_ideas_marks_stay_once_said_whoever_writes_a_body_without_them()
         );
     }
 }
+
+#[test]
+fn the_diarys_own_name_is_reserved_in_every_language_whatever_its_case_or_accents() {
+    for words in SPOKEN.values() {
+        for said in [
+            words.diary.to_string(),
+            words.diary.to_uppercase(),
+            words.diary.to_lowercase(),
+            format!("  {}  ", words.diary),
+        ] {
+            assert!(reserved(&said), "{said:?}");
+        }
+    }
+    assert!(reserved("Diário") && reserved("JOURNAL"));
+    for said in ["Diario 2026", "Mi diario", "Diaries", ""] {
+        assert!(!reserved(said), "{said:?}");
+    }
+}
+
+#[test]
+fn a_day_s_heading_names_its_date_only_with_the_right_weekday() {
+    let wednesday = day("2026-11-18");
+    for words in SPOKEN.values() {
+        let title = day_title(wednesday, words);
+        assert_eq!(day_headed(&title, 2026, 11), Some(wednesday), "{title}");
+        assert_eq!(
+            day_headed(&format!("## {}", title.to_uppercase()), 2026, 11),
+            Some(wednesday)
+        );
+    }
+    assert_eq!(day_headed("miercoles 18", 2026, 11), Some(wednesday));
+    for (said, month) in [
+        ("Jueves 18", 11),
+        ("Miércoles 18", 12),
+        ("18", 11),
+        ("Miércoles 18 por la tarde", 11),
+        ("Martes 31", 11),
+        ("Notas", 11),
+        ("", 11),
+    ] {
+        assert_eq!(day_headed(said, 2026, month), None, "{said:?}");
+    }
+}
+
+fn told_of_a_book(state: &mut State, n: u128, file: &str, title: &str) -> DocId {
+    let id = DocId::from(n);
+    let body = format!("---\ndiary: on\n---\n\n# {title}\n");
+    state.apply(&ev(
+        1_000 + n as i64,
+        "dev_here",
+        Op::DocAdd {
+            id,
+            d: DocAdd {
+                file: file.into(),
+                order: "a0".into(),
+                said: Some(Said::of(&body)),
+                ..DocAdd::default()
+            },
+        },
+    ));
+    id
+}
+
+fn meant(state: &State) -> Option<&str> {
+    book_meant(Path::new("nowhere"), state, 2026).map(|one| one.file.as_str())
+}
+
+#[test]
+fn a_book_that_no_longer_says_so_is_not_the_one_meant() {
+    let room = tempfile::tempdir().unwrap();
+    let mut state = State::default();
+    let opening = opened_into(room.path(), &mut state, day("2026-11-15"), &SPANISH);
+    let means = |state: &State| book_meant(room.path(), state, 2026).map(|one| one.file.clone());
+    assert_eq!(means(&state), Some(opening.book.clone()));
+
+    let at = crate::docs::resolve(room.path(), &opening.book).unwrap();
+    std::fs::write(at, "# Diario 2026\n\nYa no.\n").unwrap();
+    assert_eq!(means(&state), None);
+}
+
+#[test]
+fn a_book_put_away_is_told_until_another_takes_its_year() {
+    let room = tempfile::tempdir().unwrap();
+    let mut state = State::default();
+    let opening = opened_into(room.path(), &mut state, day("2026-11-15"), &SPANISH);
+    let away = |state: &State, year| book_put_away(room.path(), state, year).map(|one| one.id);
+    let id = state
+        .docs
+        .values()
+        .find(|one| one.file == opening.book)
+        .unwrap()
+        .id;
+    assert_eq!(away(&state, 2026), None);
+
+    state.apply(&ev(8_000, "dev_here", Op::DocArchive { id }));
+    assert_eq!(away(&state, 2026), Some(id));
+    assert_eq!(away(&state, 2027), None);
+
+    let other = crate::docs::create(room.path(), &here(), &super::book(2026, &ENGLISH)).unwrap();
+    told_of_a_book(&mut state, u128::MAX >> 1, &other.id, "Diary 2026");
+    assert_eq!(away(&state, 2026), None);
+}
+
+#[test]
+fn the_book_meant_is_this_years_though_put_away_and_the_last_one_only_without_it() {
+    let mut state = State::default();
+    assert_eq!(meant(&state), None);
+    told_of_a_book(&mut state, 1, "older", "Diario 2024");
+    let last = told_of_a_book(&mut state, 2, "last", "Diario 2025");
+    assert_eq!(meant(&state), Some("last"));
+
+    let this = told_of_a_book(&mut state, 3, "this", "Diario 2026");
+    told_of_a_book(&mut state, 4, "twin", "Diary 2026");
+    assert_eq!(meant(&state), Some("this"));
+
+    state.apply(&ev(8_000, "dev_here", Op::DocArchive { id: this }));
+    assert_eq!(meant(&state), Some("twin"));
+    state.apply(&ev(
+        8_001,
+        "dev_here",
+        Op::DocArchive { id: DocId::from(4) },
+    ));
+    assert_eq!(meant(&state), Some("this"));
+    for id in [DocId::from(1), last] {
+        state.apply(&ev(8_002, "dev_here", Op::DocArchive { id }));
+    }
+    assert_eq!(meant(&state), Some("this"));
+}
+
+#[test]
+fn a_book_is_on_its_way_only_while_the_year_s_text_is_missing_here() {
+    let room = tempfile::tempdir().unwrap();
+    let mut state = State::default();
+    assert!(!book_on_its_way(room.path(), &state, 2026));
+    let opening = opened_into(room.path(), &mut state, day("2026-11-15"), &SPANISH);
+    assert!(!book_on_its_way(room.path(), &state, 2026));
+
+    let at = crate::docs::resolve(room.path(), &opening.book).unwrap();
+    std::fs::remove_file(at).unwrap();
+    assert!(book_on_its_way(room.path(), &state, 2026));
+    assert!(!book_on_its_way(room.path(), &state, 2027));
+
+    let other = crate::docs::create(room.path(), &here(), &super::book(2026, &ENGLISH)).unwrap();
+    told_of_a_book(&mut state, u128::MAX >> 1, &other.id, "Diary 2026");
+    assert!(!book_on_its_way(room.path(), &state, 2026));
+}

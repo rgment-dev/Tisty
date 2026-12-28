@@ -268,6 +268,11 @@ fn one_doc_titled(paths: &Paths, state: &State, reading: bool, key: &str, said: 
     {
         *said = json!(kept.file);
         note(format!("`{key}: {text:?}` as the one document titled so"));
+        return;
+    }
+    if let Some(book) = super::diary::named_so(paths, state, text) {
+        *said = json!(book.file);
+        note(format!("`{key}: {text:?}` as the person's diary"));
     }
 }
 

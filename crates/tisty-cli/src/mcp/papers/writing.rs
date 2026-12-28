@@ -596,6 +596,11 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
     };
     super::super::agents_kept::left_out(paths, &state, kept)?;
     let named = doc_named(&state, &which);
+    if (state.held_away(kept) || state.shut(kept.id))
+        && super::super::diary::in_the_diary(paths, &state, &which)
+    {
+        return Err(super::super::diary::shut_by_the_person(&named));
+    }
     if state.held_away(kept) {
         return Err(super::put_away(&state, kept, &named));
     }

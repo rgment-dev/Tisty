@@ -6,6 +6,8 @@ use tisty_core::Op;
 use tisty_core::api::documents::policy::asks::{self, Asking, Reach, Step};
 use tisty_core::api::documents::policy::{self, Agents, Declared, Word};
 
+use crate::session::{caught_up, chosen};
+use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -102,6 +104,12 @@ pub(crate) fn read(session: &Session, now: Timestamp) -> DiaryPolicy {
     }
 }
 
+/// The window asks as soon as it hears of a change, before anything else read it.
+pub(crate) fn seen(session: &Mutex<Session>, now: Timestamp) -> Answer<DiaryPolicy> {
+    caught_up(session)?;
+    Ok(read(&held(session), now))
+}
+
 pub(crate) fn set(session: &mut Session, agents: &str, now: Timestamp) -> Answer<()> {
     let was = policy::of(&session.state, policy::DIARY).agents;
     let wanted = match agents {
@@ -167,30 +175,38 @@ pub(crate) fn answer(session: &mut Session, id: &str, said: &str) -> Answer<()> 
 }
 
 #[tauri::command(async)]
-pub fn diary_policy(session: tauri::State<'_, Mutex<Session>>) -> DiaryPolicy {
-    read(&held(&session), Timestamp::now())
+pub fn diary_policy(session: tauri::State<'_, Mutex<Session>>) -> Answer<DiaryPolicy> {
+    seen(&session, Timestamp::now())
 }
 
 #[tauri::command(async)]
 pub fn diary_policy_set(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     agents: String,
 ) -> Answer<DiaryPolicy> {
-    let mut session = held(&session);
     let now = Timestamp::now();
-    set(&mut session, &agents, now)?;
-    Ok(read(&session, now))
+    let door = chosen(&session, |session| {
+        set(session, &agents, now)?;
+        Ok(read(session, now))
+    })?;
+    let _ = ToWindow::DiaryDoor.everywhere(&app);
+    Ok(door)
 }
 
 #[tauri::command(async)]
 pub fn doc_ask_answer(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
     answer: String,
 ) -> Answer<DiaryPolicy> {
-    let mut session = held(&session);
-    self::answer(&mut session, &id, &answer)?;
-    Ok(read(&session, Timestamp::now()))
+    let door = chosen(&session, |session| {
+        self::answer(session, &id, &answer)?;
+        Ok(read(session, Timestamp::now()))
+    })?;
+    let _ = ToWindow::DiaryDoor.everywhere(&app);
+    Ok(door)
 }
 
 #[cfg(test)]

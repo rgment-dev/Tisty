@@ -125,8 +125,8 @@ describe("who may read the diary", () => {
     render(shown({ named: "docs", doc: MONTH }));
 
     const door = await screen.findByRole("button", { name: t("diaryHidden") });
-    expect(door.getAttribute("aria-pressed")).toBe("false");
     await userEvent.click(door);
+    await userEvent.click(await screen.findByText(t("diaryReachOpen")));
 
     expect(ipc.sent[ipc.sent.length - 1]).toEqual({
       cmd: "diary_policy_set",
@@ -134,6 +134,7 @@ describe("who may read the diary", () => {
     });
     const open = await screen.findByRole("button", { name: t("diaryOpen") });
     await userEvent.click(open);
+    await userEvent.click(await screen.findByText(t("diaryReachClosed")));
     expect(ipc.sent[ipc.sent.length - 1]).toEqual({
       cmd: "diary_policy_set",
       args: { agents: "closed" },

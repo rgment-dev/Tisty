@@ -287,14 +287,14 @@ fn doc_tools() -> Vec<Value> {
             "description": "Change the text of an existing doc or task page. `patch` replaces one passage, by unique `old` text or by `section`/`from`+`to`; `append` adds at the end or under a heading; `rewrite` replaces the body and `compact` shortens it; `restore` undoes the last write or returns to `version`. Positional patches, rewrites and compacts need the `print` you read. Each write keeps the prior text and returns the new `print`; `echo` adds the lines around a patch or append. Not for tables (`doc_edit_table`), journal notes (`task_note`) or new docs (`doc_create`). Refused, writing nothing: a locked or put-away doc, or one whose compaction waits on the person; an `old` not found, found twice or the whole doc; a positional patch or rewrite without the `print`; a rewrite that cuts much without `even_if_shorter`; a restore over newer edits without `even_if_more`; compacting a doc the person began without `person_asked`.",
             "inputSchema": shaped(json!({
                 "properties": {
-                    "doc": { "type": "string", "description": "Doc, task-page or task ID" },
+                    "doc": { "type": "string", "description": "Doc, task-page or task ID; `Diary`: the person's diary, once open to you" },
                     "mode": { "type": "string", "enum": ["patch", "append", "rewrite", "compact", "digest_task_notes", "restore"], "description": "`digest_task_notes`: replaces every assistant's notes on the task's page with `content`: read them whole first" },
                     "content": { "type": "string", "description": "The text `patch`, `append` and `rewrite` write" },
                     "old": { "type": "string", "description": "`patch`: the exact passage to replace, found once" },
                     "section": { "type": ["integer", "string"], "description": "Heading's `at` or title; a patch replaces what is under it, sub-headings too" },
                     "from": { "type": "integer", "description": "`patch`: first line to replace, from 1" },
                     "to": { "type": "integer", "description": "`patch`: last line to replace" },
-                    "under": { "type": "string", "description": "`append`: heading to add under; the end if left out" },
+                    "under": { "type": "string", "description": "`append`: heading to add under; the end if left out. On the diary, the day, YYYY-MM-DD; today if left out" },
                     "print": { "type": "string", "description": "The `print` your last read or write returned" },
                     "version": { "type": "string", "description": "`restore`: one from `view: \"versions\"`" },
                     "even_if_more": { "type": "boolean", "description": "To `restore`: undo newer edits too" },

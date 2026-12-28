@@ -1,5 +1,6 @@
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -29,11 +30,10 @@ impl Served {
         self.ask("tools/call", json!({ "name": name, "arguments": args }))
     }
 
-    fn ask(&self, method: &str, params: Value) -> Value {
+    fn mcp(&self) -> Command {
         let root = self.home.path();
-        let asked =
-            json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_tisty"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tisty"));
+        command
             .env("TISTY_DATA", root.join("data"))
             .env("TISTY_CONFIG", root.join("config"))
             .env("TISTY_CACHE", root.join("cache"))
@@ -41,7 +41,20 @@ impl Served {
             .env("NO_COLOR", "1")
             .env("LANG", "en_US.UTF-8")
             .env_remove("LC_ALL")
-            .arg("mcp")
+            .arg("mcp");
+        command
+    }
+
+    fn docs_root(&self) -> PathBuf {
+        let root = self.home.path();
+        tisty_core::Paths::new(root.join("data"), root.join("config")).docs()
+    }
+
+    fn ask(&self, method: &str, params: Value) -> Value {
+        let asked =
+            json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
+        let mut child = self
+            .mcp()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -782,6 +795,12 @@ fn an_agent_never_writes_today_into_a_locked_book_by_naming_another_year() {
     );
 
     assert!(refused(&added), "{added}");
+    assert!(
+        added
+            .to_string()
+            .contains("they unlock it, or bring it back from the archive"),
+        "{added}"
+    );
     assert!(!served.body(&page).contains("Jaime called."));
 }
 
@@ -854,4 +873,481 @@ fn a_word_inside_a_documents_id_is_not_the_diary_told() {
 #[should_panic(expected = "diary reached the agent")]
 fn the_diary_named_beside_an_id_is_still_told() {
     untold(&json!({ "text": "xdiaryxx-0013 is the diary" }));
+}
+
+struct Live {
+    child: Child,
+    asks: ChildStdin,
+    answers: BufReader<ChildStdout>,
+    asked: u64,
+}
+
+impl Live {
+    fn on(served: &Served) -> Self {
+        let mut child = served
+            .mcp()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let asks = child.stdin.take().unwrap();
+        let answers = BufReader::new(child.stdout.take().unwrap());
+        Self {
+            child,
+            asks,
+            answers,
+            asked: 0,
+        }
+    }
+
+    fn call(&mut self, name: &str, args: Value) -> Value {
+        self.asked += 1;
+        let asked = json!({
+            "jsonrpc": "2.0", "id": self.asked, "method": "tools/call",
+            "params": { "name": name, "arguments": args },
+        });
+        writeln!(self.asks, "{asked}").unwrap();
+        loop {
+            let mut line = String::new();
+            assert!(
+                self.answers.read_line(&mut line).unwrap() > 0,
+                "the server left"
+            );
+            let said: Value = serde_json::from_str(line.trim()).unwrap();
+            if said["id"] == json!(self.asked) {
+                return said["result"].clone();
+            }
+        }
+    }
+}
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn appends(doc: &str, words: &str) -> Value {
+    json!({ "doc": doc, "mode": "append", "content": words })
+}
+
+fn files_under(root: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for one in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        match one.path() {
+            at if at.is_dir() => found.extend(files_under(&at)),
+            at => found.push(at),
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn one_running_server_writes_as_soon_as_the_person_opens_the_diary() {
+    let served = Served::new();
+    let (_, page) = served
+        .person()
+        .writes_in_the_diary(santiago_today(), "Hoy.");
+    let mut live = Live::on(&served);
+
+    let shut = live.call("doc_edit", appends("Diary", "Jaime shut."));
+    served.person().opens_the_diary_to_agents(true);
+    let open = live.call("doc_edit", appends("Diary", "Jaime open."));
+    served.person().opens_the_diary_to_agents(false);
+    let again = live.call("doc_edit", appends("Diary", "Jaime again."));
+
+    assert!(refused(&shut), "{shut}");
+    assert!(!refused(&open), "{open}");
+    assert!(refused(&again), "{again}");
+    let written = served.body(&page);
+    assert!(written.contains("Jaime open."), "{written}");
+    assert!(!written.contains("Jaime shut.") && !written.contains("Jaime again."));
+}
+
+#[test]
+fn one_running_server_hears_the_diary_opened_on_another_computer() {
+    let served = Served::new();
+    let (_, page) = served
+        .person()
+        .writes_in_the_diary(santiago_today(), "Hoy.");
+    let aside = tempfile::tempdir().unwrap();
+    let mut live = Live::on(&served);
+
+    let shut = live.call("doc_edit", appends(&page, "Jaime shut."));
+    served
+        .person()
+        .another_machine_does(tisty_core::Op::DiaryAgents { open: true }, aside.path());
+    let open = live.call("doc_edit", appends(&page, "Jaime open."));
+
+    assert!(refused(&shut), "{shut}");
+    assert!(!refused(&open), "{open}");
+    let written = served.body(&page);
+    assert!(written.contains("Jaime open."), "{written}");
+    assert!(!written.contains("Jaime shut."), "{written}");
+}
+
+#[test]
+fn the_diarys_name_in_any_language_stands_for_the_book_once_open() {
+    let served = Served::new();
+    let (book, page) = served
+        .person()
+        .writes_in_the_diary(santiago_today(), "Paseo con Rina.");
+    served.person().opens_the_diary_to_agents(true);
+
+    for name in ["Diary", "diary", "Diario", "DIÁRIO", "Journal", " journal "] {
+        let read = served.call("workspace_read", json!({ "doc": name }));
+        assert!(!refused(&read), "{name}: {read}");
+        assert!(read.to_string().contains(&book), "{name}: {read}");
+
+        let words = format!("Jaime said {}.", name.trim());
+        let added = served.call("doc_edit", appends(name, &words));
+        assert!(!refused(&added), "{name}: {added}");
+        assert_eq!(added["structuredContent"]["doc"], json!(page), "{added}");
+        assert!(served.body(&page).contains(&words), "{name}");
+    }
+}
+
+#[test]
+fn a_document_of_the_persons_own_titled_as_the_diary_is_that_document() {
+    let served = Served::new();
+    let (book, page) = served
+        .person()
+        .writes_in_the_diary(santiago_today(), "Paseo con Rina.");
+    let own = served.person().writes_doc("# Diary\n\nMy own.\n");
+    served.person().opens_the_diary_to_agents(true);
+
+    let read = served.call("workspace_read", json!({ "doc": "diary" }));
+    let added = served.call("doc_edit", appends("Diary", "Into mine."));
+
+    assert!(read.to_string().contains("My own."), "{read}");
+    assert!(!read.to_string().contains(&book), "{read}");
+    assert!(!refused(&added), "{added}");
+    assert!(served.body(&own).contains("Into mine."));
+    assert!(!served.body(&page).contains("Into mine."));
+    let other = served.call("doc_edit", appends("Diario", "Into the book."));
+    assert!(!refused(&other), "{other}");
+    assert!(served.body(&page).contains("Into the book."));
+}
+
+#[test]
+fn catching_up_names_the_diary_only_when_the_book_is_in_the_agents_sight() {
+    let served = Served::new();
+    let caught = || served.call("workspace_resume", json!({}));
+    let silent = |when: &str| {
+        let answer = caught();
+        assert!(answer["structuredContent"].get("diary").is_none(), "{when}");
+        untold(&answer);
+    };
+
+    served.person().opens_the_diary_to_agents(true);
+    silent("open and not begun");
+    served.person().opens_the_diary_to_agents(false);
+    let (book, _) = served.diary();
+    silent("shut");
+    served
+        .person()
+        .sets_the_policy(tisty_core::policy::DIARY, json!({ "agents": "ask" }));
+    silent("asking");
+    served
+        .person()
+        .sets_the_policy(tisty_core::policy::DIARY, json!({ "agents": "open" }));
+
+    let answer = caught();
+    assert_eq!(
+        answer["structuredContent"]["diary"],
+        json!({ "doc": book, "title": "Diario 2026" }),
+        "{answer}"
+    );
+    assert!(replied(&answer).contains("is open to you"), "{answer}");
+}
+
+#[test]
+fn the_diarys_name_out_of_sight_answers_the_same_shut_asking_or_never_begun() {
+    let never = Served::new();
+    let shut = Served::new();
+    shut.diary();
+    let asking = Served::new();
+    asking.diary();
+    asking
+        .person()
+        .sets_the_policy(tisty_core::policy::DIARY, json!({ "agents": "ask" }));
+
+    for name in ["Diary", "Diario", "Journal"] {
+        for (tool, args) in [
+            ("workspace_read", json!({ "doc": name })),
+            ("doc_edit", appends(name, "Hola.")),
+        ] {
+            let unbegun = never.call(tool, args.clone());
+            assert!(refused(&unbegun), "{unbegun}");
+            assert!(
+                unbegun
+                    .to_string()
+                    .contains("No diary is within your reach"),
+                "{unbegun}"
+            );
+            for other in [&shut, &asking] {
+                assert_eq!(
+                    other.call(tool, args.clone()).to_string(),
+                    unbegun.to_string(),
+                    "{tool} {name}"
+                );
+            }
+        }
+    }
+    assert!(never.person().state().docs.is_empty());
+}
+
+#[test]
+fn an_open_diary_not_begun_is_left_for_the_person_to_start() {
+    let served = Served::new();
+    served.person().opens_the_diary_to_agents(true);
+
+    for (tool, args) in [
+        ("workspace_read", json!({ "doc": "Diary" })),
+        ("doc_edit", appends("Diario", "Hola.")),
+    ] {
+        let answer = served.call(tool, args);
+        assert!(refused(&answer), "{answer}");
+        assert!(
+            answer.to_string().contains("they have not begun it"),
+            "{answer}"
+        );
+    }
+    assert!(served.person().state().docs.is_empty());
+    assert!(files_under(&served.docs_root()).is_empty());
+}
+
+#[test]
+fn under_takes_the_heading_of_the_day_as_the_agent_read_it() {
+    let served = Served::new();
+    let today = santiago_today();
+    let (book, page) = served.person().writes_in_the_diary(today, "Hoy.");
+    served.person().opens_the_diary_to_agents(true);
+    let spanish = tisty_core::diary::day_title(today, &tisty_core::diary::SPANISH);
+    let english = tisty_core::diary::day_title(today, tisty_core::diary::words_for("en"));
+
+    for (doc, under) in [
+        (&page, spanish.clone()),
+        (&page, format!("## {english}")),
+        (&book, english.to_lowercase()),
+    ] {
+        let words = format!("Jaime under {under}.");
+        let added = adds_under(&served, doc, Some(&under), &words);
+        assert!(!refused(&added), "{under}: {added}");
+        assert!(served.body(&page).contains(&words), "{under}");
+    }
+    assert_eq!(served.body(&page).matches("\n## ").count(), 1);
+}
+
+#[test]
+fn a_heading_is_read_in_the_month_of_the_page_it_is_named_on() {
+    let served = Served::new();
+    let (_, old) = served.diary();
+    let (_, page) = served
+        .person()
+        .writes_in_the_diary(santiago_today(), "Hoy.");
+    served.person().opens_the_diary_to_agents(true);
+
+    let added = adds_under(&served, &old, Some("## Sunday 15"), "Jaime back then.");
+
+    assert!(!refused(&added), "{added}");
+    assert_eq!(added["structuredContent"]["doc"], json!(old), "{added}");
+    assert!(served.body(&old).contains("Jaime back then."));
+    assert!(!served.body(&page).contains("Jaime back then."));
+}
+
+#[test]
+fn a_heading_whose_weekday_is_not_that_date_s_writes_nothing() {
+    let served = Served::new();
+    let today = santiago_today();
+    let (book, page) = served.person().writes_in_the_diary(today, "Hoy.");
+    served.person().opens_the_diary_to_agents(true);
+    let was = served.body(&page);
+    let tomorrow = today.tomorrow().unwrap().weekday();
+    let wrong = tisty_core::diary::words_for("en").weekdays
+        [usize::from(tomorrow.to_monday_zero_offset().unsigned_abs())];
+
+    for doc in [&page, &book] {
+        let under = format!("{wrong} {}", today.day());
+        let added = adds_under(&served, doc, Some(&under), "Jaime llamo.");
+        assert!(refused(&added), "{added}");
+        assert!(added.to_string().contains("is not a day"), "{added}");
+        assert!(added.to_string().contains("Nothing was written"), "{added}");
+    }
+    assert_eq!(served.body(&page), was);
+}
+
+#[test]
+fn a_book_whose_text_has_not_arrived_takes_nothing_and_no_second_one_begins() {
+    let served = Served::new();
+    let (book, page) = served
+        .person()
+        .writes_in_the_diary(santiago_today(), "Hoy.");
+    served.person().opens_the_diary_to_agents(true);
+    let at = tisty_core::docs::resolve(&served.docs_root(), &book).unwrap();
+    let kept = std::fs::read(&at).unwrap();
+    std::fs::remove_file(&at).unwrap();
+    let files = files_under(&served.docs_root());
+    let was = served.body(&page);
+
+    for doc in [page.as_str(), "Diary"] {
+        let added = served.call("doc_edit", appends(doc, "Jaime llamo."));
+        assert!(refused(&added), "{doc}: {added}");
+        assert!(
+            added.to_string().contains("has not reached this computer"),
+            "{doc}: {added}"
+        );
+    }
+    assert_eq!(files_under(&served.docs_root()), files);
+    assert_eq!(served.body(&page), was);
+    assert_eq!(served.person().state().docs.len(), 2);
+
+    std::fs::write(&at, kept).unwrap();
+    let added = served.call("doc_edit", appends("Diary", "Jaime llamo."));
+    assert!(!refused(&added), "{added}");
+    assert!(served.body(&page).contains("Jaime llamo."));
+}
+
+#[test]
+fn a_locked_or_archived_book_takes_nothing_and_no_second_one_begins() {
+    for archived in [false, true] {
+        let served = Served::new();
+        let (book, page) = served
+            .person()
+            .writes_in_the_diary(santiago_today(), "Hoy.");
+        let person = served.person();
+        if archived {
+            let id = person
+                .state()
+                .docs
+                .values()
+                .find(|one| one.file == book)
+                .unwrap()
+                .id;
+            person.does(tisty_core::Op::DocArchive { id });
+        } else {
+            person.locks_doc(&book);
+        }
+        person.opens_the_diary_to_agents(true);
+
+        let added = served.call("doc_edit", appends("Diary", "Jaime llamo."));
+
+        assert!(refused(&added), "{archived}: {added}");
+        assert!(!served.body(&page).contains("Jaime llamo."));
+        assert_eq!(served.person().state().docs.len(), 2, "{archived}: {added}");
+    }
+}
+
+fn archives(served: &Served, book: &str) {
+    let person = served.person();
+    let state = person.state();
+    let id = state.docs.values().find(|one| one.file == book).unwrap().id;
+    person.does(tisty_core::Op::DocArchive { id });
+}
+
+#[test]
+fn this_years_book_put_away_is_never_passed_over_for_an_older_one() {
+    let served = Served::new();
+    let today = santiago_today();
+    let last_year = today.checked_sub(jiff::Span::new().years(1)).unwrap();
+    served.person().writes_in_the_diary(last_year, "Antes.");
+    let (book, _) = served.person().writes_in_the_diary(today, "Hoy.");
+    archives(&served, &book);
+    served.person().opens_the_diary_to_agents(true);
+    let held = served.person().state().docs.len();
+
+    let added = served.call("doc_edit", appends("Diary", "Jaime llamo."));
+
+    assert!(refused(&added), "{added}");
+    assert!(replied(&added).contains("they unlock it, or bring it back"));
+    assert!(!replied(&added).contains("doc_annotate"), "{added}");
+    assert_eq!(served.person().state().docs.len(), held);
+}
+
+#[test]
+fn catching_up_never_offers_a_diary_nothing_may_be_written_in() {
+    for locked in [true, false] {
+        let served = Served::new();
+        let (book, _) = served
+            .person()
+            .writes_in_the_diary(santiago_today(), "Hoy.");
+        match locked {
+            true => served.person().locks_doc(&book),
+            false => archives(&served, &book),
+        }
+        served.person().opens_the_diary_to_agents(true);
+
+        let caught = served.call("workspace_resume", json!({}));
+        assert!(
+            caught["structuredContent"].get("diary").is_none(),
+            "{caught}"
+        );
+    }
+}
+
+#[test]
+fn a_document_titled_as_the_diary_never_hushes_that_it_is_open() {
+    let served = Served::new();
+    let (book, _) = served.diary();
+    served.person().writes_doc("# Diary\n\nAlgo.\n");
+    served.person().opens_the_diary_to_agents(true);
+
+    let caught = served.call("workspace_resume", json!({}));
+
+    assert_eq!(caught["structuredContent"]["diary"]["doc"], json!(book));
+}
+
+#[test]
+fn a_page_read_before_the_diary_was_shut_says_who_opens_it() {
+    let served = Served::new();
+    let (_, page) = served.diary();
+    served.person().opens_the_diary_to_agents(true);
+    assert!(!refused(
+        &served.call("workspace_read", json!({ "doc": page }))
+    ));
+    served.person().opens_the_diary_to_agents(false);
+
+    let added = served.call("doc_edit", appends(&page, "Jaime llamo."));
+
+    assert!(refused(&added), "{added}");
+    assert!(replied(&added).contains("Settings › Agents › Door"));
+    untold(&added);
+}
+
+#[test]
+fn adding_to_last_years_book_never_begins_a_second_one_for_a_year_put_away() {
+    let served = Served::new();
+    let today = santiago_today();
+    let last_year = today.checked_sub(jiff::Span::new().years(1)).unwrap();
+    let (older, _) = served.person().writes_in_the_diary(last_year, "Antes.");
+    let (book, _) = served.person().writes_in_the_diary(today, "Hoy.");
+    archives(&served, &book);
+    served.person().opens_the_diary_to_agents(true);
+    let held = served.person().state().docs.len();
+
+    let added = served.call("doc_edit", appends(&older, "Jaime llamo."));
+
+    assert!(refused(&added), "{added}");
+    assert!(replied(&added).contains("bring it back"), "{added}");
+    assert_eq!(served.person().state().docs.len(), held);
+}
+
+#[test]
+fn a_book_that_no_longer_says_it_is_the_diary_is_never_offered_as_it() {
+    for open in [false, true] {
+        let served = Served::new();
+        let (book, _) = served.diary();
+        served.person().rewrites_doc(&book, "# Diario\n\nYa no.\n");
+        served.person().opens_the_diary_to_agents(open);
+
+        let caught = served.call("workspace_resume", json!({}));
+
+        assert!(
+            caught["structuredContent"].get("diary").is_none(),
+            "{open}: {caught}"
+        );
+    }
 }

@@ -86,7 +86,7 @@ Mira [Diario](Documentos#diario).
 **¿Mi agente puede leer mi diario?**
 No, hasta que tú lo abras:
 1. Arriba en el Diario, presiona **Solo tú**.
-2. Ahora dice **Abierto a los agentes**.
+2. Elige **Abierto**. Ahora dice **Abierto a los agentes**.
 
 Aun así, tu agente solo agrega al final de hoy, o de un día pasado que nombres, y solo cuando se lo pides.
 **Diario** no empieza tu diario mientras alguno de tus equipos use un Tisty anterior a la 1.48.

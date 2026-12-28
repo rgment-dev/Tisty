@@ -1,26 +1,12 @@
-import { useEffect, useState } from "react";
-import {
-  type AskAnswer,
-  type AskCard,
-  type DiaryPolicy,
-  type DiaryReach,
-  diaryPolicy,
-  diaryPolicySet,
-  docAskAnswer,
-} from "../api/documents";
-import { fixedDay } from "../format";
+import { useEffect } from "react";
+import type { AskAnswer, AskCard, DiaryReach } from "../api/documents";
+import { answerAsk, askBarred, lookAtDoor, REACHES, turnDoor, useDiaryDoor } from "../diaryDoor";
 import { fill, t, type Word } from "../locales";
 import { saidPlainly } from "../refusal";
 import type { Run, Word as Told } from "./Card";
 import Card from "./Card";
 import { Note } from "./RowNotes";
 import { held as isHeld, type Working } from "./working";
-
-const REACHES: [DiaryReach, Word][] = [
-  ["closed", "diaryReachClosed"],
-  ["ask", "diaryReachAsk"],
-  ["open", "diaryReachOpen"],
-];
 
 const WAITING: [AskAnswer, Word][] = [
   ["once", "askOnce"],
@@ -34,20 +20,12 @@ interface Props {
   fail: (word?: Told) => void;
 }
 
-// «Ask me» stays out of reach until the log can keep it: before its date or with a computer behind.
-const askBarred = (policy: DiaryPolicy): string | null => {
-  if (policy.asksFrom) return fill("diaryAskFrom", fixedDay(policy.asksFrom));
-  if (policy.behind.length > 0)
-    return fill("diaryAskBehind", policy.behind.map((one) => `«${one}»`).join(", "));
-  return null;
-};
+const nothing = () => {};
 
 export default function AgentsDiary({ busy, quietly, fail }: Props) {
-  const [policy, setPolicy] = useState<DiaryPolicy | null>(null);
+  const policy = useDiaryDoor();
   useEffect(() => {
-    diaryPolicy()
-      .then(setPolicy)
-      .catch((e: unknown) => fail({ card: "diaryReach", text: saidPlainly(e) }));
+    lookAtDoor().catch((e: unknown) => fail({ card: "diaryReach", text: saidPlainly(e) }));
   }, [fail]);
   if (!policy)
     return (
@@ -57,10 +35,9 @@ export default function AgentsDiary({ busy, quietly, fail }: Props) {
     );
   const held = isHeld(busy, "diaryReach");
   const barred = askBarred(policy);
-  const choose = (agents: DiaryReach) =>
-    quietly("diaryReach", () => diaryPolicySet(agents), setPolicy);
+  const choose = (agents: DiaryReach) => quietly("diaryReach", () => turnDoor(agents), nothing);
   const answer = (ask: AskCard, said: AskAnswer) =>
-    quietly("diaryReach", () => docAskAnswer(ask.id, said), setPolicy);
+    quietly("diaryReach", () => answerAsk(ask.id, said), nothing);
   return (
     <Card row="diaryReach" which="diaryReach">
       <p className="text-[12.5px] text-soft">{t("agentsDiaryWhy")}</p>
@@ -80,7 +57,8 @@ export default function AgentsDiary({ busy, quietly, fail }: Props) {
                 value={one}
                 checked={policy.agents === one}
                 disabled={off}
-                onChange={() => choose(one)}
+                onChange={nothing}
+                onClick={() => choose(one)}
                 className="sr-only"
               />
               {t(word)}
