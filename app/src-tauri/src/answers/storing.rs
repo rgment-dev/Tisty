@@ -1124,6 +1124,15 @@ pub async fn restore(
         .await
         .map_err(|_| Refusal::of("internal"))?
         .map_err(|e| match e {
+            // Going on would write over half of it: opening again puts it back first. No window is closed before, since
+            // each would save on its way out.
+            tisty_core::Error::StoreNotPutBack(why) => {
+                use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                let said = crate::refusing::not_put_back_words(crate::native::own_lang(), &why);
+                let dialog = app.dialog().message(said).title("Tisty");
+                dialog.kind(MessageDialogKind::Error).blocking_show();
+                std::process::exit(1)
+            }
             tisty_core::Error::OtherStore { theirs } => Refusal::about("otherStore", theirs),
             tisty_core::Error::Io(why) => Refusal::about("restoreFailed", why.to_string()),
             tisty_core::Error::UnsupportedVersion { .. } => Refusal::of("storeNewer"),

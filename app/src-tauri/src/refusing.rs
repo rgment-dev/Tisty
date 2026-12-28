@@ -72,6 +72,10 @@ pub fn not_moved_words(lang: &str, why: &str) -> String {
     format!("{}{why}", native::text(lang, "notMoved"))
 }
 
+pub fn not_put_back_words(lang: &str, why: &str) -> String {
+    format!("{}{why}", native::text(lang, "notPutBack"))
+}
+
 pub fn behind_here(written_by: &str) -> (String, &'static str, &'static str) {
     behind_words(Behind {
         lang: native::own_lang(),
