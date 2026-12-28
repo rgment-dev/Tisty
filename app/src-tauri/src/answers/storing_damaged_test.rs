@@ -14,9 +14,9 @@ const OLDER: &str = "# El plan\n\nlo que quedó en el otro equipo\n";
 const LAST: &str = "# El plan\n\nlo último, que solo tiene quien lo escribió en el suyo\n";
 
 struct Machine {
-    _room: tempfile::TempDir,
     session: Mutex<Session>,
     home: std::path::PathBuf,
+    _room: tempfile::TempDir,
 }
 
 fn key(turned: u32) -> CloudKey {
