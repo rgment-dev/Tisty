@@ -168,7 +168,9 @@ pub fn machines(
             return false;
         };
         let said = introduced(who);
-        let (true, Some(key), Some(host)) = (said.agent, said.key, said.host) else {
+        // A round goes by the key this store already holds, and only then by the one in the folder.
+        let key = known.keys.get(who).cloned().or(said.key);
+        let (true, Some(key), Some(host)) = (said.agent, key, said.host) else {
             return false;
         };
         let asked_about =
@@ -177,6 +179,7 @@ pub fn machines(
             && !known.gone.contains(&host)
             && !known.assistants.contains(&host)
             && tisty_core::store::is_device_name(&host.0)
+            && !introduced(&host).agent
             && tisty_core::store::introduced::answered_for_in(
                 &at.join(tisty_carrier::STORE).join(&host.0),
                 &host,

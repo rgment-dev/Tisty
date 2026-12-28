@@ -703,6 +703,55 @@ fn an_agent_nobody_answers_for_is_still_offered() {
 }
 
 #[test]
+fn an_agent_this_store_knows_by_another_key_is_still_offered() {
+    use tisty_core::event::DeviceKind::Agent;
+    let (_room, folder, paths) = agent_beside_its_host("dev_agent", Agent, true);
+    let other = tisty_core::DeviceId("dev_other".into());
+    let key = tisty_core::signing::shown(&tisty_core::signing::mine(&paths, &other).unwrap());
+
+    let all = machines(
+        &[],
+        "mac0",
+        &Known {
+            gone: &Default::default(),
+            assistants: &Default::default(),
+            keys: &[(tisty_core::DeviceId("dev_agent".into()), key)].into(),
+            named: &Default::default(),
+            hosts: &Default::default(),
+        },
+        &paths,
+        Some(folder.path()),
+    );
+
+    assert!(all.iter().any(|one| one.id == "dev_agent"));
+}
+
+#[test]
+fn an_agent_that_answers_for_itself_is_still_offered() {
+    let (_room, folder, paths, said) = waiting_in_folder("dev_agent");
+    let who = tisty_core::DeviceId("dev_agent".into());
+    let store = folder.path().join(tisty_carrier::STORE);
+    let mut theirs = tisty_core::Store::open(store, who.clone()).unwrap();
+    for op in [
+        tisty_core::Op::DeviceJoin {
+            d: who.clone(),
+            k: Some(tisty_core::event::DeviceKind::Agent),
+            p: Some(said.clone()),
+        },
+        tisty_core::Op::DeviceHost {
+            d: who.clone(),
+            of: who.clone(),
+            p: Some(said),
+        },
+    ] {
+        theirs.append(op).unwrap();
+    }
+    drop(theirs);
+
+    assert_eq!(waiting_ids(&paths, folder.path()), ["dev_agent"]);
+}
+
+#[test]
 fn an_agent_whose_computer_was_turned_away_is_still_offered() {
     use tisty_core::event::DeviceKind::Agent;
     let (_room, folder, paths) = agent_beside_its_host("dev_agent", Agent, true);
