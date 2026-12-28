@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{RESTORING, brought_back};
 use crate::witness::{self, Fact, channel};
-use crate::{Error, Paths, Result, store};
+use crate::{Config, Error, Paths, Result, store};
 
 pub(super) const REPLACED: &str = ".replaced-";
 const BEFORE: &str = "before.json";
@@ -37,8 +37,13 @@ impl Replacing {
         std::fs::create_dir_all(&old)?;
         let mut note = std::fs::File::create(old.join(BEFORE))?;
         note.lock()?;
-        note.write_all(serde_json::to_string(&before)?.as_bytes())?;
-        crate::counting::flushed(&note)?;
+        let said = serde_json::to_string(&before)?;
+        let told = note.write_all(said.as_bytes());
+        if let Err(why) = told.and_then(|()| crate::counting::flushed(&note)) {
+            // Nothing moves after this, and a full note would take back what the person does from here on.
+            let _ = note.set_len(0);
+            return Err(why.into());
+        }
         Ok(Self { old, note, before })
     }
 
@@ -97,21 +102,38 @@ fn its_copy(data: &Path, old: &Path) -> Option<PathBuf> {
 }
 
 /// Whether sweeping `old` would destroy what a cut restore set aside.
-pub(super) fn holds_the_only_one(data: &Path, old: &Path) -> bool {
+pub(super) fn holds_the_only_one(paths: &Paths, old: &Path) -> bool {
     match std::fs::metadata(old.join(BEFORE)) {
         Ok(note) => note.len() > 0,
-        // Tisty 1.60.0 and earlier left no note: a restore of theirs is over once nothing of the copy is left to move.
         Err(_) => {
-            !held(old).is_empty() && its_copy(data, old).is_some_and(|copy| !held(&copy).is_empty())
+            its_copy(paths.data(), old).is_some_and(|copy| cut_with_no_note(paths, old, &copy))
         }
     }
+}
+
+// Tisty 1.61.0 and earlier left no note. Theirs set the store aside before anything, and is over once nothing of the
+// copy is left to move. Both can also be the remains of two that nobody could sweep, beside a store in use.
+fn cut_with_no_note(paths: &Paths, old: &Path, copy: &Path) -> bool {
+    there(&old.join("store")) && !held(copy).is_empty() && !in_use(paths, old, copy)
+}
+
+// The same store as the one set aside, where it never left or where this computer wrote after the restore: a cut one
+// has neither, and what another program begins in the place of a missing store has a name of its own.
+fn in_use(paths: &Paths, old: &Path, copy: &Path) -> bool {
+    let ours = store::peek_identity(paths.store());
+    let same = ours.is_some() && ours == store::peek_identity(old.join("store"));
+    let wrote_here = || {
+        let config = Config::load(&paths.config_file()).ok().flatten();
+        config.is_some_and(|one| there(&paths.store().join(one.device_id.0)))
+    };
+    same && (there(&copy.join("store")) || wrote_here())
 }
 
 /// Puts back what a restore cut halfway had set aside. Asked before the settings are read and the store is opened,
 /// which would otherwise begin an empty one in its place.
 pub fn mended(paths: &Paths) -> Result<()> {
     for old in set_aside_in(paths.data()) {
-        if !holds_the_only_one(paths.data(), &old) {
+        if !holds_the_only_one(paths, &old) {
             continue;
         }
         if let Err(why) = in_turn(paths, &old) {
@@ -144,7 +166,7 @@ fn in_turn(paths: &Paths, old: &Path) -> Result<()> {
         .truncate(false)
         .open(old.join(TURN))?;
     only_one(&turn)?;
-    if !holds_the_only_one(paths.data(), old) {
+    if !holds_the_only_one(paths, old) {
         return Ok(());
     }
     if !there(&old.join(BEFORE)) {

@@ -764,7 +764,7 @@ pub(crate) fn opened(
 ) -> Result<(), Box<dyn std::error::Error>> {
     runs::began(&session.paths);
 
-    for at in backup::leftovers(session.paths.data()) {
+    for at in backup::leftovers(&session.paths) {
         if let Err(why) = std::fs::remove_dir_all(&at) {
             witness::warn(
                 channel::BACKUP,

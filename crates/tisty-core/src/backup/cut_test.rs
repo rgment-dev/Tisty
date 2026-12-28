@@ -82,7 +82,7 @@ impl Computer {
     /// As the window does on opening: what was left is put back first, and only then swept.
     fn opens(&self) {
         mended(&self.paths).unwrap();
-        for at in backup::leftovers(self.paths.data()) {
+        for at in backup::leftovers(&self.paths) {
             std::fs::remove_dir_all(at).unwrap();
         }
     }
@@ -216,7 +216,7 @@ fn what_cannot_be_put_back_is_neither_opened_over_nor_swept() {
         matches!(refused, Err(Error::StoreNotPutBack(_))),
         "{refused:?}"
     );
-    assert!(!backup::leftovers(one.paths.data()).contains(&old));
+    assert!(!backup::leftovers(&one.paths).contains(&old));
     std::fs::rename(&hidden, old.join("docs")).unwrap();
     one.opens();
     assert_eq!(one.stands(), was);
@@ -233,7 +233,7 @@ fn a_restore_still_under_way_is_left_alone() {
     replacing.done().unwrap();
     drop(replacing);
     mended(&one.paths).unwrap();
-    assert!(backup::leftovers(one.paths.data()).contains(&old));
+    assert!(backup::leftovers(&one.paths).contains(&old));
 }
 
 #[test]
@@ -259,6 +259,11 @@ fn cut_by_an_earlier_one(one: &Computer, moved: &[&str]) -> (PathBuf, PathBuf) {
         std::fs::create_dir_all(copy.join(folder)).unwrap();
         std::fs::write(copy.join(folder).join("theirs"), "the copy's").unwrap();
     }
+    std::fs::copy(
+        data.join("store").join(store::MARKER),
+        copy.join("store").join(store::MARKER),
+    )
+    .unwrap();
     for folder in moved {
         std::fs::rename(data.join(folder), old.join(folder)).unwrap();
     }
@@ -407,5 +412,60 @@ fn settings_that_never_changed_are_not_written_again_to_go_back() {
 
     std::fs::set_permissions(&config, writable).unwrap();
     put.unwrap();
+    assert_eq!(one.stands(), was);
+}
+
+/// Remains a restore left where nobody could sweep them, under a name both of two in one process take.
+fn piled(one: &Computer, under: &str, folders: &[&str]) {
+    let named = std::fs::read_to_string(one.paths.store().join(store::MARKER)).unwrap();
+    for folder in folders {
+        one.writes(&format!("{under}/{folder}/uno.md"), "stale");
+    }
+    if folders.contains(&"store") {
+        one.writes(&format!("{under}/store/{}", store::MARKER), &named);
+    }
+}
+
+#[test]
+fn remains_of_two_that_nobody_could_sweep_never_take_the_place_of_a_store_in_use() {
+    for (old, copy) in [
+        (&["store", "docs"][..], &["store"][..]),
+        (&["store", "docs"], &["docs"]),
+        (&["store"], &["attachments"]),
+        (&["attachments"], &["attachments"]),
+        (&["docs"], &["store", "docs"]),
+    ] {
+        let (one, _) = before_restoring(false);
+        let was = one.stands();
+        piled(&one, ".replaced-9", old);
+        piled(&one, ".restoring-9", copy);
+
+        one.opens();
+        one.opens();
+
+        assert_eq!(one.stands(), was, "{old:?} beside {copy:?}");
+        assert!(set_aside_in(one.paths.data()).is_empty());
+    }
+}
+
+#[test]
+fn remains_nobody_can_write_in_do_not_keep_tisty_closed() {
+    let (one, _) = before_restoring(false);
+    piled(&one, ".replaced-9", &["store", "docs"]);
+    piled(&one, ".restoring-9", &["store"]);
+    std::fs::create_dir_all(one.paths.data().join(".replaced-9").join(TURN)).unwrap();
+
+    mended(&one.paths).unwrap();
+}
+
+#[test]
+fn an_empty_store_begun_after_an_earlier_one_was_cut_does_not_pass_for_one_in_use() {
+    let (one, _) = before_restoring(false);
+    let was = one.stands();
+    cut_by_an_earlier_one(&one, &["store", "docs"]);
+    one.says("from an assistant");
+
+    one.opens();
+
     assert_eq!(one.stands(), was);
 }
