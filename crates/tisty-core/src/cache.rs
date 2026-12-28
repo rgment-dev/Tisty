@@ -1176,7 +1176,7 @@ fn carried(cache: &mut Cache, state: &State, events: &[crate::Event], was: &str,
     let carried = events
         .iter()
         // A part hung on a task writes on that task too, so its row is carried with the part's.
-        .flat_map(crate::twins::named)
+        .flat_map(|event| state.written_on_by(event))
         .all(|id| cache.touch(state, id, now).is_ok())
         && cache.heard_up(state).is_ok()
         && cache.passed_up(state).is_ok()

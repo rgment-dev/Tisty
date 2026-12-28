@@ -885,6 +885,53 @@ fn a_part_that_could_not_hang_from_the_copy_is_no_touch() {
 }
 
 #[test]
+fn a_page_dated_before_the_copy_it_is_of_keeps_it_apart_and_is_not_erased_with_the_other() {
+    let next = {
+        let mut d = TaskAdd::new("the next one", "a1");
+        d.after = Some(id(2));
+        Op::TaskAdd { id: id(32), d }
+    };
+    for (name, op) in [
+        ("its words", a_doc(40, |d| d.task_of = Some(id(2)))),
+        (
+            "put away with it",
+            a_doc(41, |d| d.said = Some(with_task(id(2)))),
+        ),
+        ("the next one", next),
+    ] {
+        let mut events = pair();
+        events[1] = born(10, "dev_b", id(2), page("fix it"));
+        events.insert(1, event(5, "dev_a", op));
+
+        let state = State::replay(&events);
+
+        assert_eq!(twin(&state, id(2)), None, "{name}");
+        assert_eq!(twin(&state, id(1)), Some(id(2)), "{name}");
+    }
+}
+
+#[test]
+fn a_page_of_a_step_of_the_copy_keeps_it_apart_whenever_it_was_dated() {
+    let first = born_with_steps(1, "dev_a", id(1), Some(id(70)), &["read"]);
+    let second = born_with_steps(10, "dev_b", id(2), Some(id(71)), &["read"]);
+    let Op::StepAdd { d, .. } = &second[1].op else {
+        panic!("a step");
+    };
+    let step = d.step;
+    for when in [5, 20] {
+        let mut events = [first.clone(), second.clone()].concat();
+        let page = a_doc(40, |d| d.step_of = Some(step));
+        events.push(event(when, "dev_a", page));
+        crate::store::in_order(&mut events);
+
+        let state = State::replay(&events);
+
+        assert_eq!(twin(&state, id(2)), None, "at {when}");
+        assert_eq!(twin(&state, id(1)), Some(id(2)), "at {when}");
+    }
+}
+
+#[test]
 fn a_birth_said_again_does_not_undo_a_touch() {
     let mut events = pair();
     events.push(note(3, "dev_b", id(2), "mine"));

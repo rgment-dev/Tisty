@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use ulid::Ulid;
 
 use crate::event::{Event, Op, TaskAdd};
-use crate::model::{DateSpec, TaskId};
+use crate::model::{DateSpec, Kept, StepId, TaskId};
 use crate::{State, Task, agent, sourced};
 
 /// How a plugin made a task from a page.
@@ -42,7 +42,7 @@ impl Made {
     }
 
     fn born_with(&self, event: &Event) -> bool {
-        !self.touched && self.batch.is_some() && self.batch == event.batch
+        self.batch.is_some() && self.batch == event.batch
     }
 }
 
@@ -81,7 +81,7 @@ fn digest(said: &str) -> String {
 }
 
 /// Every task an event writes on or hangs something from, besides those it only mentions in words.
-pub(crate) fn named(event: &Event) -> impl Iterator<Item = TaskId> {
+fn named(event: &Event) -> impl Iterator<Item = TaskId> {
     let beside = match &event.op {
         Op::TaskAdd { d, .. } => [d.part_of, d.after],
         Op::TaskMove { d, .. } => [d.part_of.flatten(), None],
@@ -106,9 +106,32 @@ impl State {
             .get(&id)
             .is_some_and(|task| task.made.as_ref().is_some_and(|made| made.touched));
         Made::by_a_plugin(event, d).map(|made| Made {
-            touched: again,
+            touched: again || self.awaited(id),
             ..made
         })
+    }
+
+    // A computer whose clock runs behind dates what it writes on a task before the task itself.
+    fn awaited(&self, id: TaskId) -> bool {
+        let papers = |one: &Kept| one.task_of == Some(id) || one.with_task == Some(id);
+        self.docs.values().any(papers) || self.tasks.values().any(|one| one.after == Some(id))
+    }
+
+    /// Every task an event writes on, also the one whose step it gives a page.
+    pub(crate) fn written_on_by(&self, event: &Event) -> Vec<TaskId> {
+        let step = match &event.op {
+            Op::DocAdd { d, .. } => d.step_of,
+            _ => None,
+        };
+        let holds = |step: StepId| {
+            let held = |id: &&TaskId| {
+                self.tasks
+                    .get(id)
+                    .is_some_and(|one| one.step(step).is_some())
+            };
+            self.twins.values().flatten().find(held).copied()
+        };
+        named(event).chain(step.and_then(holds)).collect()
     }
 
     /// What the copies of a task about to be erased share.
@@ -122,10 +145,13 @@ impl State {
     /// Whether what was just let in leaves a copy on its own, or brings two together.
     pub(crate) fn twinned(&mut self, event: &Event, leaving: Option<String>) {
         let mut moved = BTreeSet::from_iter(leaving);
-        for id in named(event)
-            .filter(|id| self.landed_on(event, *id))
-            .collect::<Vec<_>>()
-        {
+        let by_a_plugin = |id: &TaskId| self.tasks.get(id).is_some_and(|one| one.made.is_some());
+        let paged = matches!(&event.op, Op::StepAdd { id, d }
+            if by_a_plugin(id) && self.docs.values().any(|one| one.step_of == Some(d.step)));
+        for id in self.written_on_by(event) {
+            if !self.landed_on(event, id) {
+                continue;
+            }
             let birth = matches!(&event.op, Op::TaskAdd { id: born, .. } if *born == id);
             let Some(made) = self.tasks.get_mut(&id).and_then(|task| task.made.as_mut()) else {
                 continue;
@@ -134,6 +160,7 @@ impl State {
                 _ if birth => {}
                 Op::StepAdd { d, .. } if made.born_with(event) => {
                     made.said = digest(&format!("{}\n{}", made.said, d.text));
+                    made.touched |= paged;
                 }
                 _ => made.touched = true,
             }
