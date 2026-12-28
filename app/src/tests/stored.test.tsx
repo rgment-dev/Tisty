@@ -33,4 +33,15 @@ describe("reading a stored value in a component", () => {
 
     expect(container.textContent).toBe("4");
   });
+
+  it("hears another window while nothing on screen uses it", () => {
+    const { unmount } = render(<Reader />);
+    unmount();
+
+    localStorage.setItem("stored-test", JSON.stringify({ n: 4 }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "stored-test" }));
+
+    expect(store.current()).toBe(4);
+    expect(render(<Reader />).container.textContent).toBe("4");
+  });
 });

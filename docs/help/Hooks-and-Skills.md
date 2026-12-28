@@ -29,7 +29,7 @@ Both count only on the computer where you turn them on. On another computer, you
 
 ## When you first open Tisty
 
-The welcome ends with one question: **Do you use AI agents?**
+Near the end of the welcome there is one question: **Do you use AI agents?**
 Before you answer, it shows you:
 
 - the agents it found on this computer;
