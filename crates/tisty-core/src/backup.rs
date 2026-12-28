@@ -556,6 +556,8 @@ pub fn set_aside(paths: &Paths, let_in: bool) -> Result<()> {
     config.device_id = now.clone();
     config.synced_at = None;
     config.heard_at = None;
+    // Example lists sown on the next opening would give this store a history of its own before the place's arrives.
+    config.sown = Some(true);
     config.save(paths)?;
     if let_in {
         handed_on(paths, &was, &now, config.agent_id.clone());

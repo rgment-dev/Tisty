@@ -2,7 +2,22 @@ use tisty_core::event::{DocAdd, FolderAdd, Said, TaskAdd};
 use tisty_core::untouched::SOWN_BY;
 use tisty_core::{DeviceId, Op, Paths, Store};
 
+use super::super::carried_cloud::{Dav, forgotten};
 use super::*;
+
+fn guide_folder(id: ulid::Ulid) -> Op {
+    Op::FolderAdd {
+        id,
+        d: FolderAdd {
+            name: tisty_core::untouched::guide_folders()[1].into(),
+            order: "a0".into(),
+            parent: None,
+            icon: None,
+            color: None,
+            computer: None,
+        },
+    }
+}
 
 fn opened_once() -> (tempfile::TempDir, Paths, Store) {
     let room = tempfile::tempdir().unwrap();
@@ -11,19 +26,7 @@ fn opened_once() -> (tempfile::TempDir, Paths, Store) {
     let mut store = Store::open(paths.store(), who.clone()).unwrap();
     store.append_batch(tisty_core::model::sown("es")).unwrap();
     let folder = ulid::Ulid::generate();
-    store
-        .append(Op::FolderAdd {
-            id: folder,
-            d: FolderAdd {
-                name: tisty_core::untouched::guide_folders()[1].into(),
-                order: "a0".into(),
-                parent: None,
-                icon: None,
-                color: None,
-                computer: None,
-            },
-        })
-        .unwrap();
+    store.append(guide_folder(folder)).unwrap();
     let body = "# Guía\n\nAsí se usa.\n";
     let made = tisty_core::docs::create(&paths.docs(), &who, body).unwrap();
     store
@@ -127,6 +130,143 @@ fn the_same_history_is_never_taken_twice_without_asking() {
         &tisty_carrier::Kin::Strangers,
         Some("01THEIRS\n")
     ));
+}
+
+fn on_a_cloud(paths: &Paths, sown: bool) {
+    let mut config = tisty_core::Config::load_or_init(paths).unwrap();
+    config.sown = Some(sown);
+    config.sync = Some(tisty_core::config::Sync::Cloud(
+        tisty_core::config::CloudAt {
+            provider: tisty_core::config::WEBDAV.into(),
+            account: "https://mario@cloud.example.com/dav/Tisty/".into(),
+            email: "mario@cloud.example.com".into(),
+        },
+    ));
+    config.save(paths).unwrap();
+}
+
+#[test]
+fn a_new_machine_that_took_a_clouds_history_opens_with_nothing_of_its_own() {
+    for sown in [false, true] {
+        let (_room, paths, store) = opened_once();
+        drop(store);
+        on_a_cloud(&paths, sown);
+
+        quietly_joined(&paths, false).expect("a new machine was asked anyway");
+        let session = Session::at(paths.clone()).unwrap();
+
+        assert!(session.state.lists.is_empty(), "sown was {sown}");
+        assert!(
+            !tisty_core::store::inhabited(paths.store()),
+            "with something of its own the place's history is another's, and it asks: sown was {sown}"
+        );
+    }
+}
+
+fn round(session: &Session) -> Result<tisty_carrier::Moved, Refusal> {
+    session
+        .carrying()?
+        .carry(
+            &session.here(),
+            tisty_carrier::Round {
+                way: tisty_carrier::Way::Both,
+                alive: &[],
+                holds: session.config.holds(),
+                saying: &mut |_| {},
+            },
+        )
+        .map_err(said)
+}
+
+fn on_the_dav(dav: &Dav, home: &std::path::Path) -> Session {
+    let mut session = Session::at(Paths::new(home.join("data"), home.join("config"))).unwrap();
+    session
+        .keep(|c| c.sync = Some(tisty_core::config::Sync::cloud(dav.at.clone())))
+        .unwrap();
+    session
+}
+
+#[test]
+fn a_new_machine_ends_with_the_clouds_history_and_is_never_told_of_another() {
+    let dav = Dav::serving();
+    let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let mut one = on_the_dav(&dav, first.path());
+    one.take_a_seat().unwrap();
+    one.commit(Op::TaskAdd {
+        id: ulid::Ulid::generate(),
+        d: TaskAdd::new("Pagar la luz", "a0"),
+    })
+    .unwrap();
+    round(&one).unwrap();
+
+    let mut two = on_the_dav(&dav, second.path());
+    two.commit(guide_folder(ulid::Ulid::generate())).unwrap();
+    assert_eq!(two.config.sown, Some(false));
+    let refused = round(&two).expect_err("a machine with a folder of its own was not told apart");
+    let kin = two.carrying().unwrap().kin(&two.here());
+    assert!(new_here(&two.paths));
+    assert!(may_adopt(refused.code, refused.name.as_deref(), &kin, None));
+    two.keep(|c| c.took_quietly = refused.name.clone()).unwrap();
+    quietly_joined(&two.paths, letting_in(&two)).expect("a new machine was asked anyway");
+    let paths = two.paths.clone();
+    drop(two);
+
+    let mut two = Session::at(paths).unwrap();
+    let joined = round(&two).map(|_| ());
+
+    assert_eq!(joined.map_err(|why| why.code), Ok(()));
+    two.reload().unwrap();
+    let titles: Vec<_> = two.state.tasks.values().map(|one| &one.title).collect();
+    assert_eq!(titles, ["Pagar la luz"]);
+    assert!(two.state.lists.is_empty());
+    forgotten(&dav.at);
+}
+
+#[test]
+fn a_machine_that_chose_to_join_a_cloud_before_its_lists_were_sown_opens_with_nothing_of_its_own() {
+    let (room, paths, mut store) = opened_once();
+    store
+        .append(Op::TaskAdd {
+            id: ulid::Ulid::generate(),
+            d: TaskAdd::new("Pagar la luz", "a0"),
+        })
+        .unwrap();
+    drop(store);
+    on_a_cloud(&paths, false);
+
+    let backup = room.path().join("before.zip");
+    backup::reset_as(&paths, &backup, paths.cache(), None, false).unwrap();
+    Session::at(paths.clone()).unwrap();
+
+    assert!(backup.is_file());
+    assert!(!tisty_core::store::inhabited(paths.store()));
+}
+
+#[test]
+fn a_machine_with_a_task_of_the_persons_is_not_joined_to_a_cloud_without_asking() {
+    let (_room, paths, mut store) = opened_once();
+    store
+        .append(Op::TaskAdd {
+            id: ulid::Ulid::generate(),
+            d: TaskAdd::new("Pagar la luz", "a0"),
+        })
+        .unwrap();
+    drop(store);
+    on_a_cloud(&paths, false);
+    let was = tisty_core::Config::load_or_init(&paths).unwrap();
+
+    assert!(quietly_joined(&paths, false).is_none());
+
+    let now = tisty_core::Config::load_or_init(&paths).unwrap();
+    assert_eq!((now.device_id, now.sown), (was.device_id, was.sown));
+    let session = Session::at(paths).unwrap();
+    assert!(
+        session
+            .state
+            .tasks
+            .values()
+            .any(|one| one.title == "Pagar la luz")
+    );
 }
 
 #[test]

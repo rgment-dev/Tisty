@@ -15,6 +15,9 @@ use crate::{Stepped, Turning};
 #[allow(dead_code, reason = "only what stops an older build is asked for here")]
 mod frozen;
 
+#[path = "cloud_sealing_spoiled_test.rs"]
+mod spoiled;
+
 const CLOUD: &str = "store_one";
 // The two that turn the cloud, one that only ever gets the key handed, and one still on 1.60.0 with the first key.
 const NEWCOMER: usize = 2;
@@ -1053,6 +1056,13 @@ impl World {
         Ok(())
     }
 
+    fn has_the_picture_in_force(&self, name: &str) -> bool {
+        let side = in_force(&self.said());
+        raw(&self.fake, &placed(side, name))
+            .and_then(|body| opens(side, name, &body))
+            .is_some_and(|clear| clear == PICTURE)
+    }
+
     fn looked_at(&self, said: &str) -> Result<(), TestCaseError> {
         let wrong = std::mem::take(&mut self.watch().wrong);
         prop_assert!(wrong.is_empty(), "{said}: {wrong:?}");
@@ -1062,11 +1072,15 @@ impl World {
             .iter()
             .filter_map(|name| raw(&self.fake, name))
             .collect();
-        for (name, body) in &owed {
+        for (name, body) in owed {
+            if there.contains(&body) {
+                continue;
+            }
             prop_assert!(
-                there.contains(body),
+                self.has_the_picture_in_force(&name),
                 "{said}: the only {name} up there was taken away"
             );
+            self.watch().owed.remove(&(name, body));
         }
         for name in self.files().iter().filter(|name| split(name).0.is_some()) {
             let body = raw(&self.fake, name).unwrap();
@@ -1410,48 +1424,6 @@ fn a_cloud_sealed_again_with_a_later_key_is_emptied_twice_and_still_ends() {
         Step::Emptied(0),
     ];
     assert!(told(&[&turned[..], &again, &hears, &empties].concat()).emptied);
-}
-
-#[test]
-fn a_change_of_key_goes_past_what_does_not_open_and_both_come_back() {
-    let world = told(&[
-        ON,
-        Step::Round(1),
-        Step::Damaged(true),
-        Step::Damaged(false),
-        Step::Rekeyed(0, Until::Switched),
-        Step::Finished(1, true),
-        Step::Rekeyed(0, Until::Done),
-        Step::Rekeyed(1, Until::Done),
-    ]);
-    let there = held_by(&world.fake, Some(2), &Damaged::new());
-    assert_eq!(
-        there.get(&doc_name()).map(Vec::as_slice),
-        Some(BODY.as_bytes())
-    );
-    assert!(there.values().any(|body| body == PICTURE));
-    assert_eq!(world.watch().damaged.len(), 2);
-}
-
-#[test]
-fn a_cloud_taken_to_the_clear_goes_past_what_does_not_open_and_both_come_back() {
-    let world = told(&[
-        ON,
-        Step::Round(1),
-        Step::WipedBehind(0),
-        Step::Damaged(true),
-        Step::Damaged(false),
-        Step::Turned(0, Until::Done),
-        Step::Round(1),
-        Step::WipedBehind(0),
-    ]);
-    let there = held_by(&world.fake, None, &Damaged::new());
-    assert_eq!(
-        there.get(&doc_name()).map(Vec::as_slice),
-        Some(BODY.as_bytes())
-    );
-    assert!(there.values().any(|body| body == PICTURE));
-    assert_eq!(world.watch().damaged.len(), 2);
 }
 
 const CASES: u32 = 24;
