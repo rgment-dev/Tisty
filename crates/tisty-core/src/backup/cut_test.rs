@@ -82,7 +82,7 @@ impl Computer {
     /// As the window does on opening: what was left is put back first, and only then swept.
     fn opens(&self) {
         mended(&self.paths).unwrap();
-        for at in backup::leftovers(&self.paths) {
+        for at in backup::leftovers(self.paths.data()) {
             std::fs::remove_dir_all(at).unwrap();
         }
     }
@@ -216,7 +216,7 @@ fn what_cannot_be_put_back_is_neither_opened_over_nor_swept() {
         matches!(refused, Err(Error::StoreNotPutBack(_))),
         "{refused:?}"
     );
-    assert!(!backup::leftovers(&one.paths).contains(&old));
+    assert!(!backup::leftovers(one.paths.data()).contains(&old));
     std::fs::rename(&hidden, old.join("docs")).unwrap();
     one.opens();
     assert_eq!(one.stands(), was);
@@ -233,7 +233,7 @@ fn a_restore_still_under_way_is_left_alone() {
     replacing.done().unwrap();
     drop(replacing);
     mended(&one.paths).unwrap();
-    assert!(backup::leftovers(&one.paths).contains(&old));
+    assert!(backup::leftovers(one.paths.data()).contains(&old));
 }
 
 #[test]
@@ -248,62 +248,6 @@ fn a_note_cut_as_it_was_written_says_nothing_had_moved() {
 
     assert_eq!(one.stands(), was);
     assert!(!old.exists());
-}
-
-/// As 1.60.0 leaves it: no note, and `moved` folders set aside of the two there are.
-fn cut_by_an_earlier_one(one: &Computer, moved: &[&str]) -> (PathBuf, PathBuf) {
-    let data = one.paths.data();
-    let (old, copy) = (data.join(".replaced-9"), data.join(".restoring-9"));
-    std::fs::create_dir_all(&old).unwrap();
-    for folder in ["store", "docs", "originals"] {
-        std::fs::create_dir_all(copy.join(folder)).unwrap();
-        std::fs::write(copy.join(folder).join("theirs"), "the copy's").unwrap();
-    }
-    std::fs::copy(
-        data.join("store").join(store::MARKER),
-        copy.join("store").join(store::MARKER),
-    )
-    .unwrap();
-    for folder in moved {
-        std::fs::rename(data.join(folder), old.join(folder)).unwrap();
-    }
-    (old, copy)
-}
-
-#[test]
-fn what_an_earlier_tisty_left_aside_comes_back_whole_wherever_it_was_cut() {
-    let (one, _) = before_restoring(false);
-    let all = held(one.paths.data());
-    let all: Vec<&str> = all.iter().map(String::as_str).collect();
-    let lands = ["store", "docs", "originals"];
-    for (out, landed) in (1..=all.len())
-        .map(|n| (n, 0))
-        .chain([(all.len(), 1), (all.len(), 2)])
-    {
-        for cuts in 0..12 {
-            let (one, _) = before_restoring(false);
-            let was = one.stands();
-            let (old, copy) = cut_by_an_earlier_one(&one, &all[..out]);
-            for folder in &lands[..landed] {
-                std::fs::rename(copy.join(folder), one.paths.data().join(folder)).unwrap();
-            }
-            cut_after("putting back", cuts);
-            let cut = is_cut(|| mended(&one.paths).unwrap());
-
-            one.opens();
-            one.opens();
-
-            assert_eq!(
-                one.stands(),
-                was,
-                "{out} set aside, {landed} landed, {cuts}"
-            );
-            assert!(!old.exists() && !copy.exists());
-            if !cut {
-                break;
-            }
-        }
-    }
 }
 
 #[test]
@@ -339,41 +283,6 @@ fn a_strangers_copy_is_still_refused_after_one_cut_halfway() {
         matches!(refused, Err(Error::OtherStore { .. })),
         "{refused:?}"
     );
-    assert_eq!(one.stands(), was);
-}
-
-#[test]
-fn remains_with_no_note_are_never_taken_for_the_pair_of_a_later_copy() {
-    let (one, zip) = before_restoring(false);
-    let left = one
-        .paths
-        .data()
-        .join(format!("{REPLACED}{}", std::process::id()));
-    std::fs::create_dir_all(left.join("docs")).unwrap();
-    std::fs::write(left.join("docs/uno.md"), "stale").unwrap();
-    let was = one.stands();
-    cut_after("swapping", 0);
-
-    assert!(is_cut(|| restores(&one, &zip)));
-    one.opens();
-
-    assert_eq!(one.stands(), was);
-}
-
-#[test]
-fn a_note_begun_late_is_whole_or_not_there() {
-    let (one, _) = before_restoring(false);
-    let was = one.stands();
-    let (old, _) = cut_by_an_earlier_one(&one, &["store"]);
-    std::fs::create_dir_all(old.join(BEFORE)).unwrap();
-    assert!(noted_late(one.paths.data(), &old).is_err());
-    let left = std::fs::read_dir(&old).unwrap().flatten();
-    let names: Vec<_> = left.map(|one| one.file_name()).collect();
-    assert_eq!(names.len(), 2, "{names:?}");
-    std::fs::remove_dir(old.join(BEFORE)).unwrap();
-
-    one.opens();
-
     assert_eq!(one.stands(), was);
 }
 
@@ -415,158 +324,92 @@ fn settings_that_never_changed_are_not_written_again_to_go_back() {
     assert_eq!(one.stands(), was);
 }
 
-/// Remains a restore left where nobody could sweep them, under a name both of two in one process take.
-fn piled(one: &Computer, under: &str, folders: &[&str]) {
-    let named = std::fs::read_to_string(one.paths.store().join(store::MARKER)).unwrap();
-    for folder in folders {
-        one.writes(&format!("{under}/{folder}/uno.md"), "stale");
-    }
-    if folders.contains(&"store") {
-        one.writes(&format!("{under}/store/{}", store::MARKER), &named);
-    }
-}
-
-#[test]
-fn remains_of_two_that_nobody_could_sweep_never_take_the_place_of_a_store_in_use() {
-    for (old, copy, swept) in [
-        (&["store", "docs"][..], &["store"][..], true),
-        (&["store", "docs"], &["docs"], false),
-        (&["store"], &["attachments"], false),
-        (&["attachments"], &["attachments"], false),
-        (&["docs"], &["store", "docs"], false),
-    ] {
-        let (one, _) = before_restoring(false);
-        let was = one.stands();
-        piled(&one, ".replaced-9", old);
-        piled(&one, ".restoring-9", copy);
-
-        one.opens();
-        one.opens();
-
-        assert_eq!(one.stands(), was, "{old:?} beside {copy:?}");
-        let left = set_aside_in(one.paths.data()).is_empty();
-        assert_eq!(left, swept, "{old:?} beside {copy:?}");
-    }
-}
-
-#[test]
-fn a_finished_one_cut_as_it_was_swept_never_comes_back() {
-    for old in [&["store", "docs"][..], &["store"], &["docs"]] {
-        let (one, _) = before_restoring(false);
-        piled(&one, ".replaced-9", old);
-        // It took a new name, and has not written with it yet.
-        let mut config = Config::load_or_init(&one.paths).unwrap();
-        config.device_id = crate::DeviceId(crate::config::new_device_id());
-        config.save(&one.paths).unwrap();
-        let was = one.stands();
-
-        one.opens();
-
-        assert_eq!(one.stands(), was, "{old:?}");
-        assert!(set_aside_in(one.paths.data()).is_empty());
-    }
-}
-
-/// A new computer had no name for its store until the copy brought one.
-#[test]
-fn the_store_a_copy_brought_to_a_new_computer_is_not_taken_for_one_another_program_began() {
-    let (one, _) = before_restoring(false);
-    let was = one.stands();
-    piled(&one, ".replaced-9", &["store"]);
-    std::fs::remove_file(
-        one.paths
-            .data()
-            .join(".replaced-9/store")
-            .join(store::MARKER),
-    )
-    .unwrap();
-    piled(&one, ".restoring-9", &["store"]);
-
-    one.opens();
-
-    assert_eq!(one.stands(), was);
-}
-
-#[test]
-fn remains_nobody_can_write_in_do_not_keep_tisty_closed() {
-    let (one, _) = before_restoring(false);
-    piled(&one, ".replaced-9", &["store", "docs"]);
-    piled(&one, ".restoring-9", &["store"]);
-    std::fs::create_dir_all(one.paths.data().join(".replaced-9").join(TURN)).unwrap();
-
-    mended(&one.paths).unwrap();
-}
-
-#[test]
-fn an_empty_store_begun_after_an_earlier_one_was_cut_does_not_pass_for_one_in_use() {
-    let (one, _) = before_restoring(false);
-    let was = one.stands();
-    cut_by_an_earlier_one(&one, &["store", "docs"]);
-    one.says("from an assistant");
-
-    one.opens();
-
-    assert_eq!(one.stands(), was);
-}
-
-/// What 1.61.0 does up to `steps` renames, with its own order: settings, the diary said in the copy, and no note.
-fn cut_by_1_61(one: &Computer, zip: &Path, steps: usize) -> bool {
+/// As Tisty 1.61.0 leaves it, with no note: `out` set aside and `copy` still to land.
+fn left_with_no_note(one: &Computer, out: &[&str], copy: &[&str]) {
     let data = one.paths.data();
-    let (old, copy) = (data.join(".replaced-9"), data.join(".restoring-9"));
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
-    backup::unpack(&mut zip, &copy, backup::AT_MOST).unwrap();
-    let mut config = Config::load_or_init(&one.paths).unwrap();
-    config.device_id = crate::DeviceId(crate::config::new_device_id());
-    backup::diary_kept_as_it_stood(&one.paths, &copy.join("store"), &config.device_id).unwrap();
-    config.save(&one.paths).unwrap();
-    std::fs::create_dir_all(&old).unwrap();
-    cut_after("swapping", steps);
-    is_cut(|| backup::swap(data, &copy, &old).unwrap())
+    for (under, folders) in [(".replaced-9", out), (".restoring-9", copy)] {
+        for folder in folders {
+            one.writes(&format!("{under}/{folder}/uno.md"), "stale");
+            std::fs::copy(
+                data.join("store").join(store::MARKER),
+                data.join(under).join(folder).join(store::MARKER),
+            )
+            .unwrap();
+        }
+    }
 }
 
-/// Everything but the settings, which 1.61.0 had no note of.
-fn kept(one: &Computer) -> Tree {
-    let mut all = one.stands();
-    all.remove(Path::new("config"));
+const NO_NOTE: [(&[&str], &[&str]); 7] = [
+    (&["store"], &["store", "docs"]),
+    (&["store", "docs", "attachments"], &["store", "docs"]),
+    (&["store", "docs", "attachments"], &["docs"]),
+    (&["store", "docs", "attachments"], &[]),
+    (&["docs"], &["store", "docs"]),
+    (&["store"], &["attachments"]),
+    (&[], &["store"]),
+];
+
+fn everything_in(data: &Path) -> Tree {
+    let mut all = Tree::new();
+    tree(data, data, &mut all);
     all
 }
 
+/// Those remains do not say what happened, so opening does with them what 1.61.0 did: nothing first, and then sweep.
 #[test]
-fn a_cut_of_1_61_that_had_said_the_diary_in_the_copy_comes_back_whole() {
-    let mut lost = Vec::new();
-    // Six is whole in its place: that one is over.
-    for steps in 1..6 {
-        let (one, _) = before_restoring(false);
-        one.writes("attachments/foto.png", "a picture");
-        let config = Config::load_or_init(&one.paths).unwrap();
-        let mut store = Store::open(one.paths.store(), config.device_id).unwrap();
-        store.append(Op::DiaryAgents { open: false }).unwrap();
-        drop(store);
-        let zip = one.copied();
-        one.says("after the copy");
-        let was = kept(&one);
-        if !cut_by_1_61(&one, &zip, steps) {
-            break;
-        }
-        one.opens();
-        let now = kept(&one);
-        if now != was {
-            let gone: Vec<_> = was.keys().filter(|name| !now.contains_key(*name)).collect();
-            lost.push(format!("step {steps}: gone {gone:?}"));
+fn what_has_no_note_is_neither_moved_nor_written_in_and_is_swept_whole() {
+    for (out, copy) in NO_NOTE {
+        for gone in [false, true] {
+            let (one, _) = before_restoring(false);
+            left_with_no_note(&one, out, copy);
+            if gone {
+                std::fs::remove_dir_all(one.paths.store()).unwrap();
+            }
+            let was = everything_in(one.paths.data());
+
+            mended(&one.paths).unwrap();
+
+            assert_eq!(everything_in(one.paths.data()), was, "{out:?} {copy:?}");
+            let stands = one.stands();
+            one.opens();
+            assert_eq!(one.stands(), stands, "{out:?} {copy:?}");
+            let left = std::fs::read_dir(one.paths.data()).unwrap().flatten();
+            let mut left = left.map(|one| one.file_name().into_string().unwrap());
+            assert!(
+                !left.any(|name| name.starts_with(".re")),
+                "{out:?} {copy:?}"
+            );
         }
     }
-    assert!(lost.is_empty(), "{lost:#?}");
 }
 
 #[test]
-fn a_cut_while_1_61_was_undoing_keeps_what_had_not_gone_back_yet() {
-    let (one, _) = before_restoring(false);
-    let was = kept(&one);
-    let data = one.paths.data().to_owned();
-    let (old, _) = cut_by_an_earlier_one(&one, &["store", "docs", "attachments"]);
-    std::fs::rename(old.join("store"), data.join("store")).unwrap();
+fn a_note_that_says_nothing_never_touches_a_store_in_use() {
+    let zeros = [0u8; 40];
+    for note in [&b""[..], b"{\"had\":[\"st", b"not a note", b"[]", &zeros] {
+        for (out, copy) in NO_NOTE {
+            let (one, _) = before_restoring(false);
+            left_with_no_note(&one, out, copy);
+            let old = one.paths.data().join(".replaced-9");
+            std::fs::create_dir_all(&old).unwrap();
+            std::fs::write(old.join(BEFORE), note).unwrap();
+            let was = one.stands();
+            let aside = everything_in(&old);
 
-    one.opens();
+            let opened = mended(&one.paths);
 
-    assert_eq!(kept(&one), was);
+            assert_eq!(one.stands(), was, "{note:?} {out:?}");
+            let kept = !backup::leftovers(one.paths.data()).contains(&old);
+            // Something is set aside and nobody can tell of what: neither opened over nor swept.
+            assert_eq!(
+                kept,
+                !note.is_empty() && !out.is_empty(),
+                "{note:?} {out:?}"
+            );
+            assert_eq!(opened.is_err(), kept, "{note:?} {out:?}");
+            if kept {
+                assert_eq!(everything_in(&old), aside);
+            }
+        }
+    }
 }

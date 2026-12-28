@@ -938,7 +938,7 @@ fn what_a_dead_restore_left_behind_can_be_found() {
     std::fs::create_dir_all(data.join(".replaced-4242/store")).unwrap();
     std::fs::create_dir_all(data.join(".restoring-4242")).unwrap();
 
-    let found = leftovers(&Paths::new(data.clone(), data.join("config")));
+    let found = leftovers(&data);
     assert_eq!(found.len(), 2, "{found:?}");
 }
 

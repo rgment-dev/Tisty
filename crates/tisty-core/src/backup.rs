@@ -718,8 +718,8 @@ pub fn take_over(dest: &Path, ours: &str, into: &Path, aside: &Path) -> Result<M
     Ok(made)
 }
 
-pub fn leftovers(paths: &Paths) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(paths.data()) else {
+pub fn leftovers(data: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(data) else {
         return Vec::new();
     };
     entries
@@ -728,8 +728,9 @@ pub fn leftovers(paths: &Paths) -> Vec<PathBuf> {
         .filter(|at| {
             at.is_dir()
                 && at.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                    let of_a_restore = n.starts_with(RESTORING) || n.starts_with(cut::REPLACED);
-                    of_a_restore && !cut::needed(paths, at) || n.starts_with(".resetting-")
+                    n.starts_with(RESTORING)
+                        || n.starts_with(cut::REPLACED) && !cut::holds_the_only_one(at)
+                        || n.starts_with(".resetting-")
                 })
         })
         .collect()

@@ -7,12 +7,11 @@ use serde::{Deserialize, Serialize};
 
 use super::{RESTORING, brought_back};
 use crate::witness::{self, Fact, channel};
-use crate::{Config, Error, Paths, Result, store};
+use crate::{Error, Paths, Result, store};
 
 pub(super) const REPLACED: &str = ".replaced-";
 const BEFORE: &str = "before.json";
 const COPY: &str = "copy";
-const TURN: &str = "turn.lock";
 
 /// What stood here before the copy. Emptied once the copy is whole in its place, and from then on nothing goes back.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -95,95 +94,20 @@ fn set_aside_in(data: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-// The copy that was taking the place of what `old` holds, by the number both were named with.
-fn its_copy(data: &Path, old: &Path) -> Option<PathBuf> {
-    let name = old.file_name()?.to_str()?;
-    Some(data.join(format!("{RESTORING}{}", name.strip_prefix(REPLACED)?)))
-}
-
-/// Whether `at`, one of the two folders of a restore, may still be the only one there is of something.
-pub(super) fn needed(paths: &Paths, at: &Path) -> bool {
-    let name = at.file_name().and_then(|name| name.to_str());
-    let old = name
-        .and_then(|name| name.strip_prefix(RESTORING))
-        .map(|end| paths.data().join(format!("{REPLACED}{end}")));
-    let old = old.as_deref().unwrap_or(at);
-    match std::fs::metadata(old.join(BEFORE)) {
-        Ok(note) => note.len() > 0,
-        Err(_) => Remains::of(paths, old).is_some_and(|one| !one.over()),
-    }
-}
-
-fn goes_back(paths: &Paths, old: &Path) -> bool {
-    match std::fs::metadata(old.join(BEFORE)) {
-        Ok(note) => note.len() > 0,
-        Err(_) => Remains::of(paths, old).is_some_and(|one| one.cut()),
-    }
-}
-
-/// What Tisty 1.61.0 and earlier left, which wrote no note: only what is where tells how far a restore had got.
-/// They set every folder aside, the store first, and then moved in those of the copy, the store first too.
-struct Remains<'a> {
-    paths: &'a Paths,
-    old: &'a Path,
-    copy: PathBuf,
-}
-
-impl<'a> Remains<'a> {
-    fn of(paths: &'a Paths, old: &'a Path) -> Option<Self> {
-        let copy = its_copy(paths.data(), old)?;
-        Some(Self { paths, old, copy })
-    }
-
-    fn here(&self, folder: &str) -> bool {
-        there(&self.paths.data().join(folder))
-    }
-
-    /// Surely nothing of it is the only one there is.
-    fn over(&self) -> bool {
-        let never_left = there(&self.copy.join("store")) && self.same_store_as(self.old);
-        held(self.old).is_empty() || held(&self.copy).is_empty() || never_left
-    }
-
-    /// Surely cut halfway. The remains of two that nobody could sweep look much alike beside a store in use, and
-    /// setting that one aside would be worse than leaving them where they are: neither sure is neither done.
-    fn cut(&self) -> bool {
-        if self.over() {
-            return false;
-        }
-        let (old, copy) = (held(self.old), held(&self.copy));
-        let set_aside = there(&self.old.join("store"));
-        if there(&self.copy.join("store")) {
-            return match set_aside {
-                // Nothing landed, so a store here is one another program began, with a name of its own.
-                true => !self.same_store_as(self.old) && !self.same_store_as(&self.copy),
-                // It was going back, the store first, and the rest is still missing here.
-                false => self.here("store") && !old.iter().any(|folder| self.here(folder)),
-            };
-        }
-        let nothing_lost = self.wrote_here() && old.iter().all(|folder| self.here(folder));
-        set_aside && !copy.iter().any(|folder| self.here(folder)) && !nothing_lost
-    }
-
-    fn same_store_as(&self, other: &Path) -> bool {
-        let ours = store::peek_identity(self.paths.store());
-        ours.is_some() && ours == store::peek_identity(other.join("store"))
-    }
-
-    fn wrote_here(&self) -> bool {
-        let config = Config::load(&self.paths.config_file()).ok().flatten();
-        config.is_some_and(|one| there(&self.paths.store().join(one.device_id.0)))
-    }
+/// Whether sweeping `old` would destroy the only one there is of something. Tisty 1.61.0 and earlier left no note, and
+/// where things are does not tell a restore cut halfway from one that ended: what has none is swept, as they did.
+pub(super) fn holds_the_only_one(old: &Path) -> bool {
+    std::fs::metadata(old.join(BEFORE)).is_ok_and(|note| note.len() > 0)
 }
 
 /// Puts back what a restore cut halfway had set aside. Asked before the settings are read and the store is opened,
 /// which would otherwise begin an empty one in its place.
 pub fn mended(paths: &Paths) -> Result<()> {
     for old in set_aside_in(paths.data()) {
-        if !goes_back(paths, &old) {
+        if !holds_the_only_one(&old) {
             continue;
         }
-        if let Err(why) = in_turn(paths, &old) {
+        if let Err(why) = by_its_note(paths, &old) {
             // Another process put it back and swept it meanwhile.
             if !there(&old) {
                 continue;
@@ -203,23 +127,6 @@ pub fn mended(paths: &Paths) -> Result<()> {
         }
     }
     Ok(())
-}
-
-// One process at a time: a late note written over what another is putting back would tell it wrong.
-fn in_turn(paths: &Paths, old: &Path) -> Result<()> {
-    let turn = std::fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(false)
-        .open(old.join(TURN))?;
-    only_one(&turn)?;
-    if !goes_back(paths, old) {
-        return Ok(());
-    }
-    if !there(&old.join(BEFORE)) {
-        noted_late(paths.data(), old)?;
-    }
-    by_its_note(paths, old)
 }
 
 fn only_one(held: &std::fs::File) -> Result<()> {
@@ -258,22 +165,6 @@ fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
     replacing.undone(paths)?;
     told(old);
     Ok(())
-}
-
-// The store is the first to leave and the first to arrive, so while the copy still holds its own nothing of it has landed,
-// and once it does not, all that was here had already been set aside.
-fn noted_late(data: &Path, old: &Path) -> Result<()> {
-    let landing = its_copy(data, old).is_some_and(|copy| !there(&copy.join("store")));
-    let mut had = held(old);
-    if !landing {
-        had.extend(held(data));
-    }
-    let before = Before { had, config: None };
-    // Whole or not at all: something is set aside already, and an empty note would say it is over.
-    store::write_atomic(
-        &old.join(BEFORE),
-        serde_json::to_string(&before)?.as_bytes(),
-    )
 }
 
 fn told(old: &Path) {
