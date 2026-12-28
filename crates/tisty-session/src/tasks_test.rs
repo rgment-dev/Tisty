@@ -262,3 +262,66 @@ fn a_step_of_an_unknown_task_is_refused_as_not_a_task() {
 
     assert_eq!(refused.code, "notATaskId");
 }
+
+fn wrote_elsewhere(desk: &Ledger, device: &str, op: Op) {
+    use tisty_core::event::{DeviceId, Event};
+
+    let who = DeviceId(device.into());
+    let mut event = Event::new(who.clone(), jiff::Timestamp::now(), op);
+    event.via = Some(tisty_core::agent::through_plugin("kanban-board"));
+    tisty_core::Store::open(desk.paths().store(), who)
+        .unwrap()
+        .append_event(&event)
+        .unwrap();
+}
+
+fn made_twice(desk: &mut Ledger) -> (TaskId, TaskId) {
+    let (kept, copy) = (Ulid::from_parts(1, 1), Ulid::from_parts(2, 2));
+    for (device, id) in [("dev_desk", kept), ("dev_laptop", copy)] {
+        let mut d = TaskAdd::new("review the change", "a0");
+        d.source = Some("https://github.com/ana/calendar/pull/7".into());
+        wrote_elsewhere(desk, device, Op::TaskAdd { id, d });
+    }
+    desk.reload().unwrap();
+    assert_eq!(desk.state().tasks[&copy].twin_of, Some(kept));
+    (kept, copy)
+}
+
+fn renamed(id: TaskId) -> Op {
+    let d = tisty_core::event::TaskPatch {
+        title: Some("review it with Ana".into()),
+        ..Default::default()
+    };
+    Op::TaskUpdate { id, d }
+}
+
+#[test]
+fn a_copy_written_on_a_moment_ago_never_closes_with_the_task_it_was_inside_of() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let (kept, copy) = made_twice(&mut desk);
+    wrote_elsewhere(&desk, "dev_laptop", renamed(copy));
+
+    let day = noon(jiff::civil::date(2026, 3, 2));
+    let task = complete(&mut desk, kept, &[], None, day, |_, _| {}).unwrap();
+
+    assert_eq!(task.status, Status::Done);
+    let left = &desk.state().tasks[&copy];
+    assert_eq!((left.status, left.twin_of), (Status::Open, None));
+}
+
+#[test]
+fn a_copy_written_on_a_moment_ago_never_reopens_with_the_task_it_was_inside_of() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let (kept, copy) = made_twice(&mut desk);
+    let day = noon(jiff::civil::date(2026, 3, 2));
+    complete(&mut desk, kept, &[], None, day, |_, _| {}).unwrap();
+    assert_eq!(desk.state().tasks[&copy].status, Status::Done);
+    wrote_elsewhere(&desk, "dev_laptop", renamed(copy));
+
+    reopen(&mut desk, kept).unwrap();
+
+    assert_eq!(desk.state().tasks[&kept].status, Status::Open);
+    assert_eq!(desk.state().tasks[&copy].status, Status::Done);
+}

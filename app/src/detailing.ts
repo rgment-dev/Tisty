@@ -136,10 +136,11 @@ export const erasing = (
     .then((yes) => {
       if (!yes) return;
       h.clear();
-      return erase(task.id).then(() => {
-        const key = taskKey(task.id);
-        if (draftOf(key)) letDraftGo(key);
-        asideForgotten(key);
+      return erase(task.id).then((erased) => {
+        for (const key of erased.map(taskKey)) {
+          if (draftOf(key)) letDraftGo(key);
+          asideForgotten(key);
+        }
         h.gone();
       });
     })

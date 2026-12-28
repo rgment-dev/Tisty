@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Mutex;
 
+use tisty_core::State;
 use tisty_core::api::links::links::Citing;
 use tisty_core::model::{DocId, TaskId};
 use tisty_markdown::Kind;
@@ -32,21 +33,70 @@ pub async fn doc_cited_by(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
 ) -> Answer<Option<Vec<Citing>>> {
-    let (paths, headed, copies) = {
+    let (paths, headed, copies, shown) = {
         let session = held(&session);
         (
             session.paths.clone(),
             session.headed.clone(),
             session.state.copies(),
+            shown_here(&session.state, id),
         )
     };
     elsewhere(move || {
         let mut headed = headed
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        links::cited_by(&paths, &id, &mut headed).map(|all| without(all, &copies))
+        shown
+            .iter()
+            .map(|id| links::cited_by(&paths, id, &mut headed))
+            .collect::<Option<Vec<_>>>()
+            .map(|all| without(together(all, &shown), &copies))
     })
     .await
+}
+
+// A copy is shown inside its task, so what links to it links here.
+fn shown_here(state: &State, id: String) -> Vec<String> {
+    let task = id.parse::<TaskId>().ok().filter(|one| {
+        state
+            .tasks
+            .get(one)
+            .is_some_and(|one| one.twin_of.is_none())
+    });
+    let copies = task.map_or_else(Vec::new, |one| state.twins_of(one));
+    std::iter::once(id)
+        .chain(copies.iter().map(ToString::to_string))
+        .collect()
+}
+
+fn together(each: Vec<Vec<Citing>>, shown: &[String]) -> Vec<Citing> {
+    if each.len() == 1 {
+        return each.into_iter().flatten().collect();
+    }
+    let mut all: Vec<Citing> = Vec::new();
+    for one in each.into_iter().flatten() {
+        if shown.contains(&one.id) {
+            continue;
+        }
+        let Some(had) = all.iter_mut().find(|had| had.id == one.id) else {
+            all.push(one);
+            continue;
+        };
+        had.card |= one.card;
+        for head in one.under {
+            if !had.under.contains(&head) {
+                had.under.push(head);
+            }
+        }
+    }
+    all.sort_by_cached_key(|one| {
+        (
+            one.kind == "task",
+            one.title.to_ascii_lowercase(),
+            one.id.clone(),
+        )
+    });
+    all
 }
 
 fn without(mut citing: Vec<Citing>, copies: &HashSet<TaskId>) -> Vec<Citing> {
