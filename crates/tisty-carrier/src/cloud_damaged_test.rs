@@ -656,57 +656,140 @@ fn a_cloud_that_is_emptied_keeps_nothing_that_was_set_aside() {
     }
 }
 
+const OLDER: &str = "# Plan\n\nlo que quedó en el otro\n";
+const LAST: &str = "# Plan\n\nlo último, que solo tiene quien lo escribió\n";
+
+impl Sharing {
+    // The last text of the first computer goes up and spoils there before the second reads it.
+    fn behind(&self, wrote_the_older: &str) {
+        let (one, two) = (self.on("dev_a", Some(0)), self.on("dev_b", Some(0)));
+        self.on(wrote_the_older, Some(0)).edited(DOC, OLDER);
+        for desk in [&one, &two, &one, &two] {
+            desk.round(Way::Both);
+        }
+        one.edited(DOC, LAST);
+        one.round(Way::Both);
+        spoiled(&self.fake, &format!("sealed/{PAPER}"));
+        let _ = two.carry(Way::Both, Holds::Everywhere);
+        assert_eq!(two.doc(DOC).as_deref(), Some(OLDER));
+    }
+
+    fn turned_to(&self, turned: Option<u32>) -> Arc<dyn Remote> {
+        match turned {
+            Some(turned) => {
+                rekeyed(&self.setting, &self.fake, 0);
+                Arc::new(crate::Sealed::new(self.fake.clone(), keyed(turned), CLOUD))
+            }
+            None => {
+                to_the_end(&mut turning_off(&self.fake, &self.setting).unwrap());
+                self.fake.clone()
+            }
+        }
+    }
+}
+
 #[test]
-fn an_older_text_waits_for_the_last_one_until_its_person_writes_in_it() {
+fn a_last_text_nobody_has_is_told_until_someone_takes_up_an_older_one() {
     const TAKEN_UP: &str = "# Plan\n\nlo que quedó en el otro, y sigue de aquí\n";
-    let at = sharing();
-    let two = at.on("dev_b", Some(0));
-    two.edited(DOC, "# Plan\n\nlo que quedó en el otro\n");
-    two.round(Way::Both);
-    let one = at.on("dev_a", Some(0));
-    one.round(Way::Both);
-    one.edited(DOC, EDITED);
-    one.round(Way::Both);
-    at.spoil();
-    let _ = two.carry(Way::Both, Holds::Everywhere);
-    rekeyed(&at.setting, &at.fake, 0);
+    for turned in [Some(1), None] {
+        for wrote_it in ["dev_a", "dev_b"] {
+            let at = sharing();
+            at.behind(wrote_it);
+            let there = at.turned_to(turned);
+            let said = format!("{turned:?}, {wrote_it} wrote the older");
 
-    let two = at.on("dev_b", Some(1));
-    assert_eq!(two.round(Way::Both).unanswered, [DOC]);
-    assert_eq!(at.still_damaged("dev_b"), [PAPER]);
+            let two = at.on("dev_b", turned);
+            for _ in 0..3 {
+                assert_eq!(two.round(Way::Both).unanswered, [DOC], "{said}");
+                assert_eq!(at.still_damaged("dev_b"), [PAPER], "{said}");
+            }
+            let three = at.on("dev_c", turned);
+            three.vouches_for(&two);
+            three.vouches_for(&at.on("dev_a", turned));
+            two.vouches_for(&three);
+            three.round(Way::Both);
+            assert_eq!(three.doc(DOC), None, "{said}");
+            assert_eq!(at.still_damaged("dev_c"), [PAPER], "{said}");
 
-    two.edited(DOC, TAKEN_UP);
-    two.round(Way::Both);
+            two.edited(DOC, TAKEN_UP);
+            two.round(Way::Both);
+            three.round(Way::Both);
 
-    assert!(at.still_damaged("dev_b").is_empty());
-    let there = crate::Sealed::new(at.fake.clone(), keyed(1), CLOUD);
-    assert_eq!(read_there(&there, PAPER), TAKEN_UP.as_bytes());
+            assert!(at.still_damaged("dev_b").is_empty(), "{said}");
+            assert_eq!(read_there(&*there, PAPER), TAKEN_UP.as_bytes(), "{said}");
+            assert_eq!(three.doc(DOC).as_deref(), Some(TAKEN_UP), "{said}");
+        }
+    }
+}
+
+// An earlier release puts the text it wrote under any name it finds free.
+#[test]
+fn an_older_text_an_earlier_release_put_there_gives_way_to_the_last_one() {
+    for turned in [Some(1), None] {
+        let at = sharing();
+        at.behind("dev_b");
+        let there = at.turned_to(turned);
+        put_at(&*there, PAPER, OLDER.as_bytes());
+
+        for device in ["dev_a", "dev_b", "dev_a"] {
+            at.on(device, turned).round(Way::Both);
+        }
+
+        assert_eq!(read_there(&*there, PAPER), LAST.as_bytes(), "{turned:?}");
+        for device in ["dev_a", "dev_b"] {
+            let desk = at.on(device, turned);
+            assert_eq!(desk.doc(DOC).as_deref(), Some(LAST), "{turned:?}, {device}");
+        }
+    }
+}
+
+#[test]
+fn a_place_that_set_nothing_aside_still_takes_an_older_text_where_none_stands() {
+    let folder = settings()
+        .into_iter()
+        .find(|one| matches!(one.place, Place::Folder(_)))
+        .unwrap();
+    let (cloud, fake) = drive();
+    for setting in [folder, cloud] {
+        let who = &setting.name;
+        let (one, two) = pair(&setting);
+        one.filed(DOC, "# Plan\n");
+        one.round(Way::Both);
+        two.round(Way::Both);
+        two.edited(DOC, OLDER);
+        two.round(Way::Both);
+        one.round(Way::Both);
+        one.edited(DOC, LAST);
+        one.round(Way::Both);
+        two.round(Way::Pull);
+        two.wrote_doc(DOC, OLDER);
+        match &setting.place {
+            Place::Folder(shared) => {
+                std::fs::remove_file(shared.join(doc_name())).unwrap();
+            }
+            Place::Cloud(_) => fake.delete(&doc_name(), None).unwrap(),
+        }
+
+        let moved = two.round(Way::Both);
+
+        assert!(moved.unanswered.is_empty(), "{who}: {moved:?}");
+        let there = match &setting.place {
+            Place::Folder(shared) => std::fs::read(shared.join(doc_name())).unwrap(),
+            Place::Cloud(_) => body(&fake, &doc_name()),
+        };
+        assert_eq!(there, OLDER.as_bytes(), "{who}");
+    }
 }
 
 // The history says the other wrote again, and the text it wrote never came down here.
 #[test]
 fn a_computer_left_with_an_older_text_never_puts_it_over_the_last_one() {
-    const OLDER: &str = "# Plan\n\nlo que quedó en el otro\n";
-    const LAST: &str = "# Plan\n\nlo último, que solo tiene quien lo escribió\n";
     for turned in [Some(1), None] {
         for wrote_it in ["dev_a", "dev_b"] {
             for first in ["dev_a", "dev_b"] {
                 let at = sharing();
-                let (one, two) = (at.on("dev_a", Some(0)), at.on("dev_b", Some(0)));
-                at.on(wrote_it, Some(0)).edited(DOC, OLDER);
-                for desk in [&one, &two, &one, &two] {
-                    desk.round(Way::Both);
-                }
-                one.edited(DOC, LAST);
-                one.round(Way::Both);
-                spoiled(&at.fake, &format!("sealed/{PAPER}"));
-                let _ = two.carry(Way::Both, Holds::Everywhere);
-                assert_eq!(two.doc(DOC).as_deref(), Some(OLDER));
-
-                match turned {
-                    Some(_) => rekeyed(&at.setting, &at.fake, 0),
-                    None => to_the_end(&mut turning_off(&at.fake, &at.setting).unwrap()),
-                }
+                at.behind(wrote_it);
+                at.turned_to(turned);
 
                 let said = format!("{turned:?}, {wrote_it} wrote the older, {first} first");
                 let second = if first == "dev_a" { "dev_b" } else { "dev_a" };

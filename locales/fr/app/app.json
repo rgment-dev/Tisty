@@ -2700,7 +2700,7 @@
   "sealDamagedSoFar_other": "{{count}} fichiers endommagés ne s'ouvrent pas : ils sont mis de côté et le reste continue.",
   "sealDamaged_one": "{{count}} fichier de ton cloud est endommagé",
   "sealDamaged_other": "{{count}} fichiers de ton cloud sont endommagés",
-  "sealDamagedWhy": "Ils ne s'ouvrent pas même avec leur clé, et ont été mis de côté dans {{name}}. Ouvre Tisty sur un ordinateur qui les a intacts et synchronise : il les envoie de nouveau et ils quittent cette liste. Si aucun ordinateur ne les a, récupère-les depuis une sauvegarde.",
+  "sealDamagedWhy": "Ils ne s'ouvrent pas même avec leur clé, et ont été mis de côté dans {{name}}. Ouvre Tisty sur un ordinateur qui les a intacts et synchronise : il les envoie de nouveau et ils quittent cette liste. S'il ne reste qu'une version antérieure d'un document, modifie-la un peu sur l'ordinateur qui l'a et synchronise. Si aucun ordinateur ne les a, récupère-les depuis une sauvegarde.",
   "sealDamagedOn": "Il devrait être sur : {{name}}",
   "sealSealed": "Ton cloud est chiffré",
   "sealOldCopy": "L'ancienne copie non chiffrée reste dans {{name}} jusqu'à ce que tu la supprimes.",

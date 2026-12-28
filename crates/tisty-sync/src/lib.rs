@@ -547,6 +547,7 @@ pub fn carry_through(
                     .is_some_and(|prints| prints.contains(print))
             },
             &|reference| attachments.reaches(reference),
+            &|id| attachments.lost_its_last(id),
             again,
             been_here,
             taking,

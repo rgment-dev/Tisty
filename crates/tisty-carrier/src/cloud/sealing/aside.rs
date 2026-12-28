@@ -75,6 +75,28 @@ pub fn still_damaged(plain: &dyn Remote, home: &Path) -> Result<Vec<String>, Hit
     Ok(still.into_iter().collect())
 }
 
+/// The documents set aside where a cloud is read now, sent again since or not.
+pub(crate) fn papers_in(remote: &dyn Remote) -> Result<BTreeSet<String>, Hitch> {
+    let under = match crate::sealed::reading(remote.root()) {
+        Some(_) => DAMAGED.to_string(),
+        None => format!("{}/{DAMAGED}", folder(0)),
+    };
+    let there = match remote.list(&under) {
+        Err(Hitch::Missing(_)) => Vec::new(),
+        there => there?,
+    };
+    let paper = |one: Seen| {
+        let (_, name) = one
+            .name
+            .strip_prefix(&under)?
+            .strip_prefix('/')?
+            .split_once('/')?;
+        let id = name.strip_prefix("docs/")?.strip_suffix(".md")?;
+        Some(id.to_string())
+    };
+    Ok(there.into_iter().filter_map(paper).collect())
+}
+
 /// The two sides of a turn, and the sealed one again where it is the one read.
 pub(super) struct Sides<'a> {
     pub(super) from: &'a dyn Remote,

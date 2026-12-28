@@ -47,6 +47,10 @@ pub trait Attachments {
     fn takes(&self) -> bool {
         true
     }
+    /// Whether the last text of a document was lost up there, so an older one may stand for it and nobody be told.
+    fn lost_its_last(&self, _id: &str) -> bool {
+        false
+    }
 }
 
 // Whatever is here and not there after a copy did not go: unreadable, not what its name says, or too big.

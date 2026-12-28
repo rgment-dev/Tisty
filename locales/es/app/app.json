@@ -2700,7 +2700,7 @@
   "sealDamagedSoFar_other": "{{count}} archivos dañados no se abren: quedan apartados y el resto sigue.",
   "sealDamaged_one": "{{count}} archivo de tu nube está dañado",
   "sealDamaged_other": "{{count}} archivos de tu nube están dañados",
-  "sealDamagedWhy": "No se abren ni con su llave, y quedaron apartados en {{name}}. Abre Tisty en un equipo que los tenga bien y sincroniza: los sube otra vez y salen de esta lista. Si ningún equipo los tiene, recupéralos de un respaldo.",
+  "sealDamagedWhy": "No se abren ni con su llave, y quedaron apartados en {{name}}. Abre Tisty en un equipo que los tenga bien y sincroniza: los sube otra vez y salen de esta lista. Si solo queda una versión anterior de un documento, cámbiale algo en el equipo que la tiene y sincroniza. Si ningún equipo los tiene, recupéralos de un respaldo.",
   "sealDamagedOn": "Debería estar en: {{name}}",
   "sealSealed": "Tu nube está cifrada",
   "sealOldCopy": "La copia antigua sin cifrar sigue en {{name}} hasta que la borres.",

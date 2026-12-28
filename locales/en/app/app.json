@@ -2700,7 +2700,7 @@
   "sealDamagedSoFar_other": "{{count}} damaged files do not open: they are set aside and the rest goes on.",
   "sealDamaged_one": "{{count}} file in your cloud is damaged",
   "sealDamaged_other": "{{count}} files in your cloud are damaged",
-  "sealDamagedWhy": "They do not open even with their key, and were set aside in {{name}}. Open Tisty on a computer that has them whole and sync: it sends them again and they leave this list. If no computer has them, get them back from a backup.",
+  "sealDamagedWhy": "They do not open even with their key, and were set aside in {{name}}. Open Tisty on a computer that has them whole and sync: it sends them again and they leave this list. If only an earlier version of a document is left, change something in it on the computer that has it and sync. If no computer has them, get them back from a backup.",
   "sealDamagedOn": "It should be on: {{name}}",
   "sealSealed": "Your cloud is encrypted",
   "sealOldCopy": "The old unencrypted copy stays in {{name}} until you delete it.",

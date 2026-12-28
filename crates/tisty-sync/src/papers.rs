@@ -52,6 +52,7 @@ pub fn carry_papers(data: &Path, dest: &Path, alive: &[String]) -> Result<Moved,
         None,
         &|_, _| false,
         &|reference| crate::held_in(reference, dest),
+        &|_| false,
         false,
         false,
         true,
@@ -76,6 +77,7 @@ pub fn carry_papers_holding(
         None,
         &|_, _| false,
         &|reference| crate::held_in(reference, dest),
+        &|_| false,
         false,
         false,
         true,
@@ -95,6 +97,7 @@ pub(crate) fn carry_papers_leaning_on(
     printed: Option<&std::collections::BTreeMap<String, Answers>>,
     held: &dyn Fn(&str, &str) -> bool,
     reaches: &dyn Fn(&str) -> bool,
+    lost_its_last: &dyn Fn(&str) -> bool,
     again: bool,
     been_here: bool,
     taking: bool,
@@ -161,6 +164,8 @@ pub(crate) fn carry_papers_leaning_on(
             let yours = a_body(yours, told_empty || !mine_holds, theirs_holds, id);
 
             let how = moved(said.of(id), ours.as_deref(), yours.as_deref());
+            let says = printed.and_then(|told| told.get(id));
+            let how = last_goes_up(how, says, (&ours, &yours), || lost_its_last(id));
             let answer = match how {
                 Move::Bring | Move::TheyDecide if taking => match printed {
                     Some(told) => {
@@ -244,10 +249,9 @@ pub(crate) fn carry_papers_leaning_on(
                     done.coming.push(id.clone());
                 }
                 Move::Send
-                    if printed.is_some_and(|told| {
-                        told.get(id).is_some_and(|says| {
-                            !says.answers_ours(ours.as_deref(), yours.is_some())
-                        })
+                    if says.is_some_and(|says| {
+                        !says.answers_ours(ours.as_deref())
+                            || yours.is_none() && says.was_written_over(&ours) && lost_its_last(id)
                     }) =>
                 {
                     done.unanswered.push(id.clone());
@@ -517,12 +521,38 @@ pub(crate) struct Answers {
     pub wrote: Option<tisty_core::history::Hand>,
 }
 
+// An older text may have gone up where the last one was lost, and whoever still has the last one takes nothing older.
+fn last_goes_up(
+    how: tisty_core::docs::Move,
+    says: Option<&Answers>,
+    (ours, yours): (&Option<String>, &Option<String>),
+    lost: impl Fn() -> bool,
+) -> tisty_core::docs::Move {
+    use tisty_core::docs::Move;
+    let later = || says.is_some_and(|says| says.ours_came_after(ours, yours));
+    match how == Move::Bring && later() && lost() {
+        true => Move::Send,
+        false => how,
+    }
+}
+
 impl Answers {
-    // Where nothing stands, what this machine wrote before someone else's later text would pass for the last one.
-    fn answers_ours(&self, ours: Option<&str>, stands: bool) -> bool {
+    fn answers_ours(&self, ours: Option<&str>) -> bool {
         let silent = self.newest.is_none() && self.own.is_none() && self.others.is_empty();
-        let own = ours == self.own.as_deref() && (stands || self.newest.is_none());
-        silent || ours.is_none() || own || ours == self.newest.as_deref()
+        silent || ours.is_none() || ours == self.own.as_deref() || ours == self.newest.as_deref()
+    }
+
+    fn was_written_over(&self, one: &Option<String>) -> bool {
+        self.newest.is_some() && one != &self.newest
+    }
+
+    fn ours_came_after(&self, ours: &Option<String>, yours: &Option<String>) -> bool {
+        let known =
+            |print: &String| self.others.contains(print) || self.own.as_ref() == Some(print);
+        ours.is_some()
+            && ours == &self.newest
+            && self.was_written_over(yours)
+            && yours.as_ref().is_some_and(known)
     }
 }
 
