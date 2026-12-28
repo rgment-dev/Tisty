@@ -439,7 +439,7 @@ fn an_assistant_hangs_nothing_under_a_closed_whole() {
 }
 
 #[test]
-fn closing_a_whole_drops_the_part_shown_and_never_the_copy_inside_it() {
+fn closing_a_whole_drops_the_part_shown_and_the_copy_inside_it() {
     let mut state = State::default();
     let (whole, shown, inside) = (
         Ulid::from_parts(1, 0),
@@ -461,5 +461,6 @@ fn closing_a_whole_drops_the_part_shown_and_never_the_copy_inside_it() {
 
     let ops = state.open_parts_dropped(whole);
 
-    assert_eq!(ops, [Op::TaskDrop { id: shown }]);
+    let both = [Op::TaskDrop { id: shown }, Op::TaskDrop { id: inside }];
+    assert_eq!(ops, both);
 }

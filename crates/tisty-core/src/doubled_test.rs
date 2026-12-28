@@ -288,13 +288,9 @@ fn letting_a_list_go_writes_nothing_on_the_copy_shown_inside() {
     let mut state = State::default();
     let held = list(&mut state, 1, "Trabajo", "a0");
     let (shown, inside) = made_twice_in(&mut state, held);
-    state.apply(&ev(
-        6,
-        Op::TaskDone {
-            id: shown,
-            filled: false,
-        },
-    ));
+    for op in state.dropping(shown) {
+        state.apply(&ev(6, op));
+    }
 
     let ops = state.dropping_list(held);
     assert!(!writes_on(&ops, inside), "{ops:?}");

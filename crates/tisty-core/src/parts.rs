@@ -95,8 +95,9 @@ impl State {
                     id: part.id,
                     filled: false,
                 });
+                ops.extend(self.done_along(part.id));
             } else if !(agents && part.left_to_person()) {
-                ops.push(Op::TaskDrop { id: part.id });
+                ops.extend(self.dropping(part.id));
             }
         }
         ops

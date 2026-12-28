@@ -227,11 +227,7 @@ fn a_whole_closed_over_a_part_made_twice_lets_go_of_one_and_undo_leaves_the_pair
 
     assert_eq!(said(whole), ["book the van"]);
     let closed = last().take().expect("remembered");
-    assert!(
-        ops.iter()
-            .chain(&closed.back)
-            .all(|op| about(op) != Some(copy))
-    );
+    assert!(ops.contains(&Op::TaskDrop { id: copy }));
     let mut now = held.state.clone();
     for (n, op) in ops.iter().enumerate() {
         now.apply(&ev(10 + n as i64, op.clone()));

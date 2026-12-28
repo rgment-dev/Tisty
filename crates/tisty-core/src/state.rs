@@ -659,7 +659,9 @@ impl State {
     }
 
     pub fn archived_tasks(&self) -> impl Iterator<Item = &Task> {
-        self.tasks.values().filter(|t| t.is_archived())
+        self.tasks
+            .values()
+            .filter(|t| t.is_archived() && t.twin_of.is_none())
     }
 
     pub fn inbox(&self) -> impl Iterator<Item = &Task> {
@@ -1003,6 +1005,7 @@ impl State {
     /// neither add a step nor say it done. Undoing the reopening gives it back.
     pub fn reopening(&self, id: TaskId) -> Vec<Op> {
         let mut ops = vec![Op::TaskReopen { id }];
+        ops.extend(self.along(id, |id| Op::TaskReopen { id }));
         if self
             .tasks
             .get(&id)

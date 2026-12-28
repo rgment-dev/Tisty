@@ -203,3 +203,30 @@ fn the_beginning_is_the_earliest_closing_and_not_the_first_one_read() {
 
     assert_eq!(told.since, Some(at(0).to_zoned_datetime(here()).date()));
 }
+
+#[test]
+fn a_task_made_on_two_computers_is_closed_or_given_up_once() {
+    let (shown, copy) = (Ulid::from_parts(1, 0), Ulid::from_parts(2, 0));
+    let mut state = State::default();
+    for (id, device) in [(shown, "dev_a"), (copy, "dev_b")] {
+        let mut d = TaskAdd::new("read it", "a0");
+        d.source = Some("https://example.com/a".into());
+        let mut born = Event::new(DeviceId(device.into()), at(0), Op::TaskAdd { id, d });
+        born.via = Some("plugin:feeds".into());
+        state.apply(&born);
+    }
+    let done = state.completing(shown, at(10).in_tz("UTC").unwrap());
+    for (ops, counted) in [(done, (1, 0)), (state.dropping(shown), (0, 1))] {
+        assert_eq!(ops.len(), 2);
+        let mut state = state.clone();
+        for op in ops {
+            state.apply(&event(10, op));
+        }
+
+        let told = shape(&state, 18, &here(), when());
+
+        assert_eq!((told.closed, told.dropped), counted);
+        let months: usize = told.months.iter().map(|one| one.closed).sum();
+        assert_eq!(months, counted.0);
+    }
+}

@@ -569,6 +569,9 @@ fn every_operation_that_names_a_task_is_in_the_table_of_touches() {
 #[test]
 fn any_write_on_the_copy_shown_inside_sets_it_apart_for_good() {
     for (name, op) in touches(id(2)) {
+        if only_stands(&op) {
+            continue;
+        }
         let mut state = State::replay(&pair());
         let part = TaskAdd::new("order the parts", "a1");
         state.apply(&event(
@@ -663,27 +666,139 @@ fn what_the_computer_of_the_shown_one_made_again_stays_apart() {
     assert_eq!(twin(&state, id(3)), None);
 }
 
-#[test]
-fn nothing_done_to_the_shown_one_brings_the_other_out() {
-    let done = Op::TaskDone {
-        id: id(1),
-        filled: false,
-    };
-    for (name, ops) in [
-        ("done", vec![done]),
-        ("dropped", vec![Op::TaskDrop { id: id(1) }]),
-        ("hidden", vec![Op::TaskHide { id: id(1) }]),
-    ] {
-        let mut state = State::replay(&pair());
+/// As a computer that shows the two closes or puts away one of them.
+fn stood_alone(id: TaskId) -> [(&'static str, Op); 3] {
+    [
+        ("done", Op::TaskDone { id, filled: false }),
+        ("dropped", Op::TaskDrop { id }),
+        ("hidden", Op::TaskHide { id }),
+    ]
+}
 
-        for op in ops {
-            state.apply(&event(10, "dev_a", op));
-        }
-
-        assert_eq!(twin(&state, id(2)), Some(id(1)), "{name}");
-        assert!(state.tasks[&id(2)].folded(), "{name}");
-        assert_eq!(state.open_tasks().count(), usize::from(name == "hidden"));
+fn carried_out(state: &mut State, ms: i64, ops: &[Op]) {
+    for (ms, op) in (ms..).zip(ops) {
+        state.apply(&event(ms, "dev_a", op.clone()));
     }
+}
+
+#[test]
+fn a_task_kept_open_is_never_inside_one_closed_alone_nor_erased_with_it() {
+    for (closed, kept) in [(id(1), id(2)), (id(2), id(1))] {
+        for (name, op) in stood_alone(closed) {
+            let mut state = State::replay(&pair());
+
+            carried_out(&mut state, 10, &[op]);
+
+            assert_eq!(twin(&state, kept), None, "{name}");
+            assert!(!state.tasks[&kept].folded(), "{name}");
+            assert_eq!(twin(&state, closed), None, "{name}");
+            assert!(state.made_twice().is_empty(), "{name}");
+            let gone = crate::task_docs::erased_with(&state, closed);
+            assert_eq!(gone, [Op::TaskDelete { id: closed }], "{name}");
+        }
+    }
+}
+
+#[test]
+fn what_is_done_to_the_one_shown_is_done_to_its_copy_and_taken_back_from_both() {
+    let one = id(1);
+    let how = |state: &State, id: TaskId| (state.tasks[&id].status, state.tasks[&id].hidden);
+    let before = State::replay(&pair());
+    for (name, ops) in [
+        ("done", before.completing(one, now())),
+        ("dropped", before.dropping(one)),
+        ("hidden", before.putting_away(one, true)),
+    ] {
+        let mut state = before.clone();
+        carried_out(&mut state, 10, &ops);
+        assert_eq!(ops.len(), 2, "{name}");
+        assert_eq!(how(&state, one), how(&state, id(2)), "{name}");
+        assert_ne!(how(&state, one), how(&before, one), "{name}");
+        assert_eq!(twin(&state, id(2)), Some(one), "{name}");
+
+        let back = match name {
+            "hidden" => state.putting_away(one, false),
+            _ => state.reopening(one),
+        };
+        for back in [back, crate::inverse_all(&before, &ops).unwrap()] {
+            let mut state = state.clone();
+            carried_out(&mut state, 20, &back);
+            assert_eq!(how(&state, one), how(&before, one), "{name}");
+            assert_eq!(how(&state, id(2)), how(&before, one), "{name}");
+            assert_eq!(twin(&state, id(2)), Some(one), "{name}");
+        }
+    }
+}
+
+fn daily() -> crate::model::Repeat {
+    crate::model::Repeat::due(crate::model::Cadence {
+        every: 1,
+        unit: crate::model::Unit::Day,
+    })
+}
+
+fn now() -> jiff::ZonedDateTime {
+    at(1_000).in_tz("UTC").unwrap()
+}
+
+#[test]
+fn closing_a_task_that_comes_back_leaves_one_next_turn_and_closes_its_copy_once() {
+    let one = id(1);
+    let mut state = State::replay(&pair());
+    let day = DateSpec::all_day(jiff::civil::date(1969, 12, 28), "UTC");
+    let comes_back = TaskPatch {
+        date: Some(Some(day)),
+        repeat: Some(Some(daily())),
+        ..Default::default()
+    };
+    carried_out(
+        &mut state,
+        10,
+        &[Op::TaskUpdate {
+            id: one,
+            d: comes_back,
+        }],
+    );
+    assert_eq!(twin(&state, id(2)), Some(one));
+    let owed = state.owed_since(one, now().date());
+    assert!(!owed.is_empty());
+
+    for ops in [
+        state.completing(one, now()),
+        state.covering(one, now(), &[]),
+        state.covering(one, now(), &owed),
+    ] {
+        let closes = |op: &&Op| matches!(op, Op::TaskDone { id: which, .. } if *which == id(2));
+        assert_eq!(ops.iter().filter(closes).count(), 1, "{ops:?}");
+        let mut state = state.clone();
+        carried_out(&mut state, 20, &ops);
+        let open: Vec<_> = state.open_tasks().collect();
+        assert_eq!(open.len(), 1, "{ops:?}");
+        assert!(open[0].repeat.is_some());
+        assert_eq!(twin(&state, id(2)), Some(one));
+    }
+}
+
+#[test]
+fn what_a_task_was_born_saying_is_told_as_the_caches_already_written_tell_it() {
+    let day = |d| Some(DateSpec::all_day(jiff::civil::date(2027, 1, d), "UTC"));
+    let mut d = page("fix it");
+    d.date = day(2);
+    d.deadline = day(3);
+    d.reminders = day(1).into_iter().collect();
+    d.priority = Some(crate::model::Priority::Unset);
+    d.list = Some(id(5));
+    d.tags = vec![Tag::new("work").unwrap()];
+    d.repeat = Some(daily());
+    d.after = Some(id(6));
+    d.part_of = Some(id(7));
+    d.for_person = true;
+
+    assert_eq!(
+        born_saying(&d),
+        "de9f45c7e384c16e1cf2ec162e6bb141384c70d56306ac63f8d1a68aad1312b6",
+        "the caches hold the old one: move SCHEMA in cache.rs, or copies stop pairing"
+    );
 }
 
 /// As a computer that shows the two erases one of them.
@@ -1019,6 +1134,7 @@ struct Told {
     touched: BTreeSet<TaskId>,
     made: BTreeMap<TaskId, (u64, u64, u64)>,
     deleted: BTreeSet<TaskId>,
+    closed: BTreeSet<TaskId>,
 }
 
 fn a_history(seed: u64) -> Told {
@@ -1029,6 +1145,7 @@ fn a_history(seed: u64) -> Told {
         touched: BTreeSet::new(),
         made: BTreeMap::new(),
         deleted: BTreeSet::new(),
+        closed: BTreeSet::new(),
     };
     let mut births = Vec::new();
     for which in 0..3 {
@@ -1062,8 +1179,9 @@ fn a_history(seed: u64) -> Told {
                 told.deleted.insert(task);
                 Op::TaskDelete { id: task }
             }
+            1 if told.closed.remove(&task) => Op::TaskReopen { id: task },
             1 => {
-                told.touched.insert(task);
+                told.closed.insert(task);
                 Op::TaskDone {
                     id: task,
                     filled: false,
@@ -1100,6 +1218,7 @@ fn check(told: &Told, state: &State, seed: u64) {
         let alike: Vec<TaskId> = alive
             .iter()
             .filter(|other| (told.made[other].0, told.made[other].2) == (page, title))
+            .filter(|other| told.closed.contains(other) == told.closed.contains(one))
             .copied()
             .collect();
         let shown = alike
@@ -1266,6 +1385,9 @@ fn a_write_on_the_shown_one_leaves_the_cache_as_the_log_says() {
             id: id(1),
             d: LogAdd::new(entry(), "seen"),
         },
+        Op::TaskDrop { id: id(1) },
+        Op::TaskDrop { id: id(2) },
+        Op::TaskReopen { id: id(2) },
         Op::TaskDelete { id: id(1) },
     ] {
         open("dev_a").append(op.clone()).unwrap();

@@ -1299,6 +1299,24 @@ fn made_elsewhere(session: &Mutex<Session>, record: &Installed, first: TaskId) -
 }
 
 #[test]
+fn a_task_with_steps_made_through_the_store_of_two_computers_is_shown_once() {
+    let mut all = Vec::new();
+    for who in [agent(), DeviceId("dev_agent_two".into())] {
+        let (_tmp, paths) = stored();
+        seeded(&paths);
+        let (state, _) = replayed(&paths);
+        let mut args = from_page(PULL, None);
+        args["steps"] = json!(["read", "answer"]);
+        let said = planned(&state, &writer(), Some(&who), Method::TasksCreate, &args).unwrap();
+        written(&paths, &who, &writer(), said).unwrap();
+        all.extend(replayed(&paths).1);
+    }
+    all.sort_by_key(|one| one.timestamp);
+
+    assert_eq!(State::replay(&all).copies().len(), 1);
+}
+
+#[test]
 fn a_note_on_the_copy_by_its_id_lands_and_sets_it_apart() {
     let (_kept, session) = opened();
     let first = answer(&session, &writer(), PULL).told.unwrap();
@@ -1319,13 +1337,13 @@ fn asking_again_for_a_page_made_twice_answers_the_task_that_is_shown() {
     let (_kept, session) = opened();
     let first = answer(&session, &writer(), PULL).told.unwrap();
     made_elsewhere(&session, &writer(), first);
-    by_person(
-        &session,
-        Op::TaskDone {
-            id: first,
-            filled: false,
-        },
-    );
+    let done = held(&session)
+        .state
+        .completing(first, jiff::Timestamp::now().in_tz("UTC").unwrap());
+    for op in done {
+        by_person(&session, op);
+    }
+    held(&session).reload().ok().unwrap();
     let written = events(&session);
 
     let again = answer(&session, &writer(), PULL);

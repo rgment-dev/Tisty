@@ -99,6 +99,18 @@ fn named(event: &Event) -> impl Iterator<Item = TaskId> {
         .chain(beside.into_iter().flatten())
 }
 
+/// Closing, putting away and the way back say how a task stands and write nothing of anybody's own on it.
+fn only_stands(op: &Op) -> bool {
+    matches!(
+        op,
+        Op::TaskDone { .. }
+            | Op::TaskDrop { .. }
+            | Op::TaskReopen { .. }
+            | Op::TaskHide { .. }
+            | Op::TaskShow { .. }
+    )
+}
+
 impl State {
     pub(crate) fn made_by_a_plugin(&self, event: &Event, id: TaskId, d: &TaskAdd) -> Option<Made> {
         let again = self
@@ -157,7 +169,7 @@ impl State {
                 continue;
             };
             match &event.op {
-                _ if birth => {}
+                op if birth || only_stands(op) => {}
                 Op::StepAdd { d, .. } if made.born_with(event) => {
                     made.said = digest(&format!("{}\n{}", made.said, d.text));
                     made.touched |= paged;
@@ -184,6 +196,36 @@ impl State {
                 .tasks
                 .get(part)
                 .is_some_and(|part| part.part_of == whole)
+    }
+
+    /// What is done to a task, done to the copies shown inside it too: whoever does it sees one task.
+    pub(crate) fn along(&self, id: TaskId, op: impl Fn(TaskId) -> Op) -> Vec<Op> {
+        let inside = |one: &TaskId| {
+            self.tasks
+                .get(one)
+                .is_some_and(|one| one.twin_of == Some(id))
+        };
+        self.twins_of(id)
+            .into_iter()
+            .filter(inside)
+            .map(op)
+            .collect()
+    }
+
+    pub fn dropping(&self, id: TaskId) -> Vec<Op> {
+        let mut ops = vec![Op::TaskDrop { id }];
+        ops.extend(self.along(id, |id| Op::TaskDrop { id }));
+        ops
+    }
+
+    pub fn putting_away(&self, id: TaskId, away: bool) -> Vec<Op> {
+        let op = |id| match away {
+            true => Op::TaskHide { id },
+            false => Op::TaskShow { id },
+        };
+        let mut ops = vec![op(id)];
+        ops.extend(self.along(id, op));
+        ops
     }
 
     /// The copies shown inside this task, or the one it is shown inside of.
@@ -277,12 +319,14 @@ impl State {
 }
 
 /// The copy `task` is shown inside of: the one somebody wrote on, or else the first by its id. That one stands for
-/// all of them, so none is inside a copy that is itself inside another.
+/// all of them, so none is inside a copy that is itself inside another. Only one that stands as it does: an open task
+/// is never inside a closed one, whoever closed it.
 fn inside<'a>(task: &Task, copies: impl Iterator<Item = &'a Task>) -> Option<TaskId> {
+    let how = |one: &Task| (one.status, one.hidden);
     let mine = task.made.as_ref().filter(|made| !made.touched)?;
     let (shown, _) = copies
         .filter_map(|one| Some((one, one.made.as_ref()?)))
-        .filter(|(_, made)| made.said == mine.said)
+        .filter(|(one, made)| made.said == mine.said && how(one) == how(task))
         .min_by_key(|(one, made)| (!made.touched, one.id))?;
     (shown.created_by != task.created_by).then_some(shown.id)
 }

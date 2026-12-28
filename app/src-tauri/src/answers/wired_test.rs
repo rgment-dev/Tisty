@@ -538,7 +538,7 @@ fn a_no_passes_on_the_error_of_turning_it_off() {
 }
 
 #[test]
-fn a_reminder_open_only_on_a_copy_shown_inside_its_twin_asks_for_nothing() {
+fn a_reminder_on_a_copy_kept_open_asks_to_wake_and_one_closed_with_its_twin_does_not() {
     let (kept, copy) = (ulid::Ulid::from_parts(1, 1), ulid::Ulid::from_parts(2, 2));
     let mut add = tisty_core::event::TaskAdd::new("Pay the rent", "a0");
     add.source = Some("https://github.com/ana/calendar/pull/7".into());
@@ -561,15 +561,13 @@ fn a_reminder_open_only_on_a_copy_shown_inside_its_twin_asks_for_nothing() {
         state.apply(&written(device, tisty_core::Op::TaskAdd { id, d }));
     }
 
-    state.apply(&written(
-        "desk",
-        tisty_core::Op::TaskDone {
-            id: kept,
-            filled: false,
-        },
-    ));
+    let mut both = state.clone();
+    for op in both.dropping(kept) {
+        both.apply(&written("desk", op));
+    }
+    assert!(!reminded(&both));
 
-    assert!(state.tasks[&copy].is_open());
-    assert_eq!(state.tasks[&copy].twin_of, Some(kept));
-    assert!(!reminded(&state));
+    state.apply(&written("desk", tisty_core::Op::TaskDrop { id: kept }));
+    assert!(state.tasks[&copy].twin_of.is_none());
+    assert!(reminded(&state));
 }

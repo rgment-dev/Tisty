@@ -405,7 +405,8 @@ pub struct Task {
     /// Projected at replay, never written to the log.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made: Option<crate::twins::Made>,
-    /// The same task made on another computer, which this one is shown inside of while nobody writes on it.
+    /// The same task made on another computer, which this one is shown inside of while nobody writes on it and both
+    /// stand alike: open, done or dropped, and put away or not.
     #[serde(skip)]
     pub twin_of: Option<TaskId>,
 }

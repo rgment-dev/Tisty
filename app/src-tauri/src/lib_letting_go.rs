@@ -137,12 +137,8 @@ fn erasing_a_task_made_twice_takes_the_copy_though_a_clock_that_runs_ahead_dated
             .unwrap();
     }
     session.reload().unwrap();
-    session
-        .commit(Op::TaskDone {
-            id: kept,
-            filled: false,
-        })
-        .unwrap();
+    let done = session.state.completing(kept, now.in_tz("UTC").unwrap());
+    session.commit_all(done).unwrap();
 
     assert_eq!(code(erasing(&mut session, kept)), "ok");
 

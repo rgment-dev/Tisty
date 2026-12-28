@@ -105,18 +105,7 @@ pub fn of(state: &State, task: TaskId) -> Option<&Kept> {
 /// A task leaving the log for good takes its document along, so its words do not outlive it, and the copies shown
 /// inside it: whoever erases it saw one task.
 pub fn erased_with(state: &State, task: TaskId) -> Vec<Op> {
-    let inside = |id: &TaskId| {
-        state
-            .tasks
-            .get(id)
-            .is_some_and(|one| one.twin_of == Some(task))
-    };
-    let mut ops: Vec<Op> = state
-        .twins_of(task)
-        .into_iter()
-        .filter(inside)
-        .map(|id| Op::TaskDelete { id })
-        .collect();
+    let mut ops = state.along(task, |id| Op::TaskDelete { id });
     ops.extend(alone_with(state, task));
     ops
 }

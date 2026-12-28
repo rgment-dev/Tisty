@@ -369,19 +369,10 @@ fn a_page_made_into_a_task_on_two_computers_is_answered_by_the_one_shown() {
     }
     assert_eq!(already(&state, page), Some(shown));
 
-    apply(
-        &mut state,
-        "dev_a",
-        Op::TaskDone {
-            id: shown,
-            filled: false,
-        },
-    );
+    let done = |id| Op::TaskDone { id, filled: false };
+    apply(&mut state, "dev_a", done(shown));
+    assert_eq!(already(&state, page), Some(inside), "the one kept open");
 
-    assert_eq!(state.tasks[&inside].twin_of, Some(shown));
-    assert_eq!(
-        already(&state, page),
-        Some(shown),
-        "closed, it still answers"
-    );
+    apply(&mut state, "dev_b", done(inside));
+    assert_eq!(already(&state, page), Some(shown), "closed, it answers");
 }
