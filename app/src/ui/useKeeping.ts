@@ -329,7 +329,9 @@ export function useKeeping(hands: Hands) {
       if (held.current && held.current.id !== one.id) flushing.current();
       held.current = one;
       setWaiting(true);
-      pace.soon();
+      // No key follows once the page is gone, so there is no pause to wait for.
+      if (live.current) pace.soon();
+      else flushing.current();
     },
     [pace, held],
   );

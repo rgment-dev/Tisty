@@ -35,7 +35,7 @@ import type { BlockOpener, BlockReach } from "../plugins/blocks";
 import DiagramsAway from "../plugins/DiagramsAway";
 import { tistyDraws } from "../plugins/handed";
 import { named } from "../previews";
-import { handsOver, settled as savedAll } from "../saving";
+import { handsOver, partsWith, settled as savedAll } from "../saving";
 import { inEditor, reanchored, touches } from "./anchoring";
 import { cardedAt, movedCard, putCard } from "./carded";
 import { LANGUAGES, languageAt, spokenIn } from "./codeLanguages";
@@ -126,6 +126,23 @@ const NAMED_STEP = 100;
 // The page of the document before stays in sight, and nothing in it answers.
 const stilled = (page: Window | null) =>
   page?.document.querySelector(".page")?.setAttribute("inert", "");
+
+type Leaving = Pick<ReturnType<typeof useTables>, "whenIdle" | "busy">;
+
+// The page goes; what was open on it is still waited for until its words are in.
+const letGo = (
+  tables: Leaving | null,
+  hands: PageWriting | undefined,
+  of: readonly (string | undefined)[],
+): void => {
+  const idle = new Promise<void>((done) => (tables ? tables.whenIdle(done) : done()));
+  hands?.stop();
+  if (!tables?.busy() && !hands?.fieldOpen()) return;
+  partsWith(
+    of,
+    idle.then(() => hands?.fieldHanded() ?? true),
+  );
+};
 
 export default function Sheet(props: Readonly<Props>) {
   const { file, value, label, reading = false, above, below, dated } = props;
@@ -358,8 +375,7 @@ export default function Sheet(props: Readonly<Props>) {
       tablesNow.current.gone();
     }
     // Not every engine tells a field that it leaves with its page, so the cell open there is closed first.
-    tablesNow.current.whenIdle(() => {});
-    pageWriter.current?.hands.stop();
+    letGo(tablesNow.current, pageWriter.current?.hands, [pageWriter.current?.file]);
     pageWriter.current = null;
     turnsOn.current = { file, turns: turnsAnew() };
     left();
@@ -966,6 +982,10 @@ export default function Sheet(props: Readonly<Props>) {
     fail: (problem) => toldInPassing(problem, said.current),
     seat: () => seated.current,
     lost,
+    leaves: (kept) => {
+      const { here, whole } = said.current.cardsShown ?? {};
+      partsWith([pageWriter.current?.file, here, whole], kept);
+    },
     keeps: () => {
       const own = home.current;
       return own.keep ? (was, next) => keptHome(own, latest.current, was, next) : null;
@@ -986,10 +1006,13 @@ export default function Sheet(props: Readonly<Props>) {
   useEffect(
     () =>
       handsOver({
+        of: () => [said.current.cardsShown?.here, said.current.cardsShown?.whole],
         open: () => tablesNow.current.busy() || Boolean(pageWriter.current?.hands.fieldOpen()),
         handed: async () => {
+          // Held from the start: the page may go while its table is waited for.
+          const hands = pageWriter.current?.hands;
           await new Promise<void>((done) => tablesNow.current.whenIdle(done));
-          return (await pageWriter.current?.hands.fieldHanded()) ?? true;
+          return (await (pageWriter.current?.hands ?? hands)?.fieldHanded()) ?? true;
         },
       }),
     [],
@@ -1060,7 +1083,7 @@ export default function Sheet(props: Readonly<Props>) {
     const page = undrawn.current ? null : shownPage;
     const was = pageWriter.current;
     if (was && (was.page !== page || was.file !== file)) {
-      was.hands.stop();
+      letGo(null, was.hands, [was.file]);
       pageWriter.current = null;
     }
     if (!page || !onPage) return;
@@ -1224,8 +1247,8 @@ export default function Sheet(props: Readonly<Props>) {
   useEffect(() => () => holdingNow.current(), []);
   useEffect(
     () => () => {
-      tablesNow.current.whenIdle(() => {});
-      pageWriter.current?.hands.stop();
+      const { here, whole } = said.current.cardsShown ?? {};
+      letGo(tablesNow.current, pageWriter.current?.hands, [here, whole]);
     },
     [],
   );

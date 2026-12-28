@@ -114,6 +114,8 @@ export const inPlaceOn = (
   let drawing: ReturnType<typeof setTimeout> | undefined;
   let closing: Promise<void> = Promise.resolve();
   let shutting = false;
+  // The words of a field its page left open, on their way still.
+  let leaving: Promise<unknown> | null = null;
   // The block a press fell on while another was open, found again by its place if that one's writing draws it anew.
   let pressedOn: { block: Element; held: InPlace; place: InPlaceAt } | null = null;
   let walking: (() => void) | null = null;
@@ -335,7 +337,9 @@ export const inPlaceOn = (
 
   const handedOver = async () => {
     await closing;
-    return open ? putBack(open) : true;
+    if (open) return putBack(open);
+    await leaving;
+    return true;
   };
 
   const keyed = (event: KeyboardEvent) => {
@@ -676,7 +680,11 @@ export const inPlaceOn = (
     open = null;
     if (!one) return;
     one.box.remove();
-    void putBack(one).then((done) => done || givenBack(one));
+    leaving = putBack(one)
+      .then((done) => done || givenBack(one))
+      .finally(() => {
+        leaving = null;
+      });
   };
 
   return {
@@ -688,7 +696,7 @@ export const inPlaceOn = (
     heard,
     stop,
     handedOver,
-    writing: () => open !== null || shutting,
+    writing: () => open !== null || shutting || leaving !== null,
     typedInto,
     typedIn,
     steppedIn,

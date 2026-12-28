@@ -27,7 +27,9 @@ fn a_page_made_by_the_first_words_is_not_written_over_what_an_agent_wrote_in_it_
     let task = task_without_page(&mut session);
     let session = Mutex::new(session);
 
-    let file = making(&session, task.to_string(), Some("Mine.\n".into())).unwrap();
+    let file = making(&session, task.to_string(), Some("Mine.\n".into()))
+        .unwrap()
+        .file;
     let theirs = "Mine.\n\nNote from the agent.\n";
     tisty_core::docs::write(&held(&session).paths.docs(), &file, theirs).unwrap();
 
@@ -53,7 +55,9 @@ fn a_page_made_by_the_first_words_takes_the_next_write_when_nobody_touched_it() 
     let task = task_without_page(&mut session);
     let session = Mutex::new(session);
 
-    let file = making(&session, task.to_string(), Some("Mine.\n".into())).unwrap();
+    let file = making(&session, task.to_string(), Some("Mine.\n".into()))
+        .unwrap()
+        .file;
 
     saved(
         &session,
@@ -67,5 +71,32 @@ fn a_page_made_by_the_first_words_takes_the_next_write_when_nobody_touched_it() 
     assert_eq!(
         tisty_core::docs::read(&held(&session).paths.docs(), &file).unwrap(),
         "Mine, more.\n"
+    );
+}
+
+#[test]
+fn a_page_made_by_the_first_words_says_what_the_next_ones_go_over_though_it_was_read_since() {
+    let (_tmp, mut session) = session();
+    let task = task_without_page(&mut session);
+    let session = Mutex::new(session);
+
+    let made = making(&session, task.to_string(), Some("Mine.\n".into())).unwrap();
+    let theirs = "Mine.\n\nNote from the agent.\n";
+    tisty_core::docs::write(&held(&session).paths.docs(), &made.file, theirs).unwrap();
+    opening(&session, task.to_string(), None).unwrap();
+
+    let refused = saved(
+        &session,
+        made.file.clone(),
+        "Mine, more.\n".into(),
+        None,
+        Some(made.print),
+        None,
+    );
+
+    assert_eq!(refused.err().unwrap().code, "documentMoved");
+    assert_eq!(
+        tisty_core::docs::read(&held(&session).paths.docs(), &made.file).unwrap(),
+        theirs
     );
 }

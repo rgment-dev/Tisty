@@ -1,7 +1,7 @@
 import { docsLeaving } from "./api/documents";
 import { taskOf } from "./api/tasks";
 import type { Task } from "./core";
-import { settled, settledFor } from "./saving";
+import { handedBy, settled, settledFor } from "./saving";
 
 export { docBackToLibrary, docWithTaskAgreed } from "./api/documents";
 
@@ -23,7 +23,7 @@ export const askWith = (one: Asker | null): void => {
 
 interface Answer {
   staying: string[] | null;
-  theirs: number;
+  theirs: string[];
 }
 
 interface Waiting {
@@ -63,7 +63,7 @@ const asked = async (drop: boolean, waiting: Waiting[]): Promise<void> => {
       const its = new Set(leaving.filter((doc) => doc.task === one.id).map((doc) => doc.file));
       one.answer({
         staying: staying === null ? null : staying.filter((file) => its.has(file)),
-        theirs: its.size,
+        theirs: [...its],
       });
     }
   } catch (problem) {
@@ -98,6 +98,7 @@ export const closed = async (
   const { staying, theirs } = await answerFor(id, drop, asking);
   if (staying === null) return taskOf(id);
   // A page closed with the task settles on leaving, after the first wait.
-  await (theirs ? settled() : settledFor(id, false));
+  if (theirs.length === 0) await settledFor(id, false);
+  else await handedBy(...theirs).then(settled);
   return closing(staying);
 };

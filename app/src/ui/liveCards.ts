@@ -7,6 +7,8 @@ export type CardsShown = {
   readonly tasks?: boolean;
   readonly examples?: boolean;
   readonly here?: string;
+  /** The task this one is a part of. */
+  readonly whole?: string;
   readonly heard?: unknown;
 };
 
