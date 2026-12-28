@@ -1,7 +1,6 @@
 import type { Row, Shelved } from "../api/pluginKeeping";
 import { folded } from "../folding";
 import { locale, t, type Word } from "../locales";
-import { shelvedBy } from "./keeping";
 
 export const CATEGORY_WORD = {
   developers: "pluginCategoryDevelopers",
@@ -75,7 +74,6 @@ export const shelvedFor = (entries: readonly Shelved[], sought: Sought): Shelved
     ...one.keywords,
     one.description,
     one.author,
-    shelvedBy(one),
     ...one.also,
   ]);
 };

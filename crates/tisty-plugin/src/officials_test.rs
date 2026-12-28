@@ -309,8 +309,11 @@ fn each_official_names_itself_and_titles_all_it_adds_in_every_language_tisty_spe
                     one.id
                 );
             }
+            // Tisty shows the title of the manifest, which is in English, where a language has none.
             for one in &adds.bars {
-                assert!(said.bars.contains_key(&one.id), "{id}/{tongue}: {}", one.id);
+                let has_title =
+                    *tongue == crate::locale::FALLBACK || said.bars.contains_key(&one.id);
+                assert!(has_title, "{id}/{tongue}: {}", one.id);
             }
             for one in &adds.blocks {
                 assert!(said.blocks.contains_key(&one.language), "{id}/{tongue}");

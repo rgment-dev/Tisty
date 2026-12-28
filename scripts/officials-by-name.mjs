@@ -92,7 +92,6 @@ export const ALLOWED = [
   { file: "app/src/plugins/homes.ts", has: "one?.together === true", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src/plugins/host.ts", has: 'provenance === "reviewedToChangeTisty"', why: "Trust: who Tisty answers for, told by where it came from." },
   { file: "app/src/plugins/keeping.ts", has: "if (official) return", why: "Identity: who made it, for what comes with Tisty by its account." },
-  { file: "app/src/plugins/keeping.ts", has: '(official ? "Tisty" : author)', why: "Identity: who makes it, said as Tisty for its own and by the account of any other." },
   { file: "app/src/plugins/keeping.ts", has: "row.official", why: "The installer's copy stands in for one of Tisty's own that failed." },
   { file: "app/src/ui/PluginExplorer.tsx", has: "<PluginMark official={entry.official}", why: "Identity: the mark of Tisty's own beside the name." },
   { file: "app/src/ui/PluginFrom.tsx", has: 'provenance !== "reviewedToChangeTisty"', why: "Identity: any other is told by its id too." },

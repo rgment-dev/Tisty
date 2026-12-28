@@ -1,5 +1,5 @@
 // An installer carries the official plugins app/src-tauri/officials.json fixes, whole and with none beside them.
-// A stable one carries the five: --all asks for them whatever is fixed.
+// One that goes out carries the five: --all asks for them whatever is fixed.
 // Usage: node scripts/installer-officials.mjs [--all] <path to *-setup.exe or *.msix>
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
