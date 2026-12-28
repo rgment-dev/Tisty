@@ -1,6 +1,6 @@
 # Terms of use
 
-**Last updated:** November 27, 2026
+**Last updated:** December 28, 2026
 
 ## The short version
 
@@ -54,6 +54,20 @@ anything on its own: when it says a task is done, you decide. What the
 assistant reads is sent to whoever runs it, under that provider's terms. You
 choose which assistants to connect, and you can close the door to all of them
 in Settings › Agents › Door.
+
+## Plugins
+
+Agents, Brainsty, Diagrams, Diary and Ideas are part of Tisty, and these terms
+cover them. Every other plugin is made by someone else, who answers for it: for
+what it does, for the data it handles and for what it promises. It comes to you
+under its own licence.
+
+Those in Tisty's directory are built from their public code, checked and signed.
+That does not mean Tisty endorses or guarantees them, and the checks can miss a
+problem. One you install from a file was not checked by Tisty.
+
+You choose whether to allow plugins made by others, which to install and what
+each may do, and you can turn them off or remove them in Settings › Plugins.
 
 ## Updates
 

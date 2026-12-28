@@ -833,7 +833,7 @@ Every page but **Overview** has it at the top right. It opens this help on that 
 - in **Security**, for example, it opens [Encrypting your cloud](Sync-and-Backup#encrypting-your-cloud);
 - in **Copies**, [Backups](Sync-and-Backup#backups);
 - in **Look and window** and in **Health**, their section of this article;
-- in **Help and about**, the start of the help.
+- in **Plugins** and in **Help and about**, the start of the help.
 
 The help comes inside Tisty, so it opens offline too. And it suggests other articles for that same page.
 
