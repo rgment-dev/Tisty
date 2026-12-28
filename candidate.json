@@ -1,18 +1,18 @@
 {
-  "version": "1.61.0-rc.2",
-  "notes": "https://github.com/rgment-dev/Tisty/releases/tag/v1.61.0-rc.2",
+  "version": "1.61.0-rc.3",
+  "notes": "https://github.com/rgment-dev/Tisty/releases/tag/v1.61.0-rc.3",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/rgment-dev/Tisty/releases/download/v1.61.0-rc.2/tisty-installer-1.61.0-rc.2-windows-x86_64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUQ3FzSkppRG5qTXQ3cFNPY3F5a2dSdHpFcDZMMXg1cHh5OTRIMVd3T0RkU0J6aTJWRGkvVldoMHVsdVR2a0VKQ0k2K0lRd0dyd0hvL0dnY3EwakUxaWVBSnV0RXYxZmdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzU1MTc1CWZpbGU6dGlzdHktaW5zdGFsbGVyLTEuNjEuMC1yYy4yLXdpbmRvd3MteDg2XzY0LmV4ZQl2ZXJzaW9uOjEuNjEuMC1yYy4yCjMrYmR1UEdwK2w2MGlRbXhkaTVIUmNSK3BROHdTZ0swREJzekhtRW5ldkF3eGFlbFBrZ3VsdnlYbUhYZmtsVGVKdXVaUExOT2NML0NuaGhxYklsaEJnPT0K"
+      "url": "https://github.com/rgment-dev/Tisty/releases/download/v1.61.0-rc.3/tisty-installer-1.61.0-rc.3-windows-x86_64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUQ3FzSkppRG5qTWliUkNCRWtwVFFaUjJNeHB4R1BHSXlIQVFVUTlQa0dFZE51M0dIeXRKY0dCMFNUR1p3U3RzZXNmN0kwaWZFWWt6Ym9CUE81cnR6YklHMExCSDlOL1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDc0ODg1CWZpbGU6dGlzdHktaW5zdGFsbGVyLTEuNjEuMC1yYy4zLXdpbmRvd3MteDg2XzY0LmV4ZQl2ZXJzaW9uOjEuNjEuMC1yYy4zCk5KcVp2ZDVtYkY4V3A1YUthQ3NoQUQzZFFpWExFNFZPdWZDTXNORlhHYkF3Ui9PQnVYQWY0Q01zbHpKSVBzNElDazVFd291QXZrOTVqRFd6ZkY0U0NnPT0K"
     },
     "darwin-aarch64": {
-      "url": "https://github.com/rgment-dev/Tisty/releases/download/v1.61.0-rc.2/tisty-1.61.0-rc.2-macos-aarch64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUQ3FzSkppRG5qTW9CSjNFSWV3eStyZEViWWNWR3VvcGxnRVlOQTBDOFFoUEN1VVZicEo4M0x0ekp3OXhKQWQvS1JIS0wvR21aQlRKc2xxRW5QaUxldnl4TDI0UVM5eFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzU1MTc1CWZpbGU6dGlzdHktMS42MS4wLXJjLjItbWFjb3MtYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MS42MS4wLXJjLjIKaVZFT2dKS3VKeVZzN0NvcWhicjZHaG9DSm1mZnVmbXpTcWtrSDU1dUJZK3lFNmNZWm03R0p5YUI4dHFFNUFrUk5rQ3g4SXRIMlBDR09xZGtyWlVSQlE9PQo="
+      "url": "https://github.com/rgment-dev/Tisty/releases/download/v1.61.0-rc.3/tisty-1.61.0-rc.3-macos-aarch64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUQ3FzSkppRG5qTWl2TkJ5R2dKOGNTeU4yWSs5bXNOUDBCQndWODBJUko4WU5uS3NoaXJqODk0amxKK0lVVmw2NGhSR3MyRG81dTBzWjZ3eEFkU3hOeHU0K3d3RzdKZ2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDc0ODg1CWZpbGU6dGlzdHktMS42MS4wLXJjLjMtbWFjb3MtYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MS42MS4wLXJjLjMKUU5TN0wydy9MUFpFb2l3eDkzUDhrWERMQWNKUDdIRVBaYUVkblh2Uk9QQWtvcUFmczlHc3BFVkh6anp6OFVZNXZiVWQ5ZGNxaktGZEZLbmRyczUzQVE9PQo="
     },
     "darwin-x86_64": {
-      "url": "https://github.com/rgment-dev/Tisty/releases/download/v1.61.0-rc.2/tisty-1.61.0-rc.2-macos-x86_64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUQ3FzSkppRG5qTXFKMzRtNHA0dDErQ3V2STR4R2lWcGsyUEZ4VW5qVzZkMCtveHUvNTRNU2toSUZyOHEwbGNmQjRLZmliVnJZc3ZOajcvcGRic2dtVVFXemFOaS9CZndvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzU1MTc1CWZpbGU6dGlzdHktMS42MS4wLXJjLjItbWFjb3MteDg2XzY0LmFwcC50YXIuZ3oJdmVyc2lvbjoxLjYxLjAtcmMuMgpxZm0yNGRTUk4xVDdyeVFzd1VBbitTZkFNdXZYYm9wd1VNNytwcEloMzdibFFKL2tpWG9IZFkzclVvRFpoRkpZZjM0VW5kaFVJcnpZaS9OLzhCazBBQT09Cg=="
+      "url": "https://github.com/rgment-dev/Tisty/releases/download/v1.61.0-rc.3/tisty-1.61.0-rc.3-macos-x86_64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUQ3FzSkppRG5qTXQwaVF6bUlsYlYyNW01WmF1YlBCSjhXN1QvbFd6Q1Z6cXBZSTBvaHNnWktaUEdKakZEeWo3ZXhFS2JydUtGaHA2R0F6MkxBVEpFZ0hBV1J0YlFkdndzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDc0ODg1CWZpbGU6dGlzdHktMS42MS4wLXJjLjMtbWFjb3MteDg2XzY0LmFwcC50YXIuZ3oJdmVyc2lvbjoxLjYxLjAtcmMuMwp6eVU0ZkhrVDd3c0QrMm9FTmNWN2U1MjJ5eWUzYjZ0QkdkcDhiV3NNd3JXR2dkWnNWYWtQUndZR3ZlMUZkaWxxMzFaeWMySE1CTEh4WVgvSnBMblJBUT09Cg=="
     }
   }
 }
