@@ -396,6 +396,7 @@ describe("the plugins for who was already welcomed", () => {
     };
     ipc.answers.plugins_listed = () =>
       Promise.resolve({ plugins: [kept.row], community: false, mermaid: null });
+    ipc.answers.plugins_paused = () => Promise.resolve([kept.paused]);
     ipc.answers.plugin_kept = () => Promise.resolve(kept);
   };
 

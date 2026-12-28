@@ -32,6 +32,8 @@ vi.mock("@tauri-apps/api/core", () => ({
             community: core.community,
             mermaid: null,
           });
+    if (cmd === "plugins_paused")
+      return Promise.resolve(core.installed.flatMap((one) => one.paused ?? []));
     if (cmd === "plugin_kept")
       return Promise.resolve(core.installed.find((one) => one.row.id === args?.id) ?? null);
     if (cmd === "plugin_configure" && core.refused) return Promise.reject(new Error("no window"));
@@ -258,6 +260,15 @@ describe("the note of the plugins that wait for the person", () => {
       expect(localStorage.getItem(TOLD)).toBe(JSON.stringify([waitOf(paused("acme"))]));
     },
   );
+
+  it("asks once what is paused, and each one only when it waits", async () => {
+    core.installed = [paused("acme"), paused("tidy"), keptStopped("broken")];
+    show();
+    await shown();
+
+    expect(sent("plugins_paused")).toHaveLength(1);
+    expect(sent("plugin_kept").map(({ args }) => args)).toEqual([{ id: "acme" }, { id: "tidy" }]);
+  });
 
   it("still heeds what it can read among the rubbish", async () => {
     localStorage.setItem(TOLD, JSON.stringify([1, null, "acme 2.0.0 asks"]));

@@ -14,7 +14,6 @@ export default function PluginsWaiting() {
   const waiting = useWaiting();
   const [told, setTold] = useState(waitsTold);
   const { trouble, going, goes } = useGoingBack();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each new list of what is open is when one may have stopped waiting
   useEffect(() => {
     if (loaded) void readWaiting();
   }, [plugins, loaded]);

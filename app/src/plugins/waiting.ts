@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { type Kept, pluginKept, pluginsListed } from "../api/pluginKeeping";
+import { type Kept, pluginKept, pluginsListed, pluginsPaused } from "../api/pluginKeeping";
 import { openPlugins } from "./host";
 import { shutFor } from "./keeping";
 import { drew, type Undrawn } from "./missing";
@@ -22,7 +22,7 @@ const changed = (next: readonly Kept[]) => {
 };
 
 /** Paused by something the person did not do: not one they turned off, nor one they took a permission from. */
-export const awaitsPerson = ({ row, paused }: Kept): boolean =>
+export const awaitsPerson = ({ row, paused }: Pick<Kept, "row" | "paused">): boolean =>
   !row.turnedOff &&
   row.standing !== "short" &&
   shutFor(row, paused).some(({ state }) => state === "pluginPaused");
@@ -35,7 +35,13 @@ async function lookFor(): Promise<readonly Kept[]> {
       !row.turnedOff &&
       !openPlugins().some((one) => one.id === row.id),
   );
-  const kept = await Promise.all(shut.map(({ id }) => pluginKept(id).catch(() => null)));
+  if (shut.length === 0) return NONE;
+  // Asked once for all: each answer reads every package that came with Tisty.
+  const paused = (await pluginsPaused().catch(() => null)) ?? [];
+  const waits = shut.filter((row) =>
+    awaitsPerson({ row, paused: paused.find(({ id }) => id === row.id) ?? null }),
+  );
+  const kept = await Promise.all(waits.map(({ id }) => pluginKept(id).catch(() => null)));
   return kept.filter((one): one is Kept => !!one && awaitsPerson(one));
 }
 
