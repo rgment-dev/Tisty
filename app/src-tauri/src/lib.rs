@@ -383,8 +383,8 @@ fn show(at: &std::path::Path, said: &str) -> Answer<()> {
 }
 
 // Erasing has no undo, so it is judged against the store as it is now — an agent or the
-// terminal may have written since the window last looked.
-fn erasing(session: &mut Session, id: tisty_core::TaskId) -> Answer<()> {
+// terminal may have written since the window last looked. Says every task that went, its copies too.
+fn erasing(session: &mut Session, id: tisty_core::TaskId) -> Answer<Vec<tisty_core::TaskId>> {
     session.reload()?;
     if !session.state.tasks.contains_key(&id) {
         return Err(Refusal::of("notATaskId"));
@@ -401,7 +401,15 @@ fn erasing(session: &mut Session, id: tisty_core::TaskId) -> Answer<()> {
         .chain(task_docs::step_pages_of(&session.state, id))
         .map(|one| (one.id, one.file.clone()))
         .collect();
-    session.commit_all(task_docs::erased_with(&session.state, id))?;
+    let ops = task_docs::erased_with(&session.state, id);
+    let erased = ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::TaskDelete { id } => Some(*id),
+            _ => None,
+        })
+        .collect();
+    session.commit_all(ops)?;
     let gone: Vec<String> = docs
         .into_iter()
         .filter(|(doc, _)| !session.state.docs.contains_key(doc))
@@ -410,7 +418,7 @@ fn erasing(session: &mut Session, id: tisty_core::TaskId) -> Answer<()> {
     if !gone.is_empty() {
         session.forget_files(&gone);
     }
-    Ok(())
+    Ok(erased)
 }
 
 fn reading_as(session: &mut Session, id: tisty_core::TaskId, how: Reading) -> Answer<Task> {

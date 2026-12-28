@@ -774,16 +774,25 @@ pub fn discard(
     let mut session = held(&session);
     let began = session.writes();
     super::mothers::kept_back(&mut session, id, staying)?;
-    let ops = session.state.dropping(id);
+    let task = with_its_copies(&mut session, id, |state| state.dropping(id))?;
+    session.answered(began);
+    Ok(task)
+}
+
+pub(crate) fn with_its_copies(
+    session: &mut Session,
+    id: tisty_core::TaskId,
+    ops: impl FnOnce(&tisty_core::State) -> Vec<Op>,
+) -> Answer<Task> {
+    tisty_session::tasks::copies_read_again(session)?;
+    let ops = ops(&session.state);
     session.commit_all(ops)?;
-    let task = session
+    session
         .state
         .tasks
         .get(&id)
         .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))?;
-    session.answered(began);
-    Ok(task)
+        .ok_or_else(|| Refusal::of("notATaskId"))
 }
 
 #[tauri::command]
@@ -791,14 +800,7 @@ pub fn fold(session: tauri::State<'_, Mutex<Session>>, id: String, away: bool) -
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
     let began = session.writes();
-    let ops = session.state.putting_away(id, away);
-    session.commit_all(ops)?;
-    let task = session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    let task = with_its_copies(&mut session, id, |state| state.putting_away(id, away))?;
     session.answered(began);
     Ok(task)
 }
@@ -1107,7 +1109,10 @@ pub fn door_done(session: tauri::State<'_, Mutex<Session>>) -> Answer<()> {
 }
 
 #[tauri::command]
-pub fn erase(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<()> {
+pub fn erase(
+    session: tauri::State<'_, Mutex<Session>>,
+    id: String,
+) -> Answer<Vec<tisty_core::TaskId>> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     erasing(&mut held(&session), id)
 }

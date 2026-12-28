@@ -17,6 +17,15 @@ fn as_it_stands(desk: &impl Desk, id: TaskId) -> Answer<Task> {
         .ok_or_else(|| Refusal::of("notATaskId"))
 }
 
+/// A copy goes along with the task it is shown inside of only while nobody wrote on it, so what just arrived is read
+/// before saying which ones do.
+pub fn copies_read_again<D: Desk>(desk: &mut D) -> Answer<()> {
+    if !desk.state().copies().is_empty() {
+        desk.reload()?;
+    }
+    Ok(())
+}
+
 /// The words a closing leaves are written apart from the close, so undoing it never takes them.
 pub fn complete<D: Desk>(
     desk: &mut D,
@@ -26,6 +35,7 @@ pub fn complete<D: Desk>(
     now: jiff::ZonedDateTime,
     before: impl FnOnce(&State, &[Op]),
 ) -> Answer<Task> {
+    copies_read_again(desk)?;
     let closing = {
         let (paths, store, state) = desk.page_and_store();
         round::closing_words(paths, store, state, id, summary)
@@ -53,6 +63,7 @@ pub fn complete<D: Desk>(
 }
 
 pub fn reopen<D: Desk>(desk: &mut D, id: TaskId) -> Answer<Task> {
+    copies_read_again(desk)?;
     let ops = desk.state().reopening(id);
     desk.commit_all(ops)?;
     as_it_stands(desk, id)

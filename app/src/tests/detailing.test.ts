@@ -9,6 +9,7 @@ let asked = true;
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args: Record<string, unknown>) => {
     calls.push({ cmd, args });
+    if (cmd === "erase") return Promise.resolve([args.id]);
     if (cmd === "task_doc_settled" && args.now === args.before) return Promise.resolve(null);
     return Promise.resolve({ id: String(args?.id ?? "t1"), title: "Hecha" });
   },

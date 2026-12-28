@@ -412,7 +412,8 @@ export const letGo = (id: string): Promise<string[]> => invoke("let_go", { id })
 
 export const undoClose = (id: string): Promise<Task> => invoke("undo_close", { id });
 
-export const erase = (id: string): Promise<void> => invoke("erase", { id });
+/** Every task that went: the one asked for and the copies shown inside it. */
+export const erase = (id: string): Promise<string[]> => invoke("erase", { id });
 
 export const sow = (priority?: Priority): Promise<void> => invoke("sow", { priority });
 

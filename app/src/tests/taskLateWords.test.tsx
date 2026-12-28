@@ -39,6 +39,7 @@ const disk = vi.hoisted(() => ({
   woven: 0,
   wovenOver: "",
   asked: [] as { n: number; body: string }[],
+  erased: [] as string[],
   opening: null as Promise<void> | null,
   saving: null as Promise<void> | null,
   answering: null as Promise<void> | null,
@@ -106,6 +107,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       if (disk.stepsRefused) throw { code: disk.stepsRefused, landed: n };
       return true;
     }
+    if (cmd === "erase") return disk.erased;
     return null;
   },
 }));
@@ -369,10 +371,19 @@ it("lets a draft go in silence when the closed page already says it", async () =
 
 it("leave nothing on this computer once their task is deleted", async () => {
   setAsideToo(KEY, LATE);
+  keepDraft("task:copy", { words: LATE, base: WAS });
+  setAsideToo("task:copy", LATE);
+  keepDraft("task:apart", { words: LATE, base: WAS });
+  disk.erased = ["one", "copy"];
   asksSure(() => Promise.resolve(true));
   await new Promise<void>((gone, fail) => erasing(task, { clear: () => {}, gone, fail }));
   asksSure(null);
-  expect(asideWords(`${KEY}\n`)).toBeUndefined();
+  for (const key of [KEY, "task:copy"]) {
+    expect(draftOf(key)).toBeUndefined();
+    expect(asideWords(`${key}\n`)).toBeUndefined();
+  }
+  expect(draftOf("task:apart")?.words).toBe(LATE);
+  letDraftGo("task:apart");
 });
 
 it("are kept aside when the page is read again under them, for the one shown goes", async () => {

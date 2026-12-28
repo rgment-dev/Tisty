@@ -1,4 +1,6 @@
+use super::answers::tasks::with_its_copies;
 use super::{Session, erasing, reading_as};
+use tisty_core::event::TaskPatch;
 use tisty_core::{Op, Paths, Reading, TaskId};
 
 struct Desk {
@@ -118,29 +120,68 @@ fn a_bare_root_a_turn_hangs_from_is_never_erased() {
     assert!(session.state.tasks.contains_key(&root));
 }
 
+fn wrote_elsewhere(desk: &Desk, device: &str, when: jiff::Timestamp, op: Op) {
+    let who = tisty_core::DeviceId(device.into());
+    let mut event = tisty_core::Event::new(who.clone(), when, op);
+    event.via = Some(tisty_core::agent::through_plugin("kanban-board"));
+    tisty_core::Store::open(desk.paths.store(), who)
+        .unwrap()
+        .append_event(&event)
+        .unwrap();
+}
+
+fn made_twice(desk: &Desk, session: &mut Session, now: jiff::Timestamp) -> (TaskId, TaskId) {
+    let (kept, copy) = (ulid::Ulid::from_parts(1, 1), ulid::Ulid::from_parts(2, 2));
+    for (device, id, hours) in [("dev_desk", kept, 0), ("dev_laptop", copy, 1)] {
+        let mut d = tisty_core::event::TaskAdd::new("Review the change", "a0");
+        d.source = Some("https://github.com/ana/calendar/pull/7".into());
+        let when = now + jiff::SignedDuration::from_hours(hours);
+        wrote_elsewhere(desk, device, when, Op::TaskAdd { id, d });
+    }
+    session.reload().unwrap();
+    assert_eq!(session.state.tasks[&copy].twin_of, Some(kept));
+    (kept, copy)
+}
+
+#[test]
+fn a_copy_written_on_a_moment_ago_is_neither_dropped_nor_put_away_with_its_task() {
+    type Asked = fn(&tisty_core::State, TaskId) -> Vec<Op>;
+    let asked: [Asked; 2] = [
+        |state, id| state.dropping(id),
+        |state, id| state.putting_away(id, true),
+    ];
+    for ops in asked {
+        let desk = desk();
+        let mut session = Session::at(desk.paths.clone()).unwrap();
+        let now = jiff::Timestamp::now();
+        let (kept, copy) = made_twice(&desk, &mut session, now);
+        let d = TaskPatch {
+            title: Some("Review it with Ana".into()),
+            ..Default::default()
+        };
+        let when = now + jiff::SignedDuration::from_hours(2);
+        wrote_elsewhere(&desk, "dev_laptop", when, Op::TaskUpdate { id: copy, d });
+
+        let task = with_its_copies(&mut session, kept, |state| ops(state, kept)).unwrap();
+
+        assert!(!task.is_open() || task.hidden);
+        let left = &session.state.tasks[&copy];
+        assert!(left.is_open() && !left.hidden && left.twin_of.is_none());
+    }
+}
+
 #[test]
 fn erasing_a_task_made_twice_takes_the_copy_though_a_clock_that_runs_ahead_dated_it_later() {
     let desk = desk();
     let mut session = Session::at(desk.paths.clone()).unwrap();
     let now = jiff::Timestamp::now();
-    let (kept, copy) = (ulid::Ulid::from_parts(1, 1), ulid::Ulid::from_parts(2, 2));
-    for (device, id, hours) in [("dev_desk", kept, 0), ("dev_laptop", copy, 1)] {
-        let mut d = tisty_core::event::TaskAdd::new("Review the change", "a0");
-        d.source = Some("https://github.com/ana/calendar/pull/7".into());
-        let who = tisty_core::DeviceId(device.into());
-        let when = now + jiff::SignedDuration::from_hours(hours);
-        let mut event = tisty_core::Event::new(who.clone(), when, Op::TaskAdd { id, d });
-        event.via = Some(tisty_core::agent::through_plugin("kanban-board"));
-        tisty_core::Store::open(desk.paths.store(), who)
-            .unwrap()
-            .append_event(&event)
-            .unwrap();
-    }
-    session.reload().unwrap();
+    let (kept, copy) = made_twice(&desk, &mut session, now);
     let done = session.state.completing(kept, now.in_tz("UTC").unwrap());
     session.commit_all(done).unwrap();
 
-    assert_eq!(code(erasing(&mut session, kept)), "ok");
+    let mut erased = erasing(&mut session, kept).ok().unwrap();
+    erased.sort();
+    assert_eq!(erased, [kept, copy]);
 
     let whole =
         tisty_core::State::replay(&tisty_core::store::read_all(desk.paths.store()).unwrap());
