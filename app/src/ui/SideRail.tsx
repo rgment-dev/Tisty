@@ -9,9 +9,8 @@ import { fill, t } from "../locales";
 import { type FolderRoot, folderLook, useFolderKept } from "../plugins/folders";
 import SidePluginViews from "../plugins/SidePluginViews";
 import type { Chosen, Named } from "../views";
-import { agentsPaint, useAgentsStage } from "./AgentsMark";
+import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";
-import { painted } from "./Hue";
 import { fitting, useRoom } from "./room";
 import { FoldButton } from "./SideEdge";
 
@@ -33,7 +32,7 @@ interface Shelved {
   id: string;
   name: string;
   icon?: string | null;
-  color?: string | null;
+  paint: string;
   /// A folder not made yet, whose page is all there is of it.
   unborn?: boolean;
   /// Only on the folder of the agents, while a plugin keeps it.
@@ -81,6 +80,7 @@ export default function SideRail({
       name: one.id === root ? agentsNamed(look) : folderShown(one),
       icon: one.id === root ? agentsIcon(look) : one.icon,
       stage: one.id === root && kept ? stage : undefined,
+      paint: one.id === root && kept ? agentsPaint(stage, one, look.hue) : folderPaint(one),
     }));
   if (paged && !root && !agentsAway)
     top.push({
@@ -89,6 +89,7 @@ export default function SideRail({
       icon: agentsIcon(look),
       unborn: true,
       stage: "unbrought",
+      paint: "text-faint",
     });
   const fits = fitting(top.length, room, STEP);
   const hidden = top.length - fits;
@@ -167,7 +168,7 @@ export default function SideRail({
             }`}
           >
             <span
-              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage, look.hue)}`}
+              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.paint}`}
             >
               <Glyph name={folder.icon ?? "folder"} className="h-[13px] w-[13px]" />
             </span>

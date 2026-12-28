@@ -24,7 +24,7 @@ import { type Gathered, useTyped } from "../plugins/typed";
 import { compactedBy } from "../tidying";
 import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";
-import { agentsPaint, useAgentsStage } from "./AgentsMark";
+import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
 import { inSkill, NO_ROWS, type SkillGroup, UNREAD_ROWS, useAgentRows } from "./agentRows";
 import {
@@ -41,7 +41,6 @@ import {
   zoneIn,
 } from "./dragging";
 import Glyph from "./Glyph";
-import { painted } from "./Hue";
 import { letterOf, modKey, shortcut } from "./macKeys";
 import PluginTreeRows, { type TreeDraw } from "./PluginTreeRows";
 import RowDot from "./RowDot";
@@ -685,7 +684,7 @@ export default function Tree({
   const traced = (shelf: Shelf, depth: number): React.ReactNode => {
     const key = `trace:${shelf.key}`;
     const mark = shelf.folder ? (
-      <span className={`flex items-center ${painted(shelf.folder.color)}`}>
+      <span className={`flex items-center ${folderPaint(shelf.folder)}`}>
         <FolderMark folder={shelf.folder} root={root} className="h-[15px] w-[15px]" />
       </span>
     ) : (
@@ -1067,7 +1066,7 @@ export default function Tree({
               onPress={() => fold(folder.id)}
             >
               <span
-                className={`flex items-center ${isRoot && keeper ? agentsPaint(stage, look.hue) : painted(folder.color)}`}
+                className={`flex items-center ${isRoot && keeper ? agentsPaint(stage, folder, look.hue) : folderPaint(folder)}`}
               >
                 <FolderMark
                   folder={folder}

@@ -10,7 +10,7 @@ import { useTyped } from "../plugins/typed";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
-import { agentsPaint, useAgentsStage } from "./AgentsMark";
+import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
@@ -306,9 +306,9 @@ export default function Folder({
               <span
                 className={
                   isAgents && keeper
-                    ? agentsPaint(stage, look.hue)
+                    ? agentsPaint(stage, folder, look.hue)
                     : folder
-                      ? painted(folder.color)
+                      ? folderPaint(folder)
                       : "text-faint"
                 }
               >

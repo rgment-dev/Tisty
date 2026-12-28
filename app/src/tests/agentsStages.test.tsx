@@ -160,10 +160,11 @@ describe("the three stages, as pure answers", () => {
   });
 
   it("paints a kept folder in its hue, or in coral, only while it syncs, and faint at any other time", () => {
-    expect(agentsPaint("syncs", "purple")).toBe("text-hue-purple");
-    expect(agentsPaint("syncs")).toBe("text-hue-coral");
+    expect(agentsPaint("syncs", root, "purple")).toBe("text-hue-purple");
+    expect(agentsPaint("syncs", root)).toBe("text-hue-coral");
+    expect(agentsPaint("syncs", { ...root, color: "teal" })).toBe("text-hue-teal");
     for (const stage of ["brought", "unbrought", null] as const) {
-      expect(agentsPaint(stage, "purple")).toBe("text-faint");
+      expect(agentsPaint(stage, root, "purple")).toBe("text-faint");
     }
   });
 
@@ -333,7 +334,7 @@ describe("Agents in the sidebar once it has a folder", () => {
   it.each([
     ["brought, not synced", { consented: true, allOn: false }],
     ["synced", { consented: true }],
-  ])("draws its name, its count and its stored colour while %s", async (_what, said) => {
+  ])("draws its name, its count and its coral while %s", async (_what, said) => {
     ipc.state = state(said);
     const onHere = vi.fn();
     tree(held, { onHere });
@@ -341,8 +342,8 @@ describe("Agents in the sidebar once it has a folder", () => {
     const row = screen.getByRole("button", { name: "Agents" });
     expect(row.textContent).toBe("Agents3");
     const grip = screen.getByRole("button", { name: "Open Agents" });
-    expect(grip.querySelector(".text-hue-purple")).toBeTruthy();
-    expect(grip.querySelector(".text-hue-coral")).toBeNull();
+    expect(grip.querySelector(".text-hue-coral")).toBeTruthy();
+    expect(grip.querySelector(".text-hue-purple")).toBeNull();
     expect(document.querySelector("[data-agents]")).toBeNull();
     await userEvent.click(row);
     expect(onHere).toHaveBeenCalledWith("A");
@@ -366,12 +367,12 @@ describe("Agents in the sidebar once it has a folder", () => {
     expect(screen.getByRole("button", { name: "trabajo" })).toBeTruthy();
   });
 
-  it("opens from the folded sidebar in its stored colour", async () => {
+  it("opens from the folded sidebar in its coral", async () => {
     const onReveal = vi.fn();
     rail(held, onReveal);
     await settle();
     const button = screen.getByRole("button", { name: "Agents" });
-    expect(button.querySelector("span")?.className).toContain("text-hue-purple");
+    expect(button.querySelector("span")?.className).toContain("text-hue-coral");
     await userEvent.click(button);
     expect(onReveal).toHaveBeenCalledWith("A");
   });
@@ -389,7 +390,7 @@ describe("the Agents folder open in the content panel", () => {
       />,
     );
 
-  it("says nothing of syncing whatever the state, and wears its stored colour", async () => {
+  it("says nothing of syncing whatever the state, and wears its coral", async () => {
     ipc.state = state({ consented: true, allOn: false });
     opened(held);
     await settle();
@@ -397,7 +398,7 @@ describe("the Agents folder open in the content panel", () => {
     expect(screen.queryByRole("button", { name: "Sync" })).toBeNull();
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.textContent?.trim()).toBe("Agents");
-    expect(title.querySelector(".text-hue-purple")).toBeTruthy();
+    expect(title.querySelector(".text-hue-coral")).toBeTruthy();
   });
 
   it("asks nothing for a folder that is not Agents, and shows Agents' name below another", async () => {
