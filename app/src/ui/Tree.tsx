@@ -24,7 +24,7 @@ import { type Gathered, useTyped } from "../plugins/typed";
 import { compactedBy } from "../tidying";
 import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";
-import { agentsPaint, useAgentsStage } from "./AgentsMark";
+import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
 import { inSkill, NO_ROWS, type SkillGroup, UNREAD_ROWS, useAgentRows } from "./agentRows";
 import {
@@ -41,7 +41,6 @@ import {
   zoneIn,
 } from "./dragging";
 import Glyph from "./Glyph";
-import { painted } from "./Hue";
 import { letterOf, modKey, shortcut } from "./macKeys";
 import PluginTreeRows, { type TreeDraw } from "./PluginTreeRows";
 import RowDot from "./RowDot";
@@ -685,7 +684,7 @@ export default function Tree({
   const traced = (shelf: Shelf, depth: number): React.ReactNode => {
     const key = `trace:${shelf.key}`;
     const mark = shelf.folder ? (
-      <span className={`flex items-center ${painted(shelf.folder.color)}`}>
+      <span className={`flex items-center ${folderPaint(shelf.folder)}`}>
         <FolderMark folder={shelf.folder} root={root} className="h-[15px] w-[15px]" />
       </span>
     ) : (
@@ -753,6 +752,8 @@ export default function Tree({
     const kin = opens?.under ?? [];
     const holdsSome = pages.length > 0 || kin.length > 0;
     const closed = !unfolded && !spread.has(doc.id);
+    const taken = over === doc.id || picked?.has(doc.id);
+    const washed = acting === doc.id ? "bg-active" : taken ? "bg-accent-soft" : "";
     const mark = worn.mark ? (
       <span className="text-[12.5px] leading-none">{worn.mark}</span>
     ) : opens ? (
@@ -777,9 +778,7 @@ export default function Tree({
           data-drop-next={nextOf(inside(doc.folder ?? null), doc.id) ?? ""}
           data-drop-holds={takesPages(doc) && rules.pages ? "yes" : "no"}
           data-drop-line={lineTo(doc.folder ?? null).join("/")}
-          className={`group/row relative flex items-center rounded-md has-[:focus-visible]:bg-hover ${
-            acting === doc.id ? "bg-active " : ""
-          }${over === doc.id || picked?.has(doc.id) ? "bg-accent-soft" : ""}${
+          className={`group/row relative flex items-center rounded-md ${washed}${
             over === `${doc.id}:before`
               ? " before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:rounded-full before:bg-accent"
               : ""
@@ -841,7 +840,7 @@ export default function Tree({
               lifted?.id === doc.id ? "ring-1 ring-accent " : ""
             }${carried?.id === doc.id ? "opacity-45 " : ""}${doc.away ? "text-faint " : ""}${
               open === doc.file
-                ? "bg-accent-soft font-semibold text-accent"
+                ? `font-semibold text-accent ${washed ? "" : "bg-accent-soft"}`
                 : `${page ? "text-faint" : "text-soft"} hover:bg-hover`
             }`}
           >
@@ -922,7 +921,7 @@ export default function Tree({
     const toggle = fill(closed ? "agentsSkillShow" : "agentsSkillHide", group.label);
     return (
       <li key={group.key} className="relative">
-        <div className="group/row relative flex items-center rounded-md has-[:focus-visible]:bg-hover">
+        <div className="group/row relative flex items-center rounded-md">
           <Grip
             at={8 + depth * STEP}
             open={!closed}
@@ -1067,7 +1066,7 @@ export default function Tree({
               onPress={() => fold(folder.id)}
             >
               <span
-                className={`flex items-center ${isRoot && keeper ? agentsPaint(stage, look.hue ?? folder.color) : painted(folder.color)}`}
+                className={`flex items-center ${isRoot && keeper ? agentsPaint(stage, folder, look.hue) : folderPaint(folder)}`}
               >
                 <FolderMark
                   folder={folder}

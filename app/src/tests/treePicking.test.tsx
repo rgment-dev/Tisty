@@ -50,6 +50,42 @@ const shiftDown = (on: HTMLElement) => fireEvent.keyDown(on, { key: "ArrowDown",
 const shiftUp = (on: HTMLElement) => fireEvent.keyDown(on, { key: "ArrowUp", shiftKey: true });
 const ids = () => [...seen.picked].sort();
 
+describe("the ground of a row", () => {
+  const washes = (id: string) =>
+    [row(id), row(id).parentElement as HTMLElement].filter((one) =>
+      /(^|\s)bg-/.test(one.className),
+    );
+  const drawn = (more: Partial<Parameters<typeof Tree>[0]>) =>
+    render(
+      <Tree
+        papers={{ folders: [], docs: LIST }}
+        onOpen={() => {}}
+        onFile={() => {}}
+        unfolded
+        open="f-a"
+        {...more}
+      />,
+    );
+
+  it.each([
+    ["open", {}],
+    ["open and picked", { picked: new Set(["a"]) }],
+    ["open with its menu", { acting: "a" }],
+    ["picked with its menu", { open: undefined, picked: new Set(["a"]), acting: "a" }],
+  ])("is only one while it is %s", (_what, more) => {
+    drawn(more);
+    focus("a");
+    expect(washes("a")).toHaveLength(1);
+    expect(row("a").parentElement?.className).not.toContain("focus-visible");
+  });
+
+  it("says which of the picked ones its menu is of", () => {
+    drawn({ picked: new Set(["a", "b"]), acting: "b" });
+    expect(row("a").parentElement?.className).toContain("bg-accent-soft");
+    expect(row("b").parentElement?.className).toContain("bg-active");
+  });
+});
+
 describe("picking documents with the keyboard in the tree", () => {
   it("picks from the focused document to the one it lands on, and moves the focus", () => {
     render(<Holder papers={{ folders: [], docs: LIST }} />);

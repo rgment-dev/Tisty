@@ -48,10 +48,7 @@ export default function TreeSection({
   };
   return (
     <li className="relative">
-      <div
-        {...drop}
-        className={`group/row flex items-center rounded-md has-[:focus-visible]:bg-hover ${drop?.className ?? ""}`}
-      >
+      <div {...drop} className={`group/row flex items-center rounded-md ${drop?.className ?? ""}`}>
         <button
           type="button"
           {...row}
