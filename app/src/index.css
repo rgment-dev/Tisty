@@ -570,8 +570,12 @@ label:has(> input.sr-only:focus-visible) {
 .lent-above {
   border-radius: 10px 10px 0 0;
 }
+.lent-above:empty {
+  display: none;
+}
 .card-coming {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 1;
   height: 0;
 }
@@ -590,7 +594,7 @@ label:has(> input.sr-only:focus-visible) {
 .veiled {
   overflow: hidden;
 }
-.veiled > .tisty-sheet {
+.veiled > :is(.lent-above, .tisty-sheet) {
   opacity: 0;
 }
 .ribbon-more {

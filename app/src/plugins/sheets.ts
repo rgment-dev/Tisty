@@ -33,6 +33,7 @@ const NONE: readonly SheetWay[] = [];
 let ways: readonly SheetWay[] = NONE;
 // The open plugins whose ways were last asked for: with others, what is known may not hold.
 let readFor: readonly OpenPlugin[] | null = null;
+let askedFor: readonly OpenPlugin[] | null = null;
 const listeners = new Set<() => void>();
 
 const put = (next: readonly SheetWay[]) => {
@@ -65,7 +66,9 @@ const bringWays = (plugins: readonly OpenPlugin[]): boolean =>
 
 export async function seeWays(plugins: readonly OpenPlugin[]): Promise<void> {
   const rows = readRows(plugins);
+  askedFor = plugins;
   const known = (next: readonly SheetWay[]) => {
+    if (askedFor !== plugins) return;
     readFor = plugins;
     put(next);
   };

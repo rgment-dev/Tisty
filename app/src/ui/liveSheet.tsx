@@ -6,6 +6,7 @@ import { t } from "../locales";
 import type { AsksBars } from "../plugins/pluginChoices";
 import { docReach, pageReach } from "./editorReach";
 import Menu, { type Choice } from "./Menu";
+import { titleless } from "./pageWriter";
 
 type Framing = {
   readonly lively: boolean;
@@ -20,6 +21,7 @@ type Framing = {
 
 // A page that opens with its title says what the ribbon would, so the ribbon names it only once it has scrolled away.
 const titleOf = (page: Document) => {
+  if (titleless(page)) return null;
   const first = Array.from(page.querySelector(".page")?.children ?? []).find(
     (one) => !one.matches(".front"),
   );

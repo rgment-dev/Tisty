@@ -25,30 +25,32 @@ interface Props {
 export default function CardsOver(props: Readonly<Props>) {
   const { over, ahead, kept, wait, writing, onStands, onGone, onFailed } = props;
   const { card, next, leaving } = over;
-  const unseen = wait.waits || wait.late;
   const awake = new Set([card, next, ahead].flatMap((one) => (one ? [fileOfCard(one)] : [])));
   return (
     <>
       {wait.waits && <CardComing />}
       {wait.late && <CardLate />}
       <LaidCards
-        shown={unseen ? null : card}
+        shown={wait.late ? null : card}
         unseen={[card, next, ahead, ...kept]}
         leaving={leaving}
+        veiled={wait.waits}
         fileOf={fileOfCard}
         draw={(one) => {
           const file = fileOfCard(one);
+          const asleep = !awake.has(file);
           return (
             <LentCard
               {...one}
               writing={writing}
-              asleep={!awake.has(file)}
+              asleep={asleep}
               onDrawn={() => {
                 onStands(file);
                 one.onDrawn?.();
               }}
               onGone={() => onGone(file)}
-              onFailed={one === card ? onFailed : undefined}
+              // One that fails out of sight is let go, so its document draws it anew and a second failure is said.
+              onFailed={one === card ? onFailed : asleep ? () => onGone(file) : undefined}
             />
           );
         }}

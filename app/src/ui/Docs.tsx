@@ -902,7 +902,8 @@ export default function Docs({
   );
   const onlyRead = still || agent.held || cardWait.waits;
   // Told as of no document: the one still open goes at once, and its notices with it.
-  const main = useKeysBack(preparing, onlyRead ? undefined : () => tell(t("keyNoPlace")));
+  const noPlace = onlyRead ? undefined : () => tell(t("keyNoPlace"));
+  const main = useKeysBack(preparing || cardWait.waits, noPlace);
   const wall = { maxWidth: `${across}px` };
   const sheetOf = useMemo(
     () => (sheets ? sheetFor(leaf, landscape, t("sheetsBreak")) : undefined),

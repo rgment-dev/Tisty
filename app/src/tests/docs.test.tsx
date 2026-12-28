@@ -2094,6 +2094,7 @@ describe("an agent's document", () => {
     expect(shownCard(FILE)).toBeNull();
     expect(editorNow().readOnly).toBe(true);
     const frame = cardOf(FILE);
+    expect(frame?.closest(".lent-above[inert]")).not.toBeNull();
 
     await act(async () => store.slow?.[0]());
 
@@ -2580,6 +2581,21 @@ describe("going from one document to another of the agents", () => {
     expect(shownCard(A)).toBe(first);
     expect(screen.queryByText(t("viewOpening"))).toBeNull();
     expect(store.cards).toHaveLength(drawn);
+  });
+
+  it("draws anew the card that failed while another document was open", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const first = cardOf(A);
+    view.rerender(at(B));
+    await card("Bravo");
+
+    act(() => store.cards.find(({ doc }) => doc === A)?.fails());
+    await waitFor(() => expect(cardOf(A)).toBeNull());
+    view.rerender(at(A));
+    await card("Alpha");
+
+    expect(cardOf(A)).not.toBe(first);
   });
 
   it("keeps the cards of a few documents and no more", async () => {
