@@ -795,7 +795,7 @@ fn shown_after(was: &Doc, at: Range<usize>, insert: &str) -> Option<Shown> {
         .chain(&old[kept..])
         .cloned()
         .collect();
-    let (was_titled, now_titled) = (page::titled(old), page::titled(doc.blocks()));
+    let (was_titled, now_titled) = (page::titled(was), page::titled(&doc));
     let redrawn = &doc.blocks()[near.drawn.clone()];
     assert_eq!(
         near.html.matches(" class=\"title\"").count(),
@@ -816,7 +816,7 @@ fn shown_after(was: &Doc, at: Range<usize>, insert: &str) -> Option<Shown> {
 }
 
 fn titled_as_whole(shown: &Shown) -> bool {
-    let title = page::titled(shown.doc.blocks());
+    let title = page::titled(&shown.doc);
     let whole: Vec<bool> = shown
         .doc
         .blocks()
@@ -1131,6 +1131,26 @@ fn the_block_right_after_the_properties_is_drawn_as_the_title() {
 }
 
 #[test]
+fn no_line_of_an_agents_file_is_drawn_as_its_title() {
+    let skill = "---\nname: pdf\ndescription: Fills forms.\n---\n";
+    for (kind, own) in [("rule/CLAUDE.md", ""), ("skill/pdf/SKILL.md", skill)] {
+        for words in ["Fills forms.\n\nMore.\n", "# PDF\n\nMore.\n"] {
+            let text = format!("---\nagent: claude/{kind}\n---\n{own}{words}");
+            let doc = read(&text);
+            for drawn in [html(&doc), html_placed(&doc), pieces(&doc, 8).concat()] {
+                assert!(!drawn.contains("class=\"title\""), "{drawn}");
+                assert_eq!(drawn.contains("<h1"), words.starts_with('#'), "{drawn}");
+            }
+            let at = text.find("More.").unwrap_or_default();
+            let shown = shown_after(&doc, at..at, "Much ");
+            assert!(shown.is_none_or(|one| titled_as_whole(&one) && reads_as_whole(&one)));
+        }
+    }
+    let stray = "---\nagent: somebody\n---\n\nHola.\n";
+    assert!(html(&read(stray)).contains("class=\"title\""));
+}
+
+#[test]
 fn a_key_near_the_properties_leaves_the_title_where_the_whole_page_draws_it() {
     let text = "---\ntitle: x\n---\n\nHola.\n\nMás.\n\nY más.\n";
     let hola = text.find("Hola.").unwrap_or_default();
@@ -1360,7 +1380,7 @@ fn an_agent_card_is_left_to_the_agent_view_and_a_skills_own_properties_show_as_f
         "{drawn}"
     );
     assert!(!drawn.contains("<hr"), "{drawn}");
-    assert!(drawn.contains("<h1 id=\"pdf\" class=\"title\""), "{drawn}");
+    assert!(drawn.contains("<h1 id=\"pdf\" data-at"), "{drawn}");
     assert_eq!(doc.write(), SKILL);
 }
 

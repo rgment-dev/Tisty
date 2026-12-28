@@ -145,6 +145,7 @@ beforeEach(() => {
   ipc.sheet = null;
   ipc.settling = undefined;
   tellWent([]);
+  setOpen([]);
 });
 afterEach(() => {
   failed.mockClear();

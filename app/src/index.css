@@ -502,8 +502,6 @@ label:has(> input.sr-only:focus-visible) {
 }
 /* On sheets the page is as wide as its paper, and what frames it above and below is too. */
 .ribbon,
-.lent-above,
-.card-ahead,
 .leaves,
 .onward {
   width: 100%;
@@ -533,8 +531,7 @@ label:has(> input.sr-only:focus-visible) {
   padding-block: 12px;
 }
 /* A whole pixel wide, or the frame inside rounds down and leaves a sliver of the holder at its edge. */
-.lively-room
-  > :is(.tisty-sheet, .ribbon, .lent-above, .card-ahead, .leaves, .onward, .lively-below) {
+.lively-room > :is(.tisty-sheet, .ribbon, .leaves, .onward, .lively-below) {
   width: round(down, 100%, 1px);
   max-width: var(--measure-across, 672px);
 }
@@ -553,24 +550,52 @@ label:has(> input.sr-only:focus-visible) {
     clip-path: inset(0 -32px -16px);
   }
 }
-/* The page scrolls inside its frame, so what stands over it scrolls apart and never pushes its buttons out of the window. */
-.lent-above {
-  display: flex;
+/* A card and the words under it are one frame, as wide as each other, and scroll as one. */
+.lent-above,
+.card-ahead,
+.card-coming {
   flex: none;
-  flex-direction: column;
-  max-height: 55vh;
-  padding-bottom: 12px;
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
 }
-.lent-above > * {
-  min-height: 0;
-  overflow-y: auto;
+.lent-above,
+.card-ahead,
+.card-frame {
+  padding: 4px 16px 12px;
+  border: 1px solid var(--tisty-line);
+  border-bottom-width: 0;
+  background: var(--tisty-sheet);
+}
+.lent-above {
+  border-radius: 10px 10px 0 0;
 }
 .lent-above:empty {
   display: none;
 }
-/* Over a page that grows, all of it scrolls as one. */
-.rolls > .lent-above {
-  max-height: none;
+.card-coming {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+}
+.card-frame {
+  overflow: hidden;
+}
+/* A card that comes at once never shows them. */
+.card-lines {
+  transition: opacity 200ms ease-out 150ms;
+}
+@starting-style {
+  .card-lines {
+    opacity: 0;
+  }
+}
+.veiled {
+  overflow: hidden;
+}
+.veiled > :is(.lent-above, .tisty-sheet) {
+  opacity: 0;
 }
 .ribbon-more {
   display: grid;
@@ -603,7 +628,7 @@ label:has(> input.sr-only:focus-visible) {
   border-start-end-radius: 10px;
 }
 .ribbon + .tisty-sheet,
-.ribbon + .card-ahead + .tisty-sheet {
+.ribbon + .card-ahead ~ .tisty-sheet:not(.lent-above ~ *) {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }

@@ -90,7 +90,7 @@ fn a_block_beside_an_edit_whose_place_holds_is_drawn_as_before() {
                 );
                 let (named, renamed) = (anchors(&was), anchors(&now));
                 let held = sorted(&named) == sorted(&renamed) && near.heads.is_none();
-                let (was_titled, now_titled) = (titled(was.blocks()), titled(now.blocks()));
+                let (was_titled, now_titled) = (titled(&was), titled(&now));
                 for block in &now.blocks()[near.drawn.clone()] {
                     if !held && headed(block) {
                         continue;

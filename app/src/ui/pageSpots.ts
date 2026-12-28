@@ -417,7 +417,7 @@ export const GHOST = "[data-ghost]";
 // The core marks the paragraph right after the properties as the title, so a line begun there wears it too.
 export const titledAfterFront = (ghost: Element) => {
   const after = ghost.previousElementSibling?.matches(
-    ".page > .front:first-child, .page > .front:first-child + .front.agent-own",
+    ".page > .front:first-child:not(.agent-card)",
   );
   if (after && ghost.matches("p") && !ghost.nextElementSibling?.matches(".title"))
     ghost.classList.add("title");

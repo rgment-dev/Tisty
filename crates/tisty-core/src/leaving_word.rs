@@ -99,6 +99,7 @@ fn titled(doc: &tisty_markdown::Doc) -> bool {
         .iter()
         .find(|one| !matches!(one.kind, Kind::Front))
         .is_some_and(|one| matches!(one.kind, Kind::Paragraph | Kind::Heading(1..=3)))
+        && !tisty_markdown::agents(doc)
 }
 
 // Small and grey, as the day under a title is on paper.

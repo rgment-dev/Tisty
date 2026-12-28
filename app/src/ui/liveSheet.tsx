@@ -6,11 +6,10 @@ import { t } from "../locales";
 import type { AsksBars } from "../plugins/pluginChoices";
 import { docReach, pageReach } from "./editorReach";
 import Menu, { type Choice } from "./Menu";
+import { titleless } from "./pageWriter";
 
 type Framing = {
   readonly lively: boolean;
-  /** Drawn as a whole document, whether it scrolls inside its frame or not. */
-  readonly whole: boolean;
   readonly frame: () => Window | null;
   readonly putting: RefObject<number>;
   readonly onStuck: (stuck: boolean) => void;
@@ -22,6 +21,7 @@ type Framing = {
 
 // A page that opens with its title says what the ribbon would, so the ribbon names it only once it has scrolled away.
 const titleOf = (page: Document) => {
+  if (titleless(page)) return null;
   const first = Array.from(page.querySelector(".page")?.children ?? []).find(
     (one) => !one.matches(".front"),
   );
@@ -30,7 +30,6 @@ const titleOf = (page: Document) => {
 
 export const useFrameScroll = ({
   lively,
-  whole,
   frame,
   putting,
   onStuck,
@@ -44,7 +43,7 @@ export const useFrameScroll = ({
     const inner = frame();
     // A frame still navigating to its next page has no root yet; the next drawing runs this again.
     const root = inner?.document.documentElement;
-    root?.classList.toggle("lively", whole);
+    root?.classList.toggle("lively", lively);
     if (!lively || !inner || !root) return;
     const rolled = () => {
       const sheet = inner.document.scrollingElement;
@@ -57,7 +56,7 @@ export const useFrameScroll = ({
     };
     inner.addEventListener("scroll", rolled, { passive: true });
     return () => inner.removeEventListener("scroll", rolled);
-  }, [lively, whole, ready, turned]);
+  }, [lively, ready, turned]);
 };
 
 type Below = {

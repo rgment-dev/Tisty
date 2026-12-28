@@ -233,6 +233,7 @@
   "pluginViewStopped": "{{name}} s'est arrêtée et cette vue ne répond plus.",
   "pluginViewAgain": "La rouvrir",
   "pluginSheetStopped": "{{name}} s'est arrêtée. Le document s'affiche maintenant comme les autres.",
+  "cardLate": "La fiche de ce document met plus de temps que d'habitude. Elle s'affichera ici dès que son extension répondra.",
   "pluginBlockUnsaved": "Pas encore enregistré",
   "pluginBlockSaved": "Enregistré",
   "pluginBlockImageSaved": "Image enregistrée",

@@ -89,11 +89,8 @@ html.untitled .page > :last-child {
     padding: 40px 20px 4px;
   }
 }
-html:is(.tall, .rolled) .page > * {
+html.tall .page > * {
   content-visibility: visible;
-}
-html.rolled {
-  overflow: hidden;
 }
 html.sheeted .page {
   position: relative;

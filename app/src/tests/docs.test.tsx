@@ -11,6 +11,7 @@ import { fill, t } from "../locales";
 import { heardStirred } from "../ownWrites";
 import { setOpen } from "../plugins/host";
 import { WORDS_WITHIN_MS } from "../plugins/useCardAhead";
+import { CARD_WITHIN_MS, CARDS_KEPT } from "../plugins/useCardStanding";
 import { tellWent } from "../plugins/went";
 import { cut, leftUnsaved, PATIENCE, type SaveTurn, settled, unansweredWords } from "../saving";
 import Docs from "../ui/Docs";
@@ -59,6 +60,7 @@ const store = vi.hoisted(() => ({
   listed: 0,
   card: null as unknown,
   cardHeld: null as Promise<void> | null,
+  slow: null as (() => void)[] | null,
   share: null as unknown,
   cards: [] as {
     doc: string;
@@ -91,7 +93,9 @@ vi.mock("../plugins/frame", async (original) => {
         acted: () => wiring.onActed?.(),
         fails: () => wiring.onStopped?.("silent"),
       });
-      queueMicrotask(() => void wiring.methods["card.resize"].run({ height: 80 }));
+      const drawn = () => void wiring.methods["card.resize"].run({ height: 80 });
+      if (store.slow) store.slow.push(drawn);
+      else queueMicrotask(drawn);
       const bridge = { call: () => Promise.resolve(null), stop: () => {}, stopped: false };
       return { frame, bridge, stop: () => frame.remove() } as never;
     },
@@ -249,6 +253,7 @@ vi.mock("../ui/Sheet", () => ({
     above,
     limited,
     rolls,
+    veiled,
     windowless,
     below,
     seek,
@@ -265,6 +270,7 @@ vi.mock("../ui/Sheet", () => ({
     above?: React.ReactNode;
     limited?: boolean;
     rolls?: boolean;
+    veiled?: boolean;
     windowless?: boolean;
     below?: React.ReactNode;
     seek?: number;
@@ -291,6 +297,7 @@ vi.mock("../ui/Sheet", () => ({
           data-testid="sheet"
           data-limited={limited ? "" : undefined}
           data-rolls={rolls ? "" : undefined}
+          data-veiled={veiled ? "" : undefined}
           data-windowless={windowless ? "" : undefined}
           data-markdown={view?.markdown ? "" : undefined}
           data-seek={seek ?? ""}
@@ -1852,6 +1859,7 @@ const lendCard = (over: object = {}) => {
 const takeCardBack = () => {
   store.card = null;
   store.cardHeld = null;
+  store.slow = null;
   store.share = null;
   setOpen(null);
 };
@@ -2074,6 +2082,71 @@ describe("an agent's document", () => {
     expect(editorNow().value).toBe("# Review\n");
   });
 
+  const veiled = () => screen.getByTestId("sheet").hasAttribute("data-veiled");
+  const coming = () => screen.queryByText(t("viewOpening"));
+
+  it("keeps its words out of sight until its card is drawn, and then shows both at once", async () => {
+    store.slow = [];
+    opened();
+    await waitFor(() => expect(store.slow).toHaveLength(1), { timeout: 3000 });
+    expect(coming()).not.toBeNull();
+    expect(veiled()).toBe(true);
+    expect(shownCard(FILE)).toBeNull();
+    expect(editorNow().readOnly).toBe(true);
+    const frame = cardOf(FILE);
+    expect(frame?.closest(".lent-above[inert]")).not.toBeNull();
+
+    await act(async () => store.slow?.[0]());
+
+    expect(coming()).toBeNull();
+    expect(veiled()).toBe(false);
+    expect(shownCard(FILE)).toBe(frame);
+  });
+
+  it("waits for the card from the start, while it is not known which plugins are open", async () => {
+    setOpen(null);
+    store.slow = [];
+    opened();
+    await waitFor(() => expect(coming()).not.toBeNull(), { timeout: 3000 });
+    expect(veiled()).toBe(true);
+    expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n");
+    expect(document.querySelector("[data-side-turn]")).toBeNull();
+
+    act(() => setOpen([cardPlugin()]));
+    await waitFor(() => expect(store.slow).toHaveLength(1));
+    expect(veiled()).toBe(true);
+    await act(async () => store.slow?.[0]());
+    expect(veiled()).toBe(false);
+  });
+
+  it.each(["its card never says it is drawn", "nobody says which card it has", "no plugin opens"])(
+    "shows its words where %s, says so, and gives the card its place if it comes",
+    async (how) => {
+      store.slow = [];
+      if (how === "nobody says which card it has") store.cardHeld = new Promise(() => {});
+      if (how === "no plugin opens") setOpen(null);
+      const real = globalThis.setTimeout;
+      const soon = ((go: () => void, after?: number) =>
+        real(go, after === CARD_WITHIN_MS ? 60 : after)) as typeof setTimeout;
+      const spied = vi.spyOn(globalThis, "setTimeout").mockImplementation(soon);
+      onTestFinished(() => spied.mockRestore());
+      opened();
+
+      expect(await screen.findByText(t("cardLate"), undefined, { timeout: 3000 })).toBeTruthy();
+      expect(veiled()).toBe(false);
+      expect(coming()).toBeNull();
+      expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n");
+      if (how !== "its card never says it is drawn") return;
+      const frame = cardOf(FILE);
+      expect(shownCard(FILE)).toBeNull();
+
+      await act(async () => store.slow?.[0]());
+
+      expect(shownCard(FILE)).toBe(frame);
+      expect(screen.queryByText(t("cardLate"))).toBeNull();
+    },
+  );
+
   it("is turned to Markdown from the border over its card, and back to the card", async () => {
     opened();
     await cardShown(FILE);
@@ -2157,6 +2230,7 @@ describe("an agent's document", () => {
   it("is a document like any other while the person has Agents off, and has its card back with it", async () => {
     tellWent(["agents"]);
     takeCardBack();
+    setOpen([]);
     opened();
     await waitFor(() => expect(editorNow().value).toBe(RULE), { timeout: 3000 });
     await waitFor(() => expect(editorNow().readOnly).toBe(false), { timeout: 3000 });
@@ -2199,6 +2273,7 @@ describe("an agent's document", () => {
     store.agent = { ...(store.agent as object), kind: "skill", name: "x/SKILL.md" };
     tellWent(["agents"]);
     takeCardBack();
+    setOpen([]);
     render(
       <Docs
         open="a3f1-0009"
@@ -2219,6 +2294,7 @@ describe("an agent's document", () => {
     store.agent = { ...(store.agent as object), kind: "memory" };
     tellWent(["agents"]);
     takeCardBack();
+    setOpen([]);
     render(
       <Docs
         open="a3f1-0009"
@@ -2483,9 +2559,61 @@ describe("going from one document to another of the agents", () => {
 
     await drawn();
 
-    expect(cardOf(A)).toBeNull();
+    expect(anyCard("Alpha")).toBeNull();
     await card("Bravo");
     expect((cardOf(B) as Element).closest("[inert]")).toBeNull();
+  });
+
+  it("goes back to one already seen with the very card it left, waiting for nothing", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const first = cardOf(A);
+    view.rerender(at(B));
+    await card("Bravo");
+    expect(cardOf(A)).toBe(first);
+    expect(first?.closest("[inert]")).not.toBeNull();
+    store.slow = [];
+    const drawn = store.cards.length;
+
+    view.rerender(at(A));
+    await waitFor(() => expect(editor().value).toContain("Alpha"), { timeout: 3000 });
+
+    expect(shownCard(A)).toBe(first);
+    expect(screen.queryByText(t("viewOpening"))).toBeNull();
+    expect(store.cards).toHaveLength(drawn);
+  });
+
+  it("draws anew the card that failed while another document was open", async () => {
+    const view = render(at(A));
+    await card("Alpha");
+    const first = cardOf(A);
+    view.rerender(at(B));
+    await card("Bravo");
+
+    act(() => store.cards.find(({ doc }) => doc === A)?.fails());
+    await waitFor(() => expect(cardOf(A)).toBeNull());
+    view.rerender(at(A));
+    await card("Alpha");
+
+    expect(cardOf(A)).not.toBe(first);
+  });
+
+  it("keeps the cards of a few documents and no more", async () => {
+    const more = ["a3f1-0021", "a3f1-0022", "a3f1-0023", "a3f1-0024", "a3f1-0025"];
+    const all = [...papers, ...more.map((file) => paper(file, file, "01C"))];
+    for (const file of more) {
+      store.bodies[file] = ruled(file);
+      store.agentOf[file] = () => Promise.resolve(carded(file));
+    }
+    const view = render(at(A, all));
+    await card("Alpha");
+    for (const file of more) {
+      view.rerender(at(file, all));
+      await cardShown(file);
+    }
+    await later();
+    expect(cardOf(A)).toBeNull();
+    expect(document.querySelectorAll("iframe[data-of]")).toHaveLength(CARDS_KEPT + 1);
   });
 
   it("opens the third where the second was still on its way, and drops its card", async () => {

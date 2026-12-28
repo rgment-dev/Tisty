@@ -750,9 +750,9 @@ describe("the whole-document sheet", () => {
     const view = render(sheet(true));
     const page = await loaded(await shown(view.container));
     await waitFor(() => expect(page.documentElement.classList.contains("rolled")).toBe(true));
-    await waitFor(() => expect(page.documentElement.classList.contains("lively")).toBe(true));
-    expect(page.documentElement.classList.contains("tall")).toBe(false);
-    const room = view.container.querySelector<HTMLElement>(".lively-room.rolls");
+    expect(page.documentElement.classList.contains("tall")).toBe(true);
+    expect(page.documentElement.classList.contains("lively")).toBe(false);
+    const room = view.container.querySelector<HTMLElement>(".rolls:not(.lively-room)");
     expect(room?.style.overflow).toBe("");
     expect(room?.querySelector("iframe")?.style.height).not.toBe("");
 

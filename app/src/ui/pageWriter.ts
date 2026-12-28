@@ -16,9 +16,16 @@ export type Kept = {
   readonly placed?: boolean;
 };
 
+export const AS_WRITTEN = "as-written";
+
+/** Whether no line of the page is its title: a task's page, an agent's file, or the words under a card. */
+export const titleless = (page: Document): boolean =>
+  page.documentElement.classList.contains("untitled") ||
+  page.querySelector(`.page.${AS_WRITTEN}, .page > .front.agent-card`) !== null;
+
 // A page left empty writes its first key as its title, unless it is a page shown without one.
 export const titleBegun = (page: Document): { lead: string; tail: string } | null =>
-  page.documentElement.classList.contains("untitled") ? null : { lead: "# ", tail: "" };
+  titleless(page) ? null : { lead: "# ", tail: "" };
 
 export const keptUnlaid = (kept: Kept | null): kept is Kept =>
   kept !== null && kept.offset < 0 && kept.lead === undefined;

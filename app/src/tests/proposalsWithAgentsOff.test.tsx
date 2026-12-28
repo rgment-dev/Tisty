@@ -43,13 +43,14 @@ vi.mock("../plugins/frame", async (original) => ({
   mountPlugin: (
     into: HTMLElement,
     whose: { card?: { editing: boolean } },
-    wiring: { onStopped?: () => void },
+    wiring: Wired & { onStopped?: () => void },
   ) => {
     stopped.last = wiring.onStopped;
     card.opened = whose.card;
     card.wired = wiring;
     const frame = document.createElement("iframe");
     into.append(frame);
+    queueMicrotask(() => void wiring.methods["card.resize"].run({ height: 80 }));
     const call = (name: string, args: unknown) => {
       card.told(name, args);
       return Promise.resolve(null);
@@ -154,6 +155,7 @@ beforeEach(() => {
   ipc.asked = 0;
   ipc.settled = [];
   tellWent(["agents"]);
+  setOpen([]);
   tellAgentsWork(false);
 });
 afterEach(() => {
@@ -248,7 +250,7 @@ describe("a document under the card of another plugin while Agents is off", () =
     setOpen([board]);
     render(docs());
     await waitFor(() => expect(document.querySelector("[data-card] iframe")).toBeTruthy());
-    expect(reading()).toBe("false");
+    await waitFor(() => expect(reading()).toBe("false"));
 
     await turn(false);
     expect(reading()).toBe("true");
