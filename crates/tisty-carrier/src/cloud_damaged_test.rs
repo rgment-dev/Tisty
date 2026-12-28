@@ -248,11 +248,12 @@ fn stopped(turning: &mut Turning) -> Hitch {
 }
 
 fn not_here() -> Hitch {
-    missing(&[DOC], false)
+    missing(&[DOC], None)
 }
 
-fn missing(files: &[&str], unread: bool) -> Hitch {
+fn missing(files: &[&str], unread: Option<&str>) -> Hitch {
     let files = files.iter().map(|one| one.to_string()).collect();
+    let unread = unread.map(|who| vec![who.to_string()]);
     Hitch::Barred(Trouble::DamagedPapers { files, unread })
 }
 
@@ -327,7 +328,7 @@ fn a_turn_that_stops_names_every_document_at_once_and_has_copied_the_rest() {
     let _ = at.on("dev_b", Some(0)).carry(Way::Both, Holds::Everywhere);
     let mut turning = at.turning("dev_b", false);
 
-    assert_eq!(stopped(&mut turning), missing(&[DOC, "dev_a-0002"], false));
+    assert_eq!(stopped(&mut turning), missing(&[DOC, "dev_a-0002"], None));
 
     let there = at.there(false);
     assert_eq!(read_there(&*there, &at.held), [7u8; 4_000]);
@@ -363,7 +364,7 @@ fn a_turn_stops_while_some_history_up_there_was_not_read_here() {
     spoiled(&at.fake, &format!("sealed/{PAPER}"));
     let mut turning = at.turning("dev_b", false);
 
-    assert_eq!(stopped(&mut turning), missing(&[DOC], true));
+    assert_eq!(stopped(&mut turning), missing(&[DOC], Some("dev_a")));
 
     let _ = at.on("dev_b", Some(0)).carry(Way::Both, Holds::Everywhere);
     to_the_end(&mut turning);
@@ -426,7 +427,7 @@ fn a_history_that_arrives_after_the_text_went_stops_the_turn_before_it_switches(
     two.edited(DOC, LAST);
     let _ = two.carry(Way::Both, Holds::Everywhere);
 
-    assert_eq!(stopped(&mut turning), missing(&[DOC], true));
+    assert_eq!(stopped(&mut turning), missing(&[DOC], Some("dev_b")));
     let word = word(&at.fake);
     assert_eq!(tisty_sync::key_turn_in(&word), 0, "{word}");
 }

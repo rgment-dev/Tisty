@@ -127,6 +127,14 @@ pub(crate) fn stopping(session: &Session, files: &[String]) -> Vec<Damaged> {
         .collect()
 }
 
+/// One this computer never let in has no name of its own here, so it goes by the one its id gives it.
+pub(crate) fn named(state: &State, who: Vec<String>) -> Vec<String> {
+    who.into_iter()
+        .map(DeviceId)
+        .map(|who| called(state, &who).unwrap_or_else(|| tisty_core::config::nicknamed(&who.0)))
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "damaged_test.rs"]
 mod tests;

@@ -7,7 +7,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_sync::{Sealing, Trouble, Turn};
 
 use super::super::budget::{Class, Metered};
-use super::super::deleted::heard_all;
+use super::super::deleted::unheard;
 use super::super::histories::{From, Side, segment_of};
 use super::super::mirror::PAPERS;
 use super::super::ruling;
@@ -85,7 +85,7 @@ pub struct Lasts {
 pub(super) struct Asked {
     lasts: Option<Lasts>,
     missing: BTreeSet<String>,
-    unread: bool,
+    unread: Option<BTreeSet<String>>,
 }
 
 enum Here {
@@ -168,7 +168,7 @@ impl Turning {
         self.journal.damaged.retain(|name, _| there(name));
         self.journal.mended.retain(|name, _| there(name));
         self.asked.missing.clear();
-        self.asked.unread = false;
+        self.asked.unread = None;
     }
 
     /// Fails once nothing is left to copy but documents whose last text is not here, so all of them are told at once.
@@ -180,7 +180,11 @@ impl Turning {
             files: std::mem::take(&mut self.asked.missing)
                 .into_iter()
                 .collect(),
-            unread: self.asked.unread,
+            unread: self
+                .asked
+                .unread
+                .take()
+                .map(|who| who.into_iter().collect()),
         }))
     }
 
@@ -282,9 +286,9 @@ impl Turning {
         let Some(lasts) = &self.asked.lasts else {
             return Ok(false);
         };
-        if heard_all(&lasts.data, &side)? {
+        let Some(late) = unheard(&lasts.data, &side)? else {
             return Ok(true);
-        }
+        };
         // A history that does not open is what holds it back then, and nothing done to the document would help.
         for one in &there {
             if let (Some(sealed), Some((device, _))) = (sides.opens, segment_of(&one.name))
@@ -293,7 +297,7 @@ impl Turning {
                 return Err(damaged_history(device));
             }
         }
-        self.asked.unread = true;
+        self.asked.unread = Some(late);
         Ok(false)
     }
 

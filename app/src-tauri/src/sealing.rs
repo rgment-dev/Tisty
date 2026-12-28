@@ -49,8 +49,8 @@ pub struct Told {
     pub about: Option<String>,
     /// The damaged documents this computer has no last text of.
     pub missing: Vec<crate::damaged::Damaged>,
-    /// Whether that is only because some history of the cloud was not read here yet.
-    pub unread: bool,
+    /// The computers whose history was not read here yet, when that is all that holds it back.
+    pub unread: Option<Vec<String>>,
     pub waiting: Option<&'static str>,
 }
 
@@ -669,7 +669,7 @@ fn standing_of(left: &Left) -> Told {
         why: None,
         about: None,
         missing: Vec::new(),
-        unread: false,
+        unread: None,
         waiting: None,
     }
 }
@@ -718,13 +718,13 @@ fn said_again(
         why: None,
         about: None,
         missing: Vec::new(),
-        unread: false,
+        unread: None,
         waiting: None,
     });
     said.stopped = stopped;
     (said.why, said.about) = why.map_or((None, None), |why| (Some(why.code.to_string()), why.name));
     said.waiting = waiting;
-    (said.missing, said.unread) = (Vec::new(), false);
+    (said.missing, said.unread) = (Vec::new(), None);
     said
 }
 
@@ -765,7 +765,7 @@ fn told_of(turning: &Turning, stepped: &Stepped) -> Told {
         why: None,
         about: None,
         missing: Vec::new(),
-        unread: false,
+        unread: None,
         waiting: None,
     }
 }
@@ -808,7 +808,12 @@ fn driven(app: &AppHandle, ours: u64) {
     let halted = |why: Refusal| retold(app, &turns, left.turn, true, Some(why), None);
     let stopped = |trouble| match trouble {
         tisty_carrier::Trouble::DamagedPapers { files, unread } => {
-            let missing = crate::damaged::stopping(&held(&session), &files);
+            let (missing, unread) = {
+                let session = held(&session);
+                let names = |who: Vec<String>| crate::damaged::named(&session.state, who);
+                let missing = crate::damaged::stopping(&session, &files);
+                (missing, unread.map(names))
+            };
             let names: Vec<&str> = missing.iter().map(|one| one.name.as_str()).collect();
             let why = Refusal::about("cloudDamagedPapers", names.join(", "));
             let said = said_again(&turns, left.turn, true, Some(why), None);

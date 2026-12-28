@@ -598,7 +598,10 @@ fn retold(state: &State, store: &mut Store, doc: &str, body: &str) -> Result<(),
     let mut told = state.settling(doc, body);
     if let Some(kept) = state.docs.values().find(|one| one.file == doc) {
         let said = tisty_core::event::Said::of(body).by(state.signed.alias.clone());
-        if said.news_for(kept) {
+        let behind = store.root().parent().is_some_and(|data| {
+            tisty_core::docs::outwritten(data, state, store.device(), kept, &said)
+        });
+        if said.news_for(kept) && !behind {
             told.push(Op::DocSaid {
                 id: kept.id,
                 d: said,

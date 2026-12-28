@@ -1,12 +1,12 @@
 import type { DamagedFile } from "../core";
-import { t } from "../locales";
+import { fill, t } from "../locales";
 import { DamagedFiles } from "./SealDamaged";
 
 export default function SealMissing({
   missing,
   unread,
   closed,
-}: Readonly<{ missing: DamagedFile[]; unread: boolean; closed: boolean }>) {
+}: Readonly<{ missing: DamagedFile[]; unread: string[] | null; closed: boolean }>) {
   const elsewhere = missing.some((one) => one.on.length > 0);
   return (
     <>
@@ -14,7 +14,9 @@ export default function SealMissing({
       {unread ? (
         <p className="mt-2 text-[12.5px] text-soft">
           {/* No round reads a closed cloud, so a sync would never bring what is missing. */}
-          {t(closed ? "sealMissingUnreadClosed" : "sealMissingUnread")}
+          {closed || unread.length === 0
+            ? t(closed ? "sealMissingUnreadClosed" : "sealMissingUnread")
+            : fill("sealMissingUnreadFrom", unread.join(", "))}
         </p>
       ) : (
         <>

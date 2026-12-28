@@ -1012,7 +1012,7 @@ pub fn docs_catch_up(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Fi
                         ..tisty_core::event::Said::default()
                     })
                     .by(None);
-                said.news_for(kept).then_some(Op::DocSaid {
+                (said.news_for(kept) && !held.outwritten(kept, &said)).then_some(Op::DocSaid {
                     id: kept.id,
                     d: said,
                 })
@@ -1253,7 +1253,7 @@ fn noted(session: &mut Session, file: &str, body: &str) {
     if !told.news_for(kept) && !marked::settles(&session.state, kept, &told) {
         return;
     }
-    if session.written_over(kept, &told) {
+    if session.outwritten(kept, &told) {
         return;
     }
     let id = kept.id;
@@ -1282,7 +1282,7 @@ pub fn doc_order(
     id: String,
     body: String,
 ) -> Answer<bool> {
-    Ok(held(&session).reread(&id, &body))
+    Ok(held(&session).retell(&id, &body, None))
 }
 
 #[cfg(test)]
@@ -1413,7 +1413,7 @@ fn tags_read_in(
         .filter(|(id, was, said)| {
             held.state.docs.get(id).is_some_and(|kept| {
                 seen(kept) == **was
-                    && !held.written_over(kept, said)
+                    && !held.outwritten(kept, said)
                     && (said.news_for(kept) || marked::settles(&held.state, kept, said))
             })
         })

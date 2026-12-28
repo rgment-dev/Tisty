@@ -507,34 +507,20 @@ impl Session {
         self.told(file, body, tisty_core::event::Said::of(body).by(hand))
     }
 
-    /// The same for a body only read, which says nothing of a text the log already tells someone wrote over.
-    pub fn reread(&mut self, file: &str, body: &str) -> bool {
-        let said = tisty_core::event::Said::of(body);
-        let kept = self.state.docs.values().find(|one| one.file == file);
-        if kept.is_some_and(|kept| self.written_over(kept, &said)) {
-            return false;
-        }
-        self.retell(file, body, None)
-    }
-
-    /// Whether this computer was left with a text another has written over since, and nobody has touched it here.
-    pub fn written_over(
+    /// Whether this computer was left with that text after another wrote over it, so reading it is no news.
+    pub fn outwritten(
         &self,
         kept: &tisty_core::model::Kept,
         said: &tisty_core::event::Said,
     ) -> bool {
-        if said.print.is_none() || kept.print.is_none() || said.print == kept.print {
-            return false;
-        }
-        let ours = kept.told.get(&self.config.device_id.0);
-        if ours == kept.print.as_ref() {
-            return false;
-        }
-        // The text last agreed with the other side tells; one brought back here to an older text is news.
-        match tisty_core::docs::Carried::read(self.paths.data()).of(&kept.file) {
-            Some(agreed) => Some(agreed) == said.print.as_deref(),
-            None => ours == said.print.as_ref(),
-        }
+        let (data, here) = (self.paths.data(), &self.config.device_id);
+        docs::outwritten(data, &self.state, here, kept, said)
+    }
+
+    /// The same for the text a document has here now: a pass that rewrote it would make it the last one.
+    pub fn holds_behind(&self, kept: &tisty_core::model::Kept) -> bool {
+        docs::read(&self.paths.docs(), &kept.file)
+            .is_ok_and(|body| self.outwritten(kept, &tisty_core::event::Said::of(&body)))
     }
 
     /// Words a plugin wrote: signed by it, never with the person's alias, and they approve nothing.
@@ -581,6 +567,7 @@ impl Session {
         let mut told = self.state.settling(file, body);
         if let Some(kept) = self.state.docs.values().find(|one| one.file == file)
             && said.news_for(kept)
+            && (said.agreed || !self.outwritten(kept, &said))
         {
             told.push(Op::DocSaid {
                 id: kept.id,

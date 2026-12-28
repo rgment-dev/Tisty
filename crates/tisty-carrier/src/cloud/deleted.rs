@@ -35,6 +35,11 @@ impl Deleted<'_> {
 
 // A computer that just joined, or that has a round to go, has not heard of what another one brought back.
 pub(super) fn heard_all(data: &Path, sealed: &Side) -> Result<bool, Hitch> {
+    Ok(unheard(data, sealed)?.is_none())
+}
+
+/// The computers whose history there is not whole here, or none once it was all heard. Nobody is named where none is there.
+pub(super) fn unheard(data: &Path, sealed: &Side) -> Result<Option<BTreeSet<String>>, Hitch> {
     let here = Side {
         listed: &histories(data).unwrap_or_default(),
         from: From::Here(data),
@@ -43,7 +48,8 @@ pub(super) fn heard_all(data: &Path, sealed: &Side) -> Result<bool, Hitch> {
         .listed
         .iter()
         .any(|one| segment_of(&one.name).is_some());
-    Ok(said_there && not_held(sealed, &here)?.is_empty())
+    let late = not_held(sealed, &here)?;
+    Ok((!said_there || !late.is_empty()).then_some(late))
 }
 
 fn histories(data: &Path) -> std::io::Result<Vec<Seen>> {

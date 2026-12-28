@@ -191,7 +191,7 @@ fn opening_an_older_text_for_rounds_on_end_never_makes_it_the_last_one() {
     );
     for _ in 0..4 {
         assert_eq!(read_minded(&two.session, file.clone()).unwrap(), OLDER);
-        assert!(!held(&two.session).reread(&file, OLDER));
+        assert!(!held(&two.session).retell(&file, OLDER, None));
         let _ = two.round(&plain);
     }
 
@@ -206,7 +206,7 @@ fn opening_an_older_text_for_rounds_on_end_never_makes_it_the_last_one() {
         stopped,
         Err(Hitch::Barred(Trouble::DamagedPapers {
             files: vec![file.clone()],
-            unread: false,
+            unread: None,
         }))
     );
     let told = crate::damaged::stopping(&held(&two.session), std::slice::from_ref(&file));
@@ -305,4 +305,64 @@ fn a_newer_text_left_behind_stays_among_the_versions_of_who_wrote_it() {
     assert!(kept.iter().any(|one| one.print == print), "{kept:?}");
     let body = tisty_core::history::read(&data, &file, &print);
     assert_eq!(body.as_deref(), Some(LAST));
+}
+
+#[test]
+fn a_look_given_to_one_language_leaves_alone_another_that_was_written_over_elsewhere() {
+    const ES: &str = "---\nlang: es\n---\n\n# El plan\n";
+    const EN: &str = "---\nlang: en\n---\n\n# The plan\n";
+    const EN_LAST: &str = "---\nlang: en\n---\n\n# The plan\n\nthe last word\n";
+    let (one, two) = (machine(), machine());
+    let plain = Arc::new(Shelf::default());
+    let made = || {
+        crate::answers::papers::doc_made(&mut held(&one.session), None, None, false)
+            .unwrap()
+            .id
+    };
+    let (es, en) = (made(), made());
+    one.writes(&es, ES);
+    one.writes(&en, EN);
+    let id = |machine: &Machine, file: &str| {
+        let session = held(&machine.session);
+        let mut docs = session.state.docs.values();
+        docs.find(|one| one.file == file).unwrap().id
+    };
+    let (first, other) = (id(&one, &es), id(&one, &en));
+    let joining = held(&one.session).state.joining(other, first);
+    held(&one.session).commit_all(joining).unwrap();
+    two.keeps_the_store_of(&one);
+    one.knows(&two);
+    two.knows(&one);
+    one.round(&plain).unwrap();
+    two.round(&plain).unwrap();
+    one.writes(&en, EN_LAST);
+    one.round(&plain).unwrap();
+    spoiled(&plain, &format!("sealed/docs/{en}.md"));
+    let _ = two.round(&plain);
+    let last = one.last(&en);
+    assert_eq!(two.last(&en), last);
+    assert_eq!(two.body(&en), EN);
+    let dressed = |machine: &Machine| {
+        let mut session = held(&machine.session);
+        crate::answers::tongues::dressed(
+            &mut session,
+            &first.to_string(),
+            Some("letter".into()),
+            false,
+            false,
+            None,
+        )
+        .unwrap();
+    };
+
+    dressed(&two);
+
+    assert_eq!(two.body(&en), EN);
+    assert_eq!(two.last(&en), last);
+    dressed(&one);
+    assert_ne!(
+        one.body(&en),
+        EN_LAST,
+        "where it is whole it takes the look"
+    );
 }

@@ -112,11 +112,11 @@ pub enum Trouble {
     DamagedMany(String),
     /// Part of this computer's history there does not open with its key.
     DamagedHistory(String),
-    /// These documents there do not open with their key, and their last text is not known to be here: `unread` while some
-    /// history there was not read yet.
+    /// These documents there do not open with their key, and their last text is not known to be here. `unread` names
+    /// the computers whose history there was not read yet, if that is what holds it back.
     DamagedPapers {
         files: Vec<String>,
-        unread: bool,
+        unread: Option<Vec<String>>,
     },
     /// The place's history is another person's, and a store is only ever one person's.
     OtherPerson(String),

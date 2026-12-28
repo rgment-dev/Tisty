@@ -426,8 +426,8 @@ export interface SealTold {
   about?: string | null;
   /** The damaged documents this computer has no last text of. */
   missing?: DamagedFile[];
-  /** Whether that is only because some history of the cloud was not read here yet. */
-  unread?: boolean;
+  /** The computers whose history was not read here yet, when that is all that holds it back. */
+  unread?: string[] | null;
   waiting?: Cause | "offline" | "cloud" | "local" | "busy" | "budget" | "paused" | null;
 }
 

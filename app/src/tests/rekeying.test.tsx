@@ -710,7 +710,7 @@ describe("files of the cloud that do not open", () => {
     expect(screen.getByText("The list")).toBeTruthy();
     expect(screen.getByText("It should be on: Laptop, Tower")).toBeTruthy();
     expect(screen.getByText(/do it from a computer that has the last version/)).toBeTruthy();
-    expect(screen.getByText(/newer changes.*left behind/)).toBeTruthy();
+    expect(screen.getByText(/may have a later version.*only in the version history/)).toBeTruthy();
     expect(screen.getByText(/Delete the document for good/)).toBeTruthy();
     expect(button("Cancel")).toBeTruthy();
     expect(button("Try again")).toBeTruthy();
@@ -719,19 +719,21 @@ describe("files of the cloud that do not open", () => {
   it("offer no other computer when none has the last version", async () => {
     await turning({ ...copying, ...why, missing: [{ ...missing[0], on: [] }] });
 
-    expect(screen.getByText(/Use the version on this computer/)).toBeTruthy();
+    expect(screen.getByText(/use the one on this computer/)).toBeTruthy();
     expect(screen.queryByText(/do it from a computer/)).toBeNull();
   });
 
   it("ask only for a sync while the cloud was not read whole here", async () => {
-    await turning({ ...copying, ...why, missing, unread: true });
+    await turning({ ...copying, ...why, missing, unread: ["Laptop"] });
 
-    expect(screen.getByText(/Sync and try again/)).toBeTruthy();
-    expect(screen.queryByText(/Use the version on this computer/)).toBeNull();
+    expect(
+      screen.getByText(/has not read what Laptop wrote.*Sync and try again.*confirm it/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/use the one on this computer/)).toBeNull();
   });
 
   it("ask to start again once the cloud is closed, where no sync reads", async () => {
-    await turning({ ...copying, ...why, step: "settling", missing, unread: true });
+    await turning({ ...copying, ...why, step: "settling", missing, unread: ["Laptop"] });
 
     expect(screen.getByText(/Cancel, sync and start again/)).toBeTruthy();
     expect(screen.queryByText(/Sync and try again/)).toBeNull();

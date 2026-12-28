@@ -800,3 +800,73 @@ fn the_refusal_to_set_labels_on_the_persons_task_names_what_was_asked_and_the_da
         }
     }
 }
+
+#[test]
+fn hanging_a_page_in_a_text_another_computer_wrote_over_never_makes_it_the_last_one() {
+    use tisty_core::docs::print_of_text;
+    use tisty_core::event::{DocAdd, Said};
+    use tisty_core::{DeviceId, DeviceKind, Op};
+
+    let room = tempfile::tempdir().unwrap();
+    let paths = Paths::new(room.path().join("data"), room.path().join("config"));
+    let book = ulid::Ulid::generate();
+    let page = ulid::Ulid::generate();
+    let older = "# Libro\n\n![Uno](tisty:doc/dev_a-0002)\n";
+    let last = "# Libro\n\nlo último\n\n![Uno](tisty:doc/dev_a-0002)\n";
+    let opened = |who: &str| Store::open(paths.store(), DeviceId(who.into())).unwrap();
+    let mut here = opened("dev_a");
+    for (d, k) in [
+        ("dev_a", DeviceKind::Machine),
+        ("dev_agent", DeviceKind::Agent),
+    ] {
+        let d = DeviceId(d.into());
+        here.append(Op::DeviceJoin {
+            d,
+            k: Some(k),
+            p: None,
+        })
+        .unwrap();
+    }
+    for (id, file, body, page_of) in [
+        (book, "dev_a-0001", older, None),
+        (page, "dev_a-0002", "# Uno\n", Some(book)),
+    ] {
+        docs::write(&paths.docs(), file, body).unwrap();
+        here.append(Op::DocAdd {
+            id,
+            d: DocAdd {
+                file: file.into(),
+                said: Some(Said::of(body)),
+                order: "a0".into(),
+                page_of,
+                ..DocAdd::default()
+            },
+        })
+        .unwrap();
+    }
+    let mut agreed = docs::Carried::read(paths.data());
+    agreed.keep("dev_a-0001", &print_of_text(older));
+    agreed.save(paths.data()).unwrap();
+    opened("dev_b")
+        .append(Op::DocSaid {
+            id: book,
+            d: Said::of(last),
+        })
+        .unwrap();
+    let state = || State::replay(&tisty_core::store::read_all(paths.store()).unwrap());
+    let print = || state().docs[&book].print.clone();
+    assert_eq!(print(), Some(print_of_text(last)));
+
+    let mut agent = opened("dev_agent");
+    // What hanging a page writes where the book already names it.
+    let here = docs::read(&paths.docs(), "dev_a-0001").unwrap();
+    assert!(retold(&state(), &mut agent, "dev_a-0001", &here).is_ok());
+
+    assert_eq!(print(), Some(print_of_text(last)));
+
+    let edited = "# Libro\n\nalgo más\n\n![Uno](tisty:doc/dev_a-0002)\n";
+    assert!(retold(&state(), &mut agent, "dev_a-0001", edited).is_ok());
+    assert_eq!(print(), Some(print_of_text(edited)), "an edit still counts");
+    assert!(retold(&state(), &mut agent, "dev_a-0001", older).is_ok());
+    assert_eq!(print(), Some(print_of_text(older)), "so does undoing it");
+}
