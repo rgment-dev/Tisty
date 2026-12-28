@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { platform } from "tisty-platform";
+import { focused } from "../focusing";
 import { waysOut } from "../leaving";
 import { t } from "../locales";
 import type { AsksBars } from "../plugins/pluginChoices";
@@ -28,6 +29,15 @@ const titleOf = (page: Document) => {
   return first?.tagName === "H1" ? first : null;
 };
 
+// Focus mode makes room over the title, which is no part of the place read.
+export const roomOver = (inner: Window) =>
+  focused()
+    ? Math.max(
+        0,
+        (inner.document.querySelector(".page")?.getBoundingClientRect().top ?? 0) + inner.scrollY,
+      )
+    : 0;
+
 export const useFrameScroll = ({
   lively,
   frame,
@@ -52,7 +62,7 @@ export const useFrameScroll = ({
       const title = titleOf(inner.document);
       onTitleGone(title ? title.getBoundingClientRect().bottom < 0 : sheet.scrollTop > 8);
       if (putting.current >= 0 || sheet.scrollHeight <= sheet.clientHeight) return;
-      onSeen(sheet.scrollTop);
+      onSeen(sheet.scrollTop - roomOver(inner));
     };
     inner.addEventListener("scroll", rolled, { passive: true });
     return () => inner.removeEventListener("scroll", rolled);

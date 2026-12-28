@@ -257,7 +257,7 @@ Lo que se ve y se oye en el equipo que tienes delante.
 **Modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`)
 
 - **Contador de palabras**: un contador tenue al pie de la hoja, también de lo que eliges. Se oculta mientras escribes. Viene encendido.
-- **Atenuar los demás párrafos**: todo menos el párrafo en que escribes pasa al gris secundario.
+- **Atenuar los demás párrafos**: todo menos el párrafo en que escribes se ve más tenue.
 - **Máquina de escribir**: la línea en que escribes se queda al centro de la ventana.
 - **Pantalla completa**: el modo enfoque ocupa toda la pantalla, sin barra de título. `F11` también lo abre y lo cierra.
 

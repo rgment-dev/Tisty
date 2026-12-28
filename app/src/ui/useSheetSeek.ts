@@ -1,4 +1,5 @@
 import { type RefObject, useEffect } from "react";
+import { roomOver } from "./liveSheet";
 import { ASIDE_MARGIN, settles } from "./seeking";
 
 interface Seeking {
@@ -61,7 +62,7 @@ export const useSheetSeek = ({
         putting.current = -1;
         const sheet = scroller();
         if (!sheet || sheet.scrollHeight <= sheet.clientHeight) return;
-        onSeen(sheet.scrollTop);
+        onSeen(sheet.scrollTop - (inside && shown.current ? roomOver(shown.current) : 0));
       },
       put: (down) => {
         putting.current = down;

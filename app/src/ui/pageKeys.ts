@@ -1,5 +1,6 @@
 import { SLASHED } from "tisty-editor/edit";
 import { bytesAt, charsAt } from "tisty-editor/read";
+import { focused } from "../focusing";
 import {
   caretWalk,
   type Edge,
@@ -678,13 +679,13 @@ export const keysOn = (
     if (jump && (loose || onSheet(page, event))) return jumped(event, jump === "start");
     if (!onSheet(page, event)) return;
     if (event.key === "Escape") {
-      if (
-        !event.defaultPrevented &&
-        !leftHere() &&
-        writer.kept?.lead === undefined &&
-        !noticeWaiting()
-      )
-        choosing.choose(event);
+      if (event.defaultPrevented) return;
+      if (leftHere()) {
+        // Focus mode leaves on an Esc nobody took, and this one took a step out.
+        if (focused()) event.preventDefault();
+        return;
+      }
+      if (writer.kept?.lead === undefined && !noticeWaiting()) choosing.choose(event);
       return;
     }
     const line = lineKey(event);

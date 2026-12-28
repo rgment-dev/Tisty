@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
-import { wordsIn } from "tisty-editor/read";
+import { wordsIn, zoomOf } from "tisty-editor/read";
 import { platform } from "tisty-platform";
 import { useDeskActsIfAny } from "../desk";
 import {
@@ -18,13 +18,17 @@ import { fill, locale, perCount } from "../locales";
 import { covered } from "./finding";
 import { letterOf, modKey } from "./macKeys";
 import { CHOSEN } from "./pageChoosing";
+import { composingKey } from "./pageWriter";
 
 export const FOCUS_KEY = platform.keys.shiftedShortcut("F");
 
 const RESTS = 1200;
 const STYLE = "tisty-focus";
 const OWN_KEYS = "input, textarea, select, [contenteditable], .cm-editor, [role='menu']";
-const PAGE_KEYS = "input, textarea, select, .editing, .cm-editor";
+const FIELDS = "input, textarea, select";
+const PAGE_KEYS = `${FIELDS}, .editing, .cm-editor`;
+const MARKDOWN = ".page.whole";
+const HELD = `.${CHOSEN}, .cm-chosen`;
 
 export const focusAsked = (event: KeyboardEvent): boolean =>
   modKey(event) && event.shiftKey && !event.altKey && !event.repeat && letterOf(event) === "f";
@@ -44,14 +48,6 @@ const leaving = (event: KeyboardEvent, own: string): boolean => {
   return !target?.closest?.(own);
 };
 
-// Esc on a page being written chooses its block or lets it go, so there it leaves the mode only with neither.
-const pageBusy = (page: Document): boolean => {
-  if (page.querySelector(`.${CHOSEN}`)) return true;
-  const node = page.getSelection()?.anchorNode;
-  const element = node instanceof Element ? node : node?.parentElement;
-  return Boolean(element?.closest('[contenteditable="true"]'));
-};
-
 // The page hands its keys to the window as new ones, so Esc is weighed here, before the page answers it.
 const pageKeys = (page: Document) => {
   const keyed = (event: KeyboardEvent) => {
@@ -61,10 +57,14 @@ const pageKeys = (page: Document) => {
       if (!covered()) focusTo(!focused());
       return;
     }
-    if (event.key !== "Escape" || !focused() || pageBusy(page)) return;
+    if (event.key !== "Escape" || composingKey(event) || !focused()) return;
+    // One Esc chooses the block of the caret and the next lets it go: that one leaves too, or the two would take turns forever.
+    const held = page.querySelector(HELD) !== null;
+    const own = page.querySelector(MARKDOWN) ? FIELDS : PAGE_KEYS;
     weighNotice(event);
     setTimeout(() => {
-      if (focused() && leaving(event, PAGE_KEYS)) focusTo(false);
+      if (!focused() || page.querySelector(HELD)) return;
+      if (held ? !noticed.has(event) && !covered() : leaving(event, own)) focusTo(false);
     });
   };
   page.addEventListener("keydown", keyed, true);
@@ -160,12 +160,31 @@ const typed = (page: Document) => {
   return element?.getBoundingClientRect() ?? null;
 };
 
-const blockOfCaret = (page: Document): number => {
+const caretAt = (page: Document): Element | null => {
   const node = page.getSelection()?.anchorNode;
-  const element = node instanceof Element ? node : node?.parentElement;
-  const block = element?.closest(".page > [data-at]");
-  const sheet = block?.parentElement;
-  return block && sheet ? Array.prototype.indexOf.call(sheet.children, block) + 1 : 0;
+  return node instanceof Element ? node : (node?.parentElement ?? null);
+};
+
+const placeIn = (one: Element) =>
+  Array.prototype.indexOf.call(one.parentElement?.children ?? [], one) + 1;
+
+const worded = (one: Element | null): one is Element =>
+  Boolean(one?.matches(".cm-line") && one.textContent?.trim());
+
+/** Every block but the one the caret stands in; in the Markdown view, every line out of its paragraph. */
+const others = (page: Document): string => {
+  const caret = caretAt(page);
+  const line = caret?.closest(`${MARKDOWN} .cm-content > .cm-line`);
+  if (line) {
+    let [first, last] = [line, line];
+    if (worded(line)) {
+      while (worded(first.previousElementSibling)) first = first.previousElementSibling;
+      while (worded(last.nextElementSibling)) last = last.nextElementSibling;
+    }
+    return `${MARKDOWN} .cm-content > :not(:nth-child(n+${placeIn(first)}):nth-child(-n+${placeIn(last)}))`;
+  }
+  const block = caret?.closest(".page > [data-at]");
+  return block ? `.page > [data-at]:not(:nth-child(${placeIn(block)}))` : "";
 };
 
 // A page drawn whole in a tall frame does not scroll itself; the box around the frame does.
@@ -177,22 +196,19 @@ const scrollerAround = (view: Window): HTMLElement | null => {
   return null;
 };
 
-// Text that sets its own colour (headings, callout labels, bold, code, bullets) takes the soft grey too; pictures only fade.
-const dimmed = (here: number): string => {
-  const others = `.page > [data-at]:not(:nth-child(${here}))`;
-  return [
-    `${others}, ${others} *, ${others} *::before, ${others} *::after, ${others} ::marker { color: var(--tisty-soft) !important; }`,
-    `${others} :is(img, svg, canvas, video) { opacity: 0.5; }`,
-  ].join("\n");
-};
+const HALF = "calc(50vh / var(--text-zoom, 1))";
 
-export const focusRules = (ways: Pick<FocusWays, "dim" | "typewriter">, here: number): string =>
-  [
-    ways.dim && here > 0 ? dimmed(here) : "",
-    ways.typewriter ? ".page { padding-bottom: 50vh; }" : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+/** The room a line needs to reach the middle: over the first and under the last, or `tall` px where the frame takes the page's height. */
+export type FocusRoom = "around" | { readonly tall: number };
+
+// The sheet pads its page from longer selectors than these, so the room has to insist.
+const roomFor = (room: FocusRoom): string =>
+  room === "around"
+    ? `body { padding-block: ${HALF} !important; }\n.page-more-row { margin-top: ${HALF}; }`
+    : `.page { padding-bottom: ${room.tall}px !important; }`;
+
+export const focusRules = (faint: string, room: FocusRoom | null): string =>
+  [faint && `${faint} { opacity: 0.4; }`, room && roomFor(room)].filter(Boolean).join("\n");
 
 // The page watches its own body and its root's classes, so the mode writes one style of its own in the head.
 const dressed = (page: Document, ways: FocusWays): (() => void) => {
@@ -201,39 +217,91 @@ const dressed = (page: Document, ways: FocusWays): (() => void) => {
   style.id = STYLE;
   page.getElementById(STYLE)?.remove();
   page.head.append(style);
-  const lay = () => {
-    const rules = focusRules(ways, ways.dim ? blockOfCaret(page) : 0);
-    if (style.textContent !== rules) style.textContent = rules;
+  const tall = () => page.documentElement.classList.contains("tall");
+  const scroller = () => (tall() && view ? scrollerAround(view) : null);
+  const rolled = (by: number) => {
+    if (Math.abs(by) > 1) (scroller() ?? view)?.scrollBy({ top: by, behavior: "instant" });
   };
   const centred = () => {
     const box = typed(page);
     if (!box || !view) return;
     const line = box.top + box.height / 2;
-    const own = page.scrollingElement;
-    const outer = own && own.scrollHeight > own.clientHeight + 1 ? null : scrollerAround(view);
-    const at = outer ? outer.getBoundingClientRect() : null;
+    const outer = scroller();
+    const at = outer?.getBoundingClientRect();
     const frame = view.frameElement?.getBoundingClientRect();
-    const by =
+    rolled(
       outer && at && frame
         ? frame.top + line - (at.top + outer.clientHeight / 2)
-        : line - view.innerHeight / 2;
-    if (Math.abs(by) <= 1) return;
-    (outer ?? view).scrollBy({ top: by, behavior: "instant" });
+        : line - view.innerHeight / 2,
+    );
   };
-  const walked = (event: KeyboardEvent) => {
-    if (/^(Arrow|Page|Home|End|Enter|Backspace|Delete)/.test(event.key)) centred();
+  // Until the caret stands on the page there is no line to centre, and the room would only push the title down.
+  let room: FocusRoom | null = null;
+  const roomNow = (): FocusRoom | null => {
+    if (!ways.typewriter || !view || (!room && !typed(page))) return room;
+    if (!tall()) return "around";
+    const outer = scrollerAround(view);
+    const half = (outer?.clientHeight ?? window.innerHeight) / 2;
+    return { tall: Math.ceil(half / zoomOf(page)) };
+  };
+  // The Markdown view draws only the lines in sight, so the places of its lines change as it scrolls.
+  const lines = view ? new view.MutationObserver(() => lay()) : null;
+  let watched: Element | null = null;
+  const lay = () => {
+    const content = page.querySelector(`${MARKDOWN} .cm-content`);
+    if (ways.dim && content !== watched) {
+      lines?.disconnect();
+      if (content) lines?.observe(content, { childList: true });
+      watched = content;
+    }
+    const opens = room === null;
+    room = roomNow();
+    // Scrolled far away, the Markdown view no longer draws the caret's line: then every line is another.
+    const faint = others(page) || (content ? `${MARKDOWN} .cm-content > *` : "");
+    const rules = focusRules(ways.dim ? faint : "", room);
+    if (style.textContent !== rules) style.textContent = rules;
+    if (opens && room) centred();
+  };
+  const follows = () => {
+    centred();
+    // A sheet laid anew after the key moves the line once more.
+    view?.requestAnimationFrame(centred);
+  };
+  // A press or a turn of the wheel leaves the page where the person put it, until a key moves the caret.
+  let byHand = false;
+  const handled = () => {
+    byHand = true;
+  };
+  const keyed = () => {
+    byHand = false;
+  };
+  const moved = () => {
+    lay();
+    if (ways.typewriter && !byHand) follows();
+  };
+  const resized = () => {
+    lay();
+    if (ways.typewriter && !byHand) follows();
   };
   lay();
-  page.addEventListener("selectionchange", lay);
-  if (ways.typewriter) {
-    page.addEventListener("input", centred);
-    page.addEventListener("keyup", walked);
-  }
+  page.addEventListener("selectionchange", moved);
+  page.addEventListener("pointerdown", handled, true);
+  page.addEventListener("wheel", handled, { passive: true });
+  page.addEventListener("keydown", keyed, true);
+  view?.addEventListener("resize", resized);
+  if (ways.typewriter) page.addEventListener("input", centred);
   return () => {
-    page.removeEventListener("selectionchange", lay);
+    page.removeEventListener("selectionchange", moved);
+    page.removeEventListener("pointerdown", handled, true);
+    page.removeEventListener("wheel", handled);
+    page.removeEventListener("keydown", keyed, true);
+    view?.removeEventListener("resize", resized);
     page.removeEventListener("input", centred);
-    page.removeEventListener("keyup", walked);
+    lines?.disconnect();
+    const stood = typed(page)?.top;
     style.remove();
+    const stands = typed(page)?.top;
+    if (room && stood !== undefined && stands !== undefined) rolled(stands - stood);
   };
 };
 

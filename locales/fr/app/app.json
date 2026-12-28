@@ -3571,7 +3571,7 @@
   "focusCount": "Compteur de mots",
   "focusCountWhy": "Un compteur discret au pied de la feuille, aussi pour ce que tu sélectionnes. Il se cache pendant que tu écris.",
   "focusDim": "Estomper les autres paragraphes",
-  "focusDimWhy": "Tout sauf le paragraphe où tu écris passe au gris secondaire.",
+  "focusDimWhy": "Tout sauf le paragraphe où tu écris paraît plus pâle.",
   "focusTypewriter": "Machine à écrire",
   "focusTypewriterWhy": "La ligne où tu écris reste au milieu de la fenêtre.",
   "focusFull": "Plein écran",

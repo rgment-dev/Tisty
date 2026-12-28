@@ -3571,7 +3571,7 @@
   "focusCount": "Contador de palabras",
   "focusCountWhy": "Un contador tenue al pie de la hoja, también de lo que eliges. Se oculta mientras escribes.",
   "focusDim": "Atenuar los demás párrafos",
-  "focusDimWhy": "Todo menos el párrafo en que escribes pasa al gris secundario.",
+  "focusDimWhy": "Todo menos el párrafo en que escribes se ve más tenue.",
   "focusTypewriter": "Máquina de escribir",
   "focusTypewriterWhy": "La línea en que escribes se queda al centro de la ventana.",
   "focusFull": "Pantalla completa",

@@ -521,7 +521,7 @@ El **modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`, o la paleta) te deja a solas 
 
 - Se van la barra lateral, la columna junto a la página y sus márgenes.
 - Un contador de palabras tenue queda al pie de la hoja y se oculta mientras escribes.
-- `Esc` sale, cuando nada en la página lo espera, y el mismo atajo también.
+- `Esc` sale, y el mismo atajo también. Con el cursor en la hoja, el primer `Esc` elige el bloque y el segundo sale.
 - No se guarda: Tisty siempre abre con la barra lateral. Sus opciones están en [Configuración › Aspecto y ventana](Configuración#aspecto-y-ventana).
 
 La **barra de herramientas** no se ve hasta que la buscas.
