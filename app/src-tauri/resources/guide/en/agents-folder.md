@@ -286,7 +286,7 @@ They aren't Agents documents:
 **The ones Claude Code doesn't get, and the ones nobody uses.**
 A skill in **All your computers** may go only to the shared folder, which Claude Code doesn't read.
 The Agents page names them under **Waiting for you**. **Give them to all** makes them all for every agent of yours, and asks you only once. **Leave them as they are** changes nothing and doesn't ask again.
-In the sidebar, under **Skills**, the row **Not reaching Claude Code** takes you to them. Another takes you to this computer's **Skills not used in 30 days**.
+In the sidebar, under **Skills**, the row **Not reaching Claude Code** takes you to them. Among this computer's, a click on **Skills not used in 30 days** puts them first, under a title of their own, and another click puts them back.
 
 ## Gemini and the `@tisty-rules.md` line
 

@@ -286,7 +286,7 @@ Lo cuenta [Paso a paso con tu agente de IA](tisty:agent).
 **Las que Claude Code no recibe, y las que nadie usa.**
 Una skill de **Todos tus equipos** puede ir solo a la carpeta compartida, que Claude Code no lee.
 La página de Agentes las nombra en **Esperan por ti**. **Dárselas a todos** las deja todas para todos tus agentes, y te pregunta una sola vez. **Dejarlas así** no cambia nada y no vuelve a preguntar.
-En la barra, bajo **Skills**, la fila **No llegan a Claude Code** te lleva a ellas. Otra te lleva a las **Skills sin uso en 30 días** de este equipo.
+En la barra, bajo **Skills**, la fila **No llegan a Claude Code** te lleva a ellas. En las de este equipo, un clic en **Skills sin uso en 30 días** las pone primero, bajo su propio título, y otro clic las devuelve a su lugar.
 
 ## Gemini y la línea `@tisty-rules.md`
 
