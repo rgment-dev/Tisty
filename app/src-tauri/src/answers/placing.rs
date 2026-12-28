@@ -78,6 +78,12 @@ pub(crate) fn may_copy(session: &Session, doc: DocId) -> Answer<()> {
     places(session).may_copy(state, kept).map_err(refused)
 }
 
+pub(crate) fn may_carry(session: &Session, ops: &[tisty_core::Op]) -> Answer<()> {
+    places(session)
+        .may_carry(&session.state, ops)
+        .map_err(refused)
+}
+
 pub(crate) fn may_join(session: &Session, doc: DocId) -> Answer<()> {
     let state = &session.state;
     let Some(kept) = state.docs.get(&doc) else {

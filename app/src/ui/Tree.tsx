@@ -15,7 +15,7 @@ import { wallFor } from "../folders";
 import { AGENTS, agentsHidden, rowKey, useHidden } from "../hiding";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
-import { placeOf, rulesOf, useRuling } from "../places";
+import { docPlace, placeOf, rulesOf, useRuling } from "../places";
 import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
@@ -243,6 +243,13 @@ export default function Tree({
           : agentsTree(papers.folders);
     const home = doc?.folder ?? undefined;
     holding.current = { id, kind, tall, walled, home, x: e.clientX, y: e.clientY, on: false };
+    // The rows tell only what stands in Agents: an agent's file outside it is the core's to tell.
+    if (!doc || !walled?.size) return;
+    docPlace(doc.file)
+      .then(({ agentsFile }) => {
+        if (agentsFile && holding.current?.id === id) holding.current.walled = undefined;
+      })
+      .catch(() => {});
   };
 
   const tapped = (go: (e: React.MouseEvent) => void) => (e: React.MouseEvent) => {

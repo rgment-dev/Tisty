@@ -59,8 +59,10 @@ pub fn doc_file(
         Some((room, made)) => (Some(room), None, made),
         None => (folder, before, Vec::new()),
     };
+    let along = super::tongues::following(&session.state, id, folder);
+    super::placing::may_carry(&session, &along)?;
     ops.extend(beside_docs(&session.state, id, folder, before));
-    ops.extend(super::tongues::following(&session.state, id, folder));
+    ops.extend(along);
     session.commit_all(ops)?;
     let went: Vec<String> = std::iter::once(id)
         .chain(session.state.kin(id))

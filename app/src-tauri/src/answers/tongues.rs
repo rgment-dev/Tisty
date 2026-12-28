@@ -107,6 +107,7 @@ pub fn tongued(
     if said == theirs || session.state.tongue_taken(of, &said) {
         return Err(Refusal::of("tongueTaken"));
     }
+    super::placing::may_carry(session, &session.state.joining(doc, of))?;
     if theirs_unwritten {
         write_lang(session, &up, &theirs)?;
     }

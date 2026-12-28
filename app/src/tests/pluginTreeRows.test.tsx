@@ -16,6 +16,7 @@ const ipc = vi.hoisted(() => ({
   rows: [] as unknown[],
   trees: [] as unknown[],
   calls: [] as string[],
+  agentsFile: false,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -28,6 +29,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       const open = { makes: ["doc"], pages: true, moves: true, copies: true };
       return Promise.resolve({ plain: open, agents: open, ideas: open, diary: open });
     }
+    if (cmd === "doc_place") return Promise.resolve({ cards: false, agentsFile: ipc.agentsFile });
     if (cmd === "agents_rows") return Promise.resolve(ipc.rows);
     if (cmd === "agents_tisty_skills")
       return Promise.resolve({ version: "1", on: true, leftover: [], skills: [], landing: [] });
@@ -265,6 +267,7 @@ beforeEach(() => {
   showAll();
   document.elementFromPoint = () => null;
   ipc.rows = ROWS;
+  ipc.agentsFile = false;
   ipc.trees = [];
   ipc.calls = [];
   runner.mockClear();
@@ -558,6 +561,7 @@ describe("a document dropped on a section a plugin put there", () => {
     document.elementFromPoint = () => section;
     const from = byRow("x");
     fireEvent.pointerDown(from, { button: 0, clientX: 5, clientY: 5 });
+    await act(async () => {});
     fireEvent.pointerMove(window, { clientX: 5, clientY: 40 });
     const lit = section.className.includes("bg-accent-soft");
     fireEvent.pointerUp(window, { clientX: 5, clientY: 40 });
@@ -567,6 +571,13 @@ describe("a document dropped on a section a plugin put there", () => {
   it("goes to the folder the section is in, as if dropped on it, when it is an agent's file", async () => {
     ipc.rows = [...ROWS, row("x", "rule", "claude", "rules/x.md")];
     const { lit, onFile } = await dragged("C");
+    expect(lit).toBe(true);
+    expect(onFile).toHaveBeenCalledWith("x", "G", undefined);
+  });
+
+  it("takes an agent's file that stands outside Agents, which no row tells", async () => {
+    ipc.agentsFile = true;
+    const { lit, onFile } = await dragged(null);
     expect(lit).toBe(true);
     expect(onFile).toHaveBeenCalledWith("x", "G", undefined);
   });

@@ -1,6 +1,6 @@
 use tisty_core::api::documents::places::{Places, Ruled};
 use tisty_core::model::Kept;
-use tisty_core::{Paths, State};
+use tisty_core::{Op, Paths, State};
 
 use super::{Refused, doc_named};
 
@@ -22,6 +22,18 @@ pub(super) fn refused(state: &State, file: &str, ruled: Ruled) -> Refused {
 pub(super) fn may_join(places: &Places, state: &State, kept: &Kept) -> Result<(), Refused> {
     places
         .may_join(state, kept)
+        .map_err(|ruled| refused(state, &kept.file, ruled))
+}
+
+/// Joining also moves a document beside the other, and a common one does not go into a folder of AGENTS.
+pub(super) fn may_carry(
+    places: &Places,
+    state: &State,
+    kept: &Kept,
+    ops: &[Op],
+) -> Result<(), Refused> {
+    places
+        .may_carry(state, ops)
         .map_err(|ruled| refused(state, &kept.file, ruled))
 }
 

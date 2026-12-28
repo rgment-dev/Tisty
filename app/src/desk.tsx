@@ -1,6 +1,6 @@
 import { createContext, use, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { PluginDocOption, PluginView } from "tisty-api";
-import { agentsNamed, agentsRoot } from "./agentsSync";
+import { agentsNamed, agentsRoot, inAgents } from "./agentsSync";
 import { pluginConfigure } from "./api/pluginKeeping";
 import { pluginSheetBegun } from "./api/pluginSheets";
 import { brainstormBegun } from "./brainstorm";
@@ -392,10 +392,13 @@ export function deskOf(state: State, data: Snapshot) {
     if (!there || chosen.view !== next.view) besideThis(next);
   };
 
-  // Ideas and the diary hold no document, so what is made while one of them is open goes in no folder.
+  // Ideas, the diary and Agents hold no common document, so what is made while one of theirs is open goes in no folder.
   const sheet = papers.docs.find((one) => chosen.named === "docs" && one.file === chosen.doc);
   const own = sheet ? placeOf(sheet, papers, board) : "plain";
-  const makesIn = own === "ideas" || own === "diary" ? undefined : (state.here ?? undefined);
+  // In a folder of Agents its own menu still offers its rules, and one no longer on the shelves takes nothing.
+  const stood = papers.folders.find((one) => one.id === state.here)?.id;
+  const makesIn =
+    own === "plain" || (own === "agents" && inAgents(stood, papers.folders)) ? stood : undefined;
 
   const choose = (next: Chosen) => (next.named === "plugin" ? toPlugin(next) : letGoFor(next));
 

@@ -223,6 +223,8 @@ pub(in crate::mcp) fn tongue_doc(paths: &Paths, args: &Value) -> Result<Value, R
     if state.tongue_taken(up.id, &said) {
         return Err(taken(&state, &of, &said));
     }
+    let moves = state.joining(kept.id, up.id);
+    super::super::placed::may_carry(&places, &state, &kept, &moves)?;
     if unwritten {
         if state.shut(kept.id) {
             return Err(Refused::Tool(format!(

@@ -172,14 +172,24 @@ describe("the folder what is made goes to", () => {
     file: `f-${id}`,
     ...more,
   });
-  const docs = [sheet("ideas"), sheet("year", { diary: true }), sheet("common")];
-  const madeIn = (doc: string) => {
+  const docs = [
+    sheet("ideas"),
+    sheet("year", { diary: true }),
+    sheet("common"),
+    sheet("rule", { folder: "AG" }),
+  ];
+  const shelf = (id: string, more: object = {}) => ({
+    ...{ id, name: id, parent: null, away: false, archived: false, icon: null, color: null },
+    ...more,
+  });
+  const folders = [shelf("F1"), shelf("AG", { name: "AGENTS", icon: "robot", agents: true })];
+  const madeIn = (doc: string, here = "F1") => {
     const held = stand();
     Object.assign(held, {
-      here: "F1",
+      here,
       board: "f-ideas",
       chosen: { named: "docs", doc: `f-${doc}` },
-      papers: { folders: [], docs },
+      papers: { folders, docs },
     });
     return deskOf(
       held as unknown as Parameters<typeof deskOf>[0],
@@ -191,5 +201,14 @@ describe("the folder what is made goes to", () => {
     expect(madeIn("ideas")).toBeUndefined();
     expect(madeIn("year")).toBeUndefined();
     expect(madeIn("common")).toBe("F1");
+  });
+
+  it("is none with a file of Agents open, but for the rules of the folder of Agents that is open", () => {
+    expect(madeIn("rule")).toBeUndefined();
+    expect(madeIn("rule", "AG")).toBe("AG");
+  });
+
+  it("is none once the open folder is no longer on the shelves", () => {
+    expect(madeIn("common", "gone")).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { movedOnceSure } from "./agentsMoving";
 import { folderShown, inAgents } from "./agentsSync";
+import { docPlace } from "./api/documents";
 import { brainGroups } from "./brainGroups";
 import { chosenWidth, railed, useBreadth } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
@@ -115,7 +116,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
       .reduce<Promise<unknown>>((before, doc) => before.then(() => one(doc)), Promise.resolve())
       .catch((e) => setError(saidPlainly(e)))
       .finally(papersChanged);
-  const movingTo = (docs: Filed[], letGo?: () => void) =>
+  const movingTo = (docs: Filed[], intoAgents: boolean, letGo?: () => void) =>
     destinations(
       papers.folders,
       "",
@@ -126,8 +127,18 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
         );
       },
       undefined,
-      docs.every((one) => inAgents(one.folder, papers.folders)),
+      intoAgents,
     );
+  // Only an agent's own files move about inside Agents, and the core is the one to tell them.
+  const withMoves = (docs: Filed[], open: (intoAgents: boolean) => void) => {
+    if (!docs.every((one) => inAgents(one.folder, papers.folders))) return open(false);
+    void Promise.all(docs.map((one) => docPlace(one.file)))
+      .then(
+        (told) => told.every((one) => one.agentsFile),
+        () => false,
+      )
+      .then(open);
+  };
   const awayDocs = (docs: Filed[]) => eachOf(docs, (doc) => docAway(doc.id, true));
   const newAt = newDocAt(makesIn, papers);
   const newIn = newAt ? standing : undefined;
@@ -140,43 +151,48 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     dropDocs: (docs) => (docs.length === 1 ? desk.dropDoc(docs[0]) : desk.dropDocs(docs)),
     dropFolder: desk.dropFolder,
     rename: desk.setRenaming,
-    moveDocs: (docs, at) => setMenu({ at, label: t("moveHere"), choices: movingTo(docs) }),
+    moveDocs: (docs, at) =>
+      withMoves(docs, (into) =>
+        setMenu({ at, label: t("moveHere"), choices: movingTo(docs, into) }),
+      ),
     awayDocs,
     pickedMenu: (docs, at, letGo) =>
-      setMenu({
-        at,
-        label: fill("pickedMany", String(docs.length)),
-        choices: [
-          {
-            key: "move",
-            icon: "⇢",
-            label: t("moveTo"),
-            into: { label: t("moveHere"), choices: movingTo(docs, letGo) },
-          },
-          {
-            key: "away",
-            icon: "▣",
-            label: t("putAway"),
-            apart: true,
-            onPick: () => {
-              letGo();
-              void awayDocs(docs);
+      withMoves(docs, (into) =>
+        setMenu({
+          at,
+          label: fill("pickedMany", String(docs.length)),
+          choices: [
+            {
+              key: "move",
+              icon: "⇢",
+              label: t("moveTo"),
+              into: { label: t("moveHere"), choices: movingTo(docs, into, letGo) },
             },
-          },
-          {
-            key: "drop",
-            icon: "✕",
-            label: t("deleteIt"),
-            keys: deleteKey(),
-            danger: true,
-            onPick: () => {
-              letGo();
-              acts.dropDocs(docs);
+            {
+              key: "away",
+              icon: "▣",
+              label: t("putAway"),
+              apart: true,
+              onPick: () => {
+                letGo();
+                void awayDocs(docs);
+              },
             },
-          },
-          { key: "letGo", icon: "○", label: t("pickedLetGo"), apart: true, onPick: letGo },
-        ],
-      }),
+            {
+              key: "drop",
+              icon: "✕",
+              label: t("deleteIt"),
+              keys: deleteKey(),
+              danger: true,
+              onPick: () => {
+                letGo();
+                acts.dropDocs(docs);
+              },
+            },
+            { key: "letGo", icon: "○", label: t("pickedLetGo"), apart: true, onPick: letGo },
+          ],
+        }),
+      ),
   };
 
   return (

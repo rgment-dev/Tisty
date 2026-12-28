@@ -177,6 +177,23 @@ fn join(session: &mut Session, id: DocId, of: DocId) -> Answer<()> {
 }
 
 #[test]
+fn doc_tongue_moves_no_common_doc_into_another_folder_of_agents() {
+    let mut m = matrix();
+    let there = |m: &mut Matrix, at, lang: &str| {
+        let body = format!("---\nlang: {lang}\n---\n# Common\n");
+        written(&mut m.session, at, None, &body)
+    };
+    let (root, claude) = (m.agents_root, m.claude);
+    let (up, low) = (
+        there(&mut m, Some(root), "en"),
+        there(&mut m, Some(claude), "es"),
+    );
+    m.refused(|s| join(s, low, up), "agentsHoldOnlyRules");
+    let beside = there(&mut m, Some(claude), "en");
+    assert!(join(&mut m.session, low, beside).is_ok());
+}
+
+#[test]
 fn doc_file_ideas_into_a_folder() {
     let mut m = matrix();
     let (id, to) = (m.ideas, m.stray);
