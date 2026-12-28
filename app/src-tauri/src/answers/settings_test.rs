@@ -184,6 +184,95 @@ fn a_guide_owed_before_its_turn_came_is_written_at_the_next_start() {
     one_guide(&session, &paths);
 }
 
+const SOON: [Duration; 3] = [Duration::from_millis(400); 3];
+const SHORT: Duration = Duration::from_millis(50);
+
+fn owed_in(paths: &Paths) -> Mutex<Session> {
+    let mut session = Session::at(paths.clone()).unwrap();
+    session.keep(|c| c.guide_sowing = Some(Vec::new())).unwrap();
+    Mutex::new(session)
+}
+
+fn finished_now(
+    session: &Mutex<Session>,
+    alone: &crate::OneAtATime,
+    waits: &[Duration],
+) -> Option<docs::Doc> {
+    tauri::async_runtime::block_on(finished_guide(session, alone, &shipped, SHORT, waits))
+}
+
+#[test]
+fn a_guide_whose_turn_was_held_too_long_is_written_without_opening_tisty_again() {
+    let (_kept, paths) = place();
+    let session = owed_in(&paths);
+    let alone = crate::OneAtATime::idle();
+    let round = alone.claim().unwrap();
+    assert!(finished_now(&session, &alone, &[]).is_none());
+    assert!(session.lock().unwrap().state.docs.is_empty());
+
+    let wrote = std::thread::scope(|all| {
+        all.spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            drop(round);
+        });
+        finished_now(&session, &alone, &SOON)
+    });
+
+    let session = session.into_inner().unwrap();
+    one_guide(&session, &paths);
+    assert_eq!(wrote.map(|one| one.id), session.config.guide);
+}
+
+#[test]
+fn a_guide_the_disk_refused_is_written_without_opening_tisty_again() {
+    let (_kept, paths) = place();
+    let session = owed_in(&paths);
+    let alone = crate::OneAtATime::idle();
+    let in_the_way = paths.data().join(docs::SOWN_APART);
+    std::fs::write(&in_the_way, "a file where the guide is written").unwrap();
+    assert!(finished_now(&session, &alone, &[]).is_none());
+    assert!(session.lock().unwrap().state.docs.is_empty());
+
+    let wrote = std::thread::scope(|all| {
+        all.spawn(|| {
+            std::thread::sleep(Duration::from_millis(200));
+            std::fs::remove_file(&in_the_way).unwrap();
+        });
+        finished_now(&session, &alone, &SOON)
+    });
+
+    let session = session.into_inner().unwrap();
+    one_guide(&session, &paths);
+    assert_eq!(wrote.map(|one| one.id), session.config.guide);
+}
+
+#[test]
+fn a_guide_no_longer_owed_when_its_turn_comes_is_not_written() {
+    let (_kept, paths) = place();
+    let session = owed_in(&paths);
+    let alone = crate::OneAtATime::idle();
+    let restoring = alone.claim().unwrap();
+
+    let wrote = std::thread::scope(|all| {
+        all.spawn(|| {
+            std::thread::sleep(Duration::from_millis(200));
+            let mut session = session.lock().unwrap();
+            session.keep(|c| c.guide_sowing = None).unwrap();
+            drop(restoring);
+        });
+        tauri::async_runtime::block_on(finished_guide(
+            &session,
+            &alone,
+            &shipped,
+            Duration::from_secs(10),
+            &SOON,
+        ))
+    });
+
+    assert!(wrote.is_none());
+    assert!(session.lock().unwrap().state.docs.is_empty());
+}
+
 #[test]
 fn a_restore_cancels_the_guide_on_its_way_and_leaves_the_welcome_answered() {
     let (_kept, paths) = place();
