@@ -409,6 +409,10 @@ fn holding(dir: &Path, words: &str) -> Vec<PathBuf> {
 #[test]
 #[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
 fn an_earlier_release_never_takes_in_a_diary_begun_on_this_build() {
+    // One that knows the diary takes it in as its own, and keeps it from its agents itself.
+    if !earlier_stops_at(tisty_core::diary::SINCE) {
+        return;
+    }
     let shared = tempfile::tempdir().unwrap();
     let current = Current::new();
     let person = current.person();
