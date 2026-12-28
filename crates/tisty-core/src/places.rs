@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::State;
+use crate::event::{DeviceId, Event, Op};
 use crate::model::{DocId, FolderId, Kept};
 
 /// What a document or a folder is to the rules of what it takes: Ideas, the diary and AGENTS each hold only their own.
@@ -33,6 +34,8 @@ pub const MAKINGS: [Making; 5] = [
 ];
 
 pub const PLACES: [Place; 4] = [Place::Plain, Place::Ideas, Place::Diary, Place::Agents];
+
+const ONLY_THEIR_FILES: &str = "agentsHoldOnlyRules";
 
 /// A refusal's code, the same one the window shows and the assistant's door words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,14 +76,16 @@ impl Place {
 
     pub fn makes(self, what: Making) -> Result<(), Ruled> {
         match (self, what) {
-            (Place::Agents, Making::Doc) => Ok(()),
-            (Place::Agents, _) => Err(Ruled("agentsHoldOnlyRules")),
+            (Place::Agents, _) => Err(Ruled(ONLY_THEIR_FILES)),
             _ => self.ruled("makes", |place| place.makes),
         }
     }
 
     pub fn takes_pages(self) -> Result<(), Ruled> {
-        self.ruled("takes_pages", |place| place.takes_pages)
+        match self {
+            Place::Agents => Err(Ruled(ONLY_THEIR_FILES)),
+            _ => self.ruled("takes_pages", |place| place.takes_pages),
+        }
     }
 
     pub fn moves(self) -> Result<(), Ruled> {
@@ -119,8 +124,31 @@ impl Place {
     }
 }
 
+/// Where words that come from elsewhere land: only an assistant's own file goes into AGENTS, and the rest in no folder.
+pub(crate) fn landing(
+    closed: &BTreeSet<FolderId>,
+    into: Option<FolderId>,
+    body: &str,
+) -> Option<FolderId> {
+    into.filter(|at| !closed.contains(at) || crate::agents::claimed(body))
+}
+
+/// The folders of AGENTS once `ops` are written, with those they make.
+pub(crate) fn closed_after(state: &State, ops: &[Op]) -> BTreeSet<FolderId> {
+    let mut after = State {
+        folders: state.folders.clone(),
+        ..State::default()
+    };
+    let (by, now) = (DeviceId(String::new()), jiff::Timestamp::now());
+    for op in ops {
+        after.apply(&Event::new(by.clone(), now, op.clone()));
+    }
+    crate::agents::trees(&after)
+}
+
 /// Which books are the diary is read from their words, so it is read once and asked many times.
 pub struct Places {
+    docs: PathBuf,
     diaries: BTreeSet<DocId>,
     agents: BTreeSet<FolderId>,
 }
@@ -128,6 +156,7 @@ pub struct Places {
 impl Places {
     pub fn read(docs: &Path, state: &State) -> Self {
         Self {
+            docs: docs.to_path_buf(),
             diaries: crate::diary::books(docs, state),
             agents: crate::agents::trees(state),
         }
@@ -169,11 +198,50 @@ impl Places {
         self.of_doc(state, kept).moves()
     }
 
+    /// Only an assistant's own file enters AGENTS; a common one already there keeps its folder or leaves it.
+    pub fn may_land(
+        &self,
+        state: &State,
+        kept: &Kept,
+        into: Option<FolderId>,
+    ) -> Result<(), Ruled> {
+        self.may_file(state, kept)?;
+        let stays = kept.page_of.is_none() && kept.folder == into;
+        match self.of_folder(into) {
+            Place::Agents if !stays && !self.of_an_assistant(kept) => Err(Ruled(ONLY_THEIR_FILES)),
+            _ => Ok(()),
+        }
+    }
+
+    fn of_an_assistant(&self, kept: &Kept) -> bool {
+        crate::docs::read(&self.docs, &kept.file).is_ok_and(|body| crate::agents::claimed(&body))
+    }
+
     pub fn may_make(&self, into: Option<FolderId>, what: Making) -> Result<(), Ruled> {
         self.of_folder(into).makes(what)
     }
 
+    /// A copy or a translation stands beside the first, so a common document in AGENTS has none.
     pub fn may_copy(&self, state: &State, kept: &Kept) -> Result<(), Ruled> {
+        self.may_join(state, kept)?;
+        match self.of_doc(state, kept) {
+            Place::Agents if !self.of_an_assistant(kept) => Err(Ruled(ONLY_THEIR_FILES)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Every document that `ops` move, such as the languages of one, has to be able to land where they take it.
+    pub fn may_carry(&self, state: &State, ops: &[Op]) -> Result<(), Ruled> {
+        ops.iter().try_for_each(|op| match op {
+            Op::DocMove { id, d } => match (state.docs.get(id), d.folder) {
+                (Some(kept), Some(into)) => self.may_land(state, kept, into),
+                _ => Ok(()),
+            },
+            _ => Ok(()),
+        })
+    }
+
+    pub fn may_join(&self, state: &State, kept: &Kept) -> Result<(), Ruled> {
         self.of_doc(state, kept).copies()
     }
 

@@ -41,6 +41,7 @@ export function destinations(
   skip: string | null,
   land: (folder?: string) => void,
   moving?: Folded,
+  intoAgents = false,
 ): Choice[] {
   const under = (at: string): string[] => {
     const kids = folders.filter((one) => one.parent === at);
@@ -53,7 +54,8 @@ export function destinations(
       .filter((one) => one.parent === at)
       .reduce((most, one) => Math.max(most, tallest(one.id)), 0);
   const tall = moving ? tallest(moving.id) : 0;
-  const walled = moving ? wallFor(folders, moving.id) : new Set<string>();
+  const wall = () => (intoAgents ? new Set<string>() : agentsTree(folders));
+  const walled = moving ? wallFor(folders, moving.id) : wall();
   const kept = moving && inAgents(moving.id, folders) && moving.parent !== null;
 
   return [

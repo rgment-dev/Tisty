@@ -26,7 +26,7 @@ The **Agents** folder gathers those files in Tisty, as documents, so you can rea
 
 The **Agents** plugin looks after it, and it is in your sidebar from day one. It shows in grey until you bring something in.
 
-Each document inside it with an `agent:` property is one of an agent's files: a rule, a skill, a hook or its memory. A document without that property is a common one, even inside this folder: you can move it in and edit it as anywhere else, agents may write it, and it reaches no agent's file.
+Each document inside it with an `agent:` property is one of an agent's files: a rule, a skill, a hook or its memory. A common document is neither made nor moved in here. If you already had one in this folder, it stays: you can edit it, take it out or archive it, agents may write it, and it reaches no agent's file.
 
 - You read it and edit it in Tisty, with its search and its earlier versions.
 - But it does not look like one more document: it opens on its own [card](#the-card-of-an-agent-document).
@@ -96,7 +96,7 @@ What waits for your decision you see on each document's card and in **Settings �
 
 Some details:
 
-- **Coral is Agents' own**, and only on its page, while it syncs. Purple belongs to diagrams. No folder of yours can pick coral.
+- **Coral is Agents' own**, and only on its page, while it syncs. No folder of yours can pick coral.
 - **In the Brainsty network**, the documents in Agents come hidden, whether it syncs or not, so they do not cover what you write. They show when you turn **Show AGENTS** on in the filters. They look smaller than yours, in a faint coral and with fainter lines. The legend names them **AGENTS**. They are never alike to anything. See [[Filtering|Brainsty-Network#filtering]].
 - **The state 2 line** shows only on Agents, never on its subfolders. Its **Sync** link does the same as the button on its card in Settings.
 - **With the sidebar folded**, Agents' robot looks the same.
@@ -265,7 +265,7 @@ Below it, each agent it found with no files has its line, such as «Codex: no ru
 
 From there you have two ways:
 
-- **Write your first rule.** Right-click an agent's folder on your computer, such as **This computer · Home › Gemini**, and choose **New document**. The document already starts as a rule of that agent, with its `agent:` line in place, as [A new document is already a rule](#a-new-document-is-already-a-rule) tells. Tisty writes the file as soon as you write something in it.
+- **Write your first rule.** Right-click an agent's folder on your computer, such as **This computer · Home › Gemini**, and choose **New rule**. The document starts with its `agent:` line in place, as [A new rule](#a-new-rule) tells. Tisty writes the file as soon as you write something in it.
 - **Bring what shows up later.** Your agent will make its files, for example after you use it for the first time. When that happens, bring them with [Bring another file](#bring-another-file).
 
 ## Bring another file
@@ -518,7 +518,7 @@ For example, right-click **Agents › This computer · Home › Claude** . It of
 | :-- | :-- |
 | **Bring another file** | Only in the folder of an agent of this computer. Opens the list to bring what is missing. See [Look again](#look-again) |
 | **Pause sync with Claude** | Only in the folder of an agent of this computer, while Agents syncs. While paused, it says **Resume sync with Claude**. See [Pausing, stopping sync and emptying](#pausing-stopping-sync-and-emptying) |
-| **New document** | Makes a document in that folder that is born with its `agent:` line: in **Claude**, a Claude rule. In **All your computers** it makes a plain document, with no `agent:` line, because it is not a single agent's folder; an agent's rule for all your computers starts from the **+** of **Rules** in that same folder. See [A new document is already a rule](#a-new-document-is-already-a-rule) |
+| **New rule** | Only in the folder of an agent of this computer. Makes a rule of its own, born with its `agent:` line. In **All your computers**, an agent's rule starts from the **+** of **Rules**. See [A new rule](#a-new-rule) |
 | **Hide from the sidebar** | Takes it out of the sidebar on this computer. If Agents syncs, it first asks you to stop syncing. See [Hiding it from the sidebar](#hiding-it-from-the-sidebar) |
 | **Delete** | Only once it is empty. See [Deleting a subfolder](#deleting-a-subfolder) |
 
@@ -528,7 +528,7 @@ A few details:
 - **Bringing and pausing belong to the Agents plugin.** If you remove it, or do not give it the permission to add choices to the menus, those two do not show. The pause is still in Settings.
 - **The pause shows only while Agents syncs.** Brought but not synced, Tisty writes no file, and there is nothing to pause. Nor does it show for an agent not installed on this computer.
 - **A folder inside a subfolder**, such as **Agents › This computer · Home › Claude › Tests**, has the same menu as **Claude**.
-- **There is no New diagram, New folder, Rename, Move to, Import or Unpack.** Those are your folders' actions. Inside Agents, a folder's name is how Tisty knows whom it writes to.
+- **There is no New document, New diagram, New folder, Rename, Move to, Import or Unpack.** Those are your folders' actions. With Agents open, **+ New** makes the document outside, in no folder. Inside Agents, a folder's name is how Tisty knows whom it writes to.
 - **An archived subfolder** also shows **Unarchive**, so it can come back.
 
 **An example.** Jaime is trying new Claude rules by hand this afternoon. But he wants Codex to keep getting its own.
@@ -695,11 +695,11 @@ To add rules to an agent, make another file that agent reads. Do not add more te
 
 A name the agent does not read is written nowhere. For example, `agent: claude/rule/notes.md` leaves the card saying «No agent on this computer reads this document yet.».
 
-### A new document is already a rule
+### A new rule
 
 You do not have to write the `agent:` line by hand.
 
-Make a document with **New document** inside an agent's folder on your computer. It starts as a rule of that agent: its properties already carry its `agent:` line, and you only write the rule.
+Choose **New rule** in the menu of an agent's folder on your computer. Its properties already carry its `agent:` line, and you only write the rule.
 
 | Where you make it | What line it starts with |
 | :-- | :-- |
@@ -708,15 +708,15 @@ Make a document with **New document** inside an agent's folder on your computer.
 | **Copilot** | `agent: copilot/rule/copilot-instructions.md` while no document has it; after that, `copilot/rule/instructions/rule.instructions.md`, `rule-2.instructions.md`… |
 | **Gemini** | `agent: gemini/rule/tisty-rules.md` while no document has it |
 | **DeepSeek Harness** | `agent: dsh/rule/AGENTS.md` while no document has it |
-| **All your computers**, **Cursor**, Agents itself or a folder of your own inside Agents | None: it is a plain document |
+| **All your computers**, **Cursor**, Agents itself or a folder of your own inside Agents | **New rule** is not there |
 
 - In each case Tisty adds the computer's mark.
-- **Codex, Gemini and DeepSeek Harness read one rules file.** When a document already has it, **New document** in their folder does not make another. It opens that same document, so you add what is new there.
-- **Cursor** has no rules file of its own, so a new document in its folder also starts plain. You bring its skills with **Bring another file**.
+- **Codex, Gemini and DeepSeek Harness read one rules file.** When a document already has it, **New rule** in their folder does not make another. It opens that same document, so you add what is new there.
+- **Cursor** has no rules file of its own, so its folder has no **New rule**. You bring its skills with **Bring another file**.
 
 **An example.** Marisol has Agents syncing and has just installed Gemini CLI. In the sidebar **Agents › This computer · Home › Gemini** appears, with its green compass, empty.
 
-1. Right-click **Gemini** and choose **New document**. The document opens on its card, with the **Rule** and **Gemini** labels, still with no text.
+1. Right-click **Gemini** and choose **New rule**. The document opens on its card, with the **Rule** and **Gemini** labels, still with no text.
 2. Press **Edit**, write «Answer in English.» and press **Done**.
 3. Tisty writes `~/.gemini/tisty-rules.md` with that line. It adds the line `@tisty-rules.md` at the end of `~/.gemini/GEMINI.md`, so Gemini reads it.
 4. The card moves to **In sync**.
@@ -732,7 +732,7 @@ title: gemini · tisty-rules.md
 Answer in English.
 ```
 
-If she presses **New document** on **Gemini** again later, that same document opens, and Marisol adds the new rule there.
+If she presses **New rule** on **Gemini** again later, that same document opens, and Marisol adds the new rule there.
 
 ### A skill in Global
 
@@ -999,9 +999,10 @@ It sits below the card, on its own sheet. It is what you wrote, as is, with no s
 They are to the right of the labels.
 
 - **Edit** opens the text as plain Markdown, just as the agent gets it. **Done** closes it again. Outside editing, the text looks as always.
-  - Only the words show. A skill's header (`name`, `description`) stays out of the editor, so it can't break while you write.
-  - To change the header, use **Change** beside **Header**, in the facts box. Only those two lines change: every other line of the header stays as it is.
-  - Tisty's own block (`agent:`, `title:`) does not show either. A hook's `hook-` lines change with **Change** beside **Runs**.
+  - The file's own header shows with the words, and you write in both: a skill's `name` and `description`, a rule's `paths` or `globs`.
+  - A header the agent couldn't read isn't saved. Tisty says which line fails, and what you wrote stays on screen until you mend it.
+  - To change a skill's name or description without opening the text, use **Change** beside **Header**, in the facts box. Only those two lines change: every other line of the header stays as it is.
+  - Tisty's own block (`agent:`, `title:`) does not show. A hook's `hook-` lines change with **Change** beside **Runs**.
   - On a `.mdc` rule, Tisty suggests the keys it lacks, `description`, `globs` and `alwaysApply`, with a hint of how to write them.
   - If a skill's header lacks `name` or `description`, can't be read, or has no closing `---`, the card says so in amber. The header then shows with the words, so nothing is hidden.
   - **Repair header** asks for the name and the description. On a header closed by its `---`, Tisty rewrites those two lines where they stand, keeps one copy of a key written twice and leaves every other line as it is. On a file with no header or no closing `---`, it puts a new header before it and keeps every line.
@@ -1548,7 +1549,7 @@ Agents
 
 **The root is for all computers.**
 
-- A document sits there only if you move it there or make it there.
+- An agent's file sits there only if you move it there or make it there.
 - To move it: right-click the document, **Move to**, and **Agents** or the loose folder, such as **Codex**.
 - It is for when you want the same rule on all your computers.
 - On each computer it still waits for its **Apply here**, as the step by step tells.
@@ -1959,7 +1960,7 @@ Codex and Gemini read one rules file each: there the agent proposes the change t
 
 - **The `agent:` line does not change**, because it decides which file the document is written to. Nothing is proposed, and Tisty asks the agent to tell you what it would change and why.
 - **Any other tool** that names an agent's document (one with an `agent:` line) or the folder `AGENTS` is refused: moving, archiving, marking or summing up a document; making it a page of another, joining it to another language or attaching a file to it; going back to an earlier version; and moving, renaming or archiving the folder itself. The whole list is in [[MCP tools|MCP-Tools#the-agents-folder]]. Tisty's answer tells the agent how to propose instead.
-- **Putting another document or making a folder** inside Agents is refused too. For something new, Tisty points it to proposing it with `doc_create` and `agent`; for the rest, to tell you what it would change, for you to do it.
+- **Putting another document or making a folder** inside Agents is refused too. For something new, Tisty points it to proposing it with `doc_create` and `agent`; for the rest, to tell you what it would change, for you to do it. A common document goes in another folder or in none.
 - **A new document with an `agent:` line** is refused in any folder, so nobody can bring a rule in from outside. Something new comes in only as a proposal, and Tisty builds its `agent:` line from what you choose in **For whom**. **Nor adding or changing an `agent:` line in a document that already exists**, in any folder and with any tool, `doc_edit` included. If `doc_edit` (`mode: "append"`) leaves those lines at the end of a document, they stay words of the text, never its properties, and that document reaches no agent.
 - **The agent's own memory** takes no proposals: the agent itself writes it, in its own file. It can propose you a memory in Tisty's file, `tisty-memory.md`.
 - **In a hook**, it proposes the script, up to 400 lines, and, when you ask, when it runs, with which tools, for which agents and its timeout; no new line with hidden characters. Its `agent:` line, its title and the rest of its properties stay yours, and so does registering it ([[Hooks and skills|Hooks-and-Skills]]).
@@ -2096,7 +2097,7 @@ It can be one of two reasons:
 - You made it with **Bring and sync** without Tisty finding any files.
 - Its documents left while Tisty was closed, for example when syncing with another computer.
 
-Write a rule with **New document** in an agent's folder on your computer. Or bring a file with **Bring another file**.
+Write a rule with **New rule** in an agent's folder on your computer. Or bring a file with **Bring another file**.
 
 ## When something does not add up
 
@@ -2189,7 +2190,7 @@ Agents syncs, and it is never hidden and syncing, neither Agents nor its subfold
 
 On purpose. Inside Agents, each folder belongs to an agent, and Tisty knows whom it writes to by its name.
 
-- Its right-click offers only **New document**, **Hide from the sidebar** and **Delete**.
+- Its right-click offers only **New rule**, if it is an agent's, **Hide from the sidebar** and **Delete**.
 - Another computer's folder offers only **Hide from the sidebar**.
 
 See [A subfolder's right-click](#a-subfolders-right-click).

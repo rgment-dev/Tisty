@@ -129,7 +129,7 @@ impl State {
         self.docs.values().any(papers) || self.tasks.values().any(|one| one.after == Some(id))
     }
 
-    /// Every task an event writes on, also the one whose step it gives a page.
+    /// Every row an event writes on, also the task whose step it gives a page.
     pub(crate) fn written_on_by(&self, event: &Event) -> Vec<TaskId> {
         let step = match &event.op {
             Op::DocAdd { d, .. } => d.step_of,
@@ -143,7 +143,16 @@ impl State {
             };
             self.twins.values().flatten().find(held).copied()
         };
-        named(event).chain(step.and_then(holds)).collect()
+        // The first document of a folder Tisty made says whose it is, so its row is written too.
+        let filled = match &event.op {
+            Op::DocAdd { d, .. } => d.folder,
+            _ => None,
+        };
+        let whose = |id: &TaskId| self.folders.get(id).is_some_and(|one| one.made.is_some());
+        named(event)
+            .chain(step.and_then(holds))
+            .chain(filled.filter(whose))
+            .collect()
     }
 
     /// What the copies of a task about to be erased share.

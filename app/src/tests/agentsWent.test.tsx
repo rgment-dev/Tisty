@@ -133,7 +133,7 @@ describe("AGENTS while the person has its plugin off", () => {
         folderChoices(inside, h, "syncs"),
         hereChoices(h, "A"),
       ].map(keys);
-    const plain = [["hide"], ["hide"], ["newDoc", "hide", "drop"], ["newDoc"]];
+    const plain = [["hide"], ["hide"], ["hide", "drop"], keys(hereChoices(h))];
     expect(menus()).toEqual(plain);
 
     tellAgentsWork(true);

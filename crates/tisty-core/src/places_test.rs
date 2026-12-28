@@ -105,7 +105,7 @@ fn only_a_plain_folder_makes_everything() {
     for what in MAKINGS {
         assert!(Place::Plain.makes(what).is_ok(), "{what:?}");
     }
-    assert_eq!(Place::Agents.rules().makes, vec![Making::Doc]);
+    assert!(Place::Agents.rules().makes.is_empty());
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn each_place_has_its_own_rules() {
     assert_eq!(rules(Place::Plain), (MAKINGS.len(), true, true, true, true));
     assert_eq!(rules(Place::Ideas), (0, false, false, false, false));
     assert_eq!(rules(Place::Diary), (0, false, false, false, true));
-    assert_eq!(rules(Place::Agents), (1, true, true, true, true));
+    assert_eq!(rules(Place::Agents), (0, false, true, true, true));
 }
 
 #[test]
@@ -132,6 +132,10 @@ fn each_place_refuses_with_its_own_code() {
     );
     assert_eq!(
         code(Place::Agents.makes(Making::Folder)),
+        Some("agentsHoldOnlyRules")
+    );
+    assert_eq!(
+        code(Place::Agents.takes_pages()),
         Some("agentsHoldOnlyRules")
     );
     assert_eq!(code(Place::Ideas.takes_pages()), Some("ideasHoldNoPages"));
@@ -164,7 +168,7 @@ fn each_rule_that_says_no_carries_its_code_to_the_window() {
         ]
     );
     assert!(says(Place::Plain).is_empty());
-    assert!(says(Place::Agents).is_empty());
+    assert_eq!(says(Place::Agents), [("pages", "agentsHoldOnlyRules")]);
 }
 
 #[test]
@@ -200,7 +204,10 @@ fn hanging_asks_the_page_to_move_and_the_book_to_take() {
     let hang =
         |page: DocId, book: DocId| code(places.may_hang(&world.state, kept(page), kept(book)));
 
-    assert_eq!(hang(world.plain, world.agents_doc), None);
+    assert_eq!(
+        hang(world.plain, world.agents_doc),
+        Some("agentsHoldOnlyRules")
+    );
     assert_eq!(hang(world.agents_doc, world.plain), None);
     assert_eq!(hang(world.ideas, world.plain), Some("ideasStayPut"));
     assert_eq!(hang(world.diary, world.plain), Some("diaryStaysPut"));
@@ -244,13 +251,12 @@ fn filing_and_copying_follow_the_place_of_the_document() {
 }
 
 #[test]
-fn inside_agents_only_a_doc_is_made() {
+fn inside_agents_nothing_is_made() {
     let world = world();
     let places = places_of(&world);
 
     for at in [Some(world.agents), Some(world.agents_sub)] {
-        assert_eq!(code(places.may_make(at, Making::Doc)), None);
-        for what in [Making::Folder, Making::Diagram, Making::Import] {
+        for what in MAKINGS {
             assert_eq!(
                 code(places.may_make(at, what)),
                 Some("agentsHoldOnlyRules"),
@@ -317,5 +323,32 @@ fn a_task_keeps_its_words_and_its_step_pages_out_of_every_hanging() {
     assert_eq!(hang(world.plain, words), Some("taskKeepsItsPages"));
     assert_eq!(hang(page, world.plain), Some("taskKeepsItsPages"));
     assert_eq!(hang(world.plain, page), Some("taskKeepsItsPages"));
-    assert_eq!(hang(world.plain, world.agents_doc), None);
+    assert_eq!(hang(world.agents_doc, world.plain), None);
+}
+
+#[test]
+fn only_an_assistants_file_enters_agents_and_a_common_one_there_stays_put_or_leaves() {
+    let tmp = tempfile::tempdir().unwrap();
+    let device = DeviceId("dev_desk".into());
+    let written = |body: &str| crate::docs::create(tmp.path(), &device, body).unwrap().id;
+    let mut world = world();
+    let common = world.agents_doc;
+    let theirs = world.plain;
+    world.state.docs.get_mut(&common).unwrap().file = written("# Common\n");
+    world.state.docs.get_mut(&theirs).unwrap().file =
+        written("---\nagent: claude/rule/CLAUDE.md\n---\n# Claude\n");
+    let places = Places::read(tmp.path(), &world.state);
+    let kept = |id: DocId| &world.state.docs[&id];
+    let land = |id: DocId, into| code(places.may_land(&world.state, kept(id), into));
+    let refused = Some("agentsHoldOnlyRules");
+
+    assert_eq!(land(common, Some(world.agents_sub)), None);
+    assert_eq!(land(common, Some(world.plain_folder)), None);
+    assert_eq!(land(common, None), None);
+    assert_eq!(land(common, Some(world.agents)), refused);
+    assert_eq!(land(theirs, Some(world.agents)), None);
+    assert_eq!(land(theirs, Some(world.agents_sub)), None);
+    assert_eq!(code(places.may_copy(&world.state, kept(common))), refused);
+    assert_eq!(code(places.may_join(&world.state, kept(common))), None);
+    assert_eq!(code(places.may_copy(&world.state, kept(theirs))), None);
 }

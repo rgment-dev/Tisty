@@ -995,6 +995,7 @@ fn taken_in(
 
     let mut shut: BTreeSet<FolderId> = BTreeSet::new();
     let filed = shelved(state, manifest, &mut landed, &mut ops, &mut shut);
+    let closed = crate::places::closed_after(state, &ops);
 
     let root = data.join("docs");
     let mut carried: BTreeMap<String, String> = BTreeMap::new();
@@ -1036,6 +1037,7 @@ fn taken_in(
             Some(_) => None,
             None => paper.folder.as_ref().and_then(|at| filed.get(at)).copied(),
         };
+        let folder = crate::places::landing(&closed, folder, &body);
 
         let Ok(made) = crate::docs::create(&root, device, &body) else {
             landed.missed += 1;

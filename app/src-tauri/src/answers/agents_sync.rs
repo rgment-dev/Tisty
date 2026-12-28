@@ -141,6 +141,14 @@ pub(crate) fn seeded(session: &Session, folder: Option<FolderId>) -> String {
     rule_for(session, folder).unwrap_or_default()
 }
 
+/// The folder of an assistant that reads this computer's rules, the only place where a new one can be made by hand.
+pub(crate) fn takes_rules(state: &State, me: &tisty_core::event::DeviceId, at: FolderId) -> bool {
+    agents_homes::spot(state, Some(at))
+        .filter(|spot| spot.computer.as_ref().is_none_or(|one| one == me))
+        .and_then(|spot| ASSISTANTS.iter().find(|known| known.name == spot.name))
+        .is_some_and(|known| places::fresh_rule(known.id, |_| false).is_some())
+}
+
 fn rule_for(session: &Session, folder: Option<FolderId>) -> Option<String> {
     let me = session.store.device();
     let spot = agents_homes::spot(&session.state, folder)

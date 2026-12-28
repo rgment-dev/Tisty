@@ -12,6 +12,7 @@ import { rowsNow, type TypeRow } from "./plugins/rows";
 import { READER_ASKED, readerHere, readerOffered } from "./readerMode";
 import { openTrash } from "./trashing";
 import type { DocReach, PageReach } from "./ui/editorReach";
+import { docReach } from "./ui/editorReach";
 import { FOCUS_KEY } from "./ui/Focusing";
 import { FIND_KEY } from "./ui/finding";
 import type { Choice } from "./ui/Menu";
@@ -75,14 +76,18 @@ export function actions(a: Acting): Pickable[] {
     ...pageActions(a.page ?? null),
     ...(reading
       ? choices(t("paletteDoc"), [
-          {
-            key: "whole",
-            icon: "⇄",
-            label: t("paletteWhole"),
-            words: soughtBy("paletteWhole"),
-            keys: WHOLE_KEY,
-            onPick: () => window.dispatchEvent(new CustomEvent(WHOLE_ASKED)),
-          },
+          ...(docReach()?.turns === false
+            ? []
+            : [
+                {
+                  key: "whole",
+                  icon: "⇄",
+                  label: t("paletteWhole"),
+                  words: soughtBy("paletteWhole"),
+                  keys: WHOLE_KEY,
+                  onPick: () => window.dispatchEvent(new CustomEvent(WHOLE_ASKED)),
+                },
+              ]),
           {
             key: "focus",
             icon: "◻",

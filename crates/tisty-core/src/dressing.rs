@@ -7,10 +7,6 @@ use crate::model::a_first_list_named;
 use crate::state::State;
 use crate::untouched::{GUIDE_HUE, GUIDE_ICON, guide_folders};
 
-pub const DIAGRAM_FOLDERS: [&str; 2] = ["Diagrams", "Diagramas"];
-pub const DIAGRAMS_ICON: &str = "shapes";
-pub const DIAGRAMS_HUE: &str = "purple";
-
 fn worn(icon: &str, hue: &str) -> Look {
     Look {
         icon: Some(Some(icon.to_string())),
@@ -51,20 +47,11 @@ pub fn dressed(state: &State, events: &[Event]) -> Vec<Op> {
                 && one.icon.is_none()
                 && one.color.is_none()
                 && !looked.contains(&one.id)
+                && guide_folders().contains(&one.name.as_str())
         })
-        .filter_map(|one| {
-            let name = one.name.as_str();
-            let (icon, hue) = if guide_folders().contains(&name) {
-                (GUIDE_ICON, GUIDE_HUE)
-            } else if DIAGRAM_FOLDERS.contains(&name) {
-                (DIAGRAMS_ICON, DIAGRAMS_HUE)
-            } else {
-                return None;
-            };
-            Some(Op::FolderLook {
-                id: one.id,
-                d: worn(icon, hue),
-            })
+        .map(|one| Op::FolderLook {
+            id: one.id,
+            d: worn(GUIDE_ICON, GUIDE_HUE),
         });
     lists.chain(folders).collect()
 }

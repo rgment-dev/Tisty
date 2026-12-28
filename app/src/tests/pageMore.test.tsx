@@ -42,6 +42,15 @@ describe("the page's own choices", () => {
     expect(written.className).not.toContain("font-semibold");
   });
 
+  it("offer no way of seeing the words where there is only one, and keep the rest", async () => {
+    render(<PageMore markdown={false} fixed onTurn={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: t("pageMore") }));
+
+    for (const word of ["viewRich", "viewMarkdown"] as const)
+      expect(screen.queryByRole("menuitem", { name: new RegExp(t(word)) })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: new RegExp(t("exportAs")) })).toBeTruthy();
+  });
+
   it("offer to take the page out, with its ways in a submenu", async () => {
     await opened(false);
 

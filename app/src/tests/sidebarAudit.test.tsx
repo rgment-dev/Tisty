@@ -98,14 +98,16 @@ describe("the menus of the documents sidebar", () => {
     }
   });
 
-  it("keeps diagrams, folders, import and unpack out of the plus menu inside Agents", () => {
+  it("makes nothing inside Agents from the plus menu: all of it goes in no folder", () => {
     const h = handsFor({ folders: [agentsRoot, agentsClaude], docs: [] });
 
-    const offered = keysOf(hereChoices(h, "a2"));
+    const offered = hereChoices(h, "a2");
+    offered.find((one) => one.key === "newDoc")?.onPick?.();
+    offered.find((one) => one.key === "newFolder")?.onPick?.();
 
-    for (const key of ["newDiagram", "newFolder", "import", "unpack"]) {
-      expect(offered).not.toContain(key);
-    }
+    expect(keysOf(offered)).toEqual(keysOf(hereChoices(h)));
+    expect(h.newDoc).toHaveBeenCalledWith(undefined);
+    expect(h.makeFolderIn).toHaveBeenCalledWith(undefined);
   });
 
   it("creates a folder at the root when the root menu picks New folder (fix through makeFolderIn)", () => {

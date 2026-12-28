@@ -521,3 +521,72 @@ fn with_no_plugin_writing_each_line_of_the_log_is_the_operation_byte_for_byte() 
     assert_eq!(events.len(), ops.len());
     assert_eq!(session.store.via(), None);
 }
+
+const DIAGRAMS: &str = "Diagrams";
+
+fn diagrams_folder_of(session: &mut Session, keeps_it: bool) -> ulid::Ulid {
+    let folder = ulid::Ulid::generate();
+    session
+        .commit(Op::FolderAdd {
+            id: folder,
+            d: tisty_core::event::FolderAdd {
+                name: DIAGRAMS.into(),
+                order: "a0".into(),
+                parent: None,
+                icon: Some("shapes".into()),
+                color: Some("purple".into()),
+                computer: None,
+            },
+        })
+        .unwrap();
+    let doc = ulid::Ulid::generate();
+    session
+        .commit(Op::DocAdd {
+            id: doc,
+            d: tisty_core::event::DocAdd {
+                file: doc.to_string(),
+                order: "a0".into(),
+                folder: Some(folder),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    if !keeps_it {
+        session
+            .commit(Op::DocMove {
+                id: doc,
+                d: tisty_core::event::Filed {
+                    folder: Some(None),
+                    page_of: None,
+                    order: None,
+                },
+            })
+            .unwrap();
+    }
+    folder
+}
+
+fn written_in(paths: &Paths) -> usize {
+    tisty_core::store::read_all(paths.store()).unwrap().len()
+}
+
+fn look_of(session: &Session, folder: ulid::Ulid) -> (Option<String>, Option<String>) {
+    let kept = &session.state.folders[&folder];
+    (kept.icon.clone(), kept.color.clone())
+}
+
+#[test]
+fn the_diagrams_folder_is_read_as_tisty_s_and_nothing_is_written_about_it() {
+    for keeps_it in [true, false] {
+        let kept = tempfile::tempdir().unwrap();
+        let paths = somewhere(&kept);
+        let folder = diagrams_folder_of(&mut Session::at(paths.clone()).unwrap(), keeps_it);
+        let written = written_in(&paths);
+        for _ in 0..2 {
+            let session = Session::at(paths.clone()).unwrap();
+            assert_eq!(look_of(&session, folder), (None, None));
+            assert_eq!(session.state.shows_folder(folder), keeps_it);
+        }
+        assert_eq!(written_in(&paths), written);
+    }
+}

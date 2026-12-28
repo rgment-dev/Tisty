@@ -74,6 +74,7 @@ fn folders(state: &State) -> Vec<Value> {
     let mut all: Vec<(String, usize)> = state
         .folders
         .values()
+        .filter(|one| state.shows_folder(one.id))
         .map(|one| {
             let docs = state
                 .papers()

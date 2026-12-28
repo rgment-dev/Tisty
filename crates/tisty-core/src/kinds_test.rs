@@ -117,9 +117,11 @@ fn the_places_of_the_diary_and_ideas_refuse_as_they_always_did() {
     assert_eq!(Where::Ideas.moves(), Err(Ruled("ideasStayPut")));
     assert_eq!(Where::Ideas.copies(), Err(Ruled("ideasAreOne")));
     assert_eq!(Where::Ideas.goes(), Err(Ruled("ideasStay")));
-    assert_eq!(Where::Agents.makes(Making::Doc), Ok(()));
+    for what in every {
+        assert_eq!(Where::Agents.makes(what), Err(Ruled("agentsHoldOnlyRules")));
+    }
     assert_eq!(
-        Where::Agents.makes(Making::Folder),
+        Where::Agents.takes_pages(),
         Err(Ruled("agentsHoldOnlyRules"))
     );
     assert_eq!(Where::Agents.moves(), Ok(()));

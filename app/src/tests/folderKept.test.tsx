@@ -36,7 +36,7 @@ const folder = (id: string, name: string, more: Partial<Folded> = {}): Folded =>
   ...more,
 });
 const ROOT = folder("A", "AGENTS", { icon: "robot", holds: 0 });
-const CLAUDE = folder("C", "Claude", { parent: "A" });
+const CLAUDE = folder("C", "Claude", { parent: "A", rules: true });
 const bare: Papers = { folders: [folder("W", "work")], docs: [] };
 const empty: Papers = { folders: [ROOT, folder("W", "work")], docs: [] };
 
@@ -177,41 +177,49 @@ describe("the menus of a folder that a plugin keeps", () => {
   const keys = (all: readonly { key: string }[]) => all.map((one) => one.key);
 
   it("leave out what it hides, in the folder and in those under it", async () => {
+    await keeps({});
     const whole = keys(folderChoices(CLAUDE, h));
-    expect(whole).toContain("newDoc");
+    expect(whole).toContain("newRule");
     await keeps({ hides: ["new-doc"] });
-    expect(keys(folderChoices(CLAUDE, h))).toStrictEqual(whole.filter((one) => one !== "newDoc"));
+    expect(keys(folderChoices(CLAUDE, h))).toStrictEqual(whole.filter((one) => one !== "newRule"));
     expect(folderChoices(CLAUDE, h)[0].apart).toBeFalsy();
     const newDoc = vi.fn();
-    const anywhere = hereChoices({ ...h, newDoc } as Hands, "A");
+    const anywhere = hereChoices({ ...h, newDoc } as Hands, "C");
     expect(keys(anywhere)).toStrictEqual(keys(hereChoices(h)));
     anywhere.find((one) => one.key === "newDoc")?.onPick?.();
     expect(newDoc).toHaveBeenCalledWith(undefined);
   });
 
-  it("call a new document a new rule inside it, and nowhere else", async () => {
+  it("offer a new rule only in a folder that reads rules and that a plugin keeps", async () => {
     const work = h.papers.folders[2];
-    const called = (all: readonly { key: string; label: string }[]) =>
-      all.find((one) => one.key === "newDoc")?.label;
-    expect(called(folderChoices(CLAUDE, h))).toBe("New document");
-    expect(called(hereChoices(h, "A"))).toBe("New document");
+    const called = (all: readonly { key: string; label: string }[], key: string) =>
+      all.find((one) => one.key === key)?.label;
+    expect(keys(folderChoices(CLAUDE, h))).not.toContain("newRule");
+    expect(keys(folderChoices(CLAUDE, h))).not.toContain("newDoc");
+    expect(keys(hereChoices(h, "C"))).toStrictEqual(keys(hereChoices(h)));
 
     await keeps({});
-    expect(called(folderChoices(CLAUDE, h))).toBe("New rule");
-    expect(called(hereChoices(h, "A"))).toBe("New rule");
-    expect(called(hereChoices(h, "C"))).toBe("New rule");
-    expect(called(folderChoices(work, h))).toBe("New document");
-    expect(called(hereChoices(h, "W"))).toBe("New document");
-    expect(called(hereChoices(h))).toBe("New document");
+    expect(called(folderChoices(CLAUDE, h), "newRule")).toBe("New rule");
+    expect(keys(hereChoices(h, "C"))).toStrictEqual(["newRule", "newDoc"]);
+    expect(called(hereChoices(h, "C"), "newDoc")).toBe("New document");
+    expect(keys(hereChoices(h, "A"))).toStrictEqual(keys(hereChoices(h)));
+    expect(keys(folderChoices(work, h))).not.toContain("newRule");
+    expect(keys(hereChoices(h, "W"))).not.toContain("newRule");
+    const shelved = folderChoices({ ...CLAUDE, away: true }, {
+      ...h,
+      papers: { folders: [ROOT, { ...CLAUDE, away: true }], docs: [] },
+    } as Hands);
+    expect(shelved.find((one) => one.key === "newRule")?.off).toBe(true);
   });
 
-  it("make the new rule where it was asked for", async () => {
+  it("make the new rule in its folder and the new document in none", async () => {
     await keeps({});
     const newDoc = vi.fn();
-    hereChoices({ ...h, newDoc } as Hands, "C")
-      .find((one) => one.key === "newDoc")
-      ?.onPick?.();
-    expect(newDoc).toHaveBeenCalledWith("C");
+    const offered = hereChoices({ ...h, newDoc } as Hands, "C");
+    offered.find((one) => one.key === "newRule")?.onPick?.();
+    expect(newDoc).toHaveBeenLastCalledWith("C");
+    offered.find((one) => one.key === "newDoc")?.onPick?.();
+    expect(newDoc).toHaveBeenLastCalledWith(undefined);
   });
 
   it("leave any other folder as it was", async () => {
@@ -224,18 +232,18 @@ describe("the menus of a folder that a plugin keeps", () => {
   it("are whole again once its page fails", async () => {
     await keeps({ ...LOOK, hides: ["new-doc"] });
     pageStands("agents", "board 1", false);
-    expect(keys(folderChoices(CLAUDE, h))).toContain("newDoc");
+    expect(keys(folderChoices(CLAUDE, h))).toContain("newRule");
   });
 
   it("keep out what another plugin hides, though the page of the one before failed", async () => {
     pageStands("agents", "alfa 1", false);
     await keeps({ hides: ["new-doc"] });
-    expect(keys(folderChoices(CLAUDE, h))).not.toContain("newDoc");
+    expect(keys(folderChoices(CLAUDE, h))).not.toContain("newRule");
   });
 
-  it("go with the shortcut: with no new document there, it is made in no folder", async () => {
-    expect(newDocAt("C", h.papers)).toBe("C");
-    await keeps({ hides: ["new-doc"] });
+  it("go with the shortcut: while Agents is open a new document is made in no folder", async () => {
+    expect(newDocAt("C", h.papers)).toBeUndefined();
+    await keeps({});
     expect(newDocAt("A", h.papers)).toBeUndefined();
     expect(newDocAt("C", h.papers)).toBeUndefined();
     expect(newDocAt("W", h.papers)).toBe("W");

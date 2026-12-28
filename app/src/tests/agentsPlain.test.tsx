@@ -166,14 +166,46 @@ describe("AGENTS with no plugin", () => {
     expect(markIn("Agents")).toBe(markIn("work"));
   });
 
+  it.each([
+    ["a document of one of its folders is dragged to another", "C", true],
+    ["a document from outside is not dragged in", "W", false],
+  ])("lets it be so: %s", async (_, from, taken) => {
+    const codex = folder("X", "Codex", "A", { holds: 1 });
+    const moved = { ...doc("z1", "a note"), folder: from };
+    const onFile = vi.fn();
+    render(
+      <Tree
+        papers={{ folders: [ROOT, CLAUDE, codex, PLAIN], docs: [moved] }}
+        unfolded
+        onOpen={vi.fn()}
+        onFile={onFile}
+      />,
+    );
+    await act(() => new Promise((soon) => setTimeout(soon, 0)));
+    const target = document.querySelector('[data-drop="X"]') as HTMLElement;
+    target.getBoundingClientRect = () => ({ top: 0, height: 90 }) as DOMRect;
+    document.elementFromPoint = () => target;
+
+    fireEvent.pointerDown(document.querySelector('[data-row="z1"]') as HTMLElement, {
+      button: 0,
+      clientX: 5,
+      clientY: 5,
+    });
+    fireEvent.pointerMove(window, { clientX: 5, clientY: 45 });
+    fireEvent.pointerUp(window, { clientX: 5, clientY: 45 });
+
+    if (taken) expect(onFile).toHaveBeenCalledWith("z1", "X", undefined);
+    else expect(onFile).not.toHaveBeenCalled();
+  });
+
   it("has no sync entry in any of its menus", () => {
     const hands = { papers: PAPERS } as unknown as Hands;
     const keys = (all: readonly { key: string }[]) => all.map((one) => one.key);
     for (const stage of ["syncs", "brought"] as const) {
       expect(keys(folderChoices(ROOT, hands, stage))).toEqual(["hide"]);
-      expect(keys(folderChoices(CLAUDE, hands, stage))).toEqual(["newDoc", "hide", "drop"]);
+      expect(keys(folderChoices(CLAUDE, hands, stage))).toEqual(["hide", "drop"]);
     }
-    expect(keys(hereChoices(hands, "C"))).toEqual(["newDoc"]);
+    expect(keys(hereChoices(hands, "C"))).toEqual(keys(hereChoices(hands)));
   });
 });
 

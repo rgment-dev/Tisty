@@ -22,6 +22,8 @@ export interface Folded {
   away: boolean;
   /// Inside a computer's own folder of Agents: whose it is, and the computer's name on that folder alone.
   agents?: { computer?: string; mine: boolean; room: boolean };
+  /// The folder of an assistant that reads rules here, where a new one can be made.
+  rules?: boolean;
 }
 
 export interface Marked {
@@ -564,6 +566,8 @@ export type Place = "plain" | "ideas" | "diary" | "agents";
 export interface Placed {
   place: Place;
   cards: boolean;
+  /// Whether it may go into Agents, wherever it stands now.
+  agentsFile: boolean;
 }
 
 export const docPlace = (file: string): Promise<Placed> => invoke<Placed>("doc_place", { file });

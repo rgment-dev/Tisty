@@ -2725,11 +2725,14 @@ fn a_new_document_in_codex_or_gemini_opens_its_one_rules_file_once_there_is_one(
     let two = doc_made(&mut room.session, Some(claude), None, true).unwrap();
     assert_ne!(one.id, two.id, "Claude reads a whole folder of rules");
 
-    let written_over = doc_made(&mut room.session, Some(gemini), None, false).unwrap();
-    assert_ne!(
-        written_over.id, first.id,
-        "a caller that writes its own words gets a new one"
+    let count = room.session.state.docs.len();
+    let written_over = doc_made(&mut room.session, Some(gemini), None, false);
+    assert_eq!(
+        written_over.err().map(|one| one.code),
+        Some("agentsHoldOnlyRules"),
+        "a caller that writes its own words makes no document there"
     );
+    assert_eq!(room.session.state.docs.len(), count);
 }
 
 #[test]
@@ -3189,3 +3192,21 @@ pub(crate) mod shared_rules_tests;
 
 #[path = "agent_rule_copy_test.rs"]
 mod rule_copy_tests;
+
+#[test]
+fn only_an_assistants_folder_that_reads_rules_here_takes_a_new_one() {
+    let mut room = room();
+    room.bring(&[".claude/CLAUDE.md"]);
+    let me = room.session.store.device().clone();
+    let takes = |room: &Room, at| takes_rules(&room.session.state, &me, at);
+    assert!(takes(&room, sub_of(&room, "Claude")));
+    assert!(!takes(&room, sub_of(&room, "Global")));
+    let root = root_of(&room.session.state).unwrap();
+    assert!(!takes(&room, root));
+    let other = tisty_core::DeviceId("dev_elsewhere".into());
+    assert!(!takes_rules(
+        &room.session.state,
+        &other,
+        sub_of(&room, "Claude")
+    ));
+}

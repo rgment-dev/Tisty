@@ -1,9 +1,11 @@
+import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { type Acting, actions, sifted } from "../commanding";
 import type { Hands } from "../docMenus";
 import { t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { TRASH_OPEN } from "../trashing";
+import { useDocReach } from "../ui/editorReach";
 import { WHOLE_ASKED } from "../ui/wholeKeys";
 import { openCarriers } from "./carriedOpen";
 
@@ -167,6 +169,18 @@ describe("the window's own actions", () => {
     window.removeEventListener(WHOLE_ASKED, heard);
 
     expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it("offer no turn to Markdown for a document that is seen one way alone", () => {
+    const open = acting({ chosen: { named: "docs", doc: "file-a" }, hands: hands("file-a") });
+    const reach = renderHook(() =>
+      useDocReach({ current: () => ({ id: "file-a", turns: false }) }),
+    );
+    const offered = actions(open).map((one) => one.key);
+    reach.unmount();
+
+    expect(offered).not.toContain("whole");
+    expect(offered).toContain("quietBar");
   });
 });
 

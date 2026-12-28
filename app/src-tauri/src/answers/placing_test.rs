@@ -133,7 +133,7 @@ fn nothing_is_hung_under_ideas_or_a_diary_book() {
 }
 
 #[test]
-fn plain_and_agents_documents_hang_and_let_go_freely_and_a_plain_one_hangs_under_agents_too() {
+fn plain_and_agents_documents_hang_and_let_go_freely_but_nothing_is_hung_in_agents() {
     let shelf = shelf();
 
     assert_eq!(
@@ -142,7 +142,7 @@ fn plain_and_agents_documents_hang_and_let_go_freely_and_a_plain_one_hangs_under
             shelf.plain,
             Some(shelf.agents_doc)
         )),
-        None
+        Some("agentsHoldOnlyRules")
     );
     assert_eq!(
         code(may_hang(
@@ -164,7 +164,7 @@ fn hanging_a_document_that_is_not_there_says_so() {
         Some("noSuchDoc")
     );
     assert_eq!(
-        code(may_file(&shelf.session, Ulid::generate())),
+        code(may_land(&shelf.session, Ulid::generate(), None)),
         Some("noSuchDoc")
     );
 }
@@ -172,7 +172,7 @@ fn hanging_a_document_that_is_not_there_says_so() {
 #[test]
 fn ideas_and_the_diary_do_not_move_into_a_folder_and_neither_do_their_pages() {
     let shelf = shelf();
-    let file = |doc| code(may_file(&shelf.session, doc));
+    let file = |doc| code(may_land(&shelf.session, doc, Some(shelf.work)));
 
     assert_eq!(file(shelf.ideas), Some("ideasStayPut"));
     assert_eq!(file(shelf.ideas_page), Some("ideasStayPut"));
@@ -183,12 +183,11 @@ fn ideas_and_the_diary_do_not_move_into_a_folder_and_neither_do_their_pages() {
 }
 
 #[test]
-fn inside_agents_only_a_doc_is_made() {
+fn inside_agents_nothing_is_made() {
     let shelf = shelf();
     let make = |what| code(may_make(&shelf.session, Some(shelf.agents), None, what));
 
-    assert_eq!(make(Making::Doc), None);
-    for what in [Making::Folder, Making::Diagram, Making::Import] {
+    for what in [Making::Doc, Making::Folder, Making::Diagram, Making::Import] {
         assert_eq!(make(what), Some("agentsHoldOnlyRules"), "{what:?}");
     }
     assert_eq!(
@@ -221,7 +220,8 @@ fn neither_ideas_nor_the_diary_is_copied() {
     assert_eq!(copy(shelf.ideas_page), Some("ideasAreOne"));
     assert_eq!(copy(shelf.diary), Some("diaryIsOne"));
     assert_eq!(copy(shelf.plain), None);
-    assert_eq!(copy(shelf.agents_doc), None);
+    assert_eq!(copy(shelf.agents_doc), Some("agentsHoldOnlyRules"));
+    assert_eq!(code(may_join(&shelf.session, shelf.agents_doc)), None);
 }
 
 #[test]
@@ -299,8 +299,43 @@ fn a_document_in_agents_is_an_agents_own_only_with_the_agent_key_or_under_one_th
 }
 
 #[test]
-fn a_common_document_in_agents_files_out_and_a_plain_one_files_in() {
-    let shelf = shelf();
-    assert_eq!(code(may_file(&shelf.session, shelf.agents_doc)), None);
-    assert_eq!(code(may_file(&shelf.session, shelf.plain)), None);
+fn a_common_document_in_agents_files_out_and_no_plain_one_files_in() {
+    let mut shelf = shelf();
+    let keyed = written(
+        &mut shelf.session,
+        Some(shelf.work),
+        None,
+        "---\nagent: claude/rule/CLAUDE.md\n---\n# Claude\n",
+    );
+    let land = |doc, into| code(may_land(&shelf.session, doc, into));
+    assert_eq!(land(shelf.agents_doc, Some(shelf.agents)), None);
+    assert_eq!(land(shelf.agents_doc, Some(shelf.work)), None);
+    assert_eq!(
+        land(shelf.plain, Some(shelf.agents)),
+        Some("agentsHoldOnlyRules")
+    );
+    assert_eq!(land(keyed, Some(shelf.agents)), None);
+}
+
+#[test]
+fn a_page_let_go_of_a_book_in_agents_stands_in_no_folder_unless_it_is_an_agents_file() {
+    use super::super::papers::hung_under;
+    let mut shelf = shelf();
+    let common = doc(&mut shelf.session, None, Some(shelf.agents_doc));
+    let theirs = written(
+        &mut shelf.session,
+        None,
+        Some(shelf.agents_doc),
+        "---\nagent: claude/rule/OTHER.md\n---\n# Other\n",
+    );
+
+    hung_under(&mut shelf.session, common, None).unwrap();
+    hung_under(&mut shelf.session, theirs, None).unwrap();
+
+    let at = |id| {
+        let kept = &shelf.session.state.docs[&id];
+        (kept.page_of, kept.folder)
+    };
+    assert_eq!(at(common), (None, None));
+    assert_eq!(at(theirs), (None, Some(shelf.agents)));
 }
