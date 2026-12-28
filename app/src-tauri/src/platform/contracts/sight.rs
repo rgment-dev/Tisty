@@ -7,4 +7,6 @@ pub trait Sight {
     /// `true` only when what the page knows changed.
     fn page_seen<R: Runtime>(&self, app: &AppHandle<R>, seen: bool) -> bool;
     fn page_follows<R: Runtime>(&self, window: &Window<R>);
+    /// With a window already shown: some systems keep an app behind the one in use until they are asked themselves.
+    fn app_fronted(&self) {}
 }

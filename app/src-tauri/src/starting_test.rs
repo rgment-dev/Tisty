@@ -57,7 +57,7 @@ fn while_the_store_moves_only_a_file_opened_on_its_own_is_answered() {
         assert!(starting.holds(window), "{window}");
     }
 
-    starting.moves();
+    starting.takes_long();
     assert!(starting.holds("main"));
     assert!(starting.holds("quick"));
     assert!(!starting.holds("view-1"));
@@ -88,4 +88,12 @@ fn the_start_never_waits_on_the_windows_thread_for_the_session_it_has_just_share
     for here in [after, finishing] {
         assert!(!here.contains("held(") && !here.contains("Mutex<Session>"));
     }
+}
+
+#[test]
+fn a_start_out_of_sight_remembers_that_the_person_asked_for_the_window() {
+    let starting = Starting::default();
+    assert!(!starting.called());
+    starting.call();
+    assert!(starting.called());
 }

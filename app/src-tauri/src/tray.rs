@@ -226,10 +226,13 @@ pub fn withdraw<R: Runtime>(window: &tauri::Window<R>) {
 }
 
 pub fn surface<R: Runtime>(app: &AppHandle<R>) {
-    // While the store is still moving no session stands behind the main window, so the move shows.
+    // While the store moves or its history is read no session stands behind the main window, so the notice of it shows.
     let label = match app.try_state::<crate::Perched>() {
         Some(_) => "main",
-        None => "moving",
+        None => {
+            app.state::<crate::starting::Starting>().call();
+            "moving"
+        }
     };
     let Some(window) = app.get_webview_window(label) else {
         return;

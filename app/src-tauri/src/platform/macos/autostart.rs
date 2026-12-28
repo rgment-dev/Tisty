@@ -41,7 +41,7 @@ fn wake_at(app: &Path, at: &Path, wanted: bool) -> std::io::Result<()> {
     }
 }
 
-fn bundle() -> Option<PathBuf> {
+pub(super) fn bundle() -> Option<PathBuf> {
     bundle_of(&std::env::current_exe().ok()?)
 }
 

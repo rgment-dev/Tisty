@@ -610,6 +610,8 @@
   "newDoc": "Nouveau document",
   "noDocsYet": "Pas encore de documents",
   "untitledDoc": "Sans titre",
+  "readingTitle": "Préparation de ton historique…",
+  "readingWhy": "Tisty s’ouvre tout seul à la fin. Un long historique peut prendre un peu de temps.",
   "movingTitle": "Déplacement de tes données vers un endroit plus sûr",
   "movingWhy": "Tisty déplace tes tâches et tes documents hors du dossier propre à l'appli, où une désinstallation pourrait les supprimer. Ça n'arrive qu'une fois, et rien n'est perdu si ça s'arrête en route.",
   "movingAlong": "{{name}} sur {{other}}",

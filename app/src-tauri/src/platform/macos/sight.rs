@@ -1,3 +1,5 @@
+use objc2_app_kit::NSWorkspace;
+use objc2_foundation::{NSString, NSURL};
 use tauri::{AppHandle, Manager, Runtime, Window};
 
 use crate::platform::{Current, Sight};
@@ -39,4 +41,15 @@ impl Sight for Current {
     }
 
     fn page_follows<R: Runtime>(&self, _window: &Window<R>) {}
+
+    /// An app that starts itself again is not let to the front by its own word; opened by the system, the same one is.
+    fn app_fronted(&self) {
+        let Some(app) = super::autostart::bundle() else {
+            return;
+        };
+        std::thread::spawn(move || {
+            let at = NSURL::fileURLWithPath(&NSString::from_str(&app.to_string_lossy()));
+            NSWorkspace::sharedWorkspace().openURL(&at);
+        });
+    }
 }
