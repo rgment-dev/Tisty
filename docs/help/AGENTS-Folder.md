@@ -441,7 +441,7 @@ Agents
 
 - Skills, Tisty's and your own, reach all agents.
 - Inside, **All your computers** shows yours, in three groups: **Rules**, **Skills** and **Hooks** (with **+** for **New hook**).
-- Under **Skills** there may be one more row, with its number: **Not reaching Claude Code**, in **All your computers**, or **Skills not used in 30 days**, on this computer. A click takes you to them.
+- Under **Skills** there may be one more row, with its number. In **All your computers** it is **Not reaching Claude Code**, and a click takes you to them. On this computer it is **Skills not used in 30 days**: a click puts them first, under a title of their own, and another puts them back. While they are first, the number has an arrow: «4 ↑».
 - [Global and your computer's folder](#global-and-your-computers-folder) tells it.
 
 **Each agent's icon**

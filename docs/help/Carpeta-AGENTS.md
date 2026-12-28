@@ -441,7 +441,7 @@ Agentes
 
 - Las skills, las de Tisty y las tuyas, llegan a todos los agentes.
 - Dentro, **Todos tus equipos** muestra lo tuyo, en tres grupos: **Reglas**, **Skills** y **Hooks** (con **+** para **Nuevo hook**).
-- Bajo **Skills** puede haber una fila más, con su número: **No llegan a Claude Code**, en **Todos tus equipos**, o **Skills sin uso en 30 días**, en este equipo. Un clic te lleva a ellas.
+- Bajo **Skills** puede haber una fila más, con su número. En **Todos tus equipos** es **No llegan a Claude Code**, y un clic te lleva a ellas. En este equipo es **Skills sin uso en 30 días**: un clic las pone primero, bajo su propio título, y otro las devuelve a su lugar. Mientras están primero, el número lleva una flecha: «4 ↑».
 - Lo cuenta [Global y la carpeta de tu equipo](#global-y-la-carpeta-de-tu-equipo).
 
 **El icono de cada agente**
