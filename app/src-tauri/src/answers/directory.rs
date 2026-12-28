@@ -147,7 +147,7 @@ fn shelved(
         categories: entry.categories.clone(),
         keywords: told.keywords.to_vec(),
         also: entry.also().into_iter().map(str::to_owned).collect(),
-        official: OFFICIALS.contains(&entry.id.as_str()),
+        official: OFFICIALS.contains(&entry.id.as_str()) && entry.author == OFFICIAL_ACCOUNT,
         carried: false,
         permissions: release
             .permissions
@@ -267,7 +267,7 @@ fn merged(own: Vec<Shelved>, mut index: Vec<Shelved>) -> Vec<Shelved> {
                 return own;
             };
             let found = index.remove(at);
-            if !found.opens || version(&found) <= version(&own) {
+            if !found.opens || !found.official || version(&found) <= version(&own) {
                 return own;
             }
             Shelved {

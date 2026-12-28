@@ -57,9 +57,13 @@ interface Made {
   account?: string | null;
 }
 
+/** Who makes one of the explorer: Tisty itself where the badge says so, and never because a package claims it. */
+export const shelvedBy = ({ official, author }: Made): string => (official ? "Tisty" : author);
+
 /** Who made it: the account it was published from, and beside it the name its author gives, which nobody checked. */
-export const madeBy = ({ official, author, account }: Made): string => {
-  if (official) return fill("pluginBy", account ?? author);
+export const madeBy = (made: Made): string => {
+  const { official, author, account } = made;
+  if (official) return fill("pluginBy", shelvedBy(made));
   const goesBy = fill("pluginGoesBy", author);
   if (!account) return capital(goesBy);
   const same = account.toLowerCase() === author.toLowerCase();

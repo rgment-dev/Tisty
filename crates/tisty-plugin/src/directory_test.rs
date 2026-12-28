@@ -494,6 +494,14 @@ fn one_that_passes_for_tistys_in_any_language_is_never_offered() {
 }
 
 #[test]
+fn one_published_from_an_account_that_reads_as_tisty_is_never_offered() {
+    let mut posing = entry("kanban-board");
+    posing.author = "t1sty".to_owned();
+
+    assert!(opened_with(vec![posing]).unwrap().entries.is_empty());
+}
+
+#[test]
 fn a_category_or_a_language_of_a_later_tisty_is_passed_over() {
     let mut one = entry("kanban-board");
     one.categories = ["weather", "planning", "planning", "writing", "visuals"]

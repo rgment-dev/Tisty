@@ -11,7 +11,7 @@ use crate::guide::TONGUES;
 use crate::keys::{self, Keys, NoKey, Roots};
 use crate::locale::FALLBACK;
 use crate::manifest::{self, id_well_formed, text_well_formed};
-use crate::names::passes_for_tistys;
+use crate::names::{passes_for_tistys, reads_as_tisty};
 use crate::package::is_sha256;
 use crate::permission::rule_of;
 use crate::runs::{Here, Platform, Stated};
@@ -457,7 +457,10 @@ fn offered(mut directory: Directory) -> Result<Directory, Fault> {
         // The index is signed by the community's key, so it may say where one of Tisty's own is and never what makes it so: that is its seal's.
         let ours = OFFICIALS.contains(&entry.id.as_str());
         !entry.versions.is_empty()
-            && (ours || !(reserved(&entry.id) || entry.names().any(passes_for_tistys)))
+            && (ours
+                || !(reserved(&entry.id)
+                    || entry.names().any(passes_for_tistys)
+                    || reads_as_tisty(&entry.author)))
     });
     directory.withdrawn = withdrawn;
     Ok(directory)

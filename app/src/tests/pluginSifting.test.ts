@@ -115,3 +115,11 @@ describe("what is sought among the installed", () => {
     expect(installedFor([own], { ...NOTHING_SOUGHT, asked: byWelcome })).toEqual([]);
   });
 });
+
+describe("Searching by who makes it", () => {
+  it("finds what Tisty makes by its name, and no other", () => {
+    const all = [entry("ideas", { official: true, author: "rgment-dev" }), entry("mood")];
+    const found = shelvedFor(all, { ...NOTHING_SOUGHT, asked: "tisty" });
+    expect(found.map((one) => one.id)).toEqual(["ideas"]);
+  });
+});

@@ -124,6 +124,11 @@ pub fn passes_for_tistys(name: &str) -> bool {
     words.iter().any(claims) && (bare.is_empty() || TAKEN.contains(&bare))
 }
 
+/// An account a person would read as Tisty's own name: «By Tisty» is said of what Tisty makes alone.
+pub fn reads_as_tisty(account: &str) -> bool {
+    read_as(account) == TISTY
+}
+
 #[cfg(test)]
 #[path = "names_test.rs"]
 mod tests;
