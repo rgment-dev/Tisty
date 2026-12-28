@@ -6,7 +6,9 @@ import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { useAgentsWork } from "../plugins/agentsWork";
 import { folderLook, useFolderKept } from "../plugins/folders";
+import PluginMissing from "../plugins/PluginMissing";
 import { useTyped } from "../plugins/typed";
+import { AGENTS_FOLDER } from "../plugins/waiting";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
@@ -226,6 +228,10 @@ export default function Folder({
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div data-tauri-drag-region className="h-strip shrink-0" />
       <div className="scroller min-h-0 flex-1 px-7 pb-8">
+        <PluginMissing
+          undrawn={isAgents && !keeper ? AGENTS_FOLDER : null}
+          className="mb-4 max-w-[640px]"
+        />
         {!folder && docs.length > 0 && (
           <section aria-label={t("forgottenHeading")} className="mb-5">
             <div className="flex items-center gap-2">

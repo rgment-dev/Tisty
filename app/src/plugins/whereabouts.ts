@@ -26,7 +26,8 @@ export interface WayBack {
 export const wayBack = (plugin: string, { row, paused }: Kept): WayBack => {
   if (stoppedNow(row, paused) || turnedOffNow(row, paused))
     return { label: t("pluginTurnOn"), go: () => pluginTurnOn(plugin).then(reopened) };
-  const [lacked] = paused ? [] : lackedBy(row);
+  if (paused) return { label: t("pluginPausedLook"), go: () => pluginConfigure(plugin) };
+  const [lacked] = lackedBy(row);
   return lacked
     ? { label: t("pluginLacksAsk"), go: () => pluginConfigure(plugin, lacked.id) }
     : { label: t("pluginConfigure"), go: () => pluginConfigure(plugin) };

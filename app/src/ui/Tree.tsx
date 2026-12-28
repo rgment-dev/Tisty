@@ -18,9 +18,11 @@ import { placeOf, rulesOf, useRuling } from "../places";
 import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
+import PausedMark from "../plugins/PausedMark";
 import { countLabelOf, countOf, type TypeRow } from "../plugins/rows";
 import { runAdd, useTree } from "../plugins/trees";
 import { type Gathered, useTyped } from "../plugins/typed";
+import { AGENTS_FOLDER, useWaitsFor } from "../plugins/waiting";
 import { compactedBy } from "../tidying";
 import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";
@@ -148,6 +150,7 @@ export default function Tree({
   const veiled = (key: string) => !unfolded && hidden.includes(key);
   const agentsVeiled = !unfolded && agentsHidden(hidden, root);
   const keeper = useFolderKept("agents");
+  const paused = useWaitsFor(AGENTS_FOLDER);
   const paged = keeper?.tree.page !== undefined;
   const look = folderLook("agents", keeper);
   const unborn = paged && !root && !agentsVeiled && !unfolded;
@@ -1095,6 +1098,7 @@ export default function Tree({
               }`}
             >
               <span className="truncate">{shown}</span>
+              {isRoot && !keeper && <PausedMark undrawn={AGENTS_FOLDER} />}
               <span className="ml-auto pr-1 text-[11.5px] text-faint opacity-0 transition-opacity group-hover/row:opacity-100 motion-reduce:transition-none">
                 {folder.holds || ""}
               </span>
@@ -1153,7 +1157,9 @@ export default function Tree({
   const folderSaid = (folder: Folded) => {
     const shown = folderShown(folder, papers.folders);
     if (lifted?.id === folder.id) return fill("liftedIs", shown);
-    return folder.id === root && keeper ? agentsSaid(shown, stage) : shown;
+    if (folder.id !== root) return shown;
+    if (keeper) return agentsSaid(shown, stage);
+    return paused ? fill("pluginWaitsRow", shown) : shown;
   };
 
   // With no folder yet, the page of the plugin that keeps it still has a row to open it.

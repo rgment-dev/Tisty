@@ -253,6 +253,9 @@ export const shutFor = (row: Row, paused: PausedUpdate | null): Shut[] => {
   ];
 };
 
+/** Whether the switch of the community plugins lets it be: what comes with Tisty stays on without it. */
+export const letBe = (row: Row, community: boolean): boolean => community || row.official;
+
 /** Running, or about to with the next list: what its switch says. */
 export const isOn = (row: Row, paused: PausedUpdate | null): boolean =>
   row.standing === "ready" &&

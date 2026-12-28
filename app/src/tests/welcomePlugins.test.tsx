@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adopt, perCount, t } from "../locales";
 import news from "../news.json";
 import { OFFICIAL_ICONS } from "../officialIcons";
+import { readWaiting } from "../plugins/waiting";
 import Glyph from "../ui/Glyph";
 import News from "../ui/News";
 import Welcome from "../ui/Welcome";
+import { keptStopped } from "./carriedOpen";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
@@ -70,7 +72,11 @@ const toFolder = async () => {
   await press(/save here/i);
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  ipc.answers = {
+    plugins_listed: () => Promise.resolve({ plugins: [], community: false, mermaid: null }),
+  };
+  await readWaiting();
   flags.community = false;
   ipc.calls = [];
   ipc.answers = {
@@ -381,5 +387,51 @@ describe("the plugins for who was already welcomed", () => {
     render(<News />);
 
     expect(await screen.findByText(TITLE())).toBeTruthy();
+  });
+
+  const waits = (id: string) => {
+    const kept = {
+      ...keptStopped(id, { official: true, stopped: false }),
+      paused: { id, version: "2.0.0" },
+    };
+    ipc.answers.plugins_listed = () =>
+      Promise.resolve({ plugins: [kept.row], community: false, mermaid: null });
+    ipc.answers.plugins_paused = () => Promise.resolve([kept.paused]);
+    ipc.answers.plugin_kept = () => Promise.resolve(kept);
+  };
+
+  it("marks the paused one and no longer says that all come turned on", async () => {
+    due();
+    waits("diary");
+    render(<News />);
+
+    await screen.findByText(TITLE());
+    expect(screen.getByText(t("welcomePluginsWaits"))).toBeTruthy();
+    expect(screen.queryByText(perCount("welcomePluginsWhy", 5))).toBeNull();
+    const marked = screen
+      .getAllByRole("listitem")
+      .filter((one) => one.textContent?.includes(t("pluginPaused")));
+    expect(marked).toHaveLength(1);
+    expect(marked[0].textContent).toContain(t("welcomePluginDiary"));
+  });
+
+  it("says they come turned on when the paused one is not among those it carries", async () => {
+    due();
+    carries("ideas");
+    waits("diary");
+    render(<News />);
+
+    await screen.findByText(TITLE(1));
+    expect(screen.getByText(perCount("welcomePluginsWhy", 1))).toBeTruthy();
+    expect(screen.queryByText(t("pluginPaused"))).toBeNull();
+  });
+
+  it("still shows when what waits cannot be read", async () => {
+    due();
+    ipc.answers.plugins_listed = () => Promise.reject(new Error("unreadable"));
+    render(<News />);
+
+    expect(await screen.findByText(TITLE())).toBeTruthy();
+    expect(screen.queryByText(t("pluginPaused"))).toBeNull();
   });
 });
