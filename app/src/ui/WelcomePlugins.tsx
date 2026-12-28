@@ -5,6 +5,7 @@ import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { perCount, t } from "../locales";
 import { OFFICIAL_ICONS } from "../officialIcons";
 import { OFFICIAL_WHY } from "../officialWords";
+import { readWaiting, useWaiting } from "../plugins/waiting";
 import { askCarried, type Official } from "../plugins/went";
 import Glyph from "./Glyph";
 import Modal from "./Modal";
@@ -29,6 +30,8 @@ interface Props {
 
 export default function WelcomePlugins({ carried, path, onBack, onNext }: Props) {
   const go = useRef<HTMLButtonElement>(null);
+  const waiting = useWaiting();
+  const waits = (id: Official) => waiting.some(({ row }) => row.id === id);
   const next = () => {
     void pluginsMet().catch(() => undefined);
     onNext();
@@ -42,7 +45,9 @@ export default function WelcomePlugins({ carried, path, onBack, onNext }: Props)
     >
       {path && <Dots at={path.at} steps={path.steps} />}
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
-        {perCount("welcomePluginsWhy", carried.length)}
+        {carried.some(waits)
+          ? t("welcomePluginsWaits")
+          : perCount("welcomePluginsWhy", carried.length)}
       </p>
       {!path && (
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">{t("welcomePluginsSame")}</p>
@@ -52,7 +57,14 @@ export default function WelcomePlugins({ carried, path, onBack, onNext }: Props)
           <li key={name} className="flex items-start gap-2.5">
             <Glyph name={OFFICIAL_ICONS[id]} className="mt-0.5 h-4 w-4 shrink-0 text-soft" />
             <span className="min-w-0">
-              <span className="block text-[13px] font-medium">{t(name)}</span>
+              <span className="block text-[13px] font-medium">
+                {t(name)}
+                {waits(id) && (
+                  <span className="ml-2 text-[11.5px] font-semibold text-hue-amber">
+                    {t("pluginPaused")}
+                  </span>
+                )}
+              </span>
               <span className="block text-[11.5px] leading-relaxed text-soft">
                 {t(OFFICIAL_WHY[id])}
               </span>
@@ -89,6 +101,7 @@ export function MeetPlugins() {
   useEffect(() => {
     syncState()
       .then((state) => (state.meetsPlugins ? askCarried() : []))
+      .then((carried) => (carried.length > 0 ? readWaiting().then(() => carried) : carried))
       // Under a dialog that opened by itself, it waits for the next start: one at a time.
       .then((carried) => !document.querySelector('[role="dialog"]') && setDue(carried))
       .catch(() => undefined);

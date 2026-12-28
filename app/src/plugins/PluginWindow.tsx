@@ -138,6 +138,16 @@ export default function PluginWindow({ id, permission }: Props) {
       .finally(() => setWorking(false));
   };
 
+  // Paused, what it asks for is all there is to see here, so it opens with it; once, or closing it would bring it back.
+  const waits = kept?.paused != null;
+  const shown = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the first time it is known to wait
+  useEffect(() => {
+    if (!waits || shown.current) return;
+    shown.current = true;
+    answer();
+  }, [waits]);
+
   const remove = async () => {
     const said = fill("pluginRemoveSure", name);
     const back = kept?.row.official ? `${said} ${t("pluginRemoveBack")}` : said;
