@@ -17,7 +17,7 @@ import {
   WIDEST,
 } from "../breadth";
 import type { Filed } from "../core";
-import { DOC_ASIDE_FROM, DOC_FROM } from "../layout";
+import { DOC_ASIDE_FROM, MIDDLE_FROM } from "../layout";
 import { t } from "../locales";
 import { DOC } from "../markdown";
 import Docs from "../ui/Docs";
@@ -219,15 +219,15 @@ describe("the column beside a document", () => {
     expect(column()).toBeNull();
   });
 
-  it("shows itself by default right at the 1576 threshold", async () => {
-    widen(1576);
+  it("shows itself by default in the narrowest window there is", async () => {
+    widen(1200);
     show();
 
     expect(await screen.findByRole("complementary", { name: "About this document" })).toBeTruthy();
   });
 
   it("stays away by default a pixel short of the room it needs beside the sidebar", async () => {
-    widen(1575);
+    widen(DOC_ASIDE_FROM + NARROWEST + 8 - 1);
     show();
 
     await screen.findByLabelText("editor");
@@ -299,11 +299,11 @@ describe("the column beside a document", () => {
     );
     await screen.findByLabelText("editor");
     expect(column()).toBeNull();
-    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(928));
+    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(794 + 48));
 
     await userEvent.click(await screen.findByRole("button", { name: t("asideShow") }));
     expect(await screen.findByRole("complementary", { name: "About this document" })).toBeTruthy();
-    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(928 + 324));
+    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(794 + 48 + 324));
     act(() => unwiden());
   });
 
@@ -339,10 +339,9 @@ describe("the column beside a document", () => {
     act(() => unwiden());
   });
 
-  it("stays up when sheets are switched on from a column asked for on a narrow window", async () => {
+  it("stays up when sheets are switched on in the narrowest window there is", async () => {
     widen(1200);
     show();
-    await userEvent.click(await screen.findByRole("button", { name: t("asideShow") }));
     const column = await screen.findByRole("complementary", { name: "About this document" });
     // The panels are drawn into the column just after it mounts, so the paper is waited for.
     await userEvent.click(within(column).getByRole("tab", { name: t("designIs") }));
@@ -453,7 +452,7 @@ describe("where the document rests", () => {
 
   it("moves the text aside for a column asked for on a narrow window, never lying over it", async () => {
     act(() => fold(true));
-    widen(1100);
+    widen(920);
     show();
     await userEvent.click(await screen.findByRole("button", { name: t("asideShow") }));
     await screen.findByRole("complementary", { name: "About this document" });
@@ -677,125 +676,71 @@ describe("the panel gives way before the sidebar does", () => {
     render(<Quiet />);
   });
 
-  it("shows the panel from 1576 with the sidebar of 316 untouched", async () => {
-    widen(1576);
-    await ready();
-    expect(await panel()).toBeTruthy();
-    expect(side()).toBe(316);
+  it.each([
+    [1200, 304],
+    [1280, 304],
+    [1366, 304],
+    [1440, 316],
+    [1536, 316],
+  ])(
+    "keeps the sidebar and the panel open at %i, and the text takes what is left",
+    async (across, bar) => {
+      widen(across);
+      await ready();
 
-    resize(1700);
+      expect(await panel()).toBeTruthy();
+      expect(side()).toBe(bar);
+      expect(across - bar - 8 - 324).toBeGreaterThanOrEqual(MIDDLE_FROM);
+    },
+  );
+
+  it("hides the panel first and folds the sidebar last, once the window goes under 1200", async () => {
+    widen(1200);
+    await ready();
+    await panel();
+
+    resize(1186);
     expect(column()).not.toBeNull();
-    expect(side()).toBe(316);
-  });
+    expect(side()).toBe(NARROWEST);
 
-  it("hides the panel a pixel short of the room, keeping the sidebar open", async () => {
-    widen(1575);
-    await ready();
-
-    expect(column()).toBeNull();
-    expect(side()).toBe(316);
-  });
-
-  it("keeps the shipped sidebar of 304 open below 1440, with the panel hidden", async () => {
-    widen(1439);
-    await ready();
-
+    resize(1185);
     expect(column()).toBeNull();
     expect(side()).toBe(304);
+
+    resize(880);
+    expect(side()).toBe(304);
+    resize(879);
+    expect(side()).toBe(RAIL);
   });
 
-  it("folds the shipped sidebar only under 1240, where the text would get less than 928", async () => {
-    widen(1700);
+  it("narrows a sidebar of 480 before the panel goes, and gives its width back", async () => {
+    act(() => dragTo(WIDEST));
+    widen(1372);
     await ready();
+    expect(await panel()).toBeTruthy();
+    expect(side()).toBe(WIDEST);
 
-    for (const across of [1575, 1440, 1439, 1300, 1240]) {
-      resize(across);
-      expect(column()).toBeNull();
-      expect(side()).toBeGreaterThan(RAIL);
-    }
-    resize(1239);
-    expect(side()).toBe(RAIL);
     resize(1200);
-    expect(side()).toBe(RAIL);
-    expect(1200 - RAIL - 8).toBeGreaterThanOrEqual(DOC_FROM);
-  });
+    expect(column()).not.toBeNull();
+    expect(side()).toBe(1200 - 8 - DOC_ASIDE_FROM);
 
-  it("hides the panel under 1740 with a sidebar of 480, and keeps the sidebar", async () => {
-    act(() => dragTo(WIDEST));
-    widen(1740);
-    await ready();
-    expect(await panel()).toBeTruthy();
-    expect(side()).toBe(WIDEST);
-
-    resize(1739);
-    expect(column()).toBeNull();
+    resize(1372);
     expect(side()).toBe(WIDEST);
   });
 
-  it("folds a sidebar of 480 only under 1416", async () => {
-    act(() => dragTo(WIDEST));
-    widen(1416);
-    await ready();
-    expect(side()).toBe(WIDEST);
-
-    resize(1415);
-    expect(side()).toBe(RAIL);
-    expect(column()).toBeNull();
-  });
-
-  it("hides the panel under 1612 with a sidebar of 352, and folds it under 1288", async () => {
-    act(() => dragTo(352));
-    widen(1612);
-    await ready();
-    expect(await panel()).toBeTruthy();
-    expect(side()).toBe(352);
-
-    resize(1611);
-    expect(column()).toBeNull();
-    expect(side()).toBe(352);
-
-    resize(1288);
-    expect(side()).toBe(352);
-    resize(1287);
-    expect(side()).toBe(RAIL);
-  });
-
-  it("hides the panel under 1554 with the narrowest sidebar, and folds it under 1230", async () => {
-    act(() => dragTo(NARROWEST));
-    widen(1554);
-    await ready();
-    expect(await panel()).toBeTruthy();
-    expect(side()).toBe(NARROWEST);
-
-    resize(1553);
-    expect(column()).toBeNull();
-    expect(side()).toBe(NARROWEST);
-
-    resize(1230);
-    expect(side()).toBe(NARROWEST);
-    resize(1229);
-    expect(side()).toBe(RAIL);
-  });
-
-  it("goes from everything to the rail without ever crowding the text, sweeping 1780 down to 1200", async () => {
+  it("never crowds the text, sweeping 1780 down to 880 with a sidebar of 480", async () => {
     act(() => dragTo(WIDEST));
     widen(1780);
     await ready();
     await panel();
 
-    const seen: [number, boolean, number][] = [];
-    for (let across = 1780; across >= 1200; across -= 10) {
+    for (let across = 1780; across >= 880; across -= 10) {
       resize(across);
-      seen.push([across, column() !== null, side()]);
+      const taken = side() + 8 + (column() ? 324 : 0);
+      expect(across - taken, String(across)).toBeGreaterThanOrEqual(MIDDLE_FROM);
+      expect(side(), String(across)).toBeGreaterThan(RAIL);
+      expect(column() !== null, String(across)).toBe(across >= 1186);
     }
-
-    for (const [across, beside, bar] of seen) {
-      if (beside) expect(across - bar - 8).toBeGreaterThanOrEqual(DOC_ASIDE_FROM);
-      else expect(across - bar - 8).toBeGreaterThanOrEqual(DOC_FROM);
-    }
-    expect(seen.find(([, beside]) => !beside)?.[0]).toBe(1730);
-    expect(seen.find(([, , bar]) => bar === RAIL)?.[0]).toBe(1410);
-    expect(seen[seen.length - 1]).toEqual([1200, false, RAIL]);
   });
 
   it("draws the same layout at every width, whichever way the window arrived", async () => {
@@ -804,12 +749,12 @@ describe("the panel gives way before the sidebar does", () => {
     await ready();
     await panel();
     const down = new Map<number, [boolean, number]>();
-    for (let across = 1780; across >= 1200; across -= 20) {
+    for (let across = 1780; across >= 860; across -= 20) {
       resize(across);
       down.set(across, [column() !== null, side()]);
     }
 
-    for (let across = 1200; across <= 1780; across += 20) {
+    for (let across = 860; across <= 1780; across += 20) {
       resize(across);
       expect([column() !== null, side()]).toEqual(down.get(across));
     }
@@ -845,15 +790,15 @@ describe("the panel gives way before the sidebar does", () => {
 
   it("keeps the panel at a width where a sidebar left open would hide it, once folded by hand", async () => {
     act(() => fold(true));
-    widen(1400);
+    widen(1100);
     await ready();
 
     expect(await panel()).toBeTruthy();
     expect(side()).toBe(RAIL);
   });
 
-  it("hides the panel before folding the sidebar when the window shrinks again after asking for it", async () => {
-    widen(1400);
+  it("folds the sidebar for a panel asked for by hand where both do not fit, until the window grows", async () => {
+    widen(1100);
     await ready();
     expect(column()).toBeNull();
     expect(side()).toBe(304);
@@ -866,7 +811,7 @@ describe("the panel gives way before the sidebar does", () => {
     expect(column()).not.toBeNull();
     expect(side()).toBe(316);
 
-    resize(1400);
+    resize(1100);
     expect(column()).toBeNull();
     expect(side()).toBe(304);
   });
@@ -883,32 +828,29 @@ describe("the panel gives way before the sidebar does", () => {
     expect(side()).toBe(RAIL);
   });
 
-  it("asks A4 sheets no more room than a column, since the text already needs 928", async () => {
+  it("asks for sheets the width of their paper, narrowing the sidebar before the panel goes", async () => {
     store.body = SHEETS;
-    widen(1576);
+    widen(1490);
     await ready();
     expect(await panel()).toBeTruthy();
     expect(side()).toBe(316);
 
-    resize(1575);
+    resize(1468);
+    expect(column()).not.toBeNull();
+    expect(side()).toBe(NARROWEST);
+    resize(1467);
     expect(column()).toBeNull();
     expect(side()).toBe(316);
   });
 
-  it("asks a wider paper its own width and margins, hiding the panel before folding the sidebar", async () => {
+  it("folds the sidebar only for a paper too wide for the window beside it", async () => {
     store.body = TABLOID;
-    widen(1752);
+    widen(1406);
     await ready();
-    expect(await panel()).toBeTruthy();
-    expect(side()).toBe(316);
-
-    resize(1751);
     expect(column()).toBeNull();
-    expect(side()).toBe(316);
+    expect(side()).toBe(NARROWEST);
 
-    resize(1416);
-    expect(side()).toBe(316);
-    resize(1415);
+    resize(1405);
     expect(side()).toBe(RAIL);
   });
 
@@ -942,7 +884,7 @@ describe("what a document tells the window it needs", () => {
     mount(onRoom, "a3f1-0001");
     await screen.findByRole("complementary", { name: "About this document" });
 
-    await waitFor(() => expect(last(onRoom)).toBe(DOC_FROM + 324));
+    await waitFor(() => expect(last(onRoom)).toBe(DOC_ASIDE_FROM));
   });
 
   it("asks for the text alone when the panel hid by itself", async () => {
@@ -951,7 +893,7 @@ describe("what a document tells the window it needs", () => {
     mount(onRoom, "a3f1-0001");
     await screen.findByLabelText("editor");
 
-    await waitFor(() => expect(last(onRoom)).toBe(DOC_FROM));
+    await waitFor(() => expect(last(onRoom)).toBe(MIDDLE_FROM));
   });
 
   it("asks for the text alone once the panel is closed by hand", async () => {
@@ -959,7 +901,7 @@ describe("what a document tells the window it needs", () => {
     mount(onRoom, "a3f1-0001");
     await userEvent.click(await screen.findByRole("button", { name: t("asideHide") }));
 
-    await waitFor(() => expect(last(onRoom)).toBe(DOC_FROM));
+    await waitFor(() => expect(last(onRoom)).toBe(MIDDLE_FROM));
   });
 
   it("asks for the text again once the panel is hidden by hand and the window grows", async () => {
@@ -968,7 +910,7 @@ describe("what a document tells the window it needs", () => {
     await userEvent.click(await screen.findByRole("button", { name: t("asideHide") }));
     resize(1900);
 
-    await waitFor(() => expect(last(onRoom)).toBe(DOC_FROM));
+    await waitFor(() => expect(last(onRoom)).toBe(MIDDLE_FROM));
     expect(column()).toBeNull();
   });
 
@@ -985,32 +927,23 @@ describe("what a document tells the window it needs", () => {
     await waitFor(() => expect(last(onRoom)).toBe(1300 - RAIL - 8));
   });
 
-  it("asks what the rail leaves for a panel forced at 1300, which folds the shipped sidebar", async () => {
-    widen(1300);
+  it("asks what the rail leaves for a panel forced at 900, which folds the shipped sidebar", async () => {
+    widen(900);
     const onRoom = vi.fn();
     mount(onRoom, "a3f1-0001");
     await userEvent.click(await screen.findByRole("button", { name: t("asideShow") }));
 
-    await waitFor(() => expect(last(onRoom)).toBe(1300 - RAIL - 8));
-    expect(givesWay(1300, last(onRoom), null)).toBe(true);
+    await waitFor(() => expect(last(onRoom)).toBe(900 - RAIL - 8));
+    expect(givesWay(900, last(onRoom), null)).toBe(true);
   });
 
-  it("asks the text and the panel for a panel forced at 1400, where the rail leaves enough", async () => {
-    widen(1400);
+  it("asks the text and the panel for a panel forced at 1100, where the rail leaves enough", async () => {
+    widen(1100);
     const onRoom = vi.fn();
     mount(onRoom, "a3f1-0001");
     await userEvent.click(await screen.findByRole("button", { name: t("asideShow") }));
 
-    await waitFor(() => expect(last(onRoom)).toBe(DOC_FROM + 324));
-  });
-
-  it("asks what the rail leaves for a panel forced at 1200", async () => {
-    widen(1200);
-    const onRoom = vi.fn();
-    mount(onRoom, "a3f1-0001");
-    await userEvent.click(await screen.findByRole("button", { name: t("asideShow") }));
-
-    await waitFor(() => expect(last(onRoom)).toBe(1200 - RAIL - 8));
+    await waitFor(() => expect(last(onRoom)).toBe(DOC_ASIDE_FROM));
   });
 
   it("asks nothing with no document", async () => {

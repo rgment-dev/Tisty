@@ -5,7 +5,8 @@ import { useFleetingHeld } from "./fleeting";
 import { noticeBehind } from "./refusal";
 
 const LOOKS_AGAIN = 6 * 60 * 60 * 1000;
-const TIGHT = 1308;
+// Under the narrowest the window opens, a task takes the whole of it.
+const TIGHT = 1200;
 
 export function useUpdates() {
   const [ready, setReady] = useState<Ready | null>(null);

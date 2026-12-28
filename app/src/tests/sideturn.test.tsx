@@ -170,8 +170,8 @@ describe("the room a rail put away asks for", () => {
       expect(laid(hidden, true)).toMatchObject({
         upcoming: false,
         beside: true,
-        room: 964,
-        lane: "@min-[964px]:pr-[404px]",
+        room: 884,
+        lane: "@min-[884px]:pr-[404px]",
       });
   });
 });

@@ -52,7 +52,7 @@ export default function Margins() {
       {beside && lane && (
         <div
           data-tauri-drag-region
-          className="absolute top-0 right-0 hidden h-[50px] w-[404px] @min-[964px]:block"
+          className="absolute top-0 right-0 hidden h-[50px] w-[404px] @min-[884px]:block"
         />
       )}
       {upcoming && (

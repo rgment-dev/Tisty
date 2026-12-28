@@ -5,6 +5,7 @@ import {
   dragTo,
   fold,
   givesWay,
+  leavesRoom,
   NARROW_WINDOW,
   NARROWEST,
   nudge,
@@ -17,7 +18,7 @@ import {
   WIDEST,
 } from "../breadth";
 import { toldAside } from "../coming";
-import { asideRoom, DOC_ASIDE_FROM, DOC_FROM, layoutOf, SPREAD_ROOM } from "../layout";
+import { asideRoom, DOC_ASIDE_FROM, layoutOf, MIDDLE_FROM, SPREAD_ROOM } from "../layout";
 import { t } from "../locales";
 import Sidebar from "../ui/Sidebar";
 import type { Chosen } from "../views";
@@ -59,7 +60,7 @@ function Roomed({ need }: { need: number }) {
 }
 
 function Left({ need }: { need: number }) {
-  useRoomFor(need);
+  useRoomFor(need, true);
   return <output>{String(useLeavesRoom(need))}</output>;
 }
 
@@ -74,12 +75,24 @@ describe("what the window can leave past the sidebar", () => {
     sized(wide);
   });
 
-  it("counts the sidebar as folding, unless the person holds it open", () => {
+  it("counts the sidebar as the person left it, and folded only where they folded it", () => {
     sized(1440);
     render(<Left need={SPREAD_ROOM} />);
-    expect(width()).toBe("true");
+    expect(width()).toBe("false");
 
-    act(() => fold(false));
+    act(() => fold(true));
+    expect(width()).toBe("true");
+  });
+
+  it("counts a wide sidebar as narrow as it can go", () => {
+    act(() => dragTo(WIDEST));
+    sized(SPREAD_ROOM + NARROWEST + 8);
+    const { unmount } = render(<Left need={SPREAD_ROOM} />);
+    expect(width()).toBe("true");
+    unmount();
+
+    sized(SPREAD_ROOM + NARROWEST + 8 - 1);
+    render(<Left need={SPREAD_ROOM} />);
     expect(width()).toBe("false");
   });
 });
@@ -226,18 +239,18 @@ describe("the sidebar gives way to the column on the right", () => {
     expect(width()).toBe(String(RAIL));
   });
 
-  it("forgets a hand open once a narrower sidebar no longer crowds the column", () => {
+  it("narrows a sidebar that crowds the column, down to its narrowest", () => {
     resize(1190);
     const { rerender } = render(<Roomed need={884} />);
     act(() => fold(false));
-    expect(width()).toBe("304");
+    expect(width()).toBe(String(1190 - 8 - 884));
 
     act(() => dragTo(NARROWEST));
     rerender(<Roomed need={884} />);
     expect(width()).toBe(String(NARROWEST));
 
     act(() => dragTo(400));
-    expect(width()).toBe(String(RAIL));
+    expect(width()).toBe(String(1190 - 8 - 884));
   });
 
   it("leaves the choice made where there is room as it was", () => {
@@ -260,6 +273,12 @@ describe("the sidebar gives way to the column on the right", () => {
     expect(width()).toBe("304");
   });
 
+  it("folds nothing for a view that can go without its right side", () => {
+    expect(givesWay(1100, 884, null)).toBe(true);
+    expect(givesWay(1100, 884, null, true)).toBe(false);
+    expect(givesWay(NARROW_WINDOW - 1, 884, null, true)).toBe(true);
+  });
+
   it("changes nothing in a wide window that has room for the view", () => {
     resize(1400);
     render(<Roomed need={884} />);
@@ -274,13 +293,30 @@ describe("the sidebar gives way to the column on the right", () => {
   });
 });
 
+describe("both sides in the narrowest window there is", () => {
+  const least = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).app.windows[0];
+
+  it.each([least.minWidth, 1280, 1366, 1440, 1536])("stay open at %i", (across) => {
+    for (const side of ["tabs", "rail"] as const)
+      for (const open of [false, true])
+        for (const chosen of [{ named: "tasks" }, { named: "tags" }, { list: "L" }] as Chosen[]) {
+          const laid = layoutOf({ chosen, open, mode: "columns", tight: false, calm: true, side });
+          expect(laid.beside || laid.upcoming).toBe(true);
+          for (const width of [null, NARROWEST, WIDEST]) {
+            expect(leavesRoom(across, laid.room, { width, folded: false })).toBe(true);
+            expect(givesWay(across, laid.room, width, true)).toBe(false);
+          }
+        }
+  });
+});
+
 describe("what each view needs on its right", () => {
   const room = (chosen: Chosen, open = false) =>
     layoutOf({ chosen, open, mode: "columns", tight: false, calm: true }).room;
 
   it("asks room for the day beside the tasks, more with a task open, and for a document's column", () => {
     expect(room({ named: "tasks" })).toBe(884);
-    expect(room({ named: "tasks" }, true)).toBe(964);
+    expect(room({ named: "tasks" }, true)).toBe(884);
     expect(room({ named: "docs", doc: "a.md" })).toBe(DOC_ASIDE_FROM);
     expect(room({ named: "docs" })).toBe(0);
     const asked = layoutOf({
@@ -289,9 +325,9 @@ describe("what each view needs on its right", () => {
       mode: "columns",
       tight: false,
       calm: true,
-      docRoom: 928,
+      docRoom: 842,
     });
-    expect(asked.room).toBe(928);
+    expect(asked.room).toBe(842);
     expect(room({ named: "spread" })).toBe(0);
   });
 });
@@ -308,8 +344,9 @@ describe("an open task beside the spread", () => {
     });
 
   it("asks the window for room for the days and the detail together", () => {
-    expect(spread(true).room).toBe(SPREAD_ROOM);
-    expect(spread(true, false).room).toBe(0);
+    expect(spread(false).room).toBe(SPREAD_ROOM);
+    expect(spread(true).room).toBe(0);
+    expect(spread(false, false).room).toBe(0);
   });
 
   it("stands beside only where both fit whole, and takes the whole page where they do not", () => {
@@ -330,12 +367,12 @@ describe("the main window opens wide enough for the sidebar", () => {
   const opens = main.width;
 
   it("keeps the widest sidebar open beside the text of a document", () => {
-    expect(givesWay(opens, DOC_FROM, WIDEST)).toBe(false);
+    expect(givesWay(opens, MIDDLE_FROM, WIDEST)).toBe(false);
   });
 
   it("keeps the shipped sidebar open beside the text of a document", () => {
     expect(opens).toBe(1640);
-    expect(givesWay(opens, DOC_FROM, null)).toBe(false);
+    expect(givesWay(opens, MIDDLE_FROM, null)).toBe(false);
   });
 
   it("keeps the shipped sidebar open beside a document with its column", () => {
@@ -359,13 +396,13 @@ describe("what a document asks of the window", () => {
     }).room;
 
   it("adds up the text and the panel", () => {
-    expect(DOC_ASIDE_FROM).toBe(DOC_FROM + asideRoom("tabs"));
-    expect(DOC_FROM).toBe(928);
-    expect(DOC_ASIDE_FROM).toBe(1252);
+    expect(DOC_ASIDE_FROM).toBe(MIDDLE_FROM + asideRoom("tabs"));
+    expect(MIDDLE_FROM).toBe(560);
+    expect(DOC_ASIDE_FROM).toBe(884);
   });
 
   it("returns the room the document reported, and the panel's room by default", () => {
-    expect(docs(DOC_FROM)).toBe(928);
+    expect(docs(MIDDLE_FROM)).toBe(560);
     expect(docs(1186)).toBe(1186);
     expect(docs()).toBe(DOC_ASIDE_FROM);
   });

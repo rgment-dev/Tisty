@@ -26,20 +26,49 @@ const kept = stored<Breadth>("tisty.breadth", (said) => ({
   folded: said.folded === true,
 }));
 
-const room = { need: 0, held: false };
+const room = { need: 0, soft: false, held: false };
 const heard = new Set<() => void>();
 const tell = () => {
   for (const one of heard) one();
 };
 
-export const givesWay = (across: number, need: number, width: number | null): boolean => {
-  if (across < NARROW_WINDOW) return true;
-  if (!need) return false;
-  const open = width ?? (across >= WIDE_WINDOW ? AS_SHIPPED_WIDE : AS_SHIPPED_WIDTH);
-  return across - open - GUTTER < need && across - RAIL - GUTTER >= need;
+const shipped = (across: number): number =>
+  across >= WIDE_WINDOW ? AS_SHIPPED_WIDE : AS_SHIPPED_WIDTH;
+
+// A sidebar wider than the view can spare narrows before anything on the right goes, and only where that is enough.
+const openWidth = (across: number, need: number, width: number | null): number => {
+  const open = width ?? shipped(across);
+  const spared = across - GUTTER - need;
+  return spared >= NARROWEST ? Math.min(open, spared) : open;
 };
 
-const crowded = () => givesWay(window.innerWidth, room.need, kept.current().width);
+/// Whether what the view asks for fits past the sidebar the person chose, narrowed if need be.
+export const leavesRoom = (across: number, need: number, { width, folded }: Breadth): boolean =>
+  across - (folded ? RAIL : openWidth(across, need, width)) - GUTTER >= need;
+
+/// What a soft view asks for goes without its right side instead, so only a narrow window folds the sidebar for it.
+export const givesWay = (
+  across: number,
+  need: number,
+  width: number | null,
+  soft = false,
+): boolean => {
+  if (across < NARROW_WINDOW) return true;
+  if (!need || soft) return false;
+  return (
+    !leavesRoom(across, need, { width, folded: false }) &&
+    leavesRoom(across, need, { width, folded: true })
+  );
+};
+
+const crowded = () => givesWay(window.innerWidth, room.need, kept.current().width, room.soft);
+
+const shownWidth = (): number | null => {
+  const { width } = kept.current();
+  const across = window.innerWidth;
+  const open = openWidth(across, room.need, width);
+  return open === (width ?? shipped(across)) ? width : open;
+};
 
 const sway = (): Sway => (crowded() ? (room.held ? "held" : "giving") : "free");
 
@@ -61,32 +90,34 @@ const watch = (change: () => void) => {
   };
 };
 
-const seen = (now: Breadth, how: Sway): Breadth => ({
-  width: now.width,
+const seen = (now: Breadth, how: Sway, width: number | null): Breadth => ({
+  width,
   folded: how === "free" ? now.folded : how === "giving",
 });
 
-const current = (): Breadth => seen(kept.current(), sway());
+const current = (): Breadth => seen(kept.current(), sway(), shownWidth());
 
-export const useBreadth = (): Breadth => seen(useStored(kept), useSyncExternalStore(watch, sway));
+export const useBreadth = (): Breadth => {
+  const now = useStored(kept);
+  const how = useSyncExternalStore(watch, sway);
+  return seen(now, how, useSyncExternalStore(watch, shownWidth));
+};
 
-// The sidebar folds to its rail to make room, unless the person holds it open.
-export const useLeavesRoom = (need: number): boolean =>
-  useSyncExternalStore(watch, () => {
-    const wide = window.innerWidth;
-    const side = sway() === "held" ? sideWidth(current(), wide >= WIDE_WINDOW) : RAIL;
-    return wide - side - GUTTER >= need;
-  });
+export const useLeavesRoom = (need: number): boolean => {
+  const { width, folded } = useStored(kept);
+  return useSyncExternalStore(watch, () => leavesRoom(window.innerWidth, need, { width, folded }));
+};
 
 export const useChosenBreadth = (): Breadth => useStored(kept);
 
-export const useRoomFor = (need: number) =>
+export const useRoomFor = (need: number, soft = false) =>
   useLayoutEffect(() => {
-    if (room.need === need) return;
+    if (room.need === need && room.soft === soft) return;
     room.need = need;
+    room.soft = soft;
     room.held = false;
     tell();
-  }, [need]);
+  }, [need, soft]);
 
 const put = (width: number | null, folded: boolean) => {
   if (!crowded()) return kept.put({ width, folded });
