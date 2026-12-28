@@ -801,6 +801,12 @@ function Written({
 
   const mineStands = () => {
     const mine = typed.current;
+    // What was typed while these words were on their way goes after them, and the page is woven with it.
+    const goesOn = () => {
+      if (typed.current === mine) return readAgain();
+      waiting.current = typed.current;
+      flushing.current();
+    };
     setClash(false);
     // What the page moved on with stays wherever it does not clash with these words.
     ensure(mine)
@@ -808,10 +814,13 @@ function Written({
       .then(() => {
         landed();
         known.current = mine;
+        // Should the page not be read again, what is typed on it from here is woven like any other.
+        stale.current = false;
+        print.current = "";
         settled(learnt.current, mine);
         return line.current;
       })
-      .then(readAgain, (e: unknown) => {
+      .then(goesOn, (e: unknown) => {
         failed.current?.(e);
         setClash(true);
       });
