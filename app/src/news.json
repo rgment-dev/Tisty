@@ -3002,7 +3002,7 @@
       },
       {
         "title": "Y además",
-        "said": "con años de historia, la ventana sale enseguida tras actualizar, con un aviso mientras Tisty la lee. El modo enfoque se cierra con el primer Esc y funciona también en Diario, en Ideas y en la vista Markdown. Dos de sus opciones, dejar al centro la línea que escribes y atenuar lo demás, ahora hacen lo que dicen: las enciendes en Configuración › Aspecto y ventana. Y Tisty ya no crea la carpeta Diagramas: si la que creó está vacía, deja de mostrarse, y si guarda algo tuyo, sigue ahí."
+        "said": "al actualizar, Tisty vuelve al frente de las otras ventanas, y si tu historia es larga, un aviso te dice que la está preparando. El modo enfoque se cierra con el primer Esc y funciona también en Diario, en Ideas y en la vista Markdown. Dos de sus opciones, dejar al centro la línea que escribes y atenuar lo demás, ahora hacen lo que dicen: las enciendes en Configuración › Aspecto y ventana. Y Tisty ya no crea la carpeta Diagramas: si la que creó está vacía, deja de mostrarse, y si guarda algo tuyo, sigue ahí. Si usas hooks, cuando cambias uno su tarjeta empieza a contar de nuevo: cuántas veces corrió, cuántas detuvo algo y cuánto tiempo sumó. Ahí también eliges los últimos 7 o 30 días, o «Contar desde ahora» para empezar de cero, sin borrar nada."
       }
     ],
     "en": [
@@ -3052,7 +3052,7 @@
       },
       {
         "title": "And also",
-        "said": "with years of history, the window comes up at once after an update, with a notice while Tisty reads it. Focus mode closes with the first Esc and also works in Diary, in Ideas and in the Markdown view. Two of its options, keeping the line you write in the middle and dimming the rest, now do what they say: you turn them on in Settings › Look and window. And Tisty no longer makes the Diagrams folder: if the one it made is empty, it stops showing, and if it holds something of yours, it stays."
+        "said": "after an update, Tisty comes back in front of the other windows, and if your history is long, a notice says it is getting it ready. Focus mode closes with the first Esc and also works in Diary, in Ideas and in the Markdown view. Two of its options, keeping the line you write in the middle and dimming the rest, now do what they say: you turn them on in Settings › Look and window. And Tisty no longer makes the Diagrams folder: if the one it made is empty, it stops showing, and if it holds something of yours, it stays. If you use hooks, when you change one its card starts counting again: how many times it ran, how many it stopped something and how much time it added. There you can also choose the last 7 or 30 days, or «Count from now» to start from zero, with nothing deleted."
       }
     ],
     "fr": [
@@ -3102,7 +3102,7 @@
       },
       {
         "title": "Et aussi",
-        "said": "avec des années d'historique, la fenêtre s'ouvre tout de suite après une mise à jour, avec un message pendant que Tisty le lit. Le mode concentration se ferme au premier Échap et marche aussi dans Journal, dans Idées et dans la vue Markdown. Deux de ses options, garder au centre la ligne que tu écris et atténuer le reste, font maintenant ce qu'elles disent : tu les actives dans Réglages › Apparence et fenêtre. Et Tisty ne crée plus le dossier Diagrammes : si celui qu'il a créé est vide, il ne s'affiche plus, et s'il contient quelque chose à toi, il reste."
+        "said": "après une mise à jour, Tisty revient devant les autres fenêtres, et si ton historique est long, un message te dit qu'il le prépare. Le mode concentration se ferme au premier Échap et marche aussi dans Journal, dans Idées et dans la vue Markdown. Deux de ses options, garder au centre la ligne que tu écris et atténuer le reste, font maintenant ce qu'elles disent : tu les actives dans Réglages › Apparence et fenêtre. Et Tisty ne crée plus le dossier Diagrammes : si celui qu'il a créé est vide, il ne s'affiche plus, et s'il contient quelque chose à toi, il reste. Si tu utilises des hooks, quand tu en changes un, sa fiche recommence à compter : combien de fois il a tourné, combien de fois il a arrêté quelque chose et combien de temps il a ajouté. Tu peux aussi y choisir les 7 ou 30 derniers jours, ou « Compter à partir de maintenant » pour repartir de zéro, sans rien effacer."
       }
     ]
   }
