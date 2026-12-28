@@ -527,8 +527,8 @@ The full list is in the Tisty Markdown guide, under [what is outside the languag
 
 **The toolbar** stays out of sight until you look for it.
 
-- Rest the mouse on the strip above the sheet, or press `Ctrl`/`⌘` + `F1`, and a row of icons shows over the page: bold, italic, underline, strikethrough, code, link, the yellow pen, heading, lists, checks, table, undo and redo. **More tools** holds the rest.
-- Typing sends it away. Its pin, or **Pin the toolbar** in the palette, keeps it.
+- Put the cursor in the sheet, or press `Ctrl`/`⌘` + `F1`, and a row of icons shows over the page: bold, italic, underline, strikethrough, code, link, the yellow pen, heading, lists, checks, table, undo and redo. **More tools** holds the rest.
+- It goes when the cursor leaves the sheet. Its pin, or **Pin the toolbar** in the palette, keeps it.
 - With `Ctrl`/`⌘` + `F1`, ← → walk it and `Esc` goes back to the text.
 - It does not show in focus mode, in reader mode, on a locked page or in the Markdown view.
 
