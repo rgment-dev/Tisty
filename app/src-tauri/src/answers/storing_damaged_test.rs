@@ -390,3 +390,41 @@ fn an_older_text_someone_chooses_on_purpose_is_told_as_the_last_one() {
     let print = tisty_core::docs::print_of_text(OLDER);
     assert_eq!(two.last(&file), Some(print));
 }
+
+#[test]
+fn hanging_a_page_in_a_book_left_behind_never_makes_its_older_text_the_last_one() {
+    let (one, two) = (machine(), machine());
+    let plain = Arc::new(Shelf::default());
+    let made = || {
+        crate::answers::papers::doc_made(&mut held(&one.session), None, None, false)
+            .unwrap()
+            .id
+    };
+    let (book, page) = (made(), made());
+    let older = format!("# El libro\n\n![Uno](tisty:doc/{page})\n");
+    let later = format!("# El libro\n\nlo último\n\n![Uno](tisty:doc/{page})\n");
+    one.writes(&book, &older);
+    one.writes(&page, "# Uno\n");
+    two.keeps_the_store_of(&one);
+    one.knows(&two);
+    two.knows(&one);
+    one.round(&plain).unwrap();
+    two.round(&plain).unwrap();
+    one.writes(&book, &later);
+    one.round(&plain).unwrap();
+    spoiled(&plain, &format!("sealed/docs/{book}.md"));
+    let _ = two.round(&plain);
+    assert_eq!(two.body(&book), older);
+    let last = one.last(&book);
+    let id = |file: &str| {
+        let session = held(&two.session);
+        let mut docs = session.state.docs.values();
+        docs.find(|one| one.file == file).unwrap().id
+    };
+    let (up, under) = (id(&book), id(&page));
+
+    crate::answers::papers::hung_under(&mut held(&two.session), under, Some(up)).unwrap();
+
+    assert_eq!(held(&two.session).state.docs[&under].page_of, Some(up));
+    assert_eq!(two.last(&book), last);
+}

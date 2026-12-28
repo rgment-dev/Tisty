@@ -531,8 +531,14 @@ pub fn doc_page(
     let page_of = page_of
         .map(|up| up.parse().map_err(|_| Refusal::of("noSuchDoc")))
         .transpose()?;
-    let mut session = held(&session);
+    hung_under(&mut held(&session), id, page_of)
+}
 
+pub(crate) fn hung_under(
+    session: &mut Session,
+    id: tisty_core::model::DocId,
+    page_of: Option<tisty_core::model::DocId>,
+) -> Answer<()> {
     match session.state.docs.get(&id) {
         None => return Err(Refusal::of("noSuchDoc")),
         Some(one) if one.page_of == page_of => return Ok(()),
@@ -542,7 +548,7 @@ pub fn doc_page(
         return Err(Refusal::of("lockedStaysPut"));
     }
     doc_out(&session.state, id)?;
-    super::placing::may_hang(&session, id, page_of)?;
+    super::placing::may_hang(session, id, page_of)?;
     if let Some(up) = page_of {
         if up == id {
             return Err(Refusal::of("pageOfPage"));
