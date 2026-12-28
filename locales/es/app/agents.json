@@ -86,6 +86,7 @@
   "hooksAmiss_other": "{{count}} hooks tuyos conviene revisarlos",
   "hooksAmissWhy": "Tisty mide cómo corren tus hooks y no los cambia: qué hacer con cada uno lo decides tú.",
   "hooksAmissOpen": "Abrir",
+  "hooksAmissSince": "contando desde el {{name}}",
   "hookScoreOf": "{{name}} de 5",
   "hookScoreNone": "Sin nota aún",
   "hookScoreWait": "{{name}} de {{other}} horas de uso",

@@ -5,6 +5,7 @@ import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
 import { pluginCopy } from "../api/plugins";
 import type { Anchor } from "../ui/menuKeys";
+import { marksHooks } from "./agentsMarking";
 import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
 import { type Ahead, allAhead, allowedOf } from "./ahead";
@@ -158,6 +159,7 @@ export default function PluginCard(props: Props) {
       ...settlesChanges(owner, asking),
       ...writesAgents(owner, asking),
       ...writesHooks(owner, asking),
+      ...marksHooks(owner, asking),
       ...settlesDrafts(owner, asking),
       ...syncsAgents(owner, asking),
     };

@@ -177,6 +177,10 @@ fn store(cache: &Path) -> OwnStore {
     OwnStore::of(cache, FOLDER)
 }
 
+pub(crate) fn folder(cache: &Path) -> PathBuf {
+    store(cache).folder().to_path_buf()
+}
+
 pub fn kept(cache: &Path, run: &Run) -> bool {
     let Ok(mut line) = serde_json::to_string(run) else {
         return false;

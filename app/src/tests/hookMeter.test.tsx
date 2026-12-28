@@ -84,6 +84,7 @@ const meter = (more: Partial<Meter> = {}): Meter => ({
   last: "2026-12-08T10:00:00Z",
   warning: null,
   score: null,
+  markedAt: null,
   ...more,
 });
 
@@ -503,6 +504,18 @@ describe("the block of hooks worth a look", () => {
     expect(
       await screen.findByRole("region", { name: "2 of your hooks are worth a look" }),
     ).toBeTruthy();
+  });
+
+  it("says from when it counts only for a hook the person marked", async () => {
+    ipc.meters = [warned({ markedAt: "2026-12-01T10:00:00Z" })];
+    render(<HooksAmiss />);
+    const marked = await screen.findByRole("region", { name: title });
+    expect(marked.textContent).toContain("counting since");
+    cleanup();
+    ipc.meters = [warned()];
+    render(<HooksAmiss />);
+    const plain = await screen.findByRole("region", { name: title });
+    expect(plain.textContent).not.toContain("counting since");
   });
 
   it("leaves out a hook whose page is gone, and offers no Open without a way to open", async () => {

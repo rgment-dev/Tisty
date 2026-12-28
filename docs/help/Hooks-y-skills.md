@@ -483,7 +483,7 @@ Tisty mide cómo corren tus hooks y le pone a cada uno una nota de 1 a 5. Para e
 La fila **Valoración** dice, plegada:
 
 - la nota, con cinco puntos y «3 de 5», y la línea de su lado más flojo, como «Suele tardar 0,4 s; 1 de cada 10 llamadas pasa de 2,0 s»;
-- tres cifras de los últimos 30 días: las llamadas que corrieron, las que detuvo (en un hook al terminar un turno, los turnos que devolvió) y el tiempo que sumó a tus agentes, con el día desde el que hay datos;
+- tres cifras: las llamadas que corrieron, las que detuvo (en un hook al terminar un turno, los turnos que devolvió) y el tiempo que sumó a tus agentes, con el día desde el que se cuenta;
 - un gráfico con una barra por día: ámbar el día con llamadas sin revisar, un punto encima el día en que actuó y una raya donde empieza la versión que corre. Sale con al menos 3 días con llamadas.
 
 **Detalles** abre el resto:
@@ -494,6 +494,15 @@ La fila **Valoración** dice, plegada:
 - sus 3 llamadas más lentas, con «la detuvo» en las que detuvo o, en un hook al terminar un turno, «devolvió el turno»;
 - lo que pasó sin revisar, por motivo, solo si hubo: se le acabó el plazo, la cortó el agente antes, terminó con un código que no es 0 ni 2, su script cambió, falta el intérprete o no arrancó. Ahí también van las que no corrieron porque tú lo decidiste, con la puerta de los agentes cerrada o un agente sin tu sí; esas no son avisos;
 - por lugar y por versión, solo cuando hay más de uno: en este equipo y en una distro de WSL, o con llamadas de dos versiones. Las versiones van de la más reciente a la más antigua, cada una con su nota, o «sin nota» cuando sus llamadas de los últimos 30 días no alcanzan para una.
+
+**Desde cuándo cuenta**
+El día junto a las cifras, como «desde el 8 dic», es un menú. Lo que eliges ahí vale para las cifras, el gráfico, los avisos y **Detalles**:
+
+- **Desde el último cambio**: desde que registraste la versión que corre. Así se abre siempre.
+- **7 días** o **30 días**: también las versiones anteriores que corrieron en ese tiempo.
+- **Contar desde ahora**: empieza de cero en este equipo. Sirve cuando cambias algo que el script lee de otro archivo, porque ese cambio Tisty no lo ve. No borra ningún registro: **Volver a contar todo**, en ese mismo lugar, lo deshace.
+
+La nota y su velocidad no cambian con los días que eliges: son siempre de la versión que registraste. Con **Contar desde ahora**, en cambio, la nota también vuelve a «Sin nota aún».
 
 **Cuándo tiene nota**
 La nota mira solo las llamadas de la versión que registraste, y espera a que esa versión lleve **8 horas de uso** (horas de reloj con al menos una llamada) y 100 llamadas que corrieron. Un hook que corre al empezar una sesión, al enviar un mensaje o al terminar un turno necesita 20.
@@ -532,10 +541,10 @@ Tisty lee el script registrado en este equipo cada vez que la ventana mira cómo
 **Cuándo te avisa**
 
 - **Lento**: con al menos 5 llamadas medidas, su tiempo lento llega al 80 % de su plazo. Con el equipo ocupado se cortará, y la llamada pasará sin revisar.
-- **Sin revisar**: alguna llamada pasó sin revisar en los últimos 7 días.
+- **Sin revisar**: alguna llamada de la versión que registraste pasó sin revisar en los últimos 7 días.
 - **Una nota de 2 o menos.**
 
-Los dos primeros avisos salen en el punto del hook, con un aro amarillo. Los tres salen arriba de **Configuración › Agentes**, en una lista de los hooks que conviene revisar, con **Abrir** para ir a su página. La nota baja no toca el punto. **Ahora no** calla un aviso hasta que haya una llamada sin revisar nueva o cambie el motivo; el de la nota, hasta que cambie la nota o la versión.
+Los dos primeros avisos salen en el punto del hook, con un aro amarillo. Los tres salen arriba de **Configuración › Agentes**, en una lista de los hooks que conviene revisar, con **Abrir** para ir a su página. La nota baja no toca el punto. Si elegiste **Contar desde ahora**, solo avisan las llamadas desde ese momento, y en **Configuración › Agentes** el aviso dice «contando desde el 28 dic 16:40». **Ahora no** calla un aviso hasta que haya una llamada sin revisar nueva o cambie el motivo; el de la nota, hasta que cambie la nota o la versión.
 
 **Qué hacer**
 Si un hook es lento, haz su script más rápido o súbele el plazo en **Cambiar**. Si la cortó el agente, a Tisty no le alcanzó el tiempo para responder: suele pasar con el equipo muy ocupado o una distro de WSL que recién arranca.

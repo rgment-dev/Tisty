@@ -708,15 +708,23 @@ export interface HookMeter {
   readonly days: readonly MeterDay[];
   /** The id of its document. */
   readonly doc: string | null;
-  /** When the first call was. */
+  /** When the first call counted was. With none, from when they count. */
   readonly firstAt: string;
-  /** When the last one was. */
+  /**
+   * When the last one was. With none counted, the last one before, so it may be earlier than
+   * firstAt.
+   */
   readonly lastAt: string;
+  /** From when the person chose to count it, or null. No call before it is in any figure. */
+  readonly markedAt: string | null;
   /** Its name. */
   readonly name: string;
   /** How many ran. */
   readonly ran: number;
-  /** How good it is, or null when it has none. */
+  /**
+   * How good it is, or null when it has none. It is of the version that runs now, whatever the
+   * period.
+   */
   readonly score: MeterScore | null;
   /** Its calls in each WSL distribution. Empty without platform.wsl. */
   readonly seats: readonly MeterPart[];
@@ -923,6 +931,15 @@ export type MeterPartKind =
   | "fast"
   /** Whether it runs only where it is needed. */
   | "fits";
+
+/** Which calls of a hook count. */
+export type MeterPeriod =
+  /** The ones since it was last registered with a change, in the last month. */
+  | "change"
+  /** The ones of the last 7 days. */
+  | "week"
+  /** The ones of the last 30 days. */
+  | "month";
 
 /** The calls around the tools left out of the list. */
 export interface MeterRest {

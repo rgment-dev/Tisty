@@ -147,6 +147,7 @@ pub const fn answers(method: Method) -> bool {
             | Method::AgentsSetHook
             | Method::AgentsRunHook
             | Method::AgentsSetHookEntry
+            | Method::AgentsSetMeterMark
     )
 }
 
@@ -159,6 +160,7 @@ pub fn call(
     match method {
         Method::AgentsRunHook => super::trying::answered(session, record, args),
         Method::AgentsSetHookEntry => super::entry::call(session, record, args),
+        Method::AgentsSetMeterMark => super::marking::call(session, record, args),
         _ => {
             let place = wiring::hooks_place(None).map_err(|_| Refused::Failed)?;
             answered(session, record, &place, method, args)

@@ -8,7 +8,7 @@ use tisty_core::api::syncing::agents::{
 
 use std::path::Path;
 
-use tisty_core::api::mcp::hook_meter::{self, Declared};
+use tisty_core::api::mcp::hook_meter::{self, Counting, Declared, Period};
 use tisty_core::api::mcp::hook_runs::{self, Call, Calls};
 use tisty_core::processes::Held;
 use tisty_core::witness::{self, Fact, channel};
@@ -886,10 +886,19 @@ fn hook_files(session: &impl Reads) -> Vec<(String, String)> {
 
 #[tauri::command]
 pub fn agent_hook_meters(session: tauri::State<'_, Mutex<Session>>) -> Vec<HookMeter> {
-    hook_meters(&session)
+    // What the person mended has to stop being said here too, and the card opens on the same calls.
+    hook_meters(&session, Period::Change)
 }
 
-pub(crate) fn hook_meters(session: &Mutex<Session>) -> Vec<HookMeter> {
+/// The name its calls are kept under, for the one document those are told of.
+pub(crate) fn measured_as(session: &impl Reads, file: &str) -> Option<String> {
+    let files = hook_files(session);
+    let (name, _) = files.iter().find(|(_, one)| one == file)?;
+    let (_, told) = files.iter().find(|(one, _)| one == name)?;
+    (told == file).then(|| name.clone())
+}
+
+pub(crate) fn hook_meters(session: &Mutex<Session>, period: Period) -> Vec<HookMeter> {
     let seen = Aside::of(&held(session));
     let (cache, data) = (
         seen.paths().cache().to_path_buf(),
@@ -911,6 +920,7 @@ pub(crate) fn hook_meters(session: &Mutex<Session>) -> Vec<HookMeter> {
         &files,
         jiff::Timestamp::now(),
         &jiff::tz::TimeZone::system(),
+        period,
     )
 }
 
@@ -936,6 +946,7 @@ pub(super) fn meters_of(
     files: &[(String, String)],
     now: jiff::Timestamp,
     zone: &jiff::tz::TimeZone,
+    period: Period,
 ) -> Vec<HookMeter> {
     let Ok(since) = now.checked_sub(jiff::SignedDuration::from_hours(24 * hook_meter::DAYS)) else {
         return Vec::new();
@@ -943,7 +954,11 @@ pub(super) fn meters_of(
     // One read of the month serves both the meters and the agents that never called a hook.
     let calls = hook_runs::read_calls(at.cache, since);
     let declared = |hook: &str| declared_of(at, &calls, hook, now);
-    hook_meter::measured_with(&calls, now, zone, &declared)
+    let counting = Counting {
+        period,
+        marks: hook_meter::marks(at.cache, now),
+    };
+    hook_meter::counted_with(&calls, now, zone, &declared, &counting)
         .into_iter()
         .map(|mut meter| {
             for seat in &mut meter.seats {

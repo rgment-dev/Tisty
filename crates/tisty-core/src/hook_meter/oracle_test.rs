@@ -327,6 +327,7 @@ fn meter(
         seats: parts(&runs, now, |run| run.distro.as_deref()),
         versions: versions(&versioned, now),
         score: declared.map(|declared| scored(&runs, declared, now)),
+        marked_at: None,
         version,
         times,
         counts,

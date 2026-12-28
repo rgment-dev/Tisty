@@ -4,6 +4,7 @@ import { isWrite } from "../../../npm/create-plugin/template/sdk/line";
 import { patienceFor } from "../../../npm/create-plugin/template/sdk/patience";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "../plugins/agentsImporting";
+import { marksHooks } from "../plugins/agentsMarking";
 import { writesAgents, writesHooks } from "../plugins/agentsProposing";
 import { syncsAgents } from "../plugins/agentsSyncing";
 import type { Methods, Wiring } from "../plugins/bridge";
@@ -48,6 +49,7 @@ const tables: Methods[] = [
   writesHooks(plugin, hand),
   importsAgents(plugin, hand),
   syncsAgents(plugin, hand),
+  marksHooks(plugin, hand),
   deletesEntries(plugin, "diary", hand),
 ];
 
