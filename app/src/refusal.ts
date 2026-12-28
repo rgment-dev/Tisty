@@ -231,7 +231,7 @@ const KNOWN = [
   "cloudKeyLeft",
   "cloudDamagedMany",
   "cloudDamagedHistory",
-  "cloudDamagedPaper",
+  "cloudDamagedPapers",
   "admitNotNow",
   "admitGone",
   "admitTaken",

@@ -11,7 +11,7 @@ use crate::sealing::{plain_of, refused_by, word_here};
 use crate::{Answer, Session, elsewhere, held};
 
 /// A file of the cloud that does not open with its key and nobody has sent again yet.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Damaged {
     /// Its name in the cloud, which no other has.
     pub at: String,
@@ -101,21 +101,30 @@ fn filed<'a>(state: &'a State, file: &str) -> Option<&'a Kept> {
         .find(|one| one.file == file)
 }
 
-/// The title of a document that stops a turn, and the other computers that wrote its last text.
-pub(crate) fn stopping(session: &Session, file: &str) -> (String, Vec<String>) {
-    let Some(kept) = filed(&session.state, file) else {
-        return (file.to_string(), Vec::new());
+/// The documents that stop a turn, each with the other computers that wrote its last text.
+pub(crate) fn stopping(session: &Session, files: &[String]) -> Vec<Damaged> {
+    let on = |kept: &Kept| {
+        kept.told
+            .iter()
+            .filter(|(_, print)| Some(*print) == kept.print.as_ref())
+            .map(|(who, _)| DeviceId(who.clone()))
+            .filter(|who| *who != session.config.device_id)
+            .filter_map(|who| called(&session.state, &who))
+            .collect()
     };
-    let title = kept.title.clone().unwrap_or_else(|| file.to_string());
-    let on = kept
-        .told
+    files
         .iter()
-        .filter(|(_, print)| Some(*print) == kept.print.as_ref())
-        .map(|(who, _)| DeviceId(who.clone()))
-        .filter(|who| *who != session.config.device_id)
-        .filter_map(|who| called(&session.state, &who))
-        .collect();
-    (title, on)
+        .map(|file| {
+            let kept = filed(&session.state, file);
+            Damaged {
+                at: file.clone(),
+                name: kept
+                    .and_then(|kept| kept.title.clone())
+                    .unwrap_or_else(|| file.clone()),
+                on: kept.map(on).unwrap_or_default(),
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

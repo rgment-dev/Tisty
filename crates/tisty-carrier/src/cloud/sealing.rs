@@ -16,7 +16,7 @@ use crate::sealed::Opened;
 use crate::{Expect, Hitch, Remote, Seen};
 
 pub(crate) mod aside;
-use aside::{Lasts, Mended, Sides};
+use aside::{Asked, Mended, Sides};
 
 const JOURNAL: &str = "sealing.json";
 const TWINS: &str = "sealing.twins";
@@ -128,7 +128,7 @@ pub struct Turning {
     journal: Journal,
     pending: Option<Owed>,
     sweep: Option<Sweep>,
-    lasts: Option<Lasts>,
+    asked: Asked,
 }
 
 struct Sweep {
@@ -438,7 +438,7 @@ impl Turning {
             journal,
             pending: None,
             sweep: None,
-            lasts: None,
+            asked: Asked::default(),
         };
         turning.step()?;
         Ok(turning)
@@ -477,7 +477,7 @@ impl Turning {
             journal,
             pending: None,
             sweep: None,
-            lasts: None,
+            asked: Asked::default(),
         })
     }
 
@@ -532,7 +532,7 @@ impl Turning {
             home: home.to_path_buf(),
             was: None,
             sweep: None,
-            lasts: None,
+            asked: Asked::default(),
             journal: Journal {
                 v: SAID,
                 cloud: cloud.to_string(),
@@ -774,6 +774,7 @@ impl Turning {
         self.journal.save(&self.home)?;
         let left = owed.left();
         self.pending = Some(owed);
+        self.all_here(left)?;
         Ok(left.max(1))
     }
 
@@ -917,9 +918,8 @@ impl Turning {
         };
         let (sources, there) = (listed(from)?, listed(to)?);
         let twins = twins(&self.home);
-        let (damaged, mended) = (&mut self.journal.damaged, &mut self.journal.mended);
-        damaged.retain(|name, _| sources.contains_key(name));
-        mended.retain(|name, _| sources.contains_key(name));
+        self.asked_again(|name| sources.contains_key(name));
+        let (damaged, mended) = (&self.journal.damaged, &self.journal.mended);
         let mut owed = Owed {
             copy: Vec::new(),
             // One too big for the side read from was never there to copy, so it is never taken for gone.

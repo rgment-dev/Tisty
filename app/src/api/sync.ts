@@ -424,8 +424,10 @@ export interface SealTold {
   stopped: boolean;
   why: string | null;
   about?: string | null;
-  /** The computers it can be settled from, for a document this one has no last text of. */
-  on?: string[];
+  /** The damaged documents this computer has no last text of. */
+  missing?: DamagedFile[];
+  /** Whether that is only because some history of the cloud was not read here yet. */
+  unread?: boolean;
   waiting?: Cause | "offline" | "cloud" | "local" | "busy" | "budget" | "paused" | null;
 }
 

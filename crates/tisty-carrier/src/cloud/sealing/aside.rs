@@ -80,6 +80,20 @@ pub struct Lasts {
     pub said: Box<AskLast>,
 }
 
+/// What a turn asks of this computer, and the damaged documents it could not answer for.
+#[derive(Default)]
+pub(super) struct Asked {
+    lasts: Option<Lasts>,
+    missing: BTreeSet<String>,
+    unread: bool,
+}
+
+enum Here {
+    Text(String, Vec<u8>),
+    Deleted,
+    Missing,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct Mended {
     from: String,
@@ -107,10 +121,6 @@ pub(super) struct Sides<'a> {
 
 fn too_damaged(cloud: &str) -> Hitch {
     Hitch::Barred(Trouble::DamagedMany(cloud.to_string()))
-}
-
-fn not_here(id: &str) -> Hitch {
-    Hitch::Barred(Trouble::DamagedPaper(id.to_string()))
 }
 
 fn damaged_history(device: &str) -> Hitch {
@@ -144,13 +154,34 @@ fn whole(remote: &dyn Remote, seen: &Seen, at: &Path) -> Result<(), Hitch> {
 
 impl Turning {
     pub fn knowing(mut self, lasts: Lasts) -> Self {
-        self.lasts = Some(lasts);
+        self.asked.lasts = Some(lasts);
         self
     }
 
     /// How many files did not open with their own key, and stay behind.
     pub fn damaged(&self) -> usize {
         self.journal.damaged.len()
+    }
+
+    /// Forgets what was found of files no longer there, and asks again for the documents nobody here could answer for.
+    pub(super) fn asked_again(&mut self, there: impl Fn(&str) -> bool) {
+        self.journal.damaged.retain(|name, _| there(name));
+        self.journal.mended.retain(|name, _| there(name));
+        self.asked.missing.clear();
+        self.asked.unread = false;
+    }
+
+    /// Fails once nothing is left to copy but documents whose last text is not here, so all of them are told at once.
+    pub(super) fn all_here(&mut self, left: usize) -> Result<(), Hitch> {
+        if left > 0 || self.asked.missing.is_empty() {
+            return Ok(());
+        }
+        Err(Hitch::Barred(Trouble::DamagedPapers {
+            files: std::mem::take(&mut self.asked.missing)
+                .into_iter()
+                .collect(),
+            unread: self.asked.unread,
+        }))
     }
 
     /// Fails where more than half of what was read does not open: that is no file gone wrong either.
@@ -184,23 +215,31 @@ impl Turning {
         if let Some(device) = history_of(name) {
             return Err(damaged_history(device));
         }
-        if self.journal.damaged.len() + self.journal.mended.len() >= DAMAGED_AT_MOST {
+        let found =
+            self.journal.damaged.len() + self.journal.mended.len() + self.asked.missing.len();
+        if found >= DAMAGED_AT_MOST {
             return Err(too_damaged(&self.journal.cloud));
         }
-        let last = match paper_in(name) {
-            Some(id) => {
-                self.heard(sides, id)?;
-                self.last_here(id)?
+        let here = match paper_in(name) {
+            Some(id) if self.heard(sides)? => self.last_here(id)?,
+            Some(_) => Here::Missing,
+            None => Here::Deleted,
+        };
+        match here {
+            Here::Text(print, body) => {
+                self.goes_from_here(sides.to, name, revision, (print, body))?;
+                Ok(true)
             }
-            None => None,
-        };
-        let Some((print, body)) = last else {
-            self.journal.mended.remove(name);
-            self.journal.damaged.insert(name.to_string(), revision);
-            return Ok(false);
-        };
-        self.goes_from_here(sides.to, name, revision, (print, body))?;
-        Ok(true)
+            Here::Deleted => {
+                self.journal.mended.remove(name);
+                self.journal.damaged.insert(name.to_string(), revision);
+                Ok(false)
+            }
+            Here::Missing => {
+                self.is_missing(name);
+                Ok(false)
+            }
+        }
     }
 
     fn goes_from_here(
@@ -229,15 +268,22 @@ impl Turning {
         Ok(())
     }
 
-    fn heard(&self, sides: &Sides, id: &str) -> Result<(), Hitch> {
+    fn is_missing(&mut self, name: &str) {
+        let id = paper_in(name).unwrap_or(name).to_string();
+        self.asked.missing.insert(id);
+    }
+
+    fn heard(&mut self, sides: &Sides) -> Result<bool, Hitch> {
         let there = sides.from.list("")?;
         let side = Side {
             listed: &there,
             from: From::Cloud(sides.from),
         };
-        match &self.lasts {
-            Some(lasts) if heard_all(&lasts.data, &side)? => return Ok(()),
-            _ => {}
+        let Some(lasts) = &self.asked.lasts else {
+            return Ok(false);
+        };
+        if heard_all(&lasts.data, &side)? {
+            return Ok(true);
         }
         // A history that does not open is what holds it back then, and nothing done to the document would help.
         for one in &there {
@@ -247,42 +293,48 @@ impl Turning {
                 return Err(damaged_history(device));
             }
         }
-        Err(not_here(id))
+        self.asked.unread = true;
+        Ok(false)
     }
 
     // Read by its print, so a text written since the history was asked never goes for the one it names.
-    fn last_here(&self, id: &str) -> Result<Option<(String, Vec<u8>)>, Hitch> {
-        let lasts = self.lasts.as_ref().ok_or_else(|| not_here(id))?;
+    fn last_here(&self, id: &str) -> Result<Here, Hitch> {
+        let Some(lasts) = &self.asked.lasts else {
+            return Ok(Here::Missing);
+        };
         let print = match (lasts.said)(id) {
             Some(Last::Said(print)) => print,
-            Some(Last::Deleted) => return Ok(None),
-            None => return Err(not_here(id)),
+            Some(Last::Deleted) => return Ok(Here::Deleted),
+            None => return Ok(Here::Missing),
         };
         let at = tisty_core::docs::resolve(&lasts.data.join(PAPERS), id).map_err(broke)?;
         let body = tisty_core::docs::read_as_printed(&at, &print).map_err(broke)?;
-        body.map(|body| Some((print, body)))
-            .ok_or_else(|| not_here(id))
+        Ok(body.map_or(Here::Missing, |body| Here::Text(print, body)))
     }
 
     // Asked again once nobody can write there, as one may have been written or deleted since it went.
     fn still_last(&mut self, sides: &Sides) -> Result<(), Hitch> {
-        let id = |name: &str| paper_in(name).unwrap_or(name).to_string();
         let sent = self.journal.mended.clone();
-        if let Some(first) = sent.keys().next() {
-            self.heard(sides, &id(first))?;
-        }
+        let heard = sent.is_empty() || self.heard(sides)?;
         for (name, Mended { from, print }) in sent {
-            match self.last_here(&id(&name))? {
-                Some(last) if last.0 == print => continue,
-                Some(last) => self.goes_from_here(sides.to, &name, from, last)?,
-                None => {
+            let here = match paper_in(&name) {
+                Some(id) if heard => self.last_here(id)?,
+                _ => Here::Missing,
+            };
+            match here {
+                Here::Text(last, _) if last == print => continue,
+                Here::Text(last, body) => {
+                    self.goes_from_here(sides.to, &name, from, (last, body))?;
+                }
+                Here::Deleted => {
                     self.journal.mended.remove(&name);
                     self.journal.damaged.insert(name, from);
                 }
+                Here::Missing => self.is_missing(&name),
             }
             self.journal.save(&self.home)?;
         }
-        Ok(())
+        self.all_here(0)
     }
 
     /// Leaves what does not open up there just as it was before the place switches, so whoever cleans up the copy before

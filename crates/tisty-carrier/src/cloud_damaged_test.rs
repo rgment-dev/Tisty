@@ -248,7 +248,12 @@ fn stopped(turning: &mut Turning) -> Hitch {
 }
 
 fn not_here() -> Hitch {
-    Hitch::Barred(Trouble::DamagedPaper(DOC.into()))
+    missing(&[DOC], false)
+}
+
+fn missing(files: &[&str], unread: bool) -> Hitch {
+    let files = files.iter().map(|one| one.to_string()).collect();
+    Hitch::Barred(Trouble::DamagedPapers { files, unread })
 }
 
 #[test]
@@ -307,6 +312,33 @@ fn a_turn_stops_where_the_last_text_is_not_here_and_leaves_the_cloud_as_it_was()
 }
 
 #[test]
+fn a_turn_that_stops_names_every_document_at_once_and_has_copied_the_rest() {
+    let at = sharing();
+    let one = at.on("dev_a", Some(0));
+    one.filed("dev_a-0002", "# Otro\n");
+    one.round(Way::Both);
+    at.on("dev_b", Some(0)).round(Way::Both);
+    one.edited(DOC, LAST);
+    one.edited("dev_a-0002", LAST);
+    one.round(Way::Both);
+    for id in [DOC, "dev_a-0002"] {
+        spoiled(&at.fake, &format!("sealed/docs/{id}.md"));
+    }
+    let _ = at.on("dev_b", Some(0)).carry(Way::Both, Holds::Everywhere);
+    let mut turning = at.turning("dev_b", false);
+
+    assert_eq!(stopped(&mut turning), missing(&[DOC, "dev_a-0002"], false));
+
+    let there = at.there(false);
+    assert_eq!(read_there(&*there, &at.held), [7u8; 4_000]);
+    assert!(
+        !Turning::left(&home_of(&at.setting, "dev_b"))
+            .unwrap()
+            .closed
+    );
+}
+
+#[test]
 fn a_turn_goes_on_with_an_older_text_only_once_its_person_writes_in_it() {
     const TAKEN_UP: &str = "# Plan\n\nlo que quedó en el otro, y sigue de aquí\n";
     for off in [false, true] {
@@ -331,7 +363,7 @@ fn a_turn_stops_while_some_history_up_there_was_not_read_here() {
     spoiled(&at.fake, &format!("sealed/{PAPER}"));
     let mut turning = at.turning("dev_b", false);
 
-    assert_eq!(stopped(&mut turning), not_here());
+    assert_eq!(stopped(&mut turning), missing(&[DOC], true));
 
     let _ = at.on("dev_b", Some(0)).carry(Way::Both, Holds::Everywhere);
     to_the_end(&mut turning);
@@ -394,7 +426,7 @@ fn a_history_that_arrives_after_the_text_went_stops_the_turn_before_it_switches(
     two.edited(DOC, LAST);
     let _ = two.carry(Way::Both, Holds::Everywhere);
 
-    assert_eq!(stopped(&mut turning), not_here());
+    assert_eq!(stopped(&mut turning), missing(&[DOC], true));
     let word = word(&at.fake);
     assert_eq!(tisty_sync::key_turn_in(&word), 0, "{word}");
 }

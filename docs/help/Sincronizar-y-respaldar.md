@@ -534,7 +534,7 @@ La **Zona delicada** muestra **Borrar la copia con la llave anterior**, y su bot
 
 Un archivo dañado no se abre ni con su llave. Lo que pasa depende de qué es, y es igual al descifrar tu nube.
 
-- **Un documento.** Si este equipo tiene su última versión, Tisty pone esa y sigue. Si no la tiene, se detiene y te dice cuál es y en qué equipos debería estar. Puedes cancelar y hacerlo desde uno de ellos, o cambiar algo en el documento aquí y reintentar: sigue con la versión que tienes.
+- **Un documento.** Si este equipo tiene su última versión, Tisty pone esa y sigue. Si no la tiene, se detiene y te dice cuáles son esos documentos y en qué equipos debería estar la última. Puedes cancelar y hacerlo desde uno de ellos, usar la versión de este equipo o eliminar el documento para siempre. Para usar la de aquí, cambia algo en ella y reintenta: los cambios más nuevos del otro equipo quedan atrás, y solo los verás en su historial de versiones.
 - **Un adjunto.** Queda apartado en tu nube, tal como estaba, y el resto sigue. La tarjeta de **Configuración › Seguridad** dice cuáles son y en qué equipos deberían estar bien.
 
 Con los adjuntos apartados:

@@ -2,6 +2,21 @@ import { useEffect, useState } from "react";
 import { type DamagedFile, type SealShown, sealingDamaged } from "../core";
 import { fill, perCount } from "../locales";
 
+export const DamagedFiles = ({ files }: Readonly<{ files: DamagedFile[] }>) => (
+  <ul className="mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto text-[12.5px]">
+    {files.map((one) => (
+      <li key={one.at} className="min-w-0">
+        <span className="block truncate">{one.name}</span>
+        {one.on.length > 0 && (
+          <span className="block text-[11.5px] text-soft">
+            {fill("sealDamagedOn", one.on.join(", "))}
+          </span>
+        )}
+      </li>
+    ))}
+  </ul>
+);
+
 // Asking lists the cloud, so a round asks again only while some file is still waited for.
 export default function SealDamaged({
   shown,
@@ -29,18 +44,7 @@ export default function SealDamaged({
       <p className="mt-0.5 text-[12.5px] leading-relaxed text-soft">
         {fill("sealDamagedWhy", provider)}
       </p>
-      <ul className="mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto text-[12.5px]">
-        {damaged.map((one) => (
-          <li key={one.at} className="min-w-0">
-            <span className="block truncate">{one.name}</span>
-            {one.on.length > 0 && (
-              <span className="block text-[11.5px] text-soft">
-                {fill("sealDamagedOn", one.on.join(", "))}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <DamagedFiles files={damaged} />
     </div>
   );
 }

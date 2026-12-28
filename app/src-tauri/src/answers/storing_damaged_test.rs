@@ -204,11 +204,15 @@ fn opening_an_older_text_for_rounds_on_end_never_makes_it_the_last_one() {
     let stopped = two.rekeys(&plain);
     assert_eq!(
         stopped,
-        Err(Hitch::Barred(Trouble::DamagedPaper(file.clone())))
+        Err(Hitch::Barred(Trouble::DamagedPapers {
+            files: vec![file.clone()],
+            unread: false,
+        }))
     );
-    let (title, on) = crate::damaged::stopping(&held(&two.session), &file);
-    assert_eq!(title, "El plan");
-    assert_eq!(on, [held(&two.session).state.called(&one.device())]);
+    let told = crate::damaged::stopping(&held(&two.session), std::slice::from_ref(&file));
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].name, "El plan");
+    assert_eq!(told[0].on, [held(&two.session).state.called(&one.device())]);
 
     let turning = Turning::resume_rekey(plain.clone(), &two.home, (key(0), key(1))).unwrap();
     assert!(turning.abort(|| Ok(())).unwrap());
@@ -260,4 +264,45 @@ fn a_text_someone_wrote_over_is_told_again_once_it_is_brought_back_here() {
 
     let print = tisty_core::docs::print_of_text(OLDER);
     assert_eq!(one.last(&file), Some(print));
+}
+
+#[test]
+fn a_newer_text_left_behind_stays_among_the_versions_of_who_wrote_it() {
+    const TAKEN_UP: &str = "# El plan\n\nlo que quedó en el otro, y sigue de aquí\n";
+    let (one, two) = (machine(), machine());
+    let plain = Arc::new(Shelf::default());
+    let file = crate::answers::papers::doc_made(&mut held(&one.session), None, None, false)
+        .unwrap()
+        .id;
+    one.writes(&file, OLDER);
+    two.keeps_the_store_of(&one);
+    one.knows(&two);
+    two.knows(&one);
+    one.round(&plain).unwrap();
+    two.round(&plain).unwrap();
+    one.writes(&file, LAST);
+    one.round(&plain).unwrap();
+    let there = format!("sealed/docs/{file}.md");
+    spoiled(&plain, &there);
+    let _ = two.round(&plain);
+    assert!(two.rekeys(&plain).is_err());
+
+    two.writes(&file, TAKEN_UP);
+    two.round(&plain).unwrap();
+    // What the turn puts in the place of the damaged one.
+    let sealed = Sealed::opened(plain.clone(), key(0), CLOUD, &key(0).named_for(CLOUD)).unwrap();
+    let docs = held(&two.session).paths.docs();
+    let at = tisty_core::docs::resolve(&docs, &file).unwrap();
+    sealed
+        .put(&format!("docs/{file}.md"), &at, Expect::Any)
+        .unwrap();
+    one.round(&plain).unwrap();
+
+    assert_eq!(one.body(&file), TAKEN_UP);
+    let data = held(&one.session).paths.data().to_path_buf();
+    let kept = tisty_core::history::versions(&data, &file);
+    let print = tisty_core::docs::print_of_text(LAST);
+    assert!(kept.iter().any(|one| one.print == print), "{kept:?}");
+    let body = tisty_core::history::read(&data, &file, &print);
+    assert_eq!(body.as_deref(), Some(LAST));
 }

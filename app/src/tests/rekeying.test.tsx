@@ -689,7 +689,6 @@ describe("files of the cloud that do not open", () => {
   it.each([
     ["cloudDamagedMany", null, /Too many files/],
     ["cloudDamagedHistory", "Laptop", /Part of the history of Laptop is damaged/],
-    ["cloudDamagedPaper", "The plan", /The plan.*change something in that document here/],
   ])("stop it and say why with %s", async (why, about, said) => {
     await turning({ ...copying, stopped: true, why, about });
 
@@ -697,14 +696,37 @@ describe("files of the cloud that do not open", () => {
     expect(button("Cancel")).toBeTruthy();
   });
 
-  it("stop it at a document whose last version is elsewhere, and say where and what else to do", async () => {
-    const on = ["Laptop", "Tower"];
-    await turning({ ...copying, stopped: true, why: "cloudDamagedPaper", about: "The plan", on });
+  const missing = [
+    { at: "dev_a-0001", name: "The plan", on: ["Laptop"] },
+    { at: "dev_a-0002", name: "The list", on: ["Laptop", "Tower"] },
+  ];
+  const why = { stopped: true, why: "cloudDamagedPapers", about: "The plan, The list" };
 
-    const said = screen.getByRole("alert").textContent;
-    expect(said).toMatch(/The plan.*should be on: Laptop, Tower.*do it from that computer/);
-    expect(said).toMatch(/change something in that document here/);
+  it("stop it at the documents whose last version is elsewhere, all named, with the ways to go on", async () => {
+    await turning({ ...copying, ...why, missing });
+
+    expect(screen.getByRole("alert").textContent).toMatch(/^2 documents are damaged/);
+    expect(screen.getByText("The plan")).toBeTruthy();
+    expect(screen.getByText("The list")).toBeTruthy();
+    expect(screen.getByText("It should be on: Laptop, Tower")).toBeTruthy();
+    expect(screen.getByText(/do it from a computer that has the last version/)).toBeTruthy();
+    expect(screen.getByText(/newer changes.*left behind/)).toBeTruthy();
+    expect(screen.getByText(/Delete the document for good/)).toBeTruthy();
     expect(button("Cancel")).toBeTruthy();
     expect(button("Try again")).toBeTruthy();
+  });
+
+  it("offer no other computer when none has the last version", async () => {
+    await turning({ ...copying, ...why, missing: [{ ...missing[0], on: [] }] });
+
+    expect(screen.getByText(/Use the version on this computer/)).toBeTruthy();
+    expect(screen.queryByText(/do it from a computer/)).toBeNull();
+  });
+
+  it("ask only for a sync while the cloud was not read whole here", async () => {
+    await turning({ ...copying, ...why, missing, unread: true });
+
+    expect(screen.getByText(/Sync and try again/)).toBeTruthy();
+    expect(screen.queryByText(/Use the version on this computer/)).toBeNull();
   });
 });

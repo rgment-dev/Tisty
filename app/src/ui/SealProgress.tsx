@@ -4,6 +4,7 @@ import { plainly } from "../refusal";
 import { causeSaid, waitSaid } from "../syncSaid";
 import { useMinute } from "../today";
 import { mild, strong } from "./Rows";
+import SealMissing from "./SealMissing";
 
 const AT: Record<SealTold["step"], number> = {
   claimed: 0,
@@ -30,10 +31,9 @@ const waitingSaid = (on: NonNullable<SealTold["waiting"]>, provider: string, now
   return causeSaid(on, provider) ?? fill("sealWaitOffline", provider);
 };
 
-const stoppedSaid = ({ why, about, on }: SealTold): string => {
+const stoppedSaid = ({ why, about, missing }: SealTold): string => {
   if (!why) return t("sealStopped");
-  if (why === "cloudDamagedPaper" && on?.length)
-    return fill("cloudDamagedPaperOn", about ?? "", on.join(", "));
+  if (missing?.length) return perCount("sealMissing", missing.length);
   return plainly({ code: why, name: about ?? undefined });
 };
 
@@ -113,6 +113,9 @@ export default function SealProgress({
         <p role="alert" className="mt-2 text-[12.5px] text-urgent">
           {stoppedSaid(told)}
         </p>
+      )}
+      {told.stopped && told.missing && told.missing.length > 0 && (
+        <SealMissing missing={told.missing} unread={Boolean(told.unread)} />
       )}
       <p className="mt-3 text-[11.5px] text-faint">{t(footSaid)}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2 empty:hidden">
