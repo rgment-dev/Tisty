@@ -17,7 +17,7 @@ Cuenta cómo trabajar con un agente de IA en Tisty:
    Tisty encuentra los agentes que tienes instalados, como Claude Code, Codex, GitHub Copilot, Cursor o Gemini CLI.
    Junto a cada uno te dice cómo está:
    - **Conectado**: ya abre este Tisty.
-   - **Sin conectar**: presiona **Conectar**. Escribe Tisty en la configuración de ese agente y solo toca su propia línea.
+   - **Sin conectar**: presiona **Conectar con Tisty**. Escribe Tisty en la configuración de ese agente y solo toca su propia línea.
    - **Apunta a otro Tisty**: apunta a una copia que ya no está. **Corregir** te muestra qué va a escribir. Con tu sí, lo apunta aquí. La ventana también te avisa.
    - **Usa tu otra instalación de Tisty**: otra copia que sigue en este equipo, como la de la Store y la de winget a la vez. Las dos funcionan, así que nada cambia solo. **Corregir** la trae a esta si quieres.
    - **Escrito a tu manera**: tiene una entrada de Tisty que Tisty no puede comprobar. Tisty la deja como la escribiste.
@@ -213,7 +213,7 @@ Un hook tuyo es un script que tu agente corre en un momento que eliges.
 4. Presiona **Verificar**. Dice, agente por agente, si el hook está en su archivo y si corre este Tisty.
    **Probarlo una vez** corre el script de verdad, con una muestra de lo que mandaría el agente. Te dice cómo terminó.
 
-En su página, **Valoración** califica de 1 a 5 cómo corre, y muestra sus llamadas, las que detuvo y el tiempo que les sumó a tus agentes en los últimos 30 días.
+En su página, **Valoración** califica de 1 a 5 cómo corre, y muestra sus llamadas, las que detuvo y el tiempo que les sumó a tus agentes desde el último cambio que registraste. El día junto a las cifras abre un menú para contar 7 días, 30 días o desde ahora.
 **Medir el uso de hooks y skills**, en **Configuración › Agentes › Carpeta Agentes**, lo apaga.
 
 El script recibe lo que manda el agente, más `TISTY_HOOK_EVENT` y `TISTY_HOOK_AGENT`.
@@ -320,7 +320,7 @@ Cada llamada, con un extracto de lo que Tisty responde, está en [cómo trabaja 
   Sigue cerrada, en **Por confirmar** con su motivo, hasta que tocas **Reabrir** o **Dejarla cerrada**.
 - Buscar y leer lo que hay, incluido el Archivo.
 - Leer tu Diario y agregar al final de hoy, o de un día pasado que nombres, con su firma.
-  Solo si abres el Diario a los agentes desde el propio Diario, y se lo pides.
+  Solo mientras el Diario está abierto a los agentes, y se lo pides. Uno nuevo viene abierto.
 
 Todo lo que escribe va firmado con el nombre del programa por el que habló: «por Claude Code», «por Codex».
 Tú eliges cómo se ve en **Configuración › Agentes › Cómo se ve su firma**.

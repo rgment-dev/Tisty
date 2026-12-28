@@ -155,7 +155,7 @@ The next session starts there, and costs a fraction of rereading your Markdown f
 - **It can ask** to reopen a task closed as done, saying why. It stays closed while you decide: **Reopen** or **Leave closed**.
 - **It can say** that a task or a step is done. A task it does for you sits under **The agent does it**, apart from **Yours to do**, with the first lines of its proof. It waits in **To confirm** until you confirm it (several at once with **Confirm the N done**) or send it back with **Still to do**. What only you can do, it hands to a task of yours. The steps wait for you with **Tick them** or **Not yet**.
 - **It cannot** close, drop or delete a task, delete a document or an idea, tick a step of yours or move a day you set unless you ask. On a task you wrote, it may change the description, the page and the open steps, as in a document.
-- **It does not see your diary** until you open it yourself. Once open, it reads it and only adds to the end of today, or of a day gone by you name.
+- **Your diary** comes open to it when it is new, and you close it whenever you like. Open, it reads it and only adds to the end of today, or of a day gone by you name. One you began before Tisty 1.61 stays as you had it.
 
 **If you both write at once**
 If you wrote in a document while it was reading it, it doesn't write over you: it's asked to read it again.
@@ -177,7 +177,7 @@ How to connect it, how to let it in or keep it out, and how to ask it for things
 ### Your agents' rules, in one place
 
 Each agent reads its rules from its own file: Claude Code from `CLAUDE.md`, Codex from `AGENTS.md`, Gemini from `GEMINI.md`.
-The **Agents** folder, at the top of the Library, gathers them in Tisty as documents, and the **Agents** plugin looks after it.
+The **Agents** folder, in the Library, gathers them in Tisty as documents, and the **Agents** plugin looks after it.
 
 **To start**
 It sits in your sidebar from the start, in grey.
@@ -280,7 +280,7 @@ And once a list holds an agent's task, it splits into **Yours to do** and **The 
 The day's four counts, at the top of the sidebar, open what they count:
 
 - **Overdue** and **Late** each open a view of their own, shown beside Today while you're on it.
-- **for today** and **ahead** open Today and Upcoming.
+- **for today** and **ahead** open theirs too, with what they counted.
 
 What's overdue sits at the top, in red; what's late, in amber.
 A task is overdue only once its deadline passes.
@@ -300,7 +300,7 @@ In **Settings › Look and window** you choose how Tisty looks on this computer.
 | **Right bar** | The shape of the column beside your tasks or a document | Tabs, One piece, Rail |
 | **Transparency** | On Windows 11 only: lets a little of the desktop background through the side columns | On or off |
 
-Tisty starts with Harmony, the cool tone and Tabs.
+Tisty starts with Serene, the cool tone and Tabs.
 **Classic** is the window as it always was, with its own colors: while you use it, the tone and the transparency do not show.
 Light or dark is chosen apart, under **Look**.
 
@@ -371,7 +371,7 @@ If it needs more, make it a task of its own, a **part** of this one:
 2. Click **↗**.
 3. The line becomes its card, with its steps and its date. A click opens it.
 
-A task with parts shows a counter like **▣ 3/7** where its steps would count, and its parts fold beneath it.
+A task with parts shows a thin bar and **3/7** where its steps would count, and its parts fold beneath it.
 Beside the page:
 
 - **Parts** adds a new one.
@@ -482,11 +482,11 @@ Or without leaving this guide: open the quick capture, press `Tab` until **Diary
 - A click on what you wrote corrects that day, and the × of a note, or of an entry an agent signed, deletes it.
 - Inside, it isn't 365 loose notes: it's a book per year, with a page per month and a section per day, in Markdown like everything else.
 
-### Only yours
+### Who reads it
 
 The diary is never shared: it has no **Share…**.
-And your AI agent doesn't see it until you click **Only you**, on top, and it reads **Open to agents**.
-Once open, the agent reads it. Only when you ask, it adds to the end of today, or of a day gone by you name, under its name.
+A new one comes open to your AI agent: on top it reads **Open to agents**. To close it, press it and choose **Closed**; it then reads **Only you**, and the agent no longer sees it.
+While it is open, the agent reads it. Only when you ask, it adds to the end of today, or of a day gone by you name, under its name.
 It never changes what you wrote.
 More in [documents](https://www.tisty.app/docs/documents/).
 
@@ -1012,7 +1012,7 @@ Every form a document can hold is in [the Markdown guide](https://markdown.tisty
 Questions, ideas and bugs go to [Issues](https://github.com/rgment-dev/Tisty/issues/new/choose).
 
 This guide is written and signed by rgdevment, who makes Tisty.
-[rgdevment's GitHub profile](https://github.com/rgment-dev) holds two more tools, with the same idea: free, open, no ads, no telemetry, all on your computer.
+[rgdevment's GitHub profile](https://github.com/rgment-dev) holds two more tools, with the same idea: free, open, no ads, all on your computer.
 
 - [**CoPanda**](https://copanda.app) — a clipboard manager for Windows and macOS.
 - [**TaBear**](https://www.tabear.app/) — a browser picker for Windows and macOS: it asks which one should open a link instead of assuming. If it's installed, the links you open from Tisty go through it.

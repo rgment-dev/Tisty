@@ -306,7 +306,7 @@ When it names a task or a document by its exact title between quotes, Tisty link
   Each computer draws it again from your documents and tasks.
 - **What you put away does not show.** A hidden or dropped task, the pages hung under it, and your Diary with its pages are not dots in the network.
   Nothing points at them: not a line, an alike pair, a traveller or **Pointing here**.
-  They don't reach your agent either, except a dropped task, which it sees only as your decision not to do it.
+  They don't reach your agent either, except the Diary, if it is open to agents, and a dropped task, which it sees only as your decision not to do it.
   **Archived** still shows the documents you archived.
 - **Outside Tisty**, a link to another document and a task's card stay only as their words: in standard Markdown, in Word, in the PDF and in Folio.
 - **Up to 12,000 dots.** Past that, the network keeps what you touched last, its neighbours, your documents and the tasks under way.
