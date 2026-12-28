@@ -109,9 +109,9 @@ where
     move |invoke: Invoke<Wry>| {
         let app = invoke.message.webview().app_handle().clone();
         let starting = app.state::<Starting>();
-        // Closing asks nothing of the session, so it never waits for the start either.
+        // Closing a window or bringing it forward asks nothing of the session, so neither waits for the start.
         if !starting.holds(invoke.message.webview().label())
-            || invoke.message.command() == "window_closes"
+            || matches!(invoke.message.command(), "window_closes" | "view_fronted")
         {
             return handler(invoke);
         }

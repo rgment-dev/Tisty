@@ -1,5 +1,5 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type ReactNode, useEffect, useState } from "react";
+import { windowFronted } from "./api/app";
 import { type Along, onTold } from "./api/events";
 import { weigh } from "./format";
 import { adopt, fill, t } from "./locales";
@@ -28,7 +28,7 @@ export default function Moving() {
   const [asked] = useState(() => new URLSearchParams(window.location.search));
   useState(() => adopt(asked.get("locale") ?? undefined));
   useEffect(() => {
-    if (asked.has("seen")) void getCurrentWindow().show();
+    if (asked.has("seen")) void windowFronted();
   }, [asked]);
   return asked.has("reading") ? <Reading /> : <Carrying />;
 }

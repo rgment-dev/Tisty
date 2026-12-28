@@ -10,8 +10,8 @@ use crate::to_window::ToWindow;
 
 const BETWEEN: std::time::Duration = std::time::Duration::from_millis(150);
 
-// A history read from its cache is open well before this, so only a long wait is ever told.
-const SAID_AFTER: std::time::Duration = std::time::Duration::from_millis(800);
+// Reading a history whole takes a second or so, and a notice that comes and goes in that time only flickers.
+const SAID_AFTER: std::time::Duration = std::time::Duration::from_millis(1500);
 
 #[derive(Clone, serde::Serialize)]
 pub struct Along {

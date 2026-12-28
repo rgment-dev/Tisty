@@ -17,6 +17,7 @@ export const finishingAnswered = (answers: ({ name: string } & Finished)[] | nul
   invoke("finishing_answered", { answers });
 
 export const windowCloses = (): Promise<void> => invoke("window_closes");
+export const windowFronted = (): Promise<void> => invoke("view_fronted");
 
 export const pastedPlainly = (): Promise<void> => invoke("pasted_plainly");
 

@@ -905,7 +905,13 @@ pub(crate) fn opened(
         desktop::fitted(&window, seen);
         if seen {
             Current.docked(app, true);
-            let _ = window.show();
+            // What an update starts again is left behind the window in use.
+            if came_back {
+                viewing::fronted(&window);
+                Current.app_fronted();
+            } else {
+                let _ = window.show();
+            }
         } else if !viewing {
             Current.undock_unless_seen(app, "main");
         }
