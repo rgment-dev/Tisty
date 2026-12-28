@@ -1822,6 +1822,12 @@
       },
       "AgentsGetMetersArgs": {
         "additionalProperties": false,
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/MeterPeriod",
+            "description": "Which calls of each hook count. Left out, the ones of the last 30 days. The skills are always of those 30."
+          }
+        },
         "type": "object"
       },
       "AgentsGetReadersArgs": {
@@ -2284,6 +2290,26 @@
           "agent",
           "path",
           "do"
+        ],
+        "type": "object"
+      },
+      "AgentsSetMeterMarkArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The id of its document, as doc in HookMeter tells it.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "on": {
+            "description": "With true it counts from now on, and with false all its calls again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "on"
         ],
         "type": "object"
       },
@@ -5138,12 +5164,19 @@
             ]
           },
           "firstAt": {
-            "description": "When the first call was.",
+            "description": "When the first call counted was. With none, from when they count.",
             "type": "string"
           },
           "lastAt": {
-            "description": "When the last one was.",
+            "description": "When the last one was. With none counted, the last one before, so it may be earlier than firstAt.",
             "type": "string"
+          },
+          "markedAt": {
+            "description": "From when the person chose to count it, or null. No call before it is in any figure.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "description": "Its name.",
@@ -5164,7 +5197,7 @@
                 "type": "null"
               }
             ],
-            "description": "How good it is, or null when it has none."
+            "description": "How good it is, or null when it has none. It is of the version that runs now, whatever the period."
           },
           "seats": {
             "description": "Its calls in each WSL distribution. Empty without platform.wsl.",
@@ -5301,7 +5334,8 @@
           "versions",
           "version",
           "warning",
-          "score"
+          "score",
+          "markedAt"
         ],
         "type": "object"
       },
@@ -7876,6 +7910,26 @@
           {
             "const": "fits",
             "description": "Whether it runs only where it is needed.",
+            "type": "string"
+          }
+        ]
+      },
+      "MeterPeriod": {
+        "description": "Which calls of a hook count.",
+        "oneOf": [
+          {
+            "const": "change",
+            "description": "The ones since it was last registered with a change, in the last month.",
+            "type": "string"
+          },
+          {
+            "const": "week",
+            "description": "The ones of the last 7 days.",
+            "type": "string"
+          },
+          {
+            "const": "month",
+            "description": "The ones of the last 30 days.",
             "type": "string"
           }
         ]
@@ -12820,10 +12874,13 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "Only of the ones whose document docs.read reaches. The WSL distributions of a hook come only with platform.wsl.",
+      "description": "Only of the ones whose document docs.read reaches. The WSL distributions of a hook come only with platform.wsl. A hook called in the last month with no call counted comes with calls at 0. Nothing before the mark the person put with agents.setMeterMark counts, in any period. The grade, and how long it takes, are of the version that runs now, whatever the period.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
         }
       ],
       "examples": [
@@ -12862,6 +12919,7 @@
                   "doc": "2026-12-03-guard.md",
                   "firstAt": "2026-12-01T09:00:00Z",
                   "lastAt": "2026-12-21T18:08:00Z",
+                  "markedAt": null,
                   "name": "guard.sh",
                   "ran": 40,
                   "score": null,
@@ -12907,14 +12965,23 @@
       ],
       "name": "agents.getMeters",
       "paramStructure": "by-name",
-      "params": [],
+      "params": [
+        {
+          "description": "Which calls of each hook count. Left out, the ones of the last 30 days. The skills are always of those 30.",
+          "name": "period",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/MeterPeriod"
+          }
+        }
+      ],
       "result": {
         "name": "meters",
         "schema": {
           "$ref": "#/components/schemas/AgentsMeters"
         }
       },
-      "summary": "Tells how often each hook and each skill ran in the last month.",
+      "summary": "Tells how often each hook and each skill ran in the last month, or in a part of it for the hooks.",
       "tags": [
         {
           "name": "agents"
@@ -12927,7 +12994,8 @@
         "$ref": "#/components/schemas/AgentsGetMetersArgs"
       },
       "x-tisty-errors": {
-        "denied": "The plugin lacks the permission."
+        "denied": "The plugin lacks the permission.",
+        "invalid": "There is no such period."
       },
       "x-tisty-limits": {
         "runningAtOnce": 4,
@@ -15187,6 +15255,122 @@
         "invalid": "Something of the entry is missing.",
         "missing": "It is no hook, it was not brought from there, or docs.read does not reach every document it touches.",
         "unfit": "The entry does not allow it as it stands."
+      },
+      "x-tisty-limits": {},
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "agents.hooks",
+            "risk": "critical"
+          },
+          {
+            "id": "docs.read",
+            "reach": "folder",
+            "risk": "minimal"
+          }
+        ]
+      },
+      "x-tisty-since": "1.0"
+    },
+    {
+      "description": "It asks for no confirmation. It is a mark of this computer: no call kept is deleted, and it says nothing once 30 days have gone by. Until it is taken away, agents.getMeters counts nothing before it, and neither does Tisty where it warns of a hook. On again, it moves to now. Once for a click or a key in the frame that asks, within a second, or while one of its commands runs.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        },
+        {
+          "$ref": "#/components/errors/missing"
+        }
+      ],
+      "examples": [
+        {
+          "name": "From now on",
+          "params": [
+            {
+              "name": "id",
+              "value": "2026-12-03-guard.md"
+            },
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        },
+        {
+          "name": "All its calls again",
+          "params": [
+            {
+              "name": "id",
+              "value": "2026-12-03-guard.md"
+            },
+            {
+              "name": "on",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "answered",
+            "value": {
+              "answer": "done"
+            }
+          }
+        }
+      ],
+      "name": "agents.setMeterMark",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "The id of its document, as doc in HookMeter tells it.",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "description": "With true it counts from now on, and with false all its calls again.",
+          "name": "on",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "answered",
+        "schema": {
+          "$ref": "#/components/schemas/Answered"
+        }
+      },
+      "summary": "Counts a hook from now on, or all its calls again.",
+      "tags": [
+        {
+          "name": "agents"
+        }
+      ],
+      "x-implemented-by": [
+        "window"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/AgentsSetMeterMarkArgs"
+      },
+      "x-tisty-asks-the-person": true,
+      "x-tisty-errors": {
+        "denied": "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+        "invalid": "The id is missing, or whether it counts from now on.",
+        "missing": "It is no hook measured here, or docs.read does not reach the document."
       },
       "x-tisty-limits": {},
       "x-tisty-permissions": {

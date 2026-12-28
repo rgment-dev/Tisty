@@ -6,6 +6,7 @@ import type {
   AgentWhom,
   HookEvent,
   HookTools,
+  MeterPeriod,
   ShortAnswer,
 } from "./agentCards";
 import type { EntryGoes, TaskStatus } from "./cards";
@@ -115,7 +116,13 @@ export interface AgentsGetHookArgs {
   readonly distro?: string;
 }
 
-export type AgentsGetMetersArgs = Record<string, never>;
+export interface AgentsGetMetersArgs {
+  /**
+   * Which calls of each hook count. Left out, the ones of the last 30 days. The skills are always
+   * of those 30.
+   */
+  readonly period?: MeterPeriod;
+}
 
 export type AgentsGetReadersArgs = Record<string, never>;
 
@@ -263,6 +270,13 @@ export interface AgentsSetHookEntryArgs {
   readonly id: string;
   /** The file, as agents.getHook tells it. */
   readonly path: string;
+}
+
+export interface AgentsSetMeterMarkArgs {
+  /** The id of its document, as doc in HookMeter tells it. */
+  readonly id: string;
+  /** With true it counts from now on, and with false all its calls again. */
+  readonly on: boolean;
 }
 
 export interface AgentsSetSyncArgs {

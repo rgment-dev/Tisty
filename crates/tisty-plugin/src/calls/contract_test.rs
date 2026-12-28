@@ -550,7 +550,6 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
     let bare = [
         "agents.addLead",
         "agents.check",
-        "agents.getMeters",
         "agents.getReaders",
         "agents.getWaiting",
         "agents.listDrafts",
@@ -704,6 +703,7 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.setHeader",
             "agents.setHook",
             "agents.setHookEntry",
+            "agents.setMeterMark",
             "agents.setSync",
             "docs.deleteEntry",
             "linked.ask",

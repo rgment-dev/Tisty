@@ -697,10 +697,31 @@ describe("what a card asks to write", () => {
     expect(desk.papersChanged).not.toHaveBeenCalled();
   });
 
+  it("counts a hook from now on and leaves the person writing", async () => {
+    ipc.held = ["agents.setMeterMark"];
+    await opened({ editing: true });
+    await act(async () => {
+      last().acted();
+      const marked = last().methods["agents.setMeterMark"].run({ id: FILE, on: true });
+      await waitFor(() => expect(ipc.asked).toHaveLength(1));
+      ipc.asked[0].answer({ answer: "done" });
+      await expect(marked).resolves.toEqual({ answer: "done" });
+    });
+
+    expect(asks.order).toEqual([]);
+    expect(hands.onEdit).not.toHaveBeenCalled();
+    expect(desk.papersChanged).not.toHaveBeenCalled();
+  });
+
   it("takes the hooks of the agents, and no script of its own", async () => {
     await opened();
 
-    for (const name of ["agents.createHook", "agents.setHook", "agents.setHookEntry"])
+    for (const name of [
+      "agents.createHook",
+      "agents.setHook",
+      "agents.setHookEntry",
+      "agents.setMeterMark",
+    ])
       expect(last().methods[name].permission).toBe("agents.hooks");
     expect(last().methods["processes.run"]).toBeUndefined();
   });
