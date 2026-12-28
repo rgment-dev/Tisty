@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use tisty_core::attach::printed;
-use tisty_core::store::{is_closed, segments_in, write_atomic};
+use tisty_core::store::{is_closed, left_over, segments_in, write_atomic};
 use tisty_core::witness::{self, Fact, channel};
 
 use super::histories::written_in;
@@ -41,6 +41,9 @@ pub(super) fn ours_sent_again(
         .collect();
     let mut key_opens = None;
     for damaged in ours {
+        if lacks_a_closed_one(index, here, &damaged) {
+            continue;
+        }
         let held = if still_mirrored(tree, index, &damaged) {
             Held::Mirrored
         } else if reaches_as_far(index, here, &damaged) {
@@ -89,6 +92,28 @@ fn writes_here(who: &str, here: &Here) -> bool {
         .any(|one| one.eq_ignore_ascii_case(who))
 }
 
+// Put back from before a segment closed, this computer never had the live one that is damaged there.
+fn lacks_a_closed_one(index: &Index, here: &Here, damaged: &Seen) -> bool {
+    let Some((who, _)) = written_in(&damaged.name) else {
+        return true;
+    };
+    let dir = here.data.join(STORE).join(who);
+    index
+        .tree
+        .keys()
+        .chain(index.owed.keys())
+        .filter_map(|name| written_in(name))
+        .any(|(of, leaf)| of == who && is_closed(leaf) && !dir.join(leaf).is_file())
+}
+
+// A live segment already inside a closed one is from before it, whatever it weighs.
+fn spent(dir: &Path, leaf: &str) -> bool {
+    let live = dir.join(leaf);
+    leaf == LIVE
+        && std::fs::read(&live)
+            .is_ok_and(|said| segments_in(dir).is_ok_and(|all| left_over(&all, &live, &said)))
+}
+
 // A history only grows, so what was last sent still opens the file it went into, or the segment that file closed as.
 fn still_mirrored(tree: &Path, index: &Index, damaged: &Seen) -> bool {
     let Some((kept, at)) = index
@@ -105,6 +130,9 @@ fn still_mirrored(tree: &Path, index: &Index, damaged: &Seen) -> bool {
         .and_then(|dir| segments_in(dir).ok())
         .unwrap_or_default();
     at.is_file()
+        && !at
+            .parent()
+            .is_some_and(|dir| written_in(&damaged.name).is_some_and(|(_, leaf)| spent(dir, leaf)))
         && std::iter::once(&at)
             .chain(&segments)
             .any(|one| opens_with(one, kept))
@@ -137,13 +165,7 @@ fn reaches_as_far(index: &Index, here: &Here, damaged: &Seen) -> bool {
         .filter_map(|at| at.file_name()?.to_str())
         .filter(|leaf| is_closed(leaf))
         .collect();
-    let lacks_one = index
-        .tree
-        .keys()
-        .chain(index.owed.keys())
-        .filter_map(|name| written_in(name))
-        .any(|(of, leaf)| of == who && is_closed(leaf) && !closed.contains(&leaf));
-    if lacks_one || tisty_core::store::check_device(&dir).is_err() {
+    if spent(&dir, leaf) || tisty_core::store::check_device(&dir).is_err() {
         return false;
     }
     let weighs = |leaf: &str| std::fs::metadata(dir.join(leaf)).ok().map(|one| one.len());

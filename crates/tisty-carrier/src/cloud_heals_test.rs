@@ -676,27 +676,37 @@ fn what_only_the_mirror_still_holds_is_never_written_over() {
 
 #[test]
 fn a_live_segment_from_before_the_last_one_closed_is_never_taken_for_what_was_damaged() {
-    let three = Three::drive();
-    let [one, ..] = &three.all;
-    let aside = three.setting.room.path().join("old-data");
-    let few = (0..200).map(|at| titled(&format!("antes {at}"))).collect();
-    one.store().write_batch(few).unwrap();
-    copied(&one.here.data, &aside);
-    // Closes the segment with fewer lines after it than the old copy holds.
-    let more = (0..4_850)
-        .map(|at| titled(&format!("luego {at:04}")))
-        .collect();
-    one.store().write_batch(more).unwrap();
-    three.settled();
-    harmed(&three.fake, LIVE, Harm::Changed);
-    let was = body(&three.fake, &format!("sealed/{LIVE}"));
-    copied(&aside, &one.here.data);
-    std::fs::remove_dir_all(home_of(&three.setting, "dev_a")).unwrap();
-    assert!(one.here.data.join(LIVE).metadata().unwrap().len() > was.len() as u64);
+    for with_its_mirror in [false, true] {
+        let three = Three::drive();
+        let [one, ..] = &three.all;
+        let (home, aside) = (home_of(&three.setting, "dev_a"), three.setting.room.path());
+        let few = (0..200).map(|at| titled(&format!("antes {at}"))).collect();
+        one.store().write_batch(few).unwrap();
+        one.round(Way::Both);
+        copied(&one.here.data, &aside.join("old-data"));
+        copied(&home, &aside.join("old-home"));
+        // Closes the segment with fewer lines after it than the old copy holds.
+        let more = (0..4_850)
+            .map(|at| titled(&format!("luego {at:04}")))
+            .collect();
+        one.store().write_batch(more).unwrap();
+        three.settled();
+        harmed(&three.fake, LIVE, Harm::Changed);
+        let was = body(&three.fake, &format!("sealed/{LIVE}"));
+        copied(&aside.join("old-data"), &one.here.data);
+        match with_its_mirror {
+            true => copied(&aside.join("old-home"), &home),
+            false => std::fs::remove_dir_all(&home).unwrap(),
+        }
+        assert!(one.here.data.join(LIVE).metadata().unwrap().len() > was.len() as u64);
 
-    let _ = one.carry(Way::Both, Holds::Everywhere);
+        for round in 0..4 {
+            let _ = one.carry(Way::Both, Holds::Everywhere);
 
-    assert!(body(&three.fake, &format!("sealed/{LIVE}")) == was);
+            let now = body(&three.fake, &format!("sealed/{LIVE}"));
+            assert!(now == was, "mirror {with_its_mirror}, round {round}");
+        }
+    }
 }
 
 #[test]
