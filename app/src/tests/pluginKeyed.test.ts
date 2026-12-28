@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { PageKind } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropLater, undo } from "../dropLater";
+import { focusTo, focusWay } from "../focusing";
 import {
   ACTED,
   answersKeys,
@@ -98,6 +99,7 @@ const framed = (origin = "null", protocol = "http:") => {
     location: { protocol },
     parent,
     KeyboardEvent: win.KeyboardEvent,
+    setTimeout: (run: () => void) => setTimeout(run),
     MessageEvent: win.MessageEvent,
     MouseEvent: win.MouseEvent,
     get innerWidth() {
@@ -189,6 +191,17 @@ describe("the keys in a plugin's frame", () => {
     ]);
     for (const [name, met] of others) met(new one.win.Event(name));
     expect(one.said).toEqual([]);
+  });
+
+  it("says an Escape went untaken only when the page used it for nothing", async () => {
+    const said = () => one.said.filter((word) => word === "untaken");
+    press(one.win, one.win.document.body, { key: "Escape", code: "Escape" });
+    await vi.waitFor(() => expect(said()).toHaveLength(1));
+
+    one.win.document.addEventListener("keydown", (event) => event.preventDefault());
+    press(one.win, one.win.document.body, { key: "Escape", code: "Escape" });
+    await new Promise((done) => setTimeout(done, 5));
+    expect(said()).toHaveLength(1);
   });
 
   it("sends its own port to the window and to no other page, before anything else can speak", () => {
@@ -747,6 +760,29 @@ describe("the window that hears a plugin's frame", () => {
     expect(keys.slice(-3).map(textSizeAsked)).toEqual([1, -1, 0]);
     expect(keys.every((one) => one.target === document.body)).toBe(true);
     drop();
+  });
+
+  it("leaves focus mode with an Escape a sheet left untaken, and says nothing of it otherwise", () => {
+    const { port, say, heard, drop } = met("sheet");
+    say(KEYS_SAID, [port]);
+    port.onmessage?.({ data: "untaken" });
+    expect(heard).not.toHaveBeenCalled();
+
+    focusTo(true);
+    port.onmessage?.({ data: "untaken" });
+    expect((heard.mock.calls[0][0] as KeyboardEvent).key).toBe("Escape");
+    focusTo(false);
+    drop();
+  });
+
+  it("asks for focus mode from a sheet alone, and for F11 only when it fills the screen", () => {
+    const names = (kind: PageKind) => told(kind).map(({ name }) => name);
+    expect(names("sheet")).toContain("focus");
+    expect(names("view")).not.toContain("focus");
+    expect(names("sheet")).not.toContain("full");
+    focusWay("full", true);
+    expect(names("sheet")).toContain("full");
+    focusWay("full", false);
   });
 
   it("hands the frame an Escape once its page is there to take it, and not after", () => {
