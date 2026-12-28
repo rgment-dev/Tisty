@@ -69,7 +69,7 @@ const bar = (
     overdue: 9,
     late: 2,
     dueToday: 0,
-    upcoming: 10,
+    ahead: 10,
     L1: 8,
   },
   onListMenu = vi.fn(),
@@ -143,11 +143,26 @@ describe("the sidebar gives its room to tasks or to the library, never losing th
     const onChoose = vi.fn();
     bar({ named: "docs" }, vi.fn(), vi.fn(), onChoose);
     fireEvent.click(screen.getByText(t("pulseAhead")));
-    expect(onChoose).toHaveBeenCalledWith({ named: "tasks", slice: "upcoming" });
+    expect(onChoose).toHaveBeenCalledWith({ named: "tasks", slice: "ahead" });
     fireEvent.click(screen.getByText(t("pulseOverdue")));
     expect(onChoose).toHaveBeenCalledWith({ named: "tasks", slice: "overdue" });
     fireEvent.click(screen.getByText(t("pulseLate")));
     expect(onChoose).toHaveBeenCalledWith({ named: "tasks", slice: "late" });
+  });
+
+  it("says beside Tasks what the four counts add up to, and apart what has no date", () => {
+    const counts = { overdue: 9, late: 2, dueToday: 0, ahead: 10, all: 25 };
+    bar({ named: "docs" }, vi.fn(), vi.fn(), vi.fn(), "", counts);
+    const pill = screen.getByTestId("nav-tasks").nextElementSibling;
+    expect(pill?.textContent).toBe(`21 · ${t("pulseUndated")}: 4`);
+    expect(pill?.getAttribute("title")).toBe(`${t("pulseUndated")}: 4`);
+  });
+
+  it("opens what is for today as its own view, not the whole of Today", () => {
+    const onChoose = vi.fn();
+    bar({ named: "docs" }, vi.fn(), vi.fn(), onChoose);
+    fireEvent.click(screen.getByText(t("pulseToday")));
+    expect(onChoose).toHaveBeenCalledWith({ named: "tasks", slice: "dueToday" });
   });
 
   it("opens a count over every list, the narrowing let go and forgotten", () => {
@@ -184,7 +199,7 @@ describe("the sidebar gives its room to tasks or to the library, never losing th
   });
 
   it("says no more than +99, the whole number on hover", () => {
-    bar({ named: "tasks" }, vi.fn(), vi.fn(), vi.fn(), "", { tasks: 1000, overdue: 100, L1: 99 });
+    bar({ named: "tasks" }, vi.fn(), vi.fn(), vi.fn(), "", { late: 900, overdue: 100, L1: 99 });
     grow();
     expect(screen.getByText("99+").getAttribute("title")).toBe(numbered(1000));
     expect(screen.getAllByText("+99").map((one) => one.getAttribute("title"))).toEqual(
@@ -293,7 +308,7 @@ describe("the sidebar gives its room to tasks or to the library, never losing th
     grow();
     act(() => fold(true));
 
-    expect(screen.getByRole("button", { name: `${t("tasks")} · 82` }).textContent).toContain("9");
+    expect(screen.getByRole("button", { name: `${t("tasks")} · 21` }).textContent).toContain("9");
     fireEvent.click(screen.getByRole("button", { name: "Recetas" }));
 
     expect(onHere).toHaveBeenCalledWith("F3");

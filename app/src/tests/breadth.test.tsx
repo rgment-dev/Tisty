@@ -34,7 +34,7 @@ const bar = (at = chosen) =>
     <Sidebar
       lists={[]}
       papers={{ folders: [], docs: [] }}
-      counts={{ tasks: 60 }}
+      counts={{ ahead: 60 }}
       chosen={at}
       onChoose={vi.fn()}
       onFile={vi.fn()}

@@ -1,38 +1,43 @@
 import { capped, exactly } from "../format";
 import { t } from "../locales";
-import type { Slice } from "../views";
+import { DAY_CELLS, type DayCell } from "../views";
 
-export interface Tile {
-  key: string;
+export interface Tile<Key extends string = string> {
+  key: Key;
   said: string;
   many: number;
   tone?: string;
 }
 
-const DAY: { key: string; said: Parameters<typeof t>[0]; tone: string; slice: Slice }[] = [
-  { key: "overdue", said: "pulseOverdue", tone: "text-urgent", slice: "overdue" },
-  { key: "late", said: "pulseLate", tone: "text-hue-amber", slice: "late" },
-  { key: "dueToday", said: "pulseToday", tone: "text-accent", slice: "today" },
-  { key: "upcoming", said: "pulseAhead", tone: "", slice: "upcoming" },
-];
+const DAY: Record<DayCell, { said: Parameters<typeof t>[0]; tone: string }> = {
+  overdue: { said: "pulseOverdue", tone: "text-urgent" },
+  late: { said: "pulseLate", tone: "text-hue-amber" },
+  dueToday: { said: "pulseToday", tone: "text-accent" },
+  ahead: { said: "pulseAhead", tone: "" },
+};
 
 interface Props {
   counts: Record<string, number>;
-  onPick: (slice: Slice) => void;
+  onPick: (slice: DayCell) => void;
 }
 
 export default function DayCounts({ counts, onPick }: Props) {
-  const tiles = DAY.map(({ key, said, tone }) => ({
+  const tiles = DAY_CELLS.map((key) => ({
     key,
-    said: t(said),
-    tone,
+    said: t(DAY[key].said),
+    tone: DAY[key].tone,
     many: counts[key] ?? 0,
   }));
-  const sliceOf = (key: string) => DAY.find((one) => one.key === key)?.slice ?? "today";
-  return <Tiles tiles={tiles} onPick={(key) => onPick(sliceOf(key))} />;
+  return <Tiles tiles={tiles} onPick={onPick} />;
 }
 
-export function Tiles({ tiles, onPick }: { tiles: Tile[]; onPick?: (key: string) => void }) {
+export function Tiles<Key extends string>({
+  tiles,
+  onPick,
+}: {
+  tiles: Tile<Key>[];
+  onPick?: (key: Key) => void;
+}) {
   const strip = "grid grid-cols-4 rounded-[10px] bg-hover p-0.5";
   const cell = (at: number) =>
     `relative min-w-0 rounded-md px-1 py-1.5 text-center ${

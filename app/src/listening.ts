@@ -35,6 +35,9 @@ export const tellTorn = (noted: (text: string) => void): Promise<void> =>
 
 type Setter<T> = (next: T | ((was: T) => T)) => void;
 
+/** The welcome over the window: the first one, or the one asked for again from Help and about. */
+export type Greet = "first" | "again" | false;
+
 interface Hands {
   latest: MutableRefObject<() => void>;
   lookPapers: () => void;
@@ -46,7 +49,7 @@ interface Hands {
   setError: (text: string | null) => void;
   noted: (text: string, fades?: number) => void;
   carries: MutableRefObject<ReturnType<typeof carrying> | null>;
-  setGreet: (greet: boolean) => void;
+  setGreet: (greet: Greet) => void;
   setLeaving: (leaving: boolean) => void;
   setStarring: Setter<boolean>;
   setOffering: Setter<DoorDue | null>;
@@ -147,7 +150,7 @@ export function useListening({
 
   useEffect(() => {
     syncState()
-      .then((state) => setGreet(Boolean(state.greets)))
+      .then((state) => setGreet(state.greets && "first"))
       .catch(() => {});
   }, [setGreet]);
 
