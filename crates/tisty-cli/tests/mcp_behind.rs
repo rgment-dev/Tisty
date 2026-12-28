@@ -269,3 +269,37 @@ fn an_assistant_still_reads_behind_a_newer_machine() {
 
     assert!(body.as_str().unwrap().contains("first words"), "{body}");
 }
+
+#[test]
+fn an_assistant_that_hangs_a_page_never_makes_an_older_book_the_last_one() {
+    use tisty_core::docs::{Carried, print_of_text};
+    let served = Served::new();
+    let page = served.wrote("# Page\n\napart.");
+    let older = format!("# Book\n\n![Page](tisty:doc/{page})\n");
+    let last = format!("# Book\n\nwritten elsewhere\n\n![Page](tisty:doc/{page})\n");
+    let book = served.wrote(&older);
+    let person = person::Person::at(served.home.path());
+    let kept = || {
+        let docs = person.state().docs;
+        docs.into_values().find(|one| one.file == book).unwrap()
+    };
+    let mut agreed = Carried::read(&served.data());
+    agreed.keep(&book, kept().print.as_deref().unwrap());
+    agreed.save(&served.data()).unwrap();
+    let aside = tempfile::tempdir().unwrap();
+    person.another_machine_does(
+        tisty_core::Op::DocSaid {
+            id: kept().id,
+            d: tisty_core::event::Said::of(&last),
+        },
+        aside.path(),
+    );
+    assert_eq!(kept().print, Some(print_of_text(&last)));
+
+    served.done(
+        "doc_organize",
+        json!({ "action": "add_page", "docs": [page], "parent": book }),
+    );
+
+    assert_eq!(kept().print, Some(print_of_text(&last)));
+}

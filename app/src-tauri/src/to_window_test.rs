@@ -133,8 +133,12 @@ fn a_sealing_is_sent_as_the_told_it_holds() {
         done: 1,
         left: 2,
         refused: 3,
+        damaged: 0,
         stopped: false,
         why: None,
+        about: None,
+        missing: Vec::new(),
+        unread: None,
         waiting: None,
     };
     let inner = serde_json::to_value(&told).unwrap();

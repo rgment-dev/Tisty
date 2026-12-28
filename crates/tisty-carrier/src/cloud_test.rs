@@ -235,6 +235,22 @@ impl Desk {
         std::fs::read_to_string(self.here.data.join("docs").join(format!("{file}.md"))).ok()
     }
 
+    fn lasts(&self) -> crate::Lasts {
+        let store = self.here.data.join(STORE);
+        let said = move |id: &str| {
+            let state = tisty_core::State::replay(&tisty_core::store::read_all(&store).unwrap());
+            let kept = state.docs.values().find(|one| one.file == id);
+            match kept {
+                Some(kept) => kept.print.clone().map(crate::Last::Said),
+                None => state.shed.contains(id).then_some(crate::Last::Deleted),
+            }
+        };
+        crate::Lasts {
+            data: self.here.data.clone(),
+            said: Box::new(said),
+        }
+    }
+
     fn kept(&self, name: &str, body: &[u8]) -> tisty_core::attach::Kept {
         let source = self.here.data.join(format!("source-{name}"));
         std::fs::create_dir_all(&self.here.data).unwrap();
