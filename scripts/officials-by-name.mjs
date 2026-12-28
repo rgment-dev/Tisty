@@ -94,6 +94,7 @@ export const ALLOWED = [
   { file: "app/src/plugins/keeping.ts", has: "if (official) return", why: "Identity: who made it, for what comes with Tisty by its account." },
   { file: "app/src/plugins/keeping.ts", has: "row.official", why: "The installer's copy stands in for one of Tisty's own that failed." },
   { file: "app/src/ui/PluginExplorer.tsx", has: "<PluginMark official={entry.official}", why: "Identity: the mark of Tisty's own beside the name." },
+  { file: "app/src/ui/PluginExplorer.tsx", has: "entries.some((one) => !one.official)", why: "Words: says that nobody else has published one yet, and offers to create the first." },
   { file: "app/src/ui/PluginFrom.tsx", has: 'provenance !== "reviewedToChangeTisty"', why: "Identity: any other is told by its id too." },
   { file: "app/src/ui/PluginInstall.tsx", has: "card.provenance", why: "Identity and trust: the mark, where it came from, and no stranger's warning for Tisty's own." },
   { file: "app/src/ui/PluginInstall.tsx", has: "warningFor(card.official", why: "Identity and trust: the mark, where it came from, and no stranger's warning for Tisty's own." },
