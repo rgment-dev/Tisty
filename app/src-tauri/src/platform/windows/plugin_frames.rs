@@ -27,8 +27,8 @@ impl PluginFrames for Current {
         true
     }
 
-    fn frames_play_files(&self) -> bool {
-        true
+    fn players_come_in_a_frame(&self) -> bool {
+        false
     }
 
     // WebView2 asks about a frame apart from the window, and Tauri listens to the window's question alone.

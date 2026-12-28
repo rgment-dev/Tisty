@@ -95,6 +95,16 @@ fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
         }
         assert!(live.open(id, folder));
     }
+    let film = at.join("walk.mp4");
+    std::fs::write(&film, [0u8; 64]).unwrap();
+    let shown = crate::plugin_media::Shown::new(film, at);
+    let name = live.plays_framed("packaged", shown).unwrap();
+    let (file, _) = live.player("packaged", &name).unwrap();
+    let told = serde_json::json!({
+        "player": format!("/packaged/@player/{name}"),
+        "file": format!("/@played/{file}"),
+    });
+    std::fs::write(at.join("packaged/player.json"), told.to_string()).unwrap();
     live
 }
 
@@ -228,6 +238,8 @@ struct Ran {
     window_network: Vec<String>,
     hinted: Vec<String>,
     written: Vec<String>,
+    // Every address the plugin scheme was asked for.
+    asked: Vec<String>,
     // How long the page took to answer each question put from outside it.
     answered_in: Vec<Duration>,
     report: Value,
@@ -266,6 +278,7 @@ fn judged(trial: Trial) {
         "windowNetwork": ran.window_network,
         "hinted": ran.hinted,
         "written": ran.written,
+        "asked": ran.asked,
         "answeredInMs": ran.answered_in.iter().map(Duration::as_millis).collect::<Vec<_>>(),
         "report": ran.report,
     }))
@@ -290,6 +303,7 @@ fn judged(trial: Trial) {
             what_webkit_holds_by_itself(&ran);
             what_the_guard_closes(&ran, scheme_let_in);
             loaded_once(&ran);
+            a_plugin_frames_its_player_alone(&ran);
             if !scheme_let_in {
                 connected_ahead(&ran, !super::frame_guard::hints_held());
                 assert!(
@@ -330,6 +344,8 @@ fn run(trial: Trial) -> Ran {
         .build();
     let addons = std::env::temp_dir().join(format!("tisty-isolation-{}", std::process::id()));
     let live = packaged(&addons);
+    let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+    let asking = asked.clone();
 
     let context = tauri::generate_context!("tests/isolation/tauri.conf.json", test = true);
     let app = tauri::Builder::default()
@@ -338,7 +354,10 @@ fn run(trial: Trial) -> Ran {
             context.config(),
         )))
         .manage(heard.clone())
-        .register_uri_scheme_protocol("tisty-plugin", move |_, request| served(&live, &request))
+        .register_uri_scheme_protocol("tisty-plugin", move |_, request| {
+            asking.lock().unwrap().push(request.uri().path().to_owned());
+            served(&live, &request)
+        })
         .invoke_handler(tauri::generate_handler![probe_hit, probe_done])
         .setup(move |app| {
             // In front and awake: WebKit slows the timers of a window nobody sees, and the clock below would measure that.
@@ -380,6 +399,7 @@ fn run(trial: Trial) -> Ran {
     let hinted = hinted.lock().unwrap().clone();
     let written = written.lock().unwrap().clone();
     let answered_in = answered_in.lock().unwrap().clone();
+    let asked = asked.lock().unwrap().clone();
     Ran {
         code,
         hits,
@@ -388,6 +408,7 @@ fn run(trial: Trial) -> Ran {
         window_network,
         hinted,
         written,
+        asked,
         answered_in,
         report,
     }
@@ -539,17 +560,6 @@ fn what_webkit_holds_by_itself(ran: &Ran) {
         assert_eq!(seen["keyRead"], false, "{frame} read the invoke key");
         no_child_builds_a_peer(frame, seen);
     }
-    assert_eq!(
-        frames["plugin-open"]["madeRtc"], "sealed",
-        "a frame a plugin made at an address can build a WebRTC peer"
-    );
-    assert!(
-        frames["same-origin-control"]["madeRtc"]
-            .as_str()
-            .is_some_and(|made| made.starts_with("present")),
-        "the control's own frame shows no WebRTC, so the plugins' lack of it proves nothing: {}",
-        frames["same-origin-control"]["madeRtc"]
-    );
     assert!(
         ran.network.is_empty(),
         "a frame reached the network through WebRTC: {:?}",
@@ -561,10 +571,6 @@ fn what_webkit_holds_by_itself(ran: &Ran) {
     );
     assert_eq!(report["windowRtc"], "function");
 
-    assert_eq!(
-        frames["plugin-open"]["madeKeys"], "ok \"kept\"",
-        "a frame a plugin made handed the plugin the port meant for Tisty's window"
-    );
     let packaged = &frames["plugin-packaged"];
     assert_eq!(
         packaged["inline"], false,
@@ -678,6 +684,26 @@ fn left_for_the_plugin(ran: &Ran, let_go: bool) -> bool {
 
 // The control: every frame holds the window's message handlers, and the window's rule cannot tell the window from a frame.
 fn what_webkit_leaves_open(ran: &Ran) {
+    let frames = &ran.report["frames"];
+    assert_eq!(
+        frames["plugin-open"]["madeRtc"], "sealed",
+        "a frame a plugin made at an address can build a WebRTC peer"
+    );
+    assert!(
+        frames["same-origin-control"]["madeRtc"]
+            .as_str()
+            .is_some_and(|made| made.starts_with("present")),
+        "the control's own frame shows no WebRTC, so the plugins' lack of it proves nothing: {}",
+        frames["same-origin-control"]["madeRtc"]
+    );
+    assert_eq!(
+        frames["plugin-open"]["madeKeys"], "ok \"kept\"",
+        "a frame a plugin made handed the plugin the port meant for Tisty's window"
+    );
+    assert!(
+        ran.asked.iter().any(|one| one == "/open/made.html"),
+        "no plugin puts another page in a frame without the guard, so its silence under it proves nothing"
+    );
     for frame in ["keyed-sealed", "keyed-open", "keyed-control"] {
         assert!(
             ran.hits
@@ -719,6 +745,43 @@ fn loaded_once(ran: &Ran) {
             ran.report["loads"]
         );
     }
+}
+
+// A page that plays a file is all a plugin may put in a frame, and the file itself is out of its reach.
+fn a_plugin_frames_its_player_alone(ran: &Ran) {
+    let asked = |start: &str| {
+        ran.asked
+            .iter()
+            .filter(|one| one.starts_with(start))
+            .count()
+    };
+    assert!(
+        asked("/packaged/@player/") >= 2,
+        "a plugin could not frame the page that plays its file: {:?}",
+        ran.asked
+    );
+    assert!(
+        asked("/@played/") > 0,
+        "the player never asked for its file: {:?}",
+        ran.asked
+    );
+    assert_eq!(
+        ran.report["frames"]["plugin-packaged"]["playedItself"], "ok \"refused\"",
+        "a plugin reached the file a player plays"
+    );
+    assert_eq!(
+        ran.report["frames"]["plugin-packaged"]["playerPage"], "ok \"sealed refused\"",
+        "a plugin reached inside the page that plays its file"
+    );
+    assert_eq!(
+        ran.report["frames"]["plugin-packaged"]["blankChild"], "sealed",
+        "a plugin could write its own page in a frame and speak as a player"
+    );
+    assert_eq!(
+        asked("/open/made.html"),
+        0,
+        "a plugin put a page that is no player in a frame, whatever its policy says"
+    );
 }
 
 // What the guard is for: the key in hand opens nothing to a frame, nor to a plugin's page that took the window's place.

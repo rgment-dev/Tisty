@@ -1,9 +1,11 @@
 use std::path::Path;
 
-/// What a plugin's page may load and reach, where `own` is the address of its folder, closing slash included.
-pub fn policy(own: &str) -> String {
+/// What a plugin's page may load and reach, where `own` is the address of its folder, closing slash included, and `frames`
+/// the one place it may put in a frame, if any.
+pub fn policy(own: &str, frames: Option<&str>) -> String {
+    let frames = frames.unwrap_or("'none'");
     format!(
-        "default-src 'none'; script-src {own} 'wasm-unsafe-eval'; worker-src blob:; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own}; media-src {own} blob:; connect-src {own}; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; webrtc 'block'; sandbox allow-scripts"
+        "default-src 'none'; script-src {own} 'wasm-unsafe-eval'; worker-src blob:; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own}; media-src {own} blob:; connect-src {own}; frame-src {frames}; form-action 'none'; base-uri 'none'; object-src 'none'; webrtc 'block'; sandbox allow-scripts"
     )
 }
 

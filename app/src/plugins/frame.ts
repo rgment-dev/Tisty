@@ -22,6 +22,7 @@ import { follows, GESTURE, onChange, tellsLacking } from "./lacking";
 import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
 import { writes } from "./methods";
 import { asksPermissions } from "./permissions";
+import { hasPlayer } from "./players";
 import {
   onSettings,
   SETTINGS_METHOD,
@@ -203,6 +204,8 @@ export function mountPlugin(
     onPressed: keys.pressed,
     onGlance: glance.rests,
     onTurned: keys.turned,
+    onWalked: walks,
+    plays: () => hasPlayer(plugin.id),
   });
   frame.src = address;
   into.append(frame);

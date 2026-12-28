@@ -1,3 +1,4 @@
+import { pluginCites } from "../api/plugins";
 import { docGlance } from "../citing";
 import { covered } from "../ui/finding";
 import type { Place } from "../ui/glanceDrawn";
@@ -76,7 +77,8 @@ export const glancesOver = (frame: HTMLIFrameElement, plugin: string, look = doc
     const mine = asked;
     hears();
     opening = setTimeout(() => {
-      look(aimed.file, aimed.heading)
+      pluginCites(plugin, aimed.from, aimed.to)
+        .then(() => look(aimed.file, aimed.heading))
         .then(async (told) => {
           const { glanceDrawn } = await import("../ui/glanceDrawn");
           if (mine === asked && frame.isConnected && !covered())

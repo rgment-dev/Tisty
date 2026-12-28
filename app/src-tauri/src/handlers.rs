@@ -123,6 +123,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_items::plugin_items_unlabel,
         plugin_items::plugin_sees,
         plugin_media::plugin_media,
+        plugin_bridge::aimed::plugin_cites,
         plugin_bridge::aimed::plugin_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,

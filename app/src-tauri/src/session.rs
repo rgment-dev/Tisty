@@ -64,6 +64,7 @@ pub struct Session {
     pub headed: std::sync::Arc<std::sync::Mutex<links::Headed>>,
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
+    pub(crate) ground: crate::answers::agent_ground::Kept,
 }
 
 use tisty_session::ledger::set_aside_here;
@@ -175,6 +176,7 @@ impl Session {
             paced: crate::plugin_tasks::Pace::default(),
             headed: std::sync::Arc::default(),
             set_aside,
+            ground: std::sync::Arc::default(),
         };
         if session.config.sync.is_none() {
             session.purge_due(jiff::Timestamp::now());

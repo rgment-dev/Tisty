@@ -7,6 +7,7 @@ use tisty_plugin::frame;
 use tisty_plugin::libraries::{self, Library, SHARED};
 pub use tisty_plugin::manifest::id_well_formed;
 use tisty_plugin::package::sha256;
+use tokio::sync::Semaphore;
 
 use crate::plugin_media::{self, Shown};
 
@@ -28,7 +29,16 @@ const LIBRARIES: &str = "libraries";
 pub struct Live {
     open: RwLock<HashMap<String, Served>>,
     guarded: RwLock<HashSet<String>>,
-    playing: RwLock<HashMap<String, (String, Shown)>>,
+    playing: RwLock<HashMap<String, Playing>>,
+}
+
+/// A file an open plugin shows or plays, kept by the name it is served at.
+#[derive(Clone)]
+struct Playing {
+    whose: String,
+    file: Shown,
+    // The name of the page that plays it, where the plugin is given that one and never the file's.
+    player: Option<String>,
 }
 
 /// What an open plugin's frames load: its own folder, and the shared libraries its manifest declares.
@@ -124,7 +134,7 @@ impl Live {
         self.playing
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .retain(|_, (whose, _)| fresh.contains_key(whose));
+            .retain(|_, one| fresh.contains_key(&one.whose));
         *self
             .open
             .write()
@@ -139,7 +149,7 @@ impl Live {
         self.playing
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .retain(|_, (whose, _)| whose != id);
+            .retain(|_, one| one.whose != id);
     }
 
     #[cfg(test)]
@@ -149,6 +159,15 @@ impl Live {
 
     /// The name by which that open plugin may show or play a file, the same each time until it closes.
     pub fn plays(&self, id: &str, file: Shown) -> Option<String> {
+        self.lends(id, file, false)
+    }
+
+    /// The name of the page that plays a file inside that plugin's own, the same each time until it closes.
+    pub fn plays_framed(&self, id: &str, file: Shown) -> Option<String> {
+        self.lends(id, file, true)
+    }
+
+    fn lends(&self, id: &str, file: Shown, framed: bool) -> Option<String> {
         self.served(id)?;
         let mut playing = self
             .playing
@@ -156,22 +175,66 @@ impl Live {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let had = playing
             .iter()
-            .find(|(_, (whose, was))| whose == id && *was == file)
-            .map(|(ticket, _)| ticket.clone());
+            .find(|(_, one)| one.whose == id && one.file == file && one.player.is_some() == framed)
+            .map(|(ticket, one)| one.player.as_ref().unwrap_or(ticket).clone());
         had.or_else(|| {
-            let ticket = tisty_carrier::loopback::random_text(TICKET_BYTES).ok()?;
-            playing.insert(ticket.clone(), (id.to_owned(), file));
-            Some(ticket)
+            let drawn = || tisty_carrier::loopback::random_text(TICKET_BYTES).ok();
+            let ticket = drawn()?;
+            let player = if framed { Some(drawn()?) } else { None };
+            let given = player.as_ref().unwrap_or(&ticket).clone();
+            let whose = id.to_owned();
+            playing.insert(
+                ticket,
+                Playing {
+                    whose,
+                    file,
+                    player,
+                },
+            );
+            Some(given)
         })
     }
 
-    fn played(&self, id: &str, ticket: &str) -> Option<Shown> {
+    fn kept_at(&self, ticket: &str) -> Option<Playing> {
         self.playing
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(ticket)
-            .filter(|(whose, _)| whose == id)
-            .map(|(_, file)| file.clone())
+            .cloned()
+    }
+
+    fn played(&self, id: &str, ticket: &str) -> Option<Shown> {
+        self.kept_at(ticket)
+            .filter(|one| one.whose == id && one.player.is_none())
+            .map(|one| one.file)
+    }
+
+    // The file behind a page that plays it, and the name only that page is told.
+    pub(crate) fn player(&self, id: &str, name: &str) -> Option<(String, Shown)> {
+        self.playing
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .find(|(_, one)| one.whose == id && one.player.as_deref() == Some(name))
+            .map(|(ticket, one)| (ticket.clone(), one.file.clone()))
+    }
+
+    // Whose address was asked for: that of the file a player plays names no plugin.
+    fn asked_of(&self, path: &str) -> Option<Served> {
+        let (first, rest) = path.strip_prefix('/')?.split_once('/')?;
+        if first == plugin_media::PLAYED_AT {
+            return self.served(&self.kept_at(rest)?.whose);
+        }
+        self.served(first)
+    }
+
+    fn waits(&self, request: &Request<Vec<u8>>) -> Option<&'static Semaphore> {
+        let mut said = request.uri().path().strip_prefix('/')?.splitn(3, '/');
+        let (id, segment, ticket) = (said.next()?, said.next()?, said.next()?);
+        (segment == plugin_media::SEGMENT)
+            .then(|| self.played(id, ticket))
+            .flatten()?
+            .waits(request)
     }
 
     fn guards(&self, window: &str, holds: bool) {
@@ -212,7 +275,14 @@ pub fn origin_at(place: &str) -> String {
 }
 
 pub fn policy(home: &str, id: &str) -> String {
-    frame::policy(&format!("{home}/{id}/"))
+    use crate::platform::{Current, PluginFrames};
+    policy_where(home, id, Current.players_come_in_a_frame())
+}
+
+fn policy_where(home: &str, id: &str, framed: bool) -> String {
+    let own = format!("{home}/{id}/");
+    let players = framed.then(|| format!("{own}{}/", plugin_media::PLAYER));
+    frame::policy(&own, players.as_deref())
 }
 
 fn inner(path: &str) -> Option<(String, Vec<String>)> {
@@ -275,9 +345,8 @@ fn serve_in(
     request: &Request<Vec<u8>>,
     hints_held: bool,
 ) -> Response<Vec<u8>> {
-    let asked = request.uri().path().trim_start_matches('/');
-    let id = asked.split('/').next().unwrap_or_default();
-    let lets_in = hints_held || live.served(id).is_some_and(|open| open.together);
+    let asked_of = || live.asked_of(request.uri().path());
+    let lets_in = hints_held || asked_of().is_some_and(|open| open.together);
     if live.is_guarded(window) && lets_in {
         serve(live, shelf, request)
     } else {
@@ -294,16 +363,29 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
     let Some((id, rest)) = asked else {
         return refused(StatusCode::NOT_FOUND);
     };
+    if id == plugin_media::PLAYED_AT {
+        return live
+            .kept_at(rest)
+            .filter(|one| one.player.is_some())
+            .and_then(|one| one.file.lent(request))
+            .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
+    }
     let Some(open) = live.served(id) else {
         return refused(StatusCode::NOT_FOUND);
     };
     let Some(home) = open.home(id, request) else {
         return refused(StatusCode::NOT_FOUND);
     };
-    if let Some(ticket) = rest
-        .strip_prefix(plugin_media::SEGMENT)
-        .and_then(|rest| rest.strip_prefix('/'))
-    {
+    let under = |segment: &str| rest.strip_prefix(segment)?.strip_prefix('/');
+    if let Some(name) = under(plugin_media::PLAYER) {
+        return live
+            .player(id, name)
+            .and_then(|(ticket, file)| {
+                file.player(&format!("{home}/{}/{ticket}", plugin_media::PLAYED_AT))
+            })
+            .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
+    }
+    if let Some(ticket) = under(plugin_media::SEGMENT) {
         return live
             .played(id, ticket)
             .and_then(|file| file.lent(request))
@@ -412,16 +494,25 @@ pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>, window: &str) -> t
         .register_asynchronous_uri_scheme_protocol(SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             let window = context.webview_label().to_owned();
-            tauri::async_runtime::spawn_blocking(move || {
-                let live = app.state::<Live>();
-                let assets = app.asset_resolver();
-                let shelf = Shelf {
-                    read: &|at| Some(assets.get(format!("{LIBRARIES}/{at}"))?.bytes),
-                    shared: SHARED,
+            tauri::async_runtime::spawn(async move {
+                // It waits here, where it holds no thread, and what closed meanwhile is told so once it is served.
+                let waits = app.state::<Live>().waits(&request);
+                let _turn = match waits {
+                    Some(turns) => turns.acquire().await.ok(),
+                    None => None,
                 };
-                use crate::platform::{Current, PluginFrames};
-                let hints_held = Current.frames_kept_off_the_network();
-                responder.respond(serve_in(&window, &live, &shelf, &request, hints_held));
+                let served = tauri::async_runtime::spawn_blocking(move || {
+                    let live = app.state::<Live>();
+                    let assets = app.asset_resolver();
+                    let shelf = Shelf {
+                        read: &|at| Some(assets.get(format!("{LIBRARIES}/{at}"))?.bytes),
+                        shared: SHARED,
+                    };
+                    use crate::platform::{Current, PluginFrames};
+                    let hints_held = Current.frames_kept_off_the_network();
+                    responder.respond(serve_in(&window, &live, &shelf, &request, hints_held));
+                });
+                let _ = served.await;
             });
         })
 }

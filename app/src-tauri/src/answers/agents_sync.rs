@@ -38,6 +38,17 @@ pub(crate) fn tree(state: &State, root: FolderId) -> BTreeSet<FolderId> {
     agents::tree(state, root)
 }
 
+pub(crate) fn tree_of(state: &State) -> Option<BTreeSet<FolderId>> {
+    root_of(state).map(|root| tree(state, root))
+}
+
+/// Whether what a document says is read as one of Agents here.
+pub(crate) fn read_in(state: &State, tree: &BTreeSet<FolderId>, one: &Kept) -> bool {
+    one.task_of.is_none()
+        && one.folder.is_some_and(|at| tree.contains(&at))
+        && !state.held_away(one)
+}
+
 pub(crate) fn docs_in<'a>(state: &'a State, tree: &BTreeSet<FolderId>) -> Vec<&'a Kept> {
     state
         .docs
@@ -47,15 +58,16 @@ pub(crate) fn docs_in<'a>(state: &'a State, tree: &BTreeSet<FolderId>) -> Vec<&'
 }
 
 pub fn bodies(session: &impl Reads) -> Vec<(String, String)> {
-    let Some(root) = root_of(session.state()) else {
+    let Some(tree) = tree_of(session.state()) else {
         return Vec::new();
     };
-    let tree = tree(session.state(), root);
     crate::session::reads_the_disk();
     let docs = session.paths().docs();
-    docs_in(session.state(), &tree)
-        .into_iter()
-        .filter(|one| !session.state().held_away(one))
+    session
+        .state()
+        .docs
+        .values()
+        .filter(|one| read_in(session.state(), &tree, one))
         .filter_map(|one| {
             tisty_core::api::documents::docs::read(&docs, &one.file)
                 .ok()

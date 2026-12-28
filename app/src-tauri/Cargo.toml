@@ -103,7 +103,7 @@ rustls = { version = "0.23", default-features = false, features = ["std", "aws_l
 rustls-native-certs = "0.8"
 webpki-root-certs = "1"
 percent-encoding = "2"
-tokio = { version = "1", default-features = false, features = ["net", "rt-multi-thread", "time"] }
+tokio = { version = "1", default-features = false, features = ["net", "rt-multi-thread", "sync", "time"] }
 # Already in the tree through Tauri, whose own call never says whether the material was laid.
 window-vibrancy = "0.8.1"
 # Already in the tree through Tauri's own dialog, which tells Escape and the second button as one.

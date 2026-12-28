@@ -27,7 +27,7 @@ define_class!(
 define_class!(
     #[unsafe(super(NSObject))]
     #[name = "TistyTestFrame"]
-    #[ivars = (bool, Retained<Origin>)]
+    #[ivars = (bool, Retained<Origin>, String)]
     struct Frame;
 
     impl Frame {
@@ -39,6 +39,12 @@ define_class!(
         #[unsafe(method_id(securityOrigin))]
         fn origin(&self) -> Retained<Origin> {
             self.ivars().1.clone()
+        }
+
+        #[unsafe(method_id(request))]
+        fn request(&self) -> Retained<NSURLRequest> {
+            let url = NSURL::URLWithString(&NSString::from_str(&self.ivars().2)).unwrap();
+            NSURLRequest::requestWithURL(&url)
         }
     }
 );
@@ -126,7 +132,12 @@ fn made<T: DefinedClass + ClassType<Super = NSObject> + AllocAnyThread>(
 }
 
 fn frame(main: bool, protocol: &str) -> Retained<Frame> {
-    made::<Frame>((main, made::<Origin>(protocol.to_string())))
+    shown(main, protocol, "about:blank")
+}
+
+fn shown(main: bool, protocol: &str, page: &str) -> Retained<Frame> {
+    let origin = made::<Origin>(protocol.to_string());
+    made::<Frame>((main, origin, page.to_string()))
 }
 
 #[allow(unsafe_code)]
@@ -187,10 +198,24 @@ fn asked_from(
     downloads: bool,
     from: Option<&str>,
 ) -> (u32, Vec<WKNavigationActionPolicy>) {
+    asked_by(
+        url,
+        target,
+        downloads,
+        from.map(|protocol| frame(false, protocol)),
+    )
+}
+
+#[allow(unsafe_code)]
+fn asked_by(
+    url: &str,
+    target: Option<bool>,
+    downloads: bool,
+    source: Option<Retained<Frame>>,
+) -> (u32, Vec<WKNavigationActionPolicy>) {
     assert!(heard_apart(Handler::class()) && decided_apart(Delegate::class(), let_in));
     let delegate = made::<Delegate>(Cell::new(0));
     let target = target.map(|main| frame(main, "tauri"));
-    let source = from.map(|protocol| frame(false, protocol));
     let action = made::<Action>((url.to_string(), target, downloads, source));
     let view = NSObject::new();
     let answers = std::rc::Rc::new(RefCell::new(Vec::new()));
@@ -275,6 +300,50 @@ fn a_page_a_plugin_writes_never_loads_nor_reaches_the_windows_rule() {
                 );
             }
         }
+    }
+}
+
+const PLAYER_PAGE: &str = "tisty-plugin://localhost/demo/@player/Zk3_uQ-9";
+
+#[test]
+fn a_plugins_frame_holds_its_own_players_and_no_other_page() {
+    let by_the_plugin = |url: &str| {
+        let source = shown(false, "", PLUGIN);
+        asked_by(url, Some(false), false, Some(source))
+    };
+    assert_eq!(
+        by_the_plugin(PLAYER_PAGE),
+        (0, vec![WKNavigationActionPolicy::Allow])
+    );
+    for url in [
+        PLUGIN,
+        "tisty-plugin://localhost/other/index.html",
+        "tisty-plugin://localhost/other/@player/Zk3_uQ-9",
+        "tisty-plugin://localhost/@played/Zk3_uQ-9",
+        "tisty-plugin://localhost/demo/@players.html",
+        "tisty-plugin://localhost/demo/@media/Zk3_uQ-9",
+    ] {
+        assert_eq!(
+            by_the_plugin(url),
+            (0, vec![WKNavigationActionPolicy::Cancel]),
+            "{url}"
+        );
+    }
+}
+
+#[test]
+fn a_player_nobody_or_a_page_with_no_address_asks_for_does_not_load() {
+    for source in [None, Some(frame(false, "")), Some(frame(false, "http"))] {
+        let by_the_app = source
+            .as_ref()
+            .is_some_and(|one| one.ivars().1.ivars() == "http");
+        let said = asked_by(PLAYER_PAGE, Some(false), false, source).1;
+        let expected = if by_the_app {
+            WKNavigationActionPolicy::Allow
+        } else {
+            WKNavigationActionPolicy::Cancel
+        };
+        assert_eq!(said, vec![expected]);
     }
 }
 

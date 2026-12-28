@@ -158,8 +158,11 @@ pub(super) fn caught_up(root: &Path) -> std::result::Result<Known, Doubt> {
     }
     known.learn(&fresh);
     known.stood = now;
+    // Measured halfway through somebody's line, it could not be told later from one written over: what was known stays.
+    let halfway = |one: &Stood| one.held.as_ref().is_some_and(|held| !held.ends_a_line);
     // Only over what still stands: a whole reading that failed meanwhile took it away.
-    if let Ok(mut all) = READ_WHOLE.lock()
+    if !known.stood.values().any(halfway)
+        && let Ok(mut all) = READ_WHOLE.lock()
         && let Some(held) = all.get_mut(root)
     {
         held.clone_from(&known);
@@ -170,6 +173,7 @@ pub(super) fn caught_up(root: &Path) -> std::result::Result<Known, Doubt> {
 /// The whole history, known to this process from here on only when all of it could be read.
 pub(super) fn read_whole(root: &Path) -> Result<Vec<Event>> {
     let before = marks(root, true);
+    crate::cache::seam("whole");
     let read = super::read_all_to(root);
     let known = match (&read, before) {
         (Ok(Everything { events, ends }), Ok(stood)) if covers(ends, &stood) => {

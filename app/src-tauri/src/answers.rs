@@ -1,6 +1,7 @@
 pub mod agent_changes;
 pub mod agent_docs;
 pub mod agent_drafts;
+pub(crate) mod agent_ground;
 pub mod agent_proposals;
 pub(crate) mod agent_rewrite;
 pub mod agent_rows;

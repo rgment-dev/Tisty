@@ -18,7 +18,8 @@ use objc2_web_kit::{
 };
 use tisty_core::witness::{self, channel};
 
-use crate::plugin_frame::SCHEME;
+use crate::plugin_frame::{SCHEME, id_well_formed};
+use crate::plugin_media::PLAYER;
 
 type Any = NonNull<AnyObject>;
 type Decide = DynBlock<dyn Fn(WKNavigationActionPolicy)>;
@@ -122,7 +123,7 @@ pub(super) fn heard_apart(handlers: &'static AnyClass) -> bool {
 }
 
 /// Has every delegate of this class asked about everything but what is answered here: a plugin's page inside a frame, by
-/// `let_in`, and a page some frame other than Tisty's writes itself, which never loads.
+/// `let_in`, and what a plugin's own frame may not put in another: a page it writes, or any but its players.
 #[allow(unsafe_code)]
 pub(super) fn decided_apart(delegates: &'static AnyClass, let_in: fn(Any, Answer)) -> bool {
     let asked = sel!(webView:decidePolicyForNavigationAction:decisionHandler:);
@@ -178,8 +179,27 @@ unsafe fn a_plugin_frame_loads(action: &WKNavigationAction) -> Option<bool> {
         if !scheme.eq_ignore_ascii_case(SCHEME) || action.targetFrame()?.isMainFrame() {
             return None;
         }
-        Some(!action.shouldPerformDownload())
+        if action.shouldPerformDownload() {
+            return Some(false);
+        }
+        let to = url.path().map(|one| one.to_string()).unwrap_or_default();
+        Some(asked_by_the_app(action) || a_player_of(asking_from(action).as_deref(), &to))
     }
+}
+
+// The one frame a plugin may make: the page of Tisty's that plays a file, at that plugin's own address.
+pub(super) fn a_player_of(from: Option<&str>, to: &str) -> bool {
+    let plugin = |path: &str| {
+        let (id, rest) = path.strip_prefix('/')?.split_once('/')?;
+        id_well_formed(id).then(|| (id.to_owned(), rest.to_owned()))
+    };
+    let Some(((asking, _), (asked, page))) = from.and_then(plugin).zip(plugin(to)) else {
+        return false;
+    };
+    asking == asked
+        && page
+            .strip_prefix(PLAYER)
+            .is_some_and(|name| name.starts_with('/'))
 }
 
 // The window's rule lets these in for Tisty's own frames, and is not told which frame asks.
@@ -189,11 +209,25 @@ fn written_by_a_page(scheme: &str, url: &str) -> bool {
 
 // WebKit may leave out who asked, whatever its header says, and then nobody did.
 #[allow(unsafe_code)]
+unsafe fn asking(action: &WKNavigationAction) -> Option<Retained<WKFrameInfo>> {
+    unsafe { msg_send![action, sourceFrame] }
+}
+
+#[allow(unsafe_code)]
 unsafe fn asked_by_the_app(action: &WKNavigationAction) -> bool {
-    let asking: Option<Retained<WKFrameInfo>> = unsafe { msg_send![action, sourceFrame] };
-    asking.is_some_and(|frame| {
+    unsafe { asking(action) }.is_some_and(|frame| {
         an_app_origin(&unsafe { frame.securityOrigin().protocol() }.to_string())
     })
+}
+
+// A plugin's frame has no origin to tell it by, so it is told by the page it shows.
+#[allow(unsafe_code)]
+unsafe fn asking_from(action: &WKNavigationAction) -> Option<String> {
+    unsafe {
+        let shown = asking(action)?.request().URL()?;
+        let served = shown.scheme()?.to_string().eq_ignore_ascii_case(SCHEME);
+        served.then(|| shown.path().map(|one| one.to_string()))?
+    }
 }
 
 thread_local! {

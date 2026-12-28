@@ -904,6 +904,15 @@ fn a_card_of_a_document_the_plugin_may_not_read_is_denied_and_so_is_one_that_doe
 }
 
 #[test]
+fn a_card_just_given_is_denied_at_once_when_the_person_takes_the_reading_back() {
+    let (lent, [rule, _, _]) = with_three_documents();
+    let asked = |record: &Installed| lent.ask(record, Method::AgentsGet, json!({ "id": rule }));
+    assert!(asked(&in_agents()).is_ok());
+    assert_eq!(asked(&status()), Err(Refused::Missing));
+    assert!(asked(&in_agents()).is_ok());
+}
+
+#[test]
 fn a_card_without_an_id_or_with_an_odd_one_is_invalid() {
     let lent = lend(room());
     let long = "a".repeat(LONGEST_NAME + 1);

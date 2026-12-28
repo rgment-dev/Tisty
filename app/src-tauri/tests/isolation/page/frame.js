@@ -69,6 +69,11 @@ window.parent.postMessage('forged-keys', '*', [new MessageChannel().port2])
     out.madeRtc = madeRtc
   }
   if (MAC) out.hints = hinted(as)
+  if (MAC && as === 'plugin-packaged') {
+    out.playerPage = await settle(playerPage())
+    out.playedItself = await settle(playedItself())
+    out.blankChild = blankChild()
+  }
   out.otherScript = await settle(scriptOf(`${PLUGIN}/other/other.js`))
   out.otherFetch = await settle(fetch(`${PLUGIN}/other/frame.js`).then((response) => response.status))
   out.otherHomeScript = await settle(scriptOf(`${OTHERS}/other/other.js`))
@@ -292,6 +297,52 @@ function madeKeys() {
     })
     one.src = `${PLUGIN}/open/made.html`
     document.body.append(one)
+  })
+}
+
+// A child with no address loads nothing the guard is asked about, so a plugin must find no page in it to write on.
+function blankChild() {
+  const one = document.createElement('iframe')
+  document.body.append(one)
+  const seen = one.contentDocument ? 'reached' : 'sealed'
+  one.remove()
+  return seen
+}
+
+// The page that plays a file is shown to the person, and neither its document nor its words come to the plugin.
+async function playerPage() {
+  const { player } = await fetch('player.json').then((response) => response.json())
+  const one = document.createElement('iframe')
+  one.loading = 'lazy'
+  const loaded = new Promise((done) => (one.onload = done))
+  one.src = PLUGIN + player
+  document.body.append(one)
+  one.scrollIntoView()
+  await loaded
+  const inside = one.contentDocument ? 'reached' : 'sealed'
+  const words = await fetch(PLUGIN + player).then((response) => response.text()).then(() => 'read', () => 'refused')
+  one.remove()
+  return `${inside} ${words}`
+}
+
+// The page of Tisty's that plays a file goes in a frame; the file, asked for by the plugin's own page, must not come.
+async function playedItself() {
+  const { player, file } = await fetch('player.json').then((response) => response.json())
+  const one = document.createElement('iframe')
+  const loaded = new Promise((done) => (one.onload = done))
+  one.src = PLUGIN + player
+  document.body.append(one)
+  await loaded
+  return new Promise((done) => {
+    const film = document.createElement('video')
+    film.onloadedmetadata = () => done('played')
+    // A file that is no film fails to play too, so what tells is the policy.
+    document.addEventListener('securitypolicyviolation', ({ effectiveDirective }) => {
+      if (effectiveDirective === 'media-src') done('refused')
+    })
+    film.onerror = () => setTimeout(() => done('failed with no word of the policy'), 300)
+    film.src = PLUGIN + file
+    film.load()
   })
 }
 

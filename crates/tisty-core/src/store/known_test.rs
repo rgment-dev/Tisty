@@ -163,6 +163,80 @@ fn the_first_write_with_nothing_to_check_reads_everything_and_the_next_one_does_
     assert_eq!(kept.len(), 4);
 }
 
+type Checked = fn(&mut Store, Ulid) -> Option<Vec<Event>>;
+
+const CHECKED: [Checked; 2] = [
+    |store, id| store.append_batch_on(vec![noted(id)], id).unwrap(),
+    |store, id| Some(store.append_batch_last(vec![noted(id)]).unwrap()),
+];
+
+#[test]
+fn another_process_writes_while_the_first_checked_write_of_this_one_reads_everything() {
+    for write in CHECKED {
+        let rig = rig();
+        let mut store = rig.store();
+        let (root, other) = (rig.root.clone(), rig.other);
+        step_in("whole", move || {
+            open(&root, MINE).append(noted(other)).unwrap();
+            step_in("whole", || {
+                panic!("read whole again, now with the lock held")
+            });
+        });
+
+        let written = write(&mut store, rig.shared).unwrap();
+
+        let kept = read_all(&rig.root).unwrap();
+        assert_eq!(kept.len(), 4);
+        assert_eq!(kept.last(), Some(&written[0]));
+    }
+}
+
+#[test]
+fn a_line_met_halfway_before_the_lock_costs_no_whole_reading_once_it_is_held() {
+    let rig = rig();
+    rig.warmed();
+    let mut store = rig.store();
+    let line = line_of(MINE, jiff::Timestamp::now(), noted(rig.other));
+    let (start, rest) = line.split_at(line.len() / 2);
+    let more = |at: &Path, said: &str| {
+        let mut file = OpenOptions::new().append(true).open(at).unwrap();
+        file.write_all(said.as_bytes()).unwrap();
+    };
+    more(&rig.file(MINE), start);
+    let (at, rest) = (rig.file(MINE), format!("{rest}\n"));
+    step_in("cut", move || more(&at, &rest));
+    step_in("held", || {
+        step_in("whole", || panic!("read whole with the lock held"));
+    });
+
+    let written = store
+        .append_batch_on(vec![noted(rig.shared)], rig.shared)
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(store.doubted(), None);
+    let kept = read_all(&rig.root).unwrap();
+    assert_eq!(kept.len(), 5);
+    assert_eq!(kept.last(), Some(&written[0]));
+}
+
+#[test]
+fn a_task_erased_while_the_first_checked_write_reads_everything_is_not_written_on() {
+    let rig = rig();
+    let mut store = rig.store();
+    let (root, shared) = (rig.root.clone(), rig.shared);
+    step_in("whole", move || {
+        open(&root, MINE).append(erased(shared)).unwrap();
+    });
+
+    let written = store
+        .append_batch_on(vec![noted(rig.shared)], rig.shared)
+        .unwrap();
+
+    assert!(written.is_none());
+    assert_eq!(read_all(&rig.root).unwrap().len(), 3);
+}
+
 #[test]
 fn a_task_another_device_erased_after_the_process_read_the_store_is_not_written_on() {
     let rig = rig();

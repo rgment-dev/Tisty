@@ -1,15 +1,14 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tisty_core::api::syncing::agents::{self, Card, Ledger, Refused, Seen, Standing, Target};
 
+use super::agent_ground::Ground;
 use super::agents_moving::{Scope, scope};
 use super::agents_sync::{refused, unled};
-use crate::session::Reads;
-use crate::wiring::agents::{
-    Homes, Placed, Stance, assistant, lead_of, sides, stance, stands, targets,
-};
+use crate::session::{Aside, Reads};
+use crate::wiring::agents::{Homes, Placed, Stance, assistant, lead_of};
 use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -308,11 +307,11 @@ fn theirs_said(ledger: &Ledger, card: &agents::Card, target: &Target) -> Option<
 }
 
 /// The files a document is written into, each with where the document stands among its pieces.
-pub(crate) fn placed_for(file: &str, all: Vec<Placed>) -> Vec<(Target, usize)> {
-    all.into_iter()
+pub(crate) fn placed_for(file: &str, all: &[Placed]) -> Vec<(Target, usize)> {
+    all.iter()
         .filter_map(|one| {
             let piece = one.files.iter().position(|named| named == file)?;
-            Some((one.target, piece))
+            Some((one.target.clone(), piece))
         })
         .collect()
 }
@@ -325,7 +324,7 @@ struct Opened {
     card: Card,
     body: String,
     print: String,
-    gate: agents::Gate,
+    ground: Arc<Ground>,
     label: String,
     data: PathBuf,
     ledger: Ledger,
@@ -364,57 +363,44 @@ fn agreed_here(session: &impl Reads, file: &str) -> bool {
         .is_some_and(|kept| kept.agreed_by.as_ref() == Some(session.device()))
 }
 
-// Only a document in AGENTS is written anywhere; elsewhere its card is a property like any other.
 fn opened(
     session: &impl Reads,
     homes: Option<&Homes>,
     machine: &str,
     file: &str,
-) -> Answer<Option<Opened>> {
-    let bodies = super::agents_sync::bodies(session);
-    let Some((card, label, body)) = bodies
-        .iter()
-        .find(|(one, _)| one == file)
-        .and_then(|(_, body)| Some((Card::of(body)?, agents::shown(body)?.label, body.clone())))
-    else {
-        return Ok(None);
-    };
-    let data = session.paths().data().to_path_buf();
-    let ledger = Ledger::open(&data, machine);
-    let gate = super::agents_sync::gated(session, &ledger);
-    let here = gate.seen(file).unwrap_or(Seen::Away);
-    let all = match homes {
-        Some(homes) => targets(homes, &gate, &ledger),
-        None => Vec::new(),
-    };
-    let rivals = homes
-        .map(|homes| sides(homes, &gate, file).rival_files())
-        .unwrap_or_default();
-    let stance = homes.map_or(Stance::Goes, |homes| stance(homes, &gate, &ledger, file));
-    let twins = crate::wiring::shared_skills::twins_of(&gate, file);
-    let places = std::iter::once(file)
-        .chain(twins.iter().map(String::as_str))
-        .map(|one| placed_for(one, all.clone()))
-        .find(|found| !found.is_empty())
-        .unwrap_or_default();
-    Ok(Some(Opened {
-        card,
+) -> Option<Opened> {
+    let ledger = Ledger::open(session.paths().data(), machine);
+    let ground = Ground::under(file, session, homes, &ledger)?;
+    opened_on(session, homes, ledger, Arc::new(ground), file)
+}
+
+// Only a document in AGENTS is written anywhere; elsewhere its card is a property like any other.
+fn opened_on(
+    session: &impl Reads,
+    homes: Option<&Homes>,
+    ledger: Ledger,
+    ground: Arc<Ground>,
+    file: &str,
+) -> Option<Opened> {
+    let body = ground.words(file)?.to_owned();
+    Some(Opened {
+        card: Card::of(&body)?,
+        label: agents::shown(&body)?.label,
         print: docs::print_of_text(&body),
         body,
-        label,
-        data,
+        data: session.paths().data().to_path_buf(),
         ledger,
-        gate,
-        rivals,
-        stance,
-        here,
-        places,
-    }))
+        rivals: ground.sides(file).rival_files(),
+        stance: homes.map_or(Stance::Goes, |homes| ground.stance(homes, file)),
+        here: ground.gate.seen(file).unwrap_or(Seen::Away),
+        places: ground.places(file),
+        ground,
+    })
 }
 
 fn one_place(session: &Session, file: &str, at: &str) -> Answer<(PathBuf, Target, usize)> {
     let machine = tisty_core::machine::here().unwrap_or_default();
-    let opened = opened(session, Homes::here().as_ref(), &machine, file)?
+    let opened = opened(session, Homes::here().as_ref(), &machine, file)
         .ok_or_else(|| Refusal::of("agentNoCard"))?;
     let (target, piece) = opened
         .places
@@ -447,14 +433,14 @@ pub(crate) fn spot(
     wanted: impl Fn(&Path) -> bool,
 ) -> Answer<Spot> {
     let opened =
-        opened(session, Some(homes), machine, file)?.ok_or_else(|| Refusal::of("agentNoCard"))?;
+        opened(session, Some(homes), machine, file).ok_or_else(|| Refusal::of("agentNoCard"))?;
     let alone = opened.card.level != agents::GLOBAL && opened.places.len() == 1;
     let (target, piece) = opened
         .places
         .into_iter()
         .find(|(target, _)| wanted(&target.at))
         .ok_or_else(|| Refusal::of("agentNoPlace"))?;
-    let twins: BTreeSet<String> = crate::wiring::shared_skills::twins_of(&opened.gate, file)
+    let twins: BTreeSet<String> = crate::wiring::shared_skills::twins_of(&opened.ground.gate, file)
         .into_iter()
         .filter(|one| one != file)
         .collect();
@@ -761,24 +747,42 @@ pub(crate) fn card_of(
     machine: &str,
     file: &str,
 ) -> Answer<Option<AgentDoc>> {
-    card_naming(session, homes, machine, file, &|_| true)
+    match opened(session, homes, machine, file) {
+        Some(opened) => carded_naming(session, homes, opened, file, &|_| true).map(Some),
+        None => Ok(None),
+    }
 }
 
+/// The card of one of the many a plugin asks for in a row, naming only the documents it may read.
 pub(crate) fn card_naming(
-    session: &impl Reads,
-    homes: Option<&Homes>,
+    session: &Mutex<Session>,
+    seen: &Aside,
+    homes: &Homes,
     machine: &str,
     file: &str,
     may: &dyn Fn(&str) -> bool,
 ) -> Answer<Option<AgentDoc>> {
-    let Some(opened) = opened(session, homes, machine, file)? else {
-        return Ok(None);
-    };
+    let ledger = Ledger::open(seen.paths().data(), machine);
+    let ground = super::agent_ground::shared(session, seen, homes, &ledger, file);
+    match opened_on(seen, Some(homes), ledger, ground, file) {
+        Some(opened) => carded_naming(seen, Some(homes), opened, file, may).map(Some),
+        None => Ok(None),
+    }
+}
+
+fn carded_naming(
+    session: &impl Reads,
+    homes: Option<&Homes>,
+    opened: Opened,
+    file: &str,
+    may: &dyn Fn(&str) -> bool,
+) -> Answer<AgentDoc> {
     let ledger = &opened.ledger;
     let card = opened.card;
-    let stands = homes.map(|homes| (homes, stands(homes, &opened.gate, ledger)));
+    let gate = &opened.ground.gate;
+    let stands = homes.zip(opened.ground.stands());
     let reach = homes.map_or_else(crate::wiring::agents::Reach::default, |homes| {
-        crate::wiring::agents::reach(homes, opened.gate.readers(), &card)
+        crate::wiring::agents::reach(homes, gate.readers(), &card)
     });
     let names = |ids: &[&str]| ids.iter().copied().map(named).collect::<Vec<String>>();
     let clash = |target: &Target| {
@@ -816,7 +820,7 @@ pub(crate) fn card_naming(
             .places
             .iter()
             .map(|(target, piece)| Place {
-                held_by: held_by(session.state(), &opened.gate, ledger, target, may),
+                held_by: held_by(session.state(), gate, ledger, target, may),
                 clash: clash(target),
                 theirs: theirs_said(ledger, &card, target),
                 readers: homes.map_or_else(Vec::new, |homes| {
@@ -861,7 +865,7 @@ pub(crate) fn card_naming(
     if doc.places.iter().any(|one| one.said == Said::Both) {
         doc.wrote = wrote_of(session, file, &opened.body);
     }
-    Ok(Some(doc))
+    Ok(doc)
 }
 
 #[derive(serde::Deserialize, Debug, Clone, PartialEq, Eq)]

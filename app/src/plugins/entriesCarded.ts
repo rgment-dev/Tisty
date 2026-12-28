@@ -2,6 +2,8 @@ import { ending, fileCard, glyph, KINDS, kept, piece, playedAs, weighed } from "
 import { type Lent, pluginMedia } from "../api/plugins";
 import { weighs } from "../core";
 import { t, type Word } from "../locales";
+import { playable, type Size } from "./playable";
+import { lendsPlayer } from "./players";
 
 const alone = (link: Element): boolean => {
   const held = link.parentElement;
@@ -37,16 +39,39 @@ async function filed(page: Document, link: Element, at: string) {
   if (bytes !== null) kindIs.textContent = `${said} · ${weighed(bytes)}`;
 }
 
-function played(page: Document, link: Element, as: "audio" | "video", src: string) {
-  const name = link.textContent ?? "";
-  const box = page.createElement("span");
-  box.className = `media is-${as}`;
+type Playable = "audio" | "video";
+
+const inPlace = (page: Document, as: Playable, name: string): Element => {
   const player = page.createElement(as);
   player.className = "media-player";
   player.setAttribute("controls", "");
   player.setAttribute("preload", as === "video" ? "metadata" : "none");
   player.setAttribute("aria-label", name);
-  player.setAttribute("src", src);
+  return player;
+};
+
+// Said on the frame itself, whatever styles the plugin carries: a frame takes no size from what it holds.
+const sized = ([wide, tall]: Size) =>
+  `;aspect-ratio:${wide}/${tall};width:min(${wide}px,calc(28rem*${wide}/${tall}));max-width:100%;height:auto`;
+
+const inFrame = async (page: Document, as: Playable, name: string, at: string) => {
+  const size = await playable(at);
+  if (!size) return null;
+  const player = page.createElement("iframe");
+  player.className = "media-player";
+  player.setAttribute("title", name);
+  player.setAttribute("loading", "lazy");
+  player.setAttribute("style", `border:0${as === "video" ? sized(size) : ""}`);
+  return player;
+};
+
+async function played(page: Document, link: Element, as: Playable, at: string, lent: Lent) {
+  const name = link.textContent ?? "";
+  const box = page.createElement("span");
+  box.className = `media is-${as}`;
+  const player = lent.framed ? await inFrame(page, as, name, at) : inPlace(page, as, name);
+  if (!player) return filed(page, link, at);
+  player.setAttribute("src", lent.src);
   const said = piece(page, "media-name", name);
   if (as === "video") box.append(player, said);
   else box.append(said, player);
@@ -97,6 +122,7 @@ export async function entriesCarded(page: Document, plugin: string): Promise<voi
     plugin,
     files.map(({ at }) => at),
   ).catch((): null[] => []);
+  if (lent.some((one) => one?.framed)) lendsPlayer(plugin);
   await Promise.all(
     files.map(({ held, at }, nth) => {
       const here = lent[nth];
@@ -104,7 +130,7 @@ export async function entriesCarded(page: Document, plugin: string): Promise<voi
       if (here && !as && held.getAttribute("data-file") !== "card")
         return pictured(page, held, at, here);
       if (!held.hasAttribute("data-link")) return undefined;
-      return here && as ? played(page, held, as, here.src) : filed(page, held, at);
+      return here && as ? played(page, held, as, at, here) : filed(page, held, at);
     }),
   );
 }

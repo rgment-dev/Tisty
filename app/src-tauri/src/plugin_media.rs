@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tauri::http::{Request, Response, StatusCode, header};
 use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::holes;
+use tokio::sync::Semaphore;
 
 use tisty_envelope::pictures;
 
@@ -15,8 +16,18 @@ use crate::plugin_frame::Live;
 use crate::{Session, held};
 
 pub const SEGMENT: &str = "@media";
+/// Under a plugin's address, the page of Tisty's that plays one file and that the plugin may only put in a frame.
+pub const PLAYER: &str = "@player";
+/// Outside every plugin's address, the files those pages play.
+pub const PLAYED_AT: &str = "@played";
 /// What one answer carries of a sound or a film: the player asks for the next stretch by itself.
 const STRETCH: u64 = 1024 * 1024;
+const WHOLE_AT_MOST: u64 = PICTURE_AT_MOST;
+/// The files read whole at once, so a page full of photos never holds them all in memory.
+const AT_ONCE: usize = 4;
+static READING: Semaphore = Semaphore::const_new(AT_ONCE);
+// Apart, since one takes seconds and what only has to be read would wait behind it.
+static DRAWING: Semaphore = Semaphore::const_new(AT_ONCE);
 const PICTURE_AT_MOST: u64 = 40 * 1024 * 1024;
 
 const PLAYED: &[(&str, &str)] = &[
@@ -59,14 +70,14 @@ fn kind_in(all: &[(&str, &'static str)], name: &Path) -> Option<&'static str> {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Lent {
     src: String,
+    framed: bool,
     wide: Option<u32>,
     tall: Option<u32>,
 }
 
 fn lent_to(live: &Live, plugin: &str, at: PathBuf, cache: &Path) -> Option<Lent> {
     let picture = kind_in(PICTURES, &at).is_some();
-    let plays = || Current.frames_play_files() && kind_in(PLAYED, &at).is_some();
-    if !picture && !plays() {
+    if !picture && kind_in(PLAYED, &at).is_none() {
         return None;
     }
     if picture && std::fs::metadata(&at).ok()?.len() > PICTURE_AT_MOST {
@@ -76,9 +87,16 @@ fn lent_to(live: &Live, plugin: &str, at: PathBuf, cache: &Path) -> Option<Lent>
         return None;
     }
     let across = picture.then(|| pictures::measured(&at)).flatten();
-    let ticket = live.plays(plugin, Shown::new(at, cache))?;
+    let framed = !picture && Current.players_come_in_a_frame();
+    let shown = Shown::new(at, cache);
+    let src = if framed {
+        format!("/{plugin}/{PLAYER}/{}", live.plays_framed(plugin, shown)?)
+    } else {
+        format!("/{plugin}/{SEGMENT}/{}", live.plays(plugin, shown)?)
+    };
     Some(Lent {
-        src: format!("/{plugin}/{SEGMENT}/{ticket}"),
+        src,
+        framed,
         wide: across.map(|(wide, _)| wide),
         tall: across.map(|(_, tall)| tall),
     })
@@ -152,6 +170,37 @@ impl Shown {
         }
     }
 
+    /// The page that plays this file from that address, with the engine's own controls and no script to run.
+    pub fn player(&self, from: &str) -> Option<Response<Vec<u8>>> {
+        let film = kind_in(PLAYED, &self.at)?.starts_with("video/");
+        let (tag, preload) = if film {
+            ("video", "metadata")
+        } else {
+            ("audio", "none")
+        };
+        let page = format!(
+            r#"<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>html,body{{margin:0;height:100%;overflow:hidden}}{tag}{{display:block;width:100%;height:100%}}</style><{tag} controls playsinline preload="{preload}" src="{from}"></{tag}>"#
+        );
+        // WebKit draws no working controls in a frame held to no scripts, so what stops one here is that none is named.
+        let policy = format!(
+            "default-src 'none'; style-src 'unsafe-inline'; media-src {from}; form-action 'none'; base-uri 'none'; webrtc 'block'; sandbox allow-scripts"
+        );
+        answer("text/html; charset=utf-8")
+            .header(header::CONTENT_SECURITY_POLICY, policy)
+            .header(header::REFERRER_POLICY, "no-referrer")
+            .body(page.into_bytes())
+            .ok()
+    }
+
+    /// Where it waits its turn before it is read, if it does: a stretch is small and never does.
+    pub fn waits(&self, request: &Request<Vec<u8>>) -> Option<&'static Semaphore> {
+        if kind_in(PLAYED, &self.at).is_some() {
+            return (!request.headers().contains_key(header::RANGE)).then_some(&READING);
+        }
+        let drawn = self.at.to_str().is_some_and(ends_in_heic);
+        Some(if drawn { &DRAWING } else { &READING })
+    }
+
     /// The file, for a page to show or play and no more: with no word of who may read it, a page never gets its bytes.
     pub fn lent(self, request: &Request<Vec<u8>>) -> Option<Response<Vec<u8>>> {
         // The system may have let go of it since: read now, it would come down with nobody asking.
@@ -195,8 +244,13 @@ fn stretch(at: &Path, mime: &str, request: &Request<Vec<u8>>) -> Option<Response
             .body(Vec::new())
             .ok();
     };
+    // Only who asks for a stretch may be answered with one.
+    let whole = range.is_none();
+    if whole && long > WHOLE_AT_MOST {
+        return None;
+    }
+    let to = if whole { long - 1 } else { to };
     let body = read(at, from, to).ok()?;
-    let whole = range.is_none() && to + 1 == long;
     let reply = answer(mime).header(header::ACCEPT_RANGES, "bytes");
     match whole {
         true => reply.status(StatusCode::OK),

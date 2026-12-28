@@ -764,6 +764,77 @@ describe("the window that hears a plugin's frame", () => {
   const placed = (frame: HTMLIFrameElement) =>
     vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 200, 400, 80));
 
+  it("hears a player inside the frame for its shortcuts, and takes no press in it for the plugin's", () => {
+    const { frame, port, say, heard, acted, focused, drop: leave } = met();
+    leave();
+    const [onPressed, onTurned, onWalked] = [vi.fn(), vi.fn(), vi.fn()];
+    let lent = false;
+    const drop = hearsKeys(frame, "view", {
+      onActed: acted,
+      onPressed,
+      onTurned,
+      onWalked,
+      plays: () => lent,
+    });
+    window.addEventListener("keydown", heard);
+    const player = { parent: frame.contentWindow };
+    say(KEYS_SAID, [port], player);
+    expect(port.onmessage).toBeNull();
+
+    lent = true;
+    say(KEYS_SAID, [port], { parent: window });
+    say(KEYS_SAID, [port], player, "https://a.org");
+    expect(port.onmessage).toBeNull();
+    say(KEYS_SAID, [port], player);
+    expect(port.postMessage).toHaveBeenCalledWith(told("view"));
+
+    for (const data of [ACTED, STEPPED, "nothing", PRESSED, TURNED]) port.onmessage?.({ data });
+    expect(acted).not.toHaveBeenCalled();
+    expect(onPressed).toHaveBeenCalledOnce();
+    expect(onTurned).toHaveBeenCalledOnce();
+    expect(onWalked).toHaveBeenCalledOnce();
+    expect(heard).not.toHaveBeenCalled();
+    port.onmessage?.({ data: "find" });
+    expect(heard).toHaveBeenCalledOnce();
+    focused(false);
+    port.onmessage?.({ data: "find" });
+    expect(heard).toHaveBeenCalledOnce();
+
+    drop();
+    expect(port.close).toHaveBeenCalledOnce();
+    window.removeEventListener("keydown", heard);
+  });
+
+  it("keeps one port for each player, a few at most, and lets go of those that are gone", () => {
+    const { frame, port: first, say, drop: leave } = met();
+    leave();
+    const drop = hearsKeys(frame, "view", { plays: () => true });
+    const made = () => ({ postMessage: vi.fn(), close: vi.fn(), onmessage: null }) as typeof first;
+    const player = { parent: frame.contentWindow, closed: false };
+    say(KEYS_SAID, [first], player);
+    const again = made();
+    say(KEYS_SAID, [again], player);
+    expect(first.close).toHaveBeenCalledOnce();
+
+    player.closed = true;
+    const others = Array.from({ length: 33 }, made);
+    say(KEYS_SAID, [others[0]], { parent: frame.contentWindow });
+    expect(again.close).toHaveBeenCalledOnce();
+    for (const one of others.slice(1)) say(KEYS_SAID, [one], { parent: frame.contentWindow });
+    expect(others.filter(({ close }) => close.mock.calls.length > 0)).toEqual([others[0]]);
+
+    const before = [first, again, others[0], others[1]].map(
+      (one) => one.postMessage.mock.calls.length,
+    );
+    undo(dropLater({ hides: [], said: "gone", run: () => Promise.resolve() }));
+    const after = [first, again, others[0], others[1]].map(
+      (one) => one.postMessage.mock.calls.length,
+    );
+    expect(after.map((many, nth) => many - before[nth])).toEqual([0, 0, 0, 2]);
+    drop();
+    for (const one of others) expect(one.close).toHaveBeenCalledOnce();
+  });
+
   it("opens on a block the page's own menu, where the person asked for it", () => {
     const { port, say, frame, acted, drop } = met("block");
     placed(frame);
@@ -1081,6 +1152,20 @@ describe("the window that hears a plugin's frame", () => {
         drop();
       },
     );
+
+    it("hands a player the undo key too, until the frame goes", () => {
+      const { frame, port, say, drop: leave } = met("view");
+      leave();
+      const drop = hearsKeys(frame, "view", { plays: () => true });
+      say(KEYS_SAID, [port], { parent: frame.contentWindow });
+      const key = deletes();
+      expect(lastTold(port)).toContain("undo");
+      undo(key);
+      expect(lastTold(port)).not.toContain("undo");
+      drop();
+      deletes();
+      expect(lastTold(port)).not.toContain("undo");
+    });
 
     it("tells a frame that arrives during the wait of the undo key from the start", () => {
       deletes();

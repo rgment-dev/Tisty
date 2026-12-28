@@ -267,3 +267,47 @@ fn an_address_is_told_to_the_window_as_where_it_goes() {
         json!({"to": WEB})
     );
 }
+
+#[test]
+fn what_a_page_was_drawn_is_shown_only_while_the_document_cites_it_and_the_plugin_reads_it() {
+    const TO: &str = "tisty:doc/dev_a-9";
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let shows = |room: &Room, who: &Installed, to: &str| {
+        still_cites(&room.state, room.docs.path(), who, None, (&file, to))
+            .map_err(|fault| fault.why)
+    };
+    let who = everything(&[READ]);
+
+    assert_eq!(shows(&room, &who, TO), Ok(()));
+    assert_eq!(
+        shows(&room, &who, "tisty:doc/dev_a-8"),
+        Err(Refused::Missing)
+    );
+    assert_eq!(
+        shows(&room, &everything(&[OPENS]), TO),
+        Err(Refused::Denied)
+    );
+
+    std::fs::write(room.docs.path().join(format!("{file}.md")), "# Día\n").unwrap();
+    assert_eq!(shows(&room, &who, TO), Err(Refused::Missing));
+}
+
+#[test]
+fn a_private_type_alone_shows_what_its_documents_cite_and_no_other() {
+    let mut room = Room::new();
+    let diary = Said {
+        diary: true,
+        ..Said::default()
+    };
+    let (_, book) = room.doc(Some(diary));
+    let (_, plain) = room.doc(None);
+    let who = holding(vec![grant(PRIVATE, Reach::Type("diary".to_owned()))]);
+    let shows = |file: &str| {
+        let link = (file, "tisty:doc/dev_a-9");
+        still_cites(&room.state, room.docs.path(), &who, None, link).map_err(|fault| fault.why)
+    };
+
+    assert_eq!(shows(&book), Ok(()));
+    assert_eq!(shows(&plain), Err(Refused::Missing));
+}

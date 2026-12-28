@@ -391,7 +391,7 @@ fn card(
     if !may(file) {
         return Err(Refused::Missing);
     }
-    let card = agent_docs::card_naming(&seen, Some(homes), here, file, &may);
+    let card = agent_docs::card_naming(session, &seen, homes, here, file, &may);
     let Some(card) = card.map_err(|_| Refused::Failed)? else {
         return Ok(None);
     };
