@@ -1876,10 +1876,10 @@ const lendCard = (over: object = {}) => {
   setOpen([cardPlugin(over)]);
 };
 
-const lendCommunity = () => {
+const lendCommunity = (over: object = {}) => {
   lendCard();
   store.card = { plugin: "agents", card: "file", entry: "card.html", official: false };
-  setOpen([{ ...cardPlugin(), provenance: "listed" as const }]);
+  setOpen([{ ...cardPlugin(over), provenance: "listed" as const }]);
 };
 
 const takeCardBack = () => {
@@ -2297,24 +2297,34 @@ describe("an agent's document", () => {
     await waitFor(() => expect(docReach()?.turns).toBe(true));
   });
 
-  it("is turned to Markdown from the border over a community plugin's card, and back to the card", async () => {
-    lendCommunity();
+  it("offers no Markdown over a community plugin's card either, and shows the header where it writes", async () => {
+    lendCommunity({ reading: false });
+    const header = "---\nname: review\ndescription: Reads a diff\n---\n";
+    store.bodies[FILE] = `---\nagent: claude/skill/review/SKILL.md\n---\n${header}# Review\n`;
+    store.agent = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
     opened();
     await cardShown(FILE);
-    expect(docReach()?.turns).toBe(true);
-    expect(border().textContent).toContain(fill("pluginSheetBy", "Agents"));
-    await cardShown(FILE);
-    const rolls = () => screen.getByTestId("sheet").hasAttribute("data-rolls");
-    expect(rolls()).toBe(true);
-    await userEvent.click(turnButton("pluginSheetPlain"));
-    await waitFor(() => expect(cardOf(FILE)).toBeNull());
-    await waitFor(() => expect(editorNow().value).toBe(RULE));
-    expect(rolls()).toBe(false);
+    expect(docReach()?.turns).toBe(false);
+    expect(screen.queryByText(t("pluginSheetPlain"))).toBeNull();
+    await waitFor(() => expect(editorNow().value).toBe(`${header}# Review\n`));
 
-    await userEvent.click(turnButton("pluginSheetWith"));
-    await cardShown(FILE);
-    await waitFor(() => expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n"));
+    await pressCardEdit(FILE);
+    await pressCardDone(FILE);
+    await waitFor(() => expect(editorNow().readOnly).toBe(true));
+    await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
     expect(store.writes).toEqual([]);
+  });
+
+  it("keeps the header on a community plugin's card for a file of another computer, which is only read", async () => {
+    lendCommunity({ reading: false });
+    store.bodies[FILE] =
+      "---\nagent: claude/skill/review/SKILL.md\n---\n---\nname: review\ndescription: Reads a diff\n---\n# Review\n";
+    const theirs = { kind: "skill", name: "review/SKILL.md", here: "otherComputer" };
+    store.agent = { ...(store.agent as object), ...theirs };
+    opened();
+    await cardShown(FILE);
+    await waitFor(() => expect(editorNow().readOnly).toBe(true));
+    await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
   });
 
   it("turns to Markdown when its card fails, says so and offers the card again", async () => {
@@ -2332,37 +2342,32 @@ describe("an agent's document", () => {
     await cardShown(FILE);
   });
 
-  it.each(["its card fails", "it is turned to Markdown"])(
-    "starts over with the whole skill when %s while its words are written, and writes its header once",
-    async (how) => {
-      if (how === "it is turned to Markdown") lendCommunity();
-      const agent = "---\nagent: claude/skill/review/SKILL.md\n---\n";
-      const header = "---\nname: review\ndescription: Reads a diff\n---\n";
-      const front = `${agent}${header}`;
-      store.bodies[FILE] = `${front}# Review\n`;
-      store.agent = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
-      opened();
-      await pressCardEdit(FILE);
-      await waitFor(() => expect(editorNow().value).toBe(`${header}# Review\n`));
-      fireEvent.change(editorNow(), { target: { value: `${header}# Review\n\nMore.\n` } });
+  it("starts over with the whole skill when its card fails while its words are written, and writes its header once", async () => {
+    const agent = "---\nagent: claude/skill/review/SKILL.md\n---\n";
+    const header = "---\nname: review\ndescription: Reads a diff\n---\n";
+    const front = `${agent}${header}`;
+    store.bodies[FILE] = `${front}# Review\n`;
+    store.agent = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
+    opened();
+    await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().value).toBe(`${header}# Review\n`));
+    fireEvent.change(editorNow(), { target: { value: `${header}# Review\n\nMore.\n` } });
 
-      if (how === "its card fails") act(() => store.cards[store.cards.length - 1]?.fails());
-      else await userEvent.click(turnButton("pluginSheetPlain"));
+    act(() => store.cards[store.cards.length - 1]?.fails());
 
-      await waitFor(() => expect(editorNow().value).toBe(`${front}# Review\n\nMore.\n`));
-      expect(cardOf(FILE)).toBeNull();
-      const whole = `${front}# Review\n\nMore.\n\nLast.\n`;
-      fireEvent.change(editorNow(), { target: { value: whole } });
-      await waitFor(() => expect(store.writes[store.writes.length - 1]?.body).toBe(whole), {
-        timeout: 3000,
-      });
-      for (const { body } of store.writes) {
-        expect(body.startsWith(front)).toBe(true);
-        expect(body.split("name: review")).toHaveLength(2);
-        expect(body.split("agent: claude/skill")).toHaveLength(2);
-      }
-    },
-  );
+    await waitFor(() => expect(editorNow().value).toBe(`${front}# Review\n\nMore.\n`));
+    expect(cardOf(FILE)).toBeNull();
+    const whole = `${front}# Review\n\nMore.\n\nLast.\n`;
+    fireEvent.change(editorNow(), { target: { value: whole } });
+    await waitFor(() => expect(store.writes[store.writes.length - 1]?.body).toBe(whole), {
+      timeout: 3000,
+    });
+    for (const { body } of store.writes) {
+      expect(body.startsWith(front)).toBe(true);
+      expect(body.split("name: review")).toHaveLength(2);
+      expect(body.split("agent: claude/skill")).toHaveLength(2);
+    }
+  });
 
   it("says its share on the border where the card leaves no column beside", async () => {
     store.share = sharing;

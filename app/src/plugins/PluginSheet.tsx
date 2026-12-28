@@ -50,7 +50,7 @@ const useOwner = (id: string) => useHosted().plugins.find((one) => one.id === id
 interface BorderProps {
   readonly plugin: string;
   readonly plain: boolean;
-  /** Agents always shows its own: Markdown is only where its card failed. */
+  /** A card always shows its file: Markdown is only where the card failed. */
   readonly always?: boolean;
   readonly onTurn: (plain: boolean) => void;
   /** Who may read it, for a type that has a door. */

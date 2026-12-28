@@ -59,7 +59,7 @@ import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
 import { opensReading, useCardHere } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
-import { official, useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/host";
 import { PluginOpening } from "../plugins/PluginAway";
 import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
@@ -648,11 +648,9 @@ export default function Docs({
       .then((one) => (onSeeTask ?? onTask)?.(one))
       .catch(() => {});
 
-  // Agents shows its files one way: Markdown is for whoever writes on the card, or where the card failed.
+  // An agent's file is shown one way: Markdown is for whoever writes on the card, or where the card failed.
   const cardOf = lentWaits ? keepersOf(FOLDER, plugins, ways)[0]?.id : lent?.plugin;
-  const keeper = plugins.find((one) => one.id === cardOf);
-  const always = keeper !== undefined && official(keeper);
-  const fixed = lentOn && ofAgent && always;
+  const fixed = lentOn && ofAgent;
   const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !still && !fixed, !still);
   // Ctrl+S keeps what is written at once, and the foot of the page says so for a moment.
   const keptNow = useKeptNow(flush);
@@ -812,7 +810,7 @@ export default function Docs({
   }, [reader]);
   // The lines Tisty keeps above an agent's words are on its card, out of reach of whoever writes under it.
   const keeps = lentOn && ofAgent;
-  const plain = keeps && reads && carded.writing;
+  const plain = keeps && !still && !agent.held && (!reads || carded.writing);
   const head = useHeaderKept({ file: open?.file ?? null, body, keeps, plain, misheaded, carded });
   // A card that comes or goes changes which words the page holds, so it starts over rather than keep some under another head.
   const parted = useRef({ file: "", headed: false, turns: 0 });
@@ -1142,7 +1140,7 @@ export default function Docs({
               <SheetBorder
                 plugin={drawnBy}
                 plain={sheetHere.asked}
-                always={always && !sheetHere.mounted}
+                always={!sheetHere.mounted}
                 onTurn={turnSheet}
                 shared={
                   !panelled && (
