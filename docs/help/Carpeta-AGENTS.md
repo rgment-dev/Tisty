@@ -96,7 +96,7 @@ Lo que espera tu decisión lo ves en la ficha de cada documento y en **Configura
 
 Algunos detalles:
 
-- **El coral es solo de Agentes**, y solo en su página, mientras sincroniza. El morado es de los diagramas. Ninguna carpeta tuya puede elegir el coral.
+- **El coral es solo de Agentes**, y solo en su página, mientras sincroniza. Ninguna carpeta tuya puede elegir el coral.
 - **En la red de Brainsty**, los documentos de Agentes vienen ocultos, sincronice o no, para no tapar lo que escribes tú. Aparecen cuando enciendes **Mostrar AGENTS** en los filtros. Se ven más chicos que los tuyos, en un coral tenue y con sus líneas más tenues. La leyenda los nombra **AGENTS**. Nunca son parecidos de nada. Mira [[Filtrar|Red-de-Brainsty#filtrar]].
 - **La línea del estado 2** solo aparece en Agentes, nunca en sus subcarpetas. Su enlace **Sincronizar** hace lo mismo que el botón de su tarjeta en Configuración.
 - **Con la barra plegada**, el robot de Agentes se ve igual.

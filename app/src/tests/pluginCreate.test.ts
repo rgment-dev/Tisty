@@ -7,7 +7,7 @@ import type { Folded, Papers } from "../core";
 import { freshFence } from "../diagrams";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
 import { t } from "../locales";
-import { draftedBy, placeOf } from "../making";
+import { draftedBy } from "../making";
 import { askedAs, createAsked, openedIn } from "../plugins/creating";
 import { createsOf, DIAGRAMS_PLUGIN, isDiagram, offered, setOpen, spokenAs } from "../plugins/host";
 import { type Official, tellWent } from "../plugins/went";
@@ -213,17 +213,18 @@ describe("the New menus with a plugin that makes something", () => {
     expect(createAsked("diagram")?.item.id).toBe("flow");
   });
 
-  it("offer nothing to make in the AGENTS folders", () => {
+  it("offer nothing to make inside the AGENTS folders", () => {
     setOpen([plugin(), drawer()]);
     const h = hands();
 
-    for (const list of [hereChoices(h, "a1"), folderChoices(inside, h), more(h, inside)]) {
+    for (const list of [folderChoices(inside, h), more(h, inside)]) {
       expect(keys(list).filter((key) => key.startsWith("create:"))).toEqual([]);
     }
+    expect(keys(hereChoices(h, "a1"))).toEqual(keys(hereChoices(h)));
   });
 });
 
-const made = () => core.calls.find((one) => one.cmd === "folder_add")?.args;
+const ran = () => core.calls.map((one) => one.cmd);
 
 describe("making a document from a plugin's start", () => {
   it("writes the title and the fence, and says where the block begins", async () => {
@@ -242,69 +243,33 @@ describe("making a document from a plugin's start", () => {
     expect(drafted).toEqual({
       id: "d9",
       title: "Ventas é",
-      folder: "new-folder",
+      folder: undefined,
       at: new TextEncoder().encode("# Ventas é\n\n").length,
       source: "a\n",
     });
   });
 
-  it("makes the create's folder with its icon and hue when the root has none of its title", async () => {
-    core.folders = [
-      { id: "away", name: "Charts", away: true },
-      { id: "nested", name: "Charts", parent: "f1", away: false },
-    ];
-
-    await draftedBy("V", asking(), "blank");
-
-    expect(made()).toEqual({ name: "Charts", parent: undefined, icon: "shapes", color: HUES[0] });
-  });
-
-  it("uses the folder already at the root under that title", async () => {
+  it("makes no folder of the create's nor looks for one: with none open it stays in none", async () => {
     core.folders = [{ id: "there", name: "Charts", away: false }];
 
     const drafted = await draftedBy("V", asking(), "blank");
-
-    expect(drafted.folder).toBe("there");
-    expect(made()).toBeUndefined();
-  });
-
-  it("drops a hue Tisty does not have", async () => {
-    const odd = { ...chart, folder: { title: "Charts", hue: "no-such-hue" } };
-
-    await draftedBy("V", { plugin: plugin(), item: odd }, "blank");
-
-    expect(made()).toMatchObject({ name: "Charts", color: undefined, icon: undefined });
-  });
-
-  it("makes it at the root when the create says no folder and none was chosen", async () => {
-    const bare = { plugin: plugin(), item: { ...chart, folder: undefined } };
-
-    const drafted = await draftedBy("V", bare, "blank");
 
     expect(drafted.folder).toBeUndefined();
     expect(core.calls.find((one) => one.cmd === "doc_new")?.args).toEqual({
       folder: undefined,
       making: "diagram",
     });
-    expect(made()).toBeUndefined();
-  });
-
-  it("makes it in the folder chosen when the create says none", async () => {
-    const bare = { plugin: plugin(), item: { ...chart, folder: undefined } };
-
-    const drafted = await draftedBy("V", bare, "blank", "f1");
-
-    expect(drafted.folder).toBe("f1");
-    expect(core.calls.find((one) => one.cmd === "doc_new")?.args).toMatchObject({ folder: "f1" });
-    expect(made()).toBeUndefined();
+    expect(ran()).not.toContain("folder_add");
+    expect(ran()).not.toContain("docs");
   });
 
   it("keeps the folder it was asked in", async () => {
     const drafted = await draftedBy("V", asking(), "blank", "f1");
 
     expect(drafted.folder).toBe("f1");
-    expect(core.calls.map((one) => one.cmd)).not.toContain("docs");
-    expect(made()).toBeUndefined();
+    expect(core.calls.find((one) => one.cmd === "doc_new")?.args).toMatchObject({ folder: "f1" });
+    expect(ran()).not.toContain("folder_add");
+    expect(ran()).not.toContain("docs");
   });
 
   it("makes nothing without a name or when the start is refused", async () => {
@@ -312,12 +277,7 @@ describe("making a document from a plugin's start", () => {
     core.fails = true;
     await expect(draftedBy("V", asking(), "blank")).rejects.toEqual({ code: "notAllowed" });
 
-    expect(core.calls.map((one) => one.cmd)).toEqual(["plugin_start"]);
-  });
-
-  it("says the create's folder for one just made and not yet listed", () => {
-    expect(placeOf([], "new-folder", "Charts")).toBe("Charts");
-    expect(placeOf([], "new-folder")).toBe("");
+    expect(ran()).toEqual(["plugin_start"]);
   });
 });
 

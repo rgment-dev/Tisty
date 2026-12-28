@@ -96,7 +96,7 @@ What waits for your decision you see on each document's card and in **Settings â
 
 Some details:
 
-- **Coral is Agents' own**, and only on its page, while it syncs. Purple belongs to diagrams. No folder of yours can pick coral.
+- **Coral is Agents' own**, and only on its page, while it syncs. No folder of yours can pick coral.
 - **In the Brainsty network**, the documents in Agents come hidden, whether it syncs or not, so they do not cover what you write. They show when you turn **Show AGENTS** on in the filters. They look smaller than yours, in a faint coral and with fainter lines. The legend names them **AGENTS**. They are never alike to anything. See [[Filtering|Brainsty-Network#filtering]].
 - **The state 2 line** shows only on Agents, never on its subfolders. Its **Sync** link does the same as the button on its card in Settings.
 - **With the sidebar folded**, Agents' robot looks the same.

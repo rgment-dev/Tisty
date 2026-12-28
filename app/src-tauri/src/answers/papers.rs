@@ -1137,6 +1137,7 @@ fn hanging(
     state
         .under(parent)
         .into_iter()
+        .filter(|one| state.shows_folder(one.id))
         .flat_map(|one| {
             let mut branch = vec![Folded {
                 id: one.id.to_string(),

@@ -247,7 +247,8 @@ pub fn folder_rename(
         d: tisty_core::event::Name { name },
     };
     stays_hooked(&session.state, std::slice::from_ref(&op))?;
-    session.commit(op)?;
+    let ops = session.state.as_seen_here(vec![op]);
+    session.commit_all(ops)?;
     Ok(())
 }
 
@@ -355,6 +356,7 @@ pub fn folder_file(
     super::agents_moving::folder_resolved(&session.state, id, parent)?;
     let ops = beside_folders(&session.state, id, parent, before);
     stays_hooked(&session.state, &ops)?;
+    let ops = session.state.as_seen_here(ops);
     session.commit_all(ops)?;
     let went = super::agents_homes::under(&session.state, id);
     super::agents_homes::moved_here(&mut session, &went)
@@ -387,7 +389,8 @@ pub fn folder_away(
             Op::FolderUnarchive { id }
         };
         stays_hooked(&session.state, std::slice::from_ref(&op))?;
-        session.commit(op)?;
+        let ops = session.state.as_seen_here(vec![op]);
+        session.commit_all(ops)?;
         Ok(())
     })
 }

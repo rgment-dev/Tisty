@@ -1357,7 +1357,7 @@ pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places
         .state
         .folders
         .iter()
-        .filter(|(_, folder)| !folder.archived)
+        .filter(|(id, folder)| !folder.archived && now.state.shows_folder(**id))
         .map(|(id, _)| Place {
             id: id.to_string(),
             name: path_of(&now.state, *id),

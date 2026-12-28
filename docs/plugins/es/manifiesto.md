@@ -156,7 +156,7 @@ Ningún plugin puede ocultar las opciones que conservan lo escrito: copiar, expo
 | Campo | Descripción |
 | :-- | :-- |
 | `language` | Lenguaje del bloque que se crea. |
-| `folder` | Carpeta propuesta para los documentos nuevos. |
+| `folder` | Se acepta por compatibilidad: no hace nada. |
 | `starts` | Modelos disponibles, cada uno con `id`, `title` y el archivo (`source`). |
 
 ### cards y trees
@@ -167,7 +167,7 @@ Un árbol define además cómo se ve la carpeta y qué se abre con ella. Todo es
 
 | Campo | Contenido |
 | :-- | :-- |
-| `folder` | Nombre (`title`), `icon` y color (`hue`) de la carpeta, como en `create`. Sin `icon` o `hue`, conserva los que le da Tisty. |
+| `folder` | Nombre (`title`), `icon` y color (`hue`) de la carpeta. Sin `icon` o `hue`, conserva los que le da Tisty. |
 | `page` | Archivo HTML que la persona ve al abrir la carpeta. |
 | `opens` | Identificadores de lo que se le puede pedir a la página que abra, como un formulario. Un comando lo abre con [`ui.open`](api.md) y `page`. |
 | `hides` | Opciones que se quitan de los menús de la carpeta: `new-doc`, `new-folder`, `import`, `rename`, `move` y `pack`. |

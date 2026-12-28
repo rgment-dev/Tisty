@@ -20,10 +20,11 @@ import {
 } from "./core";
 import { dropLater } from "./dropLater";
 import { folderDropAsked, folderDropped } from "./folderDropping";
+import { trail } from "./folders";
 import { asideForgotten } from "./keptAside";
 import { leftBehind } from "./leftBehind";
 import { fill, t } from "./locales";
-import { draftedBy, placeOf } from "./making";
+import { draftedBy } from "./making";
 import { agentsWork } from "./plugins/agentsWork";
 import { type Creating, openedIn } from "./plugins/creating";
 import { guideFiles } from "./plugins/handed";
@@ -102,9 +103,7 @@ export function usePapers({
         papersChanged();
         setChosen({ named: "docs", doc: made.id });
         lookForAStar();
-        const place = made.folder
-          ? placeOf(papers.folders, made.folder, create.item.folder?.title)
-          : "";
+        const place = made.folder ? trail(papers.folders, made.folder) : "";
         const paper = { id: "", file: made.id, title: made.title, place };
         return openedIn(create, paper, made.at, 0, made.source);
       })

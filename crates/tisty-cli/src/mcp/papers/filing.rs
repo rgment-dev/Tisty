@@ -450,7 +450,9 @@ pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refus
 
     let wanted = tisty_core::text::folded(&name);
     if let Some(one) = state.folders.values().find(|one| {
-        tisty_core::text::folded(&one.name) == wanted && (parent.is_none() || one.parent == parent)
+        state.shows_folder(one.id)
+            && tisty_core::text::folded(&one.name) == wanted
+            && (parent.is_none() || one.parent == parent)
     }) {
         super::super::agents_kept::folder_left_out(paths, &state, Some(one.id), &name)?;
         if state.folder_away(one.id) && (icon.is_some() || color.is_some()) {
@@ -461,13 +463,13 @@ pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refus
         }
         if icon.is_some() || color.is_some() {
             store
-                .write_one(Op::FolderLook {
+                .write_batch(state.as_seen_here(vec![Op::FolderLook {
                     id: one.id,
                     d: tisty_core::event::Look {
                         icon: icon.map(Some),
                         color: color.map(Some),
                     },
-                })
+                }]))
                 .map_err(hitch)?;
         }
         return Ok(told(

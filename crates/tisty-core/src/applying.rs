@@ -47,6 +47,10 @@ impl State {
             Some(was) => was.computer.clone(),
             None => d.computer.clone().filter(|one| *one == event.device),
         };
+        let made = match self.folders.contains_key(id) {
+            true => None,
+            false => crate::diagrams_folder::born(event, d),
+        };
         self.folders.insert(
             *id,
             Folder {
@@ -62,6 +66,7 @@ impl State {
                 archived: away,
                 placed_by: None,
                 computer,
+                made,
             },
         );
     }

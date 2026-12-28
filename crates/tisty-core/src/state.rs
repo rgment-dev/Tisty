@@ -386,6 +386,9 @@ impl State {
         }
 
         self.traced(event);
+        if crate::diagrams_folder::heard(self, event) {
+            return true;
+        }
         match &event.op {
             Op::TaskAdd { id, d } => self.task_added(event, *id, d),
             Op::TaskUpdate { id, d } => {

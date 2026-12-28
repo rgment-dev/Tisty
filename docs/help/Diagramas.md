@@ -20,7 +20,7 @@ Cómo se escribe cada tipo de diagrama está en la guía de Markdown de Tisty: [
 5. Se abre la ventana.
 
 El documento nace en la carpeta donde estás, o en la que elegiste en su menú.
-Si estás fuera de toda carpeta, nace en la carpeta **Diagramas**, que se crea si falta.
+Si estás fuera de toda carpeta, queda en ninguna, como cualquier documento nuevo.
 
 **Dentro de un documento**
 

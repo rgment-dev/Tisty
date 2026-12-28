@@ -83,18 +83,13 @@ fn what_tisty_made_and_nobody_touched_takes_the_look_it_is_made_with_now() {
     let mut here = here();
     let work = here.list("Trabajo", Some("work"), None);
     let guide = here.folder("Guía", None);
-    let diagrams = here.folder("Diagrams", None);
+    here.folder("Diagrams", None);
 
     let mut dressed = looks(&here.dressed());
     dressed.sort();
     let mut wanted = vec![
         (work, Some("work".into()), Some("blue".into())),
         (guide, Some(GUIDE_ICON.into()), Some(GUIDE_HUE.into())),
-        (
-            diagrams,
-            Some(DIAGRAMS_ICON.into()),
-            Some(DIAGRAMS_HUE.into()),
-        ),
     ];
     wanted.sort();
     assert_eq!(dressed, wanted);
@@ -125,13 +120,8 @@ fn dressed_once_there_is_nothing_left_to_dress() {
 
 #[test]
 fn the_look_is_one_the_catalogue_and_the_palette_know() {
-    for (icon, hue) in [(GUIDE_ICON, GUIDE_HUE), (DIAGRAMS_ICON, DIAGRAMS_HUE)] {
-        assert!(crate::model::icon::known(icon), "unknown icon: {icon}");
-        assert!(
-            crate::model::hue::kept(hue).is_some(),
-            "unknown colour: {hue}"
-        );
-    }
+    assert!(crate::model::icon::known(GUIDE_ICON));
+    assert!(crate::model::hue::kept(GUIDE_HUE).is_some());
 }
 
 #[test]

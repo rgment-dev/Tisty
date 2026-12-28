@@ -39,7 +39,7 @@ pub(super) fn closest_folders(state: &State, title: &str) -> Vec<String> {
     let all = state
         .folders
         .keys()
-        .filter(|id| !state.folder_away(**id))
+        .filter(|id| !state.folder_away(**id) && state.shows_folder(**id))
         .map(|id| trail(state, *id))
         .collect();
     closest(title, all)

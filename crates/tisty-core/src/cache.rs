@@ -14,7 +14,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 56;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 57;
 
 pub struct Cache {
     db: Connection,

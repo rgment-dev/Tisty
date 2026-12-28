@@ -662,3 +662,154 @@ fn past_the_door_import_doc_as_a_page_of_the_diary() {
         json!({ "action": "import_doc", "path": home.picture, "page_of": home.diary }),
     );
 }
+
+#[test]
+fn an_ordinary_document_refused_by_agents_is_told_to_go_elsewhere_or_nowhere() {
+    let home = home();
+    for (name, args) in [
+        (
+            "doc_create",
+            json!({ "body": "# Mine\n", "folder": home.claude }),
+        ),
+        (
+            "doc_organize",
+            json!({ "action": "file", "docs": [home.plain], "folder": home.claude }),
+        ),
+    ] {
+        match written_or_read(&home.paths, name, args, None) {
+            Err(Refused::Tool(why)) => assert!(why.contains("or in none"), "{name}: {why}"),
+            _ => panic!("{name} was not refused with words"),
+        }
+    }
+}
+
+fn diagrams_made(home: &Home, keeps_it: bool) -> FolderId {
+    let folder = Ulid::generate();
+    persons(
+        &home.paths,
+        vec![tisty_core::Op::FolderAdd {
+            id: folder,
+            d: FolderAdd {
+                name: "Diagramas".into(),
+                order: "a1".into(),
+                parent: None,
+                icon: Some("shapes".into()),
+                color: Some("purple".into()),
+                computer: None,
+            },
+        }],
+    );
+    let (_, doc) = written(&home.paths, "# Flujo\n", Some(folder), None, |_| {});
+    if !keeps_it {
+        persons(
+            &home.paths,
+            vec![tisty_core::Op::DocMove {
+                id: doc,
+                d: tisty_core::event::Filed {
+                    folder: Some(None),
+                    page_of: None,
+                    order: None,
+                },
+            }],
+        );
+    }
+    folder
+}
+
+fn said(home: &Home, name: &str, args: Value) -> String {
+    match written_or_read(&home.paths, name, args, None) {
+        Ok(said) => said.to_string(),
+        Err(Refused::Tool(why)) => why,
+        Err(_) => panic!("{name}: a protocol error"),
+    }
+}
+
+fn shelves(home: &Home) -> tisty_core::State {
+    tisty_core::State::replay(&tisty_core::store::read_all(home.paths.store()).unwrap())
+}
+
+fn readings() -> [(&'static str, Value); 3] {
+    [
+        ("workspace_resume", json!({})),
+        ("workspace_search", json!({ "mode": "taxonomy" })),
+        (
+            "doc_create",
+            json!({ "body": "# Diagrama\n", "title": "Diagrama" }),
+        ),
+    ]
+}
+
+#[test]
+fn the_empty_folder_tisty_made_for_the_diagrams_is_not_told_to_an_assistant() {
+    let home = home();
+    diagrams_made(&home, false);
+
+    for (name, args) in readings() {
+        let told = said(&home, name, args);
+        assert!(!told.contains("Diagramas"), "{name}: {told}");
+    }
+    for (name, args) in [
+        (
+            "workspace_search",
+            json!({ "mode": "folder", "folder": "Diagramas" }),
+        ),
+        (
+            "doc_create",
+            json!({ "body": "# Otro\n", "folder": "Diagramas" }),
+        ),
+    ] {
+        let why = said(&home, name, args);
+        assert!(
+            why.contains("no folder here is called \"Diagramas\""),
+            "{name}: {why}"
+        );
+    }
+}
+
+#[test]
+fn asking_for_a_folder_by_the_name_of_the_hidden_one_makes_a_new_one() {
+    let home = home();
+    let hidden = diagrams_made(&home, false);
+
+    said(
+        &home,
+        "doc_organize",
+        json!({ "action": "create_folder", "name": "Diagramas" }),
+    );
+
+    let state = shelves(&home);
+    let named: Vec<FolderId> = state
+        .folders
+        .values()
+        .filter(|one| one.name == "Diagramas")
+        .map(|one| one.id)
+        .collect();
+    assert_eq!(named.len(), 2);
+    assert!(
+        named
+            .iter()
+            .any(|id| *id != hidden && state.shows_folder(*id))
+    );
+    assert!(!state.shows_folder(hidden));
+}
+
+#[test]
+fn the_folder_with_a_diagram_is_told_bare_and_stays_bare_once_renamed_or_moved() {
+    for args in [
+        json!({ "action": "rename_folder", "folder": "Diagramas", "name": "Bocetos" }),
+        json!({ "action": "move_folder", "name": "Diagramas", "folder": "Work" }),
+    ] {
+        let home = home();
+        let folder = diagrams_made(&home, true);
+        let resumed = said(&home, "workspace_resume", json!({}));
+        assert!(resumed.contains("Diagramas"), "{resumed}");
+        assert_eq!(shelves(&home).folders[&folder].icon, None);
+        let before = ops(&home.paths);
+
+        said(&home, "doc_organize", args.clone());
+
+        assert_eq!(ops(&home.paths), before + 2, "{args}");
+        let kept = shelves(&home).folders[&folder].clone();
+        assert_eq!((kept.icon, kept.color), (None, None), "{args}");
+    }
+}

@@ -156,7 +156,7 @@ No plugin can hide the options that keep what is written with the person: copy, 
 | Field | Description |
 | :-- | :-- |
 | `language` | Language of the block it creates. |
-| `folder` | Folder suggested for the new documents. |
+| `folder` | Accepted for compatibility: it does nothing. |
 | `starts` | Templates offered, each with `id`, `title` and the file (`source`). |
 
 ### cards and trees
@@ -167,7 +167,7 @@ A tree also sets how the folder looks and what opens with it. All of it is optio
 
 | Field | Content |
 | :-- | :-- |
-| `folder` | Name (`title`), `icon` and color (`hue`) of the folder, as in `create`. Without `icon` or `hue`, it keeps the ones Tisty gives it. |
+| `folder` | Name (`title`), `icon` and color (`hue`) of the folder. Without `icon` or `hue`, it keeps the ones Tisty gives it. |
 | `page` | HTML file the person sees when they open the folder. |
 | `opens` | Ids of what the page can be asked to open, such as a form. A command opens it with [`ui.open`](api.md) and `page`. |
 | `hides` | Options left out of the menus of the folder: `new-doc`, `new-folder`, `import`, `rename`, `move` and `pack`. |
