@@ -80,11 +80,12 @@ fn filled(folder: &mut Folder, event: &Event) {
     }
 }
 
-// Whoever chooses a look does it one folder at a time; only the pass that dressed them all came in a batch.
+// Whoever chooses a look does it one folder at a time; only the pass that dressed them all came in a batch,
+// and each computer made its own.
 fn dressing(folder: &Folder, event: &Event, d: &Look) -> bool {
     by_window(event)
         && event.batch.is_some()
-        && folder.made.is_none()
+        && matches!(folder.made, None | Some(Made::Dressed))
         && folder.parent.is_none()
         && folder.icon.is_none()
         && folder.color.is_none()

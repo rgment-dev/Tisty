@@ -264,6 +264,18 @@ fn one_only_dressed_by_tisty_loses_that_look_and_stays() {
 }
 
 #[test]
+fn one_dressed_by_two_computers_before_they_met_loses_that_look_too() {
+    let mut told = Told::new();
+    let id = told.folder("mac", HOME, None);
+    let d = a_look(Some(ICON), Some(HUE));
+    for by in ["mac", "pc"] {
+        told.by(by, Op::FolderLook { id, d: d.clone() }).batch = Some(Ulid::generate());
+    }
+    assert_eq!(told.look(id), BARE);
+    assert!(told.state().shows_folder(id));
+}
+
+#[test]
 fn what_another_computer_did_offline_is_never_undone() {
     let named = |id| Op::FolderRename {
         id,
