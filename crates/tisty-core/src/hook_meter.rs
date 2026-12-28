@@ -235,28 +235,6 @@ fn counted(many: usize) -> u32 {
     u32::try_from(many).unwrap_or(u32::MAX)
 }
 
-// A call refused before Tisty read the yes names no version: it belongs to the one running then,
-// and lines kept before calls named theirs belong to the one declared.
-fn of_version<'a>(runs: &[Call<'a>], version: Option<&str>) -> Vec<Call<'a>> {
-    let Some(version) = version.filter(|_| runs.iter().any(|run| run.version().is_some())) else {
-        return runs.to_vec();
-    };
-    let Some(since) = runs
-        .iter()
-        .find(|run| run.version() == Some(version))
-        .map(|run| run.at())
-    else {
-        return Vec::new();
-    };
-    runs.iter()
-        .copied()
-        .filter(|run| match run.version() {
-            Some(one) => one == version,
-            None => run.at() >= since,
-        })
-        .collect()
-}
-
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -517,13 +495,14 @@ fn meter(
         .map(str::to_string);
     let running = declared.map_or(version.as_deref(), |one| one.version.as_deref());
     let marked = counting.marked(hook, &runs);
-    let runs = counting.within(&marked, running, now);
-    let current = of_version(&runs, running);
+    let current = counting::since_change(&marked, running);
+    let runs = counting.within(&marked, &current, now);
+    let shown = counting.within(&current, &current, now);
     // The speed explains the grade, and neither changes with the period.
-    let speed = times(&runs, &of_version(&marked, running), now);
+    let speed = times(&runs, &current, now);
     let warning = warning(&speed, &runs, now);
     let times = Times {
-        timed: counted(current.iter().filter(|run| took(**run).is_some()).count()),
+        timed: counted(shown.iter().filter(|run| took(**run).is_some()).count()),
         ..speed
     };
     let mut counts = Counts::default();
@@ -548,7 +527,7 @@ fn meter(
             .map_or_else(|| counting.starts(hook, latest, now), |run| run.at()),
         last: runs.last().map_or(latest, |run| run.at()),
         days: days(&runs, zone),
-        slowest: slowest(&current),
+        slowest: slowest(&shown),
         tools,
         tools_rest,
         seats: seats(&runs, now),

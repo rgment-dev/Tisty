@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use super::{acted, amiss, distinct, ended_two, heard, of_version, on_tools, ran, spoke, times};
+use super::{acted, amiss, distinct, ended_two, heard, on_tools, ran, spoke, times};
 use crate::agents::HookYes;
 use crate::hook_runs::{Call, Outcome};
 
@@ -253,7 +253,7 @@ impl Span {
 }
 
 pub fn scored(runs: &[Call], declared: &Declared, now: jiff::Timestamp) -> Score {
-    let current = of_version(runs, declared.version.as_deref());
+    let current = super::counting::since_change(runs, declared.version.as_deref());
     let span = Span {
         since: current.first().map(|run| run.at()),
         until: now,

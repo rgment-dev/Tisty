@@ -1061,7 +1061,7 @@ this computer and sending nothing:
   its lines a compact copy in columns (a `.cols` file), with the same facts
   less the script's own time, so it measures a month without reading every
   line again. It is rebuilt from the lines whenever they change and goes with
-  them after the 30 days. **Count from now on**, on the card of a hook, keeps
+  them after the 30 days. **Count from now**, on the card of a hook, keeps
   in `marks.json`, beside those lines, the hook's name and when you pressed it,
   until you undo it or 30 days pass; it deletes no line.
   A call that went through without the hook's check

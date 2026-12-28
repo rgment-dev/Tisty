@@ -51,11 +51,11 @@ impl Counting {
     pub(super) fn within<'a>(
         &self,
         runs: &[Call<'a>],
-        running: Option<&str>,
+        since_change: &[Call<'a>],
         now: jiff::Timestamp,
     ) -> Vec<Call<'a>> {
         match self.period {
-            Period::Change => since_change(runs, running),
+            Period::Change => since_change.to_vec(),
             Period::Week => days_before(now, RECENT_DAYS)
                 .map(|since| from(runs, since))
                 .unwrap_or_default(),
@@ -77,7 +77,7 @@ fn from<'a>(runs: &[Call<'a>], since: jiff::Timestamp) -> Vec<Call<'a>> {
 }
 
 // Each place registers on its own, so one still on an earlier version says nothing of when the others changed.
-fn since_change<'a>(runs: &[Call<'a>], running: Option<&str>) -> Vec<Call<'a>> {
+pub(super) fn since_change<'a>(runs: &[Call<'a>], running: Option<&str>) -> Vec<Call<'a>> {
     let Some(running) = running else {
         return runs.to_vec();
     };

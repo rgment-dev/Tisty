@@ -88,6 +88,34 @@ fn a_version_that_comes_back_counts_from_its_return() {
 }
 
 #[test]
+fn undoing_a_change_starts_the_grade_the_speed_and_the_figures_over_together() {
+    let mut runs = hourly("one", 12);
+    for run in &mut runs {
+        run.acted = Some(true);
+    }
+    assert!(
+        told(&runs, "one", Period::Month, None)
+            .score
+            .unwrap()
+            .grade
+            .is_some()
+    );
+    runs.extend(hourly("two", 6));
+    runs.extend(many(12, 1, "one", Outcome::Ran));
+    let change = told(&runs, "one", Period::Change, None);
+    assert_eq!((change.ran, change.acted, change.times.timed), (12, 0, 12));
+    for period in [Period::Change, Period::Week, Period::Month] {
+        let meter = told(&runs, "one", period, None);
+        let score = meter.score.unwrap();
+        assert_eq!((score.grade, score.since), (None, Some(change.first)));
+        assert_eq!(score.wait.unwrap().calls, change.ran);
+        assert!(score.parts.iter().all(|part| part.count.is_none()));
+        assert!(score.before.is_some());
+        assert_eq!(meter.times.slow_ms, change.times.slow_ms);
+    }
+}
+
+#[test]
 fn a_distribution_still_on_the_earlier_version_does_not_move_the_change() {
     let mut runs = many(4, 3, "new", Outcome::Ran);
     runs.push(in_distro(call(1, Some("old"), Outcome::Ran)));

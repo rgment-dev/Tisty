@@ -508,8 +508,8 @@ La nota y su velocidad no cambian con los días que eliges: son siempre de la ve
 La nota mira solo las llamadas de la versión que registraste, y espera a que esa versión lleve **8 horas de uso** (horas de reloj con al menos una llamada) y 100 llamadas que corrieron. Un hook que corre al empezar una sesión, al enviar un mensaje o al terminar un turno necesita 20.
 
 - Antes dice «Sin nota aún · 3 de 8 horas de uso».
-- Con menos de 20 llamadas en 30 días dice «Apenas se usa: 12 llamadas en 30 días».
-- **Cada versión empieza de cero.** Cuando registras otro texto, aunque solo hayas retocado sus palabras, la nota vuelve a esperar. Mientras, «antes: 2» muestra la de la versión anterior, calculada solo con sus llamadas, para ver si el cambio ayudó.
+- Con **30 días** elegido y menos de 20 llamadas dice «Apenas se usa: 12 llamadas en 30 días».
+- **Cada versión empieza de cero.** Cuando registras otro texto, aunque solo hayas retocado sus palabras, la nota vuelve a esperar. Mientras, «antes: 2» muestra la de la versión anterior, calculada solo con sus llamadas, para ver si el cambio ayudó. Si deshaces un cambio, también empieza de cero.
 
 **Sus cuatro partes**
 

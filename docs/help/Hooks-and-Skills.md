@@ -500,16 +500,16 @@ The day beside the figures, such as «since Dec 8», is a menu. What you choose 
 
 - **Since the last change**: since you registered the version that runs. It always opens this way.
 - **7 days** or **30 days**: earlier versions that ran in that time too.
-- **Count from now on**: starts from zero on this computer. Use it when you change something the script reads from another file, since Tisty does not see that change. It deletes no record: **Count everything again**, in that same place, undoes it.
+- **Count from now**: starts from zero on this computer. Use it when you change something the script reads from another file, since Tisty does not see that change. It deletes no record: **Count it all again**, in that same place, undoes it.
 
-The rating and its speed do not change with the days you choose: they are always of the version you registered. With **Count from now on**, though, the rating also goes back to «No rating yet».
+The rating and its speed do not change with the days you choose: they are always of the version you registered. With **Count from now**, though, the rating also goes back to «No rating yet».
 
 **When it has a rating**
 The rating looks only at the calls of the version you registered, and waits until that version has **8 hours of use** (clock hours with at least one call) and 100 calls that ran. A hook that runs at a session's start, when you send a message or at the end of a turn needs 20.
 
 - Until then it says «No rating yet · 3 of 8 hours of use».
-- With under 20 calls in 30 days it says «Hardly used: 12 calls in 30 days».
-- **Each version starts over.** When you register other words, even if you only touched up its text, the rating waits again. Meanwhile «before: 2» shows the previous version's, graded on its own calls alone, so you can see whether the change helped.
+- With **30 days** chosen and under 20 calls it says «Hardly used: 12 calls in 30 days».
+- **Each version starts over.** When you register other words, even if you only touched up its text, the rating waits again. Meanwhile «before: 2» shows the previous version's, graded on its own calls alone, so you can see whether the change helped. If you undo a change, it starts over too.
 
 **Its four parts**
 
@@ -544,7 +544,7 @@ Tisty reads the script registered on this computer each time the window looks at
 - **Unchecked**: some call of the version you registered went through unchecked in the last 7 days.
 - **A rating of 2 or under.**
 
-The first two warnings show on the hook's dot, as a yellow ring. All three show atop **Settings › Agents**, in a list of the hooks worth a look, with **Open** to go to its page. A low rating leaves the dot alone. If you chose **Count from now on**, only the calls since then warn, and in **Settings › Agents** the warning says «counting since Dec 28 4:40 PM». **Not now** quiets a warning until a new unchecked call comes or the reason changes; a rating's, until the rating or the version changes.
+The first two warnings show on the hook's dot, as a yellow ring. All three show atop **Settings › Agents**, in a list of the hooks worth a look, with **Open** to go to its page. A low rating leaves the dot alone. If you chose **Count from now**, only the calls since then warn, and in **Settings › Agents** the warning says «counting since Dec 28 4:40 PM». **Not now** quiets a warning until a new unchecked call comes or the reason changes; a rating's, until the rating or the version changes.
 
 **What to do**
 If a hook is slow, make its script faster or raise its deadline with **Change**. If the agent cut it, Tisty ran out of time to answer: it tends to happen on a very busy computer or with a WSL distro just starting.
