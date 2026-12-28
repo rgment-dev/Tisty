@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use tisty_core::State;
@@ -135,13 +135,41 @@ pub struct Shared {
 }
 
 impl Shared {
+    fn is_over(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.since) >= SHARED_FOR
+    }
+
     fn holds(&self, state: &Arc<State>, ledger: &Ledger, homes: &Homes, now: Instant) -> bool {
-        now.saturating_duration_since(self.since) < SHARED_FOR
+        !self.is_over(now)
             && now.saturating_duration_since(self.asked) < IN_A_ROW
             && std::ptr::eq(self.state.as_ptr(), Arc::as_ptr(state))
             && self.ledger == *ledger
             && self.homes == *homes
     }
+}
+
+pub(crate) type Kept = Arc<Mutex<Option<Shared>>>;
+
+fn kept_in(place: &Mutex<Option<Shared>>) -> MutexGuard<'_, Option<Shared>> {
+    place.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn let_go(place: &Mutex<Option<Shared>>, now: Instant) {
+    let mut kept = kept_in(place);
+    if kept.as_ref().is_some_and(|one| one.is_over(now)) {
+        *kept = None;
+    }
+}
+
+// It holds the words of every document of Agents, so it goes once nobody may be answered from it.
+fn let_go_in_time(place: &Kept) {
+    let place = Arc::downgrade(place);
+    let _ = std::thread::Builder::new().spawn(move || {
+        std::thread::sleep(SHARED_FOR);
+        if let Some(place) = place.upgrade() {
+            let_go(&place, Instant::now());
+        }
+    });
 }
 
 /// The ground for this document, kept for a moment: a page asks for hundreds of cards in a row, and each one weighed them all.
@@ -152,20 +180,20 @@ pub(crate) fn shared(
     ledger: &Ledger,
     file: &str,
 ) -> Arc<Ground> {
-    let kept = held(session)
-        .ground
+    let place = held(session).ground.clone();
+    let kept = kept_in(&place)
         .as_ref()
         .filter(|one| one.holds(seen.photo(), ledger, homes, Instant::now()))
         .map(|one| one.ground.clone());
     if let Some(ground) = kept.filter(|ground| ground.says_now(seen, file)) {
-        if let Some(one) = held(session).ground.as_mut() {
+        if let Some(one) = kept_in(&place).as_mut() {
             one.asked = Instant::now();
         }
         return ground;
     }
     let ground = Arc::new(Ground::of(seen, Some(homes), ledger));
     let now = Instant::now();
-    held(session).ground = Some(Shared {
+    *kept_in(&place) = Some(Shared {
         state: Arc::downgrade(seen.photo()),
         ledger: ledger.clone(),
         homes: homes.clone(),
@@ -173,6 +201,7 @@ pub(crate) fn shared(
         asked: now,
         ground: ground.clone(),
     });
+    let_go_in_time(&place);
     ground
 }
 
