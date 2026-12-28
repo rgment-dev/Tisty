@@ -94,7 +94,7 @@ describe("a task with parts in a list", () => {
     const count = screen.getByRole("button", { name: new RegExp(said) });
 
     const [row] = screen.getAllByRole("listitem");
-    expect(row?.querySelector(`[title="${said}"]`)?.textContent).toBe(`1/2${said}`);
+    expect(row?.querySelector(`[title="${said}"]`)?.textContent).toBe("1/2");
     expect(count.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(count);
 

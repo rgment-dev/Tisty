@@ -40,15 +40,19 @@ export default function TaskLine({ facts, closing }: { facts: Facts; closing: bo
   return (
     <div className="task-line text-[11.5px] leading-4 text-faint">
       <div className="task-words">
-        <h2 className={`text-[13px] leading-5 ${closing ? "text-faint line-through" : "text-ink"}`}>
-          {task.title}
-        </h2>
+        <div className="task-title">
+          <h2
+            className={`text-[13px] leading-5 ${closing ? "text-faint line-through" : "text-ink"}`}
+          >
+            {task.title}
+          </h2>
+          <Extras {...facts} />
+        </div>
         {list && (
           <span title={list} className="task-list max-w-[14rem] truncate">
             {list}
           </span>
         )}
-        <Extras {...facts} />
         <Notes task={task} />
       </div>
       <Progress {...facts} />
@@ -92,10 +96,9 @@ function Extras({ task, agents, own, held, companion, whole, signing }: Facts) {
       {steps && (
         <span className="whitespace-nowrap tabular-nums">
           <Mark name="checks" />
-          <span title={ticked} aria-hidden="true">
+          <span role="img" aria-label={ticked} title={ticked}>
             {steps.steps_done ?? 0}/{steps.steps}
           </span>
-          <span className="sr-only">{ticked}</span>
           <StepsSaid volume={steps} />
         </span>
       )}
@@ -136,8 +139,13 @@ function When({ task, stands }: Pick<Facts, "task" | "stands">) {
       )}
       {deadline && (
         <span data-deadline="" title={t("fieldDeadline")} className={tone}>
-          <Mark name="flag" />
-          {!near && <span className="sr-only">{t("fieldDeadline")} </span>}
+          {near ? (
+            <Mark name="flag" />
+          ) : (
+            <span role="img" aria-label={t("fieldDeadline")}>
+              <Mark name="flag" />
+            </span>
+          )}
           {near ? dueLabel(deadline, today) : whenLabel(deadline, today)}
         </span>
       )}
@@ -170,12 +178,9 @@ function Progress({ task, agents, own, paced }: Facts) {
           <RowPace done={all ? (done / all) * 100 : 0} paced={paced} />
           <span className="task-count">
             {parts ? (
-              <>
-                <span aria-hidden="true">
-                  {done}/{all}
-                </span>
-                <span className="sr-only">{told}</span>
-              </>
+              <span role="img" aria-label={told}>
+                {done}/{all}
+              </span>
             ) : (
               <StepCount volume={volume} />
             )}
@@ -200,10 +205,15 @@ function Notes({ task }: { task: Task }) {
   if (!many) return null;
   const told = perCount("journalMany", many);
   return (
-    <span title={told} data-notes={many} className="task-notes whitespace-nowrap tabular-nums">
+    <span
+      role="img"
+      aria-label={told}
+      title={told}
+      data-notes={many}
+      className="task-notes whitespace-nowrap tabular-nums"
+    >
       <Mark name="note" />
-      <span aria-hidden="true">{many}</span>
-      <span className="sr-only">{told}</span>
+      {many}
     </span>
   );
 }

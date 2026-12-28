@@ -1,6 +1,5 @@
 /* What a task's row says, in one structure and two shapes: lines that wrap, or fixed columns where the list has room for them. */
 .task-line {
-  position: relative;
   display: grid;
   grid-template: minmax(20px, auto) 1fr / minmax(0, 1fr) fit-content(42%);
   column-gap: 16px;
@@ -13,11 +12,16 @@
   column-gap: 10px;
   overflow-wrap: anywhere;
 }
-.task-words > h2 {
-  flex: 0 0 100%;
-}
+.task-title,
 .task-extras {
   display: contents;
+}
+.task-title > h2 {
+  flex: 0 0 100%;
+  order: -2;
+}
+.task-list {
+  order: -1;
 }
 .task-tie {
   order: 1;
@@ -37,7 +41,7 @@
   text-align: right;
 }
 
-/* The list and the notes stand over the columns kept for them, so the title's words can flow past their place in the row. */
+/* Every place is a cell of the grid and none is positioned: a thousand rows of positioned boxes make each click late. */
 @container (min-width: 576px) {
   .task-line {
     --list: clamp(48px, 100cqw - 552px, 64px);
@@ -50,11 +54,14 @@
   }
   /* The title is never cut: it wraps, and the rest follows its last word, or goes under it whole. */
   .task-words {
+    display: contents;
+  }
+  .task-title {
     display: block;
     grid-area: 1 / 1;
     line-height: 20px;
   }
-  .task-words > h2 {
+  .task-title > h2 {
     display: inline;
     padding-right: 10px;
   }
@@ -65,16 +72,14 @@
   }
   .task-list,
   .task-notes {
-    position: absolute;
-    top: 0;
+    align-self: start;
+    line-height: 20px;
   }
   .task-list {
-    right: calc(var(--when) + var(--notes) + var(--done) + 3 * var(--gap));
-    width: var(--list);
+    grid-area: 1 / 2;
   }
   .task-notes {
-    right: calc(var(--when) + var(--gap));
-    width: var(--notes);
+    grid-area: 1 / 4;
   }
   .task-progress {
     grid-area: 1 / 3;

@@ -747,7 +747,7 @@ const Row = memo(function Row({
       onKeyDown={(event) => acts.key(event, task, at)}
       onContextMenu={(event) => acts.menu(event, task)}
       onClick={() => acts.select(task)}
-      className={`group relative flex cursor-pointer items-start gap-1.5 rounded-md px-2.5 py-1.5 hover:bg-hover ${selected ? "bg-active" : ""} ${
+      className={`group flex cursor-pointer items-start gap-1.5 rounded-md px-2.5 py-1.5 hover:bg-hover ${selected ? "bg-active" : ""} ${
         fresh ? "bg-accent-soft transition-colors duration-700" : ""
       }`}
     >
@@ -758,13 +758,14 @@ const Row = memo(function Row({
       />
       {agents && open ? (
         <span
+          role="img"
+          aria-label={t("agentDoesIt")}
           title={[t("agentDoesIt"), wroteWhere(task.created_by, task.created_via)]
             .filter(Boolean)
             .join(" · ")}
           className="mt-0.5 mr-1"
         >
           <Diamond full={Boolean(task.resolved)} />
-          <span className="sr-only">{t("agentDoesIt")}</span>
         </span>
       ) : can.completes && open ? (
         <button

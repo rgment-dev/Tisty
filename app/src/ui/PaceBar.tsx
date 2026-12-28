@@ -41,10 +41,10 @@ export function RowPace({ done, paced }: { done: number; paced?: Paced }) {
   return (
     <span
       {...(said ? { role: "img", "aria-label": said, title: said } : { "aria-hidden": true })}
-      className="task-bar relative h-[3px] w-8 min-w-3 rounded-full bg-line"
+      className={`task-bar h-[3px] w-8 min-w-3 rounded-full bg-line ${paced ? "relative" : ""}`}
     >
       <span
-        className={`absolute inset-y-0 left-0 rounded-full ${tone}`}
+        className={`block h-full rounded-full ${tone}`}
         style={{ width: `${paced?.done ?? done}%` }}
       />
       {paced && (

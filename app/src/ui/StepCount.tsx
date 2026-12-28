@@ -19,7 +19,7 @@ export function StepsSaid({ volume }: { volume: Volume }) {
   return (
     <span
       title={stepsWaiting(String(said))}
-      className="ml-1 inline-block whitespace-nowrap text-hue-teal"
+      className="relative ml-1 inline-block whitespace-nowrap text-hue-teal"
     >
       <span aria-hidden="true">
         <Diamond full className="mr-0.5 inline-block size-2.5 align-[-1px]" />

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DateSpec, Repeat, Task, Whole } from "../core";
 import { credit } from "../crediting";
@@ -138,14 +138,18 @@ describe("what a task's row says", () => {
       fill("waitsOn", "the release"),
       "Home",
       "1/2",
-      perCount("journalMany", 2),
       whenLabel(date),
     ])
       expect(text).toContain(datum);
+    for (const heard of [
+      fill("partsClosed", "1", "2"),
+      fill("roundSteps", "1", "3"),
+      perCount("journalMany", 2),
+      t("fieldDeadline"),
+    ])
+      expect(within(row).getByRole("img", { name: heard })).not.toBeNull();
     expect(row.querySelector('[data-notes="2"]')).not.toBeNull();
-    expect(row.querySelector("[data-deadline]")?.textContent?.trim()).toBe(
-      `${t("fieldDeadline")} ${whenLabel(deadline)}`,
-    );
+    expect(row.querySelector("[data-deadline]")?.textContent?.trim()).toBe(whenLabel(deadline));
     expect(row.querySelector("[data-deadline] svg")).not.toBeNull();
     expect(row.querySelector(`[title="${fill("partsClosed", "1", "2")}"]`)).not.toBeNull();
     expect(row.querySelector(`[title="${fill("roundSteps", "1", "3")}"]`)?.textContent).toBe("1/3");
@@ -163,11 +167,29 @@ describe("what a task's row says", () => {
     expect(rowOf("W").textContent).toContain("3/8");
   });
 
-  it("holds what only a screen reader hears inside the row, so it scrolls with the list", () => {
-    show([task("T", { volume: { steps: 2, journal: 1 } })]);
+  it("positions no box of a row, which a click would look through a thousand times over", () => {
+    const everything = byAgent("F", {
+      for_person: true,
+      list: "L",
+      part_of: "W",
+      tags: ["casa"],
+      volume: { steps: 3, steps_done: 1, journal: 2 },
+      date: day("2031-03-04"),
+      deadline: day("2031-05-06"),
+    });
+    show([everything, byAgent("A")], {
+      lists: [{ id: "L", name: "Home", order: "a0" }],
+      wholes: { F: { title: everything.title, open: 1, closed: 1 } },
+    });
 
-    expect(rowOf("T").querySelector(".sr-only")).not.toBeNull();
-    expect(rowOf("T").className.split(" ")).toContain("relative");
+    for (const row of document.querySelectorAll("[data-row]"))
+      for (const box of [row, ...row.querySelectorAll("*")])
+        expect(box.getAttribute("class") ?? "").not.toMatch(
+          /(^| )(relative|absolute|sticky|fixed|sr-only)( |$)/,
+        );
+    expect(readFileSync(resolve(process.cwd(), "src/taskLine.css"), "utf8")).not.toMatch(
+      /position:/,
+    );
   });
 
   it("leaves the signature to the diamond and the spoken row under the agents' heading", () => {
@@ -191,7 +213,7 @@ describe("what a task's row says", () => {
 
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(button.getAttribute("tabindex")).toBe("-1");
-    expect(rowOf("W").querySelector(`[title="${counted}"]`)?.textContent).toBe(`1/2${counted}`);
+    expect(rowOf("W").querySelector(`[title="${counted}"]`)?.textContent).toBe("1/2");
 
     fireEvent.keyDown(rowOf("W"), { key: "ArrowLeft" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
