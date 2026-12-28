@@ -8,7 +8,7 @@ import {
   type ThisMachine,
   thisMachine,
 } from "../core";
-import { done, hush, knock, shownAs } from "../knocking";
+import { answered, done, hush, knock, shownAs } from "../knocking";
 import { fill, locale, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import Modal from "./Modal";
@@ -56,19 +56,24 @@ export default function Confirming({ waiting: asked }: { waiting: Machine[] }) {
     setStep("bringing");
     confirmMachineKey(one.id, one.signs)
       .then(
-        () =>
-          syncNow("person", "pull")
+        () => {
+          answered();
+          return syncNow("person", "pull")
             .then((said) => {
               setStep(arrived(said, one.id) ? "brought" : "later");
               void tellWindows("stirred");
             })
-            .catch(() => setStep("later")),
+            .catch(() => setStep("later"));
+        },
         (e) => {
           setTrouble(saidPlainly(e));
           setStep("compare");
         },
       )
-      .finally(() => void knock());
+      .finally(() => {
+        answered();
+        void knock();
+      });
   };
 
   const onward = () => {
