@@ -146,7 +146,7 @@ pub fn doc_opened(
     })?
 }
 
-fn read_minded(session: &Mutex<Session>, id: String) -> Answer<String> {
+pub(crate) fn read_minded(session: &Mutex<Session>, id: String) -> Answer<String> {
     let root = held(session).paths.docs();
     let read = tisty_session::reading::doc(&root, &id, || still_coming(session, &id));
     if let Ok(body) = &read {
@@ -1253,6 +1253,9 @@ fn noted(session: &mut Session, file: &str, body: &str) {
     if !told.news_for(kept) && !marked::settles(&session.state, kept, &told) {
         return;
     }
+    if session.written_over(kept, &told) {
+        return;
+    }
     let id = kept.id;
     let said = tisty_core::event::Said {
         bytes: Some(tisty_core::api::documents::docs::settled(body).len() as u64),
@@ -1279,7 +1282,7 @@ pub fn doc_order(
     id: String,
     body: String,
 ) -> Answer<bool> {
-    Ok(held(&session).retell(&id, &body, None))
+    Ok(held(&session).reread(&id, &body))
 }
 
 #[cfg(test)]
@@ -1410,6 +1413,7 @@ fn tags_read_in(
         .filter(|(id, was, said)| {
             held.state.docs.get(id).is_some_and(|kept| {
                 seen(kept) == **was
+                    && !held.written_over(kept, said)
                     && (said.news_for(kept) || marked::settles(&held.state, kept, said))
             })
         })

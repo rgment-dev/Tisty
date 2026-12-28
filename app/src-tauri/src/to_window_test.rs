@@ -137,6 +137,7 @@ fn a_sealing_is_sent_as_the_told_it_holds() {
         stopped: false,
         why: None,
         about: None,
+        on: Vec::new(),
         waiting: None,
     };
     let inner = serde_json::to_value(&told).unwrap();

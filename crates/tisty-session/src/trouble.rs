@@ -77,6 +77,7 @@ fn refused_for(trouble: tisty_carrier::Trouble) -> Refusal {
         tisty_carrier::Trouble::DamagedHistory(who) => {
             Refusal::about("cloudDamagedHistory", tisty_core::config::nicknamed(&who))
         }
+        tisty_carrier::Trouble::DamagedPaper(id) => Refusal::about("cloudDamagedPaper", id),
         tisty_carrier::Trouble::OtherPerson(_) => Refusal::of("otherPerson"),
     }
 }

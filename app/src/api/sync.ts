@@ -424,6 +424,8 @@ export interface SealTold {
   stopped: boolean;
   why: string | null;
   about?: string | null;
+  /** The computers it can be settled from, for a document this one has no last text of. */
+  on?: string[];
   waiting?: Cause | "offline" | "cloud" | "local" | "busy" | "budget" | "paused" | null;
 }
 

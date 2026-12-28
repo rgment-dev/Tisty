@@ -16,7 +16,7 @@ use crate::sealed::Opened;
 use crate::{Expect, Hitch, Remote, Seen};
 
 pub(crate) mod aside;
-use aside::Sides;
+use aside::{Lasts, Mended, Sides};
 
 const JOURNAL: &str = "sealing.json";
 const TWINS: &str = "sealing.twins";
@@ -63,6 +63,9 @@ struct Journal {
     /// The files that do not open with their own key, by the revision that was read.
     #[serde(default)]
     damaged: BTreeMap<String, String>,
+    /// The documents among those that went from this computer instead.
+    #[serde(default)]
+    mended: BTreeMap<String, Mended>,
     #[serde(default)]
     orphan: bool,
     #[serde(default)]
@@ -125,6 +128,7 @@ pub struct Turning {
     journal: Journal,
     pending: Option<Owed>,
     sweep: Option<Sweep>,
+    lasts: Option<Lasts>,
 }
 
 struct Sweep {
@@ -419,6 +423,7 @@ impl Turning {
             closed: 0,
             refused: BTreeMap::new(),
             damaged: BTreeMap::new(),
+            mended: BTreeMap::new(),
             orphan: false,
             rekey: false,
             turned: 0,
@@ -433,6 +438,7 @@ impl Turning {
             journal,
             pending: None,
             sweep: None,
+            lasts: None,
         };
         turning.step()?;
         Ok(turning)
@@ -471,6 +477,7 @@ impl Turning {
             journal,
             pending: None,
             sweep: None,
+            lasts: None,
         })
     }
 
@@ -525,6 +532,7 @@ impl Turning {
             home: home.to_path_buf(),
             was: None,
             sweep: None,
+            lasts: None,
             journal: Journal {
                 v: SAID,
                 cloud: cloud.to_string(),
@@ -537,6 +545,7 @@ impl Turning {
                 closed: 0,
                 refused: BTreeMap::new(),
                 damaged: BTreeMap::new(),
+                mended: BTreeMap::new(),
                 orphan: true,
                 rekey: false,
                 turned: 0,
@@ -564,11 +573,6 @@ impl Turning {
 
     pub fn refused(&self) -> &BTreeMap<String, u64> {
         &self.journal.refused
-    }
-
-    /// How many files did not open with their own key, and stay behind.
-    pub fn damaged(&self) -> usize {
-        self.journal.damaged.len()
     }
 
     pub fn moved(&self) -> u64 {
@@ -869,7 +873,7 @@ impl Turning {
                 .map(|one| one.name)
                 .filter(|name| !sealed.is_mark(name))
                 // Only a rekey sets aside in the folder it fills; what is there otherwise is from a turn before.
-                .filter(|name| self.journal.rekey || !aside::waits(name))
+                .filter(|name| self.journal.rekey || aside::name_of(name).is_none())
                 .collect();
             for (done, name) in names.iter().enumerate() {
                 if !still(done)? {
@@ -886,7 +890,7 @@ impl Turning {
             // Another machine's copies are not listed here, so every plain one its sealed twin still stands for goes.
             let copies: Vec<String> = match self.journal.orphan {
                 true => standing_twins(&metered, &self.sealed())?,
-                false => self.only_copies(&metered)?,
+                false => twins(&self.home).into_keys().collect(),
             };
             for (done, name) in copies.iter().enumerate() {
                 if !still(done)? {
@@ -913,8 +917,9 @@ impl Turning {
         };
         let (sources, there) = (listed(from)?, listed(to)?);
         let twins = twins(&self.home);
-        let damaged = &mut self.journal.damaged;
+        let (damaged, mended) = (&mut self.journal.damaged, &mut self.journal.mended);
         damaged.retain(|name, _| sources.contains_key(name));
+        mended.retain(|name, _| sources.contains_key(name));
         let mut owed = Owed {
             copy: Vec::new(),
             // One too big for the side read from was never there to copy, so it is never taken for gone.
@@ -935,6 +940,10 @@ impl Turning {
                 continue;
             }
             if damaged.get(&name) == Some(&source.revision) {
+                continue;
+            }
+            if there.contains_key(&name) && mended.get(&name).is_some_and(|one| one.of(&source)) {
+                owed.done += 1;
                 continue;
             }
             let twin = twins.get(&name);
@@ -981,7 +990,8 @@ impl Turning {
             let got = match read {
                 Ok(Opened::Whole(got)) => got,
                 Ok(Opened::Damaged(got, why)) => {
-                    self.found_damaged(&source.name, got.revision, &why)?;
+                    owed.done +=
+                        usize::from(self.mended(sides, &source.name, got.revision, &why)?);
                     continue;
                 }
                 Err(Hitch::Missing(_)) => continue,
@@ -998,6 +1008,7 @@ impl Turning {
                 },
             )?;
             self.journal.damaged.remove(&source.name);
+            self.journal.mended.remove(&source.name);
             owed.done += 1;
         }
         Ok(())

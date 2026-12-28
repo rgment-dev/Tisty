@@ -558,9 +558,10 @@ impl World {
     ) {
         self.doing(Doing::Turning);
         let held = self.turning[at].take().or_else(|| self.resumed(at));
-        let Some(mut turning) = held.or_else(|| begin(self).ok()) else {
+        let Some(turning) = held.or_else(|| begin(self).ok()) else {
             return;
         };
+        let mut turning = turning.knowing(self.desk(at).lasts());
         let mut last = None;
         for _ in 0..SETTLING {
             // The place stays closed for minutes, and no provider is behind for that long.
@@ -887,7 +888,10 @@ impl World {
         let inside = split(&name).1.to_string();
         let mut watch = self.watch();
         watch.damaged.insert((inside.clone(), body.clone()));
-        watch.owed.insert((inside, body.clone()));
+        // The document goes again from whoever turns the place, and only the attachment waits for another.
+        if !paper {
+            watch.owed.insert((inside, body.clone()));
+        }
         drop(watch);
         self.planted(&name, &body);
     }
@@ -1409,7 +1413,7 @@ fn a_cloud_sealed_again_with_a_later_key_is_emptied_twice_and_still_ends() {
 }
 
 #[test]
-fn a_change_of_key_goes_past_what_does_not_open_and_its_owner_sends_it_again() {
+fn a_change_of_key_goes_past_what_does_not_open_and_both_come_back() {
     let world = told(&[
         ON,
         Step::Round(1),
@@ -1430,7 +1434,7 @@ fn a_change_of_key_goes_past_what_does_not_open_and_its_owner_sends_it_again() {
 }
 
 #[test]
-fn a_cloud_taken_to_the_clear_goes_past_what_does_not_open_and_its_owner_sends_it_again() {
+fn a_cloud_taken_to_the_clear_goes_past_what_does_not_open_and_both_come_back() {
     let world = told(&[
         ON,
         Step::Round(1),

@@ -1,6 +1,4 @@
-use tisty_core::event::{DocAdd, Said};
 use tisty_core::{DeviceKind, Op, Paths};
-use ulid::Ulid;
 
 use super::*;
 
@@ -18,41 +16,6 @@ fn session(kept: &tempfile::TempDir) -> (Session, DeviceId) {
         })
         .unwrap();
     (session, here)
-}
-
-fn filed(session: &mut Session, file: &str, body: &str) {
-    session
-        .commit(Op::DocAdd {
-            id: Ulid::generate(),
-            d: DocAdd {
-                step_of: None,
-                wrote: None,
-                guest: false,
-                sown: false,
-                made: None,
-                by: None,
-                said: Some(Said::of(body)),
-                file: file.to_string(),
-                order: "a0".into(),
-                folder: None,
-                page_of: None,
-                task_of: None,
-                edited: None,
-            },
-        })
-        .unwrap();
-}
-
-#[test]
-fn a_damaged_document_is_told_by_its_title_and_by_the_computers_that_wrote_its_last_text() {
-    let kept = tempfile::tempdir().unwrap();
-    let (mut session, here) = session(&kept);
-    filed(&mut session, "dev_a-0001", "# El plan\n\ncuerpo\n");
-
-    let told = known(&session.state, "docs/dev_a-0001.md").unwrap();
-
-    assert_eq!(told.name, "El plan");
-    assert_eq!(told.on, [session.state.called(&here)]);
 }
 
 #[test]

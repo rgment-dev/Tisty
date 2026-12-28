@@ -27,7 +27,6 @@ pub struct Shelf<'a> {
     unsent: Vec<String>,
     full: Option<Trouble>,
     home: Option<&'a Path>,
-    lost: std::cell::OnceCell<Option<BTreeSet<String>>>,
 }
 
 enum Sent {
@@ -56,7 +55,6 @@ impl<'a> Shelf<'a> {
             unsent: Vec::new(),
             full: None,
             home: None,
-            lost: Default::default(),
         }
     }
 
@@ -318,15 +316,6 @@ pub fn brought(
 }
 
 impl Attachments for Shelf<'_> {
-    // Asked only once some older text would go up or come down, and with no answer the older one gains nothing.
-    fn lost_its_last(&self, id: &str) -> bool {
-        let lost = || super::sealing::aside::papers_in(self.remote).ok();
-        self.lost
-            .get_or_init(lost)
-            .as_ref()
-            .is_none_or(|lost| lost.contains(id))
-    }
-
     fn give(&mut self, giving: Giving) -> Result<Given, Trouble> {
         let Giving {
             data,

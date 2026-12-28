@@ -2,6 +2,9 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
+use tauri::Manager;
+use tisty_carrier::{Last, Lasts};
+use tisty_core::model::Kept;
 use tisty_core::{DeviceId, State};
 
 use crate::sealing::{plain_of, refused_by, word_here};
@@ -40,29 +43,8 @@ fn turned_once(session: &Session, home: &Path) -> bool {
         || !session.state.unsealed_at.is_empty()
 }
 
-// One the person deleted since is nobody's loss, so it is not told.
+// Only an attachment waits there for a computer to send it again: a document goes with the turn, or stops it.
 fn known(state: &State, name: &str) -> Option<Damaged> {
-    let called = |device: &DeviceId| {
-        let here = state.devices.contains(device) && !state.dropped.contains(device);
-        here.then(|| state.called(device))
-    };
-    let paper = name
-        .strip_prefix("docs/")
-        .and_then(|leaf| leaf.strip_suffix(".md"))
-        .and_then(|file| state.docs.values().find(|one| one.file == file));
-    if let Some(paper) = paper {
-        let last = paper
-            .told
-            .iter()
-            .filter(|(_, print)| Some(*print) == paper.print.as_ref());
-        return Some(Damaged {
-            at: name.to_string(),
-            name: paper.title.clone().unwrap_or_else(|| paper.file.clone()),
-            on: last
-                .filter_map(|(who, _)| called(&DeviceId(who.clone())))
-                .collect(),
-        });
-    }
     state.kept.contains_key(name).then(|| Damaged {
         at: name.to_string(),
         name: name.rsplit('/').next().unwrap_or(name).to_string(),
@@ -71,9 +53,69 @@ fn known(state: &State, name: &str) -> Option<Damaged> {
             .get(name)
             .into_iter()
             .flatten()
-            .filter_map(called)
+            .filter_map(|device| called(state, device))
             .collect(),
     })
+}
+
+fn called(state: &State, device: &DeviceId) -> Option<String> {
+    let here = state.devices.contains(device) && !state.dropped.contains(device);
+    here.then(|| state.called(device))
+}
+
+/// What a turn may put in the place of a document that does not open, asked of the log each time.
+pub(crate) fn lasts(app: &tauri::AppHandle) -> Lasts {
+    let data = held(&app.state::<Mutex<Session>>())
+        .paths
+        .data()
+        .to_path_buf();
+    let app = app.clone();
+    Lasts {
+        data,
+        said: Box::new(move |file| last_text(&app.state::<Mutex<Session>>(), file)),
+    }
+}
+
+pub(crate) fn last_text(session: &Mutex<Session>, file: &str) -> Option<Last> {
+    {
+        let mut session = held(session);
+        session.reload().ok()?;
+        if session.set_aside || session.stale() {
+            return None;
+        }
+        if let Some(kept) = filed(&session.state, file) {
+            return kept.print.clone().map(Last::Said);
+        }
+    }
+    crate::sealing::deleted_for_good(session)?
+        .contains(file)
+        .then_some(Last::Deleted)
+}
+
+fn filed<'a>(state: &'a State, file: &str) -> Option<&'a Kept> {
+    let binned = state.trash.values().map(|row| &row.kept);
+    state
+        .docs
+        .values()
+        .chain(binned)
+        .find(|one| one.file == file)
+}
+
+/// The title of a document that stops a turn, and the other computers that wrote its last text.
+pub(crate) fn stopping(session: &Session, file: &str) -> (String, Vec<String>) {
+    let Some(kept) = filed(&session.state, file) else {
+        return (file.to_string(), Vec::new());
+    };
+    let title = kept.title.clone().unwrap_or_else(|| file.to_string());
+    let on = kept
+        .told
+        .iter()
+        .filter(|(_, print)| Some(*print) == kept.print.as_ref())
+        .map(|(who, _)| DeviceId(who.clone()))
+        .filter(|who| *who != session.config.device_id)
+        .filter_map(|who| called(&session.state, &who))
+        .collect();
+    (title, on)
 }
 
 #[cfg(test)]

@@ -47,6 +47,8 @@ pub struct Told {
     pub why: Option<String>,
     /// Whom or what the reason is about.
     pub about: Option<String>,
+    /// The computers it can be settled from, for a document this one has no last text of.
+    pub on: Vec<String>,
     pub waiting: Option<&'static str>,
 }
 
@@ -664,6 +666,7 @@ fn standing_of(left: &Left) -> Told {
         stopped: true,
         why: None,
         about: None,
+        on: Vec::new(),
         waiting: None,
     }
 }
@@ -690,6 +693,17 @@ fn retold(
     why: Option<Refusal>,
     waiting: Option<&'static str>,
 ) {
+    let said = said_again(turns, turn, stopped, why, waiting);
+    told(app, turns, Some(said));
+}
+
+fn said_again(
+    turns: &Turns,
+    turn: Turn,
+    stopped: bool,
+    why: Option<Refusal>,
+    waiting: Option<&'static str>,
+) -> Told {
     let mut said = told_last(turns, turn).unwrap_or(Told {
         turn: said_of(turn),
         step: "copying",
@@ -700,12 +714,14 @@ fn retold(
         stopped,
         why: None,
         about: None,
+        on: Vec::new(),
         waiting: None,
     });
     said.stopped = stopped;
     (said.why, said.about) = why.map_or((None, None), |why| (Some(why.code.to_string()), why.name));
     said.waiting = waiting;
-    told(app, turns, Some(said));
+    said.on = Vec::new();
+    said
 }
 
 pub fn stopped_here(app: &AppHandle, home: &Path) -> Option<bool> {
@@ -744,6 +760,7 @@ fn told_of(turning: &Turning, stepped: &Stepped) -> Told {
         stopped: false,
         why: None,
         about: None,
+        on: Vec::new(),
         waiting: None,
     }
 }
@@ -784,6 +801,15 @@ fn driven(app: &AppHandle, ours: u64) {
         Some(_) => retold(app, &turns, left.turn, false, None, None),
     }
     let halted = |why: Refusal| retold(app, &turns, left.turn, true, Some(why), None);
+    let stopped = |trouble| match trouble {
+        tisty_carrier::Trouble::DamagedPaper(file) => {
+            let (title, on) = crate::damaged::stopping(&held(&session), &file);
+            let why = Refusal::about("cloudDamagedPaper", title);
+            let said = said_again(&turns, left.turn, true, Some(why), None);
+            told(app, &turns, Some(Told { on, ..said }));
+        }
+        trouble => halted(crate::said(trouble)),
+    };
     let plain = match reached(&home, &at) {
         Ok(plain) => plain,
         Err(refusal) => return halted(refusal),
@@ -792,6 +818,7 @@ fn driven(app: &AppHandle, ours: u64) {
         Ok(both) => both,
         Err(refusal) => return halted(refusal),
     };
+    turning = turning.knowing(crate::damaged::lasts(app));
     // Cut between the switch and the log: said now, as nothing else would say it.
     if left.switched {
         now_reads(&session, &turning, &at, &key);
@@ -858,9 +885,7 @@ fn driven(app: &AppHandle, ours: u64) {
                             return;
                         }
                     }
-                    Err(trouble) => {
-                        return halted(crate::said(trouble));
-                    }
+                    Err(trouble) => return stopped(trouble),
                 }
             }
         }

@@ -112,6 +112,8 @@ pub enum Trouble {
     DamagedMany(String),
     /// Part of this computer's history there does not open with its key.
     DamagedHistory(String),
+    /// This document there does not open with its key, and its last text is not known to be here.
+    DamagedPaper(String),
     /// The place's history is another person's, and a store is only ever one person's.
     OtherPerson(String),
 }
@@ -149,6 +151,7 @@ impl Trouble {
             Trouble::MarkDamaged(_) => "mark-damaged",
             Trouble::DamagedMany(_) => "damaged-many",
             Trouble::DamagedHistory(_) => "damaged-history",
+            Trouble::DamagedPaper(_) => "damaged-paper",
             Trouble::OtherPerson(_) => "other-person",
         }
     }
@@ -547,7 +550,6 @@ pub fn carry_through(
                     .is_some_and(|prints| prints.contains(print))
             },
             &|reference| attachments.reaches(reference),
-            &|id| attachments.lost_its_last(id),
             again,
             been_here,
             taking,

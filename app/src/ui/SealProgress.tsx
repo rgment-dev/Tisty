@@ -30,6 +30,13 @@ const waitingSaid = (on: NonNullable<SealTold["waiting"]>, provider: string, now
   return causeSaid(on, provider) ?? fill("sealWaitOffline", provider);
 };
 
+const stoppedSaid = ({ why, about, on }: SealTold): string => {
+  if (!why) return t("sealStopped");
+  if (why === "cloudDamagedPaper" && on?.length)
+    return fill("cloudDamagedPaperOn", about ?? "", on.join(", "));
+  return plainly({ code: why, name: about ?? undefined });
+};
+
 export default function SealProgress({
   told,
   provider,
@@ -104,7 +111,7 @@ export default function SealProgress({
       )}
       {told.stopped && (
         <p role="alert" className="mt-2 text-[12.5px] text-urgent">
-          {told.why ? plainly({ code: told.why, name: told.about ?? undefined }) : t("sealStopped")}
+          {stoppedSaid(told)}
         </p>
       )}
       <p className="mt-3 text-[11.5px] text-faint">{t(footSaid)}</p>

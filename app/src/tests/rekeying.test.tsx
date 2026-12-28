@@ -689,10 +689,22 @@ describe("files of the cloud that do not open", () => {
   it.each([
     ["cloudDamagedMany", null, /Too many files/],
     ["cloudDamagedHistory", "Laptop", /Part of the history of Laptop is damaged/],
+    ["cloudDamagedPaper", "The plan", /The plan.*change something in that document here/],
   ])("stop it and say why with %s", async (why, about, said) => {
     await turning({ ...copying, stopped: true, why, about });
 
     expect(screen.getByRole("alert").textContent).toMatch(said);
     expect(button("Cancel")).toBeTruthy();
+  });
+
+  it("stop it at a document whose last version is elsewhere, and say where and what else to do", async () => {
+    const on = ["Laptop", "Tower"];
+    await turning({ ...copying, stopped: true, why: "cloudDamagedPaper", about: "The plan", on });
+
+    const said = screen.getByRole("alert").textContent;
+    expect(said).toMatch(/The plan.*should be on: Laptop, Tower.*do it from that computer/);
+    expect(said).toMatch(/change something in that document here/);
+    expect(button("Cancel")).toBeTruthy();
+    expect(button("Try again")).toBeTruthy();
   });
 });
