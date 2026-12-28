@@ -200,12 +200,12 @@ Todo, caso por caso y con las llamadas del agente, está en [hooks y skills](htt
 Además de los de Tisty, puedes escribir los tuyos.
 Un hook tuyo es un script que tu agente corre en un momento que eliges.
 
-1. En la barra lateral, ve a **Agentes › Global › Hooks** y presiona **+**.
+1. En la barra lateral, ve a **Agentes › Todos tus equipos › Hooks** y presiona **+**.
    Dale un nombre y el tipo de script (`.ps1`, `.sh`, `.py` o `.js`).
    Elige el momento: al empezar una sesión, al enviar un mensaje, antes o después de una herramienta, o al terminar un turno.
    Después elige las herramientas y los agentes.
-   Nace como **Solo este equipo**.
-2. Escribe el script en su página, como cualquier documento.
+   Nace como **Solo este equipo**, en la carpeta de este equipo.
+2. En su página, presiona **Editar** y escribe el script.
 3. Presiona **Registrar**. Te muestra el script entero y los archivos que va a tocar.
    **Sí, registrar** lo pone en cada agente elegido.
    - Es un sí por hook y por equipo. Si cambias su texto, vuelve a preguntarlo, en cada equipo.
@@ -337,7 +337,7 @@ Para la lista de tareas y para dentro de una tarea, elige si se ve su nombre, «
   Solo dice que están listos, y tú tomas su palabra o no.
 - Cambiar tus fechas, tu prioridad o tus etiquetas sin que se lo pidas, ni quedarse con una tarea tuya sin tu sí.
 - Escribir por su cuenta en la carpeta Agentes.
-  Un cambio a tus reglas o skills queda como propuesta. Solo llega a tus agentes si lo apruebas en la ficha.
+  Un cambio a tus reglas o skills queda como propuesta. Solo llega a tus agentes si lo apruebas en la ventana que abre **Aprobar el cambio**.
   Lo cuenta **Agentes: las reglas de tus agentes**, una página de esta guía.
 - Vaciar el historial de un documento ni leer las versiones anteriores de tu diario.
   Sí puede listar las versiones de un documento, leer una y volver a ella, como tú desde **Ver el historial**.

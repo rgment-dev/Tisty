@@ -58,20 +58,20 @@ It only counts inside the **Agents** folder, and it's only written while it sync
 On this sheet, as on any other, it's one more property, and nothing is written.
 Inside Agents:
 
-- **In the sidebar**, the document goes by its first heading, or by its skill's `name`, with an icon: a book for a rule, a piece for a skill and a brain for memory.
+- **In the sidebar**, the document goes by its first heading, or by its skill's `name`, and sits in its section: skills, rules, hooks or memory.
   A skill's files go together in one single row.
 - **When you make it** with **New document** inside an agent's folder on your computer, it already starts with its `agent:` line in place.
   You only write the rule.
-  In **Global**, which isn't a single agent's folder, it makes a plain document with no `agent:` line.
+  In **All your computers**, which isn't a single agent's folder, it makes a plain document with no `agent:` line.
 - **When you open it**, the document doesn't look like this sheet.
-  It opens on its own card, with nothing beside it.
+  It opens on its own card, that of the **Agents** plugin, with nothing beside it.
   At the top: the labels for the kind, the level and the standing, such as **Rule**, **Claude** and **In sync**, and the name in large type.
   Below: the file's facts box, with **Read by**, one **Written to** row for each file, with its path, and its **Size**, **File copies**, **Format** and **Syncs on this computer**.
   The file's own properties, such as `name` and `description`, show as fields.
 - **Inside the same card** come the notices, such as a file **Changed outside** or words waiting for your approval.
   An agent's proposal shows there too, with **Approve the change** and **Discard**.
   Then comes the agent's text, as it is.
-  At the foot, the buttons **Edit**, **History**, **Copy link** and **Pause sync with Claude**.
+  At the top, to the right of the labels, the buttons **Edit**, **History** and **Copy link**.
 
 You'll find everything, with examples, in [Agents: your agents' rules](tisty:agents).
 
@@ -625,7 +625,7 @@ There's more on code in [a page of its own](tisty:code).
 
 ## Diagrams
 
-A block whose language is `mermaid` is drawn.
+A block whose language is `mermaid` is drawn by the **Diagrams** plugin.
 Under **Diagram**, in the `/` menu, **New diagram** opens the diagram window.
 **Existing diagram…** copies one from another document.
 **Mermaid block as text** puts in a sample one, already drawn.
