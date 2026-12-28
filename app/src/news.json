@@ -2966,7 +2966,7 @@
       },
       {
         "title": "Si empiezas un Diario, tus asistentes de IA pueden leerlo",
-        "said": "un Diario nuevo viene abierto a los asistentes que conectes a Tisty: pueden leerlo y agregar en él. Si lo prefieres solo para ti, ábrelo y presiona «Abierto a los agentes», arriba, hasta que diga «Solo tú». Si ya tenías un Diario, sigue como lo dejaste."
+        "said": "un Diario nuevo viene abierto a los asistentes que conectes a Tisty: pueden leerlo y agregar en él. Si lo prefieres solo para ti, elige «Cerrado» en Configuración › Agentes. Si ya tenías un Diario, sigue como lo dejaste."
       },
       {
         "title": "En Mac, tus documentos vuelven a abrirse",
@@ -2974,7 +2974,7 @@
       },
       {
         "title": "Tisty ahora tiene complementos",
-        "said": "un complemento es una parte de Tisty que puedes quitar si no la usas. Vienen cinco, ya instalados: Diario, para contar tu día; Ideas, para lo que se te ocurre; Brainsty, el mapa de lo que se enlaza; Diagramas, para dibujar en tus documentos; y Agentes, para ordenar las reglas de tus asistentes de IA. Ninguno se conecta a internet. En Configuración › Complementos ves qué puede hacer cada uno y le retiras el permiso que quieras. Si quitas uno, tus tareas y documentos se quedan contigo, y lo vuelves a instalar cuando quieras."
+        "said": "un complemento es una parte de Tisty que puedes quitar si no la usas. Vienen cinco, ya instalados: Diario, para contar tu día; Ideas, para lo que se te ocurre; Brainsty, el mapa de lo que se enlaza; Diagramas, para dibujar en tus documentos; y Agentes, para ordenar las reglas de tus asistentes de IA. Ninguno se conecta a internet. En Configuración › Complementos ves qué puede hacer cada uno y le retiras el permiso que quieras. Si quitas uno, tus tareas y documentos se quedan contigo, y lo vuelves a instalar cuando quieras: esa vez eliges sus permisos."
       },
       {
         "title": "Tu ventana se ve distinta",
@@ -3002,7 +3002,7 @@
       },
       {
         "title": "Y además",
-        "said": "tras actualizar, la ventana sale enseguida, con un aviso mientras Tisty lee tu historia. El modo enfoque deja al centro la línea que escribes, atenúa lo demás y sale con Esc. Y Tisty ya no crea la carpeta Diagramas: tus dibujos viven en tus documentos."
+        "said": "con años de historia, la ventana sale enseguida tras actualizar, con un aviso mientras Tisty la lee. El modo enfoque deja al centro la línea que escribes, sale con Esc y funciona también en Diario, Ideas y Agentes. Y Tisty ya no crea la carpeta Diagramas: tus dibujos viven en tus documentos."
       }
     ],
     "en": [
@@ -3016,7 +3016,7 @@
       },
       {
         "title": "If you start a Diary, your AI assistants can read it",
-        "said": "a new Diary comes open to the assistants you connect to Tisty: they can read it and add to it. If you want it only for you, open it and press «Open to agents», at the top, until it says «Only you». If you already had a Diary, it stays as you left it."
+        "said": "a new Diary comes open to the assistants you connect to Tisty: they can read it and add to it. If you want it only for you, choose «Closed» in Settings › Agents. If you already had a Diary, it stays as you left it."
       },
       {
         "title": "On Mac, your documents open again",
@@ -3024,7 +3024,7 @@
       },
       {
         "title": "Tisty now has plugins",
-        "said": "a plugin is a part of Tisty that you can remove if you don't use it. Five come already installed: Diary, to tell your day; Ideas, for whatever comes to mind; Brainsty, the map of what links to what; Diagrams, to draw in your documents; and Agents, to keep the rules of your AI assistants in order. None of them connects to the internet. In Settings › Plugins you see what each one can do and take back any permission. If you remove one, your tasks and documents stay with you, and you can install it again whenever you like."
+        "said": "a plugin is a part of Tisty that you can remove if you don't use it. Five come already installed: Diary, to tell your day; Ideas, for whatever comes to mind; Brainsty, the map of what links to what; Diagrams, to draw in your documents; and Agents, to keep the rules of your AI assistants in order. None of them connects to the internet. In Settings › Plugins you see what each one can do and take back any permission. If you remove one, your tasks and documents stay with you, and you can install it again whenever you like: that time you choose its permissions."
       },
       {
         "title": "Your window looks different",
@@ -3052,7 +3052,7 @@
       },
       {
         "title": "And also",
-        "said": "after an update the window comes up at once, with a notice while Tisty reads your history. Focus mode keeps the line you write in the middle, dims the rest and leaves with Esc. And Tisty no longer makes the Diagrams folder: your drawings live in your documents."
+        "said": "with years of history, the window comes up at once after an update, with a notice while Tisty reads it. Focus mode keeps the line you write in the middle, leaves with Esc and also works in Diary, Ideas and Agents. And Tisty no longer makes the Diagrams folder: your drawings live in your documents."
       }
     ],
     "fr": [
@@ -3066,7 +3066,7 @@
       },
       {
         "title": "Si tu commences un Journal, tes assistants d'IA peuvent le lire",
-        "said": "un nouveau Journal est ouvert aux assistants que tu connectes à Tisty : ils peuvent le lire et y ajouter du texte. Si tu le veux pour toi seul, ouvre-le et appuie en haut sur « Ouvert aux agents » jusqu'à lire « Toi seul ». Si tu avais déjà un Journal, il reste comme tu l'as laissé."
+        "said": "un nouveau Journal est ouvert aux assistants que tu connectes à Tisty : ils peuvent le lire et y ajouter du texte. Si tu le veux pour toi seul, choisis « Fermé » dans Réglages › Agents. Si tu avais déjà un Journal, il reste comme tu l'as laissé."
       },
       {
         "title": "Sur Mac, tes documents s'ouvrent à nouveau",
@@ -3074,7 +3074,7 @@
       },
       {
         "title": "Tisty a maintenant des extensions",
-        "said": "une extension est une partie de Tisty que tu peux retirer si tu ne t'en sers pas. Il y en a cinq, déjà installées : Journal, pour raconter ta journée ; Idées, pour ce qui te passe par la tête ; Brainsty, la carte de ce qui est relié ; Diagrammes, pour dessiner dans tes documents ; et Agents, pour ranger les règles de tes assistants d'IA. Aucune ne se connecte à internet. Dans Réglages › Extensions, tu vois ce que chacune peut faire et tu retires l'autorisation que tu veux. Si tu en retires une, tes tâches et tes documents restent avec toi, et tu la réinstalles quand tu veux."
+        "said": "une extension est une partie de Tisty que tu peux retirer si tu ne t'en sers pas. Il y en a cinq, déjà installées : Journal, pour raconter ta journée ; Idées, pour ce qui te passe par la tête ; Brainsty, la carte de ce qui est relié ; Diagrammes, pour dessiner dans tes documents ; et Agents, pour ranger les règles de tes assistants d'IA. Aucune ne se connecte à internet. Dans Réglages › Extensions, tu vois ce que chacune peut faire et tu retires l'autorisation que tu veux. Si tu en retires une, tes tâches et tes documents restent avec toi, et tu la réinstalles quand tu veux : cette fois-là, tu choisis ses autorisations."
       },
       {
         "title": "Ta fenêtre change d'allure",
@@ -3102,7 +3102,7 @@
       },
       {
         "title": "Et aussi",
-        "said": "après une mise à jour, la fenêtre s'ouvre tout de suite, avec un message pendant que Tisty lit ton historique. Le mode concentration garde au centre la ligne que tu écris, atténue le reste et se quitte avec Échap. Et Tisty ne crée plus le dossier Diagrammes : tes dessins vivent dans tes documents."
+        "said": "avec des années d'historique, la fenêtre s'ouvre tout de suite après une mise à jour, avec un message pendant que Tisty le lit. Le mode concentration garde au centre la ligne que tu écris, se quitte avec Échap et marche aussi dans Journal, Idées et Agents. Et Tisty ne crée plus le dossier Diagrammes : tes dessins vivent dans tes documents."
       }
     ]
   }
