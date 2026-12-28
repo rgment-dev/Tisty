@@ -8,7 +8,7 @@ import { AGENTS, agentsHidden, useHidden } from "../hiding";
 import { fill, t } from "../locales";
 import { type FolderRoot, folderLook, useFolderKept } from "../plugins/folders";
 import SidePluginViews from "../plugins/SidePluginViews";
-import type { Chosen, Named } from "../views";
+import { type Chosen, datedOf, type Named } from "../views";
 import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";
 import { fitting, useRoom } from "./room";
@@ -104,7 +104,13 @@ export default function SideRail({
       <FoldButton folded />
       {NAMED.map(({ key, icon }) => {
         const many =
-          key === "lists" ? lists.length || undefined : key === "pickup" ? pickup : counts[key];
+          key === "lists"
+            ? lists.length || undefined
+            : key === "pickup"
+              ? pickup
+              : key === "tasks"
+                ? datedOf(counts)
+                : counts[key];
         const said = many ? `${t(key)} · ${many}` : t(key);
         const on = plain && chosen.named === key;
         const late = key === "tasks" ? counts.overdue : 0;

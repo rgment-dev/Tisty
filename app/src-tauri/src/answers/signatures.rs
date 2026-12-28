@@ -4,7 +4,8 @@ use tisty_core::Op;
 use tisty_core::witness::channel;
 use tisty_share_proto::identity::Person;
 
-use crate::{Answer, Refusal, Session, blamed, held, held_to_read};
+use crate::session::chosen;
+use crate::{Answer, Refusal, Session, blamed, held_to_read};
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,26 +67,27 @@ fn as_signed(session: &Session) -> Signed {
 
 #[tauri::command]
 pub fn sign_the_rest(session: tauri::State<'_, Mutex<Session>>) -> Answer<usize> {
-    let mut session = held(&session);
-    let Some(alias) = session.state.signed.alias.clone() else {
-        return Ok(0);
-    };
-    let ops: Vec<Op> = session
-        .state
-        .mine_to_sign()
-        .into_iter()
-        .map(|id| Op::DocSigned {
-            id,
-            d: alias.clone(),
-        })
-        .collect();
-    let many = ops.len();
-    if many > 0 {
-        session
-            .commit_all(ops)
-            .map_err(|e| blamed(channel::WINDOW, "the documents could not be signed", e))?;
-    }
-    Ok(many)
+    chosen(&session, |session| {
+        let Some(alias) = session.state.signed.alias.clone() else {
+            return Ok(0);
+        };
+        let ops: Vec<Op> = session
+            .state
+            .mine_to_sign()
+            .into_iter()
+            .map(|id| Op::DocSigned {
+                id,
+                d: alias.clone(),
+            })
+            .collect();
+        let many = ops.len();
+        if many > 0 {
+            session
+                .commit_all(ops)
+                .map_err(|e| blamed(channel::WINDOW, "the documents could not be signed", e))?;
+        }
+        Ok(many)
+    })
 }
 
 #[tauri::command]
@@ -103,22 +105,23 @@ pub fn sign(session: tauri::State<'_, Mutex<Session>>, alias: Option<String>) ->
         ));
     }
 
-    let mut session = held(&session);
-    let same = match (said.as_deref(), session.state.signed.alias.as_deref()) {
-        (Some(one), Some(was)) => tisty_core::state::same_name(one, was),
-        (one, was) => one == was,
-    };
-    if same {
-        return Ok(as_signed(&session));
-    }
-    let mut signature = session.state.signed.clone();
-    signature.alias = said;
-    session
-        .commit(Op::Signed {
-            d: signature.clone(),
-        })
-        .map_err(|e| blamed(channel::WINDOW, "the signature could not be written", e))?;
-    Ok(as_signed(&session))
+    chosen(&session, |session| {
+        let same = match (said.as_deref(), session.state.signed.alias.as_deref()) {
+            (Some(one), Some(was)) => tisty_core::state::same_name(one, was),
+            (one, was) => one == was,
+        };
+        if same {
+            return Ok(as_signed(session));
+        }
+        let mut signature = session.state.signed.clone();
+        signature.alias = said.clone();
+        session
+            .commit(Op::Signed {
+                d: signature.clone(),
+            })
+            .map_err(|e| blamed(channel::WINDOW, "the signature could not be written", e))?;
+        Ok(as_signed(session))
+    })
 }
 
 #[tauri::command]
@@ -127,16 +130,17 @@ pub fn sign_name(
     name: Option<String>,
 ) -> Answer<Signed> {
     let said = name_to_sign(name)?;
-    let mut session = held(&session);
-    if said == session.state.signed.name {
-        return Ok(as_signed(&session));
-    }
-    let mut signature = session.state.signed.clone();
-    signature.name = said;
-    session
-        .commit(Op::Signed { d: signature })
-        .map_err(|e| blamed(channel::WINDOW, "the signature could not be written", e))?;
-    Ok(as_signed(&session))
+    chosen(&session, |session| {
+        if said == session.state.signed.name {
+            return Ok(as_signed(session));
+        }
+        let mut signature = session.state.signed.clone();
+        signature.name = said.clone();
+        session
+            .commit(Op::Signed { d: signature })
+            .map_err(|e| blamed(channel::WINDOW, "the signature could not be written", e))?;
+        Ok(as_signed(session))
+    })
 }
 
 fn name_to_sign(name: Option<String>) -> Result<Option<String>, Refusal> {

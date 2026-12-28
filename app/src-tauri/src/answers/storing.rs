@@ -4,6 +4,7 @@ use tauri::Manager;
 use tisty_core::witness::{self, Fact, channel};
 
 use super::choosing::{choose, restored_store, went_back_on};
+use crate::session::chosen;
 use crate::to_window::ToWindow;
 use crate::{
     Answer, Carrying, Filter, OneAtATime, Refusal, Scope, Session, Settling, blamed, elsewhere,
@@ -172,17 +173,24 @@ pub(crate) async fn catching_up(
     said: &'static str,
     channel: &'static str,
 ) -> Answer<()> {
+    let mut taken = false;
     for _ in 0..2 {
         let at = paths.clone();
-        let writes = held_to_read(session).writes();
-        let fresh = elsewhere(move || session::projected(&at, writes))
+        let moves = held_to_read(session).moves();
+        let fresh = elsewhere(move || session::projected(&at, moves))
             .await?
             .map_err(|e| blamed(channel, said, e))?;
         let mut session = held_to_read(session);
-        session.adopt(fresh);
-        if !session.behind() {
-            break;
+        taken = session.adopt(fresh);
+        if !session.stale() {
+            return Ok(());
         }
+    }
+    // Something was written during both readings: they left the cache at hand, so with the lock held only the end is read.
+    if !taken {
+        held_to_read(session)
+            .reload()
+            .map_err(|e| blamed(channel, said, e))?;
     }
     Ok(())
 }
@@ -330,14 +338,14 @@ pub async fn settle_in(
     if !agrees {
         let _done = alone.inner().claim();
         let at = paths.clone();
-        let writes = {
+        let moves = {
             let mut session = held(&session);
             if let Some(cache) = session.cache.as_mut() {
                 cache.invalidate();
             }
-            session.writes()
+            session.moves()
         };
-        let fresh = elsewhere(move || session::projected(&at, writes))
+        let fresh = elsewhere(move || session::projected(&at, moves))
             .await?
             .map_err(|e| {
                 blamed(
@@ -347,7 +355,7 @@ pub async fn settle_in(
                 )
             })?;
         held(&session).adopt(fresh);
-        if held(&session).behind() {
+        if held(&session).stale() {
             catching_up(
                 &session,
                 &paths,
@@ -1066,9 +1074,10 @@ pub fn retire_attachment(
     session: tauri::State<'_, Mutex<Session>>,
     reference: String,
 ) -> Answer<()> {
-    held(&session)
-        .retire(&[reference], attach::Retired::Unused)
-        .map(|_| ())
+    let one = [reference];
+    chosen(&session, |session| {
+        session.retire(&one, attach::Retired::Unused).map(|_| ())
+    })
 }
 
 #[tauri::command(async)]
@@ -1076,7 +1085,9 @@ pub fn retire_attachments(
     session: tauri::State<'_, Mutex<Session>>,
     references: Vec<String>,
 ) -> Answer<usize> {
-    held(&session).retire(&references, attach::Retired::Unused)
+    chosen(&session, |session| {
+        session.retire(&references, attach::Retired::Unused)
+    })
 }
 
 #[tauri::command]

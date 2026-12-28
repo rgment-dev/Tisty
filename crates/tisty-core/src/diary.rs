@@ -115,6 +115,24 @@ pub fn month_named(title: &str) -> Option<i8> {
     })
 }
 
+/// Whether `said` is the diary's own name, in any language Tisty speaks.
+pub fn reserved(said: &str) -> bool {
+    let said = crate::text::folded(said.trim());
+    SPOKEN
+        .values()
+        .any(|words| crate::text::folded(words.diary) == said)
+}
+
+/// The day a heading of that month names, weekday and all, in any language Tisty speaks.
+pub fn day_headed(heading: &str, year: i16, month: i8) -> Option<Date> {
+    let said = crate::text::folded(heading.trim_start_matches('#').trim());
+    let date = Date::new(year, month, day_named(&said)?).ok()?;
+    SPOKEN
+        .values()
+        .any(|words| crate::text::folded(&day_title(date, words)) == said)
+        .then_some(date)
+}
+
 pub fn day_named(heading: &str) -> Option<i8> {
     heading
         .split(|one: char| !one.is_ascii_digit())
@@ -181,6 +199,46 @@ fn book_held(root: &Path, state: &State, year: i16) -> Option<Error> {
         .into_iter()
         .filter_map(|one| crate::docs::read(root, &one.file).err())
         .find(Error::held_open)
+}
+
+/// The year's book is told by the log and its text has not reached this computer.
+pub fn book_on_its_way(root: &Path, state: &State, year: i16) -> bool {
+    let not_here = |one: &&Kept| {
+        matches!(
+            crate::docs::read(root, &one.file),
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound
+        )
+    };
+    book_of(root, state, year).is_none() && books_of(state, year).iter().any(not_here)
+}
+
+/// The year's book when the person archived it and none is at hand in its place.
+pub fn book_put_away<'a>(root: &Path, state: &'a State, year: i16) -> Option<&'a Kept> {
+    if book_of(root, state, year).is_some() {
+        return None;
+    }
+    state
+        .docs
+        .values()
+        .filter(|one| one.task_of.is_none() && state.held_away(one) && year_of(one) == Some(year))
+        .find(|one| still_one(root, one))
+}
+
+/// The book the diary's name stands for: this year's, or the last one before it.
+pub fn book_meant<'a>(root: &Path, state: &'a State, year: i16) -> Option<&'a Kept> {
+    state
+        .docs
+        .values()
+        .filter(|one| one.task_of.is_none() && still_one(root, one))
+        .max_by_key(|one| {
+            let of = year_of(one);
+            (
+                of == Some(year),
+                !state.held_away(one),
+                of,
+                std::cmp::Reverse(one.id),
+            )
+        })
 }
 
 fn books_of(state: &State, year: i16) -> Vec<&Kept> {

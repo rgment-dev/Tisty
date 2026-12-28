@@ -17,6 +17,8 @@ pub use folder::{
 pub use list::{FIRST, List, ListId, a_first_list_named, first_lists, sown, spoken};
 pub use repeat::{Cadence, From, Repeat, Unit};
 pub use tag::{AGENT_TAG, InvalidTag, Tag};
+#[cfg(test)]
+pub(crate) use task::RETALLIED;
 pub use task::{
     Dropped, Handed, InvalidPriority, LogEntry, LogId, Marked, Owner, Priority, Reading, Record,
     RecordId, RecordKind, RecordStage, Resolved, STEP_AT_MOST, STORY_AT, Status, Stays, Step,

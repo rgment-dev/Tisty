@@ -643,13 +643,9 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 "Here are the first {AT_A_GLANCE} folders; `workspace_search` with `{{}}` names every one."
             ));
         }
-        if let Some((glanced, sheet)) = super::ideas::glance(paths, &state) {
-            said.push(glanced);
-            kept.insert("ideas".into(), sheet);
-        }
-        if let Some((due, review)) = super::reviewing::glance(paths, &state, today) {
-            said.push(due);
-            kept.insert("review".into(), review);
+        for (key, told, sheet) in at_hand(paths, &state, today) {
+            said.push(told);
+            kept.insert(key.into(), sheet);
         }
     }
     if since.is_none() {
@@ -669,6 +665,20 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let mut kept = Value::Object(kept);
     super::each::said_once(&mut kept, &["tasks", "docs", "pressing"]);
     Ok(told(spoken(&said), kept))
+}
+
+fn at_hand(
+    paths: &Paths,
+    state: &State,
+    today: jiff::civil::Date,
+) -> impl Iterator<Item = (&'static str, String, Value)> {
+    [
+        ("ideas", super::ideas::glance(paths, state)),
+        ("diary", super::diary::glance(paths, state)),
+        ("review", super::reviewing::glance(paths, state, today)),
+    ]
+    .into_iter()
+    .filter_map(|(key, glanced)| glanced.map(|(told, sheet)| (key, told, sheet)))
 }
 
 // The person may name a task other than the last: the open ones this client worked on here, beside it.

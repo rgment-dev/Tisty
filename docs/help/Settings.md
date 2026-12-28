@@ -247,8 +247,8 @@ What you see and hear on the computer in front of you.
 
 - **Language**: the language Tisty speaks to you, English, Spanish or French. If you do not choose, Tisty speaks your computer's language.
 - **Look**: light or dark. You choose **Light**, **Dark** or **Computer**, which follows your computer's.
-- **Theme**: how the window is laid out, with **Harmony** (the one it starts with), **Serene**, **Symmetry** or **Classic**. Harmony and Serene split the side columns into blocks; Symmetry joins them with thin lines. Classic is the window as it always was: its colors and its layout, in light and dark. With it, **Background tone** and **Transparency** do not show; pick another theme and they come back as you had them.
-- **Background tone**: the color of the side columns, **Cool**, **Neutral** or **Warm**. Until you pick one, each of the other three themes brings its own: Harmony the cool one, Serene the warm one and Symmetry the neutral one.
+- **Theme**: how the window is laid out, with **Harmony**, **Serene** (the one it starts with), **Symmetry** or **Classic**. Harmony and Serene split the side columns into blocks; Symmetry joins them with thin lines. Classic is the window as it always was: its colors and its layout, in light and dark. With it, **Background tone** and **Transparency** do not show; pick another theme and they come back as you had them.
+- **Background tone**: the color of the side columns, **Cool**, **Neutral** or **Warm**. Until you pick one, each of the other three themes brings its own: Harmony and Serene the cool one, and Symmetry the neutral one.
 - **Right bar**: how the column beside your tasks or a document is laid out. **Tabs** (the one it starts with) shows one part at a time, **One piece** shows them all one after another, with **Priorities** and **Design** folded until you open them, and **Rail** leaves only their icons and opens the one you press; `Esc` closes it. To put the column away or bring it back, use the **Hide the panel** or **Show the panel** button, at the top right. In a narrow window, the one beside a document starts hidden.
 - **Transparency**, on Windows 11 only: lets a little of the desktop background through the side columns. It starts on; turn it off for a plain color. It needs the transparency effects of Windows on, and it steps aside under a contrast theme.
 - **Text size**: how large documents and tasks read on this computer, from 80 to 175 %. `Ctrl`/`⌘` + `+` and `-` change it too, and `Ctrl`/`⌘` + `0` puts it back.
@@ -625,7 +625,7 @@ At the top you see the version, the licence and what Tisty is.
 
 **Help**
 
-- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** asks again about language, where your copies go, the name you sign with and your agents, and shows you the plugins, without touching what you wrote. It does not ask about startup or the window: once you finish it, Tisty starts with the computer and stays in the tray when you close the window, and you change both in **Look and window**.
+- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** goes over the language, the plugins and your AI agents. You close it at any step with the **X** or with `Esc`, and only what you choose in it changes. Where your copies go and the name you sign with are changed on their own Settings pages.
 - **Help on tisty.app**, with **Open ↗**.
 
 **Support Tisty**

@@ -1,6 +1,7 @@
 import type { Coming, Habit, List } from "../core";
 import { t } from "../locales";
 import { QUADRANTS, said, tint } from "../quadrants";
+import { undatedOf } from "../views";
 import type { RightBar } from "../windowLook";
 import Ahead, { WEEK } from "./Ahead";
 import SideFrame from "./SideFrame";
@@ -39,7 +40,7 @@ export default function Pulse({
     [
       ["sliceAll", counts.all],
       ["noList", counts.inbox],
-      ["pulseUndated", counts.undated],
+      ["pulseUndated", undatedOf(counts)],
       ["repeating", counts.routines],
       ["archived", counts.archive],
       ["docs", papers],

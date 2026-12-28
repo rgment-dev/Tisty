@@ -15,7 +15,7 @@ const PAGES = [
 const dressed = async (look, breadth) => {
   await run.browser.execute(
     (look, breadth) => {
-      localStorage.setItem("tisty.windowLook", JSON.stringify({ look, tone: null, rightBar: "tabs", translucent: true }));
+      localStorage.setItem("tisty.windowLook", JSON.stringify({ look, tone: null, rightBar: "tabs", translucent: true, defaults: 2 }));
       localStorage.setItem("tisty.quietBar", JSON.stringify({ pinned: true }));
       localStorage.setItem("tisty.breadth", JSON.stringify({ width: breadth, folded: false }));
     },

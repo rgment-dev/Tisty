@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use jiff::civil::{Time, Weekday};
 use tisty_core::{Task, api::tasks::review};
 
+use crate::session::chosen;
 use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, serde::Serialize)]
@@ -37,11 +38,8 @@ pub struct Nudge {
 
 #[tauri::command(async)]
 pub fn review_remind(session: tauri::State<'_, Mutex<Session>>, nudge: Nudge) -> Answer<Task> {
-    reminded(
-        &mut held(&session),
-        &nudge,
-        jiff::ZonedDateTime::now().datetime(),
-    )
+    let now = jiff::ZonedDateTime::now().datetime();
+    chosen(&session, |session| reminded(session, &nudge, now))
 }
 
 pub fn reminded(session: &mut Session, nudge: &Nudge, now: jiff::civil::DateTime) -> Answer<Task> {

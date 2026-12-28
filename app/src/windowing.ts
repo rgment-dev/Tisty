@@ -18,7 +18,7 @@ import { freshness } from "./freshness";
 import { useNote } from "./glance";
 import { chosenAtStart, useLeftDoc } from "./lastDoc";
 import { DOC_ASIDE_FROM, SPREAD_ROOM } from "./layout";
-import { useListening } from "./listening";
+import { type Greet, useListening } from "./listening";
 import { useMarking } from "./marking";
 import { useOnly, useOnlyAlive, useWholesAlive } from "./only";
 import { useOpened } from "./opened";
@@ -348,7 +348,7 @@ export function useWindow() {
 }
 
 function useOverlays() {
-  const [greet, setGreet] = useState(false);
+  const [greet, setGreet] = useState<Greet>(false);
   const [starring, setStarring] = useState(false);
   const [offering, setOffering] = useState<DoorDue | null>(null);
   const [greeted, setGreeted] = useState(0);

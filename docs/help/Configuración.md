@@ -247,8 +247,8 @@ Lo que se ve y se oye en el equipo que tienes delante.
 
 - **Idioma**: en qué idioma te habla Tisty, español, inglés o francés. Si no eliges, Tisty habla el idioma de tu equipo.
 - **Aspecto**: claro u oscuro. Eliges **Claro**, **Oscuro** o **Equipo**, que sigue al de tu equipo.
-- **Tema**: cómo se reparte la ventana, con **Armonía** (así viene), **Sereno**, **Simetría** o **Clásico**. Armonía y Sereno separan los laterales en bloques; Simetría los une con líneas finas. Clásico es la ventana de siempre: sus colores y su reparto, en claro y en oscuro. Con él, **Tono del fondo** y **Transparencia** no aparecen; al elegir otro tema vuelven como los tenías.
-- **Tono del fondo**: el color de los laterales, **Frío**, **Neutro** o **Cálido**. Mientras no elijas uno, cada uno de los otros tres temas trae el suyo: Armonía el frío, Sereno el cálido y Simetría el neutro.
+- **Tema**: cómo se reparte la ventana, con **Armonía**, **Sereno** (así viene), **Simetría** o **Clásico**. Armonía y Sereno separan los laterales en bloques; Simetría los une con líneas finas. Clásico es la ventana de siempre: sus colores y su reparto, en claro y en oscuro. Con él, **Tono del fondo** y **Transparencia** no aparecen; al elegir otro tema vuelven como los tenías.
+- **Tono del fondo**: el color de los laterales, **Frío**, **Neutro** o **Cálido**. Mientras no elijas uno, cada uno de los otros tres temas trae el suyo: Armonía y Sereno el frío, y Simetría el neutro.
 - **Barra derecha**: cómo se ordena la columna que va junto a tus tareas o a un documento. **Pestañas** (así viene) muestra una parte a la vez, **Una pieza** las muestra todas seguidas, con **Prioridades** y **Diseño** plegadas hasta que las abres, y **Riel** deja solo sus iconos y abre la que tocas; `Esc` la cierra. Para quitar o traer la columna, usa el botón **Ocultar el panel** o **Mostrar el panel**, arriba a la derecha. En una ventana angosta, la de un documento empieza oculta.
 - **Transparencia**, solo en Windows 11: deja pasar un poco del fondo de escritorio por los laterales. Viene encendida; apágala si prefieres un color liso. Necesita encendidos los efectos de transparencia de Windows, y se aparta con un tema de contraste.
 - **Tamaño del texto**: qué tan grandes se leen los documentos y las tareas en este equipo, de 80 a 175 %. `Ctrl`/`⌘` + `+` y `-` también lo cambian, y `Ctrl`/`⌘` + `0` lo devuelve a su tamaño.
@@ -625,7 +625,7 @@ Arriba ves la versión, la licencia y qué es Tisty.
 
 **Ayuda**
 
-- **La bienvenida**, con **Verla otra vez** y **Abrir la guía**. **Verla otra vez** vuelve a preguntar idioma, dónde van tus copias, con qué nombre firmas y tus agentes, y te muestra los complementos, sin tocar lo que escribiste. No pregunta por el inicio ni por la ventana: al terminarla, Tisty queda iniciando con el equipo y dejándose en la bandeja al cerrar la ventana, y los dos se cambian en **Aspecto y ventana**.
+- **La bienvenida**, con **Verla otra vez** y **Abrir la guía**. **Verla otra vez** repasa el idioma, los complementos y los agentes de IA. La cierras en cualquier paso con la **X** o con `Esc`, y solo cambia lo que elijas en ella. Dónde van tus copias y con qué nombre firmas se cambian en sus propias páginas de Configuración.
 - **Ayuda en tisty.app**, con **Abrir ↗**.
 
 **Apoyar a Tisty**

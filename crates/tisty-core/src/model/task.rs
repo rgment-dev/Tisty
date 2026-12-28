@@ -595,6 +595,8 @@ impl Task {
     }
 
     pub fn retally(&mut self) {
+        #[cfg(test)]
+        RETALLIED.set(RETALLIED.get() + 1);
         let written: usize = self
             .description
             .iter()
@@ -728,6 +730,11 @@ impl Task {
             Reading::Routine => Err(Stays::Routine),
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static RETALLIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 const PROSE_CAP: usize = 8;

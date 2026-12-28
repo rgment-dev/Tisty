@@ -28,6 +28,8 @@ pub(crate) struct Saved {
 pub(crate) enum ToWindow {
     /// The person let assistants in Tisty, or shut them out.
     AgentsDoor,
+    /// Who may read the diary was chosen here, or an ask about it was answered.
+    DiaryDoor,
     AgentsTurned,
     Bringing(Bringing),
     Brought(Option<tisty_session::round::Stuck>),
@@ -98,6 +100,7 @@ impl ToWindow {
     pub(crate) const fn name(&self) -> &'static str {
         match self {
             Self::AgentsDoor => "agentsDoor",
+            Self::DiaryDoor => "diaryDoor",
             Self::AgentsTurned => "agentsTurned",
             Self::Bringing(_) => "bringing",
             Self::Brought(_) => "brought",

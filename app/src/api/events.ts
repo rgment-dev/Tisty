@@ -71,6 +71,7 @@ export interface Told {
   pluginsChanged: { plugin: string | null; taken: string | null; stopped: boolean };
   pluginNotice: { plugin: string; open: NoticeOpens | null };
   calendar: null;
+  diaryDoor: null;
   carried: string;
   carrying: Afoot;
   chime: unknown;

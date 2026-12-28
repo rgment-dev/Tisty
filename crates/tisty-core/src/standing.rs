@@ -1,7 +1,7 @@
 use jiff::civil::Date;
 use serde::Serialize;
 
-use crate::model::Task;
+use crate::model::{DateSpec, Task};
 
 /// How many days before its deadline a task starts to count as due soon.
 pub const DUE_SOON_DAYS: i32 = 3;
@@ -52,6 +52,27 @@ pub fn standing_on(on: Option<Date>, deadline: Option<Date>, today: Date) -> Sta
     match on {
         Some(start) if start <= today => Standing::Underway,
         _ => Standing::Ahead,
+    }
+}
+
+/// The one cell of the day's counts a task falls in; only what has neither a day nor a deadline is in none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DayCell {
+    Overdue,
+    Late,
+    /// Its day is today, or its deadline is.
+    Today,
+    Ahead,
+}
+
+pub fn day_cell(task: &Task, today: Date) -> Option<DayCell> {
+    let is_today = |spec: &Option<DateSpec>| spec.as_ref().is_some_and(|d| d.date() == today);
+    match standing(task, today) {
+        Standing::Undated => None,
+        Standing::Overdue => Some(DayCell::Overdue),
+        Standing::Late => Some(DayCell::Late),
+        _ if is_today(&task.date) || is_today(&task.deadline) => Some(DayCell::Today),
+        _ => Some(DayCell::Ahead),
     }
 }
 
