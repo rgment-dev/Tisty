@@ -8,7 +8,7 @@ import { placed, said } from "../quadrants";
 import { useNoon } from "../today";
 import { agentNamed, agentTag } from "../who";
 import Glyph from "./Glyph";
-import { RowPace } from "./PaceBar";
+import { paceSaid, RowPace } from "./PaceBar";
 import { Diamond } from "./RowIcons";
 import Signature from "./Signature";
 import { saidBy, saidWhen } from "./Spoke";
@@ -156,10 +156,17 @@ function Progress({ task, agents, own, paced }: Facts) {
   const told = all
     ? fill(parts ? "partsClosed" : "roundSteps", String(done), String(all))
     : undefined;
+  const hint = [told, paced && paceSaid(paced)].filter(Boolean).join(" · ");
   return (
-    <span className="task-progress flex max-w-full flex-wrap items-center gap-x-2 tabular-nums">
+    <span
+      data-pace={paced?.pace}
+      className="task-progress flex max-w-full flex-wrap items-center gap-x-2 tabular-nums"
+    >
       {(all > 0 || paced) && (
-        <span title={told} className="flex max-w-full items-center gap-2 whitespace-nowrap">
+        <span
+          title={hint || undefined}
+          className="task-done flex max-w-full items-center gap-2 whitespace-nowrap"
+        >
           <RowPace done={all ? (done / all) * 100 : 0} paced={paced} />
           <span className="task-count">
             {parts ? (
@@ -178,7 +185,7 @@ function Progress({ task, agents, own, paced }: Facts) {
       {word && (
         <span
           title={task.status === "open" ? saidWhen(task, today) : saidBy(task)}
-          className="max-w-full text-hue-teal"
+          className="task-said max-w-full text-hue-teal"
         >
           <Diamond full className="mr-1 inline-block size-3 align-[-2px]" />
           {task.status === "open" && task.resolved && stamped(task.resolved.at, today)}

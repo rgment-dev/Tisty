@@ -17,7 +17,10 @@ export function StepsSaid({ volume }: { volume: Volume }) {
   const said = volume.steps_said ?? 0;
   if (!volume.steps || said === 0) return null;
   return (
-    <span title={stepsWaiting(String(said))} className="ml-1 text-hue-teal">
+    <span
+      title={stepsWaiting(String(said))}
+      className="ml-1 inline-block whitespace-nowrap text-hue-teal"
+    >
       <span aria-hidden="true">
         <Diamond full className="mr-0.5 inline-block size-2.5 align-[-1px]" />
         {said}

@@ -72,6 +72,30 @@ describe("what a task's row says", () => {
     expect(sheet).toMatch(/\.task-words \{[^}]*overflow-wrap: anywhere/);
   });
 
+  it("stands in columns from a notebook's list on, and leaves the title some 300 of its 602", () => {
+    const sheet = readFileSync(resolve(process.cwd(), "src/taskLine.css"), "utf8");
+    const starts = [...sheet.matchAll(/@container \(min-width: (\d+)px\) \{/g)].map(([, at]) =>
+      Number(at),
+    );
+    expect(starts).toEqual([576, 740, 860]);
+
+    const tight = sheet.slice(sheet.indexOf("(min-width: 576px)"));
+    const px = (name: string) => Number(new RegExp(`--${name}: (\\d+)px`).exec(tight)?.[1]);
+    const [least, less] = (/--list: clamp\((\d+)px, 100cqw - (\d+)px/.exec(tight) ?? [])
+      .slice(1)
+      .map(Number);
+    const beside = 64;
+    const title =
+      602 -
+      beside -
+      Math.max(least, 602 - less) -
+      px("done") -
+      px("notes") -
+      px("when") -
+      4 * px("gap");
+    expect(title).toBeGreaterThanOrEqual(295);
+  });
+
   it("keeps every tag of a task with five", () => {
     const tags = ["casa", "banco", "salud", "viaje", "auto"];
     show([task("T", { tags })]);
@@ -185,5 +209,8 @@ describe("what a task's row says", () => {
 
     expect(screen.getByRole("img", { name: paceSaid(paced) })).not.toBeNull();
     expect(rowOf("T").textContent).not.toMatch(/\d\/|undefined|NaN/);
+    expect(rowOf("T").querySelector('[data-pace="behind"] .task-done')?.getAttribute("title")).toBe(
+      paceSaid(paced),
+    );
   });
 });

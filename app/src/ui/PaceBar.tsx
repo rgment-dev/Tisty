@@ -41,7 +41,7 @@ export function RowPace({ done, paced }: { done: number; paced?: Paced }) {
   return (
     <span
       {...(said ? { role: "img", "aria-label": said, title: said } : { "aria-hidden": true })}
-      className="relative h-[3px] w-8 min-w-3 rounded-full bg-line"
+      className="task-bar relative h-[3px] w-8 min-w-3 rounded-full bg-line"
     >
       <span
         className={`absolute inset-y-0 left-0 rounded-full ${tone}`}
