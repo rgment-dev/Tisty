@@ -1157,7 +1157,7 @@ export default function Docs({
                 }
               >
                 {own?.diary && sheetHere.mounted && (
-                  <DiaryDoor fresh={fresh} onError={(e) => onError(saidPlainly(e))} />
+                  <DiaryDoor onError={(e) => onError(saidPlainly(e))} />
                 )}
               </SheetBorder>
             )}

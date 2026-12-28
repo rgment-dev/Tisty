@@ -242,3 +242,44 @@ fn a_task_made_on_two_computers_is_counted_once() {
     assert_eq!(counted[&whole.to_string()].open, 1);
     assert_eq!(counted[&whole.to_string()].closed, 0);
 }
+
+#[test]
+fn every_task_with_a_date_is_in_one_cell_and_each_cell_opens_what_it_counted() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let on = |days: i64| {
+        let day = TODAY.checked_add(jiff::Span::new().days(days)).unwrap();
+        Some(DateSpec::all_day(day, "UTC"))
+    };
+    let days = [None, on(-4), on(0), on(2), on(30)];
+    let mut dated = std::collections::BTreeSet::new();
+    for date in &days {
+        for deadline in &days {
+            let mut one = TaskAdd::new("a task", "a0");
+            one.date = date.clone();
+            one.deadline = deadline.clone();
+            let id = add(&mut desk, one);
+            if date.is_some() || deadline.is_some() {
+                dated.insert(id);
+            }
+        }
+    }
+
+    let counts = photo_of(&desk).counts;
+    let mut seen = Vec::new();
+    for cell in ["overdue", "late", "dueToday", "ahead"] {
+        let view: crate::View =
+            serde_json::from_value(serde_json::json!({ "window": cell })).unwrap();
+        let (shown, total) = summing::a_column(desk.state(), Some(view), TODAY).unwrap();
+        assert_eq!(counts[cell], total, "{cell}");
+        assert!(total > 0, "{cell}");
+        seen.extend(shown.iter().map(|task| task.id));
+    }
+
+    assert_eq!(seen.len(), dated.len());
+    assert_eq!(
+        seen.into_iter().collect::<std::collections::BTreeSet<_>>(),
+        dated
+    );
+    assert_eq!(counts["all"] - dated.len(), 1);
+}

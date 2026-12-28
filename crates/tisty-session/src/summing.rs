@@ -1,4 +1,4 @@
-use tisty_core::api::tasks::standing::{Standing, standing};
+use tisty_core::api::tasks::standing::{DayCell, Standing, standing};
 use tisty_core::model::Reading;
 use tisty_core::{State, Task};
 
@@ -209,21 +209,28 @@ pub fn asked_about(today: jiff::civil::Date) -> Vec<(&'static str, Filter)> {
         (
             "overdue",
             Filter {
-                window: Some(Window::Stands(Standing::Overdue)),
+                window: Some(Window::Falls(DayCell::Overdue)),
                 ..Default::default()
             },
         ),
         (
             "late",
             Filter {
-                window: Some(Window::Stands(Standing::Late)),
+                window: Some(Window::Falls(DayCell::Late)),
                 ..Default::default()
             },
         ),
         (
             "dueToday",
             Filter {
-                window: Some(Window::Stands(Standing::Today)),
+                window: Some(Window::Falls(DayCell::Today)),
+                ..Default::default()
+            },
+        ),
+        (
+            "ahead",
+            Filter {
+                window: Some(Window::Falls(DayCell::Ahead)),
                 ..Default::default()
             },
         ),

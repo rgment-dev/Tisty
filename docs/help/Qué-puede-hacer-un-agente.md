@@ -220,13 +220,14 @@ El [Diario](Documentos#diario) queda fuera de la vista de todo agente hasta que 
 **Para abrirlo a los agentes**
 
 1. Presiona **Solo tú**, arriba.
-2. Ahora dice **Abierto a los agentes**.
-3. Para guardarlo solo para ti otra vez, presiona el botón de nuevo.
+2. Elige **Abierto**. Ahora dice **Abierto a los agentes**.
+3. Para guardarlo solo para ti otra vez, presiónalo y elige **Cerrado**.
 
 **Mientras está cerrado**
 
 - Cada herramienta responde sobre él como sobre un documento que no existe.
 - Las búsquedas, las listas y los contadores lo dejan fuera.
+- A un agente que pide «Diario» por su nombre se le dice dónde lo abres, y no si tienes uno.
 
 **Mientras está abierto**
 

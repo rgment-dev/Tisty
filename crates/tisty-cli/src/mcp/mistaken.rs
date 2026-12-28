@@ -210,6 +210,9 @@ fn titled_but_not_one(state: &State, which: &str) -> Option<String> {
         });
     }
     let alike = docs_titled(state, which);
+    if alike.is_empty() && tisty_core::api::documents::diary::reserved(which) {
+        return Some(super::diary::none_in_sight(state).to_string());
+    }
     let which = super::quoting::clip(which);
     match alike.as_slice() {
         [] => None,
@@ -251,13 +254,17 @@ pub(super) fn not_a_document(state: &State, which: &str) -> Option<String> {
     })
 }
 
+// The same for every name not found, so one kept from agents is not told from one that never was.
+const ONCE_READ: &str = "If you read it before, it was deleted or closed to agents since: tell the \
+    person, who opens and closes what agents see in Tisty, Settings › Agents › Door.";
+
 pub(super) fn no_document_called(state: &State, which: &str) -> String {
     not_a_document(state, which)
         .or_else(|| titled_but_not_one(state, which))
         .unwrap_or_else(|| {
         let which = super::quoting::clip(which);
         format!(
-            "no document here is called {which:?}. `workspace_search` with a `query` finds one by its words."
+            "no document here is called {which:?}. `workspace_search` with a `query` finds one by its words. {ONCE_READ}"
         )
     })
 }
@@ -270,7 +277,7 @@ pub(super) fn no_document_by_that_id(state: &State, which: &str) -> String {
             format!(
                 "no document here is called {which:?}. Ids are opaque, like q7ntmzbm-0001; a title \
                  stands for one only when a single document bears it. `workspace_search` gives the \
-                 id beside the title of every document it finds."
+                 id beside the title of every document it finds. {ONCE_READ}"
             )
         })
 }

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { pluginsMet } from "../api/pluginKeeping";
 import { syncState } from "../core";
 import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { perCount, t } from "../locales";
 import { OFFICIAL_ICONS } from "../officialIcons";
 import { OFFICIAL_WHY } from "../officialWords";
+import { meetThem, metHere } from "../plugins/met";
 import { readWaiting, useWaiting } from "../plugins/waiting";
 import { askCarried, type Official } from "../plugins/went";
 import Glyph from "./Glyph";
@@ -26,14 +26,16 @@ interface Props {
   readonly path?: { readonly at: number; readonly steps: readonly string[] };
   readonly onBack?: () => void;
   readonly onNext: () => void;
+  /** Given when the welcome is shown again, which can be left at any step and notes nothing as met. */
+  readonly onClose?: () => void;
 }
 
-export default function WelcomePlugins({ carried, path, onBack, onNext }: Props) {
+export default function WelcomePlugins({ carried, path, onBack, onNext, onClose }: Props) {
   const go = useRef<HTMLButtonElement>(null);
   const waiting = useWaiting();
   const waits = (id: Official) => waiting.some(({ row }) => row.id === id);
   const next = () => {
-    void pluginsMet().catch(() => undefined);
+    if (!onClose) meetThem();
     onNext();
   };
   return (
@@ -41,7 +43,8 @@ export default function WelcomePlugins({ carried, path, onBack, onNext }: Props)
       title={perCount("welcomePlugins", carried.length)}
       first={go}
       uncalled={!path}
-      onClose={path ? undefined : next}
+      onClose={path ? onClose : next}
+      closable={!!onClose}
     >
       {path && <Dots at={path.at} steps={path.steps} />}
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
@@ -103,7 +106,10 @@ export function MeetPlugins() {
       .then((state) => (state.meetsPlugins ? askCarried() : []))
       .then((carried) => (carried.length > 0 ? readWaiting().then(() => carried) : carried))
       // Under a dialog that opened by itself, it waits for the next start: one at a time.
-      .then((carried) => !document.querySelector('[role="dialog"]') && setDue(carried))
+      // Asked while the welcome was open, the answer may come once it has closed.
+      .then(
+        (carried) => !metHere() && !document.querySelector('[role="dialog"]') && setDue(carried),
+      )
       .catch(() => undefined);
   }, []);
   return due.length > 0 ? <WelcomePlugins carried={due} onNext={() => setDue([])} /> : null;

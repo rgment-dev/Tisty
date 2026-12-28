@@ -78,10 +78,11 @@ Your [Diary](Documents#diary) is outside every tool until you open it to agents,
 
 **Open**
 
+- `workspace_resume` names it, and `doc: "Diary"` stands for it. A document of yours titled exactly so comes first.
 - The reading tools read it.
 - `doc_edit` (`mode: "append"`) adds to the end of today, or of a day gone by that `under` names.
 - Every tool that would change, move, mark or put away what you wrote there is refused.
-- None can start a diary.
+- None can start a diary. Once you have one, the first thing it adds in a new year makes that year's book.
 
 Its earlier versions are never read, not even with the Diary open.
 

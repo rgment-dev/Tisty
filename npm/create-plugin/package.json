@@ -4,7 +4,10 @@
   "description": "Starts a plugin for Tisty that builds, passes its check and is yours to change.",
   "license": "MIT",
   "type": "module",
-  "homepage": "https://github.com/rgment-dev/Tisty/tree/main/npm/create-plugin/template",
+  "author": "rgdevment",
+  "keywords": ["tisty", "tisty-plugin", "plugin", "create", "template", "scaffold", "typescript"],
+  "homepage": "https://plugins.tisty.app/",
+  "bugs": "https://github.com/rgment-dev/Tisty/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rgment-dev/Tisty.git",

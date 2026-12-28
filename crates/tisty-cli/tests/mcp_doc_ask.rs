@@ -370,6 +370,26 @@ fn an_agent_naming_the_book_by_its_title_asks_and_is_answered_as_by_a_title_that
 }
 
 #[test]
+fn an_agent_naming_the_diary_by_its_own_name_asks_and_after_a_yes_reaches_it() {
+    let served = Served::new();
+    let (_, page) = served.diary_that_asks();
+
+    let hidden = served.reads("Diary");
+    assert!(refused(&hidden), "{hidden}");
+    assert!(!hidden.to_string().contains("Rina"), "{hidden}");
+    assert_eq!(served.asks_written(), 1);
+
+    let (id, _) = served.person().the_asks()[0].clone();
+    served.person().answers_the_ask(id, true, Reach::Always);
+    let read = served.reads("Diary");
+
+    assert!(!refused(&read), "{read}");
+    assert!(read.to_string().contains("Noviembre"), "{read}");
+    assert!(served.reads(&page).to_string().contains("Paseo con Rina"));
+    assert_eq!(served.asks_written(), 1);
+}
+
+#[test]
 fn an_agent_let_out_files_no_ask() {
     let served = Served::new();
     let (_, page) = served.diary_that_asks();
@@ -481,5 +501,42 @@ fn a_closed_document_leaves_by_no_tool_and_an_open_one_by_each() {
             let exported = std::fs::read_dir(&out).unwrap().count();
             assert_eq!(exported > 0, agents == "open", "{class} {agents}");
         }
+    }
+}
+
+#[test]
+fn a_yes_for_last_years_book_never_begins_nor_tells_of_this_years() {
+    for begun in [false, true] {
+        let served = Served::new();
+        let today = jiff::ZonedDateTime::now()
+            .in_tz("America/Santiago")
+            .unwrap()
+            .date();
+        let last_year = today.checked_sub(jiff::Span::new().years(1)).unwrap();
+        let (older, _) = served.person().writes_in_the_diary(last_year, "Antes.");
+        served
+            .person()
+            .sets_the_policy(policy::DIARY, json!({ "agents": "ask" }));
+        served.reads(&older);
+        let (id, _) = served.person().the_asks()[0].clone();
+        served.person().answers_the_ask(id, true, Reach::Always);
+        if begun {
+            served.person().writes_in_the_diary(today, "Hoy.");
+        }
+        let held = served.person().state().docs.len();
+
+        let added = served.call(
+            "doc_edit",
+            json!({ "doc": older, "mode": "append", "content": "Jaime called about the trip." }),
+        );
+
+        assert!(refused(&added), "{begun}: {added}");
+        assert!(
+            added
+                .to_string()
+                .contains("they have not begun it, or you were not let into it"),
+            "{begun}: {added}"
+        );
+        assert_eq!(served.person().state().docs.len(), held, "{begun}");
     }
 }

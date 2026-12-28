@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::{Op, State};
 
+use crate::session::chosen;
 use crate::{Answer, Refusal, Session, blamed, doc_out, held};
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::task_docs;
@@ -70,7 +71,9 @@ pub fn doc_tongue(
     lang: Option<String>,
     of_lang: Option<String>,
 ) -> Answer<()> {
-    tongued(&mut held(&session), &id, of, lang, of_lang)
+    chosen(&session, |session| {
+        tongued(session, &id, of.clone(), lang.clone(), of_lang.clone())
+    })
 }
 
 pub fn tongued(
@@ -84,6 +87,9 @@ pub fn tongued(
     let kept = joinable(&session.state, doc)?;
     let Some(of) = of else {
         let ops = session.state.parting(kept.id);
+        if ops.is_empty() {
+            return Ok(());
+        }
         session.commit_all(ops)?;
         return Ok(());
     };

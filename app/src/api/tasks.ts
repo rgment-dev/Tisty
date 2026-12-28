@@ -220,7 +220,7 @@ export interface View {
   tags?: string[];
   tagged?: boolean;
   hidden?: boolean;
-  window?: "today" | "upcoming" | "overdue" | "late" | "undated";
+  window?: "today" | "upcoming" | "overdue" | "late" | "dueToday" | "ahead" | "undated";
   repeating?: boolean;
   said?: boolean;
   most?: number;

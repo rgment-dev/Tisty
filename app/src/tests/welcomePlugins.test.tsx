@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adopt, perCount, t } from "../locales";
 import news from "../news.json";
 import { OFFICIAL_ICONS } from "../officialIcons";
+import { unmet } from "../plugins/met";
 import { readWaiting } from "../plugins/waiting";
 import Glyph from "../ui/Glyph";
 import News from "../ui/News";
-import Welcome from "../ui/Welcome";
+import Welcome, { CARRIED_WITHIN_MS } from "../ui/Welcome";
 import { keptStopped } from "./carriedOpen";
 
 const ipc = vi.hoisted(() => ({
@@ -78,6 +79,7 @@ beforeEach(async () => {
   };
   await readWaiting();
   flags.community = false;
+  unmet();
   ipc.calls = [];
   ipc.answers = {
     keepers: () =>
@@ -229,6 +231,43 @@ describe("the welcome of a copy that does not carry the five", () => {
     expect(sent("plugins_met")).toHaveLength(0);
   });
 
+  it("waits for which ones it carries instead of skipping their step", async () => {
+    let answer = () => {};
+    ipc.answers.officials_carried = () =>
+      new Promise((told) => {
+        answer = () => told(FIVE);
+      });
+    render(<Welcome onDone={vi.fn()} />);
+    await toSigning();
+    await press(t("welcomeNotNow"));
+
+    expect(dots()).toBe("5");
+    const held = screen.getByRole("button", { name: t("welcomeNotNow") });
+    expect(held.hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByText(t("welcomeAgents"))).toBeNull();
+
+    answer();
+    expect(await screen.findByText(TITLE())).toBeTruthy();
+  });
+
+  it("goes on without them when the answer never comes, and an answer later takes nobody back", async () => {
+    let answer = () => {};
+    ipc.answers.officials_carried = () =>
+      new Promise((told) => {
+        answer = () => told(FIVE);
+      });
+    render(<Welcome onDone={vi.fn()} />);
+    await toSigning();
+    await press(t("welcomeNotNow"));
+
+    await screen.findByText(t("welcomeAgents"), undefined, { timeout: CARRIED_WITHIN_MS + 2_000 });
+    answer();
+    await new Promise((later) => setTimeout(later, 30));
+
+    expect(screen.getByText(t("welcomeAgents"))).toBeTruthy();
+    expect(sent("plugins_met")).toHaveLength(0);
+  }, 10_000);
+
   it("promises none when what it carries cannot be known", async () => {
     ipc.answers.officials_carried = () => Promise.reject(new Error("no"));
     render(<Welcome onDone={vi.fn()} />);
@@ -356,6 +395,67 @@ describe("the plugins for who was already welcomed", () => {
 
     await screen.findByText(TITLE());
     expect(screen.queryAllByText(t("welcomePluginsMore"))).toHaveLength(times);
+  });
+
+  // Asked before the welcome ends, and answered on a slow computer once it has closed.
+  const answeredLate = async (through: () => Promise<void>) => {
+    let asks = 0;
+    let answer = () => {};
+    ipc.answers.sync_state = () => {
+      asks += 1;
+      const said = { mode: "alone", meetsPlugins: true };
+      if (asks > 1) return Promise.resolve(said);
+      return new Promise((told) => {
+        answer = () => told(said);
+      });
+    };
+    const news = render(<News />);
+    await waitFor(() => expect(asks).toBe(1));
+    const welcome = render(<Welcome onDone={vi.fn()} />);
+    await through();
+    welcome.unmount();
+    answer();
+    await new Promise((later) => setTimeout(later, 30));
+    return news;
+  };
+
+  it.each([
+    ["is still being kept", () => new Promise(() => {})],
+    ["could not be kept", () => Promise.reject(new Error("full"))],
+  ])("does not present them again after the welcome that did, though it %s", async (_, met) => {
+    ipc.answers.plugins_met = met;
+    const first = await answeredLate(async () => {
+      await toPlugins();
+      await press(t("welcomeNext"));
+      await screen.findByText(t("welcomeAgents"));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    first.unmount();
+
+    render(<News />);
+    await new Promise((later) => setTimeout(later, 30));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("leaves them for the next start when the welcome ended before presenting them", async () => {
+    await answeredLate(async () => {
+      await screen.findByRole("dialog");
+    });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sent("plugins_met")).toHaveLength(0);
+  });
+
+  it("tries again to remember it, so the next start does not present them", async () => {
+    due();
+    let failures = 1;
+    ipc.answers.plugins_met = () =>
+      failures-- > 0 ? Promise.reject(new Error("busy")) : Promise.resolve(null);
+    render(<News />);
+
+    await press(t("gotIt"));
+
+    await waitFor(() => expect(sent("plugins_met")).toHaveLength(2), { timeout: 3000 });
   });
 
   it("stays quiet for who already met them", async () => {

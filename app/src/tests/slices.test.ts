@@ -12,6 +12,10 @@ describe("Tasks, the view that replaced Today and Upcoming", () => {
     ["upcoming", { window: "upcoming", most: A_COLUMN }],
     ["repeating", { repeating: true, most: A_COLUMN }],
     ["all", { most: A_COLUMN }],
+    ["overdue", { window: "overdue", most: A_COLUMN }],
+    ["late", { window: "late", most: A_COLUMN }],
+    ["dueToday", { window: "dueToday", most: A_COLUMN }],
+    ["ahead", { window: "ahead", most: A_COLUMN }],
   ] as const)("asks the core for %s", (slice, view) => {
     expect(asView({ named: "tasks", slice })).toEqual(view);
   });

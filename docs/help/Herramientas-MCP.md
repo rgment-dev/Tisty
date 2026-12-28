@@ -78,10 +78,11 @@ Tu [Diario](Documentos#diario) queda fuera de todas las herramientas hasta que l
 
 **Abierto**
 
+- `workspace_resume` lo nombra, y `doc: "Diario"` lo señala. Un documento tuyo con ese título exacto va primero.
 - Las herramientas de lectura lo leen.
 - `doc_edit` (`mode: "append"`) agrega al final de hoy, o de un día pasado que `under` nombra.
 - Toda herramienta que cambiaría, movería, marcaría o archivaría lo que escribiste ahí se rechaza.
-- Ninguna puede empezar un diario.
+- Ninguna puede empezar un diario. Cuando ya tienes uno, lo primero que agrega en un año nuevo crea el libro de ese año.
 
 Sus versiones anteriores no se leen nunca, ni con el Diario abierto.
 

@@ -235,8 +235,8 @@ fn a_plugin_that_hears_of_a_task_and_a_document_just_made_beside_the_window_may_
 #[test]
 fn a_reading_the_window_began_before_a_plugin_heard_never_takes_the_change_from_it() {
     let mut desk = desk();
-    let writes = desk.session.lock().unwrap().writes();
-    let older = crate::session::projected(&desk.paths, writes).unwrap();
+    let moves = desk.session.lock().unwrap().moves();
+    let older = crate::session::projected(&desk.paths, moves).unwrap();
     beside(&desk.paths, renamed(desk.task, "Buy bread"));
     assert!(desk.told().is_some());
 

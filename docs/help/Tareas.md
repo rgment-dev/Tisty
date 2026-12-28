@@ -137,10 +137,10 @@ Las vistas te muestran tus tareas de distintas maneras.
 - **Próximo**: lo que viene.
 - **Se repiten**: lo que vuelve por su cuenta.
 - **Todas**: todo lo abierto, sin filtro. En la barra lateral, el primer icono de la fila de vistas, **Todas las tareas**, la abre sobre todas las listas.
-- **Vencidas** y **Atrasadas**: solo lo vencido, o solo lo atrasado.
-  - Cada una se abre desde su cuenta, entre las cuatro del día, arriba en la barra lateral.
-  - Mientras estás en ella, aparece junto a Hoy.
-  - Las otras dos cuentas, **para hoy** y **por venir**, abren Hoy y Próximo.
+- **Vencidas**, **Atrasadas**, **Para hoy** y **Por venir**: las cuatro cuentas del día, arriba en la barra lateral.
+  - Una tarea con día o con límite está en una sola. **Para hoy** tiene hoy como día o como límite; **Por venir** es lo que queda más adelante.
+  - Cada una se abre desde su cuenta y muestra lo que contó. Mientras estás en ella, aparece junto a Hoy.
+  - El número junto a **Tareas** es la suma de las cuatro. Al pasar el puntero dice cuántas hay sin fecha.
   - Una cuenta siempre se abre sobre todas las listas, aunque hubieras filtrado la vista a algunas.
   - Pasado 99, una cuenta dice **+99**. El número completo aparece al pasar el puntero.
 - **◆ Por confirmar**: solo las tareas que un agente dio por hechas o dijo que no se harán. Esperan tu decisión.

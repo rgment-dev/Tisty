@@ -5,6 +5,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Op, Tag, Task};
 
 use crate::clocking::Clock;
+use crate::session::chosen;
 use crate::{
     Answer, Asking, Change, DoorDue, Filter, Refusal, Scope, Session, Snapshot, View, ahead,
     asking, dated_field, erasing, finding, held, held_to_read, herald, knocking, language,
@@ -813,41 +814,42 @@ pub fn steps_said(
     keep: bool,
 ) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
-    let began = session.writes();
-    let said: Vec<tisty_core::model::StepId> = session
-        .state
-        .tasks
-        .get(&id)
-        .ok_or_else(|| Refusal::of("notATaskId"))?
-        .steps
-        .iter()
-        // Only the steps the person was shown: a word that arrived meanwhile waits for its own answer.
-        .filter(|one| one.said && !one.done && steps.contains(&one.id.to_string()))
-        .map(|one| one.id)
-        .collect();
-    // Turned down, a step was never ticked, so the trail must not read it as unticked.
-    let answered: Vec<Op> = said
-        .into_iter()
-        .map(|step| {
-            let d = tisty_core::event::StepRef { step };
-            match keep {
-                true => Op::StepDone { id, d },
-                false => Op::StepUnsaid { id, d },
-            }
-        })
-        .collect();
-    if !answered.is_empty() {
-        session.commit_all(answered)?;
-    }
-    let task = session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))?;
-    session.answered(began);
-    Ok(task)
+    chosen(&session, |session| {
+        let began = session.writes();
+        let said: Vec<tisty_core::model::StepId> = session
+            .state
+            .tasks
+            .get(&id)
+            .ok_or_else(|| Refusal::of("notATaskId"))?
+            .steps
+            .iter()
+            // Only the steps the person was shown: a word that arrived meanwhile waits for its own answer.
+            .filter(|one| one.said && !one.done && steps.contains(&one.id.to_string()))
+            .map(|one| one.id)
+            .collect();
+        // Turned down, a step was never ticked, so the trail must not read it as unticked.
+        let answered: Vec<Op> = said
+            .into_iter()
+            .map(|step| {
+                let d = tisty_core::event::StepRef { step };
+                match keep {
+                    true => Op::StepDone { id, d },
+                    false => Op::StepUnsaid { id, d },
+                }
+            })
+            .collect();
+        if !answered.is_empty() {
+            session.commit_all(answered)?;
+        }
+        let task = session
+            .state
+            .tasks
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Refusal::of("notATaskId"))?;
+        session.answered(began);
+        Ok(task)
+    })
 }
 
 /// The person takes an agent's important mark off a note, a step or a record; one gone already is left so.
@@ -859,117 +861,122 @@ pub fn unmark(
 ) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let target: ulid::Ulid = target.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
-    let began = session.writes();
-    let marked = session
-        .state
-        .tasks
-        .get(&id)
-        .ok_or_else(|| Refusal::of("notATaskId"))?
-        .important(target)
-        .is_some();
-    if marked {
-        session.commit(Op::TaskMark {
-            id,
-            d: tisty_core::event::Mark::new(target, false),
-        })?;
-    }
-    let task = session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))?;
-    session.answered(began);
-    Ok(task)
+    chosen(&session, |session| {
+        let began = session.writes();
+        let marked = session
+            .state
+            .tasks
+            .get(&id)
+            .ok_or_else(|| Refusal::of("notATaskId"))?
+            .important(target)
+            .is_some();
+        if marked {
+            session.commit(Op::TaskMark {
+                id,
+                d: tisty_core::event::Mark::new(target, false),
+            })?;
+        }
+        let task = session
+            .state
+            .tasks
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Refusal::of("notATaskId"))?;
+        session.answered(began);
+        Ok(task)
+    })
 }
 
 #[tauri::command]
 pub fn still_open(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
-    let marked = session
-        .state
-        .tasks
-        .get(&id)
-        .ok_or_else(|| Refusal::of("notATaskId"))?
-        .resolved
-        .is_some();
-    if marked {
-        session.commit(Op::TaskUnresolve { id })?;
-    }
-    session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+    chosen(&session, |session| {
+        let marked = session
+            .state
+            .tasks
+            .get(&id)
+            .ok_or_else(|| Refusal::of("notATaskId"))?
+            .resolved
+            .is_some();
+        if marked {
+            session.commit(Op::TaskUnresolve { id })?;
+        }
+        session
+            .state
+            .tasks
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Refusal::of("notATaskId"))
+    })
 }
 
 /// The person answers an agent's asking to reopen by leaving the task closed.
 #[tauri::command]
 pub fn leave_closed(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
-    let asked = session
-        .state
-        .tasks
-        .get(&id)
-        .ok_or_else(|| Refusal::of("notATaskId"))?
-        .reopen_asked
-        .is_some();
-    if asked {
-        session.commit(Op::TaskReopenUnask { id })?;
-    }
-    session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+    chosen(&session, |session| {
+        let asked = session
+            .state
+            .tasks
+            .get(&id)
+            .ok_or_else(|| Refusal::of("notATaskId"))?
+            .reopen_asked
+            .is_some();
+        if asked {
+            session.commit(Op::TaskReopenUnask { id })?;
+        }
+        session
+            .state
+            .tasks
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Refusal::of("notATaskId"))
+    })
 }
 
 #[tauri::command]
 pub fn give_to_agent(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
-    let task = session
-        .state
-        .tasks
-        .get(&id)
-        .ok_or_else(|| Refusal::of("notATaskId"))?;
-    if task.is_open() && !session.state.agents_own(task) {
-        session.commit(Op::TaskOwner {
-            id,
-            d: tisty_core::event::Handing::to(false),
-        })?;
-    }
-    session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+    chosen(&session, |session| {
+        let task = session
+            .state
+            .tasks
+            .get(&id)
+            .ok_or_else(|| Refusal::of("notATaskId"))?;
+        if task.is_open() && !session.state.agents_own(task) {
+            session.commit(Op::TaskOwner {
+                id,
+                d: tisty_core::event::Handing::to(false),
+            })?;
+        }
+        session
+            .state
+            .tasks
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Refusal::of("notATaskId"))
+    })
 }
 
 #[tauri::command]
 pub fn owner_seen(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
-    let task = session
-        .state
-        .tasks
-        .get(&id)
-        .ok_or_else(|| Refusal::of("notATaskId"))?;
-    if task.owner_asked.is_some() || task.handed.is_some() {
-        session.commit(Op::TaskOwnerUnask { id })?;
-    }
-    session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+    chosen(&session, |session| {
+        let task = session
+            .state
+            .tasks
+            .get(&id)
+            .ok_or_else(|| Refusal::of("notATaskId"))?;
+        if task.owner_asked.is_some() || task.handed.is_some() {
+            session.commit(Op::TaskOwnerUnask { id })?;
+        }
+        session
+            .state
+            .tasks
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Refusal::of("notATaskId"))
+    })
 }
 
 #[tauri::command]

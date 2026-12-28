@@ -18,7 +18,7 @@ expression: tool
         "type": "string"
       },
       "doc": {
-        "description": "Doc, task-page or task ID",
+        "description": "Doc, task-page or task ID; `Diary`: the person's diary, once open to you",
         "type": "string"
       },
       "echo": {
@@ -77,7 +77,7 @@ expression: tool
         "type": "integer"
       },
       "under": {
-        "description": "`append`: heading to add under; the end if left out",
+        "description": "`append`: heading to add under; the end if left out. On the diary, the day, YYYY-MM-DD; today if left out",
         "type": "string"
       },
       "version": {

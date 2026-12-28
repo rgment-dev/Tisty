@@ -297,3 +297,72 @@ fn closing_an_asking_diary_takes_back_a_standing_yes_and_opening_it_needs_none()
         }
     }
 }
+
+// As a round does that read the store before the person turned the door, and lands after.
+fn a_round_lands_late(session: &mut Session, turned: &str) {
+    let earlier = tisty_session::ledger::projected(&session.paths, session.moves()).unwrap();
+    set(session, turned, before_the_cut()).unwrap();
+    session.adopt(earlier);
+}
+
+#[test]
+fn a_round_that_lands_late_never_shows_the_door_as_it_was() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut session = session_at(paths(&tmp));
+    set(&mut session, "open", before_the_cut()).unwrap();
+
+    a_round_lands_late(&mut session, "closed");
+
+    assert_eq!(read(&session, before_the_cut()).agents, "closed");
+}
+
+#[test]
+fn choosing_open_opens_the_door_though_a_late_round_still_showed_it_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut session = session_at(paths(&tmp));
+    set(&mut session, "open", before_the_cut()).unwrap();
+
+    a_round_lands_late(&mut session, "closed");
+    set(&mut session, "open", before_the_cut()).unwrap();
+
+    assert!(replayed(&session).diary_open);
+}
+
+#[test]
+fn choosing_open_opens_the_door_another_computer_closed_a_moment_ago() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let mut session = session_at(paths.clone());
+    set(&mut session, "open", before_the_cut()).unwrap();
+    let elsewhere = tisty_core::config::new_device_id();
+    written(
+        &paths,
+        &elsewhere,
+        Timestamp::now(),
+        Op::DiaryAgents { open: false },
+    );
+    assert!(!replayed(&session).diary_open);
+    let session = Mutex::new(session);
+
+    chosen(&session, |session| set(session, "open", before_the_cut())).unwrap();
+
+    assert!(replayed(&held(&session)).diary_open);
+}
+
+#[test]
+fn the_door_is_shown_as_another_hand_left_it_the_first_time_it_is_asked_for() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let session = Mutex::new(session_at(paths.clone()));
+    assert_eq!(seen(&session, before_the_cut()).unwrap().agents, "closed");
+
+    let elsewhere = tisty_core::config::new_device_id();
+    written(
+        &paths,
+        &elsewhere,
+        Timestamp::now(),
+        Op::DiaryAgents { open: true },
+    );
+
+    assert_eq!(seen(&session, before_the_cut()).unwrap().agents, "open");
+}

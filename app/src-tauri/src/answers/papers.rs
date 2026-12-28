@@ -5,6 +5,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Reading, State};
 
 pub(crate) use super::laying::{held_alone, saved, written_by_hand, written_open};
+use crate::session::chosen;
 use crate::session::{Aside, Reads};
 use crate::to_window::ToWindow;
 use crate::{
@@ -407,15 +408,14 @@ fn unmarked(
     settle: impl Fn(tisty_core::model::DocId) -> Op,
 ) -> Answer<()> {
     let id = id.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
-    let mut session = held(session);
-    match session.state.docs.get(&id) {
+    chosen(session, |session| match session.state.docs.get(&id) {
         None => Err(Refusal::of("noSuchDoc")),
         Some(one) if !marked(one) => Ok(()),
         Some(_) => {
             session.commit(settle(id))?;
             Ok(())
         }
-    }
+    })
 }
 
 #[tauri::command]
@@ -531,7 +531,7 @@ pub fn doc_page(
     let page_of = page_of
         .map(|up| up.parse().map_err(|_| Refusal::of("noSuchDoc")))
         .transpose()?;
-    hung_under(&mut held(&session), id, page_of)
+    chosen(&session, |session| hung_under(session, id, page_of))
 }
 
 pub(crate) fn hung_under(
