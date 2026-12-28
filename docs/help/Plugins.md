@@ -81,6 +81,7 @@ Its row says **Paused** and the plugin does not open until you answer, even if w
 Meanwhile, Tisty does the same without it.
 Press **See what it asks for**, in that row: you see what is new first and, below, the permissions it already has. Mark the optional ones you want to give it and press **Update**.
 If the new version only stops asking for something, Tisty does not ask you.
+It does not ask either the first time an installer brings one of Tisty's five that you already had: what is new comes given, only that once, and what you had turned off stays off.
 
 ## If one stops
 

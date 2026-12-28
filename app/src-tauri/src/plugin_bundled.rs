@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tisty_plugin::api::SERVED;
-use tisty_plugin::approved::{self, is_removed};
+use tisty_plugin::approved::{self, has_arrived, is_removed};
 use tisty_plugin::archive::LIMITS;
 use tisty_plugin::backing::{self, Backs};
 pub use tisty_plugin::bundled::OFFICIALS;
@@ -13,7 +13,7 @@ use tisty_plugin::health::HEALTH;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::Manifest;
 use tisty_plugin::package::Package;
-use tisty_plugin::record::{Installed, PACKAGES, RECORDS, REMOVED, Standing};
+use tisty_plugin::record::{ARRIVED, Installed, PACKAGES, RECORDS, REMOVED, Standing};
 use tisty_plugin::runs::Here;
 use tisty_plugin::safe::LAUNCHES;
 use tisty_plugin::update::Paused;
@@ -152,8 +152,11 @@ fn weighed_by(
     let package = Package::from_contents(contents.clone()).map_err(|why| why.to_string())?;
     let current = record_in(cache, id);
     let settled = match before(cache, id, current.as_ref()) {
-        Before::Installed(was) => {
+        Before::Installed(was) if has_arrived(cache, id) => {
             bundled::settle_over(&package, prints, was, || opens(cache, was, backs))
+        }
+        Before::Installed(was) => {
+            bundled::settle_first_over(&package, prints, was, || opens(cache, was, backs))
         }
         other => bundled::settle(&package, prints, other),
     };
@@ -203,19 +206,32 @@ fn settle_one_by(
         current,
         settled,
     } = weighed_by(carried, cache, id, prints, backs)?;
-    match (&settled, current.as_ref()) {
+    let first = !matches!(settled, Settled::Refused(_)) && !has_arrived(cache, id);
+    // Marked before anything is given, so a mark that cannot be written never gives twice.
+    if first {
+        mark_arrived(cache, id).map_err(|why| why.to_string())?;
+    }
+    let laid = match (&settled, current.as_ref()) {
         (Settled::Installed(record) | Settled::Updated(record), _) => {
-            place(cache, record, &contents).map_err(|why| why.to_string())?;
+            place(cache, record, &contents)
         }
         // The record matches, but the copy in the cache may not: a damaged one is laid down again, grants kept.
         (Settled::Current, Some(record))
             if record.print == package.print() && !intact(cache, id, &contents) =>
         {
-            place(cache, record, &contents).map_err(|why| why.to_string())?;
+            place(cache, record, &contents)
         }
-        _ => {}
+        _ => Ok(()),
+    };
+    match laid {
+        Ok(()) => Ok(settled),
+        Err(why) => {
+            if first {
+                let _ = std::fs::remove_file(cache.join(ARRIVED).join(id));
+            }
+            Err(why.to_string())
+        }
     }
-    Ok(settled)
 }
 
 /// The officials kept closed because their new version needs a permission the person never approved.
@@ -313,7 +329,14 @@ pub fn mark_removed(cache: &Path, id: &str) -> std::io::Result<()> {
     marked(cache, id)
 }
 
+fn mark_arrived(cache: &Path, id: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(cache.join(ARRIVED))?;
+    std::fs::write(cache.join(ARRIVED).join(id), b"")
+}
+
+// Installed again later, it is the person who answers for its permissions, so it is marked as met too.
 fn marked(cache: &Path, id: &str) -> std::io::Result<()> {
+    mark_arrived(cache, id)?;
     std::fs::create_dir_all(cache.join(REMOVED))?;
     std::fs::write(removed_at(cache, id), b"")
 }

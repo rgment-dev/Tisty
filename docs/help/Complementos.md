@@ -81,6 +81,7 @@ Su fila dice **En pausa** y el complemento no se abre hasta que respondas, aunqu
 Mientras tanto, Tisty hace lo mismo sin él.
 Presiona **Ver qué pide**, en esa fila: verás primero lo nuevo y, debajo, los permisos que ya tiene. Marca lo opcional que quieras darle y presiona **Actualizar**.
 Si la versión nueva solo deja de pedir algo, Tisty no te pregunta.
+Tampoco te pregunta la primera vez que un instalador trae uno de los cinco de Tisty que ya tenías: lo nuevo llega dado, solo esa vez, y lo que habías apagado sigue apagado.
 
 ## Si uno se detiene
 

@@ -443,3 +443,74 @@ fn whether_it_opens_is_asked_only_when_an_older_copy_would_take_its_place() {
         });
     }
 }
+
+fn asking_more(version: &str) -> Package {
+    let mut all = contents(version, "b");
+    let manifest = String::from_utf8(all["manifest.json"].clone()).unwrap();
+    let wider = manifest.replace(
+        r#"{"id":"docs.locked""#,
+        r#"{"id":"docs.read","why":"It needs it.","required":true},{"id":"agents.hooks","why":"It needs it.","required":false},{"id":"docs.locked""#,
+    );
+    assert_ne!(manifest, wider);
+    all.insert("manifest.json".to_owned(), wider.into_bytes());
+    Package::from_contents(all).unwrap()
+}
+
+fn settled_first_over(package: &Package, was: &Installed) -> Settled {
+    let print = package.print();
+    settle_first_over(package, &[(&was.id, &print)], was, || true)
+}
+
+#[test]
+fn the_first_time_what_is_newly_asked_for_comes_given_needed_or_not() {
+    let was = installed("1.0.0", "a");
+
+    let Settled::Updated(record) = settled_first_over(&asking_more("1.1.0"), &was) else {
+        panic!("not updated");
+    };
+
+    assert_eq!(record.version, "1.1.0");
+    assert_eq!(
+        granted(&record),
+        ["links.read", "docs.locked", "docs.read", "agents.hooks"]
+    );
+}
+
+#[test]
+fn the_first_time_an_optional_the_person_had_not_given_stays_off() {
+    let mut was = installed("1.0.0", "a");
+    was.granted.retain(|one| one.id != "docs.locked");
+
+    let Settled::Updated(record) = settled_first_over(&asking_more("1.1.0"), &was) else {
+        panic!("not updated");
+    };
+
+    assert_eq!(
+        granted(&record),
+        ["links.read", "docs.read", "agents.hooks"]
+    );
+}
+
+#[test]
+fn even_the_first_time_one_that_now_needs_what_the_person_had_not_given_waits() {
+    let mut was = diary_settled(&diary("1.0.0", false), None);
+    was.granted.retain(|one| one.id != "ui.open");
+
+    let Settled::Paused(paused) = settled_first_over(&diary("1.1.0", true), &was) else {
+        panic!("let in unasked");
+    };
+
+    assert_eq!(paused.asks.len(), 1);
+    assert_eq!(paused.asks[0].id, "ui.open");
+    assert_eq!(granted(&paused.record), ["links.read"]);
+}
+
+#[test]
+fn even_the_first_time_a_copy_tisty_was_not_built_with_is_refused() {
+    let was = installed("1.0.0", "a");
+
+    assert_eq!(
+        settle_first_over(&asking_more("1.1.0"), &[], &was, || true),
+        Settled::Refused(Refusal::ReservedId("brainsty".to_owned()))
+    );
+}
