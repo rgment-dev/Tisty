@@ -754,7 +754,7 @@ export default function Tree({
     const holdsSome = pages.length > 0 || kin.length > 0;
     const closed = !unfolded && !spread.has(doc.id);
     const taken = over === doc.id || picked?.has(doc.id);
-    const washed = taken ? "bg-accent-soft" : acting === doc.id ? "bg-active" : "";
+    const washed = acting === doc.id ? "bg-active" : taken ? "bg-accent-soft" : "";
     const mark = worn.mark ? (
       <span className="text-[12.5px] leading-none">{worn.mark}</span>
     ) : opens ? (

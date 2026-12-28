@@ -78,6 +78,12 @@ describe("the ground of a row", () => {
     expect(washes("a")).toHaveLength(1);
     expect(row("a").parentElement?.className).not.toContain("focus-visible");
   });
+
+  it("says which of the picked ones its menu is of", () => {
+    drawn({ picked: new Set(["a", "b"]), acting: "b" });
+    expect(row("a").parentElement?.className).toContain("bg-accent-soft");
+    expect(row("b").parentElement?.className).toContain("bg-active");
+  });
 });
 
 describe("picking documents with the keyboard in the tree", () => {
