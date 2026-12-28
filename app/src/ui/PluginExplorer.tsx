@@ -10,7 +10,7 @@ import {
   type Shelved,
 } from "../api/pluginKeeping";
 import { fill, t, type Word } from "../locales";
-import { CLASS_WORD, canOf, refusedAs, troubleOf } from "../plugins/keeping";
+import { CLASS_WORD, canOf, refusedAs, shelvedBy, troubleOf } from "../plugins/keeping";
 import { filedUnder, NOTHING_SOUGHT, shelvedFor } from "../plugins/sifting";
 import { dateSaid, stamp } from "../spreadDays";
 import Modal from "./Modal";
@@ -333,7 +333,7 @@ function Chosen({ entry, onBack, onKeyword }: ChosenProps) {
       </div>
       <p className="text-[12.5px] text-faint">
         {[
-          fill("pluginBy", entry.author),
+          fill("pluginBy", shelvedBy(entry)),
           fill("pluginVersion", entry.version),
           ...(entry.on ? [dateSaid(entry.on, stamp(new Date()))] : []),
           entry.id,
@@ -410,7 +410,7 @@ function Entries({ entries, onChoose }: EntriesProps) {
               </span>
             )}
             <span className="mt-auto pt-1 text-[11.5px] text-faint">
-              {fill("pluginBy", entry.author)}
+              {fill("pluginBy", shelvedBy(entry))}
             </span>
           </button>
         </li>

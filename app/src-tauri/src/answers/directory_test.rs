@@ -960,7 +960,9 @@ fn with_the_community_off_only_tistys_own_are_shown_and_looked_for() {
     let cache = tempfile::tempdir().unwrap();
     laid_here(cache.path(), "0.9.0", "Ana");
     installed_own(cache.path(), "brainsty", "0.9.0");
-    let made = directory_of(vec![entry_named("kanban-board"), entry_named("brainsty")]);
+    let mut brainsty = entry_named("brainsty");
+    brainsty.author = OFFICIAL_ACCOUNT.to_owned();
+    let made = directory_of(vec![entry_named("kanban-board"), brainsty]);
     let shown = |community| {
         let shelf = shelf("ready", Some(&made), community, cache.path(), "en");
         serde_json::to_value(shelf).unwrap()
@@ -977,6 +979,23 @@ fn with_the_community_off_only_tistys_own_are_shown_and_looked_for() {
     assert_eq!(shown(true)["entries"][0]["official"], false);
     assert_eq!(ahead(false), ["brainsty"]);
     assert_eq!(ahead(true), ["brainsty", "kanban-board"]);
+}
+
+#[test]
+fn only_an_official_from_tistys_own_account_is_shown_as_official() {
+    let shown = |id: &str, author: &str| {
+        let mut entry = entry_named(id);
+        entry.author = author.to_owned();
+        entry.name = "Tisty".to_owned();
+        let directory = directory_of(vec![entry]);
+        shelved(&directory, &directory.entries[0], &[], &mac("1.61.0"), "en")
+            .unwrap()
+            .official
+    };
+
+    assert!(shown("diary", OFFICIAL_ACCOUNT));
+    assert!(!shown("diary", "ana-gh"));
+    assert!(!shown("kanban-board", OFFICIAL_ACCOUNT));
 }
 
 #[test]
@@ -1029,6 +1048,15 @@ fn one_of_tistys_own_is_shown_once_and_from_wherever_it_is_newer() {
             "{there}"
         );
     }
+
+    let posing = Shelved {
+        official: false,
+        ..one("diary", "1.10.0", false)
+    };
+    assert_eq!(
+        told(vec![one("diary", "1.9.0", true)], vec![posing]),
+        [row("diary", "Diario", "1.9.0", true)]
+    );
     let alone = told(
         Vec::new(),
         vec![one("a-board", "1.0.0", false), one("diary", "1.0.0", false)],

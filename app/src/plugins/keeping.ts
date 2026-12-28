@@ -66,6 +66,11 @@ export const madeBy = ({ official, author, account }: Made): string => {
   return [fill("pluginBy", account), ...(same ? [] : [goesBy])].join(" · ");
 };
 
+const TISTY = "Tisty";
+
+/** Who makes one of the explorer: Tisty itself where the badge says so, and never because a package claims it. */
+export const shelvedBy = ({ official, author }: Made): string => (official ? TISTY : author);
+
 const HEARD: Record<string, Word> = {
   tasks: "pluginHearTasks",
   docs: "pluginHearDocs",

@@ -116,6 +116,34 @@ describe("The plugin explorer", () => {
     expect(screen.getByText("Mood")).toBeTruthy();
   });
 
+  it.each([
+    ["en", "By Tisty", "By ana-gh"],
+    ["es", "De Tisty", "De ana-gh"],
+    ["fr", "De Tisty", "De ana-gh"],
+  ])(
+    "says Tisty makes an official, and its account of any other, in %s",
+    async (tongue, own, other) => {
+      adopt(tongue);
+      await mount(
+        shelf([
+          entry({ id: "ideas", name: "Ideas", author: "rgment-dev", official: true }),
+          entry({ name: "Tisty", author: "ana-gh", description: "By Tisty", also: ["Tisty"] }),
+        ]),
+      );
+
+      const listed = async (id: string) => {
+        await screen.findByText("Ideas");
+        return document.querySelector<HTMLElement>(`[data-entry="${id}"]`) as HTMLElement;
+      };
+      expect(within(await listed("ideas")).getByText(own)).toBeTruthy();
+      expect(within(await listed("kanban-board")).getByText(other)).toBeTruthy();
+
+      await userEvent.click(await listed("ideas"));
+      expect(screen.getByText(new RegExp(`^${own} · `))).toBeTruthy();
+      expect(screen.queryByText(/rgment-dev/)).toBeNull();
+    },
+  );
+
   it("filters the list as the person searches", async () => {
     await mount(shelf([entry(), entry({ id: "mood", name: "Mood" })]));
     await screen.findByText("Mood");

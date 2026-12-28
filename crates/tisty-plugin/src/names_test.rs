@@ -65,3 +65,13 @@ fn a_name_that_only_mentions_tisty_or_an_official_is_free() {
         assert!(!passes_for_tistys(name), "{name}");
     }
 }
+
+#[test]
+fn only_an_account_that_reads_as_tisty_itself_is_taken_for_it() {
+    for account in ["Tisty", "tisty", "ti-sty", "t1sty", "Тіѕту"] {
+        assert!(reads_as_tisty(account), "{account}");
+    }
+    for account in ["rgment-dev", "ideas", "tisty-fan", "ana-gh"] {
+        assert!(!reads_as_tisty(account), "{account}");
+    }
+}
