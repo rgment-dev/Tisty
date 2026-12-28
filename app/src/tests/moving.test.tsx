@@ -7,8 +7,10 @@ import Moving from "../Moving";
 const bus = vi.hoisted(() => ({
   heard: new Map<string, ((said: { payload: unknown }) => void)[]>(),
   fronted: vi.fn(() => Promise.resolve()),
+  show: vi.fn(() => Promise.resolve()),
 }));
 
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ show: bus.show }) }));
 vi.mock("../api/app", () => ({ windowFronted: bus.fronted }));
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -25,6 +27,7 @@ const told = (payload: unknown) => {
 beforeEach(() => {
   bus.heard.clear();
   bus.fronted.mockClear();
+  bus.show.mockClear();
 });
 
 describe("the window that shows the store moving", () => {
@@ -82,9 +85,18 @@ describe("the window that shows a long history being read", () => {
     render(<Moving />).unmount();
     expect(bus.fronted).not.toHaveBeenCalled();
 
-    window.history.pushState({}, "", "/?locale=en&reading&seen");
-    render(<Moving />);
+    window.history.pushState({}, "", "/?locale=en&reading&seen&front");
+    render(<Moving />).unmount();
     expect(bus.fronted).toHaveBeenCalledTimes(1);
+    expect(bus.show).not.toHaveBeenCalled();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("only shows its window, and never over the one in use, in a start with the computer", () => {
+    window.history.pushState({}, "", "/?locale=en&seen");
+    render(<Moving />);
+    expect(bus.show).toHaveBeenCalledTimes(1);
+    expect(bus.fronted).not.toHaveBeenCalled();
     window.history.pushState({}, "", "/");
   });
 });

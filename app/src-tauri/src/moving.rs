@@ -32,14 +32,38 @@ enum Notice {
     Reading,
 }
 
-fn noticed(app: &tauri::AppHandle, notice: Notice, seen: bool) {
+/// How a notice stands: a start with the computer may have to say something, but never over what the person is doing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stands {
+    Hidden,
+    Shown,
+    InFront,
+}
+
+impl Stands {
+    fn of_moving(hushed: bool) -> Self {
+        if hushed { Self::Shown } else { Self::InFront }
+    }
+
+    fn of_reading(seen: bool) -> Self {
+        if seen { Self::InFront } else { Self::Hidden }
+    }
+
+    fn asked(self) -> &'static str {
+        match self {
+            Self::Hidden => "",
+            Self::Shown => "&seen",
+            Self::InFront => "&seen&front",
+        }
+    }
+}
+
+fn noticed(app: &tauri::AppHandle, notice: Notice, stands: Stands) {
     let mut page = crate::refusing::page(crate::native::own_lang());
     if matches!(notice, Notice::Reading) {
         page.push_str("&reading");
     }
-    if seen {
-        page.push_str("&seen");
-    }
+    page.push_str(stands.asked());
     let shown = crate::engine::window(app, "moving", tauri::WebviewUrl::App(page.into()))
         .title("Tisty")
         .inner_size(440.0, 170.0)
@@ -52,8 +76,8 @@ fn noticed(app: &tauri::AppHandle, notice: Notice, seen: bool) {
         .center()
         .build();
     match shown {
-        Ok(window) if seen => crate::viewing::shown_late(&window),
-        Ok(_) => {}
+        Ok(_) if stands == Stands::Hidden => {}
+        Ok(window) => crate::viewing::shown_late(&window, stands == Stands::InFront),
         Err(why) => witness::warn(
             channel::WINDOW,
             "the window that says why Tisty takes long to open would not open",
@@ -64,7 +88,11 @@ fn noticed(app: &tauri::AppHandle, notice: Notice, seen: bool) {
 
 /// The first start after the store's home changed copies it all, so the window says how far it is.
 pub fn begin(app: tauri::AppHandle, asked: Asked) {
-    noticed(&app, Notice::Moving, true);
+    noticed(
+        &app,
+        Notice::Moving,
+        Stands::of_moving(crate::waking::hushed()),
+    );
     std::thread::spawn(move || {
         let mut last: Option<std::time::Instant> = None;
         tisty_core::paths::settle_home_telling(&mut |done, whole| {
@@ -97,7 +125,7 @@ pub fn read(
         Err(RecvTimeoutError::Timeout) => {}
     }
     app.state::<crate::starting::Starting>().takes_long();
-    noticed(app, Notice::Reading, seen);
+    noticed(app, Notice::Reading, Stands::of_reading(seen));
     crate::answers::settings::appearance(app, theme);
     let app = app.clone();
     std::thread::spawn(move || match taken.recv() {
