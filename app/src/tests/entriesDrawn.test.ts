@@ -261,6 +261,43 @@ describe("the pictures, sounds and films of a document", () => {
     }
   });
 
+  it.each([
+    ["a script", "<script>go()</script>"],
+    ["a script of the plugin", '<script src="/diary/sheet.js"></script>'],
+    ["a script in a picture", "<svg><script>go()</script></svg>"],
+    ["a photo that fails", '<img src="/none" onerror="go()">'],
+    ["a picture that loads", '<svg onload="go()"></svg>'],
+    ["a list that opens", '<details open ontoggle="go()">x</details>'],
+    ["an animation that begins", '<svg><animate onbegin="go()" attributeName="x"></animate></svg>'],
+    ["a style and its animation", '<style>b{}</style><b onanimationstart="go()">x</b>'],
+    ["a frame of code", '<iframe src="javascript:go()"></iframe>'],
+    ["a frame with its page", '<iframe srcdoc="<script>go()</script>"></iframe>'],
+    ["a player with its page", `<iframe src="${PLAYER}" srcdoc="<p>x</p>"></iframe>`],
+    ["an object", '<object data="data:text/html,x"></object>'],
+    ["an embed", '<embed src="data:text/html,x">'],
+    ["a link of code", '<a href="javascript:go()">x</a>'],
+    ["a link in a picture", '<svg><a xlink:href="javascript:go()"><path></path></a></svg>'],
+    ["a link in a formula", '<math><mi href="javascript:go()">x</mi></math>'],
+    ["a link to another page", '<a target="_top" href="/away">x</a>'],
+    ["a form", '<form action="javascript:go()"><button formaction="/away">x</button></form>'],
+    ["a page that moves on", '<meta http-equiv="refresh" content="0;url=/away">'],
+    ["another base", '<base href="https://b.org/">'],
+    ["a photo from outside", '<img src="https://b.org/a.png" srcset="https://b.org/b.png 2x">'],
+    ["a background from outside", '<b style="background:url(https://b.org/a.png)">x</b>'],
+  ])("lets out nothing of %s, and brings the player beside it", async (_, hostile) => {
+    playable.mockResolvedValue([1080, 1920]);
+    const at = "attachments/song-1a2b3c4d.mp3";
+    lent[at] = { src: PLAYER, framed: true, wide: null, tall: null };
+    const box = await boxed(hostile + alone(file(at, "Mine")));
+    const frames = [...box.querySelectorAll("iframe")];
+    expect(frames.map((one) => one.getAttribute("src"))).toEqual([PLAYER]);
+    expect(frames[0].closest(".media.is-audio")).not.toBeNull();
+    expect(box.querySelector("script, style, meta, base, object, embed, form, button")).toBeNull();
+    const said = [...box.querySelectorAll("*")].flatMap((one) => one.getAttributeNames());
+    expect(said.filter((name) => /^on|href$|^src(?:doc|set)$|action$/.test(name))).toEqual([]);
+    expect(box.innerHTML).not.toMatch(/go\(\)|b\.org|\/away/);
+  });
+
   it("lets no player or source of the document itself through", async () => {
     const html = await only(
       `<audio src="${FROM}" controls></audio><video src="https://b.org/a.mp4"></video><p>x</p>`,
