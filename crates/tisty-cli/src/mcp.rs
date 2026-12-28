@@ -613,9 +613,8 @@ fn told_of(
     let mut told = state.settling(doc, body);
     if let Some(kept) = state.docs.values().find(|one| one.file == doc) {
         let said = tisty_core::event::Said::of(body).by(state.signed.alias.clone());
-        let left = |data: &std::path::Path| {
-            tisty_core::docs::outwritten(data, state, store.device(), kept, &said)
-        };
+        let left =
+            |data: &std::path::Path| docs::outwritten(data, state, store.device(), kept, &said);
         let behind = read && store.root().parent().is_some_and(left);
         if said.news_for(kept) && !behind {
             told.push(Op::DocSaid {
