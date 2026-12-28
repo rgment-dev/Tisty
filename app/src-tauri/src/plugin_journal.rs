@@ -13,7 +13,7 @@ use tisty_plugin::calls::tasks::{
 use tisty_plugin::calls::{Fault, Id, Listed};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::{Refused, cut_at, json, lacks, list_of, task_reached};
+use crate::plugin_bridge::{Refused, cut_at, json, lacks, list_of, task_within};
 
 const PERMISSION: &str = "tasks.journal";
 const READ: &str = "tasks.read";
@@ -60,7 +60,7 @@ pub fn task_read<'a>(
     state
         .tasks
         .get(&id)
-        .filter(|task| !task.folded() && task_reached(record, task))
+        .filter(|task| task_within(record, task))
         .ok_or(Refused::Missing)
 }
 

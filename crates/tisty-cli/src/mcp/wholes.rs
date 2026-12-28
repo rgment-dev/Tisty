@@ -24,7 +24,7 @@ pub(super) fn whole_named(state: &State, args: &Value) -> Result<Option<TaskId>,
     let Ok(id) = said.parse::<TaskId>() else {
         return Err(Refused::Tool(not_a_task_id(state, &said)));
     };
-    let Some(whole) = state.tasks.get(&id).filter(|one| !one.folded()) else {
+    let Some(whole) = state.tasks.get(&id).filter(|one| !one.put_away()) else {
         return Err(super::dropped::refused(state, id)
             .unwrap_or_else(|| Refused::Tool(format!("no task here has the id {said}."))));
     };

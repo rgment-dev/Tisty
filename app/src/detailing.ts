@@ -84,6 +84,7 @@ export const detailOf = (one: Task, h: Hands) => ({
   papers: h.papers,
   whole: h.wholes[one.id],
   pace: h.paces[one.id],
+  twins: h.data.twins?.[one.id],
   partOf: one.part_of ? h.wholes[one.part_of]?.title : undefined,
   onAddPart: (title: string) =>
     h.act(

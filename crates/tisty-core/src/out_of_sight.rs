@@ -19,7 +19,7 @@ pub fn in_sight(state: &State, id: &str) -> bool {
     id.parse::<TaskId>()
         .ok()
         .and_then(|id| state.tasks.get(&id))
-        .is_some_and(|task| !task.folded())
+        .is_some_and(|task| !task.put_away())
 }
 
 fn spots(text: &str) -> Vec<Spot> {

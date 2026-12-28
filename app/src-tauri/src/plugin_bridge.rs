@@ -287,8 +287,13 @@ pub(crate) fn list_of(task: &Task) -> Option<String> {
 }
 
 pub(crate) fn task_reached(record: &Installed, task: &Task) -> bool {
+    !task.folded() && task_within(record, task)
+}
+
+/// Named by its id: a copy shown inside its twin is in no list, and still answers to its own.
+pub(crate) fn task_within(record: &Installed, task: &Task) -> bool {
     let list = list_of(task);
-    !task.folded()
+    !task.put_away()
         && reaches(
             record,
             "tasks.read",
@@ -685,7 +690,7 @@ fn planned(
             let task = state
                 .tasks
                 .get(&id)
-                .filter(|task| task_reached(record, task))
+                .filter(|task| task_within(record, task))
                 .ok_or(Refused::Missing)?;
             let page = task_docs::of(state, id)
                 .filter(|kept| cards::page_reached(state, record, kept, id))
@@ -789,7 +794,11 @@ fn planned(
             {
                 return Err(Refused::Missing.into());
             }
-            let sight = sight(state, record).in_the_brain(docs, state);
+            let mut sight = sight(state, record).in_the_brain(docs, state);
+            let asked = id.parse().ok().and_then(|id| state.tasks.get(&id));
+            if asked.is_some_and(|task| task_within(record, task)) {
+                sight.shown.insert(id.clone());
+            }
             if !sight.shows(&id) {
                 return Err(Refused::Missing.into());
             }
