@@ -2957,164 +2957,152 @@
     },
     "es": [
       {
-        "title": "Tisty ahora tiene complementos",
-        "said": "un complemento es una parte de Tisty que puedes encender, apagar o quitar. Vienen cinco: Diario, para contar tu día; Ideas, para lo que se te ocurre; Brainsty, el mapa de lo que se enlaza; Diagramas, para dibujar en tus documentos; y Agentes, para ordenar las reglas de tus asistentes de IA. Ya vienen con Tisty: no tienes que instalar nada."
-      },
-      {
         "title": "Si cifraste tu nube y luego te mudaste a otra, revísala",
         "said": "hasta ahora, las copias llegaban a la nube nueva sin cifrar y Tisty no lo decía. Abre Configuración › Seguridad: si no está cifrada, presiona «Cifrar mi nube…» y, al terminar, «Borrar la copia sin cifrar». Desde esta versión, lo cifrado llega cifrado a la otra nube, o la mudanza no empieza."
       },
       {
-        "title": "Quita lo que no usas",
-        "said": "en Configuración › Complementos apagas uno con su interruptor o lo eliminas. Tus tareas y documentos se quedan contigo, y lo vuelves a instalar cuando quieras, sin internet."
+        "title": "Cada texto, en su documento",
+        "said": "si pasabas a otro documento en el mismo instante en que escribías, a veces el segundo podía guardarse con el texto del primero. Ya no pasa. Si algún documento tuyo tiene un texto que no es suyo, abre su Historial en el equipo donde lo escribiste: ahí están las versiones anteriores."
       },
       {
-        "title": "Mira qué puede hacer cada uno",
-        "said": "cada complemento muestra sus permisos, con el motivo de cada uno, y puedes retirarle el que quieras. Ninguno de los cinco se conecta a internet. Si una versión nueva pide más, te pregunta antes."
-      },
-      {
-        "title": "Cuatro temas para tu ventana",
-        "said": "Armonía, Sereno, Simetría y Clásico cambian cómo se ve Tisty. Viene puesto Armonía; si te gustaba la ventana de antes, elige Clásico. En los otros tres también eliges el color de los lados: Frío, Neutro o Cálido. Están en Configuración › Aspecto y ventana."
+        "title": "Si empiezas un Diario, tus asistentes de IA pueden leerlo",
+        "said": "un Diario nuevo viene abierto a los asistentes que conectes a Tisty: pueden leerlo y agregar en él. Si lo prefieres solo para ti, ábrelo y presiona «Abierto a los agentes», arriba, hasta que diga «Solo tú». Si ya tenías un Diario, sigue como lo dejaste."
       },
       {
         "title": "En Mac, tus documentos vuelven a abrirse",
         "said": "si en la 1.60.0 se quedaban en gris, sin texto, ya está arreglado. Lo que habías escrito sigue ahí."
       },
       {
-        "title": "Tu semana entera, de un vistazo",
-        "said": "el Reparto muestra la semana en siete columnas, una agenda o el mes, y arrastras una tarea a otro día."
+        "title": "Tisty ahora tiene complementos",
+        "said": "un complemento es una parte de Tisty que puedes quitar si no la usas. Vienen cinco, ya instalados: Diario, para contar tu día; Ideas, para lo que se te ocurre; Brainsty, el mapa de lo que se enlaza; Diagramas, para dibujar en tus documentos; y Agentes, para ordenar las reglas de tus asistentes de IA. Ninguno se conecta a internet. En Configuración › Complementos ves qué puede hacer cada uno y le retiras el permiso que quieras. Si quitas uno, tus tareas y documentos se quedan contigo, y lo vuelves a instalar cuando quieras."
+      },
+      {
+        "title": "Tu ventana se ve distinta",
+        "said": "al actualizar verás Sereno con tono frío, uno de cuatro temas. Si te gustaba la ventana de antes, elige Clásico en Configuración › Aspecto y ventana. Ahí también están Armonía y Simetría, y el color de los lados."
+      },
+      {
+        "title": "Tus tareas, más fáciles de leer",
+        "said": "el título, su lista, cuánto lleva, sus notas y su fecha están siempre en el mismo lugar, y ningún título se corta. El número junto a «Tareas» es la suma de los cuatro recuadros de abajo. El Reparto muestra tu semana entera en siete columnas, como agenda o por mes, y arrastras una tarea a otro día. En un notebook, las barras de los dos lados pueden quedar abiertas a la vez."
       },
       {
         "title": "Lo que escribes no se pierde a medio camino",
         "said": "tu texto te espera si sales del Diario sin guardar o cierras con una fórmula o un diagrama a medias. Si un diagrama o una fórmula cambia en otro sitio mientras lo editas, eliges cuál queda o Tisty guarda el tuyo aparte."
       },
       {
-        "title": "La llave de tu nube, preparada para lo que viene",
-        "said": "cuando un equipo le pasa la llave a otro, va protegida también contra los computadores cuánticos del futuro. Y si ya la pasaste con una versión anterior, puedes cifrar otra vez tu nube con otra llave: tu frase no cambia."
+        "title": "Una nube cifrada más segura",
+        "said": "cuando un equipo le pasa la llave a otro, va protegida también contra los computadores cuánticos del futuro, si los dos tienen la 1.61. Si ya la pasaste con una versión anterior, puedes cifrar otra vez tu nube con otra llave y la misma frase: antes, actualiza Tisty en todos tus equipos. Y borrar tu copia de la nube la borra entera o te dice cuánto queda."
       },
       {
-        "title": "Borrar tu copia de la nube la borra entera",
-        "said": "vaciar una nube cifrada que dejaste y quitar la copia sin cifrar ya no dejan restos sin avisarte. Si algo no se puede borrar desde Tisty, te dice cuánto queda y qué hacer."
+        "title": "Más rápido, y en más lugares",
+        "said": "una tarea nueva, una lista o la página de una tarea llega a tus otros equipos en segundos. Con años de historia, Tisty ya no la lee entera de nuevo tras casi cada cambio, y salir tarda menos. En Windows, al elegir una carpeta, encuentra también Proton Drive, Tresorit, Filen, Sync.com, Syncthing y Resilio Sync."
       },
       {
-        "title": "Seis servicios más en Windows",
-        "said": "al elegir una carpeta, Tisty encuentra también Proton Drive, Tresorit, Filen, Sync.com, Syncthing y Resilio Sync."
-      },
-      {
-        "title": "Lo que creas llega antes a tus otros equipos",
-        "said": "una tarea nueva, una lista o la página de una tarea se envían en segundos, sin esperar a la siguiente ronda."
+        "title": "La página de privacidad, al día",
+        "said": "dice qué hace Tisty hoy: no envía estadísticas de uso ni informes de fallos, y quien lo mantiene ve cuántas consultas de versión llegan, por versión y país. Si algún día eso cambia, te lo preguntará antes. También cuenta qué puede ver un complemento y qué no."
       },
       {
         "title": "Y además",
-        "said": "los avisos de Resumen se pueden dejar para más adelante, hay más que puedes hacer solo con el teclado, y un diagrama que no se puede guardar te dice por qué."
+        "said": "tras actualizar, la ventana sale enseguida, con un aviso mientras Tisty lee tu historia. El modo enfoque deja al centro la línea que escribes, atenúa lo demás y sale con Esc. Y Tisty ya no crea la carpeta Diagramas: tus dibujos viven en tus documentos."
       }
     ],
     "en": [
-      {
-        "title": "Tisty now has plugins",
-        "said": "a plugin is a part of Tisty that you can turn on, turn off or remove. Five come with it: Diary, to tell your day; Ideas, for whatever comes to mind; Brainsty, the map of what links to what; Diagrams, to draw in your documents; and Agents, to keep the rules of your AI assistants in order. They come with Tisty: you don't have to install anything."
-      },
       {
         "title": "If you encrypted your cloud and then moved to another, check it",
         "said": "until now the copies reached the new cloud unencrypted and Tisty did not say so. Open Settings › Security: if it is not encrypted, press «Encrypt my cloud…» and, when it ends, «Delete the unencrypted copy». From this version on, what is encrypted reaches the other cloud encrypted, or the move does not start."
       },
       {
-        "title": "Remove what you don't use",
-        "said": "in Settings › Plugins you turn one off with its switch, or remove it. Your tasks and documents stay with you, and you can install it again whenever you like, with no internet."
+        "title": "Each text in its own document",
+        "said": "if you went to another document at the very moment you were typing, the second one could sometimes be saved with the text of the first. That no longer happens. If a document of yours holds text that is not its own, open its History on the computer where you wrote it: the earlier versions are there."
       },
       {
-        "title": "See what each one can do",
-        "said": "each plugin shows its permissions, with the reason for each, and you can take back any of them. None of the five connects to the internet. If a new version asks for more, it asks you first."
-      },
-      {
-        "title": "Four themes for your window",
-        "said": "Harmony, Serene, Symmetry and Classic change how Tisty looks. Harmony comes set; if you liked the window of before, choose Classic. In the other three you also choose the colour of the sides: Cool, Neutral or Warm. They are in Settings › Look and window."
+        "title": "If you start a Diary, your AI assistants can read it",
+        "said": "a new Diary comes open to the assistants you connect to Tisty: they can read it and add to it. If you want it only for you, open it and press «Open to agents», at the top, until it says «Only you». If you already had a Diary, it stays as you left it."
       },
       {
         "title": "On Mac, your documents open again",
         "said": "if they stayed grey, with no text, in 1.60.0, that is fixed. What you had written is still there."
       },
       {
-        "title": "Your whole week at a glance",
-        "said": "the Spread shows the week in seven columns, an agenda or the month, and you drag a task to another day."
+        "title": "Tisty now has plugins",
+        "said": "a plugin is a part of Tisty that you can remove if you don't use it. Five come already installed: Diary, to tell your day; Ideas, for whatever comes to mind; Brainsty, the map of what links to what; Diagrams, to draw in your documents; and Agents, to keep the rules of your AI assistants in order. None of them connects to the internet. In Settings › Plugins you see what each one can do and take back any permission. If you remove one, your tasks and documents stay with you, and you can install it again whenever you like."
+      },
+      {
+        "title": "Your window looks different",
+        "said": "after the update you will see Serene in its cool tone, one of four themes. If you liked the window of before, choose Classic in Settings › Look and window. Harmony and Symmetry are there too, and the colour of the sides."
+      },
+      {
+        "title": "Your tasks, easier to read",
+        "said": "the title, its list, how far it is, its notes and its date are always in the same place, and no title is cut. The number beside «Tasks» is the sum of the four boxes below it. The Spread shows your whole week in seven columns, as an agenda or by month, and you drag a task to another day. On a laptop, the bars on both sides can stay open together."
       },
       {
         "title": "What you write is not lost halfway",
         "said": "your words wait for you if you leave the Diary without keeping them, or close with a formula or a diagram half written. If a diagram or a formula changes somewhere else while you edit it, you choose which one stays, or Tisty keeps yours aside."
       },
       {
-        "title": "The key to your cloud, ready for what comes",
-        "said": "when one computer hands the key to another, it is protected against the quantum computers of the future too. If you already handed it over with an earlier version, you can encrypt your cloud again with another key: your phrase stays the same."
+        "title": "A safer encrypted cloud",
+        "said": "when one computer hands the key to another, it is protected against the quantum computers of the future too, if both have 1.61. If you already handed it over with an earlier version, you can encrypt your cloud again with another key and the same phrase: update Tisty on all your computers first. And deleting your copy from the cloud deletes all of it, or tells you how much is left."
       },
       {
-        "title": "Deleting your copy from the cloud deletes all of it",
-        "said": "emptying an encrypted cloud you left, and deleting the unencrypted copy, no longer leave anything behind without telling you. If something cannot be deleted from Tisty, it says how much is left and what to do."
+        "title": "Faster, and in more places",
+        "said": "a new task, a list or a task's page reaches your other computers within seconds. With years of history, Tisty no longer reads it all again after almost every change, and quitting takes less. On Windows, when you choose a folder, it also finds Proton Drive, Tresorit, Filen, Sync.com, Syncthing and Resilio Sync."
       },
       {
-        "title": "Six more services on Windows",
-        "said": "when you choose a folder, Tisty also finds Proton Drive, Tresorit, Filen, Sync.com, Syncthing and Resilio Sync."
-      },
-      {
-        "title": "What you create reaches your other computers sooner",
-        "said": "a new task, a list or a task's page is sent within seconds, without waiting for the next round."
+        "title": "The privacy page, up to date",
+        "said": "it says what Tisty does today: it sends no usage statistics and no crash reports, and whoever maintains it sees how many version checks arrive, by version and country. If that ever changes, it will ask you first. It also tells what a plugin can see and what it cannot."
       },
       {
         "title": "And also",
-        "said": "notices in Overview can wait until later, there is more you can do with just the keyboard, and a diagram that cannot be saved tells you why."
+        "said": "after an update the window comes up at once, with a notice while Tisty reads your history. Focus mode keeps the line you write in the middle, dims the rest and leaves with Esc. And Tisty no longer makes the Diagrams folder: your drawings live in your documents."
       }
     ],
     "fr": [
-      {
-        "title": "Tisty a maintenant des extensions",
-        "said": "une extension est une partie de Tisty que tu peux activer, désactiver ou désinstaller. Il y en a cinq : Journal, pour raconter ta journée ; Idées, pour ce qui te passe par la tête ; Brainsty, la carte de ce qui est relié ; Diagrammes, pour dessiner dans tes documents ; et Agents, pour ranger les règles de tes assistants d'IA. Elles sont livrées avec Tisty : tu n'as rien à installer."
-      },
       {
         "title": "Si tu as chiffré ton cloud puis changé de cloud, vérifie-le",
         "said": "jusqu'ici, les copies arrivaient non chiffrées dans le nouveau cloud et Tisty ne le disait pas. Ouvre Réglages › Sécurité : s'il n'est pas chiffré, appuie sur « Chiffrer mon cloud… » puis, à la fin, sur « Supprimer la copie non chiffrée ». À partir de cette version, ce qui est chiffré arrive chiffré dans l'autre cloud, ou le déplacement ne commence pas."
       },
       {
-        "title": "Retire ce que tu n'utilises pas",
-        "said": "dans Réglages › Extensions, tu en désactives une avec son interrupteur, ou tu la désinstalles. Tes tâches et tes documents restent avec toi, et tu la réinstalles quand tu veux, sans internet."
+        "title": "Chaque texte dans son document",
+        "said": "si tu passais à un autre document à l'instant même où tu écrivais, le second pouvait parfois être enregistré avec le texte du premier. Cela n'arrive plus. Si un de tes documents contient un texte qui n'est pas le sien, ouvre son Historique sur l'ordinateur où tu l'as écrit : les versions précédentes y sont."
       },
       {
-        "title": "Vois ce que chacune peut faire",
-        "said": "chaque extension montre ses autorisations, avec la raison de chacune, et tu peux retirer celle que tu veux. Aucune des cinq ne se connecte à internet. Si une nouvelle version en demande plus, elle te le demande d'abord."
-      },
-      {
-        "title": "Quatre thèmes pour ta fenêtre",
-        "said": "Harmonie, Serein, Symétrie et Classique changent l'allure de Tisty. Harmonie est déjà en place ; si tu préférais la fenêtre d'avant, choisis Classique. Dans les trois autres, tu choisis aussi la couleur des côtés : Froid, Neutre ou Chaud. Ils sont dans Réglages › Apparence et fenêtre."
+        "title": "Si tu commences un Journal, tes assistants d'IA peuvent le lire",
+        "said": "un nouveau Journal est ouvert aux assistants que tu connectes à Tisty : ils peuvent le lire et y ajouter du texte. Si tu le veux pour toi seul, ouvre-le et appuie en haut sur « Ouvert aux agents » jusqu'à lire « Toi seul ». Si tu avais déjà un Journal, il reste comme tu l'as laissé."
       },
       {
         "title": "Sur Mac, tes documents s'ouvrent à nouveau",
         "said": "s'ils restaient gris, sans texte, dans la 1.60.0, c'est réparé. Ce que tu avais écrit est toujours là."
       },
       {
-        "title": "Ta semaine entière d'un coup d'œil",
-        "said": "la Répartition montre la semaine en sept colonnes, un agenda ou le mois, et tu fais glisser une tâche vers un autre jour."
+        "title": "Tisty a maintenant des extensions",
+        "said": "une extension est une partie de Tisty que tu peux retirer si tu ne t'en sers pas. Il y en a cinq, déjà installées : Journal, pour raconter ta journée ; Idées, pour ce qui te passe par la tête ; Brainsty, la carte de ce qui est relié ; Diagrammes, pour dessiner dans tes documents ; et Agents, pour ranger les règles de tes assistants d'IA. Aucune ne se connecte à internet. Dans Réglages › Extensions, tu vois ce que chacune peut faire et tu retires l'autorisation que tu veux. Si tu en retires une, tes tâches et tes documents restent avec toi, et tu la réinstalles quand tu veux."
+      },
+      {
+        "title": "Ta fenêtre change d'allure",
+        "said": "après la mise à jour, tu verras Serein, avec son ton froid, l'un des quatre thèmes. Si tu préférais la fenêtre d'avant, choisis Classique dans Réglages › Apparence et fenêtre. Harmonie et Symétrie y sont aussi, ainsi que la couleur des côtés."
+      },
+      {
+        "title": "Tes tâches, plus faciles à lire",
+        "said": "le titre, sa liste, son avancement, ses notes et sa date sont toujours à la même place, et aucun titre n'est coupé. Le nombre à côté de « Tâches » est la somme des quatre cases en dessous. La Répartition montre ta semaine entière en sept colonnes, en agenda ou par mois, et tu fais glisser une tâche vers un autre jour. Sur un ordinateur portable, les barres des deux côtés peuvent rester ouvertes en même temps."
       },
       {
         "title": "Ce que tu écris ne se perd plus en route",
         "said": "ton texte t'attend si tu quittes le Journal sans enregistrer, ou si tu fermes avec une formule ou un diagramme à moitié écrit. Si un diagramme ou une formule change ailleurs pendant que tu l'écris, tu choisis lequel reste, ou Tisty met le tien de côté."
       },
       {
-        "title": "La clé de ton cloud, prête pour la suite",
-        "said": "quand un ordinateur donne la clé à un autre, elle est aussi protégée contre les ordinateurs quantiques du futur. Et si tu l'as déjà donnée avec une version plus ancienne, tu peux chiffrer de nouveau ton cloud avec une autre clé : ta phrase ne change pas."
+        "title": "Un cloud chiffré plus sûr",
+        "said": "quand un ordinateur donne la clé à un autre, elle est aussi protégée contre les ordinateurs quantiques du futur, si les deux ont la 1.61. Si tu l'as déjà donnée avec une version plus ancienne, tu peux chiffrer de nouveau ton cloud avec une autre clé et la même phrase : mets d'abord Tisty à jour sur tous tes ordinateurs. Et supprimer ta copie du cloud la supprime en entier, ou te dit combien il en reste."
       },
       {
-        "title": "Supprimer ta copie du cloud la supprime en entier",
-        "said": "vider un cloud chiffré que tu as quitté et supprimer la copie non chiffrée ne laissent plus rien derrière sans te le dire. Si quelque chose ne peut pas être supprimé depuis Tisty, il te dit combien il en reste et quoi faire."
+        "title": "Plus rapide, et à plus d'endroits",
+        "said": "une nouvelle tâche, une liste ou la page d'une tâche arrive sur tes autres ordinateurs en quelques secondes. Avec des années d'historique, Tisty ne relit plus tout après presque chaque changement, et quitter prend moins de temps. Sur Windows, quand tu choisis un dossier, il trouve aussi Proton Drive, Tresorit, Filen, Sync.com, Syncthing et Resilio Sync."
       },
       {
-        "title": "Six services de plus sur Windows",
-        "said": "quand tu choisis un dossier, Tisty trouve aussi Proton Drive, Tresorit, Filen, Sync.com, Syncthing et Resilio Sync."
-      },
-      {
-        "title": "Ce que tu crées arrive plus vite sur tes autres ordinateurs",
-        "said": "une nouvelle tâche, une liste ou la page d'une tâche partent en quelques secondes, sans attendre la prochaine synchronisation."
+        "title": "La page de confidentialité, à jour",
+        "said": "elle dit ce que Tisty fait aujourd'hui : il n'envoie ni statistiques d'utilisation ni rapports de plantage, et la personne qui le maintient voit combien de vérifications de version arrivent, par version et par pays. Si cela change un jour, il te le demandera d'abord. Elle dit aussi ce qu'une extension peut voir et ce qu'elle ne peut pas."
       },
       {
         "title": "Et aussi",
-        "said": "les avis de Vue d'ensemble peuvent attendre, tu peux faire plus de choses au clavier seul, et un diagramme qui ne peut pas être enregistré te dit pourquoi."
+        "said": "après une mise à jour, la fenêtre s'ouvre tout de suite, avec un message pendant que Tisty lit ton historique. Le mode concentration garde au centre la ligne que tu écris, atténue le reste et se quitte avec Échap. Et Tisty ne crée plus le dossier Diagrammes : tes dessins vivent dans tes documents."
       }
     ]
   }
