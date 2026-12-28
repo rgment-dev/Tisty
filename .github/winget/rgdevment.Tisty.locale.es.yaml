@@ -18,7 +18,7 @@ ShortDescription: 'Memoria de trabajo compartida para ti y tu agente de IA: nota
 Description: |-
   Tisty es una memoria de trabajo compartida para ti y tu agente de IA: tú ves el conjunto y tu agente, cada detalle. Tus notas, documentos y tareas se quedan en tu propio equipo, en archivos Markdown que puedes leer sin él.
   Todo lo que haces se escribe en un registro que solo crece, así que nada se pierde por accidente y un cambio se puede deshacer; borrar algo para siempre es el único paso que no.
-  Sin cuenta, sin suscripción, sin telemetría y sin servidor. La sincronización, si la quieres, va directo a tu Google Drive, OneDrive o servidor WebDAV, o pasa por una carpeta que tus equipos ya alcanzan.
+  Sin cuenta, sin suscripción y sin anuncios. La sincronización, si la quieres, va directo a tu Google Drive, OneDrive o servidor WebDAV, o pasa por una carpeta que tus equipos ya alcanzan.
   Tu agente lee y agrega a través de una puerta MCP local que se abre y se cierra con un clic.
   Libre y de código abierto bajo la AGPL. Cada versión se compila en GitHub con sumas de verificación y una atestación de compilación que puedes comprobar, y Tisty se actualiza solo.
 Tags:

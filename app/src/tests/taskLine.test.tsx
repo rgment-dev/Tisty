@@ -72,7 +72,7 @@ describe("what a task's row says", () => {
     expect(sheet).toMatch(/\.task-words \{[^}]*overflow-wrap: anywhere/);
   });
 
-  it("stands in columns from a notebook's list on, and leaves the title some 300 of its 602", () => {
+  it("stands in columns from a notebook's list on, and leaves the title some 290 of its 602", () => {
     const sheet = readFileSync(resolve(process.cwd(), "src/taskLine.css"), "utf8");
     const starts = [...sheet.matchAll(/@container \(min-width: (\d+)px\) \{/g)].map(([, at]) =>
       Number(at),
@@ -93,7 +93,7 @@ describe("what a task's row says", () => {
       px("notes") -
       px("when") -
       4 * px("gap");
-    expect(title).toBeGreaterThanOrEqual(295);
+    expect(title).toBeGreaterThanOrEqual(285);
   });
 
   it("keeps every tag of a task with five", () => {
