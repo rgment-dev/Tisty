@@ -150,7 +150,7 @@ export const NAMED: Record<Which, Parameters<typeof t>[0]> = {
   autoUpdates: "autoTake",
   lookAlone: "lookAlone",
   ownSource: "ownSource",
-  plugins: "pluginsInstalled",
+  plugins: "pluginsOfficial",
   pluginsAdd: "pluginsAdd",
   pluginsCommunity: "pluginsCommunity",
   diaryReach: "agentsDiary",

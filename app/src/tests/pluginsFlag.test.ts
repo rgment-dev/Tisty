@@ -53,7 +53,7 @@ describe("the plugins page", () => {
   it("keeps what is Tisty's own and leaves out adding others while community plugins are off", async () => {
     const { found, offered } = await loaded(false);
 
-    expect(offered("pluginsInstalled")).toBe(true);
+    expect(offered("pluginsOfficial")).toBe(true);
     expect(offered("pluginsCommunity")).toBe(false);
     expect(found("community").map((one) => one.id)).not.toContain("pluginsCommunity");
     expect(found("install it from its folder")).toEqual([]);

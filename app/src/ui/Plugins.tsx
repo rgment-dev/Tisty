@@ -32,19 +32,19 @@ import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
-import { isOn, refusedAs, safeWhy, saidOf, troubleOf } from "../plugins/keeping";
+import { isOn, isOwn, refusedAs, safeWhy, saidOf, troubleOf } from "../plugins/keeping";
 import MermaidPicker from "../plugins/MermaidPicker";
 import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { NOTHING_NEW, nothingToTell, updated } from "../plugins/updating";
+import { settingAt } from "../settingsRows";
 import { sure } from "../sure";
 import type { Word } from "./Card";
 import Modal from "./Modal";
+import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
-import { PluginsSifted } from "./PluginRows";
-import { Feedback, Note, NoteButton } from "./RowNotes";
-import { Knob, Line, mild, strong } from "./Rows";
-import SettingsBand from "./SettingsBand";
+import { Feedback, Heeded, Note, NoteButton } from "./RowNotes";
+import { Band, Knob, Line, mild, strong } from "./Rows";
 import StillAsking from "./StillAsking";
 
 interface Props {
@@ -53,6 +53,9 @@ interface Props {
 }
 
 type PluginCard = "plugins" | "pluginsAdd" | "pluginsCommunity";
+
+/** Under whose cards something is said: Tisty's own, or the community's. */
+const besides = (official: boolean): PluginCard => (official ? "plugins" : "pluginsAdd");
 
 interface Refusal {
   code: string;
@@ -125,6 +128,17 @@ export default function Plugins({ tell, fail }: Props) {
     return () => void heard.then((off) => off()).catch(() => undefined);
   }, [look]);
 
+  // The button that brought one back is gone once it is back, and the keyboard goes on from its card.
+  const brought = useRef<string | null>(null);
+  useEffect(() => {
+    const back = listed?.plugins.find((row) => row.id === brought.current);
+    if (working || card || !back || !isOn(back, null)) return;
+    brought.current = null;
+    if (document.activeElement !== document.body) return;
+    const at = `[data-plugin="${back.id}"] button`;
+    document.querySelector<HTMLElement>(at)?.focus();
+  }, [working, card, listed]);
+
   // An open plugin goes by its own name in the language Tisty speaks; one that is not open, by its record's.
   const spoken = (row: Row): Row => ({
     ...row,
@@ -161,21 +175,23 @@ export default function Plugins({ tell, fail }: Props) {
     if (looked.kind !== "card") return setRefused({ ...looked, keeps });
     if (!(looked.replaces && nothingToTell(looked))) return setCard(looked);
     const said = fill("pluginUpdated", saidOf(looked, "name"), looked.version);
-    return done("plugins", updated(looked, NOTHING_NEW), said);
+    return done(besides(looked.official), updated(looked, NOTHING_NEW), said);
   };
 
-  const looking = (look: Promise<Judged>, keeps?: string) => {
+  const looking = (look: Promise<Judged>, official: boolean, keeps?: string) => {
     setWorking(true);
     look
       .then((looked) => taken(looked, keeps))
-      .catch((problem) => fail({ card: "plugins", text: troubleOf(problem) }))
+      .catch((problem) => fail({ card: besides(official), text: troubleOf(problem) }))
       .finally(() => setWorking(false));
   };
   const update = (row: Row) => {
-    if (paused.some((one) => one.id === row.id)) return looking(pluginLookOwn(row.id), row.version);
+    if (paused.some((one) => one.id === row.id))
+      return looking(pluginLookOwn(row.id), isOwn(row), row.version);
     setBringing(row.id);
     looking(
       directoryInstall(row.id).finally(() => setBringing(null)),
+      isOwn(row),
       row.version,
     );
   };
@@ -214,9 +230,9 @@ export default function Plugins({ tell, fail }: Props) {
     void seeAgentsWork();
   };
 
-  const configure = (row: Row) =>
-    void pluginConfigure(row.id).catch((problem) =>
-      fail({ card: "plugins", text: troubleOf(problem) }),
+  const configure = (row: Row, permission?: string) =>
+    void pluginConfigure(row.id, permission).catch((problem) =>
+      fail({ card: besides(isOwn(row)), text: troubleOf(problem) }),
     );
 
   const stop = (id: string) =>
@@ -224,15 +240,17 @@ export default function Plugins({ tell, fail }: Props) {
       .then(() => letGo(id))
       .then(reopened);
   const turned = (row: Row, on: boolean) => {
+    if (on) brought.current = row.id;
     const start = () => (row.failed ? pluginsResume() : pluginTurnOn(row.id)).then(reopened);
-    doing("plugins", on ? start() : stop(row.id));
+    doing(besides(isOwn(row)), on ? start() : stop(row.id));
   };
   const remove = async (row: Row) => {
     const said = fill("pluginRemoveSure", row.name);
-    const back = row.official ? `${said} ${t("pluginRemoveBack")}` : said;
+    const back = isOwn(row) ? `${said} ${t("pluginRemoveBack")}` : said;
     if (!(await sure(back, { yes: t("pluginRemove"), no: t("cancel") }))) return;
     letGo(row.id);
-    doing("plugins", pluginRemove(row.id).then(reopened), fill("pluginRemoved", row.name));
+    const removed = pluginRemove(row.id).then(reopened);
+    doing(besides(isOwn(row)), removed, fill("pluginRemoved", row.name));
   };
 
   const asking = !listed && !lost && <StillAsking again={look} />;
@@ -240,15 +258,15 @@ export default function Plugins({ tell, fail }: Props) {
   const rows = (listed?.plugins ?? [])
     .map(spoken)
     .sort((one, other) => one.name.localeCompare(other.name, locale()));
-  const running = (row: Row) =>
-    (community || row.official) && isOn(row, paused.find((one) => one.id === row.id) ?? null);
+  const own = rows.filter(isOwn);
+  const theirs = rows.filter((row) => !isOwn(row));
+  const running = (row: Row) => isOn(row, paused.find((one) => one.id === row.id) ?? null);
   const replaced = card?.replaces ? rows.find((one) => one.id === card.id) : undefined;
   const each = {
     paused,
     ahead,
     bringing,
     working,
-    community,
     onTurn: turned,
     onConfigure: configure,
     onRemove: (row: Row) => void remove(row),
@@ -289,7 +307,7 @@ export default function Plugins({ tell, fail }: Props) {
             const said = card.replaces
               ? fill("pluginUpdated", name, card.version)
               : fill("pluginInstalled", name);
-            doing("plugins", reopened(), said);
+            doing(besides(card.official), reopened(), said);
           }}
         />
       )}
@@ -331,88 +349,83 @@ export default function Plugins({ tell, fail }: Props) {
           </Note>
         </div>
       )}
-      {COMMUNITY_PLUGINS && (
-        <div className="border-t border-hair">
-          <Line
-            row="pluginsCommunity"
-            why={listed && t(community ? "pluginsCommunityWhy" : "pluginsCommunityOff")}
-            which="pluginsCommunity"
-          >
-            {listed ? (
-              <Knob
-                on={community}
-                label={t("pluginsCommunity")}
-                disabled={working}
-                onPress={() => doing("pluginsCommunity", allow(!community))}
-              />
-            ) : (
-              asking
+      {(COMMUNITY_PLUGINS || theirs.length > 0) && (
+        <section aria-label={t("pluginsFromCommunity")}>
+          <Band
+            label={t("pluginsFromCommunity")}
+            tag={
+              community &&
+              theirs.length > 0 &&
+              fill("pluginsCount", String(theirs.filter(running).length), String(theirs.length))
+            }
+          />
+          {COMMUNITY_PLUGINS && (
+            <div className="border-t border-hair">
+              <Line
+                row="pluginsCommunity"
+                why={listed && t(community ? "pluginsCommunityWhy" : "pluginsCommunityOff")}
+                which="pluginsCommunity"
+              >
+                {listed ? (
+                  <Knob
+                    on={community}
+                    label={t("pluginsCommunity")}
+                    disabled={working}
+                    onPress={() => doing("pluginsCommunity", allow(!community))}
+                  />
+                ) : (
+                  asking
+                )}
+              </Line>
+            </div>
+          )}
+          {COMMUNITY_PLUGINS && listed && (
+            <Adding
+              community={community}
+              disabled={working}
+              onExplore={() => setExploring(true)}
+              onInstall={(from) => void install(from)}
+            />
+          )}
+          <div className="mt-3.5 empty:hidden">
+            {listed && community && theirs.length === 0 && (
+              <p className="ml-1 text-[12.5px] text-faint">{t("pluginsNone")}</p>
             )}
-          </Line>
-        </div>
+            <CommunityCards rows={theirs} community={community} {...each} />
+          </div>
+        </section>
       )}
-      {COMMUNITY_PLUGINS && listed && (
-        <Adding
-          community={community}
-          disabled={working}
-          onExplore={() => setExploring(true)}
-          onInstall={(from) => void install(from)}
-        />
-      )}
-      {!COMMUNITY_PLUGINS && listed && (
-        <Renewing disabled={working} busy={renewing} onRenew={renew} />
-      )}
-      <SettingsBand
-        row="pluginsInstalled"
-        which="plugins"
-        tag={
-          rows.length > 0 &&
-          fill("pluginsCount", String(rows.filter(running).length), String(rows.length))
-        }
+      <section
+        {...settingAt("pluginsOfficial")}
+        aria-label={t("pluginsOfficial")}
+        className="mt-10"
       >
+        <Band label={t("pluginsOfficial")} />
+        <p className="-mt-1 mb-3 ml-1 text-[12.5px] leading-snug text-faint">
+          {t("pluginsOfficialWhy")}
+        </p>
         {asking}
-        {listed && rows.length === 0 && (
-          <p className="ml-1 text-[12.5px] text-faint">{t("pluginsNone")}</p>
+        <OfficialCards
+          rows={own}
+          away={listed ? away : []}
+          {...each}
+          onInstall={(one) => {
+            brought.current = one.id;
+            looking(pluginLookOwn(one.id), true);
+          }}
+        />
+        {!COMMUNITY_PLUGINS && listed && (
+          <Renewing disabled={working} busy={renewing} onRenew={renew} />
         )}
-        <PluginsSifted rows={rows} {...each} />
-        <Missing all={away} working={working} onInstall={(one) => looking(pluginLookOwn(one.id))} />
-      </SettingsBand>
+        <Heeded row="pluginsOfficial" />
+        <Feedback which="plugins" />
+      </section>
       <MermaidPicker
         plugins={opened}
         working={working}
         onPick={(id) => doing("plugins", pluginDrawsMermaid(id).then(reopened))}
       />
     </div>
-  );
-}
-
-interface MissingProps {
-  readonly all: readonly Away[];
-  readonly working: boolean;
-  readonly onInstall: (one: Away) => void;
-}
-
-// One of Tisty's own needs neither the community's nor a directory: it is brought back from here.
-function Missing({ all, working, onInstall }: MissingProps) {
-  if (all.length === 0) return null;
-  return (
-    <p className="mt-2.5 ml-1 flex flex-wrap gap-x-3 text-[12.5px] text-faint">
-      {t("pluginsMissing")}
-      {all.map((one) => (
-        <span key={one.id} data-away={one.id}>
-          {one.name}{" "}
-          <button
-            type="button"
-            aria-label={fill(one.asks ? "pluginChooseNamed" : "pluginContinueNamed", one.name)}
-            onClick={() => onInstall(one)}
-            disabled={working}
-            className="rounded-md text-accent hover:underline disabled:text-faint disabled:no-underline"
-          >
-            {t(one.asks ? "pluginChoose" : "pluginContinue")}
-          </button>
-        </span>
-      ))}
-    </p>
   );
 }
 
@@ -460,7 +473,7 @@ function Adding({ community, disabled, onExplore, onInstall }: AddingProps) {
           onClick={onExplore}
           disabled={disabled}
           title={t("pluginsExploreWhy")}
-          className={strong}
+          className={community ? strong : mild}
         >
           {t("pluginsExplore")}
         </button>

@@ -2,7 +2,7 @@
 
 A plugin adds a feature to Tisty, such as the diary or the Brainsty map.
 Tisty comes with five, already on. You don't have to do anything to use them.
-If one is no use to you, turn it off or remove it. Your tasks and documents stay as they are.
+If one is no use to you, remove it. Your tasks and documents stay as they are.
 
 ## The five Tisty comes with
 
@@ -16,16 +16,15 @@ If one is no use to you, turn it off or remove it. Your tasks and documents stay
 
 Your tasks, your documents, sync and your agent's connection are not plugins: they are always there.
 
-## Turn on, turn off or remove
+## Remove one of Tisty's, or install it again
 
-In **Settings › Plugins**, the **Installed** list has a row for each one, with its switch. Beside it you see how many you use, for example **On: 4 of 5**.
+**Settings › Plugins** has two parts: **From the community** on top and **Official** below, with a card for each of the five. The blue seal beside a name says Tisty made it.
 
-- **Turn it off**: use its switch. It counts at once, only on this computer, and it stays off even if you close Tisty or update it.
-- **Turn it on**: use the same switch. It comes back as you left it, with no restart.
-- **Remove it**: open the **«…»** menu of its row and choose **Remove**. Its files, its permissions and what it saved are deleted. It does not come back by itself when you update Tisty.
-- **Install it again**: below the list, at **By Tisty, not installed**, press **Choose permissions** beside its name. It needs no internet. Tisty shows you what it needs and, apart, what is optional, unmarked: mark what you want to give it and press **Install**.
+The official ones have no switch: if you do not use one, you remove it.
 
-The blue **Official** mark beside a name says Tisty made it.
+- **Remove it**: open the **«…»** menu of its card and choose **Remove**. Its files, its permissions and what it saved are deleted. It does not come back by itself when you update Tisty.
+- **Install it again**: its card stays among the official ones, dimmed. Press **Install**. It needs no internet. Tisty shows you what it needs and, apart, what is optional, unmarked: mark what you want to give it and confirm with **Install**.
+- **If you had one turned off** in an earlier version, it stays off on this computer. Press **Turn on** on its card and it comes back as you left it, with no restart. After that it is not turned off again.
 
 ## Install other plugins
 
@@ -37,27 +36,27 @@ The blue **Official** mark beside a name says Tisty made it.
 
 The directory shows only Tisty's own until you turn on **Allow community plugins**, in **Settings › Plugins**. It is off by default.
 
-Community plugins are made by other people. The ones in the directory passed an automatic review and are signed, so nobody can change them on the way. They can still have faults: install one only if you trust its author. If you turn that switch off, community plugins stop and do not open until you turn it on.
+Community plugins are made by other people. The ones in the directory passed an automatic review and are signed, so nobody can change them on the way. They can still have faults: install one only if you trust its author. Each one you install has its card under **From the community**, with its own switch: turned off, it stays off even if you close Tisty or update it. If you turn off **Allow community plugins**, they all stop and do not open until you turn it on.
 
 With the switch on you can also install one that is not in the directory, with **Install from a file…**. Tisty did not review it.
 
 Do you want to make one? Start with the [developer guide](https://plugins.tisty.app/).
 
-## What happens to your things when you turn one off or remove it
+## What happens to your things when you remove one
 
 Your tasks and documents stay as they are. This is what changes:
 
 - **Your diary and your ideas** stay in your Library. They open and are edited like any Markdown document, and the quick capture no longer offers that mode.
-- **Your diagrams** show as a code block inside the document. When you turn **Diagrams** on, the drawing comes back.
+- **Your diagrams** show as a code block inside the document. When you install **Diagrams** again, the drawing comes back.
 - **The links** between your tasks and documents go on working. Without **Brainsty** only the map is gone.
 - **Your rules, skills and hooks** stay in their folder and open like any document, without their card or the sync buttons. Tisty stops writing in your assistants' files, which stay as they were. Your assistants' connection to Tisty does not change. Nor can they propose changes in that folder; what they had already proposed you can approve or discard.
 
-Removing it also loses what the plugin kept apart, such as what you wrote in the **Diary** and have not sent yet.
+What is lost is what the plugin kept apart, such as what you wrote in the **Diary** and have not sent yet.
 
 > [!NOTE]
-> Turning **Agents** off or removing it does not take out your hooks: your assistants go on running them. To stop one, first use [**Take it out of the agents**](Hooks-and-Skills#register) on its page.
+> Removing **Agents** does not take out your hooks: your assistants go on running them. To stop one, first use [**Take it out of the agents**](Hooks-and-Skills#register) on its page.
 >
-> When you turn **Agents** on again, Tisty goes back to writing where it left off. If you changed a file by hand in the meantime, it does not replace it without asking you.
+> When you install **Agents** again, Tisty goes back to writing where it left off. If you changed a file by hand in the meantime, it does not replace it without asking you.
 
 ## Permissions
 
@@ -68,7 +67,7 @@ None of the five asks to connect to the internet.
 
 **To see them or take them back**
 
-1. In **Settings › Plugins**, open the **«…»** menu of its row and choose **Configure**.
+1. In **Settings › Plugins**, open the **«…»** menu of its card and choose **Configure**.
 2. Under **Permissions given** is each one, with its reason and a switch.
 3. Turn off the one you want to take back. It counts from that moment.
 
@@ -77,9 +76,9 @@ None of the five asks to connect to the internet.
 
 **If a new version asks for new permissions**
 
-Its row says **Paused** and the plugin does not open until you answer, even if what is new is optional.
+Its card says **Paused** and the plugin does not open until you answer, even if what is new is optional.
 Meanwhile, Tisty does the same without it.
-Press **See what it asks for**, in that row: you see what is new first and, below, the permissions it already has. Mark the optional ones you want to give it and press **Update**.
+Press **See what it asks for**, on that card: you see what is new first and, below, the permissions it already has. Mark the optional ones you want to give it and press **Update**.
 If the new version only stops asking for something, Tisty does not ask you.
 It does not ask either the first time an installer brings one of Tisty's five that you already had: what is new comes given, only that once, and what you had turned off stays off.
 
@@ -87,15 +86,15 @@ It does not ask either the first time an installer brings one of Tisty's five th
 
 If a plugin stops answering, Tisty turns it off and goes on working without it.
 
-- Its row says **Stopped** · «It stopped answering and Tisty turned it off.».
+- Its card says **Stopped** · «It stopped answering and Tisty turned it off.».
 - If you had it in front of you, a notice at the bottom right tells you, for example **Brainsty closed**.
-- To open it again, use its switch, or **Turn on again** in that notice.
+- To open it again, press **Turn on again**, on its card or in that notice. A community one opens with its switch.
 
 On a Mac, one that gets stuck can hold up Tisty's window too. If it does, quit with **⌘Q**, which takes a few seconds there, and open Tisty again. The red button answers too, but it only hides the window if you chose to keep Tisty in the menu bar. If it happens twice in a row, Tisty opens without any plugin and a notice says **Plugins are paused**: press **Load them again** to bring them back. What you had saved is not lost.
 
 What was already saved does not change. If you had something unsaved in a diagram's window, the window offers **Copy**, and Tisty's main window keeps another copy until you close it. Only the name you were typing at that moment is lost.
 
-If Tisty cannot start while it loads one, it starts without it. Its row says **Failed**, and you turn it on with its switch.
+If Tisty cannot start while it loads one, it starts without it. Its card says **Failed**. If it is Tisty's, press **Turn on again**; if it is from the community, **Load them again**, at the top of the page.
 
 ## Not the Tisty plugin for your agent
 

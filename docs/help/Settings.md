@@ -292,7 +292,7 @@ The folders you took out of the sidebar on this computer.
 - **Quick capture**: a shortcut that opens a small field over whatever you are doing. By default it is `Ctrl` + `Shift` + `Space`; here you pick another. What you type goes to Tasks, with no list.
 - **Idea · Ideas**: another shortcut, to jot straight into [Ideas](Documents#ideas). With no shortcut, `Tab` in the quick capture takes you to the idea.
 
-Each plugin that offers it adds a row here, with the name of its mode and its own. It starts with no shortcut, and one that another row uses is not offered. Turn the plugin off and its row goes, leaving the shortcut free; turn it on and the one you picked is back.
+Each plugin that offers it adds a row here, with the name of its mode and its own. It starts with no shortcut, and one that another row uses is not offered. Turn the plugin off or remove it and its row goes, leaving the shortcut free; when it is back, so is the one you picked.
 
 If another program already uses the shortcut of **Quick capture**, Tisty takes another one and says so on that same row. If it is left with none, **Overview** asks you with **Quick capture was left without a shortcut**.
 
@@ -475,13 +475,14 @@ More in [Large attachments](Sync-and-Backup#large-attachments) and [Privacy](Pri
 
 ### Plugins
 
-«They add features to Tisty. If you turn one off, your documents show as Markdown and your tasks stay the same.»
+«They add features to Tisty. Without them, your documents show as Markdown and your tasks stay the same.»
 
-- **Installed**: the ones you have, each with its switch. At first they are the five Tisty comes with, with the blue **Official** mark. In its **«…»** menu are **Configure**, with its permissions, and **Remove**.
-- **By Tisty, not installed**: the ones of Tisty's you removed, each with **Choose permissions**, to install it again. It shows only if one is missing.
-- **Allow community plugins**: lets you see and install the ones other people make. It is off by default.
-- **Explore plugins**: opens Tisty's directory, to look for one and install it.
-- **Documents**: which plugin opens each type of document, such as your diary. If it is off, the document shows as Markdown.
+- **From the community**: the ones other people make, each on its card, with its switch.
+  - **Allow community plugins**: lets you see and install them. It is off by default.
+  - **Explore plugins**: opens Tisty's directory, to look for one and install it.
+- **Official**: the five Tisty comes with, with their blue seal and no switch. One you removed stays there dimmed, with **Install** to put it back.
+- In the **«…»** menu of each card are **Configure**, with its permissions, and **Remove**.
+- **Documents**: which plugin opens each type of document, such as your diary. If it is not installed or is off, the document shows as Markdown.
 
 All of it in [Plugins](Plugins).
 

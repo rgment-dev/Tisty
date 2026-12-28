@@ -452,6 +452,7 @@ const KNOWN = [
   "agentDraftTaken",
   "agentDraftForeign",
   "communityOff",
+  "officialStaysOn",
   "communityNeedsNewerMac",
   "gone",
   "invalid",

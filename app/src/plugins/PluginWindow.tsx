@@ -39,6 +39,7 @@ import {
   stoppedNow,
   troubleOf,
   turnedOffNow,
+  turnOnWord,
   warningFor,
   withdrawnNow,
 } from "./keeping";
@@ -289,7 +290,7 @@ function Header({ kept: { row, paused }, working, onAnswer, onTurnOn }: HeaderPr
       )}
       {(stoppedNow(row, paused) || turnedOffNow(row, paused) || withdrawnNow(row) || leftOut) && (
         <button type="button" onClick={() => onTurnOn(leftOut)} disabled={working} className={mild}>
-          {t("pluginTurnOn")}
+          {t(turnOnWord(row))}
         </button>
       )}
     </div>

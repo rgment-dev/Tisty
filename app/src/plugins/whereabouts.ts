@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { type Kept, pluginConfigure, pluginKept, pluginTurnOn } from "../api/pluginKeeping";
 import { t } from "../locales";
 import { reopened } from "./health";
-import { lackedBy, stoppedNow, troubleOf, turnedOffNow } from "./keeping";
+import { lackedBy, stoppedNow, troubleOf, turnedOffNow, turnOnWord } from "./keeping";
 
 // A wait this short is over before it is worth a word.
 export const QUIET_WAIT_MS = 300;
@@ -25,7 +25,7 @@ export interface WayBack {
 
 export const wayBack = (plugin: string, { row, paused }: Kept): WayBack => {
   if (stoppedNow(row, paused) || turnedOffNow(row, paused))
-    return { label: t("pluginTurnOn"), go: () => pluginTurnOn(plugin).then(reopened) };
+    return { label: t(turnOnWord(row)), go: () => pluginTurnOn(plugin).then(reopened) };
   if (paused) return { label: t("pluginPausedLook"), go: () => pluginConfigure(plugin) };
   const [lacked] = lackedBy(row);
   return lacked

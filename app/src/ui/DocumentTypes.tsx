@@ -127,8 +127,10 @@ export function PluginsPage({ tell, fail, busy, quietly }: PageProps) {
         }}
         fail={fail}
       />
-      <PluginSheets fail={fail} />
-      <DocumentTypes busy={busy} quietly={quietly} fail={fail} turn={turn} />
+      <div className="*:mt-10">
+        <PluginSheets fail={fail} />
+        <DocumentTypes busy={busy} quietly={quietly} fail={fail} turn={turn} />
+      </div>
     </>
   );
 }

@@ -292,7 +292,7 @@ Las carpetas que sacaste de la barra lateral en este equipo.
 - **Captura rápida**: un atajo que abre un campo pequeño encima de lo que estés haciendo. Por defecto es `Ctrl` + `Shift` + `Space`; aquí eliges otro. Lo que escribes va a Tareas, sin lista.
 - **Idea · Ideas**: otro atajo, para anotar directo en [Ideas](Documentos#ideas). Sin atajo, llegas a la idea con `Tab` en la captura rápida.
 
-Cada complemento que lo ofrece agrega aquí una fila, con el nombre de su modo y el suyo. Empieza sin atajo, y un atajo que ya usa otra fila no se ofrece. Si apagas el complemento, su fila desaparece y su atajo queda libre; al encenderlo, vuelve el que elegiste.
+Cada complemento que lo ofrece agrega aquí una fila, con el nombre de su modo y el suyo. Empieza sin atajo, y un atajo que ya usa otra fila no se ofrece. Si apagas o eliminas el complemento, su fila desaparece y su atajo queda libre; cuando vuelve, vuelve también el que elegiste.
 
 Si otro programa ya usa el atajo de **Captura rápida**, Tisty toma otro y lo dice en esta misma fila. Si se queda sin ninguno, **Resumen** te lo pide con **La captura rápida se quedó sin atajo**.
 
@@ -475,13 +475,14 @@ Más en [Adjuntos grandes](Sincronizar-y-respaldar#adjuntos-grandes) y [Privacid
 
 ### Complementos
 
-«Suman funciones a Tisty. Si apagas uno, tus documentos se ven como Markdown y tus tareas siguen igual.»
+«Suman funciones a Tisty. Sin ellos, tus documentos se ven como Markdown y tus tareas siguen igual.»
 
-- **Instalados**: los que tienes, cada uno con su interruptor. Al empezar son los cinco que trae Tisty, con la marca azul **Oficial**. En su menú **«…»** están **Configurar**, con sus permisos, y **Eliminar**.
-- **De Tisty, sin instalar**: los de Tisty que eliminaste, cada uno con **Elegir permisos**, para volver a instalarlo. Solo sale si falta alguno.
-- **Permitir complementos de la comunidad**: deja ver e instalar los que hacen otras personas. Viene apagado.
-- **Explorar complementos**: abre el directorio de Tisty, para buscar uno e instalarlo.
-- **Documentos**: qué complemento abre cada tipo de documento, como tu diario. Si está apagado, el documento se ve como Markdown.
+- **De la comunidad**: los que hacen otras personas, cada uno en su tarjeta, con su interruptor.
+  - **Permitir complementos de la comunidad**: deja verlos e instalarlos. Viene apagado.
+  - **Explorar complementos**: abre el directorio de Tisty, para buscar uno e instalarlo.
+- **Oficiales**: los cinco que trae Tisty, con su sello azul y sin interruptor. El que eliminaste queda atenuado, con **Instalar** para volver a ponerlo.
+- En el menú **«…»** de cada tarjeta están **Configurar**, con sus permisos, y **Eliminar**.
+- **Documentos**: qué complemento abre cada tipo de documento, como tu diario. Si no está instalado o está apagado, el documento se ve como Markdown.
 
 Todo en [Complementos](Complementos).
 

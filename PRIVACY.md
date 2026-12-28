@@ -217,8 +217,8 @@ visible instead of making it for you.
   `private/addon-store/diary.json` on this computer, so leaving the Diary or
   closing Tisty does not lose them. It is one draft for the whole Diary, of up
   to 64 KB, and it is not encrypted. It goes once you send it or empty the box,
-  or when you remove the Diary plugin, and stays if you turn it off. It is
-  never synced, backed up, put in a parcel or shared by link.
+  or when you remove the Diary plugin. It is never synced, backed up, put in a
+  parcel or shared by link.
 - **Words a save refused** — if a document got locked or too long while you
   were writing, or a table's change came after you left its page or while that
   same place was changing, Tisty keeps what it could not save in the window's
@@ -909,9 +909,9 @@ What travels, and what stays:
 Turning it off loses nothing. You can pause one assistant, or **Stop syncing**
 for the whole folder; either way Tisty neither opens nor writes those files on
 its own: they stay as its last write left them, and your documents stay in
-Tisty. A pause belongs to this computer, like the yes. Turning the Agents
-plugin off, in Settings › Plugins, also stops Tisty from writing those files
-until you turn it on again. Deleting a rule or skill from Agents asks once,
+Tisty. A pause belongs to this computer, like the yes. Removing the Agents
+plugin, in Settings › Plugins, also stops Tisty from writing those files until
+you install it again. Deleting a rule or skill from Agents asks once,
 right then, whether to take it away from the assistants Tisty wrote it for:
 **Take away too** deletes each file after a backup, and **Only from Tisty**
 leaves them and notes them on this computer, listed with **Review** in Settings
@@ -1264,16 +1264,17 @@ and **Stop it** closes it whenever you like.
 Tisty comes with five plugins of its own, turned on: Agents, Brainsty,
 Diagrams, Diary and Ideas. They come with all their permissions already given,
 and none of them asks for the one to connect to the internet. In Settings ›
-Plugins you see those permissions, take any of them back, and turn each plugin
-off or remove it. Removing one deletes what it had saved, never your tasks or
-documents, and an update does not bring it back. One you install again shows
-you its permissions first, with the optional ones left for you to mark. If a
-new version of one asks for a new permission, even an optional one, it stays
-closed until you answer. The one exception is the first time an installer brings
-one you already had: its new permissions come given, once, and what you had
-turned off stays off. Plugins made by others stay out until you turn on
-**Allow community plugins**, which is off by default. What follows holds for
-Tisty's own and for theirs.
+Plugins you see those permissions, take any of them back, and remove the
+plugins you do not use; they have no switch to turn them off. Removing one
+deletes what it had saved, never your tasks or documents, and an update does not
+bring it back. One you install again shows you its permissions first, with the
+optional ones left for you to mark. If a new version of one asks for a new
+permission, even an optional one, it stays closed until you answer. The one
+exception is the first time an installer brings one you already had: its new
+permissions come given, once, and what you had turned off stays off until you
+turn it on. Plugins made by others stay out until you turn on **Allow community
+plugins**, which is off by default. What follows holds for Tisty's own and for
+theirs.
 
 - **A plugin reaches only the servers you approved.** It runs in a frame of its
   own, under a policy that lets it load and fetch nothing but its own package's

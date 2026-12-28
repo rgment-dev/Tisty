@@ -125,7 +125,7 @@ describe.each(["en", "es", "fr"] as const)(
       await closesWith(() => kept({ turnedOff: true }));
 
       expect(note()?.textContent).toContain(t("pluginTurnedOffWhy"));
-      await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOn") }));
+      await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOnNow") }));
 
       expect(called("plugin_turn_on")[0]?.args).toEqual({ id: "board" });
       await waitFor(() => expect(note()).toBeNull());
@@ -181,7 +181,7 @@ describe("a view that closes under the person", () => {
     await closesWith(() => kept({ turnedOff: true }));
     ipc.answers.plugin_turn_on = () => Promise.reject({ code: "unwritable" });
 
-    await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOn") }));
+    await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOnNow") }));
 
     expect(note()?.querySelector(".text-urgent")?.textContent).toBeTruthy();
   });

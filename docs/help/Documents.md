@@ -144,7 +144,7 @@ Beside Ideas, the Library shows how many ideas are still waiting.
 **The Ideas plugin draws it**
 
 - If it stops or is paused, Tisty says so over the document, with a button to open it again. Meanwhile you see the notes as Markdown, and you can write in them.
-- If you turn it off or remove it, your ideas are still there, in the same document.
+- If you remove it, your ideas are still there, in the same document.
 
 ## Diary
 

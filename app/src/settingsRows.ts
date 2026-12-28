@@ -123,7 +123,7 @@ export const ROWS = {
     "pluginsInstall",
     "pluginsInstallZip",
   ]),
-  pluginsInstalled: row("plugins", "pluginsInstalled", undefined, ["pluginsRenew"]),
+  pluginsOfficial: row("plugins", "pluginsOfficial", "pluginsOfficialWhy", ["pluginsRenew"]),
   pluginSheets: row("plugins", "pluginSheets", "pluginSheetsWhy"),
   docTypes: row("plugins", "docTypes", "docTypesWhy"),
 } satisfies Record<string, Row>;

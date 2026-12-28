@@ -3588,6 +3588,7 @@
   "quietBarWords": "bar toolbar formatting ribbon pin show",
   "communityNeedsNewerMac": "Plugins made by other people need macOS 15.5 or later.",
   "communityOff": "Community plugins are off. Turn them on in Settings › Plugins.",
+  "officialStaysOn": "Official plugins are not turned off. If you do not need one, remove it.",
   "gone": "That is no longer here.",
   "denied": "That plugin is not allowed to do this.",
   "stopped": "The plugin closed before it finished.",

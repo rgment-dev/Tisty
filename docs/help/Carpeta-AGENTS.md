@@ -525,7 +525,7 @@ Por ejemplo, haz botón derecho sobre **Agentes › Este equipo · Casa › Clau
 Algunos detalles:
 
 - **La carpeta de otro equipo solo ofrece Ocultar de la barra.** Lo que hay en ella es de ese equipo. Aquí se lee, se mueve y se copia como texto, pero no se escribe.
-- **Traer y pausar son del complemento Agentes.** Si lo apagas o no le das el permiso para sumar opciones a los menús, esas dos no salen. La pausa sigue en Configuración.
+- **Traer y pausar son del complemento Agentes.** Si lo eliminas o no le das el permiso para sumar opciones a los menús, esas dos no salen. La pausa sigue en Configuración.
 - **La pausa solo aparece mientras Agentes sincroniza.** Traída sin sincronizar, Tisty no escribe ningún archivo, y no hay nada que pausar. Tampoco aparece para un agente que no está instalado en este equipo.
 - **Una carpeta dentro de una subcarpeta**, como **Agentes › Este equipo · Casa › Claude › Pruebas**, tiene el mismo menú que **Claude**.
 - **No hay Diagrama nuevo, Carpeta nueva, Cambiar nombre, Mover a, Importar ni Desempaquetar.** Esas son acciones de tus carpetas. Dentro de Agentes, el nombre de cada carpeta es el que Tisty usa para saber a quién le escribe.
