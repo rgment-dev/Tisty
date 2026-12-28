@@ -327,7 +327,7 @@ pub fn reminded(state: &tisty_core::State) -> bool {
     state
         .tasks
         .values()
-        .any(|task| task.status == tisty_core::model::Status::Open && !task.reminders.is_empty())
+        .any(|task| task.is_open() && task.twin_of.is_none() && !task.reminders.is_empty())
 }
 
 // Asking the machine can wait on Windows, so it is done off the window's thread and without holding the session.

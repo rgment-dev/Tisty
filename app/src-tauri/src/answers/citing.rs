@@ -1,7 +1,8 @@
+use std::collections::HashSet;
 use std::sync::Mutex;
 
 use tisty_core::api::links::links::Citing;
-use tisty_core::model::DocId;
+use tisty_core::model::{DocId, TaskId};
 use tisty_markdown::Kind;
 
 use super::papers::{cannot_read, unreadable};
@@ -31,17 +32,26 @@ pub async fn doc_cited_by(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
 ) -> Answer<Option<Vec<Citing>>> {
-    let (paths, headed) = {
+    let (paths, headed, copies) = {
         let session = held(&session);
-        (session.paths.clone(), session.headed.clone())
+        (
+            session.paths.clone(),
+            session.headed.clone(),
+            session.state.copies(),
+        )
     };
     elsewhere(move || {
         let mut headed = headed
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        links::cited_by(&paths, &id, &mut headed)
+        links::cited_by(&paths, &id, &mut headed).map(|all| without(all, &copies))
     })
     .await
+}
+
+fn without(mut citing: Vec<Citing>, copies: &HashSet<TaskId>) -> Vec<Citing> {
+    citing.retain(|one| one.id.parse().map_or(true, |id| !copies.contains(&id)));
+    citing
 }
 
 #[tauri::command(async)]

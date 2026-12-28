@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::State;
 use crate::event::{Op, TaskMove};
-use crate::model::{DocId, ListId};
+use crate::model::{DocId, ListId, Task};
 use crate::state::same_name;
 
 const GUIDE_BY: &str = "Tisty";
@@ -13,7 +13,7 @@ pub fn doubled(state: &State) -> Vec<Op> {
     for group in lists_named_alike(state) {
         let keep = group[0];
         for gone in &group[1..] {
-            for task in state.tasks.values().filter(|one| one.list == Some(*gone)) {
+            for task in shown_in(state, *gone) {
                 ops.push(Op::TaskMove {
                     id: task.id,
                     d: TaskMove {
@@ -39,6 +39,14 @@ pub struct Repeated {
     pub tasks: usize,
 }
 
+// A copy shown inside its twin stays where it is: moving it would set it apart from the other.
+fn shown_in(state: &State, list: ListId) -> impl Iterator<Item = &Task> {
+    state
+        .tasks
+        .values()
+        .filter(move |one| one.list == Some(list) && one.twin_of.is_none())
+}
+
 /// The lists `doubled` would put together, named as the one that keeps the name.
 pub fn repeated(state: &State) -> Vec<Repeated> {
     lists_named_alike(state)
@@ -46,24 +54,14 @@ pub fn repeated(state: &State) -> Vec<Repeated> {
         .map(|group| Repeated {
             name: state.lists[&group[0]].name.clone(),
             lists: group.len(),
-            tasks: state
-                .tasks
-                .values()
-                .filter(|one| one.list.is_some_and(|list| group.contains(&list)))
-                .count(),
+            tasks: group.iter().map(|id| shown_in(state, *id).count()).sum(),
         })
         .collect()
 }
 
 // The list that keeps the name is the one with the most in it, then the one that came first.
 fn lists_named_alike(state: &State) -> Vec<Vec<ListId>> {
-    let held = |id: &ListId| {
-        state
-            .tasks
-            .values()
-            .filter(|one| one.list == Some(*id))
-            .count()
-    };
+    let held = |id: &ListId| shown_in(state, *id).count();
     let mut groups: Vec<Vec<ListId>> = Vec::new();
     let mut alive: Vec<_> = state.lists.values().filter(|one| !one.archived).collect();
     alive.sort_by(|a, b| {

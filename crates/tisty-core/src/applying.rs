@@ -27,8 +27,9 @@ impl State {
         task.created_by = Some(event.device.clone());
         task.created_via = event.via.clone();
         task.retally();
+        task.made = self.made_by_a_plugin(event, id, d);
         if let Some(source) = &task.source {
-            self.sourced.insert(source.clone(), id);
+            self.written_from(source.clone(), id);
         }
         self.tasks.insert(id, task);
     }

@@ -1,9 +1,10 @@
 import type { SealTold, SealTurn } from "../core";
-import { fill, t } from "../locales";
+import { fill, perCount, t } from "../locales";
 import { plainly } from "../refusal";
 import { causeSaid, waitSaid } from "../syncSaid";
 import { useMinute } from "../today";
 import { mild, strong } from "./Rows";
+import SealMissing from "./SealMissing";
 
 const AT: Record<SealTold["step"], number> = {
   claimed: 0,
@@ -28,6 +29,12 @@ const waitingSaid = (on: NonNullable<SealTold["waiting"]>, provider: string, now
   if (on === "cloud") return fill("sealWaitCloud", provider);
   if (on === "offline") return fill("sealWaitOffline", provider);
   return causeSaid(on, provider) ?? fill("sealWaitOffline", provider);
+};
+
+const stoppedSaid = ({ why, about, missing }: SealTold): string => {
+  if (!why) return t("sealStopped");
+  if (missing?.length) return perCount("sealMissing", missing.length);
+  return plainly({ code: why, name: about ?? undefined });
 };
 
 export default function SealProgress({
@@ -92,6 +99,11 @@ export default function SealProgress({
       {told.refused > 0 && (
         <p className="mt-2 text-[12.5px] text-soft">{fill("sealRefused", String(told.refused))}</p>
       )}
+      {Boolean(told.damaged) && (
+        <p className="mt-2 text-[12.5px] text-soft">
+          {perCount("sealDamagedSoFar", told.damaged ?? 0)}
+        </p>
+      )}
       {told.waiting && !told.stopped && (
         <p role="status" className="mt-2 text-[12.5px] text-soft">
           {waitingSaid(told.waiting, provider, minute)}
@@ -99,8 +111,11 @@ export default function SealProgress({
       )}
       {told.stopped && (
         <p role="alert" className="mt-2 text-[12.5px] text-urgent">
-          {told.why ? plainly({ code: told.why }) : t("sealStopped")}
+          {stoppedSaid(told)}
         </p>
+      )}
+      {told.stopped && told.missing && told.missing.length > 0 && (
+        <SealMissing missing={told.missing} unread={told.unread ?? null} closed={at > 0} />
       )}
       <p className="mt-3 text-[11.5px] text-faint">{t(footSaid)}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2 empty:hidden">

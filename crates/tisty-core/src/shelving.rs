@@ -18,19 +18,16 @@ impl State {
 
     /// An archived list that a racing writer filed into stays in sight until it is closed out.
     pub(crate) fn lists_holding_open(&self) -> std::collections::HashSet<ListId> {
-        self.tasks
-            .values()
-            .filter(|task| task.is_open())
-            .filter_map(|task| task.list)
-            .collect()
+        self.open_tasks().filter_map(|task| task.list).collect()
     }
 
-    /// Archived rather than deleted while it holds closed tasks, so their history keeps its name.
+    /// Archived rather than deleted while it holds closed tasks, so their history keeps its name. A copy shown
+    /// inside its twin is left as it is: a write of ours would set it apart.
     pub fn dropping_list(&self, id: ListId) -> Vec<Op> {
         let held: Vec<_> = self
             .tasks
             .values()
-            .filter(|task| task.list == Some(id))
+            .filter(|task| task.list == Some(id) && task.twin_of.is_none())
             .collect();
         if held.iter().all(|task| task.is_open()) {
             return vec![Op::ListDelete { id }];

@@ -231,15 +231,12 @@ label:has(> input.sr-only:focus-visible) {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-.scroller:has(.carrying) {
-  overscroll-behavior-y: contain;
-}
-
-.scroller:has(.carrying) .pinned-head {
+/* Never :has() on a scroller itself: it makes a tick in a long list restyle every row. */
+[data-tree].carrying .pinned-head {
   pointer-events: none;
 }
 
-.scroller:has(.pinned-head) [data-row] {
+[data-tree]:has(.pinned-head) [data-row] {
   scroll-margin-top: calc(var(--tisty-docs-head) + 22px);
 }
 .scroller:hover {

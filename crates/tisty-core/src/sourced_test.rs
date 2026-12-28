@@ -350,3 +350,29 @@ fn an_address_under_a_name_that_says_secret_stays_in_an_address_inside_another()
     let said = "https://e.com/setup?token_endpoint=https://oauth2.example.com/token?v=2&tab=1";
     assert_eq!(kept(said), (said.to_string(), Vec::new()));
 }
+
+#[test]
+fn a_page_made_into_a_task_on_two_computers_is_answered_by_the_one_shown() {
+    use crate::event::{DeviceId, Event, Op, TaskAdd};
+    let page = "https://example.com/a";
+    let mut state = State::default();
+    let (shown, inside) = (ulid::Ulid::from_parts(1, 0), ulid::Ulid::from_parts(2, 0));
+    let apply = |state: &mut State, device: &str, op: Op| {
+        let mut one = Event::new(DeviceId(device.into()), jiff::Timestamp::UNIX_EPOCH, op);
+        one.via = Some("plugin:feeds".into());
+        state.apply(&one);
+    };
+    for (id, device) in [(shown, "dev_a"), (inside, "dev_b")] {
+        let mut d = TaskAdd::new("read it", "a0");
+        d.source = Some(page.into());
+        apply(&mut state, device, Op::TaskAdd { id, d });
+    }
+    assert_eq!(already(&state, page), Some(shown));
+
+    let done = |id| Op::TaskDone { id, filled: false };
+    apply(&mut state, "dev_a", done(shown));
+    assert_eq!(already(&state, page), Some(inside), "the one kept open");
+
+    apply(&mut state, "dev_b", done(inside));
+    assert_eq!(already(&state, page), Some(shown), "closed, it answers");
+}

@@ -162,7 +162,7 @@ pub(super) fn list_named(state: &State, name: &str) -> Result<ListId, Refused> {
 }
 
 pub(super) fn hung_under(state: &State, task: &Task, up: TaskId) -> Result<TaskId, Refused> {
-    let Some(whole) = state.tasks.get(&up).filter(|one| !one.folded()) else {
+    let Some(whole) = state.tasks.get(&up).filter(|one| !one.put_away()) else {
         return Err(super::dropped::refused(state, up)
             .unwrap_or_else(|| Refused::Tool(format!("no task here has the id {up}."))));
     };

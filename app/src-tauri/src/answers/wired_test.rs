@@ -536,3 +536,38 @@ fn a_no_passes_on_the_error_of_turning_it_off() {
     );
     assert_eq!(failed.unwrap_err().to_string(), "the key is locked");
 }
+
+#[test]
+fn a_reminder_on_a_copy_kept_open_asks_to_wake_and_one_closed_with_its_twin_does_not() {
+    let (kept, copy) = (ulid::Ulid::from_parts(1, 1), ulid::Ulid::from_parts(2, 2));
+    let mut add = tisty_core::event::TaskAdd::new("Pay the rent", "a0");
+    add.source = Some("https://github.com/ana/calendar/pull/7".into());
+    add.reminders = vec![tisty_core::DateSpec::floating(
+        jiff::civil::date(2027, 1, 4).at(9, 0, 0, 0),
+        "UTC",
+    )];
+    let mut state = tisty_core::State::default();
+    let written = |device: &str, op| {
+        let mut event = tisty_core::event::Event::new(
+            tisty_core::DeviceId(device.into()),
+            jiff::Timestamp::UNIX_EPOCH,
+            op,
+        );
+        event.via = Some(tisty_core::agent::through_plugin("kanban-board"));
+        event
+    };
+    for (device, id) in [("desk", kept), ("laptop", copy)] {
+        let d = add.clone();
+        state.apply(&written(device, tisty_core::Op::TaskAdd { id, d }));
+    }
+
+    let mut both = state.clone();
+    for op in both.dropping(kept) {
+        both.apply(&written("desk", op));
+    }
+    assert!(!reminded(&both));
+
+    state.apply(&written("desk", tisty_core::Op::TaskDrop { id: kept }));
+    assert!(state.tasks[&copy].twin_of.is_none());
+    assert!(reminded(&state));
+}

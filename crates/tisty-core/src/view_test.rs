@@ -1,4 +1,6 @@
 use super::*;
+use crate::State;
+use crate::event::{DeviceId, Event, ListAdd, Op, TaskAdd, TaskMove, TaskPatch};
 use crate::model::{DateSpec, Status, Task};
 use ulid::Ulid;
 
@@ -578,4 +580,88 @@ fn a_part_reads_under_its_whole_then_under_its_own_project() {
     part.part_of = Some(whole.id);
 
     assert_eq!(projects(&part).collect::<Vec<_>>(), vec![whole.id, part.id]);
+}
+
+fn born_twice(state: &mut State, d: crate::event::TaskAdd) -> (TaskId, TaskId) {
+    let both = (Ulid::from_parts(1, 0), Ulid::from_parts(2, 0));
+    let mut d = d;
+    d.source = Some("https://example.com/a".into());
+    for (id, device) in [(both.0, "dev_a"), (both.1, "dev_b")] {
+        let mut one = event(Op::TaskAdd { id, d: d.clone() });
+        one.device = DeviceId(device.into());
+        one.via = Some("plugin:feeds".into());
+        state.apply(&one);
+    }
+    both
+}
+
+fn event(op: Op) -> Event {
+    Event::new(
+        DeviceId("dev_a".into()),
+        jiff::Timestamp::from_second(1).unwrap(),
+        op,
+    )
+}
+
+#[test]
+fn a_copy_shown_inside_its_twin_is_listed_and_counted_nowhere() {
+    let mut state = State::default();
+    let list = Ulid::from_parts(9, 0);
+    state.apply(&event(Op::ListAdd {
+        id: list,
+        d: ListAdd {
+            name: "Work".into(),
+            order: "a0".into(),
+            color: None,
+        },
+    }));
+    let tag = Tag::new("feed").unwrap();
+    let mut d = TaskAdd::new("read it", "a0");
+    d.list = Some(list);
+    d.tags = vec![tag.clone()];
+    let (shown, inside) = born_twice(&mut state, d);
+    state.apply(&event(Op::TaskMove {
+        id: shown,
+        d: TaskMove {
+            list: Some(None),
+            order: None,
+            part_of: None,
+        },
+    }));
+    state.apply(&event(Op::TaskUpdate {
+        id: shown,
+        d: TaskPatch {
+            tags: Some(Vec::new()),
+            ..Default::default()
+        },
+    }));
+    let copy = &state.tasks[&inside];
+    assert_eq!(copy.twin_of, Some(shown));
+
+    let ids = |all: Vec<&Task>| all.iter().map(|one| one.id).collect::<Vec<_>>();
+    assert_eq!(ids(state.open_tasks().collect()), [shown]);
+    assert_eq!(ids(state.inbox().collect()), [shown]);
+    assert!(state.tasks_in(list).next().is_none());
+    assert!(state.lists_holding_open().is_empty());
+    assert!(!state.tags().contains(&tag));
+    assert!(!state.tags_counted().contains_key(&tag));
+    for scope in [Scope::Open, Scope::Archived, Scope::Either] {
+        assert!(!scope.keeps(copy), "{scope:?}");
+        for hidden in [false, true] {
+            let asked = filter(|f| {
+                f.scope = scope;
+                f.hidden = hidden;
+            });
+            assert!(!asked.matches(copy, today()), "{scope:?} hidden {hidden}");
+        }
+    }
+
+    state.apply(&event(Op::TaskUpdate {
+        id: shown,
+        d: TaskPatch {
+            tags: Some(vec![tag.clone()]),
+            ..Default::default()
+        },
+    }));
+    assert_eq!(state.tags_counted().get(&tag), Some(&(1, 0)));
 }

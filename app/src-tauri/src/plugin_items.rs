@@ -18,7 +18,7 @@ use tisty_plugin::contributes::{Bar, Contributes};
 use tisty_plugin::record::Installed;
 use tisty_plugin::sheets::{may_show, permission_for};
 
-use crate::plugin_bridge::{Approved, cards, doc_named, doc_reached, lacks, task_reached};
+use crate::plugin_bridge::{Approved, cards, doc_named, doc_reached, lacks, task_within};
 use crate::to_window::ToWindow;
 use crate::viewing::{Shown, Views, shown_in};
 use crate::{Session, held};
@@ -362,7 +362,7 @@ fn seen(state: &State, records: &[Installed], at: Bar, id: &str) -> Option<Seen>
         Bar::Task => {
             let task = state.tasks.get(&id.parse().ok()?)?;
             Some(Seen {
-                by: by(&|one| task_reached(one, task), &|_| None),
+                by: by(&|one| task_within(one, task), &|_| None),
                 ..Seen::default()
             })
         }

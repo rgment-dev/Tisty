@@ -345,7 +345,7 @@ pub fn tally(state: &State, today: jiff::civil::Date) -> std::collections::BTree
         .filter_map(|task| task.part_of)
         .collect();
 
-    for task in state.tasks.values() {
+    for task in state.tasks.values().filter(|one| one.twin_of.is_none()) {
         let open = task.is_open();
         for (key, filter) in &asked {
             let fits = match filter.scope {

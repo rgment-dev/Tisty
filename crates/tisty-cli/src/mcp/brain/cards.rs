@@ -97,10 +97,19 @@ fn titled_at(paths: &Paths, state: &State, which: &str, args: &Value) -> Result<
     Ok(section.map_or(0, |one| one.at))
 }
 
+// A copy shown inside its twin is nobody's neighbour, and still opens by its own id.
 fn card_of(paths: &Paths, state: &State, base: Option<&Brain>, id: &str) -> Option<Card> {
     let gate = Gate::new(paths, state);
     let today = jiff::ZonedDateTime::now().date();
-    base?.card(id, today, |one| gate.sees(one)).ok().flatten()
+    let named = id.parse().ok().and_then(|id| state.tasks.get(&id));
+    let named = named.filter(|task| !task.put_away());
+    let named = named.map(|task| task.id.to_string());
+    base?
+        .card(id, today, |one| {
+            named.as_deref() == Some(one) || gate.sees(one)
+        })
+        .ok()
+        .flatten()
 }
 
 pub(in crate::mcp) fn of_doc(paths: &Paths, which: &str, args: &Value) -> Result<Value, Refused> {
@@ -183,7 +192,7 @@ pub(in crate::mcp) fn of_task(paths: &Paths, which: &str, args: &Value) -> Resul
             card,
         ));
     }
-    let Some(task) = state.tasks.get(&id).filter(|one| !one.folded()) else {
+    let Some(task) = state.tasks.get(&id).filter(|one| !one.put_away()) else {
         if state.is_erased(id) {
             return Err(gone(&state, which));
         }

@@ -102,8 +102,15 @@ pub fn of(state: &State, task: TaskId) -> Option<&Kept> {
     state.docs.values().find(|kept| kept.task_of == Some(task))
 }
 
-/// A task leaving the log for good takes its document along, so its words do not outlive it.
+/// A task leaving the log for good takes its document along, so its words do not outlive it, and the copies shown
+/// inside it: whoever erases it saw one task.
 pub fn erased_with(state: &State, task: TaskId) -> Vec<Op> {
+    let mut ops = state.along(task, |id| Op::TaskDelete { id });
+    ops.extend(alone_with(state, task));
+    ops
+}
+
+fn alone_with(state: &State, task: TaskId) -> Vec<Op> {
     let words = of(state, task).map(|one| one.id);
     // A later turn's pages hang under its first turn's words, which stay, so they are named here.
     let mut ops: Vec<Op> = words

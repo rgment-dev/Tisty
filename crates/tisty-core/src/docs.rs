@@ -18,9 +18,9 @@ mod writing;
 pub use cards::{Card, Gist, card_of, cards_of, forget_stray_cards, sighted};
 pub use carried::{
     Carried, NotesBefore, carried_at, carried_print, forget_carried, forget_what_was_carried,
-    keep_carried, keep_notes_before, keep_notes_left, keep_state_left, print_of, print_of_bytes,
-    print_of_text, read_as_printed, read_carried, read_notes_before, read_notes_left,
-    read_state_left, rewrite_if, whole_of,
+    keep_carried, keep_notes_before, keep_notes_left, keep_state_left, outwritten, print_of,
+    print_of_bytes, print_of_text, read_as_printed, read_carried, read_notes_before,
+    read_notes_left, read_state_left, rewrite_if, whole_of,
 };
 pub use highlighted::{Entry, Highlight, Marked, PageMarks, highlighted, page_marks};
 pub use prints::{Prints, Seen};

@@ -140,7 +140,7 @@ pub(super) fn matching<'a>(state: &'a State, query: &str) -> Vec<&'a Task> {
     let mut found: Vec<(usize, &Task)> = state
         .tasks
         .values()
-        .filter(|task| decided_not_to_do(task))
+        .filter(|task| decided_not_to_do(task) && task.twin_of.is_none())
         .filter_map(|task| {
             let said = format!("{} {}", task.title, reason(state, task).unwrap_or_default());
             let words = tisty_core::text::telling(&said);
@@ -169,7 +169,7 @@ pub(super) fn alike<'a>(state: &'a State, title: &str) -> Option<&'a Task> {
     state
         .tasks
         .values()
-        .filter(|task| decided_not_to_do(task))
+        .filter(|task| decided_not_to_do(task) && task.twin_of.is_none())
         .filter(|task| same_work(&wanted, &tisty_core::text::subject(&task.title)))
         .max_by_key(|task| task.completed_at)
 }

@@ -122,6 +122,37 @@ struct Stir {
     mark: u64,
 }
 
+fn stir_at(home: &Path) -> Stir {
+    std::fs::read(home.join(STIRRING))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn stir_kept(home: &Path, stir: &Stir) {
+    if let Ok(bytes) = serde_json::to_vec(stir) {
+        let _ = std::fs::create_dir_all(home);
+        let _ = tisty_core::store::write_atomic(&home.join(STIRRING), &bytes);
+    }
+}
+
+// A turn of this computer may have ended while the provider was asked, and its mark is the one that counts.
+fn stir_asked(home: &Path, read: u64, mut stir: Stir) -> u64 {
+    let kept = stir_at(home).mark;
+    if kept != read {
+        stir.mark = kept;
+    }
+    stir_kept(home, &stir);
+    stir.mark
+}
+
+/// This computer just changed what the cloud says, so the next glance brings it in without waiting for the pace.
+pub fn stirred_here(home: &Path) {
+    let mut stir = stir_at(home);
+    stir.mark = stir.mark.wrapping_add(1);
+    stir_kept(home, &stir);
+}
+
 impl Cloud {
     fn carried_lately(&self) -> bool {
         standing::last_round(&self.home).is_some_and(|last| {
@@ -618,16 +649,13 @@ impl Cloud {
     }
 
     fn stirred_last(&self) -> Stir {
-        std::fs::read(self.home.join(STIRRING))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+        stir_at(&self.home)
     }
 
     fn asked_again(&self) -> u64 {
         let poll = self.remote.limits().poll_every;
-        let at = self.home.join(STIRRING);
         let mut stir = self.stirred_last();
+        let read = stir.mark;
         let now = now_ms();
         if stir.asked_ms > 0 && now >= stir.asked_ms && now - stir.asked_ms < stir.every_ms {
             return stir.mark;
@@ -666,11 +694,7 @@ impl Cloud {
             Err(_) => every.max(poll),
         };
         stir.every_ms = u64::try_from(next.as_millis()).unwrap_or(u64::MAX);
-        if let Ok(bytes) = serde_json::to_vec(&stir) {
-            let _ = std::fs::create_dir_all(&self.home);
-            let _ = tisty_core::store::write_atomic(&at, &bytes);
-        }
-        stir.mark
+        stir_asked(&self.home, read, stir)
     }
 
     fn fresh(&self) -> PathBuf {
