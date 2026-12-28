@@ -5,8 +5,8 @@ use tisty_markdown::front;
 use super::card::Card;
 use super::trigger::{AGENTS, EVENT, TIMEOUT, TOOLS, Trigger};
 
-const NAME: &str = "name";
-const ABOUT: &str = "description";
+pub(super) const NAME: &str = "name";
+pub(super) const ABOUT: &str = "description";
 const BLOCK_MARKS: [char; 5] = ['|', '>', '+', '-', ' '];
 const YAML_WORDS: [&str; 9] = ["y", "n", "yes", "no", "true", "false", "on", "off", "null"];
 
@@ -115,7 +115,7 @@ pub fn skill_head(words: &str) -> &str {
 }
 
 /// The key as the line writes it, and what follows it.
-fn keyed<'a>(line: &'a str, key: &str) -> Option<(&'a str, &'a str)> {
+pub(super) fn keyed<'a>(line: &'a str, key: &str) -> Option<(&'a str, &'a str)> {
     let (named, said) = line.split_once(':')?;
     let bare = named.trim_end().trim_matches(['"', '\'']);
     (!named.starts_with([' ', '\t']) && bare.eq_ignore_ascii_case(key))

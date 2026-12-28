@@ -69,6 +69,7 @@ export function useKeeping(hands: Hands) {
   const [saving, setSaving] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
+  const [misheaded, setMisheaded] = useState<string | null>(null);
   const [saved, setSaved] = useState(0);
   const [behind, setBehind] = useState(0);
   const flushing = useRef<() => unknown>(() => undefined);
@@ -172,6 +173,7 @@ export function useKeeping(hands: Hands) {
           standing.current.delete(id);
           retaken.current.delete(id);
           setHeldOpen((was) => (was === id ? null : was));
+          setMisheaded((was) => (was === id ? null : was));
           setClashed(null);
           setSaved((many) => many + 1);
           caughtUp(id);
@@ -230,6 +232,7 @@ export function useKeeping(hands: Hands) {
             const now = { torn: (e as Clash).torn, front: (e as Clash).front };
             setClashed((was) => (sameClash(was, now) ? was : now));
           } else {
+            if (code?.startsWith("agentHeader")) setMisheaded(id);
             const again = !refusedForGood(e);
             if (again && live.current) retryOf(id).later();
             if (again && byRetry && failing.current.has(id)) return;
@@ -347,6 +350,7 @@ export function useKeeping(hands: Hands) {
     failing.current.delete(dropped);
     retries.current.get(dropped)?.reset();
     setHeldOpen((was) => (was === dropped ? null : was));
+    setMisheaded((was) => (was === dropped ? null : was));
   }, [pace, held]);
 
   const mineStands = useCallback(
@@ -368,6 +372,7 @@ export function useKeeping(hands: Hands) {
     waiting,
     setWaiting,
     heldOpen,
+    misheaded,
     saved,
     behind,
     keep,

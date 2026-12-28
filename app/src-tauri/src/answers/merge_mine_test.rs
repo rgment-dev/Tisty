@@ -341,3 +341,129 @@ fn standing_by_mine_keeps_the_agents_words_in_the_block_beside_the_clash() {
     assert_eq!(on_disk(&session, &id), expected);
     assert_eq!(woven(done).body, expected);
 }
+
+const SKILL_LINES: &str = "---\nagent: claude/skill/review/SKILL.md\n---\n";
+const SKILL_HEADER: &str = "---\nname: review\ndescription: Reads a diff\n---\n";
+const SKILL_WORDS: &str = "# Review\n";
+
+fn skill(header: &str, words: &str) -> String {
+    format!("{SKILL_LINES}{header}{words}")
+}
+
+fn broken_headers() -> [(&'static str, &'static str, Option<&'static str>); 3] {
+    [
+        (
+            "---\nname: review\ndescription: Reads a diff\n",
+            "agentHeaderOpen",
+            None,
+        ),
+        (
+            "---\nname: review\ndescription: Reads a diff\nnme review\n---\n",
+            "agentHeaderLine",
+            Some("nme review"),
+        ),
+        (
+            "---\nname: review\n---\n",
+            "agentHeaderLacks",
+            Some("description"),
+        ),
+    ]
+}
+
+fn on_file(session: &Session, id: &str) -> std::path::PathBuf {
+    session.paths.docs().join(format!("{id}.md"))
+}
+
+fn saved_held(session: Session, id: &str, body: &str) -> (Session, Answer<()>) {
+    let held = std::sync::Mutex::new(session);
+    let said = crate::answers::laying::saved(&held, id.to_string(), body.into(), None, None, None);
+    (held.into_inner().unwrap(), said.map(|_| ()))
+}
+
+#[test]
+fn a_save_that_breaks_a_skills_header_is_refused_and_leaves_the_file_as_it_was() {
+    for (header, code, name) in broken_headers() {
+        let (_tmp, mut session) = session();
+        let id = filed(&mut session, &skill(SKILL_HEADER, SKILL_WORDS));
+        let before = std::fs::read(on_file(&session, &id)).unwrap();
+
+        let (session, said) = saved_held(session, &id, &skill(header, SKILL_WORDS));
+
+        let refused = said.unwrap_err();
+        assert_eq!(refused.code, code);
+        assert_eq!(refused.name.as_deref(), name, "{code}");
+        assert_eq!(std::fs::read(on_file(&session, &id)).unwrap(), before);
+    }
+}
+
+#[test]
+fn a_weave_that_breaks_a_skills_header_is_refused_and_leaves_the_file_as_it_was() {
+    for (header, code, name) in broken_headers() {
+        for mine_stands in [false, true] {
+            let (_tmp, mut session) = session();
+            let was = skill(SKILL_HEADER, SKILL_WORDS);
+            let id = filed(&mut session, &was);
+            let before = std::fs::read(on_file(&session, &id)).unwrap();
+
+            let mine = skill(header, SKILL_WORDS);
+            let done = merged_held(&mut session, id.clone(), Some(&was), &mine, mine_stands);
+
+            let Err(refused) = done else {
+                panic!("{code} went through");
+            };
+            assert_eq!(refused.code, code);
+            assert_eq!(refused.name.as_deref(), name, "{code}");
+            assert_eq!(std::fs::read(on_file(&session, &id)).unwrap(), before);
+        }
+    }
+}
+
+#[test]
+fn saving_or_weaving_the_same_skill_leaves_its_file_untouched_however_its_lines_end() {
+    for ending in ["\n", "\r\n"] {
+        let (_tmp, mut session) = session();
+        let body = skill(SKILL_HEADER, SKILL_WORDS).replace('\n', ending);
+        let id = filed(&mut session, &body);
+        std::fs::write(on_file(&session, &id), &body).unwrap();
+        let logged = |session: &Session| {
+            tisty_core::store::read_all(session.paths.store())
+                .unwrap()
+                .len()
+        };
+        let told_before = logged(&session);
+
+        let (mut session, said) = saved_held(session, &id, &body);
+        said.unwrap();
+        assert_eq!(
+            std::fs::read(on_file(&session, &id)).unwrap(),
+            body.as_bytes()
+        );
+
+        assert_eq!(logged(&session), told_before);
+        merged_held(&mut session, id.clone(), Some(&body), &body, false).unwrap();
+        assert_eq!(
+            std::fs::read(on_file(&session, &id)).unwrap(),
+            body.as_bytes()
+        );
+    }
+}
+
+#[test]
+fn a_header_already_broken_does_not_hold_back_the_words_under_it() {
+    for (header, code, _) in broken_headers() {
+        let (_tmp, mut session) = session();
+        let id = filed(&mut session, &skill(header, SKILL_WORDS));
+        let next = skill(header, "# Review\n\nMore.\n");
+
+        let (session, said) = saved_held(session, &id, &next);
+
+        assert!(said.is_ok(), "{code}: {:?}", said.err().map(|one| one.code));
+        assert_eq!(on_disk(&session, &id), next);
+
+        let mut session = session;
+        let woven_next = skill(header, "# Review\n\nMore.\n\nLast.\n");
+        let done = merged_held(&mut session, id.clone(), Some(&next), &woven_next, false);
+        assert!(done.is_ok(), "{code}: {:?}", done.err().map(|one| one.code));
+        assert_eq!(on_disk(&session, &id), woven_next);
+    }
+}

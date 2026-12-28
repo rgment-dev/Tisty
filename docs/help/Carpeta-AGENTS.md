@@ -999,9 +999,10 @@ Está debajo de la ficha, en su propia hoja. Es lo que escribiste, tal cual, sin
 Están a la derecha de las etiquetas.
 
 - **Editar** abre el texto en Markdown plano, tal como lo recibe el agente. **Listo** lo vuelve a cerrar. Fuera de la edición, el texto se ve como siempre.
-  - Solo se ve el texto. El encabezado de una skill (`name`, `description`) queda fuera del editor, así que no se rompe mientras escribes.
-  - Para cambiar el encabezado, usa **Cambiar** junto a **Encabezado**, en el cuadro de datos. Cambian solo esas dos líneas: cada otra línea del encabezado queda como está.
-  - El bloque interno de Tisty (`agent:`, `title:`) tampoco aparece. Las líneas `hook-` de un hook cambian con **Cambiar** junto a **Corre**.
+  - El encabezado del archivo se ve junto al texto, y escribes en los dos: el `name` y la `description` de una skill, los `paths` o `globs` de una regla.
+  - Un encabezado que el agente no podría leer no se guarda. Tisty dice qué línea falla, y lo que escribiste sigue en pantalla hasta que lo corrijas.
+  - Para cambiar el nombre o la descripción de una skill sin abrir el texto, usa **Cambiar** junto a **Encabezado**, en el cuadro de datos. Cambian solo esas dos líneas: cada otra línea del encabezado queda como está.
+  - El bloque interno de Tisty (`agent:`, `title:`) no aparece. Las líneas `hook-` de un hook cambian con **Cambiar** junto a **Corre**.
   - En una regla `.mdc`, Tisty te sugiere las claves que le faltan, `description`, `globs` y `alwaysApply`, con una pista de cómo escribirlas.
   - Si al encabezado de una skill le falta `name` o `description`, no se puede leer o le falta la línea `---` que lo cierra, la ficha lo avisa en ámbar. El encabezado se ve entonces junto al texto, así que nada queda oculto.
   - **Reparar el encabezado** te pide el nombre y la descripción. En un encabezado cerrado por su `---`, Tisty reescribe esas dos líneas donde están, deja una sola copia de una clave escrita dos veces y conserva cada otra línea tal cual. En un archivo sin encabezado o sin el `---` que lo cierra, pone un encabezado nuevo antes y conserva cada línea.

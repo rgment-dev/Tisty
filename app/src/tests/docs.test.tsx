@@ -15,6 +15,7 @@ import { CARD_WITHIN_MS, CARDS_KEPT } from "../plugins/useCardStanding";
 import { tellWent } from "../plugins/went";
 import { cut, leftUnsaved, PATIENCE, type SaveTurn, settled, unansweredWords } from "../saving";
 import Docs from "../ui/Docs";
+import { docReach } from "../ui/editorReach";
 import { askedFor, keptStopped, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 
@@ -23,7 +24,7 @@ const store = vi.hoisted(() => ({
   writes: [] as { id: string; body: string; anyway: boolean; since?: unknown; turn?: unknown }[],
   clash: false,
   hang: null as "lost" | "lands" | null,
-  moved: null as { code: string; landed?: number } | null,
+  moved: null as { code: string; landed?: number; name?: string } | null,
   barred: null as string | null,
   merges: [] as { base: string; mine: string; turn?: unknown }[],
   stood: [] as { id: string; base: unknown; mine: string }[],
@@ -432,6 +433,21 @@ describe("the document being written", () => {
     expect(notOpen()).toBeNull();
     expect(document.querySelector("[data-away]")).toBeNull();
     expect(store.writes).toEqual([]);
+  });
+
+  it.each([
+    ["a plain document a new page", "# Compras\n", true],
+    ["the ideas nobody draws no new page", NOTES, false],
+  ])("offers %s from the / menu", async (_, body, offered) => {
+    store.bodies["a3f1-0002"] = body;
+    store.asking = null;
+    setOpen([]);
+    show("a3f1-0002");
+
+    await waitFor(() => expect(store.asking?.kinds).toContain("file"));
+    await waitFor(() => expect(editorNow().value).toContain(body.trim().split("\n")[0]));
+    await act(async () => {});
+    expect((store.asking as Asking | null)?.kinds.includes("newPage")).toBe(offered);
   });
 
   it("takes the side panel and its button away in focus mode, and brings them back", async () => {
@@ -1860,6 +1876,12 @@ const lendCard = (over: object = {}) => {
   setOpen([cardPlugin(over)]);
 };
 
+const lendCommunity = () => {
+  lendCard();
+  store.card = { plugin: "agents", card: "file", entry: "card.html", official: false };
+  setOpen([{ ...cardPlugin(), provenance: "listed" as const }]);
+};
+
 const takeCardBack = () => {
   store.card = null;
   store.cardHeld = null;
@@ -1891,6 +1913,14 @@ const pressCardEdit = async (file: string) => {
 };
 
 const editorNow = () => screen.getByLabelText("editor") as HTMLTextAreaElement;
+
+const pressCardDone = async (file: string) => {
+  const card = store.cards.filter((one) => one.doc === file).pop();
+  await act(async () => {
+    card?.acted();
+    await card?.methods["card.setEditing"].run({ on: false });
+  });
+};
 
 describe("an agent's document", () => {
   const RULE = "---\nagent: claude/rule/CLAUDE.md\n---\n# Reglas\n\nSé breve.\n";
@@ -1987,7 +2017,9 @@ describe("an agent's document", () => {
     await cardShown(FILE);
     await waitFor(() => expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n"));
     expect(editorNow().readOnly).toBe(true);
-    expect(border().textContent).toContain(fill("pluginSheetBy", "Agents"));
+    expect(border().textContent).not.toContain(fill("pluginSheetBy", "Agents"));
+    for (const word of ["pluginSheetPlain", "pluginSheetWith"] as const)
+      expect(screen.queryByRole("button", { name: fill(word, "Agents") })).toBeNull();
     expect(document.querySelector("[data-beside]")).toBeNull();
     expect(document.querySelector("[data-side-turn]")).toBeNull();
   });
@@ -2012,17 +2044,115 @@ describe("an agent's document", () => {
     expect(last?.body).toBe("---\nagent: claude/rule/CLAUDE.md\n---\n# Reglas\n\nSé muy breve.\n");
   });
 
-  it("keeps a skill's header byte for byte under what is written below its card", async () => {
-    const front =
-      '---\r\nagent: claude/skill/review/SKILL.md\r\n---\r\n---\r\nname:   review\r\ndescription: "Reads: a diff"\r\n...\r\n';
-    store.bodies[FILE] = `${front}# Review\n`;
+  const AGENT_LINES = "---\nagent: claude/skill/review/SKILL.md\n---\n";
+  const SKILL_HEADER = "---\nname: review\ndescription: Reads a diff\n---\n";
+  const asSkill = (ending: string) => {
+    const whole = `${AGENT_LINES}${SKILL_HEADER}# Review\n`.split("\n").join(ending);
+    store.bodies[FILE] = whole;
     store.agent = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
+    return whole;
+  };
+  const settledWrites = () => act(() => new Promise<void>((done) => setTimeout(done, 900)));
+  const once = (body: string) => {
+    expect(body.split("name: review")).toHaveLength(2);
+    expect(body.split("agent: claude/skill")).toHaveLength(2);
+  };
+
+  it("shows a skill's header among the words while they are written, and gives it back to the card after", async () => {
+    asSkill("\n");
+    opened();
+    await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
+    await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().value).toBe(`${SKILL_HEADER}# Review\n`));
+    await pressCardDone(FILE);
+    await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
+    expect(editorNow().readOnly).toBe(true);
+  });
+
+  it.each([
+    ["LF", "\n"],
+    ["CRLF", "\r\n"],
+  ])("saves nothing when a skill in %s is opened and left as it was", async (_, ending) => {
+    const whole = asSkill(ending);
     opened();
     await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().value).toContain("name: review"));
+    await pressCardDone(FILE);
+    await act(() => settled());
+    await settledWrites();
+    expect(store.writes).toEqual([]);
+    expect(store.bodies[FILE]).toBe(whole);
+  });
+
+  it.each([
+    ["LF", "typed and left", "\n"],
+    ["CRLF", "typed and left", "\r\n"],
+    ["LF", "typed at the last instant", "\n"],
+    ["CRLF", "typed at the last instant", "\r\n"],
+  ])("keeps a skill's header once in what is saved, in %s, %s", async (_, how, ending) => {
+    asSkill(ending);
+    opened();
+    await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().value).toContain("name: review"));
+    const typed = `${SKILL_HEADER}# Review\n\nMore.\n`;
+    fireEvent.change(editorNow(), { target: { value: typed } });
+    if (how === "typed and left") await settledWrites();
+    const closing = store.onWrite;
+    await pressCardDone(FILE);
+    if (how === "typed at the last instant") act(() => closing?.(`${typed}Last.\n`, FILE));
+    await settledWrites();
+
+    const last = how === "typed at the last instant" ? "Last." : "More.";
+    expect(store.bodies[FILE]).toContain(last);
+    for (const { body } of store.writes) once(body);
+    once(store.bodies[FILE] ?? "");
+    await waitFor(() => expect(editorNow().value).not.toContain("name: review"));
+  });
+
+  it("opens the editor again on a refused header until it is mended", async () => {
+    asSkill("\n");
+    opened();
+    await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().value).toContain("name: review"));
+    const broken = "---\nname: review\nnme review\n---\n# Review\n";
+    store.barred = "agentHeaderLine";
+    fireEvent.change(editorNow(), { target: { value: broken } });
+    await settledWrites();
+    await pressCardDone(FILE);
+    await settledWrites();
+    await waitFor(() => expect(editorNow().readOnly).toBe(false));
+    expect(editorNow().value).toBe(broken);
+
+    store.barred = null;
+    const mended = `${SKILL_HEADER}# Review\n`;
+    fireEvent.change(editorNow(), { target: { value: mended } });
+    await waitFor(() => expect(store.bodies[FILE]).toBe(`${AGENT_LINES}${mended}`), {
+      timeout: 3000,
+    });
+    await pressCardDone(FILE);
     await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
-    fireEvent.change(editorNow(), { target: { value: "# Review\n\nMore.\n" } });
-    await waitFor(() => expect(store.writes.length).toBeGreaterThan(0), { timeout: 3000 });
-    expect(store.writes[store.writes.length - 1]?.body).toBe(`${front}# Review\n\nMore.\n`);
+  });
+
+  it("keeps the words on screen and says why when the header is refused", async () => {
+    asSkill("\n");
+    const onError = vi.fn();
+    opened(onError);
+    await pressCardEdit(FILE);
+    await waitFor(() => expect(editorNow().value).toContain("name: review"));
+    const broken = "---\nnme review\n---\n# Review\n";
+    store.moved = { code: "agentHeaderLine", name: "nme review" };
+    fireEvent.change(editorNow(), { target: { value: broken } });
+
+    await waitFor(() =>
+      expect(onError).toHaveBeenCalledWith(fill("agentHeaderLine", "nme review")),
+    );
+    expect(editorNow().value).toBe(broken);
+
+    const mended = `${SKILL_HEADER}# Review\n`;
+    fireEvent.change(editorNow(), { target: { value: mended } });
+    await waitFor(() => expect(store.bodies[FILE]).toBe(`${AGENT_LINES}${mended}`), {
+      timeout: 3000,
+    });
   });
 
   const skillOf = (name: string) =>
@@ -2051,14 +2181,18 @@ describe("an agent's document", () => {
     );
     const { rerender } = render(at(FILE));
     await waitFor(() => expect(editorNow().value).toBe("# First\n"));
-    if (mine) await pressCardEdit(FILE);
+    if (mine) {
+      await pressCardEdit(FILE);
+      await waitFor(() => expect(editorNow().value).toContain("name: review"));
+    }
+    const held = editorNow().value;
     const before = store.onWrite;
     rerender(at(NEXT));
     await waitFor(() => expect(editorNow().value).toBe("# Second\n"));
 
-    act(() => store.onWrite?.("# First\n\nlate\n", FILE));
+    act(() => store.onWrite?.(`${held}\nlate\n`, FILE));
     await waitFor(() => expect(store.bodies[FILE]).toBe(`${mine}# First\n\nlate\n`));
-    act(() => before?.("# First\n\nlater\n", FILE));
+    act(() => before?.(`${held}\nlater\n`, FILE));
     await waitFor(() => expect(store.bodies[FILE]).toBe(`${mine}# First\n\nlater\n`));
 
     expect(store.bodies[NEXT]).toBe(`${other}# Second\n`);
@@ -2151,8 +2285,24 @@ describe("an agent's document", () => {
     },
   );
 
-  it("is turned to Markdown from the border over its card, and back to the card", async () => {
+  it("is not to be turned to Markdown while Tisty's own keeps it", async () => {
     opened();
+    await cardShown(FILE);
+    expect(docReach()?.turns).toBe(false);
+  });
+
+  it("turns as any other document with Agents off", async () => {
+    setOpen([]);
+    opened();
+    await waitFor(() => expect(docReach()?.turns).toBe(true));
+  });
+
+  it("is turned to Markdown from the border over a community plugin's card, and back to the card", async () => {
+    lendCommunity();
+    opened();
+    await cardShown(FILE);
+    expect(docReach()?.turns).toBe(true);
+    expect(border().textContent).toContain(fill("pluginSheetBy", "Agents"));
     await cardShown(FILE);
     const rolls = () => screen.getByTestId("sheet").hasAttribute("data-rolls");
     expect(rolls()).toBe(true);
@@ -2177,6 +2327,7 @@ describe("an agent's document", () => {
     await waitFor(() => expect(editorNow().value).toBe(RULE));
     expect(cardOf(FILE)).toBeNull();
     expect(onError).toHaveBeenCalledWith(fill("pluginSheetStopped", "Agents"));
+    expect(screen.queryByRole("button", { name: fill("pluginSheetPlain", "Agents") })).toBeNull();
     await userEvent.click(turnButton("pluginSheetWith"));
     await cardShown(FILE);
   });
@@ -2184,6 +2335,7 @@ describe("an agent's document", () => {
   it.each(["its card fails", "it is turned to Markdown"])(
     "starts over with the whole skill when %s while its words are written, and writes its header once",
     async (how) => {
+      if (how === "it is turned to Markdown") lendCommunity();
       const agent = "---\nagent: claude/skill/review/SKILL.md\n---\n";
       const header = "---\nname: review\ndescription: Reads a diff\n---\n";
       const front = `${agent}${header}`;
@@ -2191,8 +2343,8 @@ describe("an agent's document", () => {
       store.agent = { ...(store.agent as object), kind: "skill", name: "review/SKILL.md" };
       opened();
       await pressCardEdit(FILE);
-      await waitFor(() => expect(editorNow().value).toBe("# Review\n"));
-      fireEvent.change(editorNow(), { target: { value: "# Review\n\nMore.\n" } });
+      await waitFor(() => expect(editorNow().value).toBe(`${header}# Review\n`));
+      fireEvent.change(editorNow(), { target: { value: `${header}# Review\n\nMore.\n` } });
 
       if (how === "its card fails") act(() => store.cards[store.cards.length - 1]?.fails());
       else await userEvent.click(turnButton("pluginSheetPlain"));
@@ -2520,7 +2672,7 @@ describe("going from one document to another of the agents", () => {
     await card("Alpha");
     const line = () => document.querySelector("[data-sheet-border]");
     const first = line();
-    expect(first?.textContent).toContain(fill("pluginSheetBy", "Agents"));
+    expect(first?.textContent).not.toContain(fill("pluginSheetBy", "Agents"));
     let answer: () => void = () => undefined;
     store.cardHeld = new Promise((done) => {
       answer = done;
@@ -2531,7 +2683,7 @@ describe("going from one document to another of the agents", () => {
 
     expect(anyCard("Bravo")).toBeNull();
     expect(line()).toBe(first);
-    expect(line()?.textContent).toContain(fill("pluginSheetBy", "Agents"));
+    expect(line()?.textContent).not.toContain(fill("pluginSheetBy", "Agents"));
     await act(async () => answer());
     await card("Bravo");
     expect(line()).toBe(first);

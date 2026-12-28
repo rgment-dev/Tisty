@@ -999,9 +999,10 @@ It sits below the card, on its own sheet. It is what you wrote, as is, with no s
 They are to the right of the labels.
 
 - **Edit** opens the text as plain Markdown, just as the agent gets it. **Done** closes it again. Outside editing, the text looks as always.
-  - Only the words show. A skill's header (`name`, `description`) stays out of the editor, so it can't break while you write.
-  - To change the header, use **Change** beside **Header**, in the facts box. Only those two lines change: every other line of the header stays as it is.
-  - Tisty's own block (`agent:`, `title:`) does not show either. A hook's `hook-` lines change with **Change** beside **Runs**.
+  - The file's own header shows with the words, and you write in both: a skill's `name` and `description`, a rule's `paths` or `globs`.
+  - A header the agent couldn't read isn't saved. Tisty says which line fails, and what you wrote stays on screen until you mend it.
+  - To change a skill's name or description without opening the text, use **Change** beside **Header**, in the facts box. Only those two lines change: every other line of the header stays as it is.
+  - Tisty's own block (`agent:`, `title:`) does not show. A hook's `hook-` lines change with **Change** beside **Runs**.
   - On a `.mdc` rule, Tisty suggests the keys it lacks, `description`, `globs` and `alwaysApply`, with a hint of how to write them.
   - If a skill's header lacks `name` or `description`, can't be read, or has no closing `---`, the card says so in amber. The header then shows with the words, so nothing is hidden.
   - **Repair header** asks for the name and the description. On a header closed by its `---`, Tisty rewrites those two lines where they stand, keeps one copy of a key written twice and leaves every other line as it is. On a file with no header or no closing `---`, it puts a new header before it and keeps every line.

@@ -22,6 +22,8 @@ export type DocReach = {
   readonly sheets?: Switch;
   readonly landscape?: Switch;
   readonly widens?: boolean;
+  /** Whether it can be seen as Markdown as well as drawn. */
+  readonly turns?: boolean;
 };
 
 type Sheeted = { readonly room: () => Element | null; readonly reach: () => PageReach | null };

@@ -50,6 +50,8 @@ const useOwner = (id: string) => useHosted().plugins.find((one) => one.id === id
 interface BorderProps {
   readonly plugin: string;
   readonly plain: boolean;
+  /** Agents always shows its own: Markdown is only where its card failed. */
+  readonly always?: boolean;
   readonly onTurn: (plain: boolean) => void;
   /** Who may read it, for a type that has a door. */
   readonly children?: ReactNode;
@@ -57,22 +59,32 @@ interface BorderProps {
   readonly shared?: ReactNode;
 }
 
-export function SheetBorder({ plugin, plain, onTurn, children, shared }: BorderProps) {
+export function SheetBorder({
+  plugin,
+  plain,
+  always = false,
+  onTurn,
+  children,
+  shared,
+}: BorderProps) {
   const name = useOwner(plugin)?.name ?? plugin;
+  const told = plain || !always;
   return (
     <div
       data-sheet-border
       className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 px-4 pb-1 text-[11.5px] text-faint"
     >
       {children}
-      {!plain && <span className="min-w-0 truncate">{fill("pluginSheetBy", name)}</span>}
-      <button
-        type="button"
-        onClick={() => onTurn(!plain)}
-        className="shrink-0 rounded-md px-2 py-1 text-accent hover:bg-hover"
-      >
-        {plain ? fill("pluginSheetWith", name) : t("pluginSheetPlain")}
-      </button>
+      {told && !plain && <span className="min-w-0 truncate">{fill("pluginSheetBy", name)}</span>}
+      {told && (
+        <button
+          type="button"
+          onClick={() => onTurn(!plain)}
+          className="shrink-0 rounded-md px-2 py-1 text-accent hover:bg-hover"
+        >
+          {plain ? fill("pluginSheetWith", name) : t("pluginSheetPlain")}
+        </button>
+      )}
       {shared}
     </div>
   );

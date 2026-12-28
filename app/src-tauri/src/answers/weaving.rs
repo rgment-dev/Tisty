@@ -94,6 +94,7 @@ pub(crate) fn merged(
             None => preferred().map_or_else(|| mine.to_string(), |one| one.whole),
         };
         let whole = ended_as(&theirs, whole);
+        super::laying::unbroken_header(&theirs, &whole)?;
         let seen = docs::print_of_text(&theirs);
         let landed = match mine_stands {
             true => {
