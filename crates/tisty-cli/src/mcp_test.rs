@@ -860,9 +860,12 @@ fn hanging_a_page_in_a_text_another_computer_wrote_over_never_makes_it_the_last_
     let mut agent = opened("dev_agent");
     // What hanging a page writes where the book already names it.
     let here = docs::read(&paths.docs(), "dev_a-0001").unwrap();
-    assert!(retold(&state(), &mut agent, "dev_a-0001", &here).is_ok());
+    assert!(reread(&state(), &mut agent, "dev_a-0001", &here).is_ok());
 
     assert_eq!(print(), Some(print_of_text(last)));
+
+    assert!(retold(&state(), &mut agent, "dev_a-0001", &here).is_ok());
+    assert_eq!(print(), Some(print_of_text(older)), "written on purpose");
 
     let edited = "# Libro\n\nalgo más\n\n![Uno](tisty:doc/dev_a-0002)\n";
     assert!(retold(&state(), &mut agent, "dev_a-0001", edited).is_ok());

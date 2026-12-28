@@ -191,7 +191,7 @@ fn opening_an_older_text_for_rounds_on_end_never_makes_it_the_last_one() {
     );
     for _ in 0..4 {
         assert_eq!(read_minded(&two.session, file.clone()).unwrap(), OLDER);
-        assert!(!held(&two.session).retell(&file, OLDER, None));
+        assert!(!held(&two.session).reread(&file, OLDER));
         let _ = two.round(&plain);
     }
 
@@ -365,4 +365,28 @@ fn a_look_given_to_one_language_leaves_alone_another_that_was_written_over_elsew
         EN_LAST,
         "where it is whole it takes the look"
     );
+}
+
+#[test]
+fn an_older_text_someone_chooses_on_purpose_is_told_as_the_last_one() {
+    let (one, two) = (machine(), machine());
+    let plain = Arc::new(Shelf::default());
+    let file = crate::answers::papers::doc_made(&mut held(&one.session), None, None, false)
+        .unwrap()
+        .id;
+    one.writes(&file, OLDER);
+    two.keeps_the_store_of(&one);
+    one.knows(&two);
+    two.knows(&one);
+    one.round(&plain).unwrap();
+    two.round(&plain).unwrap();
+    one.writes(&file, LAST);
+    one.round(&plain).unwrap();
+    spoiled(&plain, &format!("sealed/docs/{file}.md"));
+    let _ = two.round(&plain);
+
+    two.writes(&file, OLDER);
+
+    let print = tisty_core::docs::print_of_text(OLDER);
+    assert_eq!(two.last(&file), Some(print));
 }

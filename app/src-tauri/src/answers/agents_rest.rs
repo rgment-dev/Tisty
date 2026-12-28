@@ -56,7 +56,7 @@ pub(crate) fn round_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -
 // Tags an earlier build took from an assistant's words go; the approval stays, since it goes by print.
 pub(super) fn untagged(session: &mut Session) {
     for (file, body) in tagged(session) {
-        session.retell(&file, &body, None);
+        session.reread(&file, &body);
     }
 }
 

@@ -504,7 +504,17 @@ impl Session {
     /// `hand` is the alias to seal on the note, and only a write by the person has one: reading
     /// a body back to keep the state honest is not writing into it.
     pub fn retell(&mut self, file: &str, body: &str, hand: Option<String>) -> bool {
-        self.told(file, body, tisty_core::event::Said::of(body).by(hand))
+        self.told(
+            file,
+            body,
+            tisty_core::event::Said::of(body).by(hand),
+            false,
+        )
+    }
+
+    /// The same for a body read and not written: one another computer wrote over since is not told as the last.
+    pub fn reread(&mut self, file: &str, body: &str) -> bool {
+        self.told(file, body, tisty_core::event::Said::of(body), true)
     }
 
     /// Whether this computer was left with that text after another wrote over it, so reading it is no news.
@@ -526,7 +536,7 @@ impl Session {
     /// Words a plugin wrote: signed by it, never with the person's alias, and they approve nothing.
     pub fn retell_by_plugin(&mut self, file: &str, body: &str, via: String) -> bool {
         let was = self.store.speaks_through(Some(via));
-        let told = self.told(file, body, tisty_core::event::Said::of(body));
+        let told = self.told(file, body, tisty_core::event::Said::of(body), false);
         self.store.speaks_through(was);
         told
     }
@@ -539,6 +549,7 @@ impl Session {
             file,
             body,
             tisty_core::event::Said::of(body).by(hand).agreed(),
+            false,
         )
     }
 
@@ -563,11 +574,11 @@ impl Session {
         }
     }
 
-    fn told(&mut self, file: &str, body: &str, said: tisty_core::event::Said) -> bool {
+    fn told(&mut self, file: &str, body: &str, said: tisty_core::event::Said, read: bool) -> bool {
         let mut told = self.state.settling(file, body);
         if let Some(kept) = self.state.docs.values().find(|one| one.file == file)
             && said.news_for(kept)
-            && (said.agreed || !self.outwritten(kept, &said))
+            && !(read && self.outwritten(kept, &said))
         {
             told.push(Op::DocSaid {
                 id: kept.id,

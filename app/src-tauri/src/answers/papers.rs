@@ -595,7 +595,7 @@ pub fn doc_page(
     if let Some(up) = over
         && let Ok(body) = tisty_core::api::documents::docs::read(&session.paths.docs(), &up)
     {
-        session.retell(&up, &body, None);
+        session.reread(&up, &body);
     }
     Ok(())
 }
@@ -1282,7 +1282,7 @@ pub fn doc_order(
     id: String,
     body: String,
 ) -> Answer<bool> {
-    Ok(held(&session).retell(&id, &body, None))
+    Ok(held(&session).reread(&id, &body))
 }
 
 #[cfg(test)]
