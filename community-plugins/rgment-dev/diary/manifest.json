@@ -1,0 +1,73 @@
+{
+  "id": "diary",
+  "name": "Diary",
+  "version": "0.1.10",
+  "api": "1.0.0",
+  "description": "Shows your diary day by day, where you write, correct and stick short notes. To do that, it reads everything you wrote in it. Your days stay as Markdown on your computer. It never connects to the internet.",
+  "categories": ["personal", "writing"],
+  "keywords": ["journal", "day", "notes", "daily"],
+  "about": "Write what happened today right above your days, or stick a short note on the day. Click a day to correct it. The quick capture has a Diary mode too.\n\nTisty keeps your days as Markdown. This plugin reads them to show them and to let you correct them, and Tisty asks you before anything is removed. If you turn it off, they stay where they are.\n\nIt never connects to the internet.",
+  "author": { "name": "Mario Hidalgo", "url": "https://github.com/rgment-dev" },
+  "repository": "https://github.com/rgment-dev/tisty-plugin-diary",
+  "license": "MIT AND LicenseRef-ART-1.0",
+  "tisty": ">=1.61.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    {
+      "id": "ui.sheets-others",
+      "required": true,
+      "kind": "diary",
+      "why": "Show your diary with the place to write today."
+    },
+    {
+      "id": "docs.private",
+      "required": true,
+      "kind": "diary",
+      "why": "Show your days and let you correct them. It reads everything you wrote in your diary."
+    },
+    {
+      "id": "docs.write",
+      "required": true,
+      "kind": "diary",
+      "why": "Keep what you write today, and what you correct or remove."
+    },
+    {
+      "id": "store.own",
+      "required": true,
+      "why": "Keep on this computer what you write and have not sent yet."
+    },
+    { "id": "ui.capture", "required": true, "why": "Add the Diary mode to the quick capture." },
+    {
+      "id": "ui.open",
+      "required": false,
+      "why": "Take you to today's page after you write on it, and open the links and tasks you click."
+    },
+    { "id": "tasks.read", "required": false, "why": "Show the tasks you finished each day." },
+    {
+      "id": "events.hear",
+      "required": false,
+      "event": "tasks",
+      "why": "Show a task on its day as soon as you finish it."
+    },
+    { "id": "docs.locked", "required": false, "why": "Show the months you locked too." }
+  ],
+  "contributes": {
+    "sheets": [
+      {
+        "kind": "diary",
+        "entry": "sheet.html",
+        "row": { "title": "Diary", "icon": "book-heart" }
+      }
+    ],
+    "captures": [
+      {
+        "id": "day",
+        "title": "Diary",
+        "icon": "leaf",
+        "hint": "What happened today?",
+        "to": "today's page of your diary",
+        "shortcut": true
+      }
+    ]
+  }
+}
