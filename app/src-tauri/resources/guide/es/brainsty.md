@@ -308,7 +308,7 @@ Lo cuenta, paso a paso, [la página de tu agente](tisty:agent).
   Cada equipo la dibuja de nuevo con tus documentos y tareas.
 - **Lo que apartas no aparece.** Una tarea oculta o descartada, las páginas que cuelgan de ella y tu Diario con sus páginas no son puntos de la red.
   Nada apunta a ellos: ni una línea, ni un parecido, ni un viajero, ni **Apuntan aquí**.
-  Tampoco le llegan a tu agente, salvo una tarea descartada, que ve solo como tu decisión de no hacerla.
+  Tampoco le llegan a tu agente, salvo el Diario, si está abierto a los agentes, y una tarea descartada, que ve solo como tu decisión de no hacerla.
   **Archivadas** sigue mostrando los documentos que archivaste.
 - **Fuera de Tisty**, un enlace a otro documento y la tarjeta de una tarea quedan solo como sus palabras: en Markdown estándar, en Word, en el PDF y en Folio.
 - **Hasta 12.000 puntos.** Más allá, la red guarda lo último que tocaste, sus vecinos, tus documentos y las tareas en curso.
