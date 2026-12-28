@@ -262,6 +262,20 @@ pub fn of(state: &State, kind: &str) -> Effective {
     under.said_over(said)
 }
 
+pub(crate) fn books_told_by(state: &mut State, event: &Event) {
+    match &event.op {
+        crate::Op::DocAdd { d, .. } if d.said.as_ref().is_some_and(|one| one.diary) => {
+            book_seen(state, d.born_open);
+        }
+        crate::Op::DocSaid { id, d }
+            if d.diary && !state.docs.contains_key(id) && !state.trash.contains_key(id) =>
+        {
+            book_seen(state, false);
+        }
+        _ => {}
+    }
+}
+
 pub(crate) fn book_seen(state: &mut State, born_open: bool) {
     let so = match born_open {
         true => Books::AllBornOpen,

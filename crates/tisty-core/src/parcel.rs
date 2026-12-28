@@ -1078,7 +1078,6 @@ fn taken_in(
         ops.push(Op::DocAdd {
             id,
             d: DocAdd {
-                step_of: None,
                 wrote: paper.wrote,
                 file: made.id.clone(),
                 order,
@@ -1089,17 +1088,15 @@ fn taken_in(
                     .map(signed_as)
                     .filter(|one| !one.is_empty()),
                 guest: elsewhere || paper.guest,
-                sown: false,
                 said: Some(said),
                 folder,
                 page_of: up,
-                task_of: None,
                 edited: signed_parcel::edited(
                     landing.vouched.as_ref(),
                     paper.edited_in.as_deref(),
                     paper.editors.as_ref(),
                 ),
-                born_open: false,
+                ..DocAdd::default()
             },
         });
         // A folder that lands closed answers for what it holds; marking the document again would

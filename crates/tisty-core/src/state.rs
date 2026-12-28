@@ -282,17 +282,7 @@ impl State {
             }
         }
         // Before anything lets the event go: a book of the diary counts though it was already deleted elsewhere.
-        match &event.op {
-            Op::DocAdd { d, .. } if d.said.as_ref().is_some_and(|one| one.diary) => {
-                crate::policy::book_seen(self, d.born_open);
-            }
-            Op::DocSaid { id, d }
-                if d.diary && !self.docs.contains_key(id) && !self.trash.contains_key(id) =>
-            {
-                crate::policy::book_seen(self, false);
-            }
-            _ => {}
-        }
+        crate::policy::books_told_by(self, event);
         if let Some(why) = crate::guarded::loosens(self, &event.op) {
             crate::witness::warn(
                 crate::witness::channel::AGENT,
