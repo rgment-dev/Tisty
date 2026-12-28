@@ -85,7 +85,11 @@ export const layoutOf = ({
   const lane = spread ? "" : kept;
   const besideRoom = beside ? (spread ? SPREAD_ROOM : TASK_BESIDE_FROM) : upcoming ? place.from : 0;
   const room = chosen.named === "docs" ? (chosen.doc ? docRoom : 0) : besideRoom;
-  const corner = upcoming ? place.corner : chosen.named === "docs" ? place.docCorner : "right-3";
+  const corner = upcoming
+    ? place.corner
+    : chosen.named === "docs" && chosen.doc
+      ? place.docCorner
+      : "right-3";
   return {
     ...{ whole, sheet, beside, aside, quiet, papered, lane, room, upcoming, corner },
     ...{ upcomingShown: place.shown, stripShown: place.narrow },

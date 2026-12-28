@@ -119,7 +119,16 @@ export const useRoomFor = (need: number, soft = false) =>
     tell();
   }, [need, soft]);
 
-const put = (width: number | null, folded: boolean) => {
+// A sidebar the window narrowed shows less than was chosen, and widening it there does not forget the rest.
+const chosenOver = (width: number | null): number | null => {
+  const was = kept.current().width;
+  const shown = shownWidth();
+  const narrowed = was !== null && shown !== null && shown < was;
+  return narrowed && width !== null && width >= shown ? Math.max(was, width) : width;
+};
+
+const put = (asked: number | null, folded: boolean) => {
+  const width = chosenOver(asked);
   if (!crowded()) return kept.put({ width, folded });
   room.held = !folded;
   kept.put({ ...kept.current(), width });

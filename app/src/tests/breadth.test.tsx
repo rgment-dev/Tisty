@@ -273,6 +273,23 @@ describe("the sidebar gives way to the column on the right", () => {
     expect(width()).toBe("304");
   });
 
+  it("does not forget the width chosen when a narrowed sidebar is widened, and does when it is narrowed", () => {
+    act(() => dragTo(WIDEST));
+    resize(1200);
+    render(<Roomed need={884} />);
+    expect(width()).toBe("308");
+
+    act(() => nudge(308, 16));
+    expect(width()).toBe("308");
+    resize(1600);
+    expect(width()).toBe(String(WIDEST));
+
+    resize(1200);
+    act(() => nudge(308, -8));
+    resize(1600);
+    expect(width()).toBe("300");
+  });
+
   it("folds nothing for a view that can go without its right side", () => {
     expect(givesWay(1100, 884, null)).toBe(true);
     expect(givesWay(1100, 884, null, true)).toBe(false);
@@ -290,6 +307,16 @@ describe("the sidebar gives way to the column on the right", () => {
     expect(givesWay(NARROW_WINDOW - 1, 0, 304)).toBe(true);
     expect(givesWay(NARROW_WINDOW, 0, null)).toBe(false);
     expect(givesWay(1400, 0, null)).toBe(false);
+  });
+});
+
+describe("where the notices of the corner stand", () => {
+  const corner = (chosen: Chosen) =>
+    layoutOf({ chosen, open: false, mode: "columns", tight: false, calm: true }).corner;
+
+  it("clear the panel of a document, and keep to the edge in a folder", () => {
+    expect(corner({ named: "docs", doc: "a.md" })).toContain("right-[324px]");
+    expect(corner({ named: "docs" })).toBe("right-3");
   });
 });
 
