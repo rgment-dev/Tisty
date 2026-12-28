@@ -273,17 +273,15 @@ export default function Docs({
     ...{ onUnsaved, onSaved, onSent: sent, onWoven: wovenIn },
   });
   const turn = useRef(0);
+  const { files: cardsDrawn, stands, drawn: cardStands, gone: cardGone } = useCardsDrawn();
   const {
     ahead,
     held: preparing,
     prepared,
     drawn: cardDrawn,
     settled: cardSettled,
-  } = useCardAhead<AgentAhead>(asked, open?.file);
+  } = useCardAhead<AgentAhead>(asked, open?.file, stands);
   const { over: overWords, pageShown, behind: pageBehind } = useOverWords(open?.file, leftBehind);
-  const { files: cardsDrawn, drawn: cardStands, gone: cardGone } = useCardsDrawn();
-  const drawnBefore = useRef(cardsDrawn);
-  drawnBefore.current = cardsDrawn;
   const cardedIn = useRef((_: Filed): boolean => false);
   const askedNow = useRef(asked);
   askedNow.current = asked;
@@ -485,7 +483,6 @@ export default function Docs({
         read: () => agentAhead(wanted.file, words),
         // Coming from one with no card the page is made anew, and the card is drawn while that lasts.
         room: drawn.current !== null && leaving !== undefined && cardedIn.current(leaving),
-        drawn: drawnBefore.current.has(wanted.file),
       });
     (withCard ? Promise.all([reading, card()]).then(([read]) => read) : reading)
       .then(([{ body: text, print, left, base }, ready]) => {

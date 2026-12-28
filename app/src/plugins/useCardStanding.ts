@@ -8,6 +8,10 @@ export const CARDS_KEPT = 4;
 /** The cards drawn so far, by the document of each. */
 export function useCardsDrawn() {
   const [files, setFiles] = useState<ReadonlySet<string>>(() => new Set());
+  // For whoever asks between two drawings, as a document on its way does.
+  const now = useRef(files);
+  now.current = files;
+  const stands = useCallback((file: string) => now.current.has(file), []);
   const drawn = useCallback(
     (file: string) => setFiles((was) => (was.has(file) ? was : new Set(was).add(file))),
     [],
@@ -16,13 +20,13 @@ export function useCardsDrawn() {
     (file: string) =>
       setFiles((was) => {
         if (!was.has(file)) return was;
-        const now = new Set(was);
-        now.delete(file);
-        return now;
+        const left = new Set(was);
+        left.delete(file);
+        return left;
       }),
     [],
   );
-  return { files, drawn, gone };
+  return { files, stands, drawn, gone };
 }
 
 interface Opening {
