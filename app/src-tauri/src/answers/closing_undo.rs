@@ -40,7 +40,7 @@ pub(crate) fn remember(before: &State, id: TaskId, ops: &[Op]) {
             Op::TaskDrop { id: part } => before.tasks.get(part),
             _ => None,
         })
-        .filter(|part| part.part_of == Some(id))
+        .filter(|part| part.part_of == Some(id) && part.twin_of.is_none())
         .collect();
     dropped.sort_by(|one, two| one.order.cmp(&two.order));
     let let_go: Vec<(TaskId, String)> = dropped

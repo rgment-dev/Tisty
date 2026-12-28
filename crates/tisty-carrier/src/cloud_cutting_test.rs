@@ -17,6 +17,8 @@ pub(super) enum Goes {
     Cut,
     // Done up there, and the machine never hears that it was.
     Unheard,
+    // Only half of a sealed file comes or goes, and nobody says so.
+    Short,
 }
 
 // Cuts one call of the machines and none of the test's own reads, and shows a test every write of theirs.
@@ -165,7 +167,10 @@ impl Remote for Cutting {
         from: u64,
         into: &mut dyn std::io::Write,
     ) -> Result<crate::Seen, Hitch> {
-        self.heard()?;
+        let goes = self.gate()?;
+        if goes == Goes::Short && name.starts_with("sealed") {
+            self.fake.truncate_next(1);
+        }
         if let Some((body, seen)) = self.stale(name) {
             into.write_all(&body)
                 .map_err(|e| Hitch::Broke(e.to_string()))?;
@@ -177,7 +182,15 @@ impl Remote for Cutting {
     fn put(&self, name: &str, from: &Path, expect: Expect) -> Result<crate::Seen, Hitch> {
         let goes = self.gate()?;
         self.word_going(name);
-        let seen = self.fake.put(name, from, expect)?;
+        let seen = match goes == Goes::Short && name.starts_with("sealed") {
+            true => {
+                let said = std::fs::read(from).unwrap();
+                let half = tempfile::NamedTempFile::new().unwrap();
+                std::fs::write(half.path(), &said[..said.len() / 2]).unwrap();
+                self.fake.put(name, half.path(), expect)?
+            }
+            false => self.fake.put(name, from, expect)?,
+        };
         self.show(Did::Put(name));
         told(goes, seen)
     }

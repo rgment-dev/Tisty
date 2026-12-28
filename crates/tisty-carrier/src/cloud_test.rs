@@ -76,6 +76,7 @@ fn desk(setting: &Setting, device: &str) -> Desk {
         data: base.join("data"),
         aside: base.join("cache"),
         device: device.to_string(),
+        agent: None,
     };
     let carrier: Shared = match &setting.place {
         Place::Folder(shared) => Arc::new(Folder::at(shared.clone())),
@@ -232,6 +233,22 @@ impl Desk {
 
     fn doc(&self, file: &str) -> Option<String> {
         std::fs::read_to_string(self.here.data.join("docs").join(format!("{file}.md"))).ok()
+    }
+
+    fn lasts(&self) -> crate::Lasts {
+        let store = self.here.data.join(STORE);
+        let said = move |id: &str| {
+            let state = tisty_core::State::replay(&tisty_core::store::read_all(&store).unwrap());
+            let kept = state.docs.values().find(|one| one.file == id);
+            match kept {
+                Some(kept) => kept.print.clone().map(crate::Last::Said),
+                None => state.shed.contains(id).then_some(crate::Last::Deleted),
+            }
+        };
+        crate::Lasts {
+            data: self.here.data.clone(),
+            said: Box::new(said),
+        }
     }
 
     fn kept(&self, name: &str, body: &[u8]) -> tisty_core::attach::Kept {
@@ -784,6 +801,7 @@ fn a_name_that_cannot_be_a_path_is_left_alone() {
         data: room.path().join("dev_a").join("data"),
         aside: room.path().join("dev_a").join("cache"),
         device: "dev_a".to_string(),
+        agent: None,
     };
 
     let mut saying = |_| {};

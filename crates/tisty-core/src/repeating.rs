@@ -8,7 +8,12 @@ impl State {
         let mut ops = self.open_parts_dropped(id);
         ops.extend(self.said_ticked(id));
         ops.extend(self.finishing(id, now));
+        ops.extend(self.done_along(id));
         ops
+    }
+
+    pub(crate) fn done_along(&self, id: TaskId) -> Vec<Op> {
+        self.along(id, |id| Op::TaskDone { id, filled: false })
     }
 
     fn finishing(&self, id: TaskId, now: jiff::ZonedDateTime) -> Vec<Op> {
@@ -171,6 +176,7 @@ impl State {
 
         let mut ops = self.said_ticked(id);
         ops.push(Op::TaskDone { id, filled: false });
+        ops.extend(self.done_along(id));
         let mut before = id;
         let mut last = due.clone();
         let mut order = self.order_last_in(task.list);

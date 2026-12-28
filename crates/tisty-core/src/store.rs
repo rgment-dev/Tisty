@@ -298,6 +298,11 @@ impl Store {
         std::mem::replace(&mut self.via, via)
     }
 
+    /// The folder of the store this one writes in, beside the documents it speaks of.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn via(&self) -> Option<String> {
         self.via.clone()
     }

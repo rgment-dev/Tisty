@@ -97,6 +97,22 @@ fn reached(record: &Installed, stood: &Stood) -> bool {
     !stood.folded && reaches(record, READS, Target::Task { list })
 }
 
+// A copy goes inside its twin, or comes out of it, by what was written on the other alone, or on a page of either.
+fn with_twins(written: &Written, before: &Stands, now: &Stands) -> Written {
+    let mut written = written.clone();
+    let folded = |all: &Stands, id: &TaskId| all.get(id).map(|one| one.folded);
+    let moved: Vec<TaskId> = now
+        .keys()
+        .filter(|id| folded(before, id).is_some_and(|was| Some(was) != folded(now, id)))
+        .copied()
+        .collect();
+    if !moved.is_empty() {
+        written.layers.insert(Layer::Tasks);
+        written.tasks.extend(moved);
+    }
+    written
+}
+
 pub fn told(
     record: &Installed,
     written: &Written,
@@ -206,6 +222,8 @@ pub(crate) fn news(
     before: &Stands,
     (was, state): (&State, &State),
 ) -> Result<Option<Saved>, Fault> {
+    let now = stands(state);
+    let written = &with_twins(written, before, &now);
     let kinds = hearing.heard(&written.layers);
     if kinds.is_empty() {
         return Ok(None);
@@ -216,7 +234,6 @@ pub(crate) fn news(
         ..Saved::default()
     };
     if saved.kinds.contains(&Layer::Tasks.name()) {
-        let now = stands(state);
         saved.tasks = approved
             .hearing(Layer::Tasks.name())
             .iter()

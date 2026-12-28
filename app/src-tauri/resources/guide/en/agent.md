@@ -200,12 +200,12 @@ All of it, case by case and with the agent's calls, is in [hooks and skills](htt
 Besides Tisty's, you can write your own.
 A hook of yours is a script your agent runs at a moment you choose.
 
-1. In the sidebar, go to **Agents › Global › Hooks** and press **+**.
+1. In the sidebar, go to **Agents › All your computers › Hooks** and press **+**.
    Give it a name and the kind of script (`.ps1`, `.sh`, `.py` or `.js`).
    Pick the moment: when a session starts, when you send a message, before or after a tool, or when a turn ends.
    Then pick the tools and the agents.
-   It starts as **Only this computer**.
-2. Write the script on its page, like any document.
+   It starts as **Only this computer**, in this computer's folder.
+2. On its page, press **Edit** and write the script.
 3. Press **Register**. It shows you the whole script and the files it will touch.
    **Yes, register** puts it in each chosen agent.
    - It's one yes per hook and per computer. If you change its words, it asks again, on every computer.
@@ -337,7 +337,7 @@ For the task list and for inside a task, pick whether it shows its name, «by an
   It only says they're done, and you take its word or not.
 - Change your dates, your priority or your tags unless you ask, or keep a task of yours without your yes.
 - Write on its own in the Agents folder.
-  A change to your rules or skills stays as a proposal. It reaches your agents only if you approve it on the card.
+  A change to your rules or skills stays as a proposal. It reaches your agents only if you approve it in the window that **Approve the change** opens.
   **Agents: your agents' rules**, a page of this guide, tells it.
 - Empty a document's history or read the earlier versions of your diary.
   It can list a document's versions, read one and go back to it, as you do from **See the history**.

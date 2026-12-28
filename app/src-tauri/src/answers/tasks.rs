@@ -774,7 +774,8 @@ pub fn discard(
     let mut session = held(&session);
     let began = session.writes();
     super::mothers::kept_back(&mut session, id, staying)?;
-    session.commit(Op::TaskDrop { id })?;
+    let ops = session.state.dropping(id);
+    session.commit_all(ops)?;
     let task = session
         .state
         .tasks
@@ -790,11 +791,8 @@ pub fn fold(session: tauri::State<'_, Mutex<Session>>, id: String, away: bool) -
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
     let began = session.writes();
-    session.commit(if away {
-        Op::TaskHide { id }
-    } else {
-        Op::TaskShow { id }
-    })?;
+    let ops = session.state.putting_away(id, away);
+    session.commit_all(ops)?;
     let task = session
         .state
         .tasks

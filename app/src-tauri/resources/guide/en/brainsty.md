@@ -93,7 +93,7 @@ On a task's page, **A new task** creates a part of that task, in its same list.
 
 ## The network
 
-Click **Brainsty**, in the sidebar under the task views.
+The plugin of the same name draws the network. Click **Brainsty**, in the sidebar under the task views.
 It opens everything you keep as one network.
 It opens in the content panel, like any other view, with the sidebar in sight and **Brainsty** marked in it.
 You see the whole network at first.

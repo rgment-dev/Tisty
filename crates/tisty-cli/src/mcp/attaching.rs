@@ -36,7 +36,7 @@ fn beside(paths: &Paths, state: &State, args: &Value) -> Result<Beside, Refused>
                     _ => not_a_task_id(state, &who),
                 }));
             };
-            match state.tasks.get(&id).filter(|one| !one.folded()) {
+            match state.tasks.get(&id).filter(|one| !one.put_away()) {
                 Some(task) if !task.is_open() => Err(history(task)),
                 Some(_) => Ok(Beside::Task(id)),
                 None => Err(super::dropped::refused(state, id)

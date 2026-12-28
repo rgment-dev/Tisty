@@ -559,3 +559,31 @@ fn alike_holds_back_what_an_agent_dropped_too() {
         Some(id)
     );
 }
+
+#[test]
+fn a_task_made_on_two_computers_and_dropped_is_found_once_with_its_reason() {
+    let (shown, copy) = (Ulid::from_parts(1, 0), Ulid::from_parts(2, 0));
+    let mut state = State::default();
+    for (id, device) in [(shown, "dev_a"), (copy, "dev_b")] {
+        let mut d = TaskAdd::new("renew the old certificate", "a0");
+        d.source = Some("https://example.com/a".into());
+        let mut born = Event::new(DeviceId(device.into()), at(0), Op::TaskAdd { id, d });
+        born.via = Some("plugin:feeds".into());
+        state.apply(&born);
+    }
+    with_log(&mut state, shown, vec![noted(5, "nobody uses it")]);
+    for (second, op) in (10..).zip(state.dropping(shown)) {
+        state.apply(&Event::new(DeviceId("dev_a".into()), at(second), op));
+    }
+    assert!(state.tasks[&copy].is_dropped());
+
+    let found: Vec<TaskId> = matching(&state, "certificate")
+        .iter()
+        .map(|one| one.id)
+        .collect();
+    assert_eq!(found, [shown]);
+    assert_eq!(
+        alike(&state, "Renew the old certificate").unwrap().id,
+        shown
+    );
+}

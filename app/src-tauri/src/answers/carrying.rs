@@ -30,7 +30,7 @@ pub fn doc_export(
 ) -> Answer<Taken> {
     let mut session = held(&session);
     if let Ok(body) = docs::read(&session.paths.docs(), &id) {
-        let _ = session.retell(&id, &body, None);
+        let _ = session.reread(&id, &body);
     }
     let said = docs::read(&session.paths.docs(), &id).unwrap_or_default();
     let pages: Vec<String> = session
@@ -434,7 +434,7 @@ fn standing(
     let mut session = held(session);
     for one in which {
         if let Ok(body) = docs::read(&session.paths.docs(), one) {
-            let _ = session.retell(one, &body, None);
+            let _ = session.reread(one, &body);
         }
     }
     (

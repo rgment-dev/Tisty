@@ -329,3 +329,29 @@ fn a_write_refused_on_the_look_before_it_is_charged_the_look_and_not_the_upload(
         "a write that never sent a byte was charged as a whole upload"
     );
 }
+
+#[test]
+fn looking_for_damage_is_charged_whether_there_is_any_or_not() {
+    use tisty_share_proto::{cloud::CloudKey, seed::Seed};
+    let home = tempfile::tempdir().unwrap();
+    let sealed = crate::Sealed::new(
+        Fake::drive(),
+        CloudKey::of(&Seed::from_bytes(&[7; 32])),
+        "store_one",
+    );
+    let at = home.path().join("body");
+    std::fs::write(&at, [1; 5_000]).unwrap();
+    let sound = sealed.put("docs/one.md", &at, Expect::Any).unwrap();
+    let meter = Metered::over(&sealed, home.path(), Class::History);
+
+    assert!(!meter.damaged(&sound).unwrap());
+    assert_eq!(Spent::load(home.path()).bytes, 10_000);
+
+    let mut spoiled = sealed
+        .inner()
+        .put("sealed/docs/one.md", &at, Expect::Any)
+        .unwrap();
+    spoiled.name = "docs/one.md".into();
+    assert!(meter.damaged(&spoiled).unwrap());
+    assert_eq!(Spent::load(home.path()).bytes, 20_000);
+}

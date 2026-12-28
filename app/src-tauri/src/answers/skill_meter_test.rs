@@ -150,6 +150,17 @@ fn the_context_cost_is_the_description_and_the_body_over_four_rounded_up() {
 }
 
 #[test]
+fn a_description_past_the_limit_still_costs_what_it_says() {
+    for (many, cost) in [(499, 125), (501, 126), (1024, 256), (1025, 257)] {
+        let long = "ñ".repeat(many);
+        let body = skill_body("pdf-forms", &format!("description: {long}\n"), "");
+        let card = Card::of(&body).unwrap();
+        let one = installed_of(&card, &body, BTreeSet::new());
+        assert_eq!(one.always_tokens, cost);
+    }
+}
+
+#[test]
 fn a_skill_without_a_description_or_a_body_costs_nothing() {
     let body = skill_body("pdf-forms", "", "");
     let card = Card::of(&body).unwrap();

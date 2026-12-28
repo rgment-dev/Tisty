@@ -94,6 +94,20 @@ pub fn introduced_in(device_dir: &Path, who: &DeviceId) -> Introduced {
     }
 }
 
+/// The key a computer says in the folder that its agent signs with: the first it wrote, the one a round goes by.
+pub fn answered_for_in(host_dir: &Path, host: &DeviceId, agent: &DeviceId) -> Option<String> {
+    events_of(host_dir, host, false)
+        .into_iter()
+        .find_map(|one| match one.op {
+            Op::DeviceHost {
+                d,
+                of,
+                p: Some(key),
+            } if &d == agent && &of == host => Some(key),
+            _ => None,
+        })
+}
+
 fn keys_of<'a>(events: &'a [Event], who: &'a DeviceId) -> impl Iterator<Item = &'a String> {
     events.iter().filter_map(move |one| match &one.op {
         Op::DeviceKey { d, p } | Op::DeviceJoin { d, p: Some(p), .. } if d == who => Some(p),
