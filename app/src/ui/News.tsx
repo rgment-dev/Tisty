@@ -8,7 +8,7 @@ import Modal from "./Modal";
 import { go } from "./RelocatingSteps";
 import { MeetPlugins } from "./WelcomePlugins";
 
-export default function News() {
+export default function News({ onExplore }: { onExplore: () => void }) {
   const [versions, setVersions] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export default function News() {
   if (!versions) return null;
   const told = toldFor(versions);
   // One dialog at a time: the plugins are presented once the news are closed, or with none to tell.
-  if (told.length === 0) return <MeetPlugins />;
+  if (told.length === 0) return <MeetPlugins onExplore={onExplore} />;
 
   const close = () => {
     setVersions([]);

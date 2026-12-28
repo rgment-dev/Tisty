@@ -29,7 +29,7 @@ Las dos valen solo en el equipo donde las enciendes. En otro equipo, lo decides 
 
 ## Al abrir Tisty por primera vez
 
-La bienvenida termina con una pregunta: **¿Usas agentes de IA?**
+Casi al final de la bienvenida hay una pregunta: **¿Usas agentes de IA?**
 Antes de que respondas, te muestra:
 
 - los agentes que encontró en este equipo;

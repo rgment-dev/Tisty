@@ -288,6 +288,7 @@ export const welcomed = async (browser) => {
     timeout: SLOW,
     timeoutMsg: "the welcome took its last answer and is still sowing the lists",
   });
+  if (await browser.$('[data-testid="welcome-start"]').isExisting()) await pressed(browser, "welcome-start");
   console.log(`# the welcome let the window go ${Date.now() - asked} ms after its last answer`);
   // A case goes on once the guide is in, so none of its pages lands while the case is typing; the notice is put off.
   const ready = await byId(browser, "guide-ready-later");

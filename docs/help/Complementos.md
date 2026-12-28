@@ -40,7 +40,9 @@ Los complementos de la comunidad los hacen otras personas. Los del directorio pa
 
 Con el interruptor encendido también puedes instalar uno que no está en el directorio, con **Instalar desde un archivo…**. Tisty no lo revisó.
 
-¿Quieres crear uno? Empieza por la [guía para desarrolladores](https://plugins.tisty.app/es/).
+¿Quieres crear uno? Empieza por la [guía para desarrolladores](https://plugins.tisty.app/es/). Con el interruptor encendido, **Lee la guía** la abre desde esa página.
+
+El último paso de la bienvenida también te invita: **Crear el tuyo** abre la guía, y **Explorar complementos** abre el directorio, sin encender ni instalar nada por su cuenta. Los que hagan otras personas irán apareciendo en el directorio.
 
 ## Qué pasa con lo tuyo al eliminar uno
 

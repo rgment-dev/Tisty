@@ -43,6 +43,7 @@ import Modal from "./Modal";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
+import { AuthorsGuide } from "./PluginsInvite";
 import { Feedback, Heeded, Note, NoteButton } from "./RowNotes";
 import { Band, Knob, Line, mild, strong } from "./Rows";
 import StillAsking from "./StillAsking";
@@ -385,6 +386,7 @@ export default function Plugins({ tell, fail }: Props) {
               disabled={working}
               onExplore={() => setExploring(true)}
               onInstall={(from) => void install(from)}
+              onTrouble={(text) => fail(text ? { card: "pluginsAdd", text } : undefined)}
             />
           )}
           <div className="mt-3.5 empty:hidden">
@@ -462,9 +464,10 @@ interface AddingProps {
   readonly disabled: boolean;
   readonly onExplore: () => void;
   readonly onInstall: (from: "folder" | "zip") => void;
+  readonly onTrouble: (text?: string) => void;
 }
 
-function Adding({ community, disabled, onExplore, onInstall }: AddingProps) {
+function Adding({ community, disabled, onExplore, onInstall, onTrouble }: AddingProps) {
   return (
     <div data-adding="" className="mt-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -497,7 +500,8 @@ function Adding({ community, disabled, onExplore, onInstall }: AddingProps) {
                 className="rounded-md text-accent hover:underline disabled:text-faint disabled:no-underline"
               >
                 {t("pluginsInstall")}
-              </button>
+              </button>{" "}
+              · <AuthorsGuide said={t("pluginsAuthors")} onTrouble={onTrouble} />
             </span>
           </>
         )}

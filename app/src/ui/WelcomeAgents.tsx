@@ -87,6 +87,7 @@ function Done({
   at,
   steps,
   leaving,
+  onward,
   onDone,
   onClose,
 }: Readonly<{
@@ -94,6 +95,7 @@ function Done({
   at: number;
   steps: readonly string[];
   leaving: boolean;
+  onward?: boolean;
   onDone: () => void;
   onClose?: () => void;
 }>) {
@@ -124,7 +126,7 @@ function Done({
       )}
       <div className="mt-4 flex justify-end">
         <button ref={go} type="button" disabled={leaving} onClick={onDone} className={strong}>
-          {t(leaving ? "movingStarting" : "welcomeAgentsGo")}
+          {t(leaving ? "movingStarting" : onward ? "welcomeNext" : "welcomeAgentsGo")}
         </button>
       </div>
     </Modal>
@@ -135,6 +137,7 @@ export default function WelcomeAgents({
   at,
   steps,
   onBack,
+  onward,
   onDone,
   onClose,
   onTurned,
@@ -142,6 +145,8 @@ export default function WelcomeAgents({
   at: number;
   steps: readonly string[];
   onBack?: () => void;
+  /** Another step comes after this one. */
+  onward?: boolean;
   onDone: () => void;
   onClose?: () => void;
   onTurned?: () => void;
@@ -185,6 +190,7 @@ export default function WelcomeAgents({
         at={at}
         steps={steps}
         leaving={leaving}
+        onward={onward}
         onDone={leave}
         onClose={onClose}
       />

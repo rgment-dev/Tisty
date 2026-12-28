@@ -625,7 +625,7 @@ At the top you see the version, the licence and what Tisty is.
 
 **Help**
 
-- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** goes over the language, the plugins and your AI agents. You close it at any step with the **X** or with `Esc`, and only what you choose in it changes. Where your copies go and the name you sign with are changed on their own Settings pages.
+- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** goes over the language, the plugins and your AI agents, and ends inviting you to create your own plugin or explore others. You close it at any step with the **X** or with `Esc`, and only what you choose in it changes. Where your copies go and the name you sign with are changed on their own Settings pages.
 - **Help on tisty.app**, with **Open ↗**.
 
 **Support Tisty**

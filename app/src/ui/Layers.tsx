@@ -281,7 +281,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
       <Passing settling={settling} error={Boolean(error)} note={note} afoot={afoot} />
       <Raised />
       <PluginsWaiting />
-      <GuideReady onReady={papersChanged} onOpen={openDoc} />
+      <GuideReady held={!!greet} onReady={papersChanged} onOpen={openDoc} />
 
       {leaving && (
         <Closing onDismiss={() => setLeaving(false)} onError={(e) => setError(saidPlainly(e))} />
