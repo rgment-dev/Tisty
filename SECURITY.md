@@ -345,8 +345,8 @@ earlier release does not receive them. Always use the
   Settings › Plugins gives the reason, and you choose whether to turn it on
   again or remove it. Until then it does not run, agents are no longer handed its
   guide and write nothing in its documents. The same withdrawal never pauses it
-  twice. One of Tisty's own can be withdrawn too, and what Tisty has built in,
-  if it has one, takes its place. All of it
+  twice. One of Tisty's own can be withdrawn too, and is paused the same way:
+  nothing built into Tisty steps in for it. All of it
   comes over HTTPS alone, on each redirect too: the directory is read to 4 MiB
   and a signature to 32 KiB, each within thirty seconds, and a package to the
   size the directory gives, 2 MiB at most, within ten minutes. What plugins say
