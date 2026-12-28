@@ -292,7 +292,7 @@ fn task_named(state: &tisty_core::State, body: &str) -> Result<Option<TaskId>, R
         return Ok(None);
     };
     // A task the person hid or let go is no task to an agent, so its page comes in like one naming nothing.
-    if state.tasks.get(&id).is_none_or(|task| task.folded()) {
+    if state.tasks.get(&id).is_none_or(|task| task.put_away()) {
         return Ok(None);
     }
     reaching(state, &id.to_string()).map(|(id, _)| Some(id))

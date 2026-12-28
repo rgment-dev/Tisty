@@ -150,11 +150,44 @@ fn a_rule_keeps_its_name_property_and_joins_a_list_in_one_value() {
 #[test]
 fn properties_too_long_to_read_as_fields_come_back_as_written() {
     let long = "a".repeat(501);
-    let words = format!("---\nname: pr\ndescription: {long}\n---\nWords.\n");
-    let own = own_front(&doc("claude/skill/pr/SKILL.md", &words));
-    assert_eq!(own.about, None);
-    assert!(own.fields.is_empty());
-    assert_eq!(own.raw, Some(format!("name: pr\ndescription: {long}")));
+    let whole = "a".repeat(front::OWN_BLOCK_AT_MOST);
+    for (key, long) in [("notes", long), ("description", whole)] {
+        let words = format!("---\nname: pr\n{key}: {long}\n---\nWords.\n");
+        let own = own_front(&doc("claude/skill/pr/SKILL.md", &words));
+        assert_eq!(own.about, None);
+        assert!(own.fields.is_empty());
+        assert_eq!(own.raw, Some(format!("name: pr\n{key}: {long}")));
+    }
+}
+
+#[test]
+fn a_description_is_read_past_the_limit_of_any_other_property() {
+    for many in [499, 501, 1024, 1025, 4000] {
+        for letter in ["a", "ñ"] {
+            let long = letter.repeat(many);
+            let words =
+                format!("---\nname: Revisar\ndescription: {long}\nmodel: opus\n---\nWords.\n");
+            let body = doc("claude/skill/pr/SKILL.md", &words);
+            let own = own_front(&body);
+            assert_eq!(own.about.map(|one| one.chars().count()), Some(many));
+            assert_eq!(own.fields, vec![["model".to_string(), "opus".to_string()]]);
+            assert_eq!(own.raw, None);
+            assert_eq!(
+                shown(&body).map(|one| one.label).as_deref(),
+                Some("Revisar")
+            );
+        }
+    }
+}
+
+#[test]
+fn a_long_description_over_several_lines_reads_as_one() {
+    let line = "Cuándo podar cada árbol. ".repeat(30);
+    let line = line.trim();
+    for (mark, between) in [(">", " "), (">-", " "), ("|", "\n")] {
+        let words = format!("---\nname: ask\ndescription: {mark}\n  {line}\n  {line}\n---\n");
+        assert_eq!(about(&words), Some(format!("{line}{between}{line}")));
+    }
 }
 
 #[test]

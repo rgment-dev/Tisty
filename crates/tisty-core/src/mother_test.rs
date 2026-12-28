@@ -900,3 +900,30 @@ fn a_line_without_such_a_shape_has_no_label() {
         assert_eq!(label_of(line), None, "{line:?}");
     }
 }
+
+#[test]
+fn a_part_made_on_two_computers_is_one_part_of_its_whole() {
+    let mut state = State::default();
+    let whole = Ulid::from_parts(1, 0);
+    let born = |id: Ulid, device: &str, d: crate::event::TaskAdd| {
+        let mut one =
+            crate::Event::new(DeviceId(device.into()), at(1), crate::Op::TaskAdd { id, d });
+        one.via = Some("plugin:feeds".into());
+        one
+    };
+    state.apply(&born(
+        whole,
+        "dev_a",
+        crate::event::TaskAdd::new("the whole", "a0"),
+    ));
+    let mut part = crate::event::TaskAdd::new("a part", "a1");
+    part.part_of = Some(whole);
+    part.source = Some("https://example.com/a".into());
+    let (shown, inside) = (Ulid::from_parts(2, 0), Ulid::from_parts(3, 0));
+    state.apply(&born(shown, "dev_a", part.clone()));
+    state.apply(&born(inside, "dev_b", part));
+
+    let parts: Vec<_> = parts_of(&state, whole).iter().map(|one| one.id).collect();
+
+    assert_eq!(parts, [shown]);
+}

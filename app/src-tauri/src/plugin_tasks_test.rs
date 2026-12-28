@@ -1276,3 +1276,100 @@ fn asking_for_a_page_that_has_its_task_spends_no_turn_of_the_pace() {
         answer(&session, &writer(), PULL);
     }
 }
+
+fn made_elsewhere(session: &Mutex<Session>, record: &Installed, first: TaskId) -> TaskId {
+    let root = held(session).paths.store().to_owned();
+    let added = tisty_core::store::read_all(&root)
+        .unwrap()
+        .into_iter()
+        .find_map(|event| match event.op {
+            Op::TaskAdd { id, d } if id == first => Some(d),
+            _ => None,
+        })
+        .unwrap();
+    let copy = Ulid::from_parts((1 << 48) - 1, 1);
+    Store::open(root, DeviceId("dev_other".into()))
+        .unwrap()
+        .speaking_through(Some(tisty_core::agent::through_plugin(&record.id)))
+        .write_one(Op::TaskAdd { id: copy, d: added })
+        .unwrap();
+    held(session).reload().ok().unwrap();
+    assert_eq!(held(session).state.tasks[&copy].twin_of, Some(first));
+    copy
+}
+
+#[test]
+fn a_task_with_steps_made_through_the_store_of_two_computers_is_shown_once() {
+    let mut all = Vec::new();
+    for who in [agent(), DeviceId("dev_agent_two".into())] {
+        let (_tmp, paths) = stored();
+        seeded(&paths);
+        let (state, _) = replayed(&paths);
+        let mut args = from_page(PULL, None);
+        args["steps"] = json!(["read", "answer"]);
+        let said = planned(&state, &writer(), Some(&who), Method::TasksCreate, &args).unwrap();
+        written(&paths, &who, &writer(), said).unwrap();
+        all.extend(replayed(&paths).1);
+    }
+    all.sort_by_key(|one| one.timestamp);
+
+    assert_eq!(State::replay(&all).copies().len(), 1);
+}
+
+#[test]
+fn a_note_on_the_copy_by_its_id_lands_and_sets_it_apart() {
+    let (_kept, session) = opened();
+    let first = answer(&session, &writer(), PULL).told.unwrap();
+    let copy = made_elsewhere(&session, &writer(), first);
+
+    let args = json!({"task": copy.to_string(), "text": "seen on the other computer"});
+    let said = call(&session, &writer(), Method::TasksAddNote, &args, &|| false).unwrap();
+
+    assert_eq!(said.told, Some(copy));
+    held(&session).reload().ok().unwrap();
+    let now = held(&session);
+    assert_eq!(now.state.tasks[&copy].twin_of, None);
+    assert_eq!(now.state.tasks[&copy].journal().count(), 1);
+}
+
+#[test]
+fn asking_again_for_a_page_made_twice_answers_the_task_that_is_shown() {
+    let (_kept, session) = opened();
+    let first = answer(&session, &writer(), PULL).told.unwrap();
+    made_elsewhere(&session, &writer(), first);
+    let done = held(&session)
+        .state
+        .completing(first, jiff::Timestamp::now().in_tz("UTC").unwrap());
+    for op in done {
+        by_person(&session, op);
+    }
+    held(&session).reload().ok().unwrap();
+    let written = events(&session);
+
+    let again = answer(&session, &writer(), PULL);
+
+    assert_eq!(
+        again.said,
+        json!({ "id": first.to_string(), "created": false })
+    );
+    assert_eq!(events(&session), written);
+}
+
+#[test]
+fn a_page_made_twice_and_then_erased_answers_as_one_made_once() {
+    let (_kept, session) = opened();
+    let first = answer(&session, &writer(), PULL).told.unwrap();
+    let copy = made_elsewhere(&session, &writer(), first);
+    let gone = tisty_core::task_docs::erased_with(&held(&session).state, first);
+    for op in gone {
+        by_person(&session, op);
+    }
+    held(&session).reload().ok().unwrap();
+    assert!(held(&session).state.is_erased(copy));
+    let written = events(&session);
+
+    let again = answer(&session, &writer(), PULL);
+
+    assert_eq!(again.said, json!({ "id": null, "created": false }));
+    assert_eq!(events(&session), written);
+}

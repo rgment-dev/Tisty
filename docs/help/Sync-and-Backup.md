@@ -417,7 +417,8 @@ Then **Encrypt my cloud** shows the progress.
 
 It says **«Your cloud is encrypted»**. The old unencrypted copy stays in the cloud until you press **Delete the unencrypted copy**. If one of your computers wrote there after the encryption, something is left and Tisty tells you how much: open Tisty on that computer, wait until it syncs, and press it again.
 
-- It deletes the files whose encrypted copy is already there.
+- It deletes the files whose encrypted copy is already there and opens well. Tisty downloads it to check it, so in a large cloud it can take a while.
+- If an encrypted copy is damaged, the unencrypted one stays, and Tisty tells you how many are left.
 - It also deletes the copy of a document you deleted after the encryption, once this computer is up to date with the others.
 - Since it can't be undone, it asks you to tick **I understand this can't be undone** first.
 
@@ -529,6 +530,20 @@ You can keep working, or close Tisty and it carries on where it was. You can can
 **If a copy with the previous key is left**
 
 **Handle with care** shows **Delete the copy with the previous key**, and its button says how many files are left. You can press it from any of your computers that reads the cloud. Until you do, you cannot empty that cloud.
+
+**If some file is damaged**
+
+A damaged file does not open even with its key. What happens depends on what it is, and it is the same when you decrypt your cloud.
+
+- **A document.** If this computer has its last version, Tisty puts that one there and goes on. If it does not, it stops and tells you which documents they are and which computers should have the last one. You can cancel and do it from one of them, use the version on this computer, or delete the document for good. To use the one here, change something in it and try again: the newer changes from the other computer are left behind, and you will only see them in its version history.
+- **An attachment.** It is set aside in your cloud, just as it was, and the rest goes on. The card in **Settings › Security** says which ones they are and which computers should have them whole.
+
+With the attachments set aside:
+
+- Open Tisty on one of those computers and sync: it sends them again and they leave the list.
+- If no computer has them, get them back from a backup.
+- What is set aside is not encrypted again: it stays with the key it had. It is deleted when you empty the cloud.
+- If more than 20 are damaged, or more than half, Tisty stops without setting any aside. It also stops if part of a computer's history is what is damaged. You can cancel, and your cloud stays as it was.
 
 **If you left another cloud before**
 

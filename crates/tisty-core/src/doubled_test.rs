@@ -1,4 +1,5 @@
 use super::*;
+use crate::TaskId;
 use crate::event::{DeviceId, DocAdd, Event, ListAdd, Said, TaskAdd};
 use ulid::Ulid;
 
@@ -241,4 +242,61 @@ fn a_guide_under_the_title_it_had_before_is_the_same_guide() {
         !state.docs[&english].archived,
         "another language is another guide"
     );
+}
+
+fn made_twice_in(state: &mut State, list: ListId) -> (TaskId, TaskId) {
+    let both = (Ulid::from_parts(1, 0), Ulid::from_parts(2, 0));
+    let mut d = TaskAdd::new("read it", "a0");
+    d.list = Some(list);
+    d.source = Some("https://example.com/a".into());
+    for (id, device) in [(both.0, "dev_a"), (both.1, "dev_b")] {
+        let mut born = ev(5, Op::TaskAdd { id, d: d.clone() });
+        born.device = DeviceId(device.into());
+        born.via = Some("plugin:feeds".into());
+        state.apply(&born);
+    }
+    both
+}
+
+fn writes_on(ops: &[Op], task: TaskId) -> bool {
+    ops.iter()
+        .any(|op| ev(9, op.clone()).entity_id() == Some(task))
+}
+
+#[test]
+fn putting_two_lists_together_leaves_the_copy_shown_inside_alone() {
+    let mut state = State::default();
+    let gone = list(&mut state, 1, "Trabajo", "a0");
+    let kept = list(&mut state, 2, "trabajo", "b0");
+    task_in(&mut state, 3, kept);
+    task_in(&mut state, 4, kept);
+    let (shown, inside) = made_twice_in(&mut state, gone);
+
+    let ops = doubled(&state);
+    assert!(writes_on(&ops, shown));
+    assert!(!writes_on(&ops, inside), "{ops:?}");
+    assert_eq!(repeated(&state)[0].tasks, 3);
+    for op in ops {
+        state.apply(&ev(10, op));
+    }
+
+    assert_eq!(state.tasks[&inside].twin_of, Some(shown));
+}
+
+#[test]
+fn letting_a_list_go_writes_nothing_on_the_copy_shown_inside() {
+    let mut state = State::default();
+    let held = list(&mut state, 1, "Trabajo", "a0");
+    let (shown, inside) = made_twice_in(&mut state, held);
+    for op in state.dropping(shown) {
+        state.apply(&ev(6, op));
+    }
+
+    let ops = state.dropping_list(held);
+    assert!(!writes_on(&ops, inside), "{ops:?}");
+    for op in ops {
+        state.apply(&ev(10, op));
+    }
+
+    assert_eq!(state.tasks[&inside].twin_of, Some(shown));
 }

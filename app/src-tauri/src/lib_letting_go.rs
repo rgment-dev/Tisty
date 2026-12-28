@@ -117,3 +117,35 @@ fn a_bare_root_a_turn_hangs_from_is_never_erased() {
     assert_eq!(code(erasing(&mut session, errand)), "ok");
     assert!(session.state.tasks.contains_key(&root));
 }
+
+#[test]
+fn erasing_a_task_made_twice_takes_the_copy_though_a_clock_that_runs_ahead_dated_it_later() {
+    let desk = desk();
+    let mut session = Session::at(desk.paths.clone()).unwrap();
+    let now = jiff::Timestamp::now();
+    let (kept, copy) = (ulid::Ulid::from_parts(1, 1), ulid::Ulid::from_parts(2, 2));
+    for (device, id, hours) in [("dev_desk", kept, 0), ("dev_laptop", copy, 1)] {
+        let mut d = tisty_core::event::TaskAdd::new("Review the change", "a0");
+        d.source = Some("https://github.com/ana/calendar/pull/7".into());
+        let who = tisty_core::DeviceId(device.into());
+        let when = now + jiff::SignedDuration::from_hours(hours);
+        let mut event = tisty_core::Event::new(who.clone(), when, Op::TaskAdd { id, d });
+        event.via = Some(tisty_core::agent::through_plugin("kanban-board"));
+        tisty_core::Store::open(desk.paths.store(), who)
+            .unwrap()
+            .append_event(&event)
+            .unwrap();
+    }
+    session.reload().unwrap();
+    let done = session.state.completing(kept, now.in_tz("UTC").unwrap());
+    session.commit_all(done).unwrap();
+
+    assert_eq!(code(erasing(&mut session, kept)), "ok");
+
+    let whole =
+        tisty_core::State::replay(&tisty_core::store::read_all(desk.paths.store()).unwrap());
+    for state in [&whole, &session.state] {
+        assert!(state.is_erased(kept) && state.is_erased(copy));
+        assert!(state.tasks.is_empty());
+    }
+}

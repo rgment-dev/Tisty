@@ -95,7 +95,7 @@ En la página de una tarea, **Una tarea nueva** crea una parte de esa tarea, en 
 
 ## La red
 
-Haz clic en **Brainsty**, en la barra lateral bajo las vistas de tareas.
+La red la dibuja el complemento del mismo nombre. Haz clic en **Brainsty**, en la barra lateral bajo las vistas de tareas.
 Abre todo lo que guardas como una sola red.
 Se abre en el panel de contenido, como una vista más, con la barra lateral a la vista y **Brainsty** marcado en ella.
 Al principio ves la red entera.

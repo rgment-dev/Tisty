@@ -82,7 +82,8 @@ vi.mock("@tauri-apps/api/core", () => ({
       if (disk.shut) throw { code: "documentHeldOpen" };
       await disk.weaving;
       disk.wovenOver = args.base;
-      const woven = laidOver(args.base, args.mine, disk.body);
+      const mine = args.prefer === "mine" ? args.mine : null;
+      const woven = laidOver(args.base, args.mine, disk.body) ?? mine;
       if (woven !== null) disk.body = woven;
       return woven !== null;
     }
@@ -740,4 +741,38 @@ it("are saved with no clash once another window has only read the page", async (
   expect(last().value).toBe(NEWER);
   expect(clash()).toBeNull();
   expect(told).toEqual([]);
+});
+
+it("typed after standing by one's own, on a page that could not be read again, are saved", async () => {
+  await opened();
+  disk.body = WAS.replace("x^2", "y^9");
+  await typed(LATE);
+  await rests();
+  expect(clash()).not.toBeNull();
+  disk.unread = true;
+  await act(async () => clash()?.click());
+  await rests();
+  expect(disk.unread).toBe(false);
+  expect(disk.body).toBe(LATE);
+  await typed(BOTH);
+  await rests();
+  expect(disk.body).toBe(BOTH);
+});
+
+it("typed while one's own words are being stood by are saved after them", async () => {
+  await opened();
+  disk.body = WAS.replace("x^2", "y^9");
+  await typed(LATE);
+  await rests();
+  let weave: () => void = () => undefined;
+  disk.weaving = new Promise((done) => {
+    weave = done;
+  });
+  await act(async () => clash()?.click());
+  await typed(BOTH);
+  disk.weaving = null;
+  await act(async () => weave());
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
 });

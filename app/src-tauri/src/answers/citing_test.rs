@@ -1,4 +1,9 @@
-use super::{GLANCE_AT_MOST, glanced};
+use std::collections::HashSet;
+
+use tisty_core::api::links::links::Citing;
+use tisty_core::model::TaskId;
+
+use super::{GLANCE_AT_MOST, glanced, without};
 
 const TRIPS: &str = "---\ntags: [x]\n---\n# Trips\n\nWhere we went.\n\n## Hotels\n\nThe one by the sea.\n\n### Rooms\n\nTwo beds.\n\n## Food\n\nFish.\n";
 
@@ -50,4 +55,30 @@ fn a_cut_never_splits_a_letter() {
 
     assert!(said.more);
     assert!(said.html.contains('ñ'));
+}
+
+fn citing(id: &str) -> Citing {
+    Citing {
+        id: id.to_owned(),
+        kind: "task".to_owned(),
+        title: "Review the change".to_owned(),
+        state: None,
+        card: false,
+        under: Vec::new(),
+    }
+}
+
+#[test]
+fn a_copy_shown_inside_its_twin_is_left_out_of_what_links_here() {
+    let (kept, copy) = (TaskId::from_parts(1, 1), TaskId::from_parts(2, 2));
+    let all = vec![
+        citing(&kept.to_string()),
+        citing(&copy.to_string()),
+        citing("dev_a-7"),
+    ];
+
+    let said = without(all, &HashSet::from([copy]));
+
+    let ids: Vec<String> = said.into_iter().map(|one| one.id).collect();
+    assert_eq!(ids, [kept.to_string(), "dev_a-7".to_owned()]);
 }

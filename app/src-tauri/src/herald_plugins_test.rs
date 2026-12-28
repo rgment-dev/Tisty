@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use serde_json::json;
 use tisty_core::event::{DocAdd, Event, Filed, FolderAdd, SCHEMA_VERSION, TaskAdd, TaskPatch};
-use tisty_core::{DateSpec, DeviceId, Op, Paths, Store, TaskId};
+use tisty_core::{DateSpec, DeviceId, Op, Paths, Pen, Store, TaskId};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::changes::Became;
 use tisty_plugin::manifest::Reach;
@@ -473,4 +473,85 @@ fn a_plugin_hears_when_a_folder_above_its_own_is_archived_or_brought_back_and_no
     assert!(desk.hears_of_docs(), "what it read is out of its reach");
     beside(&desk.paths, Op::FolderUnarchive { id: above });
     assert!(desk.hears_of_docs(), "and back in it");
+}
+
+const PAGE: &str = "https://github.com/ana/calendar/pull/7";
+
+fn made_from_a_page(paths: &Paths, device: &str, id: TaskId) {
+    let mut d = TaskAdd::new("Review the change", "a0");
+    d.source = Some(PAGE.to_owned());
+    Store::open(paths.store(), DeviceId(device.into()))
+        .unwrap()
+        .speaking_through(Some(tisty_core::agent::through_plugin("kanban-board")))
+        .write_one(Op::TaskAdd { id, d })
+        .unwrap();
+}
+
+#[test]
+fn a_plugin_is_told_of_the_copy_that_folds_when_the_other_arrives_and_of_its_return() {
+    let mut desk = desk();
+    let (first, second) = (Ulid::from_parts(1, 1), Ulid::from_parts(2, 2));
+    made_from_a_page(&desk.paths, "dev_laptop", second);
+    let saved = desk.told().unwrap();
+    assert_eq!(
+        desk.changes(&saved),
+        [(second.to_string(), Became::Created)]
+    );
+
+    made_from_a_page(&desk.paths, "dev_desk", first);
+    let saved = desk.told().unwrap();
+    let mut told = desk.changes(&saved);
+    told.sort_by(|one, two| one.0.cmp(&two.0));
+    assert_eq!(
+        told,
+        [
+            (first.to_string(), Became::Created),
+            (second.to_string(), Became::Removed),
+        ]
+    );
+
+    beside(&desk.paths, renamed(second, "Review it again"));
+    let saved = desk.told().unwrap();
+    let mut told = desk.changes(&saved);
+    told.sort_by(|one, two| one.0.cmp(&two.0));
+    assert_eq!(
+        told,
+        [
+            (first.to_string(), Became::Removed),
+            (second.to_string(), Became::Created),
+        ]
+    );
+}
+
+#[test]
+fn a_plugin_that_hears_only_tasks_is_told_when_a_page_of_the_copy_sets_it_apart() {
+    let mut desk = desk();
+    desk.hearing.set(&["tasks".to_owned()]);
+    let (first, second) = (Ulid::from_parts(1, 1), Ulid::from_parts(2, 2));
+    made_from_a_page(&desk.paths, "dev_desk", first);
+    made_from_a_page(&desk.paths, "dev_laptop", second);
+    desk.told().unwrap();
+    assert_eq!(desk.watching.state.tasks[&second].twin_of, Some(first));
+
+    let file = tisty_core::task_docs::file_at(second, 0);
+    tisty_core::docs::write(&desk.paths.docs(), &file, "# Words\n").unwrap();
+    let d = DocAdd {
+        file: file.clone(),
+        order: file,
+        task_of: Some(second),
+        ..Default::default()
+    };
+    let id = Ulid::generate();
+    beside(&desk.paths, Op::DocAdd { id, d });
+
+    let saved = desk.told().expect("the pair moved");
+    let mut told = desk.changes(&saved);
+    told.sort_by(|one, two| one.0.cmp(&two.0));
+    assert_eq!(
+        told,
+        [
+            (first.to_string(), Became::Removed),
+            (second.to_string(), Became::Created),
+        ]
+    );
 }

@@ -1417,20 +1417,22 @@ fn deleting_a_task_keeps_what_it_was_written_from_pointing_at_the_grave() {
 
 #[test]
 fn two_tasks_claiming_one_origin_leave_the_last_one_reachable() {
-    let mut state = State::default();
-    let (first, second) = (Ulid::generate(), Ulid::generate());
-    for (id, title) in [(first, "first read of it"), (second, "second read of it")] {
-        let mut d = crate::event::TaskAdd::new(title, "a0");
-        d.source = Some("wa:msg-991".into());
-        state.apply(&ev(1, "dev_agent", Op::TaskAdd { id, d }));
-    }
+    let (first, second) = (Ulid::from_parts(1, 9), Ulid::from_parts(2, 1));
+    for order in [[first, second], [second, first]] {
+        let mut state = State::default();
+        for id in order {
+            let mut d = crate::event::TaskAdd::new("read of it", "a0");
+            d.source = Some("wa:msg-991".into());
+            state.apply(&ev(1, "dev_agent", Op::TaskAdd { id, d }));
+        }
 
-    assert_eq!(
-        state.sourced.get("wa:msg-991"),
-        Some(&second),
-        "the last writer wins, and replay order is the same on every machine"
-    );
-    assert_eq!(state.tasks.len(), 2, "neither task is thrown away for it");
+        assert_eq!(
+            state.sourced.get("wa:msg-991"),
+            Some(&second),
+            "the later by its id wins, so a cache read back in any order agrees"
+        );
+        assert_eq!(state.tasks.len(), 2, "neither task is thrown away for it");
+    }
 }
 
 #[test]

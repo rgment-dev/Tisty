@@ -2717,6 +2717,9 @@ fn linked_ask_fails_when_the_package_on_disk_no_longer_matches_the_record() {
 #[path = "plugin_cancel_test.rs"]
 mod cancelling;
 
+#[path = "plugin_bridge_twins_test.rs"]
+mod twins;
+
 #[test]
 fn sync_status_tells_how_and_when_and_nothing_of_where_or_whose() {
     let tmp = room();

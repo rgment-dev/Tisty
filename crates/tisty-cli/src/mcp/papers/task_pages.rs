@@ -124,7 +124,7 @@ fn born(
     if !task.is_open() {
         return Err(history(task));
     }
-    if task.folded() {
+    if task.put_away() {
         return Err(Refused::Missing(no_document_called(state, file)));
     }
     let owner = task_docs::owner(state, task.id);

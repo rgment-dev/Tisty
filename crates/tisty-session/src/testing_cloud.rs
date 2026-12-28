@@ -182,6 +182,7 @@ impl Machine {
                 data: paths.data().to_path_buf(),
                 aside: base.join("cache"),
                 device: desk.config().device_id.0.clone(),
+                agent: None,
             },
             carrier: Arc::new(Cloud::over(remote, base.join("cloud"))),
             desk,

@@ -24,7 +24,7 @@ pub fn hanging(state: &State, id: TaskId, whole: Option<TaskId>) -> Result<Op, &
         if whole == id {
             return Err("partOfItself");
         }
-        if !holder.is_open() || holder.folded() {
+        if !holder.is_open() || holder.put_away() {
             return Err("wholeClosed");
         }
         if holder.part_of.is_some() {
@@ -100,7 +100,7 @@ pub fn offered(state: &State, id: TaskId) -> Vec<Offered> {
 }
 
 pub(crate) fn takes_parts(holder: &Task) -> Result<(), &'static str> {
-    if holder.status != Status::Open || holder.folded() {
+    if holder.status != Status::Open || holder.put_away() {
         return Err("wholeClosed");
     }
     if holder.part_of.is_some() {
