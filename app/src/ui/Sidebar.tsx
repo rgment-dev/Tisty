@@ -99,7 +99,7 @@ export default function Sidebar({
   onTrouble,
   finder,
 }: Props) {
-  useRoomFor(room);
+  useRoomFor(room, chosen.named !== "docs");
   const knocked = useKnocking().waiting.length > 0;
   const keeping = chosen.named === "keeping";
   const amiss = useUnheeded(finder?.agents);

@@ -9,7 +9,7 @@ const LOOKS = ["harmony", "serene", "symmetry", "classic"];
 const UNFOLD = 'button[aria-label="Desplegar la barra lateral"]';
 const PAGES = [
   { page: "a wide page", window: 1640, breadth: null },
-  { page: "a page under 820 px", window: 1200, breadth: 480 },
+  { page: "a page squeezed between both sides", window: 1240, breadth: 480 },
 ];
 
 const dressed = async (look, breadth) => {
@@ -71,7 +71,7 @@ describe("the strip over the sheet", { concurrency: false }, () => {
         for (const part of ["pane", "close", "leftmost", "turn", "bar", "tool", "sheet"])
           assert.ok(now[part]?.width > 0, `no ${part} to measure; ${said}`);
         assert.equal(now.look, look, said);
-        if (breadth) assert.ok(now.pane.width < 820, `the page is not narrow; ${said}`);
+        if (breadth) assert.ok(now.sheet.width < 600, `the page is not narrow; ${said}`);
         const middles = [now.close.middle, now.turn.middle, now.tool.middle];
         assert.ok(Math.max(...middles) - Math.min(...middles) <= 0.5, `the centres differ: close ${middles[0]}, panel ${middles[1]}, bar ${middles[2]}; ${said}`);
         for (const part of ["close", "turn", "bar"])

@@ -5,6 +5,7 @@ import { acrossOf, type Head, laidIn, sheetFor } from "tisty-editor/read";
 import { agentHead } from "../agentDocs";
 import { agentsTree } from "../agentsSync";
 import {
+  leavesRoom,
   measureFor,
   RAIL,
   sideWidth,
@@ -48,7 +49,7 @@ import {
 import { keptApart } from "../keptApart";
 import { setAsideToo } from "../keptAside";
 import { caretFor, caretLeft } from "../lastDoc";
-import { asideRoom, docFrom } from "../layout";
+import { asideRoom, MIDDLE_FROM } from "../layout";
 import { fill, perCount, t } from "../locales";
 import { widens } from "../measureMenu";
 import { ownSince } from "../ownWrites";
@@ -290,7 +291,7 @@ export default function Docs({
   const wide = room >= WIDE_WINDOW;
   const breadth = useBreadth();
   const spare = room - sideWidth(breadth, wide) - GUTTER;
-  const spareChosen = room - sideWidth(useChosenBreadth(), wide) - GUTTER;
+  const chosenBreadth = useChosenBreadth();
   const [heads, setHeads] = useState<Head[]>([]);
   const sized = useStored(sizedPapers);
   const drawn = useRef<Window | null>(null);
@@ -787,8 +788,8 @@ export default function Docs({
   const sheets = Boolean(open) && laid.sheets;
   const landscape = Boolean(open) && laid.landscape;
   const across = acrossOf(leaf, landscape);
-  const least = sheets ? Math.max(docFrom(side), across + 48) : docFrom(side);
-  const fits = spareChosen >= least + aside;
+  const least = sheets ? Math.max(MIDDLE_FROM, across + 48) : MIDDLE_FROM;
+  const fits = leavesRoom(room, least + aside, chosenBreadth);
   useEffect(() => {
     if (fits && shown === true) setShown(null);
   }, [fits, shown]);

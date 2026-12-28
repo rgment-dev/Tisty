@@ -7,14 +7,10 @@ const RAIL_ROOM = 92;
 
 export const asideRoom = (side: RightBar): number => (side === "rail" ? RAIL_ROOM : PANEL_ROOM);
 
-export const DOC_FROM = 928;
-// The rail asks for so little that the page can stay beside it in the narrowest window.
-const DOC_BY_RAIL_FROM = 784;
-
-export const docFrom = (side: RightBar): number => (side === "rail" ? DOC_BY_RAIL_FROM : DOC_FROM);
-
-export const DOC_ASIDE_FROM = DOC_FROM + PANEL_ROOM;
-const TASK_BESIDE_FROM = 964;
+// The middle column gives way first, down to this, so both sides stay open in the narrowest window.
+export const MIDDLE_FROM = 560;
+export const DOC_ASIDE_FROM = MIDDLE_FROM + PANEL_ROOM;
+const TASK_BESIDE_FROM = 884;
 // The days of the spread and a task whole beside them.
 export const SPREAD_ROOM = 1264;
 
@@ -25,7 +21,7 @@ const PANEL = {
   shown: "hidden @min-[884px]:flex",
   narrow: "hidden @max-[884px]:block",
   corner: "right-3 @min-[884px]:right-[324px]",
-  docCorner: "right-3 @min-[1440px]:right-[324px]",
+  docCorner: "right-3 @min-[884px]:right-[324px]",
 };
 
 const RAIL: typeof PANEL = {
@@ -34,7 +30,7 @@ const RAIL: typeof PANEL = {
   shown: "hidden @min-[652px]:flex",
   narrow: "hidden @max-[652px]:block",
   corner: "right-3 @min-[652px]:right-[92px]",
-  docCorner: "right-3 @min-[1440px]:right-[92px]",
+  docCorner: "right-3 @min-[652px]:right-[92px]",
 };
 
 interface Seen {
@@ -85,19 +81,15 @@ export const layoutOf = ({
     sheet;
   // An open task takes the place of what is upcoming, so only one of them stands there.
   const upcoming = aside && !beside && !hidden;
-  const kept = beside ? "@min-[964px]:pr-[404px]" : upcoming ? place.lane : "";
+  const kept = beside ? "@min-[884px]:pr-[404px]" : upcoming ? place.lane : "";
   const lane = spread ? "" : kept;
-  // Asked for even while the task covers the days, so a sidebar that can fold makes them room.
-  const besideRoom =
-    spread && open && mode !== "sheet" && !tight
-      ? SPREAD_ROOM
-      : beside
-        ? TASK_BESIDE_FROM
-        : upcoming
-          ? place.from
-          : 0;
+  const besideRoom = beside ? (spread ? SPREAD_ROOM : TASK_BESIDE_FROM) : upcoming ? place.from : 0;
   const room = chosen.named === "docs" ? (chosen.doc ? docRoom : 0) : besideRoom;
-  const corner = upcoming ? place.corner : chosen.named === "docs" ? place.docCorner : "right-3";
+  const corner = upcoming
+    ? place.corner
+    : chosen.named === "docs" && chosen.doc
+      ? place.docCorner
+      : "right-3";
   return {
     ...{ whole, sheet, beside, aside, quiet, papered, lane, room, upcoming, corner },
     ...{ upcomingShown: place.shown, stripShown: place.narrow },

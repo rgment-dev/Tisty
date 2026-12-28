@@ -459,7 +459,9 @@ async function moveTo(rowLabel: string, destination: string) {
 }
 
 function countBadge(rowLabel: string): string {
-  const button = screen.getByRole("button", { name: rowLabel });
+  const tree = document.querySelector<HTMLElement>("[data-tree]");
+  if (!tree) throw new Error("the sidebar has no tree");
+  const button = within(tree).getByRole("button", { name: rowLabel });
   const spans = button.querySelectorAll("span");
   return spans[spans.length - 1]?.textContent ?? "";
 }
@@ -567,7 +569,7 @@ describe("archiving and bringing back a document", () => {
     const shelf = within(screen.getByRole("list", { name: t("archived") }));
     expect(shelf.getByText("Work")).toBeTruthy();
     expect(shelf.getByText(t("folderTrace"))).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Work" })).toBeTruthy();
+    expect(countBadge("Work")).toBe("");
   });
 
   it("hangs the document from the folder that was made again under the same name", async () => {
