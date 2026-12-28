@@ -1399,3 +1399,6 @@ fn a_place_still_sealed_with_the_key_before_is_never_marked_with_a_later_one() {
     assert_eq!(names_under(&place, ""), before);
     assert_eq!(body(&place, MARK_AT), mark);
 }
+
+#[path = "cloud_damaged_test.rs"]
+mod damaged;

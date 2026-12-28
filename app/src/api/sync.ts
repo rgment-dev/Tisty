@@ -419,8 +419,11 @@ export interface SealTold {
   done: number;
   left: number;
   refused: number;
+  /** Files that do not open with their own key, and stay behind. */
+  damaged?: number;
   stopped: boolean;
   why: string | null;
+  about?: string | null;
   waiting?: Cause | "offline" | "cloud" | "local" | "busy" | "budget" | "paused" | null;
 }
 
@@ -473,6 +476,16 @@ export const rekeyBegin = (): Promise<void> => invoke("rekey_begin");
 export const rekeyRoom = (): Promise<SealRoom> => invoke("rekey_room");
 
 export const rekeyLeft = (): Promise<number> => invoke("rekey_left");
+
+/** A file of the cloud that does not open, and the computers that should have it whole. */
+export interface DamagedFile {
+  /** Its name in the cloud, which no other has. */
+  at: string;
+  name: string;
+  on: string[];
+}
+
+export const sealingDamaged = (): Promise<DamagedFile[]> => invoke("sealing_damaged");
 
 export const rekeyFinish = (): Promise<number> => invoke("rekey_finish");
 

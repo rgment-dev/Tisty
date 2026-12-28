@@ -42,8 +42,11 @@ pub struct Told {
     pub done: usize,
     pub left: usize,
     pub refused: usize,
+    pub damaged: usize,
     pub stopped: bool,
     pub why: Option<String>,
+    /// Whom or what the reason is about.
+    pub about: Option<String>,
     pub waiting: Option<&'static str>,
 }
 
@@ -657,8 +660,10 @@ fn standing_of(left: &Left) -> Told {
         done: 0,
         left: 0,
         refused: 0,
+        damaged: 0,
         stopped: true,
         why: None,
+        about: None,
         waiting: None,
     }
 }
@@ -682,7 +687,7 @@ fn retold(
     turns: &Turns,
     turn: Turn,
     stopped: bool,
-    why: Option<String>,
+    why: Option<Refusal>,
     waiting: Option<&'static str>,
 ) {
     let mut said = told_last(turns, turn).unwrap_or(Told {
@@ -691,12 +696,14 @@ fn retold(
         done: 0,
         left: 0,
         refused: 0,
+        damaged: 0,
         stopped,
         why: None,
+        about: None,
         waiting: None,
     });
     said.stopped = stopped;
-    said.why = why;
+    (said.why, said.about) = why.map_or((None, None), |why| (Some(why.code.to_string()), why.name));
     said.waiting = waiting;
     told(app, turns, Some(said));
 }
@@ -733,8 +740,10 @@ fn told_of(turning: &Turning, stepped: &Stepped) -> Told {
         done,
         left,
         refused: turning.refused().len(),
+        damaged: turning.damaged(),
         stopped: false,
         why: None,
+        about: None,
         waiting: None,
     }
 }
@@ -774,14 +783,14 @@ fn driven(app: &AppHandle, ours: u64) {
         None => told(app, &turns, Some(going_from(&left))),
         Some(_) => retold(app, &turns, left.turn, false, None, None),
     }
-    let halted = |why: &str| retold(app, &turns, left.turn, true, Some(why.to_string()), None);
+    let halted = |why: Refusal| retold(app, &turns, left.turn, true, Some(why), None);
     let plain = match reached(&home, &at) {
         Ok(plain) => plain,
-        Err(refusal) => return halted(refusal.code),
+        Err(refusal) => return halted(refusal),
     };
     let (mut turning, key) = match resumed(&session, plain.clone(), &home, &left) {
         Ok(both) => both,
-        Err(refusal) => return halted(refusal.code),
+        Err(refusal) => return halted(refusal),
     };
     // Cut between the switch and the log: said now, as nothing else would say it.
     if left.switched {
@@ -850,7 +859,7 @@ fn driven(app: &AppHandle, ours: u64) {
                         }
                     }
                     Err(trouble) => {
-                        return halted(crate::said(trouble).code);
+                        return halted(crate::said(trouble));
                     }
                 }
             }

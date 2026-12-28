@@ -1,5 +1,5 @@
 import type { SealTold, SealTurn } from "../core";
-import { fill, t } from "../locales";
+import { fill, perCount, t } from "../locales";
 import { plainly } from "../refusal";
 import { causeSaid, waitSaid } from "../syncSaid";
 import { useMinute } from "../today";
@@ -92,6 +92,11 @@ export default function SealProgress({
       {told.refused > 0 && (
         <p className="mt-2 text-[12.5px] text-soft">{fill("sealRefused", String(told.refused))}</p>
       )}
+      {Boolean(told.damaged) && (
+        <p className="mt-2 text-[12.5px] text-soft">
+          {perCount("sealDamagedSoFar", told.damaged ?? 0)}
+        </p>
+      )}
       {told.waiting && !told.stopped && (
         <p role="status" className="mt-2 text-[12.5px] text-soft">
           {waitingSaid(told.waiting, provider, minute)}
@@ -99,7 +104,7 @@ export default function SealProgress({
       )}
       {told.stopped && (
         <p role="alert" className="mt-2 text-[12.5px] text-urgent">
-          {told.why ? plainly({ code: told.why }) : t("sealStopped")}
+          {told.why ? plainly({ code: told.why, name: told.about ?? undefined }) : t("sealStopped")}
         </p>
       )}
       <p className="mt-3 text-[11.5px] text-faint">{t(footSaid)}</p>

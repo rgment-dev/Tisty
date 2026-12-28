@@ -73,6 +73,10 @@ fn refused_for(trouble: tisty_carrier::Trouble) -> Refusal {
         tisty_carrier::Trouble::Wordless(_) => Refusal::of("cloudWordless"),
         tisty_carrier::Trouble::OtherPhrase(_) => Refusal::of("cloudOtherPhrase"),
         tisty_carrier::Trouble::MarkDamaged(_) => Refusal::of("cloudMarkDamaged"),
+        tisty_carrier::Trouble::DamagedMany(_) => Refusal::of("cloudDamagedMany"),
+        tisty_carrier::Trouble::DamagedHistory(who) => {
+            Refusal::about("cloudDamagedHistory", tisty_core::config::nicknamed(&who))
+        }
         tisty_carrier::Trouble::OtherPerson(_) => Refusal::of("otherPerson"),
     }
 }

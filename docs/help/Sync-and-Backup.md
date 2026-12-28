@@ -530,6 +530,15 @@ You can keep working, or close Tisty and it carries on where it was. You can can
 
 **Handle with care** shows **Delete the copy with the previous key**, and its button says how many files are left. You can press it from any of your computers that reads the cloud. Until you do, you cannot empty that cloud.
 
+**If some file is damaged**
+
+A file that does not open even with its key is set aside in your cloud, just as it was, and the rest goes on. The same happens when you decrypt it. The card in **Settings › Security** says which ones they are and which computers should have them whole.
+
+- Open Tisty on one of those computers and sync: it sends them again and they leave the list.
+- If no computer has them, get them back from a backup. A document you delete leaves the list too.
+- What is set aside is not encrypted again: it stays with the key it had. It is deleted when you empty the cloud.
+- If more than 20 are damaged, or more than half, Tisty stops without setting any aside. It also stops if part of a computer's history is what is damaged. You can cancel, and your cloud stays as it was.
+
 **If you left another cloud before**
 
 The copies in a cloud you left before still use the previous key. You can delete them from a computer that keeps your phrase, but you cannot go back to that cloud while they are there. Once it is empty, your copies arrive encrypted with the new key.

@@ -108,6 +108,10 @@ pub enum Trouble {
     Wordless(String),
     OtherPhrase(String),
     MarkDamaged(String),
+    /// Too many files there do not open with their key for it to be the files.
+    DamagedMany(String),
+    /// Part of this computer's history there does not open with its key.
+    DamagedHistory(String),
     /// The place's history is another person's, and a store is only ever one person's.
     OtherPerson(String),
 }
@@ -143,6 +147,8 @@ impl Trouble {
             Trouble::Wordless(_) => "wordless",
             Trouble::OtherPhrase(_) => "other-phrase",
             Trouble::MarkDamaged(_) => "mark-damaged",
+            Trouble::DamagedMany(_) => "damaged-many",
+            Trouble::DamagedHistory(_) => "damaged-history",
             Trouble::OtherPerson(_) => "other-person",
         }
     }

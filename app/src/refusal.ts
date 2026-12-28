@@ -229,6 +229,8 @@ const KNOWN = [
   "sealingTurned",
   "sealingPlainFirst",
   "cloudKeyLeft",
+  "cloudDamagedMany",
+  "cloudDamagedHistory",
   "admitNotNow",
   "admitGone",
   "admitTaken",

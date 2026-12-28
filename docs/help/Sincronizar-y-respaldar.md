@@ -530,6 +530,15 @@ Puedes seguir trabajando, o cerrar Tisty y que siga donde quedó. Puedes cancela
 
 La **Zona delicada** muestra **Borrar la copia con la llave anterior**, y su botón dice cuántos archivos quedan. Puedes pulsarlo desde cualquiera de tus equipos que lea la nube. Hasta que lo hagas, no puedes vaciar esa nube.
 
+**Si algún archivo está dañado**
+
+Un archivo que no se abre ni con su llave queda apartado en tu nube, tal como estaba, y el resto sigue. También pasa al descifrarla. La tarjeta de **Configuración › Seguridad** dice cuáles son y en qué equipos deberían estar bien.
+
+- Abre Tisty en uno de esos equipos y sincroniza: los sube otra vez y salen de la lista.
+- Si ningún equipo los tiene, recupéralos de un respaldo. Un documento que elimines también sale de la lista.
+- Los apartados no vuelven a cifrarse: siguen con la llave que tenían. Se borran al vaciar la nube.
+- Si los dañados son más de 20, o más de la mitad, Tisty se detiene sin apartar ninguno. También se detiene si lo dañado es parte del historial de un equipo. Puedes cancelar, y tu nube queda como estaba.
+
 **Si antes dejaste otra nube**
 
 Las copias que quedaron en una nube que dejaste antes siguen con la llave anterior. Puedes borrarlas desde un equipo que guarde tu frase, pero no volver a esa nube mientras sigan ahí. Una vez vacía, tus copias llegan cifradas con la llave nueva.

@@ -60,6 +60,7 @@ pub use cloud::budget::Tally;
 pub use cloud::deleted::Deleted;
 pub use cloud::reading::{Reading, reading};
 pub use cloud::ruling::{key_turn, used as key_used};
+pub use cloud::sealing::aside::still_damaged;
 pub use cloud::sealing::{
     Left, Stepped, Turning, Wiped, clear_copies_in, deleted_whole, finish_rekey, idle_for,
     only_sealed_in, rekey_size, stands, turn_of, turn_size, turn_there, turn_to_seal, wipe_behind,

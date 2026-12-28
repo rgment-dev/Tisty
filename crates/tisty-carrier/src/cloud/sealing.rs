@@ -12,7 +12,11 @@ use super::deleted::Deleted;
 use super::lock::{Held, SEALING};
 use super::policy::now;
 use super::ruling::{self, Rules, Ruling};
+use crate::sealed::Opened;
 use crate::{Expect, Hitch, Remote, Seen};
+
+pub(crate) mod aside;
+use aside::Sides;
 
 const JOURNAL: &str = "sealing.json";
 const TWINS: &str = "sealing.twins";
@@ -56,6 +60,9 @@ struct Journal {
     closed: u64,
     #[serde(default)]
     refused: BTreeMap<String, u64>,
+    /// The files that do not open with their own key, by the revision that was read.
+    #[serde(default)]
+    damaged: BTreeMap<String, String>,
     #[serde(default)]
     orphan: bool,
     #[serde(default)]
@@ -411,6 +418,7 @@ impl Turning {
             moved: now(),
             closed: 0,
             refused: BTreeMap::new(),
+            damaged: BTreeMap::new(),
             orphan: false,
             rekey: false,
             turned: 0,
@@ -528,6 +536,7 @@ impl Turning {
                 moved: now(),
                 closed: 0,
                 refused: BTreeMap::new(),
+                damaged: BTreeMap::new(),
                 orphan: true,
                 rekey: false,
                 turned: 0,
@@ -555,6 +564,11 @@ impl Turning {
 
     pub fn refused(&self) -> &BTreeMap<String, u64> {
         &self.journal.refused
+    }
+
+    /// How many files did not open with their own key, and stay behind.
+    pub fn damaged(&self) -> usize {
+        self.journal.damaged.len()
     }
 
     pub fn moved(&self) -> u64 {
@@ -622,14 +636,19 @@ impl Turning {
             .was
             .as_ref()
             .map(|was| sealed_over(&*plain, &home, was.clone(), &cloud));
-        let (from, to): (&dyn Remote, &dyn Remote) = match (way, &was) {
-            (Turn::On, _) => (&metered, &sealed),
-            (Turn::Off, _) => (&sealed, &metered),
-            (Turn::Rekey, Some(was)) => (was, &sealed),
+        let (to, opens): (&dyn Remote, _) = match (way, &was) {
+            (Turn::On, _) => (&sealed, None),
+            (Turn::Off, _) => (&metered, Some(&sealed)),
+            (Turn::Rekey, Some(was)) => (&sealed, Some(was)),
             (Turn::Rekey, None) => return Err(turned_away(&cloud)),
         };
+        let sides = Sides {
+            from: opens.map_or(&metered, |opens| opens),
+            to,
+            opens,
+        };
         match self.journal.phase {
-            Phase::Claimed => match self.batch(from, to)? {
+            Phase::Claimed => match self.batch(&sides)? {
                 0 => {
                     self.journal.phase = Phase::Copied;
                     self.journal.save(&self.home)?;
@@ -653,11 +672,12 @@ impl Turning {
                 self.journal.save(&self.home)?;
                 Ok(Stepped::Closed)
             }
-            Phase::Closed => match self.batch(from, to)? {
+            Phase::Closed => match self.batch(&sides)? {
                 0 if now() < self.journal.closed + SETTLE => {
                     self.pending = None;
                     Ok(Stepped::Settling { left: 0 })
                 }
+                0 if !self.set_aside(&metered, opens)? => Ok(Stepped::Settling { left: 1 }),
                 0 => {
                     if way != Turn::Off {
                         self.opens_one(&sealed)?;
@@ -735,17 +755,18 @@ impl Turning {
     }
 
     // Listed again only once a batch runs dry, so a large cloud is not read whole for every batch.
-    fn batch(&mut self, from: &dyn Remote, to: &dyn Remote) -> Result<usize, Hitch> {
+    fn batch(&mut self, sides: &Sides) -> Result<usize, Hitch> {
         let mut owed = match self.pending.take() {
             Some(owed) if owed.left() > 0 => owed,
-            _ => self.owed(from, to)?,
+            _ => self.owed(sides)?,
         };
         self.journal.refused = owed.refused.clone();
         if owed.left() == 0 {
+            self.damaged_within(owed.done)?;
             self.pending = Some(owed);
             return Ok(0);
         }
-        self.copied(from, to, &mut owed)?;
+        self.copied(sides, &mut owed)?;
         self.journal.save(&self.home)?;
         let left = owed.left();
         self.pending = Some(owed);
@@ -847,6 +868,8 @@ impl Turning {
                 .into_iter()
                 .map(|one| one.name)
                 .filter(|name| !sealed.is_mark(name))
+                // Only a rekey sets aside in the folder it fills; what is there otherwise is from a turn before.
+                .filter(|name| self.journal.rekey || aside::name_of(name).is_none())
                 .collect();
             for (done, name) in names.iter().enumerate() {
                 if !still(done)? {
@@ -876,7 +899,8 @@ impl Turning {
         Ok(Stepped::GaveUp)
     }
 
-    fn owed(&self, from: &dyn Remote, to: &dyn Remote) -> Result<Owed, Hitch> {
+    fn owed(&mut self, sides: &Sides) -> Result<Owed, Hitch> {
+        let (from, to) = (sides.from, sides.to);
         let folds = from.limits().folds_case;
         let (room, held) = (to.limits().most_per_file, from.limits().most_per_file);
         let listed = |side: &dyn Remote| -> Result<BTreeMap<String, Seen>, Hitch> {
@@ -889,6 +913,8 @@ impl Turning {
         };
         let (sources, there) = (listed(from)?, listed(to)?);
         let twins = twins(&self.home);
+        let damaged = &mut self.journal.damaged;
+        damaged.retain(|name, _| sources.contains_key(name));
         let mut owed = Owed {
             copy: Vec::new(),
             // One too big for the side read from was never there to copy, so it is never taken for gone.
@@ -908,6 +934,13 @@ impl Turning {
                 owed.refused.insert(name, source.bytes);
                 continue;
             }
+            // An older text goes, so whoever has the last one finds the name free. An attachment is named by its bytes.
+            if damaged.get(&name) == Some(&source.revision) {
+                if there.contains_key(&name) && !super::index::on_shelf(&name) {
+                    owed.gone.push(name);
+                }
+                continue;
+            }
             let twin = twins.get(&name);
             let same = there
                 .get(&name)
@@ -922,7 +955,8 @@ impl Turning {
         Ok(owed)
     }
 
-    fn copied(&self, from: &dyn Remote, to: &dyn Remote, owed: &mut Owed) -> Result<(), Hitch> {
+    fn copied(&mut self, sides: &Sides, owed: &mut Owed) -> Result<(), Hitch> {
+        let to = sides.to;
         let gone = owed.gone.len().min(BATCH);
         for name in owed.gone.drain(..gone).collect::<Vec<_>>() {
             deleted(to, &name)?;
@@ -941,8 +975,19 @@ impl Turning {
         for source in owed.copy.drain(..copy).collect::<Vec<_>>() {
             let held = crate::temp::Temp::new();
             let mut file = held.create().map_err(broke)?;
-            let got = match from.fetch(&source.name, 0, &mut file) {
-                Ok(got) => got,
+            let read = match sides.opens {
+                Some(sealed) => aside::opened(sealed, &source.name, &mut file),
+                None => sides
+                    .from
+                    .fetch(&source.name, 0, &mut file)
+                    .map(Opened::Whole),
+            };
+            let got = match read {
+                Ok(Opened::Whole(got)) => got,
+                Ok(Opened::Damaged(got, why)) => {
+                    self.found_damaged(&source.name, got.revision, &why)?;
+                    continue;
+                }
                 Err(Hitch::Missing(_)) => continue,
                 Err(other) => return Err(other),
             };
@@ -956,6 +1001,7 @@ impl Turning {
                     bytes: got.bytes,
                 },
             )?;
+            self.journal.damaged.remove(&source.name);
             owed.done += 1;
         }
         Ok(())
@@ -1398,9 +1444,10 @@ impl Past<'_> {
                     continue;
                 };
                 let dead = twins.is_none_or(|twins| {
-                    twins
-                        .get(inside)
-                        .is_some_and(|twin| twin.from == one.revision)
+                    [inside, &aside::at(self.turned, turned, inside)]
+                        .into_iter()
+                        .filter_map(|name| twins.get(name))
+                        .any(|twin| twin.from == one.revision)
                 });
                 match dead {
                     true => sweep.dead.push(Dead {

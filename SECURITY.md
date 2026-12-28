@@ -759,7 +759,11 @@ that stays unencrypted for another reason, such as one too big to encrypt, does
 not stop it: Tisty says how many there are, and another key does not protect
 them. The one that copies deletes what it knows came along; anything else left
 with the earlier key is deleted only when you say so, from any computer that
-reads the cloud, and until then the cloud cannot be emptied.
+reads the cloud, and until then the cloud cannot be emptied. A document or an
+attachment that does not open with its own key is copied as it is to a `damaged/`
+folder inside the sealed one, still under the earlier key, and stays there until
+the cloud is emptied; decrypting the cloud does the same. More than 20 of them,
+more than half of the files, or a damaged history stop the change instead.
 
 A computer goes on to the new key only after the mark in the new folder opens
 with it, and the signed log then names that key for the others. Each one also

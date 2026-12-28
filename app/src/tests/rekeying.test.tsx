@@ -16,6 +16,7 @@ const ipc = vi.hoisted(() => ({
   status: null as unknown,
   room: null as unknown,
   left: [] as unknown[],
+  damaged: [] as { at: string; name: string; on: string[] }[],
   finished: 0,
   refuse: {} as Record<string, string>,
 }));
@@ -32,6 +33,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "cloud_status") return Promise.resolve(ipc.status);
     if (cmd === "sealing_shown") return Promise.resolve(ipc.shown);
     if (cmd === "rekey_room") return Promise.resolve(ipc.room);
+    if (cmd === "sealing_damaged") return Promise.resolve(ipc.damaged);
     if (cmd === "rekey_finish") return Promise.resolve(ipc.finished);
     if (cmd === "rekey_left") {
       const next = ipc.left.length > 1 ? ipc.left.shift() : ipc.left[0];
@@ -141,6 +143,7 @@ beforeEach(() => {
   ipc.status = status();
   ipc.room = { free: 10_000_000_000, needed: 2_000_000 };
   ipc.left = [0];
+  ipc.damaged = [];
   ipc.finished = 0;
   ipc.refuse = {};
   bus.heard.clear();
@@ -619,5 +622,77 @@ describe("another computer changing the key", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel it from here" }));
 
     await waitFor(() => expect(sent("sealing_cancel")).toHaveLength(1));
+  });
+});
+
+describe("files of the cloud that do not open", () => {
+  const two = [
+    { at: "docs/a-0001.md", name: "The plan", on: ["Laptop", "Tower"] },
+    { at: "attachments/photo-c187767d.png", name: "photo-c187767d.png", on: [] },
+  ];
+
+  it.each([
+    ["encrypted", sealed],
+    ["encrypted again", turnedOnce],
+    ["decrypted", { ...sealed, state: "plain" as const }],
+  ])("are named with what to do in a cloud %s", async (_, shown) => {
+    ipc.shown = shown;
+    ipc.damaged = two;
+    render(<Shell />);
+
+    expect(await screen.findByText("2 files in your cloud are damaged")).toBeTruthy();
+    expect(screen.getByText(/set aside in OneDrive.*it sends them again/)).toBeTruthy();
+    expect(screen.getByText("The plan")).toBeTruthy();
+    expect(screen.getByText("It should be on: Laptop, Tower")).toBeTruthy();
+    expect(screen.getByText("photo-c187767d.png")).toBeTruthy();
+    expect(screen.getAllByText(/It should be on/)).toHaveLength(1);
+  });
+
+  it("are not spoken of when there is none, nor when the cloud cannot be asked", async () => {
+    ipc.refuse = { sealing_damaged: "cloudLost" };
+    render(<Shell />);
+
+    await screen.findByText("Your cloud is encrypted");
+    await waitFor(() => expect(sent("sealing_damaged")).toHaveLength(1));
+    expect(screen.queryByText(/damaged/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leave the list once a round finds they were sent again", async () => {
+    ipc.shown = turnedOnce;
+    ipc.damaged = two;
+    const { rerender } = render(<Shell round="one" />);
+    await screen.findByText("2 files in your cloud are damaged");
+
+    ipc.damaged = [];
+    rerender(<Shell round="two" />);
+
+    await waitFor(() => expect(screen.queryByText(/damaged/)).toBeNull());
+    const asked = sent("sealing_damaged").length;
+    rerender(<Shell round="three" />);
+    await act(async () => {});
+    expect(sent("sealing_damaged").length).toBeLessThanOrEqual(asked + 1);
+  });
+
+  it("are counted while the key changes, and the cloud is asked for them only at the end", async () => {
+    await turning({ ...copying, damaged: 2 });
+
+    expect(screen.getByText(/^2 damaged files do not open/)).toBeTruthy();
+    expect(sent("sealing_damaged")).toHaveLength(0);
+
+    ipc.shown = turnedOnce;
+    ipc.damaged = two;
+    heard({ ...copying, step: "done", done: 0, left: 0 });
+    expect(await screen.findByText("2 files in your cloud are damaged")).toBeTruthy();
+  });
+
+  it.each([
+    ["cloudDamagedMany", null, /Too many files/],
+    ["cloudDamagedHistory", "Laptop", /Part of the history of Laptop is damaged/],
+  ])("stop it and say why with %s", async (why, about, said) => {
+    await turning({ ...copying, stopped: true, why, about });
+
+    expect(screen.getByRole("alert").textContent).toMatch(said);
+    expect(button("Cancel")).toBeTruthy();
   });
 });

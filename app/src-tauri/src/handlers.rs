@@ -326,6 +326,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         rekeying::rekey_begin,
         rekeying::rekey_left,
         rekeying::rekey_finish,
+        crate::damaged::sealing_damaged,
         admitting::admitting_ask,
         admitting::admitting_shown,
         admitting::admitting_trust,
