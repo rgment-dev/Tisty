@@ -25,6 +25,14 @@ const press = async (one) => {
   await one.click();
 };
 const invoke = (name, args) => run.browser.execute((what, given) => window.__TAURI_INTERNALS__.invoke(what, given), name, args);
+// Where an official already shows the diary, Tisty asks which of the two does.
+const chosen = async () => {
+  const ways = await invoke("plugin_sheet_ways");
+  if (!ways.some((one) => one.fresh.length > 0)) return;
+  const use = await run.browser.$('//*[@role="dialog"]//button[text()="Usar Recipe rows"]');
+  await press(use);
+  await use.waitForExist({ reverse: true, timeout: SLOW, timeoutMsg: "the question of who shows the diary is still open" });
+};
 const recipes = async () => (await invoke("docs")).docs.filter((one) => one.kinds?.includes("recipe-rows/recipe"));
 const inPage = async (id) => {
   const frame = await run.browser.$(FRAME);
@@ -52,6 +60,7 @@ describe("the row of a type of document", { concurrency: false }, () => {
     await run.open();
     await seen(run.browser, "Tareas");
     await (await row()).waitForDisplayed({ timeout: SLOW });
+    await chosen();
   });
   afterEach(run.shot);
   after(run.done);

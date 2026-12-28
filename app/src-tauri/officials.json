@@ -7,6 +7,14 @@
     "version": "0.4.26",
     "sha256": "4b65fab7d66c8ec22c2e98e2fc55945d1e3858361ed81f409992373dfec31e19"
   },
+  "diagrams": {
+    "version": "0.1.9",
+    "sha256": "e18821bf49202b9ea22724192a883ba8188fb13a206e57a62ee71b79f8af04b4"
+  },
+  "diary": {
+    "version": "0.1.10",
+    "sha256": "639e3ed68b2e813baffe24cff1357c83b5bd147ca94b7d3f2f60f4a577fb345f"
+  },
   "ideas": {
     "version": "0.1.11",
     "sha256": "1b17c8bad2e7d89917a39735d6a1a1a7489b4980eefc058903bfda6008ae39dc"

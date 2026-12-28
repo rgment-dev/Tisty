@@ -16,9 +16,8 @@ the value `on`, except `announce` and `label`, which run on every pull request.
 - `round`, every half hour, leaves the state on each one and merges what
   passed, held to the commit it read. It also waits for `main` to have
   `PLUGIN_TERMS.md`. That file proves no acceptance: the check that `main`
-  requires, *Check CLA signature*, does. And `tisty-plugins` has to take Tisty's
-  own approval of its plugins when it signs them: until it does, it refuses them
-  all.
+  requires, *Check CLA signature*, does. Tisty's own plugins go the same way:
+  `tisty-plugins` reviews and signs them as it does anyone's.
 
 `cla.yml` asks for `PLUGIN_TERMS.md` when all a pull request does is add or change
 the two files of one plugin, and for the CLA in any other case, this page
