@@ -1,6 +1,6 @@
 use super::*;
 use crate::Shift;
-use crate::cloud::tests::cutting::{Cutting, Did};
+use crate::cloud::tests::cutting::{Cutting, Did, Goes};
 
 const MARK_AT: &str = "sealed/sealed.mark";
 

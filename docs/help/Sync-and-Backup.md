@@ -535,6 +535,7 @@ You can keep working, or close Tisty and it carries on where it was. You can can
 A file that does not open even with its key is set aside in your cloud, just as it was, and the rest goes on. The same happens when you decrypt it. The card in **Settings › Security** says which ones they are and which computers should have them whole.
 
 - Open Tisty on one of those computers and sync: it sends them again and they leave the list.
+- A computer that only has an earlier version of a document does not send it. If that is the one you want, change something in it and sync.
 - If no computer has them, get them back from a backup. A document you delete leaves the list too.
 - What is set aside is not encrypted again: it stays with the key it had. It is deleted when you empty the cloud.
 - If more than 20 are damaged, or more than half, Tisty stops without setting any aside. It also stops if part of a computer's history is what is damaged. You can cancel, and your cloud stays as it was.

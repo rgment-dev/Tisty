@@ -677,7 +677,7 @@ impl Turning {
                     self.pending = None;
                     Ok(Stepped::Settling { left: 0 })
                 }
-                0 if !self.set_aside(&metered, opens)? => Ok(Stepped::Settling { left: 1 }),
+                0 if !self.set_aside(&metered, &sides)? => Ok(Stepped::Settling { left: 1 }),
                 0 => {
                     if way != Turn::Off {
                         self.opens_one(&sealed)?;
@@ -869,7 +869,7 @@ impl Turning {
                 .map(|one| one.name)
                 .filter(|name| !sealed.is_mark(name))
                 // Only a rekey sets aside in the folder it fills; what is there otherwise is from a turn before.
-                .filter(|name| self.journal.rekey || aside::name_of(name).is_none())
+                .filter(|name| self.journal.rekey || !aside::waits(name))
                 .collect();
             for (done, name) in names.iter().enumerate() {
                 if !still(done)? {
@@ -886,7 +886,7 @@ impl Turning {
             // Another machine's copies are not listed here, so every plain one its sealed twin still stands for goes.
             let copies: Vec<String> = match self.journal.orphan {
                 true => standing_twins(&metered, &self.sealed())?,
-                false => twins(&self.home).into_keys().collect(),
+                false => self.only_copies(&metered)?,
             };
             for (done, name) in copies.iter().enumerate() {
                 if !still(done)? {
@@ -934,11 +934,7 @@ impl Turning {
                 owed.refused.insert(name, source.bytes);
                 continue;
             }
-            // An older text goes, so whoever has the last one finds the name free. An attachment is named by its bytes.
             if damaged.get(&name) == Some(&source.revision) {
-                if there.contains_key(&name) && !super::index::on_shelf(&name) {
-                    owed.gone.push(name);
-                }
                 continue;
             }
             let twin = twins.get(&name);

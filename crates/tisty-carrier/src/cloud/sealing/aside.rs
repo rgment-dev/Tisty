@@ -9,10 +9,11 @@ use super::super::budget::{Class, Metered};
 use super::super::ruling;
 use super::super::shelf::flat_name;
 use super::{Turning, Twin, broke, deleted, twinned, twins};
-use crate::sealed::{Opened, folder, is_folder};
-use crate::{Expect, Hitch, Remote};
+use crate::sealed::{Opened, came_whole, folder, is_folder};
+use crate::{Expect, Hitch, Remote, Seen};
 
 const DAMAGED: &str = "damaged";
+const EARLIER: &str = "earlier";
 // Past this it is no longer a file gone wrong but the key or the provider, and nothing is set aside.
 const DAMAGED_AT_MOST: usize = 20;
 
@@ -22,14 +23,30 @@ pub(crate) fn at(turned: u32, before: u32, name: &str) -> String {
     format!("{}/{DAMAGED}/{before}/{name}", folder(turned))
 }
 
+// Beside those, and sealed, the text the new copy had of a document whose last one does not open.
+fn earlier(name: &str) -> String {
+    format!("{DAMAGED}/{EARLIER}/{name}")
+}
+
+fn earlier_of<'a>(at: &'a str, side: &str) -> Option<&'a str> {
+    at.strip_prefix(side)?
+        .strip_prefix(&format!("/{}", earlier("")))
+}
+
+/// Whether it waits there, of either kind.
+pub(super) fn waits(at: &str) -> bool {
+    at.split_once('/')
+        .is_some_and(|(top, inside)| is_folder(top) && inside.split('/').next() == Some(DAMAGED))
+}
+
 /// The name it had, for one set aside.
 pub(crate) fn name_of(at: &str) -> Option<&str> {
     let (top, inside) = at.split_once('/')?;
-    let (_, name) = inside
+    let (before, name) = inside
         .strip_prefix(DAMAGED)?
         .strip_prefix('/')?
         .split_once('/')?;
-    is_folder(top).then_some(name)
+    (is_folder(top) && before != EARLIER).then_some(name)
 }
 
 /// What was set aside for not opening and nobody has sent again since.
@@ -81,6 +98,14 @@ pub(super) fn opened(
     }
 }
 
+// A copy cut short on the way would stand for the only one left.
+fn whole(remote: &dyn Remote, seen: &Seen, at: &Path) -> Result<(), Hitch> {
+    match came_whole(remote, seen, at)? {
+        true => Ok(()),
+        false => Err(broke(format!("{} did not come or go whole", seen.name))),
+    }
+}
+
 impl Turning {
     /// Fails where more than half of what was read does not open: that is no file gone wrong either.
     pub(super) fn damaged_within(&self, whole: usize) -> Result<(), Hitch> {
@@ -121,12 +146,8 @@ impl Turning {
 
     /// Leaves what does not open up there just as it was before the place switches, so whoever cleans up the copy before
     /// takes away nothing it is the last of. False where one opened after all, or changed, and is still to be copied.
-    pub(super) fn set_aside(
-        &mut self,
-        plain: &dyn Remote,
-        opens: Option<&crate::Sealed<Metered>>,
-    ) -> Result<bool, Hitch> {
-        let Some(sealed) = opens else {
+    pub(super) fn set_aside(&mut self, plain: &dyn Remote, sides: &Sides) -> Result<bool, Hitch> {
+        let Some(sealed) = sides.opens else {
             return Ok(true);
         };
         let turned = self.journal.turned;
@@ -144,10 +165,10 @@ impl Turning {
             }
             let held = crate::temp::Temp::new();
             let mut file = held.create().map_err(broke)?;
-            let whole = format!("{}/{name}", folder(before));
+            let from = format!("{}/{name}", folder(before));
             let got = match opened(sealed, &name, &mut std::io::sink()) {
-                Ok(Opened::Damaged(..)) => plain.fetch(&whole, 0, &mut file),
-                Ok(Opened::Whole(_)) | Err(Hitch::Missing(_)) => Err(Hitch::Missing(whole)),
+                Ok(Opened::Damaged(..)) => plain.fetch(&from, 0, &mut file),
+                Ok(Opened::Whole(_)) | Err(Hitch::Missing(_)) => Err(Hitch::Missing(from)),
                 Err(other) => return Err(other),
             };
             drop(file);
@@ -161,7 +182,8 @@ impl Turning {
                 }
                 Err(other) => return Err(other),
             };
-            plain.put(&aside, &held.0, Expect::Any)?;
+            whole(plain, &got, &held.0)?;
+            whole(plain, &plain.put(&aside, &held.0, Expect::Any)?, &held.0)?;
             twinned(
                 &self.home,
                 &Twin {
@@ -171,11 +193,83 @@ impl Turning {
                 },
             )?;
         }
-        let healed =
-            |at: &&String| name_of(at).is_some_and(|name| !self.journal.damaged.contains_key(name));
+        for name in self.journal.damaged.keys() {
+            // An attachment is named by its bytes, so what is there of one is no older.
+            if !super::super::index::on_shelf(name) {
+                self.earlier_kept(sides.to, name)?;
+            }
+        }
+        let side = folder(turned);
+        let healed = |at: &&String| {
+            name_of(at)
+                .or_else(|| earlier_of(at, &side))
+                .is_some_and(|name| !self.journal.damaged.contains_key(name))
+        };
         for at in known.keys().filter(healed) {
             deleted(plain, at)?;
         }
         Ok(true)
+    }
+
+    // Moved only now, past every reason to stop, so the name is free for whoever has the last text.
+    fn earlier_kept(&self, to: &dyn Remote, name: &str) -> Result<(), Hitch> {
+        let held = crate::temp::Temp::new();
+        let mut file = held.create().map_err(broke)?;
+        let got = match to.fetch(name, 0, &mut file) {
+            Ok(got) => got,
+            Err(Hitch::Missing(_)) => return Ok(()),
+            Err(other) => return Err(other),
+        };
+        drop(file);
+        whole(to, &got, &held.0)?;
+        let (sealed, at) = (self.sealed(), earlier(name));
+        sealed.put(&at, &held.0, Expect::Any)?;
+        sealed.fetch(&at, 0, &mut std::io::sink())?;
+        twinned(
+            &self.home,
+            &Twin {
+                name: format!("{}/{at}", folder(self.journal.turned)),
+                from: got.revision,
+                bytes: got.bytes,
+            },
+        )?;
+        deleted(to, name)
+    }
+
+    /// What a turn to the clear that is given up takes away again: its own copies, and never the last text that opens.
+    /// One that was in the clear before goes back there, and one only this turn had brought stays under the seal.
+    pub(super) fn only_copies(&self, plain: &dyn Remote) -> Result<Vec<String>, Hitch> {
+        let copied = twins(&self.home);
+        for name in self.journal.damaged.keys() {
+            if copied.contains_key(name) {
+                self.earlier_kept(plain, name)?;
+            }
+        }
+        let side = folder(self.journal.turned);
+        for at in copied.keys() {
+            let Some(name) = earlier_of(at, &side).filter(|name| !copied.contains_key(*name))
+            else {
+                continue;
+            };
+            self.earlier_back(plain, name)?;
+            deleted(plain, at)?;
+        }
+        let ours = |at: &String| earlier_of(at, &side).is_none();
+        Ok(copied.into_keys().filter(ours).collect())
+    }
+
+    fn earlier_back(&self, plain: &dyn Remote, name: &str) -> Result<(), Hitch> {
+        if plain.about(name)?.is_some() {
+            return Ok(());
+        }
+        let held = crate::temp::Temp::new();
+        let mut file = held.create().map_err(broke)?;
+        match self.sealed().fetch(&earlier(name), 0, &mut file) {
+            Ok(_) => {}
+            Err(Hitch::Missing(_)) => return Ok(()),
+            Err(other) => return Err(other),
+        }
+        drop(file);
+        whole(plain, &plain.put(name, &held.0, Expect::Any)?, &held.0)
     }
 }

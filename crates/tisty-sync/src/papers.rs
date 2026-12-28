@@ -245,8 +245,9 @@ pub(crate) fn carry_papers_leaning_on(
                 }
                 Move::Send
                     if printed.is_some_and(|told| {
-                        told.get(id)
-                            .is_some_and(|says| !says.answers_ours(ours.as_deref()))
+                        told.get(id).is_some_and(|says| {
+                            !says.answers_ours(ours.as_deref(), yours.is_some())
+                        })
                     }) =>
                 {
                     done.unanswered.push(id.clone());
@@ -517,9 +518,11 @@ pub(crate) struct Answers {
 }
 
 impl Answers {
-    fn answers_ours(&self, ours: Option<&str>) -> bool {
+    // Where nothing stands, what this machine wrote before someone else's later text would pass for the last one.
+    fn answers_ours(&self, ours: Option<&str>, stands: bool) -> bool {
         let silent = self.newest.is_none() && self.own.is_none() && self.others.is_empty();
-        silent || ours.is_none() || ours == self.own.as_deref() || ours == self.newest.as_deref()
+        let own = ours == self.own.as_deref() && (stands || self.newest.is_none());
+        silent || ours.is_none() || own || ours == self.newest.as_deref()
     }
 }
 

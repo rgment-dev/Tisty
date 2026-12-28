@@ -535,6 +535,7 @@ La **Zona delicada** muestra **Borrar la copia con la llave anterior**, y su bot
 Un archivo que no se abre ni con su llave queda apartado en tu nube, tal como estaba, y el resto sigue. También pasa al descifrarla. La tarjeta de **Configuración › Seguridad** dice cuáles son y en qué equipos deberían estar bien.
 
 - Abre Tisty en uno de esos equipos y sincroniza: los sube otra vez y salen de la lista.
+- Un equipo que solo tiene una versión anterior de un documento no la sube. Si es la que quieres, cambia algo en ella y sincroniza.
 - Si ningún equipo los tiene, recupéralos de un respaldo. Un documento que elimines también sale de la lista.
 - Los apartados no vuelven a cifrarse: siguen con la llave que tenían. Se borran al vaciar la nube.
 - Si los dañados son más de 20, o más de la mitad, Tisty se detiene sin apartar ninguno. También se detiene si lo dañado es parte del historial de un equipo. Puedes cancelar, y tu nube queda como estaba.
