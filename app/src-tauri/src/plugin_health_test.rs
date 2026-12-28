@@ -657,6 +657,31 @@ fn a_plugin_the_person_turns_off_leaves_the_bridge_and_the_frames_at_once_and_th
 }
 
 #[test]
+fn the_person_turns_off_what_others_made_and_never_an_official() {
+    let home = tempfile::tempdir().unwrap();
+    let cache = home.path();
+    kept_record(cache, "kanban-board");
+    kept_record(cache, "agents");
+    assert!(may_turn_off(cache, "kanban-board").is_ok());
+    assert!(may_turn_off(cache, "agents").is_ok());
+
+    let official = Installed {
+        provenance: Provenance::ReviewedToChangeTisty,
+        ..record("agents")
+    };
+    let at = cache
+        .join(tisty_plugin::record::RECORDS)
+        .join("agents.json");
+    std::fs::write(at, serde_json::to_vec(&official).unwrap()).unwrap();
+
+    assert_eq!(
+        may_turn_off(cache, "agents").unwrap_err().code,
+        "officialStaysOn"
+    );
+    assert_eq!(may_turn_off(cache, "never-here").unwrap_err().code, "gone");
+}
+
+#[test]
 fn a_plugin_turned_off_stays_off_when_the_health_marks_are_lost_and_a_removal_forgets_it() {
     let cache = tempfile::tempdir().unwrap();
     let (approved, _) = opened("kanban-board");

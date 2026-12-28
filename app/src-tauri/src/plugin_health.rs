@@ -230,6 +230,15 @@ pub fn turned_off(
     Ok(())
 }
 
+/// One of Tisty's own is on or removed: only what others made is turned off.
+fn may_turn_off(cache: &Path, id: &str) -> Answer<()> {
+    let record = tisty_plugin::approved::record(cache, id).ok_or_else(|| Refusal::of("gone"))?;
+    if record.is_official() {
+        return Err(Refusal::of("officialStaysOn"));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn plugin_turn_off(
     app: tauri::AppHandle,
@@ -243,7 +252,7 @@ pub fn plugin_turn_off(
     // Held throughout, so a list being opened meanwhile never brings it back.
     let now = held(&session);
     let cache = now.paths.plugins();
-    tisty_plugin::approved::record(&cache, &id).ok_or_else(|| Refusal::of("gone"))?;
+    may_turn_off(&cache, &id)?;
     let live = app.try_state::<Live>();
     turned_off(&cache, &approved, live.as_deref(), &id).map_err(|_| Refusal::of("unwritable"))?;
     drop(now);

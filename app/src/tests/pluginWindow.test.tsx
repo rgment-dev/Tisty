@@ -176,7 +176,7 @@ describe("a plugin the person turned off, in its settings", () => {
 
     expect(screen.queryByText(new RegExp(t("pluginStandingReady")))).toBeNull();
     expect(screen.getByRole("status").textContent).toContain(t("pluginTurnedOffWhy"));
-    await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOn") }));
+    await userEvent.click(screen.getByRole("button", { name: t("pluginTurnOnNow") }));
 
     expect(called("plugin_turn_on")).toHaveLength(1);
   });

@@ -3588,6 +3588,7 @@
   "quietBarWords": "barra herramientas formato cinta fijar mostrar",
   "communityNeedsNewerMac": "Los complementos de otras personas necesitan macOS 15.5 o posterior.",
   "communityOff": "Los complementos de la comunidad están apagados. Actívalos en Configuración › Complementos.",
+  "officialStaysOn": "Los complementos oficiales no se apagan. Si uno no te sirve, elimínalo.",
   "gone": "Eso ya no está aquí.",
   "denied": "Ese complemento no tiene permiso para hacerlo.",
   "stopped": "El complemento se detuvo antes de terminar.",

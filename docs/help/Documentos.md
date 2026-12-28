@@ -144,7 +144,7 @@ Junto a Ideas, la Biblioteca muestra cuántas esperan todavía.
 **Lo dibuja el complemento Ideas**
 
 - Si se detiene o está en pausa, Tisty lo dice sobre el documento, con un botón para abrirlo otra vez. Mientras tanto, ves las notas en Markdown y puedes escribir en ellas.
-- Si lo apagas o lo quitas, tus ideas siguen ahí, en el mismo documento.
+- Si lo eliminas, tus ideas siguen ahí, en el mismo documento.
 
 ## Diario
 

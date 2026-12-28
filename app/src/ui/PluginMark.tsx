@@ -6,19 +6,21 @@ import Glyph from "./Glyph";
 interface Props {
   readonly official: boolean;
   readonly from: Provenance;
+  /** The seal alone, where everything around already says whose they are. */
+  readonly bare?: boolean;
 }
 
 /** Beside a plugin's name: that Tisty makes it, that it is in its directory, or that it came from a file. */
-export default function PluginMark({ official, from }: Props) {
+export default function PluginMark({ official, from, bare }: Props) {
   if (official)
     return (
       <span
         data-mark="official"
         title={t(FROM_WORD.reviewedToChangeTisty)}
-        className="flex items-baseline gap-1 text-[10.5px] font-medium text-accent"
+        className={`flex gap-1 text-[10.5px] font-medium text-accent ${bare ? "self-center" : "items-baseline"}`}
       >
-        <Glyph name="verified" className="size-3 self-center" />
-        {t("pluginOfficial")}
+        <Glyph name="verified" className={`${bare ? "size-3.5" : "size-3"} self-center`} />
+        <span className={bare ? "sr-only" : ""}>{t("pluginOfficial")}</span>
       </span>
     );
   if (from === "loose")

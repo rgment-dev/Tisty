@@ -269,5 +269,15 @@ export const isOn = (row: Row, paused: PausedUpdate | null): boolean =>
 export const mayTurn = (row: Row, paused: PausedUpdate | null): boolean =>
   row.standing === "ready" && !paused && (!row.failed || row.official);
 
+/** What the button that turns one on says: again, unless it is off because the person turned it off. */
+export const turnOnWord = (row: Row): Word =>
+  row.turnedOff === true && !row.stopped && !row.failed && !row.withdrawn
+    ? "pluginTurnOnNow"
+    : "pluginTurnOn";
+
+/** Whether it is one of Tisty's own, also while its files no longer say so and it goes without the mark. */
+export const isOwn = (row: Row): boolean =>
+  row.official || row.provenance === "reviewedToChangeTisty";
+
 export const leftOutNow = (row: Row, paused: PausedUpdate | null): boolean =>
   row.failed && row.official && row.standing === "ready" && !paused;

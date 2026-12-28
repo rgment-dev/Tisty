@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { found } from "./plugins/page.mjs";
-import { driving, inSheet, SLOW, welcomed, written } from "./session.mjs";
+import { driving, inSheet, SLOW, seen, welcomed, written } from "./session.mjs";
 
 const run = driving("gantt-fits");
 // The guide comes with its diagrams drawn, which show while no plugin draws them.
@@ -79,7 +79,16 @@ describe("T19-38 a wide Gantt", { concurrency: false }, () => {
 
   it("fits the width, with its title and every bar's name, as the guide brings it, with no plugin to draw it", async () => {
     const id = await painter();
-    if (id) await invoke("plugin_turn_off", { id });
+    // The window that asks for the removal is not told of it, so the page is seen in one opened after.
+    if (id) {
+      await invoke("plugin_remove", { id });
+      await run.close();
+      await run.open();
+      await run.browser.setWindowSize(1600, 900).catch(() => {});
+      await seen(run.browser, "Tareas");
+      await found(run.browser, GUIDE_PAGE);
+      await written(run.browser, GUIDE_PAGE);
+    }
     await fits(false);
   });
 });

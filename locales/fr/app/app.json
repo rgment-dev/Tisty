@@ -3588,6 +3588,7 @@
   "quietBarWords": "barre outils mise en forme ruban épingler afficher",
   "communityNeedsNewerMac": "Les extensions faites par d’autres personnes demandent macOS 15.5 ou plus récent.",
   "communityOff": "Les extensions de la communauté sont désactivées. Active-les dans Réglages › Extensions.",
+  "officialStaysOn": "Les extensions officielles ne se désactivent pas. Si l'une ne te sert pas, désinstalle-la.",
   "gone": "Cela n'est plus là.",
   "denied": "Cette extension n'a pas l'autorisation de le faire.",
   "stopped": "L'extension s'est arrêtée avant la fin.",

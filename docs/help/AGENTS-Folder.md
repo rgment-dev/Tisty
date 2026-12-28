@@ -525,7 +525,7 @@ For example, right-click **Agents › This computer · Home › Claude** . It of
 A few details:
 
 - **Another computer's folder offers only Hide from the sidebar.** What is in it belongs to that computer. Here it is read, moved and copied as text, but not written.
-- **Bringing and pausing belong to the Agents plugin.** If you turn it off, or do not give it the permission to add choices to the menus, those two do not show. The pause is still in Settings.
+- **Bringing and pausing belong to the Agents plugin.** If you remove it, or do not give it the permission to add choices to the menus, those two do not show. The pause is still in Settings.
 - **The pause shows only while Agents syncs.** Brought but not synced, Tisty writes no file, and there is nothing to pause. Nor does it show for an agent not installed on this computer.
 - **A folder inside a subfolder**, such as **Agents › This computer · Home › Claude › Tests**, has the same menu as **Claude**.
 - **There is no New diagram, New folder, Rename, Move to, Import or Unpack.** Those are your folders' actions. Inside Agents, a folder's name is how Tisty knows whom it writes to.
