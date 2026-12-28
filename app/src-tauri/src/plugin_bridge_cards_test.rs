@@ -1019,3 +1019,53 @@ fn closed_on_is_the_day_a_late_mark_covered_and_the_day_of_closing_otherwise() {
     assert_eq!(items(&listed), [late.to_string()]);
     assert_eq!(listed["items"][0]["closedOn"], "2026-12-01");
 }
+
+#[test]
+fn a_plugin_lists_the_diagrams_folder_only_with_a_document_in_it_and_bare() {
+    for keeps_it in [false, true] {
+        let tmp = room();
+        let mut state = State::default();
+        let id = Ulid::generate();
+        let d = FolderAdd {
+            name: "Diagramas".into(),
+            order: "a0".into(),
+            parent: None,
+            icon: Some("shapes".into()),
+            color: Some("purple".into()),
+            computer: None,
+        };
+        apply(&mut state, Op::FolderAdd { id, d });
+        let doc = kept(
+            &mut state,
+            tmp.path(),
+            "# Flujo\n",
+            DocAdd {
+                folder: Some(id),
+                order: "a0".into(),
+                ..Default::default()
+            },
+        );
+        if !keeps_it {
+            let d = tisty_core::event::Filed {
+                folder: Some(None),
+                page_of: None,
+                order: None,
+            };
+            apply(&mut state, Op::DocMove { id: doc, d });
+        }
+
+        let listed = whole(ask(
+            &state,
+            tmp.path(),
+            &reader("folders-diagrams"),
+            Method::DocsListFolders,
+            json!({}),
+        ));
+
+        let listed = listed.as_array().unwrap();
+        assert_eq!(listed.len(), usize::from(keeps_it));
+        for one in listed {
+            assert_eq!((&one["icon"], &one["color"]), (&Value::Null, &Value::Null));
+        }
+    }
+}

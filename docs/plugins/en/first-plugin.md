@@ -8,7 +8,7 @@ This guide starts from a template that shows your open tasks. By the end, you wi
 
 - Node.js 22.18 or later
 - Git
-- Tisty 1.61 or later. Until it is the stable version, download a test version from [GitHub](https://github.com/rgment-dev/Tisty/releases).
+- [Tisty 1.61](https://www.tisty.app/) or later
 - Edge or Chrome, to run the tests
 - Basic knowledge of TypeScript
 
@@ -47,8 +47,6 @@ The plugin adds two things:
 
 - **Open tasks**, a page in the sidebar.
 - **Add a task to review the open ones**, a command in the action palette (`Ctrl`/`⌘` + `Shift` + `P`).
-
-![The plugin's “Open tasks” page, with three tasks, one of them overdue](../../../assets/screens/plugins/en-open-tasks.png)
 
 ## Step 4: Change the plugin
 

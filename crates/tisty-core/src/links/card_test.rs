@@ -48,6 +48,7 @@ fn folder(id: Ulid, name: &str, parent: Option<Ulid>) -> Folder {
         color: None,
         archived: false,
         placed_by: None,
+        made: None,
     }
 }
 

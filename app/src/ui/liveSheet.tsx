@@ -97,6 +97,8 @@ export function LivelyBelow({ children, folds, width }: Below) {
 export type Viewing = {
   readonly markdown: boolean;
   readonly onTurn: (markdown: boolean) => void;
+  /** Seen one way alone, with no Markdown to turn to. */
+  readonly fixed?: boolean;
 };
 
 type Row = {
@@ -159,7 +161,12 @@ const historyOf = (markdown: boolean): Choice[] => {
 };
 
 // The page's own choices wait behind one quiet button on the ribbon, first how its words are seen.
-export function PageMore({ markdown, onTurn, bars }: Viewing & { readonly bars?: AsksBars }) {
+export function PageMore({
+  markdown,
+  onTurn,
+  fixed,
+  bars,
+}: Viewing & { readonly bars?: AsksBars }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{
     x: number;
@@ -236,7 +243,7 @@ export function PageMore({ markdown, onTurn, bars }: Viewing & { readonly bars?:
           at={at}
           label={t("pageMore")}
           choices={[
-            ...views(),
+            ...(fixed ? [] : views()),
             ...historyOf(markdown),
             // Taking the page out waits here too, not only in the column beside it.
             {

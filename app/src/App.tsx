@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { movedOnceSure } from "./agentsMoving";
 import { folderShown, inAgents } from "./agentsSync";
+import { docPlace } from "./api/documents";
 import { brainGroups } from "./brainGroups";
 import { chosenWidth, railed, useBreadth } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
@@ -79,6 +80,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     papers,
     chosen,
     here,
+    makesIn,
     menu,
     hands,
     setHere,
@@ -107,69 +109,90 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
   } = desk;
   const side = chosenWidth(railed(kept, chosen.named === "keeping"));
   const columns = focused ? { gridTemplateColumns: "minmax(0,1fr)" } : undefined;
-  const standing = papers.folders.find((one) => one.id === here);
+  const standing = papers.folders.find((one) => one.id === makesIn);
   // One at a time, so each lands against what the one before it left.
   const eachOf = (docs: Filed[], one: (doc: Filed) => Promise<unknown>) =>
     docs
       .reduce<Promise<unknown>>((before, doc) => before.then(() => one(doc)), Promise.resolve())
       .catch((e) => setError(saidPlainly(e)))
       .finally(papersChanged);
-  const movingTo = (docs: Filed[], letGo?: () => void) =>
-    destinations(papers.folders, "", (folder) => {
-      letGo?.();
-      return eachOf(docs, (doc) =>
-        movedOnceSure("doc", doc.id, folder, () => docFile(doc.id, folder)),
-      );
-    });
+  const movingTo = (docs: Filed[], intoAgents: boolean, letGo?: () => void) =>
+    destinations(
+      papers.folders,
+      "",
+      (folder) => {
+        letGo?.();
+        return eachOf(docs, (doc) =>
+          movedOnceSure("doc", doc.id, folder, () => docFile(doc.id, folder)),
+        );
+      },
+      undefined,
+      intoAgents,
+    );
+  // Only an agent's own files move about inside Agents, and the core is the one to tell them.
+  const withMoves = (docs: Filed[], open: (intoAgents: boolean) => void) => {
+    if (!docs.every((one) => inAgents(one.folder, papers.folders))) return open(false);
+    void Promise.all(docs.map((one) => docPlace(one.file)))
+      .then(
+        (told) => told.every((one) => one.agentsFile),
+        () => false,
+      )
+      .then(open);
+  };
   const awayDocs = (docs: Filed[]) => eachOf(docs, (doc) => docAway(doc.id, true));
-  const newAt = newDocAt(here, papers);
+  const newAt = newDocAt(makesIn, papers);
   const newIn = newAt ? standing : undefined;
   const acts: LibraryActs = {
-    newDoc: () => hands.newDoc(newDocAt(here, papers)),
+    newDoc: () => hands.newDoc(newAt),
     newTitle: `${fill(
-      inAgents(newIn?.id, papers.folders) ? "agentsNewRuleIn" : "newDocIn",
+      "newDocIn",
       newIn ? folderShown(newIn, papers.folders) : t("unfiled"),
     )} · ${NEW_DOC_KEY}`,
     dropDocs: (docs) => (docs.length === 1 ? desk.dropDoc(docs[0]) : desk.dropDocs(docs)),
     dropFolder: desk.dropFolder,
     rename: desk.setRenaming,
-    moveDocs: (docs, at) => setMenu({ at, label: t("moveHere"), choices: movingTo(docs) }),
+    moveDocs: (docs, at) =>
+      withMoves(docs, (into) =>
+        setMenu({ at, label: t("moveHere"), choices: movingTo(docs, into) }),
+      ),
     awayDocs,
     pickedMenu: (docs, at, letGo) =>
-      setMenu({
-        at,
-        label: fill("pickedMany", String(docs.length)),
-        choices: [
-          {
-            key: "move",
-            icon: "⇢",
-            label: t("moveTo"),
-            into: { label: t("moveHere"), choices: movingTo(docs, letGo) },
-          },
-          {
-            key: "away",
-            icon: "▣",
-            label: t("putAway"),
-            apart: true,
-            onPick: () => {
-              letGo();
-              void awayDocs(docs);
+      withMoves(docs, (into) =>
+        setMenu({
+          at,
+          label: fill("pickedMany", String(docs.length)),
+          choices: [
+            {
+              key: "move",
+              icon: "⇢",
+              label: t("moveTo"),
+              into: { label: t("moveHere"), choices: movingTo(docs, into, letGo) },
             },
-          },
-          {
-            key: "drop",
-            icon: "✕",
-            label: t("deleteIt"),
-            keys: deleteKey(),
-            danger: true,
-            onPick: () => {
-              letGo();
-              acts.dropDocs(docs);
+            {
+              key: "away",
+              icon: "▣",
+              label: t("putAway"),
+              apart: true,
+              onPick: () => {
+                letGo();
+                void awayDocs(docs);
+              },
             },
-          },
-          { key: "letGo", icon: "○", label: t("pickedLetGo"), apart: true, onPick: letGo },
-        ],
-      }),
+            {
+              key: "drop",
+              icon: "✕",
+              label: t("deleteIt"),
+              keys: deleteKey(),
+              danger: true,
+              onPick: () => {
+                letGo();
+                acts.dropDocs(docs);
+              },
+            },
+            { key: "letGo", icon: "○", label: t("pickedLetGo"), apart: true, onPick: letGo },
+          ],
+        }),
+      ),
   };
 
   return (
@@ -256,7 +279,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
               setMenu({
                 at,
                 label: t("docsActions"),
-                choices: hereChoices(hands, here ?? undefined),
+                choices: hereChoices(hands, makesIn),
               })
             }
             onChoose={choose}

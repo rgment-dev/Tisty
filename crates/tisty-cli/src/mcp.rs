@@ -994,6 +994,7 @@ fn folder_found(state: &State, said: &str) -> Result<tisty_core::model::FolderId
     let mut hit: Vec<&tisty_core::model::Folder> = state
         .folders
         .values()
+        .filter(|one| state.shows_folder(one.id))
         .filter(|one| tisty_core::text::folded(&one.name) == wanted)
         .collect();
 
@@ -1002,6 +1003,7 @@ fn folder_found(state: &State, said: &str) -> Result<tisty_core::model::FolderId
         let walked: Vec<&tisty_core::model::Folder> = state
             .folders
             .values()
+            .filter(|one| state.shows_folder(one.id))
             .filter(|one| as_path(&trail(state, one.id)) == path)
             .collect();
         if walked.len() == 1 {
@@ -1015,7 +1017,7 @@ fn folder_found(state: &State, said: &str) -> Result<tisty_core::model::FolderId
             let mut all: Vec<String> = state
                 .folders
                 .keys()
-                .filter(|id| !state.folder_away(**id))
+                .filter(|id| !state.folder_away(**id) && state.shows_folder(**id))
                 .map(|id| trail(state, *id))
                 .collect();
             all.sort();

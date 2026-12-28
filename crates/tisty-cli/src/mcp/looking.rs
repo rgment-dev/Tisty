@@ -423,7 +423,7 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let mut folders: Vec<String> = state
         .folders
         .keys()
-        .filter(|id| !state.folder_away(**id))
+        .filter(|id| !state.folder_away(**id) && state.shows_folder(**id))
         .map(|id| trail(&state, *id))
         .collect();
     folders.sort();

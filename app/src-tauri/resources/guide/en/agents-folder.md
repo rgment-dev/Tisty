@@ -20,7 +20,7 @@ And if you want, Tisty writes the file each agent reads, behind the scenes.
 
 ## What it is and when it helps
 
-Agents is a folder in your Library, at the very top, with a robot icon.
+Agents is a folder in your Library, with a robot icon.
 The **Agents** plugin looks after it, and it's in your sidebar from day one, in grey, until you bring something in.
 Each document inside it is one of an agent's files: a **rule**, a **skill** or its **memory**.
 It works with Claude Code, Codex, GitHub Copilot CLI, Gemini CLI and Cursor.
@@ -55,7 +55,7 @@ Agents has no word beside it: its page tells you how it stands.
 2. **Brought, not synced**: the robot and the name like any folder. When you hover over it, you see how many documents it holds, like any folder. A click opens its page. There, one line says «Not synced with your agents · Sync», where **Sync** is a link. Its right-click offers **Sync**, **Look again** and **Hide from the sidebar**.
 3. **Syncing**: in the sidebar it looks the same. On its page, the robot is in **coral**, and **Stop syncing** is there. Its right-click offers **Stop syncing**, **Look again** and **Hide from the sidebar**, which first asks you to stop syncing.
 
-Coral belongs only to Agents: purple belongs to diagrams.
+Coral belongs only to Agents.
 What waits for your decision, such as a file changed outside or a proposal from your agent, doesn't show in the sidebar.
 While it syncs, the page of Agents names it under **Waiting for you**, with a link to each document's card. The files to decide on are also in **Settings › Agents › Agents folder**.
 
@@ -64,7 +64,7 @@ Its subfolders, such as **Agents › This computer · Home › Claude**, have a 
 
 - **Bring another file**;
 - **Pause sync with Claude** or, while paused, **Resume sync with Claude**;
-- **New document**;
+- **New rule**;
 - **Hide from the sidebar**;
 - **Delete**.
 
@@ -82,7 +82,7 @@ In the sidebar, it can't even be dragged.
 A folder inside it, such as **Claude** or one of yours within it, doesn't move: that's where its agent reads it. Its documents do, with **Move to**.
 A folder of yours from outside doesn't go in either.
 A document from another folder doesn't go in either, not even as a page of one in Agents. The only exception is a document that's already an agent's file, with its `agent:` line.
-What you want to add for your agents, you bring with **Bring another file** or write with **New document**.
+What you want to add for your agents, you bring with **Bring another file** or write with **New rule**.
 Taking a rule out of Agents is possible, as **Taking a rule and its file out** tells.
 
 ## Getting started
@@ -205,17 +205,17 @@ In that case, copy it into an agent's folder, which may also be inside **All you
 
 ### A new rule, without writing the `agent:` line
 
-Right-click an agent's folder on your computer, and pick **New document**.
+Right-click an agent's folder on your computer, and pick **New rule**.
 The document already starts as a rule of that agent, with its `agent:` line in place.
 What it makes depends on the folder:
 
 - **In an agent's folder**, first its main file, while no document has it: `CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md` or, for Gemini, `tisty-rules.md`. After that, a file in its rules folder: `rules/rule.md` for Claude, `instructions/rule.instructions.md` for Copilot.
-- **Codex and Gemini** read a single rules file. Once a document holds it, **New document** in their folder opens that same one, so you add what's new there.
-- In **All your computers**, in **Cursor** and in Agents itself, **New document** makes a plain document, with no `agent:` line. Cursor has no rules file.
+- **Codex and Gemini** read a single rules file. Once a document holds it, **New rule** in their folder opens that same one, so you add what's new there.
+- In **All your computers**, in **Cursor** and in Agents itself, **New rule** does not show. Cursor has no rules file, and in **All your computers** an agent's rule starts from the **+** of **Rules**.
 
 **An example.**
 Marisol installs Gemini CLI, and **Agents › This computer · Home › Gemini** shows up in her sidebar, empty.
-She right-clicks **Gemini** and picks **New document**.
+She right-clicks **Gemini** and picks **New rule**.
 On its card she presses **Edit**, writes «Answer in Spanish.» and presses **Done**.
 Since Agents syncs, Tisty writes it to `~/.gemini/tisty-rules.md`. It also adds the line `@tisty-rules.md` to her `GEMINI.md`, so Gemini reads it.
 

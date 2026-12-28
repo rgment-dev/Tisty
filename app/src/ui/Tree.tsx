@@ -5,6 +5,7 @@ import {
   agentsIcon,
   agentsNamed,
   agentsSaid,
+  agentsTree,
   folderShown,
   inAgents,
   ofAnother,
@@ -14,7 +15,7 @@ import { wallFor } from "../folders";
 import { AGENTS, agentsHidden, rowKey, useHidden } from "../hiding";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
-import { placeOf, rulesOf, useRuling } from "../places";
+import { docPlace, placeOf, rulesOf, useRuling } from "../places";
 import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
@@ -160,6 +161,9 @@ export default function Tree({
   const agentRows = hosted ? read : NO_ROWS;
   // The files of a skill would show loose for a moment and then fold under its name.
   const gathering = agentRows === UNREAD_ROWS;
+  // Where the rows are not read, the core is the one to tell an agent's file from a common document.
+  const mayBeOfAgents = (doc: Filed) =>
+    hosted && !gathering ? agentRows.has(doc.file) : inAgents(doc.folder, papers.folders);
   const laid = useMemo(
     () => (root && hosted ? layRows(hosted, papers, agentRows, root) : null),
     [papers, agentRows, root, hosted],
@@ -230,8 +234,22 @@ export default function Tree({
     setLifted(null);
     if (kind === "folder" && stays(id)) return;
     const tall = kind === "folder" ? tallOf(id) : 0;
-    const walled = kind === "folder" ? wallFor(papers.folders, id) : undefined;
-    holding.current = { id, kind, tall, walled, x: e.clientX, y: e.clientY, on: false };
+    const doc = kind === "doc" ? papers.docs.find((one) => one.id === id) : undefined;
+    const walled =
+      kind === "folder"
+        ? wallFor(papers.folders, id)
+        : doc && mayBeOfAgents(doc)
+          ? undefined
+          : agentsTree(papers.folders);
+    const home = doc?.folder ?? undefined;
+    holding.current = { id, kind, tall, walled, home, x: e.clientX, y: e.clientY, on: false };
+    // The rows tell only what stands in Agents: an agent's file outside it is the core's to tell.
+    if (!doc || !walled?.size) return;
+    docPlace(doc.file)
+      .then(({ agentsFile }) => {
+        if (agentsFile && holding.current?.id === id) holding.current.walled = undefined;
+      })
+      .catch(() => {});
   };
 
   const tapped = (go: (e: React.MouseEvent) => void) => (e: React.MouseEvent) => {
@@ -343,7 +361,7 @@ export default function Tree({
       setOver(null);
       const found = spotAt(e.clientX, e.clientY);
       const move = settled(
-        { id: held.id, kind: held.kind, tall: held.tall, walled: held.walled },
+        { id: held.id, kind: held.kind, tall: held.tall, walled: held.walled, home: held.home },
         found?.spot ?? null,
         found?.where ?? "in",
       );

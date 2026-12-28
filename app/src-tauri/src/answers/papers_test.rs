@@ -1336,3 +1336,60 @@ fn only_the_guide_tisty_sowed_is_listed_as_its_guide_whatever_folder_a_document_
         "a document of the person is no guide, even beside it"
     );
 }
+
+#[test]
+fn the_shelves_hide_the_empty_diagrams_folder_and_show_the_other_one_bare() {
+    for keeps_it in [false, true] {
+        let (_tmp, mut session) = session();
+        let folder = ulid::Ulid::generate();
+        session
+            .commit(Op::FolderAdd {
+                id: folder,
+                d: tisty_core::event::FolderAdd {
+                    name: "Diagramas".into(),
+                    order: "a0".into(),
+                    parent: None,
+                    icon: Some("shapes".into()),
+                    color: Some("purple".into()),
+                    computer: None,
+                },
+            })
+            .unwrap();
+        let doc = ulid::Ulid::generate();
+        session
+            .commit(Op::DocAdd {
+                id: doc,
+                d: tisty_core::event::DocAdd {
+                    file: doc.to_string(),
+                    order: "a0".into(),
+                    folder: Some(folder),
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+        if !keeps_it {
+            session
+                .commit(Op::DocMove {
+                    id: doc,
+                    d: tisty_core::event::Filed {
+                        folder: Some(None),
+                        page_of: None,
+                        order: None,
+                    },
+                })
+                .unwrap();
+        }
+
+        let shown = hanging(&session.state, session.store.device(), None);
+
+        let looks: Vec<_> = shown
+            .iter()
+            .map(|one| (one.id.clone(), one.icon.clone(), one.color.clone()))
+            .collect();
+        let expected = match keeps_it {
+            true => vec![(folder.to_string(), None, None)],
+            false => Vec::new(),
+        };
+        assert_eq!(looks, expected);
+    }
+}

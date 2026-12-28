@@ -527,8 +527,8 @@ El **modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`, o la paleta) te deja a solas 
 
 La **barra de herramientas** no se ve hasta que la buscas.
 
-- Deja el mouse sobre la franja encima de la hoja, o presiona `Ctrl`/`⌘` + `F1`, y una fila de íconos aparece sobre la página: negrita, cursiva, subrayado, tachado, código, enlace, el marcador amarillo, título, listas, casillas, tabla, deshacer y rehacer. **Más herramientas** guarda el resto.
-- Al escribir se va. Su chinche, o **Fijar la barra de herramientas** en la paleta, la deja fija.
+- Pon el cursor en la hoja, o presiona `Ctrl`/`⌘` + `F1`, y una fila de íconos aparece sobre la página: negrita, cursiva, subrayado, tachado, código, enlace, el marcador amarillo, título, listas, casillas, tabla, deshacer y rehacer. **Más herramientas** guarda el resto.
+- Se va cuando el cursor sale de la hoja. Su chinche, o **Fijar la barra de herramientas** en la paleta, la deja fija.
 - Con `Ctrl`/`⌘` + `F1`, ← → la recorren y `Esc` vuelve al texto.
 - No aparece en el modo enfoque, en el modo lector, en una página bloqueada ni en la vista Markdown.
 

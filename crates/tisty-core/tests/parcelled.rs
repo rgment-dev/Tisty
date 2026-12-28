@@ -3008,3 +3008,53 @@ fn a_document_whose_task_is_open_travels_as_one_of_the_library() {
     let landed = there.titled("Viaje").id;
     assert!(!there.state.stowed(landed));
 }
+
+#[test]
+fn a_parcel_landing_over_agents_files_there_only_what_is_an_assistants() {
+    let room = tmp();
+    let mut here = Room::new(room.path(), "mine");
+    let agents = here.folder(tisty_core::agents::FOLDER, None, tisty_core::agents::ICON);
+    here.doc("# Common\n\nmine", Some(agents), None);
+    here.doc(
+        "---\nagent: claude/rule/CLAUDE.md\n---\n# Claude\n",
+        Some(agents),
+        None,
+    );
+    let box_at = room.path().join("agents.tistyx");
+    parcel::write(&here.paths, &here.state, &[], &box_at, &Along::default()).unwrap();
+
+    let mut there = Room::new(room.path(), "theirs");
+    let already = there.folder(tisty_core::agents::FOLDER, None, tisty_core::agents::ICON);
+    there.take_in(&box_at);
+
+    assert_eq!(there.titled("Common").folder, None);
+    assert_eq!(there.titled("Claude").folder, Some(already));
+}
+
+#[test]
+fn a_parcel_leaves_a_common_document_out_of_the_folders_of_agents_it_makes() {
+    let room = tmp();
+    let mut here = Room::new(room.path(), "mine");
+    let agents = here.folder(tisty_core::agents::FOLDER, None, tisty_core::agents::ICON);
+    let claude = here.folder("Claude", Some(agents), "folder");
+    here.doc("# Common\n\nmine", Some(claude), None);
+    here.doc(
+        "---\nagent: claude/rule/CLAUDE.md\n---\n# Rule\n",
+        Some(claude),
+        None,
+    );
+    let box_at = room.path().join("agents.tistyx");
+    parcel::write(&here.paths, &here.state, &[], &box_at, &Along::default()).unwrap();
+
+    for stands in [true, false] {
+        let mut there = Room::new(room.path(), if stands { "theirs" } else { "bare" });
+        if stands {
+            there.folder(tisty_core::agents::FOLDER, None, tisty_core::agents::ICON);
+        }
+        there.take_in(&box_at);
+
+        assert_eq!(there.titled("Common").folder, None);
+        let rule = there.titled("Rule").folder.unwrap();
+        assert!(tisty_core::agents::holds_folder(&there.state, rule));
+    }
+}

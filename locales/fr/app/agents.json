@@ -219,7 +219,6 @@
   "agentsBringIn": "L'importer dans Agents",
   "agentsBothBring": "Tisty n'a jamais importé ce fichier. Importe-le dans Agents et il reste tel quel, comme document de cet ordinateur.",
   "agentsMoreTitle": "Importer un autre fichier",
-  "agentsNewRuleIn": "Nouvelle règle dans {{name}}",
   "agentsMoreLead": "Voici les fichiers d'agents de cet ordinateur qui ne sont pas encore dans Agents. Choisis ce qu'il faut importer :",
   "agentsMoreNone": "Tous les fichiers d'agents de cet ordinateur sont déjà dans Agents.",
   "agentsBring": "Importer",

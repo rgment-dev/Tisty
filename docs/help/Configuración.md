@@ -833,7 +833,7 @@ Cada página, menos **Resumen**, lo tiene arriba a la derecha. Abre esta ayuda e
 - en **Seguridad**, por ejemplo, abre [Cifrar tu nube](Sincronizar-y-respaldar#cifrar-tu-nube);
 - en **Copias**, [Respaldos](Sincronizar-y-respaldar#respaldos);
 - en **Aspecto y ventana** y en **Salud**, su sección de este artículo;
-- en **Ayuda y acerca de**, el inicio de la ayuda.
+- en **Complementos** y en **Ayuda y acerca de**, el inicio de la ayuda.
 
 La ayuda viene dentro de Tisty, así que se abre también sin conexión. Y te sugiere otros artículos para esa misma página.
 

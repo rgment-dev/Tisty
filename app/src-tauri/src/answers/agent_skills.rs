@@ -172,12 +172,6 @@ pub(crate) fn skill_made(
                 })?;
             }
             crate::folder_open(&session.state, into, true)?;
-            super::placing::may_make(
-                session,
-                Some(into),
-                None,
-                tisty_core::api::documents::places::Making::Doc,
-            )?;
             let seed =
                 agents::meant_for(&seed, Some(&me)).ok_or_else(|| Refusal::of("agentSkillName"))?;
             (seed, into)

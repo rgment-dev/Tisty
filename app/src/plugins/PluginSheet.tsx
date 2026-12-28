@@ -50,6 +50,8 @@ const useOwner = (id: string) => useHosted().plugins.find((one) => one.id === id
 interface BorderProps {
   readonly plugin: string;
   readonly plain: boolean;
+  /** A card always shows its file: Markdown is only where the card failed, and whose card it is stays said. */
+  readonly always?: boolean;
   readonly onTurn: (plain: boolean) => void;
   /** Who may read it, for a type that has a door. */
   readonly children?: ReactNode;
@@ -57,8 +59,16 @@ interface BorderProps {
   readonly shared?: ReactNode;
 }
 
-export function SheetBorder({ plugin, plain, onTurn, children, shared }: BorderProps) {
+export function SheetBorder({
+  plugin,
+  plain,
+  always = false,
+  onTurn,
+  children,
+  shared,
+}: BorderProps) {
   const name = useOwner(plugin)?.name ?? plugin;
+  const turns = plain || !always;
   return (
     <div
       data-sheet-border
@@ -66,13 +76,15 @@ export function SheetBorder({ plugin, plain, onTurn, children, shared }: BorderP
     >
       {children}
       {!plain && <span className="min-w-0 truncate">{fill("pluginSheetBy", name)}</span>}
-      <button
-        type="button"
-        onClick={() => onTurn(!plain)}
-        className="shrink-0 rounded-md px-2 py-1 text-accent hover:bg-hover"
-      >
-        {plain ? fill("pluginSheetWith", name) : t("pluginSheetPlain")}
-      </button>
+      {turns && (
+        <button
+          type="button"
+          onClick={() => onTurn(!plain)}
+          className="shrink-0 rounded-md px-2 py-1 text-accent hover:bg-hover"
+        >
+          {plain ? fill("pluginSheetWith", name) : t("pluginSheetPlain")}
+        </button>
+      )}
       {shared}
     </div>
   );

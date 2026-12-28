@@ -20,7 +20,7 @@ How each kind of diagram is written is in the Tisty Markdown guide: [diagrams, f
 5. The window opens.
 
 The document is made in the folder you are in, or the one whose menu you used.
-Outside every folder, it is made in the **Diagrams** folder, which is made when it is missing.
+Outside every folder, it stays in none, like any new document.
 
 **Inside a document**
 

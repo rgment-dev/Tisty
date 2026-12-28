@@ -255,3 +255,29 @@ describe("a plain folder dragged toward Agents", () => {
     expect(fits(carried, folder({ id: "home" }), "in")).toBe(true);
   });
 });
+
+describe("a document dragged toward Agents", () => {
+  const walled = new Set(["ag", "claude"]);
+  const carried = { id: "d9", kind: "doc" as const, tall: 0, walled };
+  const inside = folder({ id: "claude", line: ["ag"], depth: 1 });
+
+  it("does not land in Agents, in a folder of it nor beside one of its documents", () => {
+    expect(fits(carried, folder({ id: "ag" }), "in")).toBe(false);
+    expect(fits(carried, inside, "in")).toBe(false);
+    expect(
+      settled(carried, doc({ line: ["ag", "claude"], parent: "claude" }), "before"),
+    ).toBeNull();
+  });
+
+  it("changes its order in the folder of Agents where it already stands", () => {
+    const here = { ...carried, home: "claude" };
+    expect(fits(here, inside, "in")).toBe(true);
+    expect(fits(here, doc({ line: ["ag", "claude"], parent: "claude" }), "before")).toBe(true);
+    expect(fits(here, folder({ id: "ag" }), "in")).toBe(false);
+  });
+
+  it("lands anywhere outside Agents, and in it when nothing walls it", () => {
+    expect(fits(carried, folder({ id: "home" }), "in")).toBe(true);
+    expect(fits({ id: "d9", kind: "doc", tall: 0 }, inside, "in")).toBe(true);
+  });
+});

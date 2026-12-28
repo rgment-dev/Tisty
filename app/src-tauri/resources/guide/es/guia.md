@@ -155,7 +155,7 @@ La próxima sesión parte de ahí, y cuesta una fracción de releer tus archivos
 - **Puede pedir** reabrir una tarea cerrada como hecha, diciendo por qué. Sigue cerrada mientras decides: **Reabrir** o **Dejarla cerrada**.
 - **Puede decir** que una tarea o un paso está listo. Una tarea que hace por ti va en **Lo hace el agente**, aparte de **Te toca**, con las primeras líneas de su prueba. Espera en **Por confirmar** hasta que la confirmas (varias a la vez con **Confirmar las N hechas**) o la devuelves con **Sigue pendiente**. Lo que solo tú puedes hacer, te lo pasa a una tarea tuya. Los pasos te esperan con **Marcarlos** o **Todavía no**.
 - **No puede** cerrar, descartar ni borrar una tarea, borrar un documento o una idea, marcar un paso tuyo ni mover un día que pusiste tú sin que se lo pidas. En una tarea que escribiste tú, puede cambiar la descripción, la página y los pasos abiertos, como en un documento.
-- **No ve tu diario** mientras no lo abras tú. Una vez abierto, lo lee y solo agrega al final de hoy o de un día pasado que nombres.
+- **Tu diario** viene abierto a tu agente cuando es nuevo, y lo cierras cuando quieras. Abierto, lo lee y solo agrega al final de hoy o de un día pasado que nombres. Uno que empezaste antes de Tisty 1.61 sigue como lo tenías.
 
 **Si escriben los dos a la vez**
 Si escribiste en un documento mientras él lo leía, no escribe encima: se le pide que vuelva a leerlo.
@@ -177,7 +177,7 @@ Cómo conectarlo, cómo darle o quitarle la entrada y cómo pedirle las cosas, p
 ### Las reglas de tus agentes, en un solo lugar
 
 Cada agente lee sus reglas de su propio archivo: Claude Code de `CLAUDE.md`, Codex de `AGENTS.md`, Gemini de `GEMINI.md`.
-La carpeta **Agentes**, arriba de todo en la Biblioteca, los junta en Tisty como documentos, y la cuida el complemento **Agentes**.
+La carpeta **Agentes**, en la Biblioteca, los junta en Tisty como documentos, y la cuida el complemento **Agentes**.
 
 **Para empezar**
 Está en tu barra lateral desde el principio, en gris.
@@ -280,7 +280,7 @@ Y cuando una lista tiene una tarea de un agente, se divide en **Te toca** y **Lo
 Las cuatro cuentas del día, arriba en la barra lateral, abren lo que cuentan:
 
 - **Vencidas** y **Atrasadas** abren cada una su propia vista, que aparece junto a Hoy mientras estás en ella.
-- **para hoy** y **por venir** abren Hoy y Próximo.
+- **para hoy** y **por venir** abren también la suya, con lo que contaron.
 
 Lo vencido sale arriba y en rojo; lo atrasado, en ámbar.
 Una tarea vence únicamente cuando pasa su fecha límite.
@@ -300,7 +300,7 @@ En **Configuración › Aspecto y ventana** eliges cómo se ve Tisty en este equ
 | **Barra derecha** | La forma de la columna que va junto a tus tareas o a un documento | Pestañas, Una pieza, Riel |
 | **Transparencia** | Solo en Windows 11: deja pasar un poco del fondo de escritorio por los laterales | Encendida o apagada |
 
-Tisty empieza con Armonía, tono frío y Pestañas.
+Tisty empieza con Sereno, tono frío y Pestañas.
 **Clásico** es la ventana de siempre, con sus propios colores: mientras lo usas, el tono y la transparencia no aparecen.
 El claro u oscuro se elige aparte, en **Aspecto**.
 
@@ -371,7 +371,7 @@ Si necesita más, conviértelo en una tarea propia, **parte** de esta:
 2. Haz clic en **↗**.
 3. La línea se vuelve su tarjeta, con sus pasos y su fecha. Un clic la abre.
 
-Una tarea con partes muestra un contador como **▣ 3/7** donde contaría sus pasos, y sus partes se pliegan debajo.
+Una tarea con partes muestra una barra fina y **3/7** donde contaría sus pasos, y sus partes se pliegan debajo.
 Junto a la página:
 
 - **Partes** agrega una nueva.
@@ -482,11 +482,11 @@ O sin salir de esta guía: abre la captura rápida, presiona `Tab` hasta **Diari
 - Un clic en lo que escribiste corrige ese día, y la × de una nota, o de una entrada que firmó un agente, la borra.
 - Por dentro no son 365 notas sueltas: es un libro por año, con una página por mes y una sección por día, en Markdown como todo lo demás.
 
-### Solo tuyo
+### Quién lo lee
 
 El diario nunca se comparte: no tiene **Compartir…**.
-Y tu agente de IA no lo ve hasta que haces clic en **Solo tú**, arriba, y pasa a decir **Abierto a los agentes**.
-Una vez abierto, lo lee. Solo cuando se lo pides, agrega al final de hoy, o de un día pasado que nombres, con su firma.
+Uno nuevo viene abierto a tu agente de IA: arriba dice **Abierto a los agentes**. Para cerrarlo, presiónalo y elige **Cerrado**; pasa a decir **Solo tú** y ya no lo ve.
+Mientras está abierto, lo lee. Solo cuando se lo pides, agrega al final de hoy, o de un día pasado que nombres, con su firma.
 Nunca cambia lo que escribiste.
 Más en [documentos](https://www.tisty.app/es/ayuda/documentos/).
 
@@ -1012,7 +1012,7 @@ Cada forma que cabe en un documento está en [la guía de Markdown](https://mark
 Las preguntas, las ideas y los errores van a [Issues](https://github.com/rgment-dev/Tisty/issues/new/choose).
 
 Esta guía la escribe y la firma rgdevment, quien hace Tisty.
-En [su perfil de GitHub](https://github.com/rgment-dev) hay dos herramientas más, con la misma idea: gratis, abiertas, sin anuncios, sin telemetría, todo en tu equipo.
+En [su perfil de GitHub](https://github.com/rgment-dev) hay dos herramientas más, con la misma idea: gratis, abiertas, sin anuncios, todo en tu equipo.
 
 - [**CoPanda**](https://copanda.app) — un gestor de portapapeles para Windows y macOS.
 - [**TaBear**](https://www.tabear.app/) — un selector de navegadores para Windows y macOS: pregunta cuál debe abrir un enlace en vez de suponerlo. Si está instalado, los enlaces que abres desde Tisty pasan por él.

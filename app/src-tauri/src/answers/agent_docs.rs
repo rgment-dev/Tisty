@@ -553,12 +553,6 @@ pub(crate) fn global_made(session: &mut Session) -> Answer<tisty_core::model::Fo
         }
     };
     crate::folder_open(&session.state, global, true)?;
-    super::placing::may_make(
-        session,
-        Some(global),
-        None,
-        tisty_core::api::documents::places::Making::Doc,
-    )?;
     Ok(global)
 }
 

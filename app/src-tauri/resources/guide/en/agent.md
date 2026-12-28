@@ -17,7 +17,7 @@ It tells you how to work with an AI agent in Tisty:
    Tisty finds the agents you have installed, such as Claude Code, Codex, GitHub Copilot, Cursor or Gemini CLI.
    Next to each one it tells you how it stands:
    - **Connected**: it already opens this Tisty.
-   - **Not connected**: press **Connect**. It writes Tisty into that agent's settings and touches only its own line.
+   - **Not connected**: press **Connect to Tisty**. It writes Tisty into that agent's settings and touches only its own line.
    - **Points at another Tisty**: it points at a copy that is gone. **Fix** shows you what it will write. With your yes, it points it here. The window tells you too.
    - **Uses your other Tisty install**: another copy still on this computer, such as the Store's and winget's side by side. Both work, so nothing changes on its own. **Fix** brings it to this one if you want.
    - **Set up your own way**: it holds a Tisty entry that Tisty can't check. Tisty leaves it as you wrote it.
@@ -213,7 +213,7 @@ A hook of yours is a script your agent runs at a moment you choose.
 4. Press **Verify**. It says, agent by agent, whether the hook is in its file and runs this Tisty.
    **Try it once** runs the script for real, with a sample of what the agent would send. It tells you how it ended.
 
-On its page, **Rating** grades how it runs from 1 to 5, and shows its calls, the ones it stopped and the time it added to your agents in the last 30 days.
+On its page, **Rating** grades how it runs from 1 to 5, and shows its calls, the ones it stopped and the time it added to your agents since the last change you registered. The day beside the figures opens a menu to count 7 days, 30 days or from now.
 **Measure the use of hooks and skills**, in **Settings › Agents › Agents folder**, turns that off.
 
 The script gets what the agent sends, plus `TISTY_HOOK_EVENT` and `TISTY_HOOK_AGENT`.
@@ -320,7 +320,7 @@ Every call, with an excerpt of what Tisty answers, is in [how an agent works](ht
   It stays closed, under **To confirm** with its reason, until you press **Reopen** or **Leave closed**.
 - Search and read what is there, the Archive included.
 - Read your Diary and add to the end of today, or of a day gone by you name, signed.
-  Only if you open the Diary to agents from the Diary itself, and ask it to.
+  Only while the Diary is open to agents, and you ask it to. A new one comes open.
 
 Everything it writes is signed with the name of the program it spoke through: "by Claude Code", "by Codex".
 You choose how that looks in **Settings › Agents › How its signature looks**.

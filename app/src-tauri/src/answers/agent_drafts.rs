@@ -306,12 +306,6 @@ fn placed_in(
             .map_err(|e| crate::or_behind(&e, Refusal::about("cannotWrite", e.to_string())))?;
     }
     crate::folder_open(&session.state, into, true)?;
-    super::placing::may_make(
-        session,
-        Some(into),
-        None,
-        tisty_core::api::documents::places::Making::Doc,
-    )?;
     Ok(into)
 }
 

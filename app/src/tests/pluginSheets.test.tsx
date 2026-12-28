@@ -273,6 +273,19 @@ describe("SheetBorder", () => {
     expect(onTurn).toHaveBeenCalledWith(false);
   });
 
+  it("names the plugin but offers no Markdown over a sheet that is always drawn", () => {
+    render(<SheetBorder plugin="scribe" plain={false} always onTurn={vi.fn()} />);
+
+    expect(screen.getByText(fill("pluginSheetBy", "Scribe"))).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("offers such a sheet back once it is on the Markdown", () => {
+    render(<SheetBorder plugin="scribe" plain always onTurn={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: fill("pluginSheetWith", "Scribe") })).toBeTruthy();
+  });
+
   it("falls back to the id of a plugin it does not know", () => {
     render(<SheetBorder plugin="ghost" plain={false} onTurn={() => {}} />);
 
