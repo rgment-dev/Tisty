@@ -59,7 +59,7 @@
       "notes": [
         "Cada elemento trae una entrada, o una de sus partes, sin su encabezado. Cada parte viene en un `<section>` con su identificador en `data-entry`.",
         "Pon el HTML dentro de un elemento de clase `tisty-words` y enlaza `words.css`, del SDK.",
-        "Pon el HTML en la página tal como llega. Si quitas o cambias sus elementos o sus atributos, un audio, un video o la vista previa de un enlace pueden dejar de funcionar. Hay una sola excepción: la página puede cambiar `loading` en una imagen para cargarla antes de que se vea.",
+        "Pon el HTML en la página tal como llega. Si quitas o cambias sus elementos o sus atributos, un audio, un video o la vista previa de un enlace pueden dejar de funcionar. Hay una sola excepción: la página puede cambiar `loading` en una imagen para cargarla antes de que se vea. Hazlo de dos en dos imágenes y sigue cuando hayan cargado: si pides muchas grandes a la vez, Tisty tarda varios segundos en abrir un documento.",
         "Cada imagen viene como un `<img>` con su tamaño y una dirección del plugin, y Tisty lee el archivo cuando la página la muestra. La dirección sirve hasta que el plugin se cierra, así que no la guardes, y la página puede mostrar la imagen pero no leer sus bytes. Las fórmulas vienen en MathML; y los diagramas, ya dibujados para el modo claro u oscuro en uso. Si el modo cambia, repite la llamada.",
         "Los enlaces no traen su dirección. Cada uno lleva un número en `data-link`.",
         "Un enlace a otro documento lleva además `data-glance`. Si la página lo conserva, Tisty muestra una vista previa de ese documento cuando la persona deja el puntero sobre el enlace. La página no recibe nada de ese documento.",
