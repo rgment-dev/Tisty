@@ -159,12 +159,12 @@ export default function PluginCard(props: Props) {
       ...settlesChanges(owner, asking),
       ...writesAgents(owner, asking),
       ...writesHooks(owner, asking),
-      ...marksHooks(owner, asking),
       ...settlesDrafts(owner, asking),
       ...syncsAgents(owner, asking),
     };
-    // A try writes nothing, so what the card shows still stands after it.
+    // Neither a try nor a mark writes in the document, so whoever is writing in it goes on.
     methods[TRY_METHOD] = runs(owner, asking)[TRY_METHOD];
+    Object.assign(methods, marksHooks(owner, hand));
     for (const [name, method] of Object.entries(asks))
       methods[name] = {
         ...method,

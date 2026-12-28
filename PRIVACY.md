@@ -1063,36 +1063,37 @@ this computer and sending nothing:
   line again. It is rebuilt from the lines whenever they change and goes with
   them after the 30 days. **Count from now on**, on the card of a hook, keeps
   in `marks.json`, beside those lines, the hook's name and when you pressed it,
-  until you undo it or 30 days pass; it deletes no line. A call that went
-  through without the hook's check also leaves a line in `tisty.log`. To tell
-  the agent so, before a terminal command it looks only at whether that
-  command is a `git push`, `gh pr create` or `gh pr merge`, and keeps only
-  that yes or no, in the line of a call the hook did not answer in time. None
-  of it is synced, backed up, put in a parcel or shared by link. The window
-  reads those lines to show how each hook has run and its rating from 1 to 5,
-  on its page and atop **Settings › Agents**. Those lines are kept even with
-  measuring off, below, because the slow and unchecked warnings come from
-  them. For the rating, Tisty also reads the script you registered on this
-  computer, each time the window looks at how your hooks run: whether it reads
-  like it holds a credential, downloads something and runs it, talks to the
-  network, reads where credentials are kept, answers the agent with what it
-  prints or looks for files beside it. The card of a change an agent proposes
-  to that hook reads the proposed script the same way, to show you what it
-  adds. It reads them on this computer, sends them nowhere and keeps nothing
-  it finds. **Not now** on a hook's warning keeps, in the window's own storage
-  on this computer, the hook's name, the reason and when its latest unchecked
-  call happened or, on a low rating, the rating and the first characters of
-  its version's print, so as not to repeat it. **Bring one from your agents**
-  reads the hook entries in those same agents' files, and the script each one
-  calls, only while that list is open; nothing is kept or sent. A hook you
-  bring becomes an Agents document marked for this computer, holding its
-  script (one that reads like a credential is not copied): like any Agents
-  document it syncs to your other computers, keeps its versions and can be
-  read by an agent you connected, though it runs only where you register it.
-  The agent's file is left as it was, unless, once the hook is registered, you
-  say yes to taking that agent's own entry out: Tisty then removes only that
-  entry and keeps its text in `agents/ledger.json` on this computer, to put it
-  back if you take the hook out.
+  until you undo it or 30 days pass; it deletes no line.
+  A call that went through without the hook's check
+  also leaves a line in `tisty.log`. To tell the agent so, before a terminal
+  command it looks only at whether that command is a `git push`,
+  `gh pr create` or `gh pr merge`, and keeps only that yes or no, in the line
+  of a call the hook did not answer in time. None of it is synced, backed up,
+  put in a parcel or shared by link. The window reads those lines to show how
+  each hook has run and its rating from 1 to 5, on its page and atop
+  **Settings › Agents**. Those lines are kept even with measuring off, below,
+  because the slow and unchecked warnings come from them. For the rating,
+  Tisty also reads the script you registered on this computer, each time the
+  window looks at how your hooks run: whether it reads like it holds a
+  credential, downloads something and runs it, talks to the network, reads
+  where credentials are kept, answers the agent with what it prints or looks
+  for files beside it. The card of a change an agent proposes to that hook
+  reads the proposed script the same way, to show you what it adds. It reads
+  them on this computer, sends them nowhere and keeps nothing it finds.
+  **Not now** on a hook's warning keeps, in the window's own storage on this
+  computer, the hook's name, the reason and when
+  its latest unchecked call happened or, on a low rating, the rating and the
+  first characters of its version's print, so as not to repeat it.
+  **Bring one from your agents** reads the hook entries in those same agents'
+  files, and the script each one calls, only while that list is open; nothing
+  is kept or sent. A hook you bring becomes an Agents document marked for this
+  computer, holding its script (one that reads like a credential is not
+  copied): like any Agents document it syncs to your other computers, keeps
+  its versions and can be read by an agent you connected, though it runs only
+  where you register it. The agent's file is left as it was, unless, once the
+  hook is registered, you say yes to taking that agent's own entry out: Tisty
+  then removes only that entry and keeps its text in `agents/ledger.json` on
+  this computer, to put it back if you take the hook out.
 - **What stays.** Beside each file it changes, two copies: the one from before
   its first write, ending in `.before-tisty`, and the one from just before,
   ending in `.before-tisty-last`, both deleted once nothing of Tisty is left in

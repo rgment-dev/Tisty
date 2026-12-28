@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use super::{DAYS, RECENT_DAYS, of_version};
+use super::{DAYS, RECENT_DAYS};
 use crate::hook_runs::{self, Call};
 
 const MARKS: &str = "marks.json";
@@ -76,23 +76,27 @@ fn from<'a>(runs: &[Call<'a>], since: jiff::Timestamp) -> Vec<Call<'a>> {
         .collect()
 }
 
-// A version that comes back counts from its return. Each distribution registers on its own, so one that still runs an
-// earlier version says nothing of when the others changed.
+// Each place registers on its own, so one still on an earlier version says nothing of when the others changed.
 fn since_change<'a>(runs: &[Call<'a>], running: Option<&str>) -> Vec<Call<'a>> {
-    let mut another: BTreeMap<Option<u32>, jiff::Timestamp> = BTreeMap::new();
-    if running.is_some() {
-        for run in runs.iter().filter(|run| run.version().is_some()) {
-            if run.version() != running {
-                another.insert(run.distro_key(), run.at());
-            }
+    let Some(running) = running else {
+        return runs.to_vec();
+    };
+    let mut other: BTreeMap<Option<u32>, jiff::Timestamp> = BTreeMap::new();
+    for run in runs {
+        if run.version().is_some_and(|version| version != running) {
+            other.insert(run.distro_key(), run.at());
         }
     }
-    of_version(runs, running)
-        .into_iter()
-        .filter(|run| {
-            another
-                .get(&run.distro_key())
-                .is_none_or(|last| run.at() > *last)
+    let first = runs.iter().find(|run| run.version() == Some(running));
+    let elsewhere = other.values().max().copied();
+    runs.iter()
+        .copied()
+        .filter(|run| run.version().is_none_or(|version| version == running))
+        .filter(|run| match (other.get(&run.distro_key()), first) {
+            (Some(last), _) => run.at() > *last,
+            (None, Some(first)) => run.at() >= first.at(),
+            // Refused before Tisty read the yes, and all of them since: silence here would hide it.
+            (None, None) => elsewhere.is_none_or(|last| run.at() > last),
         })
         .collect()
 }
@@ -107,17 +111,23 @@ fn standing(mark: jiff::Timestamp, now: jiff::Timestamp) -> bool {
 }
 
 pub fn marks(cache: &Path, now: jiff::Timestamp) -> Marks {
-    let Ok(said) = std::fs::read(marks_file(cache)) else {
-        return Marks::new();
+    kept_marks(cache, now).unwrap_or_default()
+}
+
+fn kept_marks(cache: &Path, now: jiff::Timestamp) -> std::io::Result<Marks> {
+    let said = match std::fs::read(marks_file(cache)) {
+        Ok(said) => said,
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Marks::new()),
+        Err(why) => return Err(why),
     };
     let mut marks: Marks = serde_json::from_slice(&said).unwrap_or_default();
     marks.retain(|_, mark| standing(*mark, now));
-    marks
+    Ok(marks)
 }
 
 /// Counts a hook from now on, or all its calls again. No call kept is touched.
 pub fn mark(cache: &Path, hook: &str, on: bool, now: jiff::Timestamp) -> crate::Result<()> {
-    let mut all = marks(cache, now);
+    let mut all = kept_marks(cache, now)?;
     match on {
         true => all.insert(hook.to_string(), now),
         false => all.remove(hook),

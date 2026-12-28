@@ -102,6 +102,17 @@ fn lines_from_before_versions_were_kept_all_count_since_the_change() {
 }
 
 #[test]
+fn calls_refused_before_the_new_version_ever_ran_still_warn_since_the_change() {
+    let mut runs = many(5, 4, "old", Outcome::Ran);
+    runs.extend((0..3).map(|_| call(1, None, Outcome::Unregistered)));
+    runs.push(in_distro(call(1, None, Outcome::DistroUnread)));
+    runs.push(in_distro(call(6, None, Outcome::DistroUnread)));
+    let meter = told(&runs, "new", Period::Change, None);
+    assert_eq!((meter.times.calls, meter.times.unchecked), (4, 4));
+    assert_eq!(meter.warning.unwrap().unchecked, 4);
+}
+
+#[test]
 fn a_week_leaves_out_what_is_older() {
     let mut runs = many(5, 8, "one", Outcome::Failed);
     runs.extend(many(2, 7, "one", Outcome::Ran));
@@ -206,6 +217,14 @@ fn marks_that_cannot_be_read_count_every_call_and_can_be_written_again() {
     assert_eq!(marks(cache.path(), now()), Marks::new());
     mark(cache.path(), "guard.sh", true, now()).unwrap();
     assert_eq!(marks(cache.path(), now()).len(), 1);
+}
+
+#[test]
+fn marks_that_cannot_be_opened_are_not_written_over() {
+    let cache = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(marks_file(cache.path())).unwrap();
+    assert!(mark(cache.path(), "guard.sh", true, now()).is_err());
+    assert!(marks_file(cache.path()).is_dir());
 }
 
 #[test]
