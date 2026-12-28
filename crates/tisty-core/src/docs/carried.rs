@@ -310,6 +310,27 @@ impl Carried {
     }
 }
 
+/// Whether `said` is a text this computer was left with after another wrote over it: the one last agreed with the other
+/// side, untouched since, while the log names a later one that never was here. Told as news, it would pass for the last.
+pub fn outwritten(
+    data: &Path,
+    state: &crate::State,
+    who: &crate::DeviceId,
+    kept: &crate::model::Kept,
+    said: &crate::event::Said,
+) -> bool {
+    let (Some(ours), Some(last)) = (&said.print, &kept.print) else {
+        return false;
+    };
+    // An assistant writes on the computer that hosts it, so what it wrote was here too.
+    let home = |one: &crate::DeviceId| state.hosts.get(one).unwrap_or(one).clone();
+    let was_here = kept
+        .told
+        .iter()
+        .any(|(one, print)| print == last && home(&crate::DeviceId(one.clone())) == home(who));
+    ours != last && !was_here && Carried::read(data).of(&kept.file) == Some(ours)
+}
+
 #[cfg(test)]
 #[path = "carried_test.rs"]
 mod tests;

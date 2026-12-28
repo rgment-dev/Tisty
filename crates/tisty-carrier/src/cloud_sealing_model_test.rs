@@ -25,6 +25,8 @@ const MOST_CALLS: usize = 5_000;
 const A_WEEK: u64 = 7 * 24 * 60 * 60;
 const A_LIE: u32 = 1_000_000;
 const STRAY: &str = "desktop.ini";
+const BODY: &str = "# Plan\n\nlo que dice el documento\n";
+const PICTURE: &[u8] = &[7; 3_000];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Until {
@@ -53,6 +55,8 @@ enum Step {
     Late,
     /// Another program leaves a file of its own among the sealed ones.
     Strayed,
+    /// The document, or else the attachment, is spoiled in the copy in force.
+    Damaged(bool),
     /// The provider says a turn no person makes.
     Lied(usize),
     /// So many of a machine's next reads get the word as it was so many changes ago.
@@ -104,6 +108,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         2 => who().prop_map(Step::Emptied),
         1 => Just(Step::Late),
         1 => Just(Step::Strayed),
+        3 => any::<bool>().prop_map(Step::Damaged),
         1 => who().prop_map(Step::Lied),
         3 => (0..MACHINES, 1usize..5, 1usize..5).prop_map(|(at, ago, reads)| Step::Stale(at, ago, reads)),
         2 => Just(Step::Asked),
@@ -191,15 +196,24 @@ fn holds_data(name: &str) -> bool {
         && !crate::sealed::stays_plain(inside, false)
 }
 
-fn read(side: Side, name: &str, body: &[u8]) -> Vec<u8> {
+fn opens(side: Side, name: &str, body: &[u8]) -> Option<Vec<u8>> {
     let Some(turned) = side else {
-        return body.to_vec();
+        return Some(body.to_vec());
     };
     let mut clear = Vec::new();
     let opened =
         tisty_share_proto::cloud::open(&key(turned), CLOUD, name, &mut &body[..], &mut clear);
-    assert!(opened.is_ok(), "{name} of turn {turned} does not open");
-    clear
+    opened.is_ok().then_some(clear)
+}
+
+fn read(side: Side, name: &str, body: &[u8]) -> Vec<u8> {
+    opens(side, name, body).unwrap_or_else(|| panic!("{name} of {side:?} does not open"))
+}
+
+type Damaged = BTreeSet<(String, Vec<u8>)>;
+
+fn is_among(damaged: &Damaged, body: &[u8]) -> bool {
+    damaged.iter().any(|(_, one)| one == body)
 }
 
 fn raw(fake: &Fake, name: &str) -> Option<Vec<u8>> {
@@ -214,7 +228,7 @@ fn caught_up(fake: &Fake) {
     }
 }
 
-fn held_by(fake: &Fake, side: Side) -> BTreeMap<String, Vec<u8>> {
+fn held_by(fake: &Fake, side: Side, damaged: &Damaged) -> BTreeMap<String, Vec<u8>> {
     caught_up(fake);
     let mut held = BTreeMap::new();
     for one in fake.list("").unwrap() {
@@ -222,6 +236,7 @@ fn held_by(fake: &Fake, side: Side) -> BTreeMap<String, Vec<u8>> {
         if of == side
             && holds_data(&one.name)
             && let Some(body) = raw(fake, &one.name)
+            && !is_among(damaged, &body)
         {
             held.insert(inside.to_string(), read(side, inside, &body));
         }
@@ -250,6 +265,9 @@ struct Watch {
     done_with: BTreeSet<u32>,
     // Every content a name had in the copy in force: what a machine may take away elsewhere.
     known: BTreeMap<String, BTreeSet<Vec<u8>>>,
+    // What does not open, by the name it had, and which of it is still to be somewhere up there.
+    damaged: Damaged,
+    owed: Damaged,
     wrong: Vec<String>,
 }
 
@@ -295,7 +313,10 @@ impl Watch {
         if side == self.side {
             return;
         }
-        let (was, now) = (held_by(fake, self.side), held_by(fake, side));
+        let (was, now) = (
+            held_by(fake, self.side, &self.damaged),
+            held_by(fake, side, &self.damaged),
+        );
         for (name, body) in &was {
             if now.get(name) != Some(body) {
                 self.wrong
@@ -343,6 +364,9 @@ impl Watch {
     }
 
     fn deleted(&mut self, fake: &Fake, name: &str, held: &[u8]) {
+        if is_among(&self.damaged, held) {
+            return;
+        }
         if matches!(self.doing, Doing::Round | Doing::Asked | Doing::Emptying) {
             return;
         }
@@ -359,8 +383,10 @@ impl Watch {
             .is_some_and(|known| known.contains(&body));
         let same_size = side.is_none()
             && self.doing == Doing::PlainBySize
-            && raw(fake, &placed(self.side, inside))
-                .is_some_and(|there| read(self.side, inside, &there).len() == body.len());
+            && raw(fake, &placed(self.side, inside)).is_some_and(|there| match self.side {
+                Some(_) => crate::sealed::plain_len(there.len() as u64) == Some(body.len() as u64),
+                None => there.len() == body.len(),
+            });
         if !known && !same_size {
             self.wrong
                 .push(format!("{name} went and the copy in force never held it"));
@@ -532,9 +558,10 @@ impl World {
     ) {
         self.doing(Doing::Turning);
         let held = self.turning[at].take().or_else(|| self.resumed(at));
-        let Some(mut turning) = held.or_else(|| begin(self).ok()) else {
+        let Some(turning) = held.or_else(|| begin(self).ok()) else {
             return;
         };
+        let mut turning = turning.knowing(self.desk(at).lasts());
         let mut last = None;
         for _ in 0..SETTLING {
             // The place stays closed for minutes, and no provider is behind for that long.
@@ -770,6 +797,7 @@ impl World {
     // Everyone left, and one of them empties it; then the same people come back to it.
     fn emptied(&mut self, at: usize) -> Result<(), TestCaseError> {
         self.doing(Doing::Emptying);
+        self.watch().owed.clear();
         self.time_goes_by();
         self.planted(tisty_core::moved::NAMED, b"{}");
         caught_up(&self.fake);
@@ -818,7 +846,9 @@ impl World {
         let Some(before) = named_in(&said).checked_sub(1) else {
             return;
         };
-        let Some((name, mut body)) = held_by(&self.fake, Some(before)).pop_first() else {
+        let Some((name, mut body)) =
+            held_by(&self.fake, Some(before), &self.watch().damaged).pop_first()
+        else {
             return;
         };
         let Some(last) = body.last_mut() else {
@@ -835,6 +865,35 @@ impl World {
         if let Some(turned) = in_force(&self.said()) {
             self.planted(&placed(Some(turned), STRAY), b"another program's");
         }
+    }
+
+    fn damaged(&self, paper: bool) {
+        let side = in_force(&self.said());
+        let Some(name) = self.files().into_iter().find(|name| {
+            let (of, inside) = split(name);
+            of == side
+                && of.is_some()
+                && match paper {
+                    true => inside == doc_name(),
+                    false => super::super::index::on_shelf(inside),
+                }
+        }) else {
+            return;
+        };
+        let mut body = raw(&self.fake, &name).unwrap();
+        if is_among(&self.watch().damaged, &body) {
+            return;
+        }
+        *body.last_mut().unwrap() ^= 1;
+        let inside = split(&name).1.to_string();
+        let mut watch = self.watch();
+        watch.damaged.insert((inside.clone(), body.clone()));
+        // The document goes again from whoever turns the place, and only the attachment waits for another.
+        if !paper {
+            watch.owed.insert((inside, body.clone()));
+        }
+        drop(watch);
+        self.planted(&name, &body);
     }
 
     fn lied(&self, at: usize) -> Result<(), TestCaseError> {
@@ -950,6 +1009,7 @@ impl World {
             Step::Emptied(on) => self.emptied(on)?,
             Step::Late => self.late(),
             Step::Strayed => self.strayed(),
+            Step::Damaged(paper) => self.damaged(paper),
             Step::Lied(on) => self.lied(on)?,
             Step::Stale(on, ago, reads) => self.cutting[on].word_from(ago, reads),
             Step::Asked => self.asked(),
@@ -960,9 +1020,54 @@ impl World {
         Ok(wrote)
     }
 
+    // Nobody loses the document nor the attachment, and the copy in force has each, whole or still as it was spoiled.
+    fn keeps_its_files(&self) -> Result<(), TestCaseError> {
+        for at in 0..2 {
+            let held = self.desk(at).doc(DOC);
+            prop_assert_eq!(held.as_deref(), Some(BODY));
+        }
+        let side = in_force(&self.said());
+        let damaged = self.watch().damaged.clone();
+        let there = self.files();
+        let picture = there
+            .iter()
+            .map(|name| split(name))
+            .find(|(of, inside)| *of == side && super::super::index::on_shelf(inside))
+            .map(|(_, inside)| inside.to_string());
+        prop_assert!(
+            picture.is_some(),
+            "the attachment is in no copy in force: {there:?}"
+        );
+        let picture = picture.unwrap();
+        let held = self.desk(0).held(&picture);
+        prop_assert_eq!(held.as_deref(), Some(PICTURE));
+        for (name, whole) in [(doc_name(), BODY.as_bytes()), (picture, PICTURE)] {
+            let body = raw(&self.fake, &placed(side, &name));
+            prop_assert!(body.is_some(), "{name} is not in the copy in force");
+            let body = body.unwrap();
+            if !is_among(&damaged, &body) {
+                let opened = opens(side, &name, &body);
+                prop_assert_eq!(opened.as_deref(), Some(whole));
+            }
+        }
+        Ok(())
+    }
+
     fn looked_at(&self, said: &str) -> Result<(), TestCaseError> {
         let wrong = std::mem::take(&mut self.watch().wrong);
         prop_assert!(wrong.is_empty(), "{said}: {wrong:?}");
+        let owed = self.watch().owed.clone();
+        let there: Vec<_> = self
+            .files()
+            .iter()
+            .filter_map(|name| raw(&self.fake, name))
+            .collect();
+        for (name, body) in &owed {
+            prop_assert!(
+                there.contains(body),
+                "{said}: the only {name} up there was taken away"
+            );
+        }
         for name in self.files().iter().filter(|name| split(name).0.is_some()) {
             let body = raw(&self.fake, name).unwrap();
             prop_assert!(
@@ -976,14 +1081,25 @@ impl World {
     }
 }
 
+fn began(world: &World) -> Desk {
+    let first = world.desk(0);
+    first.wrote("lo que abrio el almacen");
+    first.filed(DOC, "# Otro\n");
+    first.edited(DOC, BODY);
+    first.filed("dev_a-0002", "# Otro\n");
+    let picture = first.kept("foto.bin", PICTURE);
+    let told = picture.told(tisty_core::attach::Via::Window);
+    first.store().append(told).unwrap();
+    first
+}
+
 fn holds(lag: u64, steps: &[Step]) -> Result<World, TestCaseError> {
     let mut world = World::new(lag);
     for cutting in &world.cutting {
         cutting.at_most(MOST_CALLS * (steps.len() + 1));
     }
     let mut written = BTreeSet::from(["lo que abrio el almacen".to_string()]);
-    let first = world.desk(0);
-    first.wrote("lo que abrio el almacen");
+    let first = began(&world);
     prop_assert!(first.carry(Way::Both, Holds::Everywhere).is_ok());
     caught_up(&world.fake);
     prop_assert!(world.desk(1).carry(Way::Both, Holds::Everywhere).is_ok());
@@ -1013,7 +1129,9 @@ fn holds(lag: u64, steps: &[Step]) -> Result<World, TestCaseError> {
     for done in last {
         prop_assert!(done.is_ok(), "a round failed once settled: {done:?}");
     }
+    world.keeps_its_files()?;
     world.finished(0, true);
+    world.looked_at("ending the rekey")?;
     world.keyed_at_last()?;
     let written: Vec<String> = written.into_iter().collect();
     for at in 0..=NEWCOMER {
@@ -1032,8 +1150,7 @@ const IN_THE_CLEAR: &str = "store/dev_a/active.tisty";
 // Only as far as the steps go, with the machines still where they left them.
 fn told_of(steps: &[Step]) -> World {
     let mut world = World::new(0);
-    let first = world.desk(0);
-    first.wrote("lo que abrio el almacen");
+    let first = began(&world);
     first.carry(Way::Both, Holds::Everywhere).unwrap();
     for (at, step) in steps.iter().enumerate() {
         world.takes(*step, at).unwrap();
@@ -1293,6 +1410,48 @@ fn a_cloud_sealed_again_with_a_later_key_is_emptied_twice_and_still_ends() {
         Step::Emptied(0),
     ];
     assert!(told(&[&turned[..], &again, &hears, &empties].concat()).emptied);
+}
+
+#[test]
+fn a_change_of_key_goes_past_what_does_not_open_and_both_come_back() {
+    let world = told(&[
+        ON,
+        Step::Round(1),
+        Step::Damaged(true),
+        Step::Damaged(false),
+        Step::Rekeyed(0, Until::Switched),
+        Step::Finished(1, true),
+        Step::Rekeyed(0, Until::Done),
+        Step::Rekeyed(1, Until::Done),
+    ]);
+    let there = held_by(&world.fake, Some(2), &Damaged::new());
+    assert_eq!(
+        there.get(&doc_name()).map(Vec::as_slice),
+        Some(BODY.as_bytes())
+    );
+    assert!(there.values().any(|body| body == PICTURE));
+    assert_eq!(world.watch().damaged.len(), 2);
+}
+
+#[test]
+fn a_cloud_taken_to_the_clear_goes_past_what_does_not_open_and_both_come_back() {
+    let world = told(&[
+        ON,
+        Step::Round(1),
+        Step::WipedBehind(0),
+        Step::Damaged(true),
+        Step::Damaged(false),
+        Step::Turned(0, Until::Done),
+        Step::Round(1),
+        Step::WipedBehind(0),
+    ]);
+    let there = held_by(&world.fake, None, &Damaged::new());
+    assert_eq!(
+        there.get(&doc_name()).map(Vec::as_slice),
+        Some(BODY.as_bytes())
+    );
+    assert!(there.values().any(|body| body == PICTURE));
+    assert_eq!(world.watch().damaged.len(), 2);
 }
 
 const CASES: u32 = 24;

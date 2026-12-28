@@ -1,6 +1,6 @@
 use super::*;
 use crate::Shift;
-use crate::cloud::tests::cutting::{Cutting, Did};
+use crate::cloud::tests::cutting::{Cutting, Did, Goes};
 
 const MARK_AT: &str = "sealed/sealed.mark";
 
@@ -1401,6 +1401,9 @@ fn a_place_still_sealed_with_the_key_before_is_never_marked_with_a_later_one() {
     assert_eq!(names_under(&place, ""), before);
     assert_eq!(body(&place, MARK_AT), mark);
 }
+
+#[path = "cloud_damaged_test.rs"]
+mod damaged;
 
 #[path = "cloud_heals_test.rs"]
 mod heals;
