@@ -2974,7 +2974,7 @@
       },
       {
         "title": "Tisty ahora tiene complementos",
-        "said": "un complemento es una parte de Tisty que puedes quitar si no la usas. Vienen cinco, ya instalados: Diario, para contar tu día; Ideas, para lo que se te ocurre; Brainsty, el mapa de lo que se enlaza; Diagramas, para dibujar en tus documentos; y Agentes, para ordenar las reglas de tus asistentes de IA. Ninguno se conecta a internet. En Configuración › Complementos ves qué puede hacer cada uno y le retiras el permiso que quieras. Si quitas uno, tus tareas y documentos se quedan contigo, y lo vuelves a instalar cuando quieras: esa vez eliges sus permisos."
+        "said": "un complemento es una parte de Tisty que puedes quitar si no la usas. Vienen cinco, ya instalados: Diario, para contar tu día; Ideas, para lo que se te ocurre; Brainsty, el mapa de lo que se enlaza; Diagramas, para dibujar en tus documentos; y Agentes, para ordenar las reglas de tus asistentes de IA. Ninguno de los cinco se conecta a internet. En Configuración › Complementos ves qué puede hacer cada uno y le retiras el permiso que quieras. Si quitas uno, tus tareas y documentos se quedan contigo, y lo vuelves a instalar cuando quieras: esa vez eliges sus permisos. Ahí mismo irán apareciendo los de la comunidad, hechos por otras personas y apagados hasta que los permitas. Y si quieres crear el tuyo, la guía está en plugins.tisty.app."
       },
       {
         "title": "Tu ventana se ve distinta",
@@ -3024,7 +3024,7 @@
       },
       {
         "title": "Tisty now has plugins",
-        "said": "a plugin is a part of Tisty that you can remove if you don't use it. Five come already installed: Diary, to tell your day; Ideas, for whatever comes to mind; Brainsty, the map of what links to what; Diagrams, to draw in your documents; and Agents, to keep the rules of your AI assistants in order. None of them connects to the internet. In Settings › Plugins you see what each one can do and take back any permission. If you remove one, your tasks and documents stay with you, and you can install it again whenever you like: that time you choose its permissions."
+        "said": "a plugin is a part of Tisty that you can remove if you don't use it. Five come already installed: Diary, to tell your day; Ideas, for whatever comes to mind; Brainsty, the map of what links to what; Diagrams, to draw in your documents; and Agents, to keep the rules of your AI assistants in order. None of the five connects to the internet. In Settings › Plugins you see what each one can do and take back any permission. If you remove one, your tasks and documents stay with you, and you can install it again whenever you like: that time you choose its permissions. Those of the community will show up there too, made by other people and off until you allow them. And if you want to create your own, the guide is at plugins.tisty.app."
       },
       {
         "title": "Your window looks different",
@@ -3074,7 +3074,7 @@
       },
       {
         "title": "Tisty a maintenant des extensions",
-        "said": "une extension est une partie de Tisty que tu peux retirer si tu ne t'en sers pas. Il y en a cinq, déjà installées : Journal, pour raconter ta journée ; Idées, pour ce qui te passe par la tête ; Brainsty, la carte de ce qui est relié ; Diagrammes, pour dessiner dans tes documents ; et Agents, pour ranger les règles de tes assistants d'IA. Aucune ne se connecte à internet. Dans Réglages › Extensions, tu vois ce que chacune peut faire et tu retires l'autorisation que tu veux. Si tu en retires une, tes tâches et tes documents restent avec toi, et tu la réinstalles quand tu veux : cette fois-là, tu choisis ses autorisations."
+        "said": "une extension est une partie de Tisty que tu peux retirer si tu ne t'en sers pas. Il y en a cinq, déjà installées : Journal, pour raconter ta journée ; Idées, pour ce qui te passe par la tête ; Brainsty, la carte de ce qui est relié ; Diagrammes, pour dessiner dans tes documents ; et Agents, pour ranger les règles de tes assistants d'IA. Aucune des cinq ne se connecte à internet. Dans Réglages › Extensions, tu vois ce que chacune peut faire et tu retires l'autorisation que tu veux. Si tu en retires une, tes tâches et tes documents restent avec toi, et tu la réinstalles quand tu veux : cette fois-là, tu choisis ses autorisations. Celles de la communauté y apparaîtront aussi, faites par d'autres personnes et désactivées tant que tu ne les autorises pas. Et si tu veux créer la tienne, le guide est sur plugins.tisty.app."
       },
       {
         "title": "Ta fenêtre change d'allure",
