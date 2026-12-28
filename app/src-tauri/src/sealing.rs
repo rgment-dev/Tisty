@@ -53,8 +53,15 @@ pub struct Told {
     pub done: usize,
     pub left: usize,
     pub refused: usize,
+    pub damaged: usize,
     pub stopped: bool,
     pub why: Option<String>,
+    /// Whom or what the reason is about.
+    pub about: Option<String>,
+    /// The damaged documents this computer has no last text of.
+    pub missing: Vec<crate::damaged::Damaged>,
+    /// The computers whose history was not read here yet, when that is all that holds it back.
+    pub unread: Option<Vec<String>>,
     pub waiting: Option<&'static str>,
 }
 
@@ -678,8 +685,12 @@ fn standing_of(left: &Left) -> Told {
         done: 0,
         left: 0,
         refused: 0,
+        damaged: 0,
         stopped: true,
         why: None,
+        about: None,
+        missing: Vec::new(),
+        unread: None,
         waiting: None,
     }
 }
@@ -703,23 +714,39 @@ fn retold(
     turns: &Turns,
     turn: Turn,
     stopped: bool,
-    why: Option<String>,
+    why: Option<Refusal>,
     waiting: Option<&'static str>,
 ) {
+    let said = said_again(turns, turn, stopped, why, waiting);
+    told(app, turns, Some(said));
+}
+
+fn said_again(
+    turns: &Turns,
+    turn: Turn,
+    stopped: bool,
+    why: Option<Refusal>,
+    waiting: Option<&'static str>,
+) -> Told {
     let mut said = told_last(turns, turn).unwrap_or(Told {
         turn: said_of(turn),
         step: "copying",
         done: 0,
         left: 0,
         refused: 0,
+        damaged: 0,
         stopped,
         why: None,
+        about: None,
+        missing: Vec::new(),
+        unread: None,
         waiting: None,
     });
     said.stopped = stopped;
-    said.why = why;
+    (said.why, said.about) = why.map_or((None, None), |why| (Some(why.code.to_string()), why.name));
     said.waiting = waiting;
-    told(app, turns, Some(said));
+    (said.missing, said.unread) = (Vec::new(), None);
+    said
 }
 
 pub fn stopped_here(app: &AppHandle, home: &Path) -> Option<bool> {
@@ -754,8 +781,12 @@ fn told_of(turning: &Turning, stepped: &Stepped) -> Told {
         done,
         left,
         refused: turning.refused().len(),
+        damaged: turning.damaged(),
         stopped: false,
         why: None,
+        about: None,
+        missing: Vec::new(),
+        unread: None,
         waiting: None,
     }
 }
@@ -795,15 +826,36 @@ fn driven(app: &AppHandle, ours: u64) {
         None => told(app, &turns, Some(going_from(&left))),
         Some(_) => retold(app, &turns, left.turn, false, None, None),
     }
-    let halted = |why: &str| retold(app, &turns, left.turn, true, Some(why.to_string()), None);
+    let halted = |why: Refusal| retold(app, &turns, left.turn, true, Some(why), None);
+    let stopped = |trouble| match trouble {
+        tisty_carrier::Trouble::DamagedPapers { files, unread } => {
+            let (missing, unread) = {
+                let session = held(&session);
+                let names = |who: Vec<String>| crate::damaged::named(&session.state, who);
+                let missing = crate::damaged::stopping(&session, &files);
+                (missing, unread.map(names))
+            };
+            let names: Vec<&str> = missing.iter().map(|one| one.name.as_str()).collect();
+            let why = Refusal::about("cloudDamagedPapers", names.join(", "));
+            let said = said_again(&turns, left.turn, true, Some(why), None);
+            let said = Told {
+                missing,
+                unread,
+                ..said
+            };
+            told(app, &turns, Some(said));
+        }
+        trouble => halted(crate::said(trouble)),
+    };
     let plain = match reached(&home, &at) {
         Ok(plain) => plain,
-        Err(refusal) => return halted(refusal.code),
+        Err(refusal) => return halted(refusal),
     };
     let (mut turning, key) = match resumed(&session, plain.clone(), &home, &left) {
         Ok(both) => both,
-        Err(refusal) => return halted(refusal.code),
+        Err(refusal) => return halted(refusal),
     };
+    turning = turning.knowing(crate::damaged::lasts(app));
     // Cut between the switch and the log: said now, as nothing else would say it.
     if left.switched {
         now_reads(&session, &turning, &at, &key);
@@ -871,9 +923,7 @@ fn driven(app: &AppHandle, ours: u64) {
                             return;
                         }
                     }
-                    Err(trouble) => {
-                        return halted(crate::said(trouble).code);
-                    }
+                    Err(trouble) => return stopped(trouble),
                 }
             }
         }

@@ -417,7 +417,8 @@ Después, **Cifrar mi nube** te muestra el avance.
 
 Dice **«Tu nube está cifrada»**. La copia antigua sin cifrar sigue en la nube hasta que pulses **Borrar la copia sin cifrar**. Si uno de tus equipos escribió ahí después de cifrar, queda algo y Tisty te dice cuánto: abre Tisty en ese equipo, espera a que sincronice y vuelve a pulsarlo.
 
-- Borra los archivos cuya copia cifrada ya está ahí.
+- Borra los archivos cuya copia cifrada ya está ahí y se abre bien. Tisty la descarga para comprobarla, así que en una nube grande puede tardar.
+- Si una copia cifrada está dañada, la que está sin cifrar se queda, y Tisty te dice cuántas quedaron.
 - Borra también la copia de un documento que eliminaste después de cifrar, si este equipo ya está al día con los demás.
 - Como no se deshace, te pide marcar **Entiendo que no se puede deshacer** antes.
 
@@ -529,6 +530,20 @@ Puedes seguir trabajando, o cerrar Tisty y que siga donde quedó. Puedes cancela
 **Si queda una copia con la llave anterior**
 
 La **Zona delicada** muestra **Borrar la copia con la llave anterior**, y su botón dice cuántos archivos quedan. Puedes pulsarlo desde cualquiera de tus equipos que lea la nube. Hasta que lo hagas, no puedes vaciar esa nube.
+
+**Si algún archivo está dañado**
+
+Un archivo dañado no se abre ni con su llave. Lo que pasa depende de qué es, y es igual al descifrar tu nube.
+
+- **Un documento.** Si este equipo tiene su última versión, Tisty pone esa y sigue. Si no la tiene, se detiene y te dice cuáles son esos documentos y en qué equipos debería estar la última. Puedes cancelar y hacerlo desde uno de ellos, usar la versión de este equipo o eliminar el documento para siempre. Para usar la de aquí, cambia algo en ella y reintenta: los cambios más nuevos del otro equipo quedan atrás, y solo los verás en su historial de versiones.
+- **Un adjunto.** Queda apartado en tu nube, tal como estaba, y el resto sigue. La tarjeta de **Configuración › Seguridad** dice cuáles son y en qué equipos deberían estar bien.
+
+Con los adjuntos apartados:
+
+- Abre Tisty en uno de esos equipos y sincroniza: los sube otra vez y salen de la lista.
+- Si ningún equipo los tiene, recupéralos de un respaldo.
+- Los apartados no vuelven a cifrarse: siguen con la llave que tenían. Se borran al vaciar la nube.
+- Si los dañados son más de 20, o más de la mitad, Tisty se detiene sin apartar ninguno. También se detiene si lo dañado es parte del historial de un equipo. Puedes cancelar, y tu nube queda como estaba.
 
 **Si antes dejaste otra nube**
 

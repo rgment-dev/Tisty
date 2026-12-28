@@ -531,8 +531,14 @@ pub fn doc_page(
     let page_of = page_of
         .map(|up| up.parse().map_err(|_| Refusal::of("noSuchDoc")))
         .transpose()?;
-    let mut session = held(&session);
+    hung_under(&mut held(&session), id, page_of)
+}
 
+pub(crate) fn hung_under(
+    session: &mut Session,
+    id: tisty_core::model::DocId,
+    page_of: Option<tisty_core::model::DocId>,
+) -> Answer<()> {
     match session.state.docs.get(&id) {
         None => return Err(Refusal::of("noSuchDoc")),
         Some(one) if one.page_of == page_of => return Ok(()),
@@ -542,7 +548,7 @@ pub fn doc_page(
         return Err(Refusal::of("lockedStaysPut"));
     }
     doc_out(&session.state, id)?;
-    super::placing::may_hang(&session, id, page_of)?;
+    super::placing::may_hang(session, id, page_of)?;
     if let Some(up) = page_of {
         if up == id {
             return Err(Refusal::of("pageOfPage"));
@@ -595,7 +601,7 @@ pub fn doc_page(
     if let Some(up) = over
         && let Ok(body) = tisty_core::api::documents::docs::read(&session.paths.docs(), &up)
     {
-        session.retell(&up, &body, None);
+        session.reread(&up, &body);
     }
     Ok(())
 }
@@ -1012,7 +1018,7 @@ pub fn docs_catch_up(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Fi
                         ..tisty_core::event::Said::default()
                     })
                     .by(None);
-                said.news_for(kept).then_some(Op::DocSaid {
+                (said.news_for(kept) && !held.outwritten(kept, &said)).then_some(Op::DocSaid {
                     id: kept.id,
                     d: said,
                 })
@@ -1253,6 +1259,9 @@ fn noted(session: &mut Session, file: &str, body: &str) {
     if !told.news_for(kept) && !marked::settles(&session.state, kept, &told) {
         return;
     }
+    if session.outwritten(kept, &told) {
+        return;
+    }
     let id = kept.id;
     let said = tisty_core::event::Said {
         bytes: Some(tisty_core::api::documents::docs::settled(body).len() as u64),
@@ -1279,7 +1288,7 @@ pub fn doc_order(
     id: String,
     body: String,
 ) -> Answer<bool> {
-    Ok(held(&session).retell(&id, &body, None))
+    Ok(held(&session).reread(&id, &body))
 }
 
 #[cfg(test)]
@@ -1410,6 +1419,7 @@ fn tags_read_in(
         .filter(|(id, was, said)| {
             held.state.docs.get(id).is_some_and(|kept| {
                 seen(kept) == **was
+                    && !held.outwritten(kept, said)
                     && (said.news_for(kept) || marked::settles(&held.state, kept, said))
             })
         })

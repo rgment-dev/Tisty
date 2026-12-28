@@ -31,8 +31,12 @@ fn a_turn_moves_only_while_it_carries_files_and_not_while_it_stands_or_waits() {
         done: 1,
         left: 2,
         refused: 0,
+        damaged: 0,
         stopped,
         why: None,
+        about: None,
+        missing: Vec::new(),
+        unread: None,
         waiting,
     };
     let turns = Turns::default();

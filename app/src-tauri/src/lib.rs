@@ -12,6 +12,7 @@ mod booking;
 mod bringing;
 mod clocking;
 mod command;
+mod damaged;
 mod desktop;
 mod diagramming;
 mod drawn;

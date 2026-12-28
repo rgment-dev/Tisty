@@ -49,7 +49,7 @@ pub struct Sealed<R> {
 }
 
 /// What came of reading a sealed file: `Damaged` came whole from the provider and still does not open with its key.
-enum Opened {
+pub(crate) enum Opened {
     Whole(Seen),
     Damaged(Seen, Unsealed),
 }
@@ -85,6 +85,12 @@ pub(crate) fn plain_len(sealed: u64) -> Option<u64> {
         (_, rest) if rest < TAG => None,
         (_, rest) => Some(full * BLOCK + rest - TAG),
     }
+}
+
+/// Whether what lies here is what the provider says it holds, by its length and by its hash where it tells one.
+pub(crate) fn came_whole(remote: &dyn Remote, told: &Seen, at: &Path) -> Result<bool, Hitch> {
+    let long = std::fs::metadata(at).map_err(broke)?.len() == told.bytes;
+    Ok(long && (told.hash.is_empty() || remote.hash_of(at).map_err(broke)? == told.hash))
 }
 
 impl<R: Remote> Sealed<R> {
@@ -273,7 +279,12 @@ impl<R: Remote> Sealed<R> {
         Ok((self.listed(sound), self.listed(damaged)))
     }
 
-    fn opened_from(&self, name: &str, from: u64, into: &mut dyn Write) -> Result<Opened, Hitch> {
+    pub(crate) fn opened_from(
+        &self,
+        name: &str,
+        from: u64,
+        into: &mut dyn Write,
+    ) -> Result<Opened, Hitch> {
         self.reserved(name)
             .map_err(|_| Hitch::Missing(name.to_string()))?;
         let inner = self.placed(name);
@@ -298,7 +309,7 @@ impl<R: Remote> Sealed<R> {
         match opened {
             Ok(_) => {}
             Err(why @ (Unsealed::Foreign | Unsealed::Refused))
-                if self.came_whole(&got, &cipher.0)? =>
+                if came_whole(&self.inner, &got, &cipher.0)? =>
             {
                 return Ok(Opened::Damaged(got, why));
             }
@@ -310,11 +321,6 @@ impl<R: Remote> Sealed<R> {
         std::io::copy(&mut read, into).map_err(broke)?;
         let there = self.held_as(&got, name);
         Ok(Opened::Whole(self.seen(got, &there, hash)))
-    }
-
-    fn came_whole(&self, got: &Seen, at: &Path) -> Result<bool, Hitch> {
-        let long = std::fs::metadata(at).map_err(broke)?.len() == got.bytes;
-        Ok(long && (got.hash.is_empty() || self.inner.hash_of(at).map_err(broke)? == got.hash))
     }
 
     fn within(&self, under: &str) -> Result<Vec<Seen>, Hitch> {
