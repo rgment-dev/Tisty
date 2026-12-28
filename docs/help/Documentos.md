@@ -228,8 +228,8 @@ Sirve, por ejemplo, para una que un agente dejó en el día equivocado.
 Ningún agente ve tu diario hasta que tú lo abres a los agentes.
 
 1. Arriba del diario, presiona **Solo tú**.
-2. Ahora dice **Abierto a los agentes**.
-3. Para guardarlo solo para ti otra vez, púlsalo de nuevo.
+2. Elige **Abierto**. Ahora dice **Abierto a los agentes**.
+3. Para guardarlo solo para ti otra vez, presiónalo y elige **Cerrado**.
 
 Abierto, un agente lo lee.
 Solo cuando se lo pides, agrega al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.

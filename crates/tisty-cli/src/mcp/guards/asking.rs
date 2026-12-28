@@ -69,7 +69,7 @@ fn named<'a>(paths: &Paths, state: &'a State, which: &str) -> Option<&'a Kept> {
     };
     exact.or_else(|| match crate::mcp::ideas::reserved(which) {
         true => crate::mcp::ideas::sheet(paths, state).map(|(kept, _)| kept),
-        false => titled(),
+        false => titled().or_else(|| crate::mcp::diary::named_so(paths, state, which)),
     })
 }
 

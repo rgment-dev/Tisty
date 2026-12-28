@@ -220,13 +220,14 @@ The [Diary](Documents#diary) is out of every agent's sight until you open it.
 **To open it to agents**
 
 1. Press **Only you**, at its top.
-2. It now reads **Open to agents**.
-3. To keep it to yourself again, press the button again.
+2. Choose **Open**. It now reads **Open to agents**.
+3. To keep it to yourself again, press it and choose **Closed**.
 
 **While it is shut**
 
 - Every tool answers about it as about a document that is not there.
 - Searches, lists and counts leave it out.
+- An agent that asks for «Diary» by name is told where you open it, and not whether you have one.
 
 **While it is open**
 
