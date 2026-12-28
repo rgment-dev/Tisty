@@ -236,6 +236,32 @@ fn one_made_for_an_api_no_longer_served_still_says_where_its_author_keeps_it() {
 }
 
 #[test]
+fn one_made_for_a_newer_api_is_still_called_by_its_name_in_the_persons_language() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut files = files();
+    let newer = MANIFEST.replace(r#""api":"1.0.0""#, r#""api":"1.9.0","fresh":true"#);
+    files.insert("manifest.json".to_owned(), newer.into_bytes());
+    let spanish = r#"{"name":"Tablero","fresh":{"a":"b"}}"#;
+    files.insert("locales/es.json".to_owned(), spanish.into());
+    files.insert("locales/en.json".to_owned(), r#"{"name":"Board"}"#.into());
+    files.insert("locales/fr.json".to_owned(), r#"{"name":" "}"#.into());
+    let at = tmp.path().join(PACKAGES).join("kanban-board");
+    for (name, bytes) in &files {
+        std::fs::create_dir_all(at.join(name).parent().unwrap()).unwrap();
+        std::fs::write(at.join(name), bytes).unwrap();
+    }
+    let record = record_for("kanban-board", &files);
+    let said = |tongue| called(tmp.path(), &record, tongue);
+
+    assert!(package(tmp.path(), &record).is_none());
+    assert_eq!(said("es").as_deref(), Some("Tablero"));
+    assert_eq!(said("fr").as_deref(), Some("Board"));
+
+    std::fs::write(at.join("notes/about.txt"), b"changed").unwrap();
+    assert_eq!(said("es"), None);
+}
+
+#[test]
 fn a_plugin_went_when_the_person_turned_it_off_or_removed_it_and_not_otherwise() {
     for folder in [TURNED_OFF, REMOVED] {
         let tmp = tempfile::tempdir().unwrap();

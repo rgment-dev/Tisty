@@ -85,6 +85,14 @@ pub fn held_in(text: &str, held: Held) -> Vec<Diagram> {
     sought_in(text, Seek::Held(held))
 }
 
+/// The words of the widget whose fence begins at that byte.
+pub fn widget_at(text: &str, at: usize) -> Option<String> {
+    held_in(text, Held::Widget)
+        .into_iter()
+        .find(|one| one.at.start == at)
+        .map(|one| one.source)
+}
+
 pub fn sought_in(text: &str, seek: Seek) -> Vec<Diagram> {
     let doc = crate::read(text);
     let mut found = Vec::new();

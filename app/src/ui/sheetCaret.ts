@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { escapesFrom } from "./noticeFoot";
+import { keyWrites } from "./pageWriter";
 import type { PageWriting } from "./pageWriting";
 import { frameBodyHeld, keysAdrift, WORDS_BACK } from "./wordsBack";
 
@@ -109,10 +110,15 @@ export const pageHeard = (
   writer: () => { page: Document; hands: PageWriting } | null,
   file: RefObject<string | undefined>,
   said: RefObject<{ left?: Left }>,
+  unwritten: () => boolean,
 ) => {
   escapesFrom(page);
   if (heard.has(page)) return;
   heard.add(page);
+  const lost = (event: KeyboardEvent) => {
+    if (keyWrites(event) && unwritten()) event.preventDefault();
+  };
+  page.addEventListener("keydown", lost, true);
   let soon: ReturnType<typeof setTimeout> | undefined;
   page.addEventListener("selectionchange", () => {
     clearTimeout(soon);

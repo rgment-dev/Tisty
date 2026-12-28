@@ -14,6 +14,7 @@ use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::Manifest;
 use tisty_plugin::package::Package;
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS, REMOVED, Standing};
+use tisty_plugin::runs::Here;
 use tisty_plugin::safe::LAUNCHES;
 use tisty_plugin::update::Paused;
 
@@ -59,7 +60,7 @@ fn read(folder: &Path, under: &str, into: &mut BTreeMap<String, Vec<u8>>) -> Opt
 
 fn record_in(cache: &Path, id: &str) -> Option<Installed> {
     let bytes = std::fs::read(cache.join(RECORDS).join(format!("{id}.json"))).ok()?;
-    serde_json::from_slice(&bytes).ok()
+    Installed::read(&bytes)
 }
 
 // The package lands whole beside the old one and takes its name in one rename; the record follows it.
@@ -335,6 +336,7 @@ pub struct Away {
 
 /// The officials the person removed that the installer still carries, named in their language as their copy says.
 pub fn away(resources: &Path, cache: &Path, tongue: &str) -> Vec<Away> {
+    let here = Here::now();
     OFFICIALS
         .into_iter()
         .filter(|id| is_removed(cache, id))
@@ -343,7 +345,10 @@ pub fn away(resources: &Path, cache: &Path, tongue: &str) -> Vec<Away> {
             Some(Away {
                 id,
                 name: locale::named(&locales, &manifest.name, tongue).to_owned(),
-                asks: !manifest.permissions.is_empty(),
+                asks: manifest
+                    .permissions
+                    .iter()
+                    .any(|one| here.means(one.rule.id)),
             })
         })
         .collect()
@@ -382,10 +387,8 @@ fn carried_name(resources: &Path, id: &str, tongue: &str) -> Option<String> {
 pub fn named(resources: Option<&Path>, cache: &Path, record: &Installed, tongue: &str) -> String {
     resources
         .and_then(|resources| carried_name(resources, &record.id, tongue))
-        .unwrap_or_else(|| {
-            let locales = crate::plugin_open::locales_of(cache, record);
-            locale::named(&locales, &record.name, tongue).to_owned()
-        })
+        .or_else(|| approved::called(cache, record, tongue))
+        .unwrap_or_else(|| record.name.clone())
 }
 
 // Each official the installer carries: installed once, kept up to date, never back after the person removed it.

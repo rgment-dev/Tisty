@@ -84,7 +84,7 @@ describe("what this computer says about Agents", () => {
 
 describe("the stage the sidebar draws", () => {
   it("is unbrought with no folder, without asking", () => {
-    const { result } = renderHook(() => useAgentsStage({ folders: [], docs: [] }));
+    const { result } = renderHook(() => useAgentsStage({ folders: [] }));
     expect(result.current).toEqual({ root: null, stance: null, stage: "unbrought" });
     expect(ipc.asks).toBe(0);
   });

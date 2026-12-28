@@ -12,9 +12,9 @@ use tisty_core::{Op, State};
 use tisty_plugin::bridge::{Kind as DocKind, Method, Target, reaches};
 use tisty_plugin::calls::agents::{
     AgentsAddLead, AgentsCopyRule, AgentsCreateRule, AgentsCreateSkill, AgentsMoveSkill,
-    AgentsSetHere, LONGEST_ABOUT,
+    AgentsResolveShort, AgentsSetHere, LONGEST_ABOUT, ShortAnswer,
 };
-use tisty_plugin::calls::{Cause, Fault, read};
+use tisty_plugin::calls::{Cause, Fault, Text, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
@@ -64,6 +64,12 @@ enum Wish {
         file: String,
         to: String,
     },
+    Give {
+        files: Vec<String>,
+    },
+    Leave {
+        files: Vec<String>,
+    },
     Header(Header),
 }
 
@@ -85,6 +91,7 @@ struct Untouched {
 struct Change {
     wish: Wish,
     title: Option<String>,
+    titles: Vec<String>,
     to: Option<String>,
     /// Every document of a skill that leaves this computer, whose copies go with it.
     quits: BTreeSet<String>,
@@ -104,6 +111,7 @@ struct Question {
     print: String,
     does: &'static str,
     title: Option<String>,
+    titles: Vec<String>,
     to: Option<String>,
     loses: Vec<String>,
     rule: Option<Looked>,
@@ -146,6 +154,7 @@ impl Wish {
             Self::Copy { .. } => "copies",
             Self::Skill { .. } => "starts",
             Self::Move { .. } => "moves",
+            Self::Give { .. } | Self::Leave { .. } => "gives",
             Self::Header(_) => "heads",
         }
     }
@@ -158,6 +167,7 @@ impl Wish {
             Self::Copy { .. } => Method::AgentsCopyRule,
             Self::Skill { .. } => Method::AgentsCreateSkill,
             Self::Move { .. } => Method::AgentsMoveSkill,
+            Self::Give { .. } | Self::Leave { .. } => Method::AgentsResolveShort,
             Self::Header(_) => Method::AgentsSetHeader,
         }
     }
@@ -172,6 +182,7 @@ pub const fn answers(method: Method) -> bool {
             | Method::AgentsCopyRule
             | Method::AgentsCreateSkill
             | Method::AgentsMoveSkill
+            | Method::AgentsResolveShort
             | Method::AgentsSetHeader
     )
 }
@@ -248,6 +259,18 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
                 to: level(to).to_owned(),
             }
         }
+        Method::AgentsResolveShort => {
+            let AgentsResolveShort { ids, answer } = read(args)?;
+            let files: Vec<String> = ids.into_iter().map(Text::into_string).collect();
+            let each: BTreeSet<&String> = files.iter().collect();
+            if files.is_empty() || each.len() != files.len() {
+                return Err(Fault::invalid("ids"));
+            }
+            match answer {
+                ShortAnswer::Give => Wish::Give { files },
+                ShortAnswer::Leave => Wish::Leave { files },
+            }
+        }
         Method::AgentsSetHeader => Wish::Header(Header::asked(args)?),
         _ => return Err(Refused::Unknown.into()),
     })
@@ -281,6 +304,7 @@ pub(super) fn replacing(
         print: files::printed(print.collect::<Vec<_>>().join("\0").as_bytes()),
         does: "replaces",
         title: Some(title.to_owned()),
+        titles: Vec::new(),
         to: Some(called(assistant)),
         loses: Vec::new(),
         rule: None,
@@ -342,6 +366,7 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
             _ => change.wish.does(),
         },
         title: change.title.clone(),
+        titles: change.titles.clone(),
         to: change.to.clone(),
         loses: change.loses.clone(),
         rule,
@@ -405,7 +430,15 @@ impl<'a> Desk<'a> {
                 to,
                 everyone,
             } => Some(self.skill(wish, &name, &about, &to, everyone)?),
-            Wish::Move { file, to } => self.moved(wish, &file, &to)?,
+            Wish::Move { file, to } => self.moved(wish, &[file], &to)?,
+            Wish::Give { files } => {
+                self.falls_short(&files)?;
+                self.moved(wish, &files, agents::GLOBAL)?
+            }
+            Wish::Leave { files } => {
+                self.falls_short(&files)?;
+                None
+            }
             Wish::Header(asked) => self.headed(wish, &asked)?,
         })
     }
@@ -508,6 +541,7 @@ impl<'a> Desk<'a> {
         Ok(Change {
             wish,
             title: None,
+            titles: Vec::new(),
             to: level,
             quits: BTreeSet::new(),
             prints: BTreeMap::new(),
@@ -599,43 +633,74 @@ impl<'a> Desk<'a> {
         Ok((into, rooms.ops))
     }
 
-    fn moved(&self, wish: Wish, file: &str, to: &str) -> Result<Option<Change>, Fault> {
-        let card = self.carried(file)?;
-        if card.kind != Kind::Skill {
-            return Err(Refused::Unfit.into());
+    fn falls_short(&self, files: &[String]) -> Result<(), Refused> {
+        for file in files {
+            self.carried(file)?;
         }
-        let level = assistant_of(to)?;
-        let one = agent_skills::moving(self.session, file, to).map_err(|why| match why.code {
-            "agentSkillTaken" => because(Refused::Unfit, why),
-            _ => Refused::Invalid.into(),
-        })?;
-        let Some(one) = one else {
+        let short = agent_skills::short_of_claude(self.session, self.homes);
+        let all = |file: &String| short.iter().any(|one| one.file == *file);
+        match files.iter().all(all) {
+            true => Ok(()),
+            false => Err(Refused::Missing),
+        }
+    }
+
+    fn moved(&self, wish: Wish, files: &[String], to: &str) -> Result<Option<Change>, Fault> {
+        let mut drafts = Drafts::over(self.session);
+        let mut moving = Vec::new();
+        for file in files {
+            if self.carried(file)?.kind != Kind::Skill {
+                return Err(Refused::Unfit.into());
+            }
+            assistant_of(to)?;
+            let one =
+                agent_skills::moving(self.session, file, to).map_err(|why| match why.code {
+                    "agentSkillTaken" => because(Refused::Unfit, why),
+                    _ => Refused::Invalid.into(),
+                })?;
+            let Some(one) = one else {
+                continue;
+            };
+            for (doc, _) in &one.docs {
+                self.carried(doc)?;
+                self.free(doc)?;
+            }
+            let ops = agent_skills::rehomed(self.session, &one, to);
+            self.room_free(&ops)?;
+            drafts = one
+                .rewrites
+                .iter()
+                .fold(drafts, |all, (doc, now)| all.rewritten(doc, now))
+                .told(ops);
+            moving.push((file, one));
+        }
+        if moving.is_empty() {
             return Ok(None);
-        };
-        for (doc, _) in &one.docs {
-            self.carried(doc)?;
-            self.free(doc)?;
         }
-        let ops = agent_skills::rehomed(self.session, &one, to);
-        self.room_free(&ops)?;
-        let drafts = one
-            .rewrites
-            .iter()
-            .fold(Drafts::over(self.session), |all, (doc, now)| {
-                all.rewritten(doc, now)
-            })
-            .told(ops);
         let expected = self.expected(&drafts);
-        let docs: Vec<&str> = one.docs.iter().map(|(doc, _)| doc.as_str()).collect();
+        let docs: Vec<&str> = moving
+            .iter()
+            .flat_map(|(_, one)| one.docs.iter().map(|(doc, _)| doc.as_str()))
+            .collect();
         let untouched = self.untouched(&expected, &docs);
-        let title = Some(agent_skills::whole_called(self.session, file));
-        let mut change = self.over_files(wish, title, level, expected)?;
+        let titles: Vec<String> = moving
+            .iter()
+            .map(|(file, _)| agent_skills::whole_called(self.session, file))
+            .collect();
+        let gives = matches!(wish, Wish::Give { .. });
+        let title = titles.first().filter(|_| !gives).cloned();
+        let mut change = self.over_files(wish, title, assistant_of(to)?, expected)?;
         change.untouched = untouched;
-        for (doc, _) in &one.docs {
-            change.prints.insert(doc.clone(), self.print_of(doc)?);
+        change.titles = if gives { titles } else { Vec::new() };
+        for doc in docs {
+            change.prints.insert(doc.to_owned(), self.print_of(doc)?);
         }
-        change.loose = self.left_loose(&one, to);
-        change.everywhere = card.computer.is_none();
+        let loose: BTreeSet<String> = moving
+            .iter()
+            .flat_map(|(_, one)| self.left_loose(one, to))
+            .collect();
+        change.loose = loose.into_iter().collect();
+        change.everywhere = moving.iter().any(|(_, one)| one.card.computer.is_none());
         Ok(Some(change))
     }
 
@@ -744,6 +809,7 @@ impl<'a> Desk<'a> {
         Ok(Change {
             wish,
             title,
+            titles: Vec::new(),
             to,
             quits: BTreeSet::new(),
             prints,
@@ -1012,6 +1078,16 @@ fn done(
                 foreseeing::caught_up(session, homes, here, &shown.touched),
             )
         }
+        Wish::Give { files } => {
+            let given = files
+                .iter()
+                .try_for_each(|file| agent_skills::whom_changed(session, file, agents::GLOBAL));
+            // Those given before one that failed take their copies all the same.
+            let left = foreseeing::caught_up(session, homes, here, &shown.touched);
+            given.map_err(failed)?;
+            (None, left)
+        }
+        Wish::Leave { .. } => (None, Vec::new()),
         Wish::Header(asked) => {
             let rule = shown.rule.as_ref().ok_or(Refused::Failed)?;
             rewritten_by(session, &asked.file, &rule.now, None).map_err(failed)?;

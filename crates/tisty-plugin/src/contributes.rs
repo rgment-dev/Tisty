@@ -59,6 +59,9 @@ pub const ICONS: &[&str] = &[
     "list-check",
     "brain",
     "shapes",
+    "pause",
+    "refresh",
+    "download",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +217,16 @@ pub(crate) fn read(
     })?;
     let views = views::read(said.views, permissions)?;
     let bars = bars::read(said.bars, &commands, plugin)?;
+    let of_agents = |one: &&BarItem| one.when.as_ref().is_some_and(|when| when.agents.is_some());
+    if let Some(bar) = bars.iter().find(of_agents)
+        && !permissions.iter().any(|one| one.rule.id == "agents.read")
+    {
+        return Err(bad(
+            "bars",
+            &bar.id,
+            "its `when` waits for agents and the plugin does not ask for agents.read",
+        ));
+    }
     let blocks = keyed(said.blocks, "blocks", MOST_BLOCKS, |one| {
         if !language_well_formed(&one.language, plugin) {
             return Err(bad(

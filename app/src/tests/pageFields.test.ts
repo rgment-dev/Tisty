@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { fieldAsked } from "../ui/pageFields";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fieldAsked, fieldGone } from "../ui/pageFields";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -44,6 +44,18 @@ describe("a field asked for under the words of the page", () => {
     const empty = fieldAsked(document, near, "Address");
     key(field(), "Enter");
     expect(await empty).toBeNull();
+  });
+
+  it("goes with the document it was asked on, and answers nobody even if Enter follows", async () => {
+    const answered = vi.fn();
+    void fieldAsked(document, near, "Address").then(answered);
+    const one = field();
+    fieldGone(document);
+    expect(field()).toBeNull();
+    key(one, "Enter");
+    await Promise.resolve();
+    expect(answered).not.toHaveBeenCalled();
+    fieldGone(document);
   });
 
   it("stands under the words as the page is zoomed, and lets other keys through", () => {

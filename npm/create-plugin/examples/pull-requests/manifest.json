@@ -1,0 +1,63 @@
+{
+  "id": "pull-requests",
+  "name": "Pull requests",
+  "version": "0.1.0",
+  "api": "1.0.0",
+  "description": "Adds a task for each open pull request on GitHub that has the label you choose.",
+  "categories": ["developers", "integrations"],
+  "keywords": ["github", "pull requests", "review"],
+  "about": "Looks at one repository on GitHub every 15 minutes and adds a task for each open pull request that has the label you choose, in the list you choose. A pull request makes one task, even if you complete it.\n\nIt only connects to api.github.com, with a token you save in its settings. Tisty sends the token, and the plugin never reads it.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/pull-requests",
+  "license": "MIT",
+  "tisty": ">=1.61.0",
+  "platforms": ["windows", "macos"],
+  "awake": true,
+  "permissions": [
+    {
+      "id": "network.fetch",
+      "required": true,
+      "hosts": ["api.github.com"],
+      "why": "Ask GitHub for the open pull requests that have your label."
+    },
+    { "id": "settings.own", "required": true, "why": "Know your repository, label and list." },
+    { "id": "store.own", "required": true, "why": "Remember when to ask GitHub again." },
+    { "id": "tasks.write", "required": true, "why": "Add a task for each pull request." },
+    { "id": "ui.open", "required": false, "why": "Open these settings from its view." },
+    { "id": "ui.views", "required": true, "why": "Show how the last check went." }
+  ],
+  "contributes": {
+    "views": [
+      { "id": "status", "title": "Pull requests", "icon": "list-check", "entry": "view.html" }
+    ],
+    "settings": [
+      {
+        "id": "repository",
+        "kind": "text",
+        "title": "Repository",
+        "hint": "Its owner and its name, as in owner/name.",
+        "default": ""
+      },
+      {
+        "id": "label",
+        "kind": "text",
+        "title": "Label",
+        "hint": "Only the pull requests that have it make a task.",
+        "default": ""
+      },
+      {
+        "id": "token",
+        "kind": "secret",
+        "title": "GitHub token",
+        "hint": "It only needs to read the pull requests of that repository.",
+        "host": "api.github.com"
+      },
+      {
+        "id": "list",
+        "kind": "list",
+        "title": "List",
+        "hint": "Where the tasks go. Without one, they go in no list."
+      }
+    ]
+  }
+}

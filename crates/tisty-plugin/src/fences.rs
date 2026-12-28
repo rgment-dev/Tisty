@@ -11,6 +11,10 @@ pub const MMD: &str = "mmd";
 // Drawn by Tisty whatever is installed, so not even a plugin that goes by the name may claim one.
 const NEVER_HANDED: &[&str] = &[MMD, "widget", "math"];
 
+pub fn is_mermaid(language: &str) -> bool {
+    language == MERMAID || language == MMD
+}
+
 pub fn never_handed(language: &str) -> bool {
     NEVER_HANDED.contains(&language)
 }

@@ -6,6 +6,7 @@ use tisty_plugin::archive::LIMITS;
 use tisty_plugin::manifest::{self, Reach};
 use tisty_plugin::package::Package;
 use tisty_plugin::record::Grant;
+use tisty_plugin::safe::Safe;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
@@ -585,6 +586,30 @@ fn the_approved_manifest_is_none_when_the_package_is_missing() {
 }
 
 #[test]
+fn wsl_kept_from_before_counts_only_where_there_can_be_one_also_once_renewed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut kept = install(dir.path(), "kanban-board");
+    let wsl = Grant {
+        id: "platform.wsl".to_owned(),
+        required: true,
+        reach: Reach::Everything,
+        within: None,
+    };
+    kept.declared.push(wsl.clone());
+    kept.granted.push(wsl);
+    write_record(dir.path(), "kanban-board", &kept);
+
+    let means = tisty_plugin::runs::Here::now().means("platform.wsl");
+    let counted = [
+        record_now(dir.path(), "kanban-board"),
+        as_written(dir.path(), &kept),
+    ];
+    for now in counted {
+        assert_eq!(holds(&now.unwrap(), "platform.wsl"), means);
+    }
+}
+
+#[test]
 fn a_record_is_read_as_it_is_now_and_one_being_written_keeps_what_was_held() {
     let dir = tempfile::tempdir().unwrap();
     let kept = install(dir.path(), "kanban-board");
@@ -690,7 +715,7 @@ fn after_a_safe_start_only_officials_open_though_community_is_on() {
     install_as(tmp.path(), "brainsty", Provenance::ReviewedToChangeTisty);
     install(tmp.path(), "kanban-board");
     let spared = Spared {
-        safe: true,
+        safe: Some(Safe::default()),
         without: Vec::new(),
     };
 
@@ -700,12 +725,30 @@ fn after_a_safe_start_only_officials_open_though_community_is_on() {
 }
 
 #[test]
+fn after_two_runs_that_ended_held_nothing_opens_not_even_an_official() {
+    let tmp = tempfile::tempdir().unwrap();
+    install_as(tmp.path(), "brainsty", Provenance::ReviewedToChangeTisty);
+    install(tmp.path(), "kanban-board");
+    let spared = Spared {
+        safe: Some(Safe {
+            suspect: None,
+            all: true,
+        }),
+        without: Vec::new(),
+    };
+
+    let kept = let_open(listed(tmp.path()), true, &spared, &[]);
+
+    assert!(ids_of(kept).is_empty());
+}
+
+#[test]
 fn an_official_left_out_stays_out_and_the_rest_open() {
     let tmp = tempfile::tempdir().unwrap();
     install_as(tmp.path(), "brainsty", Provenance::ReviewedToChangeTisty);
     install(tmp.path(), "kanban-board");
     let spared = Spared {
-        safe: false,
+        safe: None,
         without: vec!["brainsty".to_owned()],
     };
 
@@ -1040,6 +1083,7 @@ fn the_only_one_that_draws_mermaid_is_kept_for_it() {
 
     assert_eq!(kept.as_deref(), Some("diagrams"));
     assert_eq!(languages_of(&all[0].1), ["mermaid", "mmd"]);
+    assert!(all[0].1.lent_everywhere);
 }
 
 #[test]

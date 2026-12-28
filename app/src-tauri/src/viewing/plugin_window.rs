@@ -15,7 +15,7 @@ use tisty_plugin::record::Installed;
 use crate::answers::papers::{unwritten, writable};
 use crate::plugin_bridge::Approved;
 use crate::plugin_bundled::backs_at;
-use crate::plugin_lending::opens_window;
+use crate::plugin_lending::{Drawn, opens_window};
 use crate::plugin_open::{Opened, listed, record_now};
 use crate::to_window::{ToWindow, wrote_in};
 use crate::viewing::brought;
@@ -142,6 +142,7 @@ pub(crate) fn asks_first(
     state: &State,
     file: &str,
     plugin: &Installed,
+    drawn: Drawn,
 ) -> Answer<bool> {
     writable(state, file)?;
     let kept = state
@@ -149,7 +150,7 @@ pub(crate) fn asks_first(
         .values()
         .find(|one| one.file == file)
         .ok_or_else(|| Refusal::of("noSuchDoc"))?;
-    if !opens_window(state, plugin, kept) {
+    if !opens_window(state, plugin, kept, drawn) {
         return Err(Refusal::of("blockKept"));
     }
     Ok(agents::owns(root, state, kept))
@@ -160,9 +161,10 @@ pub(crate) fn may_change(
     state: &State,
     file: &str,
     plugin: &Installed,
+    drawn: Drawn,
     accepted: bool,
 ) -> Answer<()> {
-    match asks_first(root, state, file, plugin)? && !accepted {
+    match asks_first(root, state, file, plugin, drawn)? && !accepted {
         true => Err(Refusal::of("blockKept")),
         false => Ok(()),
     }
@@ -193,6 +195,7 @@ pub fn showing(app: &AppHandle, fenced: Fenced) -> Answer<BlockShown> {
             &session.state,
             &fenced.paper.file,
             &record,
+            (session.config.plugins_mermaid.as_deref(), &fenced.language),
         )?
     };
     Ok(BlockShown {
@@ -321,6 +324,7 @@ fn open(
             &session.state,
             &asked.paper.file,
             record,
+            (session.config.plugins_mermaid.as_deref(), &asked.language),
         )?;
     }
     let body = viewing::doc_body(app, &asked.paper.file)?;
@@ -398,6 +402,7 @@ fn write(
             &session.state,
             &file,
             record,
+            (session.config.plugins_mermaid.as_deref(), &fenced.language),
             hand.accepted,
         )?;
         let mut written = Err(Unwritten::Moved);

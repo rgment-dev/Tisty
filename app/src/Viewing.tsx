@@ -1,8 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onToldHere } from "./api/events";
 import { type Showing, viewShown } from "./core";
 import { adopt, t } from "./locales";
-import { pieceSave } from "./pieceWindow";
+import { pieceAnswers, pieceSave } from "./pieceWindow";
 import BlockWindow from "./plugins/BlockWindow";
 import PluginWindow from "./plugins/PluginWindow";
 import { saidPlainly } from "./refusal";
@@ -85,23 +86,59 @@ function Piece({ shown, trouble }: { shown: Showing | null; trouble: string | nu
     unsaved.current = now.trim() ? now : null;
     if (unsaved.current !== null) pause.current = setTimeout(() => void flush(), SAVED_PAUSE);
   };
-  const flush = (): Promise<void> => {
+  const saving = useRef<Promise<boolean>>(Promise.resolve(true));
+  // Refused, and nobody was yet kept from leaving for it.
+  const refused = useRef(false);
+  // Whether all that was written is in the document: what was refused stays in the field, under its reason.
+  const flush = (): Promise<boolean> => {
     clearTimeout(pause.current);
     const now = unsaved.current;
     unsaved.current = null;
-    if (now === null) return Promise.resolve();
-    return pieceSave(now)
-      .then(() => setNote(null))
-      .catch(fail);
+    if (now === null) return saving.current;
+    const one = pieceSave(now).then(
+      () => {
+        refused.current = false;
+        setNote(null);
+        return true;
+      },
+      (problem) => {
+        refused.current = true;
+        fail(problem);
+        return false;
+      },
+    );
+    saving.current = one;
+    // Said once: closing again, with nothing new written, closes.
+    void one.finally(() => {
+      if (saving.current === one) saving.current = Promise.resolve(true);
+    });
+    return one;
   };
   const flushing = useRef(flush);
   flushing.current = flush;
   useEffect(() => {
-    const closing = getCurrentWindow().onCloseRequested(() => flushing.current());
+    const closing = getCurrentWindow().onCloseRequested(async (event) => {
+      if (await flushing.current()) return;
+      refused.current = false;
+      event.preventDefault();
+    });
+    const leaving = onToldHere("blockLeaving", ({ payload: round }) => {
+      pieceAnswers("saving", round).catch(() => {});
+      void flushing.current().then((saved) => {
+        const stays = !saved || refused.current;
+        refused.current = false;
+        return pieceAnswers(stays ? "refused" : "saved", round).catch(() => {});
+      });
+    });
     return () => {
       closing.then((off) => off()).catch(() => {});
+      leaving.then((off) => off()).catch(() => {});
     };
   }, []);
+  const isPiece = shown?.kind === "piece";
+  useEffect(() => {
+    if (isPiece) pieceAnswers("hears").catch(() => {});
+  }, [isPiece]);
 
   const acts: Acts = {
     shown,

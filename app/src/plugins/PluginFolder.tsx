@@ -21,6 +21,7 @@ import { grantsOf, official } from "./host";
 import { reads } from "./methods";
 import { OPENS_WITHIN_MS } from "./PluginStage";
 import { pageMethods } from "./pageMethods";
+import { picturesBrought } from "./picturesBrought";
 import { settling } from "./settling";
 import ViewLoading from "./ViewLoading";
 import WhoseView from "./WhoseView";
@@ -80,7 +81,7 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
     setBusy(true);
-    const settled = settling(reads(mine.id), () =>
+    const settled = settling(picturesBrought(reads(mine.id), gesture), () =>
       look(() => {
         pageStands(root, page, true);
         setBusy(false);

@@ -20,7 +20,10 @@ fn grant(id: &str, reach: Reach) -> Grant {
 }
 
 fn installed(cache: &Path, id: &str, reach: Option<Reach>) -> Installed {
-    let asked = json!([{ "id": PERMISSION, "why": "It shows them.", "required": true }]);
+    let asked = json!([
+        { "id": PERMISSION, "why": "It shows them.", "required": true },
+        { "id": "ui.commands", "why": "It runs them.", "required": true },
+    ]);
     let manifest = json!({
         "id": id, "name": "Helpers", "version": "1.0.0", "api": "1.0.0", "description": "Rows.",
         "author": { "name": "Ana", "url": "https://example.com" },
@@ -30,7 +33,8 @@ fn installed(cache: &Path, id: &str, reach: Option<Reach>) -> Installed {
             "id": "agents", "root": "agents",
             "sections": [{ "id": "rules", "title": "Rules" }],
             "states": [{ "id": "synced", "title": "Up to date", "tone": "ok" }],
-        }] },
+            "actions": [{ "id": "new-rule", "title": "New rule", "command": "rule-new" }],
+        }], "commands": [{ "id": "rule-new", "title": "New rule" }] },
     });
     let files = BTreeMap::from([
         (
@@ -387,4 +391,20 @@ fn a_keeper_that_has_shown_nothing_gives_no_rows_though_another_has() {
     let state = &stage.room.session.state;
 
     assert!(standing(&stage.private(), &stage.approved, "quiet", state).is_empty());
+}
+
+#[test]
+fn an_action_row_is_kept_and_read_back_and_only_one_the_manifest_declares() {
+    let stage = stage();
+    let rows = json!([
+        { "kind": "action", "id": "new-rule", "state": "synced" },
+        { "kind": "section", "id": "rules", "rows": [{ "kind": "action", "id": "new-rule" }] },
+    ]);
+    assert_eq!(stage.show(&rows), Ok(true));
+    assert_eq!(stage.rows(), rows);
+    assert_eq!(
+        stage.show(&json!([{ "kind": "action", "id": "gone" }])),
+        Err(Fault::invalid("rows"))
+    );
+    assert_eq!(stage.rows(), rows);
 }

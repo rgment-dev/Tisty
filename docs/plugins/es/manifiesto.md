@@ -97,9 +97,11 @@ Solo tiene `id` y `title`. El código que lo ejecuta se registra con `onCommands
 | `where` | Menú en el que aparece: `doc`, `task`, `folder`, `list`, `view` o `block`. |
 | `command` | Comando que ejecuta. |
 | `icon` | [Icono](#iconos) de la opción. |
-| `when` | Condición para mostrarla: tipos de documento (`kinds`), bloqueado (`locked`) o archivado (`archived`). |
+| `when` | Condición para mostrarla: tipos de documento (`kinds`), bloqueado (`locked`), archivado (`archived`) o, en `folder`, para qué carpeta de agentes es (`agents`) y si sincroniza (`syncs`). |
 | `menu` | En `block`, indica que el botón abre un menú. |
 | `reason` | Texto que explica por qué está desactivada. |
+
+En `folder`, `agents` requiere el permiso `agents.read`: `"agents": "root"` muestra la opción solo en la carpeta **Agentes**, y `"agents": "assistant"`, solo en las carpetas de un agente de este equipo. En ese caso, `{name}` en el título se reemplaza por el nombre del agente. `syncs` solo se puede usar junto a `agents`: con `true`, la opción aparece mientras la carpeta, o ese agente, sincroniza; con `false`, mientras está en pausa. Si toda la carpeta está en pausa, no aparece ninguna opción de un agente con `syncs`.
 
 ### blocks
 
@@ -176,7 +178,7 @@ Ningún plugin puede quitar las opciones para ocultar, archivar o eliminar la ca
 
 ## Iconos
 
-`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain` y `shapes`.
+`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain`, `shapes`, `pause`, `refresh` y `download`.
 
 ## Límites
 

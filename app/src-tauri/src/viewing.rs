@@ -768,14 +768,15 @@ pub(crate) fn open(app: &AppHandle, shown: Shown) {
                     held.remove(&named);
                 }
                 mark_unsaved(&views, &named, false);
-                {
-                    plugin_unsaved::forgotten(&views, &named);
-                    gone.state::<crate::plugin_items::Items>().closed(&named);
-                }
+                let awaited = plugin_unsaved::forgotten(&views, &named);
+                gone.state::<crate::plugin_items::Items>().closed(&named);
                 if let Ok(mut held) = views.waiting_pieces.lock() {
                     held.remove(&named);
                 }
                 Current.undock_unless_seen(&gone, &named);
+                if awaited {
+                    crate::desktop::parting(&gone);
+                }
             });
         }
         Err(why) => {

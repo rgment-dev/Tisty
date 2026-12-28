@@ -1,12 +1,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use crate::inline::{Told, filed};
+use crate::inline::Told;
 use crate::page::{Drawing, draw};
-use crate::{Block, Doc, Kind, Mark, reading};
-
-/// What each picture is drawn from, by the address the document writes it with.
-pub type Pictures = HashMap<String, String>;
+use crate::{Block, Doc, Kind, reading};
 
 /// Some lines of a document read as the whole of it reads them, to be drawn on a page that is not Tisty's.
 #[derive(Debug)]
@@ -36,15 +33,9 @@ impl<'a> Stretch<'a> {
         self
     }
 
-    /// The addresses of its pictures, in order, each as often as it is written; one shown as a file is none.
-    pub fn pictures(&self) -> Vec<&str> {
-        let mut found = Vec::new();
-        gathered(&self.blocks, self.text, &mut found);
-        found
-    }
-
     /// Still and closed: a link says in `data-link` the byte of the document it is written at, and never where it goes.
-    pub fn html(&self, pictures: &Pictures) -> String {
+    /// A picture, and a link to a document, say it in `data-to`, for whoever draws the page to put it there and take that off.
+    pub fn html(&self) -> String {
         let (anchors, signers) = (HashMap::new(), HashMap::new());
         let drawing = Drawing {
             anchors: &anchors,
@@ -54,7 +45,7 @@ impl<'a> Stretch<'a> {
             title: None,
             named: false,
             told: Told {
-                lent: Some(pictures),
+                lent: true,
                 ..Told::default()
             },
         };
@@ -63,16 +54,6 @@ impl<'a> Stretch<'a> {
             draw(block, self.text, &drawing, &mut out);
         }
         out
-    }
-}
-
-fn gathered<'a>(blocks: &'a [Block], text: &str, found: &mut Vec<&'a str>) {
-    for block in blocks {
-        found.extend(block.spans.iter().filter_map(|one| match &one.mark {
-            Mark::Image { src } if !filed(&text[one.at.clone()]) => Some(src.as_str()),
-            _ => None,
-        }));
-        gathered(&block.inner, text, found);
     }
 }
 

@@ -61,6 +61,7 @@ mod plugin_journal;
 mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
+mod plugin_media;
 mod plugin_open;
 mod plugin_own;
 mod plugin_rounds;
@@ -81,7 +82,9 @@ mod plugin_written;
 mod queued;
 mod quick_keys;
 mod reaching;
+mod refused_leaving;
 mod refusing;
+mod rekeying;
 mod report;
 mod runs;
 mod sealing;
@@ -92,8 +95,10 @@ mod starting;
 mod summing;
 mod surviving;
 mod sync_trouble;
+mod tls;
 mod to_window;
 mod tray;
+mod unfiled;
 mod unfinished;
 mod unsealing;
 mod update;
@@ -212,7 +217,7 @@ struct Carrying {
     frees_space: bool,
 }
 
-fn language<R: tauri::Runtime>(app: &tauri::AppHandle<R>, locale: &Option<String>) {
+fn language(app: &tauri::AppHandle, locale: &Option<String>) {
     let locale = native::lang(locale.as_deref());
     tray::reword(
         app,
@@ -222,6 +227,7 @@ fn language<R: tauri::Runtime>(app: &tauri::AppHandle<R>, locale: &Option<String
             quit: worded(locale, "quit"),
         },
     );
+    Current.spoken(app, locale);
 }
 
 #[derive(serde::Serialize)]
@@ -745,6 +751,7 @@ pub(crate) fn opened(
         awaiting::installs(app, &mut session, awaiting::When::Opening);
     }
 
+    unfiled::filed(&mut session);
     answers::agents::opened_by_default(&mut session);
     #[cfg(tisty_flag = "relay")]
     answers::relaying_record::tend(
@@ -797,6 +804,7 @@ pub(crate) fn opened(
         missed: worded(lang, "missed"),
     };
     let watched = session.paths.clone();
+    let private = session.paths.private();
     let nudge = session.nudge.clone();
     let own = session.own.clone();
     let moved = session.brain_moved.clone();
@@ -851,6 +859,7 @@ pub(crate) fn opened(
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
+    unfiled::shown(app, &private);
 
     let seen = app.asset_protocol_scope();
     for at in shown_from {
@@ -936,6 +945,7 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 pub fn run() {
+    tls::secure_connections();
     let context = context();
     let window = engine::origin(context.config());
     plugin_frame::hearing(plugin_frame::served(plugged::plugged(), &window))

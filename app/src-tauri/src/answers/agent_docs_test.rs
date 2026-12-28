@@ -67,10 +67,10 @@ fn a_document_is_shown_in_every_file_it_is_written_into_with_its_place_there() {
     );
     let claude = room.placed("claude/skills/pr/SKILL.md", std::slice::from_ref(&skill));
     let codex = room.placed("codex/skills/pr/SKILL.md", std::slice::from_ref(&skill));
-    let found = placed_for(&id_of("skill.md"), vec![claude, codex.clone()]);
+    let found = placed_for(&id_of("skill.md"), &[claude, codex.clone()]);
     assert_eq!(found.len(), 2);
     assert_eq!(found[1], (codex.target, 0));
-    assert!(placed_for(&id_of("elsewhere.md"), vec![codex_of(&room)]).is_empty());
+    assert!(placed_for(&id_of("elsewhere.md"), &[codex_of(&room)]).is_empty());
 }
 
 fn codex_of(room: &Room) -> Placed {
@@ -111,12 +111,15 @@ fn overwriting_leaves_a_backup_the_card_counts() {
     let shown = room.place(&codex, 0);
     assert_eq!(shown.said, Said::Synced);
     assert_eq!(shown.shared, 1);
+    let saved_at = shown.kept[0].saved_at.clone();
+    assert!(saved_at.is_some());
     assert_eq!(
         shown.kept,
         vec![Backup {
             n: 1,
             bytes: "Written by hand.\n".len() as u64,
             pinned: true,
+            saved_at,
         }]
     );
     let read = agents::read_kept(room.data.path(), &codex.target.at, 1).unwrap();

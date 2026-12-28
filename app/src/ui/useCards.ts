@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../locales";
-import { saidPlainly } from "../refusal";
+import { firstElse, saidPlainly } from "../refusal";
 import type { Heard, Which, Word } from "./Card";
 import type { Working } from "./working";
 
@@ -109,7 +109,10 @@ export function useCards(after: () => void): Cards {
       (typeof work === "function" ? work() : work)
         .then(done)
         .catch((e) =>
-          setTrouble((was) => ({ ...was, [card]: { card, text: saidPlainly(e), again } })),
+          setTrouble((was) => ({
+            ...was,
+            [card]: { card, text: saidPlainly(e), again: firstElse(e) ? undefined : again },
+          })),
         )
         .finally(() => stop(card));
     },

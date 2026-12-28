@@ -169,6 +169,7 @@ fn answered(
             json(&AgentsWaiting {
                 files: agents_takeable::takeable(&seen, homes, here)
                     .map(|all| all.iter().map(|at| place_named(homes, at)).collect()),
+                fresh: 0,
                 memories: agents_takeable::memory_waiting(&seen, homes, here)
                     .iter()
                     .map(ToString::to_string)
@@ -351,7 +352,7 @@ fn caught_up_for(session: &Mutex<Session>, record: &Installed) -> Result<Aside, 
 
 // The first yes to Agents is Tisty's own to ask for: a plugin only opens the dialog that comes after it.
 fn importing(session: &Session, here: &str, args: &Value) -> Result<Value, Fault> {
-    let AgentsOpenImport {} = read(args)?;
+    let AgentsOpenImport { again: _ } = read(args)?;
     let ledger = Ledger::open(session.paths.data(), here);
     match said_yes(session, &ledger) {
         true => {
@@ -390,7 +391,7 @@ fn card(
     if !may(file) {
         return Err(Refused::Missing);
     }
-    let card = agent_docs::card_naming(&seen, Some(homes), here, file, &may);
+    let card = agent_docs::card_naming(session, &seen, homes, here, file, &may);
     let Some(card) = card.map_err(|_| Refused::Failed)? else {
         return Ok(None);
     };

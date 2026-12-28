@@ -294,3 +294,19 @@ fn watching_tells_how_far_it_got_with_growing_values_and_stops_after_the_guard_d
     assert_eq!(said, vec![0, 400, 1000]);
     assert_eq!(said.len(), at_rest);
 }
+
+#[test]
+fn a_phone_opens_the_cloud_with_a_later_key_than_the_logged_one_and_never_with_an_earlier() {
+    let seed = tisty_share_proto::seed::Seed::from_bytes(&[7; 32]);
+    let key = |turned| tisty_share_proto::cloud::CloudKey::of_turn(&seed, turned);
+    let named = |turned| key(turned).named_for("cloud-a");
+    let with = |logged: u32, kept: Option<u32>| {
+        let kept = kept.map(key);
+        crate::holding::opened_with("cloud-a", &named(logged), kept.as_ref())
+    };
+
+    assert_eq!(with(0, Some(1)), named(1));
+    assert_eq!(with(1, Some(1)), named(1));
+    assert_eq!(with(2, Some(1)), named(2));
+    assert_eq!(with(0, None), named(0));
+}

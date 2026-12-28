@@ -1,4 +1,4 @@
-import type { PluginTone, TreeAdd, TreeRow } from "tisty-api";
+import type { PluginTone, TreeAdd, TreeNote, TreeRow } from "tisty-api";
 import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../api/documents";
 import { below } from "../folders";
@@ -26,10 +26,19 @@ export type LaidRow =
       readonly is: "name";
       readonly key: string;
       readonly name: string;
+      readonly note?: string;
       readonly rows: readonly LaidRow[];
     }
   | { readonly is: "skill"; readonly skill: SkillGroup }
-  | { readonly is: "doc"; readonly doc: Filed };
+  | { readonly is: "doc"; readonly doc: Filed }
+  | {
+      readonly is: "action";
+      readonly id: string;
+      readonly title: string;
+      readonly command: string;
+      readonly dot?: { readonly tone: PluginTone; readonly said: string };
+      readonly note?: string;
+    };
 
 /** What a plugin says of a document beside its name, in the words of its manifest or, once unsure, in Tisty's. */
 export interface DocSaid {
@@ -54,6 +63,7 @@ const skillKey = (doc: Filed, row: AgentRow | undefined): string | undefined =>
 
 function skillOver(
   name: string,
+  note: string | undefined,
   rows: readonly LaidRow[],
   agentRows: ReadonlyMap<string, AgentRow>,
 ): SkillGroup | undefined {
@@ -61,7 +71,7 @@ function skillOver(
   const keys = new Set(docs.map((doc) => skillKey(doc, agentRows.get(doc.file))));
   const [key] = keys;
   return docs.length === rows.length && keys.size === 1 && key
-    ? { key, label: name, docs }
+    ? { key, label: name, docs, note }
     : undefined;
 }
 
@@ -91,6 +101,9 @@ export function layRows(
       : undefined;
   };
 
+  const noted = (note: TreeNote | undefined) =>
+    tree.notes?.find((one) => one.id === note?.id)?.title.replace("{name}", () => note?.name ?? "");
+
   const lay = (rows: readonly TreeRow[], folder: string): LaidRow[] =>
     rows.flatMap((row): LaidRow[] => {
       if (row.kind === "doc") {
@@ -99,17 +112,31 @@ export function layRows(
         placed.add(doc.id);
         if (doc.folder !== folder) apart.add(doc.id);
         const state = tree.states?.find((one) => one.id === row.state);
-        const note = tree.notes?.find((one) => one.id === row.note?.id)?.title;
         said.set(doc.id, {
           dot:
             state &&
             (unsure.has(doc.file)
               ? { tone: "off", said: t("pluginTreeUnsure") }
               : { tone: state.tone, said: state.title }),
-          note: note?.replace("{name}", () => row.note?.name ?? ""),
+          note: noted(row.note),
           icon: row.icon,
         });
         return [{ is: "doc", doc }];
+      }
+      if (row.kind === "action") {
+        const action = canAdd && tree.actions?.find((one) => one.id === row.id);
+        if (!action) return [];
+        const state = tree.states?.find((one) => one.id === row.state);
+        return [
+          {
+            is: "action",
+            id: row.id,
+            title: action.title,
+            command: action.command,
+            dot: state && { tone: state.tone, said: state.title },
+            note: noted(row.note),
+          },
+        ];
       }
       if (row.kind === "folder") {
         const at = byId.get(row.id);
@@ -119,12 +146,26 @@ export function layRows(
       }
       const inside = lay(row.rows, folder);
       if (row.kind === "group") {
-        const skill = skillOver(row.name, inside, agentRows);
-        if (skill) return skill.docs.length === 1 ? inside : [{ is: "skill", skill }];
+        const skill = skillOver(row.name, noted(row.note), inside, agentRows);
+        if (skill && skill.docs.length > 1) return [{ is: "skill", skill }];
+        if (skill) {
+          const [{ id }] = skill.docs;
+          const words = said.get(id);
+          if (words) said.set(id, { ...words, note: words.note ?? skill.note });
+          return inside;
+        }
         if (inside.length === 0) return [];
         const nth = (names.get(row.name) ?? 0) + 1;
         names.set(row.name, nth);
-        return [{ is: "name", key: `name:${row.name}:${nth}`, name: row.name, rows: inside }];
+        return [
+          {
+            is: "name",
+            key: `name:${row.name}:${nth}`,
+            name: row.name,
+            note: noted(row.note),
+            rows: inside,
+          },
+        ];
       }
       const section = tree.sections?.find((one) => one.id === row.id);
       const plus = add(row.add);

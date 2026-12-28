@@ -92,7 +92,7 @@ export const pinMarkup = (named: string): string => {
 };
 
 // A note in a document leans a quarter of what one on the board does, so its words stay easy to read.
-export const pinned = (page: Document, locale: string) => {
+export const pinned = (page: ParentNode, locale: string, from = "idea-pin") => {
   const notes = page.querySelectorAll<HTMLElement>('blockquote[data-callout="idea"]');
   notes.forEach((note, nth) => {
     const shape = shapeOf(note.dataset.when ?? note.textContent ?? "");
@@ -103,7 +103,7 @@ export const pinned = (page: Document, locale: string) => {
     note.style.setProperty("--along", `${shape.along}%`);
     if (note.dataset.when) note.dataset.said = ideaWhen(note.dataset.when, locale);
     note.querySelector(":scope > .sticky-pin")?.remove();
-    if (shape.hold === "pin") note.insertAdjacentHTML("afterbegin", pinMarkup(`idea-pin-${nth}`));
+    if (shape.hold === "pin") note.insertAdjacentHTML("afterbegin", pinMarkup(`${from}-${nth}`));
   });
 };
 

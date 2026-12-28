@@ -3,7 +3,9 @@ import type { PluginDocOption, PluginFolderOption } from "tisty-api";
 import { agentsHideChoice } from "./agentsHiding";
 import { movedOnceSure } from "./agentsMoving";
 import {
+  type AgentsAt,
   type AgentsStage,
+  agentsAt,
   agentsRoot,
   agentsStage,
   agentsState,
@@ -34,7 +36,7 @@ import { measureChoice, widens } from "./measureMenu";
 import { folderPlace, type Place, placeOf, type Rule, rulesOf } from "./places";
 import { carriedNow } from "./plugins/carried";
 import { askedAs, type Creating } from "./plugins/creating";
-import { folderHides } from "./plugins/folders";
+import { folderHides, folderKept } from "./plugins/folders";
 import { createsOf, isDiagram, openPlugins } from "./plugins/host";
 import { rowOf } from "./plugins/rows";
 import { plainly } from "./refusal";
@@ -148,9 +150,12 @@ const newDocChoice = (h: Hands, folder: string | undefined, label: Word = "newDo
   onPick: () => h.newDoc(folder),
 });
 
+// Kept by a plugin, what is written there goes to the agents as a rule.
+const ruleWord = (): Word => (folderKept("agents") ? "agentsNewRule" : "newDoc");
+
 export const hereChoices = (h: Hands, folder?: string): Choice[] => {
   if (folderPlace(folder, h.papers) === "agents") {
-    const left = folderWithout([newDocChoice(h, folder)]);
+    const left = folderWithout([newDocChoice(h, folder, ruleWord())]);
     // With nothing left to make in it, what is offered goes in no folder.
     return left.length > 0 ? left : hereChoices(h);
   }
@@ -191,14 +196,14 @@ export const hereChoices = (h: Hands, folder?: string): Choice[] => {
 export const stageFor = (
   folder: Folded,
   papers: Papers,
-  then: (stage: AgentsStage | null) => void,
+  then: (stage: AgentsStage | null, at: AgentsAt | null) => void,
 ) => {
   const root = agentsRoot(papers.folders)?.id ?? null;
-  if (root !== folder.id && !inAgents(folder.id, papers.folders)) return then(null);
+  if (root !== folder.id && !inAgents(folder.id, papers.folders)) return then(null, null);
   // Unknown counts as syncing: stopping twice is harmless, hiding a folder that writes is not.
   agentsState()
-    .then((state) => then(agentsStage(root, state)))
-    .catch(() => then("syncs"));
+    .then((state) => then(agentsStage(root, state), agentsAt(folder, papers.folders, state)))
+    .catch(() => then("syncs", null));
 };
 
 const awayChoice = (folder: Folded, h: Hands): Choice => ({
@@ -224,7 +229,7 @@ const dropChoice = (folder: Folded, h: Hands): Choice => ({
 const agentsFolderChoices = (folder: Folded, h: Hands, stage: AgentsStage | null): Choice[] => {
   if (ofAnother(folder)) return [agentsHideChoice([folder.id], stage, h, folder.away)];
   return [
-    { ...newDocChoice(h, folder.id), off: folder.away },
+    { ...newDocChoice(h, folder.id, ruleWord()), off: folder.away },
     agentsHideChoice([folder.id], stage, h, folder.away),
     ...(folder.archived ? [awayChoice(folder, h)] : []),
     { ...dropChoice(folder, h), apart: true },

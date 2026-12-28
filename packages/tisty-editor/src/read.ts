@@ -59,6 +59,8 @@ export {
   type Pictures,
   piece,
   pinMarkup,
+  pinned,
+  playedAs,
   type Read,
   type Reading,
   type ReadWord,

@@ -8,10 +8,10 @@ use tisty_core::signing::SigningKey;
 
 pub use tisty_core::turned;
 pub use tisty_sync::{
-    Cause, Deferred, Holding, Keep, Kin, LAID_OUT, LetGo, Moved, NAMED, NEEDS, Reached, Reason,
-    SEALS, SHAPE, STORE, Sealing, Signed, Stage, Stitched, TURNS, Trouble, Turn, Undecided, Way,
-    claim_in, claimed, let_in, phase, raised, raised_told, refuses, seal_word, sealing_in,
-    sealing_of,
+    Cause, Deferred, Holding, Keep, Kin, LAID_OUT, LetGo, Moved, NAMED, NEEDS, REKEYS, Reached,
+    Reason, SEALS, SHAPE, STORE, SealedAs, Sealing, Signed, Stage, Stitched, TURNS, Trouble, Turn,
+    Undecided, Way, claim_in, claimed, let_in, phase, raised, raised_told, refuses, seal_word,
+    sealed_in, sealing_in, sealing_of,
 };
 
 // Folio keeps what Tisty reads on branches of its own repository, so a move there is a move here, in one place.
@@ -39,6 +39,7 @@ pub mod folio_today;
 mod guarded;
 pub mod handed;
 pub mod loopback;
+mod marks;
 #[cfg(feature = "net")]
 pub mod net;
 pub mod off;
@@ -58,15 +59,19 @@ pub mod uploads;
 pub use cloud::budget::Tally;
 pub use cloud::deleted::Deleted;
 pub use cloud::reading::{Reading, reading};
+pub use cloud::ruling::{key_turn, used as key_used};
 pub use cloud::sealing::{
-    Left, Stepped, Turning, Wiped, clear_copies_in, idle_for, turn_of, turn_size, wipe_behind,
+    Left, Stepped, Turning, Wiped, clear_copies_in, deleted_whole, finish_rekey, idle_for,
+    only_sealed_in, rekey_size, stands, turn_of, turn_size, turn_there, turn_to_seal, wipe_behind,
     wipe_behind_knowing,
 };
 pub use cloud::standing::{
     CARRIED, LastRound, OWED_BACK, Standing, cloud_joined, kin_mirrored, mirrored_at,
     round_forgotten, round_noted, standing,
 };
-pub use cloud::{Cloud, forgotten_later, knock, only_up_there, pause_for, policy, put_off};
+pub use cloud::{
+    Cloud, forgotten_later, knock, only_up_there, only_word_in, pause_for, policy, put_off,
+};
 pub use folder::Folder;
 pub use guarded::{Guarded, May};
 #[allow(unused_imports, reason = "Windows hands out nothing of its own here")]

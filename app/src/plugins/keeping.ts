@@ -2,6 +2,7 @@ import type {
   Asked,
   Card,
   Class,
+  Listed,
   PausedUpdate,
   Place,
   Provenance,
@@ -114,9 +115,34 @@ export const reachSaid = (asked: Asked): string | undefined => {
 export const mustPick = (asked: Asked): boolean =>
   asked.chosen !== null && asked.reach !== "everything";
 
-export const mayLeave = (asked: readonly Asked[]): boolean =>
-  asked.some((one) => one.id === "ui.sheets-others") &&
-  asked.some((one) => one.id === "network.fetch");
+export interface Leaving {
+  readonly said: Word;
+  /** The permission it is said under. */
+  readonly under: string;
+}
+
+const SHEET_LEAVES: Leaving = { said: "pluginSheetLeaves", under: "ui.sheets-others" };
+const LINK_LEAVES: Leaving = { said: "pluginLinkLeaves", under: "ui.open" };
+
+/** What is said when the permissions together let something of the person's leave this computer. */
+export const leavingBy = (asked: readonly Pick<Asked, "id">[]): readonly Leaving[] => {
+  const asks = (...ids: string[]) => asked.some((one) => ids.includes(one.id));
+  return [
+    ...(asks("ui.sheets-others") && asks("network.fetch") ? [SHEET_LEAVES] : []),
+    ...(asks("docs.write") && asks("ui.open") && asks("docs.read", "docs.private")
+      ? [LINK_LEAVES]
+      : []),
+  ];
+};
+
+/** What of that only holds once those are given too. */
+export const leavingWith = (
+  has: readonly Pick<Asked, "id">[],
+  asked: readonly Pick<Asked, "id">[],
+): readonly Leaving[] => {
+  const already = leavingBy(has);
+  return leavingBy([...has, ...asked]).filter((one) => !already.includes(one));
+};
 
 const suggested = (asked: Asked): string | undefined => {
   const reach = asked.reach;
@@ -196,6 +222,12 @@ const AHEAD = "apiAhead";
 export const lackedBy = (row: Row): Asked[] =>
   row.standing === "short" ? row.off.filter((one) => one.required) : [];
 
+/** Why this start left plugins out, naming the one it is laid on when only one could be. */
+export const safeWhy = ({ all, suspect }: NonNullable<Listed["safe"]>): string => {
+  if (suspect) return fill(all ? "pluginsHeldSuspect" : "pluginsSafeSuspect", suspect);
+  return t(all ? "pluginsHeldWhy" : "pluginsSafeWhy");
+};
+
 /** Why this one is not open, in the words its settings give; nothing when it is, or when it only waits with the rest. */
 export const shutFor = (row: Row, paused: PausedUpdate | null): Shut[] => {
   const withdrawn = withdrawnNow(row);
@@ -220,6 +252,9 @@ export const shutFor = (row: Row, paused: PausedUpdate | null): Shut[] => {
       : []),
   ];
 };
+
+/** Whether the switch of the community plugins lets it be: what comes with Tisty stays on without it. */
+export const letBe = (row: Row, community: boolean): boolean => community || row.official;
 
 /** Running, or about to with the next list: what its switch says. */
 export const isOn = (row: Row, paused: PausedUpdate | null): boolean =>

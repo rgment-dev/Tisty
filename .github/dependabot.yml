@@ -76,12 +76,7 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
-    # @stryker-mutator/vitest-runner 10 runs no test per mutant under vitest 5, so every mutant survives.
     ignore:
-      - dependency-name: vitest
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@vitest/coverage-v8"
-        update-types: ["version-update:semver-major"]
       # The React compiler is written for Babel 7, and under Babel 8 it skips components without a word.
       - dependency-name: "@babel/core"
         update-types: ["version-update:semver-major"]

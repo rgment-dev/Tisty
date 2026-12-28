@@ -4,6 +4,7 @@ import type { Bridge, Fault as Broke } from "./bridge";
 import { openedWith } from "./carrying";
 import { movesOut, parts, partsOnSilence } from "./homes";
 import { openPlugins, setOpen } from "./host";
+import { closesPlayers } from "./players";
 import { seeAgentsWork } from "./seeingAgentsWork";
 import { askWent, tellWent } from "./went";
 
@@ -43,7 +44,9 @@ export function held(id: string, stop: () => void, page?: Page): () => void {
   frames.set(id, all);
   return () => {
     all.delete(stop);
-    if (all.size === 0 && frames.get(id) === all) frames.delete(id);
+    if (all.size > 0 || frames.get(id) !== all) return;
+    frames.delete(id);
+    closesPlayers(id);
   };
 }
 

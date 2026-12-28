@@ -5,6 +5,8 @@ import type { OpenPlugin } from "../api/pluginOpened";
 const ipc = vi.hoisted(() => ({
   calls: [] as string[],
   refuse: false,
+  allHeld: false,
+  listing: (): Promise<unknown> => Promise.resolve(null),
   went: undefined as (() => Promise<string[]>) | undefined,
 }));
 const heard = vi.hoisted(() => new Map<string, boolean>());
@@ -16,6 +18,8 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "officials_went" && ipc.went) return ipc.went();
     if (cmd === "agents_kept") return Promise.resolve(true);
     ipc.calls.push(args?.id ? `${cmd} ${args.id}` : cmd);
+    if (cmd === "plugins_opened" && ipc.allHeld) return Promise.resolve(true);
+    if (cmd === "plugins_listed") return ipc.listing();
     return ipc.refuse ? Promise.reject({ code: "unwritable" }) : Promise.resolve(null);
   },
 }));
@@ -64,6 +68,8 @@ beforeEach(() => {
   seen.length = 0;
   ipc.calls.length = 0;
   ipc.refuse = false;
+  ipc.allHeld = false;
+  ipc.listing = () => Promise.resolve(null);
   heard.clear();
 });
 afterEach(() => {
@@ -152,6 +158,35 @@ describe("the start of the plugins", () => {
     render(<PluginHost load={load} />);
 
     await waitFor(() => expect(ipc.calls).toEqual(["plugins_opened"]));
+  });
+
+  it("asks for the list of the paused only once it opened, and only when all were left out", async () => {
+    ipc.allHeld = true;
+    ipc.listing = async () => ({
+      community: false,
+      safe: { suspect: null, all: true },
+      mermaid: null,
+      plugins: [{ id: "first-one", standing: "safe" }],
+    });
+    const { findByTestId } = render(<PluginHost load={async () => []} />);
+
+    await findByTestId("plugins-held");
+    expect(ipc.calls).toEqual(["plugins_opened", "plugins_listed"]);
+  });
+
+  it.each([
+    ["fails", () => Promise.reject(new Error("no"))],
+    ["is never answered", () => new Promise(() => {})],
+  ])("goes on when that list %s", async (_how, listing) => {
+    ipc.allHeld = true;
+    ipc.listing = listing;
+    heard.set("late-one", true);
+    render(<PluginHost load={async () => []} />);
+    await waitFor(() => expect(ipc.calls).toEqual(["plugins_opened", "plugins_listed"]));
+
+    setOpen([one("late-one")]);
+
+    await waitFor(() => expect(ipc.calls).toContain("mounted late-one"));
   });
 
   it("says it opened when the window goes away half way, and starts nothing more", async () => {

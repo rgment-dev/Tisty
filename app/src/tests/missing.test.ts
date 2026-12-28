@@ -98,4 +98,29 @@ describe("the one installed that would draw what nobody open draws", () => {
     core.installed = [draws("acme"), draws("charts", { turnedOff: true })];
     expect((await missingFor("diagrams"))?.row.id).toBe("acme");
   });
+
+  it("is judged for a folder of its own by the trees its package declares", async () => {
+    const trees = [{ id: "agents", root: "agents" as const }];
+    const keeps = { ...journal, contributes: { ...journal.contributes, trees } };
+    const granted = [askedFor("ui.trees")];
+    const folder = async (kept: Kept) => {
+      core.installed = [kept];
+      return (await missingFor({ folder: "agents" }))?.row.id ?? null;
+    };
+
+    expect(await folder(keptStopped("acme", {}, keeps))).toBe("acme");
+    expect(await folder(keptStopped("acme", { granted }, journal))).toBeNull();
+  });
+
+  it("is judged for a folder by the ui.trees grant when its package says nothing", async () => {
+    const folder = async (kept: Kept) => {
+      core.installed = [kept];
+      return (await missingFor({ folder: "agents" }))?.row.id ?? null;
+    };
+    const trees = [askedFor("ui.trees")];
+
+    expect(await folder(keptStopped("acme", { granted: trees }))).toBe("acme");
+    expect(await folder(keptStopped("acme", { standing: "short", off: trees }))).toBe("acme");
+    expect(await folder(keptStopped("acme", { granted: [askedFor("ui.blocks")] }))).toBeNull();
+  });
 });

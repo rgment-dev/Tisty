@@ -10,9 +10,9 @@ use crate::contributes::ICONS;
 use crate::manifest::hidden_or_reordering;
 use crate::trees::{Tree, takes_a_name};
 
-pub const MOST_ROWS: usize = 500;
-pub const MOST_LEVELS: usize = 5;
-pub const MOST_BYTES: usize = 64 * 1024;
+pub const MOST_ROWS: usize = 5_000;
+pub const MOST_LEVELS: usize = 6;
+pub const MOST_BYTES: usize = 512 * 1024;
 pub const MOST_IN_A_SECOND: usize = 4;
 const LONGEST_ID: usize = 200;
 const LONGEST_KEY: usize = 40;
@@ -97,7 +97,7 @@ pub struct TreeNote {
     feature = "contract",
     derive(schemars::JsonSchema),
     schemars(
-        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, or a document."
+        description = "A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a document, or an action."
     )
 )]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
@@ -142,6 +142,15 @@ pub enum TreeRow {
             )
         )]
         name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(
+            feature = "contract",
+            schemars(
+                with = "Maybe<TreeNote>",
+                description = "The few words at its right, over the files of one skill: without them, how many files it has."
+            )
+        )]
+        note: Option<TreeNote>,
         #[cfg_attr(feature = "contract", schemars(description = "What goes under it."))]
         rows: Vec<TreeRow>,
     },
@@ -178,6 +187,30 @@ pub enum TreeRow {
         )]
         icon: Option<String>,
     },
+    Action {
+        #[cfg_attr(
+            feature = "contract",
+            schemars(
+                description = "The id of an action of the tree in the manifest. The row says its title and runs its command. It shows only while the plugin has ui.commands."
+            )
+        )]
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(
+            feature = "contract",
+            schemars(
+                with = "Maybe<String>",
+                description = "The id of a state of the tree in the manifest."
+            )
+        )]
+        state: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(
+            feature = "contract",
+            schemars(with = "Maybe<TreeNote>", description = "The few words at its right.")
+        )]
+        note: Option<TreeNote>,
+    },
 }
 
 impl TreeRow {
@@ -186,7 +219,7 @@ impl TreeRow {
             Self::Section { rows, .. } | Self::Folder { rows, .. } | Self::Group { rows, .. } => {
                 rows
             }
-            Self::Doc { .. } => &[],
+            Self::Doc { .. } | Self::Action { .. } => &[],
         }
     }
 }
@@ -241,7 +274,7 @@ fn counted(rows: &Value, level: usize, left: &mut usize) -> bool {
     rows.iter().all(|one| counted(&one[ROWS], level + 1, left))
 }
 
-fn line(said: &str, longest: usize) -> bool {
+pub fn line(said: &str, longest: usize) -> bool {
     !said.trim().is_empty()
         && said.trim() == said
         && said.chars().count() <= longest
@@ -268,6 +301,8 @@ struct Seen {
 impl Seen {
     fn fit(&mut self, tree: &Tree, rows: &[TreeRow]) -> bool {
         let mut sections = BTreeSet::new();
+        let mut actions = BTreeSet::new();
+        let stated = |id: &String| tree.states.iter().any(|one| one.id == *id);
         rows.iter().all(|row| {
             let own = match row {
                 TreeRow::Section { id, add, .. } => {
@@ -278,19 +313,26 @@ impl Seen {
                 TreeRow::Folder { id, .. } => {
                     id.len() <= LONGEST_ID && self.folders.insert(id.clone())
                 }
-                TreeRow::Group { name, .. } => line(name, LONGEST_NAME),
+                TreeRow::Group { name, note, .. } => {
+                    line(name, LONGEST_NAME) && note.as_ref().is_none_or(|note| noted(tree, note))
+                }
                 TreeRow::Doc {
                     id,
                     state,
                     note,
                     icon,
                 } => {
-                    let stated = |id: &String| tree.states.iter().any(|one| one.id == *id);
                     id.len() <= LONGEST_ID
                         && self.docs.insert(id.clone())
                         && state.as_ref().is_none_or(stated)
                         && note.as_ref().is_none_or(|note| noted(tree, note))
                         && icon.as_deref().is_none_or(|icon| ICONS.contains(&icon))
+                }
+                TreeRow::Action { id, state, note } => {
+                    tree.actions.iter().any(|one| one.id == *id)
+                        && actions.insert(id.as_str())
+                        && state.as_ref().is_none_or(stated)
+                        && note.as_ref().is_none_or(|note| noted(tree, note))
                 }
             };
             own && self.fit(tree, row.rows())
@@ -329,6 +371,7 @@ mod told {
     use crate::calls::contract::{Described, Example, Text, Who};
 
     impl Described for TreeShow {
+        const MAY: &'static [&'static str] = &["ui.commands"];
         const TEXT: Text = Text {
             summary: "Says which rows a folder of Tisty's own shows in the sidebar.",
             description: "Tisty draws them. The words come from the manifest: only the names of agents and skills are free. A row that names what the plugin may not read, or what is not under the root, is left out without a word, and a document of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens, until the plugin is turned off, removed or updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id.",
@@ -340,7 +383,7 @@ mod told {
                 (Refused::Missing, "The manifest declares no such tree."),
                 (
                     Refused::Invalid,
-                    "A row names what the manifest does not declare, a document or a folder comes twice, or a name does not fit on one line.",
+                    "A row names what the manifest does not declare, a document or a folder comes twice, an action row comes twice in one place, or a name does not fit on one line.",
                 ),
                 (
                     Refused::TooBig,

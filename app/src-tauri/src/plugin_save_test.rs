@@ -223,8 +223,18 @@ fn the_permission_is_the_one_the_table_knows() {
     assert!(tisty_plugin::permission::rule_of(PERMISSION).is_some());
 }
 
+// The place is one for the whole process, so the tests that take it go in turn.
+static IN_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn in_turn() -> std::sync::MutexGuard<'static, ()> {
+    IN_TURN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[test]
 fn a_second_dialog_waits_for_the_first_and_the_next_one_may_open_after() {
+    let _turn = in_turn();
     let first = Alone::now().expect("nobody is asking");
     assert!(Alone::now().is_none());
     drop(first);
@@ -236,6 +246,7 @@ fn a_second_dialog_waits_for_the_first_and_the_next_one_may_open_after() {
 
 #[test]
 fn a_refused_second_dialog_leaves_the_first_one_holding_the_place() {
+    let _turn = in_turn();
     let first = Alone::now().expect("nobody is asking");
     assert!(Alone::now().is_none());
     assert!(Alone::now().is_none());

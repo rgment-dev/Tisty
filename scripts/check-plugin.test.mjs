@@ -314,6 +314,9 @@ test("what an option of a menu, a card or a link to copy needs to read is not sp
   for (const where of ["task", "list"]) assert.deepEqual(judged([...menu, "tasks.read"], at(where)), [], where);
   assert.match(judged([...menu, "docs.read"], at("task"))[0], /asks for docs\.read and the package calls none/);
   assert.match(judged([...menu, "tasks.read"], at("doc"))[0], /asks for tasks\.read and the package calls none/);
+  const waits = { ...at("folder"), bars: [{ id: "a", where: "folder", when: { agents: "assistant" } }] };
+  assert.deepEqual(judged([...menu, "agents.read"], waits), []);
+  assert.match(judged([...menu, "agents.read"], at("folder"))[0], /asks for agents\.read and the package calls none/);
   assert.deepEqual(judged(["ui.cards", "docs.read"], { cards: [{ id: "a" }] }), []);
   assert.deepEqual(judged(["ui.copy", "docs.read", "tasks.read"], {}, "ui.copy"), []);
   assert.deepEqual(judged(["linked.write", "docs.read"], {}, "linked.propose"), []);
@@ -954,11 +957,11 @@ const ROWS = `window.addEventListener("message", (event) => {
   const deep = (levels) => (levels === 1 ? [{ doc: "d" }] : [{ folder: "f" + levels, rows: deep(levels - 1) }]);
   const many = (most) => Array.from({ length: most }, (_, at) => ({ doc: "d" + at }));
   show(1, [{ section: "rules", rows: [{ name: "Claude", rows: [{ doc: "d1", state: "synced" }] }] }]);
-  show(2, many(500));
-  show(3, many(501));
-  show(4, deep(5));
-  show(5, deep(6));
-  show(6, [{ doc: "d".repeat(70000) }]);
+  show(2, many(${RULES.limits.tree_rows}));
+  show(3, many(${RULES.limits.tree_rows + 1}));
+  show(4, deep(${RULES.limits.tree_levels}));
+  show(5, deep(${RULES.limits.tree_levels + 1}));
+  show(6, [{ doc: "d".repeat(${RULES.limits.tree_bytes + 1}) }]);
 });`;
 
 test("a plugin that puts rows in the sidebar is told when they are more than Tisty takes", async () => {

@@ -92,6 +92,7 @@ const DRAWN_BY_THEIR_OWN_TESTS = [
   "cloudRevoke",
   "cloudAbandon",
   "sealWipe",
+  "rekeyWipe",
   "sealOff",
   "measure",
   "readers",

@@ -1,5 +1,6 @@
 use super::*;
 use crate::manifest::Root;
+use crate::runs::Platform;
 
 fn grant(id: &str, required: bool, reach: Reach) -> Grant {
     Grant {
@@ -39,6 +40,33 @@ fn an_installed_record_round_trips_through_json() {
     let was = record("kanban-board", "1.0.0", Provenance::Listed);
     let text = serde_json::to_string(&was).unwrap();
     assert_eq!(serde_json::from_str::<Installed>(&text).unwrap(), was);
+}
+
+#[test]
+fn wsl_kept_from_before_stops_counting_where_there_can_be_none_and_shuts_nothing() {
+    let mut was = record("kanban-board", "1.0.0", Provenance::Listed);
+    let wsl = grant("platform.wsl", true, Reach::Everything);
+    let without = was.clone();
+    was.declared.push(wsl.clone());
+    let refused = was.clone();
+    was.granted.push(wsl);
+    let read = |kept: &Installed, system| {
+        let here = Here {
+            system: Some(system),
+            ..Here::now()
+        };
+        Installed::read_on(&serde_json::to_vec(kept).unwrap(), &here).unwrap()
+    };
+
+    for system in [Platform::Macos, Platform::Linux] {
+        for kept in [&was, &refused] {
+            let now = read(kept, system);
+            assert_eq!(now, without);
+            assert_eq!(now.standing(api::SERVED), Standing::Ready);
+        }
+    }
+    assert_eq!(read(&was, Platform::Windows), was);
+    assert_eq!(read(&refused, Platform::Windows), refused);
 }
 
 #[test]

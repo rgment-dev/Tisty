@@ -2,7 +2,7 @@ use super::*;
 use crate::manifest;
 
 fn read_with(bar: &str, documents: &str) -> Result<BarItem, Refusal> {
-    let asked = ["ui.commands", "ui.bars"]
+    let asked = ["ui.commands", "ui.bars", "agents.read"]
         .map(|id| format!(r#"{{"id":"{id}","why":"It needs it.","required":true}}"#))
         .join(",");
     let bytes = format!(
@@ -66,6 +66,8 @@ fn its_conditions_are_read_as_declared() {
             kinds: vec!["doc".to_owned(), "kanban/card".to_owned()],
             locked: Some(false),
             archived: Some(true),
+            agents: None,
+            syncs: None,
         })
     );
     let written = serde_json::to_string(&read).unwrap();
@@ -256,11 +258,7 @@ fn a_title_of_a_block_window_names_the_document_once_and_takes_no_other_braces()
         "Send }",
         "{{document}}",
     ] {
-        assert_eq!(
-            why(read_block(&titled(title, "block"))),
-            "its title takes {document} once, in a block's window, and no other braces",
-            "{title}"
-        );
+        assert_eq!(why(read_block(&titled(title, "block"))), BRACES, "{title}");
     }
 }
 
@@ -278,11 +276,7 @@ fn only_a_title_of_a_block_window_names_the_document() {
             "contributes":{{"commands":[{{"id":"go","title":"Go"}}],"bars":[{bar}]}}}}"#
         );
         let said = manifest::read(bytes.as_bytes()).map(|one| one.contributes.bars[0].clone());
-        assert_eq!(
-            why(said),
-            "its title takes {document} once, in a block's window, and no other braces",
-            "{title}"
-        );
+        assert_eq!(why(said), BRACES, "{title}");
     }
 }
 
@@ -300,4 +294,150 @@ fn an_option_of_a_block_window_waits_for_no_condition() {
             "{when}"
         );
     }
+}
+
+#[test]
+fn an_option_of_a_folder_of_agents_says_which_folders_and_whether_they_sync() {
+    for (when, agents, syncs) in [
+        (r#"{"agents":"root"}"#, OfAgents::Root, None),
+        (
+            r#"{"agents":"assistant","syncs":true}"#,
+            OfAgents::Assistant,
+            Some(true),
+        ),
+        (
+            r#"{"agents":"root","syncs":false}"#,
+            OfAgents::Root,
+            Some(false),
+        ),
+    ] {
+        let read = read_bar(&format!(r#""where":"folder","when":{when}"#)).unwrap();
+        let said = read.when.clone().unwrap();
+        assert_eq!((said.agents, said.syncs), (Some(agents), syncs), "{when}");
+        let written = serde_json::to_string(&read).unwrap();
+        assert_eq!(serde_json::from_str::<BarItem>(&written).unwrap(), read);
+    }
+}
+
+#[test]
+fn only_an_option_of_a_folder_waits_for_agents() {
+    for at in ["doc", "task", "list", "view"] {
+        for when in [r#"{"agents":"root"}"#, r#"{"syncs":true}"#] {
+            let said = read_bar(&format!(r#""where":"{at}","when":{when}"#));
+            assert_eq!(
+                why(said),
+                "its `when` names a condition that place does not have",
+                "{at} {when}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_sync_is_asked_only_beside_agents_and_agents_takes_two_words() {
+    assert_eq!(
+        why(read_bar(r#""where":"folder","when":{"syncs":true}"#)),
+        "its `when` takes syncs only beside agents"
+    );
+    for when in [r#"{"agents":"all"}"#, r#"{"agents":true}"#] {
+        let said = read_bar(&format!(r#""where":"folder","when":{when}"#));
+        assert_eq!(
+            why(said),
+            "its `when` takes root or assistant for agents",
+            "{when}"
+        );
+    }
+    let said = read_bar(r#""where":"folder","when":{"agents":"root","syncs":"yes"}"#);
+    assert_eq!(
+        why(said),
+        "its `when` takes true or false for locked, archived and syncs"
+    );
+}
+
+#[test]
+fn only_a_title_of_an_assistant_folder_names_the_assistant_once() {
+    let said = |title: &str, agents: &str| {
+        let bar = format!(
+            r#"{{"id":"send","title":"{title}","where":"folder","command":"go","when":{{"agents":"{agents}"}}}}"#
+        );
+        read_with_bar(&bar)
+    };
+    assert!(said("Pause {name}", "assistant").is_ok());
+    for (title, agents) in [
+        ("Pause {name}", "root"),
+        ("{name} and {name}", "assistant"),
+        ("Send {document}", "assistant"),
+    ] {
+        assert_eq!(why(said(title, agents)), BRACES, "{title} {agents}");
+    }
+    assert_eq!(
+        why(read_with_bar(&titled("Pause {name}", "folder"))),
+        BRACES
+    );
+}
+
+const BRACES: &str = "its title takes {document} once in a block's window, {name} once in the menu of an assistant's folder, and no other braces";
+
+fn read_with_bar(bar: &str) -> Result<BarItem, Refusal> {
+    read_asking(&["ui.commands", "ui.bars", "agents.read"], bar)
+}
+
+fn read_asking(permissions: &[&str], bar: &str) -> Result<BarItem, Refusal> {
+    let asked = permissions
+        .iter()
+        .map(|id| format!(r#"{{"id":"{id}","why":"It needs it.","required":true}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let bytes = format!(
+        r#"{{"id":"kanban","name":"Kanban","version":"1.0.0","api":"1.0.0","description":"A board.",
+        "author":{{"name":"Ana","url":"https://example.com"}},"repository":"https://example.com/kanban",
+        "license":"MIT","tisty":">=1.0.0","platforms":["windows"],"permissions":[{asked}],
+        "contributes":{{"commands":[{{"id":"go","title":"Go"}}],"bars":[{bar}]}}}}"#
+    );
+    manifest::read(bytes.as_bytes()).map(|one| one.contributes.bars[0].clone())
+}
+
+#[test]
+fn a_plugin_of_anyone_waits_for_agents_as_the_one_that_keeps_them_does() {
+    let read = read_with_bar(
+        r#"{"id":"send","title":"Pause {name}","where":"folder","command":"go","icon":"pause",
+        "when":{"agents":"assistant","syncs":true}}"#,
+    )
+    .unwrap();
+    let said = read.when.unwrap();
+    assert_eq!(
+        (said.agents, said.syncs, read.icon.as_deref()),
+        (Some(OfAgents::Assistant), Some(true), Some("pause"))
+    );
+    for icon in ["refresh", "download"] {
+        let bar = format!(
+            r#"{{"id":"send","title":"T","where":"folder","command":"go","icon":"{icon}"}}"#
+        );
+        assert!(read_with_bar(&bar).is_ok(), "{icon}");
+    }
+}
+
+#[test]
+fn an_option_that_waits_for_agents_is_refused_without_the_permission_to_read_them() {
+    for when in [
+        r#"{"agents":"root"}"#,
+        r#"{"agents":"assistant","syncs":true}"#,
+    ] {
+        let bar = format!(
+            r#"{{"id":"send","title":"Send","where":"folder","command":"go","when":{when}}}"#
+        );
+        assert_eq!(
+            why(read_asking(&["ui.commands", "ui.bars"], &bar)),
+            "its `when` waits for agents and the plugin does not ask for agents.read",
+            "{when}"
+        );
+        assert!(read_with_bar(&bar).is_ok(), "{when}");
+    }
+}
+
+#[test]
+fn an_option_that_waits_for_no_agents_needs_no_permission_to_read_them() {
+    let bar =
+        r#"{"id":"send","title":"Send","where":"folder","command":"go","when":{"archived":false}}"#;
+    assert!(read_asking(&["ui.commands", "ui.bars"], bar).is_ok());
 }

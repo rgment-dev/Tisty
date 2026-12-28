@@ -268,6 +268,7 @@
       ],
       "params": {
         "command": "Id of the command, as given in the manifest.",
+        "agent": "Id of the agent whose folder the command runs on, as used by `agents.setSync`. Sent only for options with `\"agents\": \"assistant\"` in `when`.",
         "choice": "Value of the option the person chose from the + button of a section in `tree.show`.",
         "doc": "Id of the document the command runs on or, if it was chosen in the palette, of the one the person was reading. Sent only if the plugin can read it.",
         "folder": "Id of the folder the command runs on. Sent only if the plugin can read it.",
@@ -398,6 +399,7 @@
       "notes": [
         "Tisty draws the rows with the texts from the manifest. The plugin only sends the names of agents and skills, and those of the options of the + button.",
         "A row that names something the plugin cannot read, or something outside the folder, is left out without an error. Documents that no row names appear at the end, so that none is hidden.",
+        "An `action` row appears only while the plugin has the permission `ui.commands`.",
         "Tisty keeps the last rows on this computer and shows them when it opens, until the plugin is turned off, removed or updated.",
         "Only one plugin shows the folder at a time: Tisty's official one, or another if the person chose it."
       ],
@@ -408,7 +410,7 @@
       "errors": {
         "denied": "The plugin does not have the `ui.trees` permission.",
         "missing": "The manifest does not declare that id under `trees`.",
-        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, or a name does not fit on one line.",
+        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line.",
         "too-big": "There are too many rows or levels, or the data is too large.",
         "busy": "Too many calls were made in one second."
       }
@@ -604,6 +606,7 @@
       "fields": {
         "choice": "Value of the option the person chose from the + button of a section in `tree.show`.",
         "command": "Id of the command, as given in the manifest.",
+        "agent": "Id of the agent whose folder the command runs on, as used by `agents.setSync`. Sent only for options with `\"agents\": \"assistant\"` in `when`.",
         "doc": "Id of the document the command runs on or, if it was chosen in the palette, of the one the person was reading. Sent only if the plugin can read it.",
         "folder": "Id of the folder the command runs on. Sent only if the plugin can read it.",
         "left": "Distance in pixels from the left edge of the page to the command's button. Sent only to a block's window, for buttons that open a menu.",
@@ -730,13 +733,13 @@
       "is": "A row of the sidebar, drawn by Tisty. `kind` says what type it is and which fields it accepts.",
       "fields": {
         "add": "The + button of the section. Only in `section` rows.",
-        "id": "In `section`, id of a section declared in the manifest, not repeated at the same level. In `folder` and `doc`, id of a folder or a document inside the agents folder, used only once across all the rows.",
-        "kind": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document.",
+        "id": "In `section`, id of a section declared in the manifest, not repeated at the same level. In `folder` and `doc`, id of a folder or a document inside the agents folder, used only once across all the rows. In `action`, id of an action declared in the manifest, not repeated at the same level.",
+        "kind": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `action`, a row with the title of an action that runs its command.",
         "rows": "Rows it contains. In `folder`, anything in the folder that is not named appears afterwards, drawn by Tisty.",
         "name": "Name of an agent or a skill, on one line. If the group holds the files of a single skill, it can be collapsed. Only in `group` rows.",
-        "note": "Short text to the right of the document. Only in `doc` rows.",
+        "note": "Short text to the right. In a `group` row over the files of a single skill, it takes the place of the number of files. Only in `doc`, `group` and `action` rows.",
         "icon": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` rows.",
-        "state": "Id of a state declared in the manifest. If the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` rows."
+        "state": "Id of a state declared in the manifest. In `doc`, if the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` and `action` rows."
       }
     },
     "TreeAdd": {

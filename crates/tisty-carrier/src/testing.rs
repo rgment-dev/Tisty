@@ -108,3 +108,83 @@ impl Renew for Fresh {
         })
     }
 }
+
+/// X25519 with ML-KEM-768, by its number in the TLS registry.
+pub const HYBRID: u16 = 0x11ec;
+pub const X25519: u16 = 0x001d;
+
+/// The exchanges a client offered on greeting a server, in the order it wants them.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Greeting {
+    pub groups: Vec<u16>,
+    pub shares: Vec<u16>,
+}
+
+/// Lets `ask` greet a server of this computer that hangs up at once, and tells what it offered.
+pub fn greeted(ask: impl FnOnce(&str)) -> Option<Greeting> {
+    let door = std::net::TcpListener::bind("127.0.0.1:0").ok()?;
+    let at = door.local_addr().ok()?;
+    let met = std::thread::spawn(move || (first_record(&door), door));
+    ask(&format!("https://{at}/"));
+    // Whoever asked may never have come, and the door would wait for it.
+    drop(TcpStream::connect(at));
+    let (record, _door) = met.join().ok()?;
+    greeting(&record?)
+}
+
+fn first_record(door: &std::net::TcpListener) -> Option<Vec<u8>> {
+    let (mut line, _) = door.accept().ok()?;
+    line.set_read_timeout(Some(Duration::from_secs(10))).ok()?;
+    let mut head = [0; 5];
+    line.read_exact(&mut head).ok()?;
+    let mut record = vec![0; usize::from(u16::from_be_bytes([head[3], head[4]]))];
+    line.read_exact(&mut record).ok()?;
+    (head[0] == 0x16).then_some(record)
+}
+
+fn greeting(record: &[u8]) -> Option<Greeting> {
+    let mut left = record;
+    (taken(&mut left, 1)? == [1]).then_some(())?;
+    taken(&mut left, 3 + 2 + 32)?;
+    sized(&mut left, 1)?;
+    sized(&mut left, 2)?;
+    sized(&mut left, 1)?;
+    let mut extensions = sized(&mut left, 2)?;
+    let mut said = Greeting::default();
+    while !extensions.is_empty() {
+        let kind = number(taken(&mut extensions, 2)?);
+        let mut body = sized(&mut extensions, 2)?;
+        match kind {
+            0x000a => {
+                let named = sized(&mut body, 2)?;
+                said.groups = named.chunks(2).map(number).collect();
+            }
+            0x0033 => {
+                let mut shares = sized(&mut body, 2)?;
+                while !shares.is_empty() {
+                    said.shares.push(number(taken(&mut shares, 2)?));
+                    sized(&mut shares, 2)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(said)
+}
+
+fn taken<'a>(left: &mut &'a [u8], many: usize) -> Option<&'a [u8]> {
+    let (head, rest) = left.split_at_checked(many)?;
+    *left = rest;
+    Some(head)
+}
+
+fn sized<'a>(left: &mut &'a [u8], width: usize) -> Option<&'a [u8]> {
+    let many = taken(left, width)?
+        .iter()
+        .fold(0, |all, one| all << 8 | usize::from(*one));
+    taken(left, many)
+}
+
+fn number(two: &[u8]) -> u16 {
+    two.iter().fold(0, |all, one| all << 8 | u16::from(*one))
+}

@@ -164,7 +164,7 @@ struct Limited {
 const KIND: &str = "Content-Type";
 
 fn rules() -> Result<Rules, String> {
-    let policy = frame::policy(OWN);
+    let policy = frame::policy(OWN, None);
     let sent = |name: &str| BTreeMap::from(frame::headers(&policy, Path::new(name)));
     let mut headers = sent("");
     let other = headers.remove(KIND).unwrap_or_default();
@@ -422,7 +422,7 @@ fn told(built: &Path, from: From) -> Result<Told, String> {
     let weight = weighed(&contents, LIMITS).map_err(|e| e.to_string())?;
     let admission = admitted(&contents, from)?;
     let said = admission.manifest();
-    let policy = frame::policy(OWN);
+    let policy = frame::policy(OWN, None);
     Ok(Told {
         id: said.id.clone(),
         version: said.version.to_string(),

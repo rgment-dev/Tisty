@@ -2742,7 +2742,7 @@ fn two_rules_for_one_file_on_two_computers_wait_for_the_person_and_write_nothing
 
 const SHARED_SKILL: &str = ".agents/skills/x/SKILL.md";
 
-fn shared_readers_room() -> Room {
+pub(crate) fn shared_readers_room() -> Room {
     let room = room();
     std::fs::create_dir_all(room.home.join(".dsh")).unwrap();
     put(Path::new(&room.at(SHARED_SKILL)), "Body.\n");
@@ -2961,7 +2961,7 @@ fn identical_twins_written_first_by_the_harness_leave_the_file_alone_and_hand_it
     assert_eq!(ledger.applied_at(&at).collect::<Vec<_>>(), [codex.as_str()]);
 }
 
-fn twin_pair(room: &mut Room, secondary: [&str; 2]) -> Vec<String> {
+pub(crate) fn twin_pair(room: &mut Room, secondary: [&str; 2]) -> Vec<String> {
     let mut made = Vec::new();
     for (level, extra) in [("codex", secondary[0]), ("dsh", secondary[1])] {
         made.push(doc_here(

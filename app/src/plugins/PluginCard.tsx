@@ -21,6 +21,7 @@ import { proposes } from "./linkedProposing";
 import { DRAFTS, reads } from "./methods";
 import { COPY_METHOD, copies, opens } from "./opening";
 import { saidBy } from "./painting";
+import { picturesBrought } from "./picturesBrought";
 import { runs, TRY_METHOD } from "./processAsking";
 
 export const CARD_CHANGED = "card.changed";
@@ -142,7 +143,7 @@ export default function PluginCard(props: Props) {
       },
     };
     const methods: Record<string, Method> = {
-      ...reads(owner.id),
+      ...picturesBrought(reads(owner.id), gesture),
       ...opens(owner.id, () => here, hand),
       ...copies(owner.id, () => here, hand),
     };

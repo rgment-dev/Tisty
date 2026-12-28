@@ -89,3 +89,8 @@ export const useRows = (): { rows: TypeRow[]; opening: boolean } => {
 
 export const countOf = ({ kind, plugin }: TypeRow, items: Items): string | undefined =>
   countSaid(itemOf(plugin.id, "row", kind, items)?.count);
+
+export const countLabelOf = ({ kind, plugin }: TypeRow, items: Items): string | undefined => {
+  const now = itemOf(plugin.id, "row", kind, items);
+  return now?.count ? now.countLabel : undefined;
+};

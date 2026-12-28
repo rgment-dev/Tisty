@@ -32,12 +32,21 @@ interface Wired {
   readonly onActed?: () => void;
 }
 const stopped = vi.hoisted(() => ({ last: undefined as (() => void) | undefined }));
-const card = vi.hoisted(() => ({ wired: null as unknown, told: vi.fn() }));
+const card = vi.hoisted(() => ({
+  wired: null as unknown,
+  opened: undefined as { editing: boolean } | undefined,
+  told: vi.fn(),
+}));
 
 vi.mock("../plugins/frame", async (original) => ({
   ...(await original<typeof import("../plugins/frame")>()),
-  mountPlugin: (into: HTMLElement, _: unknown, wiring: { onStopped?: () => void }) => {
+  mountPlugin: (
+    into: HTMLElement,
+    whose: { card?: { editing: boolean } },
+    wiring: { onStopped?: () => void },
+  ) => {
     stopped.last = wiring.onStopped;
+    card.opened = whose.card;
     card.wired = wiring;
     const frame = document.createElement("iframe");
     into.append(frame);
@@ -231,7 +240,8 @@ describe("a document under the card of another plugin while Agents is off", () =
     });
   const reading = () => screen.getByTestId("sheet").dataset.reading;
   const editing = () =>
-    card.told.mock.calls.filter(([name]) => name === "card.changed").pop()?.[1].editing;
+    (card.told.mock.calls.filter(([name]) => name === "card.changed").pop()?.[1] ?? card.opened)
+      ?.editing;
 
   it("closes and opens for writing as the card says, and opens if the card fails", async () => {
     ipc.card = { plugin: "board", card: "file", entry: "card.html", official: false };

@@ -418,7 +418,9 @@ Una sola lista con cada equipo que escribe donde sincronizas. El que tienes dela
 - Con la nube cifrada, aparece **Autorizar un equipo nuevo**.
 - En un equipo que todavía no puede abrir tu nube cifrada, ves los pasos que le faltan, con **Reconectar** y **Abrir mi nube con la frase** ([cómo](Sincronizar-y-respaldar#volver-a-sincronizar-en-un-equipo)).
 - Sin una nube directa, la fila lleva la nota **Falta algo**: «Conecta una nube en Sincronización para cifrar lo que Tisty guarda ahí.», con **Ir a Sincronización**.
-- Con la nube cifrada, la **Zona delicada** guarda **Borrar la copia sin cifrar** y **Descifrar mi nube**.
+- Con la nube cifrada, **Cifrar otra vez…** le pone otra llave, si has tenido más de un equipo y este guarda tu frase ([cómo](Sincronizar-y-respaldar#cifrarla-otra-vez-con-otra-llave)).
+- Con la nube cifrada, la **Zona delicada** guarda **Borrar la copia sin cifrar**, **Borrar la copia con la llave anterior** y **Descifrar mi nube**, cada uno mientras corresponda.
+- Si la cifraste otra vez con otra llave, **Descifrar mi nube** pasa a esta tarjeta: explica por qué no se puede descifrar desde aquí y trae **Ir a Sincronización**.
 
 Paso a paso en [Confirmar tus equipos](Sincronizar-y-respaldar#confirmar-tus-equipos) y [Cifrar tu nube](Sincronizar-y-respaldar#cifrar-tu-nube).
 
@@ -656,7 +658,7 @@ Lo que no se deshace, o que cambia mucho de una vez, vive en un recuadro rojo al
 | Página | En la Zona delicada |
 |---|---|
 | **Sincronización** | Con una carpeta, **Desactivar la sincronización**. Con una nube directa, **Desconectar este equipo**; **Salir sin Google Drive** si tu nube ya no deja entrar a Tisty; y, con Google Drive u OneDrive, **Quitar el acceso de Tisty en todos tus equipos** |
-| **Seguridad** | **Borrar la copia sin cifrar**, mientras quede esa copia, y **Descifrar mi nube**, con la nube cifrada |
+| **Seguridad** | **Borrar la copia sin cifrar**, mientras quede esa copia, **Borrar la copia con la llave anterior**, mientras quede algo de ella, y **Descifrar mi nube**, con la nube cifrada, salvo que la cifraras otra vez con otra llave |
 | **Copias** | **Restaurar**, salvo que sincronices directo con Google Drive, OneDrive o WebDAV, y **Salir de Tisty** |
 
 - Sus botones van en rojo.
@@ -685,6 +687,7 @@ Ningún botón rojo hace nada al primer clic.
 | **Quitar el acceso de Tisty en todos tus equipos** | «Google le quita a Tisty el acceso a esta cuenta en todos tus equipos a la vez.» Tus copias se quedan en tu Google Drive, y cada equipo tendrá que conectarse de nuevo. | **Quitar el acceso** | No |
 | **Salir sin Google Drive** | «Ya no se puede llegar a Google Drive desde este equipo.» Tisty conserva aquí tus tareas y documentos y no sincroniza con nada. Antes de preguntarte, cuenta los adjuntos que se quedan solo en la nube, por ejemplo «3 adjuntos están solo en Google Drive y se quedan ahí, fuera del alcance de Tisty.», o te dice «Todos los adjuntos ya están en este equipo.». | **Salir sin Google Drive** | Sí |
 | **Borrar la copia sin cifrar** | **¿Borrar la copia antigua sin cifrar?**: «Solo se borran los archivos cuya copia nueva ya está en Google Drive.» Puede tardar unos minutos y puedes seguir trabajando. Esto no se puede deshacer. | **Borrar la copia** | Sí |
+| **Borrar 3 archivos**, en **Borrar la copia con la llave anterior** | **¿Borrar la copia con la llave anterior?**: «Tisty no puede comprobar desde aquí que la copia nueva ya lo tenga todo.» Si otro de tus equipos envió algo a última hora, deja que se sincronice antes de borrarla. Lo que tienes en tus equipos no se borra. Puede tardar unos minutos y puedes seguir trabajando. Esto no se puede deshacer. | **Borrar la copia** | Sí |
 | **Descifrar mi nube** | «Google Drive volverá a ver tus datos sin cifrar. Tu frase sigue siendo tuya.» Tarda unos minutos y puedes seguir trabajando. | **Descifrar** | No |
 | **Restaurar desde un archivo…**, después de elegir el zip | **Restaurar desde un archivo**: «Restaurar vuelve a ese momento, y todo lo posterior se pierde.» Sustituye todo lo que hay en este equipo, y este equipo deja de compartir su carpeta: al volver a elegirla te preguntará qué lado manda. | **Restaurar** | Sí |
 | **Salir…** | El diálogo guiado de siempre, paso a paso: el respaldo, la nube, lo que Tisty dejó en este equipo y lo que queda en tus manos. | **Cerrar Tisty** | No |

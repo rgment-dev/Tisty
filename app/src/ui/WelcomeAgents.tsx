@@ -185,7 +185,8 @@ export default function WelcomeAgents({
         </ul>
       )}
       <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
-        {t(any ? "welcomeAgentsFine" : "welcomeAgentsLater")}
+        {any && `${t("welcomeAgentsFine")} `}
+        {t("welcomeAgentsIfNot")}
       </p>
       {any && files.length > 0 && (
         <div className="mt-2 text-[11.5px]">

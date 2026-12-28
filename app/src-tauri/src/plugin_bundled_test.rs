@@ -670,6 +670,23 @@ fn any_other_goes_by_its_name_in_the_persons_language_while_its_files_are_the_on
 }
 
 #[test]
+fn one_that_asks_for_a_newer_api_keeps_its_name_in_the_persons_language() {
+    let cache = tempfile::tempdir().unwrap();
+    let mut record = from_the_index(cache.path(), |_| ());
+    let at = cache.path().join(PACKAGES).join("brainsty");
+    let manifest = std::fs::read(at.join("manifest.json")).unwrap();
+    let mut manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+    manifest["api"] = "1.900.0".into();
+    std::fs::write(at.join("manifest.json"), manifest.to_string()).unwrap();
+    std::fs::create_dir_all(at.join("locales")).unwrap();
+    std::fs::write(at.join("locales/es.json"), r#"{"name":"Cerebro"}"#).unwrap();
+    record.print = approved::laid(&at).unwrap().print();
+
+    assert!(approved::package(cache.path(), &record).is_none());
+    assert_eq!(named(None, cache.path(), &record, "es"), "Cerebro");
+}
+
+#[test]
 fn only_a_copy_of_one_of_tistys_own_is_read_from_the_installer() {
     let resources = resources_with(carried());
 

@@ -9,8 +9,10 @@ use tisty_core::State;
 use tisty_plugin::bridge::{Target, holds, reaches};
 use tisty_plugin::calls::fault::InvalidData;
 use tisty_plugin::calls::items::{
-    A_WHILE_MS, HIGHEST_COUNT, ItemChange, ItemKind, MOST_AT_A_TIME, UiSetItems,
+    A_WHILE_MS, HIGHEST_COUNT, ItemChange, ItemKind, LONGEST_COUNT_LABEL, MOST_AT_A_TIME,
+    UiSetItems,
 };
+use tisty_plugin::calls::trees::line;
 use tisty_plugin::calls::{Change, Fault, Refused, read};
 use tisty_plugin::contributes::{Bar, Contributes};
 use tisty_plugin::record::Installed;
@@ -28,12 +30,14 @@ type Named = (ItemKind, String);
 /// The window of a block of the plugin the call comes from, or none for its other pages.
 type At<'a> = Option<&'a str>;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Standing {
     hidden: bool,
     disabled: bool,
     active: bool,
     count: u32,
+    #[serde(rename = "countLabel", skip_serializing_if = "Option::is_none")]
+    count_label: Option<String>,
 }
 
 #[derive(Default)]
@@ -124,7 +128,14 @@ fn judged(
             }
         };
         let high = matches!(one.count, Change::Set(count) if count > HIGHEST_COUNT);
-        if !fits || high || !seen.insert(named.clone()) {
+        let labelled = match &one.count_label {
+            Change::Set(label) => {
+                one.kind != ItemKind::Bar && line(label.as_str(), LONGEST_COUNT_LABEL)
+            }
+            Change::Clear => one.kind != ItemKind::Bar,
+            Change::Keep => true,
+        };
+        if !fits || high || !labelled || !seen.insert(named.clone()) {
             return Err(invalid());
         }
         all.push(Changed {
@@ -146,6 +157,11 @@ impl Standing {
                 Change::Keep => self.count,
                 Change::Clear => 0,
                 Change::Set(count) => count,
+            },
+            count_label: match &change.count_label {
+                Change::Keep => self.count_label,
+                Change::Clear => None,
+                Change::Set(label) => Some(label.as_str().to_owned()),
             },
         }
     }
@@ -184,7 +200,7 @@ impl Items {
                 said.now.clear();
             }
             let now = said.now.entry(one.named.clone()).or_default();
-            *now = now.with(&one.change);
+            *now = std::mem::take(now).with(&one.change);
         }
         Ok(())
     }
@@ -194,6 +210,22 @@ impl Items {
         if let Some(said) = all.get_mut(&(id.to_owned(), at.map(str::to_owned))) {
             said.now.clear();
         }
+    }
+
+    fn unlabel(&self, at: At) -> BTreeSet<String> {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut whose = BTreeSet::new();
+        for ((plugin, window), said) in all.iter_mut() {
+            if window.as_deref() != at {
+                continue;
+            }
+            for now in said.now.values_mut() {
+                if now.count_label.take().is_some() && now.count > 0 {
+                    whose.insert(plugin.clone());
+                }
+            }
+        }
+        whose
     }
 
     pub fn closed(&self, window: &str) {
@@ -215,7 +247,7 @@ impl Items {
                     plugin: plugin.clone(),
                     kind: *kind,
                     id: id.clone(),
-                    now: *now,
+                    now: now.clone(),
                 })
             })
             .filter(|one| one.now != Standing::default())
@@ -291,6 +323,16 @@ pub fn plugin_items_forget(
     id: String,
 ) {
     items.forget(&id, beside_main(window.label()));
+}
+
+/// Lets go of what each number says: it is in the language Tisty spoke before. The number stays, and
+/// it answers which plugins have one to say again.
+#[tauri::command]
+pub fn plugin_items_unlabel(
+    window: tauri::WebviewWindow,
+    items: tauri::State<'_, Items>,
+) -> BTreeSet<String> {
+    items.unlabel(beside_main(window.label()))
 }
 
 /// What a menu opens on, as each plugin that may read it sees it; the others are left out.

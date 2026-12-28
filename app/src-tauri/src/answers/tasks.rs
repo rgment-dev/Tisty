@@ -462,6 +462,7 @@ fn short_enough(body: &str) -> Result<(), Refusal> {
 #[allow(clippy::too_many_arguments)]
 pub fn capture(
     app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
     text: String,
     locale: String,
@@ -474,8 +475,18 @@ pub fn capture(
         let mut session = held(&session);
         let began = session.writes();
         let spoken = session.locale.clone().unwrap_or(locale);
-        let task = filed(&mut session, &text, &spoken, view, edits, born, carried)?;
+        let planned = planned(&session, &text, &spoken, view, edits, born, carried);
+        let (task, ops) = match planned {
+            Err(_) if crate::unfiled::leaving() => as_written(&session, &text)?,
+            planned => planned?,
+        };
+        let task = kept(&mut session, task, ops, |session, ops| {
+            if crate::unfiled::leaving() {
+                crate::unfiled::keep(&session.paths.private(), window.label(), &text, ops);
+            }
+        })?;
         session.answered(began);
+        crate::unfiled::sent(&session.paths.private(), window.label(), &text);
         task
     };
     let _ = herald::told(
@@ -487,6 +498,7 @@ pub fn capture(
     Ok(task)
 }
 
+#[cfg(test)]
 pub(crate) fn filed(
     session: &mut Session,
     text: &str,
@@ -496,6 +508,47 @@ pub(crate) fn filed(
     born: Option<super::born::Born>,
     carried: Option<Carried>,
 ) -> Answer<Task> {
+    let (task, ops) = planned(session, text, spoken, view, edits, born, carried)?;
+    kept(session, task, ops, |_, _| {})
+}
+
+// Tisty is leaving, so nobody is there to mend what it could not be read as: the words are the title.
+fn as_written(session: &Session, text: &str) -> Answer<(tisty_core::TaskId, Vec<Op>)> {
+    let draft = tisty_core::api::tasks::capture::Draft {
+        title: text.trim().to_string(),
+        ..Default::default()
+    };
+    let plan = tisty_core::api::tasks::capture::plan(&session.state, draft)?;
+    Ok((plan.task, plan.ops))
+}
+
+fn kept(
+    session: &mut Session,
+    task: tisty_core::TaskId,
+    ops: Vec<Op>,
+    refused: impl FnOnce(&Session, Vec<Op>),
+) -> Answer<Task> {
+    if let Err(why) = session.commit_all(ops.clone()) {
+        refused(session, ops);
+        return Err(why.into());
+    }
+    session
+        .state
+        .tasks
+        .get(&task)
+        .cloned()
+        .ok_or_else(|| Refusal::of("notATaskId"))
+}
+
+fn planned(
+    session: &Session,
+    text: &str,
+    spoken: &str,
+    view: Option<View>,
+    edits: Option<Edits>,
+    born: Option<super::born::Born>,
+    carried: Option<Carried>,
+) -> Answer<(tisty_core::TaskId, Vec<Op>)> {
     let carried = carried.unwrap_or_default();
     let verbatim = carried.verbatim == Some(true);
     let described = carried
@@ -556,13 +609,7 @@ pub(crate) fn filed(
             d: tisty_core::event::Body { body: Some(body) },
         });
     }
-    session.commit_all(ops)?;
-    session
-        .state
-        .tasks
-        .get(&plan.task)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+    Ok((plan.task, ops))
 }
 
 #[tauri::command]

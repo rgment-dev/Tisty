@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { tongueNow } from "../locales";
+import { onTongue, tongueNow } from "../locales";
 import { type Bridge, BridgeRefusal } from "./bridge";
 import { hearsFor } from "./hearing";
 import { openPlugins } from "./host";
+import { unlabel } from "./items";
 import { onChange } from "./lacking";
 import { madeOf, OPENING_MS, opensFirst, setWaker, sleeps } from "./onDemand";
 import { onSettings, SETTINGS_PERMISSION } from "./settingsTold";
@@ -79,6 +80,17 @@ export function useSleepers(plugins: readonly OpenPlugin[], started: boolean, pa
       all.clear();
     };
   }, []);
+
+  // What a number says is in the language before: its page says it again, and until then there is the number alone.
+  useEffect(
+    () =>
+      onTongue(() => {
+        void unlabel().then((all) => {
+          for (const one of openPlugins()) if (sleeps(one) && all.includes(one.id)) hold(one.id)();
+        });
+      }),
+    [hold],
+  );
 
   // What it says outside its page is in one language and within what it was let do: with others, it says it again.
   useEffect(() => {

@@ -152,6 +152,33 @@ pub struct AgentsState {
         )
     )]
     pub home: Option<String>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "How the skills and the hooks of Tisty itself stand on this computer, or null when there is nothing to show of them."
+        )
+    )]
+    pub own: Option<OwnState>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "How the skills and the hooks of Tisty itself stand.")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum OwnState {
+    #[cfg_attr(feature = "contract", schemars(description = "Some of them are on."))]
+    On,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Some assistant waits for the person in Settings.")
+    )]
+    Asks,
+    #[cfg_attr(feature = "contract", schemars(description = "None of them is on."))]
+    Off,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -168,6 +195,13 @@ pub struct AgentsWaiting {
         )
     )]
     pub files: Option<Vec<String>>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "How many of files are new since the person last looked, on this computer. agents.openImport with again counts as looking."
+        )
+    )]
+    pub fresh: u32,
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -244,6 +278,14 @@ pub struct SkillShort {
         schemars(description = "The names of the ones that read it.")
     )]
     pub readers: Vec<String>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether the person chose on this computer to leave it as it is, with agents.resolveShort."
+        )
+    )]
+    pub left: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

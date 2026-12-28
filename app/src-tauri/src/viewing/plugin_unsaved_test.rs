@@ -348,3 +348,42 @@ fn a_plugin_is_named_as_approved_when_its_package_is_not_read() {
         "The charts"
     );
 }
+
+#[test]
+fn a_piece_that_is_saving_is_waited_for_however_long_it_takes() {
+    let views = Views::default();
+    let round = awaits(&views, "view-1", Leaving::Tisty).unwrap();
+    saves(&views, "view-1", round);
+
+    assert!(!is_awaited(&views, "view-1", round), "no longer on a clock");
+    assert_eq!(awaits(&views, "view-1", Leaving::Tisty), None);
+    assert_eq!(ended(&views, "view-1", round), Some(Leaving::Tisty));
+    assert!(told_just_now(&views, "view-1"));
+}
+
+#[test]
+fn once_the_person_stays_no_other_piece_makes_tisty_leave() {
+    let views = Views::default();
+    let saving = awaits(&views, "view-1", Leaving::Tisty).unwrap();
+    saves(&views, "view-1", saving);
+    let awaited = awaits(&views, "view-2", Leaving::Tisty).unwrap();
+
+    nobody_awaited(&views, &["view-1".into(), "view-2".into()]);
+
+    assert_eq!(ended(&views, "view-1", saving), None);
+    assert_eq!(ended(&views, "view-2", awaited), None);
+    assert!(may_answer(&views, "view-2"));
+}
+
+#[test]
+fn a_window_that_goes_while_quitting_waits_for_it_lets_quitting_go_on() {
+    let views = Views::default();
+    let round = awaits(&views, "view-1", Leaving::Tisty).unwrap();
+    saves(&views, "view-1", round);
+    awaits(&views, "block-1", Leaving::Window).unwrap();
+    answers(&views, "view-2");
+
+    assert!(forgotten(&views, "view-1"));
+    assert!(!forgotten(&views, "block-1"));
+    assert!(!forgotten(&views, "view-2"));
+}

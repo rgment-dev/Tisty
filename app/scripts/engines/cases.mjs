@@ -696,6 +696,24 @@ const goneToTheOther = async (page) => {
   await page.waitForFunction(() => window.engines.shown().includes("Lo del otro"));
   await page.waitForTimeout(3000);
   await otherIntact(page);
+  if (await page.evaluate(() => window.engines.keysLost())) throw new Error("a key was told as lost and none was pressed");
+};
+
+const drawnLate = async (page, run) => {
+  const late = async (route) => {
+    if (route.request().postDataJSON().cmd === "doc_placed") await new Promise((done) => setTimeout(done, 700));
+    await route.continue();
+  };
+  await page.route("**/bridge", late);
+  try {
+    await page.evaluate(() => window.engines.leave());
+    // The sheet is of the next one once its frame has that name, while its page is still the one before.
+    await page.waitForFunction(() => document.querySelector("iframe")?.title === "Otro");
+    await run();
+    await page.waitForFunction(() => window.engines.shown().includes("Lo del otro"));
+  } finally {
+    await page.unroute("**/bridge", late);
+  }
 };
 
 const WAYS_OUT = {
@@ -771,6 +789,122 @@ const FIELDS_LEFT_OPEN = [
     },
     want: "Antes\n\n```widget\n<b>42</b>\n```\n\nluego\n",
   })),
+  // The page before stays in sight until the next one is drawn, and what is pressed on it meanwhile is of neither.
+  ...["Page", "MarkdownView"].map((view) => ({
+    name: `keysTypedOnThe${view}AsAnotherIsDrawnAreOfNeitherAndToldOnce`,
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page, frame, clickAt, press, command }) => {
+      await clickAt("Antes", true);
+      await press("End");
+      if (view === "MarkdownView") {
+        await command("e");
+        await frame.waitForSelector(".cm-content");
+        await page.waitForTimeout(400);
+        await page.keyboard.press("End");
+      }
+      await page.keyboard.type("ab");
+      await drawnLate(page, async () => {
+        for (const key of "vwxyz") await page.keyboard.press(key);
+      });
+      await page.waitForTimeout(400);
+      const lost = await page.evaluate(() => window.engines.keysLost());
+      if (lost !== 1) throw new Error(`the lost keys were told ${lost} times`);
+      await otherIntact(page);
+      await page.keyboard.type("QJ");
+      await page.waitForTimeout(3000);
+      const other = await page.evaluate(() => window.engines.other());
+      if (!other.includes("QJ") || /[vwxyz]/.test(other)) throw new Error(`the next one says ${JSON.stringify(other)}`);
+    },
+    want: "Antesab\n\nluego\n",
+  })),
+  // What starts in a document ends there, or nowhere, though the next one is shown by then.
+  {
+    name: "linkFieldLeftAsAnotherIsDrawnWritesNowhere",
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page, frame, clickAt, press, command }) => {
+      await clickAt("Antes", true);
+      await press("End");
+      await press("Shift+Home");
+      await command("k");
+      await frame.waitForSelector(".page-address");
+      await page.keyboard.type("https://tisty.app");
+      await drawnLate(page, () => page.keyboard.press("Enter"));
+      await page.waitForTimeout(1500);
+      await otherIntact(page);
+      if (await frame.$(".page-address")) throw new Error("the field stays over the next document");
+    },
+    want: "Antes\n\nluego\n",
+  },
+  {
+    name: "formulaAskedAsAnotherComesInOpensFromItsOwnDocument",
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego $x^2$ y más\n",
+    run: async ({ page, frame, clickAt, press }) => {
+      await clickAt("Antes", true);
+      await press("End");
+      await page.evaluate(() => window.engines.lag("doc_write", 900));
+      await page.keyboard.type("ab");
+      await page.waitForTimeout(100);
+      await frame.locator(".page math").click();
+      await page.evaluate(() => window.engines.leave());
+      await page.waitForFunction(() => window.engines.shown().includes("Lo del otro"));
+      if (await page.evaluate(() => window.engines.openedOf().length)) throw new Error("it opened before its words were saved");
+      await page.waitForFunction(() => window.engines.openedOf().length > 0);
+      const opened = await page.evaluate(() => window.engines.openedOf());
+      if (opened.join() !== "its own") throw new Error(`it opened from ${opened}`);
+      await otherIntact(page);
+    },
+    want: "Antesab\n\nluego $x^2$ y más\n",
+  },
+  ...["AsAnotherIsDrawn", "BeforeAnotherComesIn"].map((when) => ({
+    name: `fileLetGo${when}EntersItsOwnDocument`,
+    entry: "docs.tsx",
+    doc: "Antes\n\nluego\n",
+    run: async ({ page }) => {
+      const letGo = () => page.evaluate(() => window.engines.letGo());
+      if (when === "BeforeAnotherComesIn") await letGo();
+      await drawnLate(page, when === "AsAnotherIsDrawn" ? letGo : async () => {});
+      if (!(await page.evaluate(() => window.engines.attached("![](foto.png)")))) throw new Error("the file entered nowhere");
+      await page.waitForTimeout(1500);
+      await otherIntact(page);
+    },
+    want: "Antes\n\nluego\n\n![](foto.png)\n",
+  })),
+  {
+    name: "cellCutAsAnotherComesInIsCutFromItsOwnTable",
+    entry: "docs.tsx",
+    doc: "Antes\n\n| uno | dos |\n| --- | --- |\n| a | b |\n",
+    run: async ({ page, frame }) => {
+      await page.evaluate(() => {
+        window.engines.otherIs("Otro\n\n| uno | dos |\n| --- | --- |\n| c | d |\n\nLo del otro\n");
+        window.engines.lag("plugin:clipboard-manager|write_text", 900);
+      });
+      await frame.locator("tbody td").first().click({ button: "right" });
+      await page.getByRole("menuitem", { name: /Cut the cell|Cortar la celda/ }).click();
+      await page.evaluate(() => window.engines.leave());
+      await page.waitForFunction(() => window.engines.shown().includes("Lo del otro"));
+      await page.waitForTimeout(3000);
+      await otherIntact(page);
+    },
+    want: "Antes\n\n| uno | dos |\n| --- | --- |\n|   | b |\n",
+  },
+  {
+    name: "boxPressedAsAnotherIsDrawnTicksNeither",
+    entry: "docs.tsx",
+    doc: "- [ ] uno\n\nAntes\n",
+    run: async ({ page, frame }) => {
+      await page.evaluate(() => window.engines.otherIs("- [ ] dos\n\nLo del otro\n"));
+      await drawnLate(page, async () => {
+        const box = await frame.locator(".check").first().boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      });
+      await page.waitForTimeout(1500);
+      await otherIntact(page);
+    },
+    want: "- [ ] uno\n\nAntes\n",
+  },
   // The Markdown view hands its keys a moment later, so another document may come in before the last ones are told.
   ...[0, 10, 60, 140].map((ms) => ({
     name: `markdownKeysAreSavedInTheirDocumentAsAnotherComesInAfter${ms}ms`,

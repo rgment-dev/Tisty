@@ -34,6 +34,27 @@ fn a_place_withheld_takes_a_word_and_no_copy() {
 }
 
 #[test]
+fn a_place_withheld_takes_the_mark_of_a_key_done_with_and_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("one");
+    let place = Guarded::withheld(Fake::webdav());
+    let at = crate::marks::at(0);
+
+    let refused = |name: &str, said: &[u8]| {
+        std::fs::write(&from, said).unwrap();
+        matches!(
+            place.put(name, &from, Expect::Absent),
+            Err(Hitch::Barred(_))
+        )
+    };
+    let done_with = tisty_share_proto::cloud::mark_turned();
+
+    assert!(refused(&at, b"the mark of a key"));
+    assert!(refused("docs/a-0001.md", &done_with));
+    assert!(!refused(&at, &done_with));
+}
+
+#[test]
 fn a_place_guarded_takes_copies_until_it_may_not() {
     let dir = tempfile::tempdir().unwrap();
     let from = dir.path().join("one");

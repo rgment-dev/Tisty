@@ -15,7 +15,8 @@ fn two_starts_that_never_finished_leave_community_plugins_out_and_name_the_one_l
     let launch = Launch::default();
     launch.begin(home.path(), true);
 
-    assert!(launch.spared().safe);
+    assert!(launch.spared().safe.is_some());
+    assert!(!launch.spared().leaves_all_out());
     let safe = read(home.path()).safe().cloned().unwrap();
     assert_eq!(safe.suspect.as_deref(), Some("calendar-view"));
 }
@@ -60,7 +61,7 @@ fn a_start_that_opened_clears_the_one_that_failed_before() {
     let next = Launch::default();
     next.begin(home.path(), true);
 
-    assert!(!next.spared().safe);
+    assert!(next.spared().safe.is_none());
 }
 
 #[test]
@@ -76,7 +77,7 @@ fn leaving_while_tisty_opens_is_not_a_start_that_failed() {
     let next = Launch::default();
     next.begin(home.path(), true);
 
-    assert!(!next.spared().safe);
+    assert!(next.spared().safe.is_none());
 }
 
 #[test]
@@ -93,7 +94,7 @@ fn leaving_a_window_one_plugin_has_held_counts_against_it() {
     let next = Launch::default();
     next.begin(home.path(), true);
 
-    assert!(next.spared().safe);
+    assert!(next.spared().safe.is_some());
 }
 
 #[test]
@@ -110,7 +111,7 @@ fn resuming_brings_back_what_was_left_out_and_the_next_start_keeps_it() {
     launch.opened().unwrap();
     let next = Launch::default();
     next.begin(home.path(), true);
-    assert!(!next.spared().safe);
+    assert!(next.spared().safe.is_none());
 }
 
 #[test]
@@ -125,7 +126,7 @@ fn an_official_that_fails_twice_is_left_out_without_a_safe_start() {
     assert_eq!(
         launch.spared(),
         Spared {
-            safe: false,
+            safe: None,
             without: vec!["brainsty".to_owned()]
         }
     );
@@ -141,7 +142,7 @@ fn starts_with_no_community_plugin_never_come_to_a_safe_one() {
     let launch = Launch::default();
     launch.begin(home.path(), true);
 
-    assert!(!launch.spared().safe);
+    assert!(launch.spared().safe.is_none());
 }
 
 #[test]
@@ -166,7 +167,7 @@ fn ended_held(home: &Path) {
 }
 
 #[test]
-fn a_window_held_after_it_opened_twice_in_a_row_leaves_community_plugins_out() {
+fn a_window_held_after_it_opened_twice_in_a_row_leaves_every_plugin_out() {
     let home = tempfile::tempdir().unwrap();
     ended_held(home.path());
     ended_held(home.path());
@@ -174,7 +175,8 @@ fn a_window_held_after_it_opened_twice_in_a_row_leaves_community_plugins_out() {
     let launch = Launch::default();
     launch.begin(home.path(), true);
 
-    assert!(launch.spared().safe);
+    launch.opened().unwrap();
+    assert!(launch.spared().leaves_all_out());
     assert!(read(home.path()).failed("kanban-board"));
 }
 
@@ -193,4 +195,25 @@ fn runs_cut_short_while_the_window_answered_never_leave_a_plugin_out() {
     launch.begin(home.path(), true);
 
     assert_eq!(launch.spared(), Spared::default());
+}
+
+#[test]
+fn leaving_or_being_ended_while_the_window_answers_never_counts_as_held() {
+    for left in [true, false] {
+        let home = tempfile::tempdir().unwrap();
+        for _ in 0..4 {
+            let launch = Launch::default();
+            launch.begin(home.path(), true);
+            launch.opened().unwrap();
+            launch.answers().unwrap();
+            if left {
+                launch.left();
+            }
+        }
+
+        let launch = Launch::default();
+        launch.begin(home.path(), true);
+
+        assert_eq!(launch.spared(), Spared::default());
+    }
 }

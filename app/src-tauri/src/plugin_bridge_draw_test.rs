@@ -141,6 +141,7 @@ fn a_day_is_drawn_piece_by_piece_without_its_heading() {
     assert!(cut[2].starts_with("\"0.2\">") && cut[2].contains("Done."));
     let at = DECEMBER.find("[here]").unwrap();
     assert!(day.contains(&format!("<a data-link=\"{at}\">here</a>")));
+    assert!(!day.contains("example.org"), "{day}");
 }
 
 #[test]
@@ -190,26 +191,23 @@ fn a_document_out_of_reach_is_not_drawn() {
 }
 
 #[test]
-fn a_photo_goes_inside_reduced_and_one_that_is_not_here_is_a_link() {
+fn a_photo_is_a_link_that_says_which_file_it_is_whether_it_is_here_or_not() {
     let room = Room::with(&format!(
         "# Trip\n\n![The lake]({PHOTO}) ![gone](attachments/gone-1a2b3c4d.png)\n"
     ));
-    room.laid(PHOTO, &a_photo(2_000, 1_000));
+    room.laid(PHOTO, &a_photo(40, 20));
     let said = room.drawn(json!({}));
     let day = html(&said, 0);
-    let data = day
-        .split("data:image/jpeg;base64,")
-        .nth(1)
-        .unwrap()
-        .split('"')
-        .next()
-        .unwrap();
-    let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data).unwrap();
-    let drawn = image::load_from_memory(&bytes).unwrap();
-    assert_eq!((drawn.width(), drawn.height()), (1_280, 640));
-    assert!(day.contains("alt=\"The lake\""));
-    assert!(day.contains(">gone</a>"));
-    assert!(!day.contains("attachments/"));
+    for (to, words) in [
+        (PHOTO, "The lake"),
+        ("attachments/gone-1a2b3c4d.png", "gone"),
+    ] {
+        assert!(
+            day.contains(&format!("data-to=\"{to}\" data-file>{words}</a>")),
+            "{day}"
+        );
+    }
+    assert!(!day.contains("<img") && !day.contains("data:"), "{day}");
 }
 
 #[test]
@@ -236,52 +234,6 @@ fn twenty_entries_go_at_once_and_next_brings_the_rest() {
     assert_eq!(more["after"], Value::Null);
     let all: Vec<Value> = (0..45).map(|n| json!(n.to_string())).collect();
     assert_eq!(seen, all);
-}
-
-#[test]
-fn what_does_not_fit_goes_on_and_an_entry_too_big_for_one_answer_keeps_links() {
-    let photo = a_photo(1_200, 1_200);
-    let room = Room::with("");
-    let mut body = String::from("# Trip\n");
-    let mut weight = 0;
-    let mut count = 0;
-    while weight < MOST_DRAWN_CHARACTERS + 2_000_000 {
-        let at = format!("attachments/p{count}-1a2b3c4d.jpg");
-        room.laid(&at, &photo);
-        if weight == 0 {
-            let data = room.tmp.path().join("data");
-            weight = files::shrunk(&at, &data, None, LONGEST_PICTURE)
-                .unwrap()
-                .len();
-        } else {
-            weight += weight / count;
-        }
-        count += 1;
-        body.push_str(&format!("\n![p{count}]({at})\n"));
-    }
-    let apart = body.replace("\n![", "\n## S\n\n![");
-    let room_apart = Room::with(&apart);
-    for n in 0..count {
-        room_apart.laid(&format!("attachments/p{n}-1a2b3c4d.jpg"), &photo);
-    }
-    std::fs::write(room.tmp.path().join("data/docs/pc-1.md"), &body).unwrap();
-
-    let whole = room.drawn(json!({}));
-    let first = room_apart.drawn(json!({}));
-    let rest = room_apart.drawn(json!({ "after": first["next"] }));
-
-    let one = html(&whole, 0);
-    assert!(one.len() < MOST_DRAWN_CHARACTERS + 10_000);
-    assert!(one.contains("<img") && one.contains("<a data-link="));
-    let (first, rest) = (
-        first["items"].as_array().unwrap(),
-        rest["items"].as_array().unwrap(),
-    );
-    assert!(!first.is_empty() && !rest.is_empty());
-    for item in first.iter().chain(rest) {
-        assert!(item["html"].as_str().unwrap().contains("<img"));
-    }
-    assert_eq!(first.len() + rest.len(), count);
 }
 
 #[test]

@@ -99,6 +99,16 @@ Este comando compila el plugin, ejecuta las pruebas y comprueba los permisos y e
 
 Para ver el cambio en Tisty, elimina el plugin en **Configuración › Complementos** y vuelve a instalar la carpeta `package`. La página **Tareas abiertas** indica cuántas están vencidas, si hay alguna. Al eliminarlo se borran sus datos, pero no tus tareas ni tus documentos.
 
+## Prueba otro ejemplo
+
+Para partir de un plugin que se conecta a un sitio, con ajustes, un token y trabajo en segundo plano, agrega `--example`:
+
+```sh
+node tisty-creator/npm/create-plugin/create.mjs mis-pull-requests --example pull-requests
+```
+
+Crea una tarea por cada pull request de GitHub con una etiqueta.
+
 ## Errores comunes
 
 | Mensaje | Solución |

@@ -1,0 +1,33 @@
+{
+  "name": "Pull requests",
+  "description": "Crée une tâche pour chaque pull request ouverte sur GitHub avec l'étiquette de ton choix.",
+  "keywords": ["github", "pull requests", "revue"],
+  "about": "Consulte un dépôt GitHub toutes les 15 minutes et crée une tâche pour chaque pull request ouverte avec l'étiquette de ton choix, dans la liste de ton choix. Une pull request crée une seule tâche, même si tu la termines.\n\nLe plugin se connecte seulement à api.github.com, avec un jeton que tu enregistres dans ses réglages. C'est Tisty qui envoie le jeton, et le plugin ne le lit jamais.",
+  "permissions": {
+    "network.fetch": "Demander à GitHub les pull requests ouvertes avec ton étiquette.",
+    "settings.own": "Connaître ton dépôt, ton étiquette et ta liste.",
+    "store.own": "Retenir quand interroger GitHub à nouveau.",
+    "tasks.write": "Créer une tâche pour chaque pull request.",
+    "ui.open": "Ouvrir ces réglages depuis sa vue.",
+    "ui.views": "Montrer comment s'est passée la dernière vérification."
+  },
+  "views": { "status": "Pull requests" },
+  "settings": {
+    "repository": {
+      "title": "Dépôt",
+      "hint": "Son propriétaire et son nom, comme dans propriétaire/nom."
+    },
+    "label": {
+      "title": "Étiquette",
+      "hint": "Seules les pull requests qui l'ont créent une tâche."
+    },
+    "token": {
+      "title": "Jeton GitHub",
+      "hint": "Il lui suffit de lire les pull requests de ce dépôt."
+    },
+    "list": {
+      "title": "Liste",
+      "hint": "Où vont les tâches. Sans choix, elles restent sans liste."
+    }
+  }
+}

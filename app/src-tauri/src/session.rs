@@ -64,6 +64,7 @@ pub struct Session {
     pub headed: std::sync::Arc<std::sync::Mutex<links::Headed>>,
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
+    pub(crate) ground: crate::answers::agent_ground::Kept,
 }
 
 use tisty_session::ledger::set_aside_here;
@@ -105,6 +106,14 @@ impl Session {
                 (
                     "sandbox",
                     Fact::Word(if tisty_core::paths::profile().is_some() {
+                        "yes"
+                    } else {
+                        "no"
+                    }),
+                ),
+                (
+                    "ml_kem_first",
+                    Fact::Word(if crate::tls::hybrid_first() {
                         "yes"
                     } else {
                         "no"
@@ -167,6 +176,7 @@ impl Session {
             paced: crate::plugin_tasks::Pace::default(),
             headed: std::sync::Arc::default(),
             set_aside,
+            ground: std::sync::Arc::default(),
         };
         if session.config.sync.is_none() {
             session.purge_due(jiff::Timestamp::now());
@@ -1181,7 +1191,10 @@ impl Session {
 
     pub fn commit(&mut self, op: Op) -> tisty_core::Result<()> {
         self.behind |= self.stale();
-        let event = self.store.write_one(self.signed(op))?;
+        let event = self
+            .store
+            .write_one(self.signed(op))
+            .inspect_err(|_| crate::refused_leaving::noted())?;
         self.writes += 1;
         self.stepped();
         std::sync::Arc::make_mut(&mut self.state).apply(&event);
@@ -1224,7 +1237,10 @@ impl Session {
     pub fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
         self.behind |= self.stale();
         let ops = ops.into_iter().map(|op| self.signed(op)).collect();
-        let events = self.store.write_batch(ops)?;
+        let events = self
+            .store
+            .write_batch(ops)
+            .inspect_err(|_| crate::refused_leaving::noted())?;
         self.writes += 1;
         self.stepped();
         let state = std::sync::Arc::make_mut(&mut self.state);

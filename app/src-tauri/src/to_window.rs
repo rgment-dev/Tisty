@@ -33,6 +33,7 @@ pub(crate) enum ToWindow {
     Brought(Option<tisty_session::round::Stuck>),
     BlockWritten(crate::viewing::plugin_window::BlockWritten),
     BlockLeaving(u64),
+    CaptureFiled(String),
     PluginCapture(crate::plugin_capture::Handed),
     PluginDoc(crate::plugin_docs::Told),
     /// The process of a frame ended, with the addresses the engine names, or none when it only knows that one is gone.
@@ -102,6 +103,7 @@ impl ToWindow {
             Self::Brought(_) => "brought",
             Self::BlockWritten(_) => "blockWritten",
             Self::BlockLeaving(_) => "blockLeaving",
+            Self::CaptureFiled(_) => "captureFiled",
             Self::PluginCapture(_) => "pluginCapture",
             Self::PluginDoc(_) => "pluginDoc",
             Self::PluginFell(_) => "pluginFell",

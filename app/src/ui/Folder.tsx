@@ -5,11 +5,14 @@ import { countedAs, dateOf, longAgo, shortStamp } from "../format";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { useAgentsWork } from "../plugins/agentsWork";
-import { useFolderLook } from "../plugins/folders";
+import { folderLook, useFolderKept } from "../plugins/folders";
+import PluginMissing from "../plugins/PluginMissing";
 import { useTyped } from "../plugins/typed";
+import { AGENTS_FOLDER } from "../plugins/waiting";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
+import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
 import { FolderMark } from "./AssistantMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
@@ -51,9 +54,11 @@ export default function Folder({
   const forgotten = useForgotten(docs, !folder);
   const root = agentsRoot(folders)?.id ?? null;
   const isAgents = !!folder && folder.id === root;
+  const { stage } = useAgentsStage({ folders: isAgents ? folders : [] });
   const works = useAgentsWork();
   const { holds } = useTyped(docs, pinned);
-  const look = useFolderLook("agents");
+  const keeper = useFolderKept("agents");
+  const look = folderLook("agents", keeper);
   const fold = (id: string) =>
     setShut((was) => {
       const now = new Set(was);
@@ -223,6 +228,10 @@ export default function Folder({
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div data-tauri-drag-region className="h-strip shrink-0" />
       <div className="scroller min-h-0 flex-1 px-7 pb-8">
+        <PluginMissing
+          undrawn={isAgents && !keeper ? AGENTS_FOLDER : null}
+          className="mb-4 max-w-[640px]"
+        />
         {!folder && docs.length > 0 && (
           <section aria-label={t("forgottenHeading")} className="mb-5">
             <div className="flex items-center gap-2">
@@ -302,10 +311,10 @@ export default function Folder({
             >
               <span
                 className={
-                  isAgents
-                    ? painted(look.hue ?? folder.color)
+                  isAgents && keeper
+                    ? agentsPaint(stage, folder, look.hue)
                     : folder
-                      ? painted(folder.color)
+                      ? folderPaint(folder)
                       : "text-faint"
                 }
               >

@@ -28,6 +28,7 @@ fn card() -> TaskCard {
         tags: vec!["pets".to_owned()],
         part_of: None,
         closed_at: None,
+        closed_on: None,
         owner: Owner::Agent,
     }
 }

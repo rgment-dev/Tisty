@@ -97,9 +97,11 @@ They have only `id` and `title`. The code that runs them is registered with `onC
 | `where` | Menu it appears in: `doc`, `task`, `folder`, `list`, `view` or `block`. |
 | `command` | Command it runs. |
 | `icon` | [Icon](#icons) of the option. |
-| `when` | Condition to show it: types of document (`kinds`), locked (`locked`) or archived (`archived`). |
+| `when` | Condition to show it: types of document (`kinds`), locked (`locked`), archived (`archived`) or, in `folder`, which folder of agents it is for (`agents`) and whether it syncs (`syncs`). |
 | `menu` | In `block`, says that the button opens a menu. |
 | `reason` | Text that explains why it is disabled. |
+
+In `folder`, `agents` needs the `agents.read` permission: `"agents": "root"` shows the option only in the **Agents** folder, and `"agents": "assistant"` only in the folders of an agent of this computer. In that case, `{name}` in the title is replaced by the name of the agent. `syncs` can only be used together with `agents`: with `true`, the option appears while the folder, or that agent, syncs; with `false`, while it is paused. If the whole folder is paused, no option of an agent with `syncs` appears.
 
 ### blocks
 
@@ -176,7 +178,7 @@ No plugin can hide the options to hide, archive or delete the folder.
 
 ## Icons
 
-`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain` and `shapes`.
+`puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain`, `shapes`, `pause`, `refresh` and `download`.
 
 ## Limits
 

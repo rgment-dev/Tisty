@@ -26,17 +26,20 @@ export interface WayBack {
 export const wayBack = (plugin: string, { row, paused }: Kept): WayBack => {
   if (stoppedNow(row, paused) || turnedOffNow(row, paused))
     return { label: t("pluginTurnOn"), go: () => pluginTurnOn(plugin).then(reopened) };
-  const [lacked] = paused ? [] : lackedBy(row);
+  if (paused) return { label: t("pluginPausedLook"), go: () => pluginConfigure(plugin) };
+  const [lacked] = lackedBy(row);
   return lacked
     ? { label: t("pluginLacksAsk"), go: () => pluginConfigure(plugin, lacked.id) }
     : { label: t("pluginConfigure"), go: () => pluginConfigure(plugin) };
 };
 
-/** Opens it once more for whoever waits for it, but never one the person turned off, nor one of others that Tisty stopped. */
+// Turning it on would also lift a switch of theirs, or answer a withdrawal they have not.
+const mayReopen = ({ row, paused }: Kept): boolean =>
+  stoppedNow(row, paused) && row.turnedOff !== true && !row.withdrawn;
+
 export const backAgain = async (plugin: string): Promise<void> => {
   const kept = await pluginKept(plugin).catch(() => null);
-  if (kept && kept.row.provenance === "reviewedToChangeTisty" && stoppedNow(kept.row, kept.paused))
-    await pluginTurnOn(plugin);
+  if (kept && mayReopen(kept)) await pluginTurnOn(plugin);
   await reopened();
 };
 

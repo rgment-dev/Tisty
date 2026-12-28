@@ -33,6 +33,8 @@ export interface AgentBackup {
   readonly copy: number;
   /** Whether it is kept for good. */
   readonly pinned: boolean;
+  /** When it was kept, or null when that is not known. */
+  readonly savedAt: string | null;
 }
 
 /** What waits for a yes of the person in a document. */
@@ -645,6 +647,11 @@ export interface AgentsState {
   readonly home: string | null;
   /** The assistants that run hooks, found here or not. */
   readonly hookAgents: readonly HookAgent[];
+  /**
+   * How the skills and the hooks of Tisty itself stand on this computer, or null when there is
+   * nothing to show of them.
+   */
+  readonly own: OwnState | null;
 }
 
 /** What could still come into the AGENTS folder. */
@@ -654,6 +661,11 @@ export interface AgentsWaiting {
    * they say yes to Agents on this computer.
    */
   readonly files: readonly string[] | null;
+  /**
+   * How many of files are new since the person last looked, on this computer. agents.openImport
+   * with again counts as looking.
+   */
+  readonly fresh: number;
   /** The ids of the folders of AGENTS whose memories have not been brought. */
   readonly memories: readonly string[];
 }
@@ -1087,6 +1099,22 @@ export type MeterWhy =
   /** It looks for files next to it, and Tisty runs a copy kept in another folder. */
   | "beside";
 
+/** How the skills and the hooks of Tisty itself stand. */
+export type OwnState =
+  /** Some of them are on. */
+  | "on"
+  /** Some assistant waits for the person in Settings. */
+  | "asks"
+  /** None of them is on. */
+  | "off";
+
+/** What to do with the skills that fall short. */
+export type ShortAnswer =
+  /** Gives them to every assistant. */
+  | "give"
+  /** Leaves them as they are, on this computer. */
+  | "leave";
+
 /** What happens to a folder of a skill. */
 export type SkillChange =
   /** It gets a new copy. */
@@ -1158,6 +1186,8 @@ export type SkillReaderSaid =
 export interface SkillShort {
   /** The id of its document. */
   readonly id: string;
+  /** Whether the person chose on this computer to leave it as it is, with agents.resolveShort. */
+  readonly left: boolean;
   /** Its name. */
   readonly name: string;
   /** The names of the ones that read it. */

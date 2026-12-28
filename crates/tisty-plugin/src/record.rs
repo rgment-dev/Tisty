@@ -89,6 +89,19 @@ pub enum Standing {
 }
 
 impl Installed {
+    /// A record as this computer kept it, without what means nothing on its system: one approved before Tisty held it back
+    /// stops counting, with nothing to answer.
+    pub fn read(bytes: &[u8]) -> Option<Self> {
+        Self::read_on(bytes, &Here::now())
+    }
+
+    pub(crate) fn read_on(bytes: &[u8], here: &Here) -> Option<Self> {
+        let mut record: Self = serde_json::from_slice(bytes).ok()?;
+        record.declared.retain(|one| here.means(&one.id));
+        record.granted.retain(|one| here.means(&one.id));
+        Some(record)
+    }
+
     pub fn is_official(&self) -> bool {
         is_official(&self.id, self.provenance)
     }

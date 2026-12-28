@@ -49,11 +49,16 @@ const answered = async (cmd: string, args: Record<string, unknown>) => {
   return null;
 };
 
+const lags = new Map<string, number>();
+const pieces: string[] = [];
+
 let awaited = 0;
 
 Object.assign(window, {
   __TAURI_INTERNALS__: {
     invoke: async (cmd: string, args: Record<string, unknown>) => {
+      if (lags.has(cmd)) await new Promise((done) => setTimeout(done, lags.get(cmd)));
+      if (cmd === "view_piece") pieces.push((args.from as { file?: string } | null)?.file ?? "");
       if (!BRIDGED.has(cmd)) return answered(cmd, args);
       awaited += 1;
       try {
@@ -79,6 +84,7 @@ const { DeskProvider } = await import("/src/desk.tsx");
 const { t } = await import("/src/locales.ts");
 const { unnavigated } = await import("/src/unnavigated.ts");
 const { leftUnsaved } = await import("/src/saving.ts");
+const { CATCHES, caughtBy } = await import("/src/dropped.ts");
 const { asideWords } = await import("/src/keptAside.ts");
 window.addEventListener("keydown", unnavigated);
 
@@ -90,6 +96,9 @@ let file = "";
 // The other document of the window, for what a case leaves half done as it goes there.
 const OTHER = "other-0002";
 const OTHER_WORDS = "# Otro\n\nLo del otro.\n";
+let otherWords = OTHER_WORDS;
+let keysLost = 0;
+let attached: ((written: string) => boolean) | null = null;
 let goTo: (id: string) => void = () => {};
 
 type Filed = { id: string; file: string; title: string; folder: null; archived: false; away: false };
@@ -111,6 +120,10 @@ const Held = ({ first }: { readonly first: Filed }) => {
   const failed = (problem: unknown) => {
     // Told on purpose, and no error: the cell's words are kept aside for the document they were typed in.
     if (problem === t("tableKept")) return;
+    if (problem === t("keyNoPlace")) {
+      keysLost += 1;
+      return;
+    }
     errors.push(`docs: ${problem instanceof Error ? problem.message : JSON.stringify(problem)}`);
   };
   return createElement(
@@ -126,10 +139,15 @@ const open = async (doc: string) => {
   errors.length = 0;
   told.length = 0;
   refusing = null;
+  lags.clear();
+  pieces.length = 0;
+  attached = null;
   count += 1;
   file = `case${count}-0001`;
   kept(file, doc);
-  kept(OTHER, OTHER_WORDS);
+  otherWords = OTHER_WORDS;
+  kept(OTHER, otherWords);
+  keysLost = 0;
   const holder = document.createElement("div");
   holder.style.cssText = "display:flex;flex-direction:column;width:900px;height:760px";
   document.getElementById("root")?.append(holder);
@@ -164,12 +182,26 @@ Object.assign(window, {
       landed(kept(file, words));
     },
     other: () => disk.get(OTHER),
-    otherKept: () => disk.get(OTHER) === OTHER_WORDS,
+    otherIs: (words: string) => {
+      otherWords = words;
+      kept(OTHER, words);
+    },
+    otherKept: () => disk.get(OTHER) === otherWords,
+    keysLost: () => keysLost,
     shown: () =>
       document.querySelector("iframe")?.contentDocument?.querySelector<HTMLElement>(".page")?.innerText ?? "",
     errors: () => [...errors],
     consistent: async () => "ok",
     heard: () => [],
+    // What an answer of the window takes, long enough for another document to come in meanwhile.
+    lag: (cmd: string, ms: number) => {
+      lags.set(cmd, ms);
+    },
+    openedOf: () => pieces.map((one) => (one === file ? "its own" : one)),
+    letGo: () => {
+      attached = caughtBy(document.querySelector(`[${CATCHES}]`) as Element);
+    },
+    attached: (written: string) => attached?.(written) ?? false,
     refuse: (code: string | null) => {
       refusing = code;
     },

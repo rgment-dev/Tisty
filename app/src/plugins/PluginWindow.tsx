@@ -33,6 +33,7 @@ import { Zone } from "../ui/Zone";
 import { spokenAs } from "./host";
 import {
   FROM_WORD,
+  leavingWith,
   leftOutNow,
   refusedAs,
   stoppedNow,
@@ -122,7 +123,9 @@ export default function PluginWindow({ id, permission }: Props) {
 
   const turn = (asked: Asked, on: boolean) => {
     if (!on) setPointed(null);
-    if (on && (warningFor(kept?.row.official ?? false, asked) || asked.chosen)) setAllowing(asked);
+    const leaves = leavingWith(kept?.row.granted ?? [], [asked]).length > 0;
+    if (on && (warningFor(kept?.row.official ?? false, asked) || asked.chosen || leaves))
+      setAllowing(asked);
     else doing(pluginGrant(id, asked.key, on, false));
   };
 
@@ -137,6 +140,16 @@ export default function PluginWindow({ id, permission }: Props) {
       .catch(failed)
       .finally(() => setWorking(false));
   };
+
+  // Paused, what it asks for is all there is to see here, so it opens with it; once, or closing it would bring it back.
+  const waits = kept?.paused != null;
+  const shown = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the first time it is known to wait
+  useEffect(() => {
+    if (!waits || shown.current) return;
+    shown.current = true;
+    answer();
+  }, [waits]);
 
   const remove = async () => {
     const said = fill("pluginRemoveSure", name);

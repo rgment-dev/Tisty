@@ -340,28 +340,33 @@ describe("the menu inside AGENTS", () => {
     const at = { folders: [folder, agentsRoot, agentsClaude], docs: [] } as unknown as Papers;
     const then = vi.fn();
     stageFor(folder, at, then);
-    expect(then).toHaveBeenLastCalledWith(null);
+    expect(then).toHaveBeenLastCalledWith(null, null);
     expect(sent()).toEqual([]);
     stageFor(agentsClaude, at, then);
     await flush();
-    expect(then).toHaveBeenLastCalledWith("syncs");
+    expect(then).toHaveBeenLastCalledWith("syncs", {
+      at: "assistant",
+      id: "claude",
+      name: "Claude",
+      syncs: false,
+    });
     stageFor(agentsRoot, at, then);
     await flush();
-    expect(then).toHaveBeenLastCalledWith("syncs");
+    expect(then).toHaveBeenLastCalledWith("syncs", expect.anything());
     agentsAnswer.now = () =>
       Promise.resolve({ folder: "a1", held: 0, consented: false, allOn: true, assistants: [] });
     stageFor(agentsRoot, at, then);
     await flush();
-    expect(then).toHaveBeenLastCalledWith("unbrought");
+    expect(then).toHaveBeenLastCalledWith("unbrought", null);
     agentsAnswer.now = () =>
       Promise.resolve({ folder: "a1", held: 1, consented: false, allOn: true, assistants: [] });
     stageFor(agentsRoot, at, then);
     await flush();
-    expect(then).toHaveBeenLastCalledWith("brought");
+    expect(then).toHaveBeenLastCalledWith("brought", { at: "root", syncs: false });
     agentsAnswer.now = () => Promise.reject({ code: "x" });
     stageFor(agentsRoot, at, then);
     await flush();
-    expect(then).toHaveBeenLastCalledWith("syncs");
+    expect(then).toHaveBeenLastCalledWith("syncs", null);
     agentsAnswer.now = () =>
       Promise.resolve({ folder: "a1", held: 0, consented: true, allOn: true, assistants: [] });
   });

@@ -701,6 +701,67 @@ describe("a plugin's own window, paused for what its new version asks", () => {
     return screen.findByRole("dialog");
   };
 
+  describe("on its own", () => {
+    const dialog = () => screen.queryByRole("dialog");
+    const lookedAgain = async () => {
+      const before = called("plugin_kept").length;
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+        ipc.told.get("pluginsChanged")?.({ payload: null });
+      });
+      expect(called("plugin_kept").length).toBeGreaterThan(before);
+    };
+
+    it("opens the card of what it asks for without a click, asking once", async () => {
+      await paused([asking("links.read")]);
+
+      expect(await screen.findByRole("dialog")).toBeTruthy();
+      await lookedAgain();
+      expect(called("plugin_look_own")).toHaveLength(1);
+    });
+
+    it("stays shut after Cancel, until its button is pressed", async () => {
+      await paused([asking("links.read")]);
+      const card = await screen.findByRole("dialog");
+      await userEvent.click(within(card).getByRole("button", { name: t("cancel") }));
+      await waitFor(() => expect(dialog()).toBeNull());
+
+      await lookedAgain();
+
+      expect(dialog()).toBeNull();
+      expect(called("plugin_look_own")).toHaveLength(1);
+
+      expect(await look()).toBeTruthy();
+      expect(called("plugin_look_own")).toHaveLength(2);
+    });
+
+    it("does not open it again when the pause goes and comes back", async () => {
+      await paused([asking("links.read")]);
+      const card = await screen.findByRole("dialog");
+      await userEvent.click(within(card).getByRole("button", { name: t("cancel") }));
+      const waiting = ipc.kept as Kept;
+      const button = () => screen.queryByRole("button", { name: t("pluginPausedLook") });
+
+      ipc.kept = { ...waiting, paused: null };
+      await lookedAgain();
+      await waitFor(() => expect(button()).toBeNull());
+      ipc.kept = waiting;
+      await lookedAgain();
+      await waitFor(() => expect(button()).toBeTruthy());
+
+      expect(dialog()).toBeNull();
+      expect(called("plugin_look_own")).toHaveLength(1);
+    });
+
+    it("opens no card for one that is not paused", async () => {
+      await mount(row({ standing: "disabled", why: "unbacked" }));
+      await lookedAgain();
+
+      expect(called("plugin_look_own")).toHaveLength(0);
+      expect(dialog()).toBeNull();
+    });
+  });
+
   it("opens a dialog that lists what the new version asks for", async () => {
     await paused([asking("links.read"), asking("docs.read", { class: "medium" })]);
 

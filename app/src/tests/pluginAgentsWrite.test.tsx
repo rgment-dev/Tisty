@@ -17,6 +17,7 @@ import { pluginAgentsWrite, pluginAgentsYes, pluginCall, pluginLinkedYes } from 
 import { fill, t } from "../locales";
 import { type AGENTS_WRITES, writesAgents } from "../plugins/agentsProposing";
 import { handOf } from "../plugins/gesture";
+import { called } from "../plugins/methods";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
@@ -52,6 +53,7 @@ const looked = (over: Record<string, unknown> = {}) => ({
   print: "print-1",
   does: "applies",
   title: "Voice",
+  titles: [],
   to: null,
   loses: [],
   loose: [],
@@ -221,7 +223,7 @@ describe("a plugin asks to change what Agents writes", () => {
     vi.unstubAllGlobals();
   });
 
-  it("offers exactly the six methods, each patient and under agents.write", () => {
+  it("offers exactly the methods that write, each patient and under agents.write", () => {
     const methods = writesAgents(
       plugin(),
       handOf(() => true),
@@ -234,6 +236,7 @@ describe("a plugin asks to change what Agents writes", () => {
       "agents.copyRule",
       "agents.createSkill",
       "agents.moveSkill",
+      "agents.resolveShort",
       "agents.setHeader",
     ]);
     for (const one of Object.values(methods)) {
@@ -812,6 +815,10 @@ const WORDS = [
   "pluginAgentsFileChanges",
   "pluginAgentsFileRemoves",
   "pluginAgentsLeftWhy",
+  "pluginAgentsGivesTitle",
+  "pluginAgentsGives",
+  "pluginAgentsGivesThese",
+  "pluginAgentsGivesYes",
 ];
 
 const spoken = import.meta.glob<Record<string, string>>("@locales/*/app/plugins.json", {
@@ -831,5 +838,79 @@ describe("the words for a change of Agents", () => {
     expect(Object.keys(words ?? {}).filter((key) => key.startsWith("pluginAgents"))).toHaveLength(
       WORDS.length,
     );
+  });
+});
+
+const SHORT = {
+  short: [
+    { name: "alpha", id: "s-1", readers: ["Codex"], left: false },
+    { name: "beta", id: "s-2", readers: ["Codex"], left: false },
+  ],
+};
+
+const resolving = (answer: "give" | "leave", allowed = true) =>
+  ask("agents.resolveShort", {
+    args: { ids: ["s-1", "s-2"], answer },
+    allowed: () => allowed,
+  });
+
+const leftNow = async () => {
+  call.mockResolvedValueOnce(SHORT);
+  const said = (await called("acme", "agents.getReaders", {})) as typeof SHORT;
+  return said.short.map((one) => one.left);
+};
+
+describe("a plugin settles the skills only some assistants read", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("asks once to give them, with the name of each, and writes on the yes", async () => {
+    render(<PluginAsking />);
+    call.mockResolvedValue(looked({ does: "gives", title: null, titles: ["alpha", "beta"] }));
+    const answered = resolving("give");
+
+    const dialog = await screen.findByRole("dialog", {
+      name: fill("pluginAgentsGivesTitle", "Acme"),
+    });
+    expect(within(dialog).getByText(t("pluginAgentsGivesThese"))).toBeTruthy();
+    for (const name of ["alpha", "beta"]) expect(within(dialog).getByText(name)).toBeTruthy();
+    await answer("pluginAgentsGivesYes");
+
+    await expect(answered).resolves.toStrictEqual({ answer: "done" });
+    expect(write).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("leaves them with no question, and says so from then on", async () => {
+    render(<PluginAsking />);
+    call.mockResolvedValueOnce({ kind: "settled" });
+
+    await expect(resolving("leave")).resolves.toStrictEqual({ answer: "done" });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem("tisty.agents.shortLeft") ?? "[]")).toEqual([
+      "s-1",
+      "s-2",
+    ]);
+    expect(await leftNow()).toEqual([true, true]);
+  });
+
+  it("remembers what was left in an earlier window", async () => {
+    vi.resetModules();
+    localStorage.setItem("tisty.agents.shortLeft", JSON.stringify(["s-2", 7]));
+    const { withLeft } = await import("../plugins/leftShort");
+
+    const said = withLeft(SHORT) as typeof SHORT;
+
+    expect(said.short.map((one) => one.left)).toEqual([false, true]);
+  });
+
+  it.each(["give", "leave"] as const)("refuses to %s with no click behind it", async (answer) => {
+    render(<PluginAsking />);
+
+    await expect(resolving(answer, false)).rejects.toMatchObject({ code: "denied" });
+
+    expect(call).not.toHaveBeenCalled();
+    expect(localStorage.getItem("tisty.agents.shortLeft")).toBeNull();
   });
 });

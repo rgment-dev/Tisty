@@ -1,13 +1,16 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import type { PluginBarItem } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AGENTS_ICON, AGENTS_NAME, type AgentsAt, type AgentsState, agentsAt } from "../agentsSync";
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
 import type { ItemNow, Seen } from "../api/plugins";
+import type { Folded } from "../core";
 import { setOpen, setRunner } from "../plugins/host";
 import { countSaid, forgetItems, readItems, shownViewsOf } from "../plugins/items";
 import { barChoices, dropWaiting, viewChoices, withBars } from "../plugins/pluginChoices";
 import SidePluginViews from "../plugins/SidePluginViews";
 import { SEEN_WITHIN_MS } from "../plugins/soon";
+import { markup } from "../ui/Glyph";
 import type { Choice } from "../ui/Menu";
 
 const rust = vi.hoisted(() => ({
@@ -43,7 +46,7 @@ const plugin = (id: string, more: Partial<Contributes> = {}): OpenPlugin => ({
     blocks: [],
     ...more,
   },
-  granted: ["ui.commands", "ui.bars", "ui.views"],
+  granted: ["ui.commands", "ui.bars", "ui.views", "agents.read"],
 });
 
 const BOARD = { id: "main", title: "Board", icon: "kanban", entry: "board.html" };
@@ -243,6 +246,18 @@ describe("the entry of a plugin in the sidebar", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("says what its number means, and nothing of it without a number", async () => {
+    setOpen([plugin("alpha", { views: [BOARD] })]);
+    render(<SidePluginViews chosen={{ named: "tasks" }} onChoose={() => {}} />);
+    await say(said("main", { count: 3, countLabel: "3 ideas wait" }, "view"));
+    expect(screen.getByRole("button", { name: /^Board ?3 ideas wait$/ })).toBeTruthy();
+    expect(screen.getByTitle("Board · Name alpha · 3 ideas wait")).toBeTruthy();
+
+    await say(said("main", { countLabel: "3 ideas wait" }, "view"));
+    expect(screen.getByRole("button").textContent?.trim()).toBe("Board");
+    expect(screen.getByTitle("Board · Name alpha")).toBeTruthy();
+  });
+
   it("leaves the palette with it", async () => {
     const all = [plugin("alpha", { views: [BOARD] })];
     expect(shownViewsOf(all)).toHaveLength(1);
@@ -287,5 +302,148 @@ describe("countSaid", () => {
       "999",
       "999+",
     ]);
+  });
+});
+
+describe("the icons a plugin may ask for", () => {
+  it.each(["pause", "refresh", "download"])("include %s, which the window draws", (icon) => {
+    expect(markup(icon)).toBeTruthy();
+  });
+});
+
+describe("the options of a plugin in a folder of Agents", () => {
+  const PAUSE = bar("pause", {
+    where: "folder",
+    title: "Pause {name}",
+    when: { agents: "assistant", syncs: true },
+  });
+  const all = [
+    bar("root", { where: "folder", when: { agents: "root" } }),
+    bar("start", { where: "folder", when: { agents: "root", syncs: false } }),
+    PAUSE,
+    bar("resume", { where: "folder", when: { agents: "assistant", syncs: false } }),
+    bar("theirs", { where: "folder", when: { agents: "assistant" } }),
+    bar("any", { where: "folder" }),
+  ];
+  const offered = (at: AgentsAt | null) => {
+    setOpen([plugin("alpha", { bars: all })]);
+    return barChoices("folder", seen({ alpha: null }), { folder: "F1" }, failWith, at);
+  };
+  const claude = (syncs: boolean | null): AgentsAt => ({
+    at: "assistant",
+    id: "claude",
+    name: "Claude",
+    syncs,
+  });
+
+  it("show those of the folder they name, and none of them outside Agents", () => {
+    expect(ids(offered(null))).toEqual(["any"]);
+    expect(ids(offered({ at: "root", syncs: true }))).toEqual(["root", "any"]);
+    expect(ids(offered({ at: "root", syncs: false }))).toEqual(["root", "start", "any"]);
+  });
+
+  it("wait for the sync of the assistant, and offer neither while the whole folder is paused", () => {
+    expect(ids(offered(claude(true)))).toEqual(["pause", "theirs", "any"]);
+    expect(ids(offered(claude(false)))).toEqual(["resume", "theirs", "any"]);
+    expect(ids(offered(claude(null)))).toEqual(["theirs", "any"]);
+  });
+
+  it("name the assistant and tell the command whose folder it was run on", () => {
+    const [pause] = offered(claude(true));
+    expect(pause.label).toBe("Pause Claude");
+    pause.onPick?.();
+    expect(JSON.stringify(runner.mock.calls)).toContain('"agent":"claude"');
+  });
+
+  it("tell no assistant to an option that names none", () => {
+    const all = offered(claude(true));
+    all[all.length - 1].onPick?.();
+    expect(runner).toHaveBeenCalledOnce();
+    expect(JSON.stringify(runner.mock.calls)).not.toContain('"agent"');
+  });
+
+  it("come with the menu that opens on the folder", async () => {
+    rust.sees = () => Promise.resolve(seen({ alpha: null }));
+    setOpen([plugin("alpha", { bars: [PAUSE] })]);
+    const open = vi.fn();
+    withBars("folder", "F1", { folder: "F1" }, failWith, open, claude(true));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    expect(open.mock.calls[0][0].map((one: Choice) => one.label)).toEqual(["Pause Claude"]);
+  });
+});
+
+describe("where in Agents a folder stands", () => {
+  const folder = (id: string, name: string, parent: string | null, more: Partial<Folded> = {}) =>
+    ({ id, name, parent, icon: null, ...more }) as Folded;
+  const theirs = { computer: undefined, mine: true, room: true };
+  const folders = [
+    folder("A", AGENTS_NAME, null, { icon: AGENTS_ICON }),
+    folder("C", "Claude", "A"),
+    folder("S", "skills", "C"),
+    folder("G", "Global", "A"),
+    folder("M", "desk", "A", { agents: { computer: "Desk", mine: true, room: false } }),
+    folder("MC", "Claude", "M", { agents: theirs }),
+    folder("O", "lap", "A", { agents: { computer: "Laptop", mine: false, room: false } }),
+    folder("OC", "Claude", "O", { agents: { mine: false, room: true } }),
+    folder("X", "Elsewhere", null),
+  ];
+  const state = (allOn: boolean, on = true) =>
+    ({
+      folder: "A",
+      held: 1,
+      consented: true,
+      allOn,
+      assistants: [{ id: "claude", on }],
+    }) as unknown as AgentsState;
+  const at = (id: string, now: AgentsState) =>
+    agentsAt(folders.find((one) => one.id === id) as Folded, folders, now);
+
+  it("says the root with whether it syncs, and nothing before anything was brought", () => {
+    expect(at("A", state(true))).toEqual({ at: "root", syncs: true });
+    expect(at("A", state(false))).toEqual({ at: "root", syncs: false });
+    const nothing = { ...state(false), held: 0, consented: false };
+    expect(at("A", nothing)).toBeNull();
+  });
+
+  it("says the assistant of this computer for its folder and those inside it", () => {
+    const claude = { at: "assistant", id: "claude", name: "Claude", syncs: true };
+    for (const id of ["C", "S", "MC"]) expect(at(id, state(true)), id).toEqual(claude);
+    expect(at("C", state(true, false))).toEqual({ ...claude, syncs: false });
+    expect(at("C", state(false))).toEqual({ ...claude, syncs: null });
+  });
+
+  it("says nothing of another computer, of a folder of no assistant or outside Agents", () => {
+    for (const id of ["G", "M", "O", "OC", "X"]) expect(at(id, state(true)), id).toBeNull();
+  });
+});
+
+describe("the options for Agents of a plugin that is not one of Tisty's own", () => {
+  it("name the assistant and give its command the agent, as those of Agents do", () => {
+    setOpen([
+      plugin("someone-else", {
+        bars: [
+          bar("pause", {
+            where: "folder",
+            title: "Stop {name}",
+            when: { agents: "assistant", syncs: true },
+          }),
+        ],
+      }),
+    ]);
+    const at: AgentsAt = { at: "assistant", id: "codex", name: "Codex", syncs: true };
+    const all = barChoices(
+      "folder",
+      seen({ "someone-else": null }),
+      { folder: "F1" },
+      failWith,
+      at,
+    );
+
+    expect(all.map((one) => one.label)).toEqual(["Stop Codex"]);
+    all[0].onPick?.();
+
+    const said = JSON.stringify(runner.mock.calls);
+    expect(said).toContain('"someone-else"');
+    expect(said).toContain('"agent":"codex"');
   });
 });

@@ -119,10 +119,8 @@ impl Captures {
             .filter(|(_, opened)| !opened.contributes.captures.is_empty())
             .map(|(record, opened)| Modes::of(record, opened))
             .collect();
-        // Tisty's own first; the rest by id, so a mode does not move as others come and go.
-        fresh.sort_by(|one, other| {
-            (!one.official, &one.plugin).cmp(&(!other.official, &other.plugin))
-        });
+        // By name, so a mode does not move as others come and go.
+        fresh.sort_by_cached_key(|one| (one.name.to_lowercase(), one.plugin.clone()));
         fresh
     }
 

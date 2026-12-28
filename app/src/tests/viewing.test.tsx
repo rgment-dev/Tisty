@@ -35,7 +35,16 @@ vi.mock("@tauri-apps/api/event", () => ({
   emitTo: () => Promise.resolve(),
 }));
 
-const closing: { heard: (() => Promise<void>) | null; closed: number } = { heard: null, closed: 0 };
+const closing: {
+  heard: ((event: { preventDefault: () => void }) => Promise<void>) | null;
+  closed: number;
+} = { heard: null, closed: 0 };
+const leaving: { heard: ((said: { payload: number }) => void) | null } = { heard: null };
+const closes = async () => {
+  let kept = false;
+  await act(() => closing.heard?.({ preventDefault: () => (kept = true) }) ?? Promise.resolve());
+  return !kept;
+};
 
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
@@ -47,7 +56,11 @@ vi.mock("@tauri-apps/api/window", () => ({
       closing.closed += 1;
       return Promise.resolve();
     },
-    onCloseRequested: (heard: () => Promise<void>) => {
+    listen: (word: string, heard: (said: { payload: number }) => void) => {
+      if (word === "blockLeaving") leaving.heard = heard;
+      return Promise.resolve(() => {});
+    },
+    onCloseRequested: (heard: typeof closing.heard) => {
       closing.heard = heard;
       return Promise.resolve(() => {});
     },
@@ -230,10 +243,64 @@ describe("a widget's code in its own window", () => {
     opened(true);
     const field = await screen.findByRole("textbox", { name: t("viewCode") });
     fireEvent.change(field, { target: { value: "<b>5</b>\n" } });
-    await act(() => closing.heard?.() ?? Promise.resolve());
+    expect(await closes()).toBe(true);
     expect(asked("piece_save").map((one) => one.args)).toEqual([{ now: "<b>5</b>\n" }]);
     await act(() => vi.advanceTimersByTimeAsync(800));
     expect(asked("piece_save")).toHaveLength(1);
+  });
+
+  it("stays open once with its reason when what is still waiting is refused", async () => {
+    opened(true);
+    const field = await screen.findByRole("textbox", { name: t("viewCode") });
+    fireEvent.change(field, { target: { value: "<b>6</b>\n" } });
+    ipc.refused = { code: "pieceMoved", name: "Notas" };
+
+    expect(await closes()).toBe(false);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(await closes()).toBe(true);
+  });
+
+  it("saves the last words before it answers that Tisty may leave", async () => {
+    opened(true);
+    const field = await screen.findByRole("textbox", { name: t("viewCode") });
+    expect(asked("piece_answers").map((one) => one.args)).toEqual([{ says: "hears" }]);
+    fireEvent.change(field, { target: { value: "<b>7</b>\n" } });
+
+    await act(async () => leaving.heard?.({ payload: 3 }));
+
+    const told = ipc.calls.map((one) => one.cmd).filter((one) => one.startsWith("piece_"));
+    expect(told).toEqual(["piece_answers", "piece_answers", "piece_save", "piece_answers"]);
+    expect(asked("piece_answers").map((one) => one.args)).toEqual([
+      { says: "hears" },
+      { says: "saving", round: 3 },
+      { says: "saved", round: 3 },
+    ]);
+  });
+
+  it("answers that they were not saved, so Tisty stays", async () => {
+    opened(true);
+    const field = await screen.findByRole("textbox", { name: t("viewCode") });
+    fireEvent.change(field, { target: { value: "<b>8</b>\n" } });
+    ipc.refused = { code: "pieceMoved", name: "Notas" };
+
+    await act(async () => leaving.heard?.({ payload: 4 }));
+
+    expect(asked("piece_answers")[2].args).toEqual({ says: "refused", round: 4 });
+    await act(async () => leaving.heard?.({ payload: 5 }));
+    expect(asked("piece_answers")[4].args).toEqual({ says: "saved", round: 5 });
+  });
+
+  it("keeps Tisty once for what was refused a while before, though closing alone goes on", async () => {
+    opened(true);
+    const field = await screen.findByRole("textbox", { name: t("viewCode") });
+    ipc.refused = { code: "pieceMoved", name: "Notas" };
+    fireEvent.change(field, { target: { value: "<b>9</b>\n" } });
+    await act(() => vi.advanceTimersByTimeAsync(800));
+
+    await act(async () => leaving.heard?.({ payload: 6 }));
+
+    expect(asked("piece_answers")[2].args).toEqual({ says: "refused", round: 6 });
+    expect(await closes()).toBe(true);
   });
 
   it("indents with Tab instead of leaving the code", async () => {

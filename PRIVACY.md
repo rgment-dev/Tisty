@@ -778,12 +778,13 @@ above.
 | **What it needs** | A 24-word phrase, made on your computer and confirmed by typing three of its words, and every one of your computers on 1.36 or later. Tisty names any computer that is behind |
 | **What it encrypts** | Every file of your store in that cloud: the history, the documents and the attachments. Each one goes into a `sealed/` folder beside the old copy, under the same name, sealed with XChaCha20-Poly1305 under a key that comes from your phrase. Each seal is bound to the cloud and to the file's name, so a file cannot be passed off as another or moved |
 | **What the provider still sees** | As Tisty itself warns before you start: the provider keeps earlier unencrypted versions for a while, in its history and its bin; the names and sizes of the files and how many computers you have stay visible; and while it encrypts, your cloud takes twice the room, until you delete the old copy. Documents are named by an identifier rather than their title, but an attachment's name is a lowercased form of the file's own name. The provider still sees when files change and the address and time of each request |
-| **What stays unencrypted** | `tisty.toml`, which says what the folder is and now also that it is encrypted and with which store; `moved.json`, the signed note left when a computer moves elsewhere; the store's identifier in `store/`; a small mark, `sealed/sealed.mark`, which lets a phrase be checked before anything comes down; and the `knock/` folder, where your computers ask each other for the key. An ask in `knock/` carries the name you gave that computer in Tisty |
+| **What stays unencrypted** | `tisty.toml`, which says what the folder is and now also that it is encrypted, with which store and how many times its key was changed; `moved.json`, the signed note left when a computer moves elsewhere; the store's identifier in `store/`; a small mark, `sealed/sealed.mark`, which lets a phrase be checked before anything comes down; and the `knock/` folder, where your computers ask each other for the key. An ask in `knock/` carries the name you gave that computer in Tisty |
 | **The old copy** | It stays as it was until you press *Delete the unencrypted copy*, which deletes only the files whose encrypted copy is already there and the documents you deleted since. Until the last step, cancelling loses nothing. A file too big for the provider to take encrypted is left out and stays as it is |
 | **Where the phrase lives** | On the computer where you made it and on the ones where you press *Keep my phrase on this computer*, in the system keychain on macOS or, on Windows, in a DPAPI-sealed file apart from the cloud tokens, which the installer's uninstaller leaves in place. On a copy from the Microsoft Store that file belongs to the package, so expect it to go when you uninstall: keep your phrase outside Tisty first. It is never synced, backed up or put in a parcel. You can show it again in Settings › Security or save it as a PDF; keep that outside Tisty. It never passes through our hands, so nobody can give it back to you |
 | **Your other computers** | A computer that already syncs with you asks for the key on its own, and another of yours that holds it answers, as soon as one of them has Tisty open. A new computer chooses *Let in from another computer* and shows twenty digits, which you type on one of your computers that already reads the encrypted cloud. Or you can type your 24 words on it with *Open my cloud with the phrase*: only the key of your cloud stays on that computer, never the phrase. Either way the key travels only inside the cloud, sealed for that one computer, and is kept in its keychain or, on Windows, in the same sealed folder as the phrase |
+| **Another key** | Since 1.61, *Encrypt again with another key* seals the cloud again, from the encrypted copy and never through an unencrypted one, with a key that comes from the same phrase. It asks first that you delete the unencrypted copy and that every computer be on 1.61. While it copies, the cloud takes twice the room; then the copy with the earlier key is deleted, and if some of it is left Tisty says so and deletes it when you ask. Whatever the provider kept from before, in its history, its bin or its own copies, still opens with the earlier key |
 | **Who can open it** | Only someone with your phrase or one of your computers. Not the provider, and not us: there is no copy of the key anywhere else, so if you lose the phrase and all your computers, the encrypted data is lost |
-| **Going back** | *Decrypt my cloud* copies everything back unencrypted and deletes the encrypted copy. It leaves a signed note, `knock/unsealed.json`, so your other computers follow without you doing anything on each one. Your phrase stays yours |
+| **Going back** | *Decrypt my cloud* copies everything back unencrypted and deletes the encrypted copy. It leaves a signed note, `knock/unsealed.json`, so your other computers follow without you doing anything on each one. Your phrase stays yours. A cloud whose key was changed cannot be decrypted in place yet: to leave it unencrypted, move to a folder on your computer from Settings › Sync |
 
 ## Your assistants' files, in Agents
 
@@ -1337,13 +1338,28 @@ Tisty's own and for theirs.
   `ui.blocks` too, it may list the blocks of its own languages in those
   documents, never in an archived one. A task's page is a document, so it takes
   both reads. A command of a plugin, or a view of its own as you open it, learns
-  which task or document you have open only when it may read it.
+  which task or document you have open only when it may read it. A plugin that
+  may read your links gets a small copy of a picture, never the file. If the
+  picture is only in your cloud, Tisty downloads it when you click or press a
+  key in that plugin's page, one for each time. Of a task you completed, it also
+  sees the day it counts for.
+- **What it is told.** With `events.hear`, a plugin is told when a task, a
+  document, a link or the sync changes, only if it may read what changed. For
+  tasks it is told which ones; for the rest, only that something changed.
 - **The blocks it draws.** With `ui.blocks`, a plugin draws the blocks of its own
   languages and is handed the words of each of those, never the document's title
   nor anything else in it. That holds also where it may not read the document,
   your diary included. In a kind of document you hid from plugins, the block stays
-  as its code, also when you print, export or share; only Tisty's own plugins
-  still draw theirs there.
+  as its code, also when you print, export or share. Only the plugin that draws
+  your Mermaid diagrams still draws them there, and only while none of its
+  permissions lets it reach the internet, change anything else in Tisty, or keep
+  its words for later. It can copy them only after you click or press a key
+  inside the diagram, and save them to a file only through your computer's own
+  dialog.
+- **The pictures, sounds and films of a document.** A plugin that draws your
+  entries can show in its page the pictures they hold, and play their sounds
+  and films. Tisty serves each file from this computer, only to that plugin and
+  until it closes. The page can show it or play it, but cannot read it.
 - **What was written on your tasks.** With `tasks.journal`, a plugin sees the
   pull requests, issues, pending items and notes of the tasks it may also read,
   when each was written, and whether by you, by an assistant or by a plugin,
@@ -1431,7 +1447,9 @@ Tisty's own and for theirs.
   in this computer and which assistants it found, the name and kind of each
   rule, skill, memory and hook in AGENTS that it may also read as a document,
   which assistants read those skills, how often those hooks and skills ran in
-  the last month, and which files of yours could still come in. It never sees
+  the last month, and which files of yours could still come in. It also
+  sees whether Tisty's own skills and hooks are on, and which skills you chose to
+  leave as they are. It never sees
   what a file outside Tisty says, nor a WSL distribution without
   `platform.wsl`. Places on the disk are told from `~`, so your user's folder is
   not named; one you moved out of it is told whole.

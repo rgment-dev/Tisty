@@ -40,6 +40,7 @@ import type {
   AgentsPlanSkillArgs,
   AgentsResolveChangeArgs,
   AgentsResolveDraftArgs,
+  AgentsResolveShortArgs,
   AgentsRunHookArgs,
   AgentsRunSyncArgs,
   AgentsSetHeaderArgs,
@@ -361,6 +362,16 @@ export interface TistyMethods {
    */
   "agents.moveSkill": { args: AgentsMoveSkillArgs; value: Answered };
   /**
+   * Settles the skills for every assistant that only some of those found here read. To give them,
+   * Tisty asks the person once for all of them, with their names and every file that would change,
+   * and only their yes does it, for what was shown alone. To leave them, it asks nothing and writes
+   * in no file: left says so from then on in agents.getReaders, and no call takes it back, though
+   * they can still be given. Once for a click or a key in the view that asks, within a second, or
+   * while one of its commands runs; a yes makes room for one more. Permission `agents.write`
+   * (critical) and `docs.read` (minimal). Since 1.0.
+   */
+  "agents.resolveShort": { args: AgentsResolveShortArgs; value: Answered };
+  /**
    * Opens the dialog where the person picks which rules, skills and memories of their assistants to
    * bring. The plugin names no file and is told of none: only how many came in. Once for a click or
    * a key in the view that asks, within a second, or while one of its commands runs; a yes makes
@@ -523,15 +534,24 @@ export interface TistyMethods {
   "docs.listEntries": { args: DocsListEntriesArgs; value: DocEntries };
   /**
    * Draws entries of one document the plugin reaches. HTML ready to put on the page, to be seen
-   * with words.css of the sdk: its pictures inside, reduced to 1280 pixels, its formulas as MathML
-   * and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million
-   * characters at a time, and next brings what did not fit or was not ready in time; a picture too
-   * big or too slow for an answer of its own is a link. A task or a document it cites shows the
-   * words written in the document. A widget is its code, and a sound, a video or a picture from the
-   * internet is a link. A note among the words of a day keeps its paper and its color. The headings
-   * are left out: docs.listEntries says them. Takes no words of the plugin, only entries.
-   * Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked`
-   * (medium) too. Since 1.0.
+   * with words.css of the sdk: its pictures from an address of the plugin that Tisty serves as the
+   * page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty
+   * wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not
+   * fit or was not ready in time. A task or a document it cites shows the words written in the
+   * document. A sound and a film play in place or are a card that opens them, by the computer, and
+   * a page never counts on which element brings them. Put it on the page as it comes: with its
+   * elements or their attributes taken out or changed, a sound, a film or the preview of a link may
+   * stop working. Only loading may be changed, in a picture, to bring it before it is seen. Each
+   * address lasts until the plugin closes. A page shows or plays what is there and learns how large
+   * and how long it is, but may not read its bytes. A file on a line of its own is a card, and so
+   * is a picture only the cloud holds. In a sentence they are links, and so is a picture from the
+   * internet: nothing is asked of it. A link to another document also carries data-glance: kept as
+   * it is, Tisty shows a preview of that document when the person rests the pointer on the link,
+   * and the page is told nothing of it. A widget is a card too. docs.openLink opens what a card
+   * stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or
+   * tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only
+   * entries. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
+   * `docs.locked` (medium) too. Since 1.0.
    */
   "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
   /**
@@ -602,9 +622,9 @@ export interface TistyMethods {
   /**
    * Asks the person to take one entry out of a document, or one piece of it. Tisty shows the person
    * the lines that would go, and only their yes takes them out. A whole entry goes with its
-   * heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the
-   * plugin, within a second. Tisty keeps what the document said before in its history. Permission
-   * `docs.write` (medium). Since 1.0.
+   * heading, and a day with the last of its pieces, unless keepNotes leaves its notes. Once for a
+   * click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said
+   * before in its history. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.deleteEntry": { args: DocsDeleteEntryArgs; value: EntryDeleted };
   /**
@@ -687,8 +707,10 @@ export interface TistyMethods {
   /**
    * Reads a small picture of a file beside something the plugin reaches. Tisty draws it anew from
    * the picture, and never hands over the file. It is null for what is no picture, for one Tisty
-   * cannot draw anew, as an SVG or an AVIF, and for a file that is not on this computer. Permission
-   * `links.read` (minimal). Since 1.0.
+   * cannot draw anew, as an SVG or an AVIF, and for a file that is not on this computer. One that
+   * only the cloud holds is brought down when the page is in sight and the person pressed in it in
+   * the last second, one for each press; if it takes longer than the call, a later one finds it
+   * here. Permission `links.read` (minimal). Since 1.0.
    */
   "links.getPreview": { args: LinksGetPreviewArgs; value: Preview | null };
   /**
@@ -865,7 +887,7 @@ export interface TistyMethods {
    * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
    * on this computer and shows it when it opens, until the plugin is turned off, removed or
    * updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its
-   * id. Permission `ui.trees` (minimal). Since 1.0.
+   * id. Permission `ui.trees` (minimal). Part of it needs `ui.commands` (minimal) too. Since 1.0.
    */
   "tree.show": { args: TreeShowArgs; value: null };
   /**
@@ -897,11 +919,11 @@ export interface TistyMethods {
   "ui.save": { args: UiSaveArgs; value: Answered };
   /**
    * Shows, hides, disables, marks or counts the plugin's own entries. Only what its manifest
-   * declares, and never its words: titles and reasons come from the manifest. It lasts while the
-   * plugin is on, so a plugin says it again when it starts. What is in a block's window changes
-   * from the page of that window and only there: each window has its own. Permission `ui.bars`
-   * (minimal) or `ui.views` (minimal) or `ui.sheets` (medium) or `ui.sheets-others` (risky). Part
-   * of it needs `ui.blocks` (minimal) and `ui.commands` (minimal) too. Since 1.0.
+   * declares, and never the name of an entry nor its reason, which come from the manifest. It lasts
+   * while the plugin is on, so a plugin says it again when it starts. What is in a block's window
+   * changes from the page of that window and only there: each window has its own. Permission
+   * `ui.bars` (minimal) or `ui.views` (minimal) or `ui.sheets` (medium) or `ui.sheets-others`
+   * (risky). Part of it needs `ui.blocks` (minimal) and `ui.commands` (minimal) too. Since 1.0.
    */
   "ui.setItems": { args: UiSetItemsArgs; value: null };
 }

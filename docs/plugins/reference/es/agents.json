@@ -327,13 +327,36 @@
         "changed": "Algo cambió mientras la persona revisaba, y no se escribió nada."
       }
     },
+    "agents.resolveShort": {
+      "does": "Resuelve las skills que no llegan a Claude Code: las da a todos los agentes o las deja como están.",
+      "notes": [
+        "Con `give`, Tisty pregunta a la persona una sola vez por todas las skills. Muestra sus nombres y cada archivo que cambiaría. El cambio se hace solo si lo acepta, y se limita a lo que se mostró.",
+        "Con `leave`, no pregunta ni escribe ningún archivo. Desde entonces, `agents.getReaders` las devuelve con `left` en `true` en este equipo. Ninguna llamada lo deshace, aunque se pueden dar más adelante.",
+        "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más."
+      ],
+      "params": {
+        "ids": "Identificadores de las skills, como los devuelve `agents.getReaders` en `short`. De 1 a 200, sin repetir.",
+        "answer": "Qué hacer con ellas."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso, o la llamada no responde a una acción reciente de la persona.",
+        "invalid": "`ids` está vacío, tiene más de 200 o repite alguno.",
+        "agents-off": "La persona no autorizó Agentes en este equipo.",
+        "missing": "Una de las skills sí llega a Claude Code, o `docs.read` no alcanza todos los documentos afectados.",
+        "unfit": "Una de ellas tiene texto que la persona no ha aprobado, o ya hay otra skill con su nombre.",
+        "locked": "Uno de los documentos que cambiarían está bloqueado o archivado.",
+        "changed": "Algo cambió mientras la persona revisaba, y no se escribió nada."
+      }
+    },
     "agents.openImport": {
       "does": "Abre el diálogo de Tisty donde la persona elige qué reglas, skills y memorias de sus agentes quiere traer.",
       "notes": [
         "El plugin no puede proponer archivos ni sabe cuáles se eligieron. Solo recibe cuántos documentos se trajeron.",
         "Requiere una acción reciente de la persona: un clic o una tecla en la vista, hasta un segundo antes, o un comando del plugin en curso. Cada clic o tecla permite una pregunta. Si la persona la acepta, permite una más."
       ],
-      "params": {},
+      "params": {
+        "again": "Si es `true`, Tisty vuelve a mirar los archivos de los agentes antes de abrir el diálogo, y solo lo nuevo viene marcado. Si se omite, no viene nada marcado."
+      },
       "errors": {
         "denied": "El plugin no tiene el permiso, o la llamada no responde a una acción reciente de la persona.",
         "agents-off": "La persona todavía no autorizó Agentes en este equipo. Esa autorización solo la pide Tisty."
@@ -583,7 +606,16 @@
         "folder": "Identificador de la carpeta Agentes, o `null` si no existe.",
         "held": "Cantidad de documentos que contiene la carpeta, sin contar los archivados.",
         "home": "Identificador de la carpeta de este equipo dentro de Agentes. Es `null` hasta que se crea algo propio de este equipo.",
-        "hookAgents": "Agentes que admiten hooks, estén o no en este equipo."
+        "hookAgents": "Agentes que admiten hooks, estén o no en este equipo.",
+        "own": "Cómo están en este equipo las skills y los hooks de Tisty, o `null` si no hay nada que mostrar de ellos."
+      }
+    },
+    "OwnState": {
+      "is": "Cómo están las skills y los hooks de Tisty.",
+      "values": {
+        "on": "Alguno está activo.",
+        "asks": "Un agente necesita que la persona revise algo en Configuración.",
+        "off": "Ninguno está activo."
       }
     },
     "AgentFound": {
@@ -826,7 +858,8 @@
       "fields": {
         "bytes": "Tamaño de la copia, en bytes.",
         "copy": "Número de la copia. Se usa en `agents.getCopy` y `agents.keep`.",
-        "pinned": "Si la copia se conserva siempre, como la del archivo original."
+        "pinned": "Si la copia se conserva siempre, como la del archivo original.",
+        "savedAt": "Fecha y hora en que se guardó. Es `null` si no se conoce."
       }
     },
     "AgentPlaceState": {
@@ -1487,7 +1520,8 @@
       "fields": {
         "id": "Identificador de su documento.",
         "name": "Nombre de la skill.",
-        "readers": "Nombres de los agentes que sí la leen."
+        "readers": "Nombres de los agentes que sí la leen.",
+        "left": "Si la persona eligió, en este equipo, dejarla como está."
       }
     },
     "AgentsGetReadersArgs": {
@@ -1529,7 +1563,8 @@
       "is": "Archivos y memorias de los agentes que todavía se pueden traer a la carpeta Agentes.",
       "fields": {
         "files": "Rutas de los archivos que se pueden traer, con el formato de `path` en `AgentPlace`. Es `null` hasta que la persona autoriza Agentes en este equipo.",
-        "memories": "Identificadores de las carpetas de Agentes cuyas memorias todavía no se trajeron."
+        "memories": "Identificadores de las carpetas de Agentes cuyas memorias todavía no se trajeron.",
+        "fresh": "Cuántos de `files` son nuevos desde la última vez que la persona miró, en este equipo. `agents.openImport` con `again` cuenta como mirar."
       }
     },
     "AgentsGetWaitingArgs": {
@@ -1542,6 +1577,13 @@
         "to": "Agentes que recibirán la skill a partir de ahora."
       }
     },
+    "AgentsResolveShortArgs": {
+      "is": "Parámetros de `agents.resolveShort`.",
+      "fields": {
+        "ids": "Identificadores de las skills, como los devuelve `agents.getReaders` en `short`. De 1 a 200, sin repetir.",
+        "answer": "Qué hacer con ellas."
+      }
+    },
     "AgentsImported": {
       "is": "Resultado del diálogo para traer archivos de los agentes.",
       "fields": {
@@ -1550,7 +1592,10 @@
       }
     },
     "AgentsOpenImportArgs": {
-      "is": "Parámetros de `agents.openImport`."
+      "is": "Parámetros de `agents.openImport`.",
+      "fields": {
+        "again": "Si es `true`, Tisty vuelve a mirar los archivos de los agentes antes de abrir el diálogo, y solo lo nuevo viene marcado. Si se omite, no viene nada marcado."
+      }
     },
     "AgentsResolveDraftArgs": {
       "is": "Parámetros de `agents.resolveDraft`.",
@@ -1709,6 +1754,13 @@
       "values": {
         "approve": "El de aprobar.",
         "discard": "El de descartar."
+      }
+    },
+    "ShortAnswer": {
+      "is": "Qué hacer con las skills que no llegan a Claude Code.",
+      "values": {
+        "give": "Darlas a todos los agentes.",
+        "leave": "Dejarlas como están, en este equipo."
       }
     },
     "HookAgent": {

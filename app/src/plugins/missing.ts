@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { type Asked, type Kept, pluginKept, pluginsListed } from "../api/pluginKeeping";
+import type { FolderRoot } from "./folders";
 import { MERMAID, openPlugins, useHosted } from "./host";
 import { shutFor } from "./keeping";
 
-/** What nobody open draws: the documents of a type, or the blocks of a diagram. */
-export type Undrawn = { readonly kind: string } | "diagrams";
+/** What nobody open draws: the documents of a type, a folder of Tisty's own, or the blocks of a diagram. */
+export type Undrawn = { readonly kind: string } | { readonly folder: FolderRoot } | "diagrams";
 
 const given = ({ row }: Kept, permission: RegExp): Asked[] =>
   [...row.granted, ...row.off].filter((one) => permission.test(one.id));
@@ -13,12 +14,16 @@ const reaches = ({ reach }: Asked, kind: string): boolean =>
   reach === kind || (typeof reach === "object" && "type" in reach && reach.type === kind);
 
 // A package that is no longer the one approved says nothing of itself, so what the person gave it says what it drew.
-const drew = (kept: Kept, undrawn: Undrawn): boolean => {
+export const drew = (kept: Kept, undrawn: Undrawn): boolean => {
   const adds = kept.package?.contributes;
   if (undrawn === "diagrams")
     return adds
       ? adds.blocks.some((one) => one.language === MERMAID)
       : given(kept, /^ui\.blocks$/).length > 0;
+  if ("folder" in undrawn)
+    return adds
+      ? (adds.trees ?? []).some((one) => one.root === undrawn.folder)
+      : given(kept, /^ui\.trees$/).length > 0;
   const { kind } = undrawn;
   return adds
     ? (adds.sheets ?? []).some((one) => one.kind === kind)

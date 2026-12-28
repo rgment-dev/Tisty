@@ -12,7 +12,7 @@ import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { setOpen } from "../plugins/host";
 import { readTrees } from "../plugins/trees";
-import { inSkill, useAgentRows } from "../ui/agentRows";
+import { inSkill, UNREAD_ROWS, useAgentRows } from "../ui/agentRows";
 import Tree from "../ui/Tree";
 import { keeperPlugin, standingOf } from "./agentsHosted";
 
@@ -115,6 +115,52 @@ describe("asking for the rows", () => {
     expect(ipc.rows).toBe(2);
     expect(ipc.only[1]).toEqual(["d-7"]);
     expect(result.current.get("d-1")?.label).toBe("Horario laboral");
+  });
+
+  it("is unread until the first answer, and never again once the folder was there with nothing in it", async () => {
+    ipc.answer = () => new Promise(() => {});
+    const full = renderHook(() => useAgentRows(PAPERS));
+    expect(full.result.current).toBe(UNREAD_ROWS);
+
+    const { result, rerender } = renderHook(({ papers }) => useAgentRows(papers), {
+      initialProps: { papers: { ...PAPERS, folders: [], docs: [] } as typeof PAPERS },
+    });
+    rerender({ papers: PAPERS });
+    expect(result.current).toBe(UNREAD_ROWS);
+
+    const bare = renderHook(({ papers }) => useAgentRows(papers), {
+      initialProps: { papers: { ...PAPERS, docs: [] } as typeof PAPERS },
+    });
+    bare.rerender({ papers: PAPERS });
+    expect(bare.result.current).not.toBe(UNREAD_ROWS);
+  });
+
+  it("waits only a moment for an answer, however many times its files change meanwhile", async () => {
+    vi.useFakeTimers();
+    ipc.answer = () => new Promise(() => {});
+    const { result, rerender } = renderHook(({ papers }) => useAgentRows(papers), {
+      initialProps: { papers: PAPERS },
+    });
+    for (const nth of [1, 2, 3]) {
+      act(() => vi.advanceTimersByTime(250));
+      rerender({ papers: { ...PAPERS, docs: [...DOCS, doc(`d-${nth + 10}`, "x")] } });
+    }
+    expect(result.current).toBe(UNREAD_ROWS);
+    act(() => vi.advanceTimersByTime(50));
+    expect(result.current).not.toBe(UNREAD_ROWS);
+    vi.useRealTimers();
+  });
+
+  it("takes the answer that comes after the wait", async () => {
+    vi.useFakeTimers();
+    const slow: { give?: (rows: AgentRow[]) => void } = {};
+    ipc.answer = () => new Promise((give) => (slow.give = give));
+    const { result } = renderHook(() => useAgentRows(PAPERS));
+    act(() => vi.advanceTimersByTime(900));
+    expect(result.current.size).toBe(0);
+    await act(async () => slow.give?.(ROWS));
+    expect(result.current.get("d-1")?.label).toBe("Horario laboral");
+    vi.useRealTimers();
   });
 
   it("forgets a document that left AGENTS at once, and one whose card is gone once asked", async () => {

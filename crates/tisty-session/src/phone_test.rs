@@ -174,3 +174,52 @@ fn a_phone_round_brings_what_a_computer_sent_over_google_drive_and_onedrive() {
         assert_eq!(phone.desk.config().synced_at, Some(now()), "{which}");
     }
 }
+
+#[test]
+fn a_phone_writes_nothing_where_sealed_files_have_no_word_of_them() {
+    use tisty_carrier::fakes::Fake;
+    for which in ["drive", "onedrive"] {
+        for folder in ["sealed", "sealed.1"] {
+            let fake = match which {
+                "drive" => Fake::drive(),
+                _ => Fake::onedrive(),
+            };
+            let room = tempfile::tempdir().unwrap();
+            let remote: Arc<dyn tisty_carrier::Remote> = Arc::new(fake);
+            let mark = room.path().join("sealed.mark");
+            std::fs::write(&mark, b"sealed bytes").unwrap();
+            let one = format!("{folder}/store/dev_a/000001.tisty");
+            remote
+                .put(&one, &mark, tisty_carrier::Expect::Absent)
+                .unwrap();
+            let mut phone = Machine::over(room.path(), "phone", remote.clone());
+            phone
+                .desk
+                .commit_all(vec![Op::TaskAdd {
+                    id: Ulid::generate(),
+                    d: TaskAdd::new("call the bank", "a0"),
+                }])
+                .unwrap();
+
+            for way in [Way::Both, Way::Push] {
+                let carrier: Shared = phone.carrier.clone();
+                let setting = Setting::of(&phone.desk, carrier).unwrap();
+                let carried = setting.carry(way, &mut |_| {});
+                assert!(
+                    matches!(carried.done, Err(Trouble::Wordless(_))),
+                    "{which}: {:?}",
+                    carried.done
+                );
+                let said = after(&mut phone.desk, &setting, carried, now());
+                assert_eq!(
+                    said.err().map(|why| why.code),
+                    Some("cloudWordless"),
+                    "{which}"
+                );
+            }
+            let left = remote.list("").unwrap();
+            let left: Vec<_> = left.iter().map(|seen| seen.name.as_str()).collect();
+            assert_eq!(left, [one.as_str()], "{which}");
+        }
+    }
+}

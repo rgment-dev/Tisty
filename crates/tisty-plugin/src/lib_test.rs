@@ -59,13 +59,13 @@ fn a_loose_plugin_with_medium_permissions_is_offered_all_of_them() {
 #[test]
 fn a_loose_plugin_may_require_risky_and_critical_permissions() {
     let admission = admitted(
-        &[one("sync.run", true), one("platform.wsl", true)],
+        &[one("sync.run", true), one("agents.hooks", true)],
         Provenance::Loose,
     )
     .unwrap();
 
     assert_eq!(admission.provenance(), Provenance::Loose);
-    assert_eq!(ids(admission.required()), ["sync.run", "platform.wsl"]);
+    assert_eq!(ids(admission.required()), ["sync.run", "agents.hooks"]);
 }
 
 #[test]
@@ -92,11 +92,11 @@ fn an_optional_change_to_tisty_is_refused_to_everyone_while_tisty_offers_none() 
 
 #[test]
 fn a_listed_plugin_may_require_critical_but_not_to_change_tisty() {
-    let wanted = [one("sync.run", true), one("platform.wsl", true)];
+    let wanted = [one("sync.run", true), one("agents.hooks", true)];
     let admission = admitted(&wanted, Provenance::Listed).unwrap();
 
     assert_eq!(admission.provenance(), Provenance::Listed);
-    assert_eq!(ids(admission.required()), ["sync.run", "platform.wsl"]);
+    assert_eq!(ids(admission.required()), ["sync.run", "agents.hooks"]);
     assert_eq!(
         admitted(&[one("docs.protect", true)], Provenance::Listed),
         Err(over("docs.protect", Class::Critical, Provenance::Listed))
@@ -105,7 +105,7 @@ fn a_listed_plugin_may_require_critical_but_not_to_change_tisty() {
 
 #[test]
 fn a_reviewed_plugin_may_require_critical_but_not_to_change_tisty() {
-    let admission = admitted(&[one("platform.wsl", true)], Provenance::Reviewed).unwrap();
+    let admission = admitted(&[one("agents.hooks", true)], Provenance::Reviewed).unwrap();
 
     assert_eq!(admission.provenance(), Provenance::Reviewed);
     assert_eq!(
@@ -462,6 +462,48 @@ fn a_plugin_is_judged_for_the_system_it_is_given() {
         admit_on(&package, Provenance::Loose, &on(runs::Platform::Linux))
             .map(|one| one.provenance()),
         Err(Refusal::OtherSystem("macOS".to_owned()))
+    );
+}
+
+fn asking_for_wsl(required: bool, system: runs::Platform) -> Admission {
+    let asked = [one("store.own", true), one("platform.wsl", required)].join(",");
+    let package = Package::from_contents(contents("kanban-board", &asked)).unwrap();
+    let here = Here {
+        system: Some(system),
+        ..Here::now()
+    };
+    admit_on(&package, Provenance::Loose, &here).unwrap()
+}
+
+#[test]
+fn wsl_is_neither_asked_for_nor_kept_where_there_can_be_none_even_when_a_plugin_needs_it() {
+    for required in [true, false] {
+        for system in [runs::Platform::Macos, runs::Platform::Linux] {
+            let admission = asking_for_wsl(required, system);
+            let offered = admission.offered().iter();
+            assert_eq!(ids(offered), ["store.own"], "{system:?}");
+            assert!(admission.withheld().is_empty());
+
+            let all = crate::install::Path::All;
+            let record = crate::install::choose(&admission, all, false, &[]);
+            let record = record.unwrap().unwrap();
+            let kept =
+                |grants: &[Grant]| grants.iter().map(|one| one.id.clone()).collect::<Vec<_>>();
+            assert_eq!(kept(&record.granted), ["store.own"]);
+            assert_eq!(kept(&record.declared), ["store.own"]);
+            assert_eq!(record.standing(api::SERVED), record::Standing::Ready);
+        }
+    }
+}
+
+#[test]
+fn wsl_is_asked_for_on_windows_as_any_other_risk() {
+    let admission = asking_for_wsl(true, runs::Platform::Windows);
+
+    assert_eq!(ids(admission.required()), ["store.own", "platform.wsl"]);
+    assert_eq!(
+        crate::install::choose(&admission, crate::install::Path::All, false, &[]),
+        Err(Refusal::WarningUnread("platform.wsl".to_owned()))
     );
 }
 

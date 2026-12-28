@@ -201,7 +201,7 @@ fn a_change_the_entry_does_not_take_is_invalid_and_names_the_field() {
         json!([{ "kind": "bar", "id": "plain", "disabled": true }]),
         json!([{ "kind": "bar", "id": "send", "count": 10_000 }]),
         json!([{ "kind": "bar", "id": "send" }, { "kind": "bar", "id": "send" }]),
-        json!([{ "kind": "bar", "id": "send", "title": "Mine" }]),
+        json!([{ "kind": "bar", "id": "send", "countLabel": "Mine" }]),
         json!([{ "kind": "bar", "id": "send", "count": -1 }]),
         json!([{ "kind": "menu", "id": "send" }]),
         json!([{ "kind": "bar", "id": "send", "hidden": null }]),
@@ -639,4 +639,90 @@ fn a_row_needs_the_permission_that_shows_its_type() {
         room.set(row),
         Err(lacking("ui.sheets", tisty_plugin::calls::Ask::Never).into())
     );
+}
+
+#[test]
+fn a_view_or_a_row_says_what_its_number_means_until_it_is_taken_away() {
+    let room = room();
+    room.set(json!([
+        { "kind": "view", "id": "board", "count": 3, "countLabel": "3 ideas wait" },
+        { "kind": "row", "id": "kanban/card", "countLabel": "2 cards wait" },
+    ]))
+    .unwrap();
+    let told = |room: &Room| {
+        let shown = room.shown();
+        let all = shown.as_array().unwrap().iter();
+        all.map(|one| one["countLabel"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(told(&room), [json!("3 ideas wait"), json!("2 cards wait")]);
+
+    room.set(json!([{ "kind": "view", "id": "board", "count": 4 }]))
+        .unwrap();
+    assert_eq!(told(&room)[0], "3 ideas wait");
+    room.set(json!([
+        { "kind": "view", "id": "board", "countLabel": null },
+        { "kind": "row", "id": "kanban/card", "countLabel": null },
+    ]))
+    .unwrap();
+    assert_eq!(told(&room), [Value::Null]);
+}
+
+#[test]
+fn a_number_stays_when_what_it_says_is_let_go() {
+    let room = room();
+    room.set(json!([
+        { "kind": "view", "id": "board", "count": 3, "countLabel": "3 ideas wait" },
+        { "kind": "row", "id": "kanban/card", "count": 2, "countLabel": "2 cards wait" },
+    ]))
+    .unwrap();
+    assert!(room.items.unlabel(ONE).is_empty());
+    assert_eq!(room.shown()[0]["countLabel"], "3 ideas wait");
+
+    assert_eq!(room.items.unlabel(None), ["kanban".to_owned()].into());
+    let shown = room.shown();
+    let all = shown.as_array().unwrap();
+    assert_eq!(all.len(), 2);
+    for one in all {
+        assert_eq!(one["countLabel"], Value::Null);
+        assert!(one["count"].as_u64().unwrap() > 1);
+    }
+}
+
+#[test]
+fn nobody_is_asked_to_say_again_what_no_number_shows() {
+    let room = room();
+    room.set(json!([
+        { "kind": "view", "id": "board", "countLabel": "nothing waits" },
+        { "kind": "row", "id": "kanban/card", "count": 2 },
+    ]))
+    .unwrap();
+    assert!(room.items.unlabel(None).is_empty());
+}
+
+#[test]
+fn what_a_number_says_is_one_line_and_no_bar_takes_it() {
+    let room = room();
+    for items in [
+        json!([{ "kind": "view", "id": "board", "countLabel": "two\nlines" }]),
+        json!([{ "kind": "view", "id": "board", "countLabel": "" }]),
+        json!([{ "kind": "row", "id": "kanban/card", "countLabel": "a\u{202e}b" }]),
+        json!([{ "kind": "bar", "id": "send", "countLabel": null }]),
+    ] {
+        let said = room.set(items.clone()).unwrap_err();
+        assert_eq!(said.why, Refused::Invalid, "{items}");
+    }
+    assert_eq!(room.shown(), json!([]));
+}
+
+#[test]
+fn the_old_name_of_what_a_number_says_is_refused() {
+    let room = room();
+    for items in [
+        json!([{ "kind": "view", "id": "board", "count": 3, "title": "3 ideas wait" }]),
+        json!([{ "kind": "row", "id": "kanban/card", "title": null }]),
+    ] {
+        let said = room.set(items.clone()).unwrap_err();
+        assert_eq!(said.why, Refused::Invalid, "{items}");
+    }
+    assert_eq!(room.shown(), json!([]));
 }

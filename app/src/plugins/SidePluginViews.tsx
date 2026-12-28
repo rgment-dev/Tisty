@@ -44,8 +44,11 @@ export default function SidePluginViews({ chosen, onChoose, onMenu, rail = false
         const on =
           chosen.named === "plugin" && chosen.plugin === plugin.id && chosen.view === item.id;
         const open = () => onChoose({ named: "plugin", plugin: plugin.id, view: item.id });
-        const count = countSaid(itemOf(plugin.id, "view", item.id, items)?.count);
-        const said = [...viewNames(shown), count].filter(Boolean).join(" · ");
+        const now = itemOf(plugin.id, "view", item.id, items);
+        const count = countSaid(now?.count);
+        const said = [...viewNames(shown), count && (now?.countLabel ?? count)]
+          .filter(Boolean)
+          .join(" · ");
         const told = [said, aboutOf(plugin)].filter(Boolean).join("\n");
         return rail ? (
           <button
@@ -77,7 +80,10 @@ export default function SidePluginViews({ chosen, onChoose, onMenu, rail = false
             <Glyph name={item.icon} />
             <span className="truncate">{item.title}</span>
             {count && (
-              <span className="ml-auto pl-2 text-[11.5px] tabular-nums text-faint">{count}</span>
+              <span className="ml-auto pl-2 text-[11.5px] tabular-nums text-faint">
+                <span aria-hidden={now?.countLabel ? true : undefined}>{count}</span>
+                {now?.countLabel && <span className="sr-only">{now.countLabel}</span>}
+              </span>
             )}
           </button>
         );

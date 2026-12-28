@@ -63,7 +63,7 @@ pub(crate) fn names_in(dest: &Path) -> BTreeSet<String> {
 }
 
 pub fn let_in(dest: &Path, handed: Option<&str>) -> bool {
-    matches!(crate::sealing_of(dest), crate::Sealing::Sealed(cloud) if handed == Some(cloud.as_str()))
+    matches!(crate::sealing_of(dest), crate::Sealing::Sealed(said) if handed == Some(said.cloud.as_str()))
 }
 
 /// The other machines writing in a place: the ones a word left there is meant for.

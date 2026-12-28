@@ -268,6 +268,7 @@
       ],
       "params": {
         "command": "Identificador del comando, tal como aparece en el manifiesto.",
+        "agent": "Identificador del agente en cuya carpeta se ejecuta el comando, como lo usa `agents.setSync`. Se envía solo en las opciones con `\"agents\": \"assistant\"` en `when`.",
         "choice": "Valor de la opción que la persona eligió en el botón + de una sección de `tree.show`.",
         "doc": "Identificador del documento sobre el que se ejecuta o, si se eligió en la paleta, del que la persona estaba leyendo. Llega solo si el plugin puede leerlo.",
         "folder": "Identificador de la carpeta sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
@@ -398,6 +399,7 @@
       "notes": [
         "Tisty dibuja las filas con los textos del manifiesto. El plugin solo envía los nombres de agentes y de skills, y los de las opciones del botón +.",
         "Una fila que nombra algo que el plugin no puede leer, o que está fuera de la carpeta, se omite sin dar error. Los documentos que ninguna fila nombra aparecen al final, para que no quede ninguno oculto.",
+        "Una fila `action` aparece solo mientras el plugin tiene el permiso `ui.commands`.",
         "Tisty guarda las últimas filas en este equipo y las muestra al abrirse, hasta que el plugin se desactiva, se elimina o se actualiza.",
         "Solo un plugin muestra la carpeta a la vez: el oficial de Tisty, u otro si la persona lo eligió."
       ],
@@ -408,7 +410,7 @@
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.trees`.",
         "missing": "El manifiesto no declara ese identificador en `trees`.",
-        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, o un nombre no cabe en una línea.",
+        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea.",
         "too-big": "Hay demasiadas filas o niveles, o los datos ocupan demasiado.",
         "busy": "Se hicieron demasiadas llamadas en un segundo."
       }
@@ -604,6 +606,7 @@
       "fields": {
         "choice": "Valor de la opción que la persona eligió en el botón + de una sección de `tree.show`.",
         "command": "Identificador del comando, tal como aparece en el manifiesto.",
+        "agent": "Identificador del agente en cuya carpeta se ejecuta el comando, como lo usa `agents.setSync`. Se envía solo en las opciones con `\"agents\": \"assistant\"` en `when`.",
         "doc": "Identificador del documento sobre el que se ejecuta o, si se eligió en la paleta, del que la persona estaba leyendo. Llega solo si el plugin puede leerlo.",
         "folder": "Identificador de la carpeta sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
         "left": "Distancia en píxeles desde el borde izquierdo de la página hasta el botón del comando. Llega solo a la ventana de un bloque, con los botones que abren un menú.",
@@ -730,13 +733,13 @@
       "is": "Una fila de la barra lateral, dibujada por Tisty. `kind` indica de qué tipo es y qué campos admite.",
       "fields": {
         "add": "Botón + de la sección. Solo en filas `section`.",
-        "id": "En `section`, identificador de una sección declarada en el manifiesto, sin repetirla en el mismo nivel. En `folder` y `doc`, identificador de una carpeta o un documento de la carpeta de agentes, una sola vez en todas las filas.",
-        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento.",
+        "id": "En `section`, identificador de una sección declarada en el manifiesto, sin repetirla en el mismo nivel. En `folder` y `doc`, identificador de una carpeta o un documento de la carpeta de agentes, una sola vez en todas las filas. En `action`, identificador de una acción declarada en el manifiesto, sin repetirla en el mismo nivel.",
+        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `action`, una fila con el título de una acción, que ejecuta su comando.",
         "rows": "Filas que contiene. En `folder`, lo que la carpeta contiene y no se nombra aparece después, dibujado por Tisty.",
         "name": "Nombre de un agente o de una skill, en una línea. Si el grupo reúne los archivos de una sola skill, se puede plegar. Solo en filas `group`.",
-        "note": "Texto breve a la derecha del documento. Solo en filas `doc`.",
+        "note": "Texto breve a la derecha. En una fila `group` con los archivos de una sola skill, reemplaza la cantidad de archivos. Solo en filas `doc`, `group` y `action`.",
         "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
-        "state": "Identificador de un estado declarado en el manifiesto. Si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc`."
+        "state": "Identificador de un estado declarado en el manifiesto. En `doc`, si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc` y `action`."
       }
     },
     "TreeAdd": {

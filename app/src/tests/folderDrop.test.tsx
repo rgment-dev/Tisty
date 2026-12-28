@@ -6,7 +6,7 @@ import { fireAll, UNDO_FOR, useGoing, useHiddenGoing } from "../dropLater";
 import { asksFolderDrop, type FolderAnswer, type FolderAsked } from "../folderDropping";
 import { fill, t } from "../locales";
 import { asksSure } from "../sure";
-import { usePapers } from "../usePapers";
+import { type Paging, usePapers } from "../usePapers";
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
@@ -82,7 +82,7 @@ const hands = () => ({
   noted: vi.fn(),
   lookForAStar: vi.fn(),
   carries: { current: null },
-  paging: { current: null },
+  paging: { current: null as Paging | null },
 });
 
 const sent = (cmd: string) => ipc.calls.filter((one) => one.cmd === cmd).map((one) => one.args);
@@ -114,6 +114,24 @@ afterEach(async () => {
   fireAll();
   await act(() => Promise.resolve());
   vi.useRealTimers();
+});
+
+describe("hanging a document as a page of another", () => {
+  it.each([
+    ["lays its card in the book it was asked for", true, null],
+    ["says it waits in the index when that book is no longer open", null, "leafWaitsInIndex"],
+    ["says the book needs a title first", false, "leafNeedsTitle"],
+  ] as const)("%s", async (_, laid, said) => {
+    asksSure(() => Promise.resolve(true));
+    const put = vi.fn(() => laid);
+    const { hook, given } = await loaded({ ...hands(), paging: { current: put } });
+
+    await act(() => hook.result.current.hangIt("d3", "d2"));
+    await act(() => Promise.resolve());
+
+    expect(put).toHaveBeenCalledWith(expect.objectContaining({ id: "d3" }), "f-d2");
+    expect(given.setError.mock.calls).toEqual(said ? [[t(said)]] : []);
+  });
 });
 
 describe("deleting a folder that holds something", () => {

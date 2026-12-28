@@ -98,6 +98,10 @@ impl<R: Remote> Remote for OffRuntime<R> {
         away(|| self.0.mark_up())
     }
 
+    fn other_keys_emptied(&self, turned: u32) -> Result<usize, Hitch> {
+        away(|| self.0.other_keys_emptied(turned))
+    }
+
     fn hash_of(&self, local: &Path) -> std::io::Result<String> {
         self.0.hash_of(local)
     }

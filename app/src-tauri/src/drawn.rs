@@ -13,6 +13,11 @@ pub fn folder(cache: &Path) -> PathBuf {
     cache.join(DRAWN)
 }
 
+/// Where this session keeps what it draws of its photos.
+pub fn kept(session: &crate::Session) -> PathBuf {
+    session.paths.cache().to_path_buf()
+}
+
 /// The photo as the page can show it; none when it cannot.
 pub fn as_seen(found: PathBuf, cache: &Path) -> Option<PathBuf> {
     Current.as_seen(found, cache)

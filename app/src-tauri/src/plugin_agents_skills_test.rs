@@ -857,3 +857,149 @@ fn a_skill_with_a_very_long_file_leaves_and_the_question_says_it_shows_only_part
     assert_eq!(lab.yes(&asked), Ok(Written::default()));
     assert!(!lab.at(VOICE).exists());
 }
+
+fn two_short() -> (Room, String, String) {
+    let mut room = brought();
+    let one = doc_here(&mut room, "codex", Kind::Skill, "x/SKILL.md", "Body.\n");
+    let two = doc_here(&mut room, "codex", Kind::Skill, "y/SKILL.md", "Other.\n");
+    written(&mut room);
+    (room, one, two)
+}
+
+fn resolving(ids: &[&str], answer: &str) -> Value {
+    json!({ "ids": ids, "answer": answer })
+}
+
+#[test]
+fn giving_two_skills_asks_once_with_both_names_and_the_yes_writes_their_copies() {
+    let (room, one, two) = two_short();
+    let lab = lab("give-two", room);
+    let theirs = [
+        lab.at(".claude/skills/x/SKILL.md"),
+        lab.at(".claude/skills/y/SKILL.md"),
+    ];
+    let before = lab.home();
+
+    let asked = lab
+        .asks(Method::AgentsResolveShort, resolving(&[&one, &two], "give"))
+        .unwrap();
+
+    assert_eq!(lab.home(), before);
+    assert_eq!(asked["does"], "gives", "{asked}");
+    assert_eq!(asked["titles"], json!(["x", "y"]));
+    assert_eq!(asked["title"], Value::Null);
+    assert_eq!(asked["to"], Value::Null);
+    assert_eq!(
+        asked_files(&asked),
+        theirs.iter().map(|one| plain(one)).collect::<BTreeSet<_>>()
+    );
+    lab.yes(&asked).unwrap();
+    assert_eq!(lab.level(&one), GLOBAL);
+    assert_eq!(lab.level(&two), GLOBAL);
+    assert!(theirs.iter().all(|one| one.is_file()));
+}
+
+#[test]
+fn a_skill_that_does_not_fall_short_is_missing_whatever_the_answer() {
+    let (room, one, _) = two_short();
+    let lab = lab("give-missing", room);
+
+    for answer in ["give", "leave"] {
+        assert_eq!(
+            lab.asks(
+                Method::AgentsResolveShort,
+                resolving(&[&one, "nothing"], answer)
+            ),
+            Err(Refused::Missing),
+            "{answer}"
+        );
+    }
+}
+
+#[test]
+fn an_empty_or_repeated_list_of_skills_is_invalid() {
+    let (room, one, _) = two_short();
+    let lab = lab("give-ids", room);
+
+    for ids in [vec![], vec![one.as_str(), one.as_str()]] {
+        assert_eq!(
+            lab.asks(Method::AgentsResolveShort, resolving(&ids, "give")),
+            Err(Refused::Invalid),
+            "{ids:?}"
+        );
+    }
+}
+
+#[test]
+fn leaving_skills_as_they_are_is_settled_and_writes_nothing() {
+    let (room, one, two) = two_short();
+    let lab = lab("give-leave", room);
+    let before = lab.all();
+
+    let said = lab.asks(
+        Method::AgentsResolveShort,
+        resolving(&[&one, &two], "leave"),
+    );
+
+    assert_eq!(said, Ok(json!({ "kind": "settled" })));
+    assert_eq!(lab.all(), before);
+}
+
+#[test]
+fn a_skill_given_before_one_that_fails_still_gets_its_copies() {
+    let (room, one, two) = two_short();
+    let lab = lab("give-half", room);
+    let asked = lab
+        .asks(Method::AgentsResolveShort, resolving(&[&one, &two], "give"))
+        .unwrap();
+    let kept = lab.data_folder().join(tisty_core::history::FOLDER);
+    std::fs::create_dir_all(&kept).unwrap();
+    let _ = std::fs::remove_dir_all(kept.join(&two));
+    std::fs::write(kept.join(&two), b"in the way").unwrap();
+
+    assert_eq!(lab.yes(&asked), Err(Refused::Failed));
+
+    assert_eq!(lab.level(&one), GLOBAL);
+    assert_eq!(lab.level(&two), "codex");
+    assert!(lab.at(".claude/skills/x/SKILL.md").is_file());
+    assert!(!lab.at(".claude/skills/y/SKILL.md").exists());
+}
+
+#[test]
+fn settling_skills_takes_writing_and_reading_reach_and_asking_writes_nothing() {
+    for answer in ["give", "leave"] {
+        let (room, one, _) = two_short();
+        let mut lab = lab(&format!("short-reach-{answer}"), room);
+        let asked = resolving(&[&one], answer);
+        let before = lab.all();
+
+        assert!(lab.asks(Method::AgentsResolveShort, asked.clone()).is_ok());
+        assert_eq!(lab.all(), before, "{answer}");
+
+        let granted = lab.record.granted.clone();
+        lab.record.granted.retain(|one| one.id != DOCS);
+        assert_eq!(
+            lab.asks(Method::AgentsResolveShort, asked.clone()),
+            Err(Refused::Missing),
+            "{answer}"
+        );
+        lab.record.granted = granted;
+        lab.record.granted.retain(|one| one.id == DOCS);
+        assert_eq!(
+            crate::plugin_bridge::call_until(
+                &lab.lent.session,
+                &lab.record,
+                Method::AgentsResolveShort,
+                &asked,
+                &|| false
+            ),
+            Err(lacking(
+                Method::AgentsResolveShort.permission(),
+                tisty_plugin::calls::Ask::Settings
+            )
+            .into()),
+            "{answer}"
+        );
+        assert_eq!(lab.all(), before, "{answer}");
+    }
+}

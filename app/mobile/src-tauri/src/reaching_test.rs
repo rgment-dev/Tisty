@@ -97,3 +97,15 @@ fn a_webdav_door_is_built_over_the_password_it_is_handed_without_a_keystore() {
     assert_eq!(door.device, config.device_id);
     assert_eq!(door.home, home_of(&paths, &webdav_at()));
 }
+
+#[test]
+fn a_cloud_is_offered_ml_kem_first_with_nothing_else_set() {
+    use tisty_carrier::testing::{HYBRID, X25519, greeted};
+
+    let cloud = tisty_carrier::net::client(std::time::Duration::from_secs(5)).unwrap();
+    let said = greeted(|at| drop(cloud.get(at).send())).unwrap();
+
+    assert_eq!(said.groups.first(), Some(&HYBRID), "{said:x?}");
+    assert_eq!(said.shares.first(), Some(&HYBRID), "{said:x?}");
+    assert!(said.groups.contains(&X25519), "{said:x?}");
+}

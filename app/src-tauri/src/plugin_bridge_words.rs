@@ -13,7 +13,6 @@ use tisty_markdown::front;
 use tisty_plugin::calls::Cause;
 use tisty_plugin::record::Installed;
 
-use super::draw::Place;
 use super::{Refused, doc_named, doc_reached, doc_writable};
 use crate::answers::agents_gate::gated_on;
 use crate::answers::papers::{book_of, named_anew, writable};
@@ -57,14 +56,6 @@ impl<'a> Words<'a> {
 
     pub fn paths(&self) -> &Paths {
         &self.here().1
-    }
-
-    pub fn place(&self) -> Place {
-        let now = held(self.session);
-        Place {
-            data: now.paths.data().to_path_buf(),
-            shared: now.shared_now(),
-        }
     }
 
     pub fn coming(&self, file: &str) -> bool {

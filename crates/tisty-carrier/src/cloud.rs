@@ -21,11 +21,13 @@ mod index;
 mod judge;
 pub mod knock;
 pub(crate) mod lock;
+mod mending;
 mod mirror;
 mod pace;
 pub mod policy;
 pub mod reading;
 mod resting;
+pub(crate) mod ruling;
 pub mod sealing;
 mod shelf;
 pub mod standing;
@@ -141,6 +143,15 @@ impl Cloud {
         }
     }
 
+    fn not_turned_back(&self) -> Result<(), Trouble> {
+        match crate::sealed::reading(&self.root) {
+            Some(sealed) if !ruling::may_use(&self.home, &sealed) => {
+                Err(Trouble::Sealed(self.root.clone()))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn tree(&self) -> PathBuf {
         standing::mirrored_at(&self.home)
     }
@@ -185,31 +196,66 @@ impl Cloud {
 
     // Asked again whenever the mirror starts over, so a machine with another phrase never sends into this cloud.
     fn marked_up(&self, remote: &dyn Remote) -> Result<(), crate::Hitch> {
-        if crate::sealed::reading(&self.root).is_none() || self.marked.load(Ordering::Relaxed) {
+        let Some(sealed) = crate::sealed::reading(&self.root) else {
+            return Ok(());
+        };
+        if self.marked.load(Ordering::Relaxed) {
             return Ok(());
         }
         remote.mark_up()?;
+        ruling::used(&self.home, &sealed)?;
         self.marked.store(true, Ordering::Relaxed);
         Ok(())
     }
 
+    // Its silence stops whoever reads it in the clear. One whose key the mark just proved knows what the place is, and says so.
+    fn puts_the_word_back(&self, index: &Index) -> bool {
+        crate::sealed::reading(&self.root).is_some() && !index.tree.contains_key(tisty_sync::NAMED)
+    }
+
+    // Sealed files with no word of them are a place whose word went missing, never one to write in the clear, whoever asks.
+    // One that says it is plain is left alone: it was decrypted, and what is sealed there is still going.
+    fn never_sealed(
+        &self,
+        remote: &dyn Remote,
+        told: &crate::Changes,
+        index: &Index,
+    ) -> Result<(), crate::Hitch> {
+        if crate::sealed::reading(&self.root).is_some() || mirror::word_there(told, index) {
+            return Ok(());
+        }
+        let folds = remote.limits().folds_case;
+        let sealed = match told {
+            crate::Changes::Whole { seen, .. } => sealing::sealed_in_sight(seen, folds),
+            crate::Changes::Since { .. } => sealing::sealed_in_sight(&remote.list("")?, folds),
+        };
+        match sealed {
+            true => Err(crate::Hitch::Barred(Trouble::Wordless(self.root.clone()))),
+            false => Ok(()),
+        }
+    }
+
     fn announced(&self, remote: &dyn Remote, tree: &Path) -> Result<(), crate::Hitch> {
-        let Some(cloud) = crate::sealed::reading(&self.root) else {
+        let Some(sealed) = crate::sealed::reading(&self.root) else {
             return Ok(());
         };
         self.marked_up(remote)?;
-        tisty_sync::seal_word(tree, cloud).map_err(|e| crate::Hitch::Broke(e.to_string()))?;
+        tisty_sync::seal_word(tree, &sealed).map_err(|e| crate::Hitch::Broke(e.to_string()))?;
         match tisty_sync::sealing_of(tree) {
-            tisty_sync::Sealing::Sealed(said) if said == cloud => Ok(()),
-            tisty_sync::Sealing::Copying(tisty_sync::Turn::Off) => Ok(()),
+            tisty_sync::Sealing::Sealed(said) if said == sealed => Ok(()),
+            tisty_sync::Sealing::Copying(tisty_sync::Turn::Off | tisty_sync::Turn::Rekey)
+                if tisty_sync::sealed_here(tree).is_some_and(|said| said == sealed) =>
+            {
+                Ok(())
+            }
             tisty_sync::Sealing::Copying(tisty_sync::Turn::On) | tisty_sync::Sealing::Closed => {
                 Err(crate::Hitch::Barred(Trouble::Sealing(
                     tree.display().to_string(),
                 )))
             }
-            tisty_sync::Sealing::Sealed(_) => Err(crate::Hitch::Barred(Trouble::Sealed(
-                tree.display().to_string(),
-            ))),
+            tisty_sync::Sealing::Sealed(_) | tisty_sync::Sealing::Copying(_) => Err(
+                crate::Hitch::Barred(Trouble::Sealed(tree.display().to_string())),
+            ),
             tisty_sync::Sealing::Plain | tisty_sync::Sealing::Unsaid => Err(crate::Hitch::Barred(
                 Trouble::Unsealed(tree.display().to_string()),
             )),
@@ -253,6 +299,7 @@ impl Cloud {
             Ok(None) => return Ok(Done::deferred(Reason::Busy, None, None)),
             Err(why) => return Err(Trouble::Broke(why.to_string())),
         };
+        self.not_turned_back()?;
         let mut noting = reading::Noting::new(&self.home);
         let told = along;
         let along = &mut |far: crate::Reached| {
@@ -286,9 +333,24 @@ impl Cloud {
         let mut index = self.index();
         let data = here.map(|here| here.data.as_path());
         mirror::heal(&tree, &mut index);
-        let pulled = mirror::pull(remote, &tree, &mut index, data, turn.homes, along, &|| {
-            self.marked_up(remote)
-        });
+        let heard = |told: &crate::Changes, index: &Index| {
+            // The key may have changed before the word went, so the mark is read again and not only remembered.
+            if !mirror::word_there(told, index) {
+                self.marked.store(false, Ordering::Relaxed);
+            }
+            self.marked_up(remote)?;
+            match turn.sends {
+                true => self.never_sealed(remote, told, index),
+                false => Ok(()),
+            }
+        };
+        let pulled = mirror::pull(remote, &tree, &mut index, data, turn.homes, along, &heard);
+        let pulled = match (here, &pulled) {
+            (Some(here), Ok(_)) if turn.sends => self
+                .id_put_back(here, &tree, &mut index, remote)
+                .and(pulled),
+            _ => pulled,
+        };
         // A store deleted whole leaves nothing to bring home, so a move away goes on, while a round here still says it is gone.
         if self.still_emptied(&pulled, &index) && (turn.homes || here.is_some()) {
             return match turn.homes {
@@ -328,6 +390,10 @@ impl Cloud {
         {
             forget_shape(&here.data, &tree);
             forget_carried_to(&here.aside, &tree);
+        } else if let Some(here) = here
+            && self.puts_the_word_back(&index)
+        {
+            forget_shape(&here.data, &tree);
         }
         metered.as_class(Class::Attachments);
         let mut pace = Pace::new(Some(&self.home), along);
@@ -987,9 +1053,7 @@ impl Carrier for Cloud {
     }
 
     fn only_word_left(&self) -> bool {
-        self.remote.list("").is_ok_and(|all| {
-            !all.is_empty() && all.iter().all(|one| one.name == tisty_core::moved::NAMED)
-        })
+        only_word_in(&*self.remote)
     }
 
     // Read after a pull, so a machine stops before the round that would write there alone.
@@ -1071,10 +1135,17 @@ impl Carrier for Cloud {
                 return Err(Trouble::NotThere(tisty_core::moved::NAMED.to_string()));
             }
             let folds = remote.limits().folds_case;
-            let (saying, going): (Vec<&Seen>, Vec<&Seen>) = all
+            let (marks, ours): (Vec<&Seen>, Vec<&Seen>) = all
                 .iter()
                 .filter(|one| one.name != tisty_core::moved::NAMED)
+                .partition(|one| crate::marks::is_one(&one.name));
+            let (saying, going): (Vec<&Seen>, Vec<&Seen>) = ours
+                .into_iter()
                 .partition(|one| crate::sealed::stays_plain(&one.name, folds));
+            // A mark proves the phrase, and only a file that opens proves that what goes was read with this key.
+            if crate::sealed::reading(&self.root).is_some() {
+                patiently(|| sealing::opens_any(remote, &going)).map_err(stopped)?;
+            }
             let left_plain = match &beneath {
                 Some(plain) => sealing::left_plain_for_sure(plain, known),
                 None => Ok(sealing::InTheClear::default()),
@@ -1083,6 +1154,27 @@ impl Carrier for Cloud {
             let many = left_plain.ours.len() + going.len() + saying.len();
             let mut gone = 0;
             along(gone, many);
+            let mut before = 0;
+            // Said before anything goes, or an emptied cloud would be sealed again with a key done with.
+            patiently(|| {
+                let turned = ruling::reached(remote)?;
+                if crate::sealed::reading(&self.root).is_some() {
+                    before += remote.other_keys_emptied(turned)?;
+                    return Ok(());
+                }
+                if all
+                    .iter()
+                    .any(|one| crate::marks::left_over(&one.name, turned, folds).is_some())
+                {
+                    return Err(ruling::key_left(&self.root));
+                }
+                crate::marks::retired(remote, &self.root, turned)?;
+                for one in &marks {
+                    before += usize::from(crate::marks::taken_down(remote, &one.name)?);
+                }
+                Ok(())
+            })
+            .map_err(stopped)?;
             let once = |remote: &dyn Remote, one: &Seen| match patiently(|| {
                 remote.delete(&one.name, Some(&one.revision))
             }) {
@@ -1111,7 +1203,7 @@ impl Carrier for Cloud {
             let left = left_plain.theirs;
             Ok((
                 sealing::Wiped {
-                    gone,
+                    gone: before + gone,
                     left,
                     late: false,
                 },
@@ -1133,6 +1225,17 @@ impl Carrier for Cloud {
             self.forget_asked(&self.tree());
         }
     }
+}
+
+/// Whether a cloud was emptied once everyone had left: only their word stays, and the marks of its keys.
+pub fn only_word_in(remote: &dyn Remote) -> bool {
+    remote.list("").is_ok_and(|all| {
+        let mut left = all
+            .iter()
+            .filter(|one| !crate::marks::is_one(&one.name))
+            .peekable();
+        left.peek().is_some() && left.all(|one| one.name == tisty_core::moved::NAMED)
+    })
 }
 
 pub(crate) fn spent_by(home: &Path, by: Consumer) -> budget::Tally {

@@ -506,6 +506,34 @@ Both ask for the same 24 words, and they do different things:
 5. Since that laptop is the one used for everything, Jaime goes to **Security › Your identity** and presses **Keep my phrase on this computer**.
 6. Jaime types it again and reads «This computer now keeps your phrase.».
 
+### Encrypting it again with another key
+
+If one computer handed another the key to your cloud with an earlier Tisty, your provider may have kept that message. A future quantum computer could open it and take the key out. You can encrypt the cloud again with another key, which comes from the same 24 words.
+
+In **Settings › Security**, under **Your cloud is encrypted**, press **Encrypt again…**. It shows up only if you have had more than one computer and this one keeps your confirmed phrase.
+
+**Before it starts**
+
+Tisty checks your phrase, the room in the cloud and that your computers are up to date. If the old unencrypted copy is still there, delete it first with **Delete the unencrypted copy**. If some file has to stay unencrypted, Tisty says how many there are: another key does not protect them.
+
+- Your phrase is the same, and there is nothing to write down.
+- Your provider may have kept copies of what you already had there. Those stay with the previous key, and this does not protect them.
+- While it encrypts, your cloud takes twice the room.
+- At the end, your other computers take the new key and bring the whole cloud again. If nobody is using them, it can take a little over half an hour. Press **Sync now** on them to make it quicker.
+- Afterwards you cannot decrypt this cloud from here. If you do not want it encrypted, you will have to [move](#moving-to-another-place) to a folder on your computer: your data is not encrypted there.
+
+**While it goes on**
+
+You can keep working, or close Tisty and it carries on where it was. You can cancel until it switches to the new key. From then on it only has the copy with the previous key left to delete.
+
+**If a copy with the previous key is left**
+
+**Handle with care** shows **Delete the copy with the previous key**, and its button says how many files are left. You can press it from any of your computers that reads the cloud. Until you do, you cannot empty that cloud.
+
+**If you left another cloud before**
+
+The copies in a cloud you left before still use the previous key. You can delete them from a computer that keeps your phrase, but you cannot go back to that cloud while they are there. Once it is empty, your copies arrive encrypted with the new key.
+
 ### What it does not hide
 
 - Your provider keeps earlier unencrypted versions for a while, in its history and its bin.
@@ -524,6 +552,8 @@ It never passes through anybody's hands, so nobody can give it back to you. With
 **Decrypt my cloud**, in the same place, copies everything back unencrypted and deletes the encrypted copy.
 
 Your other computers notice and keep syncing without you doing anything on each one. Your phrase stays yours.
+
+If you [encrypted it again with another key](#encrypting-it-again-with-another-key), that cloud cannot be decrypted from here: **Decrypt my cloud** says so and takes you to Sync, to move to a folder on your computer.
 
 ## Moving to another place
 

@@ -48,8 +48,14 @@ export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promis
   invoke("plugin_entry_yes", { id, args, hand: sheet });
 
 /** Where the link of a document a plugin names leads, for the window alone. */
-export const pluginLink = (id: string, args: unknown): Promise<string> =>
+export type Aimed = { readonly to: string } | { readonly widget: string };
+
+export const pluginLink = (id: string, args: unknown): Promise<Aimed> =>
   invoke("plugin_link", { id, args: args ?? null });
+
+/** Whether that plugin still reads a document, and the document still links to that address. */
+export const pluginCites = (id: string, doc: string, to: string): Promise<void> =>
+  invoke("plugin_cites", { id, doc, to });
 
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
@@ -253,11 +259,29 @@ export interface ItemNow {
   readonly disabled: boolean;
   readonly active: boolean;
   readonly count: number;
+  /** What the number says, for who asks. */
+  readonly countLabel?: string;
 }
+
+export interface Lent {
+  readonly src: string;
+  /** Whether it is the page that plays the file, for a frame, and not the file. */
+  readonly framed: boolean;
+  readonly wide: number | null;
+  readonly tall: number | null;
+}
+
+/** Where the frames of that plugin show each file, or null for one that is not shown or that this computer does not hold whole. */
+export const pluginMedia = (
+  plugin: string,
+  names: readonly string[],
+): Promise<readonly (Lent | null)[]> => invoke("plugin_media", { plugin, names });
 
 export const pluginItems = (): Promise<ItemNow[]> => invoke("plugin_items");
 export const pluginItemsForget = (id: string): Promise<void> =>
   invoke("plugin_items_forget", { id });
+/** Lets go of what each number says, leaves the number and answers which plugins showed one. */
+export const pluginItemsUnlabel = (): Promise<string[]> => invoke("plugin_items_unlabel");
 
 /** What a menu opens on, with the type each plugin that may read it knows it by; the others are left out. */
 export interface Seen {

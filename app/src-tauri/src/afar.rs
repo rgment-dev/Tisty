@@ -202,4 +202,4 @@ fn redirects(
 
 #[cfg(test)]
 #[path = "afar_test.rs"]
-mod tests;
+pub(crate) mod tests;

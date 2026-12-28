@@ -15,10 +15,20 @@ export const RowGlyph = ({ row }: { readonly row: TypeRow }) => (
   <Glyph name={row.icon} className={LOOKS[row.kind] ?? "h-[14px] w-[14px]"} />
 );
 
-export const RowCount = ({ count }: { readonly count?: string }) =>
+interface Counted {
+  readonly count?: string;
+  /** What the number says, read out in its place. */
+  readonly label?: string;
+}
+
+export const RowCount = ({ count, label }: Counted) =>
   count ? (
-    <span className="ml-auto shrink-0 rounded-full bg-hover px-1.5 text-[10.5px] tabular-nums text-soft">
-      {count}
+    <span
+      title={label}
+      className="ml-auto shrink-0 rounded-full bg-hover px-1.5 text-[10.5px] tabular-nums text-soft"
+    >
+      <span aria-hidden={label ? true : undefined}>{count}</span>
+      {label && <span className="sr-only">{label}</span>}
     </span>
   ) : null;
 
@@ -27,6 +37,7 @@ interface Props {
   readonly id: string;
   readonly button: ButtonHTMLAttributes<HTMLButtonElement>;
   readonly count?: string;
+  readonly countLabel?: string;
   readonly open: boolean;
   readonly spine: number;
   readonly onTurn: () => void;
@@ -43,6 +54,7 @@ export default function TreeTypeRow({
   id,
   button,
   count,
+  countLabel,
   open,
   spine,
   onTurn,
@@ -55,7 +67,7 @@ export default function TreeTypeRow({
   return (
     <li className="relative">
       <div
-        className="group/row relative flex items-center rounded-md has-[:focus-visible]:bg-hover"
+        className="group/row relative flex items-center rounded-md"
         onContextMenu={(e) => {
           if (!onMenu) return;
           e.preventDefault();
@@ -103,7 +115,7 @@ export default function TreeTypeRow({
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pl-1.5 pr-2 text-left text-[13px] text-soft hover:bg-hover"
         >
           <span className="truncate">{row.title}</span>
-          <RowCount count={count} />
+          <RowCount count={count} label={countLabel} />
         </button>
       </div>
       {children && open && (

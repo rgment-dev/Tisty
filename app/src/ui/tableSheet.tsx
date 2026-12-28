@@ -44,9 +44,9 @@ import { endAfter, laidOver, movedMeanwhile, rowAskedAgain } from "./tableMeanwh
 import { wordsBack } from "./wordsBack";
 
 type Ways = {
-  /** The text as it is now, and as the page on screen was drawn from. */
+  /** The text as it is now, and as the page on screen was drawn from; null while that page is of another document. */
   readonly latest: { readonly current: string };
-  readonly drawn: { readonly current: string };
+  readonly drawn: { readonly current: string | null };
   readonly page: () => Document | null;
   readonly frame: () => DOMRect | undefined;
   readonly whole: (next: string) => void;
@@ -152,6 +152,7 @@ export const useTables = (
   busy: () => boolean;
   walking: () => boolean;
   whenIdle: (then: () => void) => void;
+  gone: () => void;
 } => {
   const views = useRef(new Map<number, Viewing>());
   const counted = useRef(-1);
@@ -298,6 +299,10 @@ export const useTables = (
       () => said.current.lost(t("tableLost")),
     );
   };
+
+  /** What was asked of a cell ends in its own document, wherever the sheet is by the time it is answered. */
+  const endedIn = (here: Opened, edits: TableEdit[]) =>
+    here.still() ? edited(here.at, edits) : movedOff(here, edits);
 
   const edited = (
     at: [number, number],
@@ -535,7 +540,8 @@ export const useTables = (
       return;
     }
     if (!fresh()) {
-      pending.current = place;
+      // With the page still of the document before, its cell is of no table of this one.
+      if (said.current.drawn.current !== null) pending.current = place;
       return;
     }
     const type = cellOf(page, place.nth, -1, place.column)?.dataset.type ?? "";
@@ -876,17 +882,22 @@ export const useTables = (
         const name = headsNamed(now, nth)[place.column] ?? "";
         const column = { label: fill("tableColumn", name), choices: columnMenu(went, nth) };
         const type = cellOf(now, nth, -1, place.column)?.dataset.type ?? "";
-        const words = (then: (was: string) => void) =>
-          void cellWords(place, table).then(then, (why) => said.current.fail(refused(why)));
+        const words = (then: (was: string, asked: Opened) => void) => {
+          const asked: Opened = { ...started(), at: table };
+          void cellWords(place, table).then(
+            (was) => then(was, asked),
+            (why) => said.current.fail(refused(why)),
+          );
+        };
         const into = (said: string): TableEdit =>
           place.row < 0
             ? { kind: "rename", column: place.column, said }
             : { kind: "cell", row: place.row, column: place.column, said };
         const choices = cellChoices(word, spelled, {
           guessed: (guess) =>
-            words((was) => {
+            words((was, asked) => {
               const found = new RegExp(`(?<![\\p{L}\\p{M}])${word}(?![\\p{L}\\p{M}])`, "u");
-              if (found.test(was)) edited(table, [into(was.replace(found, () => guess))]);
+              if (found.test(was)) endedIn(asked, [into(was.replace(found, () => guess))]);
             }),
           learned: () =>
             void learnedWord(word, tongue).then(
@@ -895,8 +906,8 @@ export const useTables = (
           write: () => opened(place),
           copy: () => words((was) => void copied(was)),
           cut: () =>
-            words((was) => {
-              void copied(was).then(() => edited(table, [into("")]));
+            words((was, asked) => {
+              void copied(was).then(() => endedIn(asked, [into("")]));
             }),
           paste: PICKED.has(type)
             ? undefined
@@ -1022,6 +1033,17 @@ export const useTables = (
       born.current = byte;
     },
     busy,
+    // Rows and cells are told by where they stand, so nothing asked of these tables waits for those of the next document.
+    gone: () => {
+      setMenu(null);
+      views.current.clear();
+      pending.current = null;
+      born.current = null;
+      settling.current = [];
+      const words = [backed.current?.words, heldWords()].filter(Boolean).join(" ");
+      backed.current = null;
+      if (words) said.current.lost(fill("tableKeysLost", words));
+    },
     walking: () => ahead.current !== null,
     // A cell left open is closed first, and what follows waits until its words are saved.
     whenIdle: (then) => {

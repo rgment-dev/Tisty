@@ -31,6 +31,10 @@ pub fn task_card(state: &State, record: &Installed, task: &Task) -> TaskCard {
             .completed_at
             .filter(|_| task.status == Status::Done)
             .map(|at| at.to_string()),
+        closed_on: task
+            .counted_on(&jiff::tz::TimeZone::system())
+            .filter(|_| task.status == Status::Done)
+            .map(|day| day.to_string()),
         owner: match state.agents_own(task) {
             true => Owner::Agent,
             false => Owner::Person,

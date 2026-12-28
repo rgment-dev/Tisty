@@ -42,7 +42,7 @@ pub struct Opened {
     // It may draw the mermaid fences: only the one that does keeps them in `contributes`, the rest are offered to the person.
     #[serde(rename = "drawsMermaid", skip_serializing_if = "std::ops::Not::not")]
     pub draws_mermaid: bool,
-    // Its blocks are drawn in every document, whatever is kept from plugins there: Tisty's own only.
+    // Its mermaid blocks are drawn in every document, whatever is kept from plugins there: only the one that draws them.
     #[serde(rename = "lentEverywhere", skip_serializing_if = "std::ops::Not::not")]
     pub lent_everywhere: bool,
     // Its page out of sight closes while nobody uses it, unless its manifest keeps it awake.
@@ -96,7 +96,7 @@ fn record(cache: &Path, id: &str) -> Option<Installed> {
         return None;
     }
     let at = cache.join(RECORDS).join(format!("{id}.json"));
-    let record: Installed = serde_json::from_slice(&std::fs::read(at).ok()?).ok()?;
+    let record = Installed::read(&std::fs::read(at).ok()?)?;
     (record.id == id && record.standing(SERVED) == Standing::Ready).then_some(record)
 }
 
@@ -213,7 +213,7 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
     Some(Opened {
         locales,
         draws_mermaid,
-        lent_everywhere: crate::plugin_lending::everywhere(record),
+        lent_everywhere: false,
         together: record.came_with_tisty(),
         id: record.id.clone(),
         print: record.print.clone(),
@@ -271,7 +271,8 @@ fn drawn_by_one(
     let drawer = fences::drawer(&claimants, chosen, |id| may_draw_mermaid(cache, id, backs))
         .filter(|one| chosen == Some(*one) || keep(one))
         .map(str::to_owned);
-    for (_, one) in all {
+    for (record, one) in all {
+        one.lent_everywhere = crate::plugin_lending::everywhere(record, drawer.as_deref());
         if drawer.as_deref() != Some(one.id.as_str()) {
             fences::withheld(&mut one.contributes);
         }
@@ -326,15 +327,15 @@ pub fn listed(cache: &Path, backs: Backs<'_>) -> Vec<(Installed, Opened)> {
 // Nothing once its record is gone. One that does not read is being written right now, and whoever writes it renews it.
 fn as_written(cache: &Path, kept: &Installed) -> Option<Installed> {
     let said = std::fs::read(cache.join(RECORDS).join(format!("{}.json", kept.id))).ok()?;
-    let now = serde_json::from_slice(&said).ok();
     Some(
-        now.filter(|now: &Installed| now.id == kept.id)
+        Installed::read(&said)
+            .filter(|now| now.id == kept.id)
             .unwrap_or_else(|| kept.clone()),
     )
 }
 
-// With community plugins off only Tisty's own open, whatever was installed before, and after two starts that failed
-// only the ones it came with; one of these whose installer copy failed too stays out until the person asks for it.
+// With community plugins off only Tisty's own open, whatever was installed before. After two starts that failed only the
+// ones it came with do, and none after two that ended held; one whose installer copy failed too stays out until asked for.
 fn let_open(
     all: Vec<(Installed, Opened)>,
     community: bool,
@@ -343,7 +344,10 @@ fn let_open(
 ) -> Vec<(Installed, Opened)> {
     all.into_iter()
         .filter(|(record, _)| community || record.is_official())
-        .filter(|(record, _)| !spared.safe || record.came_with_tisty())
+        .filter(|(record, _)| {
+            let safe = spared.safe.as_ref();
+            !safe.is_some_and(|safe| safe.leaves_out(record.came_with_tisty()))
+        })
         .filter(|(record, _)| !spared.without.contains(&record.id))
         .filter(|(record, _)| !paused.contains(&record.id.as_str()))
         .collect()

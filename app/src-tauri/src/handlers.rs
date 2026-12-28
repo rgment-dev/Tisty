@@ -1,11 +1,12 @@
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
-    linking, material, news, pieces, quick_keys, sealing, spelling, tray, viewing,
+    linking, material, news, pieces, quick_keys, rekeying, sealing, spelling, tray, viewing,
 };
 use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
-    plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_open, plugin_rounds,
-    plugin_save, plugin_settings, plugin_sheets, plugin_trees, plugin_went, plugin_written,
+    plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_media, plugin_open,
+    plugin_rounds, plugin_save, plugin_settings, plugin_sheets, plugin_trees, plugin_went,
+    plugin_written,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -119,7 +120,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_health::plugin_turn_off,
         plugin_items::plugin_items,
         plugin_items::plugin_items_forget,
+        plugin_items::plugin_items_unlabel,
         plugin_items::plugin_sees,
+        plugin_media::plugin_media,
+        plugin_bridge::aimed::plugin_cites,
         plugin_bridge::aimed::plugin_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,
@@ -318,6 +322,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         sealing::sealing_cancel,
         sealing::sealing_wipe,
         sealing::sealing_resume,
+        rekeying::rekey_room,
+        rekeying::rekey_begin,
+        rekeying::rekey_left,
+        rekeying::rekey_finish,
         admitting::admitting_ask,
         admitting::admitting_shown,
         admitting::admitting_trust,
@@ -510,6 +518,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::papers::doc_lock,
         desktop::parted,
         desktop::window_closes,
+        crate::unfiled::capture_left,
+        crate::unfiled::capture_let_go,
         desktop::pasted_plainly,
         desktop::menu_pasted,
         desktop::parting_waits,
@@ -540,6 +550,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         viewing::view_import,
         viewing::view_welcomed,
         pieces::view_piece,
+        pieces::piece_answers,
         pieces::piece_save,
         pieces::piece_in_place,
         pieces::piece_put_back,

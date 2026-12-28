@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import type { PageKind } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropLater, undo } from "../dropLater";
 import {
   ACTED,
   answersKeys,
@@ -69,6 +71,13 @@ const framed = (origin = "null", protocol = "http:") => {
   const frame = document.createElement("iframe");
   document.body.append(frame);
   const win = frame.contentWindow as unknown as Win;
+  Object.defineProperty(win.Element.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value(this: Element) {
+      const [left, top, bottom] = (this.getAttribute("data-box") ?? "0 0 0").split(" ").map(Number);
+      return new Box(left, top, bottom);
+    },
+  });
   Object.defineProperty(win.HTMLElement.prototype, "isContentEditable", {
     configurable: true,
     get(this: Element) {
@@ -97,6 +106,7 @@ const framed = (origin = "null", protocol = "http:") => {
     get innerHeight() {
       return 100;
     },
+    DOMRectReadOnly: Box,
     HTMLElement: win.HTMLElement,
     Element: win.Element,
     Event: win.Event,
@@ -130,6 +140,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+class Box {
+  readonly #sides: readonly number[];
+  constructor(...sides: readonly number[]) {
+    this.#sides = sides;
+  }
+  get left() {
+    return this.#sides[0];
+  }
+  get top() {
+    return this.#sides[1];
+  }
+  get bottom() {
+    return this.#sides[2];
+  }
+}
+
 describe("the keys in a plugin's frame", () => {
   let one: ReturnType<typeof framed>;
   beforeEach(() => {
@@ -154,6 +180,10 @@ describe("the keys in a plugin's frame", () => {
       ["blur", undefined],
       ["contextmenu", true],
       ["pointermove", true],
+      ["mouseover", true],
+      ["mouseout", true],
+      ["mousedown", true],
+      ["scroll", true],
       ["scroll", true],
       ["contextmenu", undefined],
     ]);
@@ -257,6 +287,121 @@ describe("the keys in a plugin's frame", () => {
     press(one.win, field, { key: "k", code: "KeyK", ...CTRL });
     press(one.win, rich, { key: "p", code: "KeyP", ...CTRL });
     expect(one.said).toEqual(["find", "palette"]);
+  });
+
+  describe("resting on a link to a document", () => {
+    const linked = () => {
+      one.body.innerHTML =
+        '<a data-glance="t1" data-box="50 20 40"><b>one</b><i>more</i></a>' +
+        '<a data-glance="t2" data-box="100 50 60">two</a><p>words</p>';
+      const at = (select: string) => one.body.querySelector(select) as Element;
+      return { bold: at("b"), slant: at("i"), other: at('[data-glance="t2"]'), words: at("p") };
+    };
+    const over = (on: Element) => pointed(one.win, on, "mouseover");
+    const FIRST = ["glance", "t1", 0.25, 0.2, 0.4];
+
+    it("tells its ticket and its place once, however the pointer moves inside it", () => {
+      const { bold, slant } = linked();
+      over(bold);
+      over(slant);
+      over(bold);
+      expect(one.said).toEqual([FIRST]);
+    });
+
+    it("tells of leaving for other words or another link, and nothing before any link", () => {
+      const { bold, other, words } = linked();
+      over(words);
+      expect(one.said).toEqual([]);
+      over(bold);
+      over(other);
+      over(words);
+      expect(one.said).toEqual([FIRST, ["glance"], ["glance", "t2", 0.5, 0.5, 0.6], ["glance"]]);
+    });
+
+    it("tells of leaving when the pointer goes out of the frame, not between its parts", () => {
+      const { bold, slant } = linked();
+      over(bold);
+      pointed(one.win, bold, "mouseout", { relatedTarget: slant });
+      expect(one.said).toEqual([FIRST]);
+      pointed(one.win, bold, "mouseout");
+      expect(one.said).toEqual([FIRST, ["glance"]]);
+    });
+
+    it.each(["mousedown", "keydown", "scroll"])(
+      "tells of what the person did on a %s, once",
+      (ends) => {
+        const { bold } = linked();
+        over(bold);
+        const end = () =>
+          ends === "keydown"
+            ? press(one.win, bold, { key: "a", code: "KeyA" })
+            : pointed(one.win, bold, ends);
+        end();
+        end();
+        const glances = one.said.filter((said) => Array.isArray(said) && said[0] === "glance");
+        expect(glances).toEqual([FIRST, ["glance", null]]);
+      },
+    );
+
+    it("tells of a key of Tisty's own too, before the key itself", () => {
+      const { bold } = linked();
+      over(bold);
+      press(one.win, bold, { key: "k", code: "KeyK", ...CTRL });
+      expect(one.said).toEqual([FIRST, ["glance", null], "find"]);
+    });
+
+    it("measures the link with what the page cannot replace", () => {
+      const { bold } = linked();
+      const was = Object.getOwnPropertyDescriptor(Box.prototype, "left") as PropertyDescriptor;
+      Object.defineProperty(Box.prototype, "left", { configurable: true, get: () => -5000 });
+      over(bold);
+      Object.defineProperty(Box.prototype, "left", was);
+      expect(one.said).toEqual([FIRST]);
+    });
+
+    const made = (on: Element, name: string) =>
+      on.dispatchEvent(new one.win.MouseEvent(name, { bubbles: true }));
+
+    it("heeds no pointer the page makes up, coming or going", () => {
+      const { bold } = linked();
+      made(bold, "mouseover");
+      expect(one.said).toEqual([]);
+      over(bold);
+      made(bold, "mouseout");
+      expect(one.said).toEqual([FIRST]);
+    });
+
+    it.each(["mousedown", "keydown", "scroll"])("heeds no %s the page makes up", (name) => {
+      const { bold } = linked();
+      over(bold);
+      made(bold, name);
+      expect(one.said).toEqual([FIRST]);
+    });
+  });
+
+  it("takes the undo key outside a field while a delete waits, and gives it back after", () => {
+    const field = one.win.document.createElement("input");
+    const area = one.win.document.createElement("textarea");
+    const rich = one.win.document.createElement("div");
+    rich.setAttribute("contenteditable", "true");
+    one.body.append(field, area, rich);
+    const init = { key: "z", code: "KeyZ", ...CTRL };
+    const key = dropLater({ hides: [], said: "gone", run: () => Promise.resolve() });
+    one.tell(told());
+    undo(key);
+
+    for (const at of [field, area, rich]) {
+      expect(press(one.win, at, init).defaultPrevented).toBe(false);
+    }
+    expect(one.said).toEqual([ACTED, ACTED, ACTED]);
+    one.said.length = 0;
+    expect(press(one.win, one.body, init).defaultPrevented).toBe(true);
+    expect(one.said).toEqual(["undo"]);
+
+    one.said.length = 0;
+    one.tell(told());
+    expect(press(one.win, one.body, init).defaultPrevented).toBe(false);
+    expect(one.said).toEqual([ACTED]);
   });
 
   it("is not fooled by a key the plugin makes, nor by one it kept", () => {
@@ -544,7 +689,7 @@ describe("the keys in a plugin's frame", () => {
 
 describe("the window that hears a plugin's frame", () => {
   beforeEach(() => answersKeys(true));
-  const met = (kind?: "view" | "block" | "sheet") => {
+  const met = (kind?: PageKind) => {
     const frame = document.createElement("iframe");
     document.body.append(frame);
     const acted = vi.fn();
@@ -618,6 +763,77 @@ describe("the window that hears a plugin's frame", () => {
 
   const placed = (frame: HTMLIFrameElement) =>
     vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 200, 400, 80));
+
+  it("hears a player inside the frame for its shortcuts, and takes no press in it for the plugin's", () => {
+    const { frame, port, say, heard, acted, focused, drop: leave } = met();
+    leave();
+    const [onPressed, onTurned, onWalked] = [vi.fn(), vi.fn(), vi.fn()];
+    let lent = false;
+    const drop = hearsKeys(frame, "view", {
+      onActed: acted,
+      onPressed,
+      onTurned,
+      onWalked,
+      plays: () => lent,
+    });
+    window.addEventListener("keydown", heard);
+    const player = { parent: frame.contentWindow };
+    say(KEYS_SAID, [port], player);
+    expect(port.onmessage).toBeNull();
+
+    lent = true;
+    say(KEYS_SAID, [port], { parent: window });
+    say(KEYS_SAID, [port], player, "https://a.org");
+    expect(port.onmessage).toBeNull();
+    say(KEYS_SAID, [port], player);
+    expect(port.postMessage).toHaveBeenCalledWith(told("view"));
+
+    for (const data of [ACTED, STEPPED, "nothing", PRESSED, TURNED]) port.onmessage?.({ data });
+    expect(acted).not.toHaveBeenCalled();
+    expect(onPressed).toHaveBeenCalledOnce();
+    expect(onTurned).toHaveBeenCalledOnce();
+    expect(onWalked).toHaveBeenCalledOnce();
+    expect(heard).not.toHaveBeenCalled();
+    port.onmessage?.({ data: "find" });
+    expect(heard).toHaveBeenCalledOnce();
+    focused(false);
+    port.onmessage?.({ data: "find" });
+    expect(heard).toHaveBeenCalledOnce();
+
+    drop();
+    expect(port.close).toHaveBeenCalledOnce();
+    window.removeEventListener("keydown", heard);
+  });
+
+  it("keeps one port for each player, a few at most, and lets go of those that are gone", () => {
+    const { frame, port: first, say, drop: leave } = met();
+    leave();
+    const drop = hearsKeys(frame, "view", { plays: () => true });
+    const made = () => ({ postMessage: vi.fn(), close: vi.fn(), onmessage: null }) as typeof first;
+    const player = { parent: frame.contentWindow, closed: false };
+    say(KEYS_SAID, [first], player);
+    const again = made();
+    say(KEYS_SAID, [again], player);
+    expect(first.close).toHaveBeenCalledOnce();
+
+    player.closed = true;
+    const others = Array.from({ length: 33 }, made);
+    say(KEYS_SAID, [others[0]], { parent: frame.contentWindow });
+    expect(again.close).toHaveBeenCalledOnce();
+    for (const one of others.slice(1)) say(KEYS_SAID, [one], { parent: frame.contentWindow });
+    expect(others.filter(({ close }) => close.mock.calls.length > 0)).toEqual([others[0]]);
+
+    const before = [first, again, others[0], others[1]].map(
+      (one) => one.postMessage.mock.calls.length,
+    );
+    undo(dropLater({ hides: [], said: "gone", run: () => Promise.resolve() }));
+    const after = [first, again, others[0], others[1]].map(
+      (one) => one.postMessage.mock.calls.length,
+    );
+    expect(after.map((many, nth) => many - before[nth])).toEqual([0, 0, 0, 2]);
+    drop();
+    for (const one of others) expect(one.close).toHaveBeenCalledOnce();
+  });
 
   it("opens on a block the page's own menu, where the person asked for it", () => {
     const { port, say, frame, acted, drop } = met("block");
@@ -877,6 +1093,139 @@ describe("the window that hears a plugin's frame", () => {
     say(KEYS_SAID, [port]);
     expect(port.postMessage).toHaveBeenCalledOnce();
     drop();
+  });
+
+  it("hands what the frame says of a glance to its hearer, and presses nothing for it", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const onGlance = vi.fn();
+    const pressed = vi.fn();
+    window.addEventListener("keydown", pressed);
+    const drop = hearsKeys(frame, "view", { onGlance });
+    const port = { postMessage: vi.fn(), close: vi.fn(), onmessage: null as Port["onmessage"] };
+    const hello = new MessageEvent("message", { data: KEYS_SAID, origin: "null" });
+    Object.defineProperties(hello, {
+      source: { value: frame.contentWindow },
+      ports: { value: [port] },
+    });
+    window.dispatchEvent(hello);
+    port.onmessage?.({ data: ["glance", "t1", 0.1, 0.2, 0.3] });
+    port.onmessage?.({ data: ["glance"] });
+    expect(onGlance.mock.calls).toEqual([[["t1", 0.1, 0.2, 0.3]], [[]]]);
+    expect(pressed).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", pressed);
+    drop();
+  });
+
+  describe("while a delete waits", () => {
+    const waiting: string[] = [];
+    const deletes = () => {
+      const key = dropLater({ hides: [], said: "gone", run: () => Promise.resolve() });
+      waiting.push(key);
+      return key;
+    };
+    afterEach(() => {
+      for (const key of waiting.splice(0)) undo(key);
+    });
+
+    const named = (list: unknown) => (list as { name: string }[]).map(({ name }) => name);
+    const lastTold = (port: { postMessage: ReturnType<typeof vi.fn> }) =>
+      named(port.postMessage.mock.calls.slice(-1)[0]?.[0]);
+
+    it.each(["view", "sheet", "card", "folder"] as const)(
+      "hands a %s the undo key, and takes it back once nothing waits",
+      (kind) => {
+        const { port, say, drop } = met(kind);
+        say(KEYS_SAID, [port]);
+        expect(lastTold(port)).not.toContain("undo");
+        const key = deletes();
+        expect(lastTold(port)).toContain("undo");
+        expect(port.postMessage.mock.calls.slice(-1)[0][0].slice(-1)[0]).toMatchObject({
+          name: "undo",
+          lower: "z",
+          code: "KeyZ",
+          shift: false,
+          keeps: "fields",
+        });
+        undo(key);
+        expect(lastTold(port)).not.toContain("undo");
+        drop();
+      },
+    );
+
+    it("hands a player the undo key too, until the frame goes", () => {
+      const { frame, port, say, drop: leave } = met("view");
+      leave();
+      const drop = hearsKeys(frame, "view", { plays: () => true });
+      say(KEYS_SAID, [port], { parent: frame.contentWindow });
+      const key = deletes();
+      expect(lastTold(port)).toContain("undo");
+      undo(key);
+      expect(lastTold(port)).not.toContain("undo");
+      drop();
+      deletes();
+      expect(lastTold(port)).not.toContain("undo");
+    });
+
+    it("tells a frame that arrives during the wait of the undo key from the start", () => {
+      deletes();
+      const { port, say, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      expect(port.postMessage).toHaveBeenCalledTimes(1);
+      expect(lastTold(port)).toContain("undo");
+      drop();
+    });
+
+    it.each(["block", "block-window"] as const)("never hands a %s the undo key", (kind) => {
+      const { port, say, heard, drop } = met(kind);
+      say(KEYS_SAID, [port]);
+      const before = port.postMessage.mock.calls.length;
+      deletes();
+      port.onmessage?.({ data: "undo" });
+      expect(port.postMessage).toHaveBeenCalledTimes(before);
+      expect(heard).not.toHaveBeenCalled();
+      expect(named(told(kind))).not.toContain("undo");
+      drop();
+    });
+
+    it("hands no undo key in a window with no shortcuts of Tisty's", () => {
+      answersKeys(false);
+      const { port, say, heard, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      deletes();
+      port.onmessage?.({ data: "undo" });
+      expect(port.postMessage).not.toHaveBeenCalled();
+      expect(heard).not.toHaveBeenCalled();
+      answersKeys(true);
+      drop();
+    });
+
+    it("presses the undo key in the window only while something waits", () => {
+      const { port, say, heard, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      port.onmessage?.({ data: "undo" });
+      expect(heard).not.toHaveBeenCalled();
+
+      const key = deletes();
+      port.onmessage?.({ data: "undo" });
+      const [pressed] = heard.mock.calls[0] as [KeyboardEvent];
+      expect([pressed.key, pressed.ctrlKey, pressed.shiftKey]).toEqual(["z", true, false]);
+      expect(pressed.target).toBe(document.body);
+
+      undo(key);
+      port.onmessage?.({ data: "undo" });
+      expect(heard).toHaveBeenCalledTimes(1);
+      drop();
+    });
+
+    it("sends nothing more to a frame once it is let go", () => {
+      const { port, say, drop } = met("view");
+      say(KEYS_SAID, [port]);
+      drop();
+      const before = port.postMessage.mock.calls.length;
+      undo(deletes());
+      expect(port.postMessage).toHaveBeenCalledTimes(before);
+    });
   });
 
   it("presses nothing for a frame the person is not in, nor for one let go", () => {

@@ -2,7 +2,6 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::ops::Range;
 
-use crate::lent::Pictures;
 use crate::ranges::{Nearby, outside};
 use crate::{Mark, Span};
 
@@ -11,7 +10,7 @@ use crate::{Mark, Span};
 pub(crate) struct Told<'a> {
     pub change: &'static str,
     pub at: &'a [Range<usize>],
-    pub lent: Option<&'a Pictures>,
+    pub lent: bool,
 }
 
 impl Told<'_> {
@@ -104,11 +103,11 @@ pub(crate) fn signed_sourced(
             continue;
         }
         while open.last().is_some_and(|one| one.at.end <= at) {
-            shut(open.pop(), told.lent.is_some(), out);
+            shut(open.pop(), told.lent, out);
         }
         while next < containers.len() && containers[next].at.start <= at {
             if containers[next].at.end > at {
-                opening(containers[next], told.lent.is_some(), out);
+                opening(containers[next], told.lent, out);
                 open.push(containers[next]);
             }
             next += 1;
@@ -143,7 +142,7 @@ pub(crate) fn signed_sourced(
                     spans,
                     text,
                     &kept,
-                    told.lent.map(|all| (all, false)),
+                    told.lent.then_some(false),
                     &mut drawn,
                 );
                 placed_atom(&drawn, &one.at, out);
@@ -151,13 +150,13 @@ pub(crate) fn signed_sourced(
             (Item::Atom(one), _) => {
                 let tells = tellable(&one.mark) && told.touches(&one.at);
                 let linked = open.iter().any(|one| matches!(one.mark, Mark::Link { .. }));
-                let lent = told.lent.map(|all| (all, linked));
+                let lent = told.lent.then_some(linked);
                 told.marked(tells, out, |out| atomic(one, spans, text, &kept, lent, out));
             }
         }
     }
     while let Some(one) = open.pop() {
-        shut(Some(one), told.lent.is_some(), out);
+        shut(Some(one), told.lent, out);
     }
 }
 
@@ -260,8 +259,12 @@ fn opening(one: &Span, lent: bool, out: &mut String) {
         Mark::Underline => out.push_str("<u>"),
         Mark::Link { to } if crate::nowhere(to) => out.push_str("<span>"),
         Mark::Link { to } if lent && !numbered(to) => out.push_str("<span>"),
-        Mark::Link { .. } if lent => {
-            let _ = write!(out, "<a data-link=\"{}\">", one.at.start);
+        Mark::Link { to } if lent => {
+            let _ = write!(out, "<a data-link=\"{}\"", one.at.start);
+            if to.starts_with(crate::refs::DOC) {
+                let _ = write!(out, " data-to=\"{}\"", escaped(&safe(to)));
+            }
+            out.push('>');
         }
         Mark::Link { to } => {
             let _ = write!(out, "<a href=\"{}\">", escaped(&safe(to)));
@@ -295,7 +298,7 @@ fn atomic(
     spans: &[Span],
     text: &str,
     kept: &HashSet<usize>,
-    lent: Option<(&Pictures, bool)>,
+    lent: Option<bool>,
     out: &mut String,
 ) {
     let said = &text[one.at.clone()];
@@ -305,15 +308,9 @@ fn atomic(
             let _ = write!(out, "<code>{}</code>", spaced(&escaped(&words)));
         }
         Mark::Image { src } => match lent {
-            Some((all, linked)) => {
-                let all = (!filed(said)).then_some(all);
-                lent_picture(
-                    src,
-                    one.at.start,
-                    &alt(one, spans, text),
-                    (all, linked),
-                    out,
-                );
+            Some(linked) => {
+                let words = alt(one, spans, text);
+                lent_picture((src, one.at.start), &words, (filed(said), linked), out);
             }
             None => pictured(src, &alt(one, spans, text), filed(said), out),
         },
@@ -572,27 +569,31 @@ fn pictured(src: &str, alt: &str, filed: bool, out: &mut String) {
     }
 }
 
-// A picture nobody could bring reads as a link to it, and inside a link as its words alone.
+// Whoever draws the page puts the picture there; until then it reads as a link to it, and inside a link as its words alone.
 fn lent_picture(
-    src: &str,
-    at: usize,
+    (src, at): (&str, usize),
     alt: &str,
-    (all, linked): (Option<&Pictures>, bool),
+    (filed, linked): (bool, bool),
     out: &mut String,
 ) {
-    if let Some(data) = all.and_then(|all| all.get(src)) {
-        let (data, alt) = (escaped(data), escaped(alt));
-        let _ = write!(out, "<img src=\"{data}\" alt=\"{alt}\">");
-        return;
-    }
     let words = match alt.trim() {
         "" => src.rsplit(['/', '\\']).next().unwrap_or(src),
         said => said,
     };
-    let words = escaped(words);
-    let _ = match linked || !numbered(src) {
-        true => write!(out, "<span>{words}</span>"),
-        false => write!(out, "<a data-link=\"{at}\">{words}</a>"),
+    let (words, to) = (escaped(words), escaped(&safe(src)));
+    let shown = if filed { "=\"card\"" } else { "" };
+    let _ = match (numbered(src), linked) {
+        (false, _) => write!(out, "<span>{words}</span>"),
+        (true, true) => {
+            write!(
+                out,
+                "<span data-to=\"{to}\" data-file{shown}>{words}</span>"
+            )
+        }
+        (true, false) => write!(
+            out,
+            "<a data-link=\"{at}\" data-to=\"{to}\" data-file{shown}>{words}</a>"
+        ),
     };
 }
 

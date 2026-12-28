@@ -266,3 +266,56 @@ fn a_signed_piece_ends_at_the_next_note_or_signature() {
         body.replace("\n\n**2026-12-31 12:00** · Other\n\nMore.", "")
     );
 }
+
+#[test]
+fn the_words_of_a_day_go_and_its_heading_its_notes_and_the_rest_stay() {
+    let said = without_words(MONTH, By::Days, 0).unwrap();
+    assert_eq!(
+        said,
+        "# December\n\n## Day 31\n\n> [!IDEA] 2026-12-31 10:11 · pink\n> Buy stamps\n\n## Day 30\n\nLast.\n"
+    );
+}
+
+#[test]
+fn what_is_shown_of_the_words_is_exactly_what_goes_from_the_document() {
+    let shown = shown_words(MONTH, By::Days, 0).unwrap();
+    assert_eq!(shown, "Mine.\n\n**2026-12-31 11:30** · Helper\n\nDone.");
+    let kept = without_words(MONTH, By::Days, 0).unwrap();
+    let mut left: Vec<&str> = kept.lines().filter(|one| !one.is_empty()).collect();
+    left.extend(shown.lines().filter(|one| !one.is_empty()));
+    left.sort_unstable();
+    let mut all: Vec<&str> = MONTH.lines().filter(|one| !one.is_empty()).collect();
+    all.sort_unstable();
+    assert_eq!(left, all);
+}
+
+#[test]
+fn the_words_go_from_a_day_written_with_windows_endings() {
+    let body = MONTH.replace('\n', "\r\n");
+    let said = without_words(&body, By::Days, 0).unwrap();
+    let lf = without_words(MONTH, By::Days, 0).unwrap();
+    assert_eq!(said, lf.replace('\n', "\r\n"));
+}
+
+#[test]
+fn a_day_with_no_notes_or_with_only_notes_has_no_words_to_take_alone() {
+    let only = "# December\n\n## Day 31\n\n> [!IDEA] blue\n> One\n";
+    for (body, entry) in [(MONTH, 1), (only, 0)] {
+        assert_eq!(
+            without_words(body, By::Days, entry),
+            Err(Unchanged::Whole),
+            "{body}"
+        );
+        assert_eq!(
+            shown_words(body, By::Days, entry),
+            Err(Unchanged::Whole),
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn the_words_of_a_day_the_document_has_not_are_gone() {
+    assert_eq!(without_words(MONTH, By::Days, 2), Err(Unchanged::Gone));
+    assert_eq!(shown_words(MONTH, By::Days, 2), Err(Unchanged::Gone));
+}

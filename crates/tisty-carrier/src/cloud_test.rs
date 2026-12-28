@@ -1967,6 +1967,9 @@ mod rounds;
 #[path = "cloud_consumers_test.rs"]
 mod consumers;
 
+#[path = "cloud_cutting_test.rs"]
+mod cutting;
+
 #[path = "cloud_sealing_test.rs"]
 mod sealing;
 

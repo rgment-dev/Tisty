@@ -1,9 +1,8 @@
 import { zoomOf } from "tisty-editor/read";
 import { docGlance, type Glance } from "../citing";
 import { docAimed } from "../markdown";
+import { GLANCE_AFTER, GLANCE_STAYS } from "./restTime";
 
-const OPENS_AFTER = 450;
-const SHUTS_AFTER = 200;
 const MARGIN = 12;
 
 const aimedAt = (link: Element | null) => {
@@ -12,7 +11,7 @@ const aimedAt = (link: Element | null) => {
   return aimed?.file ? aimed : null;
 };
 
-const drawn = (page: Document, link: Element, said: Glance): HTMLElement => {
+export const glanceBox = (page: Document, said: Glance): HTMLElement => {
   const box = page.createElement("aside");
   box.className = "glance";
   box.setAttribute("role", "tooltip");
@@ -29,6 +28,11 @@ const drawn = (page: Document, link: Element, said: Glance): HTMLElement => {
   }
   box.append(title, body);
   if (said.more) box.dataset.more = "";
+  return box;
+};
+
+const drawn = (page: Document, link: Element, said: Glance): HTMLElement => {
+  const box = glanceBox(page, said);
   page.body.append(box);
   const view = page.defaultView;
   // Measured boxes and the window come back zoomed with the page's text, its own lengths do not,
@@ -85,14 +89,14 @@ export const glancing = (page: Document, look = docGlance) => {
           }
         })
         .catch(() => {});
-    }, OPENS_AFTER);
+    }, GLANCE_AFTER);
   });
   page.addEventListener("mouseout", (event) => {
     if (!over) return;
     const into = event.relatedTarget;
     if (within(over, into)) return;
     clearTimeout(shutting);
-    shutting = setTimeout(shut, SHUTS_AFTER);
+    shutting = setTimeout(shut, GLANCE_STAYS);
   });
   for (const ends of ["mousedown", "keydown", "scroll"] as const)
     page.addEventListener(ends, shut, true);

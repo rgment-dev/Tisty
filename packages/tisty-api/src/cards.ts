@@ -825,6 +825,12 @@ export interface TaskCard {
   readonly closed: boolean;
   /** When it was done, or null while it is open. */
   readonly closedAt: string | null;
+  /**
+   * The day it counts for once done, as from and to of tasks.list read it, or null while it is
+   * open. It is the day it was done on, or the one it was for when the person marked a past turn of
+   * a task that repeats.
+   */
+  readonly closedOn: string | null;
   /** The day it is for, or null. With an hour, it is in this computer's zone. */
   readonly day: string | null;
   /** The day it is due by, or null, written as day is. */
@@ -853,6 +859,12 @@ export interface TaskFound {
   readonly closed: boolean;
   /** When it was done, or null while it is open. */
   readonly closedAt: string | null;
+  /**
+   * The day it counts for once done, as from and to of tasks.list read it, or null while it is
+   * open. It is the day it was done on, or the one it was for when the person marked a past turn of
+   * a task that repeats.
+   */
+  readonly closedOn: string | null;
   /** The day it is for, or null. With an hour, it is in this computer's zone. */
   readonly day: string | null;
   /** The day it is due by, or null, written as day is. */
@@ -906,6 +918,12 @@ export interface TaskRead {
   readonly closed: boolean;
   /** When it was done, or null while it is open. */
   readonly closedAt: string | null;
+  /**
+   * The day it counts for once done, as from and to of tasks.list read it, or null while it is
+   * open. It is the day it was done on, or the one it was for when the person marked a past turn of
+   * a task that repeats.
+   */
+  readonly closedOn: string | null;
   /** The day it is for, or null. With an hour, it is in this computer's zone. */
   readonly day: string | null;
   /** The day it is due by, or null, written as day is. */

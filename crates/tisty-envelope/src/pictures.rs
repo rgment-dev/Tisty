@@ -1,9 +1,11 @@
-use std::io::Cursor;
+use std::io::{Cursor, Read};
+use std::path::Path;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::error::ImageError;
 use image::imageops::FilterType;
+use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, Limits};
 
 use crate::colour::colour_only;
@@ -11,6 +13,8 @@ use crate::colour::colour_only;
 const LONGEST: u32 = 1600;
 const JPEG_QUALITY: u8 = 82;
 const PIXELS_AT_MOST: u64 = 50_000_000;
+// Room for what a phone writes before the size of its photo: its settings, a thumbnail and a profile.
+const HEAD: u64 = 256 * 1024;
 const MEMORY_AT_MOST: u64 = 512 * 1024 * 1024;
 // What the HEIF family opens with, which only the machine may be able to read.
 const FAMILY_BRANDS: [&[u8; 4]; 9] = [
@@ -130,6 +134,32 @@ pub fn shrunk(given: &[u8], longest: u32) -> Result<Made, Unmade> {
         return Err(Unmade::NotAPicture);
     }
     written(given, true, longest.clamp(1, LONGEST))
+}
+
+/// How wide and how tall it is shown, read from its first bytes alone when they say it.
+pub fn measured(at: &Path) -> Option<(u32, u32)> {
+    let mut file = std::fs::File::open(at).ok()?;
+    let mut first = Vec::new();
+    file.by_ref().take(HEAD).read_to_end(&mut first).ok()?;
+    // Only a photo says it all at its start: a WebP keeps how it was held at its end.
+    let told = first.starts_with(&[0xFF, 0xD8]).then(|| across(&first));
+    told.flatten().or_else(|| {
+        file.read_to_end(&mut first).ok()?;
+        across(&first)
+    })
+}
+
+fn across(given: &[u8]) -> Option<(u32, u32)> {
+    let mut decoder = reader(given).ok()?.into_decoder().ok()?;
+    let (wide, tall) = decoder.dimensions();
+    let lying = matches!(
+        decoder.orientation().ok()?,
+        Orientation::Rotate90
+            | Orientation::Rotate270
+            | Orientation::Rotate90FlipH
+            | Orientation::Rotate270FlipH
+    );
+    Some(if lying { (tall, wide) } else { (wide, tall) })
 }
 
 // A PNM is told only by «P1» to «P7» and a space, which plain text can start with as well.

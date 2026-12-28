@@ -3,38 +3,35 @@ import { onTold } from "../api/events";
 import { accessGone, notOffered } from "../cloudState";
 import { carding, unstuck } from "../coming";
 import {
-  type ReadSoFar,
-  type SealRoom,
+  rekeyBegin,
   type SealShown,
-  type SealTold,
+  type SealTurn,
   sealingBegin,
   sealingCancel,
   sealingResume,
-  sealingRoom,
   sealingShown,
-  sealingWipe,
 } from "../core";
-import { numbered, weigh } from "../format";
+import { numbered } from "../format";
 import { identityBegin, identityPhrase, identityShown } from "../identity";
 import { cloudNamed, fill, t } from "../locales";
 import { plainly, saidPlainly } from "../refusal";
+import { type RowId, settingAt } from "../settingsRows";
 import { sure } from "../sure";
-import { causeSaid, waitSaid } from "../syncSaid";
 import { lookAgain, useSyncSeen } from "../syncSeen";
-import { useMinute } from "../today";
 import { LetMeIn, LetThemIn } from "./Admitting";
 import BackSteps from "./BackSteps";
 import Card, { type Run, type Word } from "./Card";
 import { useCareful } from "./Careful";
-import { DANGERS, type Danger } from "./dangers";
 import Entering from "./Entering";
-import Modal from "./Modal";
 import Phrasing from "./Phrasing";
 import { Note, NoteButton } from "./RowNotes";
 import { mild, risky, strong } from "./Rows";
+import { BeforeRekeying, BeforeSealing } from "./SealBefore";
+import SealExits from "./SealExits";
+import SealProgress from "./SealProgress";
+import { useKeyLeft } from "./useKeyLeft";
 import { useReconnect } from "./useReconnect";
 import { held as isHeld, type Working } from "./working";
-import { ZoneButtons } from "./Zone";
 
 interface Props {
   round?: string | null;
@@ -74,7 +71,7 @@ export default function Sealing({
   const [lostSaid, setLostSaid] = useState(false);
   const careful = useCareful();
   const [shown, setShown] = useState<SealShown | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"sealing" | "rekeying" | null>(null);
   const [starting, setStarting] = useState(false);
   const [wiping, setWiping] = useState(false);
   const [phrase, setPhrase] = useState<Phrase | null>(null);
@@ -150,16 +147,22 @@ export default function Sealing({
     onPhrased?.();
   };
 
-  const begin = (on: boolean) => {
-    setAsking(false);
+  const { keyLeft, askAgain } = useKeyLeft(shown);
+  const lookWhole = () => {
+    look();
+    askAgain();
+  };
+
+  const begin = (turn: SealTurn) => {
+    setAsking(null);
     run(
       card,
       () => {
         setStarting(true);
-        return sealingBegin(on)
+        return (turn === "rekey" ? rekeyBegin() : sealingBegin(turn === "on"))
           .then(() => sealingShown())
           .catch((e) => {
-            look();
+            lookWhole();
             throw e;
           })
           .finally(() => setStarting(false));
@@ -209,19 +212,30 @@ export default function Sealing({
   const provider = cloudNamed(shown.cloud);
 
   const sealedNow = shown.state === "sealed" && !starting;
+  const rekeyElsewhere = status?.sealingElsewhere === "rekey";
   const wipingNow = wiping || Boolean(shown.wiping);
   return (
     <>
       {careful.shown}
       <Card row="sealing" which={card}>
-        {asking && (
-          <Before
+        {asking === "sealing" && (
+          <BeforeSealing
             shown={shown}
             provider={provider}
             onCreate={() => phraseFor(identityBegin())}
             onConfirm={() => phraseFor(identityPhrase())}
-            onClose={() => setAsking(false)}
-            onGo={() => begin(true)}
+            onClose={() => setAsking(null)}
+            onGo={() => begin("on")}
+          />
+        )}
+        {asking === "rekeying" && (
+          <BeforeRekeying
+            shown={shown}
+            provider={provider}
+            onCreate={() => phraseFor(identityBegin())}
+            onConfirm={() => phraseFor(identityPhrase())}
+            onClose={() => setAsking(null)}
+            onGo={() => begin("rekey")}
           />
         )}
         {phrase && (
@@ -243,6 +257,7 @@ export default function Sealing({
           <Locked
             gone={gone}
             barred={barred}
+            turned={Boolean(shown.turned)}
             joined={shown.joined}
             held={held}
             onReconnect={reconnect}
@@ -274,7 +289,7 @@ export default function Sealing({
                 type="button"
                 className={strong}
                 disabled={held}
-                onClick={() => setAsking(true)}
+                onClick={() => setAsking("sealing")}
               >
                 {t("sealStart")}
               </button>
@@ -282,7 +297,7 @@ export default function Sealing({
           </>
         )}
         {shown.state === "turning" && shown.turning && (
-          <Progress
+          <SealProgress
             told={shown.turning}
             provider={provider}
             onAgain={() => sealingResume().catch(failed)}
@@ -295,17 +310,26 @@ export default function Sealing({
         )}
         {sealedNow && (
           <Sealed
+            shown={shown}
             provider={provider}
             held={held}
             wiping={wipingNow}
-            plainLeft={Boolean(shown.plainLeft)}
-            reading={shown.reading ?? null}
+            rekeyWiping={busy.has("rekeyWipe")}
             onLetIn={() => setLetting("them")}
+            onRekey={() => setAsking("rekeying")}
+            onSync={onSync}
           />
         )}
         {shown.state === "elsewhere" && (
           <>
-            <p className="text-[12.5px] leading-relaxed text-soft">{t("sealElsewhere")}</p>
+            <p className="text-[12.5px] leading-relaxed text-soft">
+              {t(rekeyElsewhere ? "rekeyElsewhere" : "sealElsewhere")}
+            </p>
+            {rekeyElsewhere && !shown.orphan && (
+              <p className="mt-1 text-[12.5px] leading-relaxed text-soft">
+                {t("rekeyElsewhereWhy")}
+              </p>
+            )}
             {shown.orphan && (
               <>
                 <p className="mt-1 text-[12.5px] text-urgent">{t("sealOrphan")}</p>
@@ -329,17 +353,17 @@ export default function Sealing({
         )}
       </Card>
       {sealedNow && (
-        <SealedExits
+        <SealExits
+          shown={shown}
+          keyLeft={keyLeft}
           provider={provider}
-          hidden={shown.cloud === "google"}
           held={held}
           wiping={wipingNow}
-          plainLeft={Boolean(shown.plainLeft)}
           setWiping={setWiping}
           run={run}
           tell={tell}
-          look={look}
-          begin={begin}
+          look={lookWhole}
+          onUnseal={() => begin("off")}
           ask={careful.ask}
         />
       )}
@@ -350,6 +374,7 @@ export default function Sealing({
 function Locked({
   gone,
   barred,
+  turned,
   joined,
   held,
   onReconnect,
@@ -359,6 +384,7 @@ function Locked({
 }: Readonly<{
   gone: boolean;
   barred: boolean;
+  turned: boolean;
   joined: boolean;
   held: boolean;
   onReconnect: () => void;
@@ -372,9 +398,10 @@ function Locked({
         {plainly({ code: "cloudNotOffered" })}
       </p>
     );
+  const lockedSaid = turned && joined ? "rekeyLocked" : "sealLocked";
   return (
     <>
-      <p className="text-[13px] font-semibold">{t(gone ? "stateReconnect" : "sealLocked")}</p>
+      <p className="text-[13px] font-semibold">{t(gone ? "stateReconnect" : lockedSaid)}</p>
       {gone && (
         <p className="mt-0.5 text-[12.5px] leading-relaxed text-soft">{t("stateReconnectWhy")}</p>
       )}
@@ -403,304 +430,35 @@ function Locked({
   );
 }
 
-// Google keeps these files where a person cannot reach them, so what is left goes another way there.
-const wipedSaid = (left: number, late: boolean, hidden: boolean) => {
-  if (left === 0) return "sealWiped";
-  if (late) return "sealWipedLate";
-  return hidden ? "sealWipedLeftHidden" : "sealWipedLeft";
-};
-
-function SealedExits({
-  provider,
-  hidden,
-  held,
-  wiping,
-  plainLeft,
-  setWiping,
-  run,
-  tell,
-  look,
-  begin,
-  ask,
-}: {
-  provider: string;
-  hidden: boolean;
-  held: boolean;
-  wiping: boolean;
-  plainLeft: boolean;
-  setWiping: (wiping: boolean) => void;
-  run: Run;
-  tell: (word?: Word) => void;
-  look: () => void;
-  begin: (on: boolean) => void;
-  ask: (danger: Danger) => Promise<boolean>;
-}) {
-  const wipe = async () => {
-    if (!(await ask(DANGERS.wipe(provider)))) return;
-    run(
-      "sealWipe",
-      () => {
-        setWiping(true);
-        return sealingWipe().finally(() => {
-          setWiping(false);
-          look();
-        });
-      },
-      ({ gone, left, late }) => {
-        tell({ card, text: fill(wipedSaid(left, late, hidden), String(gone), String(left)) });
-      },
-    );
-  };
-  const unseal = async () => {
-    if (await ask(DANGERS.unseal(provider))) begin(false);
-  };
-
-  return (
-    <ZoneButtons
-      exits={[
-        (plainLeft || wiping) && {
-          row: "sealWipe",
-          which: "sealWipe",
-          why: t("sealWipeWhy"),
-          label: t("sealWipe"),
-          onPress: () => void wipe(),
-          disabled: held || wiping,
-        },
-        {
-          row: "sealOff",
-          which: "sealOff",
-          why: t("sealOffWhy"),
-          label: t("sealOff"),
-          onPress: () => void unseal(),
-          disabled: held || wiping,
-        },
-      ]}
-    />
-  );
-}
-
-function Mark({ ok }: { ok: boolean }) {
-  return (
-    <span aria-hidden="true" className={`w-4 shrink-0 ${ok ? "text-hue-teal" : "text-urgent"}`}>
-      {ok ? "✓" : "✕"}
-    </span>
-  );
-}
-
-function Before({
+function Sealed({
   shown,
   provider,
-  onCreate,
-  onConfirm,
-  onClose,
-  onGo,
-}: {
-  shown: SealShown;
-  provider: string;
-  onCreate: () => void;
-  onConfirm: () => void;
-  onClose: () => void;
-  onGo: () => void;
-}) {
-  const [room, setRoom] = useState<SealRoom | "unread" | null>(null);
-  useEffect(() => {
-    sealingRoom()
-      .then(setRoom)
-      .catch(() => setRoom("unread"));
-  }, []);
-  const roomy =
-    room !== null && room !== "unread" && (room.free === null || room.free >= room.needed);
-  const phraseOk = shown.held && shown.confirmed;
-  const ready = phraseOk && shown.behind.length === 0 && roomy;
-
-  return (
-    <Modal title={t("sealTitle")} wide onClose={onClose}>
-      <p className="text-[12.5px] leading-relaxed text-soft">{fill("sealWhat", provider)}</p>
-      <p className="mt-4 text-[11.5px] font-semibold text-faint uppercase">{t("sealBefore")}</p>
-      <ul className="mt-2 flex flex-col gap-2 text-[12.5px]">
-        <li className="flex gap-2">
-          <Mark ok={phraseOk} />
-          <span className="min-w-0 flex-1">
-            {phraseOk
-              ? t("sealPhraseOk")
-              : shown.phraseElsewhere
-                ? t("sealPhraseAway")
-                : t(shown.held ? "sealPhraseUnconfirmed" : "sealPhraseMissing")}
-          </span>
-          {!phraseOk && !shown.phraseElsewhere && (
-            <button type="button" className={mild} onClick={shown.held ? onConfirm : onCreate}>
-              {t(shown.held ? "sealPhraseConfirm" : "sealPhraseCreate")}
-            </button>
-          )}
-        </li>
-        <li className="flex gap-2">
-          {room === null ? (
-            <span role="status" className="text-faint motion-safe:animate-pulse">
-              {fill("sealRoomLooking", provider)}
-            </span>
-          ) : room === "unread" ? (
-            <>
-              <Mark ok={false} />
-              <span className="min-w-0 flex-1">{fill("sealRoomUnread", provider)}</span>
-            </>
-          ) : (
-            <>
-              <Mark ok={roomy} />
-              <span className="min-w-0 flex-1">
-                <span className="block">
-                  {fill(roomy ? "sealRoomOk" : "sealRoomShort", provider)}
-                </span>
-                <span className="block text-soft">
-                  {room.free === null
-                    ? fill("sealRoomUnknown", provider, weigh(room.needed))
-                    : fill("sealRoomWhy", weigh(room.needed), weigh(room.free))}
-                </span>
-              </span>
-            </>
-          )}
-        </li>
-        {shown.behind.length === 0 ? (
-          <li className="flex gap-2">
-            <Mark ok />
-            <span>{t("sealUpToDate")}</span>
-          </li>
-        ) : (
-          shown.behind.map((name) => (
-            <li key={name} className="flex gap-2">
-              <Mark ok={false} />
-              <span className="min-w-0 flex-1">
-                <span className="block">{fill("sealBehindOne", name)}</span>
-                <span className="block text-soft">{t("sealBehindWhy")}</span>
-              </span>
-            </li>
-          ))
-        )}
-      </ul>
-      <p className="mt-4 text-[11.5px] font-semibold text-faint uppercase">{t("sealKnow")}</p>
-      <p className="mt-1 text-[12.5px] leading-relaxed text-soft">
-        {fill("sealKnowWhat", provider)}
-      </p>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button type="button" className={mild} onClick={onClose}>
-          {t("sealNotNow")}
-        </button>
-        <button type="button" className={strong} disabled={!ready} onClick={onGo}>
-          {t("sealGo")}
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-const STEPS = ["copying", "settling", "done"] as const;
-
-const waitingSaid = (on: NonNullable<SealTold["waiting"]>, provider: string, now: Date): string => {
-  if (on === "local") return t("sealWaitLocal");
-  if (on === "busy") return t("deferredBusy");
-  if (on === "budget") return waitSaid("deferredBudget", now);
-  if (on === "paused") return t("deferredPaused");
-  if (on === "cloud") return fill("sealWaitCloud", provider);
-  if (on === "offline") return fill("sealWaitOffline", provider);
-  return causeSaid(on, provider) ?? fill("sealWaitOffline", provider);
-};
-
-function Progress({
-  told,
-  provider,
-  onCancel,
-  onAgain,
-}: {
-  told: SealTold;
-  provider: string;
-  onCancel: () => void;
-  onAgain: () => void;
-}) {
-  const minute = useMinute();
-  const at = told.step === "claimed" ? 0 : told.step === "closed" ? 1 : STEPS.indexOf(told.step);
-  const step = (index: number, label: string, detail?: string) => (
-    <li className="flex gap-2">
-      <span
-        aria-hidden="true"
-        className={`w-4 shrink-0 ${index < at ? "text-hue-teal" : "text-faint"} ${index === at && !told.stopped ? "motion-safe:animate-pulse" : ""}`}
-      >
-        {index < at ? "✓" : index === at ? "…" : "·"}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block">{label}</span>
-        {detail && <span className="block text-soft">{detail}</span>}
-      </span>
-    </li>
-  );
-  const going = !told.stopped && !told.waiting;
-  return (
-    <>
-      <p className="text-[13px] font-semibold">{t(told.on ? "sealTurningOn" : "sealTurningOff")}</p>
-      <p className="mt-0.5 text-[12.5px] leading-relaxed text-soft">{t("sealKeepWorking")}</p>
-      <ul className="mt-3 flex flex-col gap-2 text-[12.5px]">
-        {step(
-          0,
-          t("sealStepCopy"),
-          told.step === "copying" && told.done + told.left > 0
-            ? fill("sealStepCopied", String(told.done), String(told.left))
-            : at === 0 && going
-              ? t("sealStepCounting")
-              : undefined,
-        )}
-        {step(
-          1,
-          t("sealStepClose"),
-          told.step === "settling" && told.left > 0
-            ? fill("sealStepSettlingLeft", String(told.left))
-            : t(at === 1 && going ? "sealStepSettling" : "sealStepCloseWhy"),
-        )}
-        {step(2, t(told.on ? "sealStepSwitchOn" : "sealStepSwitchOff"))}
-      </ul>
-      {told.refused > 0 && (
-        <p className="mt-2 text-[12.5px] text-soft">{fill("sealRefused", String(told.refused))}</p>
-      )}
-      {told.waiting && !told.stopped && (
-        <p role="status" className="mt-2 text-[12.5px] text-soft">
-          {waitingSaid(told.waiting, provider, minute)}
-        </p>
-      )}
-      {told.stopped && (
-        <p role="alert" className="mt-2 text-[12.5px] text-urgent">
-          {told.why ? plainly({ code: told.why }) : t("sealStopped")}
-        </p>
-      )}
-      <p className="mt-3 text-[11.5px] text-faint">{t("sealIntact")}</p>
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
-        <button type="button" className={mild} onClick={onCancel}>
-          {t("cancel")}
-        </button>
-        {told.stopped && (
-          <button type="button" className={strong} onClick={onAgain}>
-            {t("tryAgain")}
-          </button>
-        )}
-      </div>
-    </>
-  );
-}
-
-function Sealed({
-  provider,
   held,
   wiping,
-  plainLeft,
-  reading,
+  rekeyWiping,
   onLetIn,
-}: {
+  onRekey,
+  onSync,
+}: Readonly<{
+  shown: SealShown;
   provider: string;
   held: boolean;
   wiping: boolean;
-  plainLeft: boolean;
-  reading: ReadSoFar | null;
+  rekeyWiping: boolean;
   onLetIn: () => void;
-}) {
+  onRekey: () => void;
+  onSync?: () => void;
+}>) {
+  const { reading, plainLeft } = shown;
+  const rekeyOffered = Boolean(shown.rekey) && shown.held && shown.confirmed;
+  const turned = Boolean(shown.turned);
+  const wipingKey = rekeyWiping || (turned && !plainLeft);
   return (
     <>
       <p className="text-[13px] font-semibold">{t("sealSealed")}</p>
+      {turned && (
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-soft">{t("rekeyTurned")}</p>
+      )}
       {plainLeft && (
         <p className="mt-0.5 text-[12.5px] leading-relaxed text-soft">
           {fill("sealOldCopy", provider)}
@@ -713,7 +471,7 @@ function Sealed({
       )}
       {wiping && (
         <p role="status" className="mt-2 text-[12.5px] text-soft motion-safe:animate-pulse">
-          {fill("sealWiping", provider)}
+          {fill(wipingKey ? "rekeyWiping" : "sealWiping", provider)}
         </p>
       )}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
@@ -721,6 +479,40 @@ function Sealed({
           {t("admitLetInButton")}
         </button>
       </div>
+      {rekeyOffered && !turned && (
+        <Offered title={t("rekeyTitle")} why={fill("rekeyWhy", provider)}>
+          <button type="button" className={mild} disabled={held || wiping} onClick={onRekey}>
+            {t("rekeyStart")}
+          </button>
+        </Offered>
+      )}
+      {turned && (
+        <Offered row="sealOff" title={t("sealOff")} why={t("rekeyOffWhy")}>
+          <button type="button" className={mild} onClick={onSync}>
+            {t("goToSync")}
+          </button>
+        </Offered>
+      )}
     </>
+  );
+}
+
+function Offered({
+  row,
+  title,
+  why,
+  children,
+}: Readonly<{ row?: RowId; title: string; why: string; children: ReactNode }>) {
+  return (
+    <div
+      {...(row && settingAt(row))}
+      className="mt-3 flex items-center gap-4 border-t border-hair pt-3"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium">{title}</span>
+        <span className="mt-px block text-[12.5px] leading-snug text-faint">{why}</span>
+      </span>
+      <span className="shrink-0">{children}</span>
+    </div>
   );
 }

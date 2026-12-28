@@ -50,7 +50,7 @@ describe("the heading of an agent", () => {
         <AgentHeading named="Codex" depth={1} step={12} />
       </ul>,
     );
-    const sub = screen.getByText("Codex", { selector: "li" });
+    const sub = screen.getByText("Codex").closest("li") as HTMLElement;
     expect(sub.closest("[data-row]")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });

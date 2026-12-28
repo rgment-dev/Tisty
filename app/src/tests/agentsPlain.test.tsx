@@ -1,26 +1,34 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENTS_ICON, AGENTS_NAME, type AgentRow } from "../agentsSync";
+import type { Kept } from "../api/pluginKeeping";
 import type { Filed, Folded, Papers } from "../core";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
 import { showAll } from "../hiding";
 import { adopt } from "../locales";
 import { setOpen } from "../plugins/host";
 import { readTrees } from "../plugins/trees";
+import { readWaiting } from "../plugins/waiting";
 import { painted } from "../ui/Hue";
 import Tree from "../ui/Tree";
 import { keeperPlugin, standingOf } from "./agentsHosted";
+import { askedFor, keptStopped } from "./carriedOpen";
 
 const ipc = vi.hoisted(() => ({
   rows: [] as unknown[],
   trees: [] as unknown[],
   calls: [] as string[],
+  waits: null as Kept | null,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
     ipc.calls.push(cmd);
     if (cmd === "agents_rows") return Promise.resolve(ipc.rows);
+    if (cmd === "plugins_listed")
+      return Promise.resolve({ plugins: ipc.waits ? [ipc.waits.row] : [], community: true });
+    if (cmd === "plugins_paused") return Promise.resolve([ipc.waits?.paused]);
+    if (cmd === "plugin_kept") return Promise.resolve(ipc.waits);
     if (cmd === "plugin_trees") return Promise.resolve(ipc.trees);
     if (cmd === "agents_state") {
       return Promise.resolve({
@@ -100,6 +108,8 @@ afterEach(async () => {
   cleanup();
   ipc.trees = [];
   await readTrees();
+  ipc.waits = null;
+  await readWaiting();
   setOpen(null);
 });
 
@@ -110,6 +120,32 @@ const drawn = async () => {
 
 const markIn = (name: string) =>
   screen.getByRole("button", { name: `Open ${name}` }).querySelector("[class*=text-]")?.className;
+
+describe("AGENTS while the plugin that drew it is paused", () => {
+  beforeEach(async () => {
+    const granted = [askedFor("ui.trees")];
+    ipc.waits = {
+      ...keptStopped("agents", { official: true, stopped: false, granted }),
+      paused: { id: "agents", version: "2.0.0" },
+    };
+    await readWaiting();
+  });
+
+  it("wears the mark on its own row alone, which says so by name", async () => {
+    await drawn();
+    const marks = [...document.querySelectorAll("[data-paused]")];
+    expect(marks.map((one) => one.closest("[data-row]")?.getAttribute("data-row"))).toEqual(["A"]);
+    expect(screen.getByRole("button", { name: "Agents, paused" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Claude" })).toBeTruthy();
+  });
+
+  it("wears none while another plugin keeps the folder", async () => {
+    setOpen([keeperPlugin()]);
+    await drawn();
+    expect(document.querySelector("[data-paused]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agents, paused" })).toBeNull();
+  });
+});
 
 describe("AGENTS with no plugin", () => {
   it("is drawn like any other folder, its documents by title and in no section", async () => {

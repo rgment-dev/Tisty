@@ -1,8 +1,24 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Kept } from "../api/pluginKeeping";
 import type { Filed, Folded } from "../core";
+import { fill, t } from "../locales";
+import { setOpen } from "../plugins/host";
 import Folder from "../ui/Folder";
+import { keeperPlugin } from "./agentsHosted";
+import { askedFor, keptStopped } from "./carriedOpen";
+
+const core = vi.hoisted(() => ({ installed: [] as Kept[] }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string, args?: { id: string }) => {
+    if (cmd === "plugins_listed")
+      return Promise.resolve({ plugins: core.installed.map((one) => one.row), mermaid: null });
+    if (cmd === "plugin_kept")
+      return Promise.resolve(core.installed.find((one) => one.row.id === args?.id) ?? null);
+    return Promise.reject(new Error("no window"));
+  },
+}));
 
 const folders: Folded[] = [
   {
@@ -470,5 +486,93 @@ describe("what a paper says about itself without being opened", () => {
 
     const row = screen.getByRole("button", { name: /Contrato/ });
     expect(row.textContent).not.toContain("4.2 kB");
+  });
+});
+
+describe("the AGENTS folder shown as a plain folder", () => {
+  const agents: Folded = {
+    id: "9",
+    name: "AGENTS",
+    parent: null,
+    icon: "robot",
+    color: null,
+    holds: 1,
+    archived: false,
+    away: false,
+  };
+  const rules: Filed = {
+    id: "z",
+    file: "0009",
+    title: "Reglas",
+    folder: "9",
+    archived: false,
+    away: false,
+  };
+  const shutKeeper = keptStopped("agents", {}, keeperPlugin());
+  const said = () => screen.queryByText(fill("pluginNotOpen", "agents"));
+  const at = (folder: Folded) =>
+    render(
+      <Folder
+        folder={folder}
+        folders={[...folders, agents]}
+        docs={[...docs, rules]}
+        onOpen={vi.fn()}
+        onHere={vi.fn()}
+      />,
+    );
+  const settled = () => new Promise((later) => setTimeout(later, 20));
+
+  beforeEach(() => {
+    core.installed = [shutKeeper];
+    setOpen([]);
+  });
+  afterEach(() => setOpen(null));
+
+  it("says over its documents why the plugin is shut, and keeps them there", async () => {
+    at(agents);
+
+    expect(await screen.findByText(fill("pluginNotOpen", "agents"))).toBeTruthy();
+    expect(screen.getByText(t("pluginStoppedWhy"))).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("pluginTurnOn") })).toBeTruthy();
+    const paper = screen.getByRole("button", { name: /Reglas/ });
+    expect(said()?.compareDocumentPosition(paper)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("knows its plugin by the grant when the package says nothing", async () => {
+    core.installed = [keptStopped("agents", { granted: [askedFor("ui.trees")] })];
+    at(agents);
+
+    expect(await screen.findByText(fill("pluginNotOpen", "agents"))).toBeTruthy();
+  });
+
+  it("says nothing when the manifest keeps no such folder, though the grant was given", async () => {
+    const other = keeperPlugin();
+    core.installed = [
+      keptStopped(
+        "agents",
+        { granted: [askedFor("ui.trees")] },
+        { ...other, contributes: { ...other.contributes, trees: [] } },
+      ),
+    ];
+    at(agents);
+    await settled();
+
+    expect(said()).toBeNull();
+  });
+
+  it("says nothing over another folder", async () => {
+    at(folders[1]);
+    await settled();
+
+    expect(said()).toBeNull();
+  });
+
+  it("says nothing while a plugin keeps it, though another one that would is shut", async () => {
+    core.installed = [keptStopped("other", {}, { ...keeperPlugin(), id: "other" })];
+    setOpen([keeperPlugin()]);
+    at(agents);
+    await settled();
+
+    expect(screen.queryByText(fill("pluginNotOpen", "other"))).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ use base64::Engine;
 use tisty_carrier::{Consumer, Round, Shift, Syncing, Way};
 use tisty_core::Op;
 use tisty_core::config::Holds;
-use tisty_share_proto::cloud::CloudKey;
+use tisty_share_proto::cloud::{CloudKey, turn_named};
 use tisty_share_proto::seed::Seed;
 
 use super::super::*;
@@ -162,8 +162,7 @@ fn moved_but(one: &Mutex<Session>, toward: &Toward, before_telling: impl FnOnce(
         ..
     } = end;
     let after = moved_in(&mut held(one), &way, to, opened, joins).unwrap();
-    let paths = held(one).paths.clone();
-    delivered(&paths, after, from)
+    settled_in(one, &way, after, from)
 }
 
 fn moved(one: &Mutex<Session>, toward: &Toward) {
@@ -526,7 +525,10 @@ fn the_new_account_is_read_with_the_key_as_soon_as_the_move_ends() {
         cloud: store_of(&one),
         named: named(&one, 7),
     };
-    assert_eq!(held(&one).reach.sealed(), Some(expected));
+    assert_eq!(
+        held(&one).reach.keyed().map(|one| one.locked),
+        Some(expected)
+    );
 }
 
 // Copies in the clear, and the signed word of a machine the log seats that `cloud` went back to plain.
@@ -1259,4 +1261,742 @@ fn a_cloud_decrypted_before_this_machine_followed_there_is_still_synced_in_the_c
     a_round(&one);
 
     assert!(!in_the_clear(&new).is_empty());
+}
+
+fn log_turned(one: &Mutex<Session>, n: u8, turned: u32) {
+    let cloud = store_of(one);
+    let named = CloudKey::of_turn(&seed(n), turned).named_for(&cloud);
+    held(one)
+        .commit(Op::CloudSealed {
+            s: cloud,
+            k: Some(named),
+        })
+        .unwrap();
+}
+
+fn turned_machine(n: u8, turned: u32) -> Machine {
+    let one = machine();
+    phrase(&one, n);
+    log_turned(&one, n, turned);
+    one
+}
+
+fn sealed_at_turn(dav: &Dav, cloud: &str, turned: u32) {
+    let clear = in_the_clear(dav);
+    assert!(clear.is_empty(), "copies in the clear: {clear:?}");
+    let stored = dav.stored();
+    let word = String::from_utf8(stored[tisty_carrier::NAMED].clone()).unwrap();
+    assert!(
+        word.contains(&format!("sealed = \"{cloud}.{turned}\"")),
+        "{word}"
+    );
+    let folder = format!("sealed.{turned}/");
+    let elsewhere: Vec<_> = stored
+        .keys()
+        .filter(|name| name.starts_with("sealed") && !name.starts_with(&folder))
+        .collect();
+    assert_eq!(elsewhere, ["sealed/sealed.mark"]);
+    assert_eq!(
+        stored["sealed/sealed.mark"],
+        tisty_share_proto::cloud::mark_turned()
+    );
+}
+
+#[test]
+fn a_store_whose_key_changed_goes_on_with_that_key_in_every_cloud_it_moves_to() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = turned_machine(7, 1);
+    filled(&one);
+
+    for dav in [&first, &second] {
+        moved(&one, &toward_cloud(&dav.at));
+        sealed_at_turn(dav, &store_of(&one), 1);
+        wrote(&one, "after the move");
+        a_round(&one);
+        sealed_at_turn(dav, &store_of(&one), 1);
+    }
+    wiped(&one, &first.at);
+    assert!(
+        !first
+            .stored()
+            .keys()
+            .any(|name| name.contains("/store/") || name.contains("/docs/")),
+        "{:?}",
+        first.stored().keys().collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_cloud_that_went_on_to_another_key_is_moved_to_with_that_one_and_never_with_one_before() {
+    for (theirs, ours, goes) in [(1, 0, true), (1, 1, true), (0, 1, false)] {
+        let dav = Dav::serving();
+        let one = turned_machine(7, theirs);
+        filled(&one);
+        moved(&one, &toward_cloud(&dav.at));
+        let two = machine();
+        of_one_store(&one, &two);
+        phrase(&two, 7);
+        log_turned(&two, 7, ours);
+        vouches_for(&two, &one);
+        let before = dav.stored();
+
+        if goes {
+            moved(&two, &toward_cloud(&dav.at));
+            a_round(&two);
+            sealed_at_turn(&dav, &store_of(&one), 1);
+            assert_eq!(titles(&two), ["water the plants"]);
+        } else {
+            assert_eq!(
+                refusal(&two, &toward_cloud(&dav.at)),
+                Some("moveToKeyBefore")
+            );
+            assert_eq!(dav.stored(), before);
+        }
+    }
+}
+
+// A computer of the same store whose log names the key of one phrase and that keeps another.
+fn stranger_to(one: &Mutex<Session>) -> Machine {
+    let two = machine();
+    of_one_store(one, &two);
+    phrase(&two, 8);
+    log_turned(&two, 7, 0);
+    filled(&two);
+    two
+}
+
+#[test]
+fn a_later_key_of_another_phrase_is_never_taken_for_the_next_one() {
+    let dav = Dav::serving();
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    let sealed = dav.stored();
+    let two = stranger_to(&one);
+
+    assert_eq!(
+        refusal(&two, &toward_cloud(&dav.at)),
+        Some("cloudOtherPhrase")
+    );
+    assert_eq!(dav.stored(), sealed);
+
+    moved(&one, &Toward::Alone);
+    wiped(&one, &dav.at);
+    let emptied = dav.stored();
+
+    assert_eq!(
+        refusal(&two, &toward_cloud(&dav.at)),
+        Some("cloudOtherPhrase")
+    );
+    assert_eq!(dav.stored(), emptied);
+}
+
+#[test]
+fn a_cloud_whose_key_begins_to_change_while_all_comes_home_is_not_left() {
+    let (old, new) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&old.at));
+    a_round(&one);
+    let toward = toward_cloud(&new.at);
+    let end = ends(&one, &toward).ok().unwrap();
+    let word = String::from_utf8(old.stored()[tisty_carrier::NAMED].clone()).unwrap();
+    old.put(
+        tisty_carrier::NAMED,
+        format!("{word}sealing = \"rekey:copying:dev_b:1\"\n").as_bytes(),
+    );
+
+    let home = halfway(&end, end.from.clone(), None);
+
+    assert_eq!(home, Ok(Shift::Ready));
+    assert_eq!(refusal(&one, &toward), Some("cloudSealing"));
+    assert!(new.stored().is_empty());
+}
+
+#[test]
+fn a_cloud_with_a_changed_key_is_left_once_it_says_the_copy_before_is_gone_and_a_blip_puts_it_off()
+{
+    let dav = Dav::serving();
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    let turns = crate::sealing::Turns::default();
+    let asked = || crate::rekeying::ready_to_leave(&one, &turns, &dav.at);
+    let refused = |answer: Result<(), Halted>| answer.err().map(|why| Refusal::from(why).code);
+
+    assert!(asked().is_ok());
+
+    dav.down(true);
+    let blip = asked();
+    assert!(matches!(blip, Err(Halted::PutOff(_))), "{blip:?}");
+    dav.down(false);
+
+    dav.put(
+        "sealed/store/dev_b/000001.tisty",
+        b"left with the key before",
+    );
+    assert_eq!(refused(asked()), Some("cloudKeyLeft"));
+
+    let word = String::from_utf8(dav.stored()[tisty_carrier::NAMED].clone()).unwrap();
+    let turning = word.replace("rekey:resting", "rekey:copying:dev_b:1");
+    assert_ne!(turning, word);
+    dav.put(tisty_carrier::NAMED, turning.as_bytes());
+    tried_round(&one);
+    assert_eq!(refused(asked()), Some("cloudSealing"));
+}
+
+// Leaves `first` with the key it was born with, and goes on in `second` once the cloud's key changed.
+fn left_before_its_key_changed(first: &Dav, second: &Dav) -> Machine {
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    moved(&one, &Toward::Alone);
+    log_turned(&one, 7, 1);
+    moved(&one, &toward_cloud(&second.at));
+    a_round(&one);
+    sealed_at_turn(second, &store_of(&one), 1);
+    one
+}
+
+#[test]
+fn a_cloud_born_with_a_later_key_is_emptied_once_that_one_changed_too() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    sealed_at_turn(&first, &store_of(&one), 1);
+    moved(&one, &Toward::Alone);
+    log_turned(&one, 7, 2);
+    moved(&one, &toward_cloud(&second.at));
+
+    wiped(&one, &first.at);
+
+    assert_eq!(
+        left_there(&first),
+        [
+            tisty_core::moved::NAMED,
+            "sealed.1/sealed.mark",
+            "sealed/sealed.mark"
+        ]
+    );
+}
+
+fn left_there(dav: &Dav) -> Vec<String> {
+    dav.stored().into_keys().collect()
+}
+
+#[test]
+fn a_cloud_left_before_its_key_changed_is_emptied_with_that_key_and_born_again_with_the_next() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let in_use = second.stored();
+
+    wiped(&one, &first.at);
+
+    assert_eq!(
+        left_there(&first),
+        [tisty_core::moved::NAMED, "sealed/sealed.mark"]
+    );
+    assert_eq!(second.stored(), in_use);
+
+    a_round(&one);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+
+    let word = String::from_utf8(first.stored()[tisty_carrier::NAMED].clone()).unwrap();
+    assert!(
+        word.contains(&format!("sealed = \"{}.1\"", store_of(&one))),
+        "{word}"
+    );
+    let with_the_key_before: Vec<_> = left_there(&first)
+        .into_iter()
+        .filter(|name| name.starts_with("sealed/") && name != "sealed/sealed.mark")
+        .collect();
+    assert!(with_the_key_before.is_empty(), "{with_the_key_before:?}");
+    assert!(in_the_clear(&first).is_empty());
+}
+
+fn opening(one: &Mutex<Session>, at: &CloudAt) -> Result<Opening, &'static str> {
+    crate::keying::opening_left(one, at).map_err(|refused| refused.code)
+}
+
+#[test]
+fn a_cloud_left_before_its_key_changed_is_not_gone_back_to_until_it_is_emptied() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let before = first.stored();
+    let chosen = || not_from_before(&one, &first.at).map_err(|refused| refused.code);
+
+    assert_eq!(
+        refusal(&one, &toward_cloud(&first.at)),
+        Some("moveToKeyBefore")
+    );
+    assert_eq!(chosen(), Err("moveToKeyBefore"));
+    assert_eq!(first.stored(), before);
+
+    for name in before.keys() {
+        first.gone(name);
+    }
+
+    assert_eq!(chosen(), Ok(()));
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    sealed_at_turn(&first, &store_of(&one), 1);
+}
+
+#[test]
+fn a_cloud_in_use_is_never_held_to_the_key_it_had_before() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    log_turned(&one, 7, 1);
+
+    assert!(not_from_before(&one, &dav.at).is_ok());
+}
+
+#[test]
+fn the_key_before_is_made_only_by_the_phrase_the_log_names_and_nothing_goes_without_it() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let before = first.stored();
+
+    phrase_gone(&one);
+    assert_eq!(opening(&one, &first.at).err(), Some("wipeNeedsPhrase"));
+
+    let another =
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(seed(8).to_bytes().as_ref());
+    seed_secrets(&seed_scope(&one))
+        .unwrap()
+        .write("seed", &another)
+        .unwrap();
+    assert_eq!(opening(&one, &first.at).err(), Some("cloudOtherPhrase"));
+    assert_eq!(first.stored(), before);
+}
+
+#[test]
+fn a_cloud_opened_with_the_key_before_takes_a_word_and_never_a_copy_nor_a_mark() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = left_before_its_key_changed(&first, &second);
+    let how = opening(&one, &first.at).ok().unwrap();
+    assert!(matches!(how, Opening::Outdated(_)));
+    assert!(how.keyed().is_none(), "it is never the key in use");
+    let there = || held(&one).reach.apart(&first.at, &how).unwrap();
+    let before = left_there(&first);
+
+    there().leave_word("moved on").unwrap();
+    assert_eq!(first.stored()[tisty_core::moved::NAMED], b"moved on");
+
+    wrote(&one, "after the key changed");
+    let here = held(&one).here();
+    let alive = held(&one).alive();
+    let _ = tisty_carrier::shift(None, Some(&*there()), &here, &alive, &mut |_| {});
+    assert_eq!(left_there(&first), before);
+
+    first.gone("sealed/sealed.mark");
+    let mut session = held(&one);
+    std::fs::remove_dir_all(session.reach.home_of(&first.at)).unwrap();
+    session.reload().unwrap();
+    drop(session);
+    assert!(there().leave_word("moved on again").is_err());
+    assert!(!left_there(&first).contains(&"sealed/sealed.mark".to_string()));
+}
+
+#[test]
+fn a_provider_showing_a_cloud_left_as_it_was_before_its_key_changed_gets_nothing_deleted() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    let as_it_was = dav.stored();
+    moved(&one, &Toward::Alone);
+    wiped(&one, &dav.at);
+    log_turned(&one, 7, 1);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    moved(&one, &Toward::Alone);
+    for name in left_there(&dav) {
+        dav.gone(&name);
+    }
+    for (name, body) in &as_it_was {
+        dav.put(name, body);
+    }
+    let shown = dav.stored();
+
+    let refused = opening(&one, &dav.at).err();
+
+    assert_eq!(refused, Some("cloudSealed"));
+    assert_eq!(dav.stored(), shown);
+}
+
+fn stopped_by_a_word(one: &Mutex<Session>, at: &CloudAt) -> Option<&'static str> {
+    let (carrier, data, me) = {
+        let session = held(one);
+        (
+            session.carrying().unwrap(),
+            session.paths.data().to_path_buf(),
+            session.config.device_id.clone(),
+        )
+    };
+    let place = moved::place_of(&Sync::cloud(at.clone()));
+    crate::leaving::heeded(carrier.word_left().as_deref(), &data, &me, &place).map(|one| one.code)
+}
+
+fn has_a_word(dav: &Dav) -> bool {
+    left_there(dav).contains(&tisty_core::moved::NAMED.to_string())
+}
+
+// Two computers in one cloud, the last to leave it being the second, and the first empties it.
+fn all_left_and_emptied(dav: &Dav, folder: &Toward) -> (Machine, Machine) {
+    let (one, two) = both_in(dav);
+    for each in [&one, &two] {
+        moved(each, folder);
+    }
+    wiped(&one, &dav.at);
+    a_round(&one);
+    assert!(has_a_word(dav));
+    (one, two)
+}
+
+fn both_in(dav: &Dav) -> (Machine, Machine) {
+    let (one, two) = (sealed_machine(7), machine());
+    of_one_store(&one, &two);
+    phrase(&two, 7);
+    log_sealed(&two, 7);
+    vouches_for(&one, &two);
+    vouches_for(&two, &one);
+    filled(&one);
+    for each in [&one, &two] {
+        moved(each, &toward_cloud(&dav.at));
+        a_round(each);
+    }
+    a_round(&one);
+    (one, two)
+}
+
+fn toward_folder(room: &tempfile::TempDir) -> Toward {
+    Toward::Folder {
+        at: room.path().display().to_string(),
+    }
+}
+
+#[test]
+fn a_cloud_all_left_and_one_emptied_is_come_back_to_without_the_word_of_the_others_in_the_way() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+
+    moved_but(&one, &toward_cloud(&dav.at), || {
+        assert!(has_a_word(&dav), "it goes only once the move ends");
+    });
+
+    assert_eq!(stopped_by_a_word(&one, &dav.at), None);
+    assert!(!has_a_word(&dav));
+    a_round(&one);
+}
+
+fn chosen(one: &Mutex<Session>, at: &CloudAt) {
+    let alone = crate::OneAtATime::idle();
+    crate::answers::clouding::chosen_now(one, &alone, at.clone()).unwrap();
+}
+
+#[test]
+fn a_cloud_emptied_once_all_had_left_is_turned_on_again_without_the_word_of_the_others_in_the_way()
+{
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    moved(&one, &Toward::Alone);
+
+    chosen(&one, &dav.at);
+
+    assert_eq!(stopped_by_a_word(&one, &dav.at), None);
+    assert!(!has_a_word(&dav));
+    a_round(&one);
+    all_sealed(&dav);
+}
+
+#[test]
+fn a_cloud_turned_on_with_anything_beside_the_word_of_the_others_keeps_that_word() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    moved(&one, &Toward::Alone);
+    dav.put("notas.txt", b"a list");
+
+    chosen(&one, &dav.at);
+
+    assert!(has_a_word(&dav));
+    assert!(stopped_by_a_word(&one, &dav.at).is_some());
+}
+
+#[test]
+fn a_move_back_cut_halfway_leaves_the_word_and_takes_it_away_once_it_goes_on_and_ends() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    let word = dav.stored()[tisty_core::moved::NAMED].clone();
+    let end = ends(&one, &toward_cloud(&dav.at)).ok().unwrap();
+    assert_eq!(halfway(&end, None, end.to.clone()), Ok(Shift::Ready));
+    drop(end);
+    assert_eq!(dav.stored()[tisty_core::moved::NAMED], word);
+    a_round(&one);
+
+    moved(&one, &toward_cloud(&dav.at));
+
+    assert!(!has_a_word(&dav));
+    a_round(&one);
+}
+
+#[test]
+fn a_word_found_beside_anything_else_or_a_later_one_still_stops_whoever_was_never_there() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+    let goes = || {
+        let end = ends(&one, &toward_cloud(&dav.at)).ok().unwrap();
+        end.joins.rejoined
+    };
+
+    dav.put("notas.txt", b"a list");
+    assert!(!goes(), "something else is there");
+    dav.gone("notas.txt");
+    assert!(goes());
+
+    dav.put("notas.txt", b"a list");
+    assert!(goes(), "the word it found when only that was there");
+    dav.put(tisty_core::moved::NAMED, b"a later word");
+    assert!(!goes(), "another word was left since");
+}
+
+#[test]
+fn a_computer_that_never_left_syncs_again_with_whoever_came_back_and_keeps_what_it_had_not_sent() {
+    let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+    let (one, two) = both_in(&dav);
+    wrote(&two, "never sent");
+    moved(&one, &toward_folder(&room));
+    assert!(stopped_by_a_word(&two, &dav.at).is_some());
+    wiped(&one, &dav.at);
+    a_round(&one);
+    wrote(&one, "while it was away");
+    moved(&one, &toward_cloud(&dav.at));
+
+    assert_eq!(stopped_by_a_word(&two, &dav.at), None);
+    a_round(&two);
+    a_round(&one);
+
+    let all = ["never sent", "water the plants", "while it was away"];
+    assert_eq!(titles(&two), all);
+    assert_eq!(titles(&one), all);
+    all_sealed(&dav);
+}
+
+#[test]
+fn a_computer_that_missed_the_change_never_seals_with_the_key_before_where_the_word_is_not_up_yet()
+{
+    let dav = Dav::serving();
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    let two = machine();
+    of_one_store(&one, &two);
+    phrase(&two, 7);
+    log_turned(&two, 7, 0);
+    vouches_for(&two, &one);
+    wrote(&two, "written on two");
+    dav.gone(tisty_carrier::NAMED);
+
+    let _ = across(&two, &toward_cloud(&dav.at));
+
+    let stored = dav.stored();
+    assert!(
+        !stored.keys().any(|name| name.starts_with("sealed/store/")),
+        "{:?}",
+        stored.keys().collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_backup_from_before_the_key_changed_never_has_a_new_cloud_sealed_with_the_key_before() {
+    let (first, second) = (Dav::serving(), Dav::serving());
+    let one = sealed_machine(7);
+    filled(&one);
+    let paths = held(&one).paths.clone();
+    let backup = tisty_core::backup::before_a_change(&paths, jiff::Timestamp::now()).unwrap();
+    log_turned(&one, 7, 1);
+    moved(&one, &toward_cloud(&first.at));
+    a_round(&one);
+    sealed_at_turn(&first, &store_of(&one), 1);
+    moved(&one, &Toward::Alone);
+
+    tisty_core::backup::read(&paths, &backup).unwrap();
+    *held(&one) = Session::at(paths).unwrap();
+    let cloud = store_of(&one);
+    let logged = held(&one).state.sealed.get(&cloud).cloned();
+    assert_eq!(logged.as_deref().and_then(turn_named), Some(0));
+    moved(&one, &toward_cloud(&second.at));
+
+    sealed_at_turn(&second, &cloud, 1);
+}
+
+fn at_its_turn(n: u8, turned: u32) -> Machine {
+    match turned {
+        0 => sealed_machine(n),
+        turned => turned_machine(n, turned),
+    }
+}
+
+#[test]
+fn a_cloud_deleted_whole_is_left_whatever_the_turn_of_its_key() {
+    for turned in [0, 1] {
+        let dav = Dav::serving();
+        let one = at_its_turn(7, turned);
+        filled(&one);
+        moved(&one, &toward_cloud(&dav.at));
+        a_round(&one);
+        dav.emptied_whole();
+        assert_eq!(tried_round(&one).as_deref(), Some("cloud-emptied"));
+        let turns = crate::sealing::Turns::default();
+
+        let ready = crate::rekeying::ready_to_leave(&one, &turns, &dav.at);
+
+        let refused = ready.err().map(|why| Refusal::from(why).code);
+        assert_eq!(refused, None, "turn {turned}");
+        moved_but(&one, &Toward::Alone, || {});
+        assert!(
+            held(&one)
+                .config
+                .sync
+                .as_ref()
+                .is_none_or(|way| tisty_carrier::cloud_of(Some(way)).is_none())
+        );
+        assert_eq!(titles(&one), ["water the plants"], "turn {turned}");
+    }
+}
+
+#[test]
+fn a_cloud_that_lost_only_its_word_is_not_left_while_something_sealed_is_in_sight() {
+    let dav = Dav::serving();
+    let one = turned_machine(7, 1);
+    filled(&one);
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+    dav.gone(tisty_carrier::NAMED);
+    let turns = crate::sealing::Turns::default();
+
+    let ready = crate::rekeying::ready_to_leave(&one, &turns, &dav.at);
+
+    assert!(ready.is_err());
+}
+
+fn ready_to_rekey(one: &Mutex<Session>, at: &CloudAt) -> Option<&'static str> {
+    let session = held(one);
+    let home = session.reach.home_of(at);
+    crate::rekeying::turning_from(&session, &home)
+        .err()
+        .map(|refused| refused.code)
+}
+
+fn key_changed(one: &Mutex<Session>) {
+    let (plain, home, _) = crate::sealing::plain_of(one).unwrap();
+    let (now, device) = {
+        let session = held(one);
+        let device = session.config.device_id.0.clone();
+        let now = crate::rekeying::turning_from(&session, &home).ok().unwrap();
+        (now, device)
+    };
+    let seed = Seed::from_bytes(&[7; 32]);
+    let keys = [now.turned, now.turned + 1].map(|turned| CloudKey::of_turn(&seed, turned));
+    let mut turning =
+        tisty_carrier::Turning::rekey(plain, &home, keys.into(), &now.cloud, &device).unwrap();
+    let stepped = turning.step().unwrap();
+    assert!(
+        matches!(stepped, tisty_carrier::Stepped::Copying { done, .. } if done > 0),
+        "{stepped:?}"
+    );
+}
+
+fn plain_kept(one: &Mutex<Session>, at: &CloudAt) -> Option<usize> {
+    let home = held(one).reach.home_of(at);
+    crate::sealing::plain_kept(&home, &store_of(one))
+}
+
+#[test]
+fn a_cloud_come_to_sealed_changes_its_key_with_no_plain_copy_to_delete_first() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+
+    moved(&one, &toward_cloud(&dav.at));
+    a_round(&one);
+
+    assert_eq!(ready_to_rekey(&one, &dav.at), None);
+    key_changed(&one);
+}
+
+#[test]
+fn a_computer_that_comes_later_to_a_cloud_born_sealed_has_no_plain_copy_to_delete_either() {
+    let dav = Dav::serving();
+    let (one, two) = both_in(&dav);
+    assert_eq!(plain_kept(&two, &dav.at), Some(0));
+
+    let three = machine();
+    of_one_store(&two, &three);
+    phrase(&three, 7);
+    log_sealed(&three, 7);
+    vouches_for(&three, &one);
+    vouches_for(&three, &two);
+    chosen(&three, &dav.at);
+    a_round(&three);
+    assert_eq!(plain_kept(&three, &dav.at), Some(0));
+}
+
+#[test]
+fn something_of_tisty_in_the_clear_beside_a_cloud_come_to_still_has_to_be_deleted_first() {
+    for name in ["docs/dev_b-0001.md", "store/dev_b/active.tisty"] {
+        let dav = Dav::serving();
+        let one = sealed_machine(7);
+        filled(&one);
+        moved_but(&one, &toward_cloud(&dav.at), || {
+            dav.put(name, b"in the clear")
+        });
+
+        assert_eq!(
+            ready_to_rekey(&one, &dav.at),
+            Some("sealingPlainFirst"),
+            "{name}"
+        );
+        assert!(dav.stored().contains_key(name));
+    }
+}
+
+#[test]
+fn a_cloud_that_could_not_be_listed_as_a_move_ended_still_asks_for_the_plain_copy_to_be_deleted() {
+    let dav = Dav::serving();
+    let one = sealed_machine(7);
+    filled(&one);
+    moved_but(&one, &toward_cloud(&dav.at), || dav.down(true));
+    dav.down(false);
+    a_round(&one);
+
+    assert_eq!(ready_to_rekey(&one, &dav.at), Some("sealingPlainFirst"));
+}
+
+#[test]
+fn a_cloud_emptied_and_come_back_to_has_no_plain_copy_to_delete_whichever_way() {
+    for by_a_move in [true, false] {
+        let (dav, room) = (Dav::serving(), tempfile::tempdir().unwrap());
+        let (one, _two) = all_left_and_emptied(&dav, &toward_folder(&room));
+        match by_a_move {
+            true => moved(&one, &toward_cloud(&dav.at)),
+            false => {
+                moved(&one, &Toward::Alone);
+                chosen(&one, &dav.at);
+            }
+        }
+        a_round(&one);
+
+        assert_eq!(plain_kept(&one, &dav.at), Some(0), "a move: {by_a_move}");
+    }
 }

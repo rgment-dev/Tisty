@@ -438,7 +438,7 @@
     "ui.setItems": {
       "does": "Cambia el estado de las vistas, filas y opciones de menú del plugin: visibles, desactivadas, marcadas o con un número.",
       "notes": [
-        "Solo se pueden cambiar elementos declarados en el manifiesto. Sus títulos y motivos no se modifican.",
+        "Solo se pueden cambiar elementos declarados en el manifiesto. Sus nombres y motivos no se modifican.",
         "Los cambios duran mientras el plugin está activo. Al iniciarse, el plugin debe aplicarlos de nuevo.",
         "Los botones de la ventana de un bloque se cambian solo desde la página de esa ventana. Cada ventana tiene su propio estado.",
         "El plugin puede hacer esta llamada hasta 20 veces en 10 segundos."
@@ -448,7 +448,7 @@
       },
       "errors": {
         "denied": "Falta un permiso: `ui.views` para una vista; `ui.sheets` o `ui.sheets-others` para una fila; `ui.bars` y `ui.commands` para una opción de menú; `ui.bars` y `ui.blocks` para la ventana de un bloque.",
-        "invalid": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, o el botón de la ventana de un bloque se cambia desde otra página.",
+        "invalid": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, `countLabel` no cabe en una línea, o el botón de la ventana de un bloque se cambia desde otra página.",
         "missing": "El manifiesto no declara ese elemento.",
         "busy": "El plugin hizo la llamada más de 20 veces en 10 segundos."
       }
@@ -748,6 +748,7 @@
       "fields": {
         "closed": "`true` si la tarea está completada.",
         "closedAt": "Fecha y hora en que se completó, o `null` si está abierta.",
+        "closedOn": "Día por el que cuenta la tarea completada, o `null` si está abierta. Es el día que usan `from` y `to` en `tasks.list`: el día en que se completó o, si la persona marcó un turno pasado de una tarea que se repite, el día de ese turno.",
         "day": "Día previsto, o `null` si no tiene. Si incluye hora, está en la zona horaria de este equipo.",
         "deadline": "Fecha límite, con el mismo formato que `day`, o `null` si no tiene.",
         "id": "Identificador de la tarea.",
@@ -790,6 +791,7 @@
       "fields": {
         "closed": "`true` si la tarea está completada.",
         "closedAt": "Fecha y hora en que se completó, o `null` si está abierta.",
+        "closedOn": "Día por el que cuenta la tarea completada, o `null` si está abierta. Es el día que usan `from` y `to` en `tasks.list`: el día en que se completó o, si la persona marcó un turno pasado de una tarea que se repite, el día de ese turno.",
         "day": "Día previsto, o `null` si no tiene. Si incluye hora, está en la zona horaria de este equipo.",
         "deadline": "Fecha límite, con el mismo formato que `day`, o `null` si no tiene.",
         "description": "Descripción de la tarea, o `null` si no tiene.",
@@ -964,6 +966,7 @@
       "fields": {
         "closed": "`true` si la tarea está completada.",
         "closedAt": "Fecha y hora en que se completó, o `null` si está abierta.",
+        "closedOn": "Día por el que cuenta la tarea completada, o `null` si está abierta. Es el día que usan `from` y `to` en `tasks.list`: el día en que se completó o, si la persona marcó un turno pasado de una tarea que se repite, el día de ese turno.",
         "day": "Día previsto, o `null` si no tiene. Si incluye hora, está en la zona horaria de este equipo.",
         "deadline": "Fecha límite, con el mismo formato que `day`, o `null` si no tiene.",
         "id": "Identificador de la tarea.",
@@ -1052,6 +1055,7 @@
       "fields": {
         "active": "Con `true`, la opción aparece marcada. Solo con `bar`. Un elemento sin comando es un texto en la ventana de un bloque, y se muestra solo mientras está marcado.",
         "count": "Número que se muestra junto al elemento. Máximo 9999; desde 1000 se ve como `999+`. Con `0` o `null` no se muestra ninguno.",
+        "countLabel": "Qué dice el número, como `3 ideas esperan que las ordenes`: se muestra al dejar el puntero sobre él, y un lector de pantalla lo lee en lugar del número. Una línea de hasta 200 caracteres. Solo con `view` o `row`, y se muestra solo mientras hay un número. Con `null` se quita.",
         "disabled": "Con `true`, la opción sigue visible, pero no se puede usar y muestra el motivo declarado en el manifiesto. Solo con `bar`, y si declara `reason`.",
         "hidden": "Con `true`, el elemento no se muestra. Si la persona lo ocultó, sigue oculto aunque el plugin envíe `false`.",
         "id": "Identificador del elemento en el manifiesto. Con `row`, el `kind` de su hoja.",

@@ -107,8 +107,11 @@ export interface AgentsAsked {
     | "moves"
     | "replaces"
     | "heads"
-    | "retimes";
+    | "retimes"
+    | "gives";
   readonly title: string | null;
+  // Every skill it gives at once; none for any other change, which names its own in title.
+  readonly titles: readonly string[];
   // The assistant a rule or a skill is for; null for all of them.
   readonly to: string | null;
   readonly loses: readonly string[];
@@ -193,7 +196,11 @@ export interface DraftAsked {
 export interface ImportAsked {
   readonly kind: "import";
   readonly plugin: string;
+  /** The files of the agents are looked for anew, and only what is new comes ticked. */
+  readonly again: boolean;
   brought(many: number): void;
+  /** It looked again and there is nothing to bring. */
+  nothing(): void;
 }
 
 // Tisty's own first dialog of Agents, or what waits for the person there; `brought` hears how many came in, as above.

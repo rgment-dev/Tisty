@@ -137,6 +137,50 @@ fn a_cloud_is_never_written_down_as_sealed_earlier_nor_with_less_of_a_name() {
     assert_eq!((one.named.as_str(), one.at), ("its-key", 300));
 }
 
+fn logged(session: &mut Session, cloud: &str, named: &str) {
+    session
+        .commit(tisty_core::Op::CloudSealed {
+            s: cloud.to_string(),
+            k: Some(named.to_string()),
+        })
+        .unwrap();
+}
+
+#[test]
+fn between_the_log_and_what_is_written_down_here_the_later_key_is_the_one_known() {
+    for (log, here, known) in [
+        ("its-key", "1.its-key", "1.its-key"),
+        ("1.its-key", "2.its-key", "2.its-key"),
+        ("2.its-key", "1.its-key", "2.its-key"),
+        ("its-key", "another", "its-key"),
+        ("1.its-key", "1.another", "1.its-key"),
+    ] {
+        let (_home, mut session) = a_session();
+        let cloud = ours(&session);
+        logged(&mut session, &cloud, log);
+        noted(&session.paths, &cloud, here, 100);
+
+        assert_eq!(said_of(&session, &cloud).unwrap().0, known, "{log} {here}");
+        assert_eq!(expected(&session).unwrap().named, known, "{log} {here}");
+        let turned = turn_named(known).unwrap();
+        assert_eq!(turn_known(&session, &cloud), turned);
+    }
+}
+
+#[test]
+fn a_cloud_is_never_written_down_with_a_key_from_before() {
+    let (_home, session) = a_session();
+    let cloud = ours(&session);
+    noted(&session.paths, &cloud, "1.its-key", 100);
+    noted(&session.paths, &cloud, "its-key", 200);
+
+    let one = expected(&session).unwrap();
+    assert_eq!((one.named.as_str(), one.at), ("1.its-key", 200));
+
+    noted(&session.paths, &cloud, "2.its-key", 150);
+    assert_eq!(expected(&session).unwrap().named, "2.its-key");
+}
+
 #[test]
 fn a_leave_covers_only_the_account_it_was_given_for() {
     let (_home, session) = a_session();
@@ -148,4 +192,30 @@ fn a_leave_covers_only_the_account_it_was_given_for() {
 
     assert!(clear.covers(&somewhere()));
     assert!(!clear.covers(&other));
+}
+
+// A computer that syncs with that cloud, whose log never heard that it is sealed.
+fn says(session: &mut Session, word: &str) {
+    session
+        .keep(|config| config.sync = Some(tisty_core::config::Sync::cloud(somewhere())))
+        .unwrap();
+    let mirror = tisty_carrier::mirrored_at(&session.reach.home_of(&somewhere()));
+    std::fs::create_dir_all(&mirror).unwrap();
+    std::fs::write(mirror.join(tisty_carrier::NAMED), word).unwrap();
+}
+
+#[test]
+fn a_cloud_going_from_one_key_to_the_next_never_gives_leave_to_write_in_the_clear() {
+    let (_home, mut session) = a_session();
+    says(&mut session, "shape = 3\n");
+    assert!(allowed(&session));
+    let cloud = ours(&session);
+
+    for step in ["copying:dev_b:1", "closed:dev_b:1", "resting"] {
+        let word = format!("shape = 3\nsealed = \"{cloud}\"\nsealing = \"rekey:{step}\"\n");
+        says(&mut session, &word);
+
+        assert!(!allowed(&session), "{step}");
+        assert_eq!(sealed_now(&session), Some(cloud.clone()), "{step}");
+    }
 }

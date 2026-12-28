@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDoc } from "../agentDocs";
 import {
@@ -350,12 +350,13 @@ describe("what stands over the words while the page still shows the last ones", 
   });
 });
 
-function Held({ held }: { held: boolean }) {
-  const within = useKeysBack(held);
+function Held({ held, onLost }: { held: boolean; onLost?: () => void }) {
+  const within = useKeysBack(held, onLost);
   return (
     <>
       <main ref={within}>
         <button type="button">inside</button>
+        <iframe title="page" />
       </main>
       <input aria-label="outside" />
     </>
@@ -399,5 +400,26 @@ describe("the keys of what was held", () => {
     release();
 
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it.each([
+    ["once when they were writing on the page", "page", ["a", "b"], 1],
+    ["never when none of them writes", "page", ["Shift", "ArrowDown"], 0],
+    ["never when they were on a button", "inside", ["a"], 0],
+  ])("are told as lost %s", (_, from, keys, times) => {
+    const onLost = vi.fn();
+    const view = render(<Held held={false} onLost={onLost} />);
+    const had = from === "page" ? screen.getByTitle("page") : inside();
+    had.focus();
+    view.rerender(<Held held onLost={onLost} />);
+    had.blur();
+    for (const key of keys) fireEvent.keyDown(document.body, { key });
+    expect(onLost).not.toHaveBeenCalled();
+
+    // The document that follows may be one only read, and says nothing of the keys of the one before.
+    view.rerender(<Held held={false} />);
+    fireEvent.keyDown(document.body, { key: "c" });
+
+    expect(onLost).toHaveBeenCalledTimes(times);
   });
 });

@@ -147,7 +147,8 @@ label[for] {
     div[tabindex="-1"]:not([role]),
     [contenteditable]:not([contenteditable="false"]),
     .ringed :is(input, textarea),
-    [data-pointed] :is(input, textarea, select)
+    [data-pointed] :is(input, textarea, select),
+    [data-pointed] [data-tree] [data-row]
   )
 ),
 .ringed:has(:is(input, textarea):focus-visible):not(:where([data-pointed] *)),

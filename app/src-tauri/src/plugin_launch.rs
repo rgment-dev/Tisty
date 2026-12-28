@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use tisty_plugin::safe::{LAUNCHES, Launches};
+use tisty_plugin::safe::{LAUNCHES, Launches, Safe};
 
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal};
@@ -22,8 +22,8 @@ pub struct Launch(Mutex<Option<Start>>);
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Spared {
-    /// Two starts in a row failed: only Tisty's own open until the person says otherwise.
-    pub safe: bool,
+    /// Two starts in a row failed, or ended with the window held: what it leaves out waits for the person.
+    pub safe: Option<Safe>,
     /// The officials whose installer copy failed too.
     pub without: Vec<String>,
 }
@@ -42,6 +42,12 @@ fn kept(at: &Path, launches: &Launches) -> std::io::Result<()> {
     let incoming = at.with_extension("json.incoming");
     std::fs::write(&incoming, launches.written())?;
     std::fs::rename(incoming, at)
+}
+
+impl Spared {
+    pub fn leaves_all_out(&self) -> bool {
+        self.safe.as_ref().is_some_and(|safe| safe.all)
+    }
 }
 
 impl Launch {
@@ -128,7 +134,7 @@ impl Launch {
         self.now()
             .as_ref()
             .map(|start| Spared {
-                safe: start.launches.safe().is_some(),
+                safe: start.launches.safe().cloned(),
                 without: start.launches.without().to_vec(),
             })
             .unwrap_or_default()
@@ -156,11 +162,12 @@ pub fn plugin_loaded(launch: tauri::State<'_, Launch>) -> Answer<()> {
     launch.loaded().map_err(|_| Refusal::of("unwritable"))
 }
 
-/// The window finished opening its plugins, or found none to open.
+/// The window finished opening its plugins, or found none to open. Says whether this start left every one of them out.
 #[tauri::command]
-pub fn plugins_opened(app: tauri::AppHandle, launch: tauri::State<'_, Launch>) -> Answer<()> {
+pub fn plugins_opened(app: tauri::AppHandle, launch: tauri::State<'_, Launch>) -> Answer<bool> {
     crate::plugin_watch::begin(&app);
-    launch.opened().map_err(|_| Refusal::of("unwritable"))
+    launch.opened().map_err(|_| Refusal::of("unwritable"))?;
+    Ok(launch.spared().leaves_all_out())
 }
 
 /// The person asks for what a failed start left out: the next list brings it back.

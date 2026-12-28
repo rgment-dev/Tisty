@@ -172,3 +172,46 @@ fn the_rows_the_levels_and_the_weight_have_a_ceiling() {
     let heavy = json!([{ "kind": "doc", "id": "a".repeat(MOST_BYTES) }]);
     assert_eq!(said(heavy), Err(Refused::TooBig.into()));
 }
+
+#[test]
+fn an_action_is_a_row_of_its_own_and_comes_back_as_it_was_said() {
+    let rows = json!([
+        { "kind": "action", "id": "new-rule", "state": "synced", "note": { "id": "only", "name": "Claude" } },
+        { "kind": "section", "id": "rules", "rows": [{ "kind": "action", "id": "new-rule" }] },
+    ]);
+    said(rows.clone()).unwrap();
+    let asked = TreeShow::read(&json!({ "tree": "agents", "rows": rows })).unwrap();
+    assert_eq!(serde_json::to_value(&asked.rows).unwrap(), rows);
+}
+
+#[test]
+fn an_action_row_says_only_what_the_manifest_declares_once_in_each_place() {
+    for rows in [
+        json!([{ "kind": "action", "id": "gone" }]),
+        json!([{ "kind": "action", "id": "new-rule", "state": "gone" }]),
+        json!([{ "kind": "action", "id": "new-rule", "note": { "id": "gone" } }]),
+        json!([{ "kind": "action", "id": "new-rule", "note": { "id": "only" } }]),
+        json!([{ "kind": "action", "id": "new-rule" }, { "kind": "action", "id": "new-rule" }]),
+        json!([{ "kind": "action", "id": "new-rule", "title": "Mine" }]),
+        json!([{ "kind": "action", "id": "new-rule", "rows": [] }]),
+    ] {
+        assert_eq!(said(rows.clone()), Err(Fault::invalid("rows")), "{rows}");
+    }
+}
+
+#[test]
+fn a_tree_takes_five_thousand_rows_six_levels_and_half_a_mebibyte() {
+    assert_eq!((MOST_ROWS, MOST_LEVELS, MOST_BYTES), (5_000, 6, 512 * 1024));
+}
+
+#[test]
+fn a_group_says_a_note_the_manifest_declares() {
+    let rows = json!([{ "kind": "group", "name": "pdf", "note": { "id": "only", "name": "Claude" }, "rows": [] }]);
+    said(rows.clone()).unwrap();
+    let asked = TreeShow::read(&json!({ "tree": "agents", "rows": rows })).unwrap();
+    assert_eq!(serde_json::to_value(&asked.rows).unwrap(), rows);
+    for note in [json!({ "id": "gone" }), json!({ "id": "only" })] {
+        let rows = json!([{ "kind": "group", "name": "pdf", "note": note, "rows": [] }]);
+        assert_eq!(said(rows), Err(Fault::invalid("rows")), "{note}");
+    }
+}

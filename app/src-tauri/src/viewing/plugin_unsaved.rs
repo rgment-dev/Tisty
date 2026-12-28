@@ -34,6 +34,7 @@ impl Leaving {
 pub(crate) enum LastWords {
     Unasked,
     Awaited { round: u64, leaving: Leaving },
+    Saving { round: u64 },
     Told(Instant),
 }
 
@@ -54,11 +55,22 @@ pub(crate) fn let_go(views: &Views, label: &str) {
     viewing::mark_unsaved(views, label, false);
 }
 
-pub(crate) fn forgotten(views: &Views, label: &str) {
+/// Whether quitting was waiting for this window, which is now gone.
+pub(crate) fn forgotten(views: &Views, label: &str) -> bool {
     asked(views, label);
-    if let Ok(mut held) = views.last_words.lock() {
-        held.remove(label);
-    }
+    let Ok(mut held) = views.last_words.lock() else {
+        return false;
+    };
+    matches!(
+        held.remove(label),
+        Some(
+            LastWords::Saving { .. }
+                | LastWords::Awaited {
+                    leaving: Leaving::Tisty,
+                    ..
+                }
+        )
+    )
 }
 
 pub(crate) fn answers(views: &Views, label: &str) {
@@ -96,6 +108,9 @@ fn awaits(views: &Views, label: &str, leaving: Leaving) -> Option<u64> {
         }
         return None;
     }
+    if let Some(LastWords::Saving { .. }) = held.get(label) {
+        return None;
+    }
     let round = views
         .made
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -115,7 +130,110 @@ fn ended(views: &Views, label: &str, round: u64) -> Option<Leaving> {
             held.insert(label.to_owned(), LastWords::Told(Instant::now()));
             Some(leaving)
         }
+        Some(LastWords::Saving { round: kept }) if *kept == round => {
+            held.insert(label.to_owned(), LastWords::Told(Instant::now()));
+            Some(Leaving::Tisty)
+        }
         _ => None,
+    }
+}
+
+/// What a piece's page says of its last words. Saving can wait for the session, and quitting waits with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PieceSays {
+    Hears,
+    Saving,
+    Saved,
+    Refused,
+}
+
+fn is_awaited(views: &Views, label: &str, round: u64) -> bool {
+    views.last_words.lock().is_ok_and(
+        |held| matches!(held.get(label), Some(LastWords::Awaited { round: kept, .. }) if *kept == round),
+    )
+}
+
+fn saves(views: &Views, label: &str, round: u64) {
+    if let Ok(mut held) = views.last_words.lock()
+        && let Some(one) = held.get_mut(label)
+        && matches!(one, LastWords::Awaited { round: kept, .. } if *kept == round)
+    {
+        *one = LastWords::Saving { round };
+    }
+}
+
+fn nobody_awaited(views: &Views, pieces: &[String]) {
+    if let Ok(mut held) = views.last_words.lock() {
+        for label in pieces {
+            if let Some(one @ (LastWords::Awaited { .. } | LastWords::Saving { .. })) =
+                held.get_mut(label)
+            {
+                *one = LastWords::Unasked;
+            }
+        }
+    }
+}
+
+fn pieces(views: &Views) -> Vec<String> {
+    views.shown.lock().map_or_else(
+        |_| Vec::new(),
+        |shown| {
+            shown
+                .iter()
+                .filter(|(_, one)| matches!(one, Shown::Piece { .. }))
+                .map(|(label, _)| label.clone())
+                .collect()
+        },
+    )
+}
+
+// Its page saves a moment after the last key, and closing it alone already saves first: only quitting has to ask.
+fn piece_holds_back<R: Runtime>(app: &AppHandle<R>, views: &Views, label: &str) -> bool {
+    let window = app.get_webview_window(label);
+    let Some(window) = window.filter(|_| may_answer(views, label) && !told_just_now(views, label))
+    else {
+        return false;
+    };
+    let Some(round) = awaits(views, label, Leaving::Tisty) else {
+        return true;
+    };
+    let _ = ToWindow::BlockLeaving(round).to(&window, label);
+    let (app, label) = (app.clone(), label.to_owned());
+    std::thread::spawn(move || {
+        std::thread::sleep(ANSWERS_WITHIN);
+        if is_awaited(&app.state::<Views>(), &label, round) {
+            piece_heard(&app, &label, round, PieceSays::Saved);
+        }
+    });
+    true
+}
+
+/// What was refused stays in sight with its reason, and so does Tisty: quitting again goes on.
+pub(crate) fn piece_heard<R: Runtime>(
+    app: &AppHandle<R>,
+    label: &str,
+    round: u64,
+    says: PieceSays,
+) {
+    let views = app.state::<Views>();
+    match says {
+        PieceSays::Hears => answers(&views, label),
+        PieceSays::Saving => saves(&views, label, round),
+        PieceSays::Saved => {
+            if ended(&views, label, round).is_some() {
+                crate::desktop::parting(app);
+            }
+        }
+        PieceSays::Refused => {
+            if ended(&views, label, round).is_some() {
+                nobody_awaited(&views, &pieces(&views));
+                crate::unfiled::stayed(app);
+            }
+            if let Some(window) = app.get_webview_window(label) {
+                viewing::brought(&window);
+            }
+        }
     }
 }
 
@@ -153,6 +271,15 @@ pub(crate) fn any_holds_back<R: Runtime>(app: &AppHandle<R>) -> bool {
         Ok(shown) => shown.keys().cloned().collect(),
         Err(_) => return false,
     };
+    let views = app.state::<Views>();
+    // All at once: asked one after another, the first answer would be old before the last one came.
+    let writing = pieces(&views)
+        .iter()
+        .filter(|label| piece_holds_back(app, &views, label))
+        .count();
+    if writing > 0 {
+        return true;
+    }
     labels
         .iter()
         .any(|label| holds_back(app, label, Leaving::Tisty))
@@ -286,6 +413,7 @@ fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool) {
     let views = app.state::<Views>();
     let leaving = asked(&views, label);
     if !leaves {
+        crate::unfiled::stayed(app);
         return;
     }
     crate::UNFINISHED.let_go(label);

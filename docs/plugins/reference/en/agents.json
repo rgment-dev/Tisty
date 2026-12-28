@@ -327,13 +327,36 @@
         "changed": "Something changed while the person was reviewing, and nothing was written."
       }
     },
+    "agents.resolveShort": {
+      "does": "Settles the skills that do not reach Claude Code: gives them to all the agents, or leaves them as they are.",
+      "notes": [
+        "With `give`, Tisty asks the person only once for all the skills. It shows their names and every file that would change. The change is made only if they accept, and only as shown.",
+        "With `leave`, it does not ask and writes no file. From then on, `agents.getReaders` returns them with `left` set to `true` on this computer. No call takes it back, though they can still be given later.",
+        "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more."
+      ],
+      "params": {
+        "ids": "Identifiers of the skills, as returned by `agents.getReaders` in `short`. From 1 to 200, not repeated.",
+        "answer": "What to do with them."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission, or the call does not follow a recent action by the person.",
+        "invalid": "`ids` is empty, has more than 200 or repeats one.",
+        "agents-off": "The person has not authorized Agents on this computer.",
+        "missing": "One of the skills does reach Claude Code, or `docs.read` does not cover every document involved.",
+        "unfit": "One of them has text the person has not approved, or there is already another skill with its name.",
+        "locked": "One of the documents that would change is locked or archived.",
+        "changed": "Something changed while the person was reviewing, and nothing was written."
+      }
+    },
     "agents.openImport": {
       "does": "Opens the Tisty dialog where the person chooses which rules, skills and memories to bring in from their agents.",
       "notes": [
         "The plugin cannot suggest files and is not told which ones were chosen. It only receives the number of documents brought in.",
         "It needs a recent action by the person: a click or key press in the view within the last second, or a command of the plugin that is still running. Each click or key press allows one question. If the person accepts it, it allows one more."
       ],
-      "params": {},
+      "params": {
+        "again": "If `true`, Tisty looks again at the files of the agents before opening the dialog, and only what is new comes marked. If omitted, nothing comes marked."
+      },
       "errors": {
         "denied": "The plugin does not have the permission, or the call does not follow a recent action by the person.",
         "agents-off": "The person has not authorized Agents on this computer yet. Only Tisty can ask for that authorization."
@@ -583,7 +606,16 @@
         "folder": "Identifier of the Agents folder, or `null` if there is none.",
         "held": "Number of documents in the folder, not counting archived ones.",
         "home": "Identifier of this computer's folder inside Agents. It is `null` until something specific to this computer is created.",
-        "hookAgents": "Agents that support hooks, whether or not they are on this computer."
+        "hookAgents": "Agents that support hooks, whether or not they are on this computer.",
+        "own": "How the skills and the hooks of Tisty itself are on this computer, or `null` if there is nothing to show about them."
+      }
+    },
+    "OwnState": {
+      "is": "How Tisty's own skills and hooks are.",
+      "values": {
+        "on": "Some of them are on.",
+        "asks": "An agent needs the person to review something in Settings.",
+        "off": "None of them is on."
       }
     },
     "AgentFound": {
@@ -826,7 +858,8 @@
       "fields": {
         "bytes": "Size of the copy, in bytes.",
         "copy": "Number of the copy. Used in `agents.getCopy` and `agents.keep`.",
-        "pinned": "Whether the copy is kept permanently, like that of the original file."
+        "pinned": "Whether the copy is kept permanently, like that of the original file.",
+        "savedAt": "Date and time it was saved. It is `null` if unknown."
       }
     },
     "AgentPlaceState": {
@@ -1487,7 +1520,8 @@
       "fields": {
         "id": "Identifier of its document.",
         "name": "Name of the skill.",
-        "readers": "Names of the agents that do read it."
+        "readers": "Names of the agents that do read it.",
+        "left": "Whether the person chose, on this computer, to leave it as it is."
       }
     },
     "AgentsGetReadersArgs": {
@@ -1529,7 +1563,8 @@
       "is": "Files and memories of the agents that can still be brought into the Agents folder.",
       "fields": {
         "files": "Paths of the files that can be brought in, in the format of `path` in `AgentPlace`. It is `null` until the person authorizes Agents on this computer.",
-        "memories": "Identifiers of the folders in Agents whose memories have not been brought in yet."
+        "memories": "Identifiers of the folders in Agents whose memories have not been brought in yet.",
+        "fresh": "How many of `files` are new since the person last looked, on this computer. `agents.openImport` with `again` counts as looking."
       }
     },
     "AgentsGetWaitingArgs": {
@@ -1542,6 +1577,13 @@
         "to": "The agents that will receive the skill from now on."
       }
     },
+    "AgentsResolveShortArgs": {
+      "is": "Parameters of `agents.resolveShort`.",
+      "fields": {
+        "ids": "Identifiers of the skills, as returned by `agents.getReaders` in `short`. From 1 to 200, not repeated.",
+        "answer": "What to do with them."
+      }
+    },
     "AgentsImported": {
       "is": "Result of the dialog for bringing in files from the agents.",
       "fields": {
@@ -1550,7 +1592,10 @@
       }
     },
     "AgentsOpenImportArgs": {
-      "is": "Parameters of `agents.openImport`."
+      "is": "Parameters of `agents.openImport`.",
+      "fields": {
+        "again": "If `true`, Tisty looks again at the files of the agents before opening the dialog, and only what is new comes marked. If omitted, nothing comes marked."
+      }
     },
     "AgentsResolveDraftArgs": {
       "is": "Parameters of `agents.resolveDraft`.",
@@ -1709,6 +1754,13 @@
       "values": {
         "approve": "The one to approve.",
         "discard": "The one to discard."
+      }
+    },
+    "ShortAnswer": {
+      "is": "What to do with the skills that do not reach Claude Code.",
+      "values": {
+        "give": "Give them to all the agents.",
+        "leave": "Leave them as they are, on this computer."
       }
     },
     "HookAgent": {

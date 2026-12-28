@@ -270,6 +270,12 @@ export interface ItemChange {
   /** The number beside it, up to 9,999. 0 or null shows none. */
   readonly count?: number | null;
   /**
+   * What the number says, on one line, for who rests the pointer on it or hears the entry read: 3
+   * ideas wait to be sorted. Only for a view or a row, and only while it shows a number. null takes
+   * it away.
+   */
+  readonly countLabel?: string | null;
+  /**
    * Whether the option stays in its place and only says the reason the manifest gives. Only for a
    * bar that declares a reason.
    */
@@ -904,8 +910,8 @@ export interface TreeNote {
 }
 
 /**
- * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, or
- * a document.
+ * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a
+ * document, or an action.
  */
 export type TreeRow =
   | {
@@ -917,8 +923,8 @@ export type TreeRow =
       /** The + beside it. */
       readonly add?: TreeAdd;
       readonly name?: never;
-      readonly icon?: never;
       readonly note?: never;
+      readonly icon?: never;
       readonly state?: never;
     }
   | {
@@ -929,8 +935,8 @@ export type TreeRow =
       readonly rows: readonly TreeRow[];
       readonly add?: never;
       readonly name?: never;
-      readonly icon?: never;
       readonly note?: never;
+      readonly icon?: never;
       readonly state?: never;
     }
   | {
@@ -942,10 +948,14 @@ export type TreeRow =
       readonly name: string;
       /** What goes under it. */
       readonly rows: readonly TreeRow[];
+      /**
+       * The few words at its right, over the files of one skill: without them, how many files it
+       * has.
+       */
+      readonly note?: TreeNote;
       readonly add?: never;
       readonly id?: never;
       readonly icon?: never;
-      readonly note?: never;
       readonly state?: never;
     }
   | {
@@ -967,6 +977,22 @@ export type TreeRow =
       readonly add?: never;
       readonly rows?: never;
       readonly name?: never;
+    }
+  | {
+      /**
+       * The id of an action of the tree in the manifest. The row says its title and runs its
+       * command. It shows only while the plugin has ui.commands.
+       */
+      readonly id: string;
+      readonly kind: "action";
+      /** The few words at its right. */
+      readonly note?: TreeNote;
+      /** The id of a state of the tree in the manifest. */
+      readonly state?: string;
+      readonly add?: never;
+      readonly rows?: never;
+      readonly name?: never;
+      readonly icon?: never;
     };
 
 /** What a plugin says with words it did not keep. */

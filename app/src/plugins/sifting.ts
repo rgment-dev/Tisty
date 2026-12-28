@@ -1,7 +1,6 @@
 import type { Row, Shelved } from "../api/pluginKeeping";
 import { folded } from "../folding";
 import { locale, t, type Word } from "../locales";
-import { OFFICIAL_WHY } from "../officialWords";
 
 export const CATEGORY_WORD = {
   developers: "pluginCategoryDevelopers",
@@ -79,19 +78,12 @@ export const shelvedFor = (entries: readonly Shelved[], sought: Sought): Shelved
   ]);
 };
 
-/** What a row says it is for: one of Tisty's own is told in the words the welcome told it. */
-export const whyOf = (row: Row): string | undefined => {
-  const own = (OFFICIAL_WHY as Readonly<Record<string, Word>>)[row.id];
-  return row.official && own ? t(own) : row.says?.description;
-};
-
 export const installedFor = (rows: readonly Row[], sought: Sought): Row[] =>
   answering(
     rows.map((row) => ({ row, name: row.name, categories: row.says?.categories })),
     sought,
     ({ row }) => [
       ...(row.says?.keywords ?? []),
-      whyOf(row),
       row.says?.description,
       row.says?.author,
       row.says?.account,

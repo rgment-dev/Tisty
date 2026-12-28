@@ -1,5 +1,6 @@
 import type { CommandRunArgs, SettingsSection, TistyMethods, UiCopyArgs } from "tisty-api";
 import { copied, openLink } from "../api/app";
+import { viewPiece } from "../api/documents";
 import { pluginConfigure } from "../api/pluginKeeping";
 import { pluginCall, pluginCopy, pluginLink, pluginSees } from "../api/plugins";
 import { argued } from "./argued";
@@ -142,7 +143,7 @@ async function surelyReadable(plugin: string, [method, id]: Found["read"]): Prom
 }
 
 export async function withinReach(plugin: string, asked: CommandRunArgs): Promise<CommandRunArgs> {
-  const { command, doc, task, folder, list, view, choice } = asked;
+  const { command, doc, task, folder, list, view, choice, agent } = asked;
   const [seenDoc, seenTask, seenFolder, seenList] = await Promise.all([
     doc !== undefined && surelyReadable(plugin, ["docs.get", doc]),
     task !== undefined && surelyReadable(plugin, ["tasks.get", task]),
@@ -157,6 +158,7 @@ export async function withinReach(plugin: string, asked: CommandRunArgs): Promis
     ...(seenList && { list }),
     ...(view !== undefined && { view }),
     ...(choice !== undefined && { choice }),
+    ...(agent !== undefined && { agent }),
   };
 }
 
@@ -223,7 +225,15 @@ function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
       beside: ["docs.private"],
       run: async (args) => {
         if (!(await hand.claim())?.() || !allowed()) throw handless();
-        const led = ledTo(await pluginLink(plugin, args).catch(refused));
+        const aimed = await pluginLink(plugin, args).catch(refused);
+        if ("widget" in aimed) {
+          if (!allowed()) throw new BridgeRefusal("stopped");
+          await viewPiece("widget", undefined, undefined, aimed.widget, false).catch(() => {
+            throw new BridgeRefusal("failed");
+          });
+          return null;
+        }
+        const led = ledTo(aimed.to);
         if (!led) throw new BridgeRefusal("missing");
         if (!allowed()) throw new BridgeRefusal("stopped");
         if (led.kind !== "web") finder?.(led)?.open();

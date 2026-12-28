@@ -1,5 +1,6 @@
 import type { Answer } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
+import { looksAgain } from "./agentsSeen";
 import { askPerson, oneAtATime } from "./asking";
 import type { Methods, Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
@@ -28,15 +29,22 @@ async function imported(
   await called(plugin.id, IMPORT_METHOD, args, signal);
   // A command may have ended while Rust looked, or the gesture gone to another call.
   if (!claim()) throw handless();
+  const again = (args as { again?: boolean | null } | undefined)?.again === true;
+  if (again) looksAgain();
   let many = 0;
   let tried = false;
+  let nothing = false;
   const asked = {
     kind: "import",
     plugin: plugin.name,
     from: plugin,
+    again,
     brought: (more: number) => {
       tried = true;
       many += more;
+    },
+    nothing: () => {
+      nothing = true;
     },
   } as const;
   await waiting(askPerson(asked, async () => undefined, signal));
@@ -46,7 +54,8 @@ async function imported(
     hand.agreed();
     return { answer: "done", brought: many };
   }
-  if (!signal?.aborted) {
+  // Closing a dialog with nothing to bring is no answer of theirs.
+  if (!signal?.aborted && !nothing) {
     saidNo(plugin, []);
     hand.refused();
   }

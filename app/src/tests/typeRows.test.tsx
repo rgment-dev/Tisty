@@ -114,6 +114,22 @@ describe("the row of a type a plugin brings", () => {
     expect(onRowMenu).toHaveBeenCalledWith(said, expect.anything());
   });
 
+  it("says what its number means to the pointer and reads it in place of the number", async () => {
+    await saying({ count: 3, countLabel: "3 recipes wait" });
+    drawn({ papers: { folders: [], docs: [] } });
+
+    const counted = screen.getByTitle("3 recipes wait");
+    expect(counted.querySelector("[aria-hidden]")?.textContent).toBe("3");
+    expect(screen.getByRole("button", { name: /^Recipes ?3 recipes wait$/ })).toBeTruthy();
+  });
+
+  it("reads what its number means on a row its main document opens too", async () => {
+    await saying({ count: 3, countLabel: "3 recipes wait" });
+    drawn();
+
+    expect(screen.getByRole("button", { name: /3 recipes wait/ })).toBeTruthy();
+  });
+
   it("shows the number its plugin gives it, and goes when the plugin or the person hides it", async () => {
     await saying({ count: 1200 });
     const { unmount } = drawn();

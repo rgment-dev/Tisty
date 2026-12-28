@@ -23,6 +23,7 @@ pub const LONGEST_HOOK_SECONDS: u32 = 600;
 pub const MOST_HOOK_AGENTS: usize = 32;
 pub const MOST_LINES: usize = 2_000;
 pub const MOST_ROWS: usize = 500;
+pub const MOST_SHORT: usize = 200;
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
 #[cfg_attr(
@@ -473,10 +474,55 @@ pub struct AgentsMoveSkill {
     pub to: AgentWhom,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "What to do with the skills that fall short.")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShortAnswer {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Gives them to every assistant.")
+    )]
+    Give,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "Leaves them as they are, on this computer.")
+    )]
+    Leave,
+}
+
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct AgentsOpenImport {}
+pub struct AgentsResolveShort {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The ids of the skills, as agents.getReaders gives them in short, each once.",
+            length(min = 1)
+        )
+    )]
+    pub ids: Few<Text<LONGEST_NAME>, MOST_SHORT>,
+    #[cfg_attr(feature = "contract", schemars(description = "What to do with them."))]
+    pub answer: ShortAnswer,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AgentsOpenImport {
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether Tisty looks at the files of the assistants again first, and only what is new comes marked. Left out, nothing comes marked."
+        )
+    )]
+    pub again: Maybe<bool>,
+}
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -787,6 +833,11 @@ impl Call for AgentsMoveSkill {
     type Value = Answered;
 }
 
+impl Call for AgentsResolveShort {
+    const NAME: &'static str = "agents.resolveShort";
+    type Value = Answered;
+}
+
 impl Call for AgentsListDrafts {
     const NAME: &'static str = "agents.listDrafts";
     type Value = Listed<AgentDraft>;
@@ -844,5 +895,7 @@ impl Call for AgentsSetSync {
 
 #[cfg(feature = "contract")]
 mod told;
+#[cfg(feature = "contract")]
+mod told_hooks;
 #[cfg(feature = "contract")]
 mod told_sync;

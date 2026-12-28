@@ -64,7 +64,7 @@ const plain: SealShown = {
 };
 
 const copying: SealTold = {
-  on: true,
+  turn: "on",
   step: "copying",
   done: 40,
   left: 60,
@@ -283,7 +283,7 @@ describe("a turn under way", () => {
   });
 
   it("looks again once the turn is done", async () => {
-    ipc.shown = { ...plain, state: "turning", turning: { ...copying, on: false } };
+    ipc.shown = { ...plain, state: "turning", turning: { ...copying, turn: "off" } };
     render(<Shell />);
     expect(await screen.findByText("Decrypting your cloud")).toBeTruthy();
     ipc.shown = { ...plain, state: "sealed" };

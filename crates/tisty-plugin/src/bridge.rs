@@ -54,6 +54,7 @@ pub enum Method {
     AgentsCopyRule,
     AgentsCreateSkill,
     AgentsMoveSkill,
+    AgentsResolveShort,
     AgentsListHooks,
     AgentsGetHook,
     AgentsCreateHook,
@@ -133,6 +134,7 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.copyRule", Method::AgentsCopyRule),
     ("agents.createSkill", Method::AgentsCreateSkill),
     ("agents.moveSkill", Method::AgentsMoveSkill),
+    ("agents.resolveShort", Method::AgentsResolveShort),
     ("agents.listHooks", Method::AgentsListHooks),
     ("agents.getHook", Method::AgentsGetHook),
     ("agents.createHook", Method::AgentsCreateHook),
@@ -324,6 +326,7 @@ impl Method {
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
+            | Self::AgentsResolveShort
             | Self::AgentsResolveDraft
             | Self::AgentsRunSync
             | Self::AgentsSetSync
@@ -374,6 +377,7 @@ impl Method {
             | Self::AgentsCopyRule
             | Self::AgentsCreateSkill
             | Self::AgentsMoveSkill
+            | Self::AgentsResolveShort
             | Self::AgentsRunSync
             | Self::AgentsSetSync
             | Self::AgentsListHooks

@@ -438,7 +438,7 @@
     "ui.setItems": {
       "does": "Changes the state of the plugin's views, rows and menu options: visible, disabled, marked or with a number.",
       "notes": [
-        "Only items declared in the manifest can be changed. Their titles and reasons stay the same.",
+        "Only items declared in the manifest can be changed. Their names and reasons stay the same.",
         "Changes last while the plugin is on. When it starts, the plugin must apply them again.",
         "The buttons in a block's window can be changed only from the page of that window. Each window has its own state.",
         "The plugin can make this call up to 20 times in 10 seconds."
@@ -448,7 +448,7 @@
       },
       "errors": {
         "denied": "A permission is missing: `ui.views` for a view; `ui.sheets` or `ui.sheets-others` for a row; `ui.bars` and `ui.commands` for a menu option; `ui.bars` and `ui.blocks` for a block's window.",
-        "invalid": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, or the button of a block's window is changed from another page.",
+        "invalid": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, `countLabel` does not fit on one line, or the button of a block's window is changed from another page.",
         "missing": "The manifest does not declare that item.",
         "busy": "The plugin made the call more than 20 times in 10 seconds."
       }
@@ -748,6 +748,7 @@
       "fields": {
         "closed": "`true` if the task is completed.",
         "closedAt": "Date and time it was completed, or `null` if it is open.",
+        "closedOn": "Day the task counts for once completed, or `null` if it is open. It is the day used by `from` and `to` in `tasks.list`: the day it was completed or, if the person marked a past turn of a repeating task, the day of that turn.",
         "day": "Planned day, or `null` if it has none. If it includes a time, it is in this computer's time zone.",
         "deadline": "Deadline, in the same format as `day`, or `null` if it has none.",
         "id": "Id of the task.",
@@ -790,6 +791,7 @@
       "fields": {
         "closed": "`true` if the task is completed.",
         "closedAt": "Date and time it was completed, or `null` if it is open.",
+        "closedOn": "Day the task counts for once completed, or `null` if it is open. It is the day used by `from` and `to` in `tasks.list`: the day it was completed or, if the person marked a past turn of a repeating task, the day of that turn.",
         "day": "Planned day, or `null` if it has none. If it includes a time, it is in this computer's time zone.",
         "deadline": "Deadline, in the same format as `day`, or `null` if it has none.",
         "description": "Description of the task, or `null` if it has none.",
@@ -964,6 +966,7 @@
       "fields": {
         "closed": "`true` if the task is completed.",
         "closedAt": "Date and time it was completed, or `null` if it is open.",
+        "closedOn": "Day the task counts for once completed, or `null` if it is open. It is the day used by `from` and `to` in `tasks.list`: the day it was completed or, if the person marked a past turn of a repeating task, the day of that turn.",
         "day": "Planned day, or `null` if it has none. If it includes a time, it is in this computer's time zone.",
         "deadline": "Deadline, in the same format as `day`, or `null` if it has none.",
         "id": "Id of the task.",
@@ -1052,6 +1055,7 @@
       "fields": {
         "active": "With `true`, the option appears marked. Only with `bar`. An item without a command is a text in a block's window, and is shown only while it is marked.",
         "count": "Number shown beside the item. Up to 9,999; from 1,000 it appears as `999+`. With `0` or `null`, none is shown.",
+        "countLabel": "What the number says, such as `3 ideas wait to be sorted`: it is shown when the pointer rests on it, and a screen reader reads it instead of the number. One line, up to 200 characters. Only with `view` or `row`, and shown only while there is a number. With `null`, it is removed.",
         "disabled": "With `true`, the option stays visible, but cannot be used and shows the reason declared in the manifest. Only with `bar`, and if it declares `reason`.",
         "hidden": "With `true`, the item is not shown. If the person hid it, it stays hidden even if the plugin sends `false`.",
         "id": "Id of the item in the manifest. With `row`, the `kind` of its sheet.",

@@ -194,15 +194,29 @@ fn apply(state: &mut State, op: Op) {
 fn refused(state: &State, id: Ulid, accepted: bool) -> Option<String> {
     let file = state.docs[&id].file.clone();
     let root = tempfile::tempdir().unwrap();
-    may_change(root.path(), state, &file, &drawing("kanban"), accepted)
-        .err()
-        .map(|one| one.code.to_string())
+    may_change(
+        root.path(),
+        state,
+        &file,
+        &drawing("kanban"),
+        (None, "kanban:own"),
+        accepted,
+    )
+    .err()
+    .map(|one| one.code.to_string())
 }
 
 fn asking(state: &State, id: Ulid) -> Result<bool, String> {
     let file = state.docs[&id].file.clone();
     let root = tempfile::tempdir().unwrap();
-    asks_first(root.path(), state, &file, &drawing("kanban")).map_err(|one| one.code.to_string())
+    asks_first(
+        root.path(),
+        state,
+        &file,
+        &drawing("kanban"),
+        (None, "kanban:own"),
+    )
+    .map_err(|one| one.code.to_string())
 }
 
 #[test]
@@ -231,26 +245,38 @@ fn an_official_opens_no_window_over_the_diary_though_it_draws_there() {
     let mut state = State::default();
     let book = doc_under(&mut state, None, None, true);
     let page = doc_under(&mut state, None, None, false);
-    assert!(crate::plugin_lending::lends(
-        &state,
+    assert!(crate::plugin_lending::everywhere(
         &official,
-        &state.docs[&book]
+        Some("diagrams")
     ));
     let root = tempfile::tempdir().unwrap();
     let asked = |id: Ulid| {
-        asks_first(root.path(), &state, &state.docs[&id].file, &official)
-            .map_err(|one| one.code.to_string())
+        asks_first(
+            root.path(),
+            &state,
+            &state.docs[&id].file,
+            &official,
+            (Some("diagrams"), "mermaid"),
+        )
+        .map_err(|one| one.code.to_string())
     };
     assert_eq!(asked(book), Err("blockKept".to_owned()));
     assert_eq!(asked(page), Ok(false));
 }
 
 #[test]
-fn an_official_opens_its_window_over_ideas_hidden_from_plugins_and_a_community_one_does_not() {
-    let official = Installed {
-        provenance: Provenance::ReviewedToChangeTisty,
-        ..drawing("diagrams")
+fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its_window() {
+    let chosen = drawing("kanban");
+    let networked = Installed {
+        declared: vec![Grant {
+            id: "network.fetch".to_owned(),
+            required: false,
+            reach: Reach::Everything,
+            within: None,
+        }],
+        ..drawing("kanban")
     };
+    let drawn = (Some("kanban"), "mermaid");
     let mut state = State::default();
     let idea = doc_under(&mut state, None, None, false);
     state.docs.get_mut(&idea).unwrap().brainstorm = true;
@@ -264,16 +290,27 @@ fn an_official_opens_its_window_over_ideas_hidden_from_plugins_and_a_community_o
             },
         );
         let file = &state.docs[&idea].file;
-        let asked = |plugin: &Installed| {
-            asks_first(root.path(), &state, file, plugin).map_err(|one| one.code.to_string())
+        let opens = |plugin: &Installed, drawn| {
+            asks_first(root.path(), &state, file, plugin, drawn).map_err(|one| one.code.to_string())
         };
-        assert_eq!(asked(&official), Ok(false));
-        assert_eq!(asked(&drawing("kanban")), Err("blockKept".to_owned()));
-        assert!(may_change(root.path(), &state, file, &official, false).is_ok());
+        assert_eq!(opens(&chosen, drawn), Ok(false));
+        for (plugin, drawn) in [
+            (&networked, drawn),
+            (&chosen, (Some("diagrams"), "mermaid")),
+            (&chosen, (None, "mermaid")),
+            (&chosen, (Some("kanban"), "kanban:own")),
+        ] {
+            assert_eq!(
+                opens(plugin, drawn),
+                Err("blockKept".to_owned()),
+                "{drawn:?}"
+            );
+        }
+        assert!(may_change(root.path(), &state, file, &chosen, drawn, false).is_ok());
     }
     apply(&mut state, Op::DocLock { id: idea });
     let file = &state.docs[&idea].file;
-    assert!(asks_first(root.path(), &state, file, &official).is_err());
+    assert!(asks_first(root.path(), &state, file, &chosen, drawn).is_err());
 }
 
 #[test]
@@ -348,7 +385,8 @@ fn a_document_nobody_knows_takes_nothing_from_a_plugin() {
             root.path(),
             &State::default(),
             "dev_a-1",
-            &drawing("kanban")
+            &drawing("kanban"),
+            (None, "kanban:own")
         )
         .is_err()
     );
@@ -359,6 +397,7 @@ fn a_document_nobody_knows_takes_nothing_from_a_plugin() {
                 &State::default(),
                 "dev_a-1",
                 &drawing("kanban"),
+                (None, "kanban:own"),
                 accepted
             )
             .is_err()
@@ -381,15 +420,50 @@ fn a_common_document_in_agents_takes_a_plugins_words_and_an_agents_own_file_asks
         "---\nagent: claude/rule/CLAUDE.md\n---\n# Rule\n",
     )
     .unwrap();
-    assert!(!asks_first(docs.path(), &state, "dev_a-7", &drawing("kanban")).unwrap());
-    assert!(asks_first(docs.path(), &state, "dev_a-8", &drawing("kanban")).unwrap());
+    assert!(
+        !asks_first(
+            docs.path(),
+            &state,
+            "dev_a-7",
+            &drawing("kanban"),
+            (None, "kanban:own")
+        )
+        .unwrap()
+    );
+    assert!(
+        asks_first(
+            docs.path(),
+            &state,
+            "dev_a-8",
+            &drawing("kanban"),
+            (None, "kanban:own")
+        )
+        .unwrap()
+    );
     for accepted in [false, true] {
-        assert!(may_change(docs.path(), &state, "dev_a-7", &drawing("kanban"), accepted).is_ok());
+        assert!(
+            may_change(
+                docs.path(),
+                &state,
+                "dev_a-7",
+                &drawing("kanban"),
+                (None, "kanban:own"),
+                accepted
+            )
+            .is_ok()
+        );
     }
     let code = |accepted| {
-        may_change(docs.path(), &state, "dev_a-8", &drawing("kanban"), accepted)
-            .err()
-            .map(|one| one.code.to_string())
+        may_change(
+            docs.path(),
+            &state,
+            "dev_a-8",
+            &drawing("kanban"),
+            (None, "kanban:own"),
+            accepted,
+        )
+        .err()
+        .map(|one| one.code.to_string())
     };
     assert_eq!(code(false).as_deref(), Some("blockKept"));
     assert_eq!(code(true), None);
@@ -410,17 +484,49 @@ fn a_type_kept_to_its_own_plugin_takes_words_from_that_plugin_and_from_no_other(
     let file = state.docs[&doc].file.clone();
     let root = tempfile::tempdir().unwrap();
     for accepted in [false, true] {
-        assert!(may_change(root.path(), &state, &file, &drawing("kanban"), accepted).is_ok());
-        let other =
-            may_change(root.path(), &state, &file, &drawing("other"), accepted).unwrap_err();
+        assert!(
+            may_change(
+                root.path(),
+                &state,
+                &file,
+                &drawing("kanban"),
+                (None, "kanban:own"),
+                accepted
+            )
+            .is_ok()
+        );
+        let other = may_change(
+            root.path(),
+            &state,
+            &file,
+            &drawing("other"),
+            (None, "kanban:own"),
+            accepted,
+        )
+        .unwrap_err();
         assert_eq!(other.code.to_string(), "blockKept");
     }
-    assert!(!asks_first(root.path(), &state, &file, &drawing("kanban")).unwrap());
+    assert!(
+        !asks_first(
+            root.path(),
+            &state,
+            &file,
+            &drawing("kanban"),
+            (None, "kanban:own")
+        )
+        .unwrap()
+    );
     assert_eq!(
-        asks_first(root.path(), &state, &file, &drawing("other"))
-            .unwrap_err()
-            .code
-            .to_string(),
+        asks_first(
+            root.path(),
+            &state,
+            &file,
+            &drawing("other"),
+            (None, "kanban:own")
+        )
+        .unwrap_err()
+        .code
+        .to_string(),
         "blockKept"
     );
 }

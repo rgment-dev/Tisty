@@ -16,6 +16,7 @@ import {
 import { useDesk } from "../desk";
 import { type Fleeting, useFleeting } from "../fleeting";
 import { fill, locale, t } from "../locales";
+import PluginsWaiting from "../plugins/PluginsWaiting";
 import { offerMoved, saidPlainly } from "../refusal";
 import type { ShapeChoice } from "../reshaping";
 import type { Buttons } from "../sure";
@@ -278,6 +279,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
 
       <Passing settling={settling} error={Boolean(error)} note={note} afoot={afoot} />
       <Raised />
+      <PluginsWaiting />
       <GuideReady onReady={papersChanged} onOpen={openDoc} />
 
       {leaving && (

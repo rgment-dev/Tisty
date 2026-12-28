@@ -125,7 +125,7 @@ pub fn fresh_rule(level: &str, taken: impl Fn(&str) -> bool) -> Option<String> {
     numbered(&format!("{}/rule", one.rule_dir?), ext)
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Homes {
     home: PathBuf,
     told: agents::Told,
@@ -769,32 +769,43 @@ impl Sides {
     }
 }
 
-// One left out on this computer is nobody's rival.
 pub fn sides(homes: &Homes, gate: &Gate, file: &str) -> Sides {
-    let standing = gate
-        .for_here()
-        .filter(|(one, _)| *one == file || gate.seen(one) != Some(agents::Seen::DeclinedHere));
-    let mut out = Sides {
-        mine: BTreeSet::from([file.to_string()]),
-        ..Sides::default()
-    };
-    for (place, sources) in claims(homes, gate.readers(), standing, &shared_skills::alike(gate)) {
-        let Some(source) = sources
-            .iter()
-            .find(|(_, files)| files.contains(file))
-            .map(|(source, _)| source.clone())
-        else {
-            continue;
+    claimed(homes, gate).sides(gate, file)
+}
+
+/// Who would write each place among all the documents for this computer, weighed once for whichever is asked about.
+pub struct Claimed(BTreeMap<String, Sources>);
+
+pub fn claimed(homes: &Homes, gate: &Gate) -> Claimed {
+    let alike = shared_skills::alike(gate);
+    Claimed(claims(homes, gate.readers(), gate.for_here(), &alike))
+}
+
+impl Claimed {
+    // One left out on this computer is nobody's rival.
+    pub fn sides(&self, gate: &Gate, file: &str) -> Sides {
+        let stands =
+            |one: &&String| *one == file || gate.seen(one) != Some(agents::Seen::DeclinedHere);
+        let mut out = Sides {
+            mine: BTreeSet::from([file.to_string()]),
+            ..Sides::default()
         };
-        for (other, files) in sources {
-            match other == source {
-                true => out.mine.extend(files),
-                false => out.rivals.entry(other).or_default().extend(files),
+        for (place, sources) in &self.0 {
+            let Some((source, _)) = sources.iter().find(|(_, files)| files.contains(file)) else {
+                continue;
+            };
+            for (other, files) in sources {
+                let mut files = files.iter().filter(stands).cloned().peekable();
+                if other == source {
+                    out.mine.extend(files);
+                } else if files.peek().is_some() {
+                    out.rivals.entry(other.clone()).or_default().extend(files);
+                }
             }
+            out.places.push((place.clone(), source.clone()));
         }
-        out.places.push((place, source));
+        out
     }
-    out
 }
 
 /// Files where a document that still waits for the person would be written.
@@ -897,26 +908,29 @@ pub enum Stance {
 }
 
 pub fn stance(homes: &Homes, gate: &Gate, ledger: &Ledger, file: &str) -> Stance {
-    let Some(card) = gate.card_here(file) else {
-        return Stance::Goes;
-    };
-    let stands = stands(homes, gate, ledger);
-    let source = source_of(file, card, &stands.alike);
-    let here: Vec<&Stand> = landings(homes, &stands.readers, card)
-        .iter()
-        .filter_map(|one| stands.places.get(&unit_of(card, &one.at)))
-        .collect();
-    let aside = |one: &&Stand| matches!(one, Stand::Goes(it) if *it != source);
-    if here.contains(&&Stand::Asks) {
-        return Stance::Asks;
-    }
-    match !here.is_empty() && here.iter().all(aside) {
-        true => Stance::Aside,
-        false => Stance::Goes,
-    }
+    stands(homes, gate, ledger).stance(homes, gate, file)
 }
 
 impl Stands {
+    pub fn stance(&self, homes: &Homes, gate: &Gate, file: &str) -> Stance {
+        let Some(card) = gate.card_here(file) else {
+            return Stance::Goes;
+        };
+        let source = source_of(file, card, &self.alike);
+        let here: Vec<&Stand> = landings(homes, &self.readers, card)
+            .iter()
+            .filter_map(|one| self.places.get(&unit_of(card, &one.at)))
+            .collect();
+        let aside = |one: &&Stand| matches!(one, Stand::Goes(it) if *it != source);
+        if here.contains(&&Stand::Asks) {
+            return Stance::Asks;
+        }
+        match !here.is_empty() && here.iter().all(aside) {
+            true => Stance::Aside,
+            false => Stance::Goes,
+        }
+    }
+
     /// Whether another document was chosen over this one for what it once wrote at this path.
     pub fn aside_at(&self, homes: &Homes, card: &Card, file: &str, at: &Path) -> bool {
         let source = source_of(file, card, &self.alike);

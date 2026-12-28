@@ -202,8 +202,21 @@ describe("the sync foot", () => {
     );
   });
 
+  it("says another computer is changing the key of the cloud", () => {
+    expect(footing(seen({ status: cloud({ sealingElsewhere: "rekey" }) }))).toEqual({
+      kind: "sealing",
+      turn: "rekey",
+    });
+  });
+
   it("asks the person to look when an encrypted cloud will not open here", () => {
-    for (const code of ["cloudSealed", "cloudOtherPhrase", "cloudUnsealed", "cloudMarkDamaged"]) {
+    for (const code of [
+      "cloudSealed",
+      "cloudOtherPhrase",
+      "cloudUnsealed",
+      "cloudWordless",
+      "cloudMarkDamaged",
+    ]) {
       expect(footing(seen({ status: cloud({ last: round(code) }) })), code).toEqual({
         kind: "look",
         putOff: false,

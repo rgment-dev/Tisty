@@ -277,3 +277,41 @@ fn nothing_but_a_picture_is_shrunk() {
         Ok(1600)
     );
 }
+
+#[test]
+fn a_photo_turned_a_quarter_is_measured_as_it_is_shown() {
+    let room = std::env::temp_dir().join(format!("tisty-measured-{}", std::process::id()));
+    std::fs::create_dir_all(&room).unwrap();
+    for (turned, across) in [(1, (40, 30)), (6, (30, 40)), (8, (30, 40))] {
+        let at = room.join(format!("lake-{turned}.jpg"));
+        std::fs::write(&at, with_exif(&a_photo(40, 30), turned)).unwrap();
+        assert_eq!(measured(&at), Some(across), "{turned}");
+    }
+    let words = room.join("words.jpg");
+    std::fs::write(&words, "no picture").unwrap();
+    assert_eq!(measured(&words), None);
+    std::fs::remove_dir_all(&room).unwrap();
+}
+
+#[test]
+fn a_photo_that_says_its_size_late_or_is_no_jpeg_is_measured_from_the_whole_file() {
+    let room = std::env::temp_dir().join(format!("tisty-late-{}", std::process::id()));
+    std::fs::create_dir_all(&room).unwrap();
+    let mut late = vec![0xFF, 0xD8];
+    for _ in 0..5 {
+        late.extend_from_slice(&[0xFF, 0xFE, 0xFF, 0xFF]);
+        late.resize(late.len() + 0xFFFD, b' ');
+    }
+    late.extend_from_slice(&a_photo(40, 30)[2..]);
+    assert!(late.len() as u64 > HEAD);
+    let png = encoded(
+        DynamicImage::ImageRgb8(image::RgbImage::new(40, 30)),
+        ImageFormat::Png,
+    );
+    for (name, bytes) in [("late.jpg", late), ("flat.png", png)] {
+        let at = room.join(name);
+        std::fs::write(&at, bytes).unwrap();
+        assert_eq!(measured(&at), Some((40, 30)), "{name}");
+    }
+    std::fs::remove_dir_all(&room).unwrap();
+}

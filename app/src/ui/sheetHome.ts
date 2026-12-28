@@ -10,6 +10,10 @@ export type Home = {
   last?: string;
 };
 
+// A page never written yet goes by a name of its own until its first save gives it a file.
+export const sameDocument = (was: string | undefined, now: string | undefined) =>
+  was === now || Boolean(was?.startsWith("unwritten:"));
+
 // Weak, so a document's home is let go once no sheet shows it and no answer is on its way to it.
 const homes = new Map<string, WeakRef<Home>>();
 
@@ -28,16 +32,24 @@ export const leftBehind = (home: Home, words: string, keep: Home["keep"]) => {
   home.keep = keep;
 };
 
-export const keptHome = (home: Home, now: string, was: string, next: string): boolean => {
+/** Lands an answer in the document it was asked on, on the sheet that shows it or by whoever keeps its words. */
+export const landedHome = (
+  home: Home,
+  next: (now: string) => string | null,
+  now?: string,
+): boolean => {
   const shown = [...home.seats].reverse().find((one) => one.current);
-  if (shown) return shown.current?.((there) => laidOver(was, next, there)) ?? false;
+  if (shown) return shown.current?.(next) ?? false;
   const over = home.last ?? now;
-  const laid = home.keep ? laidOver(was, next, over) : null;
+  const laid = home.keep && over !== undefined ? next(over) : null;
   if (laid === null) return false;
   home.keep?.(laid, over);
   home.last = laid;
   return true;
 };
+
+export const keptHome = (home: Home, now: string, was: string, next: string): boolean =>
+  landedHome(home, (there) => laidOver(was, next, there), now);
 
 /** Keeps words aside. Their own page offers them back, so only whoever has left it is told. */
 export const asideTold =
@@ -59,9 +71,10 @@ type Reach = {
   readonly aside: (words: string) => void;
 };
 
-/** Writes for the document the words were typed on, whichever one the sheet shows when they arrive. */
-export const homeHands = (reach: Reach): Pick<Hands, "write" | "late"> => {
-  const { home, seat, text, here, ours, written, told, lost, aside } = reach;
+/** Reads and writes the document the words were typed on, whichever one the sheet shows when they arrive. */
+export const homeHands = (reach: Reach): Pick<Hands, "text" | "write" | "late"> => {
+  const { home, seat, here, ours, written, told, lost, aside } = reach;
+  const text = () => (here() ? reach.text() : (home.last ?? reach.text()));
   const landed = (was: string, next: string) =>
     seat?.current?.((now) => laidOver(was, next, now)) ?? false;
   const kept = (was: string, words: string) => {
@@ -73,7 +86,8 @@ export const homeHands = (reach: Reach): Pick<Hands, "write" | "late"> => {
     else lost(t("keyNoPlace"));
   };
   return {
-    write: (next) => (here() ? written(next) : kept(home.last ?? text(), next)),
+    text,
+    write: (next) => (here() ? written(next) : kept(text(), next)),
     late: (was, next) => {
       if (!here()) return kept(was, next);
       if (!landed(was, next)) aside(next);

@@ -11,6 +11,7 @@ import { ownPlace } from "./homes";
 import { grantsOf, useHosted } from "./host";
 import { reads, typedIn, WRITES } from "./methods";
 import { copies, opens, wentBy } from "./opening";
+import { picturesBrought } from "./picturesBrought";
 import { holdOn } from "./sheetHold";
 import { keepsFocus, outOfSight } from "./sheetLeaving";
 
@@ -125,7 +126,9 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
     let here = true;
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
-    const methods: Record<string, Method> = { ...reads(owner.id) };
+    const methods: Record<string, Method> = {
+      ...picturesBrought(reads(owner.id), gesture),
+    };
     const went = wentBy(methods);
     typedIn(methods, kind, gesture);
     Object.assign(

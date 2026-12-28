@@ -725,7 +725,7 @@ fn a_worded_title_takes_no_braces_but_the_document_in_a_block_window() {
             matches!(
                 worded(id, title),
                 Err(Refusal::BadLocale {
-                    why: "a title in bars has braces that are not {document} in a block's window",
+                    why: "a title in bars has braces that are neither {document} in a block's window nor {name} in the menu of an assistant's folder",
                     ..
                 })
             ),
@@ -801,4 +801,32 @@ fn the_row_of_a_type_is_titled_in_each_language_only_where_the_manifest_gives_on
         "Actas"
     );
     assert!(matches!(said(""), Err(Refusal::BadLocale { .. })));
+}
+
+#[test]
+fn a_worded_title_of_an_assistant_folder_names_the_assistant_once() {
+    let said = MANIFEST
+        .replace(
+            r#"{"id":"ui.commands","#,
+            r#"{"id":"ui.bars","why":"It needs it.","required":true},{"id":"agents.read","why":"It needs it.","required":true},{"id":"ui.commands","#,
+        )
+        .replace(
+            r#""commands":[{"id":"sort","title":"Sort"}]"#,
+            r#""commands":[{"id":"sort","title":"Sort"}],
+            "bars":[{"id":"one","title":"Pause {name}","where":"folder","command":"sort","when":{"agents":"assistant"}},
+            {"id":"all","title":"Pause","where":"folder","command":"sort","when":{"agents":"root"}}]"#,
+        );
+    let manifest = manifest::read(said.as_bytes()).unwrap();
+    let worded = |id: &str, title: &str| {
+        let words = format!(r#"{{"bars":{{"{id}":"{title}"}}}}"#);
+        one("locales/es.json", words.as_bytes(), &manifest)
+    };
+
+    assert!(worded("one", "Pausar {name}").is_ok());
+    for (id, title) in [("one", "{name} y {name}"), ("all", "Pausar {name}")] {
+        assert!(
+            matches!(worded(id, title), Err(Refusal::BadLocale { .. })),
+            "{id} {title}"
+        );
+    }
 }

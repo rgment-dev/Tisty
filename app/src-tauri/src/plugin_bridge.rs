@@ -49,7 +49,7 @@ mod draw;
 #[path = "plugin_bridge_entries.rs"]
 mod entries;
 #[path = "plugin_bridge_files.rs"]
-mod files;
+pub mod files;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
@@ -218,14 +218,13 @@ impl Approved {
         });
     }
 
-    /// The ones open now that are not Tisty's own.
-    pub fn community(&self) -> Vec<String> {
+    /// The ones open now, Tisty's own among them.
+    pub fn open_now(&self) -> Vec<String> {
         self.open
             .read()
             .unwrap_or_else(PoisonError::into_inner)
-            .values()
-            .filter(|record| !record.is_official())
-            .map(|record| record.id.clone())
+            .keys()
+            .cloned()
             .collect()
     }
 
@@ -862,6 +861,7 @@ fn planned(
         | Method::AgentsCopyRule
         | Method::AgentsCreateSkill
         | Method::AgentsMoveSkill
+        | Method::AgentsResolveShort
         | Method::AgentsListHooks
         | Method::AgentsGetHook
         | Method::AgentsCreateHook

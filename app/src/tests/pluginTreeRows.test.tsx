@@ -341,6 +341,23 @@ describe("the rows of a plugin in the folder of Agents", () => {
     expect(icons("r2")).toContain(asDrawn("page"));
   });
 
+  it("starts the rows of a section under its words, and not beside its icon", async () => {
+    const [tree] = PLUGIN.contributes.trees ?? [];
+    const sections = tree.sections?.map((one) => ({ ...one, icon: "wand" }));
+    setOpen([
+      { ...PLUGIN, contributes: { ...PLUGIN.contributes, trees: [{ ...tree, sections }] } },
+    ]);
+    await show([d("r2"), { kind: "section", id: "rules", rows: [d("r1")] }]);
+    await drawn();
+    const mark = (id: string) =>
+      Number.parseInt((byRow(id).previousElementSibling as HTMLElement).style.marginLeft, 10);
+    const title = Number.parseInt(byRow("section:A:plugin:rules").style.paddingLeft, 10);
+    const [chevron, icon, gap] = [10, 12, 4];
+    expect(mark("r1") - mark("r2")).toBe(30);
+    expect(mark("r1")).toBeGreaterThan(title + chevron + gap);
+    expect(mark("r1") + 18).toBeGreaterThan(title + chevron + gap + icon + gap);
+  });
+
   it("draws once a document said twice, and skips one it does not know", async () => {
     await show([d("r1"), { kind: "group", name: "Claude", rows: [d("r1")] }, d("gone")]);
     await drawn();
@@ -545,5 +562,113 @@ describe("a document dropped on a section a plugin put there", () => {
     expect(section.className).toContain("bg-accent-soft");
     fireEvent.pointerUp(window, { clientX: 5, clientY: 40 });
     expect(onFile).toHaveBeenCalledWith("x", "G", undefined);
+  });
+});
+
+describe("a row that is an action", () => {
+  const ROW: TreeRow[] = [
+    { kind: "action", id: "new-rule", state: "synced", note: { id: "only", name: "Claude" } },
+  ];
+
+  it("is drawn with its dot and its words, and runs its command when pressed", async () => {
+    await show(ROW);
+    await drawn(PAPERS, {}, "hours");
+
+    const action = await screen.findByRole("button", { name: /New rule/ });
+    expect(within(action).getByText("only Claude")).toBeTruthy();
+    const dot = within(action.parentElement as HTMLElement).getByRole("img");
+    expect(dot.getAttribute("aria-label")).toBe("Up to date");
+    fireEvent.click(action);
+
+    await waitFor(() => expect(runner).toHaveBeenCalledOnce());
+    expect(JSON.stringify(runner.mock.calls)).toContain('"rule-new"');
+  });
+
+  it("does not show while the plugin may not run commands", async () => {
+    setOpen([{ ...PLUGIN, granted: ["ui.trees"] }]);
+    await show(ROW);
+    await drawn(PAPERS, {}, "hours");
+
+    expect(screen.queryByRole("button", { name: /New rule/ })).toBeNull();
+  });
+});
+
+describe("the note of a group", () => {
+  const group = (name: string, rows: TreeRow[]): TreeRow[] => [
+    {
+      kind: "section",
+      id: "rules",
+      rows: [{ kind: "group", name, note: { id: "only", name: "Claude" }, rows }],
+    },
+  ];
+
+  it("shows at the right of its name", async () => {
+    await show(group("Mine", [d("r1"), d("r2")]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect((await screen.findByText("only Claude")).parentElement?.textContent).toBe(
+      "Mineonly Claude",
+    );
+  });
+
+  it("takes the place of the count of files over a skill", async () => {
+    await show(group("pr", [d("s2"), d("s3")]));
+    await drawn(PAPERS, {}, "hours");
+
+    const skill = await screen.findByRole("button", { name: /^pr/ });
+    expect(skill.textContent).toContain("only Claude");
+    expect(skill.textContent).not.toContain("2 files");
+  });
+
+  const solo = (rows: TreeRow[]): TreeRow[] => [
+    {
+      kind: "section",
+      id: "skills",
+      rows: [{ kind: "group", name: "solo", note: { id: "only", name: "Claude" }, rows }],
+    },
+  ];
+
+  const soloRow = async () => (await screen.findByRole("button", { name: /^solo/ })).textContent;
+
+  it("goes to the row of the document over a skill of one file", async () => {
+    await show(solo([d("s1")]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect(await soloRow()).toContain("only Claude");
+    expect(screen.getAllByText("only Claude")).toHaveLength(1);
+  });
+
+  it("gives way to the note of that document", async () => {
+    await show(solo([{ kind: "doc", id: "f-s1", note: { id: "all" } }]));
+    await drawn(PAPERS, {}, "hours");
+
+    expect(await soloRow()).toContain("all");
+    expect(screen.queryByText("only Claude")).toBeNull();
+  });
+});
+
+describe("the folder of the agents before what its files are is known", () => {
+  it("shows no file of a skill loose, and then the skill whole", async () => {
+    let answer: (rows: unknown[]) => void = () => {};
+    const rows = ipc.rows;
+    ipc.rows = new Promise((done) => {
+      answer = done;
+    }) as unknown as unknown[];
+    await show([
+      {
+        kind: "section",
+        id: "skills",
+        rows: [{ kind: "group", name: "pr", rows: [d("s2"), d("s3")] }],
+      },
+    ]);
+    render(<Tree papers={PAPERS} onOpen={vi.fn()} onFile={vi.fn()} unfolded />);
+    await waitFor(() => expect(ipc.calls).toContain("agents_rows"));
+
+    expect(only("s2")).toHaveLength(0);
+    expect(document.getElementById("holds-A")).toBeNull();
+    await act(async () => answer(rows));
+
+    expect(await screen.findByRole("button", { name: /^pr, 2/ })).toBeTruthy();
+    ipc.rows = rows;
   });
 });

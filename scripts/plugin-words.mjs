@@ -4,10 +4,13 @@ import { join } from "node:path";
 const SHEETS = ["page.css", "callouts.css", "code.css", "tables.css"];
 const SCOPE = ":where(.tisty-words)";
 
-// What docs.draw writes, and nothing of the page it is lifted from: its paper, its editor and its cards stay behind.
+// What docs.draw writes, and nothing of the page it is lifted from: its paper, its editor and the cards of tasks stay behind.
 const CLASSES =
-  /^(?:blank|callout|check|code|fn-label|fnref|footnote|glyph|hljs-[\w-]+|html-source|ico(?:-[a-z]+)?|math|plugin-block|ref|refdef(?:-label|-to)?|signer|solid|table|tag|task|whole)$/;
-const OTHERS = /(?<![\w.#:"=-])(?:html|body|button|iframe|input|textarea|video|audio)(?![\w-])|:root|::selection|:focus|\[(?:data-(?:at|designed|change|pin|hold|too-many)|aria-sort|hidden)/;
+  /^(?:blank|callout|card(?:-blurb|-go|-meta|-name|-tile)?|check|code|doc-card|fn-label|fnref|footnote|glyph|hljs-[\w-]+|html-source|ico(?:-[a-z]+)?|is-(?:audio|file|video)|kind|math|media(?:-name|-player|-state)?|plugin-block|ref|refdef(?:-label|-to)?|signer|solid|sticky-pin|table|tag|task|whole)$/;
+const OTHERS = /(?<![\w.#:"=-])(?:html|body|button|iframe|input|textarea)(?![\w-])|:root|::selection|:focus|\[(?:data-(?:at|designed|change|too-many)|aria-sort|hidden)/;
+
+// What only the HTML of a pin asks for, in its own styles.
+const ASKED = ["--tisty-idea-needle"];
 
 const BASE = `${SCOPE} {
   color: var(--tisty-ink, CanvasText);
@@ -76,15 +79,23 @@ const colorsIn = (rules, selector) =>
 
 const setting = (scope, all) => (all.length ? `${scope} {\n${all.map(([name, value]) => `  ${name}: ${value};`).join("\n")}\n}\n` : "");
 
+// As the formatter of the template breaks it.
+const WIDEST = 100;
+const scoped = (one) => {
+  const line = `${SCOPE} ${one}`;
+  return line.length + " {".length > WIDEST ? `${SCOPE}\n  ${one}` : line;
+};
+
 /** The style of what docs.draw gives, as one sheet that touches nothing outside it. `worn` are the colours a frame already has. */
 export function wordsCss(sheets, tokens, worn) {
   const rules = sheets.flatMap(rulesOf).flatMap(({ selectors, body }) => {
     const kept = selectors.filter(lent);
-    return kept.length ? [`${kept.map((one) => `${SCOPE} ${one}`).join(",\n")} {\n  ${body}\n}\n`] : [];
+    return kept.length ? [`${kept.map(scoped).join(",\n")} {\n  ${body}\n}\n`] : [];
   });
   const css = rules.join("");
   const own = new Set([...css.matchAll(/(--[\w-]+):/g)].map(([, name]) => name));
-  const missing = [...new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name))].filter((name) => !own.has(name) && !worn.has(name)).sort();
+  const asked = css.includes(".sticky-pin") ? ASKED : [];
+  const missing = [...new Set([...asked, ...[...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name)])].filter((name) => !own.has(name) && !worn.has(name)).sort();
   const all = rulesOf(tokens);
   const [light, dark] = [":root", '[data-theme="dark"]'].map((one) => colorsIn(all, one));
   const lost = missing.filter((name) => !light.has(name));

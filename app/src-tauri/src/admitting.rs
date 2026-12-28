@@ -73,7 +73,7 @@ async fn place_off_the_lock<T: Send + 'static>(
         let (session, knocking) = (app.state::<Mutex<Session>>(), app.state::<Knocking>());
         crate::handed::place_now(&session, &knocking)
             .map_err(trouble)
-            .and_then(|(here, _)| work(&knocking, &here))
+            .and_then(|(here, ..)| work(&knocking, &here))
             .map_err(|refusal| named(&session, refusal))
     })
     .await?

@@ -75,6 +75,7 @@ import { steady } from "../steady";
 import { useStored } from "../stored";
 import { sure } from "../sure";
 import { chooseTongue, datedAll, dressAll, tonguesOf, twinOf } from "../tongues";
+import type { Paging } from "../usePapers";
 import { type Clash, opening, type Read, remembered } from "../weaving";
 import { useDress } from "../windowLook";
 import { changedIn, MARK_FADES } from "./anchoring";
@@ -133,7 +134,7 @@ interface Props {
   folders?: Folded[];
   onFolder?: (id: string | null) => void;
   onKept: (doc: { id: string; title: string }) => void;
-  onPaging?: (put: ((page: Filed) => boolean) | null) => void;
+  onPaging?: (put: Paging | null) => void;
   onError: (problem: unknown) => void;
   notices?: Notices;
   onNote?: (text: string) => void;
@@ -265,6 +266,7 @@ export default function Docs({
     drop,
     mineStands,
     caughtUp,
+    sentOf,
   } = useKeeping({
     ...{ shaped, typed, lastRead, onScreen, held, pageRead, missed, setClashed, onKept, onError },
     ...{ onUnsaved, onSaved, onSent: sent, onWoven: wovenIn },
@@ -294,6 +296,8 @@ export default function Docs({
   const drawn = useRef<Window | null>(null);
   const [pageNow, setPageNow] = useState<Document | null>(null);
   const putting = useRef<((page: Filed) => boolean) | null>(null);
+  const bookNow = useRef(open?.file);
+  bookNow.current = open?.file;
   const paged = useRef(onPaging);
   paged.current = onPaging;
   const ordering = useRef<((file: string, before: string | null) => Moved) | null>(null);
@@ -327,16 +331,32 @@ export default function Docs({
     };
   }, [open, stirred, compacted, saved, rechecked]);
 
-  const reread = useCallback(async (file: string) => {
-    const { body: text, print } = await docOpened(file, turned());
-    remembered(lastRead.current, file, { text, print });
-    if (onScreen.current !== file) return false;
-    pageRead.current += 1;
-    shaped.current = text;
-    setBody(text);
-    setPacked(crowd(text));
-    return true;
-  }, []);
+  const unread = useRef<{ at: number; onShown?: () => void } | null>(null);
+  // A save that landed wove what was not shown.
+  useEffect(() => {
+    unread.current = null;
+  }, [saved]);
+
+  const reread = useCallback(
+    async (file: string, onShown?: () => void) => {
+      const sent = sentOf(file);
+      const { body: text, print } = await docOpened(file, turned());
+      // Words typed meanwhile were written over what was read before, so their own save weaves them into this.
+      if (held.current?.id === file || sentOf(file) !== sent) {
+        if (onScreen.current === file) unread.current = { at: pageRead.current, onShown };
+        return false;
+      }
+      remembered(lastRead.current, file, { text, print });
+      if (onScreen.current !== file) return false;
+      pageRead.current += 1;
+      shaped.current = text;
+      setBody(text);
+      setPacked(crowd(text));
+      onShown?.();
+      return true;
+    },
+    [sentOf],
+  );
 
   const heldAgain = useCallback((file: string) => {
     if (onScreen.current === file && !held.current)
@@ -352,10 +372,10 @@ export default function Docs({
     cut(open.file);
     try {
       const said = await docBack(open.file, turned());
-      if (await reread(open.file)) {
+      await reread(open.file, () => {
         setStirred(false);
         setBackable(false);
-      }
+      });
       onKept(said);
     } catch (e) {
       heldAgain(open.file);
@@ -368,16 +388,13 @@ export default function Docs({
     if (!(await sure(t("clashSure")))) return;
     drop();
     cut(open.file);
-    reread(open.file)
-      .then((here) => {
-        if (!here) return;
-        setClashed(null);
-        setStirred(false);
-      })
-      .catch((e) => {
-        heldAgain(open.file);
-        onError(saidPlainly(e));
-      });
+    reread(open.file, () => {
+      setClashed(null);
+      setStirred(false);
+    }).catch((e) => {
+      heldAgain(open.file);
+      onError(saidPlainly(e));
+    });
   }, [drop, heldAgain, onError, open, reread]);
 
   const leaving = useRef(flush);
@@ -559,6 +576,11 @@ export default function Docs({
       caughtUp(file);
       cut(file);
       if (held.current?.id === file) drop();
+      const owed = unread.current;
+      unread.current = null;
+      // With nothing typed left to save, what was read meanwhile and not shown is shown now.
+      if (owed?.at === pageRead.current)
+        reread(file, owed.onShown).catch((e) => onError(saidPlainly(e)));
       return;
     }
     // The save waits for a pause; the draft does not, so a crash before the save still keeps the key.
@@ -604,6 +626,7 @@ export default function Docs({
   const reads = opensReading(cardHere, plugins);
   const agent = uncarded(carded, !lentOn, reads);
   const { reader, still } = useStill(open?.file, bolted, ownSheet, agent);
+  const onlyRead = still || agent.held;
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
@@ -720,12 +743,12 @@ export default function Docs({
     },
     onWentBack: async (said, when) => {
       if (held.current?.id === said.id) drop();
-      if (await reread(said.id)) {
+      await reread(said.id, () => {
         mark(null);
         setWentBackTo(when);
         setStirred(true);
         setBackable(true);
-      }
+      });
       onKept(said);
     },
     onEmptied: () => setBackable(false),
@@ -861,7 +884,8 @@ export default function Docs({
   const waits = cardFor(carded, own, cardPage);
   const lentCard = keeps ? waits : null;
   const over = overWords({ placed, card: lentCard && { card: lentCard } }, !ownSheet && !settling);
-  const main = useKeysBack(preparing);
+  // Told as of no document: the one still open goes at once, and its notices with it.
+  const main = useKeysBack(preparing, onlyRead ? undefined : () => tell(t("keyNoPlace")));
   const wall = { maxWidth: `${across}px` };
   const sheetOf = useMemo(
     () => (sheets ? sheetFor(leaf, landscape, t("sheetsBreak")) : undefined),
@@ -934,7 +958,7 @@ export default function Docs({
       .then(() => {
         const now = lastRead.current.get(file)?.text ?? "";
         const fresh = freshFence(before, now, source, create.item.language);
-        if (!fresh) return;
+        if (!fresh || own?.diary) return;
         const paper = { id: "", file, title: called, place };
         return openedIn(create, paper, fresh.fence.at, fresh.nth, source);
       })
@@ -1016,7 +1040,8 @@ export default function Docs({
               return here?.goneWithTask || here?.withTask?.waits
                 ? () => {
                     const file = open.file;
-                    docBackToLibrary(file)
+                    Promise.resolve(flush())
+                      .then(() => docBackToLibrary(file))
                       .then(() => reread(file))
                       .then(() => onKept({ id: file, title: called }))
                       .catch(onError);
@@ -1149,6 +1174,7 @@ export default function Docs({
                   file={open.file}
                   place={place}
                   wholeable
+                  windowless={own?.diary}
                   left={{ caret: caretFor(open.file), onCaret: caretLeft }}
                   view={viewing}
                   more={!sheets && pageMore}
@@ -1175,7 +1201,7 @@ export default function Docs({
                   onSeen={(at) => {
                     if (own?.file) stood.current.set(own.file, at);
                   }}
-                  reading={still || agent.held}
+                  reading={onlyRead}
                   limited={ofAgent}
                   rolls={keeps}
                   label={called || t("untitledDoc")}
@@ -1252,7 +1278,9 @@ export default function Docs({
                     const named =
                       put && !still ? (page: Filed) => put(page.file, page.title) : null;
                     putting.current = named;
-                    paged.current?.(named);
+                    paged.current?.(
+                      named && ((page, book) => (bookNow.current === book ? named(page) : null)),
+                    );
                   }}
                   onOrder={(move) => {
                     ordering.current = move;

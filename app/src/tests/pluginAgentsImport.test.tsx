@@ -175,3 +175,54 @@ it("may be asked again after a no, until there were too many in a row", async ()
   await expect(ask()).resolves.toStrictEqual({ answer: "declined", brought: 0 });
   expect(call).toHaveBeenCalledTimes(NOES_IN_A_ROW);
 });
+
+it("looks again when the plugin asks it to, with what is new ticked", async () => {
+  tauri.invoke.mockImplementation(async (command: string) =>
+    command === "agents_rescan" ? LOOK : null,
+  );
+  render(<PluginAsking />);
+  const answered = ask({ args: { again: true } });
+  await userEvent.click(await screen.findByRole("button", { name: /Claude/ }));
+
+  expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+  expect(tauri.invoke).not.toHaveBeenCalledWith("agents_look");
+  await userEvent.click(button("agentsNotNow"));
+  await expect(answered).resolves.toStrictEqual({ answer: "declined", brought: 0 });
+});
+
+const NOTHING = { ...LOOK, assistants: [{ id: "claude", name: "Claude", files: [] }] };
+
+it.each([
+  ["nothing to bring counts no no", NOTHING, NOES_IN_A_ROW + 1],
+  ["something to bring counts each no", LOOK, NOES_IN_A_ROW],
+])("closed after looking again with %s", async (_, found, reached) => {
+  tauri.invoke.mockImplementation(async (command: string) =>
+    command === "agents_rescan" ? found : null,
+  );
+  render(<PluginAsking />);
+  for (let n = 0; n <= NOES_IN_A_ROW; n += 1) {
+    const answered = ask({ args: { again: true } });
+    if (n < reached) {
+      await screen.findByRole("dialog");
+      await waitFor(() => expect(tauri.invoke).toHaveBeenCalledTimes(n + 1));
+      await act(async () => {});
+      await userEvent.keyboard("{Escape}");
+    }
+    await expect(answered).resolves.toMatchObject({ answer: "declined" });
+  }
+  expect(call).toHaveBeenCalledTimes(reached);
+});
+
+it("counts what there is as seen once the person looks again through a plugin", async () => {
+  localStorage.setItem("tisty:agents-seen", JSON.stringify({ names: ["{home}/old.md"] }));
+  tauri.invoke.mockImplementation(async (command: string) =>
+    command === "agents_rescan" ? LOOK : null,
+  );
+  render(<PluginAsking />);
+  const answered = ask({ args: { again: true } });
+  await screen.findByRole("dialog");
+
+  expect(JSON.parse(localStorage.getItem("tisty:agents-seen") ?? "1")).toBeNull();
+  await userEvent.click(await screen.findByRole("button", { name: t("agentsNotNow") }));
+  await answered;
+});

@@ -6,9 +6,14 @@ vi.mock("../api/plugins", () => ({
   pluginSees: vi.fn(),
 }));
 vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
+vi.mock("../api/documents", async (real) => ({
+  ...(await real<typeof import("../api/documents")>()),
+  viewPiece: vi.fn(),
+}));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import { copied, openLink } from "../api/app";
+import { viewPiece } from "../api/documents";
 import { pluginConfigure } from "../api/pluginKeeping";
 import { pluginCall, pluginLink, pluginSees } from "../api/plugins";
 import { BridgeRefusal, type Method } from "../plugins/bridge";
@@ -36,6 +41,7 @@ const copy = vi.mocked(copied);
 const link = vi.mocked(pluginLink);
 const browsed = vi.mocked(openLink);
 const configure = vi.mocked(pluginConfigure);
+const viewed = vi.mocked(viewPiece);
 const opened = vi.fn();
 // The window knows a doc by its id or by its file, and reads it in Rust by its id.
 const FILES: Record<string, string> = { "dev_a-12": "d1" };
@@ -63,7 +69,8 @@ beforeEach(() => {
   opened.mockReset();
   configure.mockReset().mockResolvedValue(undefined);
   copy.mockReset().mockResolvedValue(undefined);
-  link.mockReset().mockResolvedValue("https://a.example/x");
+  link.mockReset().mockResolvedValue({ to: "https://a.example/x" });
+  viewed.mockReset().mockResolvedValue(undefined);
   browsed.mockReset().mockResolvedValue(undefined);
   opener.mockClear();
   setOpener(opener);
@@ -594,6 +601,16 @@ describe("withinReach", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it("hands over the agent beside what it may read, and without what it may not", async () => {
+    const asked = { command: "c", choice: "pause", agent: "claude" };
+    expect(await withinReach("kanban", asked)).toEqual(asked);
+    call.mockRejectedValue(new BridgeRefusal("denied"));
+    expect(await withinReach("kanban", { command: "c", doc: "D", agent: "codex" })).toEqual({
+      command: "c",
+      agent: "codex",
+    });
+  });
+
   it("keeps a folder and a list only when Rust says the plugin may read them, and its own entry", async () => {
     vi.mocked(pluginSees).mockImplementation((at) =>
       at === "folder"
@@ -713,7 +730,7 @@ describe("docs.openLink", () => {
   it.each(["https://a.example/x", "mailto:ana@example.com"])(
     "hands an address to the browser: %s",
     async (to) => {
-      link.mockResolvedValue(to);
+      link.mockResolvedValue({ to });
       await expect(pressed().run(asked)).resolves.toBeNull();
       expect(browsed).toHaveBeenCalledExactlyOnceWith(to);
       expect(opener).not.toHaveBeenCalled();
@@ -725,7 +742,7 @@ describe("docs.openLink", () => {
     ["tisty:task/t1", { kind: "task", id: "t1" }],
     ["files/ticket.pdf", { kind: "file", id: "files/ticket.pdf" }],
   ])("opens in Tisty what the link names: %s", async (to, thing) => {
-    link.mockResolvedValue(to);
+    link.mockResolvedValue({ to });
     await expect(pressed().run(asked)).resolves.toBeNull();
     expect(opener).toHaveBeenCalledExactlyOnceWith(thing);
     expect(opened).toHaveBeenCalledExactlyOnceWith(thing);
@@ -742,7 +759,7 @@ describe("docs.openLink", () => {
   });
 
   it("says missing for what the page would not open either", async () => {
-    link.mockResolvedValue("javascript:alert(1)");
+    link.mockResolvedValue({ to: "javascript:alert(1)" });
     await expect(pressed().run(asked)).rejects.toMatchObject({ code: "missing" });
     expect(opener).not.toHaveBeenCalled();
     expect(browsed).not.toHaveBeenCalled();
@@ -769,11 +786,36 @@ describe("docs.openLink", () => {
       let on = true;
       link.mockImplementation(async () => {
         on = false;
-        return to;
+        return { to };
       });
       await expect(pressed(() => on).run(asked)).rejects.toMatchObject({ code: "stopped" });
       expect(opener).not.toHaveBeenCalled();
       expect(browsed).not.toHaveBeenCalled();
     },
   );
+
+  it("opens the widget of a card in a window of its own, with its words and nothing else", async () => {
+    link.mockResolvedValue({ widget: "{}\n" });
+
+    await expect(pressed().run(asked)).resolves.toBeNull();
+
+    expect(viewed).toHaveBeenCalledExactlyOnceWith("widget", undefined, undefined, "{}\n", false);
+    expect(browsed).not.toHaveBeenCalled();
+    expect(opener).not.toHaveBeenCalled();
+  });
+
+  it("says failed when the window of a widget does not open, and stopped once not allowed", async () => {
+    link.mockResolvedValue({ widget: "{}" });
+    viewed.mockRejectedValueOnce(new Error("no window"));
+    await expect(pressed().run(asked)).rejects.toMatchObject({ code: "failed" });
+
+    viewed.mockClear();
+    let on = true;
+    link.mockImplementation(async () => {
+      on = false;
+      return { widget: "{}" };
+    });
+    await expect(pressed(() => on).run(asked)).rejects.toMatchObject({ code: "stopped" });
+    expect(viewed).not.toHaveBeenCalled();
+  });
 });

@@ -6,7 +6,7 @@ use tisty_markdown::diagrams::{self, Held, Place, Seek, Unwritten};
 use crate::answers::papers::{unwritten, writable};
 use crate::to_window::wrote_in;
 use crate::viewing::brought;
-use crate::viewing::{self, Paper, Shown, Views};
+use crate::viewing::{self, Paper, Shown, Views, plugin_unsaved};
 use crate::{Answer, Refusal, Session, held, signing};
 use tisty_core::api::documents::docs;
 
@@ -81,7 +81,24 @@ pub fn view_piece(
     );
 }
 
-#[tauri::command(async)]
+/// On the window's thread, as every shared one may be waiting for the session while its page says it is saving.
+#[tauri::command]
+pub fn piece_answers(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    views: tauri::State<'_, Views>,
+    round: Option<u64>,
+    says: plugin_unsaved::PieceSays,
+) -> Answer<()> {
+    let Shown::Piece { .. } = viewing::shown_in(&views, window.label())? else {
+        return Err(Refusal::of("notAllowed"));
+    };
+    plugin_unsaved::piece_heard(&app, window.label(), round.unwrap_or_default(), says);
+    Ok(())
+}
+
+// In the line of the writes, where leaving Tisty waits for it from the moment it is asked.
+#[tauri::command]
 pub fn piece_save(
     app: AppHandle,
     window: tauri::WebviewWindow,

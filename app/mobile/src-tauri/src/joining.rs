@@ -267,6 +267,10 @@ impl Phone {
             .ok_or("what lets this phone in went missing while the computer answered")?;
         self.with(|ledger| {
             let paths = ledger.paths().clone();
+            let logged = ledger.state().sealed.get(&cloud);
+            if logged.is_some_and(|named| !key.follows(&cloud, named)) {
+                return Err("the key handed here comes before the one the log names".into());
+            }
             reaching::keep_key(&paths, &cloud, key)?;
             let tokens = reaching::tokens_of(&paths, &joining.at).map_err(|e| format!("{e:?}"))?;
             password_kept_with(&*tokens, &password, || {

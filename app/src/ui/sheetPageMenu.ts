@@ -18,7 +18,7 @@ interface Needs {
   pageWriter: RefObject<{ hands: PageWriting } | null>;
   shown: RefObject<Window | null>;
   menuAsked: RefObject<number>;
-  showing: RefObject<string>;
+  showing: RefObject<string | null>;
   latest: RefObject<string>;
   limited: boolean;
   offered: (page: Document | undefined, picture: number | null) => Choice[];
@@ -91,7 +91,8 @@ export const pageMenuOf = (needs: Needs) => async (at: { x: number; y: number },
           },
           ...walkedBy(back, () => pageWriter.current?.hands),
           cut: carried(() => {
-            if (liveWriter(writer) === writer) held?.cut?.();
+            // Copied once the page has left, the words stay whole where they were.
+            if (pageWriter.current?.hands === writer) held?.cut?.();
             back();
           }),
           copy: carried(back),

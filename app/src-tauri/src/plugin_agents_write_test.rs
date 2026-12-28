@@ -48,6 +48,11 @@ fn plugin(id: &str) -> Installed {
     record
 }
 
+// A question takes the place of the last one of its plugin, and the tests that run together share them all.
+fn plugin_of_its_own() -> Installed {
+    plugin(&ulid::Ulid::generate().to_string())
+}
+
 fn lab(id: &str, room: Room) -> Lab {
     Lab {
         record: plugin(id),
@@ -57,9 +62,13 @@ fn lab(id: &str, room: Room) -> Lab {
 
 impl Lab {
     fn asks(&self, method: Method, args: Value) -> Result<Value, Refused> {
+        self.asks_as(&self.record, method, args)
+    }
+
+    fn asks_as(&self, record: &Installed, method: Method, args: Value) -> Result<Value, Refused> {
         answered(
             &self.lent.session,
-            &self.record,
+            record,
             &self.lent.homes,
             HERE,
             method,
@@ -1172,8 +1181,11 @@ fn kept_up() -> Kept {
     let rule = global_rule(&mut room);
     let lab = lab("agents", room);
     let was = lab.home();
-    let asked = lab.asks(Method::AgentsSetHere, here(&rule, true)).unwrap();
-    lab.yes(&asked).unwrap();
+    let asker = plugin_of_its_own();
+    let asked = lab
+        .asks_as(&asker, Method::AgentsSetHere, here(&rule, true))
+        .unwrap();
+    lab.yes_as(&asker, &asked).unwrap();
     let wrote = changed(&was, &lab.home());
     assert!(!wrote.is_empty());
     Kept { lab, rule, wrote }
@@ -1358,15 +1370,14 @@ fn what_is_approved_one_by_one_is_refused_while_nobody_keeps_the_folder() {
     for (why, gone) in GONE {
         let mut room = rules_room();
         let rule = global_rule(&mut room);
-        let lab = lab("board", room);
-        let asked = lab.asks(Method::AgentsSetHere, here(&rule, true)).unwrap();
-        let own = Lab {
-            record: plugin("agents"),
-            lent: lab.lent,
-        };
+        let own = lab("agents", room);
+        let asker = plugin_of_its_own();
+        let asked = own
+            .asks_as(&asker, Method::AgentsSetHere, here(&rule, true))
+            .unwrap();
         gone(&own);
         let before = own.all();
-        let refused = own.yes_as(&lab.record, &asked);
+        let refused = own.yes_as(&asker, &asked);
         assert_eq!(refused, Err(Refused::AgentsOff), "{why}");
         for (method, args) in [
             (Method::AgentsSetHere, here(&rule, true)),
@@ -1384,8 +1395,10 @@ fn what_is_approved_one_by_one_is_refused_while_nobody_keeps_the_folder() {
             assert_eq!(refused, Err(Refused::AgentsOff), "{why}");
             continue;
         }
-        let asked = own.asks(Method::AgentsSetHere, here(&rule, true)).unwrap();
-        own.yes(&asked).unwrap();
+        let asked = own
+            .asks_as(&asker, Method::AgentsSetHere, here(&rule, true))
+            .unwrap();
+        own.yes_as(&asker, &asked).unwrap();
         assert_ne!(own.home(), before.0, "{why}");
     }
 }

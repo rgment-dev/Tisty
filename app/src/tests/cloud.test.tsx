@@ -135,6 +135,7 @@ describe("what the cloud's state says", () => {
     expect(of("cloudSealing")?.urgent).toBeUndefined();
     expect(of("cloudOtherPhrase")).toMatchObject({ said: "stateOtherPhrase", urgent: true });
     expect(of("cloudUnsealed")).toMatchObject({ said: "stateUnsealed", urgent: true });
+    expect(of("cloudWordless")).toMatchObject({ said: "stateWordless", urgent: true });
     expect(of("cloudMarkDamaged")).toMatchObject({ said: "stateMarkDamaged", urgent: true });
   });
 
@@ -173,6 +174,14 @@ describe("what the cloud's state says", () => {
       cloudStanding(status({ sealingElsewhere: "on", last: round("cloudSealed") }))?.said,
     ).toBe("stateSealed");
     expect(cloudStanding(status())).toBeNull();
+  });
+
+  it("says another computer is changing the key, not decrypting", () => {
+    expect(cloudStanding(status({ sealingElsewhere: "rekey" }))).toMatchObject({
+      said: "stateRekeying",
+      why: "stateRekeyingWhy",
+      pending: true,
+    });
   });
 
   it("names the other account a copy belongs to", () => {

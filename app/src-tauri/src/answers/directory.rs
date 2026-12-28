@@ -152,6 +152,7 @@ fn shelved(
         permissions: release
             .permissions
             .iter()
+            .filter(|one| here.means(&one.id))
             .map(|one| Shown {
                 id: one.id.clone(),
                 required: one.required,
@@ -190,6 +191,7 @@ fn also(manifest: &Manifest, locales: &Locales) -> Vec<String> {
 // Tisty's own are offered from the copy that came with it, so they are there before any directory is.
 fn own(resources: &Path, tongue: &str, cache: &Path) -> Vec<Shelved> {
     let installed = super::plugins::installed_versions(cache);
+    let here = Here::now();
     let one = |id: &'static str| {
         let (manifest, locales) = crate::plugin_bundled::carried(resources, id)?;
         let described = [tongue, locale::FALLBACK]
@@ -210,6 +212,7 @@ fn own(resources: &Path, tongue: &str, cache: &Path) -> Vec<Shelved> {
             permissions: manifest
                 .permissions
                 .iter()
+                .filter(|one| here.means(one.rule.id))
                 .map(|one| Shown {
                     id: one.rule.id.to_owned(),
                     required: one.required,

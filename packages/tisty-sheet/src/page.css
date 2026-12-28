@@ -1110,10 +1110,10 @@ figure.example .drawn > hr::after {
   background: var(--tisty-rail);
   box-sizing: border-box;
 }
-.media.is-video :is(video, .media-state) {
+.media.is-video :is(.media-player, .media-state) {
   grid-column: 1 / -1;
 }
-.media.is-video video {
+.media.is-video .media-player {
   display: block;
   justify-self: center;
   max-width: 100%;
@@ -1133,7 +1133,7 @@ figure.example .drawn > hr::after {
   background: var(--tisty-rail);
   box-sizing: border-box;
 }
-.media.is-audio audio {
+.media.is-audio .media-player {
   flex: 1;
   min-width: 0;
   height: 36px;
@@ -1174,7 +1174,7 @@ figure.widget:hover .card-more,
 .media .card-more {
   align-self: flex-end;
 }
-.media[data-state] :is(video, audio) {
+.media[data-state] .media-player {
   display: none;
 }
 .media-state:empty {

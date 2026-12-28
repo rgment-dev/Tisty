@@ -17,6 +17,7 @@ import {
 } from "./asking";
 import type { Methods, Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
+import { leaveShort } from "./leftShort";
 import { called } from "./methods";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "./noes";
 
@@ -27,6 +28,7 @@ export const AGENTS_WRITES = [
   "agents.copyRule",
   "agents.createSkill",
   "agents.moveSkill",
+  "agents.resolveShort",
   "agents.setHeader",
 ] as const;
 
@@ -119,10 +121,33 @@ function proposed(
   return methods;
 }
 
-export const writesAgents = (plugin: OpenPlugin, hand: Hand): Methods =>
-  proposed(plugin, hand, AGENTS_WRITES, "agents.write", (id, ticket) =>
+const SHORT = "agents.resolveShort";
+
+async function left(
+  plugin: OpenPlugin,
+  hand: Hand,
+  args: { readonly ids: readonly string[] },
+  signal?: AbortSignal,
+): Promise<Ended> {
+  const claim = await hand.claim();
+  if (!claim) throw handless();
+  await called(plugin.id, SHORT, args, signal);
+  if (!claim()) throw handless();
+  leaveShort(args.ids);
+  return { answer: "done" };
+}
+
+export const writesAgents = (plugin: OpenPlugin, hand: Hand): Methods => {
+  const all = proposed(plugin, hand, AGENTS_WRITES, "agents.write", (id, ticket) =>
     pluginAgentsWrite(id, ticket),
   );
+  const { run, ...short } = all[SHORT];
+  const settles: typeof run = (args, ...rest) => {
+    const asked = args as { ids: readonly string[]; answer?: unknown } | undefined;
+    return asked?.answer === "leave" ? left(plugin, hand, asked, rest[0]) : run(args, ...rest);
+  };
+  return { ...all, [SHORT]: { ...short, run: settles } };
+};
 
 export const writesHooks = (plugin: OpenPlugin, hand: Hand): Methods => ({
   ...proposed(plugin, hand, AGENTS_HOOKS, "agents.hooks", (id, ticket, marked) =>

@@ -18,6 +18,7 @@ use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::moved;
 
 const PENDING: &str = "moving.json";
+const WORD_FOUND: &str = "word-found";
 const WAITED: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -160,9 +161,18 @@ struct Ends {
 
 /// Why a move did not set out: refused, or only put off by something that passes by itself.
 #[derive(Debug)]
-enum Halted {
+pub(crate) enum Halted {
     Refused(Refusal),
     PutOff(tisty_carrier::Deferred),
+}
+
+impl Halted {
+    pub(crate) fn by(hitch: tisty_carrier::Hitch, provider: &str) -> Self {
+        match tisty_carrier::put_off(hitch, provider) {
+            Ok(deferred) => Self::PutOff(deferred),
+            Err(trouble) => Self::Refused(said(trouble)),
+        }
+    }
 }
 
 impl From<Refusal> for Halted {
@@ -221,17 +231,50 @@ fn ends(session: &Mutex<Session>, toward: &Toward) -> Result<Ends, Halted> {
         )
     };
     let Some((restored, to)) = restored.zip(end.to.clone()) else {
-        return Ok(end);
+        return Ok(coming_back(session, end));
     };
     if went_back_on(Some(&restored), || to.theirs()) {
         return Err(Refusal::about("restoredApart", towards(toward)).into());
     }
     // The answer may have taken as long as a whole history, so the rest is read as it stands now.
     let end = ends_now(&mut held(session), &way, opened)?;
-    Ok(Ends {
-        to: Some(to),
-        ..end
-    })
+    Ok(coming_back(
+        session,
+        Ends {
+            to: Some(to),
+            ..end
+        },
+    ))
+}
+
+fn coming_back(session: &Mutex<Session>, mut end: Ends) -> Ends {
+    if let Some(at) = tisty_carrier::cloud_of(Some(&end.way)) {
+        end.joins.rejoined = end.joins.rejoined || comes_back_to(session, at);
+    }
+    end
+}
+
+/// Emptying a cloud takes away here what tells that this machine was ever in it, so the word that the others moved would
+/// stop whoever comes back.
+pub(crate) fn comes_back_to(session: &Mutex<Session>, at: &CloudAt) -> bool {
+    let home = held(session).reach.home_of(at);
+    crate::reaching::looked_at(&home, at).is_ok_and(|there| emptied_there(&home, &*there))
+}
+
+// Which word it was is kept beside the mirror, as a move that goes on after a cut finds its own copies there.
+fn emptied_there(home: &std::path::Path, there: &dyn tisty_carrier::Remote) -> bool {
+    let mut word = Vec::new();
+    if there.fetch(moved::NAMED, 0, &mut word).is_err() {
+        return false;
+    }
+    let kept = home.join(WORD_FOUND);
+    if tisty_carrier::only_word_in(there) {
+        let _ = std::fs::create_dir_all(home).and_then(|()| {
+            tisty_core::store::write_atomic(&kept, &word).map_err(std::io::Error::other)
+        });
+        return true;
+    }
+    std::fs::read(&kept).is_ok_and(|was| was == word)
 }
 
 fn elsewhere_than(now: Option<&Sync>, way: &Sync) -> Answer<()> {
@@ -293,10 +336,7 @@ fn opened_toward(session: &Mutex<Session>, at: &CloudAt) -> Result<Opened, Halte
     let (home, machines) = home_and_machines(session, at);
     let there =
         crate::reaching::looked_at(&home, at).map_err(|_| Refusal::of("moveToUnreachable"))?;
-    let halted = |hitch| match tisty_carrier::put_off(hitch, &at.provider) {
-        Ok(deferred) => Halted::PutOff(deferred),
-        Err(trouble) => Halted::Refused(said(trouble)),
-    };
+    let halted = |hitch| Halted::by(hitch, &at.provider);
     if tisty_carrier::clear_copies_in(&*there, &machines).map_err(halted)? {
         // Another machine may have turned that very cloud back to plain while this one was away.
         let unsealed = tisty_carrier::knock::unsealed_of(&*there, &home).map_err(halted)?;
@@ -309,9 +349,50 @@ fn opened_toward(session: &Mutex<Session>, at: &CloudAt) -> Result<Opened, Halte
             None => Err(Refusal::about("moveToClear", at.shown().to_string()).into()),
         };
     }
-    let keyed = crate::keying::key_for_a_new_place(session, at, &cloud)?
+    // Another machine may have gone there first and changed its key since, or emptied it with that key done with.
+    let heard = crate::keying::turn_known(&held(session), &cloud);
+    let turned = tisty_carrier::turn_there(&*there, &home, &cloud, heard).map_err(halted)?;
+    let sealed = tisty_carrier::SealedAs::of(cloud, turned);
+    if crate::keying::outdated(session, &sealed) {
+        return Err(emptied_first(at).into());
+    }
+    let keyed = crate::keying::key_for_a_new_place(session, at, &sealed)?
         .ok_or_else(|| Refusal::of("moveNeedsKey"))?;
     Ok(Opened::by(Opening::Keyed(keyed)))
+}
+
+/// Nothing more is ever sealed with a key from before, so a place still sealed with one is emptied before it is used again.
+fn emptied_first(at: &CloudAt) -> Refusal {
+    match at.provider == GOOGLE {
+        true => Refusal::of("moveToKeyBeforeHidden"),
+        false => Refusal::about("moveToKeyBefore", at.shown().to_string()),
+    }
+}
+
+/// As a move refuses it, for a cloud left before and chosen again without one. A place that does not answer is left to
+/// the round, which never seals with a key from before.
+pub(crate) fn not_from_before(session: &Mutex<Session>, at: &CloudAt) -> Answer<()> {
+    let in_use = tisty_carrier::cloud_of(held(session).config.sync.as_ref())
+        .is_some_and(|now| now.same_account(at));
+    if in_use {
+        return Ok(());
+    }
+    let home = held(session).reach.home_of(at);
+    let Some(heard) = tisty_carrier::sealed_in(&crate::sealing::word_here(&home)) else {
+        return Ok(());
+    };
+    if !crate::keying::outdated(session, &heard) {
+        return Ok(());
+    }
+    // One emptied since says no key, and is new again: it takes the key this machine knows.
+    let known = crate::keying::turn_known(&held(session), &heard.cloud);
+    let turned = crate::reaching::looked_at(&home, at)
+        .ok()
+        .and_then(|there| tisty_carrier::turn_there(&*there, &home, &heard.cloud, known).ok());
+    match turned.is_some_and(|turned| turned < known) {
+        true => Err(emptied_first(at)),
+        false => Ok(()),
+    }
 }
 
 fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {
@@ -323,6 +404,9 @@ fn ends_now(session: &mut Session, way: &Sync, opened: Opened) -> Answer<Ends> {
     }
     if tisty_carrier::cloud_of(now.as_ref()).is_some() && !cloud_joined(session) {
         return Err(Refusal::of("moveFromUnused"));
+    }
+    if let Some(at) = tisty_carrier::cloud_of(now.as_ref()) {
+        crate::rekeying::not_turning(&session.reach.home_of(at))?;
     }
     let from = session.carrier();
     if from.is_none() && tisty_carrier::cloud_of(now.as_ref()).is_some() {
@@ -561,6 +645,9 @@ async fn moving(
         Ok(end) => end,
         Err(halted) => return put_off(&paths, &toward, halted),
     };
+    if let Err(halted) = may_leave(&app, &end).await {
+        return put_off(&paths, &toward, halted);
+    }
     pending_kept(&paths, Some(&toward));
 
     let mut shifted = match (end.from.clone(), end.to.clone()) {
@@ -573,11 +660,25 @@ async fn moving(
                         return put_off(&paths, &toward, halted);
                     }
                 };
+                // What came home may say its key changed since, and the copy with the one before goes before it is left.
+                if let Err(halted) = may_leave(&app, &end).await {
+                    pending_kept(&paths, None);
+                    return put_off(&paths, &toward, halted);
+                }
                 shifting(&app, &end, None, end.to.clone()).await?
             }
             short => short,
         },
-        (from, to) => shifting(&app, &end, from, to).await?,
+        (from, to) => {
+            let shifted = shifting(&app, &end, from, to).await?;
+            if matches!(shifted, Ok(tisty_carrier::Shift::Ready))
+                && let Err(halted) = may_leave(&app, &end).await
+            {
+                pending_kept(&paths, None);
+                return put_off(&paths, &toward, halted);
+            }
+            shifted
+        }
     };
     // Only a machine syncing nowhere yet is new enough to take the place's history without asking.
     let apart = match (&end.from, &shifted) {
@@ -645,15 +746,31 @@ async fn moving(
         tisty_carrier::Shift::Ready => {
             let after = moved_in(&mut held(session), &way, to, opened, joins)?;
             pending_kept(&paths, None);
-            let at = paths.clone();
-            let told = tauri::async_runtime::spawn_blocking(move || delivered(&at, after, from))
-                .await
-                .map_err(|_| Refusal::of("internal"))?;
+            let (moved, there) = (app.clone(), way.clone());
+            let told = elsewhere(move || {
+                settled_in(&moved.state::<Mutex<Session>>(), &there, after, from)
+            })
+            .await?;
             let _ = ToWindow::Unstuck.everywhere(&app);
             let left_cloud = left.filter(|was| tisty_carrier::cloud_of(Some(&way)) != Some(was));
             Ok(Moving::Done { left_cloud, told })
         }
     }
+}
+
+async fn may_leave(app: &tauri::AppHandle, end: &Ends) -> Result<(), Halted> {
+    let Some(at) = end.left.clone() else {
+        return Ok(());
+    };
+    let app = app.clone();
+    elsewhere(move || {
+        let (session, turns) = (
+            app.state::<Mutex<Session>>(),
+            app.state::<crate::sealing::Turns>(),
+        );
+        crate::rekeying::ready_to_leave(&session, &turns, &at)
+    })
+    .await?
 }
 
 /// What came home may say that the cloud being left is now sealed, so how the new place is opened is asked again once that
@@ -733,6 +850,21 @@ async fn shifting(
     })
     .await
     .map_err(|_| Refusal::of("internal"))
+}
+
+// What the new place holds is told apart once the old one was told, as neither needs the other.
+fn settled_in(
+    session: &Mutex<Session>,
+    way: &Sync,
+    after: After,
+    from: Option<tisty_carrier::Shared>,
+) -> bool {
+    let paths = held(session).paths.clone();
+    let told = delivered(&paths, after, from);
+    if let Some(at) = tisty_carrier::cloud_of(Some(way)) {
+        crate::sealing::arrived_sealed(session, at, None);
+    }
+    told
 }
 
 fn delivered(paths: &tisty_core::Paths, after: After, from: Option<tisty_carrier::Shared>) -> bool {
@@ -866,7 +998,10 @@ pub async fn cloud_wipe(
     {
         return Err(Refusal::of("wipeChosen"));
     }
-    let opening = crate::keying::opening_left(&session, &at)?;
+    let (asking, left) = (app.clone(), at.clone());
+    let opening =
+        elsewhere(move || crate::keying::opening_left(&asking.state::<Mutex<Session>>(), &left))
+            .await??;
     let (carrier, paths, here, alive) = {
         let session = held(&session);
         (

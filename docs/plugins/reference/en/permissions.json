@@ -16,7 +16,7 @@
   "ui.views": "Add views to the sidebar.",
   "ui.bars": "Add options to Tisty's menus.",
   "ui.blocks": "Show blocks of its own inside documents.",
-  "ui.open": "Open a task, a document, a tag, a file or the plugin's settings.",
+  "ui.open": "Open a task, a document, a tag, a file or the plugin's settings, and the links of a document, those of the web in the browser.",
   "ui.sheets": "Show the documents of its own type with an interface of its own.",
   "ui.sheets-others": "Show the documents of a type that is not its own, such as the diary, with an interface of its own.",
   "ui.trees": "Show rows in the sidebar, inside the Agents folder.",
