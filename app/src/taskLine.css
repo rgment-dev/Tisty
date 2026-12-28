@@ -44,10 +44,10 @@
 /* Every place is a cell of the grid and none is positioned: a thousand rows of positioned boxes make each click late. */
 @container (min-width: 576px) {
   .task-line {
-    --list: clamp(48px, 100cqw - 552px, 64px);
+    --list: clamp(48px, 100cqw - 564px, 64px);
     --done: 36px;
     --notes: 30px;
-    --when: 92px;
+    --when: 104px;
     --gap: 8px;
     grid-template: auto / minmax(0, 1fr) var(--list) var(--done) var(--notes) var(--when);
     column-gap: var(--gap);
@@ -128,7 +128,6 @@
     --list: 64px;
     --done: 80px;
     --notes: 32px;
-    --when: 104px;
     --gap: 12px;
   }
 }
