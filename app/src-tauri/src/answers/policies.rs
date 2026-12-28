@@ -158,10 +158,10 @@ pub(crate) fn answer(session: &mut Session, id: &str, said: &str) -> Answer<()> 
     if asked.answer == Some(answer) {
         return Ok(());
     }
-    session.commit(Op::DocAsk(Asking {
+    session.commit_last(vec![Op::DocAsk(Asking {
         id,
         d: Step::Answer(answer),
-    }))?;
+    })])?;
     Ok(())
 }
 

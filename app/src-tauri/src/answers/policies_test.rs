@@ -489,3 +489,51 @@ fn a_closing_outlives_a_copy_that_was_closed_too_and_an_older_opening_from_elsew
     );
     assert_eq!(put_back(&["brings"], &["closed"], opens()), "closed");
 }
+
+#[test]
+fn a_closing_outlives_a_copy_and_an_opening_from_a_clock_ahead_the_copy_never_heard() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let mut session = session_at(paths.clone());
+    let root = session.paths.docs();
+    crate::answers::diary::opening(&mut session, &root, "2026-11-15".parse().unwrap()).unwrap();
+    let zip = tmp.path().join("copy.zip");
+    tisty_core::backup::write(paths.data(), &zip, paths.cache(), None).unwrap();
+    let ahead = Timestamp::now() + jiff::SignedDuration::from_mins(60);
+    let opens = || written(&paths, "dev_laptop", ahead, Op::DiaryAgents { open: true });
+    opens();
+    session.reload().unwrap();
+    set(&mut session, "closed", before_the_cut()).unwrap();
+    drop(session);
+
+    tisty_core::backup::read(&paths, &zip).unwrap();
+    opens();
+
+    assert_eq!(read(&session_at(paths), before_the_cut()).agents, "closed");
+}
+
+#[test]
+fn a_copy_with_no_diary_put_back_over_a_store_nobody_can_read_begins_none_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let mut session = session_at(paths.clone());
+    session
+        .commit(Op::Signed {
+            d: Default::default(),
+        })
+        .unwrap();
+    let zip = tmp.path().join("copy.zip");
+    tisty_core::backup::write(paths.data(), &zip, paths.cache(), None).unwrap();
+    set(&mut session, "closed", before_the_cut()).unwrap();
+    let mine = paths.store().join(&session.config.device_id.0);
+    drop(session);
+    let torn = "{\"op\":\"diary.agents\"}\n";
+    let live = mine.join("active.tisty");
+    let was = std::fs::read_to_string(&live).unwrap();
+    std::fs::write(&live, format!("{torn}{was}")).unwrap();
+    assert!(tisty_core::store::read_all(paths.store()).is_err());
+
+    tisty_core::backup::read(&paths, &zip).unwrap();
+
+    assert_eq!(read(&session_at(paths), before_the_cut()).agents, "closed");
+}

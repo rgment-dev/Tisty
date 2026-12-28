@@ -7,7 +7,7 @@ use jiff::civil::Date;
 use crate::event::{DeviceId, DocAdd, Said};
 use crate::i18n;
 use crate::model::{DocId, Kept};
-use crate::policy;
+use crate::policy::{self, asks};
 use crate::{Error, Op, Result, State};
 
 /// The first release that keeps the diary from agents; an older one hands it to them like any page.
@@ -329,10 +329,25 @@ pub fn chosen_as(state: &State, wanted: policy::Agents) -> Vec<Op> {
 /// The person's own word is said again even where the copy agrees: an older opening may still arrive from elsewhere.
 pub fn said_over_a_copy(before: &State, copy: &State) -> Vec<Op> {
     let was = door(before);
-    match was != policy::Agents::Open && (door_told(before) || door(copy) > was) {
+    let door = match was != policy::Agents::Open && (door_told(before) || door(copy) > was) {
         true => chosen_as(copy, was),
         false => Vec::new(),
-    }
+    };
+    // Whoever the copy lets in and no longer was let in is turned away again.
+    let turned_away = copy.asks.asked.iter().filter(|(id, one)| {
+        let stood = before.asks.asked.get(id);
+        one.lets_in() && stood.is_some_and(|was| !was.lets_in())
+    });
+    let turned_away = turned_away.map(|(id, _)| {
+        Op::DocAsk(asks::Asking {
+            id: *id,
+            d: asks::Step::Answer(asks::Answer {
+                yes: false,
+                reach: asks::Reach::Always,
+            }),
+        })
+    });
+    door.into_iter().chain(turned_away).collect()
 }
 
 // Once it has begun, the place each round raises stops an older machine, so nothing waits on it here.

@@ -808,3 +808,45 @@ fn a_document_told_to_be_a_diary_where_it_is_already_gone_still_counts() {
     );
     assert!(!told(&[(1, says_so), (2, plain), (3, book)]).diary_open);
 }
+
+#[test]
+fn an_agent_no_longer_let_in_is_turned_away_again_over_an_older_copy() {
+    use crate::policy::asks::{Answer, Asking, Reach, Step, let_in};
+    let past = |n: i64| crate::policy::POLICY_FROM.as_second() * 1_000 + n;
+    let agent = DeviceId("dev_agent".into());
+    let id = ulid::Ulid::from(7);
+    let answers = |yes| {
+        Op::DocAsk(Asking {
+            id,
+            d: Step::Answer(Answer {
+                yes,
+                reach: Reach::Always,
+            }),
+        })
+    };
+    let mut copy = told(&[(1, a_book(1, 2026, true))]);
+    let joins = Op::DeviceJoin {
+        d: agent.clone(),
+        k: Some(crate::event::DeviceKind::Agent),
+        p: None,
+    };
+    copy.apply(&ev(past(1), "dev_agent", joins));
+    let asks = Op::DocAsk(Asking {
+        id,
+        d: Step::Ask {
+            doc: DocId::from(1),
+        },
+    });
+    copy.apply(&ev(past(2), "dev_agent", asks));
+    copy.apply(&ev(past(3), "dev_here", answers(true)));
+    assert!(let_in(&copy, &agent, DocId::from(1)).is_some());
+    let mut before = copy.clone();
+    assert!(said_over_a_copy(&before, &copy).is_empty());
+    before.apply(&ev(past(4), "dev_here", answers(false)));
+
+    for (n, op) in said_over_a_copy(&before, &copy).into_iter().enumerate() {
+        copy.apply(&ev(past(5 + n as i64), "dev_here", op));
+    }
+
+    assert!(let_in(&copy, &agent, DocId::from(1)).is_none());
+}

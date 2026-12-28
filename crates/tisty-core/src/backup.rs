@@ -437,19 +437,24 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
 
 fn diary_kept_as_it_stood(paths: &Paths, copy: &Path, now: &crate::DeviceId) -> Result<()> {
     let landing = State::replay(&store::read_all(copy)?);
-    let said = match store::read_all(paths.store()) {
-        Ok(all) => crate::diary::said_over_a_copy(&State::replay(&all), &landing),
+    let (said, newest) = match store::read_all(paths.store()) {
+        Ok(all) => (
+            crate::diary::said_over_a_copy(&State::replay(&all), &landing),
+            all.iter().map(|one| one.timestamp).max(),
+        ),
         // Nobody can tell how it stood, and in doubt it is shut.
-        Err(_) if landing.diary_open => crate::diary::chosen_as(&landing, Agents::Closed),
-        Err(_) => Vec::new(),
+        Err(_) => (crate::diary::chosen_as(&landing, Agents::Closed), None),
     };
     if said.is_empty() {
         return Ok(());
     }
-    crate::Store::open(copy, now.clone())?
-        .signing_with(crate::signing::mine(paths, now))
-        .write_last(said)
-        .map(|_| ())
+    let mut store =
+        crate::Store::open(copy, now.clone())?.signing_with(crate::signing::mine(paths, now));
+    // After what stood here too: the copy does not hold it, and another computer may bring it back.
+    if let Some(newest) = newest {
+        store.after(newest);
+    }
+    store.write_last(said).map(|_| ())
 }
 
 fn said_goodbye(paths: &Paths, was: &crate::DeviceId, now: &crate::DeviceId) {
