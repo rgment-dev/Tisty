@@ -68,7 +68,7 @@ describe("a task page opened after a crash left its words only on the disk", () 
     expect(await screen.findByText("sheet:mine, more")).toBeTruthy();
     await waitFor(() =>
       expect(sent("task_doc_merge").map((one) => one.args)).toEqual([
-        { id: "one", base: "mine\n", mine: "mine, more\n" },
+        expect.objectContaining({ id: "one", base: "mine\n", mine: "mine, more\n" }),
       ]),
     );
     await waitFor(() => expect(sent("draft_drop").map((one) => one.args)).toEqual([{ key: KEY }]));

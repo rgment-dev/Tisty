@@ -237,8 +237,8 @@ describe("an agent's tick while the person types", () => {
 
     await waitFor(() => expect(sent("task_doc_merge")).toHaveLength(2));
     expect(sent("task_doc_merge").map((one) => one.args)).toEqual([
-      { id: "one", base: "one\n", mine: "one a\n" },
-      { id: "one", base: "one a\n", mine: "one a b\n" },
+      expect.objectContaining({ id: "one", base: "one\n", mine: "one a\n" }),
+      expect.objectContaining({ id: "one", base: "one a\n", mine: "one a b\n" }),
     ]);
     expect(await screen.findByText("sheet:[x] ticked one a b")).toBeTruthy();
 
@@ -301,7 +301,7 @@ describe("a new task page and an agent's note", () => {
     expect(await screen.findByText("sheet:Note from the agent. Mine, more.")).toBeTruthy();
     expect(written()).toEqual(["Mine, more.\n"]);
     expect(sent("task_doc_merge").map((one) => one.args)).toEqual([
-      { id: "one", base: "Mine.\n", mine: "Mine, more.\n" },
+      expect.objectContaining({ id: "one", base: "Mine.\n", mine: "Mine, more.\n" }),
     ]);
     expect(sent("task_doc_make")).toHaveLength(1);
     expect(ipc.mounts).toBe(1);
@@ -335,7 +335,7 @@ describe("words a failed save left on this computer", () => {
 
     expect(await screen.findByText("sheet:theirs mine, more")).toBeTruthy();
     expect(sent("task_doc_merge").map((one) => one.args)).toEqual([
-      { id: "one", base: "mine\n", mine: "mine, more\n" },
+      expect.objectContaining({ id: "one", base: "mine\n", mine: "mine, more\n" }),
     ]);
     expect(ipc.sheets[0].value).toBe("mine, more\n");
     expect(draftOf(KEY)).toBeUndefined();

@@ -63,7 +63,8 @@ export const codeOf = (problem: unknown): string | undefined =>
 
 export const stuck = (problem: unknown): boolean => codeOf(problem) === "saveStuck";
 
-const mayHaveWritten = (problem: unknown): boolean =>
+/** Refused so that nobody knows whether the disk took it. */
+export const mayHaveWritten = (problem: unknown): boolean =>
   stuck(problem) || codeOf(problem) === "internal";
 
 const SET_ASIDE = new Set(["documentTooLong", "documentLocked", "inTrash"]);

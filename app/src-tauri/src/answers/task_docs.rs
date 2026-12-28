@@ -219,11 +219,46 @@ pub fn task_doc_merge(
     base: String,
     mine: String,
     prefer: Option<String>,
+    turn: Option<super::turns::Turn>,
+    unheard: Option<Vec<u64>>,
 ) -> Answer<bool> {
     let mine_stands = prefer.as_deref() == Some("mine");
+    let by = By {
+        turn,
+        unheard: unheard.unwrap_or_default(),
+    };
     caught("task_doc_merge", || {
-        merging(&session, id, base, mine, mine_stands)
+        merging(&session, id, base, mine, mine_stands, by)
     })?
+}
+
+/// The turn a weave comes in, and those its window sent before and was never answered.
+#[derive(Default)]
+struct By {
+    turn: Option<super::turns::Turn>,
+    unheard: Vec<u64>,
+}
+
+impl By {
+    // One that landed unheard is what these words were typed over: the window weaves them again from it.
+    fn presented(&self, session: &mut Session, file: &str) -> Answer<()> {
+        let Some(turn) = &self.turn else {
+            return Ok(());
+        };
+        session.turns.weaves(file, turn)?;
+        match session.turns.last_landed(file, turn) {
+            Some(n) if self.unheard.contains(&n) => {
+                Err(Refusal::about("documentMoved", file).with_landed(Some(n)))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn landed(&self, session: &mut Session, file: &str) {
+        if let Some(turn) = &self.turn {
+            session.turns.landed(file, turn);
+        }
+    }
 }
 
 fn merging(
@@ -232,12 +267,14 @@ fn merging(
     base: String,
     mine: String,
     mine_stands: bool,
+    by: By,
 ) -> Answer<bool> {
     let id = task_id(&id)?;
     held(session).reload()?;
     let (mut session, alone) = super::papers::held_alone(session)?;
     let task = open_task(&session, id)?;
     let file = file_of(&session, id).ok_or_else(|| Refusal::of("noSuchDoc"))?;
+    by.presented(&mut session, &file)?;
     writable(&session.state, &file)?;
     let root = session.paths.docs();
     for _ in 0..WEAVES_AT_MOST {
@@ -283,13 +320,16 @@ fn merging(
             }
         }
         drop(alone);
+        by.landed(&mut session, &file);
         if changed {
             session.corpus.forget(&file);
             let hand = signing(&session.state);
             session.retell(&file, &whole, hand);
         }
         session.mind_body(&file, &docs::settled(&whole));
-        reconciled_into(&mut session, &task, &theirs, &whole, &renamed)?;
+        // Refused from here on, the page is written all the same: only its steps are still to be told.
+        reconciled_into(&mut session, &task, &theirs, &whole, &renamed)
+            .map_err(|refused| refused.with_landed(by.turn.as_ref().map(|turn| turn.n)))?;
         return Ok(true);
     }
     Err(Refusal::about("documentMoved", file))

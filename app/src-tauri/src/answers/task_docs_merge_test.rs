@@ -85,11 +85,11 @@ fn a_task_page_standing_by_mine_keeps_what_the_agent_wrote_in_other_blocks() {
     let session = Mutex::new(session);
     let id = task.to_string();
 
-    let refused = merging(&session, id.clone(), base(), mine(), false);
+    let refused = merging(&session, id.clone(), base(), mine(), false, By::default());
     assert!(!refused.unwrap());
     assert_eq!(on_disk(&held(&session), &file), theirs());
 
-    let landed = merging(&session, id, base(), mine(), true);
+    let landed = merging(&session, id, base(), mine(), true, By::default());
 
     assert!(landed.unwrap());
     let session = held(&session);
@@ -120,7 +120,14 @@ fn a_task_page_another_program_holds_open_is_held_open_not_a_failure_whichever_w
             .unwrap();
         let session = Mutex::new(session);
 
-        let refused = merging(&session, task.to_string(), base(), mine(), mine_stands);
+        let refused = merging(
+            &session,
+            task.to_string(),
+            base(),
+            mine(),
+            mine_stands,
+            By::default(),
+        );
 
         assert_eq!(
             refused.unwrap_err().code,
@@ -139,7 +146,14 @@ fn a_task_page_merge_is_quick_alone_and_leaves_the_session_free_while_another_ho
         let quiet = Mutex::new(quiet);
 
         let start = std::time::Instant::now();
-        let landed = merging(&quiet, task.to_string(), base(), mine(), mine_stands);
+        let landed = merging(
+            &quiet,
+            task.to_string(),
+            base(),
+            mine(),
+            mine_stands,
+            By::default(),
+        );
 
         assert!(landed.is_ok(), "{:?}", landed.err().map(|e| e.code));
         assert!(
@@ -164,7 +178,8 @@ fn a_task_page_merge_is_quick_alone_and_leaves_the_session_free_while_another_ho
             drop(theirs);
         });
         hears.recv().unwrap();
-        let running = scope.spawn(|| merging(&busy, task.to_string(), base(), mine(), true));
+        let running =
+            scope.spawn(|| merging(&busy, task.to_string(), base(), mine(), true, By::default()));
         std::thread::sleep(std::time::Duration::from_millis(100));
         let start = std::time::Instant::now();
         drop(held(&busy));
@@ -195,7 +210,14 @@ fn a_task_page_merge_gives_the_same_result_whether_or_not_another_holds_the_lock
         let root = session.paths.docs();
         let session = Mutex::new(session);
         let landed = match busy {
-            false => merging(&session, task.to_string(), base(), mine(), true),
+            false => merging(
+                &session,
+                task.to_string(),
+                base(),
+                mine(),
+                true,
+                By::default(),
+            ),
             true => {
                 let (sent, hears) = std::sync::mpsc::channel();
                 std::thread::scope(|scope| {
@@ -206,7 +228,14 @@ fn a_task_page_merge_gives_the_same_result_whether_or_not_another_holds_the_lock
                         drop(theirs);
                     });
                     hears.recv().unwrap();
-                    merging(&session, task.to_string(), base(), mine(), true)
+                    merging(
+                        &session,
+                        task.to_string(),
+                        base(),
+                        mine(),
+                        true,
+                        By::default(),
+                    )
                 })
             }
         };

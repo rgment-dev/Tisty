@@ -10,6 +10,8 @@ struct Standing {
     hand: String,
     n: u64,
     landed: Option<u64>,
+    /// How far each window that held the page before had got, so what it sent then stays late once another has it.
+    before: std::collections::HashMap<String, (u64, Option<u64>)>,
 }
 
 #[derive(Default)]
@@ -35,13 +37,24 @@ impl Turns {
     pub fn opened(&mut self, file: &str, turn: &Turn) {
         match self.0.get_mut(file) {
             Some(was) if was.hand == turn.hand => was.n = was.n.max(turn.n),
-            _ => {
+            Some(was) => was.passed(turn),
+            None => {
                 self.0.insert(file.to_string(), Standing::of(turn));
             }
         }
     }
 
-    fn landed(&mut self, file: &str, turn: &Turn) {
+    /// A weave goes over nobody's words, so it takes the page from another window, but never after a newer turn of its own.
+    pub fn weaves(&mut self, file: &str, turn: &Turn) -> Result<(), Refusal> {
+        let late = |was: &Standing| was.reached(&turn.hand).is_some_and(|(n, _)| turn.n < n);
+        if self.0.get(file).is_some_and(late) {
+            return Err(Refusal::about("saveLate", file));
+        }
+        self.opened(file, turn);
+        Ok(())
+    }
+
+    pub fn landed(&mut self, file: &str, turn: &Turn) {
         if let Some(was) = self.0.get_mut(file)
             && was.hand == turn.hand
         {
@@ -50,7 +63,7 @@ impl Turns {
         }
     }
 
-    fn last_landed(&self, file: &str, turn: &Turn) -> Option<u64> {
+    pub fn last_landed(&self, file: &str, turn: &Turn) -> Option<u64> {
         self.0
             .get(file)
             .filter(|was| was.hand == turn.hand)
@@ -64,7 +77,23 @@ impl Standing {
             hand: turn.hand.clone(),
             n: turn.n,
             landed: None,
+            before: std::collections::HashMap::new(),
         }
+    }
+
+    fn reached(&self, hand: &str) -> Option<(u64, Option<u64>)> {
+        match self.hand == hand {
+            true => Some((self.n, self.landed)),
+            false => self.before.get(hand).copied(),
+        }
+    }
+
+    fn passed(&mut self, turn: &Turn) {
+        let (n, landed) = self.before.remove(&turn.hand).unwrap_or((turn.n, None));
+        let left = std::mem::replace(&mut self.hand, turn.hand.clone());
+        self.before.insert(left, (self.n, self.landed));
+        self.n = n.max(turn.n);
+        self.landed = landed;
     }
 }
 
