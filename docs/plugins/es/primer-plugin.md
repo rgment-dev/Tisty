@@ -48,8 +48,6 @@ El plugin agrega dos cosas:
 - **Tareas abiertas**, una página en la barra lateral.
 - **Agregar una tarea para revisar las abiertas**, un comando en la paleta de acciones (`Ctrl`/`⌘` + `Shift` + `P`).
 
-![La página «Tareas abiertas» del plugin, con tres tareas y una de ellas vencida](../../../assets/screens/plugins/es-tareas-abiertas.png)
-
 ## Paso 4: Modifica el plugin
 
 La página muestra el total de tareas abiertas. Este cambio agrega cuántas están vencidas: «3 tareas abiertas · 1 vencida».

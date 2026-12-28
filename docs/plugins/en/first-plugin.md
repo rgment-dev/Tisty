@@ -48,8 +48,6 @@ The plugin adds two things:
 - **Open tasks**, a page in the sidebar.
 - **Add a task to review the open ones**, a command in the action palette (`Ctrl`/`⌘` + `Shift` + `P`).
 
-![The plugin's “Open tasks” page, with three tasks, one of them overdue](../../../assets/screens/plugins/en-open-tasks.png)
-
 ## Step 4: Change the plugin
 
 The page shows the total of open tasks. This change adds how many are overdue: “3 open tasks · 1 overdue”.
