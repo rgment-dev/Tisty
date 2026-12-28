@@ -14,8 +14,8 @@ import {
   FROM_WORD,
   firstPick,
   kept,
+  leavingBy,
   madeBy,
-  mayLeave,
   mustPick,
   reachSaid,
   saidOf,
@@ -154,8 +154,9 @@ export default function PluginInstall({
   const description = saidOf(card, "description");
   const beside = taken(card, marked);
   const asked = [...card.required, ...beside];
-  const leaves = mayLeave(asked);
-  const leavesNow = !leaves && asked.length > 0 && mayLeave([...has, ...asked]);
+  const leaves = leavingBy(asked);
+  const leavesNow =
+    asked.length > 0 ? leavingBy([...has, ...asked]).filter((one) => !leaves.includes(one)) : [];
   const riskOf = (one: Asked): Warning | null =>
     card.warnedRequired?.ids.includes(one.id) && one.required
       ? { class: one.class, ids: [one.id] }
@@ -180,11 +181,11 @@ export default function PluginInstall({
 
   const below = (one: Asked) => {
     const risk = riskOf(one);
-    const out = leaves && one.id === "ui.sheets-others";
+    const out = leaves.find(({ under }) => under === one.id);
     if (!(risk && loose) && !out) return null;
     return (
       <>
-        {out && <PluginMayLeave />}
+        {out && <PluginMayLeave said={out.said} />}
         {risk && loose && (
           <PluginWarned
             warning={risk}
@@ -359,7 +360,9 @@ export default function PluginInstall({
           </div>
         )}
 
-        {leavesNow && <PluginMayLeave />}
+        {leavesNow.map(({ said }) => (
+          <PluginMayLeave key={said} said={said} />
+        ))}
         {risks.length > 0 && (
           <p className="mt-2">
             <PluginTerms />

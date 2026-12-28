@@ -115,9 +115,34 @@ export const reachSaid = (asked: Asked): string | undefined => {
 export const mustPick = (asked: Asked): boolean =>
   asked.chosen !== null && asked.reach !== "everything";
 
-export const mayLeave = (asked: readonly Asked[]): boolean =>
-  asked.some((one) => one.id === "ui.sheets-others") &&
-  asked.some((one) => one.id === "network.fetch");
+export interface Leaving {
+  readonly said: Word;
+  /** The permission it is said under. */
+  readonly under: string;
+}
+
+const SHEET_LEAVES: Leaving = { said: "pluginSheetLeaves", under: "ui.sheets-others" };
+const LINK_LEAVES: Leaving = { said: "pluginLinkLeaves", under: "ui.open" };
+
+/** What is said when the permissions together let something of the person's leave this computer. */
+export const leavingBy = (asked: readonly Pick<Asked, "id">[]): readonly Leaving[] => {
+  const asks = (...ids: string[]) => asked.some((one) => ids.includes(one.id));
+  return [
+    ...(asks("ui.sheets-others") && asks("network.fetch") ? [SHEET_LEAVES] : []),
+    ...(asks("docs.write") && asks("ui.open") && asks("docs.read", "docs.private")
+      ? [LINK_LEAVES]
+      : []),
+  ];
+};
+
+/** What of that only holds once those are given too. */
+export const leavingWith = (
+  has: readonly Pick<Asked, "id">[],
+  asked: readonly Pick<Asked, "id">[],
+): readonly Leaving[] => {
+  const already = leavingBy(has);
+  return leavingBy([...has, ...asked]).filter((one) => !already.includes(one));
+};
 
 const suggested = (asked: Asked): string | undefined => {
   const reach = asked.reach;

@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Kept, PausedUpdate, Row } from "../api/pluginKeeping";
 import { adopt, fill, t } from "../locales";
 import { setOpen } from "../plugins/host";
-import { mayLeave, reachSaid } from "../plugins/keeping";
+import { leavingBy, reachSaid } from "../plugins/keeping";
 import PluginWindow from "../plugins/PluginWindow";
 import PluginInstall from "../ui/PluginInstall";
 
@@ -56,7 +56,18 @@ const sheets = (kind = "diary", over: Partial<Asked> = {}) =>
 const network = (over: Partial<Asked> = {}) =>
   asking("network.fetch", { class: "risky", reach: { hosts: ["api.example.com"] }, ...over });
 
+const open = (over: Partial<Asked> = {}) => asking("ui.open", over);
+const write = (over: Partial<Asked> = {}) => asking("docs.write", { class: "medium", ...over });
+const read = () => asking("docs.read");
+const readPrivate = (over: Partial<Asked> = {}) =>
+  asking("docs.private", { class: "risky", reach: { type: "diary" }, ...over });
+
 const leaving = () => screen.queryByText(t("pluginSheetLeaves"));
+const linking = () => screen.queryByText(t("pluginLinkLeaves"));
+const openRow = () => document.querySelector<HTMLElement>('[data-permission="ui.open"]');
+
+const SHEET = { said: "pluginSheetLeaves", under: "ui.sheets-others" };
+const LINK = { said: "pluginLinkLeaves", under: "ui.open" };
 
 beforeEach(() => adopt("en"));
 afterEach(() => {
@@ -64,17 +75,39 @@ afterEach(() => {
   adopt("en");
 });
 
-describe("mayLeave", () => {
-  it("is true for a plugin that asks to open the diary or Ideas and to reach the network", () => {
-    expect(mayLeave([sheets(), network()])).toBe(true);
-    expect(mayLeave([network(), sheets("ideas")])).toBe(true);
+describe("leavingBy", () => {
+  it("says the sheet sentence for a plugin that asks to open the diary or Ideas and to reach the network", () => {
+    expect(leavingBy([sheets(), network()])).toEqual([SHEET]);
+    expect(leavingBy([network(), sheets("ideas")])).toEqual([SHEET]);
   });
 
-  it("is false for either alone, and for the sheets of its own kind, which are not the person's own", () => {
-    expect(mayLeave([sheets()])).toBe(false);
-    expect(mayLeave([network()])).toBe(false);
-    expect(mayLeave([asking("ui.sheets", { reach: { type: "a/b" } }), network()])).toBe(false);
-    expect(mayLeave([])).toBe(false);
+  it("says nothing for either alone, and for the sheets of its own kind, which are not the person's own", () => {
+    expect(leavingBy([sheets()])).toEqual([]);
+    expect(leavingBy([network()])).toEqual([]);
+    expect(leavingBy([asking("ui.sheets", { reach: { type: "a/b" } }), network()])).toEqual([]);
+    expect(leavingBy([])).toEqual([]);
+  });
+
+  it("says the link sentence under ui.open with docs.write and either docs.read or docs.private", () => {
+    expect(leavingBy([read(), write(), open()])).toEqual([LINK]);
+    expect(leavingBy([open(), write(), readPrivate()])).toEqual([LINK]);
+  });
+
+  it("says nothing when docs.write, ui.open or both kinds of reading are missing", () => {
+    expect(leavingBy([read(), open()])).toEqual([]);
+    expect(leavingBy([readPrivate(), open()])).toEqual([]);
+    expect(leavingBy([read(), write()])).toEqual([]);
+    expect(leavingBy([readPrivate(), write()])).toEqual([]);
+    expect(leavingBy([write(), open()])).toEqual([]);
+  });
+
+  it("says the same with network.fetch beside them", () => {
+    expect(leavingBy([read(), write(), open(), network()])).toEqual([LINK]);
+    expect(leavingBy([write(), open(), network()])).toEqual([]);
+  });
+
+  it("says both, the sheet one first, when both pairs are held", () => {
+    expect(leavingBy([read(), write(), open(), sheets(), network()])).toEqual([SHEET, LINK]);
   });
 });
 
@@ -142,6 +175,56 @@ describe("the install dialog and what a sheet may send out", () => {
   });
 });
 
+describe("the install dialog and the sentence under ui.open", () => {
+  const mount = (one: Card) =>
+    render(<PluginInstall card={one} places={null} onClose={() => {}} onInstalled={() => {}} />);
+
+  const minimal = [asking("links.read"), asking("ui.views"), read(), open()];
+
+  const saidInTheRow = () => {
+    const row = openRow() as HTMLElement;
+    expect(within(row).getByText(t("pluginLinkLeaves"))).toBeTruthy();
+    expect(row.closest("[data-folded]")).toBeNull();
+  };
+
+  it("says it under ui.open, outside the basics", () => {
+    mount(card({ required: [...minimal, write()] }));
+
+    saidInTheRow();
+  });
+
+  it("says it under ui.open with docs.private", () => {
+    mount(card({ required: [readPrivate(), write(), open()] }));
+
+    saidInTheRow();
+  });
+
+  it("says it under ui.open on an official card", () => {
+    mount(card({ official: true, required: [...minimal, write()] }));
+
+    saidInTheRow();
+  });
+
+  it("does not say it without docs.write, and folds ui.open among the basics", () => {
+    mount(card({ required: minimal }));
+
+    expect(linking()).toBeNull();
+    expect(openRow()?.closest("[data-folded]")).toBeTruthy();
+  });
+
+  it("says it only while an optional ui.open is marked", async () => {
+    mount(card({ required: [read(), write()], optional: [open({ required: false })] }));
+    expect(linking()).toBeNull();
+
+    const box = screen.getByRole("checkbox", { name: t("pluginCanUiOpen") });
+    await userEvent.click(box);
+    saidInTheRow();
+
+    await userEvent.click(box);
+    expect(linking()).toBeNull();
+  });
+});
+
 describe("the dialog of a paused update and what a sheet may send out", () => {
   const row = (granted: Asked[]): Row => ({
     id: "cerebro",
@@ -192,6 +275,19 @@ describe("the dialog of a paused update and what a sheet may send out", () => {
     await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
     expect(leaving()).toBeNull();
   });
+
+  it("says both when the update asks for the links and the sheet of a plugin on the network", async () => {
+    await look([network()], [sheets(), read(), write(), open()]);
+
+    expect(leaving()).toBeTruthy();
+    expect(linking()).toBeTruthy();
+  });
+
+  it("says the link sentence when the update asks ui.open and the plugin already held the others", async () => {
+    await look([read(), write()], [open()]);
+
+    expect(linking()).toBeTruthy();
+  });
 });
 
 describe("the dialog that allows a permission left off and what a sheet may send out", () => {
@@ -240,5 +336,23 @@ describe("the dialog that allows a permission left off and what a sheet may send
     await turnOn([], [sheets("diary", { required: false })], "ui.sheets-others");
 
     expect(leaving()).toBeNull();
+  });
+
+  it("asks first when ui.open is turned on beside reading and writing, and says the link sentence", async () => {
+    await turnOn([read(), write()], [open({ required: false })], "ui.open");
+
+    expect(linking()).toBeTruthy();
+  });
+
+  it("says the link sentence when docs.private is turned on beside docs.write and ui.open", async () => {
+    await turnOn([write(), open()], [readPrivate({ required: false })], "docs.private");
+
+    expect(linking()).toBeTruthy();
+  });
+
+  it("does not say the link sentence when docs.private is turned on without docs.write", async () => {
+    await turnOn([open()], [readPrivate({ required: false })], "docs.private");
+
+    expect(linking()).toBeNull();
   });
 });

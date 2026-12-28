@@ -33,6 +33,7 @@ import { Zone } from "../ui/Zone";
 import { spokenAs } from "./host";
 import {
   FROM_WORD,
+  leavingWith,
   leftOutNow,
   refusedAs,
   stoppedNow,
@@ -122,7 +123,9 @@ export default function PluginWindow({ id, permission }: Props) {
 
   const turn = (asked: Asked, on: boolean) => {
     if (!on) setPointed(null);
-    if (on && (warningFor(kept?.row.official ?? false, asked) || asked.chosen)) setAllowing(asked);
+    const leaves = leavingWith(kept?.row.granted ?? [], [asked]).length > 0;
+    if (on && (warningFor(kept?.row.official ?? false, asked) || asked.chosen || leaves))
+      setAllowing(asked);
     else doing(pluginGrant(id, asked.key, on, false));
   };
 
