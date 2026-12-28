@@ -1167,6 +1167,7 @@ export default function Sheet(props: Readonly<Props>) {
   }, [props.shaping, left]);
 
   useSheetSeek({
+    veiled: Boolean(props.veiled),
     ...{ ready, wanted, marked, scroller, room, shown, putting },
     onSeen: (at) => said.current.onSeen?.(at),
   });

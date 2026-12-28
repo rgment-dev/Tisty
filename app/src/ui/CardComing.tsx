@@ -9,23 +9,26 @@ export function CardComing() {
     <div role="status" className="card-coming">
       <span className="sr-only">{t("viewOpening")}</span>
       <div aria-hidden="true" className="card-frame h-[70vh] rounded-[10px] border-b">
-        <div className="card-lines flex flex-col gap-3 pt-3 motion-safe:animate-pulse">
-          <span className="h-5 w-16 rounded-full bg-hover" />
-          <span className="h-5 w-48 rounded-md bg-hover" />
-          <div className="rounded-[10px] bg-desk px-3.5 py-1">
-            {FACTS.map((wide) => (
-              <div
-                key={wide}
-                className="flex justify-between border-b border-hair py-2.5 last:border-b-0"
-              >
-                <span className="h-2.5 w-16 rounded-full bg-hover" />
-                <span className={`h-2.5 rounded-full bg-hover ${wide}`} />
-              </div>
+        {/* An element that pulses has its opacity taken, so what fades it in stands around it. */}
+        <div className="card-lines">
+          <div className="flex flex-col gap-3 pt-3 motion-safe:animate-pulse">
+            <span className="h-5 w-16 rounded-full bg-hover" />
+            <span className="h-5 w-48 rounded-md bg-hover" />
+            <div className="rounded-[10px] bg-desk px-3.5 py-1">
+              {FACTS.map((wide) => (
+                <div
+                  key={wide}
+                  className="flex justify-between border-b border-hair py-2.5 last:border-b-0"
+                >
+                  <span className="h-2.5 w-16 rounded-full bg-hover" />
+                  <span className={`h-2.5 rounded-full bg-hover ${wide}`} />
+                </div>
+              ))}
+            </div>
+            {WORDS.map((wide) => (
+              <span key={wide} className={`h-2.5 rounded-full bg-hover ${wide}`} />
             ))}
           </div>
-          {WORDS.map((wide) => (
-            <span key={wide} className={`h-2.5 rounded-full bg-hover ${wide}`} />
-          ))}
         </div>
       </div>
     </div>
