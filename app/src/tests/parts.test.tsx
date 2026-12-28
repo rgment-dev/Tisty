@@ -82,7 +82,10 @@ describe("a task with parts in a list", () => {
 
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(rows[1]?.closest(".border-l")).not.toBeNull();
+    expect(rows[1]?.getAttribute("data-whole")).toBe("W");
+    expect(rows[0]?.hasAttribute("data-whole")).toBe(false);
+    expect(rows[0]?.parentElement?.contains(rows[1] as HTMLElement)).toBe(true);
+    expect(rows[1]?.closest(".pl-6")).not.toBeNull();
   });
 
   it("counts its parts and folds them away from the count", () => {
@@ -90,7 +93,8 @@ describe("a task with parts in a list", () => {
     const said = fill("partsClosed", "1", "2");
     const count = screen.getByRole("button", { name: new RegExp(said) });
 
-    expect(count.textContent).toContain("▣ 1/2");
+    const [row] = screen.getAllByRole("listitem");
+    expect(row?.querySelector(`[title="${said}"]`)?.textContent).toBe(`1/2${said}`);
     expect(count.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(count);
 
@@ -100,7 +104,9 @@ describe("a task with parts in a list", () => {
   it("names its whole when the whole is not in the view", () => {
     listed([task("P", "pack", { part_of: "W" })]);
 
-    expect(screen.getByTitle(fill("partOf", "move house")).textContent).toContain("⌂ move house");
+    const chip = screen.getByTitle(fill("partOf", "move house"));
+    expect(chip.textContent?.trim()).toBe("move house");
+    expect(chip.querySelector("svg")).not.toBeNull();
   });
 });
 
@@ -362,7 +368,8 @@ describe("what the review asked of parts", () => {
       task("P", "pack", { part_of: "W" }),
     ]);
 
-    expect(screen.getByText(/▣ 1\/2/)).not.toBeNull();
+    expect(screen.getByText("1/2")).not.toBeNull();
+    expect(screen.getByTitle(fill("partsClosed", "1", "2"))).not.toBeNull();
   });
 
   it("counts what is out of sight among what closing lets go", () => {

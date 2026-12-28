@@ -97,7 +97,8 @@ describe("what a task carries", () => {
     );
 
     const count = await screen.findByText(fill("stepsWaiting", "1"), { exact: false });
-    expect(count.closest("dt")?.textContent).toBe(`1/3◆1 · ${fill("stepsWaiting", "1")}`);
+    expect(count.closest("dt")?.textContent).toBe(`1/31 · ${fill("stepsWaiting", "1")}`);
+    expect(count.closest("dt")?.querySelector('[data-diamond="full"]')).not.toBeNull();
   });
 
   it("still says 0/0 for a task with no steps", async () => {

@@ -222,7 +222,8 @@ describe("the chip for what an agent said", () => {
   it("appears with its count when something waits", () => {
     show({ named: "tasks", slice: "today" }, { tasks: 3, said: 2 });
 
-    expect(chip()?.textContent).toBe(`◆${t("agentBand")}2`);
+    expect(chip()?.textContent).toBe(`${t("agentBand")}2`);
+    expect(chip()?.querySelector('[data-diamond="full"]')).not.toBeNull();
   });
 
   it("counts only what the picked lists hold", () => {
@@ -231,7 +232,8 @@ describe("the chip for what an agent said", () => {
       { said: 9, "said@01A": 1, "said@01C": 2 },
     );
 
-    expect(chip()?.textContent).toBe(`◆${t("agentBand")}3`);
+    expect(chip()?.textContent).toBe(`${t("agentBand")}3`);
+    expect(chip()?.querySelector('[data-diamond="full"]')).not.toBeNull();
   });
 
   it("stays out when the picked lists hold none, though others do", () => {

@@ -473,17 +473,16 @@ describe("the small marks of a look", () => {
     }
   });
 
-  it("draws no hairline under the chosen row", () => {
-    const hairline = /([^{}/]*\[data-row\][^{}]*)::after\s*\{/.exec(looksCss)?.[1].trim() ?? "";
-    const list = document.createElement("div");
-    list.setAttribute("data-list", "");
-    list.innerHTML = '<div data-row=""></div><div data-row="" class="bg-active"></div>';
-    document.body.append(list);
-    const [plain, chosen] = [...list.children].map((row) => row.matches(hairline));
-    list.remove();
+  it("draws no hairline between rows in any look", () => {
+    const rows = rulesOf(looksCss).filter((rule) => rule.selector.includes("[data-row]"));
+    const lines = rows.filter(
+      (rule) =>
+        /::?(after|before)\b/.test(rule.selector) ||
+        rule.declared.some(([name]) => /^border-(top|bottom)/.test(name)),
+    );
 
-    expect(plain).toBe(true);
-    expect(chosen).toBe(false);
+    expect(lines.map((rule) => rule.selector)).toEqual([]);
+    expect(looksCss).not.toMatch(/\[data-row\][^{};]*::?(after|before)\s*\{/);
   });
 
   it.each([
@@ -498,9 +497,12 @@ describe("the small marks of a look", () => {
     ],
   ])("draws the arrow of the %s button as readable as its word", (_, element) => {
     const { opacity, ink } = drawn(element, () => {
-      const arrow = screen.getByText("▾");
+      const arrow = screen.getByRole("button").querySelector("svg") as SVGElement;
+      expect(arrow.getAttribute("stroke")).toBe("currentColor");
+      const worn = arrow.getAttribute("class") ?? "";
+      expect(worn).not.toMatch(/\btext-/);
       return {
-        opacity: Number(/\bopacity-(\d+)\b/.exec(arrow.className)?.[1] ?? 100) / 100,
+        opacity: Number(/\bopacity-(\d+)\b/.exec(worn)?.[1] ?? 100) / 100,
         ink: /\btext-(faint|soft|ink)\b/.exec(arrow.closest("button")?.className ?? "")?.[1],
       };
     });

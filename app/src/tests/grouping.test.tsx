@@ -38,10 +38,7 @@ const groupBy = async (word: RegExp) => {
   await userEvent.click(screen.getByRole("radio", { name: word }));
 };
 
-const heads = () =>
-  screen
-    .getAllByRole("button", { expanded: true })
-    .map((one) => one.textContent?.replace(/^▾/, ""));
+const heads = () => screen.getAllByRole("button", { expanded: true }).map((one) => one.textContent);
 
 beforeEach(() => localStorage.clear());
 

@@ -33,6 +33,7 @@ const show = (count: number, reveal?: string) => {
   return { tasks, ...render(list(tasks, reveal)) };
 };
 
+const ROW = 44;
 const mounted = () => Array.from(document.querySelectorAll<HTMLElement>("[data-row]"));
 const titleOf = (row: Element) => row.textContent ?? "";
 const scroll = (to: number) => {
@@ -101,7 +102,7 @@ describe("a long sheet of tasks", () => {
     expect(stop()).toHaveLength(1);
     const title = titleOf(stop()[0]);
 
-    scroll(12_000);
+    scroll(231 * ROW);
 
     expect(screen.queryByText("row number 0")).not.toBeNull();
     expect(titleOf(stop()[0])).toBe(title);
@@ -112,7 +113,7 @@ describe("a long sheet of tasks", () => {
     show(300);
     expect(screen.queryByText("row number 200")).toBeNull();
 
-    scroll(10_400);
+    scroll(200 * ROW);
 
     await waitFor(() => expect(screen.queryByText("row number 200")).not.toBeNull());
   });

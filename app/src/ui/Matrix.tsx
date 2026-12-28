@@ -3,6 +3,7 @@ import type { List, Priority, Task } from "../core";
 import { fill, t } from "../locales";
 import { edge, QUADRANTS, said } from "../quadrants";
 import Only from "./Only";
+import { Cross } from "./RowIcons";
 import { Pip, spokenLabel } from "./Spoke";
 
 const WIDE = 1280;
@@ -263,7 +264,7 @@ export default function Matrix({
                 onClick={() => swing(false)}
                 className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-[12.5px] leading-none text-faint hover:bg-hover hover:text-soft"
               >
-                ✕
+                <Cross className="size-3.5" />
               </button>
             </header>
             <div className="px-2.5 pt-2">

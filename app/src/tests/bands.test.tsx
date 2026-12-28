@@ -254,8 +254,9 @@ describe("today, as A3 sees it", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Underway/ }));
 
-    expect(screen.getByText("⚑ due in 38 days").className).not.toContain("text-urgent");
-    expect(screen.getByText(/⚑ Tue, Oct 20/).className).toContain("text-urgent");
+    const deadline = { selector: "[data-deadline]" };
+    expect(screen.getByText("due in 38 days", deadline).className).not.toContain("text-urgent");
+    expect(screen.getByText(/Tue, Oct 20/, deadline).className).toContain("text-urgent");
     expect(screen.getByText("since Tue, Oct 6").className).toContain("text-hue-amber");
   });
 });

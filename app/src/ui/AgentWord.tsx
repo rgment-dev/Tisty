@@ -1,9 +1,13 @@
 import type { Task } from "../core";
 import type { Signing } from "../crediting";
+import { stamped } from "../format";
 import { isBranch, openStage, type PartLayer, type TaskRecord } from "../layered";
 import { fill, perCount, t } from "../locales";
 import { proofOf } from "../owners";
+import { useNoon } from "../today";
 import { clientNamed } from "../who";
+import Glyph from "./Glyph";
+import { Diamond } from "./RowIcons";
 
 interface Props {
   task: Task;
@@ -71,6 +75,7 @@ export const confirmWord = (task: Task): string =>
   task.resolved?.drop ? t(task.repeat ? "endRepeat" : "discardIt") : t("markDone");
 
 export default function AgentWord({ task, signing, onConfirm, onKeepOpen }: Props) {
+  const today = useNoon();
   if (!task.resolved || task.status !== "open") return null;
   const drop = Boolean(task.resolved.drop);
   const seat =
@@ -78,21 +83,22 @@ export default function AgentWord({ task, signing, onConfirm, onKeepOpen }: Prop
   const proof = proofOf(task);
   const leftOpen = drop ? undefined : leftOpenOf(task);
   const setAside = drop ? undefined : discardedSaid(task.volume?.steps_discarded);
-  const landed = [
-    task.resolved.branch && `⎇ ${task.resolved.branch}`,
-    task.resolved.pr && fill("saidPr", task.resolved.pr),
-  ].filter(Boolean);
+  const branch = task.resolved.branch;
+  const pr = task.resolved.pr && fill("saidPr", task.resolved.pr);
   return (
     <div className="mt-1 text-[11.5px]">
-      {(proof.length > 0 || landed.length > 0) && (
+      {(proof.length > 0 || branch || pr) && (
         <div data-proof="" className="mb-1 border-l-2 border-hue-teal/40 pl-2 text-soft">
           {proof.map((line) => (
             <p key={line} className="truncate">
               {line}
             </p>
           ))}
-          {landed.length > 0 && (
-            <p className="truncate font-mono text-[10.5px] text-faint">{landed.join(" · ")}</p>
+          {(branch || pr) && (
+            <p className="truncate font-mono text-[10.5px] text-faint">
+              {branch && <Glyph name="branch" className="mr-1 inline-block size-3 align-[-2px]" />}
+              {[branch, pr].filter(Boolean).join(" · ")}
+            </p>
           )}
         </div>
       )}
@@ -101,9 +107,12 @@ export default function AgentWord({ task, signing, onConfirm, onKeepOpen }: Prop
           className="mr-1 text-hue-teal"
           title={signing === "mark" ? agentWords(task, "agent") : undefined}
         >
-          {signing === "mark" && <span aria-hidden="true">◆ </span>}
+          {signing === "mark" && (
+            <Diamond full className="mr-1 inline-block size-3 align-[-1.5px]" />
+          )}
           {agentWords(task, signing)}
         </span>
+        <span className="mr-1 text-faint tabular-nums">{stamped(task.resolved.at, today)}</span>
         {setAside && (
           <span data-set-aside="" className="mr-1 text-faint">
             {setAside}
@@ -120,7 +129,7 @@ export default function AgentWord({ task, signing, onConfirm, onKeepOpen }: Prop
           }}
           className={`${seat} font-medium text-accent`}
         >
-          <span aria-hidden="true">{drop ? "⊘" : "✓"}</span> {confirmWord(task)}
+          {confirmWord(task)}
         </button>
         <button
           type="button"
@@ -133,7 +142,7 @@ export default function AgentWord({ task, signing, onConfirm, onKeepOpen }: Prop
           }}
           className={`${seat} text-soft hover:text-ink`}
         >
-          <span aria-hidden="true">↩</span> {t("stillOpen")}
+          {t("stillOpen")}
         </button>
         {leftOpen && (
           <span data-left-open="" className="text-hue-amber">

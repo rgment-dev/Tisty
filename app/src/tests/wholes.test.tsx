@@ -178,7 +178,8 @@ describe("the slice bar with projects", () => {
   it("shows the waiting chip from the project counts", () => {
     show({ named: "tasks", slice: "today", wholes: ["01W1"] });
 
-    expect(pill(t("agentBand")).textContent).toBe(`◆${t("agentBand")}1`);
+    expect(pill(t("agentBand")).textContent).toBe(`${t("agentBand")}1`);
+    expect(pill(t("agentBand")).querySelector('[data-diamond="full"]')).not.toBeNull();
   });
 
   it("keeps the project when a slice is picked", async () => {
