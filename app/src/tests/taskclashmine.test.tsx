@@ -50,12 +50,14 @@ it("a task's page saved with mine anyway goes through the merge preferring mine,
   fireEvent.click(await screen.findByText(t("clashSave"), {}, { timeout: 4000 }));
 
   await waitFor(() =>
-    expect(sent("task_doc_merge").map((one) => one.args)).toContainEqual({
-      id: "one",
-      base: "mine\n",
-      mine: "mine, edited\n",
-      prefer: "mine",
-    }),
+    expect(sent("task_doc_merge").map((one) => one.args)).toContainEqual(
+      expect.objectContaining({
+        id: "one",
+        base: "mine\n",
+        mine: "mine, edited\n",
+        prefer: "mine",
+      }),
+    ),
   );
   expect(sent("doc_write").filter((one) => one.args.anyway)).toHaveLength(0);
 });

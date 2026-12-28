@@ -1,6 +1,22 @@
 /** Words a page answers with once it is gone, and the ones it said when they were asked for. */
 export type Late = { readonly words: string; readonly over: string };
 
+/** What a page sent and was never answered, by turn. */
+export type Unheard = Map<number, string>;
+
+const unheard = new Map<string, Unheard>();
+
+/** Goes with the draft a page leaves: the one that opens it learns from it what may have landed since. */
+export const leftUnheard = (key: string, sent: Unheard): void => {
+  unheard.set(key, sent);
+};
+
+export const takenUnheard = (key: string): Unheard => {
+  const sent = unheard.get(key) ?? new Map();
+  unheard.delete(key);
+  return sent;
+};
+
 /** Lays late words on the page open now; false when it cannot take them as it stands. */
 type Take = (late: Late) => boolean;
 

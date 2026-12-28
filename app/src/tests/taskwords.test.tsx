@@ -204,7 +204,10 @@ describe("a task document changed on disk meanwhile", () => {
       await screen.findByText("sheet:theirs mine, edited", {}, { timeout: 2000 }),
     ).toBeTruthy();
     expect(sent("task_doc_merge")).toEqual([
-      { cmd: "task_doc_merge", args: { id: "one", base: "mine\n", mine: "mine, edited\n" } },
+      {
+        cmd: "task_doc_merge",
+        args: expect.objectContaining({ id: "one", base: "mine\n", mine: "mine, edited\n" }),
+      },
     ]);
     expect(failed).not.toHaveBeenCalled();
   });
@@ -227,8 +230,8 @@ describe("a task document changed on disk meanwhile", () => {
       await screen.findByText("sheet:theirs mine, edited, more", {}, { timeout: 2000 }),
     ).toBeTruthy();
     expect(sent("task_doc_merge").map((one) => one.args)).toEqual([
-      { id: "one", base: "mine\n", mine: "mine, edited\n" },
-      { id: "one", base: "mine, edited\n", mine: "mine, edited, more\n" },
+      expect.objectContaining({ id: "one", base: "mine\n", mine: "mine, edited\n" }),
+      expect.objectContaining({ id: "one", base: "mine, edited\n", mine: "mine, edited, more\n" }),
     ]);
   });
 
@@ -245,12 +248,14 @@ describe("a task document changed on disk meanwhile", () => {
     fireEvent.click(await screen.findByText(t("clashSave"), {}, { timeout: 2000 }));
 
     await waitFor(() =>
-      expect(sent("task_doc_merge").map((one) => one.args)).toContainEqual({
-        id: "one",
-        base: "mine\n",
-        mine: "mine, edited\n",
-        prefer: "mine",
-      }),
+      expect(sent("task_doc_merge").map((one) => one.args)).toContainEqual(
+        expect.objectContaining({
+          id: "one",
+          base: "mine\n",
+          mine: "mine, edited\n",
+          prefer: "mine",
+        }),
+      ),
     );
     expect(await screen.findByText("sheet:mine, edited")).toBeTruthy();
   });

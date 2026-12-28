@@ -313,8 +313,11 @@ export const taskDocMerge = (
   id: string,
   base: string,
   mine: string,
+  turn: SaveTurn,
+  /** The turns sent before and never answered: refused as moved, with the one that landed, when the disk took one. */
+  unheard: readonly number[],
   prefer?: "mine",
-): Promise<boolean> => invoke("task_doc_merge", { id, base, mine, prefer });
+): Promise<boolean> => invoke("task_doc_merge", { id, base, mine, turn, unheard, prefer });
 
 export const taskPageImport = (from: string, anyway?: boolean): Promise<string | null> =>
   invoke("task_page_import", { from, anyway });

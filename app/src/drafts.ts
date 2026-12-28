@@ -233,7 +233,7 @@ export const keepDraft = (id: string, draft: Draft): void => {
   if (typedSince(id, draft.words)) return;
   const at = Date.now();
   typed.delete(id);
-  if (!drafts.put({ ...drafts.current(), [id]: { words: draft.words, base: draft.base, at } }))
+  if (!drafts.put({ ...drafts.current(), [id]: { ...draft, at } }))
     noteTrouble("draftUnkept", id).catch(() => {});
   onDiskAs(id, draft.words, draft.base, at, true);
 };

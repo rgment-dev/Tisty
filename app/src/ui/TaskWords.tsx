@@ -36,9 +36,11 @@ import {
   cut,
   holds,
   kept as keptOnce,
+  mayHaveWritten,
   queued,
   refusedForGood,
   settled as saved,
+  turned,
   turnHeld,
   unansweredWords,
   within,
@@ -56,7 +58,17 @@ import type { PutsBack } from "./sheetProps";
 import { StirredBar } from "./Tidied";
 import { laidOver } from "./tableMeanwhile";
 import { useTaskAsks } from "./taskAsking";
-import { lateSaves, roundOf, savedLate, shownAgain, takenLate, takesLate } from "./taskLate";
+import {
+  lateSaves,
+  leftUnheard,
+  roundOf,
+  savedLate,
+  shownAgain,
+  takenLate,
+  takenUnheard,
+  takesLate,
+  type Unheard,
+} from "./taskLate";
 import { useEarlier } from "./useEarlier";
 import { AT_MOST, SETTLES } from "./useKeeping";
 import { useWholeKeys } from "./wholeKeys";
@@ -424,13 +436,27 @@ function Written({
   const waiting = useRef<string | null>(null);
   const round = useRef(roundOf(key));
   const told = useAsideTold(onError);
+  // What this page sent and was not answered, by turn: one that landed all the same is what the next words were typed over.
+  const sent = useRef<Unheard>(new Map());
+  const drafted = useCallback(
+    (words: string, base: string) => {
+      leftUnheard(key, sent.current);
+      keepDraft(key, { words, base, sent: [...sent.current.values()] });
+    },
+    [key],
+  );
+  // A draft left by an earlier try says no less than what is sent after it, or the page opened next would go back to it.
+  const caughtUp = useCallback(
+    (words: string, base: string) => {
+      if (round.current === roundOf(key) && draftOf(key)) drafted(words, base);
+    },
+    [key, drafted],
+  );
   // The page shown since took the draft there was as it opened, and lets go of any left later once it saves.
   const owed = useCallback(
     (words: string, base: string) =>
-      round.current === roundOf(key)
-        ? keepDraft(key, { words, base })
-        : keptAside(key, words, told.current),
-    [key, told],
+      round.current === roundOf(key) ? drafted(words, base) : keptAside(key, words, told.current),
+    [key, told, drafted],
   );
   const failed = useRef(onError);
   failed.current = onError;
@@ -450,11 +476,11 @@ function Written({
   // Once the disk has moved on, what was typed over the old words is not written over the new.
   const stale = useRef(false);
   // A draft is woven over the body it was typed on, which is what the disk held then.
-  const known = useRef(left?.base ?? doc.body);
+  // One sent before Tisty was closed that the disk holds as it went is what the draft was typed over since.
+  const landedAs = left?.sent?.some((one) => one.trimEnd() === doc.body.trimEnd());
+  const known = useRef(landedAs ? doc.body : (left?.base ?? doc.body));
   // Of the body last read or saved here: a save goes over that one alone, and is refused when the disk holds another.
   const print = useRef(doc.print);
-  // What this page sent and was not answered, by turn: one that landed all the same is what the next words were typed over.
-  const sent = useRef(new Map<number, string>());
   const learnt = useRef(doc.body);
   const typed = useRef(left?.words ?? doc.body);
   // A settle this page made on its own leaves the sheet's «before» behind, so the next one starts from what was learnt.
@@ -469,34 +495,70 @@ function Written({
   // Read again from the disk: nothing typed here is left to save, or the page going would keep it as a draft.
   const readAgain = useCallback(() => {
     waiting.current = null;
+    sent.current.clear();
     cut(taskKey(task.id));
     moved.current();
   }, [task.id]);
 
+  // One given up on may have landed all the same: the core says which, and these words go over it instead.
+  const merged = useCallback(
+    async (mine: string, prefer?: "mine"): Promise<boolean> => {
+      for (;;) {
+        const turn = turned();
+        const unheard = [...sent.current.keys()];
+        sent.current.set(turn.n, mine);
+        caughtUp(typed.current, known.current);
+        const told = () => {
+          sent.current.clear();
+          known.current = mine;
+          landed();
+          return true;
+        };
+        try {
+          const done = await within(
+            taskDocMerge(task.id, known.current, mine, turn, unheard, prefer),
+          );
+          if (!done) {
+            sent.current.delete(turn.n);
+            return false;
+          }
+          return told();
+        } catch (e) {
+          const last = (e as { landed?: number } | null)?.landed ?? 0;
+          // The page took these words and only its steps were refused: they are settled from what was learnt before.
+          if (last === turn.n) {
+            unsettled.current ??= learnt.current;
+            return told();
+          }
+          if (!mayHaveWritten(e)) sent.current.delete(turn.n);
+          const words = sent.current.get(last);
+          if (codeOf(e) !== "documentMoved" || words === undefined) throw e;
+          sent.current.clear();
+          known.current = words;
+        }
+      }
+    },
+    [task.id, landed, caughtUp],
+  );
+
   // Typing that came while one weave was out is woven again over it, so none of it is dropped.
   // The page woven comes back to be taken in place; `true` alone when it could not be read again.
-  const weave = useCallback(
-    async (base: string): Promise<TaskDoc | boolean> => {
-      let from = base;
-      let mine = typed.current;
-      const wove = () =>
-        within(taskDocMerge(task.id, from, mine)).catch((e) => {
-          if (PASSING.has(codeOf(e) ?? "")) throw e;
-          return false;
-        });
-      while (await wove()) {
-        landed();
-        if (typed.current === mine) {
-          const found = await within(pageOf(task.id)).catch(() => null);
-          if (typed.current === mine) return found ?? true;
-        }
-        from = mine;
-        mine = typed.current;
+  const weave = useCallback(async (): Promise<TaskDoc | boolean> => {
+    let mine = typed.current;
+    const wove = () =>
+      merged(mine).catch((e) => {
+        if (PASSING.has(codeOf(e) ?? "") || codeOf(e) === "saveLate") throw e;
+        return false;
+      });
+    while (await wove()) {
+      if (typed.current === mine) {
+        const found = await within(pageOf(task.id)).catch(() => null);
+        if (typed.current === mine) return found ?? true;
       }
-      return false;
-    },
-    [task.id, landed],
-  );
+      mine = typed.current;
+    }
+    return false;
+  }, [task.id, merged]);
 
   // A page another program holds open is tried again on its own, and said once, not at every try.
   const flushing = useRef<() => void>(() => {});
@@ -527,6 +589,20 @@ function Written({
     [key, retry],
   );
 
+  // The page could not be reached, which is no clash: it is tried again as any save is.
+  const triedLater = useCallback(
+    (problem: unknown) => {
+      stale.current = false;
+      print.current = "";
+      owed(typed.current, known.current);
+      waiting.current = typed.current;
+      if (live.current) retry.later();
+      if (!heldSaid.current) failed.current?.(problem);
+      heldSaid.current = true;
+    },
+    [owed, retry],
+  );
+
   // What was typed is woven into what moved on beneath it, or kept until the person chooses.
   // The weave waits in the save's line, so leaving the app waits for it before asking.
   const clashed = useCallback(
@@ -537,8 +613,7 @@ function Written({
       stale.current = true;
       // Taken in inside the line, so whoever waits on the saves finds the page already settled.
       weaving.current = queued(key, async () => {
-        const base = known.current;
-        const woven = await weave(base);
+        const woven = await weave();
         if (typeof woven === "object") {
           tookIn(woven);
           return true;
@@ -547,22 +622,15 @@ function Written({
           readAgain();
           return true;
         }
-        owed(typed.current, base);
+        owed(typed.current, known.current);
         setClash(true);
         return false;
       }).catch((problem: unknown) => {
-        // The page could not be reached, which is no clash: it is tried again as any save is.
-        stale.current = false;
-        print.current = "";
-        owed(typed.current, known.current);
-        waiting.current = typed.current;
-        if (live.current) retry.later();
-        if (!heldSaid.current) failed.current?.(problem);
-        heldSaid.current = true;
+        triedLater(problem);
         return false;
       });
     },
-    [key, weave, tookIn, readAgain, called, owed, retry],
+    [key, weave, tookIn, readAgain, called, owed, triedLater],
   );
 
   // The first words written make the file; whatever comes after waits for it to be there.
@@ -626,10 +694,13 @@ function Written({
     if (next === null) return;
     if (!live.current) return owed(next, known.current);
     // While a clash waits on the person, what is typed over it stays on this computer, kept up to date.
-    if (stale.current) return keepDraft(key, { words: next, base: known.current });
+    if (stale.current) return drafted(next, known.current);
     const base = known.current;
+    caughtUp(next, base);
     // Kept, so a save that failed is still owed when the app is left, and a draft holds the words.
+    let nth = 0;
     const saving = keptOnce(key, next, async (turn) => {
+      nth = turn.n;
       sent.current.set(turn.n, next);
       const first = !file.current && !made.current;
       const into = await ensure(next);
@@ -651,7 +722,9 @@ function Written({
     };
     const refused = (e: unknown) => {
       const code = codeOf(e);
-      const { name, landed: nth } = (e ?? {}) as { name?: string; landed?: number };
+      const { name, landed: last } = (e ?? {}) as { name?: string; landed?: number };
+      // Refused outright it is not on the disk, so a page held for long keeps none of what it tried.
+      if (!mayHaveWritten(e)) sent.current.delete(nth);
       // Refused by the core and not called off here: the page was taken by another window, or by this one before it was loaded again.
       const taken = code === "saveLate" && Boolean(name);
       if (code === "saveLate" && !taken) return;
@@ -661,10 +734,10 @@ function Written({
         if (unansweredWords(key) === next) answered(key);
         return owed(newest, base);
       }
-      if (!refusedForGood(e)) keepDraft(key, { words: newest, base });
+      if (!refusedForGood(e)) drafted(newest, base);
       if (code === "documentMoved" || taken) {
         // One given up on that landed after all: this page's words were typed over those, not over what was known before.
-        known.current = sent.current.get(nth ?? 0) ?? known.current;
+        known.current = sent.current.get(last ?? 0) ?? known.current;
         clashed(e);
       } else if (refusedForGood(e)) failed.current?.(e);
       else {
@@ -676,7 +749,7 @@ function Written({
       }
     };
     void saving.then(answers, refused);
-  }, [key, ensure, clashed, retry, pace, landed, owed]);
+  }, [key, ensure, clashed, retry, pace, landed, owed, drafted, caughtUp]);
   flushing.current = flush;
 
   // Leaving the app, or the page, settles what the view still held: the Markdown view tells its boxes only when it closes.
@@ -759,7 +832,9 @@ function Written({
   // A draft left by a failed save is woven over the page it was typed on, or made into it when there is none yet.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only once, as the page opens.
   useEffect(() => {
+    const unheard = takenUnheard(key);
     if (!left) return;
+    for (const [n, words] of unheard) sent.current.set(n, words);
     if (file.current) return clashed(null);
     waiting.current = left.words;
     flush();
@@ -810,10 +885,8 @@ function Written({
     setClash(false);
     // What the page moved on with stays wherever it does not clash with these words.
     ensure(mine)
-      .then(() => within(taskDocMerge(task.id, known.current, mine, "mine")))
+      .then(() => merged(mine, "mine"))
       .then(() => {
-        landed();
-        known.current = mine;
         // Should the page not be read again, what is typed on it from here is woven like any other.
         stale.current = false;
         print.current = "";
@@ -821,6 +894,8 @@ function Written({
         return line.current;
       })
       .then(goesOn, (e: unknown) => {
+        // With no answer they may be there already: they are tried again, and asked about only if they still clash.
+        if (mayHaveWritten(e)) return triedLater(e);
         failed.current?.(e);
         setClash(true);
       });

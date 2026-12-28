@@ -31,6 +31,10 @@ const disk = vi.hoisted(() => ({
   shut: false,
   landed: undefined as number | undefined,
   hand: "",
+  // The last turn each window presented, as the core remembers it.
+  turns: {} as Record<string, number>,
+  took: {} as Record<string, number>,
+  unheard: [] as number[],
   sent: 0,
   woven: 0,
   wovenOver: "",
@@ -39,14 +43,18 @@ const disk = vi.hoisted(() => ({
   saving: null as Promise<void> | null,
   answering: null as Promise<void> | null,
   weaving: null as Promise<void> | null,
+  woveUnheard: null as Promise<void> | null,
+  stepsRefused: "",
   sheets: [] as Sheeted[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (
     cmd: string,
-    args: Record<string, string> & { turn: { hand: string; n: number } },
+    args: Record<string, string> & { turn: { hand: string; n: number }; unheard?: number[] },
   ) => {
+    const { hand = "", n = 0 } = args.turn ?? {};
+    const late = () => n < (disk.turns[hand] ?? 0);
     if (cmd === "task_doc_open") {
       disk.hand = args.turn.hand;
       const read = { file: disk.file, body: disk.body, held: disk.held, print: disk.body };
@@ -67,12 +75,13 @@ vi.mock("@tauri-apps/api/core", () => ({
       disk.asked.push({ n: args.turn.n, body: args.body });
       await disk.saving;
       if (disk.shut) throw { code: "documentHeldOpen" };
-      if (disk.hand !== args.turn.hand) throw { code: "saveLate", name: FILE };
+      if (disk.hand !== hand || late()) throw { code: "saveLate", name: FILE };
+      disk.turns[hand] = n;
       disk.sent += 1;
       if (args.body !== disk.body && args.since !== undefined && args.since !== disk.body)
-        throw { code: "documentMoved", name: FILE, landed: disk.landed };
+        throw { code: "documentMoved", name: FILE, landed: disk.landed ?? disk.took[hand] };
       disk.body = args.body;
-      disk.landed = args.turn.n;
+      disk.took[hand] = n;
       const print = disk.body;
       await disk.answering;
       return { id: FILE, title: "", print };
@@ -81,11 +90,21 @@ vi.mock("@tauri-apps/api/core", () => ({
       disk.woven += 1;
       if (disk.shut) throw { code: "documentHeldOpen" };
       await disk.weaving;
+      if (late()) throw { code: "saveLate", name: FILE };
+      disk.turns[hand] = n;
+      disk.hand = hand;
+      disk.unheard = args.unheard ?? [];
+      const landed = disk.took[hand];
+      if (disk.unheard.includes(landed)) throw { code: "documentMoved", name: FILE, landed };
       disk.wovenOver = args.base;
       const mine = args.prefer === "mine" ? args.mine : null;
       const woven = laidOver(args.base, args.mine, disk.body) ?? mine;
-      if (woven !== null) disk.body = woven;
-      return woven !== null;
+      if (woven === null) return false;
+      disk.body = woven;
+      disk.took[hand] = n;
+      await disk.woveUnheard;
+      if (disk.stepsRefused) throw { code: disk.stepsRefused, landed: n };
+      return true;
     }
     return null;
   },
@@ -147,6 +166,11 @@ beforeEach(() => {
     saving: null,
     answering: null,
     weaving: null,
+    woveUnheard: null,
+    stepsRefused: "",
+    turns: {},
+    took: {},
+    unheard: [],
     asked: [],
   });
   disk.sheets = [];
@@ -775,4 +799,302 @@ it("typed while one's own words are being stood by are saved after them", async 
   await rests();
   expect(disk.body).toBe(BOTH);
   expect(last().value).toBe(BOTH);
+});
+
+const plus = (words: string) => words.replace("leche", "una\n\nleche");
+const FOO = plus(BOTH);
+const stalled = () => {
+  disk.woveUnheard = new Promise(() => {});
+};
+const answersAgain = () => {
+  disk.woveUnheard = null;
+};
+const retried = () => act(() => vi.advanceTimersByTimeAsync(20_000));
+
+it("undone while a weave that landed goes unanswered do not come back", async () => {
+  slowly();
+  await opened();
+  disk.body = LATE;
+  stalled();
+  await typed(plus(NEWER));
+  await rests();
+  expect(disk.body).toBe(FOO);
+  answersAgain();
+  await typed(NEWER);
+  await givesUp();
+  await retried();
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("rewritten while a weave that landed goes unanswered clash with nobody and are said once", async () => {
+  slowly();
+  await opened();
+  disk.body = LATE;
+  stalled();
+  await typed(NEWER);
+  await rests();
+  answersAgain();
+  await typed(NEWER.replace("leche y pan", "leche y pan de molde"));
+  await givesUp();
+  await retried();
+  expect(disk.body).toBe(BOTH.replace("leche y pan", "leche y pan de molde"));
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("of a weave given up on land nowhere once newer ones are saved", async () => {
+  slowly();
+  await opened();
+  disk.body = LATE;
+  let weave: () => void = () => undefined;
+  disk.weaving = new Promise((done) => {
+    weave = done;
+  });
+  await typed(plus(NEWER));
+  await rests();
+  disk.weaving = null;
+  await typed(NEWER);
+  await givesUp();
+  await retried();
+  expect(disk.body).toBe(BOTH);
+  await act(async () => weave());
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("left by a page whose last weave landed unanswered are woven over it by the one opened next", async () => {
+  slowly();
+  const view = await opened();
+  disk.body = LATE;
+  stalled();
+  await typed(plus(NEWER));
+  await rests();
+  await typed(NEWER);
+  view.unmount();
+  answersAgain();
+  await givesUp();
+  expect(disk.body).toBe(FOO);
+  await opened();
+  await rests();
+  expect(disk.body).toBe(BOTH);
+  expect(last().value).toBe(BOTH);
+  expect(clash()).toBeNull();
+}, 8000);
+
+const clashes = async () => {
+  await opened();
+  disk.body = WAS.replace("x^2", "y^9");
+  await typed(LATE);
+  await rests();
+  expect(clash()).not.toBeNull();
+};
+
+it("stood by that landed unanswered are not asked about again, nor bring back what was undone", async () => {
+  slowly();
+  await clashes();
+  await typed(plus(LATE));
+  stalled();
+  await act(async () => clash()?.click());
+  expect(disk.body).toBe(plus(LATE));
+  answersAgain();
+  await typed(LATE);
+  await givesUp();
+  await retried();
+  expect(disk.body).toBe(LATE);
+  expect(last().value).toBe(LATE);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it("stood by that never got there are asked about again, and written nowhere meanwhile", async () => {
+  slowly();
+  await clashes();
+  let weave: () => void = () => undefined;
+  disk.weaving = new Promise((done) => {
+    weave = done;
+  });
+  await act(async () => clash()?.click());
+  disk.weaving = null;
+  await givesUp();
+  await retried();
+  expect(clash()).not.toBeNull();
+  await act(async () => weave());
+  await rests();
+  expect(disk.body).toBe(WAS.replace("x^2", "y^9"));
+  expect(draftOf(KEY)?.words).toBe(LATE);
+}, 8000);
+
+it("tried again and again over a held file are not kept once each is refused", async () => {
+  slowly();
+  await opened();
+  disk.shut = true;
+  for (let one = 0; one < 6; one += 1) {
+    await typed(NEWER.replace("pan", `pan ${one}`));
+    await rests();
+  }
+  Object.assign(disk, { shut: false, body: LATE });
+  await retried();
+  expect(disk.woven).toBe(1);
+  expect(disk.unheard).toEqual([]);
+  expect(disk.body).toBe(BOTH.replace("pan", "pan 5"));
+}, 8000);
+
+it("typed after a try that failed are what the page opened next goes on from, never its older draft", async () => {
+  slowly();
+  const view = await opened();
+  disk.shut = true;
+  await typed(NEWER);
+  await rests();
+  expect(draftOf(KEY)?.words).toBe(NEWER);
+  const newest = NEWER.replace("pan", "pan y sal");
+  const save = savesLater();
+  disk.shut = false;
+  await typed(newest);
+  view.unmount();
+  render(<TaskWords task={task} onError={(e) => told.push(e)} />);
+  await rests();
+  await act(() => vi.advanceTimersByTimeAsync(4000));
+  await screen.findByTestId("sheet");
+  await save();
+  await rests();
+  expect(disk.body).toBe(newest);
+  expect(last().value).toBe(newest);
+  expect(clash()).toBeNull();
+}, 8000);
+
+it.each(["storeBusy", "internalNamed"])(
+  "woven whose steps were refused as %s are there, neither asked about nor brought back",
+  async (code) => {
+    slowly();
+    const settles = vi.fn(async (_before: string, _now: string) => null);
+    const view = render(<TaskWords task={task} onSettle={settles} />);
+    await screen.findByTestId("sheet");
+    Object.assign(disk, { body: LATE, stepsRefused: code });
+    await typed(plus(NEWER));
+    await rests();
+    expect(disk.body).toBe(FOO);
+    expect(last().value).toBe(FOO);
+    expect(clash()).toBeNull();
+    disk.stepsRefused = "";
+    await typed(BOTH);
+    await rests();
+    await retried();
+    expect(disk.body).toBe(BOTH);
+    view.unmount();
+    await rests();
+    expect(settles.mock.calls[0]?.slice(0, 2)).toEqual([WAS, BOTH]);
+  },
+  8000,
+);
+
+// Each window has its own copy of every module, as in the app: its own hand, its own lines and its own drafts.
+const inWindow = async () => {
+  vi.resetModules();
+  const lib = await import("@testing-library/react");
+  const { default: Words } = await import("../ui/TaskWords");
+  const { container } = lib.render(<Words task={task} />);
+  await lib.waitFor(() => expect(container.querySelector("[data-testid=sheet]")).not.toBeNull());
+  const { seat } = last();
+  const now = () => disk.sheets.filter((one) => one.seat === seat).slice(-1)[0];
+  return {
+    says: () => container.querySelector("[data-testid=sheet]")?.textContent ?? "",
+    asks: () => container.querySelector("button")?.textContent === t("clashSave"),
+    types: (from: string, to: string) =>
+      lib.act(async () => now().onWrite(now().value.replace(from, to))),
+    rests: () => lib.act(() => new Promise<void>((done) => setTimeout(done, 20))),
+    leaves: () => lib.cleanup(),
+  };
+};
+const bothRest = async (windows: readonly { rests: () => Promise<void> }[]) => {
+  window.dispatchEvent(new Event("blur"));
+  for (let one = 0; one < 4; one += 1) for (const each of windows) await each.rests();
+};
+
+it("typed over a save that landed unanswered are saved as they were left once Tisty starts again", async () => {
+  slowly();
+  const view = await opened();
+  disk.answering = new Promise(() => {});
+  await typed(plus(WAS));
+  await rests();
+  expect(disk.body).toBe(plus(WAS));
+  await typed(NEWER);
+  disk.shut = true;
+  await givesUp();
+  view.unmount();
+  await givesUp();
+  expect(disk.body).toBe(plus(WAS));
+  Object.assign(disk, { answering: null, shut: false });
+  vi.useRealTimers();
+  const again = await inWindow();
+  await bothRest([again]);
+  expect(disk.body).toBe(NEWER);
+  expect(again.says()).toBe(NEWER);
+  expect(again.asks()).toBe(false);
+  again.leaves();
+}, 8000);
+
+it("typed while a weave is sent again over what landed stay in the draft, never the ones before", async () => {
+  slowly();
+  const view = await opened();
+  disk.body = LATE;
+  stalled();
+  await typed(plus(NEWER));
+  await rests();
+  view.unmount();
+  answersAgain();
+  await givesUp();
+  const held = [0, 1].map(() => {
+    let go: () => void = () => undefined;
+    const waits = new Promise<void>((done) => {
+      go = done;
+    });
+    return { waits, go };
+  });
+  disk.weaving = held[0].waits;
+  await opened();
+  await typed(NEWER);
+  await rests();
+  expect(draftOf(KEY)?.words).toBe(NEWER);
+  disk.weaving = held[1].waits;
+  await act(async () => held[0].go());
+  await rests();
+  expect(disk.woven).toBe(3);
+  expect(draftOf(KEY)?.words).toBe(NEWER);
+  disk.weaving = null;
+  await act(async () => held[1].go());
+  await rests();
+  expect(disk.body).toBe(BOTH);
+}, 8000);
+
+it("typed in two windows at the same time are all kept, wherever each wrote", async () => {
+  disk.body = "# Compras\n\nuna:\n\nmedio\n\notra:\n";
+  const [one, other] = [await inWindow(), await inWindow()];
+  const said = (many: number) => Array.from({ length: many }, (_, n) => ` ${n}`).join("");
+  for (let round = 0; round < 8; round += 1) {
+    await one.types(`una:${said(round)}`, `una:${said(round + 1)}`);
+    await other.types(`otra:${said(round)}`, `otra:${said(round + 1)}`);
+    if (round % 3 !== 1) await bothRest([one, other]);
+  }
+  await bothRest([one, other]);
+  await one.types("medio", "medio!");
+  await bothRest([one, other]);
+  expect(disk.body).toBe(`# Compras\n\nuna:${said(8)}\n\nmedio!\n\notra:${said(8)}\n`);
+  expect(one.says()).toBe(disk.body);
+  expect([one.asks(), other.asks()]).toEqual([false, false]);
+  one.leaves();
+  other.leaves();
+});
+
+it("typed over the same words in two windows at the same time are asked about, never written over", async () => {
+  const [one, other] = [await inWindow(), await inWindow()];
+  await one.types("leche", "huevos");
+  await other.types("leche", "harina");
+  await bothRest([one, other]);
+  expect([one.asks(), other.asks()].filter(Boolean)).toHaveLength(1);
+  const [kept, asked] = one.asks() ? [other, one] : [one, other];
+  expect(disk.body).toBe(kept.says());
+  expect(asked.says()).not.toBe(kept.says());
+  one.leaves();
+  other.leaves();
 });
