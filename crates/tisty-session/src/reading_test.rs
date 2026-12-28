@@ -146,6 +146,7 @@ fn holding_a_big_attachment_beside_a_folder() -> Beside {
             data: paths.data().to_path_buf(),
             aside: base.join("cache"),
             device: desk.config().device_id.0.clone(),
+            agent: None,
         },
         carrier: tisty_carrier::Folder::at(shared),
         reference: kept.at,

@@ -24,6 +24,7 @@ fn a_cloud(room: &tempfile::TempDir) -> (tisty_carrier::Shared, tisty_carrier::H
             data,
             aside: room.path().join("cache"),
             device: "dev_a".into(),
+            agent: None,
         },
     )
 }
