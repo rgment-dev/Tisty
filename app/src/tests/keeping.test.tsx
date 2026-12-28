@@ -6,6 +6,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { ended, heard, toldAside, unstuck } from "../coming";
 import { credit } from "../crediting";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
+import { done, settled } from "../knocking";
 import { adopt, fill, perCount, t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { seeWays } from "../plugins/sheets";
@@ -25,6 +26,7 @@ import Coming from "../ui/Coming";
 import HelpBand from "../ui/HelpBand";
 import HiddenFolders from "../ui/HiddenFolders";
 import Settings from "../ui/Keeping";
+import Knocking from "../ui/Knocking";
 import SettingsNav from "../ui/SettingsNav";
 import Welcome from "../ui/Welcome";
 import type { Tab } from "../views";
@@ -996,6 +998,37 @@ describe("the maintenance panel", () => {
     confirmedWhen: 0,
     turnedAway: null,
     ...more,
+  });
+
+  afterEach(() =>
+    act(() => {
+      done();
+      settled();
+    }),
+  );
+
+  it("stops saying a computer waits as soon as it is confirmed from the sidebar", async () => {
+    let still = true;
+    const waits = () => aMachine({ signs: ONE, code: "48213 90577", turnedAway: "unconfirmed" });
+    const otherwise = ipc.answer;
+    ipc.answer = (cmd, args) => {
+      if (cmd === "confirm_machine_key") still = false;
+      if (cmd === "waiting_machines") return Promise.resolve(still ? [waits()] : []);
+      if (cmd === "sync_now") return new Promise(() => {});
+      if (cmd !== "checked") return otherwise(cmd, args);
+      const machines = [still ? waits() : aMachine({ signs: ONE, confirmed: ONE })];
+      return otherwise(cmd, args).then((was) => ({ ...(was as object), machines }));
+    };
+    render(<Knocking />);
+    await reviewed();
+    const page = within(screen.getByRole("main"));
+    expect(await page.findByText(t("machineWaits"))).toBeTruthy();
+
+    await userEvent.click(screen.getAllByRole("button", { name: t("knockConfirm") })[0]);
+    await userEvent.click(await screen.findByRole("button", { name: t("confirmYes") }));
+
+    await waitFor(() => expect(page.queryByText(t("machineWaits"))).toBeNull());
+    expect(page.getByText("salvia 07")).toBeTruthy();
   });
 
   it("offers to confirm a key nobody has answered for yet", async () => {
