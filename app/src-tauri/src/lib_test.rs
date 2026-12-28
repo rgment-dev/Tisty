@@ -503,7 +503,10 @@ fn a_list_that_is_not_an_id_is_refused_rather_than_ignored() {
 }
 
 #[test]
-fn a_view_asks_for_the_overdue_and_the_late_apart() {
+fn a_view_asks_for_each_cell_of_the_day_apart() {
+    use tisty_core::standing::DayCell;
+    use tisty_core::view::Window;
+
     let asked = |window: &str| {
         View {
             window: Some(window.into()),
@@ -514,18 +517,14 @@ fn a_view_asks_for_the_overdue_and_the_late_apart() {
         .window
     };
 
-    assert_eq!(
-        asked("overdue"),
-        Some(tisty_core::view::Window::Stands(
-            tisty_core::standing::Standing::Overdue
-        ))
-    );
-    assert_eq!(
-        asked("late"),
-        Some(tisty_core::view::Window::Stands(
-            tisty_core::standing::Standing::Late
-        ))
-    );
+    for (window, cell) in [
+        ("overdue", DayCell::Overdue),
+        ("late", DayCell::Late),
+        ("dueToday", DayCell::Today),
+        ("ahead", DayCell::Ahead),
+    ] {
+        assert_eq!(asked(window), Some(Window::Falls(cell)), "{window}");
+    }
 }
 
 fn bare() -> View {
