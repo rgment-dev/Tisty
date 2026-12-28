@@ -68,6 +68,7 @@ import { type AsksBars, withBars } from "../plugins/pluginChoices";
 import { FOLDER, keepersOf, useSheetHere, useSheetWays } from "../plugins/sheets";
 import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
 import { useCardsDrawn, useCardsKept, useCardWaited } from "../plugins/useCardStanding";
+import { AGENTS_FOLDER } from "../plugins/waiting";
 import { writesIn } from "../plugins/writing";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
@@ -773,6 +774,7 @@ export default function Docs({
   const staged = ownSheet || settling;
   const ways = useSheetWays();
   const cardSet = aroundCard(plugins, ways);
+  const typeAway = kind !== null && drawnAt === "none" ? { kind } : null;
   cardedIn.current = (one) =>
     cardSet !== null && agentsHold.has(one.folder ?? "") && !sheetHere.sees(one.file);
   const around = shows ? aroundSheet(shows, plugins) : lentOn ? cardSet : null;
@@ -1160,7 +1162,7 @@ export default function Docs({
               </SheetBorder>
             )}
             <PluginMissing
-              undrawn={kind !== null && !shows && drawnAt === "none" ? { kind } : null}
+              undrawn={shows ? null : ofAgent && !cardSet ? AGENTS_FOLDER : typeAway}
               className="px-4 pb-2"
             />
             {settling ? (
