@@ -69,7 +69,7 @@ pub fn own_front(body: &str) -> OwnFront {
         return OwnFront::default();
     };
     let said = &words[own];
-    let fields = front::fields(said);
+    let fields = front::own_fields(said, SKILL_ABOUT);
     if fields.is_empty() {
         return OwnFront {
             raw: as_written(said),
@@ -146,7 +146,7 @@ fn as_written(front_matter: &str) -> Option<String> {
 }
 
 fn named_in(front_matter: &str) -> Option<String> {
-    front::fields(front_matter)
+    front::own_fields(front_matter, SKILL_ABOUT)
         .into_iter()
         .find(|one| one.key.eq_ignore_ascii_case(SKILL_NAME))
         .and_then(|one| one.values.into_iter().next())

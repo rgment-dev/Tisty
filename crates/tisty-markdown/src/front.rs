@@ -4,6 +4,8 @@ use std::ops::Range;
 pub const BLOCK_AT_MOST: usize = 4 * 1024;
 pub const KEYS_AT_MOST: usize = 32;
 pub const VALUE_AT_MOST: usize = 500;
+/// What a card reads of a file's own block: a description may fill it, any other value is held to the same size as ever.
+pub const OWN_BLOCK_AT_MOST: usize = 16 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
@@ -43,7 +45,18 @@ pub fn opens(text: &str) -> bool {
 }
 
 pub fn fields(text: &str) -> Vec<Field> {
-    let Some(at) = span(text).filter(|at| at.len() <= BLOCK_AT_MOST) else {
+    fields_within(text, BLOCK_AT_MOST, |_| false)
+}
+
+/// The same, only to be shown on a card, with the property called `prose` as long as its block lets it be.
+pub fn own_fields(text: &str, prose: &str) -> Vec<Field> {
+    fields_within(text, OWN_BLOCK_AT_MOST, |key| {
+        key.eq_ignore_ascii_case(prose)
+    })
+}
+
+fn fields_within(text: &str, block: usize, long: impl Fn(&str) -> bool) -> Vec<Field> {
+    let Some(at) = span(text).filter(|at| at.len() <= block) else {
         return Vec::new();
     };
     let inner: Vec<&str> = text[at].lines().collect();
@@ -81,6 +94,7 @@ pub fn fields(text: &str) -> Vec<Field> {
     let past = out.len() > KEYS_AT_MOST
         || out
             .iter()
+            .filter(|one| !long(&one.key))
             .flat_map(|one| &one.values)
             .any(|one| one.chars().count() > VALUE_AT_MOST);
     match past {
