@@ -46,3 +46,33 @@ fn each_pair_of_dates_stands_where_it_was_decided() {
         assert_eq!(serde_json::to_value(got).unwrap(), stands, "{case}");
     }
 }
+
+#[test]
+fn each_pair_of_dates_falls_in_the_cell_it_was_decided() {
+    for (on, due, cell) in [
+        ("-", "-", None),
+        ("2026-10-28", "-", Some(DayCell::Ahead)),
+        ("2026-10-27", "-", Some(DayCell::Today)),
+        ("2026-10-06", "-", Some(DayCell::Late)),
+        ("2026-10-27", "2026-12-04", Some(DayCell::Today)),
+        ("2026-10-06", "2026-12-04", Some(DayCell::Ahead)),
+        ("2026-10-06", "2026-10-29", Some(DayCell::Ahead)),
+        ("2026-10-29", "2026-10-29", Some(DayCell::Ahead)),
+        ("2026-10-06", "2026-10-27", Some(DayCell::Today)),
+        ("2026-10-27", "2026-10-26", Some(DayCell::Overdue)),
+        ("-", "2026-10-27", Some(DayCell::Today)),
+        ("-", "2026-10-29", Some(DayCell::Ahead)),
+        ("-", "2026-12-04", Some(DayCell::Ahead)),
+        ("-", "2026-10-20", Some(DayCell::Overdue)),
+    ] {
+        let mut task = Task::new(Ulid::generate(), "a task", "a0");
+        task.date = day(on);
+        task.deadline = day(due);
+
+        assert_eq!(
+            day_cell(&task, "2026-10-27".parse().unwrap()),
+            cell,
+            "{on} {due}"
+        );
+    }
+}

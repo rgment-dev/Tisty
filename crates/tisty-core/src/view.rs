@@ -1,7 +1,7 @@
 use jiff::civil::Date;
 
 use crate::model::{ListId, Priority, Reading, Tag, Task, TaskId};
-use crate::standing::{Standing, standing};
+use crate::standing::{DayCell, Standing, day_cell, standing};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Window {
@@ -10,6 +10,7 @@ pub enum Window {
     Until(Date),
     After(Date),
     Stands(Standing),
+    Falls(DayCell),
     Undated,
 }
 
@@ -103,6 +104,7 @@ impl Filter {
             Some(Window::Until(day)) => on.is_some_and(|d| d <= *day),
             Some(Window::After(day)) => on.is_some_and(|d| d > *day) && !pressed(task, today),
             Some(Window::Stands(how)) => standing(task, today) == *how,
+            Some(Window::Falls(cell)) => day_cell(task, today) == Some(*cell),
             Some(Window::Undated) => on.is_none(),
         }
     }

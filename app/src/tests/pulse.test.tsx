@@ -79,7 +79,7 @@ describe("the day beside the list", () => {
   });
 
   it("gathers what is left over as figures, not as a second way in", async () => {
-    show({ all: 12, inbox: 3, undated: 4, routines: 2, archive: 30 });
+    show({ all: 12, late: 6, ahead: 2, undated: 5, inbox: 3, routines: 2, archive: 30 });
     await tab("lists");
 
     expect(screen.getByText("With no date").parentElement?.textContent).toBe("With no date4");
