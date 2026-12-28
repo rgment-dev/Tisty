@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Asking } from "tisty-editor/edit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { caughtBy } from "../dropped";
+import { CATCHES, caughtBy } from "../dropped";
 import { t } from "../locales";
 import { queued } from "../saving";
 import Sheet from "../ui/Sheet";
@@ -501,7 +501,7 @@ describe("what starts in a document that is left before it ends", () => {
     });
   });
 
-  it("refuses a file kept once a page lent its seat is gone, so it never goes over newer words", async () => {
+  it("refuses a file kept once a page lent its seat is gone, so it is told", async () => {
     const heard: string[] = [];
     const seat = { current: null };
     const view = render(
@@ -520,6 +520,21 @@ describe("what starts in a document that is left before it ends", () => {
     view.unmount();
     expect(landing?.(PHOTO)).toBe(false);
     expect(heard).toEqual([]);
+  });
+
+  it("takes a file let go on its page though the next one only reads, which takes none", async () => {
+    const { heard, sheet, view, page } = await shown(A);
+    const draw = drawnLater(B);
+    view.rerender(sheet("b.md", B, true));
+    const room = roomOf(view.container);
+    expect(room.hasAttribute(CATCHES)).toBe(true);
+    act(() => expect(caughtBy(room)?.(PHOTO)).toBe(true));
+    await draw();
+    await waitFor(() => expect(pageOf(page).textContent).toBe("Betahuevos"));
+    await rests();
+    expect(room.hasAttribute(CATCHES)).toBe(false);
+    expect(caughtBy(room)).toBeNull();
+    expect(heard).toEqual({ ...NOTHING, keeps: [["a.md", `${A}\n${PHOTO}\n`]] });
   });
 
   it("refuses a file let go on a page that was only read, so it is told", async () => {

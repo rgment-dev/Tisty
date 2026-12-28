@@ -190,3 +190,16 @@ fn a_link_to_the_web_or_to_a_task_says_nothing_of_where_it_goes() {
         assert!(!said.contains("data-to"), "{said}");
     }
 }
+
+#[test]
+fn what_a_stretch_links_to_is_what_its_document_cites_with_a_label_defined_twice() {
+    let text = "## 3\n\n[a][1]\n\n[1]: tisty:doc/x-1\n\n## 4\n\n[b][1]\n\n[1]: tisty:doc/x-2\n";
+    let doc = crate::read(text);
+    let html = |at| Stretch::of(&doc, at).unwrap().html();
+    let fourth = text.find("## 4").unwrap();
+    for drawn in [html(0..fourth), html(fourth..text.len())] {
+        let to = drawn.split("data-to=\"").nth(1).unwrap();
+        let to = to.split('"').next().unwrap();
+        assert!(crate::cites(text, to), "{to}");
+    }
+}

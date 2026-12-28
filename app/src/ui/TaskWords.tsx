@@ -1,4 +1,12 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Asking } from "tisty-editor/edit";
 import {
   addPart,
@@ -22,6 +30,7 @@ import { fill, t } from "../locales";
 import { backoff, beat } from "../pacing";
 import {
   answered,
+  busy,
   codeOf,
   cut,
   holds,
@@ -29,6 +38,8 @@ import {
   queued,
   refusedForGood,
   settled as saved,
+  unansweredWords,
+  within,
 } from "../saving";
 import { sure } from "../sure";
 import type { StepsSeen } from "./dressing";
@@ -41,11 +52,15 @@ import Skeleton from "./Skeleton";
 import { type LoadedSheet, sheetLoaded } from "./sheetLoaded";
 import type { PutsBack } from "./sheetProps";
 import { StirredBar } from "./Tidied";
+import { laidOver } from "./tableMeanwhile";
 import { useTaskAsks } from "./taskAsking";
+import { lateSaves, roundOf, savedLate, shownAgain, takenLate, takesLate } from "./taskLate";
 import { useEarlier } from "./useEarlier";
 import { AT_MOST, SETTLES } from "./useKeeping";
 import { useWholeKeys } from "./wholeKeys";
 
+const ASIDE_SAID_MS = 8000;
+const LANDING_MS = 3000;
 const UNSEEN: StepsSeen = { said: {}, steps: [] };
 
 // Refusals that a later try can get past; any other waits for the next words or for leaving the app.
@@ -56,6 +71,26 @@ const PASSING = new Set([
   "saveStuck",
   "internal",
 ]);
+
+type Told = (notice: string) => void;
+
+const useAsideTold = (onError?: (problem: unknown) => void): RefObject<Told> => {
+  const desk = useDeskActsIfAny();
+  const told = useRef<Told>(() => {});
+  told.current = (notice) => (desk ? desk.noted(notice, ASIDE_SAID_MS) : onError?.(notice));
+  return told;
+};
+
+const keptAside = (key: string, words: string, told: Told) => {
+  setAsideToo(key, words);
+  told(t("inPlaceAside"));
+};
+
+// A save on its way is read once it lands, but one that hangs does not keep the page from opening.
+const quieted = async (key: string, until: number) => {
+  for (let line = busy(key); line && Date.now() < until; line = busy(key))
+    await within(line, until - Date.now()).catch(() => {});
+};
 
 interface Props {
   task: Task;
@@ -146,25 +181,58 @@ export default function TaskWords({
     };
   }, [task.id, steps]);
 
+  const told = useAsideTold(onError);
+  // While the page is read again, the one still shown is about to go with whatever it is given.
+  const reading = useRef(true);
+  useLayoutEffect(
+    () =>
+      takesLate(
+        taskKey(task.id),
+        ({ words, over }) =>
+          !reading.current && (seat.current?.((now) => laidOver(over, words, now)) ?? false),
+      ),
+    [task.id],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each page just read is the one shown from now on.
+  useLayoutEffect(() => {
+    reading.current = !doc;
+  }, [seen]);
+
   useEffect(() => {
     let live = true;
-    Promise.all([taskDocOpen(task.id).then(real), sheetLoaded(), fromDisk()])
-      .then(([found, ready]) => {
-        if (!live) return;
-        if (found) holding.current?.(found.held);
-        // A closed task's page takes no more words, so a draft left for it is let go.
-        if (!open) letDraftGo(taskKey(task.id));
-        setSheet(() => ready);
-        setDoc(found);
-        setSeen((one) => one + 1);
-      })
-      .catch((e) => {
-        if (live) failed.current?.(e);
-      });
+    const key = taskKey(task.id);
+    const until = Date.now() + LANDING_MS;
+    reading.current = true;
+    const read = () => taskDocOpen(task.id).then(real);
+    const load = async (): Promise<void> => {
+      const before = lateSaves(key);
+      const [found, ready] = await Promise.all([
+        busy(key) ? quieted(key, until).then(read) : read(),
+        sheetLoaded(),
+        fromDisk(),
+      ]);
+      if (!live) return;
+      if (before !== lateSaves(key) && Date.now() < until) return load();
+      if (found) holding.current?.(found.held);
+      // A closed task's page takes no more words, so what a draft left for it says of its own is kept aside.
+      const left = open ? undefined : draftOf(key);
+      if (left && left.words.trimEnd() !== found?.body.trimEnd())
+        keptAside(key, left.words, told.current);
+      if (!open) letDraftGo(key);
+      shownAgain(key);
+      setSheet(() => ready);
+      setDoc(found);
+      setSeen((one) => one + 1);
+    };
+    load().catch((e) => {
+      if (!live) return;
+      reading.current = false;
+      failed.current?.(e);
+    });
     return () => {
       live = false;
     };
-  }, [task.id, open, turn]);
+  }, [task.id, open, turn, told]);
 
   const [wentBackTo, setWentBackTo] = useState<string | null>(null);
   useEffect(() => setWentBackTo(null), [task.id]);
@@ -348,6 +416,16 @@ function Written({
   const desk = useDeskActsIfAny();
   const landed = useCallback(() => desk?.carries.current?.changed(), [desk]);
   const waiting = useRef<string | null>(null);
+  const round = useRef(roundOf(key));
+  const told = useAsideTold(onError);
+  // The page shown since took the draft there was as it opened, and lets go of any left later once it saves.
+  const owed = useCallback(
+    (words: string, base: string) =>
+      round.current === roundOf(key)
+        ? keepDraft(key, { words, base })
+        : keptAside(key, words, told.current),
+    [key, told],
+  );
   const failed = useRef(onError);
   failed.current = onError;
   const moved = useRef(onMoved);
@@ -445,12 +523,12 @@ function Written({
           readAgain();
           return true;
         }
-        keepDraft(key, { words: typed.current, base });
+        owed(typed.current, base);
         setClash(true);
         return false;
       }).catch(() => false);
     },
-    [key, weave, tookIn, readAgain, called],
+    [key, weave, tookIn, readAgain, called, owed],
   );
 
   // The first words written make the file; whatever comes after waits for it to be there.
@@ -519,7 +597,7 @@ function Written({
     const next = waiting.current;
     waiting.current = null;
     if (next === null) return;
-    if (!live.current) return keepDraft(key, { words: next, base: known.current });
+    if (!live.current) return owed(next, known.current);
     // While a clash waits on the person, what is typed over it stays on this computer, kept up to date.
     if (stale.current) return keepDraft(key, { words: next, base: known.current });
     const base = known.current;
@@ -538,6 +616,10 @@ function Written({
       if (code === "saveLate") return;
       // Words typed since this save went out are newer than what it carried: the draft and the next try hold them.
       const newest = typed.current;
+      if (round.current !== roundOf(key) && !refusedForGood(e)) {
+        if (unansweredWords(key) === next) answered(key);
+        return owed(newest, base);
+      }
       if (!refusedForGood(e)) keepDraft(key, { words: newest, base });
       if (code === "documentMoved") clashed(e);
       else if (refusedForGood(e)) failed.current?.(e);
@@ -549,7 +631,7 @@ function Written({
         heldSaid.current = true;
       }
     });
-  }, [key, ensure, clashed, retry, pace, landed]);
+  }, [key, ensure, clashed, retry, pace, landed, owed]);
   flushing.current = flush;
 
   // Leaving the app, or the page, settles what the view still held: the Markdown view tells its boxes only when it closes.
@@ -643,7 +725,15 @@ function Written({
   };
 
   // Words of a field left open answer once the page is gone, and are saved there and then, with no retry.
-  const keptLate = (next: string) => {
+  const keptLate = (words: string, over = typed.current) => {
+    // Opened again since, the page may say more than this one knows: these words go over that, never in its place.
+    if (round.current !== roundOf(key)) {
+      if (!takenLate(key, { words, over })) keptAside(key, words, told.current);
+      return;
+    }
+    const next = laidOver(over, words, typed.current);
+    if (next === null) return keptAside(key, words, told.current);
+    savedLate(key);
     typed.current = next;
     waiting.current = next;
     const stays = live.current;

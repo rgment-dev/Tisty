@@ -95,6 +95,7 @@ mod starting;
 mod summing;
 mod surviving;
 mod sync_trouble;
+mod tls;
 mod to_window;
 mod tray;
 mod unfiled;
@@ -944,6 +945,7 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 pub fn run() {
+    tls::secure_connections();
     let context = context();
     let window = engine::origin(context.config());
     plugin_frame::hearing(plugin_frame::served(plugged::plugged(), &window))

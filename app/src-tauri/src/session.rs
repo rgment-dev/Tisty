@@ -110,6 +110,14 @@ impl Session {
                         "no"
                     }),
                 ),
+                (
+                    "ml_kem_first",
+                    Fact::Word(if crate::tls::hybrid_first() {
+                        "yes"
+                    } else {
+                        "no"
+                    }),
+                ),
             ],
         );
         let guarding = paths.clone();

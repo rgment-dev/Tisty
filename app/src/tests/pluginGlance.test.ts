@@ -15,7 +15,8 @@ const SAID: Glance = {
   html: "<p>El del mar.</p>",
   more: true,
 };
-const ticket = glanceTicket("abc", "tisty:doc/dev_a-0002#hoteles") as string;
+const DAY = "dev_a-0001";
+const ticket = glanceTicket("abc", DAY, "tisty:doc/dev_a-0002#hoteles") as string;
 const AT: Place = [0.1, 0.2, 0.3];
 
 const framed = () => {
@@ -44,26 +45,32 @@ afterEach(() => {
 
 describe("the ticket a page is given for a cited document", () => {
   it("is the same for the same link and leads back to the document and its heading", () => {
-    expect(glanceTicket("abc", "tisty:doc/dev_a-0002#hoteles")).toBe(ticket);
-    expect(aimOf("abc", ticket)).toEqual({ file: "dev_a-0002", heading: "hoteles" });
-    expect(glanceTicket("abc", "tisty:doc/dev_a-0002")).not.toBe(ticket);
+    expect(glanceTicket("abc", DAY, "tisty:doc/dev_a-0002#hoteles")).toBe(ticket);
+    expect(aimOf("abc", ticket)).toEqual({
+      file: "dev_a-0002",
+      heading: "hoteles",
+      from: DAY,
+      to: "tisty:doc/dev_a-0002#hoteles",
+    });
+    expect(glanceTicket("abc", DAY, "tisty:doc/dev_a-0002")).not.toBe(ticket);
+    expect(glanceTicket("abc", "dev_a-0003", "tisty:doc/dev_a-0002#hoteles")).not.toBe(ticket);
   });
 
   it("is given for no other kind of address", () => {
     for (const to of ["https://a.org", "tisty:task/01ARZ", "attachments/a.png", "tisty:doc/", ""]) {
-      expect(glanceTicket("abc", to), to).toBeNull();
+      expect(glanceTicket("abc", DAY, to), to).toBeNull();
     }
   });
 });
 
 describe("whose a ticket is", () => {
   it("leads nowhere for another plugin, and for its own once it is closed", () => {
-    const held = glanceTicket("other", "tisty:doc/dev_a-0002") as string;
+    const held = glanceTicket("other", DAY, "tisty:doc/dev_a-0002") as string;
     expect(aimOf("abc", held)).toBeUndefined();
     ticketsKept(new Set(["abc"]));
     expect(aimOf("other", held)).toBeUndefined();
     expect(aimOf("abc", ticket)).toBeDefined();
-    expect(glanceTicket("other", "tisty:doc/dev_a-0002")).not.toBe(held);
+    expect(glanceTicket("other", DAY, "tisty:doc/dev_a-0002")).not.toBe(held);
   });
 });
 
@@ -83,6 +90,20 @@ describe("a glance over a plugin's frame", () => {
     await later(1);
     expect(look).toHaveBeenCalledExactlyOnceWith("dev_a-0002", "hoteles");
     expect(shown()).not.toBeNull();
+  });
+
+  it("asks each time whether the document still cites it, and shows nothing when it does not", async () => {
+    const { look, rests } = watched();
+    invoked.mockRejectedValue("missing");
+    rests([ticket, ...AT]);
+    await later();
+    expect(invoked).toHaveBeenCalledExactlyOnceWith("plugin_cites", {
+      id: "abc",
+      doc: DAY,
+      to: "tisty:doc/dev_a-0002#hoteles",
+    });
+    expect(look).not.toHaveBeenCalled();
+    expect(shown()).toBeNull();
   });
 
   it.each([

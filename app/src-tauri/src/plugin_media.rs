@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tauri::http::{Request, Response, StatusCode, header};
 use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::holes;
+use tokio::sync::Semaphore;
 
 use tisty_envelope::pictures;
 
@@ -21,6 +22,12 @@ pub const PLAYER: &str = "@player";
 pub const PLAYED_AT: &str = "@played";
 /// What one answer carries of a sound or a film: the player asks for the next stretch by itself.
 const STRETCH: u64 = 1024 * 1024;
+const WHOLE_AT_MOST: u64 = PICTURE_AT_MOST;
+/// The files read whole at once, so a page full of photos never holds them all in memory.
+const AT_ONCE: usize = 4;
+static READING: Semaphore = Semaphore::const_new(AT_ONCE);
+// Apart, since one takes seconds and what only has to be read would wait behind it.
+static DRAWING: Semaphore = Semaphore::const_new(AT_ONCE);
 const PICTURE_AT_MOST: u64 = 40 * 1024 * 1024;
 
 const PLAYED: &[(&str, &str)] = &[
@@ -185,6 +192,15 @@ impl Shown {
             .ok()
     }
 
+    /// Where it waits its turn before it is read, if it does: a stretch is small and never does.
+    pub fn waits(&self, request: &Request<Vec<u8>>) -> Option<&'static Semaphore> {
+        if kind_in(PLAYED, &self.at).is_some() {
+            return (!request.headers().contains_key(header::RANGE)).then_some(&READING);
+        }
+        let drawn = self.at.to_str().is_some_and(ends_in_heic);
+        Some(if drawn { &DRAWING } else { &READING })
+    }
+
     /// The file, for a page to show or play and no more: with no word of who may read it, a page never gets its bytes.
     pub fn lent(self, request: &Request<Vec<u8>>) -> Option<Response<Vec<u8>>> {
         // The system may have let go of it since: read now, it would come down with nobody asking.
@@ -228,8 +244,13 @@ fn stretch(at: &Path, mime: &str, request: &Request<Vec<u8>>) -> Option<Response
             .body(Vec::new())
             .ok();
     };
+    // Only who asks for a stretch may be answered with one.
+    let whole = range.is_none();
+    if whole && long > WHOLE_AT_MOST {
+        return None;
+    }
+    let to = if whole { long - 1 } else { to };
     let body = read(at, from, to).ok()?;
-    let whole = range.is_none() && to + 1 == long;
     let reply = answer(mime).header(header::ACCEPT_RANGES, "bytes");
     match whole {
         true => reply.status(StatusCode::OK),

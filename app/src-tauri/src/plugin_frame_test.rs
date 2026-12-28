@@ -834,10 +834,32 @@ fn where_hints_go_out_a_file_is_played_for_tistys_own_plugins_alone() {
 }
 
 #[test]
-fn only_where_a_page_reads_what_it_plays_may_it_frame_a_player_and_nothing_else() {
+fn a_page_may_frame_a_player_and_nothing_else_and_only_where_players_come_in_one() {
     let home = origin_at("demo");
     let framed = policy_where(&home, "demo", true);
     assert!(framed.contains(&format!("; frame-src {home}/demo/@player/; ")));
     assert!(!framed.contains("@played"));
     assert!(policy_where(&home, "demo", false).contains("; frame-src 'none'; "));
+}
+
+#[test]
+fn only_what_a_plugin_was_lent_waits_for_a_turn() {
+    let (_dir, _films, live, _, ticket) = filmed();
+    let waits = |path: &str| {
+        let asked = Request::builder().uri(format!("{}{path}", origin_at("demo")));
+        live.waits(&asked.body(Vec::new()).unwrap()).is_some()
+    };
+    assert!(waits(&format!("/demo/@media/{ticket}")));
+    for path in [
+        "/demo/view.html",
+        "/demo/@media/made-up",
+        "/other/@media/x",
+        "/demo",
+        "/",
+    ] {
+        assert!(!waits(path), "{path}");
+    }
+    assert!(!waits(&format!("/other/@media/{ticket}")));
+    live.close("demo");
+    assert!(!waits(&format!("/demo/@media/{ticket}")));
 }

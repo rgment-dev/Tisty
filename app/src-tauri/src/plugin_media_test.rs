@@ -221,3 +221,33 @@ fn a_player_may_load_its_file_and_run_nothing() {
     let (_room, picture) = of("lake-0a1b2c3d.png", 10);
     assert!(picture.player(from).is_none());
 }
+
+fn a_film_asked_for_whole_comes_whole_and_never_as_a_stretch() {
+    let room = tempfile::tempdir().unwrap();
+    let ask = |long: u64| {
+        let at = room.path().join("walk-0a1b2c3d.mp4");
+        std::fs::File::create(&at).unwrap().set_len(long).unwrap();
+        Shown::new(at, room.path()).lent(&Request::new(Vec::new()))
+    };
+    let long = STRETCH + 1;
+
+    let reply = ask(long).unwrap();
+
+    assert_eq!(reply.status(), StatusCode::OK);
+    assert_eq!(reply.body().len() as u64, long);
+    assert!(!reply.headers().contains_key("content-range"));
+    assert!(ask(WHOLE_AT_MOST + 1).is_none());
+}
+
+#[test]
+fn photos_wait_their_turn_and_those_to_convert_wait_apart() {
+    let (_room, photo) = laid("lake-0a1b2c3d.jpg", b"");
+    let (_other, drawn) = laid("lake-0a1b2c3d.HEIC", b"");
+    let (_third, film) = of("walk-0a1b2c3d.mp4", 10);
+    let waits = |file: &Shown, range| file.waits(&asked(range));
+
+    assert!(std::ptr::eq(waits(&photo, None).unwrap(), &READING));
+    assert!(std::ptr::eq(waits(&drawn, None).unwrap(), &DRAWING));
+    assert!(std::ptr::eq(waits(&film, None).unwrap(), &READING));
+    assert!(waits(&film, Some("bytes=0-")).is_none());
+}

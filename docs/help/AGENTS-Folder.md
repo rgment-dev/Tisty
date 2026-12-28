@@ -91,8 +91,8 @@ What waits for your decision you see on each document's card and in **Settings �
 | State | How it looks | One click | Its right-click |
 | :-- | :-- | :-- | :-- |
 | **1. Nothing brought yet** | The robot and the name **Agents** in grey | Opens its page; there, **Bring** opens the first-time notice, [Your agents, in one place](#the-first-time) | **Hide from the sidebar** |
-| **2. Brought, not synced** | The robot and the name like any folder; when you hover over it, how many documents it holds, like any folder | Opens its page, with one line: «Not synced with your agents · Sync» | **Hide from the sidebar**, nothing else |
-| **3. Syncing** | The same as in state 2 | Opens its page, with the robot in **coral** and **Stop syncing** | **Hide from the sidebar**, which first asks you to stop syncing |
+| **2. Brought, not synced** | The robot and the name like any folder; when you hover over it, how many documents it holds, like any folder | Opens its page, with one line: «Not synced with your agents · Sync» | **Sync**, **Look again** and **Hide from the sidebar** |
+| **3. Syncing** | The same as in state 2 | Opens its page, with the robot in **coral** and **Stop syncing** | **Stop syncing**, **Look again** and **Hide from the sidebar**, which first asks you to stop syncing |
 
 Some details:
 
@@ -101,7 +101,7 @@ Some details:
 - **The state 2 line** shows only on Agents, never on its subfolders. Its **Sync** link does the same as the button on its card in Settings.
 - **With the sidebar folded**, Agents' robot looks the same.
 - **The right-click** also opens with the menu key or with `Shift` + `F10`, with Agents selected.
-- **The right-click on Agents itself** offers only hiding it, in any state. No other folder action.
+- **The right-click on Agents itself** offers what the table says. No other folder action. **Sync**, **Stop syncing** and **Look again** do the same as on its page, and show while the Agents plugin is on and may add choices to the menus.
 - Its subfolders, such as **Agents › Claude**, have a menu for agents only. [A subfolder's right-click](#a-subfolders-right-click) tells it.
 - Why Agents does not move or change its name is in [Agents stays at the top](#agents-stays-at-the-top).
 
@@ -125,7 +125,7 @@ Agents is in your sidebar, in grey, even if you never used it. That way you know
    - A skill comes in whole with its box: its `SKILL.md`, its scripts and its references.
    - Rules and skills come ticked.
    - But **agent memory comes unticked**. Once in Tisty, it travels with your sync. So you tick it yourself, if you want it.
-   - An agent's folder on this computer may hold nothing yet, while that agent keeps a memory you have not brought, such as Gemini's `GEMINI.md`. Then the Agents page says **memory not brought in** on that folder, with **Bring another file** beside it.
+   - An agent's folder on this computer may hold nothing yet, while that agent keeps a memory you have not brought, such as Gemini's `GEMINI.md`. Then the Agents page says **memory not brought in** on that folder, with **Bring another file** beside it. The sidebar says it too, on the row **Bring it** inside that agent's folder.
 5. Choose one of the two buttons:
    - **Bring** copies what you ticked and nothing else. Your agents' files stay as they are. Agents is left in [state 2](#three-states): brought, not synced. The box says, for example, «7 documents came into Agents. Your agents' files stay as they are until you choose Sync.». This button stays greyed out until you tick something.
    - **Bring and sync**, the highlighted one, copies what you ticked and also syncs. From now on, what you change in Agents reaches your agents' files. Agents is left in state 3. The box says «7 documents came into Agents, and Tisty keeps them in sync from now on.».
@@ -325,20 +325,20 @@ This can happen, for example, because Agents came in brought from [another compu
 
 ### Look again
 
-**Look again** is at the top of the Agents page, in state 3, syncing.
+**Look again** is at the top of the Agents page and in the right-click of **Agents**, whether it syncs or not. Beside it, the page says how many files are new since you last looked, such as **2 new**.
 
 This is what it does:
 
 1. It looks again on this computer for your agents and their files, as the first time did.
 2. If you installed a new agent, it makes its subfolder.
-3. If there is something to bring in, the page says so under **Waiting for you**, such as «2 files of your agents are not in Agents yet.», with **Bring another file**.
+3. It opens the list to bring from, with the missing rules and skills already ticked. What you leave out is still counted under **Waiting for you**, such as «2 files of your agents are not in Agents yet.», with **Bring another file**.
 4. In that list, what is already in Agents shows dimmed with **already in Agents**. Agent memory comes unticked, as always.
 5. Tick what you want to bring and press **Bring**.
 
 **An example.** Marisol had Agents syncing with Claude and Codex. One afternoon she installs Gemini CLI and asks it to remember her dog's name. She also writes a new skill for Claude in `~/.claude/skills/report/`. She opens **Agents** and presses **Look again**:
 
 1. **Agents › This computer · Home › Gemini** shows up in the sidebar, with its green compass, empty.
-2. She presses **Bring another file**. In Claude's row, she ticks **report · Skill · 2 files**. In Gemini's, `GEMINI.md` shows as **Agent memory**, unticked.
+2. The list opens. In Claude's row, **report · Skill · 2 files** is already ticked. In Gemini's, `GEMINI.md` shows as **Agent memory**, unticked.
 3. Marisol leaves the memory out and presses **Bring**. The box says «2 documents came into Agents, and Tisty keeps them in sync from now on.»: one for each file of the skill.
 
 The memory Marisol left out is still there. The next time she opens the list, `GEMINI.md` shows in it again, unticked.
@@ -418,14 +418,14 @@ Agents
 - Each agent Tisty finds here has its subfolder in it, even an empty one.
 - It is named as the computer is named in Sync.
 - When it is the one you are on, it has «This computer ·» before it, and a line sets it apart from the rest.
-- The others go by name, last and faint.
+- The others go by name, last and faint. When a folder holds more than one kind of thing, it sets them apart in **Rules**, **Skills**, **Memory** and **Hooks**.
 - If two computers have the same name, a short code tells them apart.
 
 **Global is All your computers.**
 
 - The sidebar shows **Global** as **All your computers**.
 - The folder keeps its name, so an earlier Tisty still finds it.
-- Its **Skills** come first, then **Rules** and **Hooks**.
+- Its **Skills** come first, then **Rules** and **Hooks**, and last **From Tisty**, with the row **Skills and hooks**: its dot says how Tisty's stand on this computer, and a click opens **Settings › Agents**.
 - Each skill says on its right for whom it is:
   - **all**, for every agent;
   - **shared**, for the shared folder `~/.agents/skills`;
@@ -441,6 +441,7 @@ Agents
 
 - Skills, Tisty's and your own, reach all agents.
 - Inside, **All your computers** shows yours, in three groups: **Rules**, **Skills** and **Hooks** (with **+** for **New hook**).
+- Under **Skills** there may be one more row, with its number: **Not reaching Claude Code**, in **All your computers**, or **Skills not used in 30 days**, on this computer. A click takes you to them.
 - [Global and your computer's folder](#global-and-your-computers-folder) tells it.
 
 **Each agent's icon**
@@ -515,6 +516,8 @@ For example, right-click **Agents › This computer · Home › Claude** . It of
 
 | Choice | What it does |
 | :-- | :-- |
+| **Bring another file** | Only in the folder of an agent of this computer. Opens the list to bring what is missing. See [Look again](#look-again) |
+| **Pause sync with Claude** | Only in the folder of an agent of this computer, while Agents syncs. While paused, it says **Resume sync with Claude**. See [Pausing, stopping sync and emptying](#pausing-stopping-sync-and-emptying) |
 | **New document** | Makes a document in that folder that is born with its `agent:` line: in **Claude**, a Claude rule. In **All your computers** it makes a plain document, with no `agent:` line, because it is not a single agent's folder; an agent's rule for all your computers starts from the **+** of **Rules** in that same folder. See [A new document is already a rule](#a-new-document-is-already-a-rule) |
 | **Hide from the sidebar** | Takes it out of the sidebar on this computer. If Agents syncs, it first asks you to stop syncing. See [Hiding it from the sidebar](#hiding-it-from-the-sidebar) |
 | **Delete** | Only once it is empty. See [Deleting a subfolder](#deleting-a-subfolder) |
@@ -522,7 +525,7 @@ For example, right-click **Agents › This computer · Home › Claude** . It of
 A few details:
 
 - **Another computer's folder offers only Hide from the sidebar.** What is in it belongs to that computer. Here it is read, moved and copied as text, but not written.
-- **The pause is not in this menu.** To pause an agent, see [Pausing, stopping sync and emptying](#pausing-stopping-sync-and-emptying).
+- **Bringing and pausing belong to the Agents plugin.** If you turn it off, or do not give it the permission to add choices to the menus, those two do not show. The pause is still in Settings.
 - **The pause shows only while Agents syncs.** Brought but not synced, Tisty writes no file, and there is nothing to pause. Nor does it show for an agent not installed on this computer.
 - **A folder inside a subfolder**, such as **Agents › This computer · Home › Claude › Tests**, has the same menu as **Claude**.
 - **There is no New diagram, New folder, Rename, Move to, Import or Unpack.** Those are your folders' actions. Inside Agents, a folder's name is how Tisty knows whom it writes to.
@@ -530,9 +533,9 @@ A few details:
 
 **An example.** Jaime is trying new Claude rules by hand this afternoon. But he wants Codex to keep getting its own.
 
-1. He opens **Agents** and presses **Pause Claude**.
+1. He right-clicks **Claude** and picks **Pause sync with Claude**.
 2. Codex keeps syncing. Claude stays as the last write left it.
-3. When he is done, he presses **Resume Claude** right there.
+3. When he is done, he picks **Resume sync with Claude** right there.
 
 ### A document's right-click
 
@@ -870,7 +873,9 @@ Some skills for all your computers may go only to the shared folder, which Claud
 
 When Claude Code is on this computer, the Agents page tells you under **Waiting for you**, in «Skills Claude Code does not get». It names each one and who reads it today:
 
-- **Give it to all** makes it for all your agents.
+- **Give it to all**, beside a skill, makes that one for all your agents.
+- **Give them to all** does the same with all of them together, and asks you only once.
+- **Leave them as they are** changes nothing and does not ask about them again. The ones you left so before 1.61 stay so.
 - You can also change each one later from its card.
 
 A skill is not counted when Claude Code already has a skill of its own with that name. It stays in the shared folder so the two never clash.
@@ -1155,10 +1160,10 @@ The file's copies are on the **File copies** row of the facts box, with **See**.
 Each list goes from newest to oldest:
 
 - **A version of the document**, with its date, who wrote it and its size. It has **What changed** and **Go back to this version**, as in any document.
-- **A copy of the file**, which says «copy #2», with its size.
+- **A copy of the file**, with the date it was kept and its size. When the date is not known, it says «copy #2».
   - **See** shows the whole file below it.
   - **Put back in the file** opens a window of Tisty. **Put the copy back** writes it into the file, and what it held is kept as another copy.
-- **The original**, always at the end of the copies: «the original, before Tisty», with «never expires».
+- **The original**, always at the end of the copies: «the original, before Tisty», with its date and «never expires».
 
 One copy and no versions is normal:
 
@@ -1167,7 +1172,7 @@ One copy and no versions is normal:
 
 **Empty the history** removes the document's versions. The file copies stay.
 
-<!-- screenshot: assets/screens/app/en-agents-history-light.webp — alt: The File copies row of Claude's rule Rules, opened with See: below it, copy #2 and copy #1, each with its size, See and Put back in the file, and at the end the original, before Tisty, with never expires -->
+<!-- screenshot: assets/screens/app/en-agents-history-light.webp — alt: The File copies row of Claude's rule Rules, opened with See: below it, two copies, each with its date and its size, See and Put back in the file, and at the end the original, before Tisty, with never expires -->
 
 **A copy put back does not change your document.** The file says again what the copy said, and the card turns to **Changed outside**. Then you choose:
 
@@ -1180,10 +1185,11 @@ That way you never lose either side.
 
 **If you want to pause one agent**
 
-While Agents syncs, you have three places:
+While Agents syncs, you have four places:
 
 - **In Settings**, the usual place: go to **Settings › Agents › Agents folder**. On the **Agents** card, turn off the **Sync Claude** switch. That switch shows only while the folder syncs.
 - **On the Agents page**, under **Files of your agents on this computer**: **Pause Claude**. While paused, the same place says **Resume Claude**.
+- **In the sidebar**, with the right-click on this computer's **Claude** folder: **Pause sync with Claude**.
 - **On a document's card**, under **Syncs on this computer**: **Pause Claude**. On a rule for all your agents there is one per agent: **Pause Claude**, **Pause Copilot**… On a skill, use the **⋯** of each copy.
 
 What happens while paused:

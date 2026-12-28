@@ -127,6 +127,12 @@ earlier release does not receive them. Always use the
   from the window, from your Google or Microsoft account, or by removing the
   password on your server, at any time. What it asks and sends is in
   [PRIVACY.md](PRIVACY.md).
+- **Tisty asks every server for an exchange meant to resist quantum computers.**
+  Each connection its own code opens, from a cloud and Folio to an update, a
+  preview or a plugin's request, asks first for X25519 and ML-KEM-768 (FIPS 203)
+  together, over TLS 1.3. With a server that takes it, someone who records the
+  network now would have to break both to read it one day. The server has the
+  last word, and [some do not take it yet](#what-it-deliberately-does-not-protect).
 - **An update is verified before it is installed.** What the button fetches is
   checked against a public key compiled into the copy already on your machine. A
   build signed with any other key is refused, so a release that is not the
@@ -459,6 +465,16 @@ Being explicit here matters more than sounding reassuring.
   That is the trade you make when you turn it on, and Tisty states it rather
   than hiding it. An encrypted cloud narrows it to what the encryption cannot
   hide, listed in its section below.
+- **A connection is only as new as the server at its other end.** One that does
+  not know ML-KEM gets X25519 or another classical exchange, so that it keeps
+  working, and Tisty does not tell you: a recording of that connection could be
+  opened by a quantum computer one day. On December 27, 2026, OneDrive,
+  Microsoft's sign-in and `github.com` were still like that; a WebDAV server
+  depends on whoever runs it. Nor does it hide anything from the server itself:
+  a provider reads what reaches it unless
+  [your cloud is encrypted](#an-encrypted-cloud-if-you-turn-it-on). And the
+  certificates that say who a server is are still classical, so it does not stop
+  someone with a quantum computer at the very moment of the connection.
 - **Anyone with access to your user account has access to your data.** Tisty
   adds no second authentication layer on top of your operating system's. On
   Unix it does narrow the permissions it controls — its directories to `0700`
