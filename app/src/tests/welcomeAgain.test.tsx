@@ -215,6 +215,32 @@ describe("the welcome shown again", () => {
     expect(await onTongue()).toBeTruthy();
   });
 
+  it("shows the plugins at once in the language just taken, without asking again which came", async () => {
+    render(<Respoken onClose={vi.fn()} />);
+    await onTongue();
+    await waitFor(() => expect(sent("officials_carried")).toHaveLength(1));
+    ipc.answers.officials_carried = () => new Promise(() => {});
+
+    await userEvent.click(screen.getByTestId("welcome-tongue-es"));
+
+    await waitFor(() => expect(sent("officials_carried")).toHaveLength(2));
+    expect(screen.getByText(TITLE())).toBeTruthy();
+    expect(screen.queryByTestId("welcome-tongue-es")).toBeNull();
+  });
+
+  it("can still be closed while it waits for which plugins came", async () => {
+    ipc.answers.officials_carried = () => new Promise(() => {});
+    const { onClose } = replay();
+    await onTongue();
+    await press(t("welcomeNext"));
+    expect(screen.getByTestId("welcome-tongue-en").hasAttribute("disabled")).toBe(true);
+
+    await press(t("close"));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(settled()).toEqual([]);
+  });
+
   it("opens at the language again after closing while another one was being kept", async () => {
     let kept = () => {};
     ipc.answers.keep_locale = () =>

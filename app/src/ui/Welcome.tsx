@@ -19,6 +19,7 @@ import {
   wakeFor,
 } from "../core";
 import { adopt, spokenTongues, t, tongueNow } from "../locales";
+import { welcomedHere } from "../plugins/met";
 import { askCarried, type Official } from "../plugins/went";
 import { folderAhead, saidPlainly } from "../refusal";
 import { causeSaid, lasts } from "../syncSaid";
@@ -46,6 +47,8 @@ const STEPS: Step[] = ["tongue", "copies", "signing", "plugins", "agents"];
 const PRESENTED: Step = "plugins";
 
 const FIRST_ONLY: Step[] = ["copies", "signing"];
+
+export const CARRIED_WITHIN_MS = 5_000;
 
 const TRIES = 3;
 
@@ -103,12 +106,18 @@ const failedSaid = (how?: Settled): string | null => {
 
 // A language taken draws the whole window anew, so the next step is found here and not in the step lost with it.
 let spokenTo: string | undefined;
+// With it goes which plugins came, so nobody waits again for what was already known.
+let carriedOver: readonly Official[] | undefined;
 
 export default function Welcome({ onDone, onClose, onTurned }: Props) {
   const spoken: Step = onClose ? PRESENTED : "copies";
   const [asked, setStep] = useState<Step>(() => (spokenTo ? spoken : "tongue"));
-  const [carried, setCarried] = useState<readonly Official[]>();
-  const [busy, setBusy] = useState(false);
+  const [carried, setCarried] = useState<readonly Official[] | undefined>(() =>
+    spokenTo ? carriedOver : undefined,
+  );
+  const came = useRef(carried);
+  came.current = carried;
+  const [working, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
   const [tongue, setTongue] = useState<string | undefined>(() => spokenTo);
   const [alias, setAlias] = useState("");
@@ -130,7 +139,9 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
   const gone = useRef(false);
 
   useEffect(() => {
+    welcomedHere();
     spokenTo = undefined;
+    carriedOver = undefined;
     gone.current = false;
     return () => {
       gone.current = true;
@@ -141,7 +152,7 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
     syncState()
       .then((state) => setOffered(state.cloudOffered))
       .catch(() => undefined);
-    void askCarried().then(setCarried);
+    void askCarried().then((said) => setCarried((known) => known ?? said));
   }, []);
 
   // A pressed button that is held, or gone, leaves the focus on nothing, where the dialog hears no key.
@@ -156,10 +167,22 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
     return () => window.removeEventListener("keydown", left);
   }, [onClose]);
 
+  // Which plugins came may still be on its way: the step before stays, held, and late they are left for the next start.
+  const waits = asked === PRESENTED && !carried;
+  useEffect(() => {
+    if (!waits) return;
+    const late = setTimeout(() => setCarried((known) => known ?? []), CARRIED_WITHIN_MS);
+    return () => clearTimeout(late);
+  }, [waits]);
+  const busy = working || waits;
+
   const ahead = folderAhead(stuck?.by);
   // A copy that carries no plugin has none to present, so whoever would see them goes on to the agents.
-  const presents = !!carried && carried.length > 0;
-  const step = asked === PRESENTED && !presents ? "agents" : asked;
+  const presents = !carried || carried.length > 0;
+  const first: Step = named || hidden ? "copies" : "signing";
+  const before: Step = onClose ? "tongue" : first;
+  const beyond: Step = waits ? before : "agents";
+  const step = asked === PRESENTED && !carried?.length ? beyond : asked;
   const path = STEPS.filter(
     (one) =>
       !(one === "signing" && named) &&
@@ -174,7 +197,10 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
     keepLocale(code)
       .then(() => {
         const was = tongueNow();
-        if (!gone.current) spokenTo = code;
+        if (!gone.current) {
+          spokenTo = code;
+          carriedOver = came.current;
+        }
         adopt(code);
         if (tongueNow() === was) spokenTo = undefined;
       })
@@ -384,10 +410,6 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
     );
   }
 
-  // Which plugins came is not known yet, and guessing would show one step for a moment and then another.
-  if (asked === PRESENTED && !carried) return null;
-
-  const before: Step = onClose ? "tongue" : "signing";
   const back = named || hidden ? undefined : () => setStep(before);
 
   if (step === "plugins" && carried) {
