@@ -101,39 +101,86 @@ fn its_copy(data: &Path, old: &Path) -> Option<PathBuf> {
     Some(data.join(format!("{RESTORING}{}", name.strip_prefix(REPLACED)?)))
 }
 
-/// Whether sweeping `old` would destroy what a cut restore set aside.
-pub(super) fn holds_the_only_one(paths: &Paths, old: &Path) -> bool {
+/// Whether `at`, one of the two folders of a restore, may still be the only one there is of something.
+pub(super) fn needed(paths: &Paths, at: &Path) -> bool {
+    let name = at.file_name().and_then(|name| name.to_str());
+    let old = name
+        .and_then(|name| name.strip_prefix(RESTORING))
+        .map(|end| paths.data().join(format!("{REPLACED}{end}")));
+    let old = old.as_deref().unwrap_or(at);
     match std::fs::metadata(old.join(BEFORE)) {
         Ok(note) => note.len() > 0,
-        Err(_) => {
-            its_copy(paths.data(), old).is_some_and(|copy| cut_with_no_note(paths, old, &copy))
-        }
+        Err(_) => Remains::of(paths, old).is_some_and(|one| !one.over()),
     }
 }
 
-// Tisty 1.61.0 and earlier left no note. Theirs set the store aside before anything, and is over once nothing of the
-// copy is left to move. Both can also be the remains of two that nobody could sweep, beside a store in use.
-fn cut_with_no_note(paths: &Paths, old: &Path, copy: &Path) -> bool {
-    there(&old.join("store")) && !held(copy).is_empty() && !in_use(paths, old, copy)
+fn goes_back(paths: &Paths, old: &Path) -> bool {
+    match std::fs::metadata(old.join(BEFORE)) {
+        Ok(note) => note.len() > 0,
+        Err(_) => Remains::of(paths, old).is_some_and(|one| one.cut()),
+    }
 }
 
-// The same store as the one set aside, where it never left or where this computer wrote after the restore: a cut one
-// has neither, and what another program begins in the place of a missing store has a name of its own.
-fn in_use(paths: &Paths, old: &Path, copy: &Path) -> bool {
-    let ours = store::peek_identity(paths.store());
-    let same = ours.is_some() && ours == store::peek_identity(old.join("store"));
-    let wrote_here = || {
-        let config = Config::load(&paths.config_file()).ok().flatten();
-        config.is_some_and(|one| there(&paths.store().join(one.device_id.0)))
-    };
-    same && (there(&copy.join("store")) || wrote_here())
+/// What Tisty 1.61.0 and earlier left, which wrote no note: only what is where tells how far a restore had got.
+/// They set every folder aside, the store first, and then moved in those of the copy, the store first too.
+struct Remains<'a> {
+    paths: &'a Paths,
+    old: &'a Path,
+    copy: PathBuf,
+}
+
+impl<'a> Remains<'a> {
+    fn of(paths: &'a Paths, old: &'a Path) -> Option<Self> {
+        let copy = its_copy(paths.data(), old)?;
+        Some(Self { paths, old, copy })
+    }
+
+    fn here(&self, folder: &str) -> bool {
+        there(&self.paths.data().join(folder))
+    }
+
+    /// Surely nothing of it is the only one there is.
+    fn over(&self) -> bool {
+        let never_left = there(&self.copy.join("store")) && self.same_store_as(self.old);
+        held(self.old).is_empty() || held(&self.copy).is_empty() || never_left
+    }
+
+    /// Surely cut halfway. The remains of two that nobody could sweep look much alike beside a store in use, and
+    /// setting that one aside would be worse than leaving them where they are: neither sure is neither done.
+    fn cut(&self) -> bool {
+        if self.over() {
+            return false;
+        }
+        let (old, copy) = (held(self.old), held(&self.copy));
+        let set_aside = there(&self.old.join("store"));
+        if there(&self.copy.join("store")) {
+            return match set_aside {
+                // Nothing landed, so a store here is one another program began, with a name of its own.
+                true => !self.same_store_as(self.old) && !self.same_store_as(&self.copy),
+                // It was going back, the store first, and the rest is still missing here.
+                false => self.here("store") && !old.iter().any(|folder| self.here(folder)),
+            };
+        }
+        let nothing_lost = self.wrote_here() && old.iter().all(|folder| self.here(folder));
+        set_aside && !copy.iter().any(|folder| self.here(folder)) && !nothing_lost
+    }
+
+    fn same_store_as(&self, other: &Path) -> bool {
+        let ours = store::peek_identity(self.paths.store());
+        ours.is_some() && ours == store::peek_identity(other.join("store"))
+    }
+
+    fn wrote_here(&self) -> bool {
+        let config = Config::load(&self.paths.config_file()).ok().flatten();
+        config.is_some_and(|one| there(&self.paths.store().join(one.device_id.0)))
+    }
 }
 
 /// Puts back what a restore cut halfway had set aside. Asked before the settings are read and the store is opened,
 /// which would otherwise begin an empty one in its place.
 pub fn mended(paths: &Paths) -> Result<()> {
     for old in set_aside_in(paths.data()) {
-        if !holds_the_only_one(paths, &old) {
+        if !goes_back(paths, &old) {
             continue;
         }
         if let Err(why) = in_turn(paths, &old) {
@@ -166,7 +213,7 @@ fn in_turn(paths: &Paths, old: &Path) -> Result<()> {
         .truncate(false)
         .open(old.join(TURN))?;
     only_one(&turn)?;
-    if !holds_the_only_one(paths, old) {
+    if !goes_back(paths, old) {
         return Ok(());
     }
     if !there(&old.join(BEFORE)) {

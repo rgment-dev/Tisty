@@ -428,12 +428,12 @@ fn piled(one: &Computer, under: &str, folders: &[&str]) {
 
 #[test]
 fn remains_of_two_that_nobody_could_sweep_never_take_the_place_of_a_store_in_use() {
-    for (old, copy) in [
-        (&["store", "docs"][..], &["store"][..]),
-        (&["store", "docs"], &["docs"]),
-        (&["store"], &["attachments"]),
-        (&["attachments"], &["attachments"]),
-        (&["docs"], &["store", "docs"]),
+    for (old, copy, swept) in [
+        (&["store", "docs"][..], &["store"][..], true),
+        (&["store", "docs"], &["docs"], false),
+        (&["store"], &["attachments"], false),
+        (&["attachments"], &["attachments"], false),
+        (&["docs"], &["store", "docs"], false),
     ] {
         let (one, _) = before_restoring(false);
         let was = one.stands();
@@ -444,8 +444,47 @@ fn remains_of_two_that_nobody_could_sweep_never_take_the_place_of_a_store_in_use
         one.opens();
 
         assert_eq!(one.stands(), was, "{old:?} beside {copy:?}");
+        let left = set_aside_in(one.paths.data()).is_empty();
+        assert_eq!(left, swept, "{old:?} beside {copy:?}");
+    }
+}
+
+#[test]
+fn a_finished_one_cut_as_it_was_swept_never_comes_back() {
+    for old in [&["store", "docs"][..], &["store"], &["docs"]] {
+        let (one, _) = before_restoring(false);
+        piled(&one, ".replaced-9", old);
+        // It took a new name, and has not written with it yet.
+        let mut config = Config::load_or_init(&one.paths).unwrap();
+        config.device_id = crate::DeviceId(crate::config::new_device_id());
+        config.save(&one.paths).unwrap();
+        let was = one.stands();
+
+        one.opens();
+
+        assert_eq!(one.stands(), was, "{old:?}");
         assert!(set_aside_in(one.paths.data()).is_empty());
     }
+}
+
+/// A new computer had no name for its store until the copy brought one.
+#[test]
+fn the_store_a_copy_brought_to_a_new_computer_is_not_taken_for_one_another_program_began() {
+    let (one, _) = before_restoring(false);
+    let was = one.stands();
+    piled(&one, ".replaced-9", &["store"]);
+    std::fs::remove_file(
+        one.paths
+            .data()
+            .join(".replaced-9/store")
+            .join(store::MARKER),
+    )
+    .unwrap();
+    piled(&one, ".restoring-9", &["store"]);
+
+    one.opens();
+
+    assert_eq!(one.stands(), was);
 }
 
 #[test]
@@ -468,4 +507,66 @@ fn an_empty_store_begun_after_an_earlier_one_was_cut_does_not_pass_for_one_in_us
     one.opens();
 
     assert_eq!(one.stands(), was);
+}
+
+/// What 1.61.0 does up to `steps` renames, with its own order: settings, the diary said in the copy, and no note.
+fn cut_by_1_61(one: &Computer, zip: &Path, steps: usize) -> bool {
+    let data = one.paths.data();
+    let (old, copy) = (data.join(".replaced-9"), data.join(".restoring-9"));
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
+    backup::unpack(&mut zip, &copy, backup::AT_MOST).unwrap();
+    let mut config = Config::load_or_init(&one.paths).unwrap();
+    config.device_id = crate::DeviceId(crate::config::new_device_id());
+    backup::diary_kept_as_it_stood(&one.paths, &copy.join("store"), &config.device_id).unwrap();
+    config.save(&one.paths).unwrap();
+    std::fs::create_dir_all(&old).unwrap();
+    cut_after("swapping", steps);
+    is_cut(|| backup::swap(data, &copy, &old).unwrap())
+}
+
+/// Everything but the settings, which 1.61.0 had no note of.
+fn kept(one: &Computer) -> Tree {
+    let mut all = one.stands();
+    all.remove(Path::new("config"));
+    all
+}
+
+#[test]
+fn a_cut_of_1_61_that_had_said_the_diary_in_the_copy_comes_back_whole() {
+    let mut lost = Vec::new();
+    // Six is whole in its place: that one is over.
+    for steps in 1..6 {
+        let (one, _) = before_restoring(false);
+        one.writes("attachments/foto.png", "a picture");
+        let config = Config::load_or_init(&one.paths).unwrap();
+        let mut store = Store::open(one.paths.store(), config.device_id).unwrap();
+        store.append(Op::DiaryAgents { open: false }).unwrap();
+        drop(store);
+        let zip = one.copied();
+        one.says("after the copy");
+        let was = kept(&one);
+        if !cut_by_1_61(&one, &zip, steps) {
+            break;
+        }
+        one.opens();
+        let now = kept(&one);
+        if now != was {
+            let gone: Vec<_> = was.keys().filter(|name| !now.contains_key(*name)).collect();
+            lost.push(format!("step {steps}: gone {gone:?}"));
+        }
+    }
+    assert!(lost.is_empty(), "{lost:#?}");
+}
+
+#[test]
+fn a_cut_while_1_61_was_undoing_keeps_what_had_not_gone_back_yet() {
+    let (one, _) = before_restoring(false);
+    let was = kept(&one);
+    let data = one.paths.data().to_owned();
+    let (old, _) = cut_by_an_earlier_one(&one, &["store", "docs", "attachments"]);
+    std::fs::rename(old.join("store"), data.join("store")).unwrap();
+
+    one.opens();
+
+    assert_eq!(kept(&one), was);
 }

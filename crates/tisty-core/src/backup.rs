@@ -728,9 +728,8 @@ pub fn leftovers(paths: &Paths) -> Vec<PathBuf> {
         .filter(|at| {
             at.is_dir()
                 && at.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                    n.starts_with(RESTORING)
-                        || n.starts_with(cut::REPLACED) && !cut::holds_the_only_one(paths, at)
-                        || n.starts_with(".resetting-")
+                    let of_a_restore = n.starts_with(RESTORING) || n.starts_with(cut::REPLACED);
+                    of_a_restore && !cut::needed(paths, at) || n.starts_with(".resetting-")
                 })
         })
         .collect()
