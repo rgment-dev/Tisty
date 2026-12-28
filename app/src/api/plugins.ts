@@ -210,7 +210,7 @@ export const pluginsOpen = (): Promise<OpenPlugin[]> => invoke("plugins_open");
 // The officials the person turned off or removed, where plugins can run.
 export const officialsWent = (): Promise<readonly Official[]> => invoke("officials_went");
 
-// The officials this copy of Tisty carries and the person kept on: a release candidate may carry none.
+// The officials this copy of Tisty carries and the person kept on.
 export const officialsCarried = (): Promise<readonly Official[]> => invoke("officials_carried");
 
 // Whether this computer can run any plugin at all.
