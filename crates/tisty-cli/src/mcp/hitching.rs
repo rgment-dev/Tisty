@@ -34,7 +34,7 @@ thread_local! {
 /// Some tools read the store before they ask who calls, so this runs first, on every call.
 pub(super) fn whole_here(paths: &Paths) -> Result<tisty_core::Config, Refused> {
     // A server outlives a restore cut halfway, and would write into an empty store that is then set aside.
-    tisty_core::backup::mended(paths).map_err(hitch)?;
+    tisty_core::api::syncing::backup::mended(paths).map_err(hitch)?;
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let refused = |code, why: &str| {
         CAUSE.set(Some(super::witnessed::Ended::Failed(code)));

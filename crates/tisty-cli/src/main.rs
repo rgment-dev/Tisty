@@ -107,7 +107,7 @@ fn serve() -> anyhow::Result<ExitCode> {
     tisty_core::witness::opens(&paths, tisty_core::witness::mark::DOOR);
     tisty_core::witness::catches(tisty_core::witness::channel::DOOR);
     // Asked again on every call, which is where it is answered for.
-    let _ = tisty_core::backup::mended(&paths);
+    let _ = tisty_core::api::syncing::backup::mended(&paths);
     tisty_core::store::brought_home(&paths);
     if paths.the_persons_own() {
         tisty_core::store::keys_guarded(&paths);
