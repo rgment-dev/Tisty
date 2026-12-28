@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { type Kept, pluginKept, pluginsListed, pluginsPaused } from "../api/pluginKeeping";
 import { openPlugins } from "./host";
-import { shutFor } from "./keeping";
+import { letBe, shutFor } from "./keeping";
 import { drew, type Undrawn } from "./missing";
 
 const TOLD = "tisty.pluginsWaitingTold";
@@ -33,9 +33,7 @@ async function lookFor(): Promise<readonly Kept[]> {
   const { plugins, community } = await pluginsListed();
   const shut = plugins.filter(
     (row) =>
-      (community || row.official) &&
-      !row.turnedOff &&
-      !openPlugins().some((one) => one.id === row.id),
+      letBe(row, community) && !row.turnedOff && !openPlugins().some((one) => one.id === row.id),
   );
   if (shut.length === 0) return NONE;
   // Asked once for all: each answer reads every package that came with Tisty.
