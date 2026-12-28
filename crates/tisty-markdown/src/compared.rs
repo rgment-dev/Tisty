@@ -48,20 +48,8 @@ fn spending(was: &str, now: &str, cells: usize) -> Option<Compared> {
         },
     };
     let sides = Sides {
-        was: side(
-            bodies.was,
-            &unnamed,
-            &signed.0,
-            page::titled(was.blocks()),
-            false,
-        ),
-        now: side(
-            bodies.now,
-            &named,
-            &signed.1,
-            page::titled(now.blocks()),
-            true,
-        ),
+        was: side(bodies.was, &unnamed, &signed.0, page::titled(&was), false),
+        now: side(bodies.now, &named, &signed.1, page::titled(&now), true),
     };
     let mut out = Compared::default();
     drawn(&steps, &sides, None, &mut out);
