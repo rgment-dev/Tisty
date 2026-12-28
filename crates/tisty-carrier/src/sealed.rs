@@ -48,6 +48,12 @@ pub struct Sealed<R> {
     root: String,
 }
 
+/// What came of reading a sealed file: `Damaged` came whole from the provider and still does not open with its key.
+enum Opened {
+    Whole(Seen),
+    Damaged(Seen, Unsealed),
+}
+
 fn broke(e: impl ToString) -> Hitch {
     Hitch::Broke(e.to_string())
 }
@@ -267,6 +273,50 @@ impl<R: Remote> Sealed<R> {
         Ok((self.listed(sound), self.listed(damaged)))
     }
 
+    fn opened_from(&self, name: &str, from: u64, into: &mut dyn Write) -> Result<Opened, Hitch> {
+        self.reserved(name)
+            .map_err(|_| Hitch::Missing(name.to_string()))?;
+        let inner = self.placed(name);
+        let (cipher, plain) = (crate::temp::Temp::new(), crate::temp::Temp::new());
+        let mut to = cipher.create().map_err(broke)?;
+        let got = self.inner.fetch(&inner, 0, &mut to);
+        drop(to);
+        let got = got.map_err(|e| named_back(e, &inner, name))?;
+        if plain_len(got.bytes).is_some_and(|len| from > len) {
+            return Err(broke(format!("{name} was asked for past its end")));
+        }
+        let mut from_cipher = std::fs::File::open(&cipher.0).map_err(broke)?;
+        let mut to_plain = plain.create().map_err(broke)?;
+        let opened = open(
+            &self.key,
+            &self.cloud,
+            &self.bound(name),
+            &mut from_cipher,
+            &mut to_plain,
+        );
+        drop(to_plain);
+        match opened {
+            Ok(_) => {}
+            Err(why @ (Unsealed::Foreign | Unsealed::Refused))
+                if self.came_whole(&got, &cipher.0)? =>
+            {
+                return Ok(Opened::Damaged(got, why));
+            }
+            Err(why) => return Err(broke(format!("{name} does not open: {why}"))),
+        }
+        let hash = self.inner.hash_of(&plain.0).map_err(broke)?;
+        let mut read = std::fs::File::open(&plain.0).map_err(broke)?;
+        std::io::Seek::seek(&mut read, std::io::SeekFrom::Start(from)).map_err(broke)?;
+        std::io::copy(&mut read, into).map_err(broke)?;
+        let there = self.held_as(&got, name);
+        Ok(Opened::Whole(self.seen(got, &there, hash)))
+    }
+
+    fn came_whole(&self, got: &Seen, at: &Path) -> Result<bool, Hitch> {
+        let long = std::fs::metadata(at).map_err(broke)?.len() == got.bytes;
+        Ok(long && (got.hash.is_empty() || self.inner.hash_of(at).map_err(broke)? == got.hash))
+    }
+
     fn within(&self, under: &str) -> Result<Vec<Seen>, Hitch> {
         let under = under.trim_matches('/');
         if under.is_empty() {
@@ -299,34 +349,10 @@ impl<R: Remote> Remote for Sealed<R> {
         if self.is_clear(name) {
             return self.inner.fetch(name, from, into);
         }
-        self.reserved(name)
-            .map_err(|_| Hitch::Missing(name.to_string()))?;
-        let inner = self.placed(name);
-        let (cipher, plain) = (crate::temp::Temp::new(), crate::temp::Temp::new());
-        let mut to = cipher.create().map_err(broke)?;
-        let got = self.inner.fetch(&inner, 0, &mut to);
-        drop(to);
-        let got = got.map_err(|e| named_back(e, &inner, name))?;
-        if plain_len(got.bytes).is_some_and(|len| from > len) {
-            return Err(broke(format!("{name} was asked for past its end")));
+        match self.opened_from(name, from, into)? {
+            Opened::Whole(seen) => Ok(seen),
+            Opened::Damaged(_, why) => Err(broke(format!("{name} does not open: {why}"))),
         }
-        let mut from_cipher = std::fs::File::open(&cipher.0).map_err(broke)?;
-        let mut to_plain = plain.create().map_err(broke)?;
-        open(
-            &self.key,
-            &self.cloud,
-            &self.bound(name),
-            &mut from_cipher,
-            &mut to_plain,
-        )
-        .map_err(|e: Unsealed| broke(format!("{name} does not open: {e}")))?;
-        drop(to_plain);
-        let hash = self.inner.hash_of(&plain.0).map_err(broke)?;
-        let mut read = std::fs::File::open(&plain.0).map_err(broke)?;
-        std::io::Seek::seek(&mut read, std::io::SeekFrom::Start(from)).map_err(broke)?;
-        std::io::copy(&mut read, into).map_err(broke)?;
-        let there = self.held_as(&got, name);
-        Ok(self.seen(got, &there, hash))
     }
 
     fn put(&self, name: &str, from: &Path, expect: Expect) -> Result<Seen, Hitch> {
@@ -478,6 +504,22 @@ impl<R: Remote> Remote for Sealed<R> {
 
     fn beneath(&self) -> Option<&dyn Remote> {
         Some(&self.inner)
+    }
+
+    // Read twice, in case it was the way here and not the file.
+    fn damaged(&self, name: &str) -> Result<Option<Seen>, Hitch> {
+        if self.is_clear(name) {
+            return Ok(None);
+        }
+        let read = || self.opened_from(name, 0, &mut std::io::sink());
+        Ok(match (read()?, read()?) {
+            (Opened::Damaged(first, _), Opened::Damaged(again, _))
+                if first.revision == again.revision =>
+            {
+                Some(self.seen(again, name, String::new()))
+            }
+            _ => None,
+        })
     }
 }
 

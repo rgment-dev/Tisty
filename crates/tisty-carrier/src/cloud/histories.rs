@@ -94,7 +94,7 @@ fn live_in(from: From, device: &str) -> Result<Option<Live>, Hitch> {
     Ok(Some(Live { number, bytes }))
 }
 
-fn written_in(name: &str) -> Option<(&str, &str)> {
+pub(super) fn written_in(name: &str) -> Option<(&str, &str)> {
     let within = name.strip_prefix(tisty_sync::STORE)?.strip_prefix('/')?;
     within.split_once('/')
 }

@@ -131,6 +131,7 @@ fn a_cloud_is_joined_once_a_round_here_finished_not_when_it_only_pulled() {
         data: room.path().join("data"),
         aside: room.path().join("aside"),
         device: "dev_a".into(),
+        agent: None,
     };
     let mut pulled = Index::default();
     pulled.shelf.insert(

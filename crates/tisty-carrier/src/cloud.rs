@@ -16,6 +16,7 @@ use crate::{
 mod asking;
 pub(crate) mod budget;
 pub(crate) mod deleted;
+mod healing;
 mod histories;
 mod index;
 mod judge;
@@ -59,6 +60,8 @@ struct Turn {
     waits: bool,
     sends: bool,
     homes: bool,
+    /// Whether this computer's history is copied to the mirror before the push.
+    gives: bool,
     by: Consumer,
 }
 
@@ -72,24 +75,28 @@ const ASKED: Turn = Turn {
     waits: true,
     sends: true,
     homes: false,
+    gives: false,
     by: Consumer::Person,
 };
 const PASSING: Turn = Turn {
     waits: false,
     sends: true,
     homes: false,
+    gives: false,
     by: Consumer::Tisty,
 };
 const HOMING: Turn = Turn {
     waits: false,
     sends: false,
     homes: true,
+    gives: false,
     by: Consumer::Tisty,
 };
 const BINNING: Turn = Turn {
     waits: true,
     sends: false,
     homes: false,
+    gives: false,
     by: Consumer::Person,
 };
 
@@ -385,6 +392,11 @@ impl Cloud {
                 };
             }
         };
+        let healing = match here.filter(|_| turn.sends && turn.gives && held_back > 0) {
+            Some(here) => healing::ours_sent_again(remote, &tree, &mut index, here),
+            None => Vec::new(),
+        };
+        let held_back = index.owed.len();
         if let Some(here) = here
             && !index.confirmed
         {
@@ -402,6 +414,7 @@ impl Cloud {
         let (value, held) = match worked {
             Ok(worked) => worked,
             Err(trouble) => {
+                healing::owed_again(&mut index, healing);
                 let _ = index.save(&self.home);
                 return Err(trouble);
             }
@@ -546,6 +559,7 @@ impl Cloud {
     ) -> Result<Moved, Trouble> {
         let turn = Turn {
             by,
+            gives: !matches!(round.way, crate::Way::Pull),
             ..match fetching {
                 true => HOMING,
                 false => PASSING,
