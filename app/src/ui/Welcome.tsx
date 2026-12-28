@@ -19,6 +19,7 @@ import {
   wakeFor,
 } from "../core";
 import { adopt, spokenTongues, t, tongueNow } from "../locales";
+import { welcomedHere } from "../plugins/met";
 import { askCarried, type Official } from "../plugins/went";
 import { folderAhead, saidPlainly } from "../refusal";
 import { causeSaid, lasts } from "../syncSaid";
@@ -40,6 +41,8 @@ const STEPS: Step[] = ["tongue", "copies", "signing", "plugins", "agents"];
 
 // The step after the alias, or after the copies for who already signs.
 const PRESENTED: Step = "plugins";
+
+export const CARRIED_WITHIN_MS = 5_000;
 
 const TRIES = 3;
 
@@ -100,8 +103,8 @@ let spokenTo: string | undefined;
 
 export default function Welcome({ onDone }: Props) {
   const [asked, setStep] = useState<Step>(() => (spokenTo ? "copies" : "tongue"));
-  const [carried, setCarried] = useState<readonly Official[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [carried, setCarried] = useState<readonly Official[]>();
+  const [working, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
   const [tongue, setTongue] = useState<string | undefined>(() => spokenTo);
   const [alias, setAlias] = useState("");
@@ -121,6 +124,7 @@ export default function Welcome({ onDone }: Props) {
   const sowOwed = useRef(false);
 
   useEffect(() => {
+    welcomedHere();
     spokenTo = undefined;
   }, []);
 
@@ -128,13 +132,24 @@ export default function Welcome({ onDone }: Props) {
     syncState()
       .then((state) => setOffered(state.cloudOffered))
       .catch(() => undefined);
-    void askCarried().then(setCarried);
+    void askCarried().then((said) => setCarried((known) => known ?? said));
   }, []);
+
+  // Which plugins came may still be on its way: the step before stays, held, and late they are left for the next start.
+  const waits = asked === PRESENTED && !carried;
+  useEffect(() => {
+    if (!waits) return;
+    const late = setTimeout(() => setCarried((known) => known ?? []), CARRIED_WITHIN_MS);
+    return () => clearTimeout(late);
+  }, [waits]);
+  const busy = working || waits;
 
   const ahead = folderAhead(stuck?.by);
   // A copy that carries no plugin has none to present, so whoever would see them goes on to the agents.
-  const presents = carried.length > 0;
-  const step = asked === PRESENTED && !presents ? "agents" : asked;
+  const presents = !carried || carried.length > 0;
+  const before: Step = named || hidden ? "copies" : "signing";
+  const beyond: Step = waits ? before : "agents";
+  const step = asked === PRESENTED && !carried?.length ? beyond : asked;
   const path = STEPS.filter(
     (one) => !(one === "signing" && named) && !(one === PRESENTED && !presents),
   );
@@ -358,7 +373,7 @@ export default function Welcome({ onDone }: Props) {
 
   const toAlias = named || hidden ? undefined : () => setStep("signing");
 
-  if (step === "plugins") {
+  if (step === "plugins" && carried) {
     return (
       <WelcomePlugins
         carried={carried}
