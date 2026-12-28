@@ -168,7 +168,7 @@ describe("what the meter says", () => {
 
   it("says the unchecked calls with their usual reason", () => {
     expect(warningSaid(warned())).toEqual([
-      "3 calls went through unchecked in the last 7 days, mostly because nothing here runs it",
+      "3 calls went through unchecked in the last few days, mostly because nothing here runs it",
     ]);
   });
 
@@ -176,11 +176,11 @@ describe("what the meter says", () => {
     const some = warned();
     const bare = { ...some, warning: { ...some.warning, unchecked: 1, most: "not-allowed" } };
     expect(warningSaid(bare as Meter)).toEqual([
-      "1 call went through unchecked in the last 7 days",
+      "1 call went through unchecked in the last few days",
     ]);
     const none = { ...some, warning: { ...some.warning, unchecked: 2, most: null } };
     expect(warningSaid(none as Meter)).toEqual([
-      "2 calls went through unchecked in the last 7 days",
+      "2 calls went through unchecked in the last few days",
     ]);
   });
 
@@ -557,7 +557,7 @@ describe("the block of hooks worth a look", () => {
     ipc.meters = [warned({ score: scored({ grade: 1 }), version: "aaaaaaaaaaaa" })];
     render(<HooksAmiss onDoc={() => {}} />);
     const region = await screen.findByRole("region", { name: title });
-    expect(region.textContent).toMatch(/unchecked in the last 7 days.* 1 of 5/);
+    expect(region.textContent).toMatch(/unchecked in the last few days.* 1 of 5/);
   });
 
   it("does not show a low grade of a hook without a page, nor a grade of three", async () => {
