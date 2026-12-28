@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Task } from "../core";
-import { fill, t } from "../locales";
+import { fill, perCount, t } from "../locales";
 import Detail from "../ui/Detail";
 import TaskList from "../ui/TaskList";
 
@@ -52,16 +52,24 @@ describe("steps an agent said done, waiting on the person", () => {
     ]);
     const [said, plain] = screen.getAllByRole("listitem");
 
-    expect(said?.textContent).toContain("1/3◆1 · 1 to confirm · ✎2");
-    expect(said?.querySelector(`[title="${waiting}"]`)).not.toBeNull();
-    expect(plain?.textContent).toContain("1/3 · ✎2");
-    expect(plain?.textContent).not.toContain("◆");
+    const apart = said?.querySelector(`[title="${waiting}"]`);
+    expect(apart?.textContent).toBe(`1 · ${waiting}`);
+    expect(apart?.querySelector('[data-diamond="full"]')).not.toBeNull();
+    expect(apart?.parentElement?.textContent).toBe(`1/31 · ${waiting}`);
+    expect(plain?.querySelector(".task-progress")?.textContent).toBe("1/3");
+    expect(plain?.querySelector("[data-diamond]")).toBeNull();
+    for (const row of [said, plain])
+      expect(row?.querySelector('[data-notes="2"]')?.getAttribute("title")).toBe(
+        perCount("journalMany", 2),
+      );
   });
 
   it("leave a row with no steps and no notes without a count", () => {
     listed([task("C", "call the plumber", { volume: {} })]);
 
-    expect(screen.getByRole("listitem").textContent).not.toMatch(/\d\/\d|✎/);
+    const row = screen.getByRole("listitem");
+    expect(row.textContent).not.toMatch(/\d\/\d/);
+    expect(row.querySelector("[data-notes]")).toBeNull();
   });
 
   it("are counted apart on a part's row too", async () => {
@@ -89,7 +97,8 @@ describe("steps an agent said done, waiting on the person", () => {
     );
 
     const shown = await screen.findByTitle(waiting);
-    expect(shown.parentElement?.textContent).toBe("0/2◆1 · 1 to confirm");
+    expect(shown.parentElement?.textContent).toBe(`0/21 · ${waiting}`);
+    expect(shown.querySelector('[data-diamond="full"]')).not.toBeNull();
   });
 });
 

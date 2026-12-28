@@ -74,7 +74,7 @@ describe("a list with only the person's tasks", () => {
     show(all, [task("1")], { onComplete: vi.fn() });
 
     expect(screen.getByRole("button", { name: all.fill("completeIt", "task 1") })).toBeTruthy();
-    expect(screen.queryByText("◇")).toBeNull();
+    expect(document.querySelector("[data-diamond]")).toBeNull();
   });
 
   it("does not say the agent's word on a person's row, even with both answers wired", async () => {
@@ -137,8 +137,10 @@ describe("a list with a task the agent does", () => {
 
     show(all, [byAgent("a1"), task("p1")]);
 
-    expect(screen.queryByText(all.t("personOwnsWhy"))).toBeNull();
-    expect(screen.queryByText(all.t("agentOwnsWhy"))).toBeNull();
+    for (const why of [all.t("personOwnsWhy"), all.t("agentOwnsWhy")]) {
+      expect(screen.getByText(why).className).toBe("sr-only");
+      expect(screen.getByTitle(why).tagName).toBe("H2");
+    }
     expect(screen.getByText(all.t("personOwns"))).toBeTruthy();
   });
 
@@ -175,8 +177,10 @@ describe("a list with a task the agent does", () => {
     const all = await load();
     show(all, [byAgent("a1"), task("p1")], { onComplete: vi.fn() });
 
-    expect(screen.getAllByTitle(all.t("agentDoesIt"))).toHaveLength(1);
-    expect(screen.getByText("◇")).toBeTruthy();
+    const marked = screen.getAllByTitle(`${all.t("agentDoesIt")} · Claude Code wrote it`);
+    expect(marked).toHaveLength(1);
+    expect(marked[0].querySelector('[data-diamond="open"]')).not.toBeNull();
+    expect(document.querySelectorAll("[data-diamond]")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: all.fill("completeIt", "task a1") })).toBeNull();
     expect(screen.getByRole("button", { name: all.fill("completeIt", "task p1") })).toBeTruthy();
   });
@@ -419,23 +423,29 @@ describe("a part meant for the person", () => {
     const all = await load();
     show(all, [part()], { wholes: wholes(true) });
 
-    expect(screen.getByText(`↳ ${all.fill("waitsOn", "the release")}`)).toBeTruthy();
-    expect(screen.queryByText(/⌂/)).toBeNull();
+    const waits = all.fill("waitsOn", "the release");
+    expect(screen.getByText(waits).getAttribute("title")).toBe(waits);
+    expect(screen.getByText(waits).querySelector("svg")).not.toBeNull();
+    expect(screen.queryByTitle(all.fill("partOf", "the release"))).toBeNull();
+    expect(screen.queryByText("the release")).toBeNull();
   });
 
   it("says it is the person's part when the agent is not working on the whole", async () => {
     const all = await load();
     show(all, [part()], { wholes: wholes(false) });
 
-    expect(screen.getByText(`↳ ${all.fill("yourPartOf", "the release")}`)).toBeTruthy();
+    const yours = all.fill("yourPartOf", "the release");
+    expect(screen.getByText(yours).getAttribute("title")).toBe(yours);
   });
 
   it("keeps the whole chip for a part not meant for the person", async () => {
     const all = await load();
     show(all, [task("p1", { part_of: "w1" })], { wholes: wholes(true) });
 
-    expect(screen.getByText("⌂ the release")).toBeTruthy();
-    expect(screen.queryByText(/↳/)).toBeNull();
+    const chip = screen.getByTitle(all.fill("partOf", "the release"));
+    expect(chip.textContent?.trim()).toBe("the release");
+    expect(screen.queryByText(all.fill("waitsOn", "the release"))).toBeNull();
+    expect(screen.queryByText(all.fill("yourPartOf", "the release"))).toBeNull();
   });
 });
 
@@ -445,9 +455,11 @@ describe("the agent's signature in the section", () => {
 
   it("signs the row as an agent's by default", async () => {
     const all = await load();
-    show(all, filed());
+    show(all, [byAgent("a1", { owner: "person" }), byAgent("a2")]);
 
-    expect(screen.getByText("by an agent")).toBeTruthy();
+    const signed = screen.getByText("by an agent");
+    expect(signed.closest("[data-task]")?.getAttribute("data-task")).toBe("a1");
+    expect(signed.className).toContain("text-faint");
   });
 
   it("names the client when the signing is named", async () => {
@@ -463,7 +475,9 @@ describe("the agent's signature in the section", () => {
     const all = await load();
     show(all, [byAgent("a1", { resolved: claim() })], { onConfirm: vi.fn(), onKeepOpen: vi.fn() });
 
-    expect(screen.getByText(all.t("saidMarkDone")).textContent).toBe(`◆ ${all.t("saidMarkDone")}`);
+    const words = screen.getByText(all.t("saidMarkDone"));
+    expect(words.textContent).toBe(all.t("saidMarkDone"));
+    expect(words.querySelector('[data-diamond="full"]')).not.toBeNull();
   });
 
   it("words the claim anonymously for an agent signing", async () => {

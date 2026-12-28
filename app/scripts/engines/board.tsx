@@ -159,7 +159,7 @@ let tick: Tick | null = null;
 let armed = false;
 
 const doneIn = (row: HTMLElement) =>
-  !row.isConnected || Boolean(row.querySelector("h2.line-through")) || !row.querySelector('button[tabindex="-1"][aria-label]');
+  !row.isConnected || Boolean(row.querySelector("h2.line-through")) || !row.querySelector('button[tabindex="-1"][aria-label]:not([aria-expanded])');
 
 window.addEventListener(
   "click",

@@ -7,16 +7,21 @@ interface Props {
   signing: Signing;
   lead?: string;
   className?: string;
+  tone?: string;
 }
 
-export default function Signature({ by, via, signing, lead, className = "" }: Props) {
+export default function Signature({
+  by,
+  via,
+  signing,
+  lead,
+  className = "",
+  tone = "text-hue-teal",
+}: Props) {
   if (!agentNamed(by)) return null;
   const where = wroteWhere(by, via);
   return (
-    <span
-      className={`text-hue-teal ${className}`}
-      title={signing === "named" ? hostedOn(by) : where}
-    >
+    <span className={`${tone} ${className}`} title={signing === "named" ? hostedOn(by) : where}>
       {lead}
       {signing === "mark" ? (
         <span role="img" aria-label={where}>

@@ -138,8 +138,10 @@ describe("a whole whose parts the view leaves out, as A3 in «Hoy»", () => {
   it("offers no fold when every part is closed", () => {
     listed([a3], counting(0, 2));
 
-    expect(screen.queryByRole("button", { name: /▣/ })).toBeNull();
-    expect(screen.getByText(/▣ 2\/2/)).not.toBeNull();
+    const row = screen.getByRole("listitem");
+    expect(row.querySelector("[aria-expanded]")).toBeNull();
+    expect(row.textContent).toContain("2/2");
+    expect(screen.getByTitle(fill("partsClosed", "2", "2"))).not.toBeNull();
   });
 
   it("folds nothing in a dense listing", () => {

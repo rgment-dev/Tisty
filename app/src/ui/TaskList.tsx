@@ -8,11 +8,10 @@ import { type List, partsOf, type Task, type Whole } from "../core";
 import { type Signing, useSigning } from "../crediting";
 import type { Paced, Standing } from "../deadlines";
 import { type Fleeting, useFleeting, useFleetingHeld, useFleetingOf } from "../fleeting";
-import { cadence, dueLabel, lateLabel, running, stamped, whenLabel } from "../format";
+import { stamped } from "../format";
 import { group, useGrouped } from "../grouping";
 import { fill, t } from "../locales";
 import {
-  type Companion,
   companionBeside,
   confirmable,
   type Owner,
@@ -20,20 +19,20 @@ import {
   settleable,
   useFirstMeeting,
 } from "../owners";
-import { edge, placed, said, tint } from "../quadrants";
+import { edge } from "../quadrants";
 import { noonOf, useNoon, useToday } from "../today";
-import { agentNamed, agentTag } from "../who";
+import { wroteWhere } from "../who";
 import AgentWord from "./AgentWord";
 import Grouping from "./Axis";
 import Handed from "./Handed";
 import { modKey } from "./macKeys";
 import { asksForMenu, menuAt } from "./menuKeys";
 import OwnerAsk from "./OwnerAsk";
-import PaceBar, { PaceTally, paceSaid } from "./PaceBar";
+import { PaceTally, paceSaid } from "./PaceBar";
 import ReopenAsk from "./ReopenAsk";
-import Signature from "./Signature";
+import { Away, Back, Chevron, Cross, Diamond, Tick } from "./RowIcons";
 import { Lozenge, Pip, saidWhen, spokenLabel } from "./Spoke";
-import StepCount from "./StepCount";
+import TaskLine, { type Facts } from "./TaskLine";
 
 const KEEP_SHORTCUT = `${platform.keys.commandAria}+Enter`;
 
@@ -230,7 +229,7 @@ export default function TaskList({
 
   const names = useMemo(() => new Map(lists.map((list) => [list.id, list.name])), [lists]);
   const signing = useSigning("rows");
-  const width = "mx-auto w-full max-w-[820px]";
+  const width = "mx-auto w-full max-w-[920px]";
 
   const asked = useRef<HTMLDivElement>(null);
 
@@ -491,7 +490,7 @@ export default function TaskList({
           acts={acts}
         />
         {!nested && folds(task.id) && !folded(task.id) && (
-          <div className="ml-[30px] border-l border-hair pl-3">
+          <div className="pl-6">
             {inside.get(task.id)?.map((part) => line(part, `${at}/${part.id}`, true))}
             {inside.has(task.id) && left(task.id) > 0 && (
               <button
@@ -499,11 +498,9 @@ export default function TaskList({
                 aria-expanded={beyond.has(task.id)}
                 tabIndex={-1}
                 onClick={() => setBeyond((was) => flip(was, task.id))}
-                className="flex w-full items-baseline gap-2 rounded-md px-2.5 py-1 text-left text-[11.5px] text-faint hover:text-ink"
+                className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-[11.5px] text-faint hover:text-ink"
               >
-                <span aria-hidden="true" className="text-[9px]">
-                  {beyond.has(task.id) ? "▾" : "▸"}
-                </span>
+                <Chevron open={beyond.has(task.id)} />
                 {fill("partsBeyond", String(left(task.id)))}
               </button>
             )}
@@ -551,7 +548,7 @@ export default function TaskList({
         ref={listed}
         role="list"
         aria-label={t("tasks")}
-        className={`scroller flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-6 ${width}`}
+        className={`scroller flex flex-1 flex-col gap-2.5 px-5 pt-2 pb-6 ${width}`}
       >
         {instead}
         {!instead && tasks.length === 0 && joining && (
@@ -571,7 +568,10 @@ export default function TaskList({
 
         {!instead &&
           sheets.map((leaf, at) => (
-            <div key={`${leaf.owner}:${leaf.band || "all"}`} className="flex flex-col gap-2">
+            <div
+              key={`${leaf.owner}:${leaf.band || "all"}`}
+              className={`flex flex-col gap-1 ${at > 0 && heading(at) ? "mt-3" : ""}`}
+            >
               {heading(at) && (
                 <OwnerHead
                   owner={leaf.owner}
@@ -587,18 +587,14 @@ export default function TaskList({
                     type="button"
                     aria-expanded={!closed(leaf.band, leaf.owner)}
                     onClick={() => setShut((was) => flip(was, `${leaf.owner}:${leaf.band}`))}
-                    className="mb-1 flex w-full items-baseline gap-2 border-b border-hair px-2.5 pb-1.5 text-left text-[10.5px] font-semibold tracking-[0.06em] text-faint uppercase hover:text-soft"
+                    className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-[11.5px] font-medium text-faint hover:text-ink"
                   >
-                    <span aria-hidden="true" className="text-[9px]">
-                      {closed(leaf.band, leaf.owner) ? "▸" : "▾"}
-                    </span>
+                    <Chevron open={!closed(leaf.band, leaf.owner)} />
                     {leaf.band}
+                    <span className="font-normal tabular-nums">{leaf.rows.length}</span>
                     {timed && leaf.band === t("underwayBand") && (
                       <PaceTally paces={leaf.rows.map((row) => paces?.[row.task.id])} />
                     )}
-                    <span className="ml-auto font-normal tracking-normal normal-case tabular-nums">
-                      {leaf.rows.length}
-                    </span>
                   </button>
                 )}
 
@@ -720,6 +716,18 @@ const Row = memo(function Row({
   const today = useNoon();
   const open = task.status === "open";
   const settles = agents ? can.confirms && open && Boolean(task.resolved) : can.completes && open;
+  const facts: Facts = {
+    task,
+    agents: agents && open,
+    list,
+    whole: nested ? undefined : parent?.title,
+    own,
+    companion: companionBeside(task, parent),
+    stands,
+    held: open && held,
+    paced,
+    signing,
+  };
   const shortcuts: string[] = [];
   if (settles || can.folding) shortcuts.push(KEEP_SHORTCUT);
   if (!nested && folds) shortcuts.push("ArrowRight ArrowLeft");
@@ -739,18 +747,25 @@ const Row = memo(function Row({
       onKeyDown={(event) => acts.key(event, task, at)}
       onContextMenu={(event) => acts.menu(event, task)}
       onClick={() => acts.select(task)}
-      className={`group grid cursor-pointer ${
-        can.folding
-          ? "grid-cols-[20px_minmax(0,1fr)_auto_16px]"
-          : "grid-cols-[20px_minmax(0,1fr)_auto]"
-      } items-start gap-2.5 rounded-[10px] px-2.5 py-2.5 hover:bg-hover ${selected ? "bg-active" : ""} ${
+      className={`group flex cursor-pointer items-start gap-1.5 rounded-md px-2.5 py-1.5 hover:bg-hover ${selected ? "bg-active" : ""} ${
         fresh ? "bg-accent-soft transition-colors duration-700" : ""
       }`}
     >
+      <Fold
+        whole={own}
+        folded={folded}
+        onFold={!nested && folds ? () => acts.flip(task.id) : undefined}
+      />
       {agents && open ? (
-        <span title={t("agentDoesIt")} className="mt-px text-center text-[13px] text-hue-teal">
-          <span aria-hidden="true">◇</span>
-          <span className="sr-only">{t("agentDoesIt")}</span>
+        <span
+          role="img"
+          aria-label={t("agentDoesIt")}
+          title={[t("agentDoesIt"), wroteWhere(task.created_by, task.created_via)]
+            .filter(Boolean)
+            .join(" · ")}
+          className="mt-0.5 mr-1"
+        >
+          <Diamond full={Boolean(task.resolved)} />
         </span>
       ) : can.completes && open ? (
         <button
@@ -762,7 +777,7 @@ const Row = memo(function Row({
             e.stopPropagation();
             acts.complete(task);
           }}
-          className={`mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border-[1.5px] ${edge(task.priority)} ${
+          className={`mt-0.5 mr-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[1.5px] ${edge(task.priority)} ${
             closing ? "bg-accent" : ""
           }`}
         >
@@ -771,29 +786,14 @@ const Row = memo(function Row({
       ) : (
         <span
           title={task.status === "dropped" ? t("dropped") : t("done")}
-          className={`mt-px text-[13px] ${task.status === "dropped" ? "text-faint" : "text-accent"}`}
+          className={`mt-0.5 mr-1 ${task.status === "dropped" ? "text-faint" : "text-accent"}`}
         >
-          {task.status === "dropped" ? "⨯" : "✓"}
+          <Settled dropped={task.status === "dropped"} />
         </span>
       )}
 
-      <div className="min-w-0">
-        <div className="@min-[600px]:flex @min-[600px]:items-baseline @min-[600px]:gap-4">
-          <h2
-            className={`min-w-0 flex-1 text-[14.5px] leading-snug ${closing ? "text-faint line-through" : ""}`}
-          >
-            {task.title}
-          </h2>
-          <Meta
-            task={task}
-            list={list}
-            whole={nested ? undefined : parent?.title}
-            companion={companionBeside(task, parent)}
-            stands={stands}
-            held={open && held}
-            signing={signing}
-          />
-        </div>
+      <div className="min-w-0 flex-1">
+        <TaskLine facts={facts} closing={closing} />
         {can.words && (can.tray || agents) && (
           <AgentWord
             task={task}
@@ -826,15 +826,8 @@ const Row = memo(function Row({
             onLeaveClosed={() => acts.leaveClosed(task)}
           />
         )}
-        {paced && <PaceBar paced={paced} />}
       </div>
 
-      <Volume
-        task={task}
-        whole={own}
-        folded={folded}
-        onFold={folds ? () => acts.flip(task.id) : undefined}
-      />
       {can.folding && task.status !== "dropped" && (
         <button
           type="button"
@@ -846,14 +839,45 @@ const Row = memo(function Row({
             e.stopPropagation();
             acts.fold(task);
           }}
-          className="mt-0.5 flex h-4 w-4 items-center justify-center rounded-md text-[13px] leading-none text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
+          className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
         >
-          {task.hidden ? "⊕" : "⊖"}
+          {task.hidden ? <Back className="size-3.5" /> : <Away className="size-3.5" />}
         </button>
       )}
     </div>
   );
 });
+
+const Settled = ({ dropped }: { dropped: boolean }) =>
+  dropped ? <Cross className="size-3.5" /> : <Tick className="size-3.5" />;
+
+/** The disclosure of a task's parts. Its room stays where there is nothing to fold, so every title starts in line. */
+function Fold({ whole, folded, onFold }: { whole?: Whole; folded: boolean; onFold?: () => void }) {
+  const said =
+    whole && fill("partsClosed", String(whole.closed), String(whole.open + whole.closed));
+  const does = t(folded ? "partsShow" : "partsHide");
+  return (
+    <span className="flex h-5 w-3 shrink-0 items-center">
+      {onFold && (
+        <button
+          type="button"
+          aria-expanded={!folded}
+          aria-label={said ? `${said}. ${does}` : does}
+          title={does}
+          tabIndex={-1}
+          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFold();
+          }}
+          className="-m-1 rounded-md p-1 text-faint hover:bg-line hover:text-ink"
+        >
+          <Chevron open={!folded} />
+        </button>
+      )}
+    </span>
+  );
+}
 
 /** A row of the archive's dense layer: what was settled, and when. */
 const DenseRow = memo(function DenseRow({
@@ -890,11 +914,9 @@ const DenseRow = memo(function DenseRow({
     >
       <span
         aria-hidden="true"
-        className={`text-center text-[11.5px] ${
-          task.status === "dropped" ? "text-faint" : "text-accent"
-        }`}
+        className={`self-center ${task.status === "dropped" ? "text-faint" : "text-accent"}`}
       >
-        {task.status === "dropped" ? "⨯" : "✓"}
+        <Settled dropped={task.status === "dropped"} />
       </span>
       <span className="truncate text-[13px] text-soft">{task.title}</span>
       <span className="flex items-baseline gap-1.5 text-[11.5px] whitespace-nowrap text-faint tabular-nums">
@@ -912,9 +934,9 @@ const DenseRow = memo(function DenseRow({
             e.stopPropagation();
             acts.foldOn(task, at);
           }}
-          className="flex h-4 w-4 items-center justify-center self-center rounded-md text-[13px] leading-none text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
+          className="flex h-4 w-4 items-center justify-center self-center rounded-md text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
         >
-          {task.hidden ? "⊕" : "⊖"}
+          {task.hidden ? <Back className="size-3.5" /> : <Away className="size-3.5" />}
         </button>
       ) : (
         <span aria-hidden="true" className="h-4 w-4" />
@@ -925,7 +947,7 @@ const DenseRow = memo(function DenseRow({
 
 // Past this many rows a sheet draws only what is near the screen, and stays so while the view lasts.
 const LONG = 150;
-const ROW_GUESS = 52;
+const ROW_GUESS = 44;
 const UNMEASURED = { width: 820, height: 900 };
 const PATIENCE = 1500;
 
@@ -1084,31 +1106,6 @@ function Edge({ onReach }: { onReach: () => void }) {
   return <div ref={mark} aria-hidden="true" className="h-px shrink-0" />;
 }
 
-function dated(task: Task, today: Date, stands?: Standing): React.ReactNode[] {
-  const bits: React.ReactNode[] = [];
-  if (task.date && !(task.deadline && running(stands))) {
-    bits.push(
-      <span
-        key="date"
-        className={`@min-[600px]:order-last ${stands === "late" ? "text-hue-amber" : "text-faint"}`}
-      >
-        {stands === "late" ? lateLabel(task.date, today) : whenLabel(task.date, today)}
-      </span>,
-    );
-  }
-  if (task.deadline) {
-    const tone =
-      stands === "overdue" ? "text-urgent" : stands === "due_soon" ? "text-hue-amber" : "";
-    const near = stands === "underway" || stands === "due_soon";
-    bits.push(
-      <span key="deadline" className={tone}>
-        ⚑ {near ? dueLabel(task.deadline, today) : whenLabel(task.deadline, today)}
-      </span>,
-    );
-  }
-  return bits;
-}
-
 function OwnerHead({
   owner,
   count,
@@ -1124,10 +1121,11 @@ function OwnerHead({
   tray?: boolean;
 }) {
   const first = useFirstMeeting(owner);
+  const why = t(owner === "agent" ? "agentOwnsWhy" : "personOwnsWhy");
   return (
-    <div data-owner={owner} className="px-2.5 pt-1">
+    <div data-owner={owner} className="relative px-2.5 pt-1">
       <div className="flex items-baseline gap-2.5">
-        <h2 className="text-[10.5px] font-semibold tracking-[0.06em] text-soft uppercase">
+        <h2 title={why} className="text-[13px] font-semibold">
           {t(owner === "agent" ? "agentOwns" : "personOwns")}
         </h2>
         <span className="text-[11.5px] tabular-nums text-faint">{count}</span>
@@ -1137,173 +1135,12 @@ function OwnerHead({
             onClick={() => onConfirmAll(ready)}
             className="ml-auto rounded-md px-1.5 py-px text-[11.5px] font-medium text-accent hover:bg-line"
           >
-            <span aria-hidden="true">✓ </span>
             {fill(tray ? "confirmAllSaid" : "confirmAllShown", String(ready.length))}
           </button>
         )}
       </div>
-      {first && (
-        <p className="mt-0.5 text-[11.5px] text-faint">
-          {t(owner === "agent" ? "agentOwnsWhy" : "personOwnsWhy")}
-        </p>
-      )}
+      <p className={first ? "mt-0.5 text-[11.5px] text-faint" : "sr-only"}>{why}</p>
     </div>
-  );
-}
-
-function Meta({
-  task,
-  list,
-  whole,
-  companion,
-  stands,
-  held,
-  signing,
-}: {
-  task: Task;
-  list?: string;
-  whole?: string;
-  companion?: Companion;
-  stands?: Standing;
-  held?: boolean;
-  signing: Signing;
-}) {
-  const today = useNoon();
-  const bits: React.ReactNode[] = [];
-  if (held) {
-    bits.push(
-      <span key="held" className="text-urgent">
-        <span aria-hidden="true">■ </span>
-        {t("heldUp")}
-      </span>,
-    );
-  }
-  bits.push(...dated(task, today, stands));
-  if (task.repeat) {
-    bits.push(
-      <span key="repeat" title={cadence(task.repeat)}>
-        ↻ {cadence(task.repeat)}
-      </span>,
-    );
-  }
-  if (placed(task.priority)) {
-    bits.push(
-      <span key="priority" className={tint(task.priority)}>
-        {said(task.priority)}
-      </span>,
-    );
-  }
-  if (list) bits.push(<span key="list">@{list}</span>);
-  if (companion) {
-    bits.push(
-      <span key="companion" className="text-hue-teal">
-        ↳ {fill(companion.key, companion.title)}
-      </span>,
-    );
-  } else if (whole) {
-    bits.push(
-      <span key="whole" title={fill("partOf", whole)} className="text-faint">
-        ⌂ {whole}
-      </span>,
-    );
-  }
-  const filedBy = agentNamed(task.created_by);
-  const tags = (task.tags ?? []).filter((tag) => !(filedBy && tag === agentTag()));
-  if (tags.length) {
-    bits.push(
-      <span key="tags" className="text-faint @min-[600px]:order-first">
-        {tags.map((tag) => `#${tag}`).join(" ")}
-      </span>,
-    );
-  }
-  if (filedBy) {
-    bits.push(<Signature key="by" by={task.created_by} via={task.created_via} signing={signing} />);
-  }
-
-  if (bits.length === 0) return null;
-  return (
-    <div className="mt-0.5 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[12.5px] text-soft @min-[600px]:mt-0 @min-[600px]:max-w-[60%] @min-[600px]:shrink-0 @min-[600px]:justify-end">
-      {bits}
-    </div>
-  );
-}
-
-function Volume({
-  task,
-  whole,
-  folded,
-  onFold,
-}: {
-  task: Task;
-  whole?: Whole;
-  folded?: boolean;
-  onFold?: () => void;
-}) {
-  const today = useNoon();
-  const v = task.volume ?? {};
-  const counted = whole && whole.open + whole.closed > 0 && (
-    <Counted whole={whole} folded={folded ?? false} onFold={onFold} key="whole" />
-  );
-
-  if (task.resolved && task.status === "open") {
-    const when = stamped(task.resolved.at, today);
-    return (
-      <span className="flex items-baseline gap-1.5 pt-px text-[11.5px] whitespace-nowrap">
-        {counted && <span className="text-faint">{counted}</span>}
-        <span title={saidWhen(task, today)} className="text-hue-teal">
-          <span aria-hidden="true">◆ </span>
-          {when}
-        </span>
-      </span>
-    );
-  }
-
-  return (
-    <span className="flex items-baseline gap-1.5 pt-px text-[11.5px] whitespace-nowrap text-faint">
-      <Lozenge task={task} />
-      {counted}
-      {v.steps || v.journal ? (
-        <span>
-          <StepCount volume={v} />
-          {v.steps && v.journal ? " · " : null}
-          {v.journal ? `✎${v.journal}` : null}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-function Counted({
-  whole,
-  folded,
-  onFold,
-}: {
-  whole: Whole;
-  folded: boolean;
-  onFold?: () => void;
-}) {
-  const said = fill("partsClosed", String(whole.closed), String(whole.open + whole.closed));
-  const shown = `▣ ${whole.closed}/${whole.open + whole.closed}`;
-  if (!onFold) return <span title={said}>{shown}</span>;
-  return (
-    <button
-      type="button"
-      aria-expanded={!folded}
-      aria-label={`${said}. ${t(folded ? "partsShow" : "partsHide")}`}
-      title={said}
-      tabIndex={-1}
-      onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        onFold();
-      }}
-      className="rounded-md px-1 hover:bg-line hover:text-ink"
-    >
-      <span aria-hidden="true" className="text-[9px]">
-        {folded ? "▸" : "▾"}{" "}
-      </span>
-      {shown}
-    </button>
   );
 }
 

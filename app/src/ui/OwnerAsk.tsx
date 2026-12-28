@@ -2,6 +2,7 @@ import type { Task } from "../core";
 import { fill, t } from "../locales";
 import { asksToTake, noteLines } from "../owners";
 import { clientNamed } from "../who";
+import Glyph from "./Glyph";
 
 const WHY_LINES = 2;
 
@@ -32,7 +33,7 @@ export default function OwnerAsk({ task, onGive, onKeep, compact }: Props) {
       }
     >
       <p className="font-medium text-hue-amber">
-        <span aria-hidden="true">⇄ </span>
+        <Glyph name="swap" className="mr-1 inline-block size-3 align-[-2px]" />
         {named ? fill("agentNamedAsksToTake", named) : t("agentAsksToTake")}
       </p>
       {why.length > 0 && (
@@ -56,7 +57,7 @@ export default function OwnerAsk({ task, onGive, onKeep, compact }: Props) {
           }}
           className={`${seat} font-medium text-accent`}
         >
-          <span aria-hidden="true">◆</span> {t("letItDo")}
+          {!compact && <span aria-hidden="true">◆</span>} {t("letItDo")}
         </button>
         <button
           type="button"
@@ -69,7 +70,7 @@ export default function OwnerAsk({ task, onGive, onKeep, compact }: Props) {
           }}
           className={`${seat} text-soft hover:text-ink`}
         >
-          <span aria-hidden="true">●</span> {t("stillMine")}
+          {!compact && <span aria-hidden="true">●</span>} {t("stillMine")}
         </button>
       </div>
     </div>
