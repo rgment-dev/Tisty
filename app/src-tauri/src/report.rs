@@ -161,6 +161,29 @@ pub fn machines(
         ),
         _ => Default::default(),
     };
+    // The next round takes an agent in on the word of its computer, so only that computer is asked about.
+    // One nobody answers for stays: hidden, what it wrote would never come in.
+    let comes_with_its_host = |who: &tisty_core::DeviceId| {
+        let (true, Some(at)) = (waiting(who) && !stood.contains_key(who), dest) else {
+            return false;
+        };
+        let said = introduced(who);
+        let (true, Some(key), Some(host)) = (said.agent, said.key, said.host) else {
+            return false;
+        };
+        let asked_about =
+            waiting(&host) || (stood.contains_key(&host) && !away.contains_key(&host.0));
+        asked_about
+            && !known.gone.contains(&host)
+            && !known.assistants.contains(&host)
+            && tisty_core::store::is_device_name(&host.0)
+            && tisty_core::store::introduced::answered_for_in(
+                &at.join(tisty_carrier::STORE).join(&host.0),
+                &host,
+                who,
+            )
+            .is_some_and(|one| one == key)
+    };
     let mut span: std::collections::BTreeMap<&tisty_core::DeviceId, (i64, i64)> =
         Default::default();
     for one in told {
@@ -209,7 +232,9 @@ pub fn machines(
     let mut all: Vec<Machine> = span
         .iter()
         .filter(|(who, _)| {
-            !known.gone.contains(**who) && (!known.assistants.contains(**who) || waiting(who))
+            !known.gone.contains(**who)
+                && (!known.assistants.contains(**who) || waiting(who))
+                && !comes_with_its_host(who)
         })
         .map(|(who, (first, last))| seen(who, *last, *first))
         .collect();
@@ -219,6 +244,7 @@ pub fn machines(
             || all.iter().any(|one| &one.id == whose)
             || !tisty_core::store::is_device_name(whose)
             || known.gone.contains(&who)
+            || comes_with_its_host(&who)
         {
             continue;
         }
