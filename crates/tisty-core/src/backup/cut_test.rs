@@ -383,10 +383,11 @@ fn what_has_no_note_is_neither_moved_nor_written_in_and_is_swept_whole() {
     }
 }
 
+const DAMAGED: [&[u8]; 4] = [b"{\"had\":[\"st", b"not a note", b"[]", &[0u8; 40]];
+
 #[test]
-fn a_note_that_says_nothing_never_touches_a_store_in_use() {
-    let zeros = [0u8; 40];
-    for note in [&b""[..], b"{\"had\":[\"st", b"not a note", b"[]", &zeros] {
+fn a_damaged_note_beside_a_store_in_use_opens_and_keeps_what_was_set_aside() {
+    for note in DAMAGED {
         for (out, copy) in NO_NOTE {
             let (one, _) = before_restoring(false);
             left_with_no_note(&one, out, copy);
@@ -396,20 +397,73 @@ fn a_note_that_says_nothing_never_touches_a_store_in_use() {
             let was = one.stands();
             let aside = everything_in(&old);
 
-            let opened = mended(&one.paths);
+            one.opens();
 
             assert_eq!(one.stands(), was, "{note:?} {out:?}");
-            let kept = !backup::leftovers(one.paths.data()).contains(&old);
-            // Something is set aside and nobody can tell of what: neither opened over nor swept.
-            assert_eq!(
-                kept,
-                !note.is_empty() && !out.is_empty(),
-                "{note:?} {out:?}"
-            );
-            assert_eq!(opened.is_err(), kept, "{note:?} {out:?}");
-            if kept {
-                assert_eq!(everything_in(&old), aside);
+            assert!(!old.exists(), "{note:?} {out:?}");
+            let kept = one.paths.data().join(".kept-9");
+            assert_eq!(kept.exists(), !out.is_empty(), "{note:?} {out:?}");
+            if kept.exists() {
+                assert_eq!(everything_in(&kept), aside, "{note:?} {out:?}");
+                // Beginning from scratch leaves no store for a moment, and it is not asked about again.
+                backup::set_aside(&one.paths, false).unwrap();
+                one.opens();
+                assert!(!one.paths.store().exists(), "{note:?} {out:?}");
+                assert_eq!(everything_in(&kept), aside, "{note:?} {out:?}");
             }
         }
+    }
+}
+
+#[test]
+fn a_damaged_note_with_something_missing_stays_closed_and_loses_nothing() {
+    type Harm = fn(&Computer);
+    let harms: [(&str, Harm); 3] = [
+        ("no store", |one| {
+            std::fs::remove_dir_all(one.paths.store()).unwrap();
+        }),
+        ("one begun in its place", |one| {
+            std::fs::remove_dir_all(one.paths.store()).unwrap();
+            one.says("from an assistant");
+        }),
+        ("only half of the copy", |one| {
+            std::fs::remove_dir_all(one.paths.data().join("docs")).unwrap();
+        }),
+    ];
+    for note in DAMAGED {
+        for (what, harm) in harms {
+            let (one, _) = before_restoring(false);
+            left_with_no_note(&one, &["store", "docs"], &["docs"]);
+            let old = one.paths.data().join(".replaced-9");
+            std::fs::write(old.join(BEFORE), note).unwrap();
+            harm(&one);
+            let was = everything_in(one.paths.data());
+
+            let refused = mended(&one.paths);
+
+            assert!(
+                matches!(refused, Err(Error::StoreNotPutBack(_))),
+                "{what}: {refused:?}"
+            );
+            assert_eq!(everything_in(one.paths.data()), was, "{what}");
+            assert!(!backup::leftovers(one.paths.data()).contains(&old));
+        }
+    }
+}
+
+#[test]
+fn an_empty_note_is_over_and_only_swept() {
+    for (out, copy) in NO_NOTE {
+        let (one, _) = before_restoring(false);
+        left_with_no_note(&one, out, copy);
+        let old = one.paths.data().join(".replaced-9");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join(BEFORE), b"").unwrap();
+        let was = one.stands();
+
+        one.opens();
+
+        assert_eq!(one.stands(), was, "{out:?}");
+        assert!(!old.exists(), "{out:?}");
     }
 }

@@ -10,6 +10,7 @@ use crate::witness::{self, Fact, channel};
 use crate::{Error, Paths, Result, store};
 
 pub(super) const REPLACED: &str = ".replaced-";
+const KEPT: &str = ".kept-";
 const BEFORE: &str = "before.json";
 const COPY: &str = "copy";
 
@@ -144,18 +145,27 @@ fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
         .open(old.join(BEFORE))?;
     only_one(&note)?;
     let mut said = Vec::new();
-    note.read_to_end(&mut said)?;
-    if said.is_empty() {
+    let read = note.read_to_end(&mut said);
+    if read.is_ok() && said.is_empty() {
         return Ok(());
     }
-    let before = match serde_json::from_slice(&said) {
+    let understood = read
+        .map_err(Error::from)
+        .and_then(|_| Ok(serde_json::from_slice(&said)?));
+    let before = match understood {
         Ok(before) => before,
         // Written whole before anything moves, so a torn one says nothing did.
         Err(_) if held(old).is_empty() => Before {
             had: held(paths.data()),
             config: None,
         },
-        Err(why) => return Err(why.into()),
+        Err(_) if nothing_missing(paths, old) => {
+            // Windows moves no folder while something in it is open.
+            drop(note);
+            kept_apart(paths, old);
+            return Ok(());
+        }
+        Err(why) => return Err(why),
     };
     let replacing = Replacing {
         old: old.to_owned(),
@@ -165,6 +175,33 @@ fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
     replacing.undone(paths)?;
     told(old);
     Ok(())
+}
+
+/// Whether the store here is the person's, not one begun in the place of a missing one, and all that was set aside
+/// has its own in place. A folder arrives whole or not at all, so what is here is.
+fn nothing_missing(paths: &Paths, old: &Path) -> bool {
+    let ours = store::peek_identity(paths.store());
+    let aside = held(old);
+    let same = ours == store::peek_identity(old.join("store"));
+    ours.is_some()
+        && (same || !aside.iter().any(|folder| folder == "store"))
+        && aside.iter().all(|folder| there(&paths.data().join(folder)))
+}
+
+/// Under a name nothing sweeps nor asks about again: what is here later says nothing of that restore.
+fn kept_apart(paths: &Paths, old: &Path) {
+    let end = old.file_name().and_then(|name| name.to_str());
+    let end = end.and_then(|name| name.strip_prefix(REPLACED));
+    let kept = paths.data().join(format!("{KEPT}{}", end.unwrap_or("")));
+    let at = match std::fs::rename(old, &kept) {
+        Ok(()) => kept,
+        Err(_) => old.to_owned(),
+    };
+    witness::warn(
+        channel::BACKUP,
+        "the note of an earlier restore is damaged and nothing is missing here, so what it had set aside was kept apart",
+        &[("at", Fact::Path(at))],
+    );
 }
 
 fn told(old: &Path) {
