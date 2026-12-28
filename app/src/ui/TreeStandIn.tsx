@@ -33,7 +33,7 @@ export default function TreeStandIn({
   return (
     <li className="relative">
       <div
-        className="group/row relative flex items-center rounded-md has-[:focus-visible]:bg-hover"
+        className="group/row relative flex items-center rounded-md"
         onContextMenu={(e) => {
           if (!onMenu) return;
           e.preventDefault();

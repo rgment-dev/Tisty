@@ -80,7 +80,6 @@ export default function SideRail({
       ...one,
       name: one.id === root ? agentsNamed(look) : folderShown(one),
       icon: one.id === root ? agentsIcon(look) : one.icon,
-      color: one.id === root && look.hue ? look.hue : one.color,
       stage: one.id === root && kept ? stage : undefined,
     }));
   if (paged && !root && !agentsAway)
@@ -168,7 +167,7 @@ export default function SideRail({
             }`}
           >
             <span
-              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage, folder.color)}`}
+              className={`grid size-6 place-items-center rounded-md bg-current/10 ${folder.stage === undefined ? painted(folder.color) : agentsPaint(folder.stage, look.hue)}`}
             >
               <Glyph name={folder.icon ?? "folder"} className="h-[13px] w-[13px]" />
             </span>

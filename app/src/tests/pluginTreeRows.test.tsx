@@ -341,6 +341,23 @@ describe("the rows of a plugin in the folder of Agents", () => {
     expect(icons("r2")).toContain(asDrawn("page"));
   });
 
+  it("starts the rows of a section under its words, and not beside its icon", async () => {
+    const [tree] = PLUGIN.contributes.trees ?? [];
+    const sections = tree.sections?.map((one) => ({ ...one, icon: "wand" }));
+    setOpen([
+      { ...PLUGIN, contributes: { ...PLUGIN.contributes, trees: [{ ...tree, sections }] } },
+    ]);
+    await show([d("r2"), { kind: "section", id: "rules", rows: [d("r1")] }]);
+    await drawn();
+    const mark = (id: string) =>
+      Number.parseInt((byRow(id).previousElementSibling as HTMLElement).style.marginLeft, 10);
+    const title = Number.parseInt(byRow("section:A:plugin:rules").style.paddingLeft, 10);
+    const [chevron, icon, gap] = [10, 12, 4];
+    expect(mark("r1") - mark("r2")).toBe(30);
+    expect(mark("r1")).toBeGreaterThan(title + chevron + gap);
+    expect(mark("r1") + 18).toBeGreaterThan(title + chevron + gap + icon + gap);
+  });
+
   it("draws once a document said twice, and skips one it does not know", async () => {
     await show([d("r1"), { kind: "group", name: "Claude", rows: [d("r1")] }, d("gone")]);
     await drawn();

@@ -51,7 +51,8 @@ function Section({
 }: Readonly<Omit<Props, "rows"> & { row: Extract<LaidRow, { is: "section" }> }>) {
   const { folder, scope = folder, depth, draw } = at;
   const id = sectionKey(scope, `plugin:${row.id}`);
-  const inner = { folder, scope: `${scope}/${row.id}`, depth: depth + 1, draw };
+  // The title already sits a column in, past its chevron: one level alone would leave its rows beside it.
+  const inner = { folder, scope: `${scope}/${row.id}`, depth: depth + 2, draw };
   return (
     <TreeSection
       id={id}
@@ -82,7 +83,7 @@ function ActionRow({
 }>) {
   return (
     <li>
-      <div className="flex items-center rounded-md has-[:focus-visible]:bg-hover">
+      <div className="flex items-center rounded-md">
         <button
           type="button"
           {...draw.rowOf(at)}

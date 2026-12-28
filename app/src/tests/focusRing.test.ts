@@ -29,6 +29,19 @@ describe("the one focus ring", () => {
     expect(rule?.[1]).not.toContain("box-shadow");
   });
 
+  it("leaves out a row of the tree the pointer reached, and only there", () => {
+    const out = /:where\(([\s\S]*)\)\s*\)$/.exec(rule?.[0].split(",\n.ringed:has")[0] ?? "")?.[1];
+    const quiet = (html: string) => {
+      document.body.innerHTML = html;
+      return document.querySelector("button")?.matches(`:is(${out})`);
+    };
+    const row = "<div data-tree><button data-row='a'>a</button></div>";
+
+    expect(quiet(`<main data-pointed>${row}</main>`)).toBe(true);
+    expect(quiet(`<main>${row}</main>`)).toBe(false);
+    expect(quiet("<main data-pointed><button>a</button></main>")).toBe(false);
+  });
+
   it("wears the accent, and the system's highlight under forced colours", () => {
     expect(sheet).toMatch(/:root \{\s*--ring: var\(--tisty-accent\);\s*\}/);
     expect(sheet).toMatch(

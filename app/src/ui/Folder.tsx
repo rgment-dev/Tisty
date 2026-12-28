@@ -306,7 +306,7 @@ export default function Folder({
               <span
                 className={
                   isAgents && keeper
-                    ? agentsPaint(stage, look.hue ?? folder.color)
+                    ? agentsPaint(stage, look.hue)
                     : folder
                       ? painted(folder.color)
                       : "text-faint"

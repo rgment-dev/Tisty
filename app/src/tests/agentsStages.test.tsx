@@ -159,8 +159,9 @@ describe("the three stages, as pure answers", () => {
     expect(agentsSaid("Agentes", "unbrought")).toBe("Agentes — todavía sin traer");
   });
 
-  it("paints a kept folder in its hue only while it syncs, and faint at any other time", () => {
+  it("paints a kept folder in its hue, or in coral, only while it syncs, and faint at any other time", () => {
     expect(agentsPaint("syncs", "purple")).toBe("text-hue-purple");
+    expect(agentsPaint("syncs")).toBe("text-hue-coral");
     for (const stage of ["brought", "unbrought", null] as const) {
       expect(agentsPaint(stage, "purple")).toBe("text-faint");
     }
@@ -466,7 +467,7 @@ describe("Agents in its folder while a plugin keeps it", () => {
   });
 
   it.each([
-    ["its own stored colour", {}, "text-hue-purple"],
+    ["the coral of Agents over the purple it was stored with", {}, "text-hue-coral"],
     ["the hue its keeper gives", { folder: { title: "Agents", hue: "teal" } }, "text-hue-teal"],
   ] as const)("wears %s and is named plainly while it syncs", async (_what, given, colour) => {
     kept(given);

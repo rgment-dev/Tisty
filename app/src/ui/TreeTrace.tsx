@@ -87,10 +87,7 @@ export default function TraceRow({
   };
   return (
     <li className="relative">
-      <div
-        className="group/row flex items-center rounded-md has-[:focus-visible]:bg-hover"
-        title={why}
-      >
+      <div className="group/row flex items-center rounded-md" title={why}>
         <Grip at={8 + depth * step} open={!closed} label={label} controls={holds} onPress={onTurn}>
           {mark}
         </Grip>

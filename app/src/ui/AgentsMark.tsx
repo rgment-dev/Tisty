@@ -31,9 +31,11 @@ export function useAgentsState(root: string | null): AgentsState | null {
   return root ? state : null;
 }
 
-/// The colour of the folder a plugin keeps is its own only while it syncs.
-export const agentsPaint = (stage: AgentsStage | null, hue: string | null | undefined): string =>
-  stage === "syncs" ? painted(hue) : "text-faint";
+/// The colour of the folder a plugin keeps shows only while it syncs: the hue it gives, or the coral of Agents.
+export const agentsPaint = (stage: AgentsStage | null, hue?: string): string => {
+  if (stage !== "syncs") return "text-faint";
+  return hue ? painted(hue) : "text-hue-coral";
+};
 
 export interface AgentsSeen {
   root: string | null;
