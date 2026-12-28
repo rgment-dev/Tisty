@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use objc2_app_kit::NSEventModifierFlags as Held;
 
-use super::{SILENT_LOOKS, is_quit, left_to_webkit, silent};
+use super::{SILENT_LOOKS, is_quit, left_to_webkit, on_red, silent};
 
 const LOOK: Duration = Duration::from_millis(50);
 
@@ -70,4 +70,26 @@ fn an_answer_kept_behind_a_busy_main_thread_is_still_waited_for() {
         true
     });
     assert!(!silent);
+}
+
+#[test]
+fn the_red_button_is_heard_and_its_neighbours_are_not() {
+    assert!(on_red(19.0, 18.0));
+    for (across, down) in [(39.0, 18.0), (59.0, 18.0), (19.0, 40.0), (4.0, 4.0)] {
+        assert!(!on_red(across, down), "{across}, {down}");
+    }
+}
+
+#[test]
+fn the_red_button_is_where_the_page_draws_it() {
+    let chrome = include_str!("../../../../src/ui/WindowChrome.tsx");
+    for drawn in [
+        "fixed top-0 left-0 z-[60] flex h-strip items-center gap-2 pl-[13px]",
+        "grid h-3 w-3 place-items-center",
+    ] {
+        assert!(chrome.contains(drawn), "{drawn}");
+    }
+    let first = |key: &str| chrome.find(&format!("{{ key: \"{key}\", lit:"));
+    assert!(first("close").is_some() && first("close") < first("minimise"));
+    assert!(include_str!("../../../../src/index.css").contains("--strip: 36px;"));
 }
