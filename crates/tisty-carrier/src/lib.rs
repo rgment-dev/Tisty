@@ -71,6 +71,7 @@ pub use cloud::standing::{
 };
 pub use cloud::{
     Cloud, forgotten_later, knock, only_up_there, only_word_in, pause_for, policy, put_off,
+    stirred_here,
 };
 pub use folder::Folder;
 pub use guarded::{Guarded, May};
