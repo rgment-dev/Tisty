@@ -211,8 +211,8 @@ impl<T: Remote + ?Sized> Remote for std::sync::Arc<T> {
     fn beneath(&self) -> Option<&dyn Remote> {
         (**self).beneath()
     }
-    fn damaged(&self, name: &str) -> Result<Option<Seen>, Hitch> {
-        (**self).damaged(name)
+    fn damaged(&self, one: &Seen) -> Result<bool, Hitch> {
+        (**self).damaged(one)
     }
 }
 
@@ -371,8 +371,8 @@ pub trait Remote: Send + Sync {
         None
     }
 
-    /// What is up there under this name when it comes whole and still does not open. Only a sealed place can tell.
-    fn damaged(&self, _name: &str) -> Result<Option<Seen>, Hitch> {
-        Ok(None)
+    /// Whether this very revision comes whole and still does not open. Only a sealed place can tell.
+    fn damaged(&self, _one: &Seen) -> Result<bool, Hitch> {
+        Ok(false)
     }
 }

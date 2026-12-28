@@ -507,19 +507,17 @@ impl<R: Remote> Remote for Sealed<R> {
     }
 
     // Read twice, in case it was the way here and not the file.
-    fn damaged(&self, name: &str) -> Result<Option<Seen>, Hitch> {
-        if self.is_clear(name) {
-            return Ok(None);
+    fn damaged(&self, one: &Seen) -> Result<bool, Hitch> {
+        if self.is_clear(&one.name) {
+            return Ok(false);
         }
-        let read = || self.opened_from(name, 0, &mut std::io::sink());
-        Ok(match (read()?, read()?) {
-            (Opened::Damaged(first, _), Opened::Damaged(again, _))
-                if first.revision == again.revision =>
-            {
-                Some(self.seen(again, name, String::new()))
+        for _ in 0..2 {
+            match self.opened_from(&one.name, 0, &mut std::io::sink())? {
+                Opened::Damaged(got, _) if got.revision == one.revision => {}
+                _ => return Ok(false),
             }
-            _ => None,
-        })
+        }
+        Ok(true)
     }
 }
 

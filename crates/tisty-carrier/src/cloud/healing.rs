@@ -1,19 +1,28 @@
 use std::path::Path;
 
+use tisty_core::attach::printed;
+use tisty_core::store::{is_closed, segments_in, write_atomic};
 use tisty_core::witness::{self, Fact, channel};
 
 use super::histories::written_in;
-use super::index::{Index, Mirrored, digest_of, path_of};
+use super::index::{Index, Mirrored, path_of};
+use super::mirror::mirrored;
 use super::sealing::opens_one;
 use crate::sealed::stays_plain;
 use crate::{Here, Remote, STORE, Seen};
 
 const TRIED: usize = 3;
+const LIVE: &str = "active.tisty";
 
 /// What this round sends again, and what was known of it before.
 pub(super) struct Healing {
     damaged: Seen,
     before: Option<Mirrored>,
+}
+
+enum Held {
+    Mirrored,
+    Here,
 }
 
 /// A history only this computer writes, damaged up there, is sent again over the revision that does not open.
@@ -31,15 +40,17 @@ pub(super) fn ours_sent_again(
         .cloned()
         .collect();
     let mut key_opens = None;
-    for owed in ours {
-        if !reaches_as_far(tree, index, here, &owed) {
-            continue;
-        }
-        let Ok(Some(damaged)) = remote.damaged(&owed.name) else {
+    for damaged in ours {
+        let held = if still_mirrored(tree, index, &damaged) {
+            Held::Mirrored
+        } else if reaches_as_far(index, here, &damaged) {
+            Held::Here
+        } else {
             continue;
         };
-        if damaged.revision != owed.revision
-            || !*key_opens.get_or_insert_with(|| something_opens(remote, index))
+        if !*key_opens.get_or_insert_with(|| key_opens_there(remote, index))
+            || !matches!(remote.damaged(&damaged), Ok(true))
+            || (matches!(held, Held::Here) && !laid(tree, here, &damaged))
         {
             continue;
         }
@@ -78,36 +89,130 @@ fn writes_here(who: &str, here: &Here) -> bool {
         .any(|one| one.eq_ignore_ascii_case(who))
 }
 
-// A computer put back from an old copy may hold less than what was sent, and nothing up there can tell it so.
-fn reaches_as_far(tree: &Path, index: &Index, here: &Here, owed: &Seen) -> bool {
-    let mirrored = index
+// A history only grows, so what was last sent still opens the file it went into, or the segment that file closed as.
+fn still_mirrored(tree: &Path, index: &Index, damaged: &Seen) -> bool {
+    let Some((kept, at)) = index
         .tree
-        .get(&owed.name)
-        .filter(|kept| {
-            path_of(tree, &owed.name)
-                .is_some_and(|at| digest_of(&at).as_ref() == Some(&kept.digest))
+        .get(&damaged.name)
+        .filter(|kept| kept.len >= damaged.bytes)
+        .zip(path_of(tree, &damaged.name))
+    else {
+        return false;
+    };
+    let segments = at
+        .parent()
+        .filter(|_| damaged.name.ends_with(".tisty"))
+        .and_then(|dir| segments_in(dir).ok())
+        .unwrap_or_default();
+    at.is_file()
+        && std::iter::once(&at)
+            .chain(&segments)
+            .any(|one| opens_with(one, kept))
+}
+
+fn opens_with(at: &Path, kept: &Mirrored) -> bool {
+    usize::try_from(kept.len).is_ok_and(|len| {
+        std::fs::read(at).is_ok_and(|said| {
+            said.get(..len)
+                .is_some_and(|sent| printed(sent) == kept.digest)
         })
-        .map(|kept| kept.len);
-    let own = written_in(&owed.name)
-        .filter(|(who, _)| who.eq_ignore_ascii_case(&here.device))
-        .filter(|(who, _)| {
-            tisty_core::store::check_device(&here.data.join(STORE).join(who)).is_ok()
-        })
-        .and_then(|_| path_of(&here.data, &owed.name))
-        .and_then(|at| std::fs::metadata(at).ok())
-        .map(|meta| meta.len());
-    mirrored.max(own).is_some_and(|len| len >= owed.bytes)
+    })
+}
+
+// Nothing damaged tells how far it reached, so what is known of it does: what was last sent, its size, and the segments closed there.
+fn reaches_as_far(index: &Index, here: &Here, damaged: &Seen) -> bool {
+    let Some((who, leaf)) = written_in(&damaged.name) else {
+        return false;
+    };
+    let dir = here.data.join(STORE).join(who);
+    let Ok(segments) = segments_in(&dir) else {
+        return false;
+    };
+    let there = |leaf: &str| {
+        let name = format!("{STORE}/{who}/{leaf}");
+        index.tree.contains_key(&name) || index.owed.contains_key(&name)
+    };
+    let closed: Vec<&str> = segments
+        .iter()
+        .filter_map(|at| at.file_name()?.to_str())
+        .filter(|leaf| is_closed(leaf))
+        .collect();
+    let lacks_one = index
+        .tree
+        .keys()
+        .chain(index.owed.keys())
+        .filter_map(|name| written_in(name))
+        .any(|(of, leaf)| of == who && is_closed(leaf) && !closed.contains(&leaf));
+    if lacks_one || tisty_core::store::check_device(&dir).is_err() {
+        return false;
+    }
+    let weighs = |leaf: &str| std::fs::metadata(dir.join(leaf)).ok().map(|one| one.len());
+    // The live one there closed here since.
+    let closed_since = closed
+        .iter()
+        .find(|one| leaf == LIVE && !there(one))
+        .and_then(|one| weighs(one));
+    let sent = index.tree.get(&damaged.name).map_or(0, |kept| kept.len);
+    weighs(leaf)
+        .map(|own| own.max(closed_since.unwrap_or(0)))
+        .is_some_and(|len| len >= damaged.bytes.max(sent))
+}
+
+// Laid whole in the mirror, so what goes up is what was measured here and no segment goes without the ones before it.
+fn laid(tree: &Path, here: &Here, damaged: &Seen) -> bool {
+    let Some((who, damaged_leaf)) = written_in(&damaged.name) else {
+        return false;
+    };
+    let Ok(all) = std::fs::read_dir(here.data.join(STORE).join(who)) else {
+        return false;
+    };
+    all.filter_map(|one| one.ok()).all(|one| {
+        let named = one.file_name();
+        let Some(leaf) = named.to_str() else {
+            return true;
+        };
+        let name = format!("{STORE}/{who}/{leaf}");
+        let Some(at) = path_of(tree, &name).filter(|_| mirrored(&name)) else {
+            return true;
+        };
+        if leaf != damaged_leaf && at.exists() {
+            return true;
+        }
+        let Ok(mut said) = std::fs::read(one.path()) else {
+            return false;
+        };
+        if leaf == LIVE {
+            said.truncate(
+                said.iter()
+                    .rposition(|one| *one == b'\n')
+                    .map_or(0, |at| at + 1),
+            );
+        }
+        // Lines of ours not sent yet may be only there, for the round to take back.
+        if std::fs::read(&at).is_ok_and(|further| further.starts_with(&said)) {
+            return true;
+        }
+        at.parent()
+            .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok())
+            && write_atomic(&at, &said).is_ok()
+    })
 }
 
 // A file that does not open looks the same as one read with another key, so another has to open first.
-fn something_opens(remote: &dyn Remote, index: &Index) -> bool {
+fn key_opens_there(remote: &dyn Remote, index: &Index) -> bool {
     let folds = remote.limits().folds_case;
+    let sealed = |one: &&Seen| !stays_plain(&one.name, folds);
     let mut others: Vec<&Seen> = index
         .tree
         .values()
         .map(|kept| &kept.seen)
-        .filter(|one| !stays_plain(&one.name, folds) && !index.owed.contains_key(&one.name))
+        .filter(sealed)
+        .filter(|one| !index.owed.contains_key(&one.name))
         .collect();
+    // With no other there, the mark of the cloud, asked before any round sends, already proved the key.
+    if others.is_empty() {
+        return index.owed.values().filter(sealed).count() == 1;
+    }
     others.sort_by_key(|one| one.bytes);
     others.truncate(TRIED);
     matches!(opens_one(remote, &others), Ok(Some(true)))

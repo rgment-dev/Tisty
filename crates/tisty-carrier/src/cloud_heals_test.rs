@@ -134,13 +134,17 @@ fn a_history_of_ours_damaged_in_the_cloud_goes_up_again_and_reaches_the_others()
 
 // Enough to close a segment, which then is never written again.
 fn wrote_past_a_segment(one: &Desk) {
-    let many = (0..5_001)
+    filled(&mut one.store(), 5_001);
+}
+
+fn filled(store: &mut Store, lines: usize) {
+    let many = (0..lines)
         .map(|at| Op::TaskAdd {
             id: Ulid::generate(),
             d: TaskAdd::new(format!("de muchas {at:04}"), "a0"),
         })
         .collect();
-    one.store().write_batch(many).unwrap();
+    store.write_batch(many).unwrap();
 }
 
 #[test]
@@ -426,27 +430,273 @@ fn two_that_answer_to_one_name_never_write_over_each_other() {
     three.agree(&["antes de cifrar"]);
 }
 
-#[test]
-fn the_history_of_this_computer_s_agents_is_sent_again_too() {
-    const THEIRS: &str = "store/dev_robot/active.tisty";
-    let three = Three::drive();
+const ROBOT: &str = "dev_robot";
+
+fn of_robot(one: &Desk) -> Store {
+    let robot = Desk {
+        here: Here {
+            device: ROBOT.into(),
+            ..one.here.clone()
+        },
+        carrier: one.carrier.clone(),
+    };
+    robot.store()
+}
+
+fn with_a_robot(three: &Three) -> Desk {
     let mut one = desk(&three.setting, "dev_a");
     one.carrier = three.all[0].carrier.clone();
-    one.here.agent = Some("dev_robot".into());
-    Store::open(one.here.data.join(STORE), DeviceId("dev_robot".into()))
-        .unwrap()
-        .append(Op::TaskAdd {
-            id: Ulid::generate(),
-            d: TaskAdd::new("de un asistente", "a0"),
-        })
-        .unwrap();
+    one.here.agent = Some(ROBOT.into());
+    of_robot(&one).append(titled("de un asistente")).unwrap();
     one.round(Way::Both);
-    let was = there(&three.fake, THEIRS);
-    harmed(&three.fake, THEIRS, Harm::Changed);
+    one
+}
+
+fn titled(title: &str) -> Op {
+    Op::TaskAdd {
+        id: Ulid::generate(),
+        d: TaskAdd::new(title, "a0"),
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Since {
+    Nothing,
+    AShortRound,
+    AMirrorFromNothing,
+}
+
+#[test]
+fn whatever_was_written_since_the_damage_never_keeps_it_from_going_up_again() {
+    for who in ["dev_a", ROBOT] {
+        for closes in [false, true] {
+            for since in [
+                Since::Nothing,
+                Since::AShortRound,
+                Since::AMirrorFromNothing,
+            ] {
+                let three = Three::drive();
+                let one = with_a_robot(&three);
+                let mut store = match who {
+                    ROBOT => of_robot(&one),
+                    _ => one.store(),
+                };
+                // Longer than what follows the closing, so the live one alone never reaches as far.
+                filled(&mut store, 300);
+                one.round(Way::Both);
+                harmed(
+                    &three.fake,
+                    &format!("store/{who}/active.tisty"),
+                    Harm::Changed,
+                );
+                match closes {
+                    true => filled(&mut store, 4_720),
+                    false => store
+                        .append(titled("despues del daño"))
+                        .map(|_| ())
+                        .unwrap(),
+                }
+                drop(store);
+                let closed = format!("store/{who}/000001.tisty");
+                assert_eq!(one.here.data.join(closed).exists(), closes, "{who}");
+                match since {
+                    Since::Nothing => {}
+                    Since::AShortRound => {
+                        three.fake.truncate_next(99);
+                        assert!(one.round(Way::Both).deferred.is_some());
+                        three.fake.truncate_next(0);
+                    }
+                    Since::AMirrorFromNothing => {
+                        std::fs::remove_dir_all(home_of(&three.setting, "dev_a")).unwrap();
+                    }
+                }
+
+                let left = one.round(Way::Both).deferred;
+
+                let at = format!("{who}, closes {closes}, {since:?}");
+                assert_eq!(left, None, "{at}");
+                let mine = one.here.data.join(STORE).join(who);
+                for segment in tisty_core::store::segments_in(&mine).unwrap() {
+                    let leaf = segment.file_name().unwrap().to_str().unwrap().to_string();
+                    let up = there(&three.fake, &format!("store/{who}/{leaf}"));
+                    assert!(up == std::fs::read(&segment).unwrap(), "{at}, {leaf}");
+                }
+                assert_eq!(one.round(Way::Both).deferred, None, "{at}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_closed_segment_of_the_agents_goes_up_again_though_the_mirror_started_over() {
+    let three = Three::drive();
+    let one = with_a_robot(&three);
+    filled(&mut of_robot(&one), 5_001);
+    one.round(Way::Both);
+    let closed = format!("store/{ROBOT}/000001.tisty");
+    let was = there(&three.fake, &closed);
+    harmed(&three.fake, &closed, Harm::Changed);
+    std::fs::remove_dir_all(home_of(&three.setting, "dev_a")).unwrap();
 
     assert_eq!(one.round(Way::Both).deferred, None);
 
-    assert_eq!(there(&three.fake, THEIRS), was);
+    assert!(there(&three.fake, &closed) == was);
+    assert_eq!(one.round(Way::Both).deferred, None);
+}
+
+#[test]
+fn a_computer_alone_with_a_single_file_there_sends_it_again() {
+    let (setting, fake) = drive();
+    let plain = desk(&setting, "dev_a");
+    plain.wrote("sin ningun documento");
+    plain.round(Way::Both);
+    to_the_end(&mut turned(&fake, &setting).unwrap());
+    let one = Desk {
+        here: plain.here.clone(),
+        carrier: Arc::new(Cloud::over(
+            Arc::new(sealed(&fake, 0)),
+            home_of(&setting, "dev_a"),
+        )),
+    };
+    one.round(Way::Both);
+    let sealed: Vec<String> = names_under(&fake, "sealed")
+        .into_iter()
+        .filter(|name| name != MARK_AT)
+        .collect();
+    assert_eq!(sealed, [format!("sealed/{LIVE}")]);
+    harmed(&fake, LIVE, Harm::Changed);
+
+    assert_eq!(one.round(Way::Both).deferred, None);
+
+    assert_eq!(
+        there(&fake, LIVE),
+        std::fs::read(one.here.data.join(LIVE)).unwrap()
+    );
+}
+
+#[test]
+fn a_history_broken_or_missing_a_segment_here_is_never_sent_over_the_damaged_one() {
+    for lost in [false, true] {
+        let three = Three::drive();
+        let [one, ..] = &three.all;
+        wrote_past_a_segment(one);
+        three.settled();
+        harmed(&three.fake, LIVE, Harm::Cut);
+        let was = body(&three.fake, &format!("sealed/{LIVE}"));
+        let closed = one.here.data.join("store/dev_a/000001.tisty");
+        match lost {
+            true => std::fs::remove_file(&closed).unwrap(),
+            false => {
+                let said = std::fs::read(&closed).unwrap();
+                std::fs::write(&closed, &said[..said.len() / 2]).unwrap();
+            }
+        }
+        std::fs::remove_dir_all(home_of(&three.setting, "dev_a")).unwrap();
+
+        let _ = one.carry(Way::Both, Holds::Everywhere);
+
+        assert!(
+            body(&three.fake, &format!("sealed/{LIVE}")) == was,
+            "lost {lost}"
+        );
+    }
+}
+
+#[test]
+fn a_damaged_file_cut_short_never_hides_that_more_was_sent_than_there_is_here() {
+    let three = Three::drive();
+    let [one, ..] = &three.all;
+    let aside = three.setting.room.path().join("old-data");
+    copied(&one.here.data, &aside);
+    one.wrote("lo que la copia vieja no tiene");
+    three.settled();
+    copied(&aside, &one.here.data);
+    let mirrored = home_of(&three.setting, "dev_a").join("tree").join(LIVE);
+    let said = std::fs::read(&mirrored).unwrap();
+    std::fs::write(&mirrored, &said[..said.len() / 3]).unwrap();
+    harmed(&three.fake, LIVE, Harm::Cut);
+    let was = body(&three.fake, &format!("sealed/{LIVE}"));
+
+    let _ = one.carry(Way::Both, Holds::Everywhere);
+
+    assert!(body(&three.fake, &format!("sealed/{LIVE}")) == was);
+}
+
+#[test]
+fn a_history_that_does_not_read_whole_here_is_never_chosen() {
+    use crate::cloud::{healing::ours_sent_again, index::Index};
+    for broken in [false, true] {
+        let three = Three::drive();
+        let [one, ..] = &three.all;
+        wrote_past_a_segment(one);
+        three.settled();
+        harmed(&three.fake, LIVE, Harm::Changed);
+        if broken {
+            let closed = one.here.data.join("store/dev_a/000001.tisty");
+            let said = std::fs::read(&closed).unwrap();
+            std::fs::write(&closed, &said[..said.len() / 2]).unwrap();
+        }
+        let remote = sealed(&three.fake, 0);
+        let mut index = Index::default();
+        let owed = remote.about(LIVE).unwrap().unwrap();
+        index.owed.insert(LIVE.into(), owed);
+        let tree = three.setting.room.path().join("tree");
+
+        let healing = ours_sent_again(&remote, &tree, &mut index, &one.here);
+
+        assert_eq!(healing.is_empty(), broken);
+    }
+}
+
+#[test]
+fn what_only_the_mirror_still_holds_is_never_written_over() {
+    let three = Three::drive();
+    let [one, ..] = &three.all;
+    let at = format!("sealed/{LIVE}");
+    let mut longer = body(&three.fake, &at);
+    longer.extend([7; 40]);
+    put_at(&*three.fake, &at, &longer);
+    one.wrote("la que tiene la copia");
+    let aside = three.setting.room.path().join("old-data");
+    copied(&one.here.data, &aside);
+    one.wrote("la que solo queda en el espejo");
+    three.fake.truncate_next(99);
+    assert!(one.round(Way::Both).deferred.is_some());
+    three.fake.truncate_next(0);
+    copied(&aside, &one.here.data);
+
+    three.settled();
+
+    three.agree(&[
+        "antes de cifrar",
+        "la que solo queda en el espejo",
+        "la que tiene la copia",
+    ]);
+}
+
+#[test]
+fn a_live_segment_from_before_the_last_one_closed_is_never_taken_for_what_was_damaged() {
+    let three = Three::drive();
+    let [one, ..] = &three.all;
+    let aside = three.setting.room.path().join("old-data");
+    let few = (0..200).map(|at| titled(&format!("antes {at}"))).collect();
+    one.store().write_batch(few).unwrap();
+    copied(&one.here.data, &aside);
+    // Closes the segment with fewer lines after it than the old copy holds.
+    let more = (0..4_850)
+        .map(|at| titled(&format!("luego {at:04}")))
+        .collect();
+    one.store().write_batch(more).unwrap();
+    three.settled();
+    harmed(&three.fake, LIVE, Harm::Changed);
+    let was = body(&three.fake, &format!("sealed/{LIVE}"));
+    copied(&aside, &one.here.data);
+    std::fs::remove_dir_all(home_of(&three.setting, "dev_a")).unwrap();
+    assert!(one.here.data.join(LIVE).metadata().unwrap().len() > was.len() as u64);
+
+    let _ = one.carry(Way::Both, Holds::Everywhere);
+
+    assert!(body(&three.fake, &format!("sealed/{LIVE}")) == was);
 }
 
 #[test]

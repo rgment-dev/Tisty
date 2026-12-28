@@ -473,14 +473,16 @@ impl Remote for Metered<'_> {
         gone
     }
 
-    fn damaged(&self, name: &str) -> Result<Option<Seen>, Hitch> {
+    fn damaged(&self, one: &Seen) -> Result<bool, Hitch> {
         self.allowed()?;
-        let found = self.remote.damaged(name);
+        let found = self.remote.damaged(one);
         if went_out(&found) {
-            let bytes = found
-                .as_ref()
-                .map_or(0, |one| one.as_ref().map_or(0, |one| one.bytes));
-            let units = self.charge_checked(2, self.limits.costs.fetch, bytes.saturating_mul(2));
+            let reads = 1 + u64::from(found.is_ok());
+            let units = self.charge_checked(
+                reads,
+                self.limits.costs.fetch,
+                one.bytes.saturating_mul(reads),
+            );
             self.weighed(&found, units, false);
         }
         found
