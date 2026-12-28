@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use std::time::Duration;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::untouched;
 
@@ -265,48 +266,104 @@ pub async fn guide(
     own: Option<bool>,
     tell: Option<bool>,
 ) -> Answer<docs::Doc> {
-    let (doc, sown) = sow_guide(&app, &session, alone.inner(), own).await?;
-    if sown && tell == Some(true) {
-        told_ready(&app, &doc);
+    let told = tell == Some(true);
+    let sown = sow_guide(
+        &session,
+        alone.inner(),
+        own,
+        &reach(&app),
+        crate::ROUND_WAITED_OUT,
+    )
+    .await;
+    match sown {
+        Ok((doc, sown)) => {
+            if sown && told {
+                told_ready(&app, &doc);
+            }
+            Ok(doc)
+        }
+        Err(why) => {
+            if told {
+                not_written(&why);
+                finish_guide(app.clone());
+            }
+            Err(why)
+        }
     }
-    Ok(doc)
 }
 
 fn told_ready(app: &tauri::AppHandle, doc: &docs::Doc) {
     let _ = crate::to_window::ToWindow::GuideReady(doc.id.clone()).to(app, "main");
 }
 
-/// A guide still on its way when the app closed is finished in the background at the next start, and told.
+fn not_written(why: &Refusal) {
+    witness::warn(
+        channel::CONFIG,
+        "the guide is not written yet",
+        &[("why", Fact::Why(why.code.to_string()))],
+    );
+}
+
+const GUIDE_TRIED_AGAIN: [Duration; 5] = [
+    Duration::from_secs(2),
+    Duration::from_secs(10),
+    Duration::from_secs(60),
+    Duration::from_secs(5 * 60),
+    Duration::from_secs(15 * 60),
+];
+
+/// A guide still on its way when the app closed, or refused after the welcome, is finished in the background and told.
 pub(crate) fn finish_guide(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let (session, alone) = (
             app.state::<Mutex<Session>>(),
             app.state::<crate::OneAtATime>(),
         );
-        match sow_guide(&app, &session, alone.inner(), None).await {
-            Ok((doc, true)) => told_ready(&app, &doc),
-            Ok(_) => {}
-            Err(why) => witness::warn(
-                channel::CONFIG,
-                "the guide left half written was not finished",
-                &[("why", Fact::Why(why.code.to_string()))],
-            ),
+        let sown = finished_guide(
+            &session,
+            alone.inner(),
+            &reach(&app),
+            crate::ROUND_WAITED_OUT,
+            &GUIDE_TRIED_AGAIN,
+        )
+        .await;
+        if let Some(doc) = sown {
+            told_ready(&app, &doc);
         }
     });
 }
 
+/// Tried until it is in, or nobody owes it any more; past the last wait it is left for the next start.
+pub(crate) async fn finished_guide(
+    session: &Mutex<Session>,
+    alone: &crate::OneAtATime,
+    reach: &impl Fn(&str) -> Option<std::path::PathBuf>,
+    within: Duration,
+    waits: &[Duration],
+) -> Option<docs::Doc> {
+    let mut waits = waits.iter();
+    while held(session).config.guide_sowing.is_some() {
+        match sow_guide(session, alone, None, reach, within).await {
+            Ok((doc, sown)) => return sown.then_some(doc),
+            Err(why) => not_written(&why),
+        }
+        tokio::time::sleep(*waits.next()?).await;
+    }
+    None
+}
+
 /// The guide found, or written; true when it was written here.
 async fn sow_guide(
-    app: &tauri::AppHandle,
     session: &Mutex<Session>,
     alone: &crate::OneAtATime,
     own: Option<bool>,
+    reach: &impl Fn(&str) -> Option<std::path::PathBuf>,
+    within: Duration,
 ) -> Answer<(docs::Doc, bool)> {
-    let reach = reach(app);
     {
         let mut session = held(session);
         if session.config.guide_sowing.is_none() {
-            if let Decided::Found(found) = decided(&mut session, own, &reach)? {
+            if let Decided::Found(found) = decided(&mut session, own, reach)? {
                 return Ok((found, false));
             }
             // Owed from here on: a turn never given, or a closing before it, still has the next start write it.
@@ -314,10 +371,17 @@ async fn sow_guide(
         }
     }
     // One at a time with a round, which would carry pages not yet told, and with a second asking, which would sow twice.
-    let _turn = alone.waited(crate::ROUND_WAITED_OUT).await?;
-    let sowing = match prepared(&mut held(session), own, &reach)? {
-        Prepared::Found(found) => return Ok((found, false)),
-        Prepared::Sow(sowing) => sowing,
+    let _turn = alone.waited(within).await?;
+    let sowing = {
+        let mut session = held(session);
+        // Restored while it waited: the guide is no longer owed, and would land over what came back.
+        if own.is_none() && session.config.guide_sowing.is_none() {
+            return Err(Refusal::of("noSuchDoc"));
+        }
+        match prepared(&mut session, own, reach)? {
+            Prepared::Found(found) => return Ok((found, false)),
+            Prepared::Sow(sowing) => sowing,
+        }
     };
     let (sowing, wrote) = tauri::async_runtime::spawn_blocking(move || {
         super::guiding::written(&sowing).map(|wrote| (sowing, wrote))
