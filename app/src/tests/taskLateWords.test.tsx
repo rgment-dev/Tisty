@@ -1011,6 +1011,62 @@ const bothRest = async (windows: readonly { rests: () => Promise<void> }[]) => {
   for (let one = 0; one < 4; one += 1) for (const each of windows) await each.rests();
 };
 
+it("typed over a save that landed unanswered are saved as they were left once Tisty starts again", async () => {
+  slowly();
+  const view = await opened();
+  disk.answering = new Promise(() => {});
+  await typed(plus(WAS));
+  await rests();
+  expect(disk.body).toBe(plus(WAS));
+  await typed(NEWER);
+  disk.shut = true;
+  await givesUp();
+  view.unmount();
+  await givesUp();
+  expect(disk.body).toBe(plus(WAS));
+  Object.assign(disk, { answering: null, shut: false });
+  vi.useRealTimers();
+  const again = await inWindow();
+  await bothRest([again]);
+  expect(disk.body).toBe(NEWER);
+  expect(again.says()).toBe(NEWER);
+  expect(again.asks()).toBe(false);
+  again.leaves();
+}, 8000);
+
+it("typed while a weave is sent again over what landed stay in the draft, never the ones before", async () => {
+  slowly();
+  const view = await opened();
+  disk.body = LATE;
+  stalled();
+  await typed(plus(NEWER));
+  await rests();
+  view.unmount();
+  answersAgain();
+  await givesUp();
+  const held = [0, 1].map(() => {
+    let go: () => void = () => undefined;
+    const waits = new Promise<void>((done) => {
+      go = done;
+    });
+    return { waits, go };
+  });
+  disk.weaving = held[0].waits;
+  await opened();
+  await typed(NEWER);
+  await rests();
+  expect(draftOf(KEY)?.words).toBe(NEWER);
+  disk.weaving = held[1].waits;
+  await act(async () => held[0].go());
+  await rests();
+  expect(disk.woven).toBe(3);
+  expect(draftOf(KEY)?.words).toBe(NEWER);
+  disk.weaving = null;
+  await act(async () => held[1].go());
+  await rests();
+  expect(disk.body).toBe(BOTH);
+}, 8000);
+
 it("typed in two windows at the same time are all kept, wherever each wrote", async () => {
   disk.body = "# Compras\n\nuna:\n\nmedio\n\notra:\n";
   const [one, other] = [await inWindow(), await inWindow()];

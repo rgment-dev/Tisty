@@ -441,7 +441,7 @@ function Written({
   const drafted = useCallback(
     (words: string, base: string) => {
       leftUnheard(key, sent.current);
-      keepDraft(key, { words, base });
+      keepDraft(key, { words, base, sent: [...sent.current.values()] });
     },
     [key],
   );
@@ -476,7 +476,9 @@ function Written({
   // Once the disk has moved on, what was typed over the old words is not written over the new.
   const stale = useRef(false);
   // A draft is woven over the body it was typed on, which is what the disk held then.
-  const known = useRef(left?.base ?? doc.body);
+  // One sent before Tisty was closed that the disk holds as it went is what the draft was typed over since.
+  const landedAs = left?.sent?.some((one) => one.trimEnd() === doc.body.trimEnd());
+  const known = useRef(landedAs ? doc.body : (left?.base ?? doc.body));
   // Of the body last read or saved here: a save goes over that one alone, and is refused when the disk holds another.
   const print = useRef(doc.print);
   const learnt = useRef(doc.body);
@@ -505,7 +507,7 @@ function Written({
         const turn = turned();
         const unheard = [...sent.current.keys()];
         sent.current.set(turn.n, mine);
-        caughtUp(mine, known.current);
+        caughtUp(typed.current, known.current);
         const told = () => {
           sent.current.clear();
           known.current = mine;
