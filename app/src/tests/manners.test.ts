@@ -111,6 +111,26 @@ describe("a tinted head", () => {
   });
 });
 
+describe("a change of focus", () => {
+  it("asks a row for what it holds, never for what lies under it, which restyles the window", () => {
+    const sheets = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => ({ name, body: readFileSync(`src/${name}`, "utf8") }));
+    const slow = [
+      ...sheets.filter(({ body }) => /:has\([^{}]*:focus[\w-]*\)+[ >+~]+[^\s,{]/.test(body)),
+      ...sources().filter(({ body }) => /group-has-\[[^\]]*:focus/.test(body)),
+    ];
+    expect(slow.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("still shows what a row keeps for whoever holds it", () => {
+    const sheet = readFileSync("src/index.css", "utf8");
+    expect(sheet).toMatch(/:has\(:focus-visible\) \{\s*--row-focused: 1;/);
+    expect(sheet).toMatch(/\.leaf-moves \{[^}]*opacity: var\(--row-focused, 0\.7\);/);
+    expect(sheet).toMatch(/\.leaf-put \{[^}]*opacity: var\(--row-focused, 0\);/);
+  });
+});
+
 describe("a column with a design of one's own", () => {
   it("scrolls whole where it does not fit, so its fonts are never cut", () => {
     const sheet = readFileSync(SIDE, "utf8");

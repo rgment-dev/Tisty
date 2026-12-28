@@ -223,7 +223,7 @@ describe("the document tree", () => {
     await userEvent.click(docsList().getByRole("button", { name: "Close trabajo" }));
 
     const chevron = docsList().getByRole("button", { name: "Open trabajo" }).lastElementChild;
-    expect(chevron?.getAttribute("class")).toContain("group-has-[:focus-visible]/row:opacity-100");
+    expect(chevron?.getAttribute("class")).toContain("opacity-(--row-focused,0)");
     expect(chevron?.getAttribute("class")).not.toContain("group-focus-within");
   });
 
