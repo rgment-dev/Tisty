@@ -1,9 +1,17 @@
+use std::sync::mpsc::RecvTimeoutError;
+
 use tauri::Manager;
+use tisty_core::Config;
+use tisty_core::config::Theme;
 use tisty_core::witness::{self, Fact, channel};
 
+use crate::Session;
 use crate::to_window::ToWindow;
 
 const BETWEEN: std::time::Duration = std::time::Duration::from_millis(150);
+
+// A history read from its cache is open well before this, so only a long wait is ever told.
+const SAID_AFTER: std::time::Duration = std::time::Duration::from_millis(800);
 
 #[derive(Clone, serde::Serialize)]
 pub struct Along {
@@ -11,28 +19,52 @@ pub struct Along {
     whole: u64,
 }
 
-/// The first start after the store's home changed copies it all, so the window says how far it is.
-pub fn begin(app: tauri::AppHandle, docs: Vec<String>) {
-    let shown = crate::engine::window(
-        &app,
-        "moving",
-        tauri::WebviewUrl::App(crate::refusing::page(crate::native::own_lang()).into()),
-    )
-    .title("Tisty")
-    .inner_size(440.0, 170.0)
-    .resizable(false)
-    .maximizable(false)
-    .minimizable(false)
-    .closable(false)
-    .center()
-    .build();
-    if let Err(why) = shown {
-        witness::warn(
-            channel::WINDOW,
-            "the window that shows the store moving would not open",
-            &[("why", Fact::Why(why.to_string()))],
-        );
+/// What this start was asked for, kept until there is a session to answer it from.
+pub struct Asked {
+    pub viewing: bool,
+    pub docs: Vec<String>,
+    pub argv: Vec<String>,
+}
+
+#[derive(Clone, Copy)]
+enum Notice {
+    Moving,
+    Reading,
+}
+
+fn noticed(app: &tauri::AppHandle, notice: Notice, seen: bool) {
+    let mut page = crate::refusing::page(crate::native::own_lang());
+    if matches!(notice, Notice::Reading) {
+        page.push_str("&reading");
     }
+    if seen {
+        page.push_str("&seen");
+    }
+    let shown = crate::engine::window(app, "moving", tauri::WebviewUrl::App(page.into()))
+        .title("Tisty")
+        .inner_size(440.0, 170.0)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .closable(false)
+        // Its page shows it once drawn, so a history that is ready by then never leaves an empty box behind.
+        .visible(false)
+        .center()
+        .build();
+    match shown {
+        Ok(window) if seen => crate::viewing::shown_late(&window),
+        Ok(_) => {}
+        Err(why) => witness::warn(
+            channel::WINDOW,
+            "the window that says why Tisty takes long to open would not open",
+            &[("why", Fact::Why(why.to_string()))],
+        ),
+    }
+}
+
+/// The first start after the store's home changed copies it all, so the window says how far it is.
+pub fn begin(app: tauri::AppHandle, asked: Asked) {
+    noticed(&app, Notice::Moving, true);
     std::thread::spawn(move || {
         let mut last: Option<std::time::Instant> = None;
         tisty_core::paths::settle_home_telling(&mut |done, whole| {
@@ -42,16 +74,68 @@ pub fn begin(app: tauri::AppHandle, docs: Vec<String>) {
             last = Some(std::time::Instant::now());
             let _ = ToWindow::Moving(Along { done, whole }).to(&app, "moving");
         });
-        let back = app.clone();
-        let _ = app.run_on_main_thread(move || settled_in(&back, docs));
+        settles(&app, Session::open(), asked);
     });
 }
 
-fn settled_in(app: &tauri::AppHandle, docs: Vec<String>) {
-    if let Err(why) = crate::opened(app, !docs.is_empty()) {
+/// Opens the session apart from the window's thread. A history that takes long to read, as after an update that reads it
+/// whole, is told in a window at once and ends the start by itself: then there is no session to give back.
+pub fn read(
+    app: &tauri::AppHandle,
+    asked: Asked,
+) -> Result<Option<Session>, Box<dyn std::error::Error>> {
+    // A document asked for is found through the history too, so only a loose file opens without this notice.
+    let (seen, theme) = seen_at_once(asked.viewing && asked.docs.is_empty());
+    let (hand, taken) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = hand.send(Session::open());
+    });
+    match taken.recv_timeout(SAID_AFTER) {
+        Ok(Ok(session)) => return Ok(Some(session)),
+        Ok(Err(why)) => crate::refused(app, &why),
+        Err(RecvTimeoutError::Disconnected) => return Err("the session broke as it opened".into()),
+        Err(RecvTimeoutError::Timeout) => {}
+    }
+    app.state::<crate::starting::Starting>().takes_long();
+    noticed(app, Notice::Reading, seen);
+    crate::answers::settings::appearance(app, theme);
+    let app = app.clone();
+    std::thread::spawn(move || match taken.recv() {
+        Ok(session) => settles(&app, session, asked),
+        Err(_) => app.exit(1),
+    });
+    Ok(None)
+}
+
+// Only the settings are read: they say whether an update brought Tisty back, long before the history does.
+fn seen_at_once(viewing: bool) -> (bool, Option<Theme>) {
+    let config = tisty_core::Paths::resolve()
+        .and_then(|paths| Config::load(&paths.config_file()))
+        .ok()
+        .flatten();
+    let found = config
+        .as_ref()
+        .and_then(|config| config.found_version.as_deref());
+    let back = crate::waking::came_back(crate::update::route().route, found, crate::HERE);
+    let seen = back || !(crate::waking::hushed() || viewing);
+    (seen, config.and_then(|config| config.theme))
+}
+
+fn settles(app: &tauri::AppHandle, session: tisty_core::Result<Session>, asked: Asked) {
+    match session {
+        Ok(session) => {
+            let back = app.clone();
+            let _ = app.run_on_main_thread(move || settled_in(&back, session, asked));
+        }
+        Err(why) => crate::refused(app, &why),
+    }
+}
+
+fn settled_in(app: &tauri::AppHandle, session: Session, asked: Asked) {
+    if let Err(why) = crate::opened(app, session, asked.viewing) {
         witness::error(
             channel::WINDOW,
-            "the window could not open after the store moved",
+            "the window could not open after the store was ready",
             &[("why", Fact::Why(why.to_string()))],
         );
         app.exit(1);
@@ -60,7 +144,9 @@ fn settled_in(app: &tauri::AppHandle, docs: Vec<String>) {
     if let Some(moving) = app.get_webview_window("moving") {
         let _ = moving.close();
     }
-    crate::viewing::to_docs(app, docs);
+    crate::viewing::told_of_edits(app, &asked.argv);
+    crate::viewing::told_of_tasks(app, &asked.argv);
+    crate::viewing::to_docs(app, asked.docs);
     // Asked while there was nothing to answer from, and kept whole, so no page has to load again.
     crate::starting::answer(app);
 }

@@ -25,7 +25,8 @@ pub fn on_the_windows_thread() -> bool {
 // Tauri builds the configured windows before the app's own setup, so a page can ask before the store is open.
 pub struct Starting {
     open: AtomicBool,
-    moving: AtomicBool,
+    long: AtomicBool,
+    called: AtomicBool,
     kept: Mutex<Option<Vec<Call>>>,
 }
 
@@ -33,7 +34,8 @@ impl Default for Starting {
     fn default() -> Self {
         Self {
             open: AtomicBool::new(false),
-            moving: AtomicBool::new(false),
+            long: AtomicBool::new(false),
+            called: AtomicBool::new(false),
             kept: Mutex::new(Some(Vec::new())),
         }
     }
@@ -44,15 +46,24 @@ impl Starting {
         self.open.load(Ordering::Acquire)
     }
 
-    /// The store is on its way to its new home, which may take minutes.
-    pub fn moves(&self) {
-        self.moving.store(true, Ordering::Release);
+    /// The store is on its way to its new home, or a long history is being read: that may take minutes.
+    pub fn takes_long(&self) {
+        self.long.store(true, Ordering::Release);
     }
 
-    // A file opened on its own is read with no store, so it is not made to wait for the move.
+    /// The person asked for the window meanwhile, so it shows even in a start that keeps out of sight.
+    pub fn call(&self) {
+        self.called.store(true, Ordering::Release);
+    }
+
+    pub fn called(&self) -> bool {
+        self.called.load(Ordering::Acquire)
+    }
+
+    // A file opened on its own is read with no store, so it is not made to wait for either.
     fn holds(&self, window: &str) -> bool {
         let apart = window.starts_with(crate::viewing::VIEWER);
-        !self.over() && !(apart && self.moving.load(Ordering::Acquire))
+        !self.over() && !(apart && self.long.load(Ordering::Acquire))
     }
 
     pub fn keep(&self, call: Call) -> Option<Call> {

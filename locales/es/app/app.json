@@ -610,6 +610,8 @@
   "newDoc": "Documento nuevo",
   "noDocsYet": "Ningún documento todavía",
   "untitledDoc": "Sin título",
+  "readingTitle": "Preparando tu historia…",
+  "readingWhy": "Tisty se abre solo al terminar. Con mucha historia, tarda cerca de un minuto.",
   "movingTitle": "Llevando tus datos a un lugar más seguro",
   "movingWhy": "Tisty está sacando tus tareas y documentos de la carpeta propia de la app, donde desinstalarla podría borrarlos. Pasa una sola vez, y no se pierde nada si se corta a la mitad.",
   "movingAlong": "{{name}} de {{other}}",

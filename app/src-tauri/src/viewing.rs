@@ -793,7 +793,7 @@ pub(crate) fn open(app: &AppHandle, shown: Shown) {
 }
 
 // Should the page never say so, the window is not left hidden for good.
-fn shown_late(window: &tauri::WebviewWindow) {
+pub(crate) fn shown_late(window: &tauri::WebviewWindow) {
     let late = window.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(2));

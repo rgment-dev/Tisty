@@ -44,6 +44,7 @@ const label = getCurrentWindow().label;
 const quick = label === "quick";
 if (label === "main") void translucencyMatched();
 if (quick) document.documentElement.classList.add("quick");
+if (label === "moving") document.documentElement.classList.add("framed");
 if (label === "main") void backed();
 
 const drawn = () =>

@@ -644,11 +644,11 @@ pub(crate) fn as_asked_for(at: &std::path::Path) -> std::path::PathBuf {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 fn settled(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    // The move answers the pages itself once it is over: until then there is no store to answer from.
+    // A start that goes on after setup answers the pages itself once it is over: until then there is no store to answer from.
     let moves = tisty_core::paths::home_moves();
     let done = settling(app, moves);
-    if moves {
-        return done;
+    if matches!(done, Ok(Ends::Later)) {
+        return Ok(());
     }
     // What the pages asked meanwhile is answered once setup has returned, never inside it.
     let handle = app.handle().clone();
@@ -659,10 +659,16 @@ fn settled(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     {
         app.state::<starting::Starting>().finish();
     }
-    done
+    done.map(|_| ())
 }
 
-fn settling(app: &mut tauri::App, moves: bool) -> Result<(), Box<dyn std::error::Error>> {
+/// Whether the start is over as setup returns, or ends by itself once a store has moved or a long history is read.
+enum Ends {
+    Here,
+    Later,
+}
+
+fn settling(app: &mut tauri::App, moves: bool) -> Result<Ends, Box<dyn std::error::Error>> {
     std::thread::spawn(|| answers::printing::swept(&std::env::temp_dir()));
     let argv = waking::said();
     let here = std::env::current_dir().ok();
@@ -670,18 +676,28 @@ fn settling(app: &mut tauri::App, moves: bool) -> Result<(), Box<dyn std::error:
     app.state::<viewing::Views>().started(&mut wanted);
     app.manage(booking::here(app.handle()));
     let docs = viewing::docs_asked(app.handle(), &argv);
+    let viewing = !(wanted.is_empty() && docs.is_empty());
+    let asked = moving::Asked {
+        viewing: if moves { !docs.is_empty() } else { viewing },
+        docs: docs.clone(),
+        argv: argv.clone(),
+    };
     if moves {
-        app.state::<starting::Starting>().moves();
-        moving::begin(app.handle().clone(), docs);
+        app.state::<starting::Starting>().takes_long();
+        moving::begin(app.handle().clone(), asked);
         viewing::show(app.handle(), wanted);
-        return Ok(());
+        return Ok(Ends::Later);
     }
-    opened(app.handle(), !(wanted.is_empty() && docs.is_empty()))?;
+    let Some(session) = moving::read(app.handle(), asked)? else {
+        viewing::show(app.handle(), wanted);
+        return Ok(Ends::Later);
+    };
+    opened(app.handle(), session, viewing)?;
     viewing::told_of_edits(app.handle(), &argv);
     viewing::told_of_tasks(app.handle(), &argv);
     viewing::to_docs(app.handle(), docs);
     viewing::show(app.handle(), wanted);
-    Ok(())
+    Ok(Ends::Here)
 }
 
 // Spent on the first look: kept, it would show a copy later reopened hidden until the next check.
@@ -694,56 +710,55 @@ fn back_from_an_update(session: &mut Session) -> bool {
     back
 }
 
+/// The session would not open, so Tisty says why and goes.
+pub(crate) fn refused(app: &tauri::AppHandle, why: &tisty_core::Error) -> ! {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    witness::error(channel::WINDOW, "the session would not open", &why.told());
+    for window in app.webview_windows().values() {
+        let _ = window.close();
+    }
+    let behind = match why {
+        tisty_core::Error::UnsupportedVersion { device, .. } => Some(behind_here(device)),
+        _ => None,
+    };
+    let said = app
+        .dialog()
+        .message(match (&behind, why) {
+            (Some((told, ..)), _) => told.clone(),
+            (None, tisty_core::Error::StoreNotMoved(said)) => {
+                refusing::not_moved_words(native::own_lang(), said)
+            }
+            (None, tisty_core::Error::MalformedEvent { .. }) => {
+                refusing::damaged_words(native::own_lang())
+            }
+            (None, tisty_core::Error::TornTail { .. }) => {
+                refusing::still_writing_words(native::own_lang())
+            }
+            (None, _) => why.to_string(),
+        })
+        .kind(MessageDialogKind::Error)
+        .title("Tisty");
+    if let Some((_, yes, no)) = behind {
+        if said
+            .buttons(MessageDialogButtons::OkCancelCustom(yes.into(), no.into()))
+            .blocking_show()
+        {
+            let _ = tauri_plugin_opener::open_url(
+                where_it_comes_from(native::own_lang()),
+                None::<&str>,
+            );
+        }
+    } else {
+        said.blocking_show();
+    }
+    std::process::exit(1);
+}
+
 pub(crate) fn opened(
     app: &tauri::AppHandle,
+    mut session: Session,
     viewing: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let mut session = match Session::open() {
-        Ok(session) => session,
-        Err(why) => {
-            use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-            witness::error(channel::WINDOW, "the session would not open", &why.told());
-            for window in app.webview_windows().values() {
-                let _ = window.close();
-            }
-            let behind = match &why {
-                tisty_core::Error::UnsupportedVersion { device, .. } => Some(behind_here(device)),
-                _ => None,
-            };
-            let said = app
-                .dialog()
-                .message(match (&behind, &why) {
-                    (Some((told, ..)), _) => told.clone(),
-                    (None, tisty_core::Error::StoreNotMoved(said)) => {
-                        refusing::not_moved_words(native::own_lang(), said)
-                    }
-                    (None, tisty_core::Error::MalformedEvent { .. }) => {
-                        refusing::damaged_words(native::own_lang())
-                    }
-                    (None, tisty_core::Error::TornTail { .. }) => {
-                        refusing::still_writing_words(native::own_lang())
-                    }
-                    (None, _) => why.to_string(),
-                })
-                .kind(MessageDialogKind::Error)
-                .title("Tisty");
-            if let Some((_, yes, no)) = behind {
-                if said
-                    .buttons(MessageDialogButtons::OkCancelCustom(yes.into(), no.into()))
-                    .blocking_show()
-                {
-                    let _ = tauri_plugin_opener::open_url(
-                        where_it_comes_from(native::own_lang()),
-                        None::<&str>,
-                    );
-                }
-            } else {
-                said.blocking_show();
-            }
-            std::process::exit(1);
-        }
-    };
-
     runs::began(&session.paths);
 
     for at in backup::leftovers(session.paths.data()) {
@@ -883,7 +898,8 @@ pub(crate) fn opened(
 
     if let Some(window) = app.get_webview_window("main") {
         Current.proofread(&window);
-        let seen = came_back || !(waking::hushed() || viewing);
+        let called = app.state::<starting::Starting>().called();
+        let seen = came_back || called || !(waking::hushed() || viewing);
         waking::returns(seen);
         Current.page_seen(app, seen);
         desktop::fitted(&window, seen);

@@ -610,6 +610,8 @@
   "newDoc": "New document",
   "noDocsYet": "No documents yet",
   "untitledDoc": "Untitled",
+  "readingTitle": "Getting your history ready…",
+  "readingWhy": "Tisty opens by itself when it is done. A long history takes about a minute.",
   "movingTitle": "Moving your data somewhere safer",
   "movingWhy": "Tisty is moving your tasks and documents out of the app's own folder, where uninstalling could delete them. It happens once, and nothing is lost if it stops halfway.",
   "movingAlong": "{{name}} of {{other}}",

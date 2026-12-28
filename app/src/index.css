@@ -470,6 +470,11 @@ label:has(> input.sr-only:focus-visible) {
   overflow: visible;
 }
 
+/* A window the system frames has corners of its own. */
+.framed #root {
+  border-radius: 0;
+}
+
 .ribbon {
   position: sticky;
   top: 0;

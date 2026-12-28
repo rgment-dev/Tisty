@@ -6,7 +6,10 @@ import Moving from "../Moving";
 
 const bus = vi.hoisted(() => ({
   heard: new Map<string, ((said: { payload: unknown }) => void)[]>(),
+  show: vi.fn(() => Promise.resolve()),
 }));
+
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ show: bus.show }) }));
 
 vi.mock("@tauri-apps/api/event", () => ({
   listen: (named: string, fn: (said: { payload: unknown }) => void) => {
@@ -19,7 +22,10 @@ const told = (payload: unknown) => {
   for (const fn of bus.heard.get("moving") ?? []) fn({ payload });
 };
 
-beforeEach(() => bus.heard.clear());
+beforeEach(() => {
+  bus.heard.clear();
+  bus.show.mockClear();
+});
 
 describe("the window that shows the store moving", () => {
   it("says it is getting ready before the first word arrives", () => {
@@ -57,5 +63,28 @@ describe("the language of the moving window", () => {
     expect(screen.getByText("Llevando tus datos a un lugar más seguro")).toBeTruthy();
     window.history.pushState({}, "", "/");
     adopt("en");
+  });
+});
+
+describe("the window that shows a long history being read", () => {
+  it("says so in its language, with a bar that promises no measure", () => {
+    window.history.pushState({}, "", "/?locale=es&reading");
+    render(<Moving />);
+
+    expect(screen.getByRole("heading").textContent).toBe("Preparando tu historia…");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBeNull();
+    window.history.pushState({}, "", "/");
+    adopt("en");
+  });
+
+  it("shows its window once drawn, unless the start keeps out of sight", () => {
+    window.history.pushState({}, "", "/?locale=en&reading");
+    render(<Moving />).unmount();
+    expect(bus.show).not.toHaveBeenCalled();
+
+    window.history.pushState({}, "", "/?locale=en&reading&seen");
+    render(<Moving />);
+    expect(bus.show).toHaveBeenCalledTimes(1);
+    window.history.pushState({}, "", "/");
   });
 });
