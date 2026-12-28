@@ -9,7 +9,13 @@ type Sent = { n: number; words: string };
 
 type Left = Sent & { stuck: boolean };
 
-type Holder = { flush: () => void; resend?: () => void; holding?: () => boolean };
+type Holder = {
+  flush: () => void;
+  resend?: () => void;
+  holding?: () => boolean;
+  /** The task whose own page it saves. */
+  task?: string;
+};
 
 type Line = { last: Promise<unknown>; era: number };
 
@@ -153,6 +159,8 @@ export const holds = (flush: () => void, also: Omit<Holder, "flush"> = {}): (() 
 };
 
 type Field = {
+  /** What its page goes with: its task and the one that is a part of, or its document. */
+  readonly of?: () => readonly (string | undefined)[];
   readonly open: () => boolean;
   readonly handed: () => Promise<boolean>;
 };
@@ -164,6 +172,13 @@ export const handsOver = (field: Field): (() => void) => {
   return () => {
     fields.delete(field);
   };
+};
+
+/** A field whose page goes before its words are in: whoever waits for the task, or for the app, waits for them too. */
+export const partsWith = (of: readonly (string | undefined)[], handed: Promise<unknown>): void => {
+  const soon = within(handed.then(() => true));
+  const gone = handsOver({ of: () => of, open: () => true, handed: () => soon });
+  void soon.catch(() => {}).finally(gone);
 };
 
 const handedOver = async (): Promise<boolean> =>
@@ -183,9 +198,36 @@ export const settled = async (): Promise<void> => {
   await landed();
 };
 
+const HANDED_MS = 3000;
+
+// A field open on a page gives its words before that page closes with a task, but never holds the task for long.
+// Answers with the pages asked, which still have those words to save.
+export const handedBy = async (...pages: string[]): Promise<string[]> => {
+  const until = Date.now() + HANDED_MS;
+  const goes = (one: Field) => one.of?.().some((page) => page && pages.includes(page));
+  const asked = new Set<Field>();
+  const owing: string[] = [];
+  // A cell closed by being asked may be on its way only once its page is gone, so whoever is left is looked for again.
+  for (;;) {
+    const its = [...fields].filter((one) => !asked.has(one) && goes(one) && one.open());
+    if (its.length === 0 || Date.now() >= until) return owing;
+    for (const one of its) {
+      asked.add(one);
+      owing.push(...(one.of?.() ?? []).filter((page) => page !== undefined));
+    }
+    const handed = Promise.allSettled(its.map((one) => one.handed()));
+    await within(handed, until - Date.now()).catch(() => {});
+  }
+};
+
 export const settledFor = async (task: string, flush = true): Promise<void> => {
-  if (flush) for (const one of holders) one.flush();
-  const its = [taskKey(task), `settle:${task}`];
+  const pages = new Set([task]);
+  if (flush) {
+    for (const page of await handedBy(task)) pages.add(page);
+    // Its own page is about to close, so it settles as when it is left; the others only save.
+    for (const one of holders) (one.task === task ? (one.resend ?? one.flush) : one.flush)();
+  }
+  const its = [...pages].flatMap((page) => [taskKey(page), `settle:${page}`]);
   for (let round = 0; round < 2; round += 1)
     await Promise.allSettled(its.map((key) => lines.get(key)?.last));
 };

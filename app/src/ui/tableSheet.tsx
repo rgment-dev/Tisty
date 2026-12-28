@@ -58,6 +58,8 @@ type Ways = {
   readonly fail: (problem: unknown) => void;
   readonly seat: () => Seated["seat"];
   readonly lost: (notice: string) => void;
+  /** Words of a cell whose page is gone, on their way to it still. */
+  readonly leaves?: (kept: Promise<unknown>) => void;
   readonly keeps?: () => ((was: string, next: string) => boolean) | null;
   readonly aside: () => ((words: string) => void) | null;
   /** Counts each new drawing of the page. */
@@ -294,10 +296,11 @@ export const useTables = (
   const movedOff = (here: Opened, edits: TableEdit[]) => {
     letGo(here);
     if (!here.seat?.current && !here.keeps && !here.aside) return said.current.lost(t("tableLost"));
-    tableEdit(here.was, here.at, ...edits).then(
+    const kept = tableEdit(here.was, here.at, ...edits).then(
       (next) => keptAway(here, next),
       () => said.current.lost(t("tableLost")),
     );
+    said.current.leaves?.(kept);
   };
 
   /** What was asked of a cell ends in its own document, wherever the sheet is by the time it is answered. */

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Filed } from "../core";
+import { askWith } from "../closing";
+import { complete, type Filed } from "../core";
 import Docs from "../ui/Docs";
 
 const BODY = "# uno\n\n```math\nx^2\n```\n";
@@ -10,6 +11,9 @@ const DRAWN =
 
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
+  away: false,
+  leaving: [] as unknown[],
+  slow: 0,
 }));
 
 vi.mock("../desk", async (real) => ({
@@ -21,9 +25,18 @@ vi.mock("@tauri-apps/api/core", async () => ({
   invoke: (await import("./opened")).opening((cmd: string, args?: Record<string, unknown>) => {
     ipc.calls.push({ cmd, args: args ?? {} });
     if (cmd === "doc_read") return Promise.resolve(BODY);
+    if (cmd === "docs_leaving") return Promise.resolve(ipc.leaving);
+    if (cmd === "complete") ipc.away = true;
+    if (cmd === "doc_write" && ipc.away)
+      return Promise.reject({ code: "documentAway", name: "uno" });
     if (cmd === "piece_in_place") return Promise.resolve("x^2\n");
     if (cmd === "piece_put_back")
-      return Promise.resolve(String(args?.text).replace("x^2", String(args?.now).trim()));
+      return new Promise((done) =>
+        setTimeout(
+          () => done(String(args?.text).replace("x^2", String(args?.now).trim())),
+          ipc.slow,
+        ),
+      );
     if (cmd === "doc_drawn" || cmd === "doc_placed")
       return Promise.resolve(new TextEncoder().encode(DRAWN).buffer);
     return Promise.resolve(null);
@@ -90,7 +103,7 @@ const holds = (words: string) =>
 
 beforeAll(() => import("../ui/Sheet"), 30000);
 beforeEach(() => {
-  ipc.calls = [];
+  Object.assign(ipc, { calls: [], away: false, leaving: [], slow: 0 });
   localStorage.clear();
 });
 afterEach(cleanup);
@@ -117,6 +130,28 @@ describe("a formula left open on a document that nobody can write any more", () 
 
     await waitFor(() => expect(saved()).toEqual(["uno"]), SOON);
     expect(JSON.stringify({ ...localStorage })).not.toContain("tisty.aside");
+  });
+
+  it.each([
+    ["in sight", null],
+    ["just left for another", "dos"],
+    ["just closed", ""],
+  ])("is saved before its document goes with a task that is completed, %s", async (_, next) => {
+    Object.assign(ipc, { slow: 60, leaving: [{ task: "t1", file: "uno", title: "uno" }] });
+    askWith(async () => []);
+    const view = render(docs(filed()));
+    await formulaOpen(view.container);
+
+    if (next) view.rerender(docs(filed(), next));
+    else if (next === "") view.unmount();
+    await complete("t1");
+
+    const order = ipc.calls
+      .map((one) => one.cmd)
+      .filter((cmd) => /^(doc_write|complete)$/.test(cmd));
+    expect(order).toEqual(["doc_write", "complete"]);
+    expect(saved()).toEqual(["uno"]);
+    askWith(null);
   });
 
   it.each([

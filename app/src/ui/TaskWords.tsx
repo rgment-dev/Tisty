@@ -124,8 +124,7 @@ const real = (said: unknown): TaskDoc | null => {
   return typeof one?.file === "string" && typeof one.body === "string" ? (one as TaskDoc) : null;
 };
 
-const pageOf = (id: string): Promise<TaskDoc | null> =>
-  within(taskDocOpen(id, turnHeld())).then(real);
+const pageOf = (id: string): Promise<TaskDoc | null> => taskDocOpen(id, turnHeld()).then(real);
 
 export default function TaskWords({
   task,
@@ -266,7 +265,10 @@ export default function TaskWords({
     setTurn((one) => one + 1);
     onWentBack?.();
   };
-  const cardsShown = useMemo(() => ({ tasks: true, here: task.id, heard: task }), [task]);
+  const cardsShown = useMemo(
+    () => ({ tasks: true, here: task.id, whole: task.part_of, heard: task }),
+    [task],
+  );
   const past = useEarlier({
     file: doc?.file || undefined,
     title: task.title,
@@ -485,7 +487,7 @@ function Written({
       while (await wove()) {
         landed();
         if (typed.current === mine) {
-          const found = await pageOf(task.id).catch(() => null);
+          const found = await within(pageOf(task.id)).catch(() => null);
           if (typed.current === mine) return found ?? true;
         }
         from = mine;
@@ -697,11 +699,12 @@ function Written({
   useEffect(
     () =>
       holds(() => flushing.current(), {
+        task: task.id,
         resend: () => parting.current(),
         // Words on the screen the disk does not hold yet: leaving the app asks first.
         holding: () => typed.current !== known.current,
       }),
-    [],
+    [task.id],
   );
   // Words that moved on the disk reach the page only when nothing typed is waiting; otherwise they are woven.
   // The sheet takes them where they changed, so the caret and the block being written stay put.
