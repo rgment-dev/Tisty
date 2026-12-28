@@ -148,3 +148,18 @@ describe("the font of a design", () => {
     expect(sheet).toMatch(/figure\.code,[^{]*\{\s*font-family: var\(--own-font\);/);
   });
 });
+
+describe("a list that scrolls", () => {
+  const sheet = readFileSync("src/index.css", "utf8");
+
+  it("asks nothing of what it holds, which would restyle every row at each tick", () => {
+    expect(sheet).not.toMatch(/\.scroller[^\s{,>+~]*:has\(/);
+  });
+
+  it("keeps the tree's rows clear of its pinned head, and lets a drag through it", () => {
+    expect(sheet).toMatch(
+      /\[data-tree\]:has\(\.pinned-head\) \[data-row\] \{\s*scroll-margin-top: calc\(/,
+    );
+    expect(sheet).toMatch(/\[data-tree\]\.carrying \.pinned-head \{\s*pointer-events: none;/);
+  });
+});

@@ -34,6 +34,8 @@ fn said_while_judging(hitch: Hitch) -> String {
     let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
     let room = tempfile::tempdir().unwrap();
     let at = room.path().join("tisty.log");
+    // Every other test writes here too, and whichever makes the file heads it over what another just wrote.
+    std::fs::write(&at, "").unwrap();
     tisty_core::witness::keeps(at.clone(), true);
 
     let _ = judge(hitch, "drive");

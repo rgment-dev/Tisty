@@ -1516,6 +1516,40 @@ fn tags_an_earlier_build_took_from_an_agent_s_words_go_and_its_approval_stays() 
 }
 
 #[test]
+fn taking_old_tags_off_never_makes_an_agent_s_older_words_the_last_ones() {
+    use tisty_core::docs::{Carried, print_of_text};
+    let mut room = room();
+    room.bring(&[".claude/CLAUDE.md"]);
+    let (file, body) = bodies(&room.session)[0].clone();
+    let docs = &room.session.state.docs;
+    let id = docs.values().find(|one| one.file == file).unwrap().id;
+    let data = room.session.paths.data().to_path_buf();
+    let mut agreed = Carried::read(&data);
+    agreed.keep(&file, &print_of_text(&body));
+    agreed.save(&data).unwrap();
+    let last = format!("{body}\nWritten elsewhere.\n");
+    let mut said = tisty_core::event::Said::of(&last);
+    said.tags = Some(vec![tisty_core::Tag::new("always").unwrap()]);
+    let elsewhere = tisty_core::DeviceId("dev_elsewhere".into());
+    tisty_core::Store::open(room.session.paths.store(), elsewhere)
+        .unwrap()
+        .append(Op::DocSaid { id, d: said })
+        .unwrap();
+    room.session.reload().unwrap();
+    assert_eq!(
+        room.session.state.docs[&id].print,
+        Some(print_of_text(&last))
+    );
+
+    untagged(&mut room.session);
+
+    assert_eq!(
+        room.session.state.docs[&id].print,
+        Some(print_of_text(&last))
+    );
+}
+
+#[test]
 fn a_proposal_another_process_wrote_survives_a_window_write_made_before_it_read_again() {
     let mut room = room();
     room.bring(&[".claude/CLAUDE.md", ".codex/AGENTS.md"]);
