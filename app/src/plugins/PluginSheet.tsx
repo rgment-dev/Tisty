@@ -50,7 +50,7 @@ const useOwner = (id: string) => useHosted().plugins.find((one) => one.id === id
 interface BorderProps {
   readonly plugin: string;
   readonly plain: boolean;
-  /** A card always shows its file: Markdown is only where the card failed. */
+  /** A card always shows its file: Markdown is only where the card failed, and whose card it is stays said. */
   readonly always?: boolean;
   readonly onTurn: (plain: boolean) => void;
   /** Who may read it, for a type that has a door. */
@@ -68,15 +68,15 @@ export function SheetBorder({
   shared,
 }: BorderProps) {
   const name = useOwner(plugin)?.name ?? plugin;
-  const told = plain || !always;
+  const turns = plain || !always;
   return (
     <div
       data-sheet-border
       className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 px-4 pb-1 text-[11.5px] text-faint"
     >
       {children}
-      {told && !plain && <span className="min-w-0 truncate">{fill("pluginSheetBy", name)}</span>}
-      {told && (
+      {!plain && <span className="min-w-0 truncate">{fill("pluginSheetBy", name)}</span>}
+      {turns && (
         <button
           type="button"
           onClick={() => onTurn(!plain)}

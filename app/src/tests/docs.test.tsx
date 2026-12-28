@@ -2012,12 +2012,12 @@ describe("an agent's document", () => {
     screen.getByRole("button", { name: fill(word, "Agents") });
   const border = () => document.querySelector("[data-sheet-border]") as HTMLElement;
 
-  it("lies under its plugin's card, without its lines and with no column beside", async () => {
+  it("lies under its plugin's card, signed, without its lines and with no column beside", async () => {
     opened();
     await cardShown(FILE);
     await waitFor(() => expect(editorNow().value).toBe("# Reglas\n\nSé breve.\n"));
     expect(editorNow().readOnly).toBe(true);
-    expect(border().textContent).not.toContain(fill("pluginSheetBy", "Agents"));
+    expect(border().textContent).toContain(fill("pluginSheetBy", "Agents"));
     for (const word of ["pluginSheetPlain", "pluginSheetWith"] as const)
       expect(screen.queryByRole("button", { name: fill(word, "Agents") })).toBeNull();
     expect(document.querySelector("[data-beside]")).toBeNull();
@@ -2295,6 +2295,18 @@ describe("an agent's document", () => {
     setOpen([]);
     opened();
     await waitFor(() => expect(docReach()?.turns).toBe(true));
+  });
+
+  it.each([
+    ["an official plugin's", () => lendCard()],
+    ["a community plugin's", () => lendCommunity()],
+  ] as [string, () => void][])("signs %s card and offers no Markdown over it", async (_, lend) => {
+    lend();
+    opened();
+    await cardShown(FILE);
+    expect(border().textContent).toContain(fill("pluginSheetBy", "Agents"));
+    for (const word of ["pluginSheetPlain", "pluginSheetWith"] as const)
+      expect(screen.queryByRole("button", { name: fill(word, "Agents") })).toBeNull();
   });
 
   it("offers no Markdown over a community plugin's card either, and shows the header where it writes", async () => {
@@ -2677,7 +2689,7 @@ describe("going from one document to another of the agents", () => {
     await card("Alpha");
     const line = () => document.querySelector("[data-sheet-border]");
     const first = line();
-    expect(first?.textContent).not.toContain(fill("pluginSheetBy", "Agents"));
+    expect(first?.textContent).toContain(fill("pluginSheetBy", "Agents"));
     let answer: () => void = () => undefined;
     store.cardHeld = new Promise((done) => {
       answer = done;
@@ -2688,7 +2700,7 @@ describe("going from one document to another of the agents", () => {
 
     expect(anyCard("Bravo")).toBeNull();
     expect(line()).toBe(first);
-    expect(line()?.textContent).not.toContain(fill("pluginSheetBy", "Agents"));
+    expect(line()?.textContent).toContain(fill("pluginSheetBy", "Agents"));
     await act(async () => answer());
     await card("Bravo");
     expect(line()).toBe(first);
