@@ -417,7 +417,8 @@ Then **Encrypt my cloud** shows the progress.
 
 It says **«Your cloud is encrypted»**. The old unencrypted copy stays in the cloud until you press **Delete the unencrypted copy**. If one of your computers wrote there after the encryption, something is left and Tisty tells you how much: open Tisty on that computer, wait until it syncs, and press it again.
 
-- It deletes the files whose encrypted copy is already there.
+- It deletes the files whose encrypted copy is already there and opens well. Tisty downloads it to check it, so in a large cloud it can take a while.
+- If an encrypted copy is damaged, the unencrypted one stays, and Tisty tells you how many are left.
 - It also deletes the copy of a document you deleted after the encryption, once this computer is up to date with the others.
 - Since it can't be undone, it asks you to tick **I understand this can't be undone** first.
 

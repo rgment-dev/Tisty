@@ -722,3 +722,96 @@ fn a_cloud_that_is_emptied_keeps_nothing_that_was_set_aside() {
         );
     }
 }
+
+impl Sharing {
+    fn wiped_behind(&self) -> crate::Wiped {
+        let home = home_of(&self.setting, "dev_a");
+        crate::wipe_behind(self.fake.clone(), &home, key(), CLOUD).unwrap()
+    }
+
+    fn in_the_clear(&self) -> Vec<String> {
+        in_the_clear(&self.fake)
+    }
+
+    // Sealed again with nothing wiped, so both copies hold the same.
+    fn sealed_twice() -> Self {
+        let at = sharing();
+        to_the_end(&mut turning_off(&at.fake, &at.setting).unwrap());
+        to_the_end(&mut turned(&at.fake, &at.setting).unwrap());
+        assert_eq!(body(&at.fake, PAPER), EDITED.as_bytes());
+        at
+    }
+}
+
+#[test]
+fn a_plain_copy_stays_while_its_sealed_twin_does_not_open() {
+    let at = Sharing::sealed_twice();
+    let sealed = crate::Sealed::new(at.fake.clone(), keyed(0), CLOUD);
+    let closed = "store/dev_z/000001.tisty";
+    put_at(&*at.fake, closed, b"a closed segment\n");
+    put_at(&sealed, closed, b"a closed segment\n");
+    let names = [at.held.as_str(), PAPER, closed];
+    let sound = names.map(|name| body(&at.fake, &format!("sealed/{name}")));
+    for name in names {
+        spoiled(&at.fake, &format!("sealed/{name}"));
+    }
+
+    for _ in 0..2 {
+        let wiped = at.wiped_behind();
+
+        assert_eq!((wiped.left, wiped.late), (3, false));
+        assert_eq!(at.in_the_clear(), names);
+        assert_eq!(body(&at.fake, PAPER), EDITED.as_bytes());
+        assert_eq!(body(&at.fake, &at.held), [7u8; 4_000]);
+    }
+    for (name, sound) in names.iter().zip(&sound) {
+        put_at(&*at.fake, &format!("sealed/{name}"), sound);
+    }
+    let wiped = at.wiped_behind();
+    assert_eq!((wiped.gone, wiped.left), (3, 0));
+    assert!(at.in_the_clear().is_empty());
+}
+
+#[test]
+fn a_wipe_cut_while_it_opens_the_twins_takes_nothing_it_could_not_open() {
+    let at = Sharing::sealed_twice();
+    at.spoil();
+    let home = home_of(&at.setting, "dev_a");
+    let plain: Vec<(String, Vec<u8>)> = at
+        .in_the_clear()
+        .into_iter()
+        .map(|name| (name.clone(), body(&at.fake, &name)))
+        .collect();
+    let remote = Cutting::over(&at.fake);
+    crate::wipe_behind(remote.clone(), &home, key(), CLOUD).unwrap();
+    assert!(remote.calls() > plain.len());
+    for cut in 0..remote.calls() {
+        for how in [Goes::Cut, Goes::Short] {
+            for (name, said) in &plain {
+                put_at(&*at.fake, name, said);
+            }
+            let remote = Cutting::over(&at.fake);
+            remote.ends_after(cut, how);
+
+            let _ = crate::wipe_behind(remote, &home, key(), CLOUD);
+
+            assert_eq!(body(&at.fake, PAPER), EDITED.as_bytes(), "{cut} {how:?}");
+            assert_eq!(body(&at.fake, &at.held), [7u8; 4_000], "{cut} {how:?}");
+            assert_eq!(at.wiped_behind().left, 2, "{cut} {how:?}");
+        }
+    }
+}
+
+#[test]
+fn giving_up_the_turn_of_another_computer_keeps_the_plain_copy_of_what_does_not_open() {
+    let at = Sharing::sealed_twice();
+    let _theirs = turning_off(&at.fake, &at.setting).unwrap();
+    at.spoil();
+    let home = home_of(&at.setting, "dev_b");
+
+    let given = Turning::orphaned(at.fake.clone(), &home, key(), CLOUD, 0, |_| Ok(()));
+
+    assert_eq!(given.unwrap(), Some(Turn::Off));
+    assert_eq!(at.in_the_clear(), [at.held.as_str(), PAPER]);
+    assert_eq!(body(&at.fake, PAPER), EDITED.as_bytes());
+}

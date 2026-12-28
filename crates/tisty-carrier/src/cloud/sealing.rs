@@ -16,7 +16,9 @@ use crate::sealed::Opened;
 use crate::{Expect, Hitch, Remote, Seen};
 
 pub(crate) mod aside;
+mod opening;
 use aside::{Asked, Mended, Sides};
+use opening::{standing_twins, twins_and_rest};
 
 const JOURNAL: &str = "sealing.json";
 const TWINS: &str = "sealing.twins";
@@ -1094,42 +1096,28 @@ fn wiped(
         left,
         late,
     };
-    for (at, one) in goes.iter().enumerate() {
-        if at.is_multiple_of(WIPED_BETWEEN_LOOKS) && word(&metered)?.1 != revision {
+    for some in goes.chunks(WIPED_BETWEEN_LOOKS) {
+        let last = match under_seal {
+            true => opening::last_that_open(&sealed, some)?,
+            false => BTreeSet::new(),
+        };
+        if word(&metered)?.1 != revision {
             return Err(turned_away(cloud));
         }
-        match behind.delete(&one.name, Some(&one.revision)) {
-            Ok(()) | Err(Hitch::Missing(_)) => wiped.gone += 1,
-            // Written since it was listed, so nothing is known of what it holds now.
-            Err(Hitch::Changed(_)) => {
-                wiped.left += 1;
-                wiped.late |= super::histories::segment_of(&one.name).is_some();
+        wiped.left += last.len();
+        for one in some.iter().filter(|one| !last.contains(one.name.as_str())) {
+            match behind.delete(&one.name, Some(&one.revision)) {
+                Ok(()) | Err(Hitch::Missing(_)) => wiped.gone += 1,
+                // Written since it was listed, so nothing is known of what it holds now.
+                Err(Hitch::Changed(_)) => {
+                    wiped.left += 1;
+                    wiped.late |= super::histories::segment_of(&one.name).is_some();
+                }
+                Err(other) => return Err(other),
             }
-            Err(other) => return Err(other),
         }
     }
     Ok(wiped)
-}
-
-fn standing_twins(behind: &dyn Remote, kept: &dyn Remote) -> Result<Vec<String>, Hitch> {
-    let twins = twins_and_rest(behind, kept)?.0;
-    Ok(twins.into_iter().map(|one| one.name).collect())
-}
-
-fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<Seen>, usize), Hitch> {
-    let folds = behind.limits().folds_case;
-    let standing: BTreeMap<String, u64> = kept
-        .list("")?
-        .into_iter()
-        .filter(|one| ours_to_turn(&one.name, folds))
-        .map(|one| (one.name, one.bytes))
-        .collect();
-    let (twins, rest): (Vec<_>, Vec<_>) = behind
-        .list("")?
-        .into_iter()
-        .filter(|one| ours_to_turn(&one.name, folds))
-        .partition(|one| standing.get(&one.name) == Some(&one.bytes));
-    Ok((twins, rest.len()))
 }
 
 // What the plain copy of a sealed place loses. Its files grew or changed under the seal since, so once every history is

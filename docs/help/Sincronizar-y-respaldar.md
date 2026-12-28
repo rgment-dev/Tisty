@@ -417,7 +417,8 @@ Después, **Cifrar mi nube** te muestra el avance.
 
 Dice **«Tu nube está cifrada»**. La copia antigua sin cifrar sigue en la nube hasta que pulses **Borrar la copia sin cifrar**. Si uno de tus equipos escribió ahí después de cifrar, queda algo y Tisty te dice cuánto: abre Tisty en ese equipo, espera a que sincronice y vuelve a pulsarlo.
 
-- Borra los archivos cuya copia cifrada ya está ahí.
+- Borra los archivos cuya copia cifrada ya está ahí y se abre bien. Tisty la descarga para comprobarla, así que en una nube grande puede tardar.
+- Si una copia cifrada está dañada, la que está sin cifrar se queda, y Tisty te dice cuántas quedaron.
 - Borra también la copia de un documento que eliminaste después de cifrar, si este equipo ya está al día con los demás.
 - Como no se deshace, te pide marcar **Entiendo que no se puede deshacer** antes.
 
