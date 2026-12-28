@@ -447,6 +447,10 @@ pub async fn sealing_cancel(
     }
     if cancelled? {
         told(&app, &turns, None);
+        let cloud = turned_at(&held(&session));
+        if let Some((_, home)) = cloud {
+            brought_in(&app, &home);
+        }
     }
     Ok(())
 }
@@ -646,6 +650,12 @@ fn told(app: &AppHandle, turns: &Turns, said: Option<Told>) {
     let _ = ToWindow::Sealing(said).everywhere(app);
 }
 
+// Until a round reads the word again, the last one heard here still says that some computer is turning the cloud.
+fn brought_in(app: &AppHandle, home: &Path) {
+    tisty_carrier::stirred_here(home);
+    let _ = ToWindow::Told.everywhere(app);
+}
+
 fn standing_of(left: &Left) -> Told {
     Told {
         turn: said_of(left.turn),
@@ -809,11 +819,12 @@ fn driven(app: &AppHandle, ours: u64) {
                     let now = SealedAs::of(left.cloud.as_str(), left.turned);
                     crate::rekeying::heard_left(&turns, now, turning.unswept());
                 }
-                let _ = ToWindow::Told.everywhere(app);
+                brought_in(app, &home);
                 return;
             }
             Ok(Stepped::GaveUp) => {
                 told(app, &turns, None);
+                brought_in(app, &home);
                 return;
             }
             Ok(stepped @ Stepped::Settling { left: 0 }) => {

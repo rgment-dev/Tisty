@@ -63,6 +63,28 @@ fn reading_sealed(setting: &Setting, fake: &Arc<Fake>, device: &str, from: &Desk
 }
 
 #[test]
+fn a_finished_turn_is_brought_in_without_waiting_for_the_provider_s_pace() {
+    let (setting, fake) = drive();
+    let home = home_of(&setting, "dev_a");
+    let one = written(&setting);
+    let heard = || tisty_sync::sealing_of(&crate::mirrored_at(&home));
+    let mut turning = turned(&fake, &setting).unwrap();
+    let _ = one.carry(Way::Both, Holds::Everywhere);
+    assert_eq!(heard(), tisty_sync::Sealing::Copying(Turn::On));
+    let during = one.carrier.stirring();
+    to_the_end(&mut turning);
+    assert_eq!(one.carrier.stirring(), during);
+
+    crate::stirred_here(&home);
+
+    assert_ne!(one.carrier.stirring(), during);
+    let sealed = reading_sealed(&setting, &fake, "dev_a", &one);
+    sealed.round(Way::Pull);
+    let done = tisty_sync::SealedAs::of(CLOUD, 0);
+    assert_eq!(heard(), tisty_sync::Sealing::Sealed(done));
+}
+
+#[test]
 fn a_cloud_turned_on_holds_everything_sealed_and_says_so() {
     let (setting, fake) = drive();
     let one = written(&setting);
