@@ -2600,7 +2600,7 @@
   "penPink": "Highlight in pink",
   "penOff": "Remove highlight",
   "greetAgain": "The welcome",
-  "greetAgainWhy": "It asks again about the language, where your copies go, your alias if you have none yet, and your AI agents. Nothing you have written is touched.",
+  "greetAgainWhy": "It goes over the language, the plugins and your AI agents. You can close it at any step, and only what you choose changes.",
   "greetAgainDo": "Show it again",
   "tongue": "Language",
   "tongueWhy": "Tisty speaks the language your computer does. Pick one here to hold it, whatever the computer says.",

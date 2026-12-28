@@ -624,7 +624,7 @@ At the top you see the version, the licence and what Tisty is.
 
 **Help**
 
-- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** asks again about language, where your copies go, the name you sign with and your agents, and shows you the plugins, without touching what you wrote. It does not ask about startup or the window: once you finish it, Tisty starts with the computer and stays in the tray when you close the window, and you change both in **Look and window**.
+- **The welcome**, with **Show it again** and **Open the guide**. **Show it again** goes over the language, the plugins and your AI agents. You close it at any step with the **X** or with `Esc`, and only what you choose in it changes. Where your copies go and the name you sign with are changed on their own Settings pages.
 - **Help on tisty.app**, with **Open ↗**.
 
 **Support Tisty**

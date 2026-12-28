@@ -624,7 +624,7 @@ Arriba ves la versión, la licencia y qué es Tisty.
 
 **Ayuda**
 
-- **La bienvenida**, con **Verla otra vez** y **Abrir la guía**. **Verla otra vez** vuelve a preguntar idioma, dónde van tus copias, con qué nombre firmas y tus agentes, y te muestra los complementos, sin tocar lo que escribiste. No pregunta por el inicio ni por la ventana: al terminarla, Tisty queda iniciando con el equipo y dejándose en la bandeja al cerrar la ventana, y los dos se cambian en **Aspecto y ventana**.
+- **La bienvenida**, con **Verla otra vez** y **Abrir la guía**. **Verla otra vez** repasa el idioma, los complementos y los agentes de IA. La cierras en cualquier paso con la **X** o con `Esc`, y solo cambia lo que elijas en ella. Dónde van tus copias y con qué nombre firmas se cambian en sus propias páginas de Configuración.
 - **Ayuda en tisty.app**, con **Abrir ↗**.
 
 **Apoyar a Tisty**
