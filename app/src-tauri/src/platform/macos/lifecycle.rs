@@ -1,9 +1,15 @@
+use std::ptr::NonNull;
 use std::sync::Mutex;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel as answering};
+use std::time::{Duration, Instant};
 
-use objc2::sel;
+use block2::RcBlock;
+use objc2::{MainThreadMarker, sel};
+use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType};
 use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, Wry};
+use tisty_core::config::Closing;
 use tisty_core::witness::{self, Fact, channel};
 
 use super::pasting::asked_of_the_focus;
@@ -14,10 +20,19 @@ use crate::viewing::{
 };
 use crate::{Session, held, worded};
 
+/// Five seconds in all: longer than any work of a page that still runs.
+const SILENT_LOOKS: u32 = 5;
+const LOOKS_EVERY: Duration = Duration::from_secs(1);
+
+/// Where the page draws the red button, from the window's top left corner: `WindowChrome.tsx`.
+const RED_ACROSS: std::ops::RangeInclusive<f64> = 13.0..=25.0;
+const RED_DOWN: std::ops::RangeInclusive<f64> = 12.0..=24.0;
+
 impl Lifecycle for Current {
     fn started(&self, app: &AppHandle) {
         let locale = held(&app.state::<Mutex<Session>>()).locale.clone();
         app.on_menu_event(|app, event| menu_heard(app, &event));
+        ways_out_watched(app);
         self.spoken(app, crate::native::lang(locale.as_deref()));
     }
 
@@ -67,6 +82,142 @@ fn menu_heard(app: &AppHandle, event: &MenuEvent) {
     if event.id() == "chooseAll" {
         chosen_all(app);
     }
+}
+
+/// The page hears Cmd+Q before the menu does, and draws the red button itself: one that never yields loses both.
+#[allow(unsafe_code)]
+fn ways_out_watched(app: &AppHandle) {
+    let app = app.clone();
+    let seen = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+        let pressed = unsafe { event.as_ref() };
+        match pressed.r#type() {
+            NSEventType::KeyDown if quits(pressed) => parting_if_silent(&app),
+            NSEventType::LeftMouseUp => closing_if_silent(&app, pressed),
+            _ => {}
+        }
+        // Taken from the page, it would overtake the keys still in line, and the last words with them.
+        event.as_ptr()
+    });
+    let watch = unsafe {
+        NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+            NSEventMask::KeyDown | NSEventMask::LeftMouseUp,
+            &seen,
+        )
+    };
+    std::mem::forget(watch);
+}
+
+fn quits(pressed: &NSEvent) -> bool {
+    let key = |said: Option<objc2::rc::Retained<objc2_foundation::NSString>>| {
+        said.map(|said| said.to_string()).unwrap_or_default()
+    };
+    !pressed.isARepeat()
+        && is_quit(
+            pressed.modifierFlags(),
+            &key(pressed.characters()),
+            &key(pressed.charactersIgnoringModifiers()),
+        )
+}
+
+// A keyboard that writes another alphabet says the letter of the shortcut in only one of the two.
+fn is_quit(held: NSEventModifierFlags, said: &str, plain: &str) -> bool {
+    let others =
+        NSEventModifierFlags::Shift | NSEventModifierFlags::Control | NSEventModifierFlags::Option;
+    held.contains(NSEventModifierFlags::Command)
+        && !held.intersects(others)
+        && [said, plain]
+            .iter()
+            .any(|key| key.eq_ignore_ascii_case("q"))
+}
+
+fn parting_if_silent(app: &AppHandle) {
+    let windows = app.webview_windows();
+    let focused = windows
+        .values()
+        .find(|one| one.is_focused().unwrap_or(false));
+    if let Some(page) = focused.or_else(|| windows.get("main")) {
+        when_silent(page, crate::desktop::parting);
+    }
+}
+
+fn closing_if_silent(app: &AppHandle, freed: &NSEvent) {
+    let Some(page) = app.get_webview_window("main") else {
+        return;
+    };
+    if on_red_of(&page, freed) {
+        let window = page.as_ref().window();
+        when_silent(&page, move |app| {
+            let (Some(perched), Some(session)) = (
+                app.try_state::<crate::Perched>(),
+                app.try_state::<Mutex<Session>>(),
+            ) else {
+                return;
+            };
+            let how = perched
+                .0
+                .then(|| crate::desktop::how_it_closes(&session))
+                .flatten();
+            // Whoever chose nothing would be asked by the page, and it hears nothing.
+            crate::desktop::closed_as(&window, Some(how.unwrap_or(Closing::Quit)));
+        });
+    }
+}
+
+fn on_red_of(page: &WebviewWindow, freed: &NSEvent) -> bool {
+    let Some(under) = MainThreadMarker::new().and_then(|here| freed.window(here)) else {
+        return false;
+    };
+    let ours = page
+        .ns_window()
+        .is_ok_and(|ours| std::ptr::eq(ours.cast(), objc2::rc::Retained::as_ptr(&under)));
+    let at = freed.locationInWindow();
+    ours && on_red(at.x, under.frame().size.height - at.y)
+}
+
+fn on_red(across: f64, down: f64) -> bool {
+    RED_ACROSS.contains(&across) && RED_DOWN.contains(&down)
+}
+
+fn when_silent(page: &WebviewWindow, then: impl FnOnce(&AppHandle) + Send + 'static) {
+    let (answer, answers) = answering();
+    let asked = page.eval_with_callback("1", move |_| {
+        let _ = answer.send(());
+    });
+    if asked.is_err() {
+        return;
+    }
+    let app = page.app_handle().clone();
+    std::thread::spawn(move || {
+        let reached = || {
+            let (done, waiting) = answering::<()>();
+            let sent = app.run_on_main_thread(move || drop(done));
+            let _ = waiting.recv();
+            sent.is_ok()
+        };
+        if silent(&answers, LOOKS_EVERY, reached) {
+            then(&app);
+        }
+    });
+}
+
+// The answer comes by the main thread: a look that waited for it, as behind a system's dialog, starts the count over.
+fn silent(answers: &Receiver<()>, every: Duration, mut reached: impl FnMut() -> bool) -> bool {
+    let mut left = SILENT_LOOKS;
+    while left > 0 {
+        if answers.recv_timeout(every) != Err(RecvTimeoutError::Timeout) {
+            return false;
+        }
+        let asked = Instant::now();
+        if !reached() {
+            return false;
+        }
+        left = if asked.elapsed() >= every {
+            SILENT_LOOKS
+        } else {
+            left - 1
+        };
+    }
+    true
 }
 
 /// Select All acts in the window that has the focus: by the page's own steps where it listens, as the system's elsewhere.
