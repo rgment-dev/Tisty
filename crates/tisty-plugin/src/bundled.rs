@@ -125,6 +125,29 @@ pub fn settle_over(
     settle(package, prints, Before::Installed(&giving_way(was)))
 }
 
+/// As `settle_over` the first time an installer brings one this computer already had: what it newly asks for comes given, as in
+/// a new install. One that now needs what the person had not given it waits for them as ever.
+pub fn settle_first_over(
+    package: &Package,
+    prints: Prints<'_>,
+    was: &Installed,
+    opens: impl FnOnce() -> bool,
+) -> Settled {
+    match settle_over(package, prints, was, opens) {
+        Settled::Paused(paused) if !paused.asks.iter().any(|one| left_out(was, one)) => {
+            let mut record = paused.record;
+            record.granted.extend(paused.asks);
+            Settled::Updated(record)
+        }
+        other => other,
+    }
+}
+
+fn left_out(was: &Installed, asked: &Grant) -> bool {
+    let named = |all: &[Grant]| all.iter().any(|one| one.id == asked.id);
+    named(&was.declared) && !named(&was.granted)
+}
+
 /// One this Tisty can no longer open, as weighed against the installer's copy: older than any, with all the person allowed it.
 pub fn giving_way(was: &Installed) -> Installed {
     Installed {

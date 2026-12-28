@@ -1269,7 +1269,9 @@ off or remove it. Removing one deletes what it had saved, never your tasks or
 documents, and an update does not bring it back. One you install again shows
 you its permissions first, with the optional ones left for you to mark. If a
 new version of one asks for a new permission, even an optional one, it stays
-closed until you answer. Plugins made by others stay out until you turn on
+closed until you answer. The one exception is the first time an installer brings
+one you already had: its new permissions come given, once, and what you had
+turned off stays off. Plugins made by others stay out until you turn on
 **Allow community plugins**, which is off by default. What follows holds for
 Tisty's own and for theirs.
 

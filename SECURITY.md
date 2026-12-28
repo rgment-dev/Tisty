@@ -248,7 +248,9 @@ earlier release does not receive them. Always use the
   given, and they follow these same rules. In Settings › Plugins you turn each
   one off, take its permissions back or remove it, and one you install again
   shows you its permissions first. A new version that asks for a new
-  permission, even an optional one, does not run until you answer. Plugins made
+  permission, even an optional one, does not run until you answer, except the
+  first time an installer brings one you already had: what is new comes given,
+  once, and what you had turned off stays off. Plugins made
   by others are neither shown nor installed until you turn on **Allow community
   plugins**, which is off by default. The frame's policy lets a plugin fetch
   only its own files,

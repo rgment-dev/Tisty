@@ -10,7 +10,7 @@ use crate::health::{HEALTH, Marks};
 use crate::locale;
 use crate::manifest::{self, Manifest, id_well_formed};
 use crate::package::{Package, names_a_device};
-use crate::record::{Installed, PACKAGES, RECORDS, REMOVED, TURNED_OFF};
+use crate::record::{ARRIVED, Installed, PACKAGES, RECORDS, REMOVED, TURNED_OFF};
 
 pub const DEEPEST: usize = 32;
 
@@ -108,6 +108,11 @@ pub fn is_turned_off(cache: &Path, id: &str) -> bool {
 /// Removed by the person: no start brings the installer's copy back until they ask for it.
 pub fn is_removed(cache: &Path, id: &str) -> bool {
     names_a_file(id) && cache.join(REMOVED).join(id).exists()
+}
+
+/// Already met once in an installer, so its one chance to come with every permission given is spent.
+pub fn has_arrived(cache: &Path, id: &str) -> bool {
+    names_a_file(id) && cache.join(ARRIVED).join(id).exists()
 }
 
 /// Turned off or removed by the person, unlike one that Tisty stopped, paused or cannot run.

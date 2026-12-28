@@ -759,6 +759,11 @@ pub(crate) fn kept_back(carried: &Path, cache: &Path) -> Installed {
     else {
         panic!("not installed");
     };
+    put_back(cache, &mut record);
+    record
+}
+
+fn put_back(cache: &Path, record: &mut Installed) {
     record.version = "0.0.1".to_owned();
     record.print = "old".to_owned();
     record.granted.retain(|one| one.id != ASKED);
@@ -769,7 +774,6 @@ pub(crate) fn kept_back(carried: &Path, cache: &Path) -> Installed {
     )
     .unwrap();
     std::fs::write(cache.join(PACKAGES).join("brainsty/view.js"), b"old").unwrap();
-    record
 }
 
 fn disk_of(cache: &Path) -> (Vec<u8>, Vec<u8>) {
@@ -1163,4 +1167,129 @@ fn of_many_installed_only_those_turned_on_open_at_each_start_and_an_update_turns
 
     crate::plugin_health::cleared(&home, "agents").unwrap();
     assert_eq!(ids_open(&home), ["agents", "diary", "ideas"]);
+}
+
+fn forget_arrival(cache: &Path) {
+    std::fs::remove_file(cache.join(ARRIVED).join("brainsty")).unwrap();
+}
+
+fn kept_from_before(carried: &Path, cache: &Path) -> Installed {
+    let record = kept_back(carried, cache);
+    forget_arrival(cache);
+    record
+}
+
+fn gives_asked(cache: &Path) -> bool {
+    let record = record_in(cache, "brainsty").unwrap();
+    record.granted.iter().any(|one| one.id == ASKED)
+}
+
+#[test]
+fn the_first_time_an_installer_brings_one_already_here_it_opens_with_what_is_new_given() {
+    let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
+    kept_from_before(&carried, cache.path());
+    crate::plugin_health::paused(cache.path(), "brainsty", true).unwrap();
+    assert!(waits(cache.path()));
+    assert!(paused_one(&carried, cache.path(), "brainsty", backed_by()).is_none());
+
+    let settled = settled_and_told(&carried, cache.path(), "brainsty", backed_by()).unwrap();
+
+    assert!(matches!(settled, Settled::Updated(_)), "{settled:?}");
+    assert!(gives_asked(cache.path()));
+    assert!(!waits(cache.path()));
+    assert_eq!(ids_open(cache.path()), ["brainsty"]);
+    assert!(has_arrived(cache.path(), "brainsty"));
+    assert!(paused_one(&carried, cache.path(), "brainsty", backed_by()).is_none());
+}
+
+#[test]
+fn what_is_new_comes_given_only_that_first_time() {
+    let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
+    let mut record = kept_from_before(&carried, cache.path());
+    let first = settle_one(&carried, cache.path(), "brainsty", backed_by()).unwrap();
+    assert!(matches!(first, Settled::Updated(_)), "{first:?}");
+    put_back(cache.path(), &mut record);
+
+    let settled = settled_and_told(&carried, cache.path(), "brainsty", backed_by()).unwrap();
+
+    assert!(matches!(settled, Settled::Paused(_)), "{settled:?}");
+    assert!(!gives_asked(cache.path()));
+    assert!(waits(cache.path()));
+}
+
+#[test]
+fn one_the_person_turned_off_is_updated_the_first_time_and_stays_off_as_does_what_they_had_off() {
+    let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
+    kept_from_before(&carried, cache.path());
+    locked_turned_off(cache.path());
+    let approved = crate::plugin_bridge::Approved::default();
+    crate::plugin_health::turned_off(cache.path(), &approved, None, "brainsty").unwrap();
+
+    let settled = settled_and_told(&carried, cache.path(), "brainsty", backed_by()).unwrap();
+
+    assert!(matches!(settled, Settled::Updated(_)), "{settled:?}");
+    assert!(gives_asked(cache.path()));
+    assert!(!shows_locked(cache.path()));
+    assert!(approved::is_turned_off(cache.path(), "brainsty"));
+    assert!(ids_open(cache.path()).is_empty());
+}
+
+#[test]
+fn a_fresh_install_a_start_that_finds_it_removed_and_a_removal_spend_the_first_time() {
+    let carried = carried();
+    let installs = |cache: &Path| {
+        settle_one(&carried, cache, "brainsty", backed_by()).unwrap();
+    };
+    let finds_it_removed = |cache: &Path| {
+        std::fs::create_dir_all(cache.join(REMOVED)).unwrap();
+        std::fs::write(cache.join(REMOVED).join("brainsty"), b"").unwrap();
+        let settled = settle_one(&carried, cache, "brainsty", backed_by()).unwrap();
+        assert_eq!(settled, Settled::Declined);
+    };
+    let removes = |cache: &Path| mark_removed(cache, "brainsty").unwrap();
+    let after: [&dyn Fn(&Path); 3] = [&installs, &finds_it_removed, &removes];
+
+    for (which, happens) in after.iter().enumerate() {
+        let cache = tempfile::tempdir().unwrap();
+
+        happens(cache.path());
+
+        assert!(has_arrived(cache.path(), "brainsty"), "{which}");
+    }
+}
+
+#[test]
+fn a_copy_refused_or_unreadable_does_not_spend_the_first_time() {
+    let (carried_one, nothing) = (carried(), tempfile::tempdir().unwrap());
+    let cache = tempfile::tempdir().unwrap();
+    kept_from_before(&carried_one, cache.path());
+
+    settle_one(nothing.path(), cache.path(), "brainsty", backed_by()).unwrap_err();
+    assert!(!has_arrived(cache.path(), "brainsty"));
+
+    std::fs::write(carried_one.join("brainsty/view.html"), "<p>other</p>").unwrap();
+    let settled = settle_one(&carried_one, cache.path(), "brainsty", backed_by()).unwrap();
+
+    assert!(matches!(settled, Settled::Refused(_)), "{settled:?}");
+    assert!(!has_arrived(cache.path(), "brainsty"));
+}
+
+#[test]
+fn the_first_time_is_not_spent_when_the_copy_cannot_be_put_in_place() {
+    let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
+    kept_from_before(&carried, cache.path());
+    let packages = cache.path().join(PACKAGES);
+    std::fs::remove_dir_all(&packages).unwrap();
+    std::fs::write(&packages, b"in the way").unwrap();
+
+    settle_one(&carried, cache.path(), "brainsty", backed_by()).unwrap_err();
+
+    assert!(!has_arrived(cache.path(), "brainsty"));
+    assert!(!gives_asked(cache.path()));
+
+    std::fs::remove_file(&packages).unwrap();
+    let settled = settle_one(&carried, cache.path(), "brainsty", backed_by()).unwrap();
+
+    assert!(matches!(settled, Settled::Updated(_)), "{settled:?}");
+    assert!(gives_asked(cache.path()));
 }
