@@ -17,6 +17,7 @@ use tisty_plugin::record::RECORDS;
 
 use super::policies::{behind, may_choose};
 use crate::plugin_bundled::backs_at;
+use crate::session::chosen;
 use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -219,12 +220,11 @@ pub fn document_type_decide(
     kind: String,
     decided: Proposal,
 ) -> Answer<DocumentTypes> {
-    let told = {
-        let mut session = held(&session);
+    let told = chosen(&session, |session| {
         let now = Timestamp::now();
-        set(&mut session, &kind, &decided, now)?;
-        read(&session, now)
-    };
+        set(session, &kind, &decided, now)?;
+        Ok(read(session, now))
+    })?;
     super::papers::marks_once(app);
     Ok(told)
 }

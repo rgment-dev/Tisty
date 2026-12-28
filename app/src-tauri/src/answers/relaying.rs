@@ -5,6 +5,7 @@ use tisty_core::api::tasks::relay::record::{Recent, Upstream};
 use tisty_core::api::tasks::relay::{self, Computer, Here, Left};
 use tisty_core::{Config, DeviceId, Event, Op, Paths, State, TaskId};
 
+use crate::session::chosen;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::mcp::agent;
@@ -81,12 +82,12 @@ pub fn relay_show(
     task: String,
 ) -> Answer<()> {
     let id: TaskId = task.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    {
-        let mut session = held(&session);
+    chosen(&session, |session| {
         if session.state.relay_passed.contains_key(&id) {
             session.commit(Op::RelayShow { task: id })?;
         }
-    }
+        Ok(())
+    })?;
     let _ = ToWindow::Stirred(None).everywhere(&app);
     Ok(())
 }

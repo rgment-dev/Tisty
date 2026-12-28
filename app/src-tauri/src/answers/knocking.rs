@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use crate::session::chosen;
 use crate::{Answer, Session, held, report};
 
 #[derive(serde::Serialize)]
@@ -70,6 +71,6 @@ pub fn rename_machine(
     session: tauri::State<'_, Mutex<Session>>,
     name: String,
 ) -> Answer<ThisMachine> {
-    held(&session).rename(&name)?;
+    chosen(&session, |session| session.rename(&name))?;
     this_machine(session)
 }

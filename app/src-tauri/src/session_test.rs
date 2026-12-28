@@ -13,7 +13,7 @@ fn a_commit_that_lands_while_the_store_is_read_survives_the_projection_that_miss
     let paths = somewhere(&kept);
     let mut session = Session::at(paths.clone()).unwrap();
 
-    let reading = projected(&paths, session.writes()).unwrap();
+    let reading = projected(&paths, session.moves()).unwrap();
 
     let wrote = ulid::Ulid::generate();
     session
@@ -24,11 +24,8 @@ fn a_commit_that_lands_while_the_store_is_read_survives_the_projection_that_miss
         .unwrap();
     assert!(session.state.tasks.contains_key(&wrote));
 
-    session.adopt(reading);
-    assert!(
-        !session.state.tasks.contains_key(&wrote),
-        "the reading began before the commit, so it cannot hold it"
-    );
+    assert!(!session.adopt(reading), "it began before the commit");
+    assert!(session.state.tasks.contains_key(&wrote));
 
     session
         .commit(Op::TaskAdd {
@@ -37,11 +34,133 @@ fn a_commit_that_lands_while_the_store_is_read_survives_the_projection_that_miss
         })
         .unwrap();
 
-    assert!(session.reload().unwrap(), "the session knows it is behind");
+    session.reproject().unwrap();
     assert!(
         session.state.tasks.contains_key(&wrote),
-        "what was written during the reading is back"
+        "what was written during the reading is kept"
     );
+}
+
+fn another_hand_adds(paths: &Paths, title: &str) -> ulid::Ulid {
+    let id = ulid::Ulid::generate();
+    let other = tisty_core::event::DeviceId("dev_other".into());
+    tisty_core::Store::open(paths.store(), other)
+        .unwrap()
+        .append(Op::TaskAdd {
+            id,
+            d: TaskAdd::new(title.to_string(), "a0"),
+        })
+        .unwrap();
+    id
+}
+
+fn adds(session: &mut Session, title: &str) -> ulid::Ulid {
+    let id = ulid::Ulid::generate();
+    session
+        .commit(Op::TaskAdd {
+            id,
+            d: TaskAdd::new(title.to_string(), "a0"),
+        })
+        .unwrap();
+    id
+}
+
+fn done(id: ulid::Ulid) -> Op {
+    Op::TaskDone { id, filled: false }
+}
+
+#[test]
+fn a_task_done_during_a_slow_round_stays_done_in_the_window_and_on_disk() {
+    let kept = tempfile::tempdir().unwrap();
+    let paths = somewhere(&kept);
+    let mut session = Session::at(paths.clone()).unwrap();
+    let id = adds(&mut session, "comprar pan");
+    let reading = projected(&paths, session.moves()).unwrap();
+
+    session.commit(done(id)).unwrap();
+    session.adopt(reading);
+
+    assert!(!session.state.tasks[&id].is_open());
+    let on_disk = projected(&paths, session.moves()).unwrap().state;
+    assert!(!on_disk.tasks[&id].is_open());
+}
+
+#[test]
+fn a_slow_reading_with_the_window_writing_ends_with_both_hands_and_reads_it_all_once() {
+    use tisty_core::cache::{Read, discard, project_telling};
+
+    let kept = tempfile::tempdir().unwrap();
+    let paths = somewhere(&kept);
+    let mut session = Session::at(paths.clone()).unwrap();
+    adds(&mut session, "lo de antes");
+    let theirs = another_hand_adds(&paths, "lo que trajo la ronda");
+    discard(paths.cache()).unwrap();
+    let moves = session.moves();
+    let print = tisty_core::cache::fingerprint(&paths.store());
+    let (state, read) = project_telling(&paths.store(), paths.cache()).unwrap();
+    assert_eq!(read, Read::Rebuilt);
+
+    let mine: Vec<_> = (0..12)
+        .map(|n| adds(&mut session, &format!("lo mio {n}")))
+        .collect();
+    session.adopt(super::Projected {
+        state,
+        print,
+        writes: moves,
+        set_aside: false,
+    });
+    assert!(mine.iter().all(|id| session.state.tasks.contains_key(id)));
+    assert!(session.behind());
+
+    let moves = session.moves();
+    let print = tisty_core::cache::fingerprint(&paths.store());
+    let (state, read) = project_telling(&paths.store(), paths.cache()).unwrap();
+    assert_eq!(read, Read::CaughtUp, "only the end is read after it");
+    session.adopt(super::Projected {
+        state,
+        print,
+        writes: moves,
+        set_aside: false,
+    });
+
+    assert!(!session.reload().unwrap(), "nothing is left to read");
+    assert!(session.state.tasks.contains_key(&theirs));
+    assert!(mine.iter().all(|id| session.state.tasks.contains_key(id)));
+}
+
+#[test]
+fn of_two_readings_at_once_the_second_to_land_leaves_nothing_to_read_again() {
+    let kept = tempfile::tempdir().unwrap();
+    let paths = somewhere(&kept);
+    let mut session = Session::at(paths.clone()).unwrap();
+    let theirs = another_hand_adds(&paths, "lo que trajo la ronda");
+    let first = projected(&paths, session.moves()).unwrap();
+    let second = projected(&paths, session.moves()).unwrap();
+
+    assert!(session.adopt(first));
+    assert!(!session.adopt(second));
+
+    assert!(!session.stale());
+    assert!(session.state.tasks.contains_key(&theirs));
+}
+
+#[test]
+fn an_older_reading_never_covers_a_newer_one_though_another_hand_writes_just_then() {
+    let kept = tempfile::tempdir().unwrap();
+    let paths = somewhere(&kept);
+    let mut session = Session::at(paths.clone()).unwrap();
+    let first = another_hand_adds(&paths, "primero");
+    let older = projected(&paths, session.moves()).unwrap();
+    let second = another_hand_adds(&paths, "segundo");
+    session.reload().unwrap();
+    let third = another_hand_adds(&paths, "tercero");
+
+    session.adopt(older);
+
+    assert!(session.state.tasks.contains_key(&first));
+    assert!(session.state.tasks.contains_key(&second));
+    assert!(session.reload().unwrap(), "the session knows it is behind");
+    assert!(session.state.tasks.contains_key(&third));
 }
 
 #[test]
@@ -79,7 +198,7 @@ fn a_projection_nothing_interrupted_leaves_the_session_settled() {
         })
         .unwrap();
 
-    session.adopt(projected(&paths, session.writes()).unwrap());
+    session.adopt(projected(&paths, session.moves()).unwrap());
     assert!(!session.reload().unwrap(), "nothing moved underneath it");
 }
 

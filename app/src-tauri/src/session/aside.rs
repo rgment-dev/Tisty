@@ -93,20 +93,37 @@ impl Reads for Aside {
 
 /// Reads what other hands wrote with the lock let go: a whole history takes seconds.
 pub fn caught_up(session: &Mutex<Session>) -> tisty_core::Result<()> {
-    let (stale, paths, writes) = {
+    let (stale, paths, moves) = {
         let session = held(session);
-        (session.stale(), session.paths.clone(), session.writes())
+        (session.stale(), session.paths.clone(), session.moves())
     };
     if stale {
-        let fresh = projected(&paths, writes)?;
+        let fresh = projected(&paths, moves)?;
         let mut session = held(session);
-        session.adopt(fresh);
         // What this window saved during that reading is not in it, though the session already held it.
-        if session.writes() != writes {
+        if !session.adopt(fresh) && session.stale() {
             session.reproject()?;
         }
     }
     Ok(())
+}
+
+/// What the person chose. One that seems made already is weighed again on what the history keeps now, when this copy
+/// was left behind: the reading goes with the lock let go, and only then, so one that writes or is refused waits for nothing.
+pub fn chosen<T>(
+    session: &Mutex<Session>,
+    choose: impl Fn(&mut Session) -> crate::Answer<T>,
+) -> crate::Answer<T> {
+    {
+        let mut now = held(session);
+        let began = now.writes();
+        let said = choose(&mut now);
+        if said.is_err() || now.writes() != began || !now.stale() {
+            return said;
+        }
+    }
+    caught_up(session)?;
+    choose(&mut held(session))
 }
 
 /// Where a test looks in just before the agents' documents are read.

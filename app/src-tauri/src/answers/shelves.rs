@@ -2,6 +2,7 @@ use std::sync::Mutex;
 
 use tisty_core::{List, Op, State};
 
+use crate::session::chosen;
 use crate::{Answer, Refusal, Session, folder_open, held, stop, tray};
 use tisty_core::api::documents::places;
 use tisty_core::api::syncing::agents;
@@ -366,28 +367,29 @@ pub fn folder_away(
     away: bool,
 ) -> Answer<()> {
     let id = id.parse().map_err(|_| Refusal::of("noSuchFolder"))?;
-    let mut session = held(&session);
-    let Some(folder) = session.state.folders.get(&id) else {
-        return Err(Refusal::of("noSuchFolder"));
-    };
-    // A folder inside one the archive already holds has no say of its own, either way.
-    if folder
-        .parent
-        .is_some_and(|up| session.state.folder_away(up))
-    {
-        return Err(Refusal::of("folderAway"));
-    }
-    if folder.archived == away {
-        return Ok(());
-    }
-    let op = if away {
-        Op::FolderArchive { id }
-    } else {
-        Op::FolderUnarchive { id }
-    };
-    stays_hooked(&session.state, std::slice::from_ref(&op))?;
-    session.commit(op)?;
-    Ok(())
+    chosen(&session, |session| {
+        let Some(folder) = session.state.folders.get(&id) else {
+            return Err(Refusal::of("noSuchFolder"));
+        };
+        // A folder inside one the archive already holds has no say of its own, either way.
+        if folder
+            .parent
+            .is_some_and(|up| session.state.folder_away(up))
+        {
+            return Err(Refusal::of("folderAway"));
+        }
+        if folder.archived == away {
+            return Ok(());
+        }
+        let op = if away {
+            Op::FolderArchive { id }
+        } else {
+            Op::FolderUnarchive { id }
+        };
+        stays_hooked(&session.state, std::slice::from_ref(&op))?;
+        session.commit(op)?;
+        Ok(())
+    })
 }
 
 #[tauri::command]

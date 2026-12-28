@@ -26,7 +26,7 @@ mod brain;
 #[cfg(test)]
 pub(crate) use aside::looks_in;
 pub(crate) use aside::reads_the_disk;
-pub use aside::{Aside, Reads, caught_up};
+pub use aside::{Aside, Reads, caught_up, chosen};
 
 pub struct Session {
     pub paths: Paths,
@@ -52,6 +52,7 @@ pub struct Session {
     /// The fingerprint is read from the directory entry, which lags a write on Windows, so what
     /// was committed here is counted rather than measured.
     writes: u64,
+    moves: u64,
     behind: bool,
     pub reach: crate::reaching::Reaching,
     pub nudge: crate::herald::Nudge,
@@ -167,6 +168,7 @@ impl Session {
             turns: crate::answers::turns::Turns::default(),
             written: std::collections::HashMap::new(),
             writes: 0,
+            moves: 0,
             behind: false,
             nudge: crate::herald::Nudge::default(),
             own: crate::herald::Own::default(),
@@ -377,12 +379,17 @@ impl Session {
     }
 
     pub fn reproject(&mut self) -> tisty_core::Result<()> {
-        self.adopt(projected(&self.paths, self.writes)?);
+        self.adopt(projected(&self.paths, self.moves)?);
         Ok(())
     }
 
     pub fn writes(&self) -> u64 {
         self.writes
+    }
+
+    /// Every write and every reading taken: a reading that began before any of them may lack it.
+    pub fn moves(&self) -> u64 {
+        self.moves
     }
 
     pub fn behind(&self) -> bool {
@@ -393,12 +400,17 @@ impl Session {
         self.behind || tisty_core::cache::fingerprint(&self.paths.store()) != self.print
     }
 
-    pub fn adopt(&mut self, fresh: Projected) {
-        self.behind = self.writes != fresh.writes
-            || tisty_core::cache::fingerprint(&self.paths.store()) != fresh.print;
+    /// Whether the reading was taken: one that began before what this session holds never takes its place.
+    pub fn adopt(&mut self, fresh: Projected) -> bool {
+        self.set_aside |= fresh.set_aside;
+        if self.moves != fresh.writes {
+            return false;
+        }
+        self.moves += 1;
+        self.behind = tisty_core::cache::fingerprint(&self.paths.store()) != fresh.print;
         self.state = std::sync::Arc::new(fresh.state);
         self.print = fresh.print;
-        self.set_aside |= fresh.set_aside;
+        true
     }
 
     pub fn keeping(&self) -> tisty_carrier::Keeping {
@@ -1224,6 +1236,7 @@ impl Session {
             .write_one(self.signed(op))
             .inspect_err(|_| crate::refused_leaving::noted())?;
         self.writes += 1;
+        self.moves += 1;
         self.stepped();
         std::sync::Arc::make_mut(&mut self.state).apply(&event);
         self.print = self.carry(std::slice::from_ref(&event));
@@ -1270,6 +1283,7 @@ impl Session {
             .write_batch(ops)
             .inspect_err(|_| crate::refused_leaving::noted())?;
         self.writes += 1;
+        self.moves += 1;
         self.stepped();
         let state = std::sync::Arc::make_mut(&mut self.state);
         for event in &events {
