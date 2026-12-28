@@ -3002,7 +3002,7 @@
       },
       {
         "title": "Y además",
-        "said": "con años de historia, la ventana sale enseguida tras actualizar, con un aviso mientras Tisty la lee. El modo enfoque deja al centro la línea que escribes, sale con Esc y funciona también en Diario, Ideas y Agentes. Y Tisty ya no crea la carpeta Diagramas: tus dibujos viven en tus documentos."
+        "said": "con años de historia, la ventana sale enseguida tras actualizar, con un aviso mientras Tisty la lee. El modo enfoque deja al centro la línea que escribes, sale con Esc y funciona también en Diario, Ideas y Agentes. Y Tisty ya no crea la carpeta Diagramas: si la que creó está vacía, deja de mostrarse, y si guarda algo tuyo, sigue ahí."
       }
     ],
     "en": [
@@ -3052,7 +3052,7 @@
       },
       {
         "title": "And also",
-        "said": "with years of history, the window comes up at once after an update, with a notice while Tisty reads it. Focus mode keeps the line you write in the middle, leaves with Esc and also works in Diary, Ideas and Agents. And Tisty no longer makes the Diagrams folder: your drawings live in your documents."
+        "said": "with years of history, the window comes up at once after an update, with a notice while Tisty reads it. Focus mode keeps the line you write in the middle, leaves with Esc and also works in Diary, Ideas and Agents. And Tisty no longer makes the Diagrams folder: if the one it made is empty, it stops showing, and if it holds something of yours, it stays."
       }
     ],
     "fr": [
@@ -3102,7 +3102,7 @@
       },
       {
         "title": "Et aussi",
-        "said": "avec des années d'historique, la fenêtre s'ouvre tout de suite après une mise à jour, avec un message pendant que Tisty le lit. Le mode concentration garde au centre la ligne que tu écris, se quitte avec Échap et marche aussi dans Journal, Idées et Agents. Et Tisty ne crée plus le dossier Diagrammes : tes dessins vivent dans tes documents."
+        "said": "avec des années d'historique, la fenêtre s'ouvre tout de suite après une mise à jour, avec un message pendant que Tisty le lit. Le mode concentration garde au centre la ligne que tu écris, se quitte avec Échap et marche aussi dans Journal, Idées et Agents. Et Tisty ne crée plus le dossier Diagrammes : si celui qu'il a créé est vide, il ne s'affiche plus, et s'il contient quelque chose à toi, il reste."
       }
     ]
   }
