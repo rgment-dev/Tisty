@@ -133,10 +133,10 @@ export default function Sheet(props: Readonly<Props>) {
   const room = useRef<HTMLDivElement>(null);
   const said = useRef(props);
   said.current = props;
-  const wholePage = !props.inline && Boolean(props.wholeable);
-  const lively = wholePage && !props.rolls;
+  const rolls = !props.inline && Boolean(props.wholeable && props.rolls);
+  const lively = !props.inline && Boolean(props.wholeable) && !rolls;
   // The whole-document page and what hangs below it take their width from the document's measure in index.css.
-  const widthOf = "w-full";
+  const widthOf = rolls ? "w-full max-w-[760px]" : "w-full";
   // A window opens on the document it was asked from, once its last words are saved, whichever one is shown by then.
   const paperAsked = () => {
     const { file: asked, fileNow, label: title, place = "" } = said.current;
@@ -1173,7 +1173,6 @@ export default function Sheet(props: Readonly<Props>) {
 
   useFrameScroll({
     lively,
-    whole: wholePage,
     frame: framed,
     putting,
     onStuck: setStuck,
@@ -1265,7 +1264,7 @@ export default function Sheet(props: Readonly<Props>) {
         if (sheet.scrollHeight <= sheet.clientHeight) return;
         said.current.onSeen?.(sheet.scrollTop);
       }}
-      className={`scroller gutter flex min-h-0 flex-1 flex-col outline-none${above || below ? " leafed" : ""}${stuck ? " stuck" : ""}${titleGone ? " title-gone" : ""}${props.sheet ? " on-sheets" : ""}${wholePage && !props.sheet ? " lively-room" : ""}${wholePage && props.rolls ? " rolls" : ""}`}
+      className={`scroller gutter flex min-h-0 flex-1 flex-col outline-none${above || below ? " leafed" : ""}${stuck ? " stuck" : ""}${titleGone ? " title-gone" : ""}${props.sheet ? " on-sheets" : ""}${lively && !props.sheet ? " lively-room" : ""}${rolls ? " rolls" : ""}${props.veiled ? " veiled" : ""}`}
       style={{
         ...(props.sheet && ({ "--sheet-wide": `${props.sheet.wide}px` } as CSSProperties)),
         ...(lively && framed() ? { overflow: "hidden" } : {}),
@@ -1279,12 +1278,13 @@ export default function Sheet(props: Readonly<Props>) {
       />
       <div
         ref={kept.ref}
+        inert={props.veiled}
         style={{
           ...(props.sheet && { maxWidth: props.sheet.wide }),
           // Until it is drawn the page holds the room it last took, so nothing under it jumps.
           ...(!ready && { minHeight: kept.height ?? 240 }),
         }}
-        className={`tisty-sheet relative mx-auto overflow-hidden rounded-[10px] bg-sheet ${lively ? "flex min-h-0 flex-1 flex-col" : "shrink-0"} ${widthOf}`}
+        className={`tisty-sheet relative mx-auto overflow-hidden bg-sheet ${rolls ? "rounded-b-[10px] border-x border-b border-line" : "rounded-[10px]"} ${lively ? "flex min-h-0 flex-1 flex-col" : "shrink-0"} ${widthOf}`}
       >
         {!ready && !shown.current && <Skeleton inset={props.inline ? "46px 32px" : undefined} />}
         {lively && ready && <FrameThumb frame={framed} ready={ready} turned={turned} />}
@@ -1302,7 +1302,7 @@ export default function Sheet(props: Readonly<Props>) {
           label={label}
           folds={file}
           tall={!lively}
-          rolls={wholePage && props.rolls}
+          rolls={rolls}
           arrival={arrival.current}
           arrived={arrived}
           untitled={props.inline}

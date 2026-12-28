@@ -61,13 +61,13 @@ import { opensReading, useCardHere } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import { useHosted } from "../plugins/host";
-import LaidCards from "../plugins/LaidCards";
 import { PluginOpening } from "../plugins/PluginAway";
 import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { type AsksBars, withBars } from "../plugins/pluginChoices";
 import { FOLDER, keepersOf, useSheetHere, useSheetWays } from "../plugins/sheets";
 import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
+import { useCardsDrawn, useCardsKept, useCardWaited } from "../plugins/useCardStanding";
 import { writesIn } from "../plugins/writing";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
@@ -81,8 +81,9 @@ import { type Clash, opening, type Read, remembered } from "../weaving";
 import { useDress } from "../windowLook";
 import { changedIn, MARK_FADES } from "./anchoring";
 import Beside, { trailed } from "./Beside";
+import CardsOver from "./CardsOver";
 import Contents from "./Contents";
-import { type AgentAhead, agentAhead, cardAheadOf, leftBehind } from "./cardAhead";
+import { type AgentAhead, agentAhead, cardAheadOf, fileOfCard, leftBehind } from "./cardAhead";
 import { useCompactedLast } from "./compactedLast";
 import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
 import DiaryDoor from "./DiaryDoor";
@@ -90,7 +91,6 @@ import { type DocReach, useDocReach } from "./editorReach";
 import { Focused, useFocusMode } from "./Focusing";
 import KeptAside from "./KeptAside";
 import LastWords from "./LastWords";
-import LentCard from "./LentCard";
 import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
@@ -280,7 +280,10 @@ export default function Docs({
     drawn: cardDrawn,
     settled: cardSettled,
   } = useCardAhead<AgentAhead>(asked, open?.file);
-  const { over: overWords, pageShown } = useOverWords(open?.file, leftBehind);
+  const { over: overWords, pageShown, behind: pageBehind } = useOverWords(open?.file, leftBehind);
+  const { files: cardsDrawn, drawn: cardStands, gone: cardGone } = useCardsDrawn();
+  const drawnBefore = useRef(cardsDrawn);
+  drawnBefore.current = cardsDrawn;
   const cardedIn = useRef((_: Filed): boolean => false);
   const askedNow = useRef(asked);
   askedNow.current = asked;
@@ -482,6 +485,7 @@ export default function Docs({
         read: () => agentAhead(wanted.file, words),
         // Coming from one with no card the page is made anew, and the card is drawn while that lasts.
         room: drawn.current !== null && leaving !== undefined && cardedIn.current(leaving),
+        drawn: drawnBefore.current.has(wanted.file),
       });
     (withCard ? Promise.all([reading, card()]).then(([read]) => read) : reading)
       .then(([{ body: text, print, left, base }, ready]) => {
@@ -627,7 +631,6 @@ export default function Docs({
   const reads = opensReading(cardHere, plugins);
   const agent = uncarded(carded, !lentOn, reads);
   const { reader, still } = useStill(open?.file, bolted, ownSheet, agent);
-  const onlyRead = still || agent.held;
   const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
@@ -776,7 +779,7 @@ export default function Docs({
   cardedIn.current = (one) =>
     cardSet !== null && agentsHold.has(one.folder ?? "") && !sheetHere.sees(one.file);
   const around = shows ? aroundSheet(shows, plugins) : lentOn ? cardSet : null;
-  const panelled = around ? around.panel : !settling;
+  const panelled = around ? around.panel : !settling && !(lentOn && ofAgent);
   // Whoever draws the words lays them out too, so the paper is only how this computer shows them.
   const unlaid = laidHere || staged;
   const focused = useFocusMode(Boolean(open) && !staged);
@@ -885,6 +888,19 @@ export default function Docs({
   const waits = cardFor(carded, own, cardPage);
   const lentCard = keeps ? waits : null;
   const over = overWords({ placed, card: lentCard && { card: lentCard } }, !ownSheet && !settling);
+  const cardWait = useCardWaited({
+    file: open?.file,
+    carded: keeps && !ownSheet && !settling,
+    drawn: lentCard !== null && cardsDrawn.has(lentCard.file),
+    behind: pageBehind,
+    whole: over.leaving && over.card !== null,
+  });
+  const cardsKept = useCardsKept(
+    lentCard && leftBehind({ card: lentCard }),
+    fileOfCard,
+    cardsDrawn,
+  );
+  const onlyRead = still || agent.held || cardWait.waits;
   // Told as of no document: the one still open goes at once, and its notices with it.
   const main = useKeysBack(preparing, onlyRead ? undefined : () => tell(t("keyNoPlace")));
   const wall = { maxWidth: `${across}px` };
@@ -1205,6 +1221,7 @@ export default function Docs({
                   reading={onlyRead}
                   limited={ofAgent}
                   rolls={keeps}
+                  veiled={cardWait.waits}
                   label={called || t("untitledDoc")}
                   onDoc={toDoc}
                   onTag={onTag}
@@ -1212,19 +1229,16 @@ export default function Docs({
                   dated={viewing.markdown ? undefined : dated}
                   above={
                     <>
-                      {over.placed}
-                      <LaidCards
-                        shown={over.card}
-                        unseen={[over.next, cardNext]}
-                        leaving={over.leaving}
-                        fileOf={(one) => one.card.file}
-                        draw={(one) => (
-                          <LentCard
-                            {...one}
-                            writing={!still && !agent.held}
-                            onFailed={one === over.card ? sheetFailed : undefined}
-                          />
-                        )}
+                      {!cardWait.waits && over.placed}
+                      <CardsOver
+                        over={over}
+                        ahead={cardNext}
+                        kept={cardsKept}
+                        wait={cardWait}
+                        writing={!still && !agent.held}
+                        onStands={cardStands}
+                        onGone={cardGone}
+                        onFailed={sheetFailed}
                       />
                     </>
                   }

@@ -233,6 +233,7 @@
   "pluginViewStopped": "{{name}} se detuvo y esta vista ya no responde.",
   "pluginViewAgain": "Abrirla de nuevo",
   "pluginSheetStopped": "{{name}} se detuvo. El documento se ve ahora como cualquier otro.",
+  "cardLate": "La ficha de este documento tarda más de lo normal. Aparecerá aquí cuando su complemento responda.",
   "pluginBlockUnsaved": "Sin guardar",
   "pluginBlockSaved": "Guardado",
   "pluginBlockImageSaved": "Imagen guardada",

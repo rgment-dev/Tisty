@@ -233,6 +233,7 @@
   "pluginViewStopped": "{{name}} stopped, so this view no longer answers.",
   "pluginViewAgain": "Open it again",
   "pluginSheetStopped": "{{name}} stopped. The document now shows like any other.",
+  "cardLate": "The card of this document is taking longer than usual. It will show here once its plugin answers.",
   "pluginBlockUnsaved": "Not saved yet",
   "pluginBlockSaved": "Saved",
   "pluginBlockImageSaved": "Image saved",

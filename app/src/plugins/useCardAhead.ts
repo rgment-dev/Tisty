@@ -10,6 +10,8 @@ interface Asked<C> {
   readonly read: () => Promise<C | null>;
   /** Whether a page is on screen to lay the card over, unseen, while it is drawn. */
   readonly room: boolean;
+  /** Whether it is still drawn since its document was last open. */
+  readonly drawn?: boolean;
 }
 
 /** The card of the document on its way, drawn unseen over the one still shown, so both change at once. */
@@ -24,7 +26,7 @@ export function useCardAhead<C extends { readonly file: string }>(
   const wait = useRef<{ readonly file: string; readonly go: () => void } | null>(null);
   const drawnOne = useRef<string | null>(null);
 
-  const prepared = useCallback(({ file, read, room }: Asked<C>): Promise<void> => {
+  const prepared = useCallback(({ file, read, room, drawn }: Asked<C>): Promise<void> => {
     const left = clicked.current.at + SHOWN_WITHIN_MS - performance.now();
     if (left <= 0) return Promise.resolve();
     setPreparing(file);
@@ -41,7 +43,7 @@ export function useCardAhead<C extends { readonly file: string }>(
           if (wait.current?.go !== go) return;
           if (!card) return go();
           setAhead(card);
-          if (!room || drawnOne.current === file) go();
+          if (!room || drawn || drawnOne.current === file) go();
         })
         .catch(go);
     });
@@ -111,7 +113,7 @@ export function useOverWords<C>(open: string | undefined, left: (card: C) => C) 
     if (itsOwn) setPage(now.current.open ?? null);
     else if (itsOwn === null && !now.current.behind) setPage(null);
   }, []);
-  return { over, pageShown };
+  return { over, pageShown, behind };
 }
 
 /**

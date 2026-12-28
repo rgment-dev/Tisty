@@ -1,0 +1,22 @@
+/* The words under a card go on with it: no paper of their own, and set in like what the card says. */
+html.rolled .page {
+  max-width: none;
+  margin: 0;
+  padding: 6px 16px 24px;
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+}
+/* Written, the page keeps a normal page's margin, where the editor's folded bar waits beside the line. */
+html.rolled .page[contenteditable="true"] {
+  padding-left: 56px;
+}
+html.rolled .page > :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.2em 0 0.4em;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.35;
+  letter-spacing: 0;
+}

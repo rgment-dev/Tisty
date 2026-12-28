@@ -18,6 +18,7 @@ import { unnavigated } from "../unnavigated";
 import { fitted, languaged, picturesOf, type Reaching, type Worn, wired, worn } from "./dressing";
 import { dressedAsWindow, framed } from "./framed";
 import { wornLaid } from "./pageDressing";
+import { AS_WRITTEN } from "./pageWriter";
 import { followTheme } from "./theming";
 
 type Props = {
@@ -26,7 +27,7 @@ type Props = {
   readonly turn: number;
   readonly label: string;
   readonly tall: boolean;
-  /** Tall, and yet drawn as the page of a whole document: what stands over it scrolls as one with it. */
+  /** Tall, with its words going on from the card over them: no paper of their own, and no line of them a title. */
   readonly rolls?: boolean;
   readonly untitled?: boolean;
   readonly viewing?: boolean;
@@ -51,7 +52,7 @@ const ARROWED = platform.chrome.scrollArrows;
 // The words change in place, and what the last ones left on the sheet itself goes with them.
 const freshen = (sheet: Element, html: string) => {
   for (const name of sheet.getAttributeNames()) if (name !== "class") sheet.removeAttribute(name);
-  sheet.className = "page";
+  sheet.className = sheet.classList.contains(AS_WRITTEN) ? `page ${AS_WRITTEN}` : "page";
   sheet.innerHTML = html;
 };
 
@@ -162,12 +163,13 @@ export default function Frame(props: Readonly<Props>) {
       stopGrowing = () => {};
       stopSheeting = () => {};
       laid.current = () => {};
+      sheet.classList.toggle(AS_WRITTEN, rolls);
       if (said.current.html !== first) freshen(sheet, said.current.html);
       steady(() => foldsRestored(sheet, said.current.folds));
       steady(() => foldsWatched(page, () => said.current.folds));
       sheet.removeAttribute("inert");
       spoken(page, said.current.lang);
-      page.documentElement.classList.toggle("tall", tall && !rolls);
+      page.documentElement.classList.toggle("tall", tall);
       page.documentElement.classList.toggle("rolled", rolls);
       page.documentElement.classList.toggle("untitled", untitled);
       page.documentElement.classList.toggle("own-bar", viewing && ARROWED);

@@ -35,6 +35,8 @@ export const cardAheadOf = (
   return card && { card, onDrawn: () => drawn(file) };
 };
 
+export const fileOfCard = ({ card }: CardShown): string => card.file;
+
 /** Its document is no longer the one open, so nothing it still hears may read it back over the new one. */
 export const leftBehind = (shown: CardShown): CardShown => ({
   ...shown,

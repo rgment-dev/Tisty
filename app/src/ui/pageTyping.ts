@@ -24,7 +24,7 @@ import type { Mend } from "./pageMends";
 import { atGhost, elementOf, inCode, onSheet, sectioned } from "./pageNodes";
 import { placeOf } from "./pagePlaces";
 import { mendOf } from "./pageWholes";
-import { compositionOpened, type Kept, type Writer } from "./pageWriter";
+import { compositionOpened, type Kept, titleless, type Writer } from "./pageWriter";
 
 type Composing = {
   readonly one: Span;
@@ -117,8 +117,7 @@ export const typingOn = (
         );
       }
       // A document's title is a heading already, so its mark typed again at its start is taken, not written.
-      const task = page.documentElement.classList.contains("untitled");
-      const marks = typed === " " && !task && /^#{1,6}[ \t]+(#{1,6})$/.exec(opened);
+      const marks = typed === " " && !titleless(page) && /^#{1,6}[ \t]+(#{1,6})$/.exec(opened);
       if (marks && titleAt(text, one.from - opened.length)) {
         const from = one.from - (marks[1]?.length ?? 0);
         return put({ from, to: one.from, insert: "" }, from);

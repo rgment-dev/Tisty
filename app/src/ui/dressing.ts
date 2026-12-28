@@ -35,6 +35,7 @@ import {
   samePlace,
   TITLE_SLOT,
 } from "./pagePlaces";
+import { titleless } from "./pageWriter";
 import { type Shot, shotsOf, type TableWent, type Went, went, widgetsIn } from "./paging";
 import { type Bar, type Formatting, type Menued, quickly } from "./quickly";
 import { SAY } from "./saying";
@@ -300,7 +301,7 @@ const titled = (page: Document) => {
   const sheet = page.querySelector<HTMLElement>(".page");
   if (!sheet) return;
   sheet.setAttribute("data-empty", t("pageEmpty"));
-  if (sheet.firstElementChild || page.documentElement.classList.contains("untitled")) return;
+  if (sheet.firstElementChild || titleless(page)) return;
   const slot = page.createElement("h1");
   slot.dataset.title = t("titleEmpty");
   sheet.prepend(slot);
