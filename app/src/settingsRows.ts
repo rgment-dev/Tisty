@@ -168,6 +168,10 @@ export const landedOn = (spot: Spot): Chosen => ({
   landedAt: Date.now(),
 });
 
+/** Where the person lets the community's plugins in, or not. */
+export const communityPlugins = (): Chosen =>
+  landedOn({ page: "plugins", row: "pluginsCommunity" });
+
 export const settingAt = (id: RowId) => ({ id: `setting-${id}`, "data-setting": id });
 
 const plain = (said: string): string =>

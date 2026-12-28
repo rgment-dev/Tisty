@@ -86,6 +86,7 @@
   "hooksAmiss_other": "{{count}} of your hooks are worth a look",
   "hooksAmissWhy": "Tisty measures how your hooks run and never changes them: what to do with each is yours to decide.",
   "hooksAmissOpen": "Open",
+  "hooksAmissSince": "counting since {{name}}",
   "hookScoreOf": "{{name}} of 5",
   "hookScoreNone": "No rating yet",
   "hookScoreWait": "{{name}} of {{other}} hours of use",

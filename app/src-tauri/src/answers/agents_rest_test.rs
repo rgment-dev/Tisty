@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use tisty_core::api::mcp::hook_meter::Period;
 use tisty_core::api::syncing::agents::{Kind, doc_of};
 
 use super::super::agents_readers::readers_said;
@@ -78,7 +79,7 @@ fn what_only_looks_at_the_agents_reads_them_with_the_session_free() {
         super::super::skill_meter::skill_meters(&set.session, &set.homes, HERE);
     });
     each("agent_hook_meters", &|| {
-        super::super::user_hooks::hook_meters(&set.session);
+        super::super::user_hooks::hook_meters(&set.session, Period::Change);
     });
     each("agent_doc", &|| {
         let seen = Aside::of(&crate::held(&set.session));

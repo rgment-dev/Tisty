@@ -268,6 +268,9 @@ const lastStep = () => {
   return no === null ? "gone" : no.disabled ? "writing" : "open";
 };
 
+// The title of the guide it writes in Spanish.
+const GUIDE = "¿Qué es Tisty?";
+
 const PLUGINS_STEP = '[data-testid="welcome-plugins-next"]';
 
 // A first run asks for a language, a mode and agents: answered in Spanish, alone, with no agents. A window built with the
@@ -288,12 +291,15 @@ export const welcomed = async (browser) => {
     timeout: SLOW,
     timeoutMsg: "the welcome took its last answer and is still sowing the lists",
   });
+  if (await browser.$('[data-testid="welcome-start"]').isExisting()) await pressed(browser, "welcome-start");
   console.log(`# the welcome let the window go ${Date.now() - asked} ms after its last answer`);
-  // A case goes on once the guide is in, so none of its pages lands while the case is typing; the notice is put off.
-  const ready = await byId(browser, "guide-ready-later");
-  await ready.waitForClickable({ timeout: 90_000, timeoutMsg: "the guide was never told ready after the welcome" });
-  console.log(`# the guide was in ${Date.now() - asked} ms after the last answer`);
-  await ready.click();
+  // Nothing was touched, so the guide opens by itself for who is new. A case goes on once it is, and none of its pages
+  // lands while the case is typing.
+  await browser.waitUntil(async () => (await sheet(browser).catch(() => "")).includes(GUIDE), {
+    timeout: 90_000,
+    timeoutMsg: "the guide never opened by itself after the welcome",
+  });
+  console.log(`# the guide was open ${Date.now() - asked} ms after the last answer`);
   await pressed(browser, "nav-tasks");
   await (await byId(browser, "capture")).waitForDisplayed({ timeout: SLOW });
 };

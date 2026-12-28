@@ -55,7 +55,7 @@ describe("what a new version tells", () => {
 describe("the news window", () => {
   it("shows nothing when there is nothing new", async () => {
     ipc.answers.news = () => Promise.resolve([]);
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await waitFor(() => expect(sent("news")).toHaveLength(1));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -64,7 +64,7 @@ describe("the news window", () => {
   it("tells what a version brings and remembers it was told once closed", async () => {
     const [first] = news;
     ipc.answers.news = () => Promise.resolve([first.version]);
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.getByText(headline(first.version))).toBeTruthy();

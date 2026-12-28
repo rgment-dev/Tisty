@@ -18,6 +18,7 @@ import {
   syncState,
   wakeFor,
 } from "../core";
+import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { adopt, spokenTongues, t, tongueNow } from "../locales";
 import { welcomedHere } from "../plugins/met";
 import { askCarried, type Official } from "../plugins/went";
@@ -30,6 +31,7 @@ import Modal from "./Modal";
 import Older from "./Older";
 import WelcomeAgents, { Dots } from "./WelcomeAgents";
 import WelcomePlugins from "./WelcomePlugins";
+import WelcomeYours from "./WelcomeYours";
 
 interface Props {
   onDone: (paper?: string) => void;
@@ -39,9 +41,10 @@ interface Props {
   onTurned?: () => void;
 }
 
-type Step = "tongue" | "copies" | "signing" | "plugins" | "agents";
+type Step = "tongue" | "copies" | "signing" | "plugins" | "agents" | "yours";
 
-const STEPS: Step[] = ["tongue", "copies", "signing", "plugins", "agents"];
+const LAST: Step = COMMUNITY_PLUGINS ? "yours" : "agents";
+const STEPS: Step[] = ["tongue", "copies", "signing", "plugins", "agents", "yours"];
 
 // The step after the alias, or after the copies for who already signs.
 const PRESENTED: Step = "plugins";
@@ -117,6 +120,7 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
   );
   const came = useRef(carried);
   came.current = carried;
+  const [exploring, setExploring] = useState(false);
   const [working, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
   const [tongue, setTongue] = useState<string | undefined>(() => spokenTo);
@@ -157,7 +161,7 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
 
   // A pressed button that is held, or gone, leaves the focus on nothing, where the dialog hears no key.
   useEffect(() => {
-    if (!onClose) return;
+    if (!onClose || exploring) return;
     const left = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
@@ -165,7 +169,7 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
     };
     window.addEventListener("keydown", left);
     return () => window.removeEventListener("keydown", left);
-  }, [onClose]);
+  }, [onClose, exploring]);
 
   // Which plugins came may still be on its way: the step before stays, held, and late they are left for the next start.
   const waits = asked === PRESENTED && !carried;
@@ -185,6 +189,7 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
   const step = asked === PRESENTED && !carried?.length ? beyond : asked;
   const path = STEPS.filter(
     (one) =>
+      !(one === "yours" && LAST !== one) &&
       !(one === "signing" && named) &&
       !(one === PRESENTED && !presents) &&
       !(onClose && FIRST_ONLY.includes(one)),
@@ -219,7 +224,7 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
     went.current = true;
     const settling = Promise.allSettled([wakeFor(true), keepClosing("hide")]);
     sowOwed.current = !joined.current && held.current === null;
-    if (joined.current || held.current !== false) return settling.then(() => onDone(undefined));
+    if (joined.current || held.current !== false) return settling.then(() => undefined);
     return settling
       .then(() => sowLists())
       .catch(() => undefined)
@@ -227,9 +232,8 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
         void Promise.resolve()
           .then(() => guide(undefined, true))
           .catch(() => undefined);
-        onDone(undefined);
       });
-  }, [onDone]);
+  }, []);
 
   const next = useCallback(
     (name?: string) => {
@@ -370,7 +374,7 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
       .then((gone) => {
         if (!gone) return setStuck({ said: t("wouldReset") });
         if (door === "else") return settle();
-        return round().then(() => next());
+        return round().then((how) => (went.current || hid.current ? afterHiding(how) : next()));
       })
       .catch((e) => {
         if (went.current || hid.current) return;
@@ -424,13 +428,34 @@ export default function Welcome({ onDone, onClose, onTurned }: Props) {
     );
   }
 
+  // Everything is kept before the last step, so closing Tisty there loses nothing and nothing is asked again.
+  const beyondAgents = () => {
+    if (onClose) return LAST === "yours" ? setStep(LAST) : onClose();
+    void finish().then(() => (LAST === "yours" ? setStep(LAST) : onDone(undefined)));
+  };
+
+  if (step === "yours") {
+    return (
+      <WelcomeYours
+        at={at}
+        steps={path}
+        onDone={onClose ?? (() => onDone(undefined))}
+        onBack={onClose && (() => setStep("agents"))}
+        onClose={onClose}
+        exploring={exploring}
+        onExploring={setExploring}
+      />
+    );
+  }
+
   if (step === "agents") {
     return (
       <WelcomeAgents
         at={at}
         steps={path}
         onBack={presents ? () => setStep(PRESENTED) : back}
-        onDone={onClose ?? (() => void finish())}
+        onward={LAST !== step}
+        onDone={beyondAgents}
         onClose={onClose}
         onTurned={onTurned}
       />

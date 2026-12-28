@@ -17,7 +17,7 @@ import PluginHost from "./plugins/PluginHost";
 import { seeAgentsWork } from "./plugins/seeingAgentsWork";
 import { seeWent } from "./plugins/went";
 import { saidPlainly } from "./refusal";
-import { landedOn, SECTIONS } from "./settingsRows";
+import { communityPlugins, landedOn, SECTIONS } from "./settingsRows";
 import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
 import AgentsKeeper from "./ui/AgentsKeeper";
@@ -213,7 +213,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
 
           <CornerStack>
             <Layers parcels={desk.parcels.shown} />
-            <News />
+            <News onExplore={() => setChosen(communityPlugins())} />
             <AgentsKeeper />
             {agentsWork && <AgentsDropping />}
             <PluginHost

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { adopt, perCount, t } from "../locales";
 import { readWaiting } from "../plugins/waiting";
 import { useTongue } from "../speaking";
@@ -89,11 +90,20 @@ const toDone = async () => {
   await screen.findByText(t("welcomeAgentsDone"));
 };
 
+const toYours = async () => {
+  await toAgents();
+  await press(t("welcomeAgentsNo"));
+  await screen.findByRole("dialog", { name: t("pluginsInvite") });
+};
+
+const YOURS = COMMUNITY_PLUGINS ? 1 : 0;
+
 const STATIONS = [
   ["the language", async () => void (await onTongue())],
   ["the plugins", toPlugins],
   ["the agents", toAgents],
   ["the agents already turned on", toDone],
+  ...(COMMUNITY_PLUGINS ? [["the invitation to more plugins", toYours] as const] : []),
 ] as const;
 
 const replay = () => {
@@ -183,17 +193,17 @@ describe("the welcome shown again", () => {
   it("goes through the language, the plugins and the agents, and no other step", async () => {
     replay();
     await onTongue();
-    expect([dot(), dots()]).toEqual(["1", "3"]);
+    expect([dot(), dots()]).toEqual(["1", `${3 + YOURS}`]);
 
     await press(t("welcomeNext"));
     await screen.findByText(TITLE());
-    expect([dot(), dots()]).toEqual(["2", "3"]);
+    expect([dot(), dots()]).toEqual(["2", `${3 + YOURS}`]);
     expect(screen.queryByTestId("welcome-alone")).toBeNull();
     expect(screen.queryByRole("textbox", { name: t("alias") })).toBeNull();
 
     await press(t("welcomeNext"));
     await screen.findByText(t("welcomeAgents"));
-    expect([dot(), dots()]).toEqual(["3", "3"]);
+    expect([dot(), dots()]).toEqual(["3", `${3 + YOURS}`]);
 
     await press(t("welcomeBack"));
     expect(await screen.findByText(TITLE())).toBeTruthy();
@@ -210,7 +220,7 @@ describe("the welcome shown again", () => {
     await press(t("welcomeNext"));
 
     expect(await screen.findByText(t("welcomeAgents"))).toBeTruthy();
-    expect([dot(), dots()]).toEqual(["2", "2"]);
+    expect([dot(), dots()]).toEqual(["2", `${2 + YOURS}`]);
     await press(t("welcomeBack"));
     expect(await onTongue()).toBeTruthy();
   });
@@ -278,6 +288,7 @@ describe("the welcome shown again", () => {
     await toAgents();
 
     await press(t("welcomeAgentsNo"));
+    if (COMMUNITY_PLUGINS) await press(t("welcomeOver"));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
@@ -288,7 +299,8 @@ describe("the welcome shown again", () => {
     const { onClose, onDone } = replay();
     await toDone();
 
-    await press(t("welcomeAgentsGo"));
+    await press(t(COMMUNITY_PLUGINS ? "welcomeNext" : "welcomeAgentsGo"));
+    if (COMMUNITY_PLUGINS) await press(t("welcomeOver"));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
@@ -345,10 +357,69 @@ describe("the first welcome", () => {
     expect(onDone).not.toHaveBeenCalled();
 
     await press(t("welcomeAgentsNo"));
+    if (COMMUNITY_PLUGINS) {
+      await screen.findByRole("dialog", { name: t("pluginsInvite") });
+      expect(onDone).not.toHaveBeenCalled();
+      expect(sent("wake_for"), "kept before the last step").toHaveLength(1);
+      expect(sent("guide")).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
+      await press(t("welcomeAgentsGo"));
+    }
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(sent("wake_for")).toHaveLength(1);
     expect(sent("keep_closing")).toHaveLength(1);
+  });
+});
+
+describe.runIf(COMMUNITY_PLUGINS)("the last step, which invites to more plugins", () => {
+  const explorer = () => screen.queryByRole("dialog", { name: t("pluginsExplore") });
+
+  beforeEach(() => {
+    ipc.answers.directory_open = () =>
+      Promise.resolve({ standing: "ready", community: false, issued: 1, entries: [], paused: [] });
+    ipc.answers.plugin_places = () => Promise.resolve({ lists: [], folders: [] });
+  });
+
+  it("presents the five with no invitation beside them", async () => {
+    replay();
+    await toPlugins();
+
+    expect(screen.queryByRole("button", { name: t("pluginsExplore") })).toBeNull();
+    expect(screen.queryByText(t("pluginsInvite"))).toBeNull();
+  });
+
+  it("explores over the step and comes back to it, by its X and by Escape", async () => {
+    const { onClose } = replay();
+    await toYours();
+
+    await press(t("pluginsExplore"));
+    await waitFor(() => expect(explorer()).toBeTruthy());
+    await userEvent.click(
+      within(explorer() as HTMLElement).getByRole("button", { name: t("close") }),
+    );
+    expect(explorer()).toBeNull();
+    expect(screen.getByRole("dialog", { name: t("pluginsInvite") })).toBeTruthy();
+
+    await press(t("pluginsExplore"));
+    await waitFor(() => expect(explorer()).toBeTruthy());
+    await userEvent.keyboard("{Escape}");
+    expect(explorer()).toBeNull();
+    expect(screen.getByRole("dialog", { name: t("pluginsInvite") })).toBeTruthy();
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(sent("plugins_community")).toEqual([]);
+  });
+
+  it("opens the guide for authors and stays", async () => {
+    const { onClose } = replay();
+    await toYours();
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(t("pluginsCreate")) }));
+
+    expect(sent("open_link").map((one) => one.args.url)).toEqual([t("pluginsAuthorsAt")]);
+    expect(screen.getByRole("dialog", { name: t("pluginsInvite") })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

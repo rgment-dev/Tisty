@@ -7,6 +7,7 @@ import { pluginCaptured, pluginsOpen } from "../api/plugins";
 import PluginAsking from "../ui/PluginAsking";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
+import { marksHooks } from "./agentsMarking";
 import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
@@ -377,6 +378,7 @@ export default function PluginHost({
             ...settlesChanges(plugin, hand),
             ...writesAgents(plugin, hand),
             ...writesHooks(plugin, hand),
+            ...marksHooks(plugin, hand),
             ...settlesDrafts(plugin, hand),
             ...importsAgents(plugin, hand),
             ...syncsAgents(plugin, hand),

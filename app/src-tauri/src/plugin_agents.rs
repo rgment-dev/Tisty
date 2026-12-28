@@ -34,6 +34,8 @@ pub mod entry;
 mod header;
 #[path = "plugin_agents_hooks.rs"]
 pub mod hooks;
+#[path = "plugin_agents_marking.rs"]
+mod marking;
 #[path = "plugin_agents_places.rs"]
 pub(crate) mod named_places;
 #[path = "plugin_agents_resolve.rs"]
@@ -203,13 +205,13 @@ fn answered(
             })?))?
         }
         Method::AgentsGetMeters => {
-            let AgentsGetMeters {} = read(args)?;
+            let AgentsGetMeters { period } = read(args)?;
             let named = Named::of(&rows(session, record, None));
             let mut skills = skill_meter::skill_meters(session, homes, here);
             skills.retain(|one| named.skills.contains(&one.skill));
             json(&AgentsMeters {
                 hooks: told::hook_meters(&hooks_told(
-                    user_hooks::hook_meters(session),
+                    user_hooks::hook_meters(session, marking::period(period.0)),
                     record,
                     &named,
                 ))?,

@@ -233,6 +233,8 @@ export interface Meter extends Times {
   readonly last: string;
   readonly warning: Warning | null;
   readonly score: Score | null;
+  /** From when the person chose to count it, so a warning missing here has where to be looked for. */
+  readonly markedAt: string | null;
 }
 
 export interface SkillMeter {

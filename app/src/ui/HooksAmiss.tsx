@@ -1,3 +1,4 @@
+import { shortStamp } from "../format";
 import {
   type Amiss,
   quiet,
@@ -18,6 +19,7 @@ const said = (one: Amiss): string =>
     one.warned ? warningSaid(one.meter).join(" ") : "",
     one.grade !== null ? fill("hookScoreOf", String(one.grade)) : "",
     one.grade !== null ? (weakestSaid(one.meter) ?? "") : "",
+    one.meter.markedAt ? fill("hooksAmissSince", shortStamp(one.meter.markedAt)) : "",
   ]
     .filter(Boolean)
     .join(" · ");

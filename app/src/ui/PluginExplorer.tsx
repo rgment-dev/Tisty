@@ -16,6 +16,7 @@ import { dateSaid, stamp } from "../spreadDays";
 import Modal from "./Modal";
 import PluginMark from "./PluginMark";
 import PluginSift from "./PluginSift";
+import { AuthorsGuide } from "./PluginsInvite";
 import { Note } from "./RowNotes";
 import { mild, off, strong } from "./Rows";
 import { searchField } from "./searchField";
@@ -45,6 +46,10 @@ const TONE: Record<Shelved["permissions"][number]["class"], string> = {
   risky: "text-hue-amber",
   critical: "text-urgent",
 };
+
+/** Whether plugins of other people are in sight; until the directory is read there is nothing to say of them. */
+const peopled = ({ standing, community, entries }: Shelf): boolean =>
+  standing !== "ready" || (community && entries.some((one) => !one.official));
 
 export default function PluginExplorer({ waits, onClose, onCard, onPaused }: Props) {
   const [shelf, setShelf] = useState<Shelf | null>(null);
@@ -196,8 +201,14 @@ export default function PluginExplorer({ waits, onClose, onCard, onPaused }: Pro
             <p className="mt-4 text-[13px] text-faint">{t("explorerNone")}</p>
           )}
           <Entries entries={found} onChoose={choose} />
-          {shelf && !shelf.community && shelf.standing === "ready" && (
-            <p className="mt-4 text-[12.5px] text-faint">{t("explorerCommunityOff")}</p>
+          {shelf && !peopled(shelf) && (
+            <p className="mt-4 text-[12.5px] text-faint">
+              {t(shelf.community ? "explorerFirst" : "explorerCommunityOff")}{" "}
+              <AuthorsGuide
+                said={t(shelf.community ? "explorerCreateFirst" : "pluginsCreate")}
+                onTrouble={setTrouble}
+              />
+            </p>
           )}
         </>
       )}

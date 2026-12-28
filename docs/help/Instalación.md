@@ -74,9 +74,9 @@ Tisty te pregunta hasta cuatro cosas:
 3. **¿Cómo quieres que Tisty te llame?**: un alias opcional para firmar lo que compartes. **Ahora no** lo salta. No te lo pregunta si el Tisty al que te unes ya tiene uno.
 4. **¿Usas agentes de IA?**: **Sí, actívalos** activa la escucha, las skills y los hooks de los agentes que encuentra en este equipo. **No, gracias** los deja como están. Puedes cambiarlo cuando quieras en **Configuración › Agentes**.
 
-Antes de la última te muestra los cinco [[complementos|Complementos]] que trae, ya encendidos.
+Antes de la última te muestra los cinco [[complementos|Complementos]] que trae, ya encendidos. Al final te invita a crear el tuyo o a explorar otros, y **Empezar** te deja entrar.
 
-Después, **te escribe una guía**. Cuando está, un aviso abajo a la derecha dice **La guía está lista**: presiona **Abrirla** para leerla.
+Después, **te escribe una guía** y la abre. Si mientras tanto ya abriste otra cosa o empezaste a escribir, no te mueve de ahí: un aviso abajo a la derecha dice **La guía está lista**, y **Abrirla** te lleva a ella.
 Hay una excepción: si el lugar que elegiste ya guarda tu Tisty, trae eso en su lugar.
 La guía es un documento normal en tu propio almacén, en una carpeta propia. Es tuya: la lees, la editas o la tiras.
 Te muestra desde dentro lo que cabe en un documento.

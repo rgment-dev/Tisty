@@ -4,8 +4,10 @@ use serde::Serialize;
 
 use crate::hook_runs::{Call, Calls, Outcome, Run};
 
+pub mod counting;
 pub mod score;
 
+pub use counting::{Counting, Marks, Period, mark, marks};
 pub use score::{Declared, Graded, Score, Signal, SignalKind};
 
 pub const DAYS: i64 = 30;
@@ -63,7 +65,7 @@ impl Counts {
     }
 }
 
-/// `calls` and `unchecked` cover the window; the times, the version that runs now.
+/// `calls`, `timed` and `unchecked` cover the period; how long it takes, the version that runs now.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Times {
@@ -151,6 +153,7 @@ pub struct Meter {
     pub last: jiff::Timestamp,
     pub warning: Option<Warning>,
     pub score: Option<Score>,
+    pub marked_at: Option<jiff::Timestamp>,
 }
 
 // A shut door or an agent without its yes is the person's choice, not something amiss.
@@ -230,28 +233,6 @@ fn quantile(values: &[(f64, f64)], share: f64) -> Option<f64> {
 
 fn counted(many: usize) -> u32 {
     u32::try_from(many).unwrap_or(u32::MAX)
-}
-
-// A call refused before Tisty read the yes names no version: it belongs to the one running then,
-// and lines kept before calls named theirs belong to the one declared.
-fn of_version<'a>(runs: &[Call<'a>], version: Option<&str>) -> Vec<Call<'a>> {
-    let Some(version) = version.filter(|_| runs.iter().any(|run| run.version().is_some())) else {
-        return runs.to_vec();
-    };
-    let Some(since) = runs
-        .iter()
-        .find(|run| run.version() == Some(version))
-        .map(|run| run.at())
-    else {
-        return Vec::new();
-    };
-    runs.iter()
-        .copied()
-        .filter(|run| match run.version() {
-            Some(one) => one == version,
-            None => run.at() >= since,
-        })
-        .collect()
 }
 
 #[allow(
@@ -471,9 +452,7 @@ fn slowest(runs: &[Call]) -> Vec<Slow> {
 }
 
 fn warning(times: &Times, runs: &[Call], now: jiff::Timestamp) -> Option<Warning> {
-    let since = now
-        .checked_sub(jiff::SignedDuration::from_hours(24 * RECENT_DAYS))
-        .ok()?;
+    let since = counting::days_before(now, RECENT_DAYS)?;
     let recent: Vec<Call> = runs
         .iter()
         .copied()
@@ -505,46 +484,59 @@ fn meter(
     now: jiff::Timestamp,
     zone: &jiff::tz::TimeZone,
     declared: Option<&Declared>,
+    counting: &Counting,
 ) -> Option<Meter> {
     runs.sort_by_key(|one| one.at());
-    let first = runs.first()?.at();
-    let last = runs.last()?.at();
+    let latest = runs.last()?.at();
+    let version = runs
+        .iter()
+        .rev()
+        .find_map(|run| run.version())
+        .map(str::to_string);
+    let running = declared.map_or(version.as_deref(), |one| one.version.as_deref());
+    let marked = counting.marked(hook, &runs);
+    let current = counting::since_change(&marked, running);
+    let runs = counting.within(&marked, &current, now);
+    let shown = counting.within(&current, &current, now);
+    // The speed explains the grade, and neither changes with the period.
+    let speed = times(&runs, &current, now);
+    let warning = warning(&speed, &runs, now);
+    let times = Times {
+        timed: counted(shown.iter().filter(|run| took(**run).is_some()).count()),
+        ..speed
+    };
+    let mut counts = Counts::default();
+    for run in &runs {
+        counts.add(*run);
+    }
+    let (tools, tools_rest) = tools(&runs, now);
     // A line kept before calls said their version is of none in particular, never an older one.
     let versioned: Vec<Call> = runs
         .iter()
         .copied()
         .filter(|run| run.version().is_some())
         .collect();
-    let version = versioned
-        .last()
-        .and_then(|run| run.version())
-        .map(str::to_string);
-    let running = declared.map_or(version.as_deref(), |one| one.version.as_deref());
-    let current = of_version(&runs, running);
-    let times = times(&runs, &current, now);
-    let mut counts = Counts::default();
-    for run in &runs {
-        counts.add(*run);
-    }
-    let (tools, tools_rest) = tools(&runs, now);
     Some(Meter {
         hook: hook.to_string(),
-        warning: warning(&times, &runs, now),
+        warning,
         ran: counted(runs.iter().filter(|run| ran(**run)).count()),
         total_ms: total_ms(&runs),
         acted: counted(runs.iter().filter(|run| acted(**run)).count()),
-        first,
+        first: runs
+            .first()
+            .map_or_else(|| counting.starts(hook, latest, now), |run| run.at()),
+        last: runs.last().map_or(latest, |run| run.at()),
         days: days(&runs, zone),
-        slowest: slowest(&current),
+        slowest: slowest(&shown),
         tools,
         tools_rest,
         seats: seats(&runs, now),
         versions: versions(&versioned, now),
-        score: declared.map(|declared| score::scored(&runs, declared, now)),
+        score: declared.map(|declared| score::scored(&marked, declared, now)),
+        marked_at: counting.marks.get(hook).copied(),
         version,
         times,
         counts,
-        last,
     })
 }
 
@@ -554,12 +546,23 @@ pub fn measured_with(
     zone: &jiff::tz::TimeZone,
     declared: &dyn Fn(&str) -> Option<Declared>,
 ) -> Vec<Meter> {
+    counted_with(calls, now, zone, declared, &Counting::default())
+}
+
+/// A hook with calls and none of them counted is told all the same: first says from when it counts, last its last call.
+pub fn counted_with(
+    calls: &Calls,
+    now: jiff::Timestamp,
+    zone: &jiff::tz::TimeZone,
+    declared: &dyn Fn(&str) -> Option<Declared>,
+    counting: &Counting,
+) -> Vec<Meter> {
     let all: Vec<Call> = calls.iter().collect();
     grouped(&all, Call::hook_key, |run| Some(run.hook()))
         .into_iter()
         .filter_map(|(hook, runs)| {
             let hook = hook.unwrap_or_default();
-            meter(hook, runs, now, zone, declared(hook).as_ref())
+            meter(hook, runs, now, zone, declared(hook).as_ref(), counting)
         })
         .collect()
 }

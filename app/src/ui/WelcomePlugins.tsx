@@ -9,6 +9,7 @@ import { readWaiting, useWaiting } from "../plugins/waiting";
 import { askCarried, type Official } from "../plugins/went";
 import Glyph from "./Glyph";
 import Modal from "./Modal";
+import PluginsInvite from "./PluginsInvite";
 import { Dots } from "./WelcomeAgents";
 
 const FIVE = [
@@ -28,12 +29,22 @@ interface Props {
   readonly onNext: () => void;
   /** Given when the welcome is shown again, which can be left at any step and notes nothing as met. */
   readonly onClose?: () => void;
+  /** Given when it is shown alone, which invites to more plugins too; the welcome does it in its last step. */
+  readonly onExplore?: () => void;
 }
 
-export default function WelcomePlugins({ carried, path, onBack, onNext, onClose }: Props) {
+export default function WelcomePlugins({
+  carried,
+  path,
+  onBack,
+  onNext,
+  onClose,
+  onExplore,
+}: Props) {
   const go = useRef<HTMLButtonElement>(null);
   const waiting = useWaiting();
   const waits = (id: Official) => waiting.some(({ row }) => row.id === id);
+  const invites = COMMUNITY_PLUGINS && onExplore;
   const next = () => {
     if (!onClose) meetThem();
     onNext();
@@ -44,6 +55,7 @@ export default function WelcomePlugins({ carried, path, onBack, onNext, onClose 
       first={go}
       uncalled={!path}
       onClose={path ? onClose : next}
+      wide={!!invites}
       closable={!!onClose}
     >
       {path && <Dots at={path.at} steps={path.steps} />}
@@ -51,11 +63,9 @@ export default function WelcomePlugins({ carried, path, onBack, onNext, onClose 
         {carried.some(waits)
           ? t("welcomePluginsWaits")
           : perCount("welcomePluginsWhy", carried.length)}
+        {!path && <span> {t("welcomePluginsSame")}</span>}
       </p>
-      {!path && (
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">{t("welcomePluginsSame")}</p>
-      )}
-      <ul className="mt-5 flex flex-col gap-3">
+      <ul className={`flex flex-col ${invites ? "mt-3.5 gap-1.5" : "mt-5 gap-3"}`}>
         {FIVE.filter(([id]) => carried.includes(id)).map(([id, name]) => (
           <li key={name} className="flex items-start gap-2.5">
             <Glyph name={OFFICIAL_ICONS[id]} className="mt-0.5 h-4 w-4 shrink-0 text-soft" />
@@ -75,10 +85,11 @@ export default function WelcomePlugins({ carried, path, onBack, onNext, onClose 
           </li>
         ))}
       </ul>
+      {invites && <PluginsInvite onExplore={invites} />}
       {!COMMUNITY_PLUGINS && (
         <p className="mt-5 text-[11.5px] leading-relaxed text-faint">{t("welcomePluginsMore")}</p>
       )}
-      <div className="mt-4 flex items-center text-[11.5px]">
+      <div className={`${invites ? "mt-3" : "mt-4"} flex items-center text-[11.5px]`}>
         {onBack && (
           <button type="button" onClick={onBack} className="text-faint hover:text-ink">
             {t("welcomeBack")}
@@ -99,7 +110,7 @@ export default function WelcomePlugins({ carried, path, onBack, onNext, onClose 
 }
 
 /** The same step, once, for who answered the welcome before it presented the plugins; a copy with none leaves it due. */
-export function MeetPlugins() {
+export function MeetPlugins({ onExplore }: { readonly onExplore: () => void }) {
   const [due, setDue] = useState<readonly Official[]>([]);
   useEffect(() => {
     syncState()
@@ -112,5 +123,11 @@ export function MeetPlugins() {
       )
       .catch(() => undefined);
   }, []);
-  return due.length > 0 ? <WelcomePlugins carried={due} onNext={() => setDue([])} /> : null;
+  if (due.length === 0) return null;
+  const explore = () => {
+    meetThem();
+    setDue([]);
+    onExplore();
+  };
+  return <WelcomePlugins carried={due} onNext={() => setDue([])} onExplore={explore} />;
 }
