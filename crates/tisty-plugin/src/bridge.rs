@@ -62,6 +62,7 @@ pub enum Method {
     AgentsSetHook,
     AgentsRunHook,
     AgentsSetHookEntry,
+    AgentsSetMeterMark,
     AgentsOpenImport,
     AgentsListDrafts,
     AgentsResolveDraft,
@@ -142,6 +143,7 @@ pub const METHODS: &[(&str, Method)] = &[
     ("agents.setHook", Method::AgentsSetHook),
     ("agents.runHook", Method::AgentsRunHook),
     ("agents.setHookEntry", Method::AgentsSetHookEntry),
+    ("agents.setMeterMark", Method::AgentsSetMeterMark),
     ("agents.openImport", Method::AgentsOpenImport),
     ("agents.listDrafts", Method::AgentsListDrafts),
     ("agents.resolveDraft", Method::AgentsResolveDraft),
@@ -336,7 +338,8 @@ impl Method {
             | Self::AgentsCreateHook
             | Self::AgentsSetHook
             | Self::AgentsRunHook
-            | Self::AgentsSetHookEntry => "agents.hooks",
+            | Self::AgentsSetHookEntry
+            | Self::AgentsSetMeterMark => "agents.hooks",
             Self::AgentsOpenImport => "agents.import",
             Self::DocsUpdate
             | Self::DocsAddEntry
@@ -386,6 +389,7 @@ impl Method {
             | Self::AgentsSetHook
             | Self::AgentsRunHook
             | Self::AgentsSetHookEntry
+            | Self::AgentsSetMeterMark
             | Self::AgentsListDrafts
             | Self::AgentsResolveDraft
             | Self::AgentsSetHeader => Some(READ),

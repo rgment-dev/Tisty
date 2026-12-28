@@ -10,7 +10,8 @@ use super::agents::{
     AgentsGetMeters, AgentsGetReaders, AgentsGetWaiting, AgentsKeep, AgentsList, AgentsListDrafts,
     AgentsListHooks, AgentsListSessions, AgentsMoveSkill, AgentsOpenImport, AgentsPlanSkill,
     AgentsResolveChange, AgentsResolveDraft, AgentsResolveShort, AgentsRunHook, AgentsRunSync,
-    AgentsSetHeader, AgentsSetHere, AgentsSetHook, AgentsSetHookEntry, AgentsSetSync,
+    AgentsSetHeader, AgentsSetHere, AgentsSetHook, AgentsSetHookEntry, AgentsSetMeterMark,
+    AgentsSetSync,
 };
 use super::asks::{NoticesShow, ProcessesRun};
 use super::block::{
@@ -658,6 +659,7 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<AgentsSetHeader>()?;
     made.method::<AgentsSetHook>()?;
     made.method::<AgentsSetHookEntry>()?;
+    made.method::<AgentsSetMeterMark>()?;
     made.method::<AgentsSetSync>()?;
     made.method::<BlockChanged>()?;
     made.method::<BlockDecided>()?;

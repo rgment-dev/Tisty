@@ -29,7 +29,7 @@ Both count only on the computer where you turn them on. On another computer, you
 
 ## When you first open Tisty
 
-The welcome ends with one question: **Do you use AI agents?**
+Near the end of the welcome there is one question: **Do you use AI agents?**
 Before you answer, it shows you:
 
 - the agents it found on this computer;
@@ -483,7 +483,7 @@ Tisty measures how your hooks run and gives each one a rating from 1 to 5. For t
 The **Rating** row says, folded:
 
 - the rating, with five dots and «3 of 5», and the line of its weakest side, such as «It usually takes 0.4 s; one call in ten takes over 2.0 s»;
-- three figures from the last 30 days: the calls that ran, the ones it stopped (on a hook at the end of a turn, the turns it handed back) and the time it added to your agents, with the day the data starts;
+- three figures: the calls that ran, the ones it stopped (on a hook at the end of a turn, the turns it handed back) and the time it added to your agents, with the day the count starts;
 - a chart with one bar per day: amber on a day with unchecked calls, a dot above on a day it acted, and a mark where the version that runs begins. It shows with at least 3 days with calls.
 
 **Details** opens the rest:
@@ -495,12 +495,21 @@ The **Rating** row says, folded:
 - what went through unchecked, by reason, only if anything did: it ran out of time, the agent cut it first, it ended with a code other than 0 or 2, its script changed, the interpreter is missing or it did not start. The ones that did not run because you chose so go there too, with the agents' door shut or an agent without your yes; those are not warnings;
 - by place and by version, only when there is more than one: on this computer and in a WSL distro, or with calls from two versions. Versions go latest first, each with its rating, or «no rating» when its calls in the last 30 days are not enough for one.
 
+**Since when it counts**
+The day beside the figures, such as «since Dec 8», is a menu. What you choose there applies to the figures, the chart, the warnings and **Details**:
+
+- **Since the last change**: since you registered the version that runs. It always opens this way.
+- **7 days** or **30 days**: earlier versions that ran in that time too.
+- **Count from now**: starts from zero on this computer. Use it when you change something the script reads from another file, since Tisty does not see that change. It deletes no record: **Count it all again**, in that same place, undoes it.
+
+The rating and its speed do not change with the days you choose: they are always of the version you registered. With **Count from now**, though, the rating also goes back to «No rating yet».
+
 **When it has a rating**
 The rating looks only at the calls of the version you registered, and waits until that version has **8 hours of use** (clock hours with at least one call) and 100 calls that ran. A hook that runs at a session's start, when you send a message or at the end of a turn needs 20.
 
 - Until then it says «No rating yet · 3 of 8 hours of use».
-- With under 20 calls in 30 days it says «Hardly used: 12 calls in 30 days».
-- **Each version starts over.** When you register other words, even if you only touched up its text, the rating waits again. Meanwhile «before: 2» shows the previous version's, graded on its own calls alone, so you can see whether the change helped.
+- With **30 days** chosen and under 20 calls it says «Hardly used: 12 calls in 30 days».
+- **Each version starts over.** When you register other words, even if you only touched up its text, the rating waits again. Meanwhile «before: 2» shows the previous version's, graded on its own calls alone, so you can see whether the change helped. If you undo a change, it starts over too.
 
 **Its four parts**
 
@@ -532,10 +541,10 @@ Tisty reads the script registered on this computer each time the window looks at
 **When it warns you**
 
 - **Slow**: with at least 5 timed calls, its slow time reaches 80 % of its deadline. On a busy computer it will be cut, and the call will go through unchecked.
-- **Unchecked**: some call went through unchecked in the last 7 days.
+- **Unchecked**: some call of the version you registered went through unchecked in the last 7 days.
 - **A rating of 2 or under.**
 
-The first two warnings show on the hook's dot, as a yellow ring. All three show atop **Settings › Agents**, in a list of the hooks worth a look, with **Open** to go to its page. A low rating leaves the dot alone. **Not now** quiets a warning until a new unchecked call comes or the reason changes; a rating's, until the rating or the version changes.
+The first two warnings show on the hook's dot, as a yellow ring. All three show atop **Settings › Agents**, in a list of the hooks worth a look, with **Open** to go to its page. A low rating leaves the dot alone. If you chose **Count from now**, only the calls since then warn, and in **Settings › Agents** the warning says «counting since Dec 28 4:40 PM». **Not now** quiets a warning until a new unchecked call comes or the reason changes; a rating's, until the rating or the version changes.
 
 **What to do**
 If a hook is slow, make its script faster or raise its deadline with **Change**. If the agent cut it, Tisty ran out of time to answer: it tends to happen on a very busy computer or with a WSL distro just starting.

@@ -767,7 +767,13 @@ fn measured_here(
         home,
     };
     let files = vec![("guard.sh".to_string(), "guard-file".to_string())];
-    meters_of(&at, &files, at_days_ago(0), &jiff::tz::TimeZone::UTC)
+    meters_of(
+        &at,
+        &files,
+        at_days_ago(0),
+        &jiff::tz::TimeZone::UTC,
+        Period::Month,
+    )
 }
 
 #[test]
@@ -885,7 +891,13 @@ fn meters_with(cache: &std::path::Path, here: &Ledger, distros: &[Ledger]) -> Ve
         home: None,
     };
     let files = vec![("guard.sh".to_string(), "guard-file".to_string())];
-    meters_of(&at, &files, at_days_ago(0), &jiff::tz::TimeZone::UTC)
+    meters_of(
+        &at,
+        &files,
+        at_days_ago(0),
+        &jiff::tz::TimeZone::UTC,
+        Period::Month,
+    )
 }
 
 fn fits_why(meter: &HookMeter) -> serde_json::Value {
@@ -1080,4 +1092,43 @@ fn an_antigravity_matcher_the_person_edited_is_left_alone_by_the_ledger_round() 
         assert_eq!(std::fs::read_to_string(&set.hooks).unwrap(), theirs);
         assert_eq!(yes_in_ledger(&set), yes);
     }
+}
+
+#[test]
+fn since_the_change_what_an_earlier_version_left_unchecked_warns_no_more() {
+    let mut room = opened_room();
+    registered_guard(&mut room);
+    let cache = tempfile::tempdir().unwrap();
+    let kept = |version: &str, outcome, days| {
+        let mut run = tisty_core::hook_runs::Run::asked(
+            at_days_ago(days),
+            "guard.sh",
+            "codex",
+            "before-tool",
+        );
+        run.outcome = outcome;
+        run.took_ms = Some(20);
+        run.version = Some(version.to_string());
+        assert!(tisty_core::hook_runs::kept(cache.path(), &run));
+    };
+    for _ in 0..6 {
+        kept("aaaaaaaaaaaa", tisty_core::hook_runs::Outcome::Failed, 3);
+    }
+    let ledger = ledger(&room);
+    let at = Measured {
+        cache: cache.path(),
+        data: room.session.paths.data(),
+        ledger: &ledger,
+        distros: &[],
+        home: None,
+    };
+    let (_, yes) = ledger.hook_named("guard.sh").unwrap();
+    let registered = tisty_core::hook_runs::version_of(&yes.print).unwrap();
+    kept(&registered, tisty_core::hook_runs::Outcome::Ran, 1);
+    let files = vec![("guard.sh".to_string(), "guard-file".to_string())];
+    let zone = jiff::tz::TimeZone::UTC;
+    let of = |period| meters_of(&at, &files, at_days_ago(0), &zone, period).remove(0);
+
+    assert!(of(Period::Change).meter.warning.is_none());
+    assert!(of(Period::Month).meter.warning.is_some());
 }

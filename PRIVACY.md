@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated:** December 24, 2026
+**Last updated:** December 28, 2026
 
 ## The short version
 
@@ -1061,7 +1061,10 @@ this computer and sending nothing:
   its lines a compact copy in columns (a `.cols` file), with the same facts
   less the script's own time, so it measures a month without reading every
   line again. It is rebuilt from the lines whenever they change and goes with
-  them after the 30 days. A call that went through without the hook's check
+  them after the 30 days. **Count from now**, on the card of a hook, keeps
+  in `marks.json`, beside those lines, the hook's name and when you pressed it,
+  until you undo it or 30 days pass; it deletes no line.
+  A call that went through without the hook's check
   also leaves a line in `tisty.log`. To tell the agent so, before a terminal
   command it looks only at whether that command is a `git push`,
   `gh pr create` or `gh pr merge`, and keeps only that yes or no, in the line

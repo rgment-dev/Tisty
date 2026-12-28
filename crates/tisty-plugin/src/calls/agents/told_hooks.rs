@@ -148,12 +148,15 @@ impl Described for AgentsGetHook {
 impl Described for AgentsGetMeters {
     const MAY: &'static [&'static str] = &["platform.wsl"];
     const TEXT: Words = Words {
-        summary: "Tells how often each hook and each skill ran in the last month.",
-        description: "Only of the ones whose document docs.read reaches. The WSL distributions of a hook come only with platform.wsl.",
+        summary: "Tells how often each hook and each skill ran in the last month, or in a part of it for the hooks.",
+        description: "Only of the ones whose document docs.read reaches. The WSL distributions of a hook come only with platform.wsl. A hook called in the last month with no call counted comes with calls at 0. Nothing before the mark the person put with agents.setMeterMark counts, in any period. The grade, and how long it takes, are of the version that runs now, whatever the period.",
         who: Who::Tisty,
         since: "1.0",
         result: "meters",
-        refusals: &[(Refused::Denied, "The plugin lacks the permission.")],
+        refusals: &[
+            (Refused::Denied, "The plugin lacks the permission."),
+            (Refused::Invalid, "There is no such period."),
+        ],
         limits: &[],
     };
 
@@ -209,6 +212,7 @@ impl Described for AgentsGetMeters {
                     version: Some("9b1c2d3e4f50".to_owned()),
                     warning: None,
                     score: None,
+                    marked_at: None,
                 }],
                 skills: vec![SkillMeter {
                     name: "release-notes".to_owned(),
@@ -391,6 +395,51 @@ impl Described for AgentsSetHook {
                 answer: Answer::Done,
             },
         }]
+    }
+}
+
+impl Described for AgentsSetMeterMark {
+    const ASKS_THE_PERSON: bool = true;
+    const TEXT: Words = Words {
+        summary: "Counts a hook from now on, or all its calls again.",
+        description: "It asks for no confirmation. It is a mark of this computer: no call kept is deleted, and it says nothing once 30 days have gone by. Until it is taken away, agents.getMeters counts nothing before it, and neither does Tisty where it warns of a hook. On again, it moves to now. Once for a click or a key in the frame that asks, within a second, or while one of its commands runs.",
+        who: Who::Window,
+        since: "1.0",
+        result: "answered",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks the permission, or no click or key of the person, nor a command they ran, is behind the call.",
+            ),
+            (
+                Refused::Invalid,
+                "The id is missing, or whether it counts from now on.",
+            ),
+            (
+                Refused::Missing,
+                "It is no hook measured here, or docs.read does not reach the document.",
+            ),
+        ],
+        limits: &[],
+    };
+
+    fn examples() -> Vec<Example<Answered>> {
+        vec![
+            Example {
+                name: "From now on",
+                args: json!({"id": HOOK, "on": true}),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
+            Example {
+                name: "All its calls again",
+                args: json!({"id": HOOK, "on": false}),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
+        ]
     }
 }
 

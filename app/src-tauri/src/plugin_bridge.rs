@@ -878,6 +878,7 @@ fn planned(
         | Method::AgentsSetHook
         | Method::AgentsRunHook
         | Method::AgentsSetHookEntry
+        | Method::AgentsSetMeterMark
         | Method::AgentsListDrafts
         | Method::AgentsResolveDraft
         | Method::AgentsOpenImport

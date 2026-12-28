@@ -821,10 +821,17 @@ pub struct HookMeter {
     pub acted: u32,
     #[cfg_attr(
         feature = "contract",
-        schemars(description = "When the first call was.")
+        schemars(
+            description = "When the first call counted was. With none, from when they count."
+        )
     )]
     pub first_at: String,
-    #[cfg_attr(feature = "contract", schemars(description = "When the last one was."))]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "When the last one was. With none counted, the last one before, so it may be earlier than firstAt."
+        )
+    )]
     pub last_at: String,
     #[cfg_attr(
         feature = "contract",
@@ -867,9 +874,46 @@ pub struct HookMeter {
     pub warning: Option<MeterWarning>,
     #[cfg_attr(
         feature = "contract",
-        schemars(description = "How good it is, or null when it has none.")
+        schemars(
+            description = "How good it is, or null when it has none. It is of the version that runs now, whatever the period."
+        )
     )]
     pub score: Option<MeterScore>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "From when the person chose to count it, or null. No call before it is in any figure."
+        )
+    )]
+    pub marked_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(description = "Which calls of a hook count.")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum MeterPeriod {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The ones since it was last registered with a change, in the last month."
+        )
+    )]
+    Change,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The ones of the last 7 days.")
+    )]
+    Week,
+    #[default]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The ones of the last 30 days.")
+    )]
+    Month,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]

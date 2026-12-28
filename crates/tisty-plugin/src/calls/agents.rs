@@ -9,7 +9,7 @@ pub mod rows;
 
 use cards::{AgentChanges, AgentCopy, AgentDoc, AgentLine};
 use hooks::{HookEvent, HookListed, HookLook, HookTools, HookTried};
-use meters::AgentsMeters;
+use meters::{AgentsMeters, MeterPeriod};
 use rows::{
     AgentDraft, AgentMade, AgentRow, AgentSessions, AgentWhom, AgentsImported, AgentsReaders,
     AgentsState, AgentsWaiting, SkillFolder,
@@ -348,7 +348,16 @@ pub struct AgentsGetHook {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct AgentsGetMeters {}
+pub struct AgentsGetMeters {
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Which calls of each hook count. Left out, the ones of the last 30 days. The skills are always of those 30."
+        )
+    )]
+    pub period: Maybe<MeterPeriod>,
+}
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -717,6 +726,24 @@ pub struct AgentsSetHookEntry {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct AgentsSetMeterMark {
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The id of its document, as doc in HookMeter tells it.")
+    )]
+    pub id: Text<LONGEST_NAME>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "With true it counts from now on, and with false all its calls again."
+        )
+    )]
+    pub on: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AgentsSetSync {
     #[cfg_attr(
         feature = "contract",
@@ -885,6 +912,11 @@ impl Call for AgentsSetHook {
 
 impl Call for AgentsSetHookEntry {
     const NAME: &'static str = "agents.setHookEntry";
+    type Value = Answered;
+}
+
+impl Call for AgentsSetMeterMark {
+    const NAME: &'static str = "agents.setMeterMark";
     type Value = Answered;
 }
 

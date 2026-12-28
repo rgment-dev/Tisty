@@ -705,6 +705,14 @@ describe("Settings > Plugins", () => {
     expect(within(dialog).getByText(t("pluginNoUnreadable"))).toBeTruthy();
   });
 
+  it("opens the guide for who is making one", async () => {
+    await mount(listing([]));
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(t("pluginsAuthors")) }));
+
+    expect(called("open_link").map((one) => one.args)).toEqual([{ url: t("pluginsAuthorsAt") }]);
+  });
+
   it("asks for a folder when a folder is what the person installs from", async () => {
     await mount(listing([]));
 

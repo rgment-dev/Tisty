@@ -296,7 +296,7 @@ describe("the plugins for who was already welcomed", () => {
 
   it("shows the step alone, with no dots and no way back", async () => {
     due();
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     expect(await screen.findByText(TITLE())).toBeTruthy();
     expect(screen.getByText(t("welcomePluginsSame"))).toBeTruthy();
@@ -308,7 +308,7 @@ describe("the plugins for who was already welcomed", () => {
   it("stays out with none, is not taken for met, and shows once a copy carries them", async () => {
     due();
     carries();
-    const first = render(<News />);
+    const first = render(<News onExplore={vi.fn()} />);
     await waitFor(() => expect(sent("officials_carried")).toHaveLength(1));
     await new Promise((later) => setTimeout(later, 20));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -316,7 +316,7 @@ describe("the plugins for who was already welcomed", () => {
     first.unmount();
 
     carries(...FIVE);
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     expect(await screen.findByText("Tisty comes with 5 plugins")).toBeTruthy();
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
@@ -325,7 +325,7 @@ describe("the plugins for who was already welcomed", () => {
   it("tells only of those it carries", async () => {
     due();
     carries("diary");
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     expect(await screen.findByText(TITLE(1))).toBeTruthy();
     expect(screen.getByText(t("welcomePluginDiary"))).toBeTruthy();
@@ -334,7 +334,7 @@ describe("the plugins for who was already welcomed", () => {
 
   it("draws each one with the icon it has in the sidebar", async () => {
     due();
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
     await screen.findByText(TITLE());
     const drawn = (name: string) =>
       screen.getByText(name).closest("li")?.querySelector("svg")?.innerHTML;
@@ -350,7 +350,7 @@ describe("the plugins for who was already welcomed", () => {
 
   it("closes with Got it and remembers it", async () => {
     due();
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await press(t("gotIt"));
 
@@ -360,7 +360,7 @@ describe("the plugins for who was already welcomed", () => {
 
   it("closes with Escape and remembers it", async () => {
     due();
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
     await screen.findByRole("dialog");
 
     await userEvent.keyboard("{Escape}");
@@ -374,7 +374,7 @@ describe("the plugins for who was already welcomed", () => {
     render(
       <>
         <Welcome onDone={() => {}} />
-        <News />
+        <News onExplore={vi.fn()} />
       </>,
     );
 
@@ -391,10 +391,63 @@ describe("the plugins for who was already welcomed", () => {
   ])("tells of the community to come only while it is closed: open %s", async (open, times) => {
     flags.community = open;
     due();
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await screen.findByText(TITLE());
     expect(screen.queryAllByText(t("welcomePluginsMore"))).toHaveLength(times);
+  });
+
+  it("invites to explore and to create only where the community is let in", async () => {
+    due();
+    const closed = render(<News onExplore={vi.fn()} />);
+    await screen.findByText(TITLE());
+    expect(screen.queryByRole("region", { name: t("pluginsInvite") })).toBeNull();
+    closed.unmount();
+
+    flags.community = true;
+    render(<News onExplore={vi.fn()} />);
+    expect(await screen.findByRole("region", { name: t("pluginsInvite") })).toBeTruthy();
+  });
+
+  it("explores at once, is taken for met, and turns nothing on", async () => {
+    flags.community = true;
+    due();
+    const explore = vi.fn();
+    render(<News onExplore={explore} />);
+
+    await press(t("pluginsExplore"));
+
+    expect(explore).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sent("plugins_met")).toHaveLength(1);
+    expect(sent("plugins_community")).toHaveLength(0);
+  });
+
+  it.each([
+    ["es", "https://plugins.tisty.app/es/"],
+    ["en", "https://plugins.tisty.app/"],
+    ["fr", "https://plugins.tisty.app/"],
+  ])("opens the guide to create one in %s, and stays", async (tongue, url) => {
+    adopt(tongue);
+    flags.community = true;
+    due();
+    render(<News onExplore={vi.fn()} />);
+
+    await press(new RegExp(t("pluginsCreate")));
+
+    expect(sent("open_link").map((one) => one.args.url)).toEqual([url]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("says so when the guide cannot be opened", async () => {
+    flags.community = true;
+    due();
+    ipc.answers.open_link = () => Promise.reject({ code: "internal" });
+    render(<News onExplore={vi.fn()} />);
+
+    await press(new RegExp(t("pluginsCreate")));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
   // Asked before the welcome ends, and answered on a slow computer once it has closed.
@@ -409,7 +462,7 @@ describe("the plugins for who was already welcomed", () => {
         answer = () => told(said);
       });
     };
-    const news = render(<News />);
+    const news = render(<News onExplore={vi.fn()} />);
     await waitFor(() => expect(asks).toBe(1));
     const welcome = render(<Welcome onDone={vi.fn()} />);
     await through();
@@ -432,7 +485,7 @@ describe("the plugins for who was already welcomed", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     first.unmount();
 
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
     await new Promise((later) => setTimeout(later, 30));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -451,7 +504,7 @@ describe("the plugins for who was already welcomed", () => {
     let failures = 1;
     ipc.answers.plugins_met = () =>
       failures-- > 0 ? Promise.reject(new Error("busy")) : Promise.resolve(null);
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await press(t("gotIt"));
 
@@ -459,7 +512,7 @@ describe("the plugins for who was already welcomed", () => {
   });
 
   it("stays quiet for who already met them", async () => {
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await waitFor(() => expect(sent("sync_state")).toHaveLength(1));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -468,7 +521,7 @@ describe("the plugins for who was already welcomed", () => {
   it("waits until the news are closed, so there is one dialog at a time", async () => {
     due();
     ipc.answers.news = () => Promise.resolve([news[0].version]);
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await screen.findByRole("button", { name: t("newsOk") });
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
@@ -484,7 +537,7 @@ describe("the plugins for who was already welcomed", () => {
   it("still shows when the news could not be read", async () => {
     due();
     ipc.answers.news = () => Promise.reject(new Error("unreadable"));
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     expect(await screen.findByText(TITLE())).toBeTruthy();
   });
@@ -503,7 +556,7 @@ describe("the plugins for who was already welcomed", () => {
   it("marks the paused one and no longer says that all come turned on", async () => {
     due();
     waits("diary");
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await screen.findByText(TITLE());
     expect(screen.getByText(t("welcomePluginsWaits"))).toBeTruthy();
@@ -519,7 +572,7 @@ describe("the plugins for who was already welcomed", () => {
     due();
     carries("ideas");
     waits("diary");
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     await screen.findByText(TITLE(1));
     expect(screen.getByText(perCount("welcomePluginsWhy", 1))).toBeTruthy();
@@ -529,7 +582,7 @@ describe("the plugins for who was already welcomed", () => {
   it("still shows when what waits cannot be read", async () => {
     due();
     ipc.answers.plugins_listed = () => Promise.reject(new Error("unreadable"));
-    render(<News />);
+    render(<News onExplore={vi.fn()} />);
 
     expect(await screen.findByText(TITLE())).toBeTruthy();
     expect(screen.queryByText(t("pluginPaused"))).toBeNull();

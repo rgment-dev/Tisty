@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { ended, heard, toldAside, unstuck } from "../coming";
 import { credit } from "../crediting";
-import { PICK_UP_AND_RELAY } from "../featureFlags";
+import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "../featureFlags";
 import { done, settled } from "../knocking";
 import { adopt, fill, perCount, t } from "../locales";
 import { setOpen } from "../plugins/host";
@@ -1982,8 +1982,14 @@ describe("the first-run assistant", () => {
     await folders();
   };
 
-  const declined = async () =>
-    userEvent.click(await screen.findByRole("button", { name: t("welcomeAgentsNo") }));
+  const started = async () => {
+    if (COMMUNITY_PLUGINS) await userEvent.click(await screen.findByTestId("welcome-start"));
+  };
+
+  const declined = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: t("welcomeAgentsNo") }));
+    await started();
+  };
 
   const alone = async () => {
     await userEvent.click(await screen.findByRole("button", { name: /^back$/i }));
@@ -2341,6 +2347,7 @@ describe("the first-run assistant", () => {
     await userEvent.click(screen.getByRole("button", { name: t("welcomeKeepWorking") }));
     await met();
     await userEvent.click(await screen.findByRole("button", { name: t("welcomeAgentsNo") }));
+    await started();
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("textbox", { name: /^alias$/i })).toBeNull();
     act(() => heard(null));
@@ -2694,6 +2701,35 @@ describe("the first-run assistant", () => {
     expect(screen.queryByRole("textbox", { name: /^alias$/i })).toBeNull();
   });
 
+  it("is not taken back to an earlier step by a round that ends after hiding it", async () => {
+    asked.file = "D:/tisty.zip";
+    otherHistory();
+    const first = ipc.answer;
+    let letGo: () => void = () => {};
+    ipc.answer = (cmd, args) =>
+      cmd === "sync_now" && sent("sync_now").length > 1
+        ? new Promise((keep) => {
+            letGo = () => keep({ carried: "came", undecided: [] });
+          })
+        : first(cmd, args);
+    render(<Welcome onDone={vi.fn()} />);
+    await spoken();
+    await userEvent.click(await screen.findByRole("button", { name: /google drive/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /save here/i }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: new RegExp(t("apartTheirs")) }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: t("welcomeKeepWorking") }));
+    await met();
+    await screen.findByRole("button", { name: t("welcomeAgentsNo") });
+
+    await waitFor(() => expect(sent("sync_now").length).toBeGreaterThan(1));
+    letGo();
+    await new Promise((later) => setTimeout(later, 50));
+
+    expect(screen.getByRole("button", { name: t("welcomeAgentsNo") })).toBeTruthy();
+  });
+
   it("waits its turn instead of walking in with nothing when a round is already running", async () => {
     let turns = 0;
     const answered = ipc.answer;
@@ -2823,7 +2859,9 @@ describe("the first-run assistant", () => {
 
     expect(await screen.findByText(t("welcomeAgents"))).toBeTruthy();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("5");
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("5");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe(
+      COMMUNITY_PLUGINS ? "6" : "5",
+    );
     expect(done).not.toHaveBeenCalled();
     expect(sent("sign")).toHaveLength(0);
   });
@@ -2866,7 +2904,9 @@ describe("the first-run assistant", () => {
     expect(screen.queryByRole("button", { name: t("welcomeBack") })).toBeNull();
     await met();
     expect(await screen.findByText(t("welcomeAgents"))).toBeTruthy();
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("4");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe(
+      COMMUNITY_PLUGINS ? "5" : "4",
+    );
   });
 
   it("ends with No, thanks, touching no agent", async () => {
@@ -2877,6 +2917,7 @@ describe("the first-run assistant", () => {
     await met();
 
     await userEvent.click(await screen.findByRole("button", { name: t("welcomeAgentsNo") }));
+    await started();
 
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
     expect(sent("agent_turn")).toHaveLength(0);
@@ -2913,6 +2954,7 @@ describe("the first-run assistant", () => {
     expect(sent("guide"), "the guide waits for the lists").toHaveLength(0);
 
     sown();
+    await started();
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
   });
 
@@ -2943,7 +2985,12 @@ describe("the first-run assistant", () => {
     expect(screen.getByText(new RegExp(t("welcomeAgentsOn")))).toBeTruthy();
     expect(done).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: t("welcomeAgentsGo") }));
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: t(COMMUNITY_PLUGINS ? "welcomeNext" : "welcomeAgentsGo"),
+      }),
+    );
+    await started();
 
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
   });

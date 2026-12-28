@@ -40,17 +40,17 @@ export const stored = <T>(key: string, read: (said: Record<string, unknown>) => 
     return kept;
   };
 
+  // Heard even while nothing on screen uses it, or what another window changes meanwhile would never be read.
+  window.addEventListener("storage", (seen) => {
+    if (seen.key !== key) return;
+    now = null;
+    for (const one of told) one();
+  });
+
   const subscribe = (change: () => void) => {
-    const elsewhere = (seen: StorageEvent) => {
-      if (seen.key !== key) return;
-      now = null;
-      change();
-    };
     told.add(change);
-    window.addEventListener("storage", elsewhere);
     return () => {
       told.delete(change);
-      window.removeEventListener("storage", elsewhere);
     };
   };
 

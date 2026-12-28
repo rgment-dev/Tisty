@@ -79,24 +79,25 @@ fn quantile(mut values: Vec<(f64, f64)>, share: f64) -> Option<f64> {
     values.last().map(|(value, _)| *value)
 }
 
-// A call refused before Tisty read the yes names no version: it belongs to the one running then,
-// and lines kept before calls named theirs belong to the one declared.
-fn of_version<'a>(runs: &[&'a Run], version: Option<&str>) -> Vec<&'a Run> {
-    let Some(version) = version.filter(|_| runs.iter().any(|run| run.version.is_some())) else {
-        return runs.to_vec();
-    };
-    let Some(since) = runs
-        .iter()
-        .find(|run| run.version.as_deref() == Some(version))
-        .map(|run| run.at)
-    else {
-        return Vec::new();
-    };
+// What came after the last call of another version in the same place, told call by call.
+fn since_change<'a>(runs: &[&'a Run], version: Option<&str>) -> Vec<&'a Run> {
+    let of = |run: &Run| run.version.as_deref() == version;
+    let other = |run: &&&Run| version.is_some() && run.version.is_some() && !of(run);
+    let first = runs.iter().find(|run| version.is_some() && of(run));
     runs.iter()
         .copied()
-        .filter(|run| match run.version.as_deref() {
-            Some(one) => one == version,
-            None => run.at >= since,
+        .filter(|run| !other(&run))
+        .filter(|run| {
+            let mut here = runs
+                .iter()
+                .filter(other)
+                .filter(|one| one.distro == run.distro);
+            let mut anywhere = runs.iter().filter(other);
+            match (here.next_back(), first) {
+                (Some(last), _) => run.at > last.at,
+                (None, Some(first)) => run.at >= first.at,
+                (None, None) => anywhere.all(|one| run.at > one.at),
+            }
         })
         .collect()
 }
@@ -306,7 +307,7 @@ fn meter(
         .collect();
     let version = versioned.last().and_then(|run| run.version.clone());
     let running = declared.map_or(version.as_deref(), |one| one.version.as_deref());
-    let current = of_version(&runs, running);
+    let current = since_change(&runs, running);
     let times = times(&runs, &current, now);
     let mut counts = Counts::default();
     for run in &runs {
@@ -327,6 +328,7 @@ fn meter(
         seats: parts(&runs, now, |run| run.distro.as_deref()),
         versions: versions(&versioned, now),
         score: declared.map(|declared| scored(&runs, declared, now)),
+        marked_at: None,
         version,
         times,
         counts,
@@ -367,7 +369,7 @@ impl Span {
 }
 
 pub(super) fn scored(runs: &[&Run], declared: &Declared, now: jiff::Timestamp) -> Score {
-    let current = of_version(runs, declared.version.as_deref());
+    let current = since_change(runs, declared.version.as_deref());
     let span = Span {
         since: current.first().map(|run| run.at),
         until: now,

@@ -40,7 +40,9 @@ Community plugins are made by other people. The ones in the directory passed an 
 
 With the switch on you can also install one that is not in the directory, with **Install from a file…**. Tisty did not review it.
 
-Do you want to make one? Start with the [developer guide](https://plugins.tisty.app/).
+Do you want to make one? Start with the [developer guide](https://plugins.tisty.app/). With the switch on, **Read the guide** opens it from that page.
+
+The last step of the welcome invites you too: **Create your own** opens the guide, and **Explore plugins** opens the directory, turning on and installing nothing by itself. The ones other people make will appear in the directory over time.
 
 ## What happens to your things when you remove one
 

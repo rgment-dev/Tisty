@@ -354,8 +354,37 @@ describe("The plugin explorer", () => {
   it("with the community off, says what to turn on instead of that nothing was found", async () => {
     await mount(shelf([], "ready", false));
 
-    expect(await screen.findByText(t("explorerCommunityOff"))).toBeTruthy();
+    expect(await screen.findByText(t("explorerCommunityOff"), { exact: false })).toBeTruthy();
+    expect(screen.getByRole("button", { name: new RegExp(t("pluginsCreate")) })).toBeTruthy();
     expect(screen.queryByText(t("explorerNone"))).toBeNull();
+  });
+
+  it.each([
+    ["nothing at all", []],
+    ["only Tisty's own", [entry({ official: true })]],
+  ])(
+    "with %s in the directory, says nobody else's is there yet and offers to make the first",
+    async (_, entries) => {
+      await mount(shelf(entries));
+
+      expect(await screen.findByText(t("explorerFirst"), { exact: false })).toBeTruthy();
+      await userEvent.click(
+        screen.getByRole("button", { name: new RegExp(t("explorerCreateFirst")) }),
+      );
+
+      expect(called("open_link").map((one) => one.args)).toEqual([{ url: t("pluginsAuthorsAt") }]);
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+
+  it.each([
+    ["there is one by somebody else", shelf([entry(), entry({ id: "ideas", official: true })])],
+    ["the directory was never read", shelf([], "empty")],
+  ])("says nothing of the first when %s", async (_, opened) => {
+    await mount(opened);
+    await screen.findByRole("searchbox");
+
+    expect(screen.queryByText(t("explorerFirst"), { exact: false })).toBeNull();
   });
 
   it("closes with Escape from a chosen entry too, and goes back to the search from it", async () => {

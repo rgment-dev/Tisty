@@ -195,14 +195,20 @@
       }
     },
     "agents.getMeters": {
-      "does": "Returns usage statistics for each hook and each skill over the last 30 days.",
+      "does": "Returns usage statistics for each hook and each skill over the last 30 days. Those of the hooks can be requested for a shorter period.",
       "notes": [
         "Only the hooks and skills whose document is covered by `docs.read` are included.",
-        "A hook's figures for each WSL distribution are included only if the plugin has `platform.wsl`."
+        "A hook's figures for each WSL distribution are included only if the plugin has `platform.wsl`.",
+        "A hook with calls in the last 30 days and none in the requested period is still included, with `calls` at 0.",
+        "If the person chose to count a hook from a given moment, with `agents.setMeterMark`, no period includes earlier calls.",
+        "The assessment and the durations always belong to the registered version; the period does not change them."
       ],
-      "params": {},
+      "params": {
+        "period": "Calls of each hook to count. If omitted, those of the last 30 days. Skills are always counted over those 30 days."
+      },
       "errors": {
-        "denied": "The plugin does not have `agents.read` or `docs.read`."
+        "denied": "The plugin does not have `agents.read` or `docs.read`.",
+        "invalid": "`period` is not one of the three values."
       }
     },
     "agents.keep": {
@@ -529,6 +535,25 @@
         "missing": "The document is not a hook, it was not brought in from that file, or `docs.read` does not cover every document involved.",
         "unfit": "The entry's current status does not allow that action. `agents.getHook` gives it in `originals`.",
         "changed": "Something changed while the person was reviewing, and nothing was written."
+      }
+    },
+    "agents.setMeterMark": {
+      "does": "Counts a hook from now on, or counts all its calls again.",
+      "notes": [
+        "Does not ask the person to confirm.",
+        "The mark belongs to this computer and is not synced. It deletes no records, and has no effect after 30 days.",
+        "While it is set, neither `agents.getMeters` nor Tisty's own warnings count earlier calls. In Settings › Agents, the warning says since when it counts.",
+        "If there was already a mark, `on: true` moves it to the current moment.",
+        "Requires a recent action by the person: a click or a key press in the view, up to one second before, or a running command of the plugin. Each click or key press allows one call."
+      ],
+      "params": {
+        "id": "Identifier of the hook's document, as it appears in `doc` of `HookMeter`.",
+        "on": "`true` to count from now on; `false` to count everything again."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission, or the call does not follow a recent action by the person.",
+        "invalid": "`id` or `on` is missing.",
+        "missing": "The document is not a hook measured on this computer, or `docs.read` does not cover it."
       }
     },
     "agents.setSync": {
@@ -1121,15 +1146,16 @@
       }
     },
     "HookMeter": {
-      "is": "Usage and performance of a hook over the last 30 days.",
+      "is": "Use and performance of a hook in the requested period, or in the last 30 days.",
       "fields": {
         "acted": "Number of times it stopped a call or returned the turn to the agent.",
         "calls": "Number of times an agent called it.",
         "counts": "Number of calls that did not end normally, by reason.",
         "days": "Usage for each day it was called.",
         "doc": "Identifier of its document.",
-        "firstAt": "Date of the first call in the period.",
-        "lastAt": "Date of the last call.",
+        "firstAt": "Date of the first call counted. If there is none, since when they are counted.",
+        "lastAt": "Date of the last call counted. If there is none, that of the last one there was, which may be earlier than `firstAt`.",
+        "markedAt": "Since when the person chose to count, or `null` if they did not.",
         "name": "File name of the script.",
         "ran": "Calls in which the script actually ran, even if it failed or reached its time limit.",
         "score": "Assessment of the hook, or `null` if it has none.",
@@ -1137,7 +1163,7 @@
         "slowMs": "Duration of slow calls, in milliseconds: 9 out of 10 take this long or less. It is `null` with fewer than 10 timed calls.",
         "slowShare": "Share of the time limit that slow calls use: `0.8` is 80%. It is `null` if it is not known.",
         "slowest": "The three slowest calls of the current version.",
-        "timed": "Number of calls of the current version with a measured duration. The timings are based on them.",
+        "timed": "Number of calls of the current version with a measured duration in the period.",
         "timeoutSeconds": "Time limit in seconds, or `null` if it is not known.",
         "tools": "The three tools on which the hook spent the most time in total. Empty if it was used with one tool only.",
         "toolsRest": "Totals for the tools not in `tools`, or `null` if none are left.",
@@ -1378,7 +1404,18 @@
       }
     },
     "AgentsGetMetersArgs": {
-      "is": "Parameters of `agents.getMeters`."
+      "is": "Parameters of `agents.getMeters`.",
+      "fields": {
+        "period": "Calls of each hook to count. If omitted, those of the last 30 days. Skills are always counted over those 30 days."
+      }
+    },
+    "MeterPeriod": {
+      "is": "Period in which the calls of a hook are counted.",
+      "values": {
+        "change": "Since its latest change was registered, within the last 30 days.",
+        "week": "The last 7 days.",
+        "month": "The last 30 days."
+      }
     },
     "AgentKeep": {
       "is": "The version to keep when the file and the document do not match.",
@@ -1700,6 +1737,13 @@
         "do": "What to do with the entry: remove it, restore it or leave it out permanently.",
         "id": "Identifier of the hook's document.",
         "path": "Path of the file that contains the entry, as given in `originals` of `agents.getHook`."
+      }
+    },
+    "AgentsSetMeterMarkArgs": {
+      "is": "Parameters of `agents.setMeterMark`.",
+      "fields": {
+        "id": "Identifier of the hook's document, as it appears in `doc` of `HookMeter`.",
+        "on": "`true` to count from now on; `false` to count everything again."
       }
     },
     "AgentsSetSyncArgs": {

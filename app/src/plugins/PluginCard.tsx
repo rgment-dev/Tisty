@@ -5,6 +5,7 @@ import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
 import { pluginCopy } from "../api/plugins";
 import type { Anchor } from "../ui/menuKeys";
+import { marksHooks } from "./agentsMarking";
 import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
 import { type Ahead, allAhead, allowedOf } from "./ahead";
@@ -161,8 +162,9 @@ export default function PluginCard(props: Props) {
       ...settlesDrafts(owner, asking),
       ...syncsAgents(owner, asking),
     };
-    // A try writes nothing, so what the card shows still stands after it.
+    // Neither a try nor a mark writes in the document, so whoever is writing in it goes on.
     methods[TRY_METHOD] = runs(owner, asking)[TRY_METHOD];
+    Object.assign(methods, marksHooks(owner, hand));
     for (const [name, method] of Object.entries(asks))
       methods[name] = {
         ...method,
