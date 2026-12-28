@@ -27,12 +27,12 @@ pub(crate) fn may_hang(session: &Session, page: DocId, book: Option<DocId>) -> A
     }
 }
 
-pub(crate) fn may_file(session: &Session, doc: DocId) -> Answer<()> {
+pub(crate) fn may_land(session: &Session, doc: DocId, into: Option<FolderId>) -> Answer<()> {
     let state = &session.state;
     let Some(kept) = state.docs.get(&doc) else {
         return Err(Refusal::of("noSuchDoc"));
     };
-    places(session).may_file(state, kept).map_err(refused)
+    places(session).may_land(state, kept, into).map_err(refused)
 }
 
 pub(crate) fn may_make(
@@ -76,6 +76,14 @@ pub(crate) fn may_copy(session: &Session, doc: DocId) -> Answer<()> {
         return Err(Refusal::of("noSuchDoc"));
     };
     places(session).may_copy(state, kept).map_err(refused)
+}
+
+pub(crate) fn may_join(session: &Session, doc: DocId) -> Answer<()> {
+    let state = &session.state;
+    let Some(kept) = state.docs.get(&doc) else {
+        return Err(Refusal::of("noSuchDoc"));
+    };
+    places(session).may_join(state, kept).map_err(refused)
 }
 
 /// AGENTS makes no folder of its own, so only a folder that is already one of its own moves inside, and none leaves.
@@ -131,10 +139,13 @@ pub fn places_rules() -> Ruling {
 }
 
 #[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Placed {
     place: Place,
     /// An agent's own file is read by that agent as it stands, so no Tisty card goes in it.
     cards: bool,
+    /// Whether it may go into AGENTS, wherever it stands now.
+    agents_file: bool,
 }
 
 #[tauri::command(async)]
@@ -146,7 +157,10 @@ pub fn doc_place(session: tauri::State<'_, Mutex<Session>>, file: String) -> Ans
     let place = places(&session).of_doc(&session.state, kept);
     let agents_own = place == Place::Agents
         && tisty_core::api::syncing::agents::owns(&session.paths.docs(), &session.state, kept);
+    let agents_file = docs::read(&session.paths.docs(), &kept.file)
+        .is_ok_and(|body| tisty_core::api::syncing::agents::claimed(&body));
     Ok(Placed {
+        agents_file,
         place,
         cards: !agents_own,
     })

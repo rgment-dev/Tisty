@@ -31,7 +31,7 @@ import {
 import { deep, destinations } from "./folders";
 import { agentsKeys, BRAINSTORM, hideChoice } from "./hiding";
 import { waysOut } from "./leaving";
-import { fill, perCount, t, type Word } from "./locales";
+import { fill, perCount, t } from "./locales";
 import { measureChoice, widens } from "./measureMenu";
 import { folderPlace, type Place, placeOf, type Rule, rulesOf } from "./places";
 import { carriedNow } from "./plugins/carried";
@@ -122,7 +122,7 @@ const opening = (choices: Choice[]): Choice[] =>
   choices.map((one, at) => ({ ...one, apart: at > 0 && one.apart }));
 
 const FOLDER_HIDES: Readonly<Record<PluginFolderOption, string>> = {
-  "new-doc": "newDoc",
+  "new-doc": "newRule",
   "new-folder": "newFolder",
   import: "agentsMore",
   rename: "rename",
@@ -136,28 +136,37 @@ const folderWithout = (choices: Choice[]): Choice[] => {
   return gone.size === 0 ? choices : opening(choices.filter((one) => !gone.has(one.key)));
 };
 
-/** Where the shortcut and the button make a new document: in no folder where the plugin that keeps it leaves that out. */
+/** Where the shortcut and the button make a new document: in no folder while Agents is open, as it takes none. */
 export const newDocAt = (here: string | null | undefined, papers: Papers): string | undefined =>
-  inAgents(here, papers.folders) && folderHides("agents").includes("new-doc")
-    ? undefined
-    : (here ?? undefined);
+  inAgents(here, papers.folders) ? undefined : (here ?? undefined);
 
-const newDocChoice = (h: Hands, folder: string | undefined, label: Word = "newDoc"): Choice => ({
+const newDocChoice = (h: Hands, folder: string | undefined): Choice => ({
   key: "newDoc",
   icon: "+",
-  label: t(label),
+  label: t("newDoc"),
   keys: NEW_DOC_KEY,
   onPick: () => h.newDoc(folder),
 });
 
-// Kept by a plugin, what is written there goes to the agents as a rule.
-const ruleWord = (): Word => (folderKept("agents") ? "agentsNewRule" : "newDoc");
+const ruleChoices = (h: Hands, at: string | undefined): Choice[] => {
+  const folder = h.papers.folders.find((one) => one.id === at);
+  if (!folder?.rules || !folderKept("agents")) return [];
+  return [
+    {
+      key: "newRule",
+      icon: "+",
+      label: t("agentsNewRule"),
+      off: folder.away,
+      onPick: () => h.newDoc(folder.id),
+    },
+  ];
+};
 
 export const hereChoices = (h: Hands, folder?: string): Choice[] => {
   if (folderPlace(folder, h.papers) === "agents") {
-    const left = folderWithout([newDocChoice(h, folder, ruleWord())]);
-    // With nothing left to make in it, what is offered goes in no folder.
-    return left.length > 0 ? left : hereChoices(h);
+    const rules = folderWithout(ruleChoices(h, folder));
+    // A document made while Agents is open goes in no folder, and so does all else where no rule can be made.
+    return rules.length > 0 ? [...rules, newDocChoice(h, undefined)] : hereChoices(h);
   }
   return [
     newDocChoice(h, folder),
@@ -229,7 +238,7 @@ const dropChoice = (folder: Folded, h: Hands): Choice => ({
 const agentsFolderChoices = (folder: Folded, h: Hands, stage: AgentsStage | null): Choice[] => {
   if (ofAnother(folder)) return [agentsHideChoice([folder.id], stage, h, folder.away)];
   return [
-    { ...newDocChoice(h, folder.id, ruleWord()), off: folder.away },
+    ...ruleChoices(h, folder.id),
     agentsHideChoice([folder.id], stage, h, folder.away),
     ...(folder.archived ? [awayChoice(folder, h)] : []),
     { ...dropChoice(folder, h), apart: true },
@@ -327,7 +336,7 @@ export const folderChoices = (
   ];
 };
 
-const moveChoice = (doc: Filed, h: Hands, place: Place): Choice => {
+const moveChoice = (doc: Filed, h: Hands, place: Place, intoAgents: boolean): Choice => {
   const own: Choice = {
     key: "ownDoc",
     icon: "⇤",
@@ -364,10 +373,15 @@ const moveChoice = (doc: Filed, h: Hands, place: Place): Choice => {
   const into = doc.pageOf
     ? [own]
     : [
-        ...destinations(h.papers.folders, doc.folder, (folder) =>
-          movedOnceSure("doc", doc.id, folder, () => docFile(doc.id, folder).then(h.changed)).catch(
-            h.fail,
-          ),
+        ...destinations(
+          h.papers.folders,
+          doc.folder,
+          (folder) =>
+            movedOnceSure("doc", doc.id, folder, () =>
+              docFile(doc.id, folder).then(h.changed),
+            ).catch(h.fail),
+          undefined,
+          intoAgents,
         ),
         { ...asPage, apart: true },
       ];
@@ -497,7 +511,7 @@ const dropWhy = (doc: Filed, place: Place): string | null => {
   return anotherWhy(doc) ?? placeWhy(place, "goes");
 };
 
-const everyChoice = (doc: Filed, h: Hands, place: Place): Choice[] => [
+const everyChoice = (doc: Filed, h: Hands, place: Place, intoAgents: boolean): Choice[] => [
   unless(
     h,
     { key: "newPage", icon: "+", label: t("newPage"), onPick: () => h.newDoc(undefined, doc.id) },
@@ -507,7 +521,7 @@ const everyChoice = (doc: Filed, h: Hands, place: Place): Choice[] => [
         ? t("pageOfPage")
         : (placeWhy(place, "pages") ?? (doc.locked ? t("lockedSaid") : null)),
   ),
-  moveChoice(doc, h, place),
+  moveChoice(doc, h, place, intoAgents),
   copyChoice(doc, h, place),
   exportChoice(doc, h),
   languagesChoice(doc, h, place),
@@ -583,6 +597,19 @@ const forAgents = (all: Choice[], doc: Filed): Choice[] =>
     return FOR_AGENTS.has(one.key) ? [one] : [];
   });
 
+const MAKES_ANOTHER = new Set(["newPage", "copy", "translate"]);
+
+// Ideas, the diary and a common document left in Agents keep all they had but what would make another one there.
+const alone = (all: Choice[]): Choice[] =>
+  opening(
+    all.flatMap((one): Choice[] => {
+      if (MAKES_ANOTHER.has(one.key)) return [];
+      if (!one.into || (one.key !== "copyAs" && one.key !== "languages")) return [one];
+      const choices = alone(one.into.choices);
+      return choices.length > 0 ? [{ ...one, into: { ...one.into, choices } }] : [];
+    }),
+  );
+
 const HIDES: Readonly<Record<PluginDocOption, string>> = {
   "new-page": "newPage",
   move: "move",
@@ -602,19 +629,34 @@ const without = (all: Choice[], hides: readonly PluginDocOption[]): Choice[] => 
   );
 };
 
-/** `common` is a document in Agents that is no agent's file: it offers what any other does. */
+export interface OfAgents {
+  /** In Agents and no agent's file: it offers what any other does, but makes nothing beside it. */
+  readonly common?: boolean;
+  /** An agent's file, wherever it stands: the only one that may go into Agents. */
+  readonly file?: boolean;
+}
+
 export const docChoices = (
   doc: Filed,
   h: Hands,
   board = false,
-  common = false,
+  { common = false, file = false }: OfAgents = {},
   hides: readonly PluginDocOption[] = [],
-): Choice[] => without(choicesOf(doc, h, board, common), common ? [] : hides);
+): Choice[] => without(choicesOf(doc, h, board, common, file), common ? [] : hides);
 
-const choicesOf = (doc: Filed, h: Hands, board: boolean, common: boolean): Choice[] => {
+const choicesOf = (
+  doc: Filed,
+  h: Hands,
+  board: boolean,
+  common: boolean,
+  file: boolean,
+): Choice[] => {
   const place = board ? "ideas" : common ? "plain" : placeOf(doc, h.papers);
-  const every = everyChoice(doc, h, place).filter((one) => one.key !== "measure" || widens(place));
-  const all = place === "agents" ? forAgents(every, doc) : every;
+  const every = everyChoice(doc, h, place, file || place === "agents").filter(
+    (one) => one.key !== "measure" || widens(place),
+  );
+  const single = common || place === "ideas" || place === "diary";
+  const all = place === "agents" ? forAgents(every, doc) : single ? alone(every) : every;
   if (!common && ofAnother(h.papers.folders.find((one) => one.id === doc.folder)))
     return all.filter((one) => OF_ANOTHER.has(one.key));
   const own = carriedNow(place) ? OWN_MENUS[place] : undefined;

@@ -79,6 +79,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     papers,
     chosen,
     here,
+    makesIn,
     menu,
     hands,
     setHere,
@@ -107,7 +108,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
   } = desk;
   const side = chosenWidth(railed(kept, chosen.named === "keeping"));
   const columns = focused ? { gridTemplateColumns: "minmax(0,1fr)" } : undefined;
-  const standing = papers.folders.find((one) => one.id === here);
+  const standing = papers.folders.find((one) => one.id === makesIn);
   // One at a time, so each lands against what the one before it left.
   const eachOf = (docs: Filed[], one: (doc: Filed) => Promise<unknown>) =>
     docs
@@ -115,19 +116,25 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
       .catch((e) => setError(saidPlainly(e)))
       .finally(papersChanged);
   const movingTo = (docs: Filed[], letGo?: () => void) =>
-    destinations(papers.folders, "", (folder) => {
-      letGo?.();
-      return eachOf(docs, (doc) =>
-        movedOnceSure("doc", doc.id, folder, () => docFile(doc.id, folder)),
-      );
-    });
+    destinations(
+      papers.folders,
+      "",
+      (folder) => {
+        letGo?.();
+        return eachOf(docs, (doc) =>
+          movedOnceSure("doc", doc.id, folder, () => docFile(doc.id, folder)),
+        );
+      },
+      undefined,
+      docs.every((one) => inAgents(one.folder, papers.folders)),
+    );
   const awayDocs = (docs: Filed[]) => eachOf(docs, (doc) => docAway(doc.id, true));
-  const newAt = newDocAt(here, papers);
+  const newAt = newDocAt(makesIn, papers);
   const newIn = newAt ? standing : undefined;
   const acts: LibraryActs = {
-    newDoc: () => hands.newDoc(newDocAt(here, papers)),
+    newDoc: () => hands.newDoc(newAt),
     newTitle: `${fill(
-      inAgents(newIn?.id, papers.folders) ? "agentsNewRuleIn" : "newDocIn",
+      "newDocIn",
       newIn ? folderShown(newIn, papers.folders) : t("unfiled"),
     )} · ${NEW_DOC_KEY}`,
     dropDocs: (docs) => (docs.length === 1 ? desk.dropDoc(docs[0]) : desk.dropDocs(docs)),
@@ -256,7 +263,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
               setMenu({
                 at,
                 label: t("docsActions"),
-                choices: hereChoices(hands, here ?? undefined),
+                choices: hereChoices(hands, makesIn),
               })
             }
             onChoose={choose}

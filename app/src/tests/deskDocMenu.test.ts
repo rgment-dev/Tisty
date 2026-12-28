@@ -164,3 +164,32 @@ describe("the menu of a document", () => {
     expect(menu.choices[2].apart).toBe(alone[1].apart);
   });
 });
+
+describe("the folder what is made goes to", () => {
+  const sheet = (id: string, more: Partial<Filed> = {}): Filed => ({
+    ...one,
+    id,
+    file: `f-${id}`,
+    ...more,
+  });
+  const docs = [sheet("ideas"), sheet("year", { diary: true }), sheet("common")];
+  const madeIn = (doc: string) => {
+    const held = stand();
+    Object.assign(held, {
+      here: "F1",
+      board: "f-ideas",
+      chosen: { named: "docs", doc: `f-${doc}` },
+      papers: { folders: [], docs },
+    });
+    return deskOf(
+      held as unknown as Parameters<typeof deskOf>[0],
+      { tasks: [] } as unknown as Snapshot,
+    ).makesIn;
+  };
+
+  it("is none while Ideas or a year of the diary is open, and the open folder otherwise", () => {
+    expect(madeIn("ideas")).toBeUndefined();
+    expect(madeIn("year")).toBeUndefined();
+    expect(madeIn("common")).toBe("F1");
+  });
+});

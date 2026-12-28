@@ -7,7 +7,14 @@ import { brainstormBegun } from "./brainstorm";
 import type { Filed, Folded, List, Snapshot, Task } from "./core";
 import { detailOf, erasing } from "./detailing";
 import { diaryToday } from "./diary";
-import { docChoices, folderChoices, type Hands, hereChoices, stageFor } from "./docMenus";
+import {
+  docChoices,
+  folderChoices,
+  type Hands,
+  hereChoices,
+  type OfAgents,
+  stageFor,
+} from "./docMenus";
 import { AGENTS, hideChoice, pluginViewKey, rowKey } from "./hiding";
 import { askHistory } from "./historyAsked";
 import { layoutOf } from "./layout";
@@ -241,10 +248,16 @@ export function deskOf(state: State, data: Snapshot) {
   const docMenu = (doc: Filed, at: { x: number; y: number }, first: Choice[] = []) => {
     const ofAgents = placeOf(doc, papers) === "agents";
     const hides = hiddenIn(doc.file, ofAgents);
-    if (!ofAgents && !(hides instanceof Promise)) return docMenuOf(doc, at, first, false, hides);
+    const asks = agentsRoot(papers.folders) !== undefined;
+    if (!asks && !(hides instanceof Promise)) return docMenuOf(doc, at, first, {}, hides);
     const last = dropWaiting();
-    const common = ofAgents ? docPlace(doc.file).then(({ cards }) => cards) : false;
-    void Promise.all([Promise.resolve(common).catch(() => false), hides]).then((said) => {
+    const told: Promise<OfAgents> = asks
+      ? docPlace(doc.file).then(
+          ({ cards, agentsFile }) => ({ common: ofAgents && cards, file: agentsFile }),
+          () => ({}),
+        )
+      : Promise.resolve({});
+    void Promise.all([told, hides]).then((said) => {
       if (last()) docMenuOf(doc, at, first, ...said);
     });
   };
@@ -267,11 +280,11 @@ export function deskOf(state: State, data: Snapshot) {
     doc: Filed,
     at: { x: number; y: number },
     first: Choice[],
-    common: boolean,
+    ofAgents: OfAgents,
     hides: readonly PluginDocOption[],
   ) =>
     withBars("doc", doc.file, { doc: doc.file }, hands.failWith, (theirs) => {
-      const plain = docChoices(doc, hands, doc.file === board, common, hides);
+      const plain = docChoices(doc, hands, doc.file === board, ofAgents, hides);
       const row = rowsNow().find(({ kind }) => mainsNow().get(kind) === doc.file);
       const own = [...(row ? withRow(plain, row) : plain), ...theirs];
       setMenu({
@@ -379,6 +392,11 @@ export function deskOf(state: State, data: Snapshot) {
     if (!there || chosen.view !== next.view) besideThis(next);
   };
 
+  // Ideas and the diary hold no document, so what is made while one of them is open goes in no folder.
+  const sheet = papers.docs.find((one) => chosen.named === "docs" && one.file === chosen.doc);
+  const own = sheet ? placeOf(sheet, papers, board) : "plain";
+  const makesIn = own === "ideas" || own === "diary" ? undefined : (state.here ?? undefined);
+
   const choose = (next: Chosen) => (next.named === "plugin" ? toPlugin(next) : letGoFor(next));
 
   const toFolder = (root: FolderRoot) => {
@@ -402,6 +420,7 @@ export function deskOf(state: State, data: Snapshot) {
 
   return {
     ...state,
+    makesIn,
     data,
     task,
     open,

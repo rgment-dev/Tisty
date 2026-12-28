@@ -26,7 +26,7 @@ La carpeta **Agentes** junta esos archivos en Tisty, como documentos, para que l
 
 La cuida el complemento **Agentes**, y está en tu barra lateral desde el primer día. Se ve en gris hasta que traes algo.
 
-Cada documento que tiene adentro con la propiedad `agent:` es un archivo de un agente: una regla, una skill, un hook o su memoria. Uno sin esa propiedad es un documento común, aunque esté en esta carpeta: puedes moverlo ahí y editarlo como en cualquier otra, los agentes pueden escribirlo y no llega al archivo de ningún agente.
+Cada documento que tiene adentro con la propiedad `agent:` es un archivo de un agente: una regla, una skill, un hook o su memoria. Un documento común no se crea ni se mueve aquí. Si ya tenías uno en esta carpeta, sigue ahí: puedes editarlo, sacarlo o archivarlo, los agentes pueden escribirlo y no llega al archivo de ningún agente.
 
 - Lo lees y lo editas en Tisty, con su buscador y sus versiones anteriores.
 - Pero no se ve como un documento más: se abre en su propia [ficha](#la-ficha-de-un-documento-de-agente).
@@ -265,7 +265,7 @@ Debajo, cada agente que encontró sin archivos tiene su línea, como «Codex: to
 
 Desde ahí tienes dos caminos:
 
-- **Escribir tu primera regla.** Haz botón derecho sobre la carpeta de un agente de tu equipo, como **Este equipo · Casa › Gemini**, y elige **Documento nuevo**. El documento ya empieza como una regla de ese agente, con su línea `agent:` puesta, como cuenta [Un documento nuevo ya es una regla](#un-documento-nuevo-ya-es-una-regla). Tisty escribe el archivo apenas escribes algo en él.
+- **Escribir tu primera regla.** Haz botón derecho sobre la carpeta de un agente de tu equipo, como **Este equipo · Casa › Gemini**, y elige **Regla nueva**. El documento empieza con su línea `agent:` puesta, como cuenta [Una regla nueva](#una-regla-nueva). Tisty escribe el archivo apenas escribes algo en él.
 - **Traer lo que aparezca después.** Tu agente creará sus archivos, por ejemplo después de usarlo por primera vez. Cuando pase, tráelos con [Traer otro archivo](#traer-otro-archivo).
 
 ## Traer otro archivo
@@ -518,7 +518,7 @@ Por ejemplo, haz botón derecho sobre **Agentes › Este equipo · Casa › Clau
 | :-- | :-- |
 | **Traer otro archivo** | Solo en la carpeta de un agente de este equipo. Abre la lista para traer lo que falta. Mira [Buscar de nuevo](#buscar-de-nuevo) |
 | **Pausar la sincronización con Claude** | Solo en la carpeta de un agente de este equipo, mientras Agentes sincroniza. En pausa, dice **Reanudar la sincronización con Claude**. Mira [Pausar, dejar de sincronizar y vaciar](#pausar-dejar-de-sincronizar-y-vaciar) |
-| **Documento nuevo** | Crea un documento en esa carpeta que ya nace con su línea `agent:`: en **Claude**, una regla de Claude. En **Todos tus equipos** crea un documento común, sin línea `agent:`, porque no es la carpeta de un solo agente; la regla de un agente para todos tus equipos empieza desde el **+** de **Reglas** de esa misma carpeta. Mira [Un documento nuevo ya es una regla](#un-documento-nuevo-ya-es-una-regla) |
+| **Regla nueva** | Solo en la carpeta de un agente de este equipo. Crea una regla suya, que ya nace con su línea `agent:`. En **Todos tus equipos**, la regla de un agente empieza desde el **+** de **Reglas**. Mira [Una regla nueva](#una-regla-nueva) |
 | **Ocultar de la barra** | La saca de la barra en este equipo. Si Agentes sincroniza, antes te pide dejar de sincronizar. Mira [Ocultarla de la barra](#ocultarla-de-la-barra) |
 | **Eliminar** | Solo cuando está vacía. Mira [Eliminar una subcarpeta](#eliminar-una-subcarpeta) |
 
@@ -528,7 +528,7 @@ Algunos detalles:
 - **Traer y pausar son del complemento Agentes.** Si lo eliminas o no le das el permiso para sumar opciones a los menús, esas dos no salen. La pausa sigue en Configuración.
 - **La pausa solo aparece mientras Agentes sincroniza.** Traída sin sincronizar, Tisty no escribe ningún archivo, y no hay nada que pausar. Tampoco aparece para un agente que no está instalado en este equipo.
 - **Una carpeta dentro de una subcarpeta**, como **Agentes › Este equipo · Casa › Claude › Pruebas**, tiene el mismo menú que **Claude**.
-- **No hay Diagrama nuevo, Carpeta nueva, Cambiar nombre, Mover a, Importar ni Desempaquetar.** Esas son acciones de tus carpetas. Dentro de Agentes, el nombre de cada carpeta es el que Tisty usa para saber a quién le escribe.
+- **No hay Documento nuevo, Diagrama nuevo, Carpeta nueva, Cambiar nombre, Mover a, Importar ni Desempaquetar.** Esas son acciones de tus carpetas. Con Agentes abierta, **+ Nuevo** crea el documento fuera, sin carpeta. Dentro de Agentes, el nombre de cada carpeta es el que Tisty usa para saber a quién le escribe.
 - **Una subcarpeta archivada** muestra además **Desarchivar**, para que vuelva.
 
 **Un ejemplo.** Jaime prueba a mano unas reglas nuevas de Claude esta tarde. Pero quiere que Codex siga recibiendo lo suyo.
@@ -695,11 +695,11 @@ Para sumar reglas a un agente, haz otro archivo que ese agente lea. No sumes má
 
 Un nombre que el agente no lee no se escribe en ninguna parte. Por ejemplo, `agent: claude/rule/notas.md` deja la ficha diciendo «Ningún agente de este equipo lee este documento todavía.».
 
-### Un documento nuevo ya es una regla
+### Una regla nueva
 
 No tienes que escribir la línea `agent:` a mano.
 
-Crea un documento con **Documento nuevo** dentro de la carpeta de un agente de tu equipo. Empieza como una regla de ese agente: sus propiedades ya traen su línea `agent:`, y tú solo escribes la regla.
+Elige **Regla nueva** en el menú de la carpeta de un agente de tu equipo. Sus propiedades ya traen su línea `agent:`, y tú solo escribes la regla.
 
 | Dónde lo creas | Con qué línea empieza |
 | :-- | :-- |
@@ -708,15 +708,15 @@ Crea un documento con **Documento nuevo** dentro de la carpeta de un agente de t
 | **Copilot** | `agent: copilot/rule/copilot-instructions.md` mientras ningún documento lo tenga; después, `copilot/rule/instructions/rule.instructions.md`, `rule-2.instructions.md`… |
 | **Gemini** | `agent: gemini/rule/tisty-rules.md` mientras ningún documento lo tenga |
 | **DeepSeek Harness** | `agent: dsh/rule/AGENTS.md` mientras ningún documento lo tenga |
-| **Todos tus equipos**, **Cursor**, Agentes misma o una carpeta tuya dentro de Agentes | Ninguna: es un documento común |
+| **Todos tus equipos**, **Cursor**, Agentes misma o una carpeta tuya dentro de Agentes | Ahí no está **Regla nueva** |
 
 - En cada caso Tisty le suma la marca del equipo.
-- **Codex, Gemini y DeepSeek Harness leen un solo archivo de reglas.** Cuando un documento ya lo tiene, **Documento nuevo** en su carpeta no crea otro. Abre ese mismo documento, para que sumes ahí lo nuevo.
-- **Cursor** no tiene un archivo de reglas propio, así que un documento nuevo en su carpeta también empieza común. Sus skills las traes con **Traer otro archivo**.
+- **Codex, Gemini y DeepSeek Harness leen un solo archivo de reglas.** Cuando un documento ya lo tiene, **Regla nueva** en su carpeta no crea otro. Abre ese mismo documento, para que sumes ahí lo nuevo.
+- **Cursor** no tiene un archivo de reglas propio, así que su carpeta no ofrece **Regla nueva**. Sus skills las traes con **Traer otro archivo**.
 
 **Un ejemplo.** Marisol tiene Agentes sincronizando y acaba de instalar Gemini CLI. En la barra aparece **Agentes › Este equipo · Casa › Gemini**, con su brújula verde, vacía.
 
-1. Botón derecho sobre **Gemini** y **Documento nuevo**. El documento se abre en su ficha, con las etiquetas **Regla** y **Gemini**, todavía sin texto.
+1. Botón derecho sobre **Gemini** y **Regla nueva**. El documento se abre en su ficha, con las etiquetas **Regla** y **Gemini**, todavía sin texto.
 2. Presiona **Editar**, escribe «Responde en español.» y presiona **Listo**.
 3. Tisty escribe `~/.gemini/tisty-rules.md` con esa línea. Agrega la línea `@tisty-rules.md` al final de `~/.gemini/GEMINI.md`, para que Gemini lo lea.
 4. La ficha pasa a **Al día**.
@@ -732,7 +732,7 @@ title: gemini · tisty-rules.md
 Responde en español.
 ```
 
-Si después presiona otra vez **Documento nuevo** en **Gemini**, se abre ese mismo documento, y Marisol suma ahí la regla nueva.
+Si después presiona otra vez **Regla nueva** en **Gemini**, se abre ese mismo documento, y Marisol suma ahí la regla nueva.
 
 ### Una skill en Global
 
@@ -1548,7 +1548,7 @@ Agentes
 
 **La raíz es para todos los equipos.**
 
-- Un documento queda ahí solo si lo mueves ahí o lo creas ahí.
+- El archivo de un agente queda ahí solo si lo mueves ahí o lo creas ahí.
 - Para moverlo: botón derecho sobre el documento, **Mover a** y **Agentes** o la carpeta suelta, como **Codex**.
 - Es para el caso en que quieres la misma regla en todos tus equipos.
 - En cada equipo sigue esperando su **Aplicar aquí**, como cuenta el paso a paso.
@@ -1959,7 +1959,7 @@ Codex y Gemini leen un solo archivo de reglas: ahí el agente te propone el camb
 
 - **La línea `agent:` no cambia**, porque decide en qué archivo se escribe el documento. No se propone nada, y Tisty le pide al agente que te diga qué cambiaría y por qué.
 - **Cualquier otra herramienta** que nombre un documento de un agente (con línea `agent:`) o la carpeta `AGENTS` se rechaza: mover, archivar, marcar o resumir un documento; hacerlo página de otro, unirlo a otro idioma o adjuntarle un archivo; volver a una versión anterior; y mover, renombrar o archivar la carpeta misma. La lista completa está en [[Herramientas MCP|Herramientas-MCP#la-carpeta-agentes]]. La respuesta de Tisty le dice al agente cómo proponer en su lugar.
-- **Poner otro documento o crear una carpeta** dentro de Agentes también se rechaza. Para algo nuevo, Tisty le indica proponerlo con `doc_create` y `agent`; lo demás, que te diga qué cambiaría, para que lo hagas tú.
+- **Poner otro documento o crear una carpeta** dentro de Agentes también se rechaza. Para algo nuevo, Tisty le indica proponerlo con `doc_create` y `agent`; lo demás, que te diga qué cambiaría, para que lo hagas tú. Un documento común va en otra carpeta o en ninguna.
 - **Un documento nuevo con línea `agent:`** se rechaza en cualquier carpeta, así nadie mete una regla desde afuera. Lo nuevo entra solo como propuesta, y la línea `agent:` la arma Tisty con lo que eliges en **Para quién**. **Tampoco poner ni cambiar una línea `agent:` en un documento que ya existe**, en cualquier carpeta y con cualquier herramienta, `doc_edit` incluido. Si `doc_edit` (`mode: "append"`) deja esas líneas al final de un documento, quedan como palabras del texto, nunca como sus propiedades, y ese documento no llega a ningún agente.
 - **La memoria propia del agente** no recibe propuestas: la escribe el propio agente, en su archivo. Sí puede proponerte una memoria en el archivo de Tisty, `tisty-memory.md`.
 - **En un hook**, propone el script, hasta 400 líneas, y, si se lo pides, cuándo corre, con qué herramientas, para qué agentes y su plazo; ninguna línea nueva con caracteres ocultos. Su línea `agent:`, su título y el resto de sus propiedades siguen siendo tuyos, y registrarlo también ([[Hooks y skills|Hooks-y-skills]]).
@@ -2096,7 +2096,7 @@ Puede ser por dos motivos:
 - La creaste con **Traer y sincronizar** sin que Tisty encontrara archivos.
 - Sus documentos salieron mientras Tisty estaba cerrado, por ejemplo al sincronizar con otro equipo.
 
-Escribe una regla con **Documento nuevo** en la carpeta de un agente de tu equipo. O trae un archivo con **Traer otro archivo**.
+Escribe una regla con **Regla nueva** en la carpeta de un agente de tu equipo. O trae un archivo con **Traer otro archivo**.
 
 ## Si algo no cuadra
 
@@ -2189,7 +2189,7 @@ Agentes sincroniza, y nunca queda oculta y sincronizando, ni Agentes ni sus subc
 
 Es a propósito. Dentro de Agentes, cada carpeta es de un agente, y Tisty sabe a quién le escribe por su nombre.
 
-- Su botón derecho ofrece solo **Documento nuevo**, **Ocultar de la barra** y **Eliminar**.
+- Su botón derecho ofrece solo **Regla nueva**, si es la de un agente, **Ocultar de la barra** y **Eliminar**.
 - La carpeta de otro equipo, solo **Ocultar de la barra**.
 
 Mira [El botón derecho de una subcarpeta](#el-botón-derecho-de-una-subcarpeta).

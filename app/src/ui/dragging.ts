@@ -17,8 +17,10 @@ export interface Carried {
   id: string;
   kind: Kind;
   tall: number;
-  /** Folders it may not land in: Agents makes no folder, so a plain one stays out of its tree. */
+  /** Folders it may not land in: Agents takes only its own, so a plain folder or document stays out of its tree. */
   walled?: ReadonlySet<string>;
+  /** The folder a document stands in, where it may always change its order. */
+  home?: string;
 }
 
 export interface Move {
@@ -44,7 +46,10 @@ export const marked = (spot: Spot, where: Where) =>
 export const LOOSE = "~loose";
 
 export const fits = (carried: Carried, into: Spot, where: Where) => {
-  if (carried.kind !== "folder") return true;
+  if (carried.kind !== "folder") {
+    const lands = into.kind === "folder" && where === "in" ? into.id : into.parent;
+    return !lands || lands === carried.home || !carried.walled?.has(lands);
+  }
   const under = where === "in" ? [...into.line, into.id] : into.line;
   if (under.includes(carried.id)) return false;
   if (carried.walled && under.some((one) => carried.walled?.has(one))) return false;

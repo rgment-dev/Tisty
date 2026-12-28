@@ -11,13 +11,21 @@ pub(super) fn refused(state: &State, file: &str, ruled: Ruled) -> Refused {
         "ideasHoldNoPages" | "ideasHoldOnlyIdeas" => super::ideas::no_pages_on_a_sheet(state, file),
         _ => Refused::Tool(format!(
             "{} keeps only its own: the person's diary holds only its days, and AGENTS only the \
-             assistants' files. Nothing was changed.",
+             assistants' files. A document of any other kind goes in another folder, or in none. \
+             Nothing was changed.",
             doc_named(state, file)
         )),
     }
 }
 
-/// Copying, translating or joining languages: Ideas and the diary are one each.
+/// Joining languages: Ideas and the diary are one each.
+pub(super) fn may_join(places: &Places, state: &State, kept: &Kept) -> Result<(), Refused> {
+    places
+        .may_join(state, kept)
+        .map_err(|ruled| refused(state, &kept.file, ruled))
+}
+
+/// Copying or translating, which also makes no common document in AGENTS.
 pub(super) fn may_copy(places: &Places, state: &State, kept: &Kept) -> Result<(), Refused> {
     places
         .may_copy(state, kept)

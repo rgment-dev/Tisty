@@ -43,13 +43,13 @@ pub fn doc_file(
         Some(_) => {}
     }
     doc_out(&session.state, id)?;
-    super::placing::may_file(&session, id)?;
     if let Some(at) = folder {
         if !session.state.folders.contains_key(&at) {
             return Err(Refusal::of("noSuchFolder"));
         }
         folder_open(&session.state, at, true)?;
     }
+    super::placing::may_land(&session, id, folder)?;
 
     if before.is_some_and(|at| at == id) {
         return Err(Refusal::of("intoItself"));
@@ -461,17 +461,17 @@ pub(crate) fn doc_made(
         None => None,
     };
     let folder = under.unwrap_or(folder);
-    super::placing::may_make(session, folder, page_of, places::Making::Doc)?;
-    if existing
-        && page_of.is_none()
-        && let Some(kept) = super::agents_sync::one_rules_file(session, folder)
-    {
+    let rule = existing && page_of.is_none();
+    if rule && let Some(kept) = super::agents_sync::one_rules_file(session, folder) {
         return Ok(kept);
     }
-    let seed = match page_of {
-        Some(_) => String::new(),
-        None => super::agents_sync::seeded(session, folder),
+    let seed = match rule {
+        true => super::agents_sync::seeded(session, folder),
+        false => String::new(),
     };
+    if seed.is_empty() {
+        super::placing::may_make(session, folder, page_of, places::Making::Doc)?;
+    }
     made_with(session, folder, page_of, &seed)
 }
 
@@ -588,9 +588,19 @@ pub(crate) fn hung_under(
             page_of: Some(page_of),
             order: None,
         },
-        None => session
-            .unhang(id)
-            .map_err(|e| blamed(channel::WINDOW, "the log would not be read back", e))?,
+        None => {
+            let d = session
+                .unhang(id)
+                .map_err(|e| blamed(channel::WINDOW, "the log would not be read back", e))?;
+            // Let go of a document in AGENTS, a common page stands in no folder.
+            match super::placing::may_land(session, id, d.folder.flatten()) {
+                Ok(()) => d,
+                Err(_) => tisty_core::event::Filed {
+                    folder: Some(None),
+                    ..d
+                },
+            }
+        }
     };
     let over = page_of
         .and_then(|up| session.state.docs.get(&up))
@@ -876,6 +886,8 @@ pub struct Folded {
     away: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     agents: Option<super::agents_homes::Shown>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    rules: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -1136,6 +1148,7 @@ fn hanging(
                 archived: one.archived,
                 away: state.folder_away(one.id),
                 agents: super::agents_homes::shown(state, me, one),
+                rules: super::agents_sync::takes_rules(state, me, one.id),
             }];
             branch.append(&mut hanging(state, me, Some(one.id)));
             branch

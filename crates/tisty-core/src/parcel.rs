@@ -1036,6 +1036,7 @@ fn taken_in(
             Some(_) => None,
             None => paper.folder.as_ref().and_then(|at| filed.get(at)).copied(),
         };
+        let folder = crate::places::landing(state, folder, &body);
 
         let Ok(made) = crate::docs::create(&root, device, &body) else {
             landed.missed += 1;

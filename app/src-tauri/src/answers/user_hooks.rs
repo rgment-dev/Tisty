@@ -18,7 +18,6 @@ use crate::wiring::places::Place;
 use crate::wiring::user_hooks::{self, AgentHook, Hook};
 use crate::{Answer, Refusal, Session, held, wiring};
 use tisty_core::api::documents::docs;
-use tisty_core::api::documents::places;
 use tisty_core::api::mcp::hook_ran;
 
 const TRY_AS: &str = "tisty-try";
@@ -372,7 +371,6 @@ pub(super) fn mine_made(
             .map_err(|e| crate::or_behind(&e, Refusal::about("cannotWrite", e.to_string())))?;
     }
     crate::folder_open(&session.state, at, true)?;
-    super::placing::may_make(session, Some(at), None, places::Making::Doc)?;
     Ok(at)
 }
 

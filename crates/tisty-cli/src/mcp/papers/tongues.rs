@@ -203,7 +203,7 @@ pub(in crate::mcp) fn tongue_doc(paths: &Paths, args: &Value) -> Result<Value, R
     }
     let places = places::Places::read(&paths.docs(), &state);
     for one in [&kept, &up] {
-        super::super::placed::may_copy(&places, &state, one)?;
+        super::super::placed::may_join(&places, &state, one)?;
     }
     if up.lang.is_none() {
         return Err(unsaid(&state, &of));

@@ -4,7 +4,7 @@ use tisty_core::{Op, Paths, agents};
 use ulid::Ulid;
 
 use super::super::{papers, tongues};
-use super::{Making, may_copy, may_file, may_go, may_hang, may_make, may_shelve};
+use super::{Making, may_copy, may_go, may_hang, may_join, may_land, may_make, may_shelve};
 use crate::{Answer, Session};
 
 type Fingerprint = (
@@ -164,8 +164,8 @@ impl Matrix {
     }
 }
 
-fn filing(session: &Session, id: DocId, _into: Option<FolderId>) -> Answer<()> {
-    may_file(session, id)
+fn filing(session: &Session, id: DocId, into: Option<FolderId>) -> Answer<()> {
+    may_land(session, id, into)
 }
 
 fn translate(session: &mut Session, id: DocId) -> Answer<tisty_core::docs::Doc> {
@@ -205,15 +205,31 @@ fn doc_file_diary_to_the_root() {
 }
 
 #[test]
-fn doc_file_a_plain_doc_into_the_agents_root_is_allowed() {
-    let m = matrix();
-    assert!(filing(&m.session, m.plain, Some(m.agents_root)).is_ok());
+fn doc_file_a_plain_doc_into_the_agents_root() {
+    let mut m = matrix();
+    let (id, to) = (m.plain, m.agents_root);
+    m.refused(|s| filing(s, id, Some(to)), "agentsHoldOnlyRules");
 }
 
 #[test]
-fn doc_file_a_plain_doc_into_an_agents_subfolder_is_allowed() {
-    let m = matrix();
-    assert!(filing(&m.session, m.plain, Some(m.claude)).is_ok());
+fn doc_file_a_plain_doc_into_an_agents_subfolder() {
+    let mut m = matrix();
+    let (id, to) = (m.plain, m.claude);
+    m.refused(|s| filing(s, id, Some(to)), "agentsHoldOnlyRules");
+}
+
+#[test]
+fn doc_file_a_common_doc_already_in_agents_keeps_its_folder_or_leaves_it() {
+    let mut m = matrix();
+    let common = written(&mut m.session, Some(m.claude), None, "# Common\n");
+    let (root, claude, out) = (m.agents_root, m.claude, m.stray);
+    assert!(filing(&m.session, common, Some(claude)).is_ok());
+    assert!(filing(&m.session, common, Some(out)).is_ok());
+    assert!(filing(&m.session, common, None).is_ok());
+    m.refused(|s| filing(s, common, Some(root)), "agentsHoldOnlyRules");
+    m.refused(|s| may_copy(s, common), "agentsHoldOnlyRules");
+    m.refused(|s| translate(s, common), "agentsHoldOnlyRules");
+    assert!(may_join(&m.session, common).is_ok());
 }
 
 #[test]
@@ -290,9 +306,10 @@ fn doc_page_a_diary_day_moves_to_another_book() {
 }
 
 #[test]
-fn doc_page_a_plain_doc_as_a_page_of_an_agents_doc_is_allowed() {
-    let m = matrix();
-    assert!(may_hang(&m.session, m.plain, Some(m.agents_doc)).is_ok());
+fn doc_page_a_plain_doc_as_a_page_of_an_agents_doc() {
+    let mut m = matrix();
+    let (id, book) = (m.plain, m.agents_doc);
+    m.refused(|s| may_hang(s, id, Some(book)), "agentsHoldOnlyRules");
 }
 
 #[test]
@@ -589,4 +606,32 @@ fn doc_drop_a_second_ideas_sheet_still_goes() {
     assert!(may_go(&m.session, second).is_ok());
     assert!(m.session.drop_doc(&second.to_string()).is_ok());
     m.refused(|s| s.drop_doc(&live.to_string()), "ideasStay");
+}
+
+#[test]
+fn doc_made_in_an_assistants_folder_without_asking_for_a_rule() {
+    let mut m = matrix();
+    let to = m.claude;
+    m.refused(
+        |s| papers::doc_made(s, Some(to), None, false),
+        "agentsHoldOnlyRules",
+    );
+}
+
+#[test]
+fn doc_made_in_the_agents_root_even_asking_for_a_rule() {
+    let mut m = matrix();
+    let to = m.agents_root;
+    m.refused(
+        |s| papers::doc_made(s, Some(to), None, true),
+        "agentsHoldOnlyRules",
+    );
+}
+
+#[test]
+fn doc_made_in_an_assistants_folder_asking_for_a_rule_is_seeded() {
+    let mut m = matrix();
+    let made = papers::doc_made(&mut m.session, Some(m.claude), None, true).unwrap();
+    let body = tisty_core::docs::read(&m.session.paths.docs(), &made.id).unwrap();
+    assert!(agents::claimed(&body), "{body}");
 }

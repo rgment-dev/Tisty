@@ -96,8 +96,8 @@ pub fn tongued(
     let of: DocId = of.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
     let up = joinable(&session.state, of)?;
     // Joining makes each the other's translation, so Ideas and the diary, which are one, join none.
-    super::placing::may_copy(session, doc)?;
-    super::placing::may_copy(session, of)?;
+    super::placing::may_join(session, doc)?;
+    super::placing::may_join(session, of)?;
     if session.state.anchor_of(&up) == session.state.anchor_of(&kept) {
         return Ok(());
     }

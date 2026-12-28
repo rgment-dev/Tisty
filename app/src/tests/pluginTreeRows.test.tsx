@@ -545,12 +545,12 @@ describe("the + of a section a plugin put there", () => {
 });
 
 describe("a document dropped on a section a plugin put there", () => {
-  it("goes to the folder the section is in, as if dropped on it", async () => {
+  const dragged = async (folder: string | null) => {
     await show([
       { kind: "folder", id: "G", rows: [{ kind: "section", id: "rules", rows: [d("r1")] }] },
     ]);
     const onFile = vi.fn();
-    const loose = doc("x", "loose one", "", { folder: null });
+    const loose = doc("x", "loose one", "", { folder });
     await drawn({ ...PAPERS, docs: [...DOCS, loose] }, { onFile });
     const section = document.querySelector(
       '[data-drop-lights="section:G:plugin:rules"]',
@@ -559,9 +559,22 @@ describe("a document dropped on a section a plugin put there", () => {
     const from = byRow("x");
     fireEvent.pointerDown(from, { button: 0, clientX: 5, clientY: 5 });
     fireEvent.pointerMove(window, { clientX: 5, clientY: 40 });
-    expect(section.className).toContain("bg-accent-soft");
+    const lit = section.className.includes("bg-accent-soft");
     fireEvent.pointerUp(window, { clientX: 5, clientY: 40 });
+    return { lit, onFile };
+  };
+
+  it("goes to the folder the section is in, as if dropped on it, when it is an agent's file", async () => {
+    ipc.rows = [...ROWS, row("x", "rule", "claude", "rules/x.md")];
+    const { lit, onFile } = await dragged("C");
+    expect(lit).toBe(true);
     expect(onFile).toHaveBeenCalledWith("x", "G", undefined);
+  });
+
+  it("is not taken when it is a common document", async () => {
+    const { lit, onFile } = await dragged(null);
+    expect(lit).toBe(false);
+    expect(onFile).not.toHaveBeenCalled();
   });
 });
 

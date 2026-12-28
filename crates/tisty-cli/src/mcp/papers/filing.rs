@@ -240,7 +240,7 @@ pub(in crate::mcp) fn file_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
             )));
         }
         if kept.folder != folder
-            && let Err(ruled) = places.may_file(&state, kept)
+            && let Err(ruled) = places.may_land(&state, kept, folder)
         {
             return Err(super::super::placed::refused(&state, which, ruled));
         }

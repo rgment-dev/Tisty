@@ -1382,19 +1382,15 @@ fn create_outside_the_reach_or_in_a_folder_that_is_not_there_is_denied() {
 }
 
 #[test]
-fn create_in_agents_makes_a_common_document_and_refuses_an_assistants() {
+fn create_in_agents_makes_neither_a_common_document_nor_an_assistants() {
     let room = room();
     let agents = room.folder("AGENTS", Some("robot"));
 
-    let made = room
-        .create(&scribe(), "# Common", Some(agents))
-        .unwrap()
-        .said;
-    let refused = room.create(&scribe(), agents_card(), Some(agents));
-
-    assert_eq!(room.text_of(&made), "# Common\n");
-    assert_eq!(refused.unwrap_err(), Refused::Unfit);
-    assert_eq!(room.count(), 1);
+    for text in ["# Common", agents_card()] {
+        let refused = room.create(&scribe(), text, Some(agents));
+        assert_eq!(refused.unwrap_err(), Refused::Unfit, "{text}");
+    }
+    assert_eq!(room.count(), 0);
 }
 
 #[test]
@@ -1667,7 +1663,7 @@ fn a_write_that_only_changes_the_line_endings_answers_with_the_print_the_disk_ha
 }
 
 #[test]
-fn a_reach_over_agents_makes_and_writes_there_and_nowhere_else() {
+fn a_reach_over_agents_writes_there_and_nowhere_else_and_makes_nothing() {
     let room = room();
     let agents = room.folder("AGENTS", Some("robot"));
     let other = room.folder("Work", None);
@@ -1678,9 +1674,11 @@ fn a_reach_over_agents_makes_and_writes_there_and_nowhere_else() {
         &[],
     );
 
-    let made = room.create(&who, "# Plan", Some(agents)).unwrap().said;
-    let more = json!({"id": made["id"], "text": "and more"});
+    let there = room.doc_in("# Plan\n", Some(agents));
+    let more = json!({"id": there.file, "text": "and more"});
     assert!(room.run(&who, Method::DocsAppend, more).is_ok());
+    let refused = room.create(&who, "# Plan", Some(agents)).unwrap_err();
+    assert_eq!(refused, Refused::Unfit);
 
     for folder in [Some(other), None] {
         let refused = room.create(&who, "# Plan", folder).unwrap_err();
