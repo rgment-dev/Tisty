@@ -159,6 +159,7 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>, anyway: bool) 
     {
         return;
     }
+    let mut damaged = false;
     if let Some(session) = app.try_state::<std::sync::Mutex<crate::Session>>() {
         crate::UNFINISHED.ended(&session);
         if let Some(window) = crate::refused_leaving::who_stays().filter(|_| !anyway) {
@@ -169,11 +170,17 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>, anyway: bool) 
             crate::unfinished::soon(&session, KNOWN_WITHIN).map(|session| session.state.clone());
         let free = known.is_some();
         crate::herald::book_before_leaving(app, known);
-        if free {
+        // After the reminders, which may be read from the cache this throws away.
+        damaged = app.state::<crate::rechecking::Damaged>().shut();
+        if free && !damaged {
             crate::awaiting::on_leaving(app, &session, KNOWN_WITHIN);
         }
     }
-    app.exit(0);
+    // Opening is what tells a person their history is damaged, so Tisty goes back to the door to say it.
+    match damaged {
+        true => app.request_restart(),
+        false => app.exit(0),
+    }
 }
 
 // Its page already says why, and nobody had time to read it.

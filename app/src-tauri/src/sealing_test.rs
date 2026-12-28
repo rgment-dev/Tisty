@@ -24,6 +24,32 @@ fn a_claim_stands_still_from_its_nonce_or_from_its_last_stir() {
 }
 
 #[test]
+fn a_turn_moves_only_while_it_carries_files_and_not_while_it_stands_or_waits() {
+    let said = |stopped, waiting| Told {
+        turn: "rekey",
+        step: "copying",
+        done: 1,
+        left: 2,
+        refused: 0,
+        stopped,
+        why: None,
+        waiting,
+    };
+    let turns = Turns::default();
+    assert!(!turns.moving());
+    for (told, moving) in [
+        (said(false, None), true),
+        (said(true, None), false),
+        (said(false, Some("offline")), false),
+    ] {
+        *turns.last.lock().unwrap() = Some(told);
+        assert_eq!(turns.moving(), moving);
+    }
+    turns.wiping.store(true, Ordering::Release);
+    assert!(turns.moving());
+}
+
+#[test]
 fn this_machine_is_never_waited_for_and_one_on_an_old_release_is() {
     let kept = tempfile::tempdir().unwrap();
     let paths = Paths::new(kept.path().join("data"), kept.path().join("config"));

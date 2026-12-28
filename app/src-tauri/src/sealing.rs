@@ -34,6 +34,17 @@ pub struct Turns {
     pub(crate) key_left: Mutex<Option<(SealedAs, usize)>>,
 }
 
+impl Turns {
+    /// Whether files are changing in the cloud now; a turn stopped or waiting for it loses nothing if Tisty goes.
+    pub(crate) fn moving(&self) -> bool {
+        let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        self.wiping.load(Ordering::Acquire)
+            || last
+                .as_ref()
+                .is_some_and(|said| !said.stopped && said.waiting.is_none())
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Told {

@@ -18,6 +18,8 @@ pub(crate) mod identity;
 pub(crate) mod kept_sealed;
 pub use identity::guarded as keys_guarded;
 mod checked;
+mod damaged;
+pub use damaged::{History, looked_over};
 pub mod introduced;
 mod known;
 mod sealing;

@@ -82,6 +82,7 @@ mod plugin_written;
 mod queued;
 mod quick_keys;
 mod reaching;
+mod rechecking;
 mod refused_leaving;
 mod refusing;
 mod rekeying;
@@ -804,6 +805,7 @@ pub(crate) fn opened(
         missed: worded(lang, "missed"),
     };
     let watched = session.paths.clone();
+    let rechecked = watched.clone();
     let private = session.paths.private();
     let nudge = session.nudge.clone();
     let own = session.own.clone();
@@ -848,6 +850,7 @@ pub(crate) fn opened(
     herald::watch(app.clone(), watched, nudge, moved, own);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
+    rechecking::keep_reading(app.clone(), rechecked);
     answers::papers::tags_once(app.clone());
     answers::papers::marks_once(app.clone());
     if guide_owed {
@@ -969,6 +972,7 @@ pub fn run() {
         .manage(desktop::Leaving::default())
         .manage(desktop::Parting::default())
         .manage(desktop::Departed::default())
+        .manage(rechecking::Damaged::default())
         .manage(desktop::Ending::default())
         .manage(sealing::Turns::default())
         .manage(handed::Knocking::default())
