@@ -4,6 +4,7 @@ use tisty_core::{Config, Event, Op, Paths, State, Store};
 
 use crate::{Answer, Refusal, blamed, folder_open, signing, stale, worded};
 use tisty_core::api::documents::attach;
+use tisty_core::api::documents::diary;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::dressing;
 use tisty_core::api::documents::history;
@@ -786,6 +787,7 @@ impl Session {
                 page_of: step.map(|(page, _)| page.under),
                 task_of: owner.map(|(task, _)| task),
                 edited: None,
+                born_open: false,
             },
         })?;
         Ok(docs::Doc {
@@ -893,6 +895,7 @@ impl Session {
                 page_of: kept.page_of,
                 task_of: None,
                 edited: None,
+                born_open: kept.diary && diary::born_open(&self.state),
             },
         })?;
         if kept.archived {
@@ -929,6 +932,7 @@ impl Session {
                     page_of: Some(twin),
                     task_of: None,
                     edited: None,
+                    born_open: false,
                 },
             })?;
             if was_away {
@@ -1276,12 +1280,23 @@ impl Session {
     }
 
     pub fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
+        self.committed(ops, |store, ops| store.write_batch(ops))
+    }
+
+    /// As `commit_all`, dated after everything the store holds, whatever another computer's clock said.
+    pub fn commit_last(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
+        self.committed(ops, |store, ops| store.write_last(ops))
+    }
+
+    fn committed(
+        &mut self,
+        ops: Vec<Op>,
+        write: impl FnOnce(&mut Store, Vec<Op>) -> tisty_core::Result<Vec<Event>>,
+    ) -> tisty_core::Result<()> {
         self.behind |= self.stale();
         let ops = ops.into_iter().map(|op| self.signed(op)).collect();
-        let events = self
-            .store
-            .write_batch(ops)
-            .inspect_err(|_| crate::refused_leaving::noted())?;
+        let events =
+            write(&mut self.store, ops).inspect_err(|_| crate::refused_leaving::noted())?;
         self.writes += 1;
         self.moves += 1;
         self.stepped();

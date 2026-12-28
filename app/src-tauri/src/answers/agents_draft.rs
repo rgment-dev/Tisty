@@ -73,6 +73,7 @@ impl<'a> Drafts<'a> {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         });
         self.words.insert(UNMADE.to_string(), body);

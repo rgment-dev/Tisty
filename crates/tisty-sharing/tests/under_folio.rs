@@ -656,6 +656,7 @@ fn the_pages_of_whoever_edits_through_a_link_go_with_their_version() {
             page_of: Some(doc),
             task_of: None,
             edited: None,
+            born_open: false,
         },
     });
     let file = home.state.docs[&doc].file.clone();

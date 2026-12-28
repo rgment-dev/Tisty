@@ -120,6 +120,7 @@ fn sheet_made(paths: &Paths, state: &State, store: &mut Store) -> Result<(), Ref
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     };
     if let Err(e) = store.write_one(add)

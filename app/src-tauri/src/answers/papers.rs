@@ -515,6 +515,7 @@ pub(crate) fn made_with(
             page_of,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     };
     session.commit_new(&made.id, added)?;
@@ -726,6 +727,14 @@ pub(super) fn other_version_kept(
     )
     .map_err(|e| blamed(channel::SYNC, "the other version could not be kept", e))?;
     let file = made.id.clone();
+    // The person's own other version of a book goes on with the door it had; one from Folio never does.
+    let born_open = matches!(arrived, Arrived::Here)
+        && diary::born_open(&session.state)
+        && session
+            .state
+            .docs
+            .values()
+            .any(|one| one.file == id && one.diary);
     let (folder, page_of, order) = placed(beside, &made.id);
     // The other version of someone else's document is still theirs, as a duplicate of it is.
     let me = session.state.persons.person(&session.config.device_id);
@@ -760,6 +769,7 @@ pub(super) fn other_version_kept(
                 page_of,
                 task_of: None,
                 edited: None,
+                born_open,
             },
         })
         .map_err(|e| blamed(channel::SYNC, "the other version was not written down", e))?;

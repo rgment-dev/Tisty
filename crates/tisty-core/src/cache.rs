@@ -14,7 +14,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 56;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 57;
 
 pub struct Cache {
     db: Connection,
@@ -605,6 +605,16 @@ impl Cache {
         )
     }
 
+    fn policies_up(&self, state: &State) -> rusqlite::Result<usize> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO meta VALUES ('policies', ?), ('diary_open', ?)",
+            [
+                serde_json::to_string(&state.policies).unwrap_or_default(),
+                state.diary_open.to_string(),
+            ],
+        )
+    }
+
     // What the person took out of Pick up: small, and kept up on every step like `heard`.
     fn passed_up(&self, state: &State) -> rusqlite::Result<usize> {
         self.db.execute(
@@ -1184,6 +1194,10 @@ fn carried(cache: &mut Cache, state: &State, events: &[crate::Event], was: &str,
         // Only a draft event moves the drafts: every other write skips the row.
         && (!events.iter().any(|event| matches!(event.op, crate::Op::AgentDraft { .. }))
             || cache.drafts_up(state).is_ok())
+        // A book of the diary, new or told so later, can move who reads it.
+        && (!events.iter().any(|event| {
+            matches!(event.op, crate::Op::DocAdd { .. } | crate::Op::DocSaid { .. })
+        }) || cache.policies_up(state).is_ok())
         // Only a word to guard a folder moves the guards.
         && (!events.iter().any(|event| matches!(event.op, crate::Op::FolderGuard { .. }))
             || cache.guards_up(state).is_ok())

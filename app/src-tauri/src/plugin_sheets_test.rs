@@ -63,6 +63,7 @@ impl Room {
             page_of,
             task_of: None,
             edited: None,
+            born_open: false,
         };
         now.commit(Op::DocAdd { id, d }).unwrap();
         id

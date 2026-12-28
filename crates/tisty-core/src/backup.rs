@@ -2,8 +2,9 @@ use crate::Pen;
 use std::io::{Read, Seek};
 use std::path::{Component, Path, PathBuf};
 
+use crate::policy::Agents;
 use crate::{
-    Config, Error, Paths, Result, store,
+    Config, Error, Paths, Result, State, store,
     witness::{self, Fact, channel},
 };
 
@@ -372,6 +373,11 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
         Some(chosen) => chosen.remembered(),
         None => was.once_shared(),
     });
+    // Before the copy takes its place, so there is no moment, nor a cut halfway, in which it stands more open.
+    if let Err(e) = diary_kept_as_it_stood(paths, &staged.join("store"), &config.device_id) {
+        let _ = std::fs::remove_dir_all(&staged);
+        return Err(e);
+    }
     config.save(paths)?;
 
     store::kept_before_the_store_goes(paths);
@@ -427,6 +433,28 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
             })
             .unwrap_or(0),
     })
+}
+
+fn diary_kept_as_it_stood(paths: &Paths, copy: &Path, now: &crate::DeviceId) -> Result<()> {
+    let landing = State::replay(&store::read_all(copy)?);
+    let (said, newest) = match store::read_all(paths.store()) {
+        Ok(all) => (
+            crate::diary::said_over_a_copy(&State::replay(&all), &landing),
+            all.iter().map(|one| one.timestamp).max(),
+        ),
+        // Nobody can tell how it stood, and in doubt it is shut.
+        Err(_) => (crate::diary::chosen_as(&landing, Agents::Closed), None),
+    };
+    if said.is_empty() {
+        return Ok(());
+    }
+    let mut store =
+        crate::Store::open(copy, now.clone())?.signing_with(crate::signing::mine(paths, now));
+    // After what stood here too: the copy does not hold it, and another computer may bring it back.
+    if let Some(newest) = newest {
+        store.after(newest);
+    }
+    store.write_last(said).map(|_| ())
 }
 
 fn said_goodbye(paths: &Paths, was: &crate::DeviceId, now: &crate::DeviceId) {

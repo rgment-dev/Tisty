@@ -62,7 +62,7 @@ fn before_the_cut_ask_is_refused_says_when_and_writes_nothing() {
     let refused = set(&mut session, "ask", before_the_cut()).unwrap_err();
     assert_eq!(refused.code, "policyNotYet");
     let told = read(&session, before_the_cut());
-    assert_eq!(told.agents, "closed");
+    assert_eq!(told.agents, "open");
     assert_eq!(told.asks_from, Some(policy::POLICY_FROM.to_string()));
     assert_eq!(replayed(&session).policies, State::default().policies);
     assert_eq!(replayed(&session).asks, was);
@@ -354,15 +354,186 @@ fn the_door_is_shown_as_another_hand_left_it_the_first_time_it_is_asked_for() {
     let tmp = tempfile::tempdir().unwrap();
     let paths = paths(&tmp);
     let session = Mutex::new(session_at(paths.clone()));
-    assert_eq!(seen(&session, before_the_cut()).unwrap().agents, "closed");
+    assert_eq!(seen(&session, before_the_cut()).unwrap().agents, "open");
 
     let elsewhere = tisty_core::config::new_device_id();
     written(
         &paths,
         &elsewhere,
         Timestamp::now(),
-        Op::DiaryAgents { open: true },
+        Op::DiaryAgents { open: false },
     );
 
-    assert_eq!(seen(&session, before_the_cut()).unwrap().agents, "open");
+    assert_eq!(seen(&session, before_the_cut()).unwrap().agents, "closed");
+}
+
+#[test]
+fn closed_chosen_before_any_diary_is_written_and_the_first_one_begins_closed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut session = session_at(paths(&tmp));
+    assert_eq!(read(&session, before_the_cut()).agents, "open");
+
+    set(&mut session, "closed", before_the_cut()).unwrap();
+    assert_eq!(read(&session, before_the_cut()).agents, "closed");
+    let root = session.paths.docs();
+    crate::answers::diary::opening(&mut session, &root, "2026-11-15".parse().unwrap()).unwrap();
+
+    assert!(!replayed(&session).diary_open);
+}
+
+#[test]
+fn open_chosen_on_a_diary_that_came_open_holds_whatever_appears_later() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut session = session_at(paths(&tmp));
+    let root = session.paths.docs();
+    crate::answers::diary::opening(&mut session, &root, "2026-11-15".parse().unwrap()).unwrap();
+    set(&mut session, "open", before_the_cut()).unwrap();
+
+    crate::answers::carrying::imported(
+        &mut session,
+        "---\ndiary: on\n---\n\n# Diario 2019\n",
+        None,
+    )
+    .unwrap();
+
+    assert!(replayed(&session).diary_open);
+}
+
+fn brought_in(session: &mut Session) {
+    let body = "---\ndiary: on\n---\n\n# Diario 2019\n";
+    crate::answers::carrying::imported(session, body, None).unwrap();
+}
+
+#[test]
+fn a_door_closed_after_a_clock_ahead_opened_it_is_still_closed_when_the_app_opens_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let ahead = Timestamp::now() + jiff::SignedDuration::from_mins(60);
+    written(&paths, "dev_laptop", ahead, Op::DiaryAgents { open: true });
+    let mut session = session_at(paths.clone());
+
+    set(&mut session, "closed", before_the_cut()).unwrap();
+
+    drop(session);
+    assert_eq!(read(&session_at(paths), before_the_cut()).agents, "closed");
+}
+
+#[test]
+fn keeping_both_versions_of_a_book_leaves_the_door_as_it_was() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut session = session_at(paths(&tmp));
+    let root = session.paths.docs();
+    let today =
+        crate::answers::diary::opening(&mut session, &root, "2026-11-15".parse().unwrap()).unwrap();
+    let mine = tisty_core::docs::read(&root, &today.book).unwrap();
+    crate::answers::papers::other_version_kept(
+        &mut session,
+        &today.book,
+        format!("{mine}\nother\n"),
+        Some("copy"),
+        crate::answers::papers::Arrived::Here,
+    )
+    .unwrap();
+
+    assert!(replayed(&session).diary_open);
+}
+
+// The copy is made after `copied`, and put back over it once `since` was said too.
+fn put_back(copied: &[&str], since: &[&str], another: Option<Op>) -> &'static str {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let mut session = session_at(paths.clone());
+    let root = session.paths.docs();
+    crate::answers::diary::opening(&mut session, &root, "2026-11-15".parse().unwrap()).unwrap();
+    let mut says = |words: &[&str]| {
+        for word in words {
+            match *word {
+                "brings" => brought_in(&mut session),
+                word => set(&mut session, word, before_the_cut()).unwrap(),
+            }
+        }
+    };
+    says(copied);
+    let zip = tmp.path().join("copy.zip");
+    tisty_core::backup::write(paths.data(), &zip, paths.cache(), None).unwrap();
+    let opened_elsewhere = Timestamp::now();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    says(since);
+    drop(session);
+
+    tisty_core::backup::read(&paths, &zip).unwrap();
+
+    // Nothing else is written: the door already stands as it did once the copy is in its place.
+    if let Some(op) = another {
+        written(&paths, "dev_laptop", opened_elsewhere, op);
+    }
+    read(&session_at(paths), before_the_cut()).agents
+}
+
+#[test]
+fn a_copy_put_back_never_leaves_the_diary_more_open_than_it_stood() {
+    assert_eq!(put_back(&[], &["closed"], None), "closed");
+    assert_eq!(put_back(&["open"], &["closed"], None), "closed");
+    assert_eq!(put_back(&["closed"], &["open"], None), "closed");
+    assert_eq!(put_back(&[], &["brings"], None), "closed");
+    assert_eq!(put_back(&["open"], &["open"], None), "open");
+    assert_eq!(put_back(&[], &[], None), "open");
+}
+
+#[test]
+fn a_closing_outlives_a_copy_that_was_closed_too_and_an_older_opening_from_elsewhere() {
+    let opens = || Some(Op::DiaryAgents { open: true });
+    assert_eq!(
+        put_back(&["closed"], &["open", "closed"], opens()),
+        "closed"
+    );
+    assert_eq!(put_back(&["brings"], &["closed"], opens()), "closed");
+}
+
+#[test]
+fn a_closing_outlives_a_copy_and_an_opening_from_a_clock_ahead_the_copy_never_heard() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let mut session = session_at(paths.clone());
+    let root = session.paths.docs();
+    crate::answers::diary::opening(&mut session, &root, "2026-11-15".parse().unwrap()).unwrap();
+    let zip = tmp.path().join("copy.zip");
+    tisty_core::backup::write(paths.data(), &zip, paths.cache(), None).unwrap();
+    let ahead = Timestamp::now() + jiff::SignedDuration::from_mins(60);
+    let opens = || written(&paths, "dev_laptop", ahead, Op::DiaryAgents { open: true });
+    opens();
+    session.reload().unwrap();
+    set(&mut session, "closed", before_the_cut()).unwrap();
+    drop(session);
+
+    tisty_core::backup::read(&paths, &zip).unwrap();
+    opens();
+
+    assert_eq!(read(&session_at(paths), before_the_cut()).agents, "closed");
+}
+
+#[test]
+fn a_copy_with_no_diary_put_back_over_a_store_nobody_can_read_begins_none_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = paths(&tmp);
+    let mut session = session_at(paths.clone());
+    session
+        .commit(Op::Signed {
+            d: Default::default(),
+        })
+        .unwrap();
+    let zip = tmp.path().join("copy.zip");
+    tisty_core::backup::write(paths.data(), &zip, paths.cache(), None).unwrap();
+    set(&mut session, "closed", before_the_cut()).unwrap();
+    let mine = paths.store().join(&session.config.device_id.0);
+    drop(session);
+    let torn = "{\"op\":\"diary.agents\"}\n";
+    let live = mine.join("active.tisty");
+    let was = std::fs::read_to_string(&live).unwrap();
+    std::fs::write(&live, format!("{torn}{was}")).unwrap();
+    assert!(tisty_core::store::read_all(paths.store()).is_err());
+
+    tisty_core::backup::read(&paths, &zip).unwrap();
+
+    assert_eq!(read(&session_at(paths), before_the_cut()).agents, "closed");
 }

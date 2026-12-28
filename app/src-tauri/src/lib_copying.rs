@@ -46,6 +46,7 @@ fn wrote(session: &mut Session, title: &str, up: Option<DocId>) -> DocId {
                 page_of: up,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

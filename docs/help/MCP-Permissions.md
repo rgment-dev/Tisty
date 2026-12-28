@@ -51,7 +51,7 @@ Finishing, dropping and deleting are always yours.
 
 - **Jot ideas in Ideas** when you ask, and sort them out with you. An idea it files in a document or turns into a task leaves the sheet, as it does when you do it.
 - **Keep a copy of a file** you point it at, on a task or inside a document.
-- **Add to your Diary**, once you open it to agents and only when you ask. Its words go at the end of today, or of a day gone by you name, under a line with the minute and its name.
+- **Add to your Diary**, while it is open to agents and only when you ask. Its words go at the end of today, or of a day gone by you name, under a line with the minute and its name.
 - **Read and search** what is already there, including the archive.
 - **Propose a change to your rules and skills in [Agents](AGENTS-Folder#a-proposal-from-your-agent)**: it stays apart, on the document's card, until you approve or discard it.
 - **Propose [something new](AGENTS-Folder#something-new-your-agent-proposes)** when you ask: a rule, a skill, a hook or a memory. It waits under **Waiting for you** and is no document until you approve it.
@@ -215,13 +215,13 @@ It files the same work again only if you ask. One an agent dropped, in an earlie
 
 ## Your Diary stays yours
 
-The [Diary](Documents#diary) is out of every agent's sight until you open it.
+The [Diary](Documents#diary) comes open to your agents when it is new. One you began before Tisty 1.61 stays as you had it.
 
-**To open it to agents**
+**To close it to agents**
 
-1. Press **Only you**, at its top.
-2. Choose **Open**. It now reads **Open to agents**.
-3. To keep it to yourself again, press it and choose **Closed**.
+1. Press **Open to agents**, at its top.
+2. Choose **Closed**. It now reads **Only you**, and no agent sees it.
+3. To open it again, press it and choose **Open**.
 
 **While it is shut**
 

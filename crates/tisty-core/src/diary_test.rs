@@ -231,6 +231,7 @@ fn a_book_whose_file_is_not_there_keeps_the_diary_shut() {
     let room = tempfile::tempdir().unwrap();
     let mut state = State::default();
     let opening = opened_into(room.path(), &mut state, day("2026-11-15"), &SPANISH);
+    state.apply(&ev(i64::from(u32::MAX), "dev_here", SHUTS));
     let at = crate::docs::resolve(room.path(), &opening.book).unwrap();
     std::fs::remove_file(at).unwrap();
     let page = state
@@ -638,4 +639,214 @@ fn a_book_is_on_its_way_only_while_the_year_s_text_is_missing_here() {
     let other = crate::docs::create(room.path(), &here(), &super::book(2026, &ENGLISH)).unwrap();
     told_of_a_book(&mut state, u128::MAX >> 1, &other.id, "Diary 2026");
     assert!(!book_on_its_way(room.path(), &state, 2026));
+}
+
+fn a_book(id: u128, year: i16, born_open: bool) -> Op {
+    Op::DocAdd {
+        id: DocId::from(id),
+        d: DocAdd {
+            file: format!("book-{id}"),
+            order: "a0".into(),
+            said: Some(Said::of(&book(year, &SPANISH))),
+            born_open,
+            ..DocAdd::default()
+        },
+    }
+}
+
+fn told(ops: &[(i64, Op)]) -> State {
+    let mut state = State::default();
+    for (at, op) in ops {
+        state.apply(&ev(*at, "dev_here", op.clone()));
+    }
+    state
+}
+
+const OPENS: Op = Op::DiaryAgents { open: true };
+const SHUTS: Op = Op::DiaryAgents { open: false };
+
+#[test]
+fn a_diary_is_open_unchosen_only_while_every_book_of_it_was_born_so() {
+    for (books, open) in [
+        (vec![], false),
+        (vec![(1, true)], true),
+        (vec![(1, true), (2, true)], true),
+        (vec![(1, false)], false),
+        (vec![(1, true), (2, false)], false),
+        (vec![(1, false), (2, true)], false),
+    ] {
+        let ops: Vec<_> = books
+            .iter()
+            .map(|(id, born)| (*id as i64, a_book(*id, 2025 + *id as i16, *born)))
+            .collect();
+        assert_eq!(told(&ops).diary_open, open, "{books:?}");
+    }
+}
+
+#[test]
+fn a_book_begun_shut_counts_though_it_is_thrown_away_put_away_or_gone() {
+    let id = DocId::from(1);
+    for op in [
+        Op::DocTrash { id, with: None },
+        Op::DocArchive { id },
+        Op::DocDelete { id },
+    ] {
+        let state = told(&[
+            (1, a_book(1, 2026, false)),
+            (2, op),
+            (3, a_book(2, 2026, true)),
+        ]);
+        assert!(!state.diary_open);
+        assert!(!born_open(&state));
+    }
+    let late = told(&[
+        (1, Op::DocDelete { id }),
+        (2, a_book(1, 2026, false)),
+        (3, a_book(2, 2026, true)),
+    ]);
+    assert!(!late.diary_open);
+}
+
+#[test]
+fn a_document_told_to_be_a_diary_later_was_not_born_open() {
+    let plain = Op::DocAdd {
+        id: DocId::from(2),
+        d: DocAdd {
+            file: "plain".into(),
+            said: Some(Said::of("# Mio\n")),
+            born_open: true,
+            ..DocAdd::default()
+        },
+    };
+    let says_so = Op::DocSaid {
+        id: DocId::from(2),
+        d: Said::of("---\ndiary: on\n---\n\n# Mio\n"),
+    };
+    let says_again = Op::DocSaid {
+        id: DocId::from(1),
+        d: Said::of(&book(2026, &SPANISH)),
+    };
+    let mut ops = vec![(1, a_book(1, 2026, true)), (2, plain), (3, says_again)];
+    assert!(told(&ops).diary_open);
+
+    ops.push((4, says_so));
+    assert!(!told(&ops).diary_open);
+}
+
+#[test]
+fn what_the_person_chose_rules_over_how_the_books_were_born() {
+    let books = [(1, a_book(1, 2026, true)), (2, a_book(2, 2027, false))];
+    let with = |more: &[(i64, Op)]| told(&[&books[..], more].concat()).diary_open;
+    assert!(!with(&[]));
+    assert!(with(&[(3, OPENS)]));
+    assert!(with(&[(0, OPENS)]));
+    assert!(!with(&[(3, OPENS), (4, SHUTS)]));
+    assert!(!told(&[(0, SHUTS), (1, a_book(1, 2026, true))]).diary_open);
+}
+
+#[test]
+fn a_new_year_s_book_inherits_a_door_nobody_chose_and_never_a_chosen_one() {
+    let room = tempfile::tempdir().unwrap();
+    let born = |state: &mut State, on: &str| {
+        let opening = opened_into(room.path(), state, day(on), &SPANISH);
+        opening
+            .ops
+            .iter()
+            .any(|op| matches!(op, Op::DocAdd { d, .. } if d.born_open))
+    };
+    let mut state = State::default();
+    assert_eq!(door(&state), crate::policy::Agents::Open);
+    assert!(
+        !state.diary_open,
+        "with no diary there is nothing to tell an agent"
+    );
+    assert!(born(&mut state, "2026-11-15"));
+    assert!(state.diary_open);
+    assert!(
+        !born(&mut state, "2026-12-01"),
+        "a page says nothing of the door"
+    );
+    assert!(born(&mut state, "2027-01-01"));
+
+    state.apply(&ev(i64::from(u32::MAX), "dev_here", SHUTS));
+    assert!(!born(&mut state, "2028-01-01"));
+    assert!(!state.diary_open);
+}
+
+#[test]
+fn the_mark_is_written_only_when_it_says_something() {
+    let said = |born| serde_json::to_string(&a_book(1, 2026, born)).unwrap();
+    assert!(said(true).contains("\"born_open\":true"));
+    assert!(!said(false).contains("born_open"));
+}
+
+#[test]
+fn a_document_told_to_be_a_diary_where_it_is_already_gone_still_counts() {
+    let id = DocId::from(2);
+    let plain = Op::DocAdd {
+        id,
+        d: DocAdd {
+            file: "plain".into(),
+            said: Some(Said::of("# Mio\n")),
+            ..DocAdd::default()
+        },
+    };
+    let says_so = Op::DocSaid {
+        id,
+        d: Said::of("---\ndiary: on\n---\n\n# Mio\n"),
+    };
+    let gone = Op::DocDelete { id };
+    let book = a_book(1, 2026, true);
+    assert!(
+        !told(&[
+            (1, plain.clone()),
+            (2, gone),
+            (3, says_so.clone()),
+            (4, book.clone())
+        ])
+        .diary_open
+    );
+    assert!(!told(&[(1, says_so), (2, plain), (3, book)]).diary_open);
+}
+
+#[test]
+fn an_agent_no_longer_let_in_is_turned_away_again_over_an_older_copy() {
+    use crate::policy::asks::{Answer, Asking, Reach, Step, let_in};
+    let past = |n: i64| crate::policy::POLICY_FROM.as_second() * 1_000 + n;
+    let agent = DeviceId("dev_agent".into());
+    let id = ulid::Ulid::from(7);
+    let answers = |yes| {
+        Op::DocAsk(Asking {
+            id,
+            d: Step::Answer(Answer {
+                yes,
+                reach: Reach::Always,
+            }),
+        })
+    };
+    let mut copy = told(&[(1, a_book(1, 2026, true))]);
+    let joins = Op::DeviceJoin {
+        d: agent.clone(),
+        k: Some(crate::event::DeviceKind::Agent),
+        p: None,
+    };
+    copy.apply(&ev(past(1), "dev_agent", joins));
+    let asks = Op::DocAsk(Asking {
+        id,
+        d: Step::Ask {
+            doc: DocId::from(1),
+        },
+    });
+    copy.apply(&ev(past(2), "dev_agent", asks));
+    copy.apply(&ev(past(3), "dev_here", answers(true)));
+    assert!(let_in(&copy, &agent, DocId::from(1)).is_some());
+    let mut before = copy.clone();
+    assert!(said_over_a_copy(&before, &copy).is_empty());
+    before.apply(&ev(past(4), "dev_here", answers(false)));
+
+    for (n, op) in said_over_a_copy(&before, &copy).into_iter().enumerate() {
+        copy.apply(&ev(past(5 + n as i64), "dev_here", op));
+    }
+
+    assert!(let_in(&copy, &agent, DocId::from(1)).is_none());
 }

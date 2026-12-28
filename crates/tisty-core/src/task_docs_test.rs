@@ -1046,6 +1046,7 @@ mod with_task {
                     page_of,
                     task_of: None,
                     edited: None,
+                    born_open: false,
                 },
             },
         );
@@ -1444,6 +1445,7 @@ mod with_task {
                         page_of: None,
                         task_of: None,
                         edited: None,
+                        born_open: false,
                     },
                 },
             ),

@@ -59,7 +59,7 @@ const radio = (word: "diaryReachOpen" | "diaryReachClosed") =>
   screen.getByRole("radio", { name: t(word) }) as HTMLInputElement;
 
 const fromTheDocument = async (word: "diaryReachOpen" | "diaryReachClosed") => {
-  await userEvent.click(screen.getByRole("button", { name: /./ }));
+  await userEvent.click(screen.getAllByRole("button")[0]);
   await userEvent.click(within(await screen.findByRole("menu")).getByText(t(word)));
 };
 
@@ -69,6 +69,31 @@ beforeEach(() => {
   core.written = [];
   core.late = null;
   core.asksFrom = null;
+});
+
+describe("the line that says the diary is open", () => {
+  it("is said while it is open, goes when it is closed and never comes back once seen", async () => {
+    render(<DiaryDoor onError={vi.fn()} />);
+    const line = await screen.findByRole("note");
+    expect(line.textContent).toContain(t("diaryOpen"));
+
+    core.agents = "closed";
+    await tells("diaryDoor");
+    expect(screen.queryByRole("note")).toBeNull();
+
+    core.agents = "open";
+    await tells("diaryDoor");
+    await userEvent.click(screen.getByRole("button", { name: t("gotIt") }));
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(JSON.parse(localStorage.getItem("tisty.diaryDoorTold") ?? "{}")).toEqual({ seen: true });
+
+    core.agents = "closed";
+    await tells("diaryDoor");
+    core.agents = "open";
+    await tells("diaryDoor");
+    expect(screen.getByRole("button", { name: t("diaryOpen") })).toBeTruthy();
+    expect(screen.queryByRole("note")).toBeNull();
+  });
 });
 
 describe("the two doors of the diary", () => {

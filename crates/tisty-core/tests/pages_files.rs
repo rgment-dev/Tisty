@@ -52,6 +52,7 @@ fn add_doc(
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     ));
@@ -89,6 +90,7 @@ fn add_page(
                 page_of: Some(parent),
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     ));
@@ -325,6 +327,7 @@ fn duplicating_a_document_with_a_page_reuses_the_same_attachment_file_without_co
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     ));
@@ -358,6 +361,7 @@ fn duplicating_a_document_with_a_page_reuses_the_same_attachment_file_without_co
                     page_of: Some(twin),
                     task_of: None,
                     edited: None,
+                    born_open: false,
                 },
             },
         ));
@@ -955,6 +959,7 @@ fn duplicating_a_book_rewrites_its_cover_to_name_its_own_pages_not_the_originals
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     ));
@@ -984,6 +989,7 @@ fn duplicating_a_book_rewrites_its_cover_to_name_its_own_pages_not_the_originals
                     page_of: Some(twin),
                     task_of: None,
                     edited: None,
+                    born_open: false,
                 },
             },
         ));

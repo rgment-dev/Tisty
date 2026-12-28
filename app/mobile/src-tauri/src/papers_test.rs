@@ -195,6 +195,7 @@ fn a_document_is_read_by_its_file_though_the_log_names_it_by_id() {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

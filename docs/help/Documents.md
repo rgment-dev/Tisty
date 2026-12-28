@@ -223,13 +223,15 @@ Use it, for example, for one an agent left on the wrong day.
 - A day you did not write shows none.
 - They are only shown. They are never written into the text.
 
-**Only you.**
+**Who reads it.**
 
-No agent sees your diary until you open it to agents.
+A new diary comes open to your agents. One you began before Tisty 1.61 stays as you had it.
 
-1. At the top of the diary, click **Only you**.
-2. Choose **Open**. Now it reads **Open to agents**.
-3. To keep it to yourself again, press it and choose **Closed**.
+1. At the top of the diary, press **Open to agents**.
+2. Choose **Closed**. Now it reads **Only you**, and no agent sees it.
+3. To open it again, press it and choose **Open**.
+
+If you bring in a diary from a file or a package and never chose who reads yours, it closes until you choose.
 
 Open, an agent reads it.
 Only when you ask, it adds to the end of today, or of a day gone by you name, under a line with the minute and its name.
@@ -373,7 +375,7 @@ Worth knowing:
 - **Nothing is deleted or moved.** The folder keeps its documents and subfolders. Search, the palette and **Move to** still find it. You can move a document into a hidden folder, and it goes in all the same.
 - **It hides from your view, not from your agent.** Your AI agent still reads and writes in a hidden folder, and Brainsty still draws it. What your agent never reaches is something else:
   - a task you hid (one you dropped it sees only as your decision not to do it),
-  - your Diary, until you open it,
+  - your Diary, while it is closed,
   - the documents in Agents, which it only proposes on.
 - **The sidebar filter shows it.** While you type in the Library's filter, hidden folders show too. That way a match never stays hidden. When you close the filter with `Esc`, they hide again.
 - **A subfolder on its own.** You can hide **Work / Clients** and leave **Work** in view. Its row in Hidden folders names the whole path, so you know which one it is.

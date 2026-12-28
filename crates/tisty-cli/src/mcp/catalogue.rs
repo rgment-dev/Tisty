@@ -536,8 +536,8 @@ words say what it shows, never its file name.
 ## The diary
 
 The diary is the person's own: a book a year with `diary: on` in its properties, a page a month \
-and a section a day, today on top. It is hidden from you until the person opens it to agents \
-from the window. Open, `workspace_resume` names it and `doc: \"Diary\"` stands for it: you may \
+and a section a day, today on top. A new one comes open to agents, and the person closes it, or has you ask, \
+in the window: then it is hidden from you. Open, `workspace_resume` names it and `doc: \"Diary\"` stands for it: you may \
 read it, and add to it only when they ask: `doc_edit` (`mode` «append») on the diary or a page \
 puts your words at the end of today's section, or of a day gone \
 by that `under` names as YYYY-MM-DD, this month or one with a page, made if missing, under a \

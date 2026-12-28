@@ -1391,6 +1391,9 @@ pub struct DocAdd {
     pub step_of: Option<StepId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edited: Option<Edited>,
+    /// A book of the diary begun open to agents. Lost on any way, or unknown to an earlier Tisty, it reads as shut.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub born_open: bool,
 }
 
 /// Who edited a document under Folio, as the signer of the parcel it came in tells it.

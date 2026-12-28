@@ -42,6 +42,7 @@ fn doc(session: &mut Session, file: &str, mother: Option<TaskId>, page_of: Optio
                 page_of,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -226,6 +227,7 @@ fn written(session: &mut Session, mother: Option<TaskId>) -> (DocId, String) {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();
@@ -500,6 +502,7 @@ fn the_line_an_agent_wrote_after_the_closing_waits_until_the_person_confirms_it(
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         },
     ));

@@ -889,15 +889,16 @@ Tisty itself holds it to.
   A lead that writes no state for an hour stops leading, though its session
   stays open, and another session can then take the task.
 - **What you put out of sight stays out.** A task you hid, the pages under it
-  and your diary, until you open it to agents, are refused like things that do
+  and your diary, while it is closed to agents, are refused like things that do
   not exist and are not counted; filing again from the source of a hidden task
   only learns that you put it out of sight, with nothing of it named. A task you
   dropped reaches it as your decision alone: its title, its day and the reason.
-- **Your diary, once open, only grows.** An assistant adds at the end of a day,
-  signed, and every other change is refused. Older computers are the gap: a
-  folder another program keeps in step can hand them the diary before the word
-  that holds them back, and a diary you make by hand, with `diary: on`, is not
-  held back from them.
+- **Your diary, while open, only grows.** A new one comes open to agents, and
+  you close it in the Diary itself or in Settings › Agents. An assistant adds at
+  the end of a day, signed, and every other change is refused. Older computers
+  are the gap: a folder another program keeps in step can hand them the diary
+  before the word that holds them back, and a diary you make by hand, with
+  `diary: on`, is not held back from them.
 - **A body it did not read is a body it cannot replace.** Writing a whole
   document again needs the print it read; what it wrote over is kept in the
   document's earlier versions, and going back is refused when you wrote since,

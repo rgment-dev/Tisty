@@ -65,6 +65,7 @@ fn opened_with_canaries() -> Opened {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

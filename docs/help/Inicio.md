@@ -94,7 +94,7 @@ Cómo se escribe cada cosa está en la guía de Markdown de Tisty. Las páginas 
 
 - [[Documentos]]: carpetas, etiquetas, varios idiomas, adjuntos, importar y exportar, y leer un archivo Markdown de afuera.
 - [Ideas](Documentos#ideas): las ideas del momento como notas adhesivas, que después pasas a una tarea o a un documento.
-- [Diario](Documentos#diario): lo que pasó hoy, un libro por año, fuera de la vista de tu agente hasta que lo abres.
+- [Diario](Documentos#diario): lo que pasó hoy, un libro por año, abierto a tu agente hasta que lo cierras.
 - [Versiones anteriores](Documentos#versiones-anteriores): lo que decía un documento antes de un cambio, tuyo o de tu agente, qué cambió y volver a eso, en cada equipo.
 - [El enlace de un documento](Documentos#el-enlace-de-un-documento): llegar a él desde un chat, el navegador o tu agente.
 - [[El editor|Editor-Markdown]]: escribir donde lees, la barra, el menú `/`, las tablas y los atajos.

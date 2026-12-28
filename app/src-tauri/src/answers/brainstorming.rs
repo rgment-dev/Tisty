@@ -158,6 +158,7 @@ pub(crate) fn made_anew(session: &mut Session, body: &str) -> Answer<String> {
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     };
     session.commit_new(&made.id, added)?;

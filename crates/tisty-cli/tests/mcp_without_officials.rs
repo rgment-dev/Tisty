@@ -218,6 +218,7 @@ fn day() -> jiff::civil::Date {
 fn a_shut_diary_stays_whole_and_out_of_an_agent_s_sight_however_its_plugin_stands() {
     let served = Served::new();
     let (book, page) = served.person().writes_in_the_diary(day(), WALK);
+    served.person().opens_the_diary_to_agents(false);
     let was = [served.body(&book), served.body(&page)];
     for stands in LIVED {
         served.finds("diary", stands);

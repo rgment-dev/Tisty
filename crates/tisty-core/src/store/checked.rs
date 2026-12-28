@@ -93,7 +93,7 @@ impl Store {
         })
     }
 
-    fn after(&mut self, newest: jiff::Timestamp) {
+    pub(crate) fn after(&mut self, newest: jiff::Timestamp) {
         if newest >= self.head {
             self.head = newest
                 .checked_add(jiff::SignedDuration::from_micros(1))

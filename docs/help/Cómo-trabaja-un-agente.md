@@ -432,7 +432,7 @@ Los 42 nombres anteriores (los 36 de esa superficie y seis retirados antes) pasa
   - Una tarea que ocultaste nunca se nombra: ni en una búsqueda, ni como vecina en una ficha, ni como parecido, ni en el inicio de una sesión.
   - Una que descartaste le llega solo como decidida que no se hace. Una búsqueda por sus palabras la muestra aparte, tres como mucho, con su título, su día y el motivo que quedó anotado. Una que descartó un agente, en una versión anterior, llega como descartada por un agente, no por ti.
   - Proponer de nuevo el mismo trabajo se frena, salvo que ponga `again`.
-  - Tu Diario, mientras no lo abras a los agentes, tampoco se nombra.
+  - Tu Diario, mientras está cerrado a los agentes, tampoco se nombra.
 - **Donde la enlazaste, lee «a task out of sight».**
   - Si un documento cita o menciona una de esas tareas, el agente lo lee con esas palabras en lugar del enlace, sin título ni id.
   - Si después reescribe el documento, Tisty pone de vuelta tu enlace tal como estaba, byte a byte. Lo oculto no se pierde porque el agente no lo vio.

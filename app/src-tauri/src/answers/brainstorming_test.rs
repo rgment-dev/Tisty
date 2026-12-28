@@ -200,6 +200,7 @@ fn unmarked_sheet(session: &mut Session, file: &str) {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

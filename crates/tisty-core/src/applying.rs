@@ -769,12 +769,16 @@ impl State {
                 kept.key = key.clone();
             }
             kept.brainstorm |= d.brainstorm;
+            let begins = d.diary && !kept.diary;
             kept.diary |= d.diary;
             // A note with no hand on it says nothing about whose it was, which is not
             // the same as saying nobody's: settling a body read from disk must not wipe
             // the name the machine that wrote it put there.
             if let Some(by) = &d.by {
                 kept.edited_by = Some(by.clone());
+            }
+            if begins {
+                crate::policy::book_seen(self, false);
             }
         }
     }

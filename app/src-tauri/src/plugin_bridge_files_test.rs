@@ -94,6 +94,7 @@ fn shown_with(tmp: &Path, reference: &str, holds: &[u8]) -> Mutex<Session> {
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         };
         now.commit(Op::DocAdd {
             id: Ulid::generate(),

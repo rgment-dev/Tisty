@@ -117,6 +117,7 @@ fn answered_as_missing(served: &Served, name: &str, args: impl Fn(&str) -> Value
 fn a_shut_diary_answers_every_tool_as_a_document_that_is_not_there() {
     let served = Served::new();
     let (book, page) = served.diary();
+    served.person().opens_the_diary_to_agents(false);
     let other = served.person().writes_doc("# Planes\n\nAlgo.\n");
     let outside = served.home.path().join("hoja.md");
     std::fs::write(&outside, "# Hoja\n\nAlgo.\n").unwrap();
@@ -276,6 +277,7 @@ fn a_shut_diary_is_left_out_of_every_listing_and_count() {
     let served = Served::new();
     served.call("workspace_resume", json!({}));
     served.diary();
+    served.person().opens_the_diary_to_agents(false);
 
     for (name, args) in [
         ("workspace_resume", json!({})),
@@ -951,6 +953,7 @@ fn one_running_server_writes_as_soon_as_the_person_opens_the_diary() {
     let (_, page) = served
         .person()
         .writes_in_the_diary(santiago_today(), "Hoy.");
+    served.person().opens_the_diary_to_agents(false);
     let mut live = Live::on(&served);
 
     let shut = live.call("doc_edit", appends("Diary", "Jaime shut."));
@@ -973,6 +976,7 @@ fn one_running_server_hears_the_diary_opened_on_another_computer() {
     let (_, page) = served
         .person()
         .writes_in_the_diary(santiago_today(), "Hoy.");
+    served.person().opens_the_diary_to_agents(false);
     let aside = tempfile::tempdir().unwrap();
     let mut live = Live::on(&served);
 
@@ -1069,6 +1073,7 @@ fn the_diarys_name_out_of_sight_answers_the_same_shut_asking_or_never_begun() {
     let never = Served::new();
     let shut = Served::new();
     shut.diary();
+    shut.person().opens_the_diary_to_agents(false);
     let asking = Served::new();
     asking.diary();
     asking
@@ -1350,4 +1355,48 @@ fn a_book_that_no_longer_says_it_is_the_diary_is_never_offered_as_it() {
             "{open}: {caught}"
         );
     }
+}
+
+#[test]
+fn a_new_diary_is_read_and_added_to_with_no_word_of_the_person_until_they_close_it() {
+    let served = Served::new();
+    let (_, page) = served
+        .person()
+        .writes_in_the_diary(santiago_today(), "Hoy.");
+
+    let read = served.call("workspace_read", json!({ "doc": page }));
+    let wrote = served.call("doc_edit", appends("Diary", "Jaime open."));
+    served.person().opens_the_diary_to_agents(false);
+    let shut = served.call("doc_edit", appends("Diary", "Jaime shut."));
+
+    assert!(!refused(&read), "{read}");
+    assert!(!refused(&wrote), "{wrote}");
+    assert!(refused(&shut), "{shut}");
+    let written = served.body(&page);
+    assert!(written.contains("Jaime open.") && !written.contains("Jaime shut."));
+}
+
+#[test]
+fn a_book_an_agent_begins_for_a_new_year_leaves_the_diary_as_open_as_it_was() {
+    let served = Served::new();
+    let last_year = santiago_today().saturating_sub(jiff::Span::new().years(1));
+    served
+        .person()
+        .writes_in_the_diary(last_year, "Hace un a\u{f1}o.");
+
+    let first = served.call("doc_edit", appends("Diary", "Jaime one."));
+    let next = served.call("doc_edit", appends("Diary", "Jaime two."));
+
+    assert!(!refused(&first), "{first}");
+    assert!(!refused(&next), "{next}");
+    let state = served.person().state();
+    assert_eq!(
+        state
+            .docs
+            .values()
+            .filter(|one| one.diary && one.page_of.is_none())
+            .count(),
+        2
+    );
+    assert!(state.diary_open);
 }

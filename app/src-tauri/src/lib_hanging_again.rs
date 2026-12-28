@@ -30,6 +30,7 @@ fn wrote(session: &mut Session, body: &str, page_of: Option<tisty_core::model::D
                 page_of,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

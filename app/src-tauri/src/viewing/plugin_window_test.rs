@@ -163,6 +163,7 @@ fn doc_under(state: &mut State, folder: Option<Ulid>, page_of: Option<Ulid>, dia
         page_of,
         task_of: None,
         edited: None,
+        born_open: false,
     };
     apply(state, Op::DocAdd { id, d });
     id

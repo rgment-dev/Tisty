@@ -55,6 +55,7 @@ fn doc_added(file: &str, body: &str, order: &str) -> Op {
             page_of: None,
             task_of: None,
             edited: None,
+            born_open: false,
         },
     }
 }

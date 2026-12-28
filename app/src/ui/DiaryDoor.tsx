@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { askBarred, lookAtDoor, REACHES, turnDoor, useDiaryDoor } from "../diaryDoor";
-import { t } from "../locales";
+import { fill, t } from "../locales";
+import { stored, useStored } from "../stored";
 import Glyph from "./Glyph";
 import Menu from "./Menu";
 
@@ -9,6 +10,29 @@ const SAID = {
   ask: { label: "diaryAsks", why: "diaryAsksWhy" },
   closed: { label: "diaryHidden", why: "diaryHiddenWhy" },
 } as const;
+
+const told = stored("tisty.diaryDoorTold", (said) => ({ seen: said.seen === true }));
+
+/** Said once on each computer, while the diary is open: who reads it and where it is closed. */
+function Told() {
+  const { seen } = useStored(told);
+  if (seen) return null;
+  return (
+    <div
+      role="note"
+      className="order-last flex basis-full items-center justify-end gap-x-3 text-soft"
+    >
+      <span className="min-w-0">{fill("diaryDoorTold", t("diaryOpen"))}</span>
+      <button
+        type="button"
+        onClick={() => told.put({ seen: true })}
+        className="shrink-0 rounded-md px-2 py-1 text-accent hover:bg-hover"
+      >
+        {t("gotIt")}
+      </button>
+    </div>
+  );
+}
 
 interface Props {
   readonly onError: (problem: unknown) => void;
@@ -58,6 +82,7 @@ export default function DiaryDoor({ onError }: Props) {
           onClose={() => setAt(null)}
         />
       )}
+      {open && <Told />}
     </>
   );
 }

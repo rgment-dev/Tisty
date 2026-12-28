@@ -218,6 +218,7 @@ fn a_folder_synced_through_and_then_left_holds_what_the_list_names_and_nothing_e
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

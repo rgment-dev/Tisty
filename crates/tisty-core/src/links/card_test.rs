@@ -596,6 +596,7 @@ fn a_task_born_of_another_task_s_page_is_no_part_of_it() {
                 page_of: None,
                 task_of: Some(first),
                 edited: None,
+                born_open: false,
             },
         })
         .unwrap();

@@ -278,6 +278,7 @@ fn library(docs: &[(&str, &str, bool)]) -> (tempfile::TempDir, State) {
                 page_of: None,
                 task_of: None,
                 edited: None,
+                born_open: false,
             },
         };
         events.push(crate::event::Event::new(
