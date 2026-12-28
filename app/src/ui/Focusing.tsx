@@ -15,7 +15,7 @@ import {
   useFocusWays,
 } from "../focusing";
 import { fill, locale, perCount } from "../locales";
-import { covered } from "./finding";
+import { covered, shutSeeker } from "./finding";
 import { letterOf, modKey } from "./macKeys";
 import { CHOSEN } from "./pageChoosing";
 import { composingKey } from "./pageWriter";
@@ -48,6 +48,14 @@ const leaving = (event: KeyboardEvent, own: string): boolean => {
   return !target?.closest?.(own);
 };
 
+const shutOver = (page: Document): boolean => {
+  const menu = page.querySelector<HTMLElement>(".cm-bar-menu:not([hidden])");
+  if (menu) menu.hidden = true;
+  const calendar = page.querySelector<HTMLElement>('.page-dateline [aria-expanded="true"]');
+  calendar?.click();
+  return Boolean(menu ?? calendar) || shutSeeker();
+};
+
 // The page hands its keys to the window as new ones, so Esc is weighed here, before the page answers it.
 const pageKeys = (page: Document) => {
   const keyed = (event: KeyboardEvent) => {
@@ -59,12 +67,13 @@ const pageKeys = (page: Document) => {
     }
     if (event.key !== "Escape" || composingKey(event) || !focused()) return;
     weighNotice(event);
-    const markdown = page.querySelector(MARKDOWN) !== null;
-    if (markdown && !page.querySelector(SUGGESTED) && leaving(event, FIELDS)) {
-      // The Markdown view would choose the paragraph with it.
+    const free = !page.querySelector(SUGGESTED) && leaving(event, FIELDS);
+    const shut = free && shutOver(page);
+    // The Markdown view would choose the paragraph with it.
+    if (shut || (free && page.querySelector(MARKDOWN))) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      focusTo(false);
+      if (!shut) focusTo(false);
       return;
     }
     // Blocks chosen before are let go with this same key, which the page then takes for itself.
@@ -124,7 +133,8 @@ export function useFocusMode(able: boolean): boolean {
         if (!covered()) flip();
         return;
       }
-      if (event.target !== window && focused() && leaving(event, OWN_KEYS)) focusTo(false);
+      if (event.target === window || !focused() || !leaving(event, OWN_KEYS)) return;
+      if (!shutSeeker()) focusTo(false);
     };
     window.addEventListener("keydown", weighNotice, true);
     window.addEventListener("keydown", keyed);

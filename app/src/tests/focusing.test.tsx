@@ -18,7 +18,7 @@ import { t } from "../locales";
 import { ROWS } from "../settingsRows";
 import { FOCUS_KEY, Focused, FocusSaid, focusRules, useFocusMode } from "../ui/Focusing";
 import FocusOptions from "../ui/FocusOptions";
-import { findNow } from "../ui/finding";
+import { findNow, SEEKER } from "../ui/finding";
 import { above } from "./above";
 import { owned } from "./theme";
 
@@ -667,6 +667,52 @@ describe("the keys of a page shown in its own frame", () => {
     keyIn(page, "Escape", page.querySelector("p") as Element);
     expect(focused()).toBe(false);
     expect(met).not.toHaveBeenCalled();
+  });
+
+  it("shuts the menu of the Markdown bar first, and leaves on the next Esc", () => {
+    const page = framed();
+    page.body.innerHTML =
+      '<div class="page whole"><div class="cm-editor"><p class="cm-line">hola</p><div class="cm-bar-menu"></div></div></div>';
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(page.querySelector<HTMLElement>(".cm-bar-menu")?.hidden).toBe(true);
+    expect(focused()).toBe(true);
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    expect(focused()).toBe(false);
+  });
+
+  it("shuts the calendar of the day first", () => {
+    const page = framed();
+    page.body.innerHTML =
+      '<div class="page"><p data-at="1">hola</p></div><div class="page-dateline"><button aria-expanded="true"></button></div>';
+    const day = page.querySelector("button") as HTMLElement;
+    day.addEventListener("click", () => day.setAttribute("aria-expanded", "false"));
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(day.getAttribute("aria-expanded")).toBe("false");
+    expect(focused()).toBe(true);
+  });
+
+  it("shuts the finder of the page first, with the caret back on the sheet", () => {
+    const page = framed();
+    page.body.innerHTML = '<div class="page"><p data-at="1">hola</p></div>';
+    const field = document.createElement("input");
+    field.id = SEEKER;
+    field.addEventListener("keydown", () => field.remove());
+    document.body.append(field);
+    render(<Focused body="hola" page={page} />);
+    act(() => focusTo(true));
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(field.isConnected).toBe(false);
+    expect(focused()).toBe(true);
+    keyIn(page, "Escape", page.querySelector("p") as Element);
+    tick();
+    expect(focused()).toBe(false);
   });
 
   it("closes the suggestions of the Markdown view first", () => {
