@@ -20,9 +20,12 @@ export interface Dress {
   translucent: boolean;
 }
 
+// Which defaults a choice was kept under, so one kept under the first ones is brought over only once.
+const DEFAULTS = 2;
+
 const OWN_TONE: Record<WindowLook, Tone | null> = {
   harmony: "cool",
-  serene: "warm",
+  serene: "cool",
   symmetry: "neutral",
   classic: null,
 };
@@ -30,9 +33,21 @@ const OWN_TONE: Record<WindowLook, Tone | null> = {
 const oneOf = <T extends string>(all: readonly T[], said: unknown): T | null =>
   all.find((one) => one === said) ?? null;
 
-const kept = stored<Dress>("tisty.windowLook", (said) => ({
-  look: oneOf(LOOKS, said.look) ?? "harmony",
-  tone: oneOf(TONES, said.tone),
+// Under the first defaults Harmony came set, and Serene with no tone picked was warm.
+const broughtOver = (look: WindowLook | null, tone: Tone | null): Pick<Dress, "look" | "tone"> => {
+  if (tone || (look !== "harmony" && look !== "serene")) return { look: look ?? "serene", tone };
+  return { look: "serene", tone: look === "serene" ? "warm" : null };
+};
+
+const pickedIn = (said: Record<string, unknown>): Pick<Dress, "look" | "tone"> => {
+  const look = oneOf(LOOKS, said.look);
+  const tone = oneOf(TONES, said.tone);
+  return said.defaults === DEFAULTS ? { look: look ?? "serene", tone } : broughtOver(look, tone);
+};
+
+const kept = stored<Dress & { defaults: number }>("tisty.windowLook", (said) => ({
+  defaults: DEFAULTS,
+  ...pickedIn(said),
   rightBar: oneOf(RIGHT_BARS, said.rightBar) ?? "tabs",
   translucent: said.translucent !== false,
 }));
@@ -47,7 +62,7 @@ export const letsThrough = (look: WindowLook): boolean => look !== "classic";
 
 const seenThrough = (dress: Dress): boolean => letsThrough(dress.look) && dress.translucent;
 
-const change = (next: Partial<Dress>) => kept.put({ ...dressNow(), ...next });
+const change = (next: Partial<Dress>) => kept.put({ ...kept.current(), ...next });
 
 // The core lays the material before there is a page, so it is told what the look allows and the page keeps the choice.
 export const chooseLook = (look: WindowLook): Promise<void> => {

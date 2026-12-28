@@ -3,12 +3,12 @@ import { t } from "../locales";
 import { keepOnly, onlyKept } from "../only";
 import {
   type Chosen,
+  DAY_CELLS,
   LAYERS,
   layerCount,
   layerWord,
   SLICES,
   type Slice,
-  STANDINGS,
 } from "../views";
 import Axis from "./Axis";
 import Cover from "./Cover";
@@ -27,9 +27,13 @@ const sliceWord = (slice: Slice) =>
           ? ("sliceOverdue" as const)
           : slice === "late"
             ? ("sliceLate" as const)
-            : slice === "said"
-              ? ("agentBand" as const)
-              : ("sliceAll" as const);
+            : slice === "dueToday"
+              ? ("sliceDueToday" as const)
+              : slice === "ahead"
+                ? ("sliceAhead" as const)
+                : slice === "said"
+                  ? ("agentBand" as const)
+                  : ("sliceAll" as const);
 
 const counted = (counts: Snapshot["counts"], key: string, chosen: Chosen) =>
   chosen.wholes?.length
@@ -67,7 +71,7 @@ export function SliceBar({
   setChosen,
   setSelected,
 }: Steering & { lists: List[]; wholes?: Record<string, Whole> }) {
-  const standing = STANDINGS.find((one) => one === chosen.slice);
+  const standing = DAY_CELLS.find((one) => one === chosen.slice);
   const waiting = chosen.slice === "said" || Boolean(counted(counts, "said", chosen));
   const shown = [...(standing ? [standing] : []), ...SLICES, ...(waiting ? ["said" as const] : [])];
   return (

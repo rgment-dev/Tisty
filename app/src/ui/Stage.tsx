@@ -302,7 +302,9 @@ export default function Stage() {
           onGaveUp={() => setUnderway(null)}
           onError={(e) => setError(saidPlainly(e))}
           head={<PageHead tab="about" onHelp={helped} />}
-          help={<HelpBand onGreet={() => setGreet(true)} onDoc={openDoc} onChanged={refreshed} />}
+          help={
+            <HelpBand onGreet={() => setGreet("again")} onDoc={openDoc} onChanged={refreshed} />
+          }
         />
       }
       move={chosen.move}

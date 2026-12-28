@@ -88,16 +88,18 @@ function Done({
   steps,
   leaving,
   onDone,
+  onClose,
 }: Readonly<{
   lines: Joined[];
   at: number;
   steps: readonly string[];
   leaving: boolean;
   onDone: () => void;
+  onClose?: () => void;
 }>) {
   const go = useRef<HTMLButtonElement>(null);
   return (
-    <Modal title={t("welcomeAgentsDone")} first={go}>
+    <Modal title={t("welcomeAgentsDone")} first={go} onClose={onClose} closable>
       <Dots at={at} steps={steps} />
       {lines.length === 0 ? (
         <p className="mt-4 text-[12.5px] leading-relaxed text-soft">{t("welcomeAgentsOpen")}</p>
@@ -134,7 +136,16 @@ export default function WelcomeAgents({
   steps,
   onBack,
   onDone,
-}: Readonly<{ at: number; steps: readonly string[]; onBack?: () => void; onDone: () => void }>) {
+  onClose,
+  onTurned,
+}: Readonly<{
+  at: number;
+  steps: readonly string[];
+  onBack?: () => void;
+  onDone: () => void;
+  onClose?: () => void;
+  onTurned?: () => void;
+}>) {
   const [found, setFound] = useState<Found | null>(null);
   const [busy, setBusy] = useState(false);
   // The lists and the guide are written after the last answer, which a slow disk makes long: until then it says so,
@@ -162,12 +173,25 @@ export default function WelcomeAgents({
     turnOnAgents()
       .then(setLines)
       .catch((e) => setTrouble(saidPlainly(e)))
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        onTurned?.();
+      });
   };
-  if (lines) return <Done lines={lines} at={at} steps={steps} leaving={leaving} onDone={leave} />;
+  if (lines)
+    return (
+      <Done
+        lines={lines}
+        at={at}
+        steps={steps}
+        leaving={leaving}
+        onDone={leave}
+        onClose={onClose}
+      />
+    );
   const any = (found ?? []).length > 0;
   return (
-    <Modal title={t("welcomeAgents")}>
+    <Modal title={t("welcomeAgents")} onClose={onClose} closable>
       <Dots at={at} steps={steps} />
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">{t("welcomeAgentsWhy")}</p>
       {found && <FoundHere found={found} />}

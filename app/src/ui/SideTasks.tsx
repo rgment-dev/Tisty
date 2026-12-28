@@ -4,7 +4,7 @@ import { capped, exactly, pill, todayLong, todayShort } from "../format";
 import { fill, t } from "../locales";
 import { keepOnly } from "../only";
 import { useMinute } from "../today";
-import type { Chosen, Lean, Named } from "../views";
+import { type Chosen, datedOf, type Lean, type Named, undatedOf } from "../views";
 import DayCounts from "./DayCounts";
 import { FIND_KEY, FINDER } from "./finding";
 import Glyph from "./Glyph";
@@ -68,6 +68,9 @@ export default function SideTasks({
   const on = (key: Named) => plain && chosen.named === key;
   const everything =
     on("tasks") && chosen.slice === "all" && !chosen.lists?.length && !chosen.wholes?.length;
+  const dated = datedOf(counts);
+  const undated = undatedOf(counts);
+  const undatedSaid = undated ? `${t("pulseUndated")}: ${undated}` : undefined;
   const allSaid = counts.all ? `${t("allTasks")} · ${counts.all}` : t("allTasks");
 
   return (
@@ -86,12 +89,13 @@ export default function SideTasks({
           {wide && <Glyph name="sun" className="h-4 w-4 text-accent" />}
           {t("tasks")}
         </button>
-        {counts.tasks ? (
+        {dated ? (
           <span
-            title={exactly(counts.tasks)}
+            title={[exactly(dated), undatedSaid].filter(Boolean).join(" · ") || undefined}
             className="shrink-0 rounded-full bg-hover px-1.5 text-[10.5px] leading-[18px] font-semibold text-soft tabular-nums"
           >
-            {pill(counts.tasks)}
+            {pill(dated)}
+            {undatedSaid && <span className="sr-only"> · {undatedSaid}</span>}
           </span>
         ) : null}
         <span title={todayLong(minute)} className="min-w-0 truncate text-[11.5px] text-faint">

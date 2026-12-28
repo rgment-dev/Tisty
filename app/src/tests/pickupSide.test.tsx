@@ -101,7 +101,7 @@ describe("the views nav of the tasks", () => {
 
 describe("the header of the tasks", () => {
   it("shows the count as a pill and the short date", () => {
-    tasks({ counts: { tasks: 1000 } });
+    tasks({ counts: { overdue: 1000 } });
 
     expect(screen.getByText("99+").getAttribute("title")).toBe(numbered(1000));
     expect(screen.getByText(todayShort()).getAttribute("title")).toBe(todayLong());

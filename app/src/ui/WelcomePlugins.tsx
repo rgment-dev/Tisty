@@ -26,14 +26,16 @@ interface Props {
   readonly path?: { readonly at: number; readonly steps: readonly string[] };
   readonly onBack?: () => void;
   readonly onNext: () => void;
+  /** Given when the welcome is shown again, which can be left at any step and notes nothing as met. */
+  readonly onClose?: () => void;
 }
 
-export default function WelcomePlugins({ carried, path, onBack, onNext }: Props) {
+export default function WelcomePlugins({ carried, path, onBack, onNext, onClose }: Props) {
   const go = useRef<HTMLButtonElement>(null);
   const waiting = useWaiting();
   const waits = (id: Official) => waiting.some(({ row }) => row.id === id);
   const next = () => {
-    void pluginsMet().catch(() => undefined);
+    if (!onClose) void pluginsMet().catch(() => undefined);
     onNext();
   };
   return (
@@ -41,7 +43,8 @@ export default function WelcomePlugins({ carried, path, onBack, onNext }: Props)
       title={perCount("welcomePlugins", carried.length)}
       first={go}
       uncalled={!path}
-      onClose={path ? undefined : next}
+      onClose={path ? onClose : next}
+      closable={!!onClose}
     >
       {path && <Dots at={path.at} steps={path.steps} />}
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">

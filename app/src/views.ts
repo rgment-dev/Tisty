@@ -40,11 +40,19 @@ export type Heading = "pick" | "cloud" | "folder";
 
 export type Lean = "tasks" | "docs";
 
-export type Slice = "today" | "upcoming" | "repeating" | "all" | "overdue" | "late" | "said";
+export type DayCell = "overdue" | "late" | "dueToday" | "ahead";
+export type Slice = "today" | "upcoming" | "repeating" | "all" | "said" | DayCell;
 
 export const SLICES: Slice[] = ["today", "upcoming", "repeating", "all"];
 
-export const STANDINGS: Slice[] = ["overdue", "late"];
+/** The cells of the day's counts: a task with a day or a deadline is in one of them, and only one. */
+export const DAY_CELLS: DayCell[] = ["overdue", "late", "dueToday", "ahead"];
+
+export const datedOf = (counts: Record<string, number>): number =>
+  DAY_CELLS.reduce((sum, cell) => sum + (counts[cell] ?? 0), 0);
+
+export const undatedOf = (counts: Record<string, number>): number =>
+  Math.max(0, (counts.all ?? 0) - datedOf(counts));
 
 export const LAYERS: Reading[] = ["story", "routine", "trace"];
 
@@ -142,9 +150,10 @@ function sliced(slice: Slice = "today"): View {
     case "repeating":
       return { repeating: true };
     case "overdue":
-      return { window: "overdue" };
     case "late":
-      return { window: "late" };
+    case "dueToday":
+    case "ahead":
+      return { window: slice };
     case "said":
       return { said: true };
     default:
@@ -212,6 +221,8 @@ export function nothing(chosen: Chosen, searching: boolean, tracesHidden = 0, at
   if (chosen.slice === "upcoming") return fill("upcomingEmpty", offered(ahead(), at));
   if (chosen.slice === "overdue") return t("overdueEmpty");
   if (chosen.slice === "late") return t("lateEmpty");
+  if (chosen.slice === "dueToday") return t("dueTodayEmpty");
+  if (chosen.slice === "ahead") return t("aheadEmpty");
   if (chosen.slice === "said") return t("saidEmpty");
   if (chosen.slice === "repeating") return fill("repeatingEmpty", offered(repeating(), at));
   if (chosen.lists?.length || chosen.wholes?.length) {

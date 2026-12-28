@@ -137,10 +137,10 @@ The views show your tasks in different ways.
 - **Upcoming**: what is coming.
 - **Repeating**: what comes back on its own.
 - **All**: everything open, unfiltered. In the sidebar, the first icon in the row of views, **All tasks**, opens it over every list.
-- **Overdue** and **Late**: only what is overdue, or only what is late.
-  - Each one opens from its count, among the day's four at the top of the sidebar.
-  - While you are on one, it shows beside Today.
-  - The other two counts, **for today** and **ahead**, open Today and Upcoming.
+- **Overdue**, **Late**, **For today** and **Ahead**: the day's four counts, at the top of the sidebar.
+  - A task with a day or a deadline is in only one of them. **For today** has today as its day or its deadline; **Ahead** is what comes later.
+  - Each one opens from its count and shows what it counted. While you are on one, it shows beside Today.
+  - The number beside **Tasks** is the four added up. On hover it says how many have no date.
   - A count always opens over every list, even when you had narrowed the view to a few.
   - Past 99, a count says **+99**. The whole number waits on hover.
 - **◆ To confirm**: only the tasks an agent said are done or should not be done. They wait on your word.

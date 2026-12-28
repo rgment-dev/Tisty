@@ -1,4 +1,4 @@
-use tisty_core::api::tasks::standing::Standing;
+use tisty_core::api::tasks::standing::DayCell;
 use tisty_core::api::tasks::view::{Filter, Scope, Window};
 use tisty_core::{Reading, Tag};
 
@@ -82,8 +82,10 @@ impl View {
             window: match self.window.as_deref() {
                 Some("today") => Some(Window::Today),
                 Some("upcoming") => Some(Window::After(today)),
-                Some("overdue") => Some(Window::Stands(Standing::Overdue)),
-                Some("late") => Some(Window::Stands(Standing::Late)),
+                Some("overdue") => Some(Window::Falls(DayCell::Overdue)),
+                Some("late") => Some(Window::Falls(DayCell::Late)),
+                Some("dueToday") => Some(Window::Falls(DayCell::Today)),
+                Some("ahead") => Some(Window::Falls(DayCell::Ahead)),
                 Some("undated") => Some(Window::Undated),
                 _ => None,
             },

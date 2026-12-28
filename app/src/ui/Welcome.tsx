@@ -32,6 +32,10 @@ import WelcomePlugins from "./WelcomePlugins";
 
 interface Props {
   onDone: (paper?: string) => void;
+  /** Shown again to who already answered it: it can be left at any step, and leaving or ending it settles nothing. */
+  onClose?: () => void;
+  /** The agents were turned on, or it was tried, whether or not the welcome is still there to say so. */
+  onTurned?: () => void;
 }
 
 type Step = "tongue" | "copies" | "signing" | "plugins" | "agents";
@@ -40,6 +44,8 @@ const STEPS: Step[] = ["tongue", "copies", "signing", "plugins", "agents"];
 
 // The step after the alias, or after the copies for who already signs.
 const PRESENTED: Step = "plugins";
+
+const FIRST_ONLY: Step[] = ["copies", "signing"];
 
 const TRIES = 3;
 
@@ -98,9 +104,10 @@ const failedSaid = (how?: Settled): string | null => {
 // A language taken draws the whole window anew, so the next step is found here and not in the step lost with it.
 let spokenTo: string | undefined;
 
-export default function Welcome({ onDone }: Props) {
-  const [asked, setStep] = useState<Step>(() => (spokenTo ? "copies" : "tongue"));
-  const [carried, setCarried] = useState<readonly Official[]>([]);
+export default function Welcome({ onDone, onClose, onTurned }: Props) {
+  const spoken: Step = onClose ? PRESENTED : "copies";
+  const [asked, setStep] = useState<Step>(() => (spokenTo ? spoken : "tongue"));
+  const [carried, setCarried] = useState<readonly Official[]>();
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
   const [tongue, setTongue] = useState<string | undefined>(() => spokenTo);
@@ -120,8 +127,14 @@ export default function Welcome({ onDone }: Props) {
   const held = useRef<boolean | null>(false);
   const sowOwed = useRef(false);
 
+  const gone = useRef(false);
+
   useEffect(() => {
     spokenTo = undefined;
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -131,12 +144,27 @@ export default function Welcome({ onDone }: Props) {
     void askCarried().then(setCarried);
   }, []);
 
+  // A pressed button that is held, or gone, leaves the focus on nothing, where the dialog hears no key.
+  useEffect(() => {
+    if (!onClose) return;
+    const left = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", left);
+    return () => window.removeEventListener("keydown", left);
+  }, [onClose]);
+
   const ahead = folderAhead(stuck?.by);
   // A copy that carries no plugin has none to present, so whoever would see them goes on to the agents.
-  const presents = carried.length > 0;
+  const presents = !!carried && carried.length > 0;
   const step = asked === PRESENTED && !presents ? "agents" : asked;
   const path = STEPS.filter(
-    (one) => !(one === "signing" && named) && !(one === PRESENTED && !presents),
+    (one) =>
+      !(one === "signing" && named) &&
+      !(one === PRESENTED && !presents) &&
+      !(onClose && FIRST_ONLY.includes(one)),
   );
   const at = Math.min(path.indexOf(step), path.length - 1);
 
@@ -146,13 +174,13 @@ export default function Welcome({ onDone }: Props) {
     keepLocale(code)
       .then(() => {
         const was = tongueNow();
-        spokenTo = code;
+        if (!gone.current) spokenTo = code;
         adopt(code);
         if (tongueNow() === was) spokenTo = undefined;
       })
       .then(() => {
         setTongue(code);
-        setStep("copies");
+        setStep(spoken);
       })
       .catch((e) => setTrouble(saidPlainly(e)))
       .finally(() => setBusy(false));
@@ -356,15 +384,20 @@ export default function Welcome({ onDone }: Props) {
     );
   }
 
-  const toAlias = named || hidden ? undefined : () => setStep("signing");
+  // Which plugins came is not known yet, and guessing would show one step for a moment and then another.
+  if (asked === PRESENTED && !carried) return null;
 
-  if (step === "plugins") {
+  const before: Step = onClose ? "tongue" : "signing";
+  const back = named || hidden ? undefined : () => setStep(before);
+
+  if (step === "plugins" && carried) {
     return (
       <WelcomePlugins
         carried={carried}
         path={{ at, steps: path }}
-        onBack={toAlias}
+        onBack={back}
         onNext={() => setStep("agents")}
+        onClose={onClose}
       />
     );
   }
@@ -374,8 +407,10 @@ export default function Welcome({ onDone }: Props) {
       <WelcomeAgents
         at={at}
         steps={path}
-        onBack={presents ? () => setStep(PRESENTED) : toAlias}
-        onDone={() => void finish()}
+        onBack={presents ? () => setStep(PRESENTED) : back}
+        onDone={onClose ?? (() => void finish())}
+        onClose={onClose}
+        onTurned={onTurned}
       />
     );
   }
@@ -390,6 +425,8 @@ export default function Welcome({ onDone }: Props) {
             : t("welcomeCopies")
       }
       wide={step === "copies"}
+      onClose={onClose}
+      closable
     >
       <Dots at={at} steps={path} />
 
@@ -532,7 +569,7 @@ export default function Welcome({ onDone }: Props) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => setStep("copies")}
+            onClick={() => setStep(spoken)}
             className="ml-auto text-faint hover:text-ink disabled:opacity-60"
           >
             {t("welcomeNext")}

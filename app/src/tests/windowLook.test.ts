@@ -25,11 +25,11 @@ afterEach(() => {
 });
 
 describe("what the window wears", () => {
-  it("opens in harmony, cool, with tabs on the right and the desktop showing through", async () => {
+  it("opens in serene, cool, with tabs on the right and the desktop showing through", async () => {
     const { followLook } = await fresh();
     const stop = followLook();
     expect({ ...root.dataset }).toMatchObject({
-      look: "harmony",
+      look: "serene",
       tone: "cool",
       rightBar: "tabs",
       translucent: "on",
@@ -41,21 +41,21 @@ describe("what the window wears", () => {
     const { chooseLook, chooseTone, followLook } = await fresh();
     const stop = followLook();
     chooseLook("serene");
-    expect(root.dataset.tone).toBe("warm");
+    expect(root.dataset.tone).toBe("cool");
     chooseLook("symmetry");
     expect(root.dataset.tone).toBe("neutral");
-    chooseTone("cool");
+    chooseTone("warm");
     chooseLook("serene");
-    expect(root.dataset.tone).toBe("cool");
-    chooseTone(null);
     expect(root.dataset.tone).toBe("warm");
+    chooseTone(null);
+    expect(root.dataset.tone).toBe("cool");
     stop();
   });
 
   it("keeps the rest of what is chosen when one of them is not a value it knows", async () => {
     const { dressNow } = await fresh({ look: "aurora", tone: "warm", rightBar: 3 });
-    expect(dressNow()).toEqual({
-      look: "harmony",
+    expect(dressNow()).toMatchObject({
+      look: "serene",
       tone: "warm",
       rightBar: "tabs",
       translucent: true,
@@ -69,6 +69,45 @@ describe("what the window wears", () => {
     window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
     expect(root.dataset.look).toBe("serene");
     stop();
+  });
+});
+
+describe("a choice kept before Serene came set", () => {
+  it("moves Harmony left as it came to Serene, and keeps the bar and the transparency", async () => {
+    const { followLook, dressNow } = await fresh({
+      look: "harmony",
+      tone: null,
+      rightBar: "rail",
+      translucent: false,
+    });
+    const stop = followLook();
+    expect(root.dataset.look).toBe("serene");
+    expect(root.dataset.tone).toBe("cool");
+    expect(dressNow()).toMatchObject({ rightBar: "rail", translucent: false });
+    stop();
+  });
+
+  it.each([
+    [{ look: "harmony", tone: "cool" }, "harmony", "cool"],
+    [{ look: "harmony", tone: "neutral" }, "harmony", "neutral"],
+    [{ look: "serene", tone: null }, "serene", "warm"],
+    [{ look: "serene", tone: "neutral" }, "serene", "neutral"],
+    [{ look: "symmetry", tone: null }, "symmetry", "neutral"],
+    [{ look: "classic", tone: null }, "classic", undefined],
+  ])("leaves what the person chose as they saw it: %o", async (kept, look, tone) => {
+    const { followLook } = await fresh(kept);
+    const stop = followLook();
+    expect(root.dataset.look).toBe(look);
+    expect(root.dataset.tone).toBe(tone);
+    stop();
+  });
+
+  it("moves it only once: Harmony chosen afterwards stays across a start", async () => {
+    const first = await fresh({ look: "harmony", tone: null });
+    asked.invoke.mockResolvedValue(undefined);
+    await first.chooseLook("harmony");
+    const { dressNow } = await fresh(JSON.parse(localStorage.getItem(KEY) ?? "{}"));
+    expect(dressNow()).toMatchObject({ look: "harmony", tone: null });
   });
 });
 

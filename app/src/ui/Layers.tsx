@@ -131,6 +131,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
     underway,
   } = useDesk();
   const foot = useFoot();
+  const leaveWelcome = () => setGreet(false);
   useNoticesKeepWords();
   const quietGone = () => {
     setError(null);
@@ -372,7 +373,14 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
         />
       )}
 
-      {greet && (
+      {greet === "again" && (
+        <Welcome
+          onDone={leaveWelcome}
+          onClose={leaveWelcome}
+          onTurned={() => setGreeted((n) => n + 1)}
+        />
+      )}
+      {greet === "first" && (
         <Welcome
           onDone={(paper) => {
             setGreet(false);
