@@ -846,6 +846,10 @@ impl State {
         }
     }
 
+    pub(crate) fn doc_entered(&mut self, id: &DocId, d: &crate::event::Entered) {
+        self.doc_marked(id, |doc| doc.entries_led.told(d));
+    }
+
     pub(crate) fn doc_added(&mut self, event: &Event, id: &DocId, d: &crate::event::DocAdd) {
         if self.trash.contains_key(id) {
             return;
@@ -957,6 +961,7 @@ impl State {
                 placed_by: None,
                 hands,
                 talked,
+                entries_led: Default::default(),
             },
         );
     }

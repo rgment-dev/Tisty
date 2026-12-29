@@ -590,3 +590,56 @@ fn the_diagrams_folder_is_read_as_tisty_s_and_nothing_is_written_about_it() {
         assert_eq!(written_in(&paths), written);
     }
 }
+
+const BOOK: &str = "# Book\n\n## Aims\n\nLearn.\n\n## Costs\n\nTen.\n";
+
+fn entries_told(paths: &Paths) -> usize {
+    let all = tisty_core::store::read_all(paths.store()).unwrap();
+    let told = |one: &&tisty_core::Event| matches!(one.op, Op::DocEntry { .. });
+    all.iter().filter(told).count()
+}
+
+fn a_book(session: &mut Session) -> ulid::Ulid {
+    let id = ulid::Ulid::generate();
+    session
+        .commit(Op::DocAdd {
+            id,
+            d: tisty_core::event::DocAdd {
+                file: "dev-0001".into(),
+                order: "a0".into(),
+                said: Some(tisty_core::event::Said::of(BOOK)),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    id
+}
+
+#[test]
+fn a_heading_changed_by_the_person_takes_its_id_along_only_where_entries_were_asked_for() {
+    use tisty_core::api::documents::entries::{self, By};
+
+    let kept = tempfile::tempdir().unwrap();
+    let paths = somewhere(&kept);
+    let mut session = Session::at(paths.clone()).unwrap();
+    let doc = a_book(&mut session);
+    let renamed = BOOK.replace("Aims", "Goals");
+
+    session.retell("dev-0001", &renamed, None);
+    session.retell("dev-0001", BOOK, None);
+    assert_eq!(entries_told(&paths), 0, "nobody asked for its entries");
+
+    let led = &session.state.docs[&doc].entries_led;
+    let first = entries::named(BOOK, By::Headings, led, None, None);
+    entries::keep(paths.data(), "dev-0001", first.seen.as_ref().unwrap()).unwrap();
+    let id = first.named[0].id.clone();
+
+    assert!(session.retell("dev-0001", &renamed, None));
+    assert_eq!(entries_told(&paths), 1);
+    assert!(!session.retell("dev-0001", &renamed, None), "told twice");
+
+    let elsewhere = Session::at(paths.clone()).unwrap();
+    let led = &elsewhere.state.docs[&doc].entries_led;
+    let read = entries::named(&renamed, By::Headings, led, None, None);
+    assert_eq!(read.found(&id).map(|one| one.at.entry), Some(0));
+}

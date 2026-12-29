@@ -34,6 +34,7 @@ pub mod entries {
     pub use crate::entries_changed::{
         At, Unchanged, corrected, shown, shown_words, without, without_words,
     };
+    pub use crate::entry_names::{Led, Named, Names, Reading, Seen, keep, named, seen, telling};
 }
 
 pub mod dressing {
