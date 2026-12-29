@@ -5,9 +5,10 @@ use tisty_core::api::documents::docs;
 use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
-use super::{Asked, Hand, Ideas, Keeps, Whose, refused};
+use super::{Asked, Change, Hand, Ideas, Keeps, Whose, refused};
 use crate::answers::laying::held_alone;
-use crate::plugin_bridge::caught_up;
+use crate::answers::papers::writable;
+use crate::plugin_bridge::{Refused, caught_up, doc_named, doc_within};
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session};
 
@@ -29,7 +30,7 @@ pub struct Rewritten {
 
 impl Rewritten {
     pub fn changed(&self) -> bool {
-        self.was != self.whole
+        !docs::unchanged(&self.was, &self.whole)
     }
 
     pub fn stirred(&self) -> Stirred {
@@ -63,6 +64,13 @@ pub fn rewritten(
     let changes = wanted
         .iter()
         .map(|one| {
+            // The header of a task's words is the task's: its day, its list and its tags.
+            let tasks = doc_named(&now.state, one.id).is_some_and(|kept| {
+                doc_within(&now.state, record, kept, opens) && now.state.of_a_task(kept).is_some()
+            });
+            if tasks {
+                return Err(Refused::Unfit.into());
+            }
             asked.judged(&now, one.id, Ideas::AsTheyAre, |was| {
                 let print = docs::print_of_text(was);
                 match one.print {
@@ -72,34 +80,55 @@ pub fn rewritten(
             })
         })
         .collect::<Result<Vec<_>, Fault>>()?;
-    let mut done: Vec<Rewritten> = Vec::with_capacity(changes.len());
-    for change in changes {
-        let made = Rewritten {
+    let mut done: Vec<Rewritten> = changes
+        .iter()
+        .map(|change| Rewritten {
             file: change.file.clone(),
             was: change.was.clone(),
             whole: change.will.clone(),
-        };
-        if !only_try && docs::settled(&made.was) != made.whole {
-            let wrote = asked.rewrite(&mut now, &alone, change, Whose::Plugin, Keeps::AsAlways);
-            if let Err(why) = wrote {
-                drop(alone);
-                let _ = back(&mut now, &done);
-                return Err(why);
-            }
-            let root = now.paths.docs();
-            let whole = docs::read(&root, &made.file).unwrap_or(made.whole);
-            done.push(Rewritten { whole, ..made });
+        })
+        .collect();
+    if only_try {
+        return Ok(done);
+    }
+    let page = |now: &Session, file: &str| {
+        doc_named(&now.state, file).is_some_and(|kept| kept.page_of.is_some())
+    };
+    let mut changes: Vec<(usize, Change)> = changes.into_iter().enumerate().collect();
+    // A page renamed rewrites its line in its book, so the book goes first.
+    changes.sort_by_key(|(_, change)| page(&now, &change.file));
+    let mut wrote = Vec::with_capacity(changes.len());
+    for (nth, change) in changes {
+        if docs::unchanged(&change.was, &change.will) {
+            done[nth].whole = change.was;
             continue;
         }
-        let whole = match only_try {
-            true => made.whole,
-            false => made.was.clone(),
-        };
-        done.push(Rewritten { whole, ..made });
+        if let Err(why) = asked.rewrite(&mut now, &alone, change, Whose::Plugin, Keeps::AsAlways) {
+            read_again(&now, &mut done, &wrote);
+            drop(alone);
+            let wrote = done
+                .iter()
+                .enumerate()
+                .filter(|(nth, _)| wrote.contains(nth));
+            let wrote: Vec<Rewritten> = wrote.map(|(_, one)| one.clone()).collect();
+            back(&mut now, &wrote).map_err(|_| Refused::Failed)?;
+            return Err(why);
+        }
+        wrote.push(nth);
     }
+    read_again(&now, &mut done, &wrote);
     drop(now);
     let _ = caught_up(session);
     Ok(done)
+}
+
+fn read_again(now: &Session, done: &mut [Rewritten], wrote: &[usize]) {
+    let root = now.paths.docs();
+    for nth in wrote {
+        if let Ok(whole) = docs::read(&root, &done[*nth].file) {
+            done[*nth].whole = whole;
+        }
+    }
 }
 
 /// Each says again what it said, or none does when any of them changed since.
@@ -115,6 +144,9 @@ fn back(now: &mut Session, all: &[Rewritten]) -> Answer<Vec<Stirred>> {
     let stands = |one: &&Rewritten| docs::read(&root, &one.file).is_ok_and(|is| is == one.whole);
     if !changed.iter().all(stands) {
         return Err(Refusal::of("undoChanged"));
+    }
+    for one in &changed {
+        writable(&now.state, &one.file)?;
     }
     let mut stirred = Vec::with_capacity(changed.len());
     for one in changed {

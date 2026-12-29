@@ -20,6 +20,7 @@ use crate::plugin_undo::{Did, Done, offer};
 use crate::to_window::wrote_beyond;
 use crate::{Answer, Refusal, Session, folder_open, held};
 
+#[derive(Debug, Clone)]
 struct Made {
     id: FolderId,
     name: String,
@@ -34,9 +35,9 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     if made.new {
         wrote_beyond(asked.app);
         let done = vec![Done::new(Did::FolderMade, &made.name)];
-        let id = made.id;
+        let made = made.clone();
         offer(asked.app, asked.record, done, move |app| {
-            undone(&app.state::<Mutex<Session>>(), id)?;
+            undone(&app.state::<Mutex<Session>>(), &made)?;
             wrote_beyond(app);
             Ok(())
         });
@@ -98,7 +99,14 @@ fn made(
     let parent = asked.folder.0.map(|at| at.0);
     takes(&now, record, parent)?;
     let there = now.state.under(parent);
+    let agents_own = parent.is_none() && name == agents::FOLDER && known == Some(agents::ICON);
+    if agents_own {
+        return Err(Refused::Unfit.into());
+    }
     if let Some(one) = there.iter().find(|one| one.name == name && !one.archived) {
+        if agents::holds_folder(&now.state, one.id) {
+            return Err(Refused::Unfit.into());
+        }
         return Ok(Made {
             id: one.id,
             name,
@@ -135,13 +143,15 @@ fn made(
     })
 }
 
-/// Only while nothing was put in it: what the person keeps there is never thrown out with it.
-fn undone(session: &Mutex<Session>, id: FolderId) -> Answer<()> {
+/// Only while it stands as it was made and nothing was put in it: what the person did with it is never thrown out.
+fn undone(session: &Mutex<Session>, made: &Made) -> Answer<()> {
     let mut now = held(session);
     now.reload()?;
+    let id = made.id;
     let holds = now.state.folders.values().any(|one| one.parent == Some(id))
         || now.state.docs.values().any(|one| one.folder == Some(id));
-    if holds || !now.state.folders.contains_key(&id) {
+    let folder = now.state.folders.get(&id);
+    if holds || folder.is_none_or(|one| one.name != made.name || one.archived) {
         return Err(Refusal::of("undoChanged"));
     }
     now.commit(Op::FolderDelete { id })?;

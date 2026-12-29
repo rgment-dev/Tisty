@@ -133,3 +133,45 @@ fn put_away_and_taken_out_again_and_undone_only_as_it_was_left() {
     undone(&room.session, &moved).unwrap();
     assert!(!archived());
 }
+
+#[test]
+fn a_move_never_brings_a_document_within_what_the_plugin_may_not_read_or_write() {
+    let room = room();
+    let (at, other) = (room.folder_in("Trips", None), room.folder_in("Mine", None));
+    let secret = room.doc_in("Mine.\n", Some(other)).1;
+    let open = room.doc_in("Trip.\n", Some(at)).1;
+    for permission in ["docs.read", "docs.write"] {
+        let mut who = organizer();
+        let mut narrow = within(at).granted.remove(0);
+        narrow.id = permission.to_owned();
+        who.declared.push(narrow.clone());
+        who.granted.push(narrow);
+        let into =
+            |id: &str, folder: FolderId| json!({ "ids": [id], "folder": folder.to_string() });
+        let why = moves(&room, &who, into(&secret, at))
+            .expect_err(permission)
+            .why;
+        assert_eq!(why, Refused::Unfit, "{permission}");
+        let (_, _, moved) = moves(&room, &who, into(&open, other)).unwrap();
+        undone(&room.session, &moved).unwrap();
+    }
+    assert_eq!(seen(&room, Some(other)), [secret]);
+}
+
+#[test]
+fn two_that_stand_at_the_same_key_are_told_apart_and_one_put_away_is_no_place_to_go_before() {
+    let room = room();
+    let docs: Vec<(DocId, String)> = (0..3).map(|_| room.doc_in("x\n", None)).collect();
+    for (nth, order) in ["V", "V", "X"].into_iter().enumerate() {
+        room.does(filed(docs[nth].0, None, Some(order.to_owned())));
+    }
+    let args = json!({ "ids": [docs[2].1], "before": docs[1].1 });
+    moves(&room, &organizer(), args).unwrap();
+    let wanted = [&docs[0].1, &docs[2].1, &docs[1].1];
+    assert_eq!(seen(&room, None).iter().collect::<Vec<_>>(), wanted);
+
+    room.does(Op::DocArchive { id: docs[0].0 });
+    let who = holding(&json!("everything"), &["docs.locked"]);
+    let args = json!({ "ids": [docs[2].1], "before": docs[0].1 });
+    assert_eq!(moves(&room, &who, args).unwrap_err().why, Refused::Invalid);
+}

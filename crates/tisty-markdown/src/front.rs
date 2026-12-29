@@ -530,8 +530,13 @@ pub fn with_put(text: &str, named: impl Fn(&str) -> bool, key: &str, put: Option
         }
     }
     kept.push_str(&said.unwrap_or_default());
+    // A blank line right under the first one would leave the block no block.
+    let blank = kept
+        .split_inclusive('\n')
+        .take_while(|line| line.trim().is_empty());
+    let kept = &kept[blank.map(str::len).sum()..];
     let (before, rest) = (&text[..at.start], &text[at.end..]);
-    match put.is_none() && kept.trim().is_empty() {
+    match put.is_none() && kept.is_empty() {
         true => format!(
             "{before}{}",
             rest.strip_prefix("\r\n")
@@ -540,6 +545,100 @@ pub fn with_put(text: &str, named: impl Fn(&str) -> bool, key: &str, put: Option
         ),
         false => format!("{before}{}{kept}{}{rest}", lines[0], lines[closing]),
     }
+}
+
+/// Every property of the block at the top as it was meant, each once, or nothing when the block is past what is read.
+pub fn written(text: &str) -> Option<Vec<(String, Put)>> {
+    let Some(at) = span(text) else {
+        return Some(Vec::new());
+    };
+    if at.len() > OWN_BLOCK_AT_MOST {
+        return None;
+    }
+    let lines: Vec<&str> = text[at].lines().collect();
+    let mut found: Vec<(&str, &str, Vec<&str>)> = Vec::new();
+    for line in &lines[1..lines.len() - 1] {
+        let flat = line.trim();
+        if flat.is_empty() || flat.starts_with('#') {
+            continue;
+        }
+        let under = line.starts_with([' ', '\t']) || flat == "-" || flat.starts_with("- ");
+        match (under, found.last_mut()) {
+            (true, Some((_, _, below))) => below.push(flat),
+            _ => {
+                if let Some((key, value)) = flat.split_once(':') {
+                    let key = key.trim().trim_matches(['"', '\'']);
+                    found.push((key, value.trim(), Vec::new()));
+                }
+            }
+        }
+    }
+    if found.len() > KEYS_AT_MOST {
+        return None;
+    }
+    let mut out: Vec<(String, Put)> = Vec::with_capacity(found.len());
+    for (key, value, below) in found {
+        if !out.iter().any(|(one, _)| one == key) {
+            out.push((key.to_owned(), meant(value, &below)));
+        }
+    }
+    Some(out)
+}
+
+fn meant(value: &str, below: &[&str]) -> Put {
+    let listed = |one: &str| one.strip_prefix('-').map(str::trim).map(unquoted);
+    if value.is_empty() {
+        return match below {
+            [] => Put::Words(String::new()),
+            all => match all.iter().map(|one| listed(one)).collect() {
+                Some(items) => Put::Several(items),
+                None => Put::Several(all.iter().map(|one| (*one).to_owned()).collect()),
+            },
+        };
+    }
+    if let Some(folds) = value
+        .strip_prefix(['|', '>'])
+        .filter(|rest| rest.chars().all(|one| matches!(one, '+' | '-' | '0'..='9')))
+        .map(|_| value.starts_with('>'))
+    {
+        return Put::Words(below.join(if folds { " " } else { "\n" }));
+    }
+    let whole = std::iter::once(value).chain(below.iter().copied());
+    let whole = whole.collect::<Vec<_>>().join(" ");
+    if let Some(inner) = whole
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+    {
+        return Put::Several(parted(inner));
+    }
+    // Only a number that is written back as it stands is one: 007, 1.10 and 2026-12-29 are words.
+    let number = whole
+        .parse::<f64>()
+        .is_ok_and(|one| one.is_finite() && one.to_string() == whole);
+    match number || matches!(whole.as_str(), "true" | "false") {
+        true => Put::Bare(whole),
+        false => Put::Words(unquoted(&whole)),
+    }
+}
+
+// A comma between quotes parts nothing.
+fn parted(inner: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let (mut from, mut within) = (0, None);
+    for (at, one) in inner.char_indices() {
+        match (one, within) {
+            ('"' | '\'', None) if inner[from..at].trim().is_empty() => within = Some(one),
+            (_, Some(quote)) if one == quote => within = None,
+            (',', None) => {
+                out.push(&inner[from..at]);
+                from = at + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&inner[from..]);
+    let all = out.into_iter().filter(|one| !one.trim().is_empty());
+    all.map(unquoted).collect()
 }
 
 fn ending_of(text: &str) -> &'static str {

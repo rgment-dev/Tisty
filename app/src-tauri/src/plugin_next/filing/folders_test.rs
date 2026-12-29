@@ -23,12 +23,12 @@ fn a_folder_is_made_once_and_undone_only_while_it_is_empty() {
     assert_eq!(folders(&room), 1);
 
     let (doc, _) = room.doc_in("Kept.\n", Some(first.id));
-    let why = undone(&room.session, first.id).unwrap_err();
+    let why = undone(&room.session, &first).unwrap_err();
     assert_eq!(why.code, "undoChanged");
     room.does(Op::DocDelete { id: doc });
-    undone(&room.session, first.id).unwrap();
+    undone(&room.session, &first).unwrap();
     assert_eq!(folders(&room), 0);
-    assert!(undone(&room.session, first.id).is_err());
+    assert!(undone(&room.session, &first).is_err());
 }
 
 #[test]
@@ -72,4 +72,37 @@ fn a_name_an_icon_or_a_hue_that_tisty_does_not_have_is_told_and_makes_nothing() 
         assert_eq!(fault.data.unwrap()["field"], field);
     }
     assert_eq!(folders(&room), 0);
+}
+
+#[test]
+fn the_folder_of_the_assistants_is_never_made_nor_found_and_one_renamed_since_stays() {
+    let room = room();
+    let agents = json!({ "name": "AGENTS", "icon": "robot" });
+    let why = makes(&room, &organizer(), &agents).err().unwrap().why;
+    assert_eq!((why, folders(&room)), (Refused::Unfit, 0));
+    let id = Ulid::generate();
+    let d = FolderAdd {
+        name: "AGENTS".into(),
+        order: "a0".into(),
+        parent: None,
+        icon: Some("robot".into()),
+        color: None,
+        computer: None,
+    };
+    room.does(Op::FolderAdd { id, d });
+    let why = makes(&room, &organizer(), &json!({ "name": "AGENTS" }))
+        .err()
+        .unwrap()
+        .why;
+    assert_eq!(why, Refused::Unfit);
+
+    let made = makes(&room, &organizer(), &json!({ "name": "Trips" })).unwrap();
+    let d = tisty_core::event::Name {
+        name: "Mine".into(),
+    };
+    room.does(Op::FolderRename { id: made.id, d });
+    assert_eq!(
+        undone(&room.session, &made).unwrap_err().code,
+        "undoChanged"
+    );
 }

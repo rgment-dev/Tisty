@@ -387,6 +387,15 @@ test("a call the next minor takes away is an error of the types, not a call less
   assert.throws(() => gainedOf(contract, less), /no longer says what the minor before it does/);
 });
 
+test("a named object of any keys says what each of them holds", () => {
+  const next = grown((it) => {
+    it.components.schemas.Held = { type: "object", additionalProperties: { type: "number" } };
+    it.components.schemas.Bare = { type: "object", additionalProperties: false };
+  });
+  assert.match(wholeOf(next), /^export type Held = Readonly<Record<string, number>>;$/m);
+  assert.match(wholeOf(next), /^export type Bare = Record<string, never>;$/m);
+});
+
 test("only a call that already answers is a door the window lets through", () => {
   assert.match(doorsOf(grown(), contract), /^ {2}"clock\.look": \{ any: \[.*\], does: "\w+" \},$/m);
   const waiting = grown((it) => (it.methods.at(-1)["x-tisty-not-yet"] = true));

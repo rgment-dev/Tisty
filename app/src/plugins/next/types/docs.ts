@@ -1,4 +1,6 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type * as Before from "tisty-api";
+
 export interface DocsCreateFolderArgs {
   /** What it is called. */
   readonly name: string;
@@ -31,6 +33,19 @@ export interface DocsSetFieldsArgs {
   readonly try?: boolean;
 }
 
+export interface DocRead extends Before.DocRead {
+  /**
+   * What the header of the document says, by the name of each field, as docs.setFields takes it. It
+   * is empty when there is no header, and null when Tisty cannot read it.
+   */
+  readonly fields: FieldsRead | null;
+  /**
+   * What the header its words begin with says, under that of the document, or null when they begin
+   * with none Tisty reads.
+   */
+  readonly wordsFields: FieldsRead | null;
+}
+
 /** What changes in one document. */
 export interface FieldsOf {
   /** The id of the document, as docs.list gives it. */
@@ -49,6 +64,9 @@ export interface FieldsOf {
   /** The tags to take off it, without #. One written in its words is not taken off. */
   readonly removeTags?: readonly string[];
 }
+
+/** What a header says, by the name of each field, as docs.setFields takes it. */
+export type FieldsRead = Readonly<Record<string, string | number | boolean | readonly string[]>>;
 
 /** Which header of a document. */
 export type Header =

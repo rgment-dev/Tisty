@@ -48,6 +48,9 @@ pub mod cards;
 mod draw;
 #[path = "plugin_bridge_entries.rs"]
 mod entries;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_fields.rs"]
+mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
 #[path = "plugin_bridge_lacks.rs"]
@@ -970,6 +973,10 @@ fn finished(
                 body,
                 next,
                 ideas_flagged: marks.into_iter().filter(still).collect(),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                fields: fields::of(&whole),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                words_fields: fields::in_the_words(&whole),
             })
         }
         Planned::Entries(asked) => return entries::found(&asked, docs, words),

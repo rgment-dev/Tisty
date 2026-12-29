@@ -3,9 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{
-    BEHIND, DENIED, DOC, FULL, ID, INVALID, LOCKED, MISSING, NEXT, OFF,
-};
+use crate::calls::things::told::{BEHIND, DENIED, DOC, ID, INVALID, LOCKED, MISSING, NEXT, OFF};
 use crate::calls::things::{Outcome, Thing};
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -66,7 +64,18 @@ impl Described for DocsMove {
         summary: "Moves documents to a folder, changes their order or puts them away.",
         description: "All of them, or none. The person is told once, with a way to undo it.",
         result: "moved",
-        refusals: &[DENIED, INVALID, MISSING, LOCKED, BEHIND, OFF],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            LOCKED,
+            (
+                Refused::Unfit,
+                "A document does not go there, or it would come within a permission that does not reach it where it is.",
+            ),
+            BEHIND,
+            OFF,
+        ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
     };
@@ -90,7 +99,18 @@ impl Described for DocsCreateFolder {
         summary: "Makes a folder.",
         description: "The person is told, with a way to undo it. One with that name in the same place is not made twice: it is told as made.",
         result: "created",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND, OFF, FULL],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            LOCKED,
+            (
+                Refused::Unfit,
+                "No folder of a plugin's goes there, or it is one of Tisty's own.",
+            ),
+            BEHIND,
+            OFF,
+        ],
         limits: &[],
         ..NEXT
     };

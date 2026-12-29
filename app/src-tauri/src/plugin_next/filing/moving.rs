@@ -87,6 +87,16 @@ fn movable<'a>(now: &'a Session, record: &Installed, id: &str) -> Result<&'a Kep
     Ok(kept)
 }
 
+/// Whether standing there would put it within a permission that does not reach it where it stands: no plugin gives
+/// itself what the person kept from it.
+fn opened(state: &State, record: &Installed, is: &Kept, then: &Kept) -> bool {
+    let reached = |kept: &Kept, permission: &str| doc_within(state, record, kept, permission);
+    record
+        .granted
+        .iter()
+        .any(|one| reached(then, &one.id) && !reached(is, &one.id))
+}
+
 type Went = (Vec<String>, Vec<String>, Moved);
 
 fn moved(
@@ -125,7 +135,7 @@ fn moved(
     if let Some(at) = before
         && docs
             .iter()
-            .any(|one| one.id == at.id || lands(one) != at.folder)
+            .any(|one| one.id == at.id || lands(one) != at.folder || now.state.held_away(at))
     {
         return Err(Fault::invalid("before"));
     }
@@ -149,13 +159,18 @@ fn moved(
         Op::DocArchive { id } | Op::DocUnarchive { id } => Some(*id),
         _ => None,
     };
-    for id in ops
-        .iter()
-        .filter_map(going)
-        .filter(|id| !named.contains(id))
-    {
-        let kin = now.state.docs.get(&id).ok_or(Refused::Missing)?;
-        movable(&now, record, &kin.file)?;
+    let all: BTreeSet<DocId> = ops.iter().filter_map(going).collect();
+    for id in all {
+        let kept = now.state.docs.get(&id).ok_or(Refused::Missing)?;
+        if !named.contains(&id) {
+            movable(&now, record, &kept.file)?;
+        }
+        let mut then = kept.clone();
+        then.folder = into.unwrap_or(kept.folder);
+        then.archived = asked.archived.0.unwrap_or(kept.archived);
+        if opened(&now.state, record, kept, &then) {
+            return Err(Refused::Unfit.into());
+        }
     }
     crate::answers::placing::may_carry(&now, &ops).map_err(|_| Refused::Unfit)?;
     if stopped() {

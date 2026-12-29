@@ -108,6 +108,10 @@ impl Described for DocsGet {
                 next: None,
                 print: Some(PRINT.to_owned()),
                 ideas_flagged: Vec::new(),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                fields: Some(crate::calls::things::FieldsRead::default()),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                words_fields: None,
             },
         }]
     }

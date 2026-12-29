@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::calls::Answer;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::calls::things::FieldsRead;
 
 #[cfg(feature = "contract")]
 use super::LONGEST_BODY;
@@ -238,7 +240,7 @@ pub struct MarkedIdea {
     pub mark: IdeaMark,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "contract",
@@ -274,6 +276,24 @@ pub struct DocRead {
         )
     )]
     pub ideas_flagged: Vec<MarkedIdea>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the header of the document says, by the name of each field, as docs.setFields takes it. It is empty when there is no header, and null when Tisty cannot read it.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub fields: Option<FieldsRead>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the header its words begin with says, under that of the document, or null when they begin with none Tisty reads.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub words_fields: Option<FieldsRead>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

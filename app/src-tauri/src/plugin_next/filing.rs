@@ -1,5 +1,7 @@
 use serde_json::Value;
 use tisty_core::api::documents::docs;
+use tisty_core::api::documents::tongues::TRANSLATION_KEY;
+use tisty_core::api::tasks::task_docs;
 use tisty_core::event::Said;
 use tisty_markdown::front::{self, Put};
 use tisty_plugin::calls::filing::{DocsSetFields, FieldsOf, Header};
@@ -17,16 +19,25 @@ mod moving;
 
 const OPENS: &str = "docs.organize";
 
-// These say what a document is or who may read it, and the tags have a way of their own.
-const NOT_A_PLUGINS: [&str; 7] = [
+// These say what a document is, what it goes with or who may read it, and the tags have a way of their own.
+const NOT_A_PLUGINS: [&str; 10] = [
     front::KIND,
     front::AGENT,
     "diary",
     "brainstorm",
     "view",
+    task_docs::KEY,
+    task_docs::WITH_KEY,
+    TRANSLATION_KEY,
     "tags",
     "tag",
 ];
+
+fn not_a_plugins(name: &str) -> bool {
+    NOT_A_PLUGINS
+        .iter()
+        .any(|one| name.eq_ignore_ascii_case(one))
+}
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -115,29 +126,48 @@ fn changed_in(was: &str, asked: &FieldsOf) -> Result<String, Fault> {
     };
     let (before, mut text) = (&was[..at], was[at..].to_owned());
     for (name, said) in asked.fields.0.iter().flat_map(|all| &all.0) {
-        if NOT_A_PLUGINS
-            .iter()
-            .any(|one| name.eq_ignore_ascii_case(one))
-        {
+        if not_a_plugins(name) {
             return Err(Fault::invalid(name));
         }
         let put = said.as_ref().map(put_of);
-        let named = |one: &str| one.eq_ignore_ascii_case(name);
+        let named = |one: &str| one.trim_matches(['"', '\'']).eq_ignore_ascii_case(name);
+        let mut wanted = front::written(&text).ok_or_else(|| Fault::invalid("fields"))?;
         text = front::with_put(&text, named, name, put.as_ref());
-        // A value the reader takes for something else, or a header it no longer reads whole, is never left written.
-        let reads = front::own_fields(&text, name)
-            .into_iter()
-            .find(|one| named(&one.key));
-        if reads.map(|one| one.values) != put.as_ref().map(Put::values) {
+        wanted.retain(|(one, _)| !named(one));
+        wanted.extend(put.map(|put| (name.clone(), put)));
+        // Whatever the header held, it says that one field anew and nothing else: no other lost, none taken from the words.
+        if !same_fields(front::written(&text), wanted) {
             return Err(Fault::invalid(name));
         }
     }
-    let text = format!("{before}{text}");
-    let had = front::fields(was).len();
-    if had > 0 && front::span(&text).is_some() && front::fields(&text).is_empty() {
+    let text = tagged(format!("{before}{text}"), asked)?;
+    if !unread(was) && unread(&text) {
         return Err(Fault::invalid("fields"));
     }
-    tagged(text, asked)
+    if said_of_it(was) != said_of_it(&text) {
+        return Err(Refused::Unfit.into());
+    }
+    Ok(text)
+}
+
+fn same_fields(is: Option<Vec<(String, Put)>>, mut wanted: Vec<(String, Put)>) -> bool {
+    is.is_some_and(|mut is| {
+        is.sort_by(|(one, _), (other, _)| one.cmp(other));
+        wanted.sort_by(|(one, _), (other, _)| one.cmp(other));
+        is == wanted
+    })
+}
+
+/// Whether it has a header that Tisty takes nothing from, for being too long.
+fn unread(text: &str) -> bool {
+    front::fields(text).is_empty() && front::written(text).is_none_or(|all| !all.is_empty())
+}
+
+/// What the header says that is not a plugin's to change, as Tisty takes it now, the tags aside.
+fn said_of_it(text: &str) -> Vec<front::Field> {
+    let mut all = front::fields(text);
+    all.retain(|one| not_a_plugins(&one.key) && !front::tagging(&one.key));
+    all
 }
 
 fn put_of(said: &FieldValue) -> Put {
@@ -171,8 +201,15 @@ fn tagged(text: String, asked: &FieldsOf) -> Result<String, Fault> {
     if add.iter().any(|one| remove.contains(one)) {
         return Err(Fault::invalid("removeTags"));
     }
+    // Tags it cannot read are never written over.
+    if unread(&text) {
+        return Err(Refused::Unfit.into());
+    }
     let worn = |text: &str| Said::of(text).tags.unwrap_or_default();
     let now = worn(&text);
+    if add.iter().all(|one| now.contains(one)) && !remove.iter().any(|one| now.contains(one)) {
+        return Ok(text);
+    }
     let mut own: Vec<String> = front::tags(&text);
     own.retain(|one| tisty_core::Tag::new(one).map_or(true, |tag| !remove.contains(&tag)));
     own.extend(
@@ -181,7 +218,16 @@ fn tagged(text: String, asked: &FieldsOf) -> Result<String, Fault> {
             .map(|one| one.as_str().to_owned()),
     );
     let put = (!own.is_empty()).then_some(Put::Several(own));
+    let rest = |text: &str| {
+        let mut all = front::written(text)?;
+        all.retain(|(one, _)| !front::tagging(one));
+        Some(all)
+    };
+    let others = rest(&text);
     let text = front::with_put(&text, front::tagging, "tags", put.as_ref());
+    if rest(&text) != others {
+        return Err(Refused::Unfit.into());
+    }
     let now = worn(&text);
     // One written among the words is the person's to take out.
     match (

@@ -1,4 +1,4 @@
-use tisty_markdown::front::{Put, fields, inner, with_put};
+use tisty_markdown::front::{Put, fields, inner, with_put, written};
 
 fn put_in(text: &str, key: &str, put: Option<Put>) -> String {
     with_put(text, |one| one.eq_ignore_ascii_case(key), key, put.as_ref())
@@ -103,4 +103,67 @@ fn the_block_the_words_begin_with_is_found_under_the_documents_own() {
     assert!(text[at..].starts_with("---\nname"));
     assert_eq!(inner("---\nname: trip\n---\n\nWords.\n"), None);
     assert_eq!(inner("Words.\n"), None);
+}
+
+#[test]
+fn what_is_put_is_read_as_it_was_meant() {
+    let words = [
+        "Ana",
+        "3",
+        "true",
+        "007",
+        "1.10",
+        "2026-12-29",
+        "a: b",
+        "[x]",
+        "it's",
+        "say \"hi\"",
+        "",
+        "|",
+        "- a",
+        "a, b",
+        "null",
+    ];
+    let mut all: Vec<Put> = words.iter().map(|one| Put::Words((*one).into())).collect();
+    all.extend(["3", "-2.5", "0", "true", "false"].map(|one| Put::Bare(one.into())));
+    all.push(Put::Several(Vec::new()));
+    all.push(Put::Several(
+        words[..10].iter().map(|one| (*one).into()).collect(),
+    ));
+    for put in all {
+        let whole = put_in("---\nz: 1\n---\nWords.\n", "it", Some(put.clone()));
+        let read = written(&whole).unwrap();
+        assert_eq!(read.last(), Some(&("it".to_owned(), put)), "{whole}");
+    }
+}
+
+#[test]
+fn a_header_a_person_wrote_is_read_as_they_meant_it() {
+    let head = "---\n\"name\": Trip\n# mine\nlong: >\n  one\n  two\nkept: |-\n  one\n  two\nwho: [\"a, b\", c]\nwide: [a,\n  b]\nempty:\nplaces:\n- Rome\n-\ngoes: on\n  here\nversion: 1.10\nn: 4\nname: again\n---\n";
+    let several = |all: &[&str]| Put::Several(all.iter().map(|one| (*one).into()).collect());
+    let words = |one: &str| Put::Words(one.into());
+    let wanted = [
+        ("name", words("Trip")),
+        ("long", words("one two")),
+        ("kept", words("one\ntwo")),
+        ("who", several(&["a, b", "c"])),
+        ("wide", several(&["a", "b"])),
+        ("empty", words("")),
+        ("places", several(&["Rome", ""])),
+        ("goes", words("on here")),
+        ("version", words("1.10")),
+        ("n", Put::Bare("4".into())),
+    ];
+    let wanted: Vec<(String, Put)> = wanted
+        .into_iter()
+        .map(|(key, put)| (key.into(), put))
+        .collect();
+    assert_eq!(written(head), Some(wanted));
+    assert_eq!(written("Words.\n"), Some(Vec::new()));
+    let description = "x".repeat(3000);
+    assert!(written(&format!("---\nd: {description}\n---\n")).is_some());
+    assert_eq!(
+        written(&format!("---\nd: {}\n---\n", "x".repeat(20_000))),
+        None
+    );
 }

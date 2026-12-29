@@ -299,3 +299,119 @@ fn a_document_out_of_reach_locked_or_of_an_assistant_is_never_changed() {
     let fault = room.sets_one(&organizer(), &card, item()).unwrap_err();
     assert_eq!(fault.why, Refused::Unfit);
 }
+
+#[test]
+fn a_header_too_long_to_read_keeps_its_tags_and_none_is_made_or_woken() {
+    let room = room();
+    let who = organizer();
+    let long = "x".repeat(600);
+    let tagged = format!("---\ndescription: {long}\ntags: [a, b]\n---\nWords.\n");
+    let file = room.doc(&tagged);
+    for item in [json!({ "removeTags": ["a"] }), json!({ "addTags": ["c"] })] {
+        let fault = room.sets_one(&who, &file, item).unwrap_err();
+        assert_eq!(fault.why, Refused::Unfit);
+    }
+    let whole = room.sets_one(&who, &file, json!({ "fields": { "status": "ready" } }));
+    assert_eq!(
+        whole.unwrap(),
+        tagged.replace("b]\n", "b]\nstatus: ready\n")
+    );
+
+    let bare = room.doc("Words.\n");
+    let fault = room
+        .sets_one(&who, &bare, json!({ "fields": { "note": long } }))
+        .unwrap_err();
+    assert_eq!(wrong(&fault).as_deref(), Some("fields"));
+    let notes = room.doc(&format!("---\nnote: {long}\nview: notes\n---\nWords.\n"));
+    let fault = room
+        .sets_one(&who, &notes, json!({ "fields": { "note": null } }))
+        .unwrap_err();
+    assert_eq!(fault.why, Refused::Unfit);
+    assert!(!front::noted(&room.body(&notes)));
+}
+
+#[test]
+fn taking_the_first_field_out_never_undoes_the_header_nor_makes_one_of_the_words() {
+    let room = room();
+    let who = organizer();
+    let file = room.doc("---\ntitle: T\n\ntags: [a, b]\nlang: es\n---\nWords.\n");
+    let whole = room
+        .sets_one(&who, &file, json!({ "fields": { "title": null } }))
+        .unwrap();
+    assert_eq!(whole, "---\ntags: [a, b]\nlang: es\n---\nWords.\n");
+
+    let two = "---\ntitle: Trip\n---\n\n---\nname: trip\nview: notes\n---\n\nWords.\n";
+    let file = room.doc(two);
+    let fault = room
+        .sets_one(&who, &file, json!({ "fields": { "title": null } }))
+        .unwrap_err();
+    assert_eq!(wrong(&fault).as_deref(), Some("title"));
+    assert_eq!(room.body(&file), two);
+}
+
+#[test]
+fn undoing_leaves_all_as_they_are_when_one_was_locked_since() {
+    let room = room();
+    let (first, (id, second)) = (room.doc(TRIP), room.doc_in("Two.\n", None));
+    let args = json!({ "items": [
+        { "id": first, "fields": { "a": "1" } }, { "id": second, "fields": { "a": "1" } },
+    ] });
+    let done = room.sets(&organizer(), args).unwrap();
+    let left = room.body(&first);
+    room.does(Op::DocLock { id });
+    assert!(many::undone(&room.session, &done).is_err());
+    assert_eq!(room.body(&first), left);
+    room.does(Op::DocUnlock { id });
+    assert!(many::undone(&room.session, &done).is_ok());
+    assert_eq!(room.body(&first), TRIP);
+}
+
+#[test]
+fn a_page_and_its_book_change_together_and_come_back_together() {
+    let room = room();
+    let (up, book) = room.doc_in("Book.\n", None);
+    let (id, page) = room.doc_in("---\ntitle: Old\n---\nPage.\n", None);
+    let d = tisty_core::event::Filed {
+        folder: None,
+        page_of: Some(Some(up)),
+        order: None,
+    };
+    room.does(Op::DocMove { id, d });
+    let was = format!("# Book\n\n{}\n", tisty_core::refs::card(&page, "Old"));
+    std::fs::write(
+        docs::resolve(&held(&room.session).paths.docs(), &book).unwrap(),
+        &was,
+    )
+    .unwrap();
+    for turned in [false, true] {
+        let mut items = vec![
+            json!({ "id": page, "fields": { "title": "New" } }),
+            json!({ "id": book, "fields": { "status": "ready" } }),
+        ];
+        if turned {
+            items.reverse();
+        }
+        let done = room.sets(&organizer(), json!({ "items": items })).unwrap();
+        assert_eq!(done[usize::from(turned)].file, page);
+        let whole = room.body(&book);
+        assert!(
+            whole.starts_with("---\nstatus: ready\n") && whole.contains("New"),
+            "{whole}"
+        );
+        many::undone(&room.session, &done).unwrap();
+        assert_eq!(room.body(&book), was);
+        assert!(room.body(&page).contains("title: Old"));
+    }
+}
+
+#[test]
+fn a_change_of_nothing_but_the_ends_of_a_line_is_none() {
+    let room = room();
+    let file = room.doc("---\na: b\r\nc: d\n---\n");
+    let done = room.sets(
+        &organizer(),
+        json!({ "items": [{ "id": file, "fields": { "a": "b" } }] }),
+    );
+    assert!(!done.unwrap()[0].changed());
+    assert_eq!(room.body(&file), "---\na: b\r\nc: d\n---\n");
+}
