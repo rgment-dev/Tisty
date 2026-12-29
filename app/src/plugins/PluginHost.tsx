@@ -22,6 +22,7 @@ import { openedWith } from "./carrying";
 import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
 import { type FolderRoot, setPageOpener } from "./folders";
+import { seeFolderWays } from "./folderWays";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { type Gesture, handOf, oneGesture } from "./gesture";
 import { hearsFalls, reopened, stopAll } from "./health";
@@ -143,6 +144,7 @@ export default function PluginHost({
   const { plugins, loaded } = useHosted();
   useEffect(() => {
     void seeWays(plugins).catch(() => undefined);
+    void seeFolderWays().catch(() => undefined);
   }, [plugins]);
   // The first opening may install one that keeps the folder of the agents.
   useEffect(() => {
