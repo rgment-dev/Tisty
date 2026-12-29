@@ -9,6 +9,7 @@ import {
 } from "../api/plugins";
 import { fill, t } from "../locales";
 import { mild } from "./Rows";
+import { searchField } from "./searchField";
 import { useSeenToEnd } from "./seenToEnd";
 
 export interface Spot {
@@ -232,6 +233,7 @@ export default function SendSeen({
               }}
             >
               <input
+                {...searchField}
                 type="search"
                 className={`${FIELD} w-56`}
                 value={words}
