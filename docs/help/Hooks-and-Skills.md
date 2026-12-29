@@ -111,10 +111,10 @@ The agent gets a summary of about 2,000 characters. It arrives even if the agent
 When it starts, it is not told how git stands, nor what another computer left: **Relay between your computers**, which did that, is off in this version.
 
 **When it writes on a task**
-The hooks note the session there on their own, once and without a word to the agent. You see it in **References**, at the right of the task, and **Resume in…** takes you back to it.
+The hooks note the session there on their own, once and without a word to the agent. You see it in **References**, at the right of the task, and **Resume in…** goes on with it.
 
 - It keeps the agent, the session's id, this computer, the date and time, the repo and the branch. In Claude Code, also its title, if it had one when it started.
-- If it works in a worktree, it notes that too, by its repo, its branch and this computer.
+- If it works in a worktree, it notes that too, by its repo, its branch and this computer: that way you know which branch the work is on.
 - It never keeps the folder nor what you talked about.
 - If your agent does not send Tisty its session's id, it can note the session itself.
 - To take the session or the worktree off, right-click its row and choose **Remove**. The hooks do not note that session on that task again; another session that writes there is noted.

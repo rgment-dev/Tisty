@@ -175,7 +175,7 @@ found by its page, steps or notes comes with the newest `line` saying it, so a p
 brings a closed task whole, with `closed` set to when it ended, and `workspace_search` with `mode` «project» and `part_of` \
 brings its parts by how far each got. A closed task is history: \
 nothing on it changes — no note, no day, no bell, no file, no mark — save a record still open \
-reaching its end, its references and a request to reopen it. If what it delivered failed or it closed too soon, \
+reaching its end, a request to reopen it and, if it was not dropped, its references. If what it delivered failed or it closed too soon, \
 ask with `task_resolve` (`outcome` «reopen»), saying why with the proof: the person decides. \
 Other work, even alike, is a new task via `task_create`, its description naming the closed one \
 by its title and the day it closed. Search the archive before you make or write: what was solved once is often \
@@ -382,7 +382,7 @@ retitles one, moves it to another step (`step`, null for the task itself) or to 
 on another, a reference goes up to the task, since it serves both, and the answer says so; to move it, \
 use `change_references`. `remove_references` takes it off, and `was` brings back what it was; one the \
 person added goes only when they ask. A target already there is updated, never doubled, and one that is \
-a record of the task stays a record. A closed task still takes references: they change nothing of how it ended.
+a record of the task stays a record. A task closed as done still takes references: they change nothing of how it ended. A dropped one takes none.
 
 Tisty's hook notes your session the first time you write on a task, and the worktree you are in, where \
 your client sends its id: do not add them again. When `workspace_read` does not list the session and you \

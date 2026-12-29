@@ -90,7 +90,7 @@ Funcionan desde la próxima sesión del agente, mientras la puerta esté abierta
   - sus últimas tareas abiertas en este equipo;
   - la última sesión que empezó en la tarea de esa carpeta y en las del proyecto, si no es esta;
   - lo que se movió y lo que apremia.
-- Cuando escribe en una tarea, los hooks anotan ahí su sesión y su worktree, una sola vez, para que puedas volver a ellos con **Retomar en…**. Los quitas con clic derecho y **Quitar**, en las **Referencias** de la tarea. Nunca la carpeta ni lo que conversaste.
+- Cuando escribe en una tarea, los hooks anotan ahí su sesión y el worktree donde trabaja, una sola vez. Con **Retomar en…** sigues esa sesión; el worktree te dice en qué rama quedó el trabajo. Los quitas con clic derecho y **Quitar**, en las **Referencias** de la tarea. Nunca la carpeta ni lo que conversaste.
 - Si un turno editó archivos sin anotar nada en Tisty, los hooks le devuelven el turno una vez. Así marca lo que terminó.
 - Si un turno dejó marcados todos los pasos de su tarea sin decir que la terminó, también se lo devuelven una vez. Primero le preguntan si queda algo planeado, para agregarlo como pasos, y solo después que la diga hecha. Nunca pasa con una tarea tuya.
 - Después de un `git push`, un `gh pr create` o un `gh pr merge`, dicen cuál pasó y le piden anotar el pull request en su tarea, o la rama mientras no tenga pull request. En Claude Code, Devin Desktop y OpenCode, se lo piden al momento. En los demás, al terminar el turno.
@@ -336,7 +336,7 @@ Para la lista de tareas y para dentro de una tarea, elige si se ve su nombre, «
 - Escribir en una tarea ya cerrada, hecha o descartada, salvo tres cosas.
   Puede pedir reabrirla, como arriba, y su motivo va a la bitácora.
   Un pull request que quedó abierto todavía se puede anotar como mergeado, fallido, arreglado o descartado, porque un merge automático suele llegar después del cierre. La tarea sigue cerrada.
-  Sus referencias todavía se pueden agregar, cambiar o quitar.
+  En una cerrada como hecha, las referencias todavía se pueden agregar, cambiar o quitar. En una descartada, no.
   Ahí no puede agregar un registro, otra nota ni un paso, volver un registro a abierto, ni tocar una tarea que ocultaste.
 - Marcar un paso tuyo o terminar una tarea tuya.
   Solo dice que están listos, y tú tomas su palabra o no.

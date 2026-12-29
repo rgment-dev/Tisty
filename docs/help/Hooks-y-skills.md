@@ -111,10 +111,10 @@ El agente recibe un resumen de unos 2.000 caracteres. Le llega aunque no llame a
 Al empezar no recibe cómo está git ni lo que dejó otro equipo: el **Relevo entre tus equipos**, que hacía eso, está apagado en esta versión.
 
 **Cuando escribe en una tarea**
-Los hooks anotan ahí la sesión por su cuenta, una sola vez y sin decirle nada al agente. La ves en **Referencias**, a la derecha de la tarea, y con **Retomar en…** vuelves a ella.
+Los hooks anotan ahí la sesión por su cuenta, una sola vez y sin decirle nada al agente. La ves en **Referencias**, a la derecha de la tarea, y con **Retomar en…** la sigues.
 
 - Guarda el agente, el id de la sesión, este equipo, la fecha y la hora, el repo y la rama. En Claude Code, también el título, si ya lo tenía al empezar.
-- Si trabaja en un worktree, lo anota igual, por su repo, su rama y este equipo.
+- Si trabaja en un worktree, lo anota igual, por su repo, su rama y este equipo: así sabes en qué rama quedó el trabajo.
 - Nunca guarda la carpeta ni lo que conversaste.
 - Si tu agente no le envía a Tisty el id de su sesión, puede anotarla él mismo.
 - Para quitar la sesión o el worktree, haz clic derecho en su fila y elige **Quitar**. Los hooks no vuelven a anotar esa sesión en esa tarea; otra sesión que escriba ahí sí se anota.

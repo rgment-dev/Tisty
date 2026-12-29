@@ -356,6 +356,8 @@ Una tarea guarda más que su título. Se abre en una página propia.
 La página tiene secciones para llenar: de qué se trata, cómo sabrás que está lista, sus pasos y lo que fuiste averiguando.
 En cada una, una pista en gris dice qué va ahí.
 Cada casilla que escribas en esa página, `- [ ]`, es uno de sus pasos.
+En **Referencias**, a la derecha de cada tarea, madre o paso, guardas lo que ayuda a entenderlo: un PR, un ticket, un diseño, un documento.
+Haz clic en **+ Agregar referencia** y pega la dirección: Tisty reconoce de qué tipo es. Con clic derecho en ella, o en su **⋯**, la cambias, la mueves o la quitas.
 Al terminarla nada de eso se borra: se archiva con su fecha.
 
 Por eso importa.
@@ -393,6 +395,7 @@ Una tarea que tu agente lleva en capas se abre como su **madre**:
 - **PR**: todos los de la tarea, con su paso y su estado, y debajo los de cada parte.
 
 **Páginas**, al lado, abre cada paso, la bitácora de la tarea, el **Historial** filtrado por paso y cada PR.
+Abre un paso y escribe dentro lo que necesite. Tu agente escribe en el mismo sitio.
 Un PR muestra los commits de su rama, leídos del git de este equipo sin red, y si **se puede mergear**, **tiene conflictos** o **ya está en main**.
 La madre de una rutina suma una línea de vueltas y marca el Estado que escribió una vuelta anterior.
 Cerrada, la haya llevado en capas o no, la madre dice qué se entregó en **Trabajo finalizado**, o por qué quedó **Desechada**.

@@ -9,7 +9,7 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Change what a task says about itself: title, description, dates, reminders, priority, tags, list or parent, owner, lead, or references (links that explain it). Steps and `state` go through `task_edit_steps`, the journal and its own PR or issue (a `record`) through `task_note`, the end through `task_resolve`. Change the person's dates, reminders, priority and tags, or remove a reference they added, only when they ask. A task said done refuses `title` and `description`; a closed one takes only references. A reference already there is updated, never doubled; a bad one refuses the call, writing nothing. Returns what changed, each reference's `ref` and, in `was`, what it replaced.",
+  "description": "Change what a task says about itself: title, description, dates, reminders, priority, tags, list or parent, owner, lead, or references (links that explain it). Steps and `state` go through `task_edit_steps`, the journal and its own PR or issue (a `record`) through `task_note`, the end through `task_resolve`. Change the person's dates, reminders, priority and tags, or remove a reference they added, only when they ask. A task said done refuses `title` and `description`; one closed as done takes only references, and a dropped one none. A reference already there is updated, never doubled; a bad one refuses the call, writing nothing. Returns what changed, each reference's `ref` and, in `was`, what it replaced.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {

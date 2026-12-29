@@ -356,6 +356,8 @@ A task keeps more than its title. It opens on a page of its own.
 The page has sections to fill in: what it's about, how you'll know it's done, its steps, and what you found out along the way.
 In each one, a grey hint says what goes there.
 Every box you write on that page, `- [ ]`, is one of its steps.
+In **References**, at the right of every task, mother or step, you keep what helps to understand it: a pull request, a ticket, a design, a document.
+Click **+ Add a reference** and paste the address: Tisty tells what kind it is. Right-click it, or click its **⋯**, to change it, move it or remove it.
 Completing it erases none of that: it's archived with its date.
 
 That's why it matters.
@@ -393,6 +395,7 @@ A task your agent keeps in layers opens as its **mother**:
 - **Pull requests**: all of the task's, with their step and stage, and each part's under it.
 
 **Pages**, beside it, opens each step, the task log, the **History** filtered by step, and each pull request.
+Open a step and write inside it whatever it needs. Your agent writes in the same place.
 A pull request shows its branch's commits, read from this computer's git with no network, and whether it **can be merged**, **has conflicts** or is **already in main**.
 A routine's mother adds a line of rounds, and marks a state an earlier round wrote.
 Once closed, kept in layers or not, the mother tells what was delivered in **Work finished**, or why it was **Dropped**.
