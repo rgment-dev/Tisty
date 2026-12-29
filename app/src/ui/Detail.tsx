@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   type Change,
   erasable,
@@ -26,7 +26,7 @@ import { useEdge } from "./edging";
 import Fields from "./Fields";
 import Handed from "./Handed";
 import History, { JournalLink } from "./History";
-import { aheadOf, Finished, PrSection, StepStages, UpNext } from "./LayerMother";
+import { aheadOf, Finished, IssuesAndPending, PrSection, StepStages, UpNext } from "./LayerMother";
 import LayerPages, { type Layer, LayerFacts, MOTHER, useLayers } from "./LayerPages";
 import LayerView from "./LayerView";
 import { PartsSection, StateNote, TurnsLine } from "./LayerWhole";
@@ -157,10 +157,12 @@ export default function Detail({
   const [held, setHeld] = useState(false);
   // A page written on changes nothing the task holds, so the trail is told to look again.
   const [wrote, setWrote] = useState(0);
+  const [paged, setPaged] = useState(0);
   // Taking an agent's word ticks the steps outside the page; the page sees them move on the task.
   const answer = (keep: boolean, steps: string[]) => {
     onStepsSaid?.(keep, steps)?.catch(() => {});
   };
+  const pageSaved = useCallback(() => setPaged((one) => one + 1), []);
   const settle =
     onSettle &&
     ((before: string, now: string, renamed?: readonly [string, string][]) =>
@@ -269,7 +271,7 @@ export default function Detail({
         onTask={onOpenPart}
         onError={onError}
         refers={task.status === "open"}
-        moved={`${task.volume?.journal ?? 0}|${task.description ?? ""}`}
+        moved={`${paged}|${task.volume?.journal ?? 0}|${task.description ?? ""}`}
         heading={<Section label={t("left")} />}
       />
       <CitedBy task={task.id} whole={task.part_of} onDoc={onDoc} onTask={onOpenPart} />
@@ -336,6 +338,7 @@ export default function Detail({
       <TaskWords
         task={task}
         onSettle={settle}
+        onSaved={pageSaved}
         onError={onError}
         onDoc={onDoc}
         shaping={shaping}
@@ -352,6 +355,7 @@ export default function Detail({
           <StepStages task={task} layers={layers} onGo={setLayer} />
           <PartsSection layers={layers} onOpen={onOpenPart} onComplete={onCompletePart} />
           <PrSection task={task} layers={layers} onGo={setLayer} onPart={onOpenPart} />
+          <IssuesAndPending task={task} layers={layers} onGo={setLayer} />
         </>
       ) : (
         <History

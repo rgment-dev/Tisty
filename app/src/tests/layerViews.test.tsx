@@ -8,7 +8,14 @@ import { adopt, fill, perCount, t } from "../locales";
 import Detail from "../ui/Detail";
 import { Notes } from "../ui/LayerBits";
 import LayerHistory, { TaskLog } from "../ui/LayerHistory";
-import { aheadOf, Finished, PrSection, StepStages, UpNext } from "../ui/LayerMother";
+import {
+  aheadOf,
+  Finished,
+  IssuesAndPending,
+  PrSection,
+  StepStages,
+  UpNext,
+} from "../ui/LayerMother";
 import { countsOf, LayerFacts, useLayers } from "../ui/LayerPages";
 import LayerPr, { Mergeable } from "../ui/LayerPr";
 import LayerStep from "../ui/LayerStep";
@@ -838,6 +845,25 @@ describe("Finished", () => {
   });
 });
 
+describe("IssuesAndPending", () => {
+  it("draws nothing when its parts hold the issues and its steps what is pending", () => {
+    const records = [
+      rec("p1", "pr", "merged"),
+      rec("p2", "pending", "open", { step: "s2" }),
+      rec("i1", "issue", "open"),
+    ];
+    const { container } = render(
+      <IssuesAndPending
+        task={base({ records })}
+        layers={{ ...layers, onParts: ["i1"] }}
+        onGo={go}
+      />,
+    );
+
+    expect(container.innerHTML).toBe("");
+  });
+});
+
 describe("Detail", () => {
   const shown = (task: Task) =>
     render(
@@ -857,6 +883,25 @@ describe("Detail", () => {
         onClose={vi.fn()}
       />,
     );
+
+  it("lists the issues of an open task and what is pending on no step it holds", async () => {
+    ipc.answers.task_layers = { ...layers, onParts: ["i3"] };
+    const records = [
+      rec("i1", "issue", "open", { step: "s2" }),
+      rec("i2", "issue", "solved"),
+      rec("i3", "issue", "open"),
+      rec("p1", "pending", "open"),
+      rec("p2", "pending", "open", { step: "gone" }),
+      rec("p3", "pending", "open", { step: "s2" }),
+      rec("p4", "pending", "discarded"),
+    ];
+    shown(base({ records }));
+
+    await screen.findByText(t("layerIssues"));
+    screen.getByText(t("layerPending"));
+    for (const one of ["i1", "i2", "p1", "p2", "p4"]) screen.getByText(new RegExp(`title-${one}`));
+    for (const one of ["i3", "p3"]) expect(screen.queryByText(`title-${one}`)).toBeNull();
+  });
 
   it("draws a task that is not layered as before, with no pages nav and no layers asked", async () => {
     ipc.answers.task_story = { id: "01A", pages: [] };

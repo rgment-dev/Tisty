@@ -569,11 +569,7 @@ pub fn linked_prs_in_pages(
     docs: &std::path::Path,
     task: &Task,
 ) -> Vec<LinkedPr> {
-    let pages: Vec<String> = crate::task_docs::of(state, task.id)
-        .into_iter()
-        .chain(crate::task_docs::step_pages_of(state, task.id))
-        .filter_map(|kept| crate::docs::read(docs, &kept.file).ok())
-        .collect();
+    let pages = crate::task_docs::pages_read(state, docs, task.id);
     beside_parts(state, task, linked_prs_among(task, &pages))
 }
 

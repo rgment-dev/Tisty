@@ -4,15 +4,22 @@ use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
 
 use super::super::said;
-use super::compacting::agents_wrote;
+use super::compacting::{agents_wrote, someone_else_wrote};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::refs;
 
-pub(super) fn by(state: &State, kept: &Kept) -> &'static str {
-    match agents_wrote(state, kept) {
-        true => "agent",
-        false => "person",
+/// Whose a document is, and the name it is signed with when that is neither an agent nor the person.
+pub(super) fn signed(state: &State, kept: &Kept, into: &mut serde_json::Map<String, Value>) {
+    let someone_else = someone_else_wrote(state, kept);
+    let by = match (someone_else, agents_wrote(state, kept)) {
+        (true, _) => "someone else",
+        (false, true) => "agent",
+        (false, false) => "person",
+    };
+    into.insert("by".into(), json!(by));
+    if let Some(author) = state.author_of(kept).filter(|_| someone_else) {
+        into.insert("author".into(), json!(author));
     }
 }
 

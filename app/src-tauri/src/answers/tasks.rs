@@ -16,9 +16,12 @@ use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::refs;
 use tisty_core::api::mcp::agent;
+use tisty_core::api::sharing::secrets_out::all_cut;
+use tisty_core::api::tasks::record_link;
 use tisty_core::api::tasks::series;
 use tisty_core::api::tasks::shape;
 use tisty_core::api::tasks::story;
+use tisty_core::api::tasks::task_docs;
 
 #[tauri::command(async)]
 pub fn task_left(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Vec<Left>> {
@@ -40,9 +43,21 @@ pub(crate) fn left_by(session: &Session, id: tisty_core::TaskId) -> Answer<Vec<L
         .is_some_and(|carrier| carrier.frees_space());
     let docs = session.paths.docs();
 
+    let pages = task_docs::pages_read(&session.state, &docs, id);
+    let own = task.references();
+    // A page carries a card for each part made from it, and the parts are listed apart.
+    let of_this_task = |other: tisty_core::TaskId| {
+        let held = session.state.tasks.get(&other);
+        other == id || held.is_some_and(|one| one.part_of == Some(id))
+    };
+
     let left = task
-        .references()
+        .references_with(&pages)
         .into_iter()
+        .filter(|one| {
+            !aimed_task(&one.target).is_some_and(of_this_task)
+                || own.iter().any(|had| had.target == one.target)
+        })
         .map(|one| match one.kind {
             // The window writes a document as `[title](tisty:doc/ID)`, which parses as a link.
             _ if one.target.starts_with("tisty:doc/") => {
@@ -136,7 +151,7 @@ pub fn task_refer(
     id: String,
     target: String,
     label: Option<String>,
-) -> Answer<()> {
+) -> Answer<bool> {
     let id: tisty_core::TaskId = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
     session.reload()?;
@@ -148,7 +163,7 @@ pub(crate) fn referred(
     id: tisty_core::TaskId,
     target: &str,
     label: Option<&str>,
-) -> Answer<()> {
+) -> Answer<bool> {
     let task = session
         .state
         .tasks
@@ -200,11 +215,14 @@ pub(crate) fn referred(
         if !matches!(web.scheme(), "http" | "https") || web.host_str().is_none() {
             return Err(Refusal::of("referNotALink"));
         }
+        let label = label.filter(|one| one != target);
+        let target = without_user(target, web);
         let already = held_refs.iter().any(|one| one.target == target);
-        (target.to_string(), label, already)
+        (target, label, already)
     };
+    let holds_a_key = !all_cut(&target).dropped.is_empty();
     if already {
-        return Ok(());
+        return Ok(holds_a_key);
     }
 
     let reads_back =
@@ -224,7 +242,23 @@ pub(crate) fn referred(
     let zone = jiff::tz::TimeZone::system().iana_name().map(str::to_string);
     let d = tisty_core::event::LogAdd::new(ulid::Ulid::generate(), body).in_zone(zone);
     session.commit(Op::TaskLog { id, d })?;
-    Ok(())
+    Ok(holds_a_key)
+}
+
+// Taken out of the address as it was written, which stays as it is when it names nobody.
+fn without_user(target: &str, mut web: url::Url) -> String {
+    let names_someone = |web: &url::Url| !web.username().is_empty() || web.password().is_some();
+    if !names_someone(&web) {
+        return target.to_string();
+    }
+    let bare = record_link::without_user(target);
+    if url::Url::parse(&bare).is_ok_and(|bare| !names_someone(&bare)) {
+        return bare;
+    }
+    // Written with other slashes than a link's own, so only its reading says where the user ends.
+    let _ = web.set_username("");
+    let _ = web.set_password(None);
+    web.to_string()
 }
 
 #[tauri::command(async)]

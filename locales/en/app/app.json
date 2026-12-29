@@ -1913,6 +1913,7 @@
   "referTitle": "Title (optional)",
   "referSave": "Add",
   "referCancel": "Cancel",
+  "referHoldsAKey": "The address was saved, but it seems to hold a key or a password. If it is real, change it on that site",
   "trail": "The trail",
   "trailBorn": "Born — «{{name}}»",
   "trailRetitled": "Renamed to «{{name}}»",

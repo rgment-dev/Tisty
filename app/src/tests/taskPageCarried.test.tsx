@@ -6,6 +6,7 @@ import type { Task } from "../core";
 import { type DeskActs, DeskActsProvider } from "../desk";
 import { draftOf, letDraftGo } from "../drafts";
 import { cut } from "../saving";
+import Detail from "../ui/Detail";
 import Left from "../ui/Left";
 import TaskWords from "../ui/TaskWords";
 
@@ -255,5 +256,36 @@ describe("a reference added to a task", () => {
     ipc.refuses = "referNotALink";
     await refers();
     expect(pushes()).toHaveLength(0);
+  });
+});
+
+describe("the references of a task", () => {
+  it("are asked again once the words of its page are saved", async () => {
+    const act = vi.fn();
+    const detail = (ticked: number) => (
+      <Detail
+        task={task(ticked)}
+        lists={[]}
+        known={[]}
+        onCollapse={act}
+        onPatch={act}
+        onComplete={act}
+        onDiscard={act}
+        onReopen={act}
+        onStillOpen={act}
+        onErase={act}
+        onFold={act}
+        onReadAs={act}
+        onClose={act}
+      />
+    );
+    await opened(detail);
+
+    await typing("one <https://gl.example/page>\n");
+    await pass(10_000);
+
+    expect(sent("doc_write")).toHaveLength(1);
+    const asked = ipc.calls.findIndex((one) => one.cmd === "task_left");
+    expect(asked).toBeGreaterThan(ipc.calls.findIndex((one) => one.cmd === "doc_write"));
   });
 });

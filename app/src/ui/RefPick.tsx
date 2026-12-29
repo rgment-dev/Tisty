@@ -20,7 +20,7 @@ export default function RefPick({
   onError,
 }: {
   task: string;
-  onAdded: () => void;
+  onAdded: (holdsAKey: boolean) => void;
   onCancel: () => void;
   onError?: (problem: unknown) => void;
 }) {
@@ -31,7 +31,7 @@ export default function RefPick({
     if (sending) return;
     setSending(true);
     taskRefer(task, target, label)
-      .then(onAdded)
+      .then((holdsAKey) => onAdded(Boolean(holdsAKey)))
       .catch((problem) => onError?.(problem))
       .finally(() => setSending(false));
   };

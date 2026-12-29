@@ -710,15 +710,18 @@ fn what_it_attaches_says_where_it_came_from() {
     assert!(card.contains("evidence.txt"), "{card}");
     assert!(
         card.contains("kept from"),
-        "attaching moves a local file into the folder that syncs, so it says which one: {card}"
+        "the note says which file the copy was made from: {card}"
     );
+    let state = served.person().state();
+    let note = &state.tasks[&person::task(id)].log.last().unwrap().body;
+    assert!(note.ends_with("kept from evidence.txt"), "{note}");
 
     let copies: Vec<_> = walked(&served.home.path().join("data/attachments")).collect();
     assert_eq!(copies.len(), 1, "the file is copied, never linked");
 }
 
 #[test]
-fn where_an_attachment_came_from_is_the_persons_to_read_and_hidden_whole_from_the_agent() {
+fn an_attachment_keeps_the_name_of_its_file_and_never_the_folder_it_came_from() {
     let served = Served::new();
     served.person().lets_the_agent_in();
     let filed = served.call(
@@ -730,35 +733,43 @@ fn where_an_attachment_came_from_is_the_persons_to_read_and_hidden_whole_from_th
         .unwrap()
         .to_string();
 
-    let folder = served
-        .home
-        .path()
-        .join("OneDrive - Una Empresa Muy Larga S.A (x86)")
-        .join("Contratos del año pasado");
+    let folder = served.home.path().join("OneDrive - Una Empresa (x86)");
     std::fs::create_dir_all(&folder).unwrap();
     let loose = folder.join("mi contrato final.txt");
     std::fs::write(&loose, "lo firmado").unwrap();
     let said = served.call(
         "file_transfer",
-        serde_json::json!({ "action": "attach", "task": &id, "path": loose.to_string_lossy() }),
+        serde_json::json!({ "action": "attach", "task": &id, "path": loose.to_string_lossy(), "label": "firmado" }),
     );
     assert!(said["result"]["isError"].is_null(), "{said}");
 
-    let card = served.person().card(person::task(&id));
-    assert!(
-        card.contains("Una Empresa Muy Larga"),
-        "the person reads where their own file came from: {card}"
+    let state = served.person().state();
+    let note = &state.tasks[&person::task(&id)].log[0].body;
+    assert!(note.ends_with("kept from mi contrato final.txt"), "{note}");
+    assert!(!note.contains("Empresa"), "{note}");
+}
+
+#[test]
+fn the_folder_an_older_note_says_an_attachment_came_from_is_hidden_whole_from_the_agent() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let filed = served.call(
+        "task_create",
+        serde_json::json!({ "for": "agent", "title": "el contrato" }),
+    );
+    let id = filed["result"]["structuredContent"]["id"].as_str().unwrap();
+    let from = r"C:\Users\ana\OneDrive - Una Empresa Muy Larga S.A (x86)\Contratos del año pasado\final.txt";
+    served.person().notes(
+        person::task(id),
+        &format!("[firmado](attachments/final.txt)\n\nkept from {from}"),
     );
 
-    let back = served.call("workspace_read", serde_json::json!({ "task": &id }));
+    let back = served.call("workspace_read", serde_json::json!({ "task": id }));
     let kept = back["result"]["structuredContent"]["journal"][0]["body"]
         .as_str()
-        .unwrap_or_default();
-    assert!(
-        kept.ends_with("[path]"),
-        "the line that names the source ends where the path began: {kept}"
-    );
-    for disk in ["Empresa", "S.A", "x86", "Contratos del"] {
+        .unwrap();
+    assert!(kept.ends_with("kept from [path]"), "{kept}");
+    for disk in ["ana", "Empresa", "S.A", "x86", "Contratos del"] {
         assert!(!kept.contains(disk), "{disk} is the person's disk: {kept}");
     }
 }
