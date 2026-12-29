@@ -1,7 +1,7 @@
 //! An agent is started by a guard, which is Tisty itself run apart. macOS remembers who answers for each program, however
 //! often it changes parent, group or environment, so whatever the guard answers for is the agent's and nobody else's.
 
-use std::ffi::{CString, OsStr, OsString, c_char, c_int};
+use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int};
 use std::fs::File;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
@@ -9,7 +9,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command};
-use std::sync::mpsc::channel;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -17,12 +18,14 @@ use tisty_talks::open::{Held, Leash};
 
 use crate::platform::{Current, Lead};
 
+const ANSWERS: &CStr = c"responsibility_get_pid_responsible_for_pid";
 const LEASH: &str = "TISTY_GUARD_LEASH";
 const AGENT: &str = "TISTY_GUARD_AGENT";
 const SWEPT_WITHIN: Duration = Duration::from_secs(5);
 /// One that starts another and ends may be between the two as they are counted.
 const QUIET_COUNTS: u32 = 5;
 const BETWEEN_COUNTS: Duration = Duration::from_millis(10);
+const LOOKED_FOR_TISTY: Duration = Duration::from_secs(1);
 
 type Answers = unsafe extern "C" fn(libc::pid_t) -> libc::pid_t;
 type Disclaims = unsafe extern "C" fn(*mut libc::posix_spawnattr_t, c_int) -> c_int;
@@ -116,7 +119,9 @@ impl Guard {
                 &raw mut *how,
                 libc::POSIX_SPAWN_SETEXEC as libc::c_short,
             ))?;
-            let disclaims = known(c"responsibility_spawnattrs_setdisclaim")
+            // Without the other of the two nothing could be told apart later, so none is started.
+            let disclaims = known(ANSWERS)
+                .and_then(|_| known(c"responsibility_spawnattrs_setdisclaim"))
                 .ok_or_else(|| Error::from(ErrorKind::Unsupported))?;
             let disclaims = std::mem::transmute::<*mut libc::c_void, Disclaims>(disclaims);
             said(disclaims(&raw mut *how, 1))?;
@@ -199,7 +204,7 @@ fn said(code: c_int) -> Result<()> {
 
 // Asked for by name: no header of the system gives these two, and one that lost them is told and not crashed into.
 #[allow(unsafe_code)]
-fn known(name: &std::ffi::CStr) -> Option<*mut libc::c_void> {
+fn known(name: &CStr) -> Option<*mut libc::c_void> {
     // SAFETY: the name ends as C wants it, and nothing is called here.
     let at = unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) };
     (!at.is_null()).then_some(at)
@@ -239,13 +244,24 @@ fn swept(guard: libc::pid_t) {
     let began = Instant::now();
     let mut quiet = 0;
     while quiet < QUIET_COUNTS && began.elapsed() < SWEPT_WITHIN {
-        quiet += 1;
-        for one in of_the_agent(guard) {
+        let left = of_the_agent(guard);
+        for one in &left {
             // SAFETY: what is ended was told apart by the system itself just now, not by a number kept from before.
-            unsafe { libc::kill(one, libc::SIGKILL) };
+            unsafe {
+                let group = libc::getpgid(*one);
+                // The group too, at once: of a chain where each starts the next and ends, one by one comes always late.
+                if group > 1 && group != guard && group != libc::getpgrp() {
+                    libc::killpg(group, libc::SIGKILL);
+                }
+                libc::kill(*one, libc::SIGKILL);
+            }
+        }
+        if left.is_empty() {
+            quiet += 1;
+            std::thread::sleep(BETWEEN_COUNTS);
+        } else {
             quiet = 0;
         }
-        std::thread::sleep(BETWEEN_COUNTS);
     }
 }
 
@@ -254,8 +270,8 @@ fn swept(guard: libc::pid_t) {
 #[allow(unsafe_code)]
 fn of_the_agent(guard: libc::pid_t) -> Vec<libc::pid_t> {
     // SAFETY: it is that function, by its name.
-    let answers = known(c"responsibility_get_pid_responsible_for_pid")
-        .map(|it| unsafe { std::mem::transmute::<*mut libc::c_void, Answers>(it) });
+    let answers =
+        known(ANSWERS).map(|it| unsafe { std::mem::transmute::<*mut libc::c_void, Answers>(it) });
     let (mut theirs, mut others): (Vec<_>, Vec<_>) = running()
         .into_iter()
         .filter(|one| *one > 1 && *one != guard)
@@ -298,6 +314,12 @@ fn running() -> Vec<libc::pid_t> {
     all
 }
 
+static TOLD_TO_END: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn told_to_end(_: c_int) {
+    TOLD_TO_END.store(true, Ordering::Relaxed);
+}
+
 /// What the guard does, in a process of its own: it starts the agent, and ends all of it once the agent ends or Tisty lets
 /// go, which is what the end of Tisty does too.
 #[allow(unsafe_code)]
@@ -305,6 +327,18 @@ pub fn guard() -> Option<()> {
     let leash: RawFd = std::env::var(LEASH).ok()?.parse().ok()?;
     let agent: Vec<String> = serde_json::from_str(&std::env::var(AGENT).ok()?).ok()?;
     let (program, args) = agent.split_first()?;
+    let tisty = std::os::unix::process::parent_id();
+    let nothing = File::options()
+        .read(true)
+        .write(true)
+        .open("/dev/null")
+        .ok()?;
+    // Whoever ends every Tisty by its name ends this one too, and it has to end the agent first. The agent hears them as ever.
+    for one in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGQUIT] {
+        let ends: extern "C" fn(c_int) = told_to_end;
+        // SAFETY: all it does is leave word in a place of its own.
+        unsafe { libc::signal(one, ends as libc::sighandler_t) };
+    }
     // SAFETY: Tisty opened it for this process and nobody else here knows of it.
     let mut leash = unsafe {
         libc::fcntl(leash, libc::F_SETFD, libc::FD_CLOEXEC);
@@ -317,11 +351,6 @@ pub fn guard() -> Option<()> {
         .env_remove(AGENT)
         .process_group(0);
     let mut agent = command.spawn().ok()?;
-    let nothing = File::options()
-        .read(true)
-        .write(true)
-        .open("/dev/null")
-        .ok()?;
     // SAFETY: the agent has its own by now, and whoever reads it is told of its end only if nobody else holds it.
     unsafe {
         libc::dup2(nothing.as_raw_fd(), 0);
@@ -335,10 +364,17 @@ pub fn guard() -> Option<()> {
         let _ = left.send(());
     });
     std::thread::spawn(move || {
-        let _ = leash.read(&mut [0]);
+        while leash
+            .read(&mut [0])
+            .is_err_and(|why| why.kind() == ErrorKind::Interrupted)
+        {}
         let _ = over.send(());
     });
-    let _ = waits.recv();
+    // Another program Tisty starts as the leash is made may keep it open past Tisty's end, so its end is looked for too.
+    while waits.recv_timeout(LOOKED_FOR_TISTY) == Err(RecvTimeoutError::Timeout)
+        && std::os::unix::process::parent_id() == tisty
+        && !TOLD_TO_END.load(Ordering::Relaxed)
+    {}
     swept(std::process::id().cast_signed());
     Some(())
 }

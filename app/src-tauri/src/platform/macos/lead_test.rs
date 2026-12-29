@@ -1,5 +1,5 @@
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::AtomicU32;
 
 use super::*;
 
@@ -69,6 +69,46 @@ fn those_that_lost_their_parent_their_group_and_their_environment_end_too() {
     assert_eq!(sleeping(&length), 0);
 }
 
+/// Tisty, fallen with another program of its own still holding the leash.
+#[allow(unsafe_code)]
+#[test]
+#[ignore = "a part of the test below, in a process of its own"]
+fn falling_with_the_leash_in_other_hands() {
+    let Ok(length) = std::env::var("TISTY_LEAD_LENGTH") else {
+        return;
+    };
+    let _held = led(&format!("sleep {length}"));
+    until(1, &length);
+    for one in 3..256 {
+        // SAFETY: it only says who inherits a descriptor, if there is one by that number.
+        unsafe { libc::fcntl(one, libc::F_SETFD, 0) };
+    }
+    let holder = Command::new("/bin/sleep").arg("15").spawn();
+    assert!(holder.is_ok());
+    std::process::abort();
+}
+
+#[test]
+fn tisty_falling_is_seen_with_its_leash_still_held_by_another() {
+    let length = length();
+    let fell = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "platform::system::lead::tests::falling_with_the_leash_in_other_hands",
+            "--ignored",
+        ])
+        .env("TISTY_LEAD_LENGTH", &length)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(!fell.success());
+
+    std::thread::sleep(Duration::from_secs(4));
+
+    assert_eq!(sleeping(&length), 0);
+}
+
 #[test]
 fn an_agent_that_leaves_at_once_takes_what_it_left() {
     let length = length();
@@ -92,6 +132,42 @@ fn with_its_guard_ended_first_the_agent_ends_as_it_is_let_go() {
     let_go(held);
 
     until(0, &length);
+}
+
+#[test]
+fn a_guard_told_to_end_ends_the_agent_first() {
+    let length = length();
+    let Held { mut child, leash } = led(&format!("(sleep {length} &); sleep {length}"));
+    until(2, &length);
+
+    let told = Command::new("/bin/kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status();
+    assert!(told.unwrap().success());
+    child.wait().unwrap();
+
+    assert_eq!(sleeping(&length), 0);
+    drop(leash);
+}
+
+#[test]
+fn a_chain_where_each_starts_the_next_and_ends_is_cut() {
+    let room = tempfile::tempdir().unwrap();
+    let beat = room.path().join("beat");
+    // It ends by itself after a while, whatever this test finds.
+    let chain = "$t=time+20; while(time<$t){fork&&exit; open(F,'>',$ARGV[0]); print F $$; close F; select(undef,undef,undef,.001)}";
+    let mut command = Command::new("/usr/bin/perl");
+    command.args(["-e", chain]).arg(&beat).stdin(Stdio::null());
+    let held = Current.led(command).unwrap();
+    let last = || std::fs::read_to_string(&beat).unwrap_or_default();
+    std::thread::sleep(Duration::from_millis(300));
+
+    let_go(held);
+
+    let left = last();
+    assert!(!left.is_empty(), "it never began");
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(last(), left);
 }
 
 #[test]
