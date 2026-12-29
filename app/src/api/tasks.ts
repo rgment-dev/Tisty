@@ -364,7 +364,8 @@ export interface Trace {
 
 export const taskLeft = (id: string): Promise<Trace[]> => invoke("task_left", { id });
 
-export const taskRefer = (id: string, target: string, label?: string): Promise<void> =>
+/** Whether the address kept still seems to hold a key. */
+export const taskRefer = (id: string, target: string, label?: string): Promise<boolean> =>
   invoke("task_refer", { id, target, label });
 
 export const taskStory = (id: string): Promise<Story> => invoke("task_story", { id });

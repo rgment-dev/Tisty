@@ -7,11 +7,20 @@ pub(super) fn args_without_secrets(name: &str, mut args: Value) -> (Value, Vec<S
     let mut dropped = Vec::new();
     match name {
         "task_create" => task_cut(&mut args, &mut dropped),
-        "task_update" => field_cut(&mut args, "description", all_cut, &mut dropped),
+        "task_update" => fields_cut(&mut args, &["title", "description", "body"], &mut dropped),
+        "task_edit_steps" => {
+            fields_cut(&mut args, &["text", "why", "title", "state"], &mut dropped);
+            // Any other action names steps already written, found only by their text as it is.
+            if args.get("action").and_then(Value::as_str) == Some("add") {
+                field_cut(&mut args, "step", all_cut, &mut dropped);
+                steps_cut(&mut args, &mut dropped);
+            }
+        }
+        "task_resolve" => fields_cut(&mut args, &["body", "why"], &mut dropped),
         "task_note" => {
             field_cut(&mut args, "body", all_cut, &mut dropped);
             if let Some(record) = args.get_mut("record") {
-                field_cut(record, "body", all_cut, &mut dropped);
+                fields_cut(record, &["title", "body"], &mut dropped);
             }
         }
         "doc_create" => field_cut(&mut args, "body", links_cut, &mut dropped),
@@ -41,11 +50,33 @@ fn task_cut(task: &mut Value, dropped: &mut Vec<String>) {
         task["source"] = Value::String(kept);
         noted(dropped, secrets);
     }
-    field_cut(task, "description", all_cut, dropped);
+    fields_cut(task, &["title", "description"], dropped);
+    steps_cut(task, dropped);
     for key in NESTED {
         if let Some(many) = task.get_mut(key).and_then(Value::as_array_mut) {
             many.iter_mut().for_each(|one| task_cut(one, dropped));
         }
+    }
+}
+
+fn fields_cut(args: &mut Value, keys: &[&str], dropped: &mut Vec<String>) {
+    for key in keys {
+        field_cut(args, key, all_cut, dropped);
+    }
+}
+
+fn steps_cut(args: &mut Value, dropped: &mut Vec<String>) {
+    let steps = args.get_mut("steps").and_then(Value::as_array_mut);
+    for step in steps.into_iter().flatten() {
+        let Some(said) = step.as_str() else {
+            continue;
+        };
+        let Cut {
+            text,
+            dropped: these,
+        } = all_cut(said);
+        *step = Value::String(text);
+        noted(dropped, these);
     }
 }
 

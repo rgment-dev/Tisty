@@ -158,7 +158,8 @@ fn spoken(label: &str) -> String {
 /// One journal entry for a kept file, with where it came from. Copying reaches the folder that
 /// syncs, so a wrong path has to be visible rather than silent.
 pub fn journalled(kept: &Kept, label: &str, from: &Path, said: &str) -> String {
-    let where_from = crate::i18n::filled(said, &[("path", &from.display().to_string())]);
+    // Its name alone: the note travels to every machine, and the folder can carry the name of an account.
+    let where_from = crate::i18n::filled(said, &[("path", &called(from, None))]);
     format!(
         "{}
 

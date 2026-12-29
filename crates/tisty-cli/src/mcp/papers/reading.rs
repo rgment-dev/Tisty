@@ -243,7 +243,7 @@ pub(in crate::mcp) fn outlined(
         .map(|one| {
             let mut row = serde_json::Map::new();
             row.insert("doc".into(), json!(one.file));
-            row.insert("by".into(), json!(super::alike::by(state, one)));
+            super::alike::signed(state, one, &mut row);
             if let Some(card) = cards.get(&one.file) {
                 row.insert("title".into(), json!(card.title));
                 row.insert("words".into(), json!(card.words));
@@ -299,7 +299,7 @@ pub(in crate::mcp) fn outlined(
         "title".into(),
         json!(super::super::title_of(state, &which, card.title.clone())),
     );
-    kept_of.insert("by".into(), json!(super::alike::by(state, kept)));
+    super::alike::signed(state, kept, &mut kept_of);
     if !alike.is_empty() {
         kept_of.insert("alike".into(), json!(alike));
     }

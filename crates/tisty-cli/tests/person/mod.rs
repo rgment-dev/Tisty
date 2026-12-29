@@ -554,6 +554,39 @@ impl Person {
         made.id
     }
 
+    pub fn brings_a_doc_by(&self, body: &str, by: Option<&str>, page_of: Option<&str>) -> String {
+        let up = page_of.map(|up| {
+            let state = self.state();
+            state.docs.values().find(|one| one.file == up).unwrap().id
+        });
+        self.adds_a_doc(body, |d| {
+            d.page_of = up;
+            d.by = by.map(str::to_string);
+            d.guest = true;
+        })
+    }
+
+    pub fn adds_a_doc(
+        &self,
+        body: &str,
+        of: impl FnOnce(&mut tisty_core::event::DocAdd),
+    ) -> String {
+        let config = Config::load_or_init(&self.paths).unwrap();
+        let made = tisty_core::docs::create(&self.paths.docs(), &config.device_id, body).unwrap();
+        let mut d = tisty_core::event::DocAdd {
+            file: made.id.clone(),
+            order: "a0".into(),
+            said: Some(tisty_core::event::Said::of(body)),
+            ..Default::default()
+        };
+        of(&mut d);
+        self.does(Op::DocAdd {
+            id: Ulid::generate(),
+            d,
+        });
+        made.id
+    }
+
     pub fn wrote_doc_days_ago(&self, body: &str, days: i64) -> String {
         let then = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days);
         self.wrote_doc_on(body, Some(then))

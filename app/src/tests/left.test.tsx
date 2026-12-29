@@ -9,12 +9,13 @@ const ipc = vi.hoisted(() => ({
   opened: [] as string[],
   shown: [] as string[],
   sent: [] as { name: string; args: Record<string, unknown> }[],
+  holdsAKey: false,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (name: string, args: { path?: string; url?: string }) => {
     ipc.sent.push({ name, args });
-    if (name === "task_refer") return Promise.resolve();
+    if (name === "task_refer") return Promise.resolve(ipc.holdsAKey);
     if (name === "revealed") {
       ipc.shown.push(args.path ?? "");
       return Promise.resolve();
@@ -40,6 +41,7 @@ beforeEach(() => {
   ipc.opened = [];
   ipc.shown = [];
   ipc.sent = [];
+  ipc.holdsAKey = false;
 });
 
 describe("what a closed task left behind", () => {
@@ -196,6 +198,25 @@ describe("adding a reference to a task that is still open", () => {
       },
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("tells that an address kept seems to hold a key, until the next one", async () => {
+    const user = userEvent.setup();
+    ipc.holdsAKey = true;
+    render(<Left task="01A" refers />);
+    const add = async (address: string) => {
+      await user.click(await screen.findByRole("button", { name: /add a reference/i }));
+      await user.type(screen.getByLabelText(/web address/i), address);
+      await user.click(screen.getByRole("button", { name: "Add" }));
+    };
+
+    await add("https://ci.example/run?token=abc");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/key or a password/i);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    ipc.holdsAKey = false;
+    await add("https://ci.example/run");
+    await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
   it("does not send an address that is not a web link", async () => {

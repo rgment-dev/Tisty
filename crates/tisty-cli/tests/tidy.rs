@@ -932,6 +932,97 @@ fn the_outline_names_alike_documents_repeated_headings_and_who_began_each_page()
 }
 
 #[test]
+fn a_document_another_person_wrote_is_never_told_as_the_person_s() {
+    let served = Served::new();
+    let person = served.person();
+    let hers = person.brings_a_doc_by("# Plan de Ana\n\nUno.\n", Some("Ana"), None);
+    person.brings_a_doc_by("# Anexo\n\nDos.\n", Some("Ana"), Some(&hers));
+    let unsigned = person.brings_a_doc_by("# Sin firma\n\nTres.\n", None, None);
+    let own = person.writes_doc("# Mi plan\n\nCuatro.\n");
+    let card = |doc: &str| {
+        let card = served.call("workspace_read", json!({ "doc": doc, "view": "card" }));
+        went(&card);
+        said(&card).clone()
+    };
+
+    let told = card(&hers);
+    assert_eq!(told["by"], "someone else", "{told}");
+    assert_eq!(told["author"], "Ana", "{told}");
+    assert_eq!(told["pages"][0]["by"], "someone else", "{told}");
+    assert_eq!(told["pages"][0]["author"], "Ana", "{told}");
+
+    let told = card(&unsigned);
+    assert_eq!(told["by"], "someone else", "{told}");
+    assert!(told.get("author").is_none(), "{told}");
+
+    let told = card(&own);
+    assert_eq!(told["by"], "person", "{told}");
+    assert!(told.get("author").is_none(), "{told}");
+}
+
+#[test]
+fn a_document_signed_under_an_earlier_alias_is_still_the_person_s() {
+    let served = Served::new();
+    let person = served.person();
+    let signs = |alias: &str| {
+        person.does(tisty_core::event::Op::Signed {
+            d: tisty_core::event::Signature {
+                alias: Some(alias.into()),
+                ..Default::default()
+            },
+        });
+    };
+    signs("Rina");
+    let old = person.adds_a_doc("# Acta vieja\n\nUno.\n", |d| d.by = Some("Rina".into()));
+    signs("Rina P");
+
+    let card = served.call("workspace_read", json!({ "doc": &old, "view": "card" }));
+
+    went(&card);
+    assert_eq!(said(&card)["by"], "person", "{card}");
+    assert!(said(&card).get("author").is_none(), "{card}");
+}
+
+#[test]
+fn a_page_of_a_task_is_told_by_whose_task_it_is_whoever_signed_it() {
+    let served = Served::new();
+    let person = served.person();
+    let theirs = person.captures("Revisar el informe");
+    let mine = person::task(&served.filed("Armar el informe"));
+
+    for (task, by) in [(theirs, "person"), (mine, "agent")] {
+        let page = person.adds_a_doc("# Notas\n\nUno.\n", |d| {
+            d.task_of = Some(task);
+            d.by = Some("Ana".into());
+            d.guest = true;
+        });
+
+        let card = served.call("workspace_read", json!({ "doc": &page, "view": "card" }));
+
+        went(&card);
+        assert_eq!(said(&card)["by"], by, "{card}");
+        assert!(said(&card).get("author").is_none(), "{card}");
+    }
+}
+
+#[test]
+fn compacting_a_document_of_another_person_names_its_author() {
+    let served = Served::new();
+    let hers = served
+        .person()
+        .brings_a_doc_by("# Plan de Ana\n\nUno.\n", Some("Ana"), None);
+    let read = served.call("workspace_read", json!({ "doc": &hers }));
+
+    let wrong = refused(&served.call(
+        "doc_edit",
+        json!({ "mode": "compact", "doc": &hers, "print": said(&read)["print"], "content": "# Plan de Ana\n\n1.\n" }),
+    ));
+
+    assert!(wrong.contains("written by \"Ana\""), "{wrong}");
+    assert!(!wrong.contains("begun by the person"), "{wrong}");
+}
+
+#[test]
 fn a_new_document_outside_every_folder_is_pointed_at_the_closest_ones() {
     let served = Served::new();
     served.call(
