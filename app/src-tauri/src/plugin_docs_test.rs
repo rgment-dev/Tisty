@@ -23,6 +23,8 @@ mod busy;
 mod entry;
 #[path = "plugin_docs_fields_test.rs"]
 mod fields;
+#[path = "plugin_docs_hands_test.rs"]
+mod hands;
 #[path = "plugin_docs_move_test.rs"]
 mod moves;
 

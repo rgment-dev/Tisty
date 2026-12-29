@@ -1,0 +1,188 @@
+// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+/** A path from where it starts, with /. It goes neither up nor elsewhere. */
+export type Inside = string;
+
+/** Who did something. */
+export interface MadeBy {
+  /** Whose hand. */
+  readonly kind: Maker;
+  /** What the plugin or the agent is called, or null. */
+  readonly name: string | null;
+}
+
+/** Whose hand did something. */
+export type Maker =
+  /** The person's. */
+  | "person"
+  /** A plugin's. */
+  | "plugin"
+  /** An agent's. */
+  | "agent"
+  /** It came from outside Tisty. */
+  | "outside";
+
+/** How opening something of Tisty's ended. Never what the person saw there. */
+export interface Opened {
+  /** How it ended. */
+  readonly answer: Outcome;
+}
+
+/** How a write or a question to the person ended. None of them is an error. */
+export type Outcome =
+  /** It is done. */
+  | "done"
+  /** It is kept, and nothing changes until the person decides. reviews.list tells it. */
+  | "waiting"
+  /** The person said no. */
+  | "declined";
+
+/** How a write ended. */
+export interface Settled {
+  /** How it ended. */
+  readonly answer: Outcome;
+  /**
+   * Names what the one thing it wrote says now, to send with the next write. Null when there is
+   * none, or several.
+   */
+  readonly print: string | null;
+  /** What reviews.open takes to show it, while it waits. Null otherwise. */
+  readonly review: string | null;
+  /** What it made or changed, once done. Empty otherwise. */
+  readonly things: readonly Thing[];
+}
+
+/**
+ * One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same
+ * way. Naming one gives no right over it: a call never hands over what the plugin could not read by
+ * itself.
+ */
+export type Thing =
+  /** A document, or one entry of it. */
+  | {
+      /** The id of the document, as docs.list gives it. */
+      readonly doc: string;
+      /** One of its entries, as docs.listEntries names it. */
+      readonly entry?: string;
+      /** It as it was then, by the name history.list gives that version. */
+      readonly version?: string;
+      readonly task?: never;
+      readonly folder?: never;
+      readonly file?: never;
+      readonly place?: never;
+      readonly attached?: never;
+      readonly own?: never;
+      readonly talk?: never;
+      readonly text?: never;
+    }
+  /** A task. */
+  | {
+      /** The id of the task, as tasks.list gives it. */
+      readonly task: string;
+      readonly doc?: never;
+      readonly entry?: never;
+      readonly version?: never;
+      readonly folder?: never;
+      readonly file?: never;
+      readonly place?: never;
+      readonly attached?: never;
+      readonly own?: never;
+      readonly talk?: never;
+      readonly text?: never;
+    }
+  /** A folder of Tisty. */
+  | {
+      /** The id of the folder, as docs.listFolders gives it. */
+      readonly folder: string;
+      readonly doc?: never;
+      readonly entry?: never;
+      readonly version?: never;
+      readonly task?: never;
+      readonly file?: never;
+      readonly place?: never;
+      readonly attached?: never;
+      readonly own?: never;
+      readonly talk?: never;
+      readonly text?: never;
+    }
+  /** A place outside Tisty the person chose, or a file or a folder in it. */
+  | {
+      /** The place, as places.list names it. Never where it is. */
+      readonly place: string;
+      /**
+       * The file or the folder in it, by its path from the place, with /. Left out, the place
+       * itself.
+       */
+      readonly file?: Inside;
+      /** It as it was then, by the name history.list gives that version. */
+      readonly version?: string;
+      readonly doc?: never;
+      readonly entry?: never;
+      readonly task?: never;
+      readonly folder?: never;
+      readonly attached?: never;
+      readonly own?: never;
+      readonly talk?: never;
+      readonly text?: never;
+    }
+  /** A file kept inside Tisty. */
+  | {
+      /** The file, as files.list names it. */
+      readonly attached: Inside;
+      /** It as it was then, by the name history.list gives that version. */
+      readonly version?: string;
+      readonly doc?: never;
+      readonly entry?: never;
+      readonly task?: never;
+      readonly folder?: never;
+      readonly file?: never;
+      readonly place?: never;
+      readonly own?: never;
+      readonly talk?: never;
+      readonly text?: never;
+    }
+  /** What the plugin keeps for itself. */
+  | {
+      /** Its key, as store.set took it. */
+      readonly own: string;
+      /** It as it was then, by the name history.list gives that version. */
+      readonly version?: string;
+      readonly doc?: never;
+      readonly entry?: never;
+      readonly task?: never;
+      readonly folder?: never;
+      readonly file?: never;
+      readonly place?: never;
+      readonly attached?: never;
+      readonly talk?: never;
+      readonly text?: never;
+    }
+  /** A conversation with an agent. */
+  | {
+      /** The conversation, as talks.list names it. */
+      readonly talk: string;
+      readonly doc?: never;
+      readonly entry?: never;
+      readonly version?: never;
+      readonly task?: never;
+      readonly folder?: never;
+      readonly file?: never;
+      readonly place?: never;
+      readonly attached?: never;
+      readonly own?: never;
+      readonly text?: never;
+    }
+  /** Loose words, which are nowhere yet. */
+  | {
+      /** The words. */
+      readonly text: string;
+      readonly doc?: never;
+      readonly entry?: never;
+      readonly version?: never;
+      readonly task?: never;
+      readonly folder?: never;
+      readonly file?: never;
+      readonly place?: never;
+      readonly attached?: never;
+      readonly own?: never;
+      readonly talk?: never;
+    };

@@ -6,13 +6,14 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tisty_plugin::api;
 use tisty_plugin::archive::{LIMITS, weighed};
-use tisty_plugin::bridge::{FREE, LINKED, METHODS, PRIVATE, READ, WINDOW_METHODS, served};
+use tisty_plugin::bridge::{FREE, LINKED, METHODS, PRIVATE, READ, WINDOW_METHODS, published};
 use tisty_plugin::calls;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::trees;
 use tisty_plugin::classified;
 use tisty_plugin::contributes::{Contributes, MAIN_ENTRY};
 use tisty_plugin::create;
+use tisty_plugin::family::{self, Does};
 use tisty_plugin::going::{CALLS, Going, IN_MANIFEST, PERMISSIONS};
 use tisty_plugin::libraries::SHARED;
 use tisty_plugin::locale;
@@ -184,9 +185,8 @@ fn rules() -> Result<Rules, String> {
             .iter()
             .map(|((major, minor), tisty)| (format!("{major}.{minor}"), tisty.to_string()))
             .collect(),
-        permissions: permission::TABLE
-            .iter()
-            .filter(|one| served(one.id))
+        permissions: permission::all()
+            .filter(|one| published(one.id))
             .map(|one| Permitted {
                 id: one.id,
                 class: one.class,
@@ -290,7 +290,10 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
         own => (*name, vec![own]),
     });
     let free = FREE.iter().map(|name| (*name, vec![]));
-    bridged.chain(shown).chain(free).collect()
+    let next = family::doors()
+        .filter(|one| one.does != Does::Hears)
+        .map(|one| (one.name, one.any.to_vec()));
+    bridged.chain(shown).chain(free).chain(next).collect()
 }
 
 // The pages Tisty opens: those the manifest adds, and the one behind the window, which also shares and hears.

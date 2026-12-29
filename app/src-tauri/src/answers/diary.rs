@@ -7,6 +7,7 @@ use tisty_core::witness::channel;
 use crate::{Answer, Refusal, Session, blamed, held, signing};
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::brainstorm;
+use tisty_core::event::{Way, Whence};
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Today {
@@ -62,9 +63,12 @@ pub fn opening(
     };
     let made = !opening.ops.is_empty();
     if made {
-        session.commit_all_new(opening.ops.clone())?;
+        session.words_from(Whence::by(Way::Typed), |now| {
+            now.commit_all_new(opening.ops.clone())
+        })?;
     }
     opening.page_made |= session.month_unnamed.as_ref() == Some(&opening.page);
+    let over = session.print_here(&opening.book);
     let named =
         diary::named(door, &session.writer(), &opening).map_err(|e| match e.held_open() {
             true => {
@@ -80,7 +84,7 @@ pub fn opening(
     session.month_unnamed = None;
     if let Some(whole) = named {
         let hand = signing(&session.state);
-        session.retell(&opening.book, &whole, hand);
+        session.retell_typed(&opening.book, &whole, hand, &over);
     }
     Ok(Today {
         book: opening.book,
@@ -143,7 +147,9 @@ fn written_today(
     let opened = opening(session, &alone, today)?;
     super::papers::writable(&session.state, &opened.page)?;
     let words = words(session);
+    let mut over = String::new();
     let whole = docs::amend_unkept(&alone, &session.writer(), &opened.page, |was| {
+        over = docs::print_of_text(was);
         Some(diary::written_on(was, today, words, &said(was)))
     })
     .map_err(super::papers::unwritten)?
@@ -151,7 +157,7 @@ fn written_today(
     drop(alone);
     session.corpus.forget(&opened.page);
     let hand = signing(&session.state);
-    session.retell(&opened.page, &whole, hand);
+    session.retell_typed(&opened.page, &whole, hand, &over);
     Ok(opened)
 }
 

@@ -285,6 +285,10 @@ pub enum Op {
     /// Puts a document among the languages of another, or takes it out with `of: null`.
     #[serde(rename = "doc.tongue")]
     DocTongue { id: DocId, d: Tongue },
+    /// Where the ids given to a document's entries lead, once its words alone cannot tell. A build
+    /// that does not know it skips it, and reads the document as ever.
+    #[serde(rename = "doc.entry")]
+    DocEntry { id: DocId, d: Entered },
     /// The person lets agents into the diary, or shuts them out again.
     #[serde(rename = "diary.agents")]
     DiaryAgents { open: bool },
@@ -416,6 +420,18 @@ pub struct Proposal {
     pub taken: bool,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entered {
+    /// The words it is told of, and of no others.
+    #[serde(default)]
+    pub print: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub names: Option<crate::entry_names::Names>,
+    /// In place of the names, the sum of those that hold for these words too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub still: Option<String>,
+}
+
 /// The document whose languages this one joins: the anchor of the group, never one of its members.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tongue {
@@ -482,6 +498,7 @@ impl Op {
                 | Op::DocUnflag { .. }
                 | Op::IdeaFlag { .. }
                 | Op::IdeaUnflag { .. }
+                | Op::DocEntry { .. }
                 | Op::DocCompacted { .. }
                 | Op::DocUncompacted { .. }
                 | Op::DocGist { .. }
@@ -544,6 +561,7 @@ impl Op {
                 | Op::AgentDraft { .. }
                 | Op::FolderGuard { .. }
                 | Op::DocTongue { .. }
+                | Op::DocEntry { .. }
                 | Op::DocTrash { .. }
                 | Op::DocRestore { .. }
                 | Op::DocPurge { .. }
@@ -637,6 +655,7 @@ impl Op {
             Op::DocLock { .. } => Op::DocLock { id },
             Op::DocUnlock { .. } => Op::DocUnlock { id },
             Op::DocTongue { d, .. } => Op::DocTongue { id, d },
+            Op::DocEntry { d, .. } => Op::DocEntry { id, d },
             Op::DeviceJoin { .. }
             | Op::DeviceHost { .. }
             | Op::DeviceKey { .. }
@@ -830,7 +849,8 @@ impl Op {
             | Op::DocTrash { id, .. }
             | Op::DocRestore { id }
             | Op::DocPurge { id, .. }
-            | Op::DocTongue { id, .. } => Some(*id),
+            | Op::DocTongue { id, .. }
+            | Op::DocEntry { id, .. } => Some(*id),
             Op::DeviceJoin { .. }
             | Op::DeviceHost { .. }
             | Op::DeviceKey { .. }
@@ -1379,6 +1399,7 @@ impl Said {
                 .is_some_and(|now| self.marks_news(now, kept))
             || (self.agreed && self.print.is_some() && self.print != kept.agreed)
             || (self.agreed && self.knows_computers && !kept.agreed_knowing)
+            || (self.agreed && !kept.hands.is_empty())
             || self
                 .with_task
                 .as_ref()

@@ -136,7 +136,7 @@ pub fn piece_save(
         };
         session.corpus.forget(&file);
         let hand = signing(&session.state);
-        session.retell(&file, &body, hand);
+        session.retell_typed(&file, &body, hand, &docs::print_of_text(&before));
         viewing::reshow(
             &views,
             window.label(),

@@ -434,6 +434,9 @@ fn what_a_note_says_a_body_weighs_is_what_the_file_holds() {
             agreed_by: None,
             agreed_knowing: false,
             placed_by: None,
+            hands: Default::default(),
+            talked: false,
+            entries_led: Default::default(),
         }),
         "opening it again is news, so it writes another note"
     );

@@ -1,3 +1,5 @@
+pub mod lines;
+
 pub fn blocks(body: &str) -> Vec<String> {
     let body = body.strip_prefix('\u{feff}').unwrap_or(body);
     let mut out: Vec<String> = Vec::new();

@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
-import { indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { judged } from "./plugin-contract-version.mjs";
 import { wordsIn } from "./plugin-words.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -66,11 +67,15 @@ export function packageOf(types, contract, license) {
   };
 }
 
-function told(what) {
+const FLAG = "plugin_api_next";
+
+function told(what, flags = `-${FLAG}`) {
   const ran = spawnSync("cargo", ["run", "-q", "-p", "tisty-check-plugin", "--", what], {
     cwd: ROOT,
+    env: { ...process.env, TISTY_FLAGS: flags },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (ran.status !== 0) throw new Error(`tisty-check-plugin did not answer ${what}`);
   return `${ran.stdout.replaceAll("\r\n", "\n").trim()}\n`;
@@ -78,12 +83,26 @@ function told(what) {
 
 const plain = (at) => readFileSync(at, "utf8").replaceAll("\r\n", "\n");
 
+/** What the window needs of the minor still behind its flag. It goes to nobody who writes a plugin until the flag is on. */
+function nextOf(contract, before) {
+  const at = join(ROOT, "app", "src", "plugins");
+  return {
+    ...Object.fromEntries(Object.entries(gainedOf(before, contract)).map(([name, code]) => [join(at, "next", "types", name), code])),
+    [join(at, "apiNext.ts")]: numbersOf(contract).replace('"tisty-api"', '"./next/types"') + doorsOf(contract, before),
+  };
+}
+
 function made() {
   const src = join(API, "src");
   const files = Object.fromEntries(readdirSync(src).map((name) => [name, readFileSync(join(src, name), "utf8")]));
   const { license } = JSON.parse(readFileSync(join(API, "package.json"), "utf8"));
+  // Asked first, so what cargo leaves built is the one that ships.
+  const ahead = JSON.parse(told("--contract", FLAG));
   const said = told("--contract");
   const contract = JSON.parse(said);
+  const wrong = judged(contract, ahead);
+  if (wrong.length > 0) throw new Error(`the next minor does not keep what this one promises:\n${wrong.join("\n")}`);
+  const next = nextOf(ahead, contract);
   const written = typesOf(contract);
   Object.assign(files, written);
   const kit = {
@@ -98,6 +117,7 @@ function made() {
     [join(API, "contract", "openrpc.json")]: said,
     ...Object.fromEntries(Object.entries(written).map(([name, code]) => [join(src, name), code])),
     [join(API, "patience.ts")]: waitsOf(contract),
+    ...next,
     [join(ROOT, "app", "src", "plugins", "api.ts")]: numbersOf(contract),
     ...Object.fromEntries(Object.entries(kit).map(([name, text]) => [join(KIT, name), text])),
   };

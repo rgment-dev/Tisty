@@ -1,4 +1,5 @@
 use tisty_core::Pen;
+use tisty_core::event::Whence;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Event, Op, Paths, State, Store};
 
@@ -23,6 +24,8 @@ use tisty_core::api::tasks::task_docs;
 
 mod aside;
 mod brain;
+mod entries;
+mod words;
 
 #[cfg(test)]
 pub(crate) use aside::looks_in;
@@ -582,24 +585,35 @@ impl Session {
             .find(|one| one.file == file)
             .filter(|one| one.agreed_knowing || !marked(body))
             .and_then(|one| one.agreed.as_deref());
-        match over.is_some() && approved == over {
-            true => self.retell_written(file, body, hand),
-            false => self.retell(file, body, hand),
-        }
+        let agreed = over.is_some() && approved == over;
+        self.words_from(self.typed_over(file, over), |now| match agreed {
+            true => now.retell_written(file, body, hand),
+            false => now.retell(file, body, hand),
+        })
     }
 
     fn told(&mut self, file: &str, body: &str, said: tisty_core::event::Said, read: bool) -> bool {
         let mut told = self.state.settling(file, body);
+        let mut entries = None;
         if let Some(kept) = self.state.docs.values().find(|one| one.file == file)
-            && said.news_for(kept)
             && !(read && self.outwritten(kept, &said))
         {
-            told.push(Op::DocSaid {
-                id: kept.id,
-                d: said,
-            });
+            entries = entries::moved(self.paths.data(), kept, body);
+            if let Some(news) = entries.as_ref().and_then(|one| one.news.clone()) {
+                told.push(Op::DocEntry {
+                    id: kept.id,
+                    d: news,
+                });
+            }
+            if said.news_for(kept) {
+                told.push(Op::DocSaid {
+                    id: kept.id,
+                    d: said,
+                });
+            }
         }
         if told.is_empty() {
+            self.entries_seen(file, entries);
             return false;
         }
         if let Err(e) = self.commit_all(told) {
@@ -613,6 +627,7 @@ impl Session {
             );
             return false;
         }
+        self.entries_seen(file, entries);
         true
     }
 
@@ -1254,6 +1269,20 @@ impl Session {
 
     /// Another version of `kept`: one of a page that left its book of the diary names that book, and stands where it was asked.
     pub(crate) fn commit_version(
+        &mut self,
+        kept: &tisty_core::model::Kept,
+        id: tisty_core::model::DocId,
+        d: tisty_core::event::DocAdd,
+    ) -> tisty_core::Result<()> {
+        match kept.talked {
+            true => self.words_from(Whence::default().talking(true), |now| {
+                now.version_told(kept, id, d)
+            }),
+            false => self.version_told(kept, id, d),
+        }
+    }
+
+    fn version_told(
         &mut self,
         kept: &tisty_core::model::Kept,
         id: tisty_core::model::DocId,

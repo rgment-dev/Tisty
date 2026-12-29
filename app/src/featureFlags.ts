@@ -2,3 +2,4 @@
 export const PICK_UP_AND_RELAY: boolean = __TISTY_FLAG_RELAY__;
 export const PHONE_JOINING: boolean = __TISTY_FLAG_PHONE__;
 export const COMMUNITY_PLUGINS: boolean = __TISTY_FLAG_COMMUNITY_PLUGINS__;
+export const PLUGIN_API_NEXT: boolean = __TISTY_FLAG_PLUGIN_API_NEXT__;

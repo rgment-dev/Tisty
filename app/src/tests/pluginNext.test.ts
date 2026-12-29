@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OpenPlugin } from "../api/pluginOpened";
+
+const { call, doors } = vi.hoisted(() => ({
+  call: vi.fn(),
+  doors: {
+    "places.list": { any: [], does: "reads" },
+    "files.list": { any: ["files.attached", "files.read"], does: "reads" },
+    "files.add": { any: ["files.add"], does: "writes" },
+    "places.ask": { any: ["files.read"], does: "asks" },
+    "mirror.drop": { any: ["mirror.out"], does: "asks" },
+  },
+}));
+vi.mock("../api/plugins", () => ({
+  pluginCall: call,
+  pluginCancel: vi.fn(async () => undefined),
+  callToken: () => "token",
+}));
+vi.mock("../plugins/served", async (real) => ({
+  ...(await real<typeof import("../plugins/served")>()),
+  DOORS: doors,
+}));
+vi.mock("../plugins/next/files", () => ({
+  files: () => ({
+    "places.ask": { permission: "files.read", patient: true, run: async () => "asked" },
+    "files.read": { permission: "files.read", run: async () => "too soon" },
+  }),
+}));
+
+import { openBridge } from "../plugins/bridge";
+import { handOf } from "../plugins/gesture";
+import { reads, writes } from "../plugins/methods";
+import { nextMethods } from "../plugins/next";
+
+const plugin = { id: "acme", name: "Acme", granted: [], hears: [] } as unknown as OpenPlugin;
+const asked = () =>
+  nextMethods(
+    plugin,
+    handOf(() => true),
+    () => true,
+  );
+
+const answerTo = (method: string, granted: readonly string[]) => {
+  const { port1, port2 } = new MessageChannel();
+  const methods = { ...reads(plugin.id), ...asked() };
+  const grants = new Map(granted.map((permission) => [permission, { permission }]));
+  const bridge = openBridge(port1, { methods, grants });
+  return new Promise<Record<string, unknown>>((done) => {
+    port2.onmessage = ({ data }) => {
+      bridge.stop();
+      done(JSON.parse(data));
+    };
+    port2.postMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {} }));
+  });
+};
+
+afterEach(() => call.mockReset());
+
+describe("the calls of the next minor", () => {
+  it("go to Rust as they come once Tisty answers them", async () => {
+    call.mockResolvedValue({ items: [], next: null });
+    await expect(answerTo("files.list", ["files.read"])).resolves.toMatchObject({
+      result: { items: [], next: null },
+    });
+    expect(call).toHaveBeenCalledWith("acme", "files.list", {}, "token");
+  });
+
+  it("are refused to who holds none of what opens them, and open to all when nothing does", async () => {
+    call.mockResolvedValue([]);
+    await expect(answerTo("files.list", ["docs.read"])).resolves.toMatchObject({
+      error: { message: "denied", data: { lacks: { permission: "files.attached" } } },
+    });
+    expect(call).not.toHaveBeenCalled();
+    await expect(answerTo("places.list", [])).resolves.toMatchObject({ result: [] });
+  });
+
+  it("are not there while Tisty does not answer them, whatever their family says", async () => {
+    expect(Object.keys(asked())).toEqual(["places.ask"]);
+    await expect(answerTo("files.read", ["files.read"])).resolves.toMatchObject({
+      error: { message: "unknown" },
+    });
+  });
+
+  it("never reach Rust when they ask the person and no window of theirs does", async () => {
+    await expect(answerTo("mirror.drop", ["mirror.out"])).resolves.toMatchObject({
+      error: { message: "unknown" },
+    });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("wait for the person or for the write as each one does", () => {
+    const methods = { ...reads(plugin.id), ...asked() };
+    expect(methods["places.ask"].patient).toBe(true);
+    expect(methods["files.add"].lasting).toBe(true);
+    expect(writes("files.add")).toBe(true);
+    expect([methods["files.list"].patient, methods["files.list"].lasting]).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+});

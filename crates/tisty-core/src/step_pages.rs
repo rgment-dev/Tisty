@@ -261,6 +261,7 @@ fn on_step<F: FnOnce(&str) -> Option<String>>(
     let writer = crate::history::Writer::now(paths.data(), store.via());
     let root = paths.docs();
     let mut ops = Vec::new();
+    let mut found = false;
     let words = match crate::task_docs::of(&state, owner) {
         Some(kept) => Words::of(kept.id, &kept.file, kept.folder),
         None => {
@@ -270,8 +271,9 @@ fn on_step<F: FnOnce(&str) -> Option<String>>(
                 task,
                 crate::task_docs::template(now, config.locale.as_deref()),
             );
-            let (op, _) =
+            let (op, made) =
                 crate::task_docs::made_with(&root, &writer, &state, owner, &body, by.clone())?;
+            found |= !made;
             let crate::event::Op::DocAdd { id, d } = &op else {
                 return Ok(None);
             };
@@ -309,6 +311,7 @@ fn on_step<F: FnOnce(&str) -> Option<String>>(
             if !created && edited {
                 crate::docs::amend(&root, &writer, &file, |_| Some(body.clone()))?;
             }
+            found |= !created;
             let body = crate::docs::read(&root, &file)?;
             ops.push(crate::event::Op::DocAdd {
                 id,
@@ -357,6 +360,11 @@ fn on_step<F: FnOnce(&str) -> Option<String>>(
         });
     }
     let fresh = made.is_some();
+    // A file that was there before holds words nobody told of, whoever these come from.
+    let from = store.whence().cloned();
+    if let Some(said) = from.clone().filter(|_| found) {
+        store.words_from(Some(crate::event::Whence { way: None, ..said }));
+    }
     let written = store.write_unless(ops, |events| {
         let held = crate::State::replay(events);
         let gone = held
@@ -364,8 +372,9 @@ fn on_step<F: FnOnce(&str) -> Option<String>>(
             .get(&task)
             .is_none_or(|one| !one.is_open() || one.step(step).is_none());
         gone || (fresh && held.step_page(task, step).is_some())
-    })?;
-    Ok(written.map(|_| Begun { file, created }))
+    });
+    store.words_from(from);
+    Ok(written?.map(|_| Begun { file, created }))
 }
 
 #[cfg(test)]

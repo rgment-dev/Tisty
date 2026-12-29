@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use super::{Compared, compared};
+use proptest::prelude::*;
+
+use super::{Compared, LINES_AT_MOST, Lines, Side, by_lines, compared};
 use crate::history::Writer;
 
 const DOC: &str = "mac0-0001";
@@ -139,4 +141,92 @@ fn a_name_that_is_no_document_s_is_an_error_before_any_version_is_read() {
     let (room, _) = desk(&[UNO, DOS, TRES]);
 
     assert!(compared(room.path(), "../docs/mac0-0001", &print(UNO), None).is_err());
+}
+
+fn numbered(count: usize, said: &str) -> String {
+    (0..count).map(|at| format!("{said} {at}\n")).collect()
+}
+
+fn side(told: &Lines, leaving_out: Side) -> Vec<&str> {
+    told.lines
+        .iter()
+        .filter(|line| line.side != leaving_out)
+        .map(|line| line.text.as_str())
+        .collect()
+}
+
+#[test]
+fn a_small_change_in_a_long_body_is_told_whole() {
+    let was = numbered(5_000, "line");
+    let now = was.replace("line 2500\n", "changed\n");
+
+    let told = by_lines(was.as_bytes(), now.as_bytes());
+
+    assert!(!told.cut && !told.untold);
+    assert_eq!((told.gone, told.came), (1, 1));
+    assert_eq!(told.lines.len(), 5_001);
+    assert_eq!(side(&told, Side::Came), was.lines().collect::<Vec<_>>());
+    assert_eq!(side(&told, Side::Gone), now.lines().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_change_longer_than_the_lines_told_says_it_was_cut() {
+    let whole = by_lines(b"", numbered(LINES_AT_MOST, "came").as_bytes());
+    let over = by_lines(b"", numbered(LINES_AT_MOST + 1, "came").as_bytes());
+    let taken = by_lines(numbered(LINES_AT_MOST + 1, "gone").as_bytes(), b"");
+
+    assert!(!whole.cut);
+    assert_eq!(whole.came, LINES_AT_MOST);
+    assert!(over.cut && taken.cut);
+    assert_eq!((over.came, taken.gone), (LINES_AT_MOST, LINES_AT_MOST));
+}
+
+#[test]
+fn bytes_that_differ_where_no_line_shows_it_are_said_untold() {
+    let pairs: [(&[u8], &[u8]); 2] = [
+        (b"uno\r\ndos\r\n", b"uno\ndos\n"),
+        (b"uno\xff\n", b"uno\xfe\n"),
+    ];
+    for (was, now) in pairs {
+        let told = by_lines(was, now);
+        assert!(told.untold, "{was:?}");
+        assert_eq!((told.gone, told.came), (0, 0));
+        assert!(told.lines.iter().all(|line| line.side == Side::Same));
+    }
+
+    assert!(!by_lines(UNO.as_bytes(), UNO.as_bytes()).untold);
+
+    let beside = by_lines(b"uno\r\ndos\r\n", b"uno\ntres\n");
+    assert!(
+        beside.untold,
+        "one line changed and the endings of the rest did too"
+    );
+    assert_eq!((beside.gone, beside.came), (1, 1));
+    assert!(
+        by_lines(b"uno\r\n", b"dos\n").untold,
+        "on the line that changed itself"
+    );
+    assert!(!by_lines(b"uno\n", b"uno\ndos\n").untold);
+}
+
+proptest! {
+    #[test]
+    fn the_lines_told_rebuild_both_sides_and_what_went_comes_before_what_came(
+        a in proptest::collection::vec("[abc]{0,2}", 0..14),
+        b in proptest::collection::vec("[abc]{0,2}", 0..14),
+    ) {
+        let body = |lines: &[String]| lines.iter().map(|line| format!("{line}\n")).collect::<String>();
+
+        let told = by_lines(body(&a).as_bytes(), body(&b).as_bytes());
+
+        prop_assert!(!told.cut);
+        prop_assert_eq!(side(&told, Side::Came), a.iter().map(String::as_str).collect::<Vec<_>>());
+        prop_assert_eq!(side(&told, Side::Gone), b.iter().map(String::as_str).collect::<Vec<_>>());
+        let many = |side| told.lines.iter().filter(|line| line.side == side).count();
+        prop_assert_eq!((told.gone, told.came), (many(Side::Gone), many(Side::Came)));
+        prop_assert!(!told
+            .lines
+            .windows(2)
+            .any(|two| two[0].side == Side::Came && two[1].side == Side::Gone));
+    }
 }

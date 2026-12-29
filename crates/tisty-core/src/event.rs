@@ -4,6 +4,7 @@ mod names;
 mod op;
 mod own;
 mod refer;
+mod whence;
 mod words;
 
 pub use crate::guarded::Guarding;
@@ -11,13 +12,14 @@ pub use draft::{Draft, DraftFile, DraftHook, DraftId, DraftMade};
 pub use layer::{Layer, Written, written_between};
 pub use names::{KNOWN_OPS, RETIRED_OPS};
 pub use op::{
-    ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Filed, Flag, FolderAdd, Gist, Held, Idea,
-    ListAdd, LogAdd, LogEdit, Look, Mark, NAME_AT_MOST, Name, Op, PageChange, Paged, Proposal,
-    RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef, StepReorder,
-    StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
+    ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Entered, Filed, Flag, FolderAdd, Gist, Held,
+    Idea, ListAdd, LogAdd, LogEdit, Look, Mark, NAME_AT_MOST, Name, Op, PageChange, Paged,
+    Proposal, RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef,
+    StepReorder, StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
 };
 pub use own::{OWN, OwnKept, OwnLetGo, Thing, Whose};
 pub use refer::Refer;
+pub use whence::{Way, Whence};
 pub use words::{Handing, Resolve};
 
 use serde::{Deserialize, Serialize};
@@ -82,6 +84,9 @@ pub struct Event {
     /// named itself; sealed by the server that wrote, read by nothing that decides.
     #[serde(rename = "via", default, skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
+    /// Where the words came from; a build that does not know it reads past it, and its line stays as it was written.
+    #[serde(rename = "src", default, skip_serializing_if = "Option::is_none")]
+    pub whence: Option<Whence>,
     #[serde(flatten)]
     pub op: Op,
 }
@@ -103,6 +108,7 @@ impl Event {
             optional: false,
             zone: None,
             via: None,
+            whence: None,
             op: op.composed(),
         }
     }
@@ -169,6 +175,7 @@ impl Event {
             | Op::DocAdd { id, .. }
             | Op::DocMove { id, .. }
             | Op::DocTongue { id, .. }
+            | Op::DocEntry { id, .. }
             | Op::DocSaid { id, .. }
             | Op::DocDelete { id }
             | Op::DocSigned { id, .. }

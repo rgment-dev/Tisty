@@ -353,7 +353,7 @@ fn a_document_id_that_is_missing_empty_too_long_or_not_text_is_invalid() {
     }
 }
 
-const REFUSALS: [(Refused, &str, i32); 21] = [
+const REFUSALS: &[(Refused, &str, i32)] = &[
     (Refused::Unreadable, "unreadable", -32700),
     (Refused::Malformed, "malformed", -32600),
     (Refused::Unknown, "unknown", -32601),
@@ -375,13 +375,15 @@ const REFUSALS: [(Refused, &str, i32); 21] = [
     (Refused::Barred, "barred", 14),
     (Refused::Absent, "absent", 15),
     (Refused::NotRunning, "not-running", 16),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    (Refused::Off, "off", 17),
 ];
 
 #[test]
 fn every_refusal_keeps_its_own_word_and_number() {
     for (why, word, number) in REFUSALS {
-        assert_eq!((why.word(), why.number()), (word, number));
-        assert_eq!(why.code(), word);
+        assert_eq!((why.word(), why.number()), (*word, *number));
+        assert_eq!(why.code(), *word);
     }
     let words: BTreeSet<&str> = REFUSALS.iter().map(|(_, word, _)| *word).collect();
     let numbers: BTreeSet<i32> = REFUSALS.iter().map(|(.., number)| *number).collect();

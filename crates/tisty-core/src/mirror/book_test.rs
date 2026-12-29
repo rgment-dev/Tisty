@@ -1,0 +1,93 @@
+use super::*;
+
+fn row(at: &Path, words: &str) -> Row {
+    let print = printed(words.as_bytes());
+    Row {
+        at: at.to_path_buf(),
+        doc: "d".into(),
+        said: print.clone(),
+        file: print.clone(),
+        before: None,
+        words: print,
+        finish: Finish::default(),
+    }
+}
+
+#[test]
+fn it_comes_back_as_it_was_kept_with_the_words_both_sides_said() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join("a.md");
+    let mut book = Book::open(home.path()).unwrap();
+    book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
+    book.choose(&at, "d");
+    book.pause(
+        Pause {
+            mirror: "m".into(),
+            doc: Some("d".into()),
+            place: None,
+        },
+        true,
+    );
+    book.keep(home.path()).unwrap();
+
+    let mut again = Book::open(home.path()).unwrap();
+    assert_eq!(again, book);
+    assert_eq!(again.words(home.path(), &at).as_deref(), Some("one\n"));
+    assert!(again.paused("m", "d", "anywhere") && !again.paused("m", "other", "anywhere"));
+
+    again
+        .agree(home.path(), row(&at, "two\n"), "two\n")
+        .unwrap();
+    again.keep(home.path()).unwrap();
+    assert_eq!(
+        std::fs::read_dir(home.path().join(TEXTS)).unwrap().count(),
+        1,
+        "nobody names the first"
+    );
+}
+
+#[test]
+fn a_book_that_cannot_be_read_is_never_begun_again() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join(NAME);
+    for (said, why) in [
+        ("{", Unread::Damaged),
+        ("{}", Unread::Damaged),
+        (r#"{"v":2}"#, Unread::Newer),
+    ] {
+        std::fs::write(&at, said).unwrap();
+        assert_eq!(Book::open(home.path()), Err(why));
+        assert_eq!(std::fs::read_to_string(&at).unwrap(), said);
+    }
+}
+
+#[test]
+fn words_damaged_on_the_disk_are_no_base() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join("a.md");
+    let mut book = Book::open(home.path()).unwrap();
+    book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
+    let text = home.path().join(TEXTS).join(printed(b"one\n"));
+    std::fs::write(text, "other\n").unwrap();
+    assert_eq!(book.words(home.path(), &at), None);
+}
+
+#[test]
+fn going_back_to_a_backup_forgets_what_was_said_and_keeps_what_the_person_chose() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join("a.md");
+    let mut book = Book::open(home.path()).unwrap();
+    book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
+    let pause = Pause {
+        mirror: "m".into(),
+        doc: None,
+        place: Some("p".into()),
+    };
+    book.pause(pause.clone(), true);
+    book.choose(&at, "d");
+    book.forget_bases();
+    assert!(book.row(&at).is_none() && book.chosen(&at) == Some("d"));
+    assert!(book.paused("m", "x", "p") && !book.paused("m", "x", "q"));
+    book.pause(pause, false);
+    assert!(!book.paused("m", "x", "p"));
+}

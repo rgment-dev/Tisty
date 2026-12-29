@@ -1,8 +1,8 @@
 //! Documents: bodies, versions, attachments, folders, the diary, the trash and what comes in from elsewhere.
 
 pub use crate::{
-    address, arriving, attach, beside, diary, diary_day, docs, guide_seal, history, keepers, kinds,
-    merge, policy, tidy, trash, untouched,
+    address, arriving, attach, awaiting, beside, diary, diary_day, docs, guide_seal, history,
+    keepers, kinds, merge, policy, selecting, tidy, trash, untouched,
 };
 
 pub mod forgotten {
@@ -34,6 +34,7 @@ pub mod entries {
     pub use crate::entries_changed::{
         At, Unchanged, corrected, shown, shown_words, without, without_words,
     };
+    pub use crate::entry_names::{Led, Named, Names, Reading, Seen, keep, named, seen, telling};
 }
 
 pub mod dressing {

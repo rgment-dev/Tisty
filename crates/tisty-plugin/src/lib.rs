@@ -17,6 +17,7 @@ pub mod contributes;
 pub mod create;
 pub mod directory;
 pub mod documents;
+pub mod family;
 pub mod fences;
 pub mod frame;
 #[cfg(feature = "contract")]

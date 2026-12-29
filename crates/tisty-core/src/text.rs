@@ -3,6 +3,10 @@ pub fn one_line(text: &str) -> String {
 }
 
 pub fn plainly(text: &str) -> String {
+    plain(text).chars().take(120).collect()
+}
+
+fn plain(text: &str) -> String {
     composed(
         &text
             .chars()
@@ -12,9 +16,12 @@ pub fn plainly(text: &str) -> String {
             .collect::<String>(),
     )
     .trim()
-    .chars()
-    .take(120)
-    .collect()
+    .to_string()
+}
+
+/// Somebody else's words on one line, with nothing in them that turns or hides what follows.
+pub fn plain_line(text: &str, most: usize) -> String {
+    plain(&one_line(text)).chars().take(most).collect()
 }
 
 /// A title only of spaces and marks that draw nothing names nothing, so it reads as untitled.

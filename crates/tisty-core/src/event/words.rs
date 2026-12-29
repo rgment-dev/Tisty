@@ -104,6 +104,15 @@ impl Handing {
 }
 
 impl Op {
+    /// Whether it says the person approved the words it tells of.
+    pub fn approves(&self) -> bool {
+        match self {
+            Self::DocAdd { d, .. } => d.said.as_ref().is_some_and(|said| said.agreed),
+            Self::DocSaid { d, .. } => d.agreed,
+            _ => false,
+        }
+    }
+
     pub fn unsigned(mut self) -> Self {
         let said = match &mut self {
             Self::DocAdd { d, .. } => {

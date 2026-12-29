@@ -391,3 +391,13 @@ fn a_step_of_a_locked_page_is_shown_held_and_refuses_words_without_writing() {
     );
     assert_eq!(events(&session), before);
 }
+
+#[test]
+fn a_steps_page_the_person_makes_holds_nobody_else() {
+    let (_tmp, session, task, step) = task_with_a_step();
+    made(&session, task, step, Some("Mine.\n")).unwrap();
+
+    let now = held(&session);
+    assert_eq!(now.state.docs.len(), 2);
+    assert!(now.state.docs.values().all(|one| one.hands.is_empty()));
+}

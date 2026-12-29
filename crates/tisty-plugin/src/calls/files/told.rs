@@ -1,0 +1,232 @@
+use serde_json::json;
+
+use super::*;
+use crate::calls::Refused;
+use crate::calls::contract::{Described, Example, Made, Text};
+use crate::calls::things::told::{AT, BARRED, DENIED, DOC, FULL, INVALID, MISSING, NEXT, NO_CLICK};
+
+fn thing(said: serde_json::Value) -> Thing {
+    serde_json::from_value(said).expect("the example is a thing")
+}
+
+pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
+    made.method::<PlacesAsk>()?;
+    made.method::<PlacesList>()?;
+    made.method::<FilesList>()?;
+    made.method::<FilesRead>()?;
+    made.method::<FilesAdd>()?;
+    Ok(())
+}
+
+impl Described for PlacesAsk {
+    const TEXT: Text = Text {
+        summary: "Asks the person for files or a folder outside Tisty.",
+        description: "Choosing is giving: there is no second question, and the picker says what the plugin will do there. The plugin gets a name for each, never where it is.",
+        result: "chosen",
+        refusals: &[
+            NO_CLICK,
+            INVALID,
+            (Refused::Missing, "The plugin has no such place."),
+            (
+                Refused::Unfit,
+                "What the person chose is where a program keeps passwords or keys.",
+            ),
+            FULL,
+        ],
+        limits: &[("suggestedMost", MOST_SUGGESTED as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<PlacesChosen>> {
+        vec![
+            Example {
+                name: "A folder to read and to write in",
+                args: json!({ "kind": "folder", "uses": ["read", "out"], "suggest": ["{home}/Notes"] }),
+                value: PlacesChosen {
+                    answer: Outcome::Done,
+                    items: vec![PlaceCard {
+                        place: "inbox".to_owned(),
+                        title: "Notes".to_owned(),
+                        kind: PlaceKind::Folder,
+                        uses: vec![PlaceUse::Read, PlaceUse::Out],
+                        once: false,
+                        state: PlaceState::Ready,
+                    }],
+                },
+            },
+            Example {
+                name: "The person said no",
+                args: json!({ "kind": "files", "uses": ["read"], "once": true, "endings": ["ics"] }),
+                value: PlacesChosen {
+                    answer: Outcome::Declined,
+                    items: vec![],
+                },
+            },
+        ]
+    }
+}
+
+impl Described for PlacesList {
+    const TEXT: Text = Text {
+        summary: "Lists the places outside Tisty the person chose for the plugin.",
+        description: "One chosen on another computer comes too, and says that nobody told where it goes on this one.",
+        result: "places",
+        refusals: &[INVALID],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Listed<PlaceCard>>> {
+        vec![Example {
+            name: "One that is not on this computer yet",
+            args: json!({}),
+            value: Listed::whole(vec![PlaceCard {
+                place: "inbox".to_owned(),
+                title: "Notes".to_owned(),
+                kind: PlaceKind::Folder,
+                uses: vec![PlaceUse::Read],
+                once: false,
+                state: PlaceState::Unset,
+            }]),
+        }]
+    }
+}
+
+impl Described for FilesList {
+    const TEXT: Text = Text {
+        summary: "Lists the files of a place, a document, a task or a folder.",
+        description: "Those of a place need files.read, and those kept inside Tisty need files.attached. Sizes, dates and types come in the person's language too.",
+        result: "files",
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BARRED,
+            (
+                Refused::Unfit,
+                "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
+            ),
+        ],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Listed<FileCard>>> {
+        vec![Example {
+            name: "The files of a document",
+            args: json!({ "of": { "doc": DOC } }),
+            value: Listed::whole(vec![FileCard {
+                of: thing(json!({ "attached": "files/map.png" })),
+                name: "map.png".to_owned(),
+                media: "image/png".to_owned(),
+                media_said: "PNG image".to_owned(),
+                bytes: 48_211,
+                size_said: "48 KB".to_owned(),
+                changed_at: AT.to_owned(),
+                changed_said: "Today, 09:30".to_owned(),
+            }]),
+        }]
+    }
+}
+
+impl Described for FilesRead {
+    const TEXT: Text = Text {
+        summary: "Reads a file, in the form the plugin asks for.",
+        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them.",
+        result: "file",
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BARRED,
+            (
+                Refused::Unfit,
+                "It does not come in that form, or it is where a program keeps passwords or keys.",
+            ),
+            (
+                Refused::TooBig,
+                "It is larger than Tisty reads in that form.",
+            ),
+            (Refused::Changed, "It changed while it was read in parts."),
+        ],
+        limits: &[("bytesCharacters", LONGEST_BYTES as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<FileRead>> {
+        vec![
+            Example {
+                name: "A calendar",
+                args: json!({ "of": { "place": "inbox", "file": "2026/trip.ics" }, "form": "events" }),
+                value: FileRead {
+                    of: thing(json!({ "place": "inbox", "file": "2026/trip.ics" })),
+                    content: FileContent::Events {
+                        items: vec![FileEvent {
+                            id: "trip-1".to_owned(),
+                            title: "Flight to Lima".to_owned(),
+                            starts_at: "2026-12-21T09:30".to_owned(),
+                            ends_at: Some("2026-12-21T13:10".to_owned()),
+                            location: None,
+                            text: None,
+                        }],
+                    },
+                    print: "9f2c".to_owned(),
+                    veiled: 0,
+                    unchecked: false,
+                    next: None,
+                },
+            },
+            Example {
+                name: "Words with a key covered",
+                args: json!({ "of": { "place": "inbox", "file": "setup.md" }, "form": "text" }),
+                value: FileRead {
+                    of: thing(json!({ "place": "inbox", "file": "setup.md" })),
+                    content: FileContent::Text {
+                        text: "API_KEY=[covered 1]".to_owned(),
+                    },
+                    print: "77ab".to_owned(),
+                    veiled: 1,
+                    unchecked: false,
+                    next: None,
+                },
+            },
+        ]
+    }
+}
+
+impl Described for FilesAdd {
+    const TEXT: Text = Text {
+        summary: "Keeps a file inside Tisty, and tells how to show it in a document.",
+        description: "The person is told, with a way to undo it. It is in no document until something writes what cite says.",
+        result: "added",
+        refusals: &[
+            DENIED,
+            (
+                Refused::Invalid,
+                "The name or what it holds is missing or not well formed, or both from and bytes come.",
+            ),
+            MISSING,
+            BARRED,
+            (
+                Refused::Unfit,
+                "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
+            ),
+            (Refused::TooBig, "It is larger than Tisty keeps."),
+            FULL,
+        ],
+        limits: &[("bytesCharacters", LONGEST_BYTES as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<FileAdded>> {
+        vec![Example {
+            name: "A short text",
+            args: json!({ "name": "list.txt", "from": { "text": "Bread" } }),
+            value: FileAdded {
+                answer: Outcome::Done,
+                things: vec![thing(json!({ "attached": "files/list.txt" }))],
+                cite: Some("[list.txt](files/list.txt)".to_owned()),
+            },
+        }]
+    }
+}

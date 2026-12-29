@@ -461,6 +461,7 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         | Op::RelayPass { .. }
         | Op::RelayShow { .. }
         | Op::AgentDraft { .. }
+        | Op::DocEntry { .. }
         | Op::DocGist { .. } => None,
         Op::DocArchive { id } => Some(Op::DocUnarchive { id: *id }),
         Op::DocUnarchive { id } => Some(Op::DocArchive { id: *id }),

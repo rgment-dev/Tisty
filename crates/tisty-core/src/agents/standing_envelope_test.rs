@@ -281,3 +281,52 @@ fn a_file_in_a_distro_with_an_envelope_is_written_with_lf_and_no_bom() {
     assert_eq!(room.round(std::slice::from_ref(&target)), [Standing::Wrote]);
     assert_eq!(raw(&target), format!("{COPILOT}One.\n").into_bytes());
 }
+
+#[test]
+fn a_mirror_with_the_same_head_writes_the_same_bytes_and_linux_ones_too() {
+    use crate::mirror::{Finish, Form, Part};
+
+    let room = room();
+    for said in [
+        "Spanish.\n",
+        "One\r\ntwo\r\n",
+        "\u{feff}One\ntwo",
+        "One\r\ntwo\n",
+        "",
+        " \n",
+    ] {
+        for envelope in [None, Some(COPILOT), Some(ANTIGRAVITY)] {
+            let mut target = enveloped_target(&room, ".x/a.md", said, envelope);
+            let form = Form {
+                part: Part::Body,
+                head: envelope.map(str::to_owned),
+            };
+            let card = target.pieces[0].card();
+            let finish = Finish {
+                endings: card.endings,
+                bom: card.bom,
+                open_end: card.open_end,
+            };
+            let doc = target.pieces[0].body().to_owned();
+            assert_eq!(
+                form.written(&doc, finish).unwrap(),
+                wanted(&target).unwrap(),
+                "{said:?}"
+            );
+
+            target.distro = true;
+            let linux = match finish.endings {
+                crate::mirror::Endings::AsIs => continue,
+                _ => Finish {
+                    open_end: finish.open_end,
+                    ..Finish::default()
+                },
+            };
+            assert_eq!(
+                form.written(&doc, linux).unwrap(),
+                wanted(&target).unwrap(),
+                "{said:?}"
+            );
+        }
+    }
+}

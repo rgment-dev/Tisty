@@ -256,9 +256,18 @@ pub struct Kept {
     pub agreed_by: Option<crate::event::DeviceId>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub agreed_knowing: bool,
+    /// Where the ids given to its entries lead, for those its body cannot tell by itself.
+    #[serde(default, skip_serializing_if = "crate::entry_names::Led::is_empty")]
+    pub entries_led: crate::entry_names::Led,
     /// Whoever last put it where it is: made, moved, archived or brought back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placed_by: Option<crate::event::DeviceId>,
+    /// Who else has words in it since the person last approved it whole; none is all theirs.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub hands: std::collections::BTreeSet<crate::model::Hand>,
+    /// Something in it was written by a plugin that conversed with an agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talked: bool,
 }
 
 #[cfg(test)]

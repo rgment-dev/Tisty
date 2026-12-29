@@ -189,7 +189,9 @@ impl Installed {
     }
 
     pub fn within_ceiling(&self, grant: &Grant) -> bool {
-        rule_of(&grant.id).is_some_and(|rule| self.provenance.allows(rule))
+        // What waits is not given, whatever a record says of it.
+        !crate::family::waits(&grant.id)
+            && rule_of(&grant.id).is_some_and(|rule| self.provenance.allows(rule))
     }
 
     // Approved one by one when first needed, never at install, and only among what the manifest names.
