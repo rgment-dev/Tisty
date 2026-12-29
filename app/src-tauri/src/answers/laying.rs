@@ -5,6 +5,7 @@ use super::papers::{Kept, book_of, named_anew, renaming, unwritten, writable};
 use crate::{Answer, Refusal, Session, UNFINISHED, held, signing};
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
+use tisty_core::api::syncing::agents::{self, HeaderFault};
 
 pub(crate) fn saved(
     session: &Mutex<Session>,
@@ -19,7 +20,9 @@ pub(crate) fn saved(
     let file = id.clone();
     let turn = turn.as_ref();
     super::turns::begun(&mut now, &file, turn)?;
-    let ready = writable(&now.state, &id).and_then(|()| ready_to_write(&now, &id, anyway, since));
+    let ready = writable(&now.state, &id)
+        .and_then(|()| ready_to_write(&now, &id, anyway, since))
+        .and_then(|ready| header_reads(&now, &id, &body).map(|()| ready));
     let ready = match ready {
         Ok(ready) => ready,
         Err(refused) => return super::turns::ended(&mut now, &file, turn, Err(refused), |_| true),
@@ -164,6 +167,24 @@ fn ready_to_write(
         since,
         anyway,
     })
+}
+
+fn header_reads(session: &Session, id: &str, body: &str) -> Answer<()> {
+    if !agents::claimed(body) {
+        return Ok(());
+    }
+    let was = docs::read(&session.paths.docs(), id).unwrap_or_default();
+    unbroken_header(&was, body)
+}
+
+/// Words whose header an assistant could no longer read stay with whoever writes them, told where it fails.
+pub(super) fn unbroken_header(was: &str, now: &str) -> Answer<()> {
+    match agents::header_fault(was, now) {
+        None => Ok(()),
+        Some(HeaderFault::Open) => Err(Refusal::of("agentHeaderOpen")),
+        Some(HeaderFault::Line(line)) => Err(Refusal::about("agentHeaderLine", &line)),
+        Some(HeaderFault::Lacks(key)) => Err(Refusal::about("agentHeaderLacks", key)),
+    }
 }
 
 pub(crate) enum Laid {

@@ -157,7 +157,9 @@ pub fn folders(state: &State, record: &Installed) -> Listed<FolderCard> {
             .collect(),
         false => HashSet::new(),
     };
-    let told = |id: FolderId| holding.contains(&id) || folder_reached(state, record, id);
+    let told = |id: FolderId| {
+        state.shows_folder(id) && (holding.contains(&id) || folder_reached(state, record, id))
+    };
     let mut folders: Vec<&Folder> = state.folders.values().filter(|one| told(one.id)).collect();
     folders.sort_by(|one, other| (&one.order, one.id).cmp(&(&other.order, other.id)));
     let cards = folders.into_iter().map(|one| FolderCard {

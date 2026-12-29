@@ -322,10 +322,10 @@ Its card stays where you wrote it.
 
 **Good to know about parts**
 
-- A task with parts shows **▣ 3/7** where its steps would count. Its parts fold beneath it.
+- A task with parts shows a thin bar and **3/7** where its steps would count. Its parts fold beneath it.
 - It unfolds them in any view. The ones that view leaves out wait folded under «3 more outside this view», until you ask.
-- A task with a date, a deadline and parts shows a thin bar. It compares how much of its time has gone with how many of its parts are closed. It reads **On track**, **Running slow** or **Won't make it**. The folded **Underway** band counts the ones falling behind.
-- Elsewhere, each part names its whole with **⌂**.
+- With a date and a deadline, that bar also compares how much of its time has gone with how many of its parts are closed. It reads **On track**, **Running slow** or **Won't make it**. The folded **Underway** band counts the ones falling behind.
+- Elsewhere, each part shows the name of its whole, beside a layers icon.
 - Beside the page, **Parts** takes a new one on its own line.
 - **Part of another…** finds the task it belongs to by name.
 - **Let it go** detaches a part.

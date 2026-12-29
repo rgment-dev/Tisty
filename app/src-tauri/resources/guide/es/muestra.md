@@ -60,9 +60,9 @@ Dentro de Agentes:
 
 - **En la barra lateral**, el documento se llama por su primer título, o por el `name` de su skill, y va en su sección: skills, reglas, hooks o memoria.
   Los archivos de una skill van juntos en una sola fila.
-- **Al crearlo** con **Documento nuevo** dentro de la carpeta de un agente de tu equipo, ya empieza con su línea `agent:` puesta.
+- **Al crearlo** con **Regla nueva** dentro de la carpeta de un agente de tu equipo, ya empieza con su línea `agent:` puesta.
   Tú solo escribes la regla.
-  En **Todos tus equipos**, que no es la carpeta de un solo agente, crea un documento común, sin línea `agent:`.
+  En **Todos tus equipos**, que no es la carpeta de un solo agente, la empiezas desde el **+** de **Reglas**.
 - **Al abrirlo**, el documento no se ve como esta hoja.
   Se abre en su propia ficha, la del complemento **Agentes**, sin nada al lado.
   Arriba: las etiquetas del tipo, el nivel y el estado, como **Regla**, **Claude** y **Al día**, y el nombre en grande.

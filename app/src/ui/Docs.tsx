@@ -2,7 +2,6 @@ import { open as pick } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Design } from "tisty-editor/read";
 import { acrossOf, type Head, laidIn, sheetFor } from "tisty-editor/read";
-import { agentHead } from "../agentDocs";
 import { agentsTree } from "../agentsSync";
 import {
   leavesRoom,
@@ -38,6 +37,7 @@ import {
 import { freshFence } from "../diagrams";
 import { draftTyped, keepDraftsOf } from "../drafts";
 import {
+  brainstormIn,
   notedIn,
   typeIn,
   withDesign,
@@ -46,7 +46,6 @@ import {
   withPaper,
   withSheets,
 } from "../front";
-import { keptApart } from "../keptApart";
 import { setAsideToo } from "../keptAside";
 import { caretFor, caretLeft } from "../lastDoc";
 import { asideRoom, MIDDLE_FROM } from "../layout";
@@ -90,6 +89,7 @@ import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
 import DiaryDoor from "./DiaryDoor";
 import { type DocReach, useDocReach } from "./editorReach";
 import { Focused, useFocusMode } from "./Focusing";
+import { useHeaderKept } from "./headerKept";
 import KeptAside from "./KeptAside";
 import LastWords from "./LastWords";
 import { PageMore, type Viewing } from "./liveSheet";
@@ -259,6 +259,7 @@ export default function Docs({
     waiting,
     setWaiting,
     heldOpen,
+    misheaded,
     saved,
     behind,
     keep,
@@ -618,6 +619,7 @@ export default function Docs({
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
   const cardDown = useCardFell(open?.file);
   const { plugins } = useHosted();
+  const ways = useSheetWays();
   // Seen as Markdown it is a document with no card, whoever would draw one.
   const cardPlain = sheetHere.asked;
   const cardHere = useCardHere(
@@ -646,7 +648,10 @@ export default function Docs({
       .then((one) => (onSeeTask ?? onTask)?.(one))
       .catch(() => {});
 
-  const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !still, !still);
+  // An agent's file is shown one way: Markdown is for whoever writes on the card, or where the card failed.
+  const cardOf = lentWaits ? keepersOf(FOLDER, plugins, ways)[0]?.id : lent?.plugin;
+  const fixed = lentOn && ofAgent;
+  const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !still && !fixed, !still);
   // Ctrl+S keeps what is written at once, and the foot of the page says so for a moment.
   const keptNow = useKeptNow(flush);
   useWordsBackOnReturn(Boolean(open));
@@ -667,7 +672,7 @@ export default function Docs({
         : undefined;
   const pages = useMemo(() => pagesOf(known, open?.file), [known, open?.file]);
   const [picked, setPicked] = useState<Picked | null>(null);
-  const leafy = Boolean(own && !own.pageOf);
+  const leafy = Boolean(own && !own.pageOf && !brainstormIn(body));
   const { linkable, headsOf } = useLinkable(known, open?.file);
   const slashAsks = useSlashAsks({
     bolted: still,
@@ -772,7 +777,6 @@ export default function Docs({
   const awaited = drawnAt === "opening" || (drawnAt === "open" && sheetHere.waiting);
   const settling = kind !== null && !sheetHere.plain && awaited;
   const staged = ownSheet || settling;
-  const ways = useSheetWays();
   const cardSet = aroundCard(plugins, ways);
   const typeAway = kind !== null && drawnAt === "none" ? { kind } : null;
   cardedIn.current = (one) =>
@@ -804,19 +808,10 @@ export default function Docs({
   useEffect(() => {
     if (reader) setMarkdownOf(null);
   }, [reader]);
-  // The header of a skill and the lines of a hook are on the card, out of reach of whoever writes under it.
+  // The lines Tisty keeps above an agent's words are on its card, out of reach of whoever writes under it.
   const keeps = lentOn && ofAgent;
-  const plain = keeps && reads && carded.writing;
-  // Whether the header is apart is settled once per edit.
-  const apart = useRef<{ file: string; apart: boolean } | null>(null);
-  let head = "";
-  if (!keeps || !open) apart.current = null;
-  else {
-    const [least, most] = [agentHead(body), keptApart(body)];
-    if (!plain || apart.current?.file !== open.file)
-      apart.current = { file: open.file, apart: most !== least };
-    head = apart.current.apart ? most : least;
-  }
+  const plain = keeps && !still && !agent.held && (!reads || carded.writing);
+  const head = useHeaderKept({ file: open?.file ?? null, body, keeps, plain, misheaded, carded });
   // A card that comes or goes changes which words the page holds, so it starts over rather than keep some under another head.
   const parted = useRef({ file: "", headed: false, turns: 0 });
   const headOf = useRef(new Map<string, string>());
@@ -831,7 +826,8 @@ export default function Docs({
   const viewing: Viewing = plain
     ? { markdown: true, onTurn: () => undefined }
     : {
-        markdown: Boolean(open) && markdownOf === open?.file,
+        fixed,
+        markdown: !fixed && Boolean(open) && markdownOf === open?.file,
         onTurn: (markdown) => setMarkdownOf(markdown ? (open?.file ?? null) : null),
       };
   const bars: AsksBars | undefined = open
@@ -986,7 +982,7 @@ export default function Docs({
   const docReachNow = useRef<() => DocReach | null>(() => null);
   docReachNow.current = () =>
     open && staged
-      ? { id: open.id, history: past.show }
+      ? { id: open.id, history: past.show, turns: true }
       : open
         ? {
             id: open.id,
@@ -995,6 +991,7 @@ export default function Docs({
             sheets: laidHere ? undefined : { on: sheets, set: (on) => turnSheets(on) },
             landscape: laidHere || !sheets ? undefined : { on: landscape, set: turnLandscape },
             widens: widensHere,
+            turns: !fixed,
           }
         : null;
   useDocReach(docReachNow);
@@ -1013,7 +1010,6 @@ export default function Docs({
     else onFolder?.(known.find((one) => one.file === asked)?.folder ?? null);
   };
   // Said before the card answers, so the line over it stays from one document to the next.
-  const cardOf = lentWaits ? keepersOf(FOLDER, plugins, ways)[0]?.id : lent?.plugin;
   const drawnBy = sheetHere.mounted?.plugin ?? (cardDown ? undefined : cardOf);
   const turnSheet = (plain: boolean) => {
     flush();
@@ -1144,6 +1140,7 @@ export default function Docs({
               <SheetBorder
                 plugin={drawnBy}
                 plain={sheetHere.asked}
+                always={!sheetHere.mounted}
                 onTurn={turnSheet}
                 shared={
                   !panelled && (

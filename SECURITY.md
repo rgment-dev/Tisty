@@ -98,7 +98,9 @@ earlier release does not receive them. Always use the
   for you: updating (or, once you turn on automatic updates, the download that
   follows a newer version by itself), the guide, the help's pictures, a link's
   preview, the pictures from the internet in the viewer of a file from outside,
-  connecting a cloud, and sharing. A copy from the Microsoft Store asks Windows
+  updating the directory of plugins or installing one from it, connecting a
+  cloud, and sharing. A plugin you allowed to reach servers asks them on its own.
+  A copy from the Microsoft Store asks Windows
   what the Store has for it and reads the Store's catalog, and the manifest only
   if the catalog does not answer. Each one is written out in
   [PRIVACY.md](PRIVACY.md), down to the headers.
@@ -151,7 +153,8 @@ earlier release does not receive them. Always use the
   than the key below. The rule that nothing older than what is running may be
   offered belongs to the feed: what the Store offers is the Store's to decide,
   and Tisty shows that offer whatever number comes with it.
-- **What the world sends is read to a limit, never to the end.** A request goes
+- **What the world sends is read to a limit, never to the end.** Apart from
+  what a plugin asks of the hosts you approved for it, told below, a request goes
   to an address Tisty did not choose only when you press a button for it: a
   link's preview, which asks the page and then the picture it names, possibly
   on another site, the pictures from the internet in the viewer of a file from
@@ -173,8 +176,9 @@ earlier release does not receive them. Always use the
   where the system gives none, but never one you turned down in Windows. So a
   certificate taken back early is not noticed here.
 - **What reaches Tisty from outside is a stranger's word.** Tisty answers to four
-  addresses, and any page can fire them. `tisty://open?path=…` shows, read-only,
-  only an absolute path on a local disk to an existing `.md`, `.markdown`, `.txt`,
+  addresses, five on Windows, and any page can fire them.
+  `tisty://open?path=…` shows, read-only, only an absolute path on a local
+  disk to an existing `.md`, `.markdown`, `.txt`,
   `.ics` or `.ical` file, with no `..` in it. `tisty://edit?link=…` takes only an
   `https` link on `tisty.cl`, `folio.tisty.app` or the private address Folio
   signs in `domains/hosts.json`. Tisty asks you before anything leaves, and then
@@ -191,7 +195,9 @@ earlier release does not receive them. Always use the
   and when this computer holds no such document the viewer opens and says so;
   every link to a document that is not here shares that one window, so a page
   firing identifiers by the hundred opens one window. It writes nothing and tells
-  the page that fired it nothing.
+  the page that fired it nothing. `tisty://notice?id=…`, on Windows only, is what
+  a plugin's notice points at: it works only with the identifier of the last
+  notice of a plugin, and opens only what that notice named.
 - **Synchronisation is yours.** Tisty copies files into a folder you name, and
   whatever already keeps that folder in step between your machines is what moves
   them — or into a cloud of your own that it reaches itself. Syncing has no
@@ -228,7 +234,8 @@ earlier release does not receive them. Always use the
   third-party code into the process or the window. A plugin runs its code in a
   frame of its own and in that frame's workers: the frame has no origin it
   shares with Tisty, is served from its own scheme under a policy that lets it
-  load only its own package's files, and reaches nothing of Tisty but the calls
+  load only its own package's files and what Tisty lends it of a document, and
+  reaches nothing of Tisty but the calls
   its manifest declares and you approved. The window checks each call before it
   runs and cuts it off when it takes too long. A test opens such a frame in a
   real WebView2 on every Windows build and fails if it reaches any of Tisty's

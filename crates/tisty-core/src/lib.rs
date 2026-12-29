@@ -25,6 +25,7 @@ pub mod config;
 pub mod counting;
 pub mod crossing;
 pub(crate) mod dated;
+pub mod diagrams_folder;
 pub mod diary;
 pub mod diary_day;
 pub mod docs;

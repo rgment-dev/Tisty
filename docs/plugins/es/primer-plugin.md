@@ -8,21 +8,19 @@ Esta guía parte de una plantilla que muestra tus tareas abiertas. Al terminar, 
 
 - Node.js 22.18 o posterior
 - Git
-- Tisty 1.61 o posterior. Hasta que sea la versión estable, descarga una versión de prueba en [GitHub](https://github.com/rgment-dev/Tisty/releases).
+- [Tisty 1.61](https://www.tisty.app/es/) o posterior
 - Edge o Chrome, para ejecutar las pruebas
 - Conocimientos básicos de TypeScript
 
 ## Paso 1: Crea el proyecto
 
-Ejecuta estos comandos en la carpeta de tus proyectos:
+Ejecuta este comando en la carpeta de tus proyectos:
 
 ```sh
-git clone --depth 1 --filter=blob:none --sparse https://github.com/rgment-dev/Tisty tisty-creator
-git -C tisty-creator sparse-checkout set npm/create-plugin
-node tisty-creator/npm/create-plugin/create.mjs mi-plugin
+npm create tisty-plugin mi-plugin
 ```
 
-Los dos primeros descargan el creador de plugins en la carpeta `tisty-creator`. El tercero lo ejecuta: pide el nombre que se muestra, el autor y tu usuario de GitHub, y deja el proyecto en `mi-plugin`. El nombre de esa carpeta es el identificador del plugin.
+La primera vez, npm pide permiso para descargar `create-tisty-plugin`, el creador de plugins: responde `y`. El creador pide el nombre que se muestra, el autor y tu usuario de GitHub, y deja el proyecto en `mi-plugin`. El nombre de esa carpeta es el identificador del plugin.
 
 ## Paso 2: Compila el plugin
 
@@ -47,8 +45,6 @@ El plugin agrega dos cosas:
 
 - **Tareas abiertas**, una página en la barra lateral.
 - **Agregar una tarea para revisar las abiertas**, un comando en la paleta de acciones (`Ctrl`/`⌘` + `Shift` + `P`).
-
-![La página «Tareas abiertas» del plugin, con tres tareas y una de ellas vencida](../../../assets/screens/plugins/es-tareas-abiertas.png)
 
 ## Paso 4: Modifica el plugin
 
@@ -101,10 +97,10 @@ Para ver el cambio en Tisty, elimina el plugin en **Configuración › Complemen
 
 ## Prueba otro ejemplo
 
-Para partir de un plugin que se conecta a un sitio, con ajustes, un token y trabajo en segundo plano, agrega `--example`:
+Para partir de un plugin que se conecta a un sitio, con ajustes, un token y trabajo en segundo plano, agrega `-- --example`:
 
 ```sh
-node tisty-creator/npm/create-plugin/create.mjs mis-pull-requests --example pull-requests
+npm create tisty-plugin mis-pull-requests -- --example pull-requests
 ```
 
 Crea una tarea por cada pull request de GitHub con una etiqueta.

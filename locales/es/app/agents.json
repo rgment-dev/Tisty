@@ -219,7 +219,6 @@
   "agentsBringIn": "Traer a Agentes",
   "agentsBothBring": "Tisty nunca trajo este archivo. Si lo traes a Agentes, queda como está, como un documento de este equipo.",
   "agentsMoreTitle": "Traer otro archivo",
-  "agentsNewRuleIn": "Regla nueva en {{name}}",
   "agentsMoreLead": "Estos son los archivos de agentes de este equipo que todavía no están en Agentes. Elige qué traer:",
   "agentsMoreNone": "Todos los archivos de agentes de este equipo ya están en Agentes.",
   "agentsBring": "Traer",

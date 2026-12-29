@@ -39,10 +39,7 @@ vi.mock("../core", () => ({
   },
 }));
 
-import { readFileSync } from "node:fs";
 import { spawned } from "../making";
-import { OFFICIAL_ICONS } from "../officialIcons";
-import { above } from "./above";
 
 beforeEach(() => {
   store.folders = [];
@@ -85,15 +82,5 @@ describe("making a document that another one will point at", () => {
 
     expect(store.folders).toEqual([]);
     expect(store.wrote).toEqual([]);
-  });
-});
-
-describe("the diagrams' folder as the core knows it", () => {
-  const core = readFileSync(above("crates/tisty-core/src/dressing.rs"), "utf8");
-  const constant = (name: string) => core.match(new RegExp(`${name}: &str = "([^"]+)"`))?.[1];
-
-  it("wears the look the core dresses it in", () => {
-    expect(OFFICIAL_ICONS.diagrams).toBe(constant("DIAGRAMS_ICON"));
-    expect(constant("DIAGRAMS_HUE")).toBeDefined();
   });
 });

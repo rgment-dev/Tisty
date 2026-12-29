@@ -32,7 +32,8 @@ pub(super) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refuse
     if let Some(twin) = state
         .under(parent)
         .into_iter()
-        .find(|one| one.id != id && tisty_core::text::folded(&one.name) == wanted)
+        .filter(|one| one.id != id && state.shows_folder(one.id))
+        .find(|one| tisty_core::text::folded(&one.name) == wanted)
     {
         return Err(Refused::Tool(format!(
             "{:?} already names a folder beside it, at {}. Nothing changed.",
@@ -47,10 +48,10 @@ pub(super) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refuse
         ));
     }
     store
-        .write_one(Op::FolderRename {
+        .write_batch(state.as_seen_here(vec![Op::FolderRename {
             id,
             d: Name { name: name.clone() },
-        })
+        }]))
         .map_err(hitch)?;
     Ok(told(
         format!("Renamed the folder {was:?} to {name:?}; what it holds stays in it."),
@@ -97,14 +98,14 @@ pub(super) fn move_folder(paths: &Paths, args: &Value) -> Result<Value, Refused>
     }
     let order = tisty_core::order::last_of(state.under(under).iter().map(|one| one.order.as_str()));
     store
-        .write_one(Op::FolderMove {
+        .write_batch(state.as_seen_here(vec![Op::FolderMove {
             id,
             d: Filed {
                 folder: Some(under),
                 page_of: None,
                 order: Some(order),
             },
-        })
+        }]))
         .map_err(hitch)?;
     let landed = match under {
         Some(at) => format!("inside {}", trail(&state, at)),

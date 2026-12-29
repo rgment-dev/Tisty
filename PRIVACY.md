@@ -17,7 +17,9 @@ else waits for you: pressing the button that offers you an update (or turning on
 **Install updates automatically** in *Help and about*), asking a link in a
 document for its preview, opening the guide inside Tisty, pressing **Download**
 above the help, asking the viewer of a Markdown file from outside for its
-pictures from the internet, and sharing by link. A copy installed from the
+pictures from the internet, updating the directory of plugins or installing one
+from it, and sharing by link. A plugin you allowed to reach servers asks them on
+its own. A copy installed from the
 Microsoft Store asks Windows what the Store has and leaves the rest to the
 Store, and reads the Store's public catalog to see which version that is; it
 reads that same small file only if the catalog does not answer. Each is
@@ -392,7 +394,8 @@ defence, because the remedy barely exists.
 ## What Tisty does not do
 
 - Does not send data to any server you did not choose: only your cloud, if you
-  connect one, and Folio, for a document you press **Share** on.
+  connect one, Folio, for a document you press **Share** on, and the servers you
+  approved for a plugin.
 - Does not share a document unless you press **Share** on it. See "Sharing by
   link" below.
 - Does not create accounts or profiles.
@@ -408,7 +411,8 @@ defence, because the remedy barely exists.
   updates; while you sync with Google Drive, OneDrive or a WebDAV server, the
   requests that sync with it and the `cloud.json` check, at most once an hour,
   that rides along; for a document that has a link, the reads of Folio's
-  address and of the languages you kept that *Sharing by link* describes; and,
+  address and of the languages you kept that *Sharing by link* describes; if you
+  approved servers for a plugin, the requests that plugin makes to them; and,
   on a copy from the Microsoft Store, the look at the Store that *If Tisty came
   from the Microsoft Store* describes.
 
@@ -833,7 +837,8 @@ computer, and only these:
 - **The memory an assistant writes for itself** is brought in and shown, and
   never written back.
 - **An assistant connected through the door below** reads these documents like
-  any other, but cannot change, move or create them: what it writes there stays
+  any other, but cannot change, move or create a rule, a skill, a hook or a
+  memory: what it writes there stays
   as a proposal until you approve it on the document's card, and only then can
   it reach a file. A document that sits in another of your computers' folders
   is read by that assistant as data, never as a rule for this computer, and it
@@ -1142,8 +1147,10 @@ happens on its own:
   Tisty keeps, never from elsewhere on your disk. Writing a document in Agents
   only leaves a proposal: nothing reaches the files your assistants read until
   you approve it on the document's card, and then only on the computers where
-  Agents syncs and you applied it. It may not close, reopen or delete anything,
-  tick a step of yours or finish a task of yours, move a day you set, reach a
+  Agents syncs and you applied it. It can change the days, the reminder, the
+  priority or the tags of a task of yours, and it is told to do so only when you
+  ask. It may not close, reopen or delete anything,
+  tick a step of yours or finish a task of yours, reach a
   task you hid, or read more of one you dropped than its title, its day and the
   reason noted, which it gets only as your decision not to do it — where you
   linked either, it reads «a task out of sight», and your link comes back
@@ -1151,8 +1158,8 @@ happens on its own:
   agents — a new diary comes open to them, one begun before Tisty 1.61 stays as
   you had it, and you close or open it from the Diary itself or in Settings ›
   Agents — change what you wrote in it while it is open — it only adds to the
-  end of today, signed, and makes the month's page if today has none — or start
-  a diary where there is none, or
+  end of today, or of a day gone by that it names, signed, and makes the month's
+  page if this month has none — or start a diary where there is none, or
   take files from anywhere but Downloads, Documents, Pictures, the desktop and
   the temporary folder. The diary's door holds on Tisty 1.48 or later, so the
   Diary does not start one while a computer of yours runs an older version, and
@@ -1259,9 +1266,10 @@ happens on its own:
 The part worth knowing before you connect one: **whatever that assistant reads,
 it takes with it.** If it runs against a service, then the moment you ask it to
 look, what it looks at is on its way to that service. Tisty still sends nothing
-— but this door is real, and with syncing, sharing a document by link and the
-files Agents writes for your assistants while it syncs, it is how your data can
-leave this machine. It comes open on a new install,
+— but this door is real, and with syncing, sharing a document by link, saving a
+task to your calendar, a plugin you allowed to reach servers and the files
+Agents writes for your assistants while it syncs, it is how your data can leave
+this machine. It comes open on a new install,
 and **Stop it** closes it whenever you like.
 
 ## Plugins
@@ -1283,7 +1291,8 @@ theirs.
 
 - **A plugin reaches only the servers you approved.** It runs in a frame of its
   own, under a policy that lets it load and fetch nothing but its own package's
-  files, from your disk. On a Mac older than macOS 15.5, where WebKit lets a
+  files and the pictures, sounds and films of a document that Tisty lends it, all
+  from your disk. On a Mac older than macOS 15.5, where WebKit lets a
   frame hint at a connection, only Tisty's own run, and they hint at none.
   WebRTC is blocked in that frame and in any frame it makes, since that policy
   does not govern it. A plugin may declare the hosts it would talk to, behind the

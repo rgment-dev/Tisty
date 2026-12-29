@@ -322,10 +322,10 @@ Su tarjeta queda donde la escribiste.
 
 **Lo que conviene saber de las partes**
 
-- Una tarea con partes muestra **▣ 3/7** donde contaría sus pasos. Sus partes se pliegan debajo.
+- Una tarea con partes muestra una barra fina y **3/7** donde contaría sus pasos. Sus partes se pliegan debajo.
 - Las despliega en cualquier vista. Las que esa vista deja fuera esperan plegadas bajo «3 más fuera de esta vista», hasta que las pidas.
-- Una tarea con fecha, fecha límite y partes muestra una barra fina. Compara cuánto de su plazo pasó con cuántas de sus partes están cerradas. Dice **Va al día**, **Va lenta** o **No llega**. El tramo plegado **En curso** cuenta las que se están quedando atrás.
-- En otras vistas, cada parte nombra a su tarea con **⌂**.
+- Con fecha y fecha límite, esa barra también compara cuánto de su plazo pasó con cuántas de sus partes están cerradas. Dice **Va al día**, **Va lenta** o **No llega**. El tramo plegado **En curso** cuenta las que se están quedando atrás.
+- En otras vistas, cada parte muestra el nombre de su tarea, junto a un ícono de capas.
 - Junto a la página, **Partes** recibe una nueva en su propia línea.
 - **Es parte de otra…** busca por nombre la tarea a la que pertenece.
 - **Soltarla** la separa.

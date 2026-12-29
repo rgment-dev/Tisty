@@ -32,6 +32,8 @@ pub struct Folder {
     pub placed_by: Option<crate::event::DeviceId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub computer: Option<crate::event::DeviceId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<crate::diagrams_folder::Made>,
 }
 
 impl Folder {
@@ -46,6 +48,7 @@ impl Folder {
             archived: false,
             placed_by: None,
             computer: None,
+            made: None,
         }
     }
 }

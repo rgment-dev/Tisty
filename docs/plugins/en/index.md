@@ -4,9 +4,6 @@ Plugins add features to Tisty: pages, commands, blocks for documents and connect
 
 To start, you need Node.js 22.18, Git, Tisty 1.61, Edge or Chrome and basic knowledge of TypeScript.
 
-> [!NOTE]
-> Plugins arrive with Tisty 1.61, which is being tested. The current stable version, 1.60, does not support them. Test versions are published on [GitHub](https://github.com/rgment-dev/Tisty/releases).
-
 ## Where to start
 
 | If you want to… | Read |

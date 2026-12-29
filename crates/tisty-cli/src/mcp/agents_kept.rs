@@ -108,11 +108,14 @@ const PROPOSE: &str = "To change its text, propose it with `doc_edit`: `mode: \"
                        on the document's card.";
 const TELL: &str = "To make a new rule, skill, hook or memory there, propose it with `doc_create` \
                     and `agent`; to change one, `doc_edit` on it. The person places, approves and \
-                    applies it in the window; anything else, tell them and they do it from there.";
+                    applies it in the window; anything else, tell them and they do it from there. An \
+                    ordinary document never goes in AGENTS: create or move it in any other folder, \
+                    or in none by leaving `folder` out.";
 
 const OFF: &str = "The Agents plugin is not installed or is turned off here, so an assistant's files take \
                    no proposal now. Tell the person what you would change, and that they can install \
-                   Agents or turn it on in Settings › Plugins; once it is on, propose it again.";
+                   Agents or turn it on in Settings › Plugins; once it is on, propose it again. An \
+                   ordinary document goes in any other folder, or in none.";
 
 fn then<'a>(paths: &Paths, on: &'a str) -> &'a str {
     match went(paths) {

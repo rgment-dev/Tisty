@@ -235,9 +235,12 @@ pub fn folder_rename(
     id: String,
     name: String,
 ) -> Answer<()> {
+    renamed(&mut held(&session), &id, &name)
+}
+
+pub fn renamed(session: &mut Session, id: &str, name: &str) -> Answer<()> {
     let id = id.parse().map_err(|_| Refusal::of("noSuchFolder"))?;
-    let name = named_folder(&name)?;
-    let mut session = held(&session);
+    let name = named_folder(name)?;
     if !session.state.folders.contains_key(&id) {
         return Err(Refusal::of("noSuchFolder"));
     }
@@ -247,7 +250,8 @@ pub fn folder_rename(
         d: tisty_core::event::Name { name },
     };
     stays_hooked(&session.state, std::slice::from_ref(&op))?;
-    session.commit(op)?;
+    let ops = session.state.as_seen_here(vec![op]);
+    session.commit_all(ops)?;
     Ok(())
 }
 
@@ -355,6 +359,7 @@ pub fn folder_file(
     super::agents_moving::folder_resolved(&session.state, id, parent)?;
     let ops = beside_folders(&session.state, id, parent, before);
     stays_hooked(&session.state, &ops)?;
+    let ops = session.state.as_seen_here(ops);
     session.commit_all(ops)?;
     let went = super::agents_homes::under(&session.state, id);
     super::agents_homes::moved_here(&mut session, &went)
@@ -366,30 +371,33 @@ pub fn folder_away(
     id: String,
     away: bool,
 ) -> Answer<()> {
+    chosen(&session, |session| put_away(session, &id, away))
+}
+
+pub fn put_away(session: &mut Session, id: &str, away: bool) -> Answer<()> {
     let id = id.parse().map_err(|_| Refusal::of("noSuchFolder"))?;
-    chosen(&session, |session| {
-        let Some(folder) = session.state.folders.get(&id) else {
-            return Err(Refusal::of("noSuchFolder"));
-        };
-        // A folder inside one the archive already holds has no say of its own, either way.
-        if folder
-            .parent
-            .is_some_and(|up| session.state.folder_away(up))
-        {
-            return Err(Refusal::of("folderAway"));
-        }
-        if folder.archived == away {
-            return Ok(());
-        }
-        let op = if away {
-            Op::FolderArchive { id }
-        } else {
-            Op::FolderUnarchive { id }
-        };
-        stays_hooked(&session.state, std::slice::from_ref(&op))?;
-        session.commit(op)?;
-        Ok(())
-    })
+    let Some(folder) = session.state.folders.get(&id) else {
+        return Err(Refusal::of("noSuchFolder"));
+    };
+    // A folder inside one the archive already holds has no say of its own, either way.
+    if folder
+        .parent
+        .is_some_and(|up| session.state.folder_away(up))
+    {
+        return Err(Refusal::of("folderAway"));
+    }
+    if folder.archived == away {
+        return Ok(());
+    }
+    let op = if away {
+        Op::FolderArchive { id }
+    } else {
+        Op::FolderUnarchive { id }
+    };
+    stays_hooked(&session.state, std::slice::from_ref(&op))?;
+    let ops = session.state.as_seen_here(vec![op]);
+    session.commit_all(ops)?;
+    Ok(())
 }
 
 #[tauri::command]

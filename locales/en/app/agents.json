@@ -219,7 +219,6 @@
   "agentsBringIn": "Bring it into Agents",
   "agentsBothBring": "Tisty has never brought this file. Bring it into Agents and it stays as it is, as a document of this computer.",
   "agentsMoreTitle": "Bring another file",
-  "agentsNewRuleIn": "New rule in {{name}}",
   "agentsMoreLead": "These are the agent files on this computer that are not in Agents yet. Choose what to bring:",
   "agentsMoreNone": "Every agent file on this computer is already in Agents.",
   "agentsBring": "Bring",

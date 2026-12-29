@@ -20,7 +20,7 @@ Y si quieres, Tisty escribe por debajo el archivo que lee cada agente.
 
 ## Qué es y cuándo te sirve
 
-Agentes es una carpeta de tu Biblioteca, arriba de todo, con el icono de un robot.
+Agentes es una carpeta de tu Biblioteca, con el icono de un robot.
 La cuida el complemento **Agentes**, y está en tu barra lateral desde el primer día, en gris, hasta que traes algo.
 Cada documento que tiene adentro es un archivo de un agente: una **regla**, una **skill** o su **memoria**.
 Trabaja con Claude Code, Codex, GitHub Copilot CLI, Gemini CLI y Cursor.
@@ -55,7 +55,7 @@ Agentes no lleva ninguna palabra al lado: su página te dice cómo está.
 2. **Traída, sin sincronizar**: el robot y el nombre como cualquier carpeta. Al pasar el puntero, ves cuántos documentos tiene, como cualquier carpeta. Un clic abre su página. Ahí una línea dice «No se sincroniza con tus agentes · Sincronizar», donde **Sincronizar** es un enlace. Su botón derecho ofrece **Sincronizar**, **Buscar de nuevo** y **Ocultar de la barra**.
 3. **Sincronizando**: en la barra se ve igual. En su página, el robot va en **coral**, y ahí está **Dejar de sincronizar**. Su botón derecho ofrece **Dejar de sincronizar**, **Buscar de nuevo** y **Ocultar de la barra**, que antes te pide dejar de sincronizar.
 
-El coral es solo de Agentes: el morado es de los diagramas.
+El coral es solo de Agentes.
 Lo que espera tu decisión, como un archivo cambiado por fuera o una propuesta de tu agente, no aparece en la barra.
 Mientras sincroniza, la página de Agentes lo nombra en **Esperan por ti**, con un enlace a la ficha de cada documento. Los archivos por decidir están también en **Configuración › Agentes › Carpeta Agentes**.
 
@@ -64,7 +64,7 @@ Sus subcarpetas, como **Agentes › Este equipo · Casa › Claude**, tienen un 
 
 - **Traer otro archivo**;
 - **Pausar la sincronización con Claude** o, en pausa, **Reanudar la sincronización con Claude**;
-- **Documento nuevo**;
+- **Regla nueva**;
 - **Ocultar de la barra**;
 - **Eliminar**.
 
@@ -82,7 +82,7 @@ En la barra lateral, ni siquiera se deja arrastrar.
 Una carpeta de adentro, como **Claude** o una tuya dentro de ella, no se mueve: ahí la lee su agente. Sus documentos sí, con **Mover a**.
 Una carpeta tuya de afuera tampoco entra.
 Un documento de otra carpeta tampoco entra, ni siquiera como página de uno de Agentes. La única excepción es un documento que ya es el archivo de un agente, con su línea `agent:`.
-Lo que quieras sumar a tus agentes lo traes con **Traer otro archivo** o lo escribes con **Documento nuevo**.
+Lo que quieras sumar a tus agentes lo traes con **Traer otro archivo** o lo escribes con **Regla nueva**.
 Sacar una regla de Agentes sí se puede, como cuenta **Sacar una regla y su archivo**.
 
 ## Empezar
@@ -205,17 +205,17 @@ En ese caso, cópiala a la carpeta de un agente, que también puede estar en **T
 
 ### Una regla nueva, sin escribir la línea `agent:`
 
-Botón derecho sobre la carpeta de un agente de tu equipo, y elige **Documento nuevo**.
+Botón derecho sobre la carpeta de un agente de tu equipo, y elige **Regla nueva**.
 El documento ya empieza como una regla de ese agente, con su línea `agent:` puesta.
 Lo que crea depende de la carpeta:
 
 - **En la carpeta de un agente**, primero su archivo principal, mientras ningún documento lo tenga: `CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md` o, en Gemini, `tisty-rules.md`. Después, un archivo de su carpeta de reglas: `rules/rule.md` en Claude, `instructions/rule.instructions.md` en Copilot.
-- **Codex y Gemini** leen un solo archivo de reglas. Cuando un documento ya lo tiene, **Documento nuevo** en su carpeta abre ese mismo, para que sumes ahí lo nuevo.
-- En **Todos tus equipos**, en **Cursor** y en Agentes misma, **Documento nuevo** crea un documento común, sin línea `agent:`. Cursor no tiene archivo de reglas.
+- **Codex y Gemini** leen un solo archivo de reglas. Cuando un documento ya lo tiene, **Regla nueva** en su carpeta abre ese mismo, para que sumes ahí lo nuevo.
+- En **Todos tus equipos**, en **Cursor** y en Agentes misma no sale **Regla nueva**. Cursor no tiene archivo de reglas, y en **Todos tus equipos** la regla de un agente empieza desde el **+** de **Reglas**.
 
 **Un ejemplo.**
 Marisol instala Gemini CLI, y en su barra aparece **Agentes › Este equipo · Casa › Gemini**, vacía.
-Hace botón derecho sobre **Gemini** y elige **Documento nuevo**.
+Hace botón derecho sobre **Gemini** y elige **Regla nueva**.
 En su ficha presiona **Editar**, escribe «Responde en español.» y presiona **Listo**.
 Como Agentes sincroniza, Tisty lo escribe en `~/.gemini/tisty-rules.md`. Además agrega la línea `@tisty-rules.md` a su `GEMINI.md`, para que Gemini lo lea.
 

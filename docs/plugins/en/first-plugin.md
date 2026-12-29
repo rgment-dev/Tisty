@@ -8,21 +8,19 @@ This guide starts from a template that shows your open tasks. By the end, you wi
 
 - Node.js 22.18 or later
 - Git
-- Tisty 1.61 or later. Until it is the stable version, download a test version from [GitHub](https://github.com/rgment-dev/Tisty/releases).
+- [Tisty 1.61](https://www.tisty.app/) or later
 - Edge or Chrome, to run the tests
 - Basic knowledge of TypeScript
 
 ## Step 1: Create the project
 
-Run these commands in the folder of your projects:
+Run this command in the folder of your projects:
 
 ```sh
-git clone --depth 1 --filter=blob:none --sparse https://github.com/rgment-dev/Tisty tisty-creator
-git -C tisty-creator sparse-checkout set npm/create-plugin
-node tisty-creator/npm/create-plugin/create.mjs my-plugin
+npm create tisty-plugin my-plugin
 ```
 
-The first two download the plugin creator to the folder `tisty-creator`. The third one runs it: it asks for the name to show, the author and your GitHub username, and creates the project in `my-plugin`. The name of that folder is the id of the plugin.
+The first time, npm asks for permission to download `create-tisty-plugin`, the plugin creator: answer `y`. The creator asks for the name to show, the author and your GitHub username, and creates the project in `my-plugin`. The name of that folder is the id of the plugin.
 
 ## Step 2: Build the plugin
 
@@ -47,8 +45,6 @@ The plugin adds two things:
 
 - **Open tasks**, a page in the sidebar.
 - **Add a task to review the open ones**, a command in the action palette (`Ctrl`/`⌘` + `Shift` + `P`).
-
-![The plugin's “Open tasks” page, with three tasks, one of them overdue](../../../assets/screens/plugins/en-open-tasks.png)
 
 ## Step 4: Change the plugin
 
@@ -101,10 +97,10 @@ To see the change in Tisty, remove the plugin in **Settings › Plugins** and in
 
 ## Try another example
 
-To start from a plugin that connects to a site, with settings, a token and work in the background, add `--example`:
+To start from a plugin that connects to a site, with settings, a token and work in the background, add `-- --example`:
 
 ```sh
-node tisty-creator/npm/create-plugin/create.mjs my-pull-requests --example pull-requests
+npm create tisty-plugin my-pull-requests -- --example pull-requests
 ```
 
 It adds a task for each pull request on GitHub with a label.

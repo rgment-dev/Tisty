@@ -1,7 +1,5 @@
-import { HUES } from "tisty-editor/read";
 import { docNewDiagram } from "./api/documents";
-import { docNew, docs, docWrite, type Folded, folderAdd } from "./core";
-import { trail } from "./folders";
+import { docNew, docWrite } from "./core";
 import { docCard } from "./markdown";
 import { type Creating, startedAs } from "./plugins/creating";
 
@@ -27,28 +25,6 @@ export interface Drafted {
   readonly source: string;
 }
 
-interface Home {
-  readonly title: string;
-  readonly icon?: string;
-  readonly hue?: string;
-}
-
-// Diagrams made outside any folder gather in one, found by its name rather than a setting kept somewhere.
-const homeOf = async (into: string | undefined, home: Home): Promise<string> => {
-  if (into) return into;
-  const named = home.title.normalize("NFC");
-  // The list on screen may be a round behind, and a second folder of the same name is never refused.
-  const { folders } = await docs();
-  const found = folders.find((one) => !one.away && !one.parent && one.name === named);
-  if (found) return found.id;
-  return folderAdd(
-    named,
-    undefined,
-    home.icon,
-    HUES.find((one) => one === home.hue),
-  );
-};
-
 const written = async (said: string, folder: string | undefined, source: string, fence: string) => {
   const head = `# ${said}\n\n`;
   const made = await docNewDiagram(folder);
@@ -65,11 +41,5 @@ export const draftedBy = async (
   const said = name.trim();
   if (!said) throw new Error("untitled");
   const { source, fence } = await startedAs(create, start);
-  const home = create.item.folder;
-  const folder = home ? await homeOf(into, home) : into;
-  return written(said, folder, source, fence);
+  return written(said, into, source, fence);
 };
-
-// The window names the folder it was made in; one made a moment ago is not on the list yet.
-export const placeOf = (folders: Folded[], folder: string, home = ""): string =>
-  trail(folders, folder) || home;
