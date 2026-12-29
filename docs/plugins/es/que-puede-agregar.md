@@ -10,9 +10,9 @@ Un plugin puede agregar una o varias funciones a Tisty. Cada una se declara en `
 | Ejecutar una acción desde la paleta | [Comando](#comandos) | `ui.commands` |
 | Agregar una opción al menú de un documento, una tarea, una carpeta o una lista | [Opción de menú](#opciones-de-menú) | `ui.bars` y `ui.commands` |
 | Mostrar contenido interactivo dentro de un documento | [Bloque](#bloques) | `ui.blocks` |
-| Mostrar un tipo de documento con una interfaz propia | Hoja (`sheets`) | `ui.sheets` y `docs.read`, limitados al tipo de documento del plugin |
-| Recibir texto desde la captura rápida | Modo de captura (`captures`) | `ui.capture` |
-| Ofrecer modelos para crear documentos | Modelo (`create`) | `ui.blocks` |
+| Mostrar un tipo de documento con una interfaz propia | [Hoja](#hojas) | `ui.sheets` y `docs.read`, limitados al tipo de documento del plugin |
+| Recibir texto desde la captura rápida | [Modo de captura](#modos-de-captura) | `ui.capture` |
+| Ofrecer bloques ya empezados | [Modelo](#modelos) | `ui.blocks` |
 | Permitir que la persona configure el plugin | [Ajustes](#ajustes) | `settings.own` |
 | Cambiar los colores de Tisty | Tema (`theme`) | Ninguno |
 
@@ -78,6 +78,57 @@ Un bloque muestra contenido interactivo dentro de un documento. Su contenido se 
 
 Un plugin puede tener hasta 10 bloques.
 
+## Hojas
+
+Una hoja reemplaza la vista normal de un documento por una página del plugin. Sirve para un tipo de documento propio, como una receta con sus ingredientes a un lado. El documento sigue siendo Markdown: sin el plugin, se abre como cualquier otro.
+
+Primero declara el tipo en `documents`, en la raíz del manifiesto. Después, la hoja que lo muestra, en `contributes`:
+
+```json
+"documents": [{
+  "kind": "mi-plugin/recipe",
+  "title": "Recipe",
+  "marker": { "field": "kind", "value": "mi-plugin/recipe" },
+  "madeBy": "person",
+  "write": { "mode": "free", "rewrite": "yes", "attach": true }
+}]
+```
+
+```json
+"sheets": [{ "kind": "mi-plugin/recipe", "entry": "sheet.html" }]
+```
+
+Un documento es de ese tipo si su encabezado dice `kind: mi-plugin/recipe`. Un plugin puede tener hasta 5 hojas.
+
+## Modos de captura
+
+Un modo de captura agrega un destino a la captura rápida, el campo que se abre desde cualquier programa. Lo que la persona escribe en ese modo lo recibe el plugin, y no se crea una tarea.
+
+```json
+"captures": [{ "id": "quote", "title": "Quote", "icon": "book", "hint": "Write a quote", "to": "Quotes", "most": 500 }]
+```
+
+```ts
+onAsked("capture.keep", async ({ text }) => {
+  await saveQuote(text);
+});
+```
+
+Un plugin puede tener hasta 5 modos.
+
+## Modelos
+
+Un modelo es el contenido inicial de un bloque del plugin, guardado en un archivo dentro de `starts/`. La persona lo elige al crear un documento o al insertar un bloque, y no empieza desde cero.
+
+```json
+"create": [{
+  "id": "steps",
+  "title": "New steps",
+  "language": "mi-plugin:steps",
+  "starts": [{ "id": "move", "title": "Moving house", "source": "starts/move.txt" }]
+}]
+```
+
 ## Ajustes
 
 Los ajustes aparecen en **Configuración › Complementos**. Pueden ser un interruptor, una lista de opciones, un texto, un número, una carpeta, una lista de tareas o una clave.
@@ -86,7 +137,7 @@ Las claves se guardan en el sistema y el plugin no puede leerlas. Cuando necesit
 
 ## Carpeta de agentes
 
-Un plugin también puede mostrar tarjetas (`cards`) y filas en la barra lateral (`trees`) para la carpeta **Agentes**, que guarda las reglas, las skills y los hooks de los agentes de IA. También puede mostrar una página propia al abrir la carpeta. Se usan solo si la persona elige ese plugin para mostrar la carpeta.
+Un plugin también puede mostrar tarjetas (`cards`) y filas en la barra lateral (`trees`) para la carpeta **Agentes**, que guarda lo que la persona prepara para sus agentes de IA: las reglas, que son instrucciones que siempre siguen; las skills, que son guías para una tarea concreta, y los hooks, que son scripts que se ejecutan solos en ciertos momentos. También puede mostrar una página propia al abrir la carpeta. Se usan solo si la persona elige ese plugin para mostrar la carpeta.
 
 ## Ejemplos
 
