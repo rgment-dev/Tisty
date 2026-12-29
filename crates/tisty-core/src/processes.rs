@@ -12,6 +12,7 @@ pub(crate) const SAID_AT_MOST: usize = 64 * 1024;
 pub(crate) const POLL: Duration = Duration::from_millis(20);
 const SAID_AFTER: Duration = Duration::from_secs(1);
 pub const AFTER_END: Duration = Duration::from_millis(800);
+const LAST_WORDS: Duration = Duration::from_millis(500);
 const FELL_WITHIN: Duration = Duration::from_millis(700);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -210,6 +211,7 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
             return Err(NotRan::Untied(why));
         }
     };
+    let heeded = !matches!(flow, Flow::Dropped);
     let errors = Sink::of(SAID_AT_MOST);
     let output = Sink::of(match flow {
         Flow::Read(at_most) => at_most,
@@ -265,6 +267,14 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
         }
     };
     let lets_go = status.is_some() && held.as_ref().is_some_and(|held| held.lets_go);
+    if status.is_some() && heeded && !lets_go {
+        // What it was still writing through, as a `tee`, ends by itself a moment later.
+        let until = Instant::now() + LAST_WORDS;
+        while ended
+            .recv_timeout(until.saturating_duration_since(Instant::now()))
+            .is_ok()
+        {}
+    }
     match tied.flatten() {
         Some(tied) if lets_go => tied.loosed(),
         tied => drop(tied),

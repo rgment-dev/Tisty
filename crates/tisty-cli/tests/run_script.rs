@@ -670,6 +670,19 @@ fn calls_tisty(room: &Path) {
 }
 
 #[test]
+fn what_a_script_writes_through_another_program_comes_whole() {
+    let home = Home::new();
+    home.approves("exec > >(sleep 0.1; sed s/x/y/)\necho x\nexit 3\n");
+
+    let out = home.call();
+
+    assert_eq!(
+        (text(&out.stdout), out.status.code()),
+        ("y\n".into(), Some(3))
+    );
+}
+
+#[test]
 fn with_agents_off_a_caller_that_is_no_agent_still_runs_it() {
     let home = Home::new();
     home.approves(MARKS_THAT_IT_RAN);
