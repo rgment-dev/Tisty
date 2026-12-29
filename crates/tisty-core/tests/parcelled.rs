@@ -312,6 +312,46 @@ fn a_parcel_carries_the_writing_and_not_one_line_of_the_log() {
 }
 
 #[test]
+fn a_parcel_never_names_the_session_the_agent_nor_the_computer_a_task_refers_to() {
+    use tisty_core::api::tasks::references::{Asked, Placed, put};
+    const SESSION: &str = "0193f3a2-7d11-7c42-9f0e-2b1a4c5d6e7f";
+    let room = tmp();
+    let mut here = Room::new(room.path(), "mine");
+    let box_at = filled(&mut here);
+    let task = Ulid::generate();
+    here.tell(Op::TaskAdd {
+        id: task,
+        d: tisty_core::event::TaskAdd::new("Obra", "a0"),
+    });
+    here.doc(
+        &format!("---\nwith_task: {task}\n---\n\n# Con la obra\n"),
+        None,
+        None,
+    );
+    let asked = Asked {
+        agent: Some("codex".into()),
+        session: Some(SESSION.into()),
+        computer: Some(device("dev_kitchen")),
+        ..Asked::default()
+    };
+    let Placed::Put { ops, .. } = put(&here.state, task, asked, &here.dev).unwrap() else {
+        panic!("a session is never a record");
+    };
+    ops.into_iter().for_each(|op| here.tell(op));
+    assert_eq!(here.state.tasks[&task].referred.len(), 1);
+
+    parcel::write(&here.paths, &here.state, &[], &box_at, &Along::default()).unwrap();
+
+    common::rewritten(&box_at, |named, body| {
+        let said = String::from_utf8_lossy(&body);
+        for private in [SESSION, "codex", "dev_kitchen"] {
+            assert!(!said.contains(private), "{named} names {private}");
+        }
+        body
+    });
+}
+
+#[test]
 fn a_folder_that_is_already_there_takes_the_documents_in_rather_than_standing_beside_itself() {
     let room = tmp();
     let mut here = Room::new(room.path(), "mine");

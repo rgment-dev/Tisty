@@ -23,6 +23,7 @@ fn noted(second: i64, body: &str, by: &str) -> LogEntry {
         by: Some(DeviceId(by.into())),
         via: None,
         replaces: None,
+        backing: false,
     }
 }
 

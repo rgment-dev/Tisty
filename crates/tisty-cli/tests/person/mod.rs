@@ -5,6 +5,7 @@ pub mod dual;
 
 use std::path::Path;
 
+use tisty_core::api::tasks::references;
 use tisty_core::event::{Body, ListAdd, LogAdd, StepAdd, StepRef, TaskPatch};
 use tisty_core::{Config, Op, Paths, State, Store, Tag, TaskId};
 use ulid::Ulid;
@@ -125,6 +126,14 @@ impl Person {
 
     pub fn does(&self, op: Op) {
         self.wrote(vec![op]);
+    }
+
+    pub fn refers(&self, task: TaskId, asked: references::Asked) {
+        let by = tisty_core::DeviceId(self.device());
+        match references::put(&self.state(), task, asked, &by).unwrap() {
+            references::Placed::Put { ops, .. } => self.wrote(ops),
+            references::Placed::Recorded(_) => panic!("the task keeps it as a record"),
+        }
     }
 
     pub fn another_machine_does(&self, op: Op, aside: &Path) {

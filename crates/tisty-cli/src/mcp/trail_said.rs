@@ -134,6 +134,33 @@ pub(super) fn said(state: &State, chapter: &Chapter) -> String {
         }
         Chapter::Marked { text, on: true } => format!("marked important {text:?}"),
         Chapter::Marked { text, on: false } => format!("no longer important {text:?}"),
+        Chapter::Referred {
+            kind,
+            title,
+            target,
+        } => match target {
+            Some(target) if target != title => {
+                format!("referred to the {kind} {title:?}, {}", bare(target))
+            }
+            _ => format!("referred to the {kind} {title:?}"),
+        },
+        Chapter::Unreferred { kind, title } => {
+            format!("took off the reference to the {kind} {title:?}")
+        }
+        Chapter::Rereferred {
+            kind,
+            title,
+            changes,
+        } => {
+            let all: Vec<String> = changes
+                .iter()
+                .map(|one| format!("{} {} → {}", one.field, shown(&one.from), shown(&one.to)))
+                .collect();
+            format!(
+                "changed the reference to the {kind} {title:?} ({})",
+                all.join("; ")
+            )
+        }
         Chapter::SectionAdded { section } => format!("page section added {section:?}"),
         Chapter::SectionRenamed { from, to } => format!("page section renamed {from:?} → {to:?}"),
         Chapter::SectionRemoved { section } => format!("page section removed {section:?}"),

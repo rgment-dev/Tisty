@@ -97,3 +97,15 @@ fn a_client_with_ids_of_its_own_may_write_them_in_any_plain_way() {
         }
     }
 }
+
+#[test]
+fn a_key_is_no_session_of_any_client() {
+    for said in [
+        "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+        "sk-abcdefghijklmnopqrstuvwxyz0123456789",
+    ] {
+        for client in every_client() {
+            assert_eq!(SessionId::read(client, said), None, "{client}: {said}");
+        }
+    }
+}

@@ -460,6 +460,7 @@ fn note(second: i64, by: &str) -> LogEntry {
         by: Some(id(by)),
         via: None,
         replaces: None,
+        backing: false,
     }
 }
 

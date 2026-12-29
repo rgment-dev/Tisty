@@ -192,7 +192,7 @@ pub fn paper_labels(text: &str) -> Vec<(String, String)> {
     found
 }
 
-fn unescaped(label: &str) -> String {
+pub fn unescaped(label: &str) -> String {
     let mut said = String::with_capacity(label.len());
     let mut chars = label.chars().peekable();
     while let Some(c) = chars.next() {

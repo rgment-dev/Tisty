@@ -395,6 +395,7 @@ fn journalled(title: &str, bodies: &[&str]) -> Task {
     t.log = bodies
         .iter()
         .map(|body| crate::model::LogEntry {
+            backing: false,
             step: None,
             id: Ulid::generate(),
             at: jiff::Timestamp::UNIX_EPOCH,
@@ -664,4 +665,38 @@ fn a_copy_shown_inside_its_twin_is_listed_and_counted_nowhere() {
         },
     }));
     assert_eq!(state.tags_counted().get(&tag), Some(&(1, 0)));
+}
+
+#[test]
+fn a_destination_held_only_by_a_reference_is_found_and_shown_where() {
+    let id = Ulid::generate();
+    let url = "https://example.com/only-referred";
+    let event = |op| {
+        crate::Event::new(
+            crate::event::DeviceId("dev_a".into()),
+            jiff::Timestamp::UNIX_EPOCH,
+            op,
+        )
+    };
+    let state = crate::State::replay(&[
+        event(crate::Op::TaskAdd {
+            id,
+            d: crate::event::TaskAdd::new("ship it", "a0"),
+        }),
+        event(crate::Op::TaskRef {
+            id,
+            d: crate::event::Refer {
+                new: true,
+                target: Some(url.into()),
+                ..crate::event::Refer::to(Ulid::generate())
+            },
+        }),
+    ]);
+    let task = &state.tasks[&id];
+
+    assert_eq!(matches_query(task, &[url.to_string()]), Some(Hit::Named));
+    assert_eq!(
+        mentioned_where(task, "only-referred"),
+        Some(("reference", url.to_string()))
+    );
 }

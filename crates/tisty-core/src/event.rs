@@ -2,6 +2,7 @@ mod draft;
 mod layer;
 mod names;
 mod op;
+mod refer;
 mod words;
 
 pub use crate::guarded::Guarding;
@@ -14,6 +15,7 @@ pub use op::{
     RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef, StepReorder,
     StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
 };
+pub use refer::Refer;
 pub use words::{Handing, Resolve};
 
 use serde::{Deserialize, Serialize};
@@ -146,6 +148,7 @@ impl Event {
             | Op::TaskRecord { id, .. }
             | Op::RecordStage { id, .. }
             | Op::TaskMark { id, .. }
+            | Op::TaskRef { id, .. }
             | Op::TaskPaged { id, .. } => Some(*id),
             Op::ListAdd { id, .. }
             | Op::ListRename { id, .. }

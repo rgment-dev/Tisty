@@ -191,10 +191,13 @@ impl<'a> Ground<'a> {
             .description
             .as_deref()
             .into_iter()
-            .chain(task.log.iter().map(|entry| entry.body.as_str()))
+            .chain(task.journal().map(|entry| entry.body.as_str()))
             .chain(task.steps.iter().map(|step| step.text.as_str()));
         for text in said {
             self.written(own, text, None, (ties, shows), Some(away));
+        }
+        for target in task.referred.iter().filter_map(|one| one.target.as_deref()) {
+            self.pointed(own, target, false, None, (ties, Some(away)));
         }
         for file in self.pages_of_tasks.get(&task.id).into_iter().flatten() {
             if let Some(page) = self.docs.read(file) {
@@ -222,29 +225,8 @@ impl<'a> Ground<'a> {
         mut away: Option<&mut Vec<String>>,
     ) {
         for link in links(text) {
-            match self.aimed(&link.target) {
-                Some(Aim::File(at)) => {
-                    ties.insert((at, Tie::Uses));
-                }
-                // A book's page lines place its pages: the page says so from its side.
-                Some(Aim::Paper(id))
-                    if id != own
-                        && !(link.card
-                            && pages.is_some_and(|all| all.contains_key(id.as_str()))) =>
-                {
-                    let tie = if link.card { Tie::Cite } else { Tie::Mention };
-                    ties.insert((id, tie));
-                }
-                None => {
-                    if let Some(away) = away.as_deref_mut()
-                        && outside(&link.target)
-                        && !away.contains(&link.target)
-                    {
-                        away.push(link.target);
-                    }
-                }
-                _ => {}
-            }
+            let read = (&mut *ties, away.as_deref_mut());
+            self.pointed(own, &link.target, link.card, pages, read);
         }
         for spot in spots(text) {
             let named = match spot.named {
@@ -273,6 +255,38 @@ impl<'a> Ground<'a> {
             && crate::brainstorm::ideas(text) > 0
         {
             ties.insert((sheet.to_string(), Tie::Structure));
+        }
+    }
+
+    fn pointed(
+        &self,
+        own: &str,
+        target: &str,
+        card: bool,
+        pages: Option<&BTreeMap<&str, &str>>,
+        (ties, away): (&mut Ties, Option<&mut Vec<String>>),
+    ) {
+        match self.aimed(target) {
+            Some(Aim::File(at)) => {
+                ties.insert((at, Tie::Uses));
+            }
+            // A book's page lines place its pages: the page says so from its side.
+            Some(Aim::Paper(id))
+                if id != own
+                    && !(card && pages.is_some_and(|all| all.contains_key(id.as_str()))) =>
+            {
+                let tie = if card { Tie::Cite } else { Tie::Mention };
+                ties.insert((id, tie));
+            }
+            None => {
+                if let Some(away) = away
+                    && outside(target)
+                    && !away.iter().any(|one| one == target)
+                {
+                    away.push(target.to_string());
+                }
+            }
+            _ => {}
         }
     }
 

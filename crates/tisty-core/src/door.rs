@@ -50,6 +50,8 @@ impl State {
             // Taking a record out is only an undo's, never an assistant's.
             Op::TaskRecord { d, .. } => open && reaches && !d.gone,
             Op::StepUndrop { .. } | Op::TaskMark { .. } => open && reaches,
+            // It changes nothing of how the task stands, so a closed one takes it too.
+            Op::TaskRef { .. } => !task.put_away(),
             Op::RecordStage { d, .. } => match open {
                 true => reaches,
                 false => crate::layered::ends_after_closing(task.hidden, task.record(d.record), d),

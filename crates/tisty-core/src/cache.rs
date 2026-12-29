@@ -14,7 +14,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 57;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 58;
 
 pub struct Cache {
     db: Connection,
@@ -415,6 +415,7 @@ impl Cache {
                     task.log = body.log;
                     task.steps = body.steps;
                     task.records = body.records;
+                    task.referred = body.referred;
                     task.marks = body.marks;
                 }
             }
@@ -950,6 +951,7 @@ fn split(task: &crate::Task) -> (String, Option<String>) {
         log: std::mem::take(&mut summary.log),
         steps: std::mem::take(&mut summary.steps),
         records: std::mem::take(&mut summary.records),
+        referred: std::mem::take(&mut summary.referred),
         marks: std::mem::take(&mut summary.marks),
     };
 
@@ -957,6 +959,7 @@ fn split(task: &crate::Task) -> (String, Option<String>) {
         || !body.log.is_empty()
         || !body.steps.is_empty()
         || !body.records.is_empty()
+        || !body.referred.is_empty()
         || !body.marks.is_empty())
     .then(|| serde_json::to_string(&body).unwrap_or_default());
     (serde_json::to_string(&summary).unwrap_or_default(), detail)
@@ -972,6 +975,8 @@ struct Body {
     steps: Vec<crate::Step>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     records: Vec<crate::model::Record>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    referred: Vec<crate::model::Reference>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     marks: std::collections::BTreeMap<ulid::Ulid, crate::model::Marked>,
 }

@@ -116,3 +116,69 @@ fn copies_that_are_not_the_same_bytes_are_never_joined() {
 
     assert_eq!(refused.code, "twinsGone");
 }
+
+fn refers_to_the_copy(session: &mut Session, task: ulid::Ulid) -> references::Reference {
+    let by = session.config.device_id.clone();
+    let asked = references::Asked {
+        target: Some(format!("attachments/{GOES}")),
+        title: Some("The video".into()),
+        ..references::Asked::default()
+    };
+    let references::Placed::Put { ops, .. } =
+        references::put(&session.state, task, asked, &by).unwrap()
+    else {
+        panic!("nothing keeps that file as a record");
+    };
+    session.commit_all(ops).unwrap();
+    session.state.tasks[&task].referred[0].clone()
+}
+
+#[test]
+fn a_reference_to_the_copy_that_goes_points_at_the_one_that_stays_with_its_hand_and_hour() {
+    let (_kept, mut session, _doc, task) = with_twins();
+    let was = refers_to_the_copy(&mut session, task);
+    let (keep, go, same) = alike(
+        session.paths.data(),
+        &format!("attachments/{STAYS}"),
+        &[format!("attachments/{GOES}")],
+    )
+    .unwrap();
+
+    let done = joined(&mut session, keep, go, same).unwrap();
+
+    assert_eq!(done.relinked, 3, "the document, the task and its reference");
+    assert!(done.left.is_empty());
+    let task = &session.state.tasks[&task];
+    let [now] = task.referred.as_slice() else {
+        panic!("{:?}", task.referred);
+    };
+    assert_eq!(now.target, Some(format!("attachments/{STAYS}")));
+    assert_eq!((now.at, &now.by, &now.title), (was.at, &was.by, &was.title));
+    assert!(
+        task.log.iter().all(|entry| !entry.body.contains(GOES)),
+        "{:?}",
+        task.log
+    );
+    assert_eq!(task.journal().count(), 0);
+}
+
+#[test]
+fn a_task_that_only_refers_to_a_copy_is_told_among_what_links_it() {
+    let (_kept, mut session, _doc, task) = with_twins();
+    refers_to_the_copy(&mut session, task);
+    let bare = tisty_core::event::Body { body: None };
+    session
+        .commit(Op::TaskDescribe { id: task, d: bare })
+        .unwrap();
+
+    let named = namings(&session, &[]);
+
+    let held = &named[&format!("attachments/{GOES}")];
+    assert_eq!(held.links.len(), 1);
+    assert_eq!(held.links[0].id, task.to_string());
+    assert!(
+        session
+            .tasks_point_at()
+            .contains(&format!("attachments/{GOES}"))
+    );
+}

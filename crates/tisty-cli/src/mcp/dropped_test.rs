@@ -19,6 +19,7 @@ fn noted(second: i64, body: &str) -> LogEntry {
         by: None,
         via: None,
         replaces: None,
+        backing: false,
     }
 }
 

@@ -94,6 +94,7 @@ fn light(task: &Task) -> Task {
         stated_by,
         steps_moved_at,
         records,
+        referred: _,
         marks: _,
         layered,
         volume,
@@ -155,6 +156,7 @@ fn light(task: &Task) -> Task {
             .filter(|one| !matches!(one.stage, Merged | Solved | Discarded))
             .cloned()
             .collect(),
+        referred: Vec::new(),
         marks: Default::default(),
         layered: *layered,
         volume: *volume,

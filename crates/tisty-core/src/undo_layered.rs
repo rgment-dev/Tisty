@@ -40,6 +40,10 @@ pub(super) fn undoing(event: &Event, before: &State) -> Option<Op> {
             let was = before.tasks.get(id)?.record(d.record)?;
             Some(recorded_again(*id, was))
         }
+        Op::TaskRef { id, d } => Some(Op::TaskRef {
+            id: *id,
+            d: crate::referring::undone(before.tasks.get(id)?, d),
+        }),
         Op::TaskMark { id, d } => {
             let task = before.tasks.get(id)?;
             Some(Op::TaskMark {

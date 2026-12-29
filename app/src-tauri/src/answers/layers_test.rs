@@ -616,6 +616,7 @@ mod whole {
             via: None,
             replaces: None,
             step: None,
+            backing: false,
         }
     }
 

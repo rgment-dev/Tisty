@@ -1,7 +1,7 @@
-use super::{Chapter, RecordChange};
+use super::{Chapter, RecordChange, ReferenceChange};
 use crate::State;
 use crate::event::{Event, Op};
-use crate::model::{Record, RecordId, StepId, StepStage, Task, TaskId};
+use crate::model::{Record, RecordId, Reference, StepId, StepStage, Task, TaskId};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct About {
@@ -15,6 +15,7 @@ pub(super) struct Before {
     said: bool,
     dropped: bool,
     record: Option<Record>,
+    reference: Option<Reference>,
     marked: bool,
 }
 
@@ -22,12 +23,6 @@ pub(super) struct Before {
 pub(super) struct World {
     state: State,
     id: TaskId,
-}
-
-impl Before {
-    pub fn record(&self) -> Option<&Record> {
-        self.record.as_ref()
-    }
 }
 
 impl World {
@@ -60,7 +55,26 @@ impl World {
             said: step.is_some_and(|one| one.said),
             dropped: step.is_some_and(|one| one.dropped.is_some()),
             record: about.record.and_then(|one| task?.record(one).cloned()),
+            reference: match op {
+                Op::TaskRef { d, .. } => {
+                    task.and_then(|one| reference_of(one, d.reference)).cloned()
+                }
+                _ => None,
+            },
             marked: target.is_some_and(|one| task.is_some_and(|t| t.important(one).is_some())),
+        }
+    }
+
+    /// Whether a closed task takes this from an assistant: how an open record ended, or a reference.
+    pub fn closed_takes(&self, op: &Op, before: &Before) -> bool {
+        match op {
+            Op::RecordStage { d, .. } => crate::layered::ends_after_closing(
+                self.task().is_some_and(|one| one.hidden),
+                before.record.as_ref(),
+                d,
+            ),
+            Op::TaskRef { .. } => self.task().is_some_and(|one| !one.put_away()),
+            _ => false,
         }
     }
 
@@ -69,6 +83,20 @@ impl World {
         let now = task.stage_of(task.step(before.about.step?)?);
         (before.stage? != now).then_some(now)
     }
+}
+
+pub(super) fn backs_a_reference(op: &Op, task: Option<&Task>) -> bool {
+    let entry = match op {
+        Op::TaskLog { d, .. } => d.entry,
+        Op::TaskLogEdit { d, .. } => d.entry,
+        _ => return false,
+    };
+    task.and_then(|one| one.entry(entry))
+        .is_some_and(|one| one.backing)
+}
+
+fn reference_of(task: &Task, id: crate::model::RefId) -> Option<&Reference> {
+    task.referred.iter().find(|one| one.id == id)
 }
 
 fn about(op: &Op, task: Option<&Task>) -> About {
@@ -110,6 +138,12 @@ fn about(op: &Op, task: Option<&Task>) -> About {
                 None => record(d.target, None),
             },
         },
+        Op::TaskRef { d, .. } => About {
+            step: d
+                .step
+                .unwrap_or_else(|| reference_of(task?, d.reference)?.step),
+            record: None,
+        },
         Op::TaskPaged { d, .. } => About {
             step: crate::paged::step_in(&d.section),
             record: None,
@@ -139,6 +173,10 @@ pub(super) fn chapter(op: &Op, before: &Before, now: Option<&Task>) -> Option<Ch
             let now = before.about.record.and_then(|one| now?.record(one));
             recorded(before.record.as_ref(), now)
         }
+        Op::TaskRef { d, .. } => referred(
+            before.reference.as_ref(),
+            now.and_then(|one| reference_of(one, d.reference)),
+        ),
         Op::TaskMark { d, .. } => {
             let on = now.is_some_and(|one| one.important(d.target).is_some());
             let title = || {
@@ -185,6 +223,61 @@ fn recorded(was: Option<&Record>, now: Option<&Record>) -> Option<Chapter> {
         }
         (None, None) => None,
     }
+}
+
+fn referred(was: Option<&Reference>, now: Option<&Reference>) -> Option<Chapter> {
+    let named = |one: &Reference| {
+        [&one.title, &one.target, &one.branch, &one.commit]
+            .into_iter()
+            .find_map(Clone::clone)
+            .or_else(|| Some(one.session_id()?.as_str().to_string()))
+            .unwrap_or_default()
+    };
+    match (was, now) {
+        (None, Some(now)) => Some(Chapter::Referred {
+            kind: now.kind.clone(),
+            title: named(now),
+            target: now.target.clone(),
+        }),
+        (Some(was), None) => Some(Chapter::Unreferred {
+            kind: was.kind.clone(),
+            title: named(was),
+        }),
+        (Some(was), Some(now)) => {
+            let changes = reference_changes(was, now);
+            (!changes.is_empty()).then(|| Chapter::Rereferred {
+                kind: now.kind.clone(),
+                title: named(now),
+                changes,
+            })
+        }
+        (None, None) => None,
+    }
+}
+
+fn reference_changes(was: &Reference, now: &Reference) -> Vec<ReferenceChange> {
+    let step = |one: &Reference| one.step.map(|step| step.to_string());
+    let computer = |one: &Reference| one.computer.as_ref().map(|said| said.0.clone());
+    let kind = |one: &Reference| Some(one.kind.clone());
+    [
+        ("step", step(was), step(now)),
+        ("kind", kind(was), kind(now)),
+        ("title", was.title.clone(), now.title.clone()),
+        ("repo", was.repo.clone(), now.repo.clone()),
+        ("branch", was.branch.clone(), now.branch.clone()),
+        ("commit", was.commit.clone(), now.commit.clone()),
+        ("agent", was.agent.clone(), now.agent.clone()),
+        ("session", was.session.clone(), now.session.clone()),
+        ("computer", computer(was), computer(now)),
+    ]
+    .into_iter()
+    .filter(|(_, from, to)| from != to)
+    .map(|(field, from, to)| ReferenceChange {
+        field: field.to_string(),
+        from,
+        to,
+    })
+    .collect()
 }
 
 // The trail reads like a log: a record told again keeps every field it changed, a cleared one too.

@@ -109,6 +109,21 @@ pub enum Chapter {
         text: String,
         on: bool,
     },
+    Referred {
+        kind: String,
+        title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<String>,
+    },
+    Unreferred {
+        kind: String,
+        title: String,
+    },
+    Rereferred {
+        kind: String,
+        title: String,
+        changes: Vec<ReferenceChange>,
+    },
     SectionAdded {
         section: String,
     },
@@ -207,6 +222,16 @@ pub enum RecordChange {
     },
 }
 
+/// One field of a reference that changed, by the name it has in the log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReferenceChange {
+    pub field: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Page {
     pub n: usize,
@@ -274,7 +299,8 @@ struct Standing {
     ticked_by_agent: HashMap<StepId, bool>,
 }
 
-/// The same door `State::apply` keeps for an assistant's hand; `ends` is the closed task's own word on a restage.
+/// The same door `State::apply` keeps for an assistant's hand; `ends` is the closed task's own word on a restage
+/// or on a reference.
 fn lets(event: &Event, standing: &Standing, ends: bool) -> bool {
     let filed = standing.filed_by_agent;
     let owns = standing.owner.unwrap_or(filed && !standing.for_person);
@@ -316,6 +342,7 @@ fn lets(event: &Event, standing: &Standing, ends: bool) -> bool {
         Op::StepDrop { d, .. } => open && reaches && mendable(standing, d.step),
         Op::TaskRecord { d, .. } => open && reaches && !d.gone,
         Op::StepUndrop { .. } | Op::TaskMark { .. } => open && reaches,
+        Op::TaskRef { .. } => ends,
         Op::RecordStage { .. } => match open {
             true => reaches,
             false => ends,
@@ -632,14 +659,7 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
         // The trail tells what landed: what `State::apply` lets go of an assistant's hand is
         // no chapter, or the trail would tell of steps and marks the task never took.
         let by_assistant = assistants.contains(&event.device);
-        let ends = match &event.op {
-            Op::RecordStage { d, .. } => crate::layered::ends_after_closing(
-                world.task().is_some_and(|one| one.hidden),
-                before.record(),
-                d,
-            ),
-            _ => false,
-        };
+        let ends = world.closed_takes(&event.op, &before);
         if by_assistant && !lets(event, &standing, ends) {
             continue;
         }
@@ -668,7 +688,7 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
 
         let told = layered::chapter(&event.op, &before, world.task());
         // The same projection as `State::written_on`.
-        if !matches!(event.op, Op::TaskAdd { .. })
+        if !matches!(event.op, Op::TaskAdd { .. } | Op::TaskRef { .. })
             && standing.filed_by.as_ref() != Some(&event.device)
         {
             standing.others_wrote = true;
@@ -716,6 +736,8 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
                 standing.described = !empty;
             }
 
+            // A reference's note is told by the reference.
+            op if layered::backs_a_reference(op, world.task()) => {}
             Op::TaskLog { d, .. } => {
                 wrote_on.insert(d.entry, next);
                 write(Chapter::Wrote {
