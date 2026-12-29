@@ -666,3 +666,42 @@ fn a_name_keeps_its_day_when_the_same_words_come_back() {
     assert_eq!(keeps_of(data, UNO)[0].at, at(1));
     assert_eq!(keeps_of(data, UNO)[0].name.as_deref(), Some("signed"));
 }
+
+#[test]
+fn a_walk_takes_out_nothing_where_the_list_is_missing() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, UNO).unwrap();
+    ask(data, &docs, &asking(PLUGIN, Some("signed"), 1)).unwrap();
+    std::fs::remove_file(keeps_file(data, DOC)).unwrap();
+
+    assert_eq!(pruned(data, 30, at(400 * A_DAY)), 0);
+
+    assert_eq!(
+        read(data, DOC, &print(UNO)).as_deref(),
+        Some(UNO.as_bytes())
+    );
+}
+
+#[test]
+fn an_ask_that_fails_leaves_the_body_another_still_asks_for() {
+    use tisty_platform::{Current, Facts};
+    if !Current::LOCKS_OPEN_FILES {
+        return;
+    }
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, UNO).unwrap();
+    ask(data, &docs, &asking(ANOTHER, Some("theirs"), 1)).unwrap();
+    let body = leaf(&asked_folder(data, DOC), &print(UNO)).unwrap();
+    std::fs::remove_file(&body).unwrap();
+    read_only(&keeps_file(data, DOC), true);
+
+    assert!(ask(data, &docs, &asking(PLUGIN, None, 2)).is_err());
+
+    assert!(
+        body.is_file(),
+        "it went back to its place and stays for the other"
+    );
+    read_only(&keeps_file(data, DOC), false);
+}

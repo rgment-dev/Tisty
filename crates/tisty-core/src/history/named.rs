@@ -170,6 +170,14 @@ fn taken_out(asked: &Path, print: &str) -> bool {
     leaf(asked, print).is_ok_and(|at| std::fs::remove_file(at).is_ok())
 }
 
+// With no list nobody can tell whose a body is, and some may have a name: a walk takes none of them out.
+fn listed_whole(asked: &Path) -> Option<Keeps> {
+    match asked.join(KEEPS).is_file() {
+        true => Keeps::read(asked).ok(),
+        false => None,
+    }
+}
+
 fn here() -> String {
     crate::machine::here().unwrap_or_default()
 }
@@ -214,14 +222,13 @@ pub fn keep(door: &(impl Door + ?Sized), data: &Path, id: &str, ask: &Asked<'_>)
 impl Keeps {
     fn laid(&mut self, asked: &Path, print: &str, body: &[u8], ask: &Asked<'_>) -> Result<()> {
         let before = self.clone();
-        let fresh = !stands(asked, print);
-        if fresh {
+        if !stands(asked, print) {
             kept(asked, print, body, ask.at)?;
         }
         self.asks(print, ask.by, ask.name, ask.at);
         self.rotated(asked, ask.by, print);
         let done = self.settled(asked, &before);
-        if done.is_err() && fresh {
+        if done.is_err() && !before.held.contains_key(print) {
             taken_out(asked, print);
         }
         done.map(|_| ())
@@ -408,7 +415,7 @@ pub fn disowned(door: &(impl Door + ?Sized), data: &Path, by: &str) -> Result<()
 /// Whether a walk has anything to take out here, told without the lock.
 pub(super) fn past(shelf: &Path, limit: jiff::SignedDuration, now: jiff::Timestamp) -> bool {
     let asked = shelf.join(ASKED);
-    let Ok(keeps) = Keeps::read(&asked) else {
+    let Some(keeps) = listed_whole(&asked) else {
         return false;
     };
     let mut held = keeps.held.values().flatten();
@@ -424,7 +431,7 @@ fn ended(keep: &Keep, limit: jiff::SignedDuration, now: jiff::Timestamp) -> bool
 
 pub(super) fn pruned(shelf: &Path, limit: jiff::SignedDuration, now: jiff::Timestamp) -> usize {
     let asked = shelf.join(ASKED);
-    let Ok(before) = Keeps::read(&asked) else {
+    let Some(before) = listed_whole(&asked) else {
         return 0;
     };
     let mut keeps = before.clone();
@@ -440,21 +447,21 @@ pub(super) fn pruned(shelf: &Path, limit: jiff::SignedDuration, now: jiff::Times
 /// The prints of what it took out; whoever asked for each change is still heard.
 pub(super) fn emptied(shelf: &Path) -> Result<BTreeSet<String>> {
     let asked = shelf.join(ASKED);
-    let each = Keeps::read(&asked).map_or_else(|_| BTreeMap::new(), |keeps| keeps.each);
-    let all = listed(&asked, &Told::default()).into_iter();
-    match each.is_empty() {
-        true => match std::fs::remove_file(asked.join(KEEPS)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-            _ => {}
-        },
-        false => {
-            let held = BTreeMap::new();
-            Keeps { each, held }.save(&asked)?;
-        }
+    if matches!(asked.try_exists(), Ok(false)) {
+        return Ok(BTreeSet::new());
     }
-    let gone = all.map(|one| one.print);
-    let gone = gone.filter(|print| taken_out(&asked, print)).collect();
-    let _ = std::fs::remove_dir(&asked);
+    let each = Keeps::read(&asked).map_or_else(|_| BTreeMap::new(), |keeps| keeps.each);
+    let heard = !each.is_empty();
+    let held = BTreeMap::new();
+    Keeps { each, held }.save(&asked)?;
+    let all = listed(&asked, &Told::default());
+    let gone = all.iter().filter(|one| taken_out(&asked, &one.print));
+    let gone: BTreeSet<String> = gone.map(|one| one.print.clone()).collect();
+    // One that could not go now stays with a list that does not name it, so the next walk takes it.
+    if !heard && gone.len() == all.len() {
+        let _ = std::fs::remove_file(asked.join(KEEPS));
+        let _ = std::fs::remove_dir(&asked);
+    }
     Ok(gone)
 }
 
