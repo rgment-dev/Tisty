@@ -6,6 +6,7 @@ use crate::plugin_data::{Day, Held, PluginData, Slot, Writer};
 use crate::{Event, Op, State};
 
 const SPENT: &str = "plugin_spent";
+const GONE: &str = "plugin_gone";
 
 fn said(one: &impl serde::Serialize) -> String {
     serde_json::to_string(one).unwrap_or_default()
@@ -26,14 +27,21 @@ pub(super) fn written(db: &Connection, state: &State) -> rusqlite::Result<()> {
             ])?;
         }
     }
-    spent_up(db, state)
+    counted_up(db, state)
 }
 
-fn spent_up(db: &Connection, state: &State) -> rusqlite::Result<()> {
+fn counted_up(db: &Connection, state: &State) -> rusqlite::Result<()> {
     let spent: Vec<(&Writer, &Day)> = state.plugin_data.spent.iter().collect();
     db.execute(
         "INSERT OR REPLACE INTO meta VALUES (?, ?)",
         [SPENT, &said(&spent)],
+    )?;
+    let gone: Vec<_> = (state.plugin_data.gone.iter())
+        .map(|(at, all)| (at, all.iter().collect::<Vec<_>>()))
+        .collect();
+    db.execute(
+        "INSERT OR REPLACE INTO meta VALUES (?, ?)",
+        [GONE, &said(&gone)],
     )?;
     Ok(())
 }
@@ -84,6 +92,11 @@ impl Cache {
         }
         let spent: Vec<(Writer, Day)> = serde_json::from_str(&self.meta(SPENT)?).ok()?;
         data.spent = spent.into_iter().collect();
+        let gone: Vec<(_, Vec<_>)> = serde_json::from_str(&self.meta(GONE)?).ok()?;
+        let gone = gone
+            .into_iter()
+            .map(|(at, all)| (at, all.into_iter().collect()));
+        data.gone = gone.collect();
         Some(data)
     }
 
@@ -100,7 +113,7 @@ impl Cache {
             }
         }
         match kept {
-            true => spent_up(&self.db, state),
+            true => counted_up(&self.db, state),
             false => Ok(()),
         }
     }
