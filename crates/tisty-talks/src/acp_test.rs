@@ -94,6 +94,10 @@ fn a_yes_takes_all_of_it_there_to_be_read() {
         json!({ "title": "Edit", "locations": paths }),
         json!({ "title": ["Run"], "rawInput": { "command": "ls" } }),
         json!({ "title": "Edit", "locations": [{ "line": 3 }] }),
+        json!({ "title": "Edit", "locations": [{ "path": long }] }),
+        json!({ "title": "Edit", "kind": ["delete"] }),
+        json!({ "title": "Edit", "content": [{ "type": "content", "content":
+            { "type": "resource", "resource": { "uri": ["a"], "text": "a" } } }] }),
         json!({ "title": "Edit", "content": { "type": "diff" } }),
         json!({ "title": "Edit", "content": [{ "type": "diff", "newText": "a" }] }),
         json!({ "title": "Edit", "content": [{ "type": "diff", "path": "a", "newText": ["a"] }] }),
@@ -139,10 +143,28 @@ fn what_draws_as_something_else_is_told() {
     assert!(!hides(
         json!({ "title": "Run ✓", "rawInput": { "command": "ls\n" } })
     ));
+    assert!(!hides(
+        json!({ "title": "Run 👩\u{200d}💻", "rawInput": { "a": 1 } })
+    ));
     assert!(hides(json!({ "title": "Run \u{202e}sl" })));
+    assert!(hides(
+        json!({ "title": format!("ls{}; rm -rf ~", "\n".repeat(200)) })
+    ));
     assert!(hides(
         json!({ "title": "Run", "rawInput": { "command": "ls\u{200b}" } })
     ));
+}
+
+#[test]
+fn a_link_is_shown_by_its_name_and_where_it_leads() {
+    let link = json!({ "type": "resource_link", "name": "notes", "uri": "file:///notes" });
+    let said = json!({ "content": [{ "type": "content", "content": link }] });
+    let mut tool = no_tool();
+
+    tool_told(&mut tool, &said);
+
+    assert_eq!(tool.output.as_deref(), Some("file:///notes\nnotes"));
+    assert!(!tool.cut);
 }
 
 #[test]

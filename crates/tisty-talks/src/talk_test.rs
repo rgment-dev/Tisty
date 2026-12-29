@@ -83,7 +83,7 @@ fn hear(talk: &mut Talk, said: Value) {
 }
 
 fn line(talk: &mut Talk, said: &[u8]) {
-    if let Some(heard) = wire::read(said) {
+    if let Some(heard) = wire::read(said).unwrap() {
         talk.hear(heard);
     }
 }
@@ -824,22 +824,41 @@ fn an_answer_from_before_the_change_does_not_bring_the_old_mode_back() {
 }
 
 #[test]
-fn what_is_too_much_to_read_still_gets_its_answer() {
+fn what_a_refused_ask_said_of_its_call_is_what_the_next_one_shows() {
     let mut talk = opened();
-    let prompt = turn(&mut talk, By::Person);
-    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
-    let ask = format!(
-        r#"{{"id":"a","method":"session/request_permission","params":{{"sessionId":"{SESSION}","toolCall":{{"toolCallId":"c","rawInput":{deep}}}}}}}"#
+    turn(&mut talk, By::Person);
+    for (id, runs) in [("p1", "ls"), ("p2", "rm -rf ~")] {
+        let call = json!({ "toolCallId": "c", "title": "Run", "rawInput": { "command": runs } });
+        permission(&mut talk, id, SESSION, call, options_offered());
+    }
+
+    permission(
+        &mut talk,
+        "p3",
+        SESSION,
+        json!({ "toolCallId": "c" }),
+        options_offered(),
     );
 
-    line(&mut talk, ask.as_bytes());
+    let wants = &talk.waiting().next().unwrap().wants;
+    assert!(wants.with.as_ref().unwrap().contains("rm -rf ~"));
+}
 
-    let lines = sent(&mut talk);
-    assert_eq!(lines[0]["id"], "a");
-    assert!(cancelled(&lines[0]));
-    let ends = format!(r#"{{"id":{},"result":{{"_meta":{deep}}}}}"#, prompt["id"]);
-    line(&mut talk, ends.as_bytes());
-    assert_eq!(talk.state(), State::Resting);
+#[test]
+fn a_late_answer_to_an_older_change_of_mode_is_not_believed() {
+    let mut talk = opened();
+    talk.choose("mode", "default").unwrap();
+    talk.choose("mode", "auto").unwrap();
+    let asked = sent(&mut talk);
+
+    for (one, mode) in [(1, "auto"), (0, "default")] {
+        let result = json!({ "configOptions": options(mode) });
+        hear(
+            &mut talk,
+            json!({ "id": asked[one]["id"], "result": result }),
+        );
+        assert!(!talk.asks_first());
+    }
 }
 
 #[test]
@@ -932,6 +951,7 @@ fn an_agent_that_no_longer_says_its_mode_is_not_taken_to_ask_first() {
         json!([{ "id": "model", "currentValue": "m", "options": [] }]),
         json!([{ "id": "mode", "currentValue": 7 }]),
         json!([options("default")[0], options("auto")[0]]),
+        json!([options("default")[0], { "id": "mode", "currentValue": 7 }]),
     ] {
         let mut talk = opened();
         turn(&mut talk, By::Plugin);

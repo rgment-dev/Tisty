@@ -110,6 +110,11 @@ fn playing_an_agent() {
             |result: Value| say(json!({ "jsonrpc": "2.0", "id": asked["id"], "result": result }));
         match (asked["method"].as_str().unwrap_or_default(), &*part) {
             ("initialize", "silent") => {}
+            ("initialize", "too deep") => {
+                let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+                let mut out = std::io::stdout().lock();
+                writeln!(out, r#"{{"jsonrpc":"2.0","id":1,"result":{deep}}}"#).unwrap();
+            }
             ("initialize", "endless") => {
                 let mut out = std::io::stdout().lock();
                 let much = vec![b'x'; 1 << 20];
@@ -218,6 +223,15 @@ fn a_line_with_no_end_is_not_kept_reading() {
     one.open.wait();
 
     assert_eq!(one.open.read(Talk::state), State::Closed(Why::Gone));
+}
+
+#[test]
+fn a_message_there_is_no_reading_whole_ends_it() {
+    let one = trial("too deep", talk, quick());
+
+    one.open.wait();
+
+    assert_eq!(one.open.read(Talk::state), State::Closed(Why::Unreadable));
 }
 
 #[test]

@@ -13,6 +13,9 @@ const STEPS_AT_MOST: usize = 200;
 const OFFERED_AT_MOST: usize = 500;
 const ANSWERS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1024;
+const LONGEST_PATH: usize = 32 * 1024;
+/// Blank enough to push what comes after it out of sight.
+const BLANK_AT_MOST: usize = 100;
 
 fn text(of: &Value, key: &str) -> Option<String> {
     of[key].as_str().map(str::to_owned)
@@ -86,6 +89,13 @@ pub fn choices(said: &Value) -> Option<Vec<Choice>> {
         let choices = all(said, "configOptions").filter_map(choice);
         choices.take(OFFERED_AT_MOST).collect()
     })
+}
+
+/// What that option is set to, where it is there once and says so.
+pub fn only_value(said: &Value, option: &str) -> Option<String> {
+    let mut named = all(said, "configOptions").filter(|one| one["id"] == option);
+    let one = named.next().filter(|_| named.next().is_none())?;
+    name(one, "currentValue")
 }
 
 fn choice(said: &Value) -> Option<Choice> {
@@ -173,6 +183,7 @@ pub fn words(content: &Value) -> Option<&str> {
     match content["type"].as_str()? {
         "text" => content["text"].as_str(),
         "resource" => content["resource"]["text"].as_str(),
+        "resource_link" => content["name"].as_str(),
         _ => None,
     }
 }
@@ -222,6 +233,7 @@ pub fn no_tool() -> Tool {
 pub fn tool_told(tool: &mut Tool, said: &Value) {
     // What came in a shape Tisty does not read is not there to be shown.
     tool.cut |= odd(&said["title"], Value::is_string)
+        || odd(&said["kind"], Value::is_string)
         || odd(&said["locations"], Value::is_array)
         || odd(&said["content"], Value::is_array);
     if let Some(title) = text(said, "title") {
@@ -236,15 +248,17 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
         tool.step = step(status);
     }
     if said["locations"].is_array() {
-        let paths = all(said, "locations").filter_map(|one| text(one, "path"));
-        tool.paths = paths.collect();
-        tool.cut |= tool.paths.len() > PATHS_AT_MOST;
-        tool.cut |= all(said, "locations").any(|one| !one["path"].is_string());
-        tool.paths.truncate(PATHS_AT_MOST);
+        let paths = all(said, "locations").filter_map(path);
+        tool.paths = paths.take(PATHS_AT_MOST).collect();
+        tool.cut |= tool.paths.len() < all(said, "locations").count();
     }
     if said["content"].is_array() {
         content_told(tool, said);
     }
+}
+
+fn path(of: &Value) -> Option<String> {
+    text(of, "path").filter(|path| path.len() <= LONGEST_PATH)
 }
 
 fn odd(said: &Value, right: fn(&Value) -> bool) -> bool {
@@ -267,14 +281,15 @@ fn content_told(tool: &mut Tool, said: &Value) {
     for one in all(said, "content") {
         match one["type"].as_str() {
             Some("diff") if tool.diffs.len() < DIFFS_AT_MOST => {
-                tool.cut |= !one["path"].is_string()
+                let at = path(one);
+                tool.cut |= at.is_none()
                     || !one["newText"].is_string()
                     || odd(&one["oldText"], Value::is_string);
                 let (now, short) = keep(text(one, "newText").unwrap_or_default());
                 let was = text(one, "oldText").map(&mut keep);
                 tool.cut |= short || was.as_ref().is_some_and(|(_, short)| *short);
                 tool.diffs.push(Diff {
-                    path: text(one, "path").unwrap_or_default(),
+                    path: at.unwrap_or_default(),
                     was: was.map(|(was, _)| was),
                     now,
                 });
@@ -285,7 +300,12 @@ fn content_told(tool: &mut Tool, said: &Value) {
                     tool.cut = true;
                     continue;
                 };
-                let from = one["content"]["resource"]["uri"].as_str();
+                let from = match one["content"]["type"].as_str() {
+                    Some("resource_link") => &one["content"]["uri"],
+                    _ => &one["content"]["resource"]["uri"],
+                };
+                tool.cut |= odd(from, Value::is_string);
+                let from = from.as_str();
                 let said = from.map_or_else(|| said.to_owned(), |from| format!("{from}\n{said}"));
                 let (said, short) = keep(said);
                 tool.cut |= short;
@@ -437,12 +457,14 @@ pub fn wants(call: &Call, offered: &Offered, whole: bool) -> Wants {
     let readable = whole && short && told && !tool.cut;
     let with = with.filter(|_| short);
     let diffs = tool.diffs.iter();
+    let called = offered.once.as_ref().map(|(_, called)| called);
     let hides = std::iter::once(&tool.title)
+        .chain(called)
         .chain(&with)
         .chain(&tool.output)
         .chain(&tool.paths)
         .chain(diffs.flat_map(|one| [&one.path, &one.now].into_iter().chain(&one.was)))
-        .any(|text| text.chars().any(unseen));
+        .any(|text| hides(text));
     let mut offered = offered.clone();
     offered.once = offered.once.filter(|_| readable);
     Wants {
@@ -453,12 +475,27 @@ pub fn wants(call: &Call, offered: &Offered, whole: bool) -> Wants {
     }
 }
 
+fn hides(text: &str) -> bool {
+    let (mut before, mut blank) = (None, 0);
+    text.chars().any(|one| {
+        blank = if one.is_whitespace() { blank + 1 } else { 0 };
+        // A file may begin with its mark, and emoji are joined by one that takes no room.
+        let meant = match one {
+            '\u{FEFF}' => before.is_none(),
+            '\u{200D}' => before.is_some_and(|before| before > '\u{2000}'),
+            _ => false,
+        };
+        before = Some(one);
+        blank > BLANK_AT_MOST || (unseen(one) && !meant)
+    })
+}
+
 // Those that take no room, and those that turn around the ones after them.
 fn unseen(one: char) -> bool {
     (one.is_control() && !matches!(one, '\n' | '\r' | '\t'))
         || matches!(one,
             '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
-            | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}')
+            | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{E0000}'..='\u{E0FFF}' | '\u{115F}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{FFA0}')
 }
 
 #[cfg(test)]

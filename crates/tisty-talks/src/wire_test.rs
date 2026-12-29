@@ -2,6 +2,10 @@ use std::io::{BufReader, Cursor, repeat};
 
 use super::*;
 
+fn read(line: &[u8]) -> Option<Heard> {
+    super::read(line).unwrap()
+}
+
 #[test]
 fn a_line_with_no_end_within_the_limit_is_an_error_and_not_a_message() {
     let mut endless = BufReader::new(repeat(b'a'));
@@ -41,22 +45,22 @@ fn half_a_character_is_read_as_one_not_known() {
 }
 
 #[test]
-fn one_made_of_too_many_parts_is_known_by_its_name_alone() {
-    let many = "{\"\":0},".repeat(PARTS_AT_MOST);
-    let line = format!(r#"{{"id":7,"method":"m","params":[{many}0]}}"#);
-    let heard = read(line.as_bytes());
-    assert_eq!(
-        heard,
-        Some(Heard::Asked {
-            id: json!(7),
-            method: "m".into(),
-            params: Value::Null
-        })
-    );
-    let quoted = format!(
-        r#"{{"method":"m","params":"{}"}}"#,
-        ",[{".repeat(PARTS_AT_MOST)
-    );
+fn a_message_there_is_no_reading_whole_is_told_from_a_word_that_is_none() {
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let many = format!("[{}0]", "{\"\":0},".repeat(PARTS_AT_MOST));
+    for params in [&deep, &many] {
+        let line = format!(r#"{{"jsonrpc":"2.0","method":"session/update","params":{params}}}"#);
+        assert_eq!(
+            super::read(line.as_bytes()),
+            Ok(None),
+            "cut short with the agent"
+        );
+        let line = format!("{line}\n");
+        assert_eq!(super::read(line.as_bytes()), Err(Unreadable));
+    }
+    assert_eq!(super::read(b"{ foo: 1 }\n"), Ok(None));
+    let quoted = ",[{".repeat(PARTS_AT_MOST);
+    let quoted = format!(r#"{{"method":"m","params":"{quoted}"}}"#);
     assert!(
         matches!(read(quoted.as_bytes()), Some(Heard::Told { params, .. }) if params.is_string())
     );

@@ -258,11 +258,13 @@ fn heard(from: impl Read, shared: &Shared) {
     loop {
         match wire::next_line(&mut from, &mut line) {
             // Read before the talk is held, for a long one takes its time and others wait to look.
-            Ok(true) => {
-                if let Some(heard) = wire::read(&line) {
-                    shared.with(|talk| talk.hear(heard));
+            Ok(true) => match wire::read(&line) {
+                Ok(Some(heard)) => shared.with(|talk| talk.hear(heard)),
+                Ok(None) => {}
+                Err(wire::Unreadable) => {
+                    return shared.with(|talk| talk.over(Why::Unreadable));
                 }
-            }
+            },
             // With nothing more to come from it, it is gone even if it stays; nor is there a way back from a line with no end.
             Ok(false) | Err(_) => return shared.with(|talk| talk.over(Why::Gone)),
         }

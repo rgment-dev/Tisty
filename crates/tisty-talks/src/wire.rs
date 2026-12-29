@@ -1,15 +1,12 @@
 use std::borrow::Cow;
 use std::io::{BufRead, Error, ErrorKind, Read, Result};
 
-use serde::Deserialize;
-use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 /// A picture or a whole file may come in one message, and nothing longer does.
 pub const LONGEST_LINE: u64 = 32 * 1024 * 1024;
 /// What a line may be made of. Read, each part takes many times what it does written.
 const PARTS_AT_MOST: usize = 200_000;
-const LONGEST_ID: usize = 512;
 pub const NO_SUCH_METHOD: i64 = -32601;
 pub const SIGNED_OUT: i64 = -32000;
 
@@ -33,16 +30,30 @@ pub enum Heard {
 /// What came back, or the code of why it did not.
 pub type Answer = std::result::Result<Value, i64>;
 
-/// One line of the agent, or nothing when it is no message: some print a word of their own first.
-/// One too much to read is still known by its name, with nothing of what it brought, so nobody waits for its answer.
-pub fn read(line: &[u8]) -> Option<Heard> {
+/// A message there is no reading whole. What it said may change all that was said before, so nothing can go on from it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Unreadable;
+
+/// One line of the agent, or nothing when it is no message: some print a word of their own among them.
+pub fn read(line: &[u8]) -> std::result::Result<Option<Heard>, Unreadable> {
     let line = mended(line);
     let whole = (parts(&line) <= PARTS_AT_MOST)
         .then(|| serde_json::from_slice(&line).ok())
         .flatten();
-    let Value::Object(mut said) = whole.or_else(|| named(&line))? else {
-        return None;
-    };
+    match whole {
+        Some(Value::Object(said)) => Ok(heard(said)),
+        Some(_) => Ok(None),
+        // Cut short with the agent, which is told by its end.
+        None if !line.ends_with(b"\n") => Ok(None),
+        None => {
+            let sign = br#""jsonrpc""#;
+            let is_one = line.windows(sign.len()).any(|one| one == sign);
+            if is_one { Err(Unreadable) } else { Ok(None) }
+        }
+    }
+}
+
+fn heard(mut said: serde_json::Map<String, Value>) -> Option<Heard> {
     let id = said.remove("id").filter(|id| !id.is_null());
     let params = said.remove("params").unwrap_or_default();
     match (said.remove("method"), id) {
@@ -60,25 +71,6 @@ pub fn read(line: &[u8]) -> Option<Heard> {
             })
         }
     }
-}
-
-/// Only what a message is called by, the rest passed over without holding it.
-fn named(line: &[u8]) -> Option<Value> {
-    #[derive(Deserialize)]
-    struct Named<'a> {
-        #[serde(borrow)]
-        id: Option<&'a RawValue>,
-        #[serde(borrow)]
-        method: Option<&'a RawValue>,
-    }
-    let said: Named = serde_json::from_slice(line).ok()?;
-    let mut kept = serde_json::Map::new();
-    for (key, one) in [("id", said.id), ("method", said.method)] {
-        if let Some(one) = one.filter(|one| one.get().len() <= LONGEST_ID) {
-            kept.insert(key.to_owned(), serde_json::from_str(one.get()).ok()?);
-        }
-    }
-    Some(Value::Object(kept))
 }
 
 fn parts(line: &[u8]) -> usize {

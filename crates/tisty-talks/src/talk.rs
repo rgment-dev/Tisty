@@ -50,6 +50,8 @@ pub enum Why {
     Silent,
     /// It was told to stop and did not, or reads nothing of what it is told.
     Deaf,
+    /// It sent a message there is no reading whole.
+    Unreadable,
     SignedOut,
     /// It speaks no version Tisty does.
     OtherVersion,
@@ -429,7 +431,8 @@ impl Talk {
                     self.guard_told = self.guard_told.max(id);
                 }
                 // Asked before the last change it answered, it names the mode it was in before that.
-                if what == Waits::Set && id < self.guard_told && answer.is_ok() {
+                let sets = matches!(what, Waits::Set | Waits::Guard);
+                if sets && id < self.guard_told && answer.is_ok() {
                     return;
                 }
                 self.answered(what, answer);
@@ -552,10 +555,7 @@ impl Talk {
             return;
         };
         // One that no longer says its mode, or says two, says none.
-        let mut named = self.choices.iter().filter(|one| one.id == asks.option);
-        let mode = named.next().filter(|_| named.next().is_none());
-        let mode = mode.map(|one| one.value.clone());
-        self.in_mode(mode);
+        self.in_mode(acp::only_value(said, asks.option));
     }
 
     fn in_mode(&mut self, mode: Option<String>) {
@@ -607,6 +607,10 @@ impl Talk {
         let open = matches!(self.state, State::Working | State::Asking | State::Resting);
         let call = &params["toolCall"];
         let of = named(call);
+        // Kept even of one that is refused: it is what the call is from now on.
+        if ours && open {
+            self.call_told(call, false);
+        }
         // Two under one name, or of one call, cannot be told apart by who answers, so both are a no.
         let same = |one: &Pending| one.asked == id || (of.is_some() && one.call == of);
         let (twice, others): (Vec<_>, Vec<_>) =
@@ -620,7 +624,6 @@ impl Talk {
             self.rested_from_asking();
             return;
         }
-        self.call_told(call, false);
         let offered = acp::offered(&params["options"]);
         self.next += 1;
         self.asks.push(Pending {
