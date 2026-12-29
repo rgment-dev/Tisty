@@ -401,3 +401,112 @@ fn a_steps_page_the_person_makes_holds_nobody_else() {
     assert_eq!(now.state.docs.len(), 2);
     assert!(now.state.docs.values().all(|one| one.hands.is_empty()));
 }
+
+#[test]
+fn the_page_of_a_step_an_agent_told_is_marked_and_the_page_of_one_beside_it_is_not() {
+    let (_tmp, session, task, mine) = task_with_a_step();
+    let talking = tisty_core::event::Whence::default().talking(true);
+    let theirs = held(&session).words_from(talking, |now| step_on(now, task, "Llamar", "b"));
+    assert_eq!(held(&session).state.tasks[&task].talked, [theirs].into());
+
+    let pages = [theirs, mine].map(|step| asked(&session, task, step).unwrap());
+
+    let now = held(&session);
+    let marked = pages.map(|file| {
+        now.state
+            .docs
+            .values()
+            .any(|one| one.file == file && one.talked)
+    });
+    assert_eq!(marked, [true, false]);
+}
+
+#[test]
+fn a_box_written_on_a_marked_page_is_a_marked_step_and_a_tick_marks_nothing() {
+    for told in [true, false] {
+        let (_tmp, session, task, step) = task_with_a_step();
+        let file = making(&session, task.to_string(), None).unwrap().file;
+        let before = on_disk(&session, &file);
+        if told {
+            let body = format!("{before}\nAside.\n");
+            agent_writes(&session, &file, &body);
+            let talking = tisty_core::event::Whence::default().talking(true);
+            held(&session).words_from(talking, |now| now.retell(&file, &body, None));
+        }
+        let before = on_disk(&session, &file);
+        held(&session).mind_body(&file, &docs::settled(&before));
+        assert!(before.contains("- [ ] Pedir cajas"), "{before}");
+        let ticked = before.replace("- [ ] Pedir cajas", "- [x] Pedir cajas");
+        agent_writes(&session, &file, &ticked);
+        held(&session).mind_body(&file, &docs::settled(&ticked));
+
+        settling(
+            &session,
+            task.to_string(),
+            Some(before),
+            ticked.clone(),
+            None,
+        )
+        .unwrap();
+
+        let held_now = held(&session).state.tasks[&task].clone();
+        assert!(held_now.step(step).unwrap().done, "{held_now:?}");
+        assert!(held_now.talked.is_empty(), "{told}: {:?}", held_now.talked);
+
+        let added = ticked.replace(
+            "- [x] Pedir cajas",
+            "- [x] Pedir cajas\n- [ ] Llamar al casero",
+        );
+        agent_writes(&session, &file, &added);
+        held(&session).mind_body(&file, &docs::settled(&added));
+
+        settling(&session, task.to_string(), Some(ticked), added, None).unwrap();
+
+        let held_now = held(&session).state.tasks[&task].clone();
+        let new = held_now
+            .steps
+            .iter()
+            .find(|one| one.text == "Llamar al casero")
+            .unwrap()
+            .id;
+        let expected: Vec<StepId> = if told { vec![new] } else { Vec::new() };
+        assert_eq!(
+            held_now.talked.iter().copied().collect::<Vec<_>>(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn a_page_rewritten_whole_marks_the_step_it_adds_only_when_the_page_is_marked() {
+    for told in [true, false] {
+        let (_tmp, session, task, step) = task_with_a_step();
+        let file = making(&session, task.to_string(), None).unwrap().file;
+        let before = on_disk(&session, &file);
+        if told {
+            let body = format!("{before}\nAside.\n");
+            agent_writes(&session, &file, &body);
+            let talking = tisty_core::event::Whence::default().talking(true);
+            held(&session).words_from(talking, |now| now.retell(&file, &body, None));
+        }
+        let before = on_disk(&session, &file);
+        let ticked = before.replace("- [ ] Pedir cajas", "- [x] Pedir cajas");
+        assert_ne!(ticked, before);
+        let after = format!("{ticked}\n- [ ] Llamar al casero\n");
+        let mut now = held(&session);
+        let as_it_was = now.state.tasks[&task].clone();
+
+        reconciled_into(&mut now, &as_it_was, &before, &after, &[]).unwrap();
+
+        let held_now = &now.state.tasks[&task];
+        assert!(held_now.step(step).unwrap().done);
+        let new = held_now
+            .steps
+            .iter()
+            .find(|one| one.text == "Llamar al casero")
+            .unwrap()
+            .id;
+        assert_eq!(held_now.talked.contains(&new), told);
+        assert_eq!(held_now.talked.len(), usize::from(told));
+    }
+}

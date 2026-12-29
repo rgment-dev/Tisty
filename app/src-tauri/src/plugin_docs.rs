@@ -596,9 +596,11 @@ impl Asked<'_> {
                 if kinds::declared(change.class).is_some() {
                     return Err(Refused::Unfit.into());
                 }
-                self.put(&mut now, alone, change, whose)
+                now.taken_from(&leaving.file, |now| self.put(now, alone, change, whose))
             }
-            (EntryGoes::Diary, _) => self.to_the_diary(&mut now, alone, &entry, day, whose),
+            (EntryGoes::Diary, _) => {
+                self.to_the_diary(&mut now, alone, (&entry, &leaving.file), day, whose)
+            }
         }?;
         let root = now.paths.docs();
         let left =
@@ -645,7 +647,7 @@ impl Asked<'_> {
         &self,
         now: &mut Session,
         alone: docs::Alone,
-        entry: &Idea,
+        (entry, from): (&Idea, &str),
         day: jiff::civil::Date,
         whose: Whose,
     ) -> Result<Written, Fault> {
@@ -666,8 +668,10 @@ impl Asked<'_> {
                 .page;
             kept_inside(now, &page)?;
             let was = docs::read(&root, &page).unwrap_or_default();
-            crate::answers::diary::filing(now, alone, &entry.text, &entry.heading, day)
-                .map_err(refused)?;
+            now.taken_from(from, |now| {
+                crate::answers::diary::filing(now, alone, &entry.text, &entry.heading, day)
+            })
+            .map_err(refused)?;
             Ok((page, was))
         })?;
         let whole = docs::read(&root, &page).unwrap_or_else(|_| was.clone());
