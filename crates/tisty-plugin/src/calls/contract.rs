@@ -105,6 +105,9 @@ where
     fn examples() -> Vec<Example<Self::Value>>;
 }
 
+const READS_WAIT: &str =
+    "A call that only reads is never told so: Tisty holds it until there is room.";
+
 const ANY_CALL: &[Refused] = &[
     Refused::Unknown,
     Refused::Invalid,
@@ -579,10 +582,14 @@ impl Made {
             let said = json!({ "code": one.number(), "message": one.word() });
             errors.insert(one.word().to_owned(), said);
         }
-        let any_call = ANY_CALL
+        let mut any_call = ANY_CALL
             .iter()
             .map(|one| (one.word().to_owned(), json!(one.when())))
             .collect::<Map<_, _>>();
+        if api::NEXT {
+            let busy = format!("{} {READS_WAIT}", Refused::Busy.when());
+            any_call.insert(Refused::Busy.word().to_owned(), json!(busy));
+        }
         schemas.insert(REFUSAL.to_owned(), refusal());
         schemas.insert("PageKind".to_owned(), page_kind());
         schemas.insert("Hello".to_owned(), hello());

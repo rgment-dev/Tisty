@@ -1,6 +1,7 @@
 import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { callToken, pluginCall, pluginCancel } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
 import {
@@ -11,7 +12,7 @@ import {
   type Refusal,
   type Typed,
 } from "./bridge";
-import type { Gesture } from "./gesture";
+import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
 import { drawnHere } from "./pictured";
@@ -56,6 +57,10 @@ export const READS = {
   "agents.listHooks": "agents.hooks",
   "agents.getHook": "agents.hooks",
 } as const;
+
+const waits = (name: string) =>
+  PLUGIN_API_NEXT &&
+  (name in READS || name === "store.get" || name === "store.list" || DOORS[name]?.does === "reads");
 
 export const DRAWS = "docs.draw";
 
@@ -198,6 +203,7 @@ export function reads(plugin: string): Methods {
       beside: BESIDE[name],
       line: lineOf(plugin, name),
       ...(writes(name) && { lasting: true as const }),
+      ...(waits(name) && { waits: true as const }),
       longestAnswer: LONGEST_ANSWER[name],
       within: WITHIN[name],
       run: (args, signal, _waiting, hand) =>
@@ -227,11 +233,27 @@ const opened = (plugin: string): Methods =>
             line: lineOf(plugin, name),
             ...(permission === "" && { free: true as const }),
             ...(does === "writes" && { lasting: true as const }),
-            run: (args: unknown, signal?: AbortSignal) => called(plugin, name, args, signal),
+            ...(does === "reads" && { waits: true as const }),
+            run: (args: unknown, signal?: AbortSignal, _waiting?: unknown, hand?: Typed) =>
+              hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
           },
         ],
       ),
   );
+
+const PRESSED = "pressed";
+
+/** The writes of the next minor that change with the person's hand right before them, each of which spends it. */
+export function pressed(plugin: string, names: readonly string[], hand: Hand): Methods {
+  const all = opened(plugin);
+  const press = async () => {
+    const one = await hand.press();
+    return one && { ...one, kind: PRESSED };
+  };
+  return Object.fromEntries(
+    names.filter((name) => name in all).map((name) => [name, { ...all[name], hand: press }]),
+  );
+}
 
 const byHand = async (
   plugin: string,

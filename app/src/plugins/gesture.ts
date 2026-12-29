@@ -30,12 +30,12 @@ export interface Hand {
   claimToAsk(): Promise<Claim | undefined>;
   agreed(): void;
   refused(): void;
+  /** Apart from what asks or opens: the oldest not yet written with, each for one write. */
+  press(): Promise<Press | undefined>;
 }
 
 export interface Gesture extends Hand {
   made(): void;
-  /** Apart from what asks or opens: the oldest not yet written with, each for one write. */
-  press(): Promise<Press | undefined>;
   /** When they last pressed or typed, if it was right now. */
   when(): Promise<number | undefined>;
   recent(): boolean;
@@ -130,6 +130,7 @@ export function handWhile(here: () => boolean, hand: Hand): Hand {
     claimToAsk: () => stillHere(hand.claimToAsk),
     agreed: hand.agreed,
     refused: hand.refused,
+    press: async () => (here() ? hand.press() : undefined),
   };
 }
 
@@ -140,11 +141,14 @@ export function commanded(running: () => boolean, hand: Hand): Hand {
     ...hand,
     claim: async () => (await command.claim()) ?? hand.claim(),
     claimToAsk: async () => (await command.claimToAsk()) ?? hand.claimToAsk(),
+    press: async () => (await command.press()) ?? hand.press(),
   };
 }
 
 // A command the person ran is their hand for as long as it runs, however many things it asks.
 export function handOf(running: () => boolean): Hand {
   const claim = async () => (running() ? running : undefined);
-  return { claim, claimToAsk: claim, agreed: () => undefined, refused: () => undefined };
+  const press = async () =>
+    running() ? { at: performance.now(), back: () => undefined } : undefined;
+  return { claim, claimToAsk: claim, agreed: () => undefined, refused: () => undefined, press };
 }

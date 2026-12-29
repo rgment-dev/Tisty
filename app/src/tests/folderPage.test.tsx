@@ -391,6 +391,7 @@ describe("ui.open with page", () => {
     claimToAsk: async () => undefined,
     agreed: () => undefined,
     refused: () => undefined,
+    press: async () => undefined,
   };
   const ask = (args: unknown, allowed = true) =>
     opens("alfa", () => allowed, hand)["ui.open"].run(args);
