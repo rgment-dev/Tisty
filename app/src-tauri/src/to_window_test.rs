@@ -159,6 +159,25 @@ fn a_stirred_is_sent_as_the_stirred_it_holds() {
     assert!(inner.get("file").is_some());
 }
 
+#[test]
+fn what_can_be_undone_is_sent_with_its_ticket_and_what_was_done() {
+    use crate::plugin_undo::{Did, Done, Offered};
+    let word = ToWindow::PluginUndoable(Offered {
+        plugin: "album".into(),
+        ticket: "T1".into(),
+        done: vec![Done::new(Did::FileKept, "photo.jpg")],
+    });
+    assert_eq!(word.name(), "pluginUndoable");
+    assert_eq!(
+        payload(&word),
+        json!({
+            "plugin": "album",
+            "ticket": "T1",
+            "done": [{ "did": "file-kept", "title": "photo.jpg" }],
+        })
+    );
+}
+
 fn told_keys_in_the_window() -> Vec<String> {
     let ts = include_str!("../../src/api/events.ts");
     let body = ts
@@ -213,6 +232,15 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     here.push(ToWindow::PluginPermission(None).name().to_string());
     here.push(ToWindow::PluginTrees.name().to_string());
     here.push(
+        ToWindow::PluginUndoable(crate::plugin_undo::Offered {
+            plugin: String::new(),
+            ticket: String::new(),
+            done: Vec::new(),
+        })
+        .name()
+        .to_string(),
+    );
+    here.push(
         ToWindow::PluginsChanged(crate::viewing::plugin_setup::Changed::default())
             .name()
             .to_string(),
@@ -263,7 +291,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     let mut there = told_keys_in_the_window();
     there.sort();
     assert_eq!(here, there);
-    assert_eq!(here.len(), 52);
+    assert_eq!(here.len(), 53);
 }
 
 fn sources(dir: &Path, found: &mut Vec<std::path::PathBuf>) {

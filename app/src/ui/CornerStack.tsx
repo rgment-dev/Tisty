@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 const Stack = createContext<HTMLElement | null>(null);
@@ -27,15 +27,25 @@ interface NoteProps {
   readonly go?: { readonly label: string; readonly onClick: () => void };
   readonly later: string;
   readonly onLater: () => void;
+  /** Whether the pointer or the keyboard is on it, for a notice that would leave by itself. */
+  readonly onHeld?: (held: boolean) => void;
   readonly children: ReactNode;
 }
 
-export function CornerNote({ testid, go, later, onLater, children, ...marks }: NoteProps) {
+export function CornerNote({ testid, go, later, onLater, onHeld, children, ...marks }: NoteProps) {
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const held = pointed || focused;
+  useEffect(() => onHeld?.(held), [onHeld, held]);
   return (
     <InCorner>
       <div
         role="status"
         data-testid={testid}
+        onPointerEnter={() => setPointed(true)}
+        onPointerLeave={() => setPointed(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         {...marks}
         className="arrive pointer-events-auto flex w-[320px] items-start gap-2.5 rounded-[10px] border border-line bg-bg p-[11px_13px] shadow-lift"
       >
