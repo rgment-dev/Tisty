@@ -191,7 +191,7 @@ pub fn class_kept(was: &str, will: &str, holds_ideas: bool) -> bool {
     marks(was) == marks(will)
 }
 
-fn kinds(body: &str) -> Vec<String> {
+pub fn kinds(body: &str) -> Vec<String> {
     let mut kinds: Vec<String> = front::fields(body)
         .into_iter()
         .filter(|one| one.key.eq_ignore_ascii_case(tisty_plugin::documents::FIELD))
