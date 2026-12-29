@@ -15,8 +15,8 @@ const SEND: &str = "talks.send";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(OPEN, Class::Critical),
-        delicate(SEND, Class::Critical),
+        permission(OPEN, Class::Critical).reviewed(),
+        delicate(SEND, Class::Critical).reviewed(),
     ],
     doors: &[
         asks("talks.check", &[OPEN]),
