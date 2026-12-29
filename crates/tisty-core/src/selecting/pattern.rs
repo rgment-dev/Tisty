@@ -209,6 +209,10 @@ impl Wanted {
         self.0.is_empty()
     }
 
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.values().flat_map(Ways::names)
+    }
+
     /// Every part by its name, or nothing when a field is missing or says something else.
     pub fn caught(&self, fields: &[Field]) -> Option<BTreeMap<String, String>> {
         let mut all = BTreeMap::new();

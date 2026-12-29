@@ -25,7 +25,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for MirrorSet {
     const TEXT: Text = Text {
         summary: "Keeps things of Tisty and files outside it in step, in one way or both.",
-        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. Inwards it needs mirror.in, outwards mirror.out, and mirror.runnable for what another program runs or obeys.",
+        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings.",
         result: "set",
         refusals: &[
             NO_CLICK,
@@ -34,7 +34,7 @@ impl Described for MirrorSet {
             BARRED,
             (
                 Refused::Unfit,
-                "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.runnable, or one Tisty never touches.",
+                "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.obeyed or mirror.runnable, or one Tisty never touches.",
             ),
             (
                 Refused::Changed,

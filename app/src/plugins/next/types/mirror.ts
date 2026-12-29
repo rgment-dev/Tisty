@@ -52,6 +52,13 @@ export interface MirrorShapeArgs {
   readonly text: string;
 }
 
+/** Whose computer a folder is for. */
+export type ComputerOf =
+  /** This one. */
+  | "this"
+  /** None in particular. */
+  | "everyone";
+
 /** A piece of a file, when the rest of it is not the mirror's. */
 export interface FilePart {
   /**
@@ -63,20 +70,31 @@ export interface FilePart {
   readonly kind: PartKind;
 }
 
-/** Which documents or tasks: those that meet all of what it says. */
+/** Which documents: those that meet all of what it says. */
 export interface Filter {
-  /** What its fields say. One that holds several values meets it with any of them. */
-  readonly fields?: Readonly<Record<string, string | number | boolean | readonly string[]>>;
+  /** Whose computer its folder is for, any of these. Left out, any computer. */
+  readonly computers?: readonly ComputerOf[];
+  /**
+   * What its fields say, each the very same words or words with named parts, as {who}/notes/{name}.
+   * A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of
+   * them, with the same parts.
+   */
+  readonly fields?: Readonly<Record<string, string | readonly string[]>>;
   /** The id of a folder, for what is in it and in those below it. */
   readonly folder?: string;
-  /** The first day it changed on, that day too. */
-  readonly from?: string;
-  /** The type of document, as the manifest that declares it names it. */
-  readonly kind?: string;
+  /**
+   * The fields that tell which document goes before the others of its group. It leaves none out.
+   */
+  readonly head?: Readonly<Record<string, string | readonly string[]>>;
+  /**
+   * Any of these types, as the manifest that declares each names it, or diary, ideas and doc for
+   * Tisty's own.
+   */
+  readonly kinds?: readonly string[];
+  /** The id of a document, for its pages. */
+  readonly parent?: string;
   /** The tags it wears, all of them, without #. */
   readonly tags?: readonly string[];
-  /** The last day it changed on, that day too. */
-  readonly to?: string;
 }
 
 /** One page of a list that can be read to its end. */

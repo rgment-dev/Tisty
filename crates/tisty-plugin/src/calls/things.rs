@@ -4,12 +4,14 @@ use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 
 use super::docs::{LONGEST_DOC_ID, LONGEST_ENTRY};
-use super::{Few, Id, Line, Maybe, Text, WholeDay};
+use super::{Few, Id, Line, Maybe, Text};
 
 pub const LONGEST_PLACE: usize = 64;
 pub const LONGEST_PATH: usize = 1_000;
 pub const LONGEST_FILE_NAME: usize = 200;
 pub const LONGEST_VERSION: usize = 100;
+pub const LONGEST_REVIEW: usize = 64;
+pub const LONGEST_MIRROR: usize = 64;
 pub const LONGEST_KEY: usize = 128;
 pub const LONGEST_LOOSE: usize = 200_000;
 pub const LONGEST_FIELD: usize = 64;
@@ -19,6 +21,12 @@ pub const LONGEST_KIND: usize = 200;
 pub const MOST_TAGS: usize = 50;
 pub const MOST_FIELDS: usize = 50;
 pub const MOST_FIELD_VALUES: usize = 100;
+// Those of the selection a filter becomes.
+pub const MOST_WANTED: usize = 10;
+pub const LONGEST_WANTED: usize = 500;
+pub const MOST_WAYS: usize = 20;
+pub const MOST_KINDS: usize = 20;
+pub const MOST_COMPUTERS: usize = 2;
 pub const MOST_THINGS: usize = 50;
 
 // A link on the way may still lead out: whoever opens it looks.
@@ -165,11 +173,51 @@ pub enum Thing {
         /// The conversation, as talks.list names it.
         talk: Id,
     },
+    /// What waits for the person to decide: what is proposed, or the side from outside of a clash.
+    Review {
+        /// Which one, as reviews.list names it.
+        review: Text<LONGEST_REVIEW>,
+    },
+    /// A script of the plugin's own that the person approved.
+    Script {
+        /// Its name, as processes.keep took it.
+        script: FileName,
+    },
+    /// What a mirror would write in one of its files. Only to be read.
+    Mirrored {
+        /// The mirror, by its name.
+        mirror: Text<LONGEST_MIRROR>,
+        /// What it would write there: a document, a task or own data.
+        #[serde(deserialize_with = "written")]
+        of: Box<Thing>,
+        /// The file.
+        to: PlacedFile,
+    },
     /// Loose words, which are nowhere yet.
     Text {
         /// The words.
         text: Text<LONGEST_LOOSE>,
     },
+}
+
+/// A file of a place outside Tisty.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PlacedFile {
+    /// The place, as places.list names it. Never where it is.
+    pub place: Text<LONGEST_PLACE>,
+    /// The file, by its path from the place, with /.
+    pub file: Inside,
+}
+
+/// What a mirror takes outwards, and nothing else.
+fn written<'de, D: Deserializer<'de>>(from: D) -> Result<Box<Thing>, D::Error> {
+    let of = Box::<Thing>::deserialize(from)?;
+    match *of {
+        Thing::Doc { .. } | Thing::Task { .. } | Thing::Own { .. } => Ok(of),
+        _ => Err(D::Error::custom("of")),
+    }
 }
 
 /// Left out is nothing said; null is refused, as in any other argument.
@@ -189,14 +237,14 @@ pub enum FieldValue {
 
 /// What is said of each field, by its name.
 #[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct Named<T>(pub BTreeMap<String, T>);
+pub struct Named<T, const MOST: usize = MOST_FIELDS>(pub BTreeMap<String, T>);
 
 pub type Fields = Named<FieldValue>;
 
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Named<T> {
+impl<'de, T: Deserialize<'de>, const MOST: usize> Deserialize<'de> for Named<T, MOST> {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
         let all = BTreeMap::<String, T>::deserialize(from)?;
-        if all.len() > MOST_FIELDS {
+        if all.len() > MOST {
             return Err(D::Error::custom("many"));
         }
         let fits = |name: &String| {
@@ -212,7 +260,26 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Named<T> {
     }
 }
 
-/// Which documents or tasks: those that meet all of what it says.
+/// Whose computer a folder is for.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum ComputerOf {
+    /// This one.
+    This,
+    /// None in particular.
+    Everyone,
+}
+
+/// What a field has to say.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum FieldWanted {
+    One(Line<LONGEST_WANTED>),
+    Any(Few<Line<LONGEST_WANTED>, MOST_WAYS>),
+}
+
+/// Which documents: those that meet all of what it says.
 #[derive(Debug, Default, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -220,21 +287,24 @@ pub struct Filter {
     /// The id of a folder, for what is in it and in those below it.
     #[serde(default)]
     pub folder: Maybe<Id>,
-    /// The type of document, as the manifest that declares it names it.
+    /// The id of a document, for its pages.
     #[serde(default)]
-    pub kind: Maybe<Text<LONGEST_KIND>>,
+    pub parent: Maybe<Text<LONGEST_DOC_ID>>,
+    /// Any of these types, as the manifest that declares each names it, or diary, ideas and doc for Tisty's own.
+    #[serde(default)]
+    pub kinds: Maybe<Few<Text<LONGEST_KIND>, MOST_KINDS>>,
     /// The tags it wears, all of them, without #.
     #[serde(default)]
     pub tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
-    /// What its fields say. One that holds several values meets it with any of them.
+    /// Whose computer its folder is for, any of these. Left out, any computer.
     #[serde(default)]
-    pub fields: Maybe<Fields>,
-    /// The first day it changed on, that day too.
+    pub computers: Maybe<Few<ComputerOf, MOST_COMPUTERS>>,
+    /// What its fields say, each the very same words or words with named parts, as {who}/notes/{name}. A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of them, with the same parts.
     #[serde(default)]
-    pub from: Maybe<WholeDay>,
-    /// The last day it changed on, that day too.
+    pub fields: Maybe<Named<FieldWanted, MOST_WANTED>>,
+    /// The fields that tell which document goes before the others of its group. It leaves none out.
     #[serde(default)]
-    pub to: Maybe<WholeDay>,
+    pub head: Maybe<Named<FieldWanted, MOST_WANTED>>,
 }
 
 /// How a write or a question to the person ended. None of them is an error.
@@ -320,24 +390,44 @@ mod schema {
     use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 
     use super::{
-        FieldValue, LONGEST_FIELD, LONGEST_FIELD_VALUE, MOST_FIELD_VALUES, MOST_FIELDS, Named,
+        FieldValue, FieldWanted, LONGEST_FIELD, LONGEST_FIELD_VALUE, LONGEST_WANTED,
+        MOST_FIELD_VALUES, MOST_WAYS, Named,
     };
 
-    impl<T: JsonSchema> JsonSchema for Named<T> {
+    impl<T: JsonSchema, const MOST: usize> JsonSchema for Named<T, MOST> {
         fn inline_schema() -> bool {
             true
         }
 
         fn schema_name() -> Cow<'static, str> {
-            format!("Named_{}", T::schema_name()).into()
+            format!("Named_{MOST}_{}", T::schema_name()).into()
         }
 
         fn json_schema(made: &mut SchemaGenerator) -> Schema {
             json_schema!({
                 "type": "object",
-                "maxProperties": MOST_FIELDS,
+                "maxProperties": MOST,
                 "propertyNames": { "minLength": 1, "maxLength": LONGEST_FIELD },
                 "additionalProperties": made.subschema_for::<T>(),
+            })
+        }
+    }
+
+    impl JsonSchema for FieldWanted {
+        fn inline_schema() -> bool {
+            true
+        }
+
+        fn schema_name() -> Cow<'static, str> {
+            "FieldWanted".into()
+        }
+
+        fn json_schema(_: &mut SchemaGenerator) -> Schema {
+            json_schema!({
+                "type": ["string", "array"],
+                "maxLength": LONGEST_WANTED,
+                "maxItems": MOST_WAYS,
+                "items": { "type": "string", "maxLength": LONGEST_WANTED },
             })
         }
     }

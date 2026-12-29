@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
 import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
@@ -92,10 +92,24 @@ function nextOf(contract, before) {
   };
 }
 
-function made() {
+/** What the template carries of Tisty, over a contract and the rules that go with it. */
+function kitOf(contract, rules) {
   const src = join(API, "src");
   const files = Object.fromEntries(readdirSync(src).map((name) => [name, readFileSync(join(src, name), "utf8")]));
   const { license } = JSON.parse(readFileSync(join(API, "package.json"), "utf8"));
+  const kit = {
+    "api.d.ts": typesIn({ ...files, ...typesOf(contract) }, license),
+    "patience.ts": waitsOf(contract),
+    "rules.json": rules,
+    "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugin_seal.js"), "utf8").replaceAll("\r\n", "\n"),
+    "words.css": wordsIn(ROOT),
+  };
+  kit[LIST] = `${JSON.stringify({ api: contract.info.version, files: printsOf(KIT, kit) }, null, 2)}\n`;
+  return kit;
+}
+
+function made() {
+  const src = join(API, "src");
   // Asked first, so what cargo leaves built is the one that ships.
   const ahead = JSON.parse(told("--contract", FLAG));
   const said = told("--contract");
@@ -104,15 +118,7 @@ function made() {
   if (wrong.length > 0) throw new Error(`the next minor does not keep what this one promises:\n${wrong.join("\n")}`);
   const next = nextOf(ahead, contract);
   const written = typesOf(contract);
-  Object.assign(files, written);
-  const kit = {
-    "api.d.ts": typesIn(files, license),
-    "patience.ts": waitsOf(contract),
-    "rules.json": told("--rules"),
-    "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugin_seal.js"), "utf8").replaceAll("\r\n", "\n"),
-    "words.css": wordsIn(ROOT),
-  };
-  kit[LIST] = `${JSON.stringify({ api: contract.info.version, files: printsOf(KIT, kit) }, null, 2)}\n`;
+  const kit = kitOf(contract, told("--rules"));
   return {
     [join(API, "contract", "openrpc.json")]: said,
     ...Object.fromEntries(Object.entries(written).map(([name, code]) => [join(src, name), code])),
@@ -143,11 +149,27 @@ function writePackage(folder) {
   console.log(`ok the package of the types written in ${folder}`);
 }
 
+/** The sdk/ of the template with the next minor in it, for whoever builds a plugin over what is not out yet. Never the one npm carries. */
+function writeNext(folder) {
+  const within = relative(join(ROOT, "npm"), folder);
+  if (!within.startsWith("..") && !isAbsolute(within)) throw new Error("the kit of the next minor goes nowhere npm publishes from");
+  if (existsSync(folder) && readdirSync(folder).length > 0 && !existsSync(join(folder, LIST))) throw new Error(`${folder} holds something that is not a kit`);
+  const contract = JSON.parse(told("--contract", FLAG));
+  const kit = kitOf(contract, told("--rules", FLAG));
+  cpSync(KIT, folder, { recursive: true });
+  for (const [name, text] of Object.entries(kit)) writeFileSync(join(folder, name), text);
+  console.log(`ok the kit of ${contract.info.version} written in ${folder}`);
+}
+
+const nextAt = process.argv.indexOf("--next");
 const pagesAt = process.argv.indexOf("--pages");
 const packageAt = process.argv.indexOf("--package");
 if (process.argv[1] === fileURLToPath(import.meta.url) && pagesAt > 0) {
   if (!process.argv[pagesAt + 1]) throw new Error("name the folder for the pages: node scripts/plugin-kit.mjs --pages <folder>");
   writePages(resolve(process.argv[pagesAt + 1]));
+} else if (process.argv[1] === fileURLToPath(import.meta.url) && nextAt > 0) {
+  if (!process.argv[nextAt + 1]) throw new Error("name the folder for the kit: node scripts/plugin-kit.mjs --next <folder>");
+  writeNext(resolve(process.argv[nextAt + 1]));
 } else if (process.argv[1] === fileURLToPath(import.meta.url) && packageAt > 0) {
   if (!process.argv[packageAt + 1]) throw new Error("name the folder for the package: node scripts/plugin-kit.mjs --package <folder>");
   writePackage(resolve(process.argv[packageAt + 1]));

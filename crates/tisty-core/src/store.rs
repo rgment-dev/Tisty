@@ -7,7 +7,7 @@ use tisty_platform::{Current, Facts};
 
 use crate::{
     Error, Result,
-    event::{DeviceId, Event, KNOWN_OPS, Op, RETIRED_OPS, SCHEMA_VERSION, Way, Whence},
+    event::{DeviceId, Event, KNOWN_OPS, Op, RETIRED_OPS, SCHEMA_VERSION, Telling, Way, Whence},
     witness::{self, Fact, channel},
 };
 
@@ -50,6 +50,18 @@ const LOCK_POLL: std::time::Duration = std::time::Duration::from_micros(250);
 const LOCK_COURTESY: std::time::Duration = std::time::Duration::from_millis(2);
 pub(crate) const SEGMENT_MAX_EVENTS: usize = 5_000;
 
+/// Puts back what a store was telling, also when what it wrote for broke off half way.
+struct PutBack<'a> {
+    store: &'a mut Store,
+    was: Telling,
+}
+
+impl Drop for PutBack<'_> {
+    fn drop(&mut self) {
+        self.store.telling = std::mem::take(&mut self.was);
+    }
+}
+
 #[derive(Debug)]
 pub struct Store {
     root: PathBuf,
@@ -65,6 +77,7 @@ pub struct Store {
     crowded: Option<std::time::Instant>,
     via: Option<String>,
     whence: Option<Whence>,
+    telling: Telling,
     signs: Option<ed25519_dalek::SigningKey>,
     covers: Option<crate::signing::Covers>,
     seg: u32,
@@ -129,6 +142,7 @@ impl Store {
             device,
             via: None,
             whence: None,
+            telling: Telling::None,
             lock: None,
             turn: None,
             crowded: None,
@@ -309,6 +323,19 @@ impl Store {
         self.whence.as_ref()
     }
 
+    /// Which of the words of the next events were an agent's; gives back what it was, to be put back after.
+    pub fn telling(&mut self, which: Telling) -> Telling {
+        std::mem::replace(&mut self.telling, which)
+    }
+
+    /// As `telling`, besides what is said already and only while `run` writes.
+    pub fn telling_while<T>(&mut self, which: Telling, run: impl FnOnce(&mut Self) -> T) -> T {
+        let was = self.telling.clone();
+        self.telling = was.clone().and(which);
+        let back = PutBack { store: self, was };
+        run(&mut *back.store)
+    }
+
     /// The folder of the store this one writes in, beside the documents it speaks of.
     pub fn root(&self) -> &Path {
         &self.root
@@ -326,6 +353,9 @@ impl Store {
         event.optional = optional;
         event.via = self.via.clone();
         event.whence = self.whence.clone();
+        if self.telling.of(&event.op) {
+            event.whence.get_or_insert_default().talks = true;
+        }
         if event.op.approves() {
             let said = event.whence.get_or_insert_default();
             said.way.get_or_insert(Way::Approved);

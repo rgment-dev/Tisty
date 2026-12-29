@@ -202,3 +202,35 @@ fn one_that_cannot_be_read_stays_where_it_is_and_stops_no_other() {
     assert!(odd.exists());
     assert!(kept(&private).is_empty());
 }
+
+#[test]
+fn a_capture_kept_from_a_document_an_agent_told_is_marked_when_filed_and_from_any_other_is_not() {
+    for told in [true, false] {
+        let room = tempfile::tempdir().unwrap();
+        let mut session = opened(room.path());
+        let file = crate::answers::papers::made_with(&mut session, None, None, "# Trip\n")
+            .unwrap()
+            .id;
+        if told {
+            let body = "# Trip\n\nAside.\n";
+            tisty_core::docs::write(&session.paths.docs(), &file, body).unwrap();
+            let talking = tisty_core::event::Whence::default().talking(true);
+            session.words_from(talking, |now| now.retell(&file, body, None));
+        }
+        assert_eq!(session.state.talked_in(&file), told);
+        let private = session.paths.private();
+        let (id, mut ops) = adding("book the train");
+        let Op::TaskAdd { d, .. } = &mut ops[0] else {
+            panic!("a task is added");
+        };
+        d.source = Some(format!("{file}#trip"));
+        keep(&private, "quick", "book the train", ops);
+        drop(session);
+
+        let mut session = opened(room.path());
+        filed(&mut session);
+
+        assert_eq!(session.state.tasks[&id].talked.contains(&id), told);
+        assert_eq!(session.state.tasks[&id].talked.len(), usize::from(told));
+    }
+}

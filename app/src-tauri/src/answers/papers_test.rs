@@ -540,6 +540,28 @@ fn a_save_that_changes_a_page_s_heading_relabels_its_book_without_meeting_its_ow
     assert!(!book_now.contains("Old name"), "{book_now}");
 }
 
+#[test]
+fn a_book_that_takes_the_new_heading_of_a_page_an_agent_told_is_marked_too() {
+    for told in [true, false] {
+        let (_tmp, mut session) = session();
+        let (book_id, book) = filed_under(&mut session, "# Book\n\nintro\n", None);
+        let (_, page) = filed_under(&mut session, "# Old name\n\ntext\n", Some(book_id));
+        let whole = format!("# Book\n\nintro\n\n![Old name](tisty:doc/{page})\n");
+        tisty_core::docs::write(&session.paths.docs(), &book, &whole).unwrap();
+        if told {
+            let talking = tisty_core::event::Whence::default().talking(true);
+            session.words_from(talking, |now| {
+                now.retell(&page, "# Old name\n\ntext, told\n", None)
+            });
+        }
+        let session = Mutex::new(session);
+
+        saving(&session, &page, "# New name\n\ntext\n").unwrap();
+
+        assert_eq!(held(&session).state.talked_in(&book), told);
+    }
+}
+
 fn quick_enough() -> Duration {
     tisty_core::docs::LOCK_WAIT / 4
 }

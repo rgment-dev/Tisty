@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Answer, Finish};
 use crate::linked::{Fault, path_key, printed};
+use crate::model::Hand;
 
 const NOTED: u32 = 1;
 const NAME: &str = "book.json";
@@ -38,6 +39,14 @@ pub struct Pause {
     pub place: Option<String>,
 }
 
+/// The person's yes on this computer to a union as it reads, and whose words they let out with it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Grant {
+    pub said: String,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub hands: BTreeSet<Hand>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Book {
     v: u32,
@@ -50,6 +59,8 @@ pub struct Book {
     chosen: BTreeMap<String, String>,
     #[serde(default)]
     paused: BTreeSet<Pause>,
+    #[serde(default)]
+    grants: BTreeMap<String, Grant>,
 }
 
 /// A book that is there and cannot be read: begun again, it would forget what the person paused and said no to.
@@ -149,6 +160,18 @@ impl Book {
 
     pub fn chosen(&self, at: &Path) -> Option<&str> {
         self.chosen.get(&path_key(at)).map(String::as_str)
+    }
+
+    pub fn grant(&mut self, mirror: &str, grant: Option<Grant>) {
+        match grant {
+            Some(grant) => self.grants.insert(mirror.to_owned(), grant),
+            None => self.grants.remove(mirror),
+        };
+    }
+
+    /// The yes to what a union says now: `print` is that of its words.
+    pub fn granted(&self, mirror: &str, print: &str) -> Option<&Grant> {
+        self.grants.get(mirror).filter(|one| one.said == print)
     }
 
     pub fn pause(&mut self, what: Pause, on: bool) {

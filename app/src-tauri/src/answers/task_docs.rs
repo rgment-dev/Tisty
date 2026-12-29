@@ -312,7 +312,7 @@ fn settling(
         return Ok(None);
     }
     let sent = ops.clone();
-    session.commit_all(ops)?;
+    session.taken_from(&file, |now| now.commit_all(ops))?;
     paged::told(&mut session.written, &sent, at);
     answered(&session, id).map(Some)
 }
@@ -498,7 +498,8 @@ pub(crate) fn reconciled_into(
     ops.extend(paged::quieted(paged, &session.written, at));
     if !ops.is_empty() {
         let sent = ops.clone();
-        session.commit_all(ops)?;
+        let page = file_of(session, task.id).unwrap_or_default();
+        session.taken_from(&page, |now| now.commit_all(ops))?;
         paged::told(&mut session.written, &sent, at);
     }
     Ok(())
@@ -511,20 +512,30 @@ pub fn task_page_import(
     from: String,
     anyway: Option<bool>,
 ) -> Answer<Option<String>> {
-    let anyway = anyway.unwrap_or(false);
-    let from = std::path::Path::new(&from);
+    page_back(
+        &session,
+        std::path::Path::new(&from),
+        anyway.unwrap_or(false),
+    )
+}
+
+fn page_back(
+    session: &Mutex<Session>,
+    from: &std::path::Path,
+    anyway: bool,
+) -> Answer<Option<String>> {
     let markdown = from
         .extension()
         .is_some_and(|one| one.eq_ignore_ascii_case("md") || one.eq_ignore_ascii_case("markdown"));
     if !markdown {
         return Ok(None);
     }
-    let own = super::carrying::tistys_own(&held(&session));
+    let own = super::carrying::tistys_own(&held(session));
     super::carrying::outside_tisty(&own, from)?;
     let (raw, _) = super::carrying::read_any(from)?;
     let zone = jiff::tz::TimeZone::system();
     let tz = zone.iana_name().unwrap_or("UTC").to_string();
-    let mut session = held(&session);
+    let mut session = held(session);
     session.reload()?;
     let Some(id) = task_front::read(&raw, &tz).task else {
         return Ok(None);
@@ -597,7 +608,8 @@ pub fn task_page_import(
         ops.push(made);
     }
     if !ops.is_empty() {
-        session.commit_all(ops)?;
+        let page = over.clone().unwrap_or_default();
+        session.taken_from(&page, |now| now.commit_all(ops))?;
     }
     if let Some(file) = over {
         let root = session.paths.docs();

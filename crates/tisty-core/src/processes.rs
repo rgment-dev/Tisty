@@ -1,8 +1,12 @@
 use std::io::{Read, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tisty_platform::{Current, Processes};
+pub use tisty_platform::{Tie, Tied};
 
 pub(crate) const SAID_AT_MOST: usize = 64 * 1024;
 pub(crate) const POLL: Duration = Duration::from_millis(20);
@@ -35,16 +39,8 @@ pub enum NotRan {
 }
 
 pub fn run(started: Started) -> Result<Ran, NotRan> {
-    ran(started, None)
+    ran(started, None, Flow::Dropped).map(|(ran, _)| ran)
 }
-
-/// Dropping it ends the child and all it started.
-pub trait Tie: Send {
-    /// Lets go of what is left running and ends none of it.
-    fn loosed(self: Box<Self>);
-}
-
-pub type Tied = Box<dyn Tie>;
 
 /// What a run is held by, beside its time.
 pub struct Held<'a> {
@@ -57,10 +53,128 @@ pub struct Held<'a> {
 }
 
 pub fn run_held(started: Started, held: Held<'_>) -> Result<Ran, NotRan> {
-    ran(started, Some(held))
+    ran(started, Some(held), Flow::Dropped).map(|(ran, _)| ran)
 }
 
-fn ran(started: Started, held: Option<Held<'_>>) -> Result<Ran, NotRan> {
+/// What a program wrote to its output, up to what was asked for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Output {
+    pub bytes: Vec<u8>,
+    pub more: bool,
+}
+
+/// As `run_held`, and its output comes back too.
+pub fn run_read(started: Started, held: Held<'_>, at_most: usize) -> Result<(Ran, Output), NotRan> {
+    ran(started, Some(held), Flow::Read(at_most))
+}
+
+/// Where a caller's own words come from and where what the program says goes.
+pub struct Ends {
+    pub input: Box<dyn Read + Send>,
+    pub output: Box<dyn Write + Send>,
+    pub errors: Box<dyn Write + Send>,
+}
+
+/// As `run_held`, between whoever called this program and the one it runs: what goes in and what comes out passes
+/// as it is, and none of it is kept.
+pub fn run_through(
+    command: Command,
+    timeout: Duration,
+    asked_at: Instant,
+    held: Held<'_>,
+    ends: Ends,
+) -> Result<Ran, NotRan> {
+    let started = Started {
+        command,
+        heard: Vec::new(),
+        timeout,
+        asked_at,
+    };
+    ran(started, Some(held), Flow::Through(ends)).map(|(ran, _)| ran)
+}
+
+enum Flow {
+    Dropped,
+    Read(usize),
+    Through(Ends),
+}
+
+#[derive(Clone)]
+struct Kept {
+    said: Arc<Mutex<Vec<u8>>>,
+    at_most: usize,
+}
+
+impl Kept {
+    fn of(at_most: usize) -> Self {
+        Self {
+            said: Arc::default(),
+            at_most,
+        }
+    }
+
+    fn told(&self) -> Output {
+        let mut bytes = self.said.lock().map(|one| one.clone()).unwrap_or_default();
+        let more = bytes.len() > self.at_most;
+        bytes.truncate(self.at_most);
+        Output { bytes, more }
+    }
+}
+
+impl Write for Kept {
+    fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
+        if let Ok(mut said) = self.said.lock() {
+            let room = (self.at_most + 1).saturating_sub(said.len());
+            said.extend_from_slice(&chunk[..chunk.len().min(room)]);
+        }
+        Ok(chunk.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+// Read to its end past what is kept, or past whoever stopped listening: a program whose pipe closes under it breaks off
+// midway.
+fn poured(
+    from: Option<impl Read + Send + 'static>,
+    mut into: impl Write + Send + 'static,
+    (tell, handing): (&Sender<()>, &Arc<AtomicUsize>),
+) {
+    let Some(mut from) = from else {
+        return;
+    };
+    let (tell, handing) = (tell.clone(), Arc::clone(handing));
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 4096];
+        let mut listening = true;
+        while let Ok(read @ 1..) = from.read(&mut chunk) {
+            handing.fetch_add(1, Ordering::SeqCst);
+            listening = listening
+                && into
+                    .write_all(&chunk[..read])
+                    .and_then(|()| into.flush())
+                    .is_ok();
+            handing.fetch_sub(1, Ordering::SeqCst);
+        }
+        let _ = tell.send(());
+    });
+}
+
+// As it comes, never once it is whole: whoever called may go on talking with the program.
+fn handed_on(mut from: Box<dyn Read + Send>, mut into: ChildStdin) {
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 4096];
+        while let Ok(read @ 1..) = from.read(&mut chunk) {
+            if into.write_all(&chunk[..read]).is_err() {
+                return;
+            }
+        }
+    });
+}
+
+fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Output), NotRan> {
     let stopped = || held.as_ref().is_some_and(|held| (held.stopped)());
     let Started {
         mut command,
@@ -70,7 +184,10 @@ fn ran(started: Started, held: Option<Held<'_>>) -> Result<Ran, NotRan> {
     } = started;
     command
         .stdin(Stdio::piped())
-        .stdout(Stdio::null())
+        .stdout(match &flow {
+            Flow::Dropped => Stdio::null(),
+            Flow::Read(_) | Flow::Through(_) => Stdio::piped(),
+        })
         .stderr(Stdio::piped());
     Current.alone(&mut command);
     let began = Instant::now();
@@ -82,28 +199,28 @@ fn ran(started: Started, held: Option<Held<'_>>) -> Result<Ran, NotRan> {
             return Err(NotRan::Untied(why));
         }
     };
-    if let Some(mut into) = child.stdin.take() {
-        std::thread::spawn(move || {
-            let _ = into.write_all(&heard);
-        });
+    let errors = Kept::of(SAID_AT_MOST);
+    let output = Kept::of(match flow {
+        Flow::Read(at_most) => at_most,
+        Flow::Dropped | Flow::Through(_) => 0,
+    });
+    let ends = match flow {
+        Flow::Through(ends) => ends,
+        Flow::Dropped | Flow::Read(_) => Ends {
+            input: Box::new(std::io::Cursor::new(heard)),
+            output: Box::new(output.clone()),
+            errors: Box::new(errors.clone()),
+        },
+    };
+    if let Some(into) = child.stdin.take() {
+        handed_on(ends.input, into);
     }
-    let kept = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let (tell, ended) = std::sync::mpsc::channel::<()>();
-    if let Some(from) = child.stderr.take() {
-        let into = std::sync::Arc::clone(&kept);
-        std::thread::spawn(move || {
-            let mut from = from;
-            let mut chunk = [0u8; 4096];
-            while let Ok(read @ 1..) = from.read(&mut chunk) {
-                // Read to its end past what is kept: a program whose pipe closes under it breaks off midway.
-                if let Ok(mut said) = into.lock() {
-                    let room = (SAID_AT_MOST + 1).saturating_sub(said.len());
-                    said.extend_from_slice(&chunk[..read.min(room)]);
-                }
-            }
-            let _ = tell.send(());
-        });
-    }
+    let handing = Arc::new(AtomicUsize::new(0));
+    let told = (&tell, &handing);
+    poured(child.stdout.take(), ends.output, told);
+    poured(child.stderr.take(), ends.errors, told);
+    drop(tell);
     let mut timed_out = false;
     let mut cut = false;
     let mut tied = Some(tied);
@@ -143,18 +260,27 @@ fn ran(started: Started, held: Option<Held<'_>>) -> Result<Ran, NotRan> {
     }
     if !cut {
         let left = timeout.saturating_sub(asked_at.elapsed()) + AFTER_END;
-        let _ = ended.recv_timeout(SAID_AFTER.min(left));
+        let until = Instant::now() + left;
+        loop {
+            match ended.recv_timeout(SAID_AFTER.min(left)) {
+                Ok(()) => {}
+                // Whoever called may read slowly, and what the program wrote before it ended is theirs. With nothing left
+                // to hand on, only something that got away from the run still holds its output.
+                Err(RecvTimeoutError::Timeout)
+                    if handing.load(Ordering::SeqCst) > 0 && Instant::now() < until => {}
+                Err(_) => break,
+            }
+        }
     }
-    let mut said = kept.lock().map(|said| said.clone()).unwrap_or_default();
-    let said_more = said.len() > SAID_AT_MOST;
-    said.truncate(SAID_AT_MOST);
-    Ok(Ran {
+    let errors = errors.told();
+    let ran = Ran {
         code: status.and_then(|it| it.code()),
-        said: String::from_utf8_lossy(&said).trim().to_string(),
-        said_more,
+        said: String::from_utf8_lossy(&errors.bytes).trim().to_string(),
+        said_more: errors.more,
         timed_out,
         took: began.elapsed(),
-    })
+    };
+    Ok((ran, output.told()))
 }
 
 #[cfg(test)]

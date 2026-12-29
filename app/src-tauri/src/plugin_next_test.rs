@@ -29,7 +29,7 @@ fn holding(granted: &[&str]) -> Installed {
         .collect();
     let record = serde_json::json!({
         "id": "kanban-board", "name": "Kanban", "version": "1.0.0", "api": "1.1.0",
-        "print": "abc", "provenance": "loose", "declared": held, "granted": held,
+        "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
     });
     Installed::read(record.to_string().as_bytes()).unwrap()
 }

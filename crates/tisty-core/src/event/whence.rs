@@ -1,5 +1,10 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ulid::Ulid;
+
+use super::Op;
 
 /// How the words of a write reached the document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +27,37 @@ pub struct Whence {
     pub way: Option<Way>,
     /// Written by a plugin that converses with an agent, so the words may be the agent's.
     pub talks: bool,
+}
+
+/// Which of the words being written were an agent's before Tisty took them there, whoever's hand does it now.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Telling {
+    #[default]
+    None,
+    /// The ones kept under these ids, as `Op::words` gives them.
+    These(BTreeSet<Ulid>),
+    All,
+}
+
+impl Telling {
+    pub fn and(self, more: Self) -> Self {
+        match (self, more) {
+            (Self::All, _) | (_, Self::All) => Self::All,
+            (Self::None, one) | (one, Self::None) => one,
+            (Self::These(mut one), Self::These(other)) => {
+                one.extend(other);
+                Self::These(one)
+            }
+        }
+    }
+
+    pub(crate) fn of(&self, op: &Op) -> bool {
+        op.words().is_some_and(|words| match self {
+            Self::None => false,
+            Self::These(ids) => ids.contains(&words),
+            Self::All => true,
+        })
+    }
 }
 
 #[derive(Serialize)]

@@ -18,7 +18,7 @@ impl Permissions for System {
         Ok(())
     }
 
-    // Through icacls rather than the security API, which would need the unsafe code the workspace forbids.
+    // Through icacls rather than the security API, which takes unsafe code.
     fn key_alone(&self, at: &Path) -> io::Result<()> {
         kept_for(at, &[])
     }
@@ -48,6 +48,11 @@ impl Permissions for System {
 
     fn made_private(&self, at: &Path) -> io::Result<File> {
         File::create_new(at)
+    }
+
+    // The owner of what it makes says nothing here: an elevated process writes as the very same account.
+    fn outreaches(&self, _kept: &Path) -> bool {
+        super::elevation::elevated().unwrap_or(true)
     }
 }
 

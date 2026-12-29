@@ -2,6 +2,7 @@ use std::io;
 use std::path::PathBuf;
 
 mod clouds;
+mod elevation;
 mod facts;
 mod file_identity;
 mod folder_notices;
@@ -11,6 +12,8 @@ mod interpreters;
 mod permissions;
 mod placeholders;
 mod processes;
+mod tether;
+mod workplaces;
 
 /// This system, as every contract sees it: no data, named wherever it is needed.
 #[derive(Debug, Clone, Copy, Default)]

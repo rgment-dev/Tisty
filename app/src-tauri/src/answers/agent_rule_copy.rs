@@ -159,6 +159,7 @@ pub(crate) fn copy_plan(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Copying {
+    pub(crate) from: String,
     pub(crate) into: Option<String>,
     pub(crate) was: String,
     pub(crate) now: String,
@@ -185,6 +186,7 @@ pub(crate) fn copying(session: &Session, homes: &Homes, file: &str, to: &str) ->
         false => format!("{}\n\n{}\n", was.trim_end(), plan.adds),
     };
     Ok(Copying {
+        from: file.to_string(),
         into,
         was,
         now,
@@ -196,9 +198,13 @@ pub(crate) fn copying(session: &Session, homes: &Homes, file: &str, to: &str) ->
 pub(crate) fn copied(session: &mut Session, one: &Copying) -> Answer<docs::Doc> {
     let Some(into) = &one.into else {
         let global = global_made(session)?;
-        return super::papers::made_with(session, Some(global), None, &one.now);
+        return session.taken_from(&one.from, |session| {
+            super::papers::made_with(session, Some(global), None, &one.now)
+        });
     };
-    rewritten_by(session, into, &one.now, None)?;
+    session.taken_from(&one.from, |session| {
+        rewritten_by(session, into, &one.now, None)
+    })?;
     Ok(docs::Doc {
         title: docs::titled(&one.now),
         id: into.clone(),

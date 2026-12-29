@@ -14,7 +14,7 @@ pub(super) struct Sought {
     pub(super) anchor: TaskId,
     title: String,
     /// No title was asked: any part of the person's on the top task is the one to reuse.
-    alone: bool,
+    pub(super) alone: bool,
     /// `new: true` was asked: another part is wanted even beside one of theirs.
     another: bool,
 }

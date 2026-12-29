@@ -1,3 +1,5 @@
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+
 use tisty_core::event::StepRef;
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Op, State};
@@ -44,7 +46,10 @@ pub fn complete<D: Desk>(
         desk.page_settled(id);
     }
     if !closing.ops.is_empty() {
-        desk.commit_all(closing.ops)?;
+        let was = desk.page_and_store().1.telling(closing.telling);
+        let done = catch_unwind(AssertUnwindSafe(|| desk.commit_all(closing.ops)));
+        desk.page_and_store().1.telling(was);
+        done.unwrap_or_else(|broke| resume_unwind(broke))?;
     }
     let ops = match also.is_empty() {
         true => desk.state().completing(id, now),

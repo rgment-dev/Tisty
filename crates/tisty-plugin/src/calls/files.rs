@@ -33,7 +33,14 @@ pub const FAMILY: Family = Family {
     doors: &[
         asks(
             "places.ask",
-            &[PICK, READ, "mirror.in", "mirror.out", "mirror.runnable"],
+            &[
+                PICK,
+                READ,
+                "mirror.in",
+                "mirror.out",
+                "mirror.obeyed",
+                "mirror.runnable",
+            ],
         ),
         reads("places.list", &[]),
         reads("files.list", &[ATTACHED, READ]),
@@ -66,7 +73,7 @@ pub enum PlaceUse {
     In,
     /// Writes there. It needs mirror.out.
     Out,
-    /// Writes there what another program runs or obeys. It needs mirror.runnable.
+    /// Writes there what another program runs, and its settings. It needs mirror.runnable.
     Runnable,
 }
 
