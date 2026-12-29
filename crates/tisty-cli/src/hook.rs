@@ -1,16 +1,10 @@
 mod asking;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the hook writes it down once a task can hold a session"
-    )
-)]
 mod at_work;
 pub(crate) mod call;
 pub(crate) mod command;
 mod left;
 pub(crate) mod marks;
+mod noting;
 mod outside;
 mod places;
 mod publish;
@@ -158,10 +152,15 @@ fn answered(paths: &Paths, client: Client, moment: &str, raw: &[u8], at: i128) -
             None
         }
         "tool" => {
-            #[cfg(not(tisty_flag = "relay"))]
-            used(paths, &heard, raw, &session, home, at);
+            let did = used(paths, &heard, raw, &session, home, at);
+            if settings.door_open()
+                && !call::refused(raw)
+                && let Some(Did::Wrote { task, .. }) = &did
+            {
+                noting::after_writing(paths, client, &heard, &session, task, at);
+            }
             #[cfg(tisty_flag = "relay")]
-            match used(paths, &heard, raw, &session, home, at) {
+            match did {
                 Some(Did::Edited(at_hand)) => {
                     relayed(
                         paths,
@@ -312,8 +311,9 @@ fn started(
     if !first_start(paths, client, heard, raw, session, at) {
         return None;
     }
+    session.titled(heard.session_title());
     let cwd = Call::read(raw).cwd().to_string();
-    let ours = ours(paths, session, &cwd);
+    let ours = ours(paths, session, heard.session(), &cwd);
     #[cfg(tisty_flag = "relay")]
     let ours = relayed_at_start(paths, settings, client, heard, &cwd, ours);
     let opening = crate::mcp::opening(paths, client.hand(heard), &ours)?;
@@ -379,11 +379,12 @@ fn relayed_at_start(
     ours
 }
 
-fn ours(paths: &Paths, session: &Session, cwd: &str) -> crate::mcp::Ours {
+fn ours(paths: &Paths, session: &Session, id: &str, cwd: &str) -> crate::mcp::Ours {
     let places = places::of(cwd);
     let folder = places.folder.map(|key| Session::of(paths.cache(), &key));
     let project = places.project.map(|key| Session::of(paths.cache(), &key));
     crate::mcp::Ours {
+        session: id.to_string(),
         here: [
             session.last_touched(),
             folder.as_ref().and_then(Session::last_touched),

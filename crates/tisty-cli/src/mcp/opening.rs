@@ -10,6 +10,7 @@ use super::pressing::{pressed, pressing, tallied};
 use super::resuming::{Asked, Since, left_off, moved_since, own_events_newest_first};
 use super::{seen_by, when};
 use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::references::RefKind;
 
 pub(crate) const SAID_AT_MOST: usize = 2_000;
 const OPEN_TASKS_SHOWN: usize = 3;
@@ -19,6 +20,7 @@ const NOT_SEEN_HERE: &str = "Not visible here: commits another computer has not 
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Ours {
+    pub session: String,
     pub here: Vec<String>,
     pub project: Vec<String>,
     pub edited_here: Option<jiff::Timestamp>,
@@ -78,11 +80,17 @@ pub(crate) fn opening(paths: &Paths, client: &str, ours: &Ours) -> Option<String
     };
     if !here.is_empty() {
         lines.push("The task last written from this session or this folder:".to_string());
-        lines.extend(here.iter().filter_map(|id| told.task(id, ours.edited_here)));
+        lines.extend(here.iter().filter_map(|id| {
+            Some(told.task(id, ours.edited_here)? + &told.last_session(id, &ours.session))
+        }));
     }
     if !project.is_empty() {
         lines.push("Also open in this project, from another folder:".to_string());
-        lines.extend(project.iter().filter_map(|id| told.task(id, None)));
+        lines.extend(
+            project.iter().filter_map(|id| {
+                Some(told.task(id, None)? + &told.last_session(id, &ours.session))
+            }),
+        );
     }
     let left: Vec<&Left> = found
         .iter()
@@ -161,6 +169,43 @@ impl Lines<'_> {
             named_task(self.state, task),
             progress(self.paths, self.state, task).told_beside(edits.as_deref())
         ))
+    }
+
+    /// The session last to begin on the task, unless it is the one that starts now.
+    fn last_session(&self, id: &TaskId, starting: &str) -> String {
+        let last = self.state.tasks.get(id).and_then(|task| {
+            task.referred
+                .iter()
+                .filter(|one| one.kind() == RefKind::Session)
+                .max_by_key(|one| one.at)
+        });
+        let Some((one, session)) = last.and_then(|one| Some((one, one.session_id()?))) else {
+            return String::new();
+        };
+        if session.as_str() == starting {
+            return String::new();
+        }
+        let agent = one.agent.as_deref().unwrap_or_default();
+        let on = match &one.computer {
+            Some(machine) => format!(" on {}", self.machine(machine)),
+            None => String::new(),
+        };
+        format!(
+            " Its last session: {} `{}`{on}, {}.",
+            agent::client_named(agent),
+            session.as_str(),
+            when(one.at)
+        )
+    }
+
+    fn machine(&self, id: &DeviceId) -> String {
+        if self.here.machine == Some(id) {
+            return "this computer".to_string();
+        }
+        match self.state.named.get(id) {
+            Some(named) => named.name.clone(),
+            None => "another computer".to_string(),
+        }
     }
 
     fn written(&self, left: &Left) -> String {

@@ -63,6 +63,8 @@ pub struct Heard {
     #[serde(default, rename = "rootConversationId")]
     root_conversation_id: Option<Value>,
     #[serde(default)]
+    session_title: Option<Value>,
+    #[serde(default)]
     cwd: Option<Value>,
     #[serde(default)]
     workspace_roots: Option<Value>,
@@ -190,6 +192,11 @@ impl Heard {
     /// Antigravity names the conversation at the top, itself when it is that one.
     pub fn root_conversation(&self) -> &str {
         first_said(&[&self.root_conversation_id])
+    }
+
+    /// Only Claude Code says it, as a session starts, and only when the person named it.
+    pub fn session_title(&self) -> &str {
+        first_said(&[&self.session_title])
     }
 
     /// The folder it works in; of several workspaces open at once, none can be told apart.

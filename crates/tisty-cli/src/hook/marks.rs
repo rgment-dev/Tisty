@@ -3,14 +3,17 @@ use std::path::{Path, PathBuf};
 use tisty_core::api::documents::attach;
 
 const FOLDER: &str = "turns";
+const NOTED: &str = "noted";
 const NAME_AT_MOST: usize = 64;
 const KEPT_FOR_SECONDS: u64 = 7 * 24 * 60 * 60;
+const NOTED_FOR_SECONDS: u64 = 365 * 24 * 60 * 60;
 const TOUCHED: &str = "task";
 const READ: &str = "read";
 const PENDING: &str = "pending";
 const STAMPS: &str = "stamps";
 const LEFT: &str = "left";
 const PARENT: &str = "parent";
+const TITLE: &str = "title";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
@@ -52,6 +55,14 @@ impl Session {
         }
     }
 
+    /// Where a session remembers what it left on each task. It outlives the turns: a session taken up
+    /// again weeks later never puts back what the person took off.
+    pub fn noted(cache: &Path, session: &str) -> Self {
+        Self {
+            at: cache.join(NOTED).join(named(session)),
+        }
+    }
+
     pub fn mark(&self, what: Mark, at: i128) {
         if std::fs::create_dir_all(&self.at).is_err() {
             return;
@@ -77,13 +88,8 @@ impl Session {
     }
 
     fn keep(&self, what: &str, task: &str) {
-        if task.is_empty() || std::fs::create_dir_all(&self.at).is_err() {
-            return;
-        }
-        let file = self.at.join(what);
-        let aside = self.at.join(format!("{what}.{}.tmp", std::process::id()));
-        if std::fs::write(&aside, named(task)).is_err() || std::fs::rename(&aside, &file).is_err() {
-            let _ = std::fs::remove_file(&aside);
+        if !task.is_empty() {
+            self.keep_whole(what, &named(task));
         }
     }
 
@@ -100,21 +106,34 @@ impl Session {
     }
 
     pub fn link(&self, parent: &str) {
-        if parent.is_empty() || std::fs::create_dir_all(&self.at).is_err() {
-            return;
-        }
-        let file = self.at.join(PARENT);
-        let aside = self.at.join(format!("{PARENT}.{}.tmp", std::process::id()));
-        if std::fs::write(&aside, parent).is_err() || std::fs::rename(&aside, &file).is_err() {
-            let _ = std::fs::remove_file(&aside);
-        }
+        self.keep_whole(PARENT, parent);
     }
 
     pub fn parent(&self) -> Option<String> {
-        std::fs::read_to_string(self.at.join(PARENT))
-            .ok()
-            .map(|said| said.trim().to_string())
-            .filter(|said| !said.is_empty())
+        self.last(PARENT)
+    }
+
+    /// The name it has as it starts: one it no longer has is forgotten.
+    pub fn titled(&self, title: &str) {
+        if title.is_empty() {
+            let _ = std::fs::remove_file(self.at.join(TITLE));
+        }
+        self.keep_whole(TITLE, title);
+    }
+
+    pub fn title(&self) -> Option<String> {
+        self.last(TITLE)
+    }
+
+    fn keep_whole(&self, what: &str, said: &str) {
+        if said.is_empty() || std::fs::create_dir_all(&self.at).is_err() {
+            return;
+        }
+        let file = self.at.join(what);
+        let aside = self.at.join(format!("{what}.{}.tmp", std::process::id()));
+        if std::fs::write(&aside, said).is_err() || std::fs::rename(&aside, &file).is_err() {
+            let _ = std::fs::remove_file(&aside);
+        }
     }
 
     pub fn left_files(&self) -> Vec<PathBuf> {
@@ -325,7 +344,12 @@ fn named(said: &str) -> String {
 }
 
 pub fn sweep(cache: &Path, now: std::time::SystemTime) {
-    let Ok(all) = std::fs::read_dir(turns(cache)) else {
+    swept(&turns(cache), KEPT_FOR_SECONDS, now);
+    swept(&cache.join(NOTED), NOTED_FOR_SECONDS, now);
+}
+
+fn swept(folder: &Path, kept_for: u64, now: std::time::SystemTime) {
+    let Ok(all) = std::fs::read_dir(folder) else {
         return;
     };
     for one in all.flatten() {
@@ -334,7 +358,7 @@ pub fn sweep(cache: &Path, now: std::time::SystemTime) {
             .and_then(|it| it.modified())
             .ok()
             .and_then(|at| now.duration_since(at).ok())
-            .is_some_and(|age| age.as_secs() > KEPT_FOR_SECONDS);
+            .is_some_and(|age| age.as_secs() > kept_for);
         if old && one.path().is_dir() {
             let _ = std::fs::remove_dir_all(one.path());
         }

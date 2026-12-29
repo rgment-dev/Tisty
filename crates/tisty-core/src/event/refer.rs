@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::DeviceId;
 use super::op::null_clears;
-use crate::model::{LogId, RefId, Reference, StepId};
+use crate::model::{LogId, RefId, RefKind, Reference, StepId};
 
 /// What one writing says of a reference: only what it names changes, so two computers that change
 /// different things of it keep both. Said of one that is not there it does nothing, unless `new`.
@@ -53,6 +53,12 @@ pub struct Refer {
 }
 
 impl Refer {
+    /// Only says who worked on the task and from where, which moves nothing of it.
+    pub fn signs(&self) -> bool {
+        let kind = self.kind.as_deref().map(RefKind::read);
+        matches!(kind, Some(RefKind::Session | RefKind::Worktree))
+    }
+
     pub fn to(reference: RefId) -> Self {
         Self {
             reference,

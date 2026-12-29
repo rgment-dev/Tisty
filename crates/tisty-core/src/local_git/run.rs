@@ -32,7 +32,7 @@ impl Ran {
 }
 
 // A test on a busy machine sets its own wait; the person's git keeps to WAITED_AT_MOST.
-fn waited() -> Duration {
+pub fn waited() -> Duration {
     static ASKED: OnceLock<Duration> = OnceLock::new();
     *ASKED.get_or_init(|| asked_wait(std::env::var("TISTY_GIT_WAIT_MS").ok().as_deref()))
 }

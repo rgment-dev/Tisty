@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tisty_core::api::mcp::local_git::{is_worktree, origin, root_of};
 use tisty_core::api::mcp::session_id::SessionId;
@@ -59,22 +59,26 @@ fn inside_a_subagent(client: Client, heard: &Heard) -> bool {
 pub struct Checkout {
     pub repo: Option<String>,
     pub branch: Option<String>,
-    pub worktree: bool,
 }
 
 /// Runs git once, so it is asked only when there is something to write.
 pub fn checkout(heard: &Heard) -> Option<Checkout> {
-    let folder = Path::new(heard.folder());
-    // A worktree deleted inside its own repo would be read as the checkout above it.
-    if !folder.is_dir() {
-        return None;
-    }
-    let root = root_of(folder)?;
+    let root = root(heard)?;
     Some(Checkout {
         repo: origin::of(&root),
         branch: branch_of(&root),
-        worktree: is_worktree(&root),
     })
+}
+
+/// Read from two files and without git, so every write can ask it.
+pub fn in_a_worktree(heard: &Heard) -> bool {
+    root(heard).is_some_and(|root| is_worktree(&root))
+}
+
+fn root(heard: &Heard) -> Option<PathBuf> {
+    let folder = Path::new(heard.folder());
+    // A worktree deleted inside its own repo would be read as the checkout above it.
+    folder.is_dir().then(|| root_of(folder)).flatten()
 }
 
 #[cfg(test)]

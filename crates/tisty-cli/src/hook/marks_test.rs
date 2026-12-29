@@ -347,3 +347,31 @@ fn a_parent_file_with_only_blanks_is_no_parent() {
 
     assert_eq!(session.parent(), None);
 }
+
+#[test]
+fn a_session_keeps_its_title_until_it_starts_without_one() {
+    let cache = kept();
+    let session = Session::of(cache.path(), "s-1");
+    assert_eq!(session.title(), None);
+
+    session.titled("Export work");
+    assert_eq!(session.title().as_deref(), Some("Export work"));
+    assert_eq!(Session::of(cache.path(), "s-2").title(), None);
+
+    session.titled("");
+    assert_eq!(session.title(), None);
+}
+
+#[test]
+fn what_a_session_left_on_tasks_is_swept_only_after_a_year() {
+    let cache = kept();
+    Session::noted(cache.path(), "s-1").claim("noted-x");
+    let day = std::time::Duration::from_secs(24 * 60 * 60);
+    let now = std::time::SystemTime::now();
+
+    sweep(cache.path(), now + 364 * day);
+    assert!(Session::noted(cache.path(), "s-1").claimed("noted-x"));
+
+    sweep(cache.path(), now + 366 * day);
+    assert!(!Session::noted(cache.path(), "s-1").claimed("noted-x"));
+}

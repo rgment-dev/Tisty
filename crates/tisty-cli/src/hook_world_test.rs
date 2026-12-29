@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
-use tisty_core::event::{Op, RecordAdd, StepAdd, TaskAdd};
-use tisty_core::model::{RecordKind, RecordStage};
-use tisty_core::{Config, Paths, State, Store};
+use tisty_core::event::{Event, Op, RecordAdd, StepAdd, TaskAdd};
+use tisty_core::model::{RecordKind, RecordStage, Reference};
+use tisty_core::{Config, DeviceId, Paths, Pen, State, Store};
 use ulid::Ulid;
 
 use super::said::Client;
@@ -79,8 +79,55 @@ impl World {
             .signing_with(key)
     }
 
-    fn state(&self) -> State {
-        State::replay(&self.store().read_all().unwrap())
+    pub(super) fn state(&self) -> State {
+        State::replay(&self.events())
+    }
+
+    pub(super) fn events(&self) -> Vec<Event> {
+        self.store().read_all().unwrap()
+    }
+
+    /// Every writing of a reference on the task, whether or not the state shows it.
+    pub(super) fn referrings(&self, task: &str) -> Vec<Event> {
+        let on = task.parse().unwrap();
+        self.events()
+            .into_iter()
+            .filter(|one| matches!(&one.op, Op::TaskRef { id, .. } if *id == on))
+            .collect()
+    }
+
+    pub(super) fn referred(&self, task: &str) -> Vec<Reference> {
+        self.state().tasks[&task.parse().unwrap()].referred.clone()
+    }
+
+    pub(super) fn config(&self) -> Config {
+        Config::load_or_init(&self.paths).unwrap()
+    }
+
+    pub(super) fn computer(&self) -> DeviceId {
+        self.config().device_id
+    }
+
+    pub(super) fn does(&self, ops: Vec<Op>) {
+        self.store().append_batch(ops).unwrap();
+    }
+
+    pub(super) fn agent_does(&self, client: &str, op: Op) {
+        let agent = self.config().agent_id.unwrap();
+        let key = tisty_core::signing::mine(&self.paths, &agent);
+        Store::open(self.paths.store(), agent)
+            .unwrap()
+            .signing_with(key)
+            .speaking_through(Some(client.to_string()))
+            .write_batch(vec![op])
+            .unwrap();
+    }
+
+    pub(super) fn worktree(&self, name: &str, branch: &str) -> PathBuf {
+        let tree = self.repo.with_file_name(name);
+        let at = tree.to_str().unwrap();
+        git(&self.repo, &["worktree", "add", "-q", "-b", branch, at]);
+        tree
     }
 
     pub(super) fn task(&self, title: &str) -> String {

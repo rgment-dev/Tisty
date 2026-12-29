@@ -3200,3 +3200,147 @@ fn a_record_teaches_nothing_while_the_door_is_closed() {
 
     assert!(!repos_kept(&home).exists());
 }
+
+const SESSION: &str = "0f8e2c1a-1111-4222-8333-944455556666";
+
+fn referred(home: &Home, task: &str) -> Vec<(String, String)> {
+    home.person().state().tasks[&person::task(task)]
+        .referred
+        .iter()
+        .map(|one| {
+            (
+                one.agent.clone().unwrap_or_default(),
+                one.session.clone().unwrap_or_default(),
+            )
+        })
+        .collect()
+}
+
+fn refer_events(home: &Home) -> usize {
+    home.person()
+        .ops()
+        .iter()
+        .filter(|op| matches!(op, tisty_core::Op::TaskRef { .. }))
+        .count()
+}
+
+fn wrote_on(session: &str, task: &str) -> Value {
+    json!({
+        "session_id": session,
+        "tool_name": "mcp__tisty__task_note",
+        "tool_input": { "task": task },
+    })
+}
+
+fn made(agent: &mut Connection, title: &str) -> String {
+    let said = agent.call(
+        "task_create",
+        json!({ "for": "agent", "title": title, "list": "Personal", "steps": ["one", "two"] }),
+    );
+    said["id"].as_str().unwrap().to_string()
+}
+
+fn silent(said: &Output) {
+    assert!(said.status.success(), "{said:?}");
+    assert!(said.stdout.is_empty(), "{said:?}");
+}
+
+#[test]
+fn noting_a_session_answers_nothing_and_exits_well() {
+    let home = Home::new();
+    home.person().lets_the_agent_in();
+    let task = made(&mut home.connect("claude-code"), "Ship the hooks");
+
+    silent(&home.hook("claude-code", "tool", &wrote_on(SESSION, &task)));
+    assert_eq!(
+        referred(&home, &task),
+        [("claude-code".to_string(), SESSION.to_string())]
+    );
+    silent(&home.hook("claude-code", "tool", &wrote_on(SESSION, &task)));
+    silent(&home.hook("claude-code", "tool", &wrote_on(SESSION, "no such task")));
+
+    assert_eq!(refer_events(&home), 1);
+}
+
+#[test]
+fn two_hook_processes_at_once_note_one_conversation_once() {
+    let home = Home::new();
+    home.person().lets_the_agent_in();
+    let mut agent = home.connect("cursor");
+    for round in 0..4 {
+        let task = made(&mut agent, &format!("Round {round}"));
+        let mut borrowed = wrote_on(SESSION, &task);
+        borrowed["cursor_version"] = json!("1.0");
+        let own = json!({
+            "conversation_id": SESSION,
+            "cursor_version": "1.0",
+            "tool_name": "MCP:task_note",
+            "tool_input": { "task": task },
+        });
+
+        std::thread::scope(|scope| {
+            scope.spawn(|| silent(&home.hook("claude-code", "tool", &borrowed)));
+            scope.spawn(|| silent(&home.hook("cursor", "tool", &own)));
+        });
+
+        assert_eq!(refer_events(&home), round + 1, "round {round}");
+        assert_eq!(
+            referred(&home, &task),
+            [("cursor".to_string(), SESSION.to_string())]
+        );
+    }
+}
+
+#[test]
+fn a_session_noted_by_the_hook_never_turns_the_next_write_of_the_mcp_away() {
+    let home = Home::new();
+    home.person().lets_the_agent_in();
+    let mut agent = home.connect("claude-code");
+    let task = made(&mut agent, "Ship the hooks");
+    agent.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Started." }),
+    );
+    silent(&home.hook("claude-code", "tool", &wrote_on(SESSION, &task)));
+    assert_eq!(referred(&home, &task).len(), 1);
+
+    let ticked = agent.call(
+        "task_edit_steps",
+        json!({ "action": "tick", "task": task, "step": "one", "state": "One is done." }),
+    );
+    let stated = agent.call(
+        "task_edit_steps",
+        json!({ "action": "set_state", "task": task, "state": "Two is next." }),
+    );
+
+    assert_eq!(ticked["ticked"], 1);
+    assert_eq!(ticked["stated"], true);
+    assert_eq!(stated["stated"], true);
+}
+
+fn listed(said: &Value, title: &str) -> bool {
+    said.to_string().contains(title)
+}
+
+#[test]
+fn a_noted_session_is_not_told_as_movement_to_another_client() {
+    let home = Home::new();
+    home.person().lets_the_agent_in();
+    let task = made(&mut home.connect("claude-code"), "Ship the hooks");
+    let mut other = home.connect("gemini-cli");
+    let since = jiff::Timestamp::now().to_string();
+    let before = other.call("workspace_resume", json!({ "since": since }));
+    assert!(!listed(&before["tasks"], "Ship the hooks"), "{before}");
+
+    silent(&home.hook("claude-code", "tool", &wrote_on(SESSION, &task)));
+    assert_eq!(referred(&home, &task).len(), 1);
+    let after = other.call("workspace_resume", json!({ "since": since }));
+    assert!(!listed(&after["tasks"], "Ship the hooks"), "{after}");
+
+    home.connect("claude-code").call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "A real move." }),
+    );
+    let moved = other.call("workspace_resume", json!({ "since": since }));
+    assert!(listed(&moved["tasks"], "Ship the hooks"), "{moved}");
+}

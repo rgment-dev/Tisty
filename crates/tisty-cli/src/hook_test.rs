@@ -1234,7 +1234,12 @@ fn another_session_in_the_same_folder_sees_the_edit_as_ours_here() {
         None
     );
 
-    let other = ours(&home.paths, &Session::of(home.paths.cache(), "s2"), cwd);
+    let other = ours(
+        &home.paths,
+        &Session::of(home.paths.cache(), "s2"),
+        "s2",
+        cwd,
+    );
 
     assert_eq!(other.edited_here, jiff::Timestamp::from_nanosecond(at).ok());
 }
@@ -1247,6 +1252,7 @@ fn a_session_with_no_edits_has_none_here() {
     let none = ours(
         &home.paths,
         &Session::of(home.paths.cache(), "s9"),
+        "s9",
         repo.path().to_str().unwrap(),
     );
 
@@ -1275,7 +1281,12 @@ fn the_newer_of_the_session_and_the_folder_edit_wins() {
         newer,
     );
 
-    let seen = ours(&home.paths, &Session::of(home.paths.cache(), "s2"), cwd);
+    let seen = ours(
+        &home.paths,
+        &Session::of(home.paths.cache(), "s2"),
+        "s2",
+        cwd,
+    );
 
     assert_eq!(
         seen.edited_here,
