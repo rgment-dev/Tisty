@@ -642,6 +642,7 @@ pub fn empty(door: &(impl crate::docs::Door + ?Sized), data: &Path, id: &str) ->
 }
 
 pub fn forget(data: &Path, id: &str) {
+    crate::entry_names::forget(data, id);
     if let Ok(mark) = crate::docs::resolve(&data.join(GONE_BACK), id) {
         kept_or_warned(id, std::fs::remove_file(mark));
     }

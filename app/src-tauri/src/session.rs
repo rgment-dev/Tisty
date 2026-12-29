@@ -24,6 +24,7 @@ use tisty_core::api::tasks::task_docs;
 
 mod aside;
 mod brain;
+mod entries;
 mod words;
 
 #[cfg(test)]
@@ -593,16 +594,26 @@ impl Session {
 
     fn told(&mut self, file: &str, body: &str, said: tisty_core::event::Said, read: bool) -> bool {
         let mut told = self.state.settling(file, body);
+        let mut entries = None;
         if let Some(kept) = self.state.docs.values().find(|one| one.file == file)
-            && said.news_for(kept)
             && !(read && self.outwritten(kept, &said))
         {
-            told.push(Op::DocSaid {
-                id: kept.id,
-                d: said,
-            });
+            entries = entries::moved(self.paths.data(), kept, body);
+            if let Some(news) = entries.as_ref().and_then(|one| one.news.clone()) {
+                told.push(Op::DocEntry {
+                    id: kept.id,
+                    d: news,
+                });
+            }
+            if said.news_for(kept) {
+                told.push(Op::DocSaid {
+                    id: kept.id,
+                    d: said,
+                });
+            }
         }
         if told.is_empty() {
+            self.entries_seen(file, entries);
             return false;
         }
         if let Err(e) = self.commit_all(told) {
@@ -616,6 +627,7 @@ impl Session {
             );
             return false;
         }
+        self.entries_seen(file, entries);
         true
     }
 

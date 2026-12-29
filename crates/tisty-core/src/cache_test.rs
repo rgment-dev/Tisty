@@ -2807,3 +2807,30 @@ fn what_another_computer_kept_for_a_plugin_is_caught_up_without_reading_the_log_
     let kept = cache.load(&fingerprint(&f.store_root), true).unwrap();
     assert_eq!(kept.plugin_data, replayed.plugin_data);
 }
+
+#[test]
+fn where_the_ids_of_entries_lead_comes_back_from_the_cache() {
+    let f = loaded();
+    let id = Ulid::generate();
+    let led = crate::event::Entered {
+        print: "p1".into(),
+        names: Some([("eone".to_owned(), Some("etwo".to_owned()))].into()),
+        still: None,
+    };
+    Store::open(&f.store_root, DeviceId("dev_a".into()))
+        .unwrap()
+        .append_batch(vec![
+            a_leaf(id, "a3f1-0009", None, false),
+            Op::DocEntry { id, d: led },
+        ])
+        .unwrap();
+    let told = project(&f.store_root, &f.cache_dir).unwrap();
+
+    let cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+    let cached = cache
+        .load(&fingerprint(&f.store_root), true)
+        .expect("the cache answers");
+
+    assert_eq!(told.docs[&id].entries_led.print, "p1");
+    assert_eq!(cached.docs[&id].entries_led, told.docs[&id].entries_led);
+}

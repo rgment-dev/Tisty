@@ -11,7 +11,8 @@ use crate::kinds::{self, Mode};
 const DAY: u8 = 2;
 
 /// What an entry is in a document: a day, a note, or what goes from a heading to the next one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum By {
     Days,
     Notes,
@@ -199,11 +200,12 @@ fn shaped(lines: &[&str]) -> Shape {
                 while heads.next_if(|one| one.at.start < start).is_some() {}
                 let named = heads.next_if(|one| one.at.start == start);
                 let said = named.map(|one| one.said).unwrap_or_default();
-                shape.headings.push(Heading {
-                    said,
-                    level,
-                    lines: line_of(start)..end,
-                });
+                let lines = line_of(start)..end;
+                // A lone carriage return parts blocks but not lines, and one line is never in two entries.
+                let last = shape.headings.last();
+                if last.is_none_or(|last| last.lines.end <= lines.start) {
+                    shape.headings.push(Heading { said, level, lines });
+                }
             }
             _ => opened = true,
         }
