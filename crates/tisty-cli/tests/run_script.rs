@@ -4,7 +4,8 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use tisty_core::hook_runs::{self, Outcome};
-use tisty_core::scripts::{Distro, Place, Rest, Wanted, approve, set_rest};
+use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
+use tisty_core::scripts::{Distro, Line, Manner, Place, Rest, Wanted, approve, set_rest};
 use tisty_core::{Config, Paths};
 use tisty_platform::{Current, Facts};
 use tisty_plugin::health::{Fault, Marks};
@@ -153,8 +154,14 @@ impl Home {
             place,
             distro: None,
             seconds,
+            manner: Default::default(),
         };
         approve(&self.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    }
+
+    fn paused(&self) {
+        let rest = Some(Rest::Paused);
+        assert!(set_rest(&self.plugins(), OWNER, NAME, rest).unwrap());
     }
 
     fn told(&self, command: &mut Command) {
@@ -770,6 +777,7 @@ impl Home {
             place,
             distro: Some(distro.clone()),
             seconds,
+            manner: Default::default(),
         };
         approve(&self.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
     }
@@ -934,6 +942,7 @@ fn in_a_distro_a_script_that_calls_its_own_line_does_not_loop_and_a_missing_inte
         place: None,
         distro: Some(distro),
         seconds: 60,
+        manner: Default::default(),
     };
     approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
     // The caller's own folders must not lend the distro what it lacks.
@@ -948,4 +957,110 @@ fn in_a_distro_a_script_that_calls_its_own_line_does_not_loop_and_a_missing_inte
         .unwrap();
     assert_eq!(out.status.code(), Some(1), "{out:?}");
     assert!(text(&out.stderr).contains("kind of script"), "{out:?}");
+}
+
+fn said(text: &str) -> Answer {
+    Answer::Text {
+        text: text.to_string(),
+        silent: "nothing said".to_string(),
+    }
+}
+
+fn row(on: On, output: Answer) -> Row {
+    Row {
+        on,
+        output,
+        errors: Answer::Nothing,
+        code: Some(0),
+        repeat: None,
+    }
+}
+
+#[test]
+fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
+    let home = Home::new();
+    let line = |name: &str, answers| Line {
+        name: name.to_string(),
+        vars: [("APP_LINE".to_string(), name.to_string())].into(),
+        answers,
+    };
+    let mut again = row(On::Code(2), said(r#"{"deny":"{{errors:json}}"}"#));
+    again.repeat = Some(Repeat {
+        times: Times::Once,
+        by: vec!["round".to_string()],
+        told: None,
+    });
+    let elsewhere = Table {
+        when: vec![When {
+            of: Of::Field("elsewhere".to_string()),
+            there: true,
+        }],
+        rows: None,
+    };
+    let table = Table {
+        when: Vec::new(),
+        rows: Some(vec![
+            again,
+            row(On::Late, said("late")),
+            row(On::NotRun, said("not run")),
+        ]),
+    };
+    let mut wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script:
+            "read -r heard; echo \"$APP_LINE\"; pwd; echo \"a \\\"b\\\"\" >&2; : > \"$ROOM/ran\"\n\
+                 case $heard in *slow*) sleep 30;; *five*) exit 5;; esac; exit 2\n"
+                .to_string(),
+        place: None,
+        distro: None,
+        seconds: 4,
+        manner: Manner {
+            where_called: true,
+            lines: vec![
+                line("plain", Vec::new()),
+                line("told", vec![elsewhere, table]),
+            ],
+            ..Manner::default()
+        },
+    };
+    let approves = |wanted: &Wanted| {
+        approve(&home.plugins(), wanted, jiff::Timestamp::now()).unwrap();
+    };
+    approves(&wanted);
+    let call = |line: &str, heard: &str| {
+        let key = format!("{KEY}{line}");
+        home.call_with(&["run-script", "--name", &key], heard.as_bytes().to_vec())
+    };
+
+    let out = call(":plain", "{}\n");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stdout).starts_with("plain\n"), "{out:?}");
+    assert_eq!(text(&out.stderr), "a \"b\"\n");
+    assert!(!text(&out.stdout).contains("script-runs"), "{out:?}");
+
+    let out = call(":told", "{\"round\":\"a\"}\n");
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert_eq!(text(&out.stdout), "{\"deny\":\"a \\\"b\\\"\\n\"}");
+    assert!(out.stderr.is_empty());
+    quiet(&call(":told", "{\"round\":\"a\"}\n"));
+    assert!(home.ran());
+
+    let out = call(":told", "{\"five\":1}\n");
+    assert_eq!(out.status.code(), Some(5), "no row speaks of it: {out:?}");
+    assert!(text(&out.stdout).starts_with("told\n"));
+    assert_eq!(text(&call(":told", "{\"slow\":1}\n").stdout), "late");
+    assert!(home.ran());
+
+    quiet(&call(":told", "{\"elsewhere\":1}\n"));
+    quiet(&call(":never", "{}\n"));
+    quiet(&call("", "{}\n"));
+    assert!(!home.ran());
+
+    wanted.manner.where_called = false;
+    wanted.place = Some(Place::of("p1", &home.at("")).unwrap());
+    approves(&wanted);
+    home.paused();
+    quiet(&call(":told", "{}\n"));
+    assert!(!home.ran());
 }

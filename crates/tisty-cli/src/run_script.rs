@@ -1,10 +1,11 @@
-use std::io::{IsTerminal, Read, Write};
+use std::io::{Cursor, IsTerminal, Read, Write};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
-use tisty_core::api::programs::scripts::{self, Approval, Kept, NotRun, Ready};
+use tisty_core::api::programs::scripts::answers::{self, Asked, Reply, Row};
+use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready};
 use tisty_core::processes::{Ends, Held, Ran};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::{Current, Permissions, Processes, Tether};
@@ -16,6 +17,7 @@ use crate::i18n::Lang;
 use crate::mcp::plugin_guides::community_on;
 
 const PERMISSION: &str = "processes.keep";
+const HEARD_AT_MOST: u64 = 16 * 1024 * 1024;
 const RUNS: &str = "script-calls";
 const BY_A_PROGRAM: &str = "program";
 /// Never 2, which some callers read as «stop what you were doing».
@@ -27,6 +29,8 @@ const DRAINED_WITHIN: Duration = Duration::from_secs(1);
 /// What the caller is told when the script itself has nothing to answer.
 enum Ended {
     By(i32),
+    /// By what its author wrote for that end, which the person approved with it.
+    Answered(Reply),
     Late,
     /// Something other than Tisty ended it halfway.
     Cut,
@@ -57,10 +61,10 @@ pub fn run(args: &[String]) -> ExitCode {
     let asked_at = Instant::now();
     let lang = crate::spoken();
     let named = match args {
-        [flag, key] if flag == "--name" => scripts::named(key).map(|named| (key, named)),
+        [flag, key] if flag == "--name" => scripts::called(key).map(|named| (key, named)),
         _ => None,
     };
-    let Some((key, (plugin, name))) = named else {
+    let Some((key, called)) = named else {
         told(lang.get("script-usage").to_string());
         return ExitCode::from(NOT_RUN);
     };
@@ -72,9 +76,13 @@ pub fn run(args: &[String]) -> ExitCode {
         said.not_run(&said.why("script-why-home"));
         return ExitCode::from(NOT_RUN);
     };
-    let (ended, seconds) = ended(&paths, &said, (plugin, name), asked_at);
+    let (ended, seconds) = ended(&paths, &said, called, asked_at);
     match ended {
         Ended::By(code) => std::process::exit(code),
+        Ended::Answered(reply) => {
+            given(&reply);
+            std::process::exit(reply.code.unwrap_or_default())
+        }
         Ended::Late => {
             let args = [("name", key.as_str()), ("seconds", &seconds.to_string())];
             told(lang.fill("script-late", &args));
@@ -118,7 +126,7 @@ fn told(what: String) {
 fn ended(
     paths: &Paths,
     said: &Said,
-    (plugin, name): (&str, &str),
+    (plugin, name, line): (&str, &str, Option<&str>),
     asked_at: Instant,
 ) -> (Ended, u32) {
     let unread = || {
@@ -129,6 +137,10 @@ fn ended(
         Kept::Absent => return (Ended::Quiet, 0),
         Kept::Unread => return unread(),
         Kept::Here(approval) => *approval,
+    };
+    // One the yes no longer has is as one never approved.
+    let Some(line) = approval.line(line) else {
+        return (Ended::Quiet, 0);
     };
     // Before anything that may write, which the person could not touch later. Whoever can write in their folders would be
     // lent what this process may do and they may not.
@@ -146,13 +158,36 @@ fn ended(
     }
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
-    let ready = prepared(paths, &mut approval);
+    let (heard, way) = match chosen(paths, said, &line, approval.seconds) {
+        Some(chosen) => chosen,
+        None => return (Ended::Quiet, approval.seconds),
+    };
+    let ready = prepared(paths, &mut approval, &line);
     let cache = paths.cache().join(RUNS);
     let mut call = Run::asked(jiff::Timestamp::now(), &said.key, BY_A_PROGRAM, "");
     call.timeout_s = approval.seconds;
     call.version = hook_runs::version_of(&approval.print);
     let open = hook_runs::begin(&cache, &call);
-    let ended = match ready.and_then(|ready| ready.through(asked_at, held(), caller())) {
+    let (ran, reply) = match way {
+        None => {
+            let ends = Ends {
+                input: heard,
+                ..caller()
+            };
+            let ran = ready.and_then(|ready| ready.through(asked_at, held(), ends));
+            (ran, None)
+        }
+        Some((asked, rows)) => {
+            let asked = asked.with(&present, paths.cache());
+            let done = answers::settled(ready, &rows, &asked, heard, asked_at, held());
+            answers::swept(paths.cache(), std::time::SystemTime::now());
+            if !done.answered {
+                given(&done.reply);
+            }
+            (done.ran, done.answered.then_some(done.reply))
+        }
+    };
+    let ended = match ran {
         Ok(ran) => {
             call.code = ran.code;
             call.script_ms = u64::try_from(ran.took.as_millis()).ok();
@@ -162,7 +197,7 @@ fn ended(
         Err(why) => failed(&why, said),
     };
     call.outcome = match &ended {
-        Ended::By(_) => Outcome::Ran,
+        Ended::By(_) | Ended::Answered(_) => Outcome::Ran,
         Ended::Late => Outcome::TimedOut,
         Ended::Cut => Outcome::Failed,
         Ended::Quiet | Ended::Refused(_) => Outcome::TurnedOff,
@@ -171,7 +206,85 @@ fn ended(
     call.took_ms = u64::try_from(asked_at.elapsed().as_millis()).ok();
     hook_runs::end(&cache, open, &call);
     hook_runs::swept(&cache, jiff::Timestamp::now());
-    (ended, approval.seconds)
+    (reply.map_or(ended, Ended::Answered), approval.seconds)
+}
+
+type Heard = Box<dyn Read + Send>;
+/// The rows that answer, and what they go by.
+type Way = Option<(Sent, Vec<Row>)>;
+
+/// What the caller sent in, read whole, and the line it called.
+struct Sent {
+    line: String,
+    fields: serde_json::Value,
+}
+
+impl Sent {
+    fn with<'a>(&'a self, var: &'a dyn Fn(&str) -> bool, cache: &'a std::path::Path) -> Asked<'a> {
+        Asked {
+            line: &self.line,
+            fields: self.fields.clone(),
+            var,
+            cache,
+        }
+    }
+}
+
+fn present(named: &str) -> bool {
+    std::env::var_os(named).is_some_and(|said| !said.is_empty())
+}
+
+// None when the table that answers says not to run. No table at all, and it goes on as it comes.
+fn chosen(paths: &Paths, said: &Said, line: &Line, seconds: u32) -> Option<(Heard, Way)> {
+    if line.answers.is_empty() {
+        return Some((Box::new(std::io::stdin()), None));
+    }
+    let (heard, fields): (Heard, _) = match answers::reads(&line.answers) {
+        true => {
+            let whole = whole(Duration::from_secs(u64::from(seconds)));
+            let fields = serde_json::from_slice(&whole).unwrap_or_default();
+            (Box::new(Cursor::new(whole)), fields)
+        }
+        false => (Box::new(std::io::stdin()), serde_json::Value::Null),
+    };
+    let sent = Sent {
+        line: said.key.clone(),
+        fields,
+    };
+    let table = sent
+        .with(&present, paths.cache())
+        .table(&line.answers)
+        .cloned();
+    match table {
+        None => Some((heard, None)),
+        Some(table) => Some((heard, Some((sent, table.rows?)))),
+    }
+}
+
+// One that never closes what it sends is not waited for longer than the script would be.
+fn whole(at_most: Duration) -> Vec<u8> {
+    let (tell, told) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut whole = Vec::new();
+        let _ = std::io::stdin().take(HEARD_AT_MOST).read_to_end(&mut whole);
+        let _ = tell.send(whole);
+    });
+    told.recv_timeout(at_most).unwrap_or_default()
+}
+
+// Its caller may be gone or read nothing, and neither changes how it ended.
+fn given(reply: &Reply) {
+    let Ends {
+        mut output,
+        mut errors,
+        ..
+    } = caller();
+    let _ = output
+        .write_all(&reply.output)
+        .and_then(|()| output.flush());
+    let _ = errors
+        .write_all(&reply.errors)
+        .and_then(|()| errors.flush());
 }
 
 fn caller() -> Ends {
@@ -237,14 +350,14 @@ fn held() -> Held<'static> {
     }
 }
 
-fn prepared(paths: &Paths, approval: &mut Approval) -> Result<Ready, NotRun> {
+fn prepared(paths: &Paths, approval: &mut Approval, line: &Line) -> Result<Ready, NotRun> {
     let home = paths.plugins();
-    match scripts::ready(&home, paths.cache(), approval) {
+    match scripts::ready(&home, paths.cache(), approval, line) {
         // A new yes given meanwhile takes the earlier copy away: the one that stands now is the one to run.
         Err(NotRun::Changed) => match scripts::kept(&home, &approval.owner, &approval.name) {
             Kept::Here(now) if *now != *approval => {
                 *approval = *now;
-                scripts::ready(&home, paths.cache(), approval)
+                scripts::ready(&home, paths.cache(), approval, line)
             }
             _ => Err(NotRun::Changed),
         },

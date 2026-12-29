@@ -22,6 +22,7 @@ fn wanted(distro: Option<Distro>, place: Option<Place>) -> Wanted {
         place,
         distro,
         seconds: 30,
+        manner: Default::default(),
     }
 }
 
@@ -119,7 +120,13 @@ fn a_distro_that_is_not_on_this_computer_runs_nothing_here_instead() {
     let asked = wanted(Some(ubuntu()), None);
     let approval = approve(home.path(), &asked, jiff::Timestamp::now()).unwrap();
 
-    let why = ready(home.path(), cache.path(), &approval).map(|_| ());
+    let why = ready(
+        home.path(),
+        cache.path(),
+        &approval,
+        &approval.line(None).unwrap(),
+    )
+    .map(|_| ());
 
     assert_eq!(why, Err(NotRun::Distro));
     assert!(!cache.path().join("script-runs").exists());

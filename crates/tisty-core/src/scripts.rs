@@ -16,17 +16,19 @@ use distro::There;
 pub mod answers;
 mod calling;
 mod distro;
+mod manner;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
 pub use distro::Distro;
+pub use manner::{Line, Manner};
 pub use standing::{Standing, State, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
 const RECORD: &str = "json";
 const VERSION: u32 = 1;
-const RECORD_AT_MOST: usize = 64 * 1024;
+const RECORD_AT_MOST: usize = 1024 * 1024;
 const PRINT_CHARS: usize = 12;
 const LONGEST_OWNER: usize = 64;
 const CLEARED_WITHIN: Duration = Duration::from_secs(1);
@@ -46,7 +48,7 @@ const BYTE_MARK: &str = "\u{feff}";
 const OWNER_VAR: &str = "TISTY_PLUGIN";
 const WITHIN_VAR: &str = "TISTY_SCRIPTS";
 
-pub const SCRIPT_AT_MOST: usize = 64 * 1024;
+pub const SCRIPT_AT_MOST: usize = 1024 * 1024;
 pub const LONGEST_SECONDS: u32 = 600;
 
 /// A folder the person let whoever asks work in, by the name of that yes and by what it led to.
@@ -93,6 +95,7 @@ pub struct Wanted {
     /// The Linux distro it runs in; none runs it on this computer's own system.
     pub distro: Option<Distro>,
     pub seconds: u32,
+    pub manner: Manner,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +121,8 @@ pub struct Approval {
     pub at: jiff::Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest: Option<Rest>,
+    #[serde(default, skip_serializing_if = "Manner::plain")]
+    pub manner: Manner,
 }
 
 impl Approval {
@@ -128,10 +133,40 @@ impl Approval {
             && self.place == wanted.place
             && self.distro.as_ref().map(Distro::apart) == wanted.distro.as_ref().map(Distro::apart)
             && self.seconds == wanted.seconds
+            && self.manner == wanted.manner
     }
 
     pub fn key(&self) -> String {
         key(&self.owner, &self.name)
+    }
+
+    /// The line of that name, or the only one there is when it has none of its own. None is no line of this yes.
+    pub fn line(&self, name: Option<&str>) -> Option<Line> {
+        match name {
+            None if self.manner.lines.is_empty() => Some(Line {
+                name: String::new(),
+                vars: Default::default(),
+                answers: Vec::new(),
+            }),
+            None => None,
+            Some(name) => self
+                .manner
+                .lines
+                .iter()
+                .find(|one| one.name == name)
+                .cloned(),
+        }
+    }
+
+    /// How each of its lines is named by whoever calls it.
+    pub fn keys(&self) -> Vec<String> {
+        match self.manner.lines.as_slice() {
+            [] => vec![self.key()],
+            lines => {
+                let of = |one: &Line| format!("{}:{}", self.key(), one.name);
+                lines.iter().map(of).collect()
+            }
+        }
     }
 }
 
@@ -144,6 +179,7 @@ pub enum Unfit {
     Distro,
     /// A folder of the distro for a script that runs out of it, or the other way round.
     Place,
+    Manner,
     Io(String),
 }
 
@@ -190,6 +226,16 @@ pub fn key(owner: &str, name: &str) -> String {
 pub fn named(key: &str) -> Option<(&str, &str)> {
     key.split_once(':')
         .filter(|(owner, name)| fits_owner(owner) && fits_name(name))
+}
+
+/// As `named`, with the name of the line when it says one.
+pub fn called(key: &str) -> Option<(&str, &str, Option<&str>)> {
+    let whole = named(key).map(|(owner, name)| (owner, name, None));
+    whole.or_else(|| {
+        let (rest, line) = key.rsplit_once(':')?;
+        let (owner, name) = named(rest)?;
+        manner::fits_line(line).then_some((owner, name, Some(line)))
+    })
 }
 
 fn fits_owner(owner: &str) -> bool {
@@ -244,6 +290,9 @@ pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Appr
     {
         return Err(Unfit::Place);
     }
+    if !wanted.manner.fits() || (wanted.manner.where_called && wanted.place.is_some()) {
+        return Err(Unfit::Manner);
+    }
     let approval = Approval {
         v: VERSION,
         owner: wanted.owner.clone(),
@@ -254,6 +303,7 @@ pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Appr
         seconds: wanted.seconds,
         at,
         rest: None,
+        manner: wanted.manner.clone(),
     };
     let folder = folder(home, &wanted.owner);
     std::fs::create_dir_all(&folder)?;
@@ -270,6 +320,9 @@ pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Appr
 
 fn written(home: &Path, approval: &Approval) -> Result<(), Unfit> {
     let said = serde_json::to_vec(approval).map_err(|why| Unfit::Io(why.to_string()))?;
+    if said.len() > RECORD_AT_MOST {
+        return Err(Unfit::Manner);
+    }
     write_atomic(&record(home, &approval.owner, &approval.name), &said)?;
     Ok(())
 }
@@ -466,7 +519,7 @@ fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
 }
 
 /// What the person approved, and nothing that changed since: its text, its folder and its time.
-pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, NotRun> {
+pub fn ready(home: &Path, cache: &Path, approval: &Approval, line: &Line) -> Result<Ready, NotRun> {
     let above = std::env::var(WITHIN_VAR).unwrap_or_default();
     let key = approval.key();
     if above.split(' ').any(|one| one == key) {
@@ -477,10 +530,12 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
         script,
         here,
     } = checked(home, approval)?;
-    let vars = [
-        (OWNER_VAR, approval.owner.clone()),
-        (WITHIN_VAR, format!("{above} {key}").trim().to_string()),
-    ];
+    let mut vars = line.vars.clone();
+    vars.insert(OWNER_VAR.to_string(), approval.owner.clone());
+    vars.insert(
+        WITHIN_VAR.to_string(),
+        format!("{above} {key}").trim().to_string(),
+    );
     let Some((program, args)) = here else {
         let distro = approval.distro.as_ref().ok_or(NotRun::Distro)?;
         return Ok(Ready {
@@ -492,13 +547,14 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
     let laid = room.0.join(&approval.name);
     std::fs::write(&laid, spelled(ending, &script)).map_err(io)?;
     let mut command = Command::new(program);
-    command
-        .args(args)
-        .arg(&laid)
-        .current_dir(&room.0)
-        .envs(vars);
+    command.args(args).arg(&laid).envs(vars);
+    if !approval.manner.where_called {
+        command.current_dir(&room.0);
+    }
     for named in LOADS_MORE {
-        command.env_remove(named);
+        if !approval.manner.keeps.contains(named) {
+            command.env_remove(named);
+        }
     }
     let (command, kept) = match &approval.place {
         Some(place) => Current

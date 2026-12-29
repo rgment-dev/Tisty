@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use std::process::Command;
@@ -67,11 +68,11 @@ mask=$(umask); umask 077
 find /tmp -maxdepth 1 -name 'tisty-script.*' -user "$(id -u)" -mmin "+$stale" -exec rm -rf -- {} + 2>/dev/null
 room=$(mktemp -d /tmp/tisty-script.XXXXXX) || exit 1
 trap 'away; exit 1' HUP INT TERM
-dd bs=1 count="$size" of="$room/$name" 2>/dev/null
+dd ibs=1 obs=65536 count="$size" of="$room/$name" 2>/dev/null
 [ "$(wc -c < "$room/$name")" -eq "$size" ] || { away; exit 1; }
 umask "$mask"
-cd -- "$room" || exit 1
-if [ -n "$at" ]; then
+[ "$at" = . ] || cd -- "$room" || exit 1
+if [ -n "$at" ] && [ "$at" != . ]; then
   cd -- "$at" 2>/dev/null && [ "$(pwd -P)" = "$at" ] || { away; tell place; exit 1; }
 fi
 command -v setsid >/dev/null && command -v "$1" >/dev/null || { away; tell interpreter; exit 1; }
@@ -109,7 +110,7 @@ impl Distro {
     pub fn of(id: &str) -> std::io::Result<Self> {
         let id = Ledger::distro_key(id).ok_or_else(missing)?;
         let name = Current.distro_named(&id).ok_or_else(missing)?;
-        let user = asked(wsl(&name, None).ok_or_else(missing)?, &["id", "-un"])?;
+        let user = asked(wsl(&name, None, false).ok_or_else(missing)?, &["id", "-un"])?;
         let distro = Self { id, name, user };
         match distro.fits() {
             true => Ok(distro),
@@ -171,7 +172,7 @@ impl Place {
     pub fn within(id: &str, distro: &Distro, at: &Path) -> std::io::Result<Self> {
         let inner = distro.inner(at).ok_or_else(missing)?;
         let name = distro.called_now().ok_or_else(missing)?;
-        let command = wsl(&name, Some(&distro.user)).ok_or_else(missing)?;
+        let command = wsl(&name, Some(&distro.user), false).ok_or_else(missing)?;
         let real = asked(command, &["/bin/sh", "-c", REAL, "sh", &inner])?;
         match inner_path(&real) {
             true => Ok(Self {
@@ -214,7 +215,7 @@ fn asked(mut command: Command, words: &[&str]) -> std::io::Result<String> {
     }
 }
 
-fn wsl(name: &str, user: Option<&str>) -> Option<Command> {
+fn wsl(name: &str, user: Option<&str>, where_called: bool) -> Option<Command> {
     let at = Current.wsl()?;
     let mut command = Command::new(&at);
     command
@@ -227,7 +228,11 @@ fn wsl(name: &str, user: Option<&str>) -> Option<Command> {
     if let Some(user) = user {
         command.args(["-u", user]);
     }
-    command.args(["--cd", "/", "--exec"]);
+    // Told no folder, WSL starts in the one of whoever calls it.
+    if !where_called {
+        command.args(["--cd", "/"]);
+    }
+    command.arg("--exec");
     Some(command)
 }
 
@@ -243,22 +248,27 @@ pub(super) fn laid(
     approval: &Approval,
     ending: &'static str,
     script: &[u8],
-    vars: &[(&str, String)],
+    vars: &BTreeMap<String, String>,
 ) -> Result<There, NotRun> {
     let name = distro.called_now().ok_or(NotRun::Distro)?;
     let (program, args) = hook_run::linux_interpreter(ending).ok_or(NotRun::NoInterpreter)?;
-    let mut command = wsl(&name, Some(&distro.user)).ok_or(NotRun::Distro)?;
+    let called = approval.manner.where_called;
+    let mut command = wsl(&name, Some(&distro.user), called).ok_or(NotRun::Distro)?;
     let script = spelled(ending, &for_linux(script.to_vec()));
     let mark = ulid::Ulid::generate().to_string();
     let at = approval
         .place
         .as_ref()
         .map(|one| one.real.to_string_lossy());
+    let at = match called {
+        true => ".".into(),
+        false => at.unwrap_or_default(),
+    };
     command
         .args(["/bin/sh", "-c", HOLDING, "sh", &mark])
         .arg(script.len().to_string())
         .args([STALE_MINUTES.to_string(), SILENT_LOOKS.to_string()])
-        .args([&approval.name, &*at.unwrap_or_default(), program])
+        .args([&approval.name, &*at, program])
         .args(args);
     let mut passed: Vec<&str> = Vec::new();
     for (named, said) in vars {

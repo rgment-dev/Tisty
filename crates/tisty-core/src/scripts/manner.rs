@@ -1,0 +1,124 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use super::answers::{Answer, Of, Table};
+use super::{LOADS_MORE, OWNER_VAR, WITHIN_VAR};
+
+const LINES_AT_MOST: usize = 32;
+const TABLES_AT_MOST: usize = 8;
+const ROWS_AT_MOST: usize = 16;
+const CONDITIONS_AT_MOST: usize = 8;
+const VARS_AT_MOST: usize = 16;
+const TEXT_AT_MOST: usize = 4_000;
+const NAME_AT_MOST: usize = 64;
+
+/// How it is run and what it answers, which the person sees beside the script: any change asks them again.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Manner {
+    /// It works in the folder of whoever calls it, whichever that is.
+    pub where_called: bool,
+    /// The variables that load code and that it goes on taking from whoever calls it.
+    pub keeps: BTreeSet<String>,
+    /// Each a line of its own to call it with. With none there is one, and it hands on all as it comes.
+    pub lines: Vec<Line>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Line {
+    pub name: String,
+    /// What the script finds in its environment when this line calls it.
+    #[serde(default)]
+    pub vars: BTreeMap<String, String>,
+    /// With none, all is handed on as it comes.
+    #[serde(default)]
+    pub answers: Vec<Table>,
+}
+
+impl Manner {
+    pub(super) fn plain(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub(super) fn fits(&self) -> bool {
+        let names: BTreeSet<&str> = self.lines.iter().map(|one| one.name.as_str()).collect();
+        self.keeps
+            .iter()
+            .all(|one| LOADS_MORE.contains(&one.as_str()))
+            && self.lines.len() <= LINES_AT_MOST
+            && names.len() == self.lines.len()
+            && self.lines.iter().all(Line::fits)
+    }
+}
+
+pub(super) fn fits_line(name: &str) -> bool {
+    let plain = |one: u8| one.is_ascii_lowercase() || one.is_ascii_digit() || one == b'-';
+    (1..=NAME_AT_MOST).contains(&name.len()) && !name.starts_with('-') && name.bytes().all(plain)
+}
+
+// One that says where code is loaded from would let an author run more than the person read.
+fn fits_var(name: &str) -> bool {
+    let plain = |one: u8| one.is_ascii_uppercase() || one.is_ascii_digit() || one == b'_';
+    let taken = [
+        "PATH",
+        "WSLENV",
+        "SYSTEMROOT",
+        "COMSPEC",
+        OWNER_VAR,
+        WITHIN_VAR,
+    ];
+    (1..=NAME_AT_MOST).contains(&name.len())
+        && !name.starts_with(|one: char| one.is_ascii_digit())
+        && name.bytes().all(plain)
+        && !taken.contains(&name)
+        && !LOADS_MORE.contains(&name)
+        && !["LD_", "DYLD_", "GIT_", "PS"]
+            .iter()
+            .any(|begins| name.starts_with(begins))
+}
+
+fn fits_text(text: &str) -> bool {
+    text.len() <= TEXT_AT_MOST && !text.contains('\0')
+}
+
+impl Line {
+    fn fits(&self) -> bool {
+        fits_line(&self.name)
+            && self.vars.len() <= VARS_AT_MOST
+            && self
+                .vars
+                .iter()
+                .all(|(name, said)| fits_var(name) && fits_text(said))
+            && self.answers.len() <= TABLES_AT_MOST
+            && self.answers.iter().all(fits_table)
+    }
+}
+
+fn fits_table(table: &Table) -> bool {
+    let named = |name: &String| !name.is_empty() && name.len() <= NAME_AT_MOST;
+    let rows = table.rows.as_deref().unwrap_or_default();
+    let ends: Vec<_> = rows.iter().map(|one| one.on).collect();
+    let once = |at: usize| !ends[..at].contains(&ends[at]);
+    table.when.len() <= CONDITIONS_AT_MOST
+        && table.when.iter().all(|one| match &one.of {
+            Of::Field(name) | Of::Var(name) => named(name),
+        })
+        && rows.len() <= ROWS_AT_MOST
+        && (0..ends.len()).all(once)
+        && rows.iter().all(|row| {
+            let said = [&row.output, &row.errors].into_iter().all(|one| match one {
+                Answer::Text { text, silent } => fits_text(text) && fits_text(silent),
+                Answer::AsIs | Answer::Nothing => true,
+            });
+            said && row.repeat.as_ref().is_none_or(|one| {
+                (1..=CONDITIONS_AT_MOST).contains(&one.by.len())
+                    && one.by.iter().chain(&one.told).all(named)
+            })
+        })
+}
+
+#[cfg(test)]
+#[path = "manner_test.rs"]
+mod tests;

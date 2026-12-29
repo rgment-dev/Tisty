@@ -1,11 +1,16 @@
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::{NotRun, Ready};
+use crate::processes::{Ends, Held, Ran, SAID_AT_MOST, Sink};
+
 const MARKS: &str = "script-said";
 const MARK_LASTS: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const OUTPUT_AT_MOST: usize = 1024 * 1024;
 const SAID_CHARS: usize = 2_000;
 const HOLE: &str = "{{errors}}";
 const HOLE_IN_JSON: &str = "{{errors:json}}";
@@ -109,6 +114,65 @@ pub struct Reply {
     pub output: Vec<u8>,
     pub errors: Vec<u8>,
     pub code: Option<i32>,
+}
+
+/// How a script ended, and what its caller is given for it.
+pub struct Settled {
+    pub ran: Result<Ran, NotRun>,
+    /// With no row for that end, just what the script wrote, and the end is still to be told.
+    pub reply: Reply,
+    pub answered: bool,
+}
+
+/// Whether choosing among these, or answering by them, takes reading what the caller sends in.
+pub fn reads(tables: &[Table]) -> bool {
+    tables.iter().any(|one| {
+        let by_field = |when: &When| matches!(when.of, Of::Field(_));
+        let repeats = |row: &Row| row.repeat.is_some();
+        one.when.iter().any(by_field) || one.rows.iter().flatten().any(repeats)
+    })
+}
+
+/// Nothing goes out as it comes: until the script ends nobody knows which row answers.
+pub fn settled(
+    ready: Result<Ready, NotRun>,
+    rows: &[Row],
+    asked: &Asked<'_>,
+    input: Box<dyn Read + Send>,
+    asked_at: Instant,
+    held: Held<'_>,
+) -> Settled {
+    let (output, errors) = (Sink::of(OUTPUT_AT_MOST), Sink::of(SAID_AT_MOST));
+    let ends = Ends {
+        input,
+        output: Box::new(output.clone()),
+        errors: Box::new(errors.clone()),
+    };
+    let ran = ready.and_then(|ready| ready.through(asked_at, held, ends));
+    let on = match &ran {
+        Ok(ran) if ran.timed_out => Some(On::Late),
+        Ok(ran) => Some(ran.code.map_or(On::AnyOther, On::Code)),
+        // The person's own choice, and nothing the caller is to hear of.
+        Err(NotRun::Paused) => None,
+        Err(_) => Some(On::NotRun),
+    };
+    let (output, errors) = (output.told().bytes, errors.told().bytes);
+    match on.and_then(|on| asked.reply(rows, on, &output, &errors)) {
+        Some(reply) => Settled {
+            ran,
+            reply,
+            answered: true,
+        },
+        None => Settled {
+            ran,
+            reply: Reply {
+                output,
+                errors,
+                code: None,
+            },
+            answered: false,
+        },
+    }
 }
 
 impl Asked<'_> {
