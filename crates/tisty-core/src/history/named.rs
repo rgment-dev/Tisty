@@ -446,6 +446,19 @@ pub fn disowned(door: &(impl Door + ?Sized), data: &Path, by: &str) -> Result<()
     })
 }
 
+/// All that `by` has kept goes, with a name or without one, of one document or of every one. It is still heard on each change.
+pub fn dropped(door: &(impl Door + ?Sized), data: &Path, by: &str, of: Option<&str>) -> Result<()> {
+    of_all(door, data, by, |id, keeps| {
+        if of.is_some_and(|of| of != id) {
+            return;
+        }
+        let all: Vec<String> = keeps.by(by).map(|(print, _)| print.clone()).collect();
+        for print in all {
+            keeps.lets_go(&print, |one| one.by == by);
+        }
+    })
+}
+
 /// The documents `by` has each change of kept.
 pub fn asked_each(data: &Path, by: &str) -> Vec<String> {
     let asks = |asked: &Path| Keeps::read(asked).is_ok_and(|keeps| keeps.each.contains_key(by));

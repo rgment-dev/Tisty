@@ -17,7 +17,7 @@ use tisty_core::api::tasks::herald::Happening;
 use tisty_core::event::{Idea, Way, Whence};
 use tisty_core::model::{Kept, TaskId};
 use tisty_markdown::front;
-use tisty_plugin::bridge::{Kind, Method, Seen, Target, reaches};
+use tisty_plugin::bridge::{Kind, Method, Seen, Target, holds_root, reaches};
 use tisty_plugin::calls::docs::{
     DocWritten, DocsAddEntry, DocsAppend, DocsCreate, DocsDeleteEntry, DocsMoveEntry, DocsUnflag,
     DocsUpdate, DocsUpdateEntry, EntryGoes, EntryMoved,
@@ -247,28 +247,49 @@ pub(crate) enum Ideas {
     InPlace,
 }
 
-/// Whether a plugin may change what this document says at all, whatever it would say.
-pub(crate) fn open_to_change(now: &Session, kept: &Kept) -> Result<(), Fault> {
-    if agents::owns(&now.paths.docs(), &now.state, kept) {
-        return Err(because(
-            Refused::Unfit,
-            Refusal::of("agentDocNotForPlugins"),
-        ));
-    }
+/// How a document is open to a plugin that would change it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Opened {
+    AsAny,
+    /// Written for an assistant, by one the person let into the folder of assistants.
+    ForAgents,
+}
+
+/// Whether a plugin may change what this document says at all, whatever it would say. One written for an assistant opens
+/// only with `through`, a permission given over that very folder; given over all or over another, it stays shut.
+pub(crate) fn open_to_change(
+    now: &Session,
+    through: Option<(&Installed, &str)>,
+    kept: &Kept,
+) -> Result<Opened, Fault> {
+    let opened = match agents::owns(&now.paths.docs(), &now.state, kept) {
+        false => Opened::AsAny,
+        true if through.is_some_and(|(record, one)| holds_root(record, one, Root::Agents)) => {
+            Opened::ForAgents
+        }
+        true => {
+            return Err(because(
+                Refused::Unfit,
+                Refusal::of("agentDocNotForPlugins"),
+            ));
+        }
+    };
+    // Only what the plugin looks after outside by itself; what Tisty keeps the same as a file follows on its own.
     if linked_to(&now.paths, &kept.file) {
         return Err(Refused::Unfit.into());
     }
     if kept.compacted.is_some() {
         return Err(because(Refused::Unfit, Refusal::of("compactionUnjudged")));
     }
-    writable(&now.state, &kept.file).map_err(refused)
+    writable(&now.state, &kept.file).map_err(refused)?;
+    Ok(opened)
 }
 
-/// What a document is changes only by the person's own hand.
+/// What a document is changes only by the person's own hand, and so does what an assistant takes it for.
 pub(crate) fn stays_as_it_is(
+    opened: Opened,
     class: &str,
-    was: &str,
-    will: &str,
+    (was, will): (&str, &str),
     ideas: Ideas,
 ) -> Result<(), Fault> {
     let declared = kinds::declared(class);
@@ -277,10 +298,24 @@ pub(crate) fn stays_as_it_is(
     }
     let as_notes = front::noted(was) && front::noted(will);
     let holds_ideas = declared.is_some() || as_notes || ideas == Ideas::Arriving;
-    match agents::claimed(was) || agents::claimed(will) || !class_kept(was, will, holds_ideas) {
-        true => Err(Refused::Unfit.into()),
-        false => Ok(()),
+    let claimed = [was, will].map(agents::claimed);
+    let as_told = match opened {
+        Opened::AsAny => claimed == [false, false],
+        Opened::ForAgents => claimed[0] == claimed[1] && taken_for(was) == taken_for(will),
+    };
+    match as_told && class_kept(was, will, holds_ideas) {
+        true => Ok(()),
+        false => Err(Refused::Unfit.into()),
     }
+}
+
+/// What the header says an assistant takes a document for, as a rule or a skill.
+fn taken_for(body: &str) -> Vec<Vec<String>> {
+    front::fields(body)
+        .into_iter()
+        .filter(|one| one.key.eq_ignore_ascii_case(front::AGENT))
+        .map(|one| one.values)
+        .collect()
 }
 
 /// What the history does with what the document said before.
@@ -453,7 +488,7 @@ impl Asked<'_> {
         let kept = doc_named(&now.state, id)
             .filter(|kept| doc_writable(&now.state, self.record, kept))
             .ok_or(Refused::Missing)?;
-        open_to_change(now, kept)?;
+        let opened = open_to_change(now, None, kept)?;
         let class = policy::class_held(&root, &now.state, kept);
         let file = kept.file.clone();
         let was = docs::read(&root, &file).map_err(unread)?;
@@ -461,7 +496,7 @@ impl Asked<'_> {
         if will.len() as u64 > BODY_AT_MOST {
             return Err(Refused::TooBig.into());
         }
-        stays_as_it_is(class, &was, &will, ideas)?;
+        stays_as_it_is(opened, class, (&was, &will), ideas)?;
         let declared = kinds::declared(class);
         let most = declared.and_then(|one| Some(one.entries.as_ref()?.at_most));
         if most.is_some_and(|most| longer(&was, &will, most)) {

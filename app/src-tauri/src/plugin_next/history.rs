@@ -354,7 +354,7 @@ impl Past<'_> {
         Ok(Shown::Asks(looked))
     }
 
-    // As docs.update judges it: a yes to going back is no yes to a rule of an assistant, nor to a file outside.
+    // As docs.update judges it, but for the folder of assistants, which opens to whoever the person let into that very one.
     fn may_change(
         &self,
         now: &Session,
@@ -362,9 +362,10 @@ impl Past<'_> {
         coming: &earlier::Returning,
     ) -> Result<(), Fault> {
         let kept = doc_named(&now.state, file).ok_or(Refused::Missing)?;
-        open_to_change(now, kept)?;
+        let opened = open_to_change(now, Some((self.record, RESTORE)), kept)?;
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
-        stays_as_it_is(class, &coming.now, &coming.will, Ideas::AsTheyAre)
+        let sides = (coming.now.as_str(), coming.will.as_str());
+        stays_as_it_is(opened, class, sides, Ideas::AsTheyAre)
     }
 
     /// `over` names what the document said when the person was shown the change, and nothing is written over anything else.

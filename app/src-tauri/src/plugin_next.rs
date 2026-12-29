@@ -11,6 +11,7 @@ mod drafts;
 mod files;
 mod filing;
 pub mod history;
+pub mod history_kept;
 mod live;
 mod mirror;
 mod network;
