@@ -77,6 +77,7 @@ mod plugin_sheets;
 mod plugin_swap;
 mod plugin_tasks;
 mod plugin_trees;
+mod plugin_undo;
 mod plugin_watch;
 mod plugin_went;
 mod plugin_written;

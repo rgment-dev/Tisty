@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { NoticeOpens } from "tisty-api";
 import type { CaptureHanded } from "../plugins/captures";
 import type { Changes } from "../plugins/events";
+import type { Undoable } from "../plugins/undoing";
 import type { Freeing } from "./attachments";
 import type { PluginRun } from "./plugins";
 import type { SealTold } from "./sync";
@@ -65,6 +66,7 @@ export interface Told {
   pluginItems: null;
   pluginTrees: null;
   pluginTask: { plugin: string; task: string };
+  pluginUndoable: Undoable;
   pluginRuns: readonly PluginRun[];
   pluginSettings: string;
   pluginPermission: string | null;

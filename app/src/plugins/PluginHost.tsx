@@ -49,6 +49,7 @@ import { type Found, opens, setOpener, setSectionOpener, type Thing, withinReach
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
 import PluginsHeld from "./PluginsHeld";
+import PluginUndo from "./PluginUndo";
 import PluginWrote from "./PluginWrote";
 import { runs } from "./processAsking";
 import { setProviders } from "./providing";
@@ -59,6 +60,7 @@ import { started } from "./starting";
 import { tended } from "./tended";
 import { useThemeChosen, wearTheme } from "./theming";
 import { readTrees } from "./trees";
+import { offered } from "./undoing";
 import { useSleepers } from "./useSleepers";
 import { wentSeen } from "./went";
 import { backAgain } from "./whereabouts";
@@ -267,6 +269,11 @@ export default function PluginHost({
   }, []);
 
   useEffect(() => {
+    const heard = onTold("pluginUndoable", ({ payload }) => offered(payload));
+    return () => void heard.then((off) => off()).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     const heard = onTold("pluginsChanged", ({ payload: { plugin, taken, stopped } }) => {
       if (plugin && taken) takenBack(plugin, taken);
       if (plugin && stopped) stopAll(plugin);
@@ -405,6 +412,7 @@ export default function PluginHost({
   return (
     <>
       <div ref={keep} hidden aria-hidden="true" />
+      <PluginUndo />
       <PluginWrote onOpen={(asked) => opened.current?.(asked)} />
       <PluginShut />
       {allHeld && <PluginsHeld />}
