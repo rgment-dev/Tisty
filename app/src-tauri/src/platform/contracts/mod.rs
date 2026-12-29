@@ -6,7 +6,7 @@ pub mod distros;
 pub mod file_stamp;
 pub mod folder_guard;
 pub mod global_shortcut;
-#[cfg(test)]
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub mod lead;
 pub mod lifecycle;
 pub mod links;

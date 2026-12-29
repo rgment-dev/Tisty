@@ -11,10 +11,9 @@ mod frame_guard;
 #[cfg(feature = "isolation-probe")]
 pub mod frame_probe;
 mod global_shortcut;
-// Only its tests start an agent until a call of the plugins does.
-#[cfg(test)]
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
 mod lead;
-#[cfg(test)]
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
 mod lead_as;
 mod lifecycle;
 mod links;

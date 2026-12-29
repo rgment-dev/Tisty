@@ -51,7 +51,7 @@ fn let_go(held: Held) {
 #[test]
 #[ignore = "the guard, which the other tests start in a process of its own"]
 fn standing_guard() {
-    guard();
+    assert!(Current.held_for_another());
 }
 
 #[test]
@@ -160,12 +160,16 @@ fn a_chain_where_each_starts_the_next_and_ends_is_cut() {
     command.args(["-e", chain]).arg(&beat).stdin(Stdio::null());
     let held = Current.led(command).unwrap();
     let last = || std::fs::read_to_string(&beat).unwrap_or_default();
+    let began = Instant::now();
+    while last().is_empty() {
+        assert!(began.elapsed() < Duration::from_secs(20), "it never began");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     std::thread::sleep(Duration::from_millis(300));
 
     let_go(held);
 
     let left = last();
-    assert!(!left.is_empty(), "it never began");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(last(), left);
 }

@@ -90,6 +90,15 @@ impl Lead for Current {
             leash: Box::new(leash),
         })
     }
+
+    fn held_for_another(&self) -> bool {
+        let told = [LEASH, AGENT, TISTY];
+        if !told.iter().all(|one| std::env::var_os(one).is_some()) {
+            return false;
+        }
+        let _ = guard();
+        true
+    }
 }
 
 /// All the guard is started with, laid out before the fork: nothing may be asked of the system for it after.
@@ -104,7 +113,7 @@ struct Guard {
 impl Guard {
     #[allow(unsafe_code)]
     fn new(command: &Command, leash: RawFd, agent: &[String]) -> Result<Self> {
-        let this = std::env::current_exe()?;
+        let (this, told) = super::lead_as::guard()?;
         let mut vars: Vec<(OsString, OsString)> = std::env::vars_os().collect();
         for (name, value) in command.get_envs() {
             vars.retain(|(one, _)| one != name);
@@ -133,7 +142,7 @@ impl Guard {
             CString::new(line).map_err(Error::from)
         });
         let args = std::iter::once(this.as_os_str())
-            .chain(super::lead_as::GUARD.iter().map(OsStr::new))
+            .chain(told.iter().map(OsStr::new))
             .map(|one| CString::new(one.as_bytes()).map_err(Error::from));
         Ok(Self {
             program: CString::new(this.as_os_str().as_bytes())?,
@@ -326,7 +335,7 @@ extern "C" fn told_to_end(_: c_int) {
 /// What the guard does, in a process of its own: it starts the agent, and ends all of it once the agent ends or Tisty lets
 /// go, which is what the end of Tisty does too.
 #[allow(unsafe_code)]
-pub fn guard() -> Option<()> {
+fn guard() -> Option<()> {
     let leash: RawFd = std::env::var(LEASH).ok()?.parse().ok()?;
     let agent: Vec<String> = serde_json::from_str(&std::env::var(AGENT).ok()?).ok()?;
     let (program, args) = agent.split_first()?;
