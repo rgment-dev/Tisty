@@ -349,8 +349,9 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       if (!allowed(method, grant, params)) return no("missing");
     }
     if (method.lasting && wiring.full?.()) return no("busy");
-    const room =
-      crowded && method.waits ? new Promise<void>((free) => lined.push(free)) : undefined;
+    // One of a line has its turn there: held for room too, it would stop what is behind it, which may be what fills it.
+    const held = crowded && method.waits && !method.line;
+    const room = held ? new Promise<void>((free) => lined.push(free)) : undefined;
     if (!room) running += 1;
     const owes = !method.patient;
     if (owes && owing === 0) owingSince = performance.now();

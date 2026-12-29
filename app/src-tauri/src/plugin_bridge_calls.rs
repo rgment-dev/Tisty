@@ -8,7 +8,8 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::{Fault, MOST_RUNNING_EACH, Refused};
 use tisty_plugin::family::Does;
 
-// Calls running at once, for one plugin and for all: past them a read is refused as busy, and a write waits.
+// Calls running at once, for one plugin and for all: past them a write waits, and so does a read once the next minor is
+// served. Until then a read is refused as busy.
 // Provisional until measured on a VM with the five officials loaded.
 pub const MOST_RUNNING: usize = 16;
 const LONGEST_CALL: usize = 64;

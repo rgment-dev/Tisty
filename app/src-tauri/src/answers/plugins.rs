@@ -1311,12 +1311,18 @@ pub fn given_again(cache: &Path) {
 }
 
 fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
-    given::keep(cache, &record).map_err(|_| Refusal::of("unwritable"))?;
-    std::fs::write(
-        records_at(cache).join(format!("{}.json", record.id)),
-        serde_json::to_vec_pretty(&record).map_err(|_| Refusal::of("unwritable"))?,
-    )
-    .map_err(|_| Refusal::of("unwritable"))?;
+    let unwritable = || Refusal::of("unwritable");
+    let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
+    let was = tisty_plugin::approved::record(cache, &record.id);
+    given::keep(cache, &record).map_err(|_| unwritable())?;
+    let at = records_at(cache).join(format!("{}.json", record.id));
+    if std::fs::write(at, said).is_err() {
+        // What the person was told is not saved is not to come back given at the next start.
+        if let Some(was) = was {
+            let _ = given::keep(cache, &was);
+        }
+        return Err(unwritable());
+    }
     Ok(record)
 }
 

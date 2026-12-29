@@ -467,6 +467,36 @@ describe("the bridge answering the plugin", () => {
     expect(seen[3]).toEqual({ jsonrpc: "2.0", id: 4, result: 4 });
   });
 
+  it("lets a reading of a line go on though what is written behind it fills all the room", async () => {
+    const done: string[] = [];
+    const ends: (() => void)[] = [];
+    const hang = () => new Promise<void>((end) => ends.push(end));
+    const line = "store";
+    const { say, settled } = connect(
+      {
+        hang: { permission: "read", run: hang },
+        look: {
+          permission: "read",
+          waits: true as const,
+          line,
+          run: async () => void done.push("look"),
+        },
+        keep: {
+          permission: "read",
+          lasting: true as const,
+          line,
+          run: async () => void done.push("keep"),
+        },
+      },
+      { mostPending: 2, timeoutMs: 5_000, full: () => false },
+    );
+    for (const id of [1, 2]) say({ id, method: "hang" });
+    say({ id: 3, method: "look" });
+    for (const id of [4, 5, 6]) say({ id, method: "keep" });
+    await settled(4);
+    expect(done).toEqual(["look", "keep", "keep", "keep"]);
+  });
+
   it("never makes what still waited for room once the page is gone", async () => {
     const begun: number[] = [];
     let ends = () => {};

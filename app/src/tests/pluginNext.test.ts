@@ -38,7 +38,7 @@ const asked = (hand: Hand = handOf(() => true)) => nextMethods(plugin, hand, () 
 
 const answerTo = (method: string, granted: readonly string[], hand?: Hand) => {
   const { port1, port2 } = new MessageChannel();
-  const methods = { ...reads(plugin.id), ...asked(hand) };
+  const methods = { ...reads(plugin.id, hand), ...asked(hand) };
   const grants = new Map(granted.map((permission) => [permission, { permission }]));
   const bridge = openBridge(port1, { methods, grants });
   return new Promise<Record<string, unknown>>((done) => {
@@ -71,7 +71,7 @@ describe("the calls of the next minor", () => {
   });
 
   it("are not there while Tisty does not answer them, whatever their family says", async () => {
-    expect(Object.keys(asked())).toEqual(["places.ask", "tasks.close"]);
+    expect(Object.keys(asked())).toEqual(["places.ask"]);
     await expect(answerTo("files.read", ["files.read"])).resolves.toMatchObject({
       error: { message: "unknown" },
     });

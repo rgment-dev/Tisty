@@ -149,3 +149,32 @@ fn what_a_tisty_without_the_next_minor_took_out_of_a_record_is_there_again_and_g
     let back = record_of(&cache, &record.id).unwrap();
     assert_eq!(granted_ids(&back), ["store.own"]);
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_was_told_as_not_saved_is_not_given_at_the_next_start() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = tmp.path();
+    let (_folder, judged) = judged_listed(&[perm("store.own", true)]);
+    let mut record = chosen(&judged, "all", false, true, cache).unwrap();
+    record
+        .declared
+        .push(grant("tasks.close", Reach::Everything));
+    written(cache, &record, &judged).unwrap();
+    let mut more = record.clone();
+    more.granted.push(grant("tasks.close", Reach::Everything));
+
+    let at = records_at(cache).join(format!("{}.json", record.id));
+    let sealed = |on: bool| {
+        let mut access = std::fs::metadata(&at).unwrap().permissions();
+        access.set_readonly(on);
+        std::fs::set_permissions(&at, access).unwrap();
+    };
+    sealed(true);
+    assert!(recorded(cache, more).is_err());
+    sealed(false);
+
+    given_again(cache);
+    let back = record_of(cache, &record.id).unwrap();
+    assert_eq!(granted_ids(&back), ["store.own"]);
+}

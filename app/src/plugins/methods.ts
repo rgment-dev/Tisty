@@ -194,7 +194,8 @@ export function called(
 }
 
 // Reach is judged in Rust on what it loads, so these grants carry no `within` of their own.
-export function reads(plugin: string): Methods {
+// With the hand of the page they are for, those that change with it are told of it.
+export function reads(plugin: string, hand?: Hand): Methods {
   const methods: Record<string, Methods[string]> = {};
   const all = { ...READS, ...KEEPS, ...SENDS, ...WRITES, ...DRAFTS, ...SHOWS };
   for (const [name, permission] of Object.entries(all)) {
@@ -210,7 +211,8 @@ export function reads(plugin: string): Methods {
         hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
     };
   }
-  return { ...methods, ...opened(plugin) };
+  const next = opened(plugin);
+  return { ...methods, ...next, ...(hand && pressed(next, hand)) };
 }
 
 // What the next minor adds goes to Rust as it comes, but for what asks the person: only its family, in `next/`, answers that.
@@ -242,18 +244,21 @@ const opened = (plugin: string): Methods =>
   );
 
 const PRESSED = "pressed";
+// The writes of the next minor that change with what the person did right before them, each of which spends it.
+const PRESSED_WITH: readonly string[] = ["tasks.update", "tasks.close"];
 
-/** The writes of the next minor that change with the person's hand right before them, each of which spends it. */
-export function pressed(plugin: string, names: readonly string[], hand: Hand): Methods {
-  const all = opened(plugin);
+const pressed = (methods: Methods, hand: Hand): Methods => {
   const press = async () => {
     const one = await hand.press();
     return one && { ...one, kind: PRESSED };
   };
   return Object.fromEntries(
-    names.filter((name) => name in all).map((name) => [name, { ...all[name], hand: press }]),
+    PRESSED_WITH.filter((name) => name in methods).map((name) => [
+      name,
+      { ...methods[name], hand: press },
+    ]),
   );
-}
+};
 
 const byHand = async (
   plugin: string,
