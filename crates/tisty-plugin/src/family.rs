@@ -23,6 +23,8 @@ pub struct Door {
     pub may: &'static [&'static str],
     /// Whether it hands over what something says and changes nothing, so it is judged again right before it does.
     pub gives: bool,
+    /// Whether a read only gains: watched, it is told what came since and not all of it again.
+    pub grows: bool,
     /// A call that waits is not there for a plugin.
     pub ready: bool,
 }

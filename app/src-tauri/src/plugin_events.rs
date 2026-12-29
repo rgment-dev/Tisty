@@ -208,6 +208,60 @@ fn put_away_with(
     moved(was) || moved(now)
 }
 
+// What a task says of itself reaches its pages too: closed or moved to another list, they are reached as it is.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn pages_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
+    let reads = [READS_DOCS, PRIVATE].iter().any(|one| holds(record, one));
+    if !reads || (written.tasks.is_empty() && !written.unnamed) {
+        return false;
+    }
+    let reached = |state: &State, id: &DocId| {
+        let kept = state.docs.get(id);
+        kept.is_some_and(|kept| paper_reached(state, record, kept))
+    };
+    now.docs.iter().any(|(id, kept)| {
+        now.of_a_task(kept).is_some_and(|task| {
+            let (before, after) = (reached(was, id), reached(now, id));
+            before != after || (after && written.tasks.contains(&task))
+        })
+    })
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn types_judged((was, now): (&State, &State)) -> bool {
+    let of = |state: &State| (state.policies.told_by_doc_policy, state.diary_open);
+    was.policies.kinds != now.policies.kinds || of(was) != of(now)
+}
+
+/// The layers of a save that a plugin can tell from how all was, by its reach before or after it. None says that
+/// nothing it reaches moved, and that alone would tell when the person writes.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn touched(
+    record: &Installed,
+    written: &Written,
+    (before, now): (&Stands, &Stands),
+    (was, state): (&State, &State),
+) -> Vec<Layer> {
+    let written = &with_twins(written, before, now);
+    // A copy folded inside its twin is in no list, and still answers to its own id.
+    let within = |all: &Stands, id: &TaskId| {
+        let stood = all.get(id).map(|one| Stood {
+            folded: false,
+            ..*one
+        });
+        stood.is_some_and(|one| reached(record, &one))
+    };
+    let mut its = written.tasks.iter();
+    let tasks = holds(record, READS)
+        && (written.unnamed || its.any(|id| within(before, id) || within(now, id)));
+    let docs =
+        papers_told(record, written, was, state) || pages_touched(record, written, was, state);
+    let all = [(tasks, Layer::Tasks), (docs, Layer::Docs)];
+    all.into_iter()
+        .filter_map(|(moved, layer)| moved.then_some(layer))
+        .collect()
+}
+
 pub fn wanted(app: &tauri::AppHandle) -> bool {
     use tauri::Manager;
     app.try_state::<Hearing>()

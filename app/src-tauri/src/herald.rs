@@ -362,15 +362,24 @@ pub fn watch(
         let mut round = std::time::Instant::now();
         rebooked(&app, &mut watching, &paths);
         let mut waiting = Waiting::default();
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let mut day = crate::today();
         loop {
             std::thread::sleep(LISTENS);
             if moved.taken() {
                 let _ = ToWindow::Brain.everywhere(&app);
+                #[cfg(tisty_flag = "plugin_api_next")]
+                crate::plugin_next::live::linked(&app);
             }
             let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
             let plugins_hear = crate::plugin_events::wanted(&app);
-            if bell == heard && round.elapsed() < EVERY && !(nudged && plugins_hear) {
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let watched = crate::plugin_next::live::wanted(&app);
+            #[cfg(not(tisty_flag = "plugin_api_next"))]
+            let watched = false;
+            let soon = nudged && (plugins_hear || watched);
+            if bell == heard && round.elapsed() < EVERY && !soon {
                 if nudged {
                     rebooked(&app, &mut watching, &paths);
                 }
@@ -384,7 +393,7 @@ pub fn watch(
             let now = jiff::Timestamp::now();
             let mut kept: Option<jiff::Timestamp> = None;
             watching.alone = only_the_main_window_writes(&app);
-            waiting.begins(plugins_hear, &mut watching);
+            waiting.begins(plugins_hear || watched, &mut watching);
 
             let Some((owed, read, stirred)) = survived(
                 || watching.owed(&paths, since, now),
@@ -427,8 +436,14 @@ pub fn watch(
             since = if read { onward(now, kept) } else { since };
             // Last, so nothing of the person's waits for the session to read the store again.
             waiting.ends(&mut watching, |written, stood, states| {
+                #[cfg(tisty_flag = "plugin_api_next")]
+                if !crate::plugin_next::live::tells(&app, written, stood, states) {
+                    return false;
+                }
                 crate::plugin_events::tell(&app, written, stood, states)
             });
+            #[cfg(tisty_flag = "plugin_api_next")]
+            crate::plugin_next::live::dawned(&app, &mut day);
         }
     });
 }

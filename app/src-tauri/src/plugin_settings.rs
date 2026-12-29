@@ -60,6 +60,12 @@ impl Named {
         }
     }
 
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn moved((was, now): (&State, &State), record: &Installed) -> bool {
+        let (was, now) = (Self::of(was, record), Self::of(now, record));
+        (was.folders, was.lists) != (now.folders, now.lists)
+    }
+
     fn told<T>(&self, private: &Path, id: &str, tell: impl FnOnce(&Here<'_>) -> T) -> T {
         let saved = crate::plugin_secrets::saved(private, id);
         tell(&Here {

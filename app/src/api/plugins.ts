@@ -44,6 +44,30 @@ export const pluginCall = (
     ...(sheet && { hand: sheet }),
   });
 
+export interface Watched {
+  readonly kind: "whole" | "more";
+  readonly value: unknown;
+}
+
+/** What has to move for a page to be told again of what it watches. */
+export const pluginWatch = (
+  id: string,
+  watch: string,
+  method: string,
+  args: unknown,
+): Promise<string[]> => invoke("plugin_watch", { id, watch, method, args });
+
+/** What it watches as it stands now, or null when it is what it heard last. */
+export const pluginWatched = (
+  id: string,
+  watch: string,
+  call: string,
+  afresh: boolean,
+): Promise<Watched | null> => invoke("plugin_watched", { id, watch, call, afresh });
+
+export const pluginUnwatch = (id: string, watch: string): Promise<void> =>
+  invoke("plugin_unwatch", { id, watch });
+
 export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
   invoke("plugin_entry_yes", { id, args, hand: sheet });
 

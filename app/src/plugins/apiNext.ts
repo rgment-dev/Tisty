@@ -39,4 +39,7 @@ export interface Door {
   readonly does: "reads" | "writes" | "asks";
 }
 
-export const DOORS: Readonly<Record<string, Door>> = {};
+export const DOORS: Readonly<Record<string, Door>> = {
+  "live.drop": { any: [], does: "reads" },
+  "live.watch": { any: [], does: "reads" },
+};
