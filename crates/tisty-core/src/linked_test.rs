@@ -4,7 +4,7 @@ use super::*;
 use crate::agents::{Ledger, Refused};
 
 // A junction on Windows and a symlink elsewhere, asked through the platform's facts.
-fn linked_folder(from: &Path, to: &Path) {
+pub(crate) fn linked_folder(from: &Path, to: &Path) {
     use tisty_platform::{Current, Facts};
     let made = match Current::BACKSLASH_PATHS {
         true => std::process::Command::new("cmd")

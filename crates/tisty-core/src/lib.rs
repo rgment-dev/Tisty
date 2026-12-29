@@ -65,6 +65,7 @@ pub mod machine;
 mod masked;
 pub mod mending;
 pub mod merge;
+pub mod mirror;
 pub mod model;
 pub(crate) mod mother;
 pub mod moved;
