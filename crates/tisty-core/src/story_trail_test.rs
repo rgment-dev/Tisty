@@ -919,3 +919,86 @@ fn writing_that_runs_on_in_one_chapter_says_until_when() {
     assert_eq!(last(&ran_on).at, at(60));
     assert_eq!(last(&ran_on).until, Some(at(660)));
 }
+
+const REFERRED: &str = "https://example.com/spec";
+
+fn spec_on(id: TaskId, step: StepId, log: &mut Vec<Event>) -> crate::model::RefId {
+    use crate::references::{Asked, Placed, put};
+
+    let asked = Asked {
+        step: Some(step),
+        target: Some(REFERRED.into()),
+        title: Some("spec".into()),
+        ..Asked::default()
+    };
+    let by = DeviceId("dev_here".into());
+    let Ok(Placed::Put { reference, ops, .. }) = put(&crate::State::replay(log), id, asked, &by)
+    else {
+        panic!("not put");
+    };
+    log.extend(ops.into_iter().zip(2..).map(|(op, at)| event(at, op)));
+    reference
+}
+
+#[test]
+fn a_references_note_is_no_chapter_of_its_own() {
+    let (id, step) = (Ulid::generate(), Ulid::generate());
+    let mut log = vec![born(id, "ship it"), step_added(1, id, step, "write it")];
+    let before = story(&log, id).pages.len();
+
+    spec_on(id, step, &mut log);
+
+    assert!(log.iter().any(|one| matches!(one.op, Op::TaskLog { .. })));
+    let told = story(&log, id);
+    assert_eq!(told.pages.len(), before + 1);
+    assert!(matches!(last(&told).chapter, Chapter::Referred { .. }));
+}
+
+#[test]
+fn putting_changing_and_taking_off_a_reference_are_told_on_its_step() {
+    use crate::references::{Change, change, remove};
+    use crate::story::ReferenceChange;
+
+    let (id, step) = (Ulid::generate(), Ulid::generate());
+    let by = DeviceId("dev_here".into());
+    let mut log = vec![born(id, "ship it"), step_added(1, id, step, "write it")];
+    let before = story(&log, id).pages.len();
+
+    let reference = spec_on(id, step, &mut log);
+    let renamed = Change {
+        title: Some(Some("new spec".into())),
+        ..Change::default()
+    };
+    let ops = change(&crate::State::replay(&log), id, reference, renamed, &by).unwrap();
+    log.extend(ops.into_iter().zip(4..).map(|(op, at)| event(at, op)));
+    let ops = remove(&crate::State::replay(&log), id, reference, &by).unwrap();
+    log.extend(ops.into_iter().zip(6..).map(|(op, at)| event(at, op)));
+
+    let told = story(&log, id);
+    let pages = &told.pages[before..];
+
+    assert_eq!(
+        pages.iter().map(|page| &page.chapter).collect::<Vec<_>>(),
+        [
+            &Chapter::Referred {
+                kind: "web".into(),
+                title: "spec".into(),
+                target: Some(REFERRED.into()),
+            },
+            &Chapter::Rereferred {
+                kind: "web".into(),
+                title: "new spec".into(),
+                changes: vec![ReferenceChange {
+                    field: "title".into(),
+                    from: Some("spec".into()),
+                    to: Some("new spec".into()),
+                }],
+            },
+            &Chapter::Unreferred {
+                kind: "web".into(),
+                title: "new spec".into(),
+            },
+        ]
+    );
+    assert!(pages.iter().all(|page| page.step == Some(step)));
+}

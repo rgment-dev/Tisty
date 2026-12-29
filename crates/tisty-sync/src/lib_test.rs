@@ -9851,3 +9851,34 @@ fn a_trashed_document_keeps_its_file_in_the_folder_and_comes_back_with_the_words
     );
     assert_eq!(mine, body(&two.data, "uno-0001"));
 }
+
+#[test]
+fn a_retired_attachment_a_reference_names_is_not_buried() {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(tmp.path().join(PAPERS)).unwrap();
+    let kept = "attachments/referred-a3f90001.png";
+    let loose = "attachments/loose-a3f90002.png";
+    let id = Ulid::generate();
+    let event =
+        |op| tisty_core::Event::new(DeviceId("dev_a".into()), jiff::Timestamp::UNIX_EPOCH, op);
+    let mut told = tisty_core::State::replay(&[
+        event(Op::TaskAdd {
+            id,
+            d: TaskAdd::new("ship it", "a0"),
+        }),
+        event(Op::TaskRef {
+            id,
+            d: tisty_core::event::Refer {
+                new: true,
+                target: Some(kept.into()),
+                ..tisty_core::event::Refer::to(Ulid::generate())
+            },
+        }),
+    ]);
+    told.retired.insert(kept.into());
+    told.retired.insert(loose.into());
+
+    let buried = buried_now(&told, tmp.path());
+
+    assert_eq!(buried.into_iter().collect::<Vec<_>>(), [loose]);
+}

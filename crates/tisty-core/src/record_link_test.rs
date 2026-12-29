@@ -361,6 +361,7 @@ fn linked_pull_requests_are_sorted_by_repo_then_number() {
 fn a_pull_request_linked_in_the_journal_is_found_too() {
     let mut task = noted("nothing here");
     task.log.push(crate::model::LogEntry {
+        backing: false,
         step: None,
         id: ulid::Ulid::generate(),
         at: jiff::Timestamp::UNIX_EPOCH,
@@ -741,4 +742,38 @@ fn linked_prs_beside_parts_reads_no_pages() {
         .map(|one| one.number)
         .collect();
     assert_eq!(left, [30]);
+}
+
+#[test]
+fn a_pull_request_held_only_by_a_reference_is_among_the_linked_ones() {
+    let id = TaskId::from_parts(7, 7);
+    let url = "https://github.com/owner/repo/pull/12";
+    let event = |op| {
+        crate::Event::new(
+            crate::event::DeviceId("dev_a".into()),
+            jiff::Timestamp::UNIX_EPOCH,
+            op,
+        )
+    };
+    let state = crate::State::replay(&[
+        event(crate::Op::TaskAdd {
+            id,
+            d: crate::event::TaskAdd::new("ship it", "a0"),
+        }),
+        event(crate::Op::TaskRef {
+            id,
+            d: crate::event::Refer {
+                new: true,
+                target: Some(url.into()),
+                ..crate::event::Refer::to(ulid::Ulid::from_parts(8, 8))
+            },
+        }),
+    ]);
+
+    let linked: Vec<_> = linked_prs(&state.tasks[&id])
+        .into_iter()
+        .map(|one| one.url)
+        .collect();
+
+    assert_eq!(linked, [url]);
 }

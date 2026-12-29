@@ -24,8 +24,7 @@ pub(super) fn newest_said(task: &Task, terms: &[String]) -> Option<Said> {
     }
     let replaced = task.replaced();
     let mut notes: Vec<&tisty_core::model::LogEntry> = task
-        .log
-        .iter()
+        .journal()
         .filter(|one| !replaced.contains(&one.id))
         .collect();
     notes.sort_by_key(|one| std::cmp::Reverse(one.at));

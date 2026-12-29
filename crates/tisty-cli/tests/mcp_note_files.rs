@@ -317,6 +317,85 @@ fn exporting_a_task_writes_its_page_and_the_notes_files_and_changes_nothing() {
 }
 
 #[test]
+fn exporting_a_task_brings_the_file_it_only_refers_to() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let noted = a_task_with(&served, &mut talk, "numbers.md", b"# Numbers\n");
+    let person = person::Person::at(served.home.path());
+    let state = person.state();
+    let attached = tisty_core::refs::extract(&state.tasks[&person::task(&noted.task)].log[0].body);
+    let other = person.captures("Yearly numbers");
+    person.refers(
+        other,
+        tisty_core::api::tasks::references::Asked {
+            target: Some(attached[0].target.clone()),
+            title: Some("The same sheet".into()),
+            ..Default::default()
+        },
+    );
+    let out = tempfile::Builder::new()
+        .tempdir_in(std::env::temp_dir())
+        .unwrap();
+
+    let said = talk.call(
+        "file_transfer",
+        json!({ "action": "export_doc", "task": other.to_string(), "path": out.path().to_string_lossy() }),
+    );
+
+    let files = shown(&said)["note_files"].as_array().unwrap();
+    assert_eq!(files.len(), 1, "{said}");
+    assert_eq!(files[0]["label"], "The same sheet");
+    let at = files[0]["at"].as_str().unwrap();
+    assert_eq!(
+        std::fs::read_to_string(out.path().join("Yearly-numbers").join(at)).unwrap(),
+        "# Numbers\n"
+    );
+}
+
+#[test]
+fn exporting_a_task_never_names_the_session_it_refers_to() {
+    const SESSION: &str = "0193f3a2-7d11-7c42-9f0e-2b1a4c5d6e7f";
+    let served = Served::new();
+    let mut talk = served.connect();
+    let noted = a_task_with(&served, &mut talk, "numbers.md", b"# Numbers\n");
+    talk.call(
+        "doc_edit",
+        json!({ "mode": "append", "doc": noted.task, "content": "Page words." }),
+    );
+    let person = person::Person::at(served.home.path());
+    person.refers(
+        person::task(&noted.task),
+        tisty_core::api::tasks::references::Asked {
+            agent: Some("codex".into()),
+            session: Some(SESSION.into()),
+            ..Default::default()
+        },
+    );
+    let out = tempfile::Builder::new()
+        .tempdir_in(std::env::temp_dir())
+        .unwrap();
+
+    let said = talk.call(
+        "file_transfer",
+        json!({ "action": "export_doc", "task": noted.task, "path": out.path().to_string_lossy() }),
+    );
+
+    assert!(!said.to_string().contains(SESSION), "{said}");
+    let folder = out.path().join("Quarterly-numbers");
+    let written: Vec<_> = std::fs::read_dir(&folder)
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|one| one.path())
+        .filter(|at| at.is_file())
+        .collect();
+    assert!(!written.is_empty());
+    for at in written {
+        let body = String::from_utf8_lossy(&std::fs::read(&at).unwrap()).into_owned();
+        assert!(!body.contains(SESSION), "{at:?}");
+    }
+}
+
+#[test]
 fn exporting_with_a_task_and_a_doc_is_refused() {
     let served = Served::new();
     let mut talk = served.connect();

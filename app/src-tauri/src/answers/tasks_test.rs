@@ -360,6 +360,54 @@ fn a_closed_task_takes_no_more_references() {
     assert_eq!(refused.code, "taskClosed");
 }
 
+fn refers(session: &mut Session, id: ulid::Ulid, target: &str) {
+    use tisty_core::api::tasks::references::{Asked, Placed, put};
+    let asked = Asked {
+        target: Some(target.into()),
+        ..Asked::default()
+    };
+    let by = session.config.device_id.clone();
+    let Placed::Put { ops, .. } = put(&session.state, id, asked, &by).unwrap() else {
+        panic!("nothing keeps {target} as a record");
+    };
+    session.commit_all(ops).unwrap();
+}
+
+#[test]
+fn a_reference_is_listed_once_on_an_open_task_and_on_a_closed_one() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let id = paged(&mut session, "informe");
+    refers(&mut session, id, "https://gl.example/one");
+    session.commit(Op::TaskDone { id, filled: false }).unwrap();
+    refers(&mut session, id, "https://gl.example/two");
+
+    let left = left_of(&session, id);
+
+    let targets: Vec<&str> = left
+        .iter()
+        .filter_map(|one| one["target"].as_str())
+        .filter(|one| one.starts_with("https://gl.example/"))
+        .collect();
+    assert_eq!(
+        targets,
+        ["https://gl.example/one", "https://gl.example/two"]
+    );
+}
+
+#[test]
+fn a_link_a_reference_already_holds_is_not_written_again_as_a_note() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let id = paged(&mut session, "informe");
+    refers(&mut session, id, "https://gl.example/one");
+    let before = notes_of(&session, id);
+
+    referred(&mut session, id, "https://gl.example/one", None).unwrap();
+
+    assert_eq!(notes_of(&session, id), before);
+}
+
 fn titled(session: &mut Session, title: &str) {
     session
         .commit(Op::TaskAdd {

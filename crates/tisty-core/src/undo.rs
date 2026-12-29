@@ -363,7 +363,8 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         | Op::StepUndrop { .. }
         | Op::TaskRecord { .. }
         | Op::RecordStage { .. }
-        | Op::TaskMark { .. } => layered::undoing(event, before),
+        | Op::TaskMark { .. }
+        | Op::TaskRef { .. } => layered::undoing(event, before),
         Op::StepReorder { id, d } => Some(Op::StepReorder {
             id: *id,
             d: crate::event::StepReorder {

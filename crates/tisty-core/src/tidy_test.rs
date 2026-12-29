@@ -586,3 +586,43 @@ fn a_paper_the_log_shed_takes_its_history_with_it() {
     assert!(crate::history::back(paths.data(), "dev_a-0001").is_none());
     assert!(!paths.data().join("history/dev_a-0001").exists());
 }
+
+#[test]
+fn an_attachment_only_a_reference_names_is_still_in_use() {
+    let (_room, paths) = desk();
+    let kept = "attachments/referred-a3f90001.png";
+    let loose = "attachments/loose-a3f90002.png";
+    let shed = paths.data().join("attachments");
+    std::fs::create_dir_all(&shed).unwrap();
+    let id = ulid::Ulid::generate();
+    let event = |op| {
+        crate::Event::new(
+            crate::event::DeviceId("dev_a".into()),
+            jiff::Timestamp::UNIX_EPOCH,
+            op,
+        )
+    };
+    let mut state = State::replay(&[
+        event(crate::Op::TaskAdd {
+            id,
+            d: crate::event::TaskAdd::new("ship it", "a0"),
+        }),
+        event(crate::Op::TaskRef {
+            id,
+            d: crate::event::Refer {
+                new: true,
+                target: Some(kept.into()),
+                ..crate::event::Refer::to(ulid::Ulid::generate())
+            },
+        }),
+    ]);
+    for at in [kept, loose] {
+        std::fs::write(paths.data().join(at), at.as_bytes()).unwrap();
+        state.retired.insert(at.into());
+    }
+
+    all_of_it(&paths, &state, None, None, false);
+
+    assert!(paths.data().join(kept).exists());
+    assert!(!paths.data().join(loose).exists());
+}

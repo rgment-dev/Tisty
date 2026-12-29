@@ -237,9 +237,13 @@ impl<'a> Seen<'a> {
             .map(|one| (one.clone(), Piece::Description))
             .collect();
         said.extend(
-            task.log
-                .iter()
+            task.journal()
                 .map(|entry| (entry.body.clone(), Piece::Journal)),
+        );
+        said.extend(
+            task.referred
+                .iter()
+                .filter_map(|one| Some((format!("<{}>", one.target.as_deref()?), Piece::Journal))),
         );
         said.extend(
             task.steps

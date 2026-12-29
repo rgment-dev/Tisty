@@ -256,6 +256,9 @@ pub struct LogEntry {
     /// The step this note is about; without one it belongs to the whole task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<StepId>,
+    /// Written only so a build that knows no references still finds the link: no view shows it as a note.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backing: bool,
 }
 
 impl LogEntry {
@@ -394,6 +397,8 @@ pub struct Task {
     pub steps_moved_at: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub records: Vec<Record>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub referred: Vec<super::Reference>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub marks: std::collections::BTreeMap<Ulid, Marked>,
     /// Written on by a build that reads it as an index over pages of its steps.
@@ -511,6 +516,7 @@ impl Task {
             stated_by: None,
             steps_moved_at: None,
             records: Vec::new(),
+            referred: Vec::new(),
             marks: std::collections::BTreeMap::new(),
             layered: false,
             volume: Volume::default(),
@@ -569,15 +575,39 @@ impl Task {
 
     /// What the task's own words link to, its page and its steps' pages among them.
     pub fn references_with(&self, pages: &[String]) -> Vec<crate::refs::Ref> {
-        let bodies = self
-            .description
+        let referred = self.referred.iter().filter_map(|one| {
+            Some(crate::refs::Ref {
+                kind: crate::refs::Kind::Link,
+                target: one.target.clone()?,
+                label: one.title.clone(),
+            })
+        });
+        let noted = self
+            .journal()
+            .flat_map(|entry| crate::refs::extract(&entry.body));
+        let paged = pages.iter().flat_map(|body| crate::refs::extract(body));
+        Self::each_once(self.described().chain(noted).chain(referred).chain(paged))
+    }
+
+    fn described(&self) -> impl Iterator<Item = crate::refs::Ref> {
+        self.description
             .as_deref()
             .into_iter()
-            .chain(self.log.iter().map(|entry| entry.body.as_str()))
-            .chain(pages.iter().map(String::as_str));
+            .flat_map(crate::refs::extract)
+    }
 
+    // As a build that knows no references counts them, or a task would weigh one thing here and another there.
+    fn links_weighed(&self) -> usize {
+        let noted = self
+            .log
+            .iter()
+            .flat_map(|entry| crate::refs::extract(&entry.body));
+        Self::each_once(self.described().chain(noted)).len()
+    }
+
+    fn each_once(links: impl Iterator<Item = crate::refs::Ref>) -> Vec<crate::refs::Ref> {
         let mut all: Vec<crate::refs::Ref> = Vec::new();
-        for one in bodies.flat_map(crate::refs::extract) {
+        for one in links {
             // A step anchor points inside this very task, so it is not something the task left.
             if one.target.starts_with('#') {
                 continue;
@@ -614,14 +644,10 @@ impl Task {
                 false => 0,
             },
             steps_discarded: dropped,
-            journal: self
-                .log
-                .iter()
-                .filter(|e| !e.body.trim().is_empty())
-                .count(),
+            journal: self.journal().count(),
             described: self.description.is_some(),
             prose: written.min(PROSE_CAP),
-            refs: self.references().len(),
+            refs: self.links_weighed(),
             grew: self.volume.grew,
         };
     }
@@ -684,7 +710,9 @@ impl Task {
     }
 
     pub fn journal(&self) -> impl Iterator<Item = &LogEntry> {
-        self.log.iter().filter(|e| !e.body.trim().is_empty())
+        self.log
+            .iter()
+            .filter(|e| !e.backing && !e.body.trim().is_empty())
     }
 
     /// Read from the notes that replace them, so the order notes arrive in never matters.

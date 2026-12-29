@@ -250,6 +250,7 @@ fn a_marked_note_never_changes_what_is_up_next() {
     let before = in_line(&task).len();
     let without = first(&task);
     let note = crate::model::LogEntry {
+        backing: false,
         id: Ulid::generate(),
         at: jiff::Timestamp::UNIX_EPOCH,
         tz: None,
@@ -605,6 +606,7 @@ fn ts(second: i64) -> jiff::Timestamp {
 
 fn note_on(task: &mut Task, step: Option<StepId>, at: jiff::Timestamp) {
     task.log.push(crate::model::LogEntry {
+        backing: false,
         id: Ulid::generate(),
         at,
         tz: None,

@@ -489,6 +489,16 @@ fn on_its_steps(s: TaskId) -> Vec<(&'static str, Op)> {
             },
         ),
         (
+            "task.ref",
+            Op::TaskRef {
+                id: s,
+                d: crate::event::Refer {
+                    new: true,
+                    ..crate::event::Refer::to(id(60))
+                },
+            },
+        ),
+        (
             "task.mark",
             Op::TaskMark {
                 id: s,

@@ -56,6 +56,7 @@ impl Op {
             | Op::TaskRecord { .. }
             | Op::RecordStage { .. }
             | Op::TaskMark { .. }
+            | Op::TaskRef { .. }
             | Op::ListAdd { .. }
             | Op::ListRename { .. }
             | Op::ListLook { .. }

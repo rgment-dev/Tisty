@@ -4,7 +4,9 @@ pub mod hue;
 pub mod icon;
 mod list;
 pub mod mark;
+mod reference;
 mod repeat;
+mod session_id;
 mod tag;
 mod task;
 
@@ -15,7 +17,9 @@ pub use folder::{
     reason_points_elsewhere,
 };
 pub use list::{FIRST, List, ListId, a_first_list_named, first_lists, sown, spoken};
+pub use reference::{RefId, RefKind, Reference};
 pub use repeat::{Cadence, From, Repeat, Unit};
+pub use session_id::SessionId;
 pub use tag::{AGENT_TAG, InvalidTag, Tag};
 #[cfg(test)]
 pub(crate) use task::RETALLIED;

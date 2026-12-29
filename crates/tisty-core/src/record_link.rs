@@ -471,7 +471,7 @@ pub fn branch_record_id(task: TaskId, repo: &str, branch: &str) -> RecordId {
     printed_id(&format!("branch {task} {repo} {branch}"))
 }
 
-fn printed_id(said: &str) -> RecordId {
+pub(crate) fn printed_id(said: &str) -> RecordId {
     let printed = crate::attach::printed(said.as_bytes());
     ulid::Ulid::from(u128::from_str_radix(&printed[..32], 16).unwrap_or_default())
 }

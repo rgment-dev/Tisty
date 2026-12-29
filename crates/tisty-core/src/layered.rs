@@ -10,6 +10,9 @@ impl State {
             Op::TaskRecord { id, d } => self.with_task(*id, |t| recorded(t, event, d)),
             Op::RecordStage { id, d } => self.with_task(*id, |t| restaged(t, d)),
             Op::TaskMark { id, d } => self.with_task(*id, |t| marked(t, event, d)),
+            Op::TaskRef { id, d } => {
+                self.with_task(*id, |t| crate::referring::applied(t, event, d));
+            }
             // What a page says is the page's own; the log keeps only that it moved, for its trail.
             Op::TaskPaged { id, d } => {
                 if let Some(step) = crate::paged::step_in(&d.section) {
@@ -22,7 +25,7 @@ impl State {
 
     // Judged by what the writer was, never marked: every place that writes on a task carries it.
     pub(crate) fn layered_by(&mut self, event: &Event) {
-        if !crate::event::layered_at(event.version) {
+        if !crate::event::layered_at(event.version) || matches!(event.op, Op::TaskRef { .. }) {
             return;
         }
         let Some(id) = event.entity_id() else {

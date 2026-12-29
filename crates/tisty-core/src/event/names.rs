@@ -34,6 +34,7 @@ pub const KNOWN_OPS: &[&str] = &[
     "task.record",
     "task.record.stage",
     "task.mark",
+    "task.ref",
     "list.add",
     "list.rename",
     "list.look",

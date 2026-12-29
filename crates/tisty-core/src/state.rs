@@ -484,7 +484,8 @@ impl State {
             | Op::TaskRecord { .. }
             | Op::RecordStage { .. }
             | Op::TaskMark { .. }
-            | Op::TaskPaged { .. } => self.layered_applied(event),
+            | Op::TaskPaged { .. }
+            | Op::TaskRef { .. } => self.layered_applied(event),
             Op::ListAdd { id, d } => {
                 let mut list = List::new(*id, crate::text::plainly(&d.name), d.order.clone());
                 list.color = d
@@ -599,14 +600,9 @@ impl State {
                     crate::applying::looked(&mut list.icon, &mut list.color, d);
                 }
             }
-            Op::ListArchive { id } => {
+            Op::ListArchive { id } | Op::ListUnarchive { id } => {
                 if let Some(list) = self.lists.get_mut(id) {
-                    list.archived = true;
-                }
-            }
-            Op::ListUnarchive { id } => {
-                if let Some(list) = self.lists.get_mut(id) {
-                    list.archived = false;
+                    list.archived = matches!(event.op, Op::ListArchive { .. });
                 }
             }
             Op::ListDelete { id } => self.list_deleted(*id),
@@ -1260,6 +1256,7 @@ fn untouched(state: &State, born: &Task) -> bool {
     born.journal().next().is_none()
         && born.stated_at.is_none()
         && born.records.is_empty()
+        && born.referred.is_empty()
         && born.marks.is_empty()
         && !born
             .steps
@@ -1338,6 +1335,7 @@ fn add_log_entry(
     by: &DeviceId,
     via: Option<String>,
 ) {
+    let backing = task.referred.iter().any(|one| one.notes.contains(&d.entry));
     task.log.push(LogEntry {
         id: d.entry,
         at,
@@ -1347,12 +1345,15 @@ fn add_log_entry(
         via,
         replaces: d.replaces.filter(|old| *old != d.entry),
         step: d.step,
+        backing,
     });
 }
 
 fn edit_log_entry(task: &mut Task, d: &LogEdit) {
     if let Some(entry) = task.log.iter_mut().find(|e| e.id == d.entry) {
         entry.body = d.body.clone();
+        // Words a person added to it on an older build are a note of theirs, and read as one.
+        entry.backing &= crate::referring::only_backs(&d.body);
     }
 }
 

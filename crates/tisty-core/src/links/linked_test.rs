@@ -544,3 +544,78 @@ fn a_link_written_by_ulid_meets_the_document_through_its_uid() {
         Some(&trips.to_string())
     );
 }
+
+fn referred(task: Ulid, target: &str, note: Option<Ulid>) -> (Ulid, Op) {
+    let reference = Ulid::generate();
+    let d = crate::event::Refer {
+        new: true,
+        target: Some(target.into()),
+        notes: note.into_iter().collect(),
+        ..crate::event::Refer::to(reference)
+    };
+    (reference, Op::TaskRef { id: task, d })
+}
+
+#[test]
+fn a_reference_with_no_note_ties_the_task_to_what_it_names() {
+    let world = World::new();
+    let mut store = world.store();
+    let (_, plan) = doc(&world, &mut store, "# Plan\n", None, None);
+    let errand = task(&mut store, "call the bank", &[]);
+    let trip = task(&mut store, "plan the trip", &[]);
+    let receipt = world.paths.data().join("receipt.png");
+    std::fs::write(&receipt, b"a receipt").unwrap();
+    let kept =
+        crate::attach::keep(&receipt, world.paths.data(), crate::attach::HELD_UP_TO).unwrap();
+    let file = crate::attach::canonical(&kept.at).unwrap();
+    for target in [
+        format!("tisty:doc/{plan}"),
+        format!("tisty:task/{errand}"),
+        file.clone(),
+    ] {
+        store.append(referred(trip, &target, None).1).unwrap();
+    }
+    let state = world.state();
+    let mut brain = world.brain();
+
+    world.refreshed(&mut brain, &state);
+
+    let trip = trip.to_string();
+    let mut wanted = vec![
+        tie(&trip, &plan, "mention"),
+        tie(&trip, &errand.to_string(), "mention"),
+        tie(&trip, &file, "uses"),
+    ];
+    wanted.sort();
+    assert_eq!(edges(&brain), wanted);
+}
+
+#[test]
+fn a_note_left_by_a_reference_taken_off_ties_nothing() {
+    let world = World::new();
+    let mut store = world.store();
+    let (_, plan) = doc(&world, &mut store, "# Plan\n", None, None);
+    let trip = task(&mut store, "plan the trip", &[]);
+    let note = Ulid::generate();
+    let target = format!("tisty:doc/{plan}");
+    let (reference, put) = referred(trip, &target, Some(note));
+    store.append(put).unwrap();
+    store
+        .append(Op::TaskLog {
+            id: trip,
+            d: LogAdd::new(note, format!("<{target}>")),
+        })
+        .unwrap();
+    store
+        .append(Op::TaskRef {
+            id: trip,
+            d: crate::event::Refer::off(reference),
+        })
+        .unwrap();
+    let state = world.state();
+    let mut brain = world.brain();
+
+    world.refreshed(&mut brain, &state);
+
+    assert_eq!(edges(&brain), vec![]);
+}
