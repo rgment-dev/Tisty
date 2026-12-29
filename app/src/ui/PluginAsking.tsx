@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { agentsBrought } from "../agentsSync";
 import { onTold } from "../api/events";
@@ -42,6 +42,7 @@ import PluginAgentsAsking from "./PluginAgentsAsking";
 import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
 import { mild, strong } from "./Rows";
+import { useRestInert } from "./restInert";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
 import WholeScript from "./WholeScript";
@@ -446,33 +447,6 @@ function Sync({ asked, question }: Asking<SyncAsked>) {
   );
 }
 
-const LEFT_OUT = "[inert], [data-plugin-asking], [data-plugin-running], [data-chrome]";
-
-function restOf(page: Element): Element[] {
-  return Array.from(page.children).flatMap((one) => {
-    if (one.matches(LEFT_OUT)) return [];
-    return one.querySelector("[data-chrome]") ? restOf(one) : [one];
-  });
-}
-
-// A plugin's frame can call for the focus at any time; inert, neither it nor anything else under the question takes it.
-function useRestInert(shown: boolean) {
-  const rest = useRef<Element[]>([]);
-  // After the dialog took note of where the focus was, and lifted before it gives it back.
-  useEffect(() => {
-    if (!shown) return;
-    rest.current = restOf(document.body);
-    for (const one of rest.current) one.setAttribute("inert", "");
-  }, [shown]);
-  useLayoutEffect(
-    () => () => {
-      for (const one of rest.current) one.removeAttribute("inert");
-      rest.current = [];
-    },
-    [shown],
-  );
-}
-
 // Closing the window is a no, whether Tisty asks what closing means, where the person must reach it, or goes to the tray.
 function useNoOnClosing(question: Question | null) {
   useEffect(() => {
@@ -503,7 +477,8 @@ function Asked({ question }: { question: Question }) {
 // Drawn by Tisty in its own colours, over whatever a plugin shows: no plugin reaches it or answers it.
 export default function PluginAsking() {
   const question = useQuestion();
-  useRestInert(question !== null);
+  // What a plugin would send comes first: it covers this one, and this one never covers it.
+  useRestInert(question !== null, "[data-plugin-asking], [data-plugin-sending]");
   useNoOnClosing(question);
   if (!question) return null;
   return createPortal(
