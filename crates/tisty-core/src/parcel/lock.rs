@@ -62,7 +62,6 @@ pub(super) fn shut(from: &Path, into: &Path, number: &str, along: &Along) -> Res
 
     let mut block = vec![0u8; BLOCK];
     let mut at = 0u32;
-    let mut held: Option<Vec<u8>> = None;
     loop {
         let mut filled = 0;
         while filled < BLOCK {
@@ -72,26 +71,27 @@ pub(super) fn shut(from: &Path, into: &Path, number: &str, along: &Along) -> Res
             }
         }
         let last = filled < BLOCK;
-        if let Some(before) = held.take() {
-            let sealed = sealer
-                .encrypt(&nonced(&head, at, false).into(), before.as_slice())
-                .map_err(|_| Error::WrongNumber)?;
-            out.write_all(&sealed)?;
-            at = at.checked_add(1).ok_or(Error::TooBig)?;
-        }
+        let sealed = sealer
+            .encrypt(&nonced(&head, at, last).into(), &block[..filled])
+            .map_err(|_| Error::WrongNumber)?;
+        out.write_all(&sealed)?;
         if last {
-            let sealed = sealer
-                .encrypt(&nonced(&head, at, true).into(), &block[..filled])
-                .map_err(|_| Error::WrongNumber)?;
-            out.write_all(&sealed)?;
             break;
         }
-        held = Some(block[..filled].to_vec());
+        at = at.checked_add(1).ok_or(Error::TooBig)?;
         done = done.saturating_add(filled as u64);
         along.sealing(done, whole);
     }
     out.flush()?;
     Ok(())
+}
+
+fn exactly<const N: usize>(from: &mut impl std::io::Read) -> Option<[u8; N]> {
+    use std::io::Read;
+
+    let mut read = Vec::with_capacity(N);
+    from.take(N as u64).read_to_end(&mut read).ok()?;
+    read.try_into().ok()
 }
 
 pub(super) fn opened(from: &Path, into: &Path, number: Option<&str>, along: &Along) -> Result<()> {
@@ -105,15 +105,11 @@ pub(super) fn opened(from: &Path, into: &Path, number: Option<&str>, along: &Alo
         return Err(Error::ParcelLocked);
     };
     let mut held = std::io::BufReader::new(std::fs::File::open(from)?);
-    let mut mark = [0u8; 8];
-    let mut work = [0u8; 1];
-    let mut salt = [0u8; 16];
-    let mut head = [0u8; 19];
-    let short = |_| Error::NotAParcel(from.display().to_string());
-    held.read_exact(&mut mark).map_err(short)?;
-    held.read_exact(&mut work).map_err(short)?;
-    held.read_exact(&mut salt).map_err(short)?;
-    held.read_exact(&mut head).map_err(short)?;
+    let short = || Error::NotAParcel(from.display().to_string());
+    let mark: [u8; 8] = exactly(&mut held).ok_or_else(short)?;
+    let work: [u8; 1] = exactly(&mut held).ok_or_else(short)?;
+    let salt: [u8; 16] = exactly(&mut held).ok_or_else(short)?;
+    let head: [u8; 19] = exactly(&mut held).ok_or_else(short)?;
     if &mark != LOCKED {
         // Locked by a Tisty that seals them some other way: say so, rather than let it read as
         // a wrong number or a broken file.
@@ -168,3 +164,7 @@ pub(super) fn opened(from: &Path, into: &Path, number: Option<&str>, along: &Alo
     out.flush()?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "lock_test.rs"]
+mod tests;
