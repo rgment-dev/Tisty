@@ -278,3 +278,33 @@ fn the_idea_skill_links_the_sheet_without_reading_it() {
 fn the_daily_skill_says_both_reads_fit_read_only_work() {
     assert!(the_daily_text().contains("Both fit read-only work"));
 }
+
+#[test]
+fn every_skill_that_meets_a_link_with_no_stage_leaves_it_as_a_reference() {
+    for (skill, kept) in [
+        (
+            "tisty-handoff",
+            "goes in one `task_update` (`task`, `add_references`)",
+        ),
+        (
+            "tisty-task",
+            "What the project leans on goes in `references`",
+        ),
+        (
+            "tisty-bug",
+            "`references` for the other places that show it",
+        ),
+        ("tisty-define", "go in its `references`, each by its link"),
+        ("tisty-report", "go on that task as references"),
+        ("tisty-consolidate", "To that task as a reference"),
+        ("tisty-daily", "`fields: [\"references\"]`"),
+    ] {
+        assert!(the_text_of(skill).contains(kept), "{skill}: {kept}");
+    }
+}
+
+#[test]
+fn the_handoff_skill_leaves_the_session_to_the_hook() {
+    let text = the_text_of("tisty-handoff");
+    assert!(text.contains("only when you know the id and `workspace_read` does not list it"));
+}

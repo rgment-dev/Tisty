@@ -627,7 +627,7 @@ fn several_notices_are_joined_and_one_tail_names_each_task_once() {
     assert!(said.starts_with("A. B. C. Then leave \"One\" and \"Two\" "));
     assert_eq!(said.matches(left_whole!()).count(), 1);
     assert_eq!(said.matches("Then leave").count(), 1);
-    assert!(said.ends_with("do not wait for the merge."));
+    assert!(said.contains("do not wait for the merge."));
 }
 
 #[test]
@@ -770,7 +770,7 @@ fn a_tail_after_a_merge_and_anything_else_still_says_not_to_wait() {
 
     let said = told_together(&[&merged, &pushed], true, false).unwrap();
 
-    assert!(said.ends_with("do not wait for the merge."), "{said}");
+    assert!(said.contains("do not wait for the merge."), "{said}");
 }
 
 #[test]
@@ -1023,4 +1023,28 @@ fn a_mother_with_an_open_step_of_its_own_is_offered_beside_its_parts() {
         "{named}"
     );
     assert!(!named.contains("not on"), "{named}");
+}
+
+#[test]
+fn only_a_push_on_a_task_says_where_a_commit_to_find_goes() {
+    for (one, says) in [
+        (Did::Pushed, true),
+        (Did::Opened, false),
+        (Did::Merged, false),
+    ] {
+        let on_a_task = Notice {
+            tail: Tail::Leave(TaskId::from_parts(1, 1), "\"One\"".into()),
+            ..did(one)
+        };
+        let on_none = Notice {
+            tail: Tail::Unknown,
+            ..did(one)
+        };
+
+        let said = told_together(&[&on_a_task], true, false).unwrap();
+        let unknown = told_together(&[&on_none], true, false).unwrap();
+
+        assert_eq!(said.contains("`add_references`"), says, "{one:?}: {said}");
+        assert!(!unknown.contains("`add_references`"), "{one:?}: {unknown}");
+    }
 }

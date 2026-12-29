@@ -384,6 +384,7 @@ Your agent can:
 
 - file a task with its steps and its date, and set a reminder;
 - add to a task's journal;
+- leave on a task, or on one of its steps, what helps to understand it: a ticket, a commit, a design, a document or a link;
 - write and edit documents, and file them into folders and pages;
 - keep a copy of a file you point it at;
 - jot ideas in Ideas and sort them out with you;

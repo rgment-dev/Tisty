@@ -26,6 +26,7 @@ Finishing, dropping and deleting are always yours.
 - **Discard a step** that will not be done, with why: it stays in sight and can come back. A step with notes, records or a page of its own is discarded, never taken off.
 - **Mark a step, a record or a note as important**, or take the mark off. You see the mark on a note and can take it off too.
 - **Note pull requests, issues and pending items** on a task and its steps, and move them on as it sees them: a pull request open, failed, fixed, merged or discarded. A branch with no pull request yet is noted with its repo, branch and commit. Links and repos are kept as they read on the web, never as a folder of your computer.
+- **Add references** to any task and its steps, yours and closed ones too: a ticket, a commit, a design, a document or a link. It takes off one you added only when you ask.
 - **Work any task the way it works a document**, yours too:
   - describe it and rename it;
   - move it to another list or under another task;

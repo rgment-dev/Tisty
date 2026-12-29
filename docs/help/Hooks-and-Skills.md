@@ -104,10 +104,19 @@ The agent gets a summary of about 2,000 characters. It arrives even if the agent
 - its own last three open tasks on this computer, newest first;
 - the tasks open in the same project from another folder, such as another worktree;
 - for each one, how many steps are ticked and which one is next;
+- the last session that worked on it, unless it is this one: with which agent, on which computer and when;
 - what moved since and what is pressing;
 - a word when the state of that folder's task is older than its last edits. That way another agent, or another account, can carry on even after a turn was cut.
 
 When it starts, it is not told how git stands, nor what another computer left: **Relay between your computers**, which did that, is off in this version.
+
+**When it writes on a task**
+Tisty notes the session there as a reference, once and without a word to the agent, so you can go back to it.
+
+- It keeps the agent, the session's id, this computer, the day, the repo and the branch. In Claude Code, also its title, if you gave it one.
+- If it works in a worktree, it notes that too, by its repo and its branch.
+- It never keeps the folder nor what you talked about.
+- If your agent does not send Tisty its session's id, it can note the session itself.
 
 **When a turn edited a project's files and wrote nothing in Tisty**
 
@@ -124,6 +133,7 @@ If the agent wrote on a task or read one in that session, or the pull request is
 
 - In Claude Code, Devin Desktop and OpenCode it asks at once.
 - In the other agents, it asks when the turn ends, in one message for all of them.
+- After a `git push`, it also reminds it that a commit worth finding goes on its step, as a reference.
 
 **After it says a task is done**
 In Claude Code, Devin Desktop and OpenCode: if the session works on a branch other than main, with commits main lacks as of the last `git fetch`, and neither the task, its mother nor its parts records a branch or a pull request, Tisty tells the agent so and asks it to record it. It says nothing when the call that says it done already names the branch or the pull request.
@@ -606,11 +616,11 @@ Tisty brings eight, inside the app:
 | :-- | :-- | :-- |
 | `tisty-idea` | Saving an idea when you ask, as one short name on Ideas that brings it back to you. The detail waits until you define it | “Save this idea” |
 | `tisty-define` | Grilling you on something you want to define: one question at a time, each with its recommendation, the important things first. At the close, it leaves an easy-to-read definition document and the plan that comes from what you decided | “Grill me on this” |
-| `tisty-task` | Turning a defined project into a task with its parts and adding its design to the definition, its one document, each linked to the other. If the definition already has its plan, it goes on from that plan | “Let's build it” |
+| `tisty-task` | Turning a defined project into a task with its parts and adding its design to the definition, its one document, each linked to the other. If the definition already has its plan, it goes on from that plan. It shares the links out among the mother, each part and each step | “Let's build it” |
 | `tisty-bug` | Filing a bug, when you ask, as a well-formed task: what fails and how to see it. If it blocks another task, that task's state says so. It never fixes it | “Log this bug” |
 | `tisty-report` | Writing up what was audited or investigated as a document anyone can read, with each finding and its evidence | “Write up the audit findings” |
 | `tisty-daily` | Telling you what you did today, or on a day you name, in a few lines by list or as you ask, from Tisty, and from your agent's own sessions of that day when you ask for them. It only reads, unless you ask for the diary | “What did I do today?” |
-| `tisty-handoff` | Leaving work ready for the next session, in a task and never in a loose file | “Leave this ready for the next agent” |
+| `tisty-handoff` | Leaving work ready for the next session, in a task and never in a loose file, with the commits and the links the next agent will open | “Leave this ready for the next agent” |
 | `tisty-consolidate` | Putting one document back in order: a diagnosis first, and nothing deleted. It runs only when you name it | “/tisty-consolidate Budget 2027” |
 
 **How they work.**

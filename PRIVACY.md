@@ -1191,6 +1191,14 @@ happens on its own:
     one that it was said, so it is not said twice, the notice the agent has not
     received yet, until it gets it, and which loose file was handed over; and
     the folder, in `repos.json`, as *Where your repositories are* says.
+  - After an agent writes on a task through Tisty's MCP, they note its session
+    on that task, once: which agent, the session's id, this computer, the day,
+    the repository and the branch and, when you named the session, its title.
+    When it works in a git worktree, they note that too, by its repository and
+    branch. It is part of the task, so it syncs and goes into your cloud and
+    your backups. The folder it worked in is not kept there, nor anything
+    of the conversation. The session does not go out in what you share by link
+    or in a `.tistyx` parcel, which carry documents and never tasks.
   - After an agent says a task done through Tisty's MCP, they read, from the
     git on this computer, the branch of the folder it works in and how many of
     its commits are not on main, to tell the agent when the task records no
@@ -1261,7 +1269,7 @@ happens on its own:
   that state, ticks the task's steps or says it done. Once seven days have
   passed, they are deleted when a connection next starts. It never leaves this
   computer, is not synced, backed up, put in a parcel or shared by link, and
-  is never shown.
+  is never shown. It is not the session's id that the hooks note on a task, above.
 
 The part worth knowing before you connect one: **whatever that assistant reads,
 it takes with it.** If it runs against a service, then the moment you ask it to

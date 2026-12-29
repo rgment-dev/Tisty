@@ -36,6 +36,7 @@ What to look for, in the document and its pages:
 | Decisions scattered in prose | One dated list; a replaced one struck | — |
 | Something to do, lost in the text | A note on its open task | Its task is closed: it leaves, named in the history in a few words. No open task is plainly its own: it stays, in a list «Pendientes sueltos» |
 | Links that lead nowhere (`dead`) | Take out, named in the history | — |
+| A link to a ticket, a PR, a discussion or a design that only its open task needs | To that task as a reference (`task_update`, `add_references`), before it leaves the body | The sentence needs it where it is: it stays |
 | A document titled like this one (`alike`) | Name it and ask, one question of its own | The titles are alike and the subjects are not |
 | Filler and sentences said twice | Cut, counted, one quoted as a sample | It holds a fact, a reason or how a decision was reached |
 | Long detail seldom read that still holds | Fold in `:::details`, when it is past a screen | It is what the document is for, or it is short |
@@ -50,7 +51,7 @@ What to look for, in the document and its pages:
    - An older definition kept as an index and four pages stays in pages. Only if the diagnosis proposed gathering it into one document and the person agreed to that number → gather it.
 2. **Read it all.** Its card first (`workspace_read`, `doc`, `view: "card"`): the outline, its `print`, its `chars` and `lines`, and what `repeated`, `alike`, `dead` and `mislabeled` say. Then its content and every page you will touch. A page you did not read is left as it is, and you say so.
 3. **Give the diagnosis and wait.** Numbered, changing nothing (template A): what is stale, doubled, replaced, out of place or filler, what you would move where and leave. The question about a document alike goes apart, after the list: «¿Hago del 1 al N?» does not cover it. Do only the numbers they agree to.
-4. **Move before you fold.** What leaves the body goes first to where it belongs (`doc_edit` with `doc`, `mode: "append"` and `content`, or `task_note` with `task`, `action: "add"` and `body`), and only then is its page marked: `doc_annotate` (`action: "flag"`), `moved` with `instead`, one call per reason and destination.
+4. **Move before you fold.** What leaves the body goes first to where it belongs (`doc_edit` with `doc`, `mode: "append"` and `content`, or `task_note` with `task`, `action: "add"` and `body`; a link its task needs, `task_update` with `task` and `add_references`), and only then is its page marked: `doc_annotate` (`action: "flag"`), `moved` with `instead`, one call per reason and destination.
 5. **Compact in one write.** `doc_edit` (`doc`, `mode: "compact"`, `person_asked: true`, the `print` step 2 gave, and `content`), whole, in the shape of template B, made with what the document already says. If Tisty refuses it because the document changed, read it again before you write.
 6. **Measure, then say what moved where,** each document and task by its link. The size is the card's `chars` and `lines`, read again now, against those of step 2: never a figure the document or anyone states. Folded text is still in the body and counts. Say «más corto» only when `chars` went down; else «no salió más corto», why, and what else could be folded. Then how to undo it: one click in Tisty's window, or asking you to restore it.
 

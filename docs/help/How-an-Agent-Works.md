@@ -310,7 +310,26 @@ The same link sent again moves it, and renames it only with `title`: `failed` wi
 Once the task is closed, only that move is left: an open pull request can still end merged, failed, fixed or discarded, and the task stays closed.
 A pull request a note only linked, as notes did before 1.56, is listed apart in `prs_linked`, with no stage, until the same link is recorded.
 
-### 7. What it names gets linked
+### 7. It leaves at hand what helps to understand
+
+A **reference** is what the next agent will want to open: a ticket, a discussion, a commit, a worktree, the session that did the work, a design, a document or a file.
+It has no stage: it neither begins a step nor holds the task open.
+
+It goes on the narrowest level it serves: one step's, on the step; two steps', on the task; two parts', on their mother.
+
+```json
+> task_update {"task": "…Payment screen…", "add_references": [
+    {"target": "https://acme.atlassian.net/browse/PAY-120"},
+    {"target": "https://github.com/acme/shop/commit/9f3c2ab", "step": "Validate the card"} ]}
+```
+
+Tisty reads the kind from the address, and the answer says it in case it needs correcting.
+
+**Record or reference.** This work's own pull request, issue and pending item are records, since someone has to follow them to their end. Everything else is a reference, another project's pull request included.
+
+The next session sees them by kind in the task's index and opens only the one it needs. The mother shows her own and how many each part has.
+
+### 8. What it names gets linked
 
 ```json
 > task_note {"task": "…", "action": "add", "body": "Retries go on the job queue that already exists, as «Payments: decisions» says. Reconciliation waits on this part: 01M7RJAQKHGE785QFPK3NHK1CV"}
@@ -331,7 +350,7 @@ A one-word title, like «Car», can sit in a sentence without meaning to name an
 - A task id alone in its paragraph, in a document, becomes that task's card.
 - Headings, tables, code and lines that were already there are never touched.
 
-### 8. A picture without words gets a question
+### 9. A picture without words gets a question
 
 ```json
 > file_transfer {"action": "attach", "task": "…", "path": "…\\Pictures\\IMG_2041.jpg"}
@@ -341,7 +360,7 @@ A one-word title, like «Car», can sit in a sentence without meaning to name an
 A file's name does not count as a description.
 What the agent writes between the brackets is all another agent, or a screen reader, will know of that picture.
 
-### 9. If it forgets, Tisty asks
+### 10. If it forgets, Tisty asks
 
 The agent went on with other things: it added to a document and made two folders, without going back to the task.
 The third answer brings the question:
@@ -355,7 +374,7 @@ The third answer brings the question:
 - It asks once per stretch: after ten minutes without a word on the task, or at the third write elsewhere.
 - It asks again only after the agent writes on that task.
 
-### 10. When the turn ends
+### 11. When the turn ends
 
 With the hooks, when a turn edited files and wrote nothing in Tisty, the turn goes back to the agent once:
 
@@ -372,7 +391,7 @@ It also hands the turn back in two other cases:
 - After a `git push`, `gh pr create` or `gh pr merge`, it says which one happened and asks to record the pull request on its task. In Claude Code, Devin and OpenCode at once; in the others, when the turn ends.
   - If that task is a mother with open parts, and no record holds that pull request yet, it names the part instead: the one the session last read, or its only open part, said as likely. With several open parts, it asks for the part it belongs to and lists them.
 
-### 11. What only you can do goes in your task
+### 12. What only you can do goes in your task
 
 A task is the agent's or yours, never both. Mixed, it never ends.
 So `task_create` asks for `for`, «agent» or «person».

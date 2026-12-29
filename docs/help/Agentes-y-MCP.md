@@ -385,6 +385,7 @@ Tu agente puede:
 
 - anotar una tarea con sus pasos y su fecha, y ponerle un recordatorio;
 - agregar a la bitácora de una tarea;
+- dejar en una tarea, o en uno de sus pasos, lo que ayuda a entenderla: un ticket, un commit, un diseño, un documento o un link;
 - escribir y editar documentos, y ordenarlos en carpetas y páginas;
 - guardar una copia de un archivo que le indiques;
 - anotar ideas en Ideas y ordenarlas contigo;

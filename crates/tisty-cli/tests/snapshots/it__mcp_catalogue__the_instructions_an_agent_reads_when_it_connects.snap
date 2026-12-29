@@ -1,6 +1,5 @@
 ---
 source: crates/tisty-cli/tests/mcp_catalogue.rs
-assertion_line: 62
 expression: kept
 ---
 Tisty is one person's local workspace of tasks and documents.
@@ -11,6 +10,7 @@ Tisty is one person's local workspace of tasks and documents.
 - **You may**: write, move, sort and mend tasks and docs. **When they ask here**: their tasks' dates, reminders, priority and tags; say what it was before. **Their yes in the window**: `task_resolve`, taking their task, `doc_annotate(flag)`. **Only they** delete.
 - **Update in place**: `workspace_search` first (archive too); `doc_edit` over duplicates; `source` on `task_create`.
 - **Kept in Tisty**: What anyone reads later goes here, not a loose file; a brief for another session, in a task.
+- **References**: Links, tickets, commits and sessions go on the narrowest step, task or parent (`references`); `record` is for its own PR or issue.
 - **Session loop**: `workspace_resume` -> `workspace_read` -> `task_edit_steps(tick+state)` / `task_note(step)` -> `task_resolve`. Read a task before writing its state.
 - **Formatting**: Headings, one-line paragraphs, lists, tables. On refusal, fix the call; never resend it unchanged.
 

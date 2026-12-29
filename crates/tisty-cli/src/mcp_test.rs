@@ -279,8 +279,8 @@ fn surface_stays_within_fifteen_tools_naming_grammar_and_token_budget() {
     let head = instructions(jiff::civil::date(2026, 11, 27));
     let (_, body) = head.split_once("\n\n").unwrap();
     assert!(
-        body.chars().count() <= 1_650,
-        "HEAD instructions are {} chars (max 1_650)",
+        body.chars().count() <= 1_800,
+        "HEAD instructions are {} chars (max 1_800)",
         body.chars().count()
     );
 }

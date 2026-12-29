@@ -104,10 +104,19 @@ El agente recibe un resumen de unos 2.000 caracteres. Le llega aunque no llame a
 - sus tres últimas tareas abiertas en este equipo, la más nueva primero;
 - las tareas abiertas en el mismo proyecto desde otra carpeta, como otro worktree;
 - de cada una, cuántos pasos lleva marcados y cuál sigue;
+- la última sesión que trabajó en ella, si no es esta: con qué agente, en qué equipo y cuándo;
 - lo que se movió desde entonces y lo que apremia;
 - un aviso si el estado de la tarea de esa carpeta es más viejo que sus últimas ediciones. Así otro agente, u otra cuenta, puede seguir aunque el turno se haya cortado.
 
 Al empezar no recibe cómo está git ni lo que dejó otro equipo: el **Relevo entre tus equipos**, que hacía eso, está apagado en esta versión.
+
+**Cuando escribe en una tarea**
+Tisty anota ahí la sesión como una referencia, una sola vez y sin decirle nada al agente. Así puedes volver a ella.
+
+- Guarda el agente, el id de la sesión, este equipo, la fecha, el repo y la rama. En Claude Code, también el título, si le pusiste uno.
+- Si trabaja en un worktree, lo anota igual, por su repo y su rama.
+- Nunca guarda la carpeta ni lo que conversaste.
+- Si tu agente no le envía a Tisty el id de su sesión, puede anotarla él mismo.
 
 **Al terminar un turno que editó archivos de un proyecto y no escribió nada en Tisty**
 
@@ -124,6 +133,7 @@ Si el agente escribió en una tarea o leyó una en esa sesión, o el pull reques
 
 - En Claude Code, Devin Desktop y OpenCode pregunta en el acto.
 - En los demás agentes, al terminar el turno, en un solo mensaje para todos.
+- Después de un `git push`, también le recuerda que un commit que valga la pena encontrar va en su paso, como referencia.
 
 **Después de que dice que una tarea está hecha**
 En Claude Code, Devin Desktop y OpenCode: si la sesión trabaja en una rama que no es main, con commits que main no tiene según el último `git fetch`, y ni la tarea, ni su madre ni sus partes anotan una rama o un pull request, Tisty se lo dice al agente y le pide anotarla. No dice nada cuando la llamada que la da por hecha ya nombra la rama o el pull request.
@@ -606,11 +616,11 @@ Tisty trae ocho, dentro de la app:
 | :-- | :-- | :-- |
 | `tisty-idea` | Guardar una idea cuando se lo pides, como un nombre corto en Ideas que te la trae de vuelta. El detalle queda para cuando la definas | «Guarda esta idea» |
 | `tisty-define` | Entrevistarte sobre algo que quieres definir: una pregunta a la vez, cada una con su recomendación, y primero lo importante. Al cerrar, deja un documento de definición fácil de leer y el plan que sale de lo que decidiste | «Entrevístame sobre esto» |
-| `tisty-task` | Convertir un proyecto definido en una tarea con sus partes y sumar su diseño a la definición, su único documento, cada uno enlazado al otro. Si la definición ya tiene plan, sigue desde ese plan | «Construyámoslo» |
+| `tisty-task` | Convertir un proyecto definido en una tarea con sus partes y sumar su diseño a la definición, su único documento, cada uno enlazado al otro. Si la definición ya tiene plan, sigue desde ese plan. Reparte los enlaces entre la madre, cada parte y cada paso | «Construyámoslo» |
 | `tisty-bug` | Registrar un bug, cuando se lo pides, como una tarea bien armada: qué falla y cómo verlo. Si bloquea otra tarea, el estado de esa tarea lo dice. Nunca lo arregla | «Registra este bug» |
 | `tisty-report` | Dejar lo auditado o investigado en un documento que cualquiera puede leer, con cada hallazgo y su evidencia | «Escribe el informe de la auditoría» |
 | `tisty-daily` | Contarte lo que hiciste hoy, o el día que nombres, en pocas líneas por lista o como pidas, desde Tisty, y desde las sesiones de ese día de tu agente cuando se las pides. Solo lee, salvo que le pidas el diario | «¿Qué hice hoy?» |
-| `tisty-handoff` | Dejar el trabajo listo para la próxima sesión, en una tarea y nunca en un archivo suelto | «Deja esto listo para el próximo agente» |
+| `tisty-handoff` | Dejar el trabajo listo para la próxima sesión, en una tarea y nunca en un archivo suelto, con los commits y los enlaces que el próximo agente va a abrir | «Deja esto listo para el próximo agente» |
 | `tisty-consolidate` | Ordenar un documento: primero un diagnóstico, y nada se borra. Solo corre cuando la nombras | «/tisty-consolidate Presupuesto 2027» |
 
 **Cómo trabajan.**

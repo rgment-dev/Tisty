@@ -88,7 +88,9 @@ Funcionan desde la próxima sesión del agente, mientras la puerta esté abierta
 - Al empezar cada sesión, el agente recibe:
   - la tarea que se escribió por última vez desde esa sesión o esa carpeta;
   - sus últimas tareas abiertas en este equipo;
+  - la última sesión que trabajó en cada una, si no es esta;
   - lo que se movió y lo que apremia.
+- Cuando escribe en una tarea, los hooks anotan ahí su sesión y su worktree, una sola vez, para que puedas volver a ellos. Nunca la carpeta ni la conversación.
 - Si un turno editó archivos sin anotar nada en Tisty, los hooks le devuelven el turno una vez. Así marca lo que terminó.
 - Si un turno dejó marcados todos los pasos de su tarea sin decir que la terminó, también se lo devuelven una vez. Primero le preguntan si queda algo planeado, para agregarlo como pasos, y solo después que la diga hecha. Nunca pasa con una tarea tuya.
 - Después de un `git push`, un `gh pr create` o un `gh pr merge`, dicen cuál pasó y le piden anotar el pull request en su tarea, o la rama mientras no tenga pull request. En Claude Code, Devin Desktop y OpenCode, se lo piden al momento. En los demás, al terminar el turno.
@@ -285,6 +287,8 @@ Cada llamada, con un extracto de lo que Tisty responde, está en [cómo trabaja 
   El registro guarda el enlace y el repo como se leen en la web, nunca una carpeta de tu computador.
   Tisty lee git solo donde conoce la carpeta del repo, que anota aparte en este equipo y no sincroniza.
   La aprende cuando el servidor del agente corre dentro de un clon del repo, cuando el hook ve un push, un pull request abierto o un registro escrito desde uno o cuando tú la eliges en la ventana. Si no la conoce, dice que no leyó git.
+- Dejar referencias en una tarea o en uno de sus pasos: un ticket, una discusión, un commit, un worktree, una sesión, un diseño, un documento o un link.
+  No tienen etapa ni frenan el cierre. Tisty reconoce el tipo por la dirección, y el agente puede corregirlo.
 - Trabajar cualquier tarea como un documento, también las tuyas: su descripción, su página, su título, su lista y sus pasos abiertos.
 - Cambiar el día, la fecha límite, los recordatorios, la prioridad y las etiquetas de cualquier tarea abierta, también tuya, cuando se lo pides.
   Te dice cómo estaba y cómo quedó, y el cambio queda en su historia.
