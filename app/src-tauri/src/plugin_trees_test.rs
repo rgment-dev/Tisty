@@ -677,6 +677,41 @@ mod given {
     }
 
     #[test]
+    fn a_plugin_is_told_which_folders_it_shows_and_none_it_may_not_read() {
+        let mut place = place(&[("recipes", Some(Reach::Everything))]);
+        let work = place.folder("Work", None);
+        let mine = place.folder("Mine", None);
+        let inner = place.folder("Inner", Some(mine));
+        let dark = place.folder("Dark", None);
+        place.install("clients", Some(Reach::Folder(mine.to_string())));
+        place.give(&[
+            (work, Some("recipes")),
+            (mine, Some("clients")),
+            (dark, Some("clients")),
+        ]);
+
+        let paths = &place.room.session.paths;
+        let state = &place.room.session.state;
+        let given = Given::read(state, &paths.private(), &paths.plugins());
+        let told = |plugin: &str| -> BTreeMap<String, bool> {
+            let record = place.approved.record(plugin).unwrap();
+            let all = cards::folders_given(state, &record, &given);
+            all.items
+                .into_iter()
+                .map(|one| (one.id, one.shown))
+                .collect()
+        };
+        let clients = told("clients");
+        assert_eq!(
+            clients,
+            BTreeMap::from([(mine.to_string(), true), (inner.to_string(), false)])
+        );
+        let recipes = told("recipes");
+        assert!(recipes[&work.to_string()]);
+        assert!(!recipes[&mine.to_string()]);
+    }
+
+    #[test]
     fn a_tisty_that_knows_nothing_of_them_still_reads_the_rows_of_the_agents() {
         #[derive(Deserialize)]
         struct Before {

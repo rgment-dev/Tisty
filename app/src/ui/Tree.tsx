@@ -17,6 +17,7 @@ import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { docPlace, placeOf, rulesOf, useRuling } from "../places";
 import { type FolderPlace, folderHides, folderLook, useFolderKept } from "../plugins/folders";
+import { folderWays, seeFolderWays } from "../plugins/folderWays";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
 import PausedMark from "../plugins/PausedMark";
@@ -157,6 +158,11 @@ export default function Tree({
   const unborn = paged && !root && !agentsVeiled && !unfolded;
   const read = useAgentRows(papers);
   const trees = useTrees(papers);
+  const { folders } = papers;
+  // A folder that moved, or went, may go with another plugin now, or with none.
+  useEffect(() => {
+    if (folderWays().chosen.length > 0) void seeFolderWays().catch(() => undefined);
+  }, [folders]);
   const hosted = trees.get(AGENTS_AT) ?? null;
   // With no plugin that draws them, the documents of AGENTS stand in their folders like any other.
   const agentRows = hosted ? read : NO_ROWS;

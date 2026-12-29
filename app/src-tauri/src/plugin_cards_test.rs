@@ -238,3 +238,148 @@ fn a_place_is_found_by_how_the_plugin_was_told_it_and_only_among_those_of_the_do
     assert_eq!(named("{home}"), None);
     assert_eq!(named("~/.claude/skills/review/SKILL.md"), None);
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod given {
+    use tisty_core::model::Folder;
+
+    use super::*;
+
+    const CHOSEN: Stands = Stands::Chosen;
+
+    fn folder(room: &mut Room, parent: Option<Ulid>) -> Ulid {
+        let mut one = Folder::new(Ulid::generate(), "Clients", "a1");
+        one.parent = parent;
+        let id = one.id;
+        std::sync::Arc::make_mut(&mut room.session.state)
+            .folders
+            .insert(id, one);
+        id
+    }
+
+    fn doc(room: &mut Room, folder: Option<Ulid>, page_of: Option<Ulid>) -> (Ulid, String) {
+        let (docs, device) = (
+            room.session.paths.docs(),
+            room.session.config.device_id.clone(),
+        );
+        let made = tisty_core::docs::create(&docs, &device, "Words.").unwrap();
+        let id = Ulid::generate();
+        let d = DocAdd {
+            step_of: None,
+            wrote: None,
+            guest: false,
+            sown: false,
+            made: None,
+            by: None,
+            said: None,
+            file: made.id.clone(),
+            order: made.id.clone(),
+            folder,
+            page_of,
+            task_of: None,
+            edited: None,
+            born_open: false,
+        };
+        room.session.commit(Op::DocAdd { id, d }).unwrap();
+        (id, made.id)
+    }
+
+    fn bringing_one(id: &str, reach: Option<Reach>) -> (Installed, Opened) {
+        let mut granted = vec![grant(PERMISSION, Reach::Everything)];
+        granted.extend(reach.map(|reach| grant("docs.read", reach)));
+        let (record, mut opened) = bringing(id, Provenance::Listed, granted);
+        opened.contributes.cards[0].root = CHOSEN;
+        (record, opened)
+    }
+
+    fn drawn(
+        room: &Room,
+        file: &str,
+        given: &[(Ulid, &str)],
+        all: &[(Installed, Opened)],
+    ) -> Option<Mounted> {
+        let private = room.session.paths.private();
+        std::fs::create_dir_all(&private).unwrap();
+        let folders: BTreeMap<String, &str> = given
+            .iter()
+            .map(|(id, plugin)| (id.to_string(), *plugin))
+            .collect();
+        let bytes = serde_json::to_vec(&serde_json::json!({ "folders": folders })).unwrap();
+        std::fs::write(private.join("addon-places.json"), bytes).unwrap();
+        let installed: Vec<Installed> = all.iter().map(|(record, _)| record.clone()).collect();
+        let (cards, approved) = (Cards::default(), Approved::default());
+        cards.keep(all.iter().map(|(record, opened)| (record, opened)));
+        for record in &installed {
+            assert!(approved.open(record.clone()));
+        }
+        let state = &room.session.state;
+        let kept = state.papers().find(|kept| kept.file == file).unwrap();
+        let given = Given::among(state, &private, &installed);
+        let (plugin, root) = shower(state, kept, || Some("nobody".to_owned()), &given)?;
+        cards.for_doc(&approved, (&plugin, root), state, kept)
+    }
+
+    #[test]
+    fn a_document_of_a_given_folder_and_of_those_under_it_gets_the_card_of_its_plugin() {
+        let mut room = room();
+        let work = folder(&mut room, None);
+        let inner = folder(&mut room, Some(work));
+        let ((up, at), (_, under), (_, outside)) = (
+            doc(&mut room, Some(work), None),
+            doc(&mut room, Some(inner), None),
+            doc(&mut room, None, None),
+        );
+        let (_, page) = doc(&mut room, None, Some(up));
+        let all = [bringing_one("clients", Some(Reach::Everything))];
+        for file in [&at, &under, &page] {
+            let got = drawn(&room, file, &[(work, "clients")], &all);
+            assert_eq!(got.map(|one| one.plugin).as_deref(), Some("clients"));
+        }
+        assert_eq!(drawn(&room, &outside, &[(work, "clients")], &all), None);
+        assert_eq!(drawn(&room, &at, &[], &all), None);
+    }
+
+    #[test]
+    fn the_nearest_folder_given_says_whose_card_it_is() {
+        let mut room = room();
+        let work = folder(&mut room, None);
+        let inner = folder(&mut room, Some(work));
+        let (_, file) = doc(&mut room, Some(inner), None);
+        let all = [
+            bringing_one("clients", Some(Reach::Everything)),
+            bringing_one("recipes", Some(Reach::Everything)),
+        ];
+        let got = drawn(&room, &file, &[(work, "clients"), (inner, "recipes")], &all);
+        assert_eq!(got.map(|one| one.plugin).as_deref(), Some("recipes"));
+    }
+
+    #[test]
+    fn a_document_the_plugin_may_not_read_has_no_card_of_it() {
+        let mut room = room();
+        let work = folder(&mut room, None);
+        let (_, file) = doc(&mut room, Some(work), None);
+        let elsewhere = Reach::Folder(folder(&mut room, None).to_string());
+        for reach in [None, Some(elsewhere)] {
+            let all = [bringing_one("clients", reach)];
+            assert_eq!(drawn(&room, &file, &[(work, "clients")], &all), None);
+        }
+    }
+
+    #[test]
+    fn a_card_of_the_agents_is_not_drawn_in_a_given_folder_nor_the_other_way() {
+        let (mut room, rule) = with_a_rule();
+        let work = folder(&mut room, None);
+        let (_, file) = doc(&mut room, Some(work), None);
+        let of_agents = [bringing(
+            "clients",
+            Provenance::Listed,
+            vec![
+                grant(PERMISSION, Reach::Everything),
+                grant("docs.read", Reach::Everything),
+            ],
+        )];
+        assert_eq!(drawn(&room, &file, &[(work, "clients")], &of_agents), None);
+        let of_given = [bringing_one("clients", Some(Reach::Everything))];
+        assert_eq!(over(&room, &rule, "clients", &of_given), None);
+    }
+}

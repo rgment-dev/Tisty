@@ -79,7 +79,7 @@ impl<'a> Given<'a> {
         Self::among(state, private, &installed)
     }
 
-    fn among(state: &'a State, private: &Path, installed: &[Installed]) -> Self {
+    pub(crate) fn among(state: &'a State, private: &Path, installed: &[Installed]) -> Self {
         let mut chosen = Chosen::read(private);
         chosen.folders.retain(|_, said| {
             said.as_ref()

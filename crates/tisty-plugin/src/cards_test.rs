@@ -305,3 +305,35 @@ fn every_call_a_card_makes_ahead_is_a_read_that_takes_only_its_document() {
         assert!(fits(&json!({})).is_err(), "{name}");
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_card_of_the_folders_the_person_gives_asks_to_read_none_of_them() {
+    let mut given = card("client");
+    given["root"] = json!("chosen");
+    let read = read_with(&[asking(PERMISSION)], &[given.clone()]).unwrap();
+    assert_eq!(read.contributes.cards[0].root, Stands::Chosen);
+
+    let both = read_with(&over_agents(), &[card("agent"), given]).unwrap();
+    assert_eq!(both.contributes.cards.len(), 2);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_card_of_a_folder_of_the_persons_changes_nothing_around_it() {
+    for (field, value) in [
+        ("panel", json!("shown")),
+        ("hides", json!(["move"])),
+        ("shows", json!(["proposal"])),
+        ("reading", json!(true)),
+    ] {
+        let mut said = card("client");
+        said["root"] = json!("chosen");
+        said[field] = value;
+        assert_eq!(
+            why(read_with(&[asking(PERMISSION)], &[said])),
+            "it changes more than its card in a folder of the person's",
+            "{field}"
+        );
+    }
+}

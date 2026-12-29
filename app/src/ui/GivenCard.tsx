@@ -25,26 +25,28 @@ export default function GivenCard({ open, page, card, writing, stands, onKept, o
   const { id, file, title } = open;
   const name = plugins.find((one) => one.id === mounted.plugin)?.name ?? mounted.plugin;
   return (
-    <PluginCard
-      file={file}
-      mounted={mounted}
-      locked={page.locked}
-      editing={writing}
-      rowsAbove={false}
-      stands={String(stands)}
-      places={NO_PLACES}
-      onBefore={() => settledOn(page)}
-      onWritten={() => {
-        page
-          .reread(file)
-          .then(() => onKept({ id, title }))
-          .catch((problem) => page.onError(saidPlainly(problem)));
-      }}
-      onMenu={() => undefined}
-      onFailed={() => {
-        failed();
-        onFailed(name);
-      }}
-    />
+    <div className="lent-above given-above">
+      <PluginCard
+        file={file}
+        mounted={mounted}
+        locked={page.locked}
+        editing={writing}
+        rowsAbove={false}
+        stands={String(stands)}
+        places={NO_PLACES}
+        onBefore={() => settledOn(page)}
+        onWritten={() => {
+          page
+            .reread(file)
+            .then(() => onKept({ id, title }))
+            .catch((problem) => page.onError(saidPlainly(problem)));
+        }}
+        onMenu={() => undefined}
+        onFailed={() => {
+          failed();
+          onFailed(name);
+        }}
+      />
+    </div>
   );
 }
