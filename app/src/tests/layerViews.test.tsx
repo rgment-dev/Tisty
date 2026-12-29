@@ -8,7 +8,14 @@ import { adopt, fill, perCount, t } from "../locales";
 import Detail from "../ui/Detail";
 import { Notes } from "../ui/LayerBits";
 import LayerHistory, { TaskLog } from "../ui/LayerHistory";
-import { aheadOf, Finished, PrSection, StepStages, UpNext } from "../ui/LayerMother";
+import {
+  aheadOf,
+  Finished,
+  IssuesAndPending,
+  PrSection,
+  StepStages,
+  UpNext,
+} from "../ui/LayerMother";
 import { countsOf, LayerFacts, useLayers } from "../ui/LayerPages";
 import LayerPr, { Mergeable } from "../ui/LayerPr";
 import LayerStep from "../ui/LayerStep";
@@ -835,6 +842,25 @@ describe("Finished", () => {
     expect(screen.queryByText(t("layerIssuesSolved"))).toBeNull();
     expect(screen.queryByText(t("layerIssuesOpen"))).toBeNull();
     expect(screen.queryByText(t("layerStepsDiscarded"))).toBeNull();
+  });
+});
+
+describe("IssuesAndPending", () => {
+  it("draws nothing when its parts hold the issues and its steps what is pending", () => {
+    const records = [
+      rec("p1", "pr", "merged"),
+      rec("p2", "pending", "open", { step: "s2" }),
+      rec("i1", "issue", "open"),
+    ];
+    const { container } = render(
+      <IssuesAndPending
+        task={base({ records })}
+        layers={{ ...layers, onParts: ["i1"] }}
+        onGo={go}
+      />,
+    );
+
+    expect(container.innerHTML).toBe("");
   });
 });
 

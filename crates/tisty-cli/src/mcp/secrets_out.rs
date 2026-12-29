@@ -12,6 +12,7 @@ pub(super) fn args_without_secrets(name: &str, mut args: Value) -> (Value, Vec<S
             fields_cut(&mut args, &["text", "why", "title", "state"], &mut dropped);
             // Any other action names steps already written, found only by their text as it is.
             if args.get("action").and_then(Value::as_str) == Some("add") {
+                field_cut(&mut args, "step", all_cut, &mut dropped);
                 steps_cut(&mut args, &mut dropped);
             }
         }

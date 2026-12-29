@@ -318,6 +318,101 @@ fn a_link_written_on_the_page_of_the_task_or_of_a_step_is_left_too() {
 }
 
 #[test]
+fn a_title_that_repeats_the_address_brings_no_password_back() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let id = paged(&mut session, "informe");
+    let said = "https://ana:hunter2@gl.example/mr/7";
+
+    referred(&mut session, id, said, Some(said)).unwrap();
+
+    let note = &session.state.tasks[&id].log[0].body;
+    assert_eq!(note, "<https://gl.example/mr/7>");
+}
+
+#[test]
+fn a_later_turn_of_a_routine_reads_the_links_of_the_page_it_shares() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let first = paged(&mut session, "riego");
+    let second = ulid::Ulid::generate();
+    let mut d = tisty_core::event::TaskAdd::new("riego", "a1");
+    d.after = Some(first);
+    session.commit(Op::TaskAdd { id: second, d }).unwrap();
+    papered(&mut session, "Ver <https://gl.example/guide>.\n", |d| {
+        d.task_of = Some(first);
+    });
+
+    let left = left_of(&session, second);
+
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert_eq!(left[0]["target"], "https://gl.example/guide");
+}
+
+#[test]
+fn a_page_adds_neither_its_own_task_nor_its_parts_to_what_is_left() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let id = paged(&mut session, "informe");
+    let other = paged(&mut session, "revisar contrato");
+    let part = ulid::Ulid::generate();
+    let mut d = tisty_core::event::TaskAdd::new("medir", "a1");
+    d.part_of = Some(id);
+    session.commit(Op::TaskAdd { id: part, d }).unwrap();
+    let page = format!(
+        "![medir](tisty:task/{part})\n\n[aquí](tisty:task/{id}#medir) y [otra](tisty:task/{other})\n"
+    );
+    papered(&mut session, &page, |d| d.task_of = Some(id));
+
+    let left = left_of(&session, id);
+
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert_eq!(left[0]["target"], format!("tisty:task/{other}"));
+
+    referred(&mut session, id, &format!("tisty:task/{part}"), None).unwrap();
+    assert_eq!(left_of(&session, id).len(), 2);
+}
+
+#[test]
+fn a_document_linked_only_on_the_page_of_the_task_reads_with_its_current_title() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let id = paged(&mut session, "informe");
+    let other = paged(&mut session, "revisar contrato");
+    let (_, file) = documented(&mut session, "# Contrato firmado\n");
+    for target in [format!("tisty:doc/{file}"), format!("tisty:task/{id}")] {
+        for _ in 0..2 {
+            assert!(
+                !referred(&mut session, other, &target, None).unwrap(),
+                "{target}"
+            );
+        }
+    }
+    let page = format!("Ver [borrador](tisty:doc/{file}).\n");
+    papered(&mut session, &page, |d| d.task_of = Some(id));
+
+    let left = left_of(&session, id);
+
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert_eq!(left[0]["kind"], "doc");
+    assert_eq!(left[0]["label"], "Contrato firmado");
+    assert!(left[0].get("gone").is_none(), "{left:?}");
+}
+
+#[test]
+fn a_link_on_its_pages_back_to_the_task_is_not_something_it_left() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let id = paged(&mut session, "informe");
+    let page = format!("Volver a [la tarea](tisty:task/{id}).\n");
+    papered(&mut session, &page, |d| d.task_of = Some(id));
+
+    let left = left_of(&session, id);
+
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
 fn a_document_named_by_id_is_written_by_file_and_not_repeated_when_named_by_file() {
     let room = tempfile::tempdir().unwrap();
     let mut session = opened(room.path());

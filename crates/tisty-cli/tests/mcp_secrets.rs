@@ -557,6 +557,10 @@ fn a_key_in_a_changed_title_a_step_or_the_state_is_cut() {
     ));
     cut(served.call(
         "task_edit_steps",
+        json!({ "task": &task, "action": "add", "step": format!("Suelto con {GHO}") }),
+    ));
+    cut(served.call(
+        "task_edit_steps",
         json!({ "task": &task, "action": "reword", "step": "Uno", "text": format!("Uno con {GHO}") }),
     ));
     cut(served.call(
@@ -569,7 +573,14 @@ fn a_key_in_a_changed_title_a_step_or_the_state_is_cut() {
     ));
 
     let read = whole(&served, &task);
-    for kept in ["Usar", "Entrar con", "Uno con", "Caducó", "Falta"] {
+    for kept in [
+        "Usar",
+        "Entrar con",
+        "Suelto con",
+        "Uno con",
+        "Caducó",
+        "Falta",
+    ] {
         assert!(
             read.contains(&format!("{kept} [secret removed]")),
             "{kept}: {read}"
@@ -617,4 +628,73 @@ fn a_step_written_with_a_key_before_is_still_found_by_its_text() {
     );
     let state = person::Person::at(served.home.path()).state();
     assert!(state.tasks[&task.parse().unwrap()].steps[0].done);
+}
+
+#[test]
+fn a_key_is_cut_from_what_goes_to_the_person_with_a_task_or_its_steps() {
+    let served = Served::new();
+    let task = id(&served.create(
+        json!({ "for": "agent", "title": "Publicar", "list": "Personal",
+        "steps": ["Etiquetar", "Probar a mano"] }),
+    ));
+
+    cut(served.call(
+        "task_edit_steps",
+        json!({ "task": &task, "action": "remove", "steps": ["Probar a mano"], "to_person": true,
+            "title": format!("Probar con {GHP}") }),
+    ));
+    cut(served.call(
+        "task_update",
+        json!({ "task": &task, "for": "person", "body": format!("Necesita tu clave {GHO}") }),
+    ));
+    let proven = id(&served.from("Cerrar", "https://example.com/a"));
+    cut(served.call(
+        "task_resolve",
+        json!({ "task": &proven, "outcome": "done", "body": "Hecho",
+            "why": format!("Quedó {GHP}") }),
+    ));
+
+    let state = person::Person::at(served.home.path()).state();
+    let titles: Vec<&str> = state.tasks.values().map(|one| one.title.as_str()).collect();
+    assert!(
+        titles.contains(&"Probar con [secret removed]"),
+        "{titles:?}"
+    );
+    let handed = &state.tasks[&task.parse().unwrap()];
+    assert!(
+        handed
+            .log
+            .iter()
+            .any(|one| one.body == "Necesita tu clave [secret removed]"),
+        "{:?}",
+        handed.log
+    );
+    assert!(!served.everything_said().contains("FAKE"));
+}
+
+#[test]
+fn a_step_without_a_key_is_written_byte_for_byte_as_sent() {
+    let served = Served::new();
+    let first = "Rotar la  password:\tpendiente (ver `TOKEN=` en .env)";
+    let later = "Revisar https://ci.example/run?page=2#l-3 — token nuevo…";
+    let made = served.create(
+        json!({ "for": "agent", "title": "Claves", "list": "Personal",
+        "steps": [first] }),
+    );
+    let task = id(&made);
+    let added = went(served.call(
+        "task_edit_steps",
+        json!({ "task": &task, "action": "add", "steps": [later] }),
+    ));
+
+    for said in [&made, &added] {
+        assert!(!text(said).contains("A secret was taken out"), "{said}");
+    }
+    let state = person::Person::at(served.home.path()).state();
+    let steps: Vec<&str> = state.tasks[&task.parse().unwrap()]
+        .steps
+        .iter()
+        .map(|one| one.text.as_str())
+        .collect();
+    assert_eq!(steps, [first, later]);
 }

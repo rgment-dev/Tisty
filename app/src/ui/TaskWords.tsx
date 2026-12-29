@@ -122,6 +122,8 @@ interface Props {
   onTask?: (id: string) => void;
   onTaskDone?: (id: string, title: string) => void;
   onTaskStep?: (id: string, step: string, done: boolean) => void;
+  /** The words of the page are on the disk. */
+  onSaved?: () => void;
   /** The page went back to an earlier version, so the task's steps may have moved with it. */
   onWentBack?: () => void;
 }
@@ -141,6 +143,7 @@ const pageOf = (id: string): Promise<TaskDoc | null> => taskDocOpen(id, turnHeld
 export default function TaskWords({
   task,
   onSettle,
+  onSaved,
   onError,
   onDoc,
   shaping,
@@ -330,6 +333,7 @@ export default function TaskWords({
         left={left}
         label={task.title}
         onSettle={doc.held ? undefined : onSettle}
+        onSaved={onSaved}
         onError={onError}
         onDoc={onDoc}
         onMoved={() => setTurn((one) => one + 1)}
@@ -384,6 +388,7 @@ function Written({
   left,
   label,
   onSettle,
+  onSaved,
   onError,
   onDoc,
   onMoved,
@@ -413,6 +418,7 @@ function Written({
   ) => Promise<string | null>;
   onError?: (problem: unknown) => void;
   onDoc?: (id: string) => void;
+  onSaved?: () => void;
   onMoved: () => void;
   typed: RefObject<() => Promise<unknown>>;
   arrived: RefObject<(found: TaskDoc, said?: unknown) => void>;
@@ -432,7 +438,10 @@ function Written({
   const key = taskKey(task.id);
   const [text, setText] = useState(left?.words ?? doc.body);
   const desk = useDeskActsIfAny();
-  const landed = useCallback(() => desk?.carries.current?.changed(), [desk]);
+  const landed = useCallback(() => {
+    desk?.carries.current?.changed();
+    onSaved?.();
+  }, [desk, onSaved]);
   const waiting = useRef<string | null>(null);
   const round = useRef(roundOf(key));
   const told = useAsideTold(onError);

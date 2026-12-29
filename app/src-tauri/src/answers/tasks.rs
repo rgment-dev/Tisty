@@ -44,10 +44,20 @@ pub(crate) fn left_by(session: &Session, id: tisty_core::TaskId) -> Answer<Vec<L
     let docs = session.paths.docs();
 
     let pages = task_docs::pages_read(&session.state, &docs, id);
+    let own = task.references();
+    // A page carries a card for each part made from it, and the parts are listed apart.
+    let of_this_task = |other: tisty_core::TaskId| {
+        let held = session.state.tasks.get(&other);
+        other == id || held.is_some_and(|one| one.part_of == Some(id))
+    };
 
     let left = task
         .references_with(&pages)
         .into_iter()
+        .filter(|one| {
+            !aimed_task(&one.target).is_some_and(of_this_task)
+                || own.iter().any(|had| had.target == one.target)
+        })
         .map(|one| match one.kind {
             // The window writes a document as `[title](tisty:doc/ID)`, which parses as a link.
             _ if one.target.starts_with("tisty:doc/") => {
@@ -205,6 +215,7 @@ pub(crate) fn referred(
         if !matches!(web.scheme(), "http" | "https") || web.host_str().is_none() {
             return Err(Refusal::of("referNotALink"));
         }
+        let label = label.filter(|one| one != target);
         let target = without_user(target, web);
         let already = held_refs.iter().any(|one| one.target == target);
         (target, label, already)

@@ -961,6 +961,51 @@ fn a_document_another_person_wrote_is_never_told_as_the_person_s() {
 }
 
 #[test]
+fn a_document_signed_under_an_earlier_alias_is_still_the_person_s() {
+    let served = Served::new();
+    let person = served.person();
+    let signs = |alias: &str| {
+        person.does(tisty_core::event::Op::Signed {
+            d: tisty_core::event::Signature {
+                alias: Some(alias.into()),
+                ..Default::default()
+            },
+        });
+    };
+    signs("Rina");
+    let old = person.adds_a_doc("# Acta vieja\n\nUno.\n", |d| d.by = Some("Rina".into()));
+    signs("Rina P");
+
+    let card = served.call("workspace_read", json!({ "doc": &old, "view": "card" }));
+
+    went(&card);
+    assert_eq!(said(&card)["by"], "person", "{card}");
+    assert!(said(&card).get("author").is_none(), "{card}");
+}
+
+#[test]
+fn a_page_of_a_task_is_told_by_whose_task_it_is_whoever_signed_it() {
+    let served = Served::new();
+    let person = served.person();
+    let theirs = person.captures("Revisar el informe");
+    let mine = person::task(&served.filed("Armar el informe"));
+
+    for (task, by) in [(theirs, "person"), (mine, "agent")] {
+        let page = person.adds_a_doc("# Notas\n\nUno.\n", |d| {
+            d.task_of = Some(task);
+            d.by = Some("Ana".into());
+            d.guest = true;
+        });
+
+        let card = served.call("workspace_read", json!({ "doc": &page, "view": "card" }));
+
+        went(&card);
+        assert_eq!(said(&card)["by"], by, "{card}");
+        assert!(said(&card).get("author").is_none(), "{card}");
+    }
+}
+
+#[test]
 fn compacting_a_document_of_another_person_names_its_author() {
     let served = Served::new();
     let hers = served
