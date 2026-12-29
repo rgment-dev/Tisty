@@ -207,7 +207,10 @@ fn rules() -> Result<Rules, String> {
         licenses: license::all(),
         reserved: RESERVED_IDS,
         reserved_prefix: RESERVED_PREFIX,
-        libraries: SHARED.iter().map(|one| (one.named, one.fence)).collect(),
+        libraries: SHARED
+            .iter()
+            .map(|one| (one.named, one.lent_for()))
+            .collect(),
         limits: Limited {
             packed_bytes: LIMITS.packed_bytes,
             total_bytes: LIMITS.total_bytes,
