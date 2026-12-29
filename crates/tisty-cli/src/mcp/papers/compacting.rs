@@ -36,11 +36,18 @@ pub(super) fn not_alone(args: &Value) -> Result<(), Refused> {
 pub(in crate::mcp) fn agents_wrote(state: &State, kept: &Kept) -> bool {
     match kept.task_of.and_then(|task| state.tasks.get(&task)) {
         Some(task) => state.filed_by_agents(task),
-        None => kept
-            .made_by
-            .as_ref()
-            .is_some_and(|who| state.assistants.contains(who)),
+        None => {
+            !someone_else_wrote(state, kept)
+                && kept
+                    .made_by
+                    .as_ref()
+                    .is_some_and(|who| state.assistants.contains(who))
+        }
     }
+}
+
+pub(super) fn someone_else_wrote(state: &State, kept: &Kept) -> bool {
+    kept.task_of.is_none() && !state.mine(kept)
 }
 
 /// A second document on a subject that has one is how a store fills with copies of itself.
@@ -108,9 +115,14 @@ pub(super) fn compacted(
         return Err(Refused::Tool(no_document_called(state, which)));
     };
     if !agents_wrote(state, kept) && !flag(args, "person_asked") {
+        let begun = match (someone_else_wrote(state, kept), state.author_of(kept)) {
+            (false, _) => "begun by the person, so it is theirs to have compacted".to_string(),
+            (true, Some(author)) => format!("written by {author:?}, not by the person or by you"),
+            (true, None) => "written by someone else, not by the person or by you".to_string(),
+        };
         return Err(Refused::Tool(format!(
-            "{} was begun by the person, so it is theirs to have compacted: nothing was written. \
-             Do it only when they ask you in this conversation, and then send `person_asked`.",
+            "{} was {begun}: nothing was written. Do it only when the person asks you in this \
+             conversation, and then send `person_asked`.",
             doc_named(state, which)
         )));
     }
