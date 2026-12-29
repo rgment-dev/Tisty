@@ -52,3 +52,18 @@ fn entries_read_sections_keys_and_quotes_and_skip_comments() {
     assert_eq!(rewrites_in(said).len(), 1);
     assert_eq!(rewrites_in(said)[0].from, "gh:");
 }
+
+#[test]
+fn only_a_git_file_leading_to_a_shared_folder_is_a_worktree() {
+    let main = repo("");
+    assert!(!is_worktree(main.path()));
+    let tmp = tempfile::tempdir().unwrap();
+    let kept = tmp.path().join("kept");
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::write(tmp.path().join(".git"), "gitdir: kept\n").unwrap();
+    assert!(!is_worktree(tmp.path()));
+    assert_eq!(common(tmp.path()), Some(kept.clone()));
+    std::fs::write(kept.join("commondir"), "..\n").unwrap();
+    assert!(is_worktree(tmp.path()));
+    assert_eq!(common(tmp.path()), Some(kept.join("..")));
+}

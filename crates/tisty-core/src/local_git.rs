@@ -17,7 +17,7 @@ pub use commits::{
     Apart, COMMITS_AT_MOST, Change, Commit, FILES_AT_MOST, File, Line, Reading, Tip, commits,
 };
 pub use merging::{Fit, Lines, Merging, added_in, merging};
-pub use origin::{common, root_of};
+pub use origin::{common, is_worktree, root_of};
 pub use reach::{git, missing, startable};
 pub use remote::{Rewrite, normalized};
 pub use repos::{Chosen, choose, denied_in, folders, found, is_repo, learned, remember};

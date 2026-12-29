@@ -48,7 +48,7 @@ pub fn after(paths: &Paths, tool: &str, raw: &[u8]) -> Option<String> {
     })
 }
 
-fn branch_of(cwd: &Path) -> Option<String> {
+pub(super) fn branch_of(cwd: &Path) -> Option<String> {
     let said = ran(cwd, &["symbolic-ref", "--quiet", "--short", "HEAD"])?;
     let branch = said.said.trim();
     (said.fine() && !branch.is_empty()).then(|| branch.to_string())
