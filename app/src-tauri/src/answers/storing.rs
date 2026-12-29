@@ -1126,12 +1126,9 @@ pub async fn restore(
         .map_err(|e| match e {
             // Going on would write over half of it: opening again puts it back first. No window is closed before, since
             // each would save on its way out, and the session is held so that nothing saves behind the words.
-            tisty_core::Error::StoreNotPutBack(why) => {
-                use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+            tisty_core::Error::StoreNotPutBack(left) => {
                 let _nobody_saves = held(&session);
-                let said = crate::refusing::not_put_back_words(crate::native::own_lang(), &why);
-                let dialog = app.dialog().message(said).title("Tisty");
-                dialog.kind(MessageDialogKind::Error).blocking_show();
+                crate::refusing::say_not_put_back(&app, &left);
                 std::process::exit(1)
             }
             tisty_core::Error::OtherStore { theirs } => Refusal::about("otherStore", theirs),

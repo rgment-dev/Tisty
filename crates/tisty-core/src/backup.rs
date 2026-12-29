@@ -10,7 +10,7 @@ use crate::{
 
 mod cut;
 
-pub use cut::mended;
+pub use cut::{Cause, NotPutBack, mended};
 
 const RESTORING: &str = ".restoring-";
 pub const CARRIED: [&str; 4] = ["store", "docs", crate::history::FOLDER, "attachments"];
@@ -398,11 +398,13 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
     });
     if let Err(e) = landed {
         let undone = replacing.undone(paths);
-        if undone.is_err() {
+        if let Err(why) = &undone {
             witness::error(
                 channel::BACKUP,
                 "nothing was restored and not everything could be put back, so it is tried again the next time Tisty opens",
                 &[
+                    ("at", Fact::Path(old.clone())),
+                    ("why", Fact::Why(why.to_string())),
                     ("device", Fact::Id(was.device_id.0.clone())),
                     (
                         "shared",
@@ -418,7 +420,7 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
         }
         let _ = std::fs::remove_dir_all(&staged);
         // Whoever goes on writing over half of it would lose that the next time it is put back.
-        return Err(undone.map_or_else(|why| Error::StoreNotPutBack(why.to_string()), |()| e));
+        return Err(undone.map_or_else(|why| NotPutBack::said(&old, Cause::Stuck, &why), |()| e));
     }
     drop(replacing);
     let _ = std::fs::remove_dir_all(&staged);
