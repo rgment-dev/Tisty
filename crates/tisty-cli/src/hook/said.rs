@@ -60,6 +60,14 @@ pub struct Heard {
     parent_session_id: Option<Value>,
     #[serde(default)]
     calling_session_id: Option<Value>,
+    #[serde(default, rename = "rootConversationId")]
+    root_conversation_id: Option<Value>,
+    #[serde(default)]
+    cwd: Option<Value>,
+    #[serde(default)]
+    workspace_roots: Option<Value>,
+    #[serde(default, rename = "workspacePaths")]
+    workspace_paths: Option<Value>,
     #[serde(default)]
     cursor_version: Option<serde::de::IgnoredAny>,
     #[serde(default)]
@@ -177,6 +185,26 @@ impl Heard {
 
     pub fn parent(&self) -> &str {
         first_said(&[&self.parent_session_id, &self.calling_session_id])
+    }
+
+    /// Antigravity names the conversation at the top, itself when it is that one.
+    pub fn root_conversation(&self) -> &str {
+        first_said(&[&self.root_conversation_id])
+    }
+
+    /// The folder it works in; of several workspaces open at once, none can be told apart.
+    pub fn folder(&self) -> &str {
+        let cwd = first_said(&[&self.cwd]);
+        if !cwd.is_empty() {
+            return cwd;
+        }
+        let open = [&self.workspace_roots, &self.workspace_paths]
+            .into_iter()
+            .find_map(|one| one.as_ref()?.as_array());
+        match open.map(Vec::as_slice) {
+            Some([one]) => one.as_str().unwrap_or_default().trim(),
+            _ => "",
+        }
     }
 
     pub fn in_cursor(&self) -> bool {

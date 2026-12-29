@@ -754,3 +754,65 @@ fn a_client_still_calling_the_old_names_is_read_as_reading() {
         assert!(!crate::mcp::writes(old), "{old}");
     }
 }
+
+#[test]
+fn the_folder_is_the_working_one_before_any_open_workspace() {
+    let said = heard(json!({ "cwd": " /work/a ", "workspace_roots": ["/work/b"] }));
+    assert_eq!(said.folder(), "/work/a");
+    let blank = heard(json!({ "cwd": "  ", "workspace_roots": ["/work/b"] }));
+    assert_eq!(blank.folder(), "/work/b");
+}
+
+#[test]
+fn a_single_open_workspace_is_the_folder_however_the_client_names_it() {
+    for field in ["workspace_roots", "workspacePaths"] {
+        assert_eq!(
+            heard(json!({ field: [" /work/a "] })).folder(),
+            "/work/a",
+            "{field}"
+        );
+        assert_eq!(
+            heard(json!({ field: ["/work/a", "/work/b"] })).folder(),
+            "",
+            "{field}"
+        );
+        assert_eq!(heard(json!({ field: [] })).folder(), "", "{field}");
+    }
+}
+
+#[test]
+fn a_folder_of_an_unexpected_kind_is_no_folder() {
+    for payload in [
+        json!({}),
+        json!({ "cwd": 7 }),
+        json!({ "workspace_roots": "/work/a" }),
+        json!({ "workspacePaths": [7] }),
+        json!({ "workspace_roots": null }),
+    ] {
+        assert_eq!(heard(payload.clone()).folder(), "", "{payload}");
+    }
+}
+
+#[test]
+fn a_call_naming_its_workspaces_both_ways_still_names_its_session() {
+    let said = heard(json!({
+        "conversation_id": "c1",
+        "workspace_roots": ["/work/a"],
+        "workspacePaths": ["/work/b"],
+    }));
+    assert_eq!(said.session(), "c1");
+    assert_eq!(said.folder(), "/work/a");
+}
+
+#[test]
+fn the_root_conversation_is_read_trimmed_and_is_empty_when_not_said() {
+    assert_eq!(
+        heard(json!({ "rootConversationId": " r1 " })).root_conversation(),
+        "r1"
+    );
+    assert_eq!(heard(json!({})).root_conversation(), "");
+    assert_eq!(
+        heard(json!({ "rootConversationId": 7 })).root_conversation(),
+        ""
+    );
+}
