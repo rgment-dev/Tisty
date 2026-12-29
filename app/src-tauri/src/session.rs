@@ -1264,24 +1264,29 @@ impl Session {
         let Some(book) = book else {
             return self.commit(Op::DocAdd { id, d });
         };
-        let stands = tisty_core::event::Filed {
-            folder: Some(d.folder),
-            page_of: Some(d.page_of),
-            order: Some(d.order.clone()),
+        let (under, order) = (d.page_of, d.order.clone());
+        let moved = |page_of| Op::DocMove {
+            id,
+            d: tisty_core::event::Filed {
+                folder: Some(d.folder),
+                page_of: Some(page_of),
+                order: Some(order.clone()),
+            },
         };
+        // Let go of a book put away, it would be put away on its own.
+        let mut stands = vec![moved(None), Op::DocUnarchive { id }];
+        // Hung only once loose: a document thrown away elsewhere takes no page, and the book would keep it.
+        stands.extend(under.map(|up| moved(Some(up))));
         let from_the_book = tisty_core::event::DocAdd {
             page_of: Some(book),
             ..d
         };
-        self.commit_all(vec![
-            Op::DocAdd {
-                id,
-                d: from_the_book,
-            },
-            Op::DocMove { id, d: stands },
-            // Let go of a book put away, it would be put away on its own.
-            Op::DocUnarchive { id },
-        ])
+        let mut ops = vec![Op::DocAdd {
+            id,
+            d: from_the_book,
+        }];
+        ops.extend(stands);
+        self.commit_all(ops)
     }
 
     /// As `commit_new`, for several documents made together.

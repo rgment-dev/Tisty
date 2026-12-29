@@ -717,3 +717,27 @@ fn a_page_of_the_diary_hung_from_a_plain_document_keeps_its_place_in_its_copies(
         assert!(view.pages_of(whole).is_empty());
     }
 }
+
+#[test]
+fn a_copy_stands_loose_when_the_document_it_hung_from_was_thrown_away_elsewhere() {
+    let (_tmp, mut session, book, page, _) = a_shut_diary_then(|_, _, _| {});
+    let (_, plain) = crate::answers::carrying::imported(&mut session, "# Paseos\n", None).unwrap();
+    let d = tisty_core::event::Filed {
+        folder: None,
+        page_of: Some(Some(plain)),
+        order: None,
+    };
+    session.commit(Op::DocMove { id: page, d }).unwrap();
+    let elsewhere = Timestamp::now();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+
+    let copy = session.copy_doc(&page.to_string()).unwrap().id;
+    let thrown = Op::DocTrash {
+        id: plain,
+        with: None,
+    };
+    written(&session.paths, "dev_other", elsewhere, thrown);
+
+    assert!(replayed(&session).docs.contains_key(&book));
+    stands_loose(&session, &copy, book, None);
+}
