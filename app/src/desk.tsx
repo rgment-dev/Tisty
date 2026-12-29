@@ -23,6 +23,7 @@ import { t } from "./locales";
 import { docPlace, placeOf } from "./places";
 import { hiddenIn } from "./plugins/around";
 import type { FolderRoot } from "./plugins/folders";
+import { withFolderHere } from "./plugins/folderWays";
 import { type Shown, viewNames } from "./plugins/host";
 import { dropWaiting, sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
 import { rowsNow, type TypeRow } from "./plugins/rows";
@@ -185,19 +186,21 @@ export function deskOf(state: State, data: Snapshot) {
 
   const folderMenu = (folder: Folded, at: { x: number; y: number }) =>
     stageFor(folder, papers, (stage, agents) =>
-      withBars(
-        "folder",
-        folder.id,
-        { folder: folder.id },
-        hands.failWith,
-        (theirs) =>
-          setMenu({
-            at,
-            on: folder.id,
-            label: t("folderActions"),
-            choices: [...folderChoices(folder, hands, stage), ...theirs],
-          }),
-        agents,
+      withFolderHere(folder.id, (shown) =>
+        withBars(
+          "folder",
+          folder.id,
+          { folder: folder.id },
+          hands.failWith,
+          (theirs) =>
+            setMenu({
+              at,
+              on: folder.id,
+              label: t("folderActions"),
+              choices: [...folderChoices(folder, hands, stage, shown), ...theirs],
+            }),
+          agents,
+        ),
       ),
     );
 

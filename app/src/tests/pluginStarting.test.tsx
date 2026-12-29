@@ -6,6 +6,7 @@ const ipc = vi.hoisted(() => ({
   calls: [] as string[],
   refuse: false,
   allHeld: false,
+  foldersAsked: 0,
   listing: (): Promise<unknown> => Promise.resolve(null),
   went: undefined as (() => Promise<string[]>) | undefined,
 }));
@@ -17,6 +18,10 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "plugin_runs") return Promise.resolve([]);
     if (cmd === "officials_went" && ipc.went) return ipc.went();
     if (cmd === "agents_kept") return Promise.resolve(true);
+    if (cmd === "plugin_folders") {
+      ipc.foldersAsked += 1;
+      return Promise.resolve(null);
+    }
     ipc.calls.push(args?.id ? `${cmd} ${args.id}` : cmd);
     if (cmd === "plugins_opened" && ipc.allHeld) return Promise.resolve(true);
     if (cmd === "plugins_listed") return ipc.listing();
@@ -69,6 +74,7 @@ beforeEach(() => {
   ipc.calls.length = 0;
   ipc.refuse = false;
   ipc.allHeld = false;
+  ipc.foldersAsked = 0;
   ipc.listing = () => Promise.resolve(null);
   heard.clear();
 });
@@ -96,6 +102,17 @@ describe("the start of the plugins", () => {
       "plugin_loaded",
       "plugins_opened",
     ]);
+  });
+
+  it("asks who shows folders again each time the plugins change", async () => {
+    render(<PluginHost load={async () => []} />);
+    await waitFor(() => expect(last()).toBe("plugins_opened"));
+    const asked = ipc.foldersAsked;
+    expect(asked).toBeGreaterThan(0);
+
+    setOpen([one("late-one")]);
+
+    await waitFor(() => expect(ipc.foldersAsked).toBeGreaterThan(asked));
   });
 
   it("is not told open until it is known which the person turned off", async () => {

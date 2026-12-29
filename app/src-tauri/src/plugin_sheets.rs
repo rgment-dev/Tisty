@@ -287,7 +287,7 @@ pub fn kinds_of(state: &State, kept: &Kept) -> Vec<String> {
     }
 }
 
-fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {
+pub fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {
     match window.label() == "main" {
         true => Ok(()),
         false => Err(Refusal::of("notAllowed")),
