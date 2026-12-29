@@ -11,6 +11,7 @@ pub mod arriving;
 pub(crate) mod assistant_notes;
 pub mod attach;
 pub(crate) mod attached_text;
+pub mod awaiting;
 pub mod backup;
 pub mod beside;
 pub mod brainstorm;
