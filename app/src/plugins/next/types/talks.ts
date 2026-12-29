@@ -77,7 +77,10 @@ export interface TalksStopArgs {
 export type AgentReady =
   /** It can. */
   | "ready"
-  /** The person has to sign in to it first. They do as it opens. */
+  /**
+   * The person has to sign in to it first, in its own program: Tisty signs in to nothing. said
+   * tells how.
+   */
   | "signed-out"
   /** Something it needs is not on this computer. said tells what. */
   | "lacking"
@@ -140,6 +143,11 @@ export interface TalkAgent {
 export interface TalkCard {
   /** What the agent is called. */
   readonly agent: string;
+  /**
+   * Whether Tisty can tell, now, that the agent asks before it does something. Without it,
+   * talks.send is refused.
+   */
+  readonly asks: boolean;
   /** When something was last said, in UTC. */
   readonly at: string;
   /** What it is about in Tisty, or null. */
@@ -205,6 +213,30 @@ export type TalkPiece =
       readonly mine: boolean;
       /** The words. */
       readonly text: string;
+      /** How many things went with it. */
+      readonly things: number;
+      readonly diffs?: never;
+      readonly does?: never;
+      readonly output?: never;
+      readonly paths?: never;
+      readonly step?: never;
+      readonly title?: never;
+      readonly steps?: never;
+      readonly size?: never;
+      readonly used?: never;
+      readonly name?: never;
+    }
+  /**
+   * What was sent on an earlier day. The agent does not say whether the person or a plugin sent it.
+   */
+  | {
+      /** Its id, the same each time. */
+      readonly id: string;
+      readonly kind: "earlier";
+      /** The words. */
+      readonly text: string;
+      readonly mine?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -224,6 +256,7 @@ export type TalkPiece =
       /** The words, in Markdown. */
       readonly text: string;
       readonly mine?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -243,6 +276,7 @@ export type TalkPiece =
       /** The words, in Markdown. */
       readonly text: string;
       readonly mine?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -273,6 +307,7 @@ export type TalkPiece =
       readonly title: string;
       readonly mine?: never;
       readonly text?: never;
+      readonly things?: never;
       readonly steps?: never;
       readonly size?: never;
       readonly used?: never;
@@ -287,6 +322,7 @@ export type TalkPiece =
       readonly steps: readonly TalkPlan[];
       readonly mine?: never;
       readonly text?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -308,6 +344,7 @@ export type TalkPiece =
       readonly used: number;
       readonly mine?: never;
       readonly text?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -327,6 +364,7 @@ export type TalkPiece =
       /** What it does. */
       readonly text: string;
       readonly mine?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -345,6 +383,7 @@ export type TalkPiece =
       /** The words, in the person's language. */
       readonly text: string;
       readonly mine?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -363,6 +402,7 @@ export type TalkPiece =
       readonly kind: "unknown";
       readonly mine?: never;
       readonly text?: never;
+      readonly things?: never;
       readonly diffs?: never;
       readonly does?: never;
       readonly output?: never;
@@ -385,6 +425,11 @@ export interface TalkPlan {
 
 /** What was said in a conversation. */
 export interface TalkRead {
+  /**
+   * Whether Tisty can tell, now, that the agent asks before it does something. It may stop doing so
+   * midway.
+   */
+  readonly asks: boolean;
   /**
    * Each piece, in order. One that comes again with the same id takes the place of the one before.
    */
@@ -429,6 +474,10 @@ export type ToolDoes =
   | "read"
   /** Changes something. */
   | "change"
+  /** Deletes something. */
+  | "delete"
+  /** Moves something. */
+  | "move"
   /** Runs something. */
   | "run"
   /** Looks for something. */

@@ -368,7 +368,9 @@ export interface TistyMethods
   "store.getAll": { args: StoreGetAllArgs; value: ListOfStoreCard };
   /**
    * Tells the agents the person connected, and what each one takes. Tisty starts each one to know,
-   * so it needs a click. Permission `talks.open` (critical). Since 1.1.
+   * so it needs a click. Only a plugin Tisty reviewed has any of these calls: to any other they
+   * come off, unless the person turned them on in Settings for one they are making. Permission
+   * `talks.open` (critical). Since 1.1.
    */
   "talks.check": { args: TalksCheckArgs; value: ListOfTalkAgent };
   /**

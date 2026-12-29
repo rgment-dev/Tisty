@@ -44,7 +44,7 @@ pub struct TalksCheck {}
 pub enum AgentReady {
     /// It can.
     Ready,
-    /// The person has to sign in to it first. They do as it opens.
+    /// The person has to sign in to it first, in its own program: Tisty signs in to nothing. said tells how.
     SignedOut,
     /// Something it needs is not on this computer. said tells what.
     Lacking,
@@ -140,6 +140,8 @@ pub struct TalkCard {
     pub of: Option<Thing>,
     /// What it is doing.
     pub state: TalkState,
+    /// Whether Tisty can tell, now, that the agent asks before it does something. Without it, talks.send is refused.
+    pub asks: bool,
     /// Whether it can be gone on with once closed.
     pub resumes: bool,
     /// When something was last said, in UTC.
@@ -201,6 +203,10 @@ pub enum ToolDoes {
     Read,
     /// Changes something.
     Change,
+    /// Deletes something.
+    Delete,
+    /// Moves something.
+    Move,
     /// Runs something.
     Run,
     /// Looks for something.
@@ -259,6 +265,15 @@ pub enum TalkPiece {
         text: String,
         /// Whether the plugin sent it with talks.send.
         mine: bool,
+        /// How many things went with it.
+        things: u32,
+    },
+    /// What was sent on an earlier day. The agent does not say whether the person or a plugin sent it.
+    Earlier {
+        /// Its id, the same each time.
+        id: String,
+        /// The words.
+        text: String,
     },
     /// What the agent said.
     Said {
@@ -362,6 +377,8 @@ pub struct TalkRead {
     pub talk: Id,
     /// What it is doing.
     pub state: TalkState,
+    /// Whether Tisty can tell, now, that the agent asks before it does something. It may stop doing so midway.
+    pub asks: bool,
     /// Each piece, in order. One that comes again with the same id takes the place of the one before.
     pub items: Vec<TalkPiece>,
     /// What can be chosen now.
