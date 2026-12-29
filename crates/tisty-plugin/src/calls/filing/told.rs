@@ -21,9 +21,9 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 impl Described for DocsSetFields {
     const TEXT: Text = Text {
-        summary: "Changes the fields and the tags of a document, and leaves its words alone.",
-        description: "The person is told, with a way to undo it.",
-        result: "written",
+        summary: "Changes the fields and the tags of documents, and leaves their words alone.",
+        description: "All of them, or none. The person is told once, with a way to undo it. The fields that say what a document is, such as kind, are not a plugin's to change, and tags have addTags and removeTags.",
+        result: "written, or could be with try",
         refusals: &[
             DENIED,
             (
@@ -32,17 +32,25 @@ impl Described for DocsSetFields {
             ),
             MISSING,
             LOCKED,
+            (
+                Refused::Changed,
+                "A document says something else than its print names. None changed.",
+            ),
+            (
+                Refused::Unfit,
+                "A document is not one whose header a plugin may change.",
+            ),
             BEHIND,
             OFF,
         ],
-        limits: &[],
+        limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
     };
 
     fn examples() -> Vec<Example<Settled>> {
         vec![Example {
             name: "One field and a tag",
-            args: json!({ "id": DOC, "fields": { "status": "ready", "due": null }, "addTags": ["trip"] }),
+            args: json!({ "items": [{ "id": DOC, "fields": { "status": "ready", "due": null }, "addTags": ["trip"] }] }),
             value: Settled {
                 answer: Outcome::Done,
                 things: vec![thing(json!({ "doc": DOC }))],

@@ -430,6 +430,125 @@ pub fn without_field(text: &str, key: &str) -> String {
     )
 }
 
+/// What a property is to say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Put {
+    /// As it is, such as a number or a yes.
+    Bare(String),
+    Words(String),
+    Several(Vec<String>),
+}
+
+impl Put {
+    pub fn values(&self) -> Vec<String> {
+        match self {
+            Self::Bare(one) | Self::Words(one) => vec![one.clone()],
+            Self::Several(all) => all.clone(),
+        }
+    }
+
+    fn lines(&self, key: &str, ending: &str) -> String {
+        match self {
+            Self::Bare(one) => format!("{key}: {one}{ending}"),
+            Self::Words(one) => format!("{key}: {}{ending}", worded(one)),
+            Self::Several(all) if all.is_empty() => format!("{key}: []{ending}"),
+            Self::Several(all) => {
+                let items = all.iter().map(|one| format!("  - {}{ending}", worded(one)));
+                std::iter::once(format!("{key}:{ending}"))
+                    .chain(items)
+                    .collect()
+            }
+        }
+    }
+}
+
+// Bare only what any reader takes for those very words.
+fn worded(said: &str) -> String {
+    let safe = said.starts_with(char::is_alphabetic)
+        && said
+            .chars()
+            .all(|one| one.is_alphanumeric() || matches!(one, ' ' | '-' | '_' | '.' | '/'))
+        && !said.ends_with(' ')
+        && !matches!(
+            said.to_ascii_lowercase().as_str(),
+            "true" | "false" | "yes" | "no" | "on" | "off" | "null" | "y" | "n"
+        );
+    match safe {
+        true => said.to_owned(),
+        false => quoted(said),
+    }
+}
+
+/// Where the block the words under the document's own begin with starts, when they begin with one.
+pub fn inner(text: &str) -> Option<usize> {
+    let mut at = span(text)?.end;
+    let blank = text[at..]
+        .split_inclusive('\n')
+        .take_while(|line| line.trim().is_empty());
+    at += blank.map(str::len).sum::<usize>();
+    span(&text[at..]).map(|_| at)
+}
+
+/// The text with the property that `named` tells said whole again, with every line it took, or taken out.
+pub fn with_put(text: &str, named: impl Fn(&str) -> bool, key: &str, put: Option<&Put>) -> String {
+    let Some(at) = span(text) else {
+        let Some(put) = put else {
+            return text.to_owned();
+        };
+        let skip = text.len() - text.trim_start_matches('\u{feff}').len();
+        let ending = ending_of(&text[skip..]);
+        let said = put.lines(key, ending);
+        return format!(
+            "{}---{ending}{said}---{ending}{}",
+            &text[..skip],
+            &text[skip..]
+        );
+    };
+    let block = &text[at.clone()];
+    let lines: Vec<&str> = block.split_inclusive('\n').collect();
+    let closing = lines.len() - 1;
+    let mut said = put.map(|put| put.lines(key, ending_of(block)));
+    let mut kept = String::with_capacity(block.len());
+    let mut going = false;
+    for line in &lines[1..closing] {
+        let flat = line.trim();
+        let under = line.starts_with([' ', '\t']) || flat == "-" || flat.starts_with("- ");
+        if flat.is_empty() || flat.starts_with('#') && !under {
+            kept.push_str(line);
+            continue;
+        }
+        if !under {
+            going = line
+                .split_once(':')
+                .is_some_and(|(one, _)| named(one.trim()));
+            if going {
+                kept.push_str(&said.take().unwrap_or_default());
+            }
+        }
+        if !going {
+            kept.push_str(line);
+        }
+    }
+    kept.push_str(&said.unwrap_or_default());
+    let (before, rest) = (&text[..at.start], &text[at.end..]);
+    match put.is_none() && kept.trim().is_empty() {
+        true => format!(
+            "{before}{}",
+            rest.strip_prefix("\r\n")
+                .or_else(|| rest.strip_prefix('\n'))
+                .unwrap_or(rest)
+        ),
+        false => format!("{before}{}{kept}{}{rest}", lines[0], lines[closing]),
+    }
+}
+
+fn ending_of(text: &str) -> &'static str {
+    match text.split_inclusive('\n').next() {
+        Some(line) if line.ends_with("\r\n") => "\r\n",
+        _ => "\n",
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mended {
     pub text: String,

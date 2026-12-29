@@ -207,8 +207,10 @@ export interface TistyMethods extends Before.TistyMethods {
    */
   "files.add": { args: FilesAddArgs; value: FileAdded };
   /**
-   * Changes the fields and the tags of a document, and leaves its words alone. The person is told,
-   * with a way to undo it. Permission `docs.organize` (medium). Since 1.1.
+   * Changes the fields and the tags of documents, and leaves their words alone. All of them, or
+   * none. The person is told once, with a way to undo it. The fields that say what a document is,
+   * such as kind, are not a plugin's to change, and tags have addTags and removeTags. Permission
+   * `docs.organize` (medium). Since 1.1.
    */
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**

@@ -39,4 +39,8 @@ export interface Door {
   readonly does: "reads" | "writes" | "asks";
 }
 
-export const DOORS: Readonly<Record<string, Door>> = {};
+export const DOORS: Readonly<Record<string, Door>> = {
+  "docs.createFolder": { any: ["docs.organize"], does: "writes" },
+  "docs.move": { any: ["docs.organize"], does: "writes" },
+  "docs.setFields": { any: ["docs.organize"], does: "writes" },
+};

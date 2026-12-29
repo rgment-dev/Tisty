@@ -179,9 +179,10 @@ fn what_is_left_out_of_a_change_stays_and_null_takes_it_out() {
 
     let task: TasksUpdate = read(&json!({ "id": ID, "day": null })).unwrap();
     assert_eq!((task.list, task.day), (Change::Keep, Change::Clear));
-    let fields = json!({ "id": "d1", "fields": { "due": null, "status": "ready" } });
+    let fields = json!({ "items": [{ "id": "d1", "fields": { "due": null, "status": "ready" } }] });
     let doc: DocsSetFields = read(&fields).unwrap();
-    let fields = doc.fields.0.unwrap().0;
+    let one = doc.items.into_iter().next().unwrap();
+    let fields = one.fields.0.unwrap().0;
     assert_eq!(fields["due"], None);
     assert!(fields["status"].is_some());
 }
