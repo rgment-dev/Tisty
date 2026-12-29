@@ -1,32 +1,103 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::file::{self, Read, named};
-use super::landing::nearest;
-use super::{Base, Draft, Holding, Sent, To};
+use super::{Base, Draft, Holding, Sent, WhenClosed};
 use crate::Result;
 
 // Past these, the draft is written whole again so that reading it stays quick.
 const LINES: usize = 1000;
 const DEVICE: Duration = Duration::from_secs(1);
 
-/// What a page last said it held, and what it was answered.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Seen {
-    pub said: String,
-    pub told: String,
-    /// Both, as they were when the save now out went.
-    going: Vec<String>,
-    /// What the page may have written over, of all that has landed.
-    landed: Vec<String>,
+/// The last texts of a draft a page may have taken.
+const TOLD: usize = 8;
+
+/// A text a page may be writing over.
+#[derive(Debug, Clone)]
+pub(super) struct Known {
+    pub text: String,
+    /// What the place said under it: older than it could be is safe, newer is not.
+    pub base: Option<Base>,
+    /// What of it goes in the save now out.
+    out: Option<String>,
+    print: String,
 }
 
-/// Where the next words of a draft with nothing left to hold go, and what they are written over.
+impl Known {
+    pub fn of(draft: &Draft) -> Self {
+        Self {
+            print: draft.print(),
+            text: draft.text.clone(),
+            base: draft.base.clone(),
+            out: draft.sent.as_ref().map(|sent| sent.text.clone()),
+        }
+    }
+
+    pub fn place(base: &Base) -> Self {
+        Self {
+            text: base.text.clone(),
+            base: Some(base.clone()),
+            out: None,
+            print: base.print.clone(),
+        }
+    }
+
+    /// Words nobody can say what they were written over.
+    pub fn loose(text: &str, base: Option<&Base>) -> Self {
+        Self {
+            text: text.to_owned(),
+            base: base.cloned(),
+            out: None,
+            print: String::new(),
+        }
+    }
+
+    /// What a page wrote over this.
+    pub fn with(&self, text: &str) -> Self {
+        Self {
+            text: text.to_owned(),
+            print: String::new(),
+            ..self.clone()
+        }
+    }
+}
+
+/// What one page and one draft have told each other.
+#[derive(Debug, Default)]
+struct Page {
+    print: Option<String>,
+    said: Option<Known>,
+    told: VecDeque<Known>,
+    closed: WhenClosed,
+}
+
+impl Page {
+    fn told(&mut self, one: Known) {
+        self.told.retain(|other| other.print != one.print);
+        self.told.push_back(one);
+        while self.told.len() > TOLD {
+            self.told.pop_front();
+        }
+    }
+
+    fn every(&mut self) -> impl Iterator<Item = &mut Known> {
+        self.said.iter_mut().chain(self.told.iter_mut())
+    }
+}
+
+#[derive(Debug)]
+pub(super) enum Over {
+    /// What the page said, or a text of the draft it took.
+    Held(Known),
+    /// What the place says, read apart from the draft.
+    Place(Base),
+}
+
+/// A draft with nothing left to hold, which a page may still go on with.
 #[derive(Debug, Clone)]
 pub(super) struct Rest {
-    pub to: To,
-    pub base: Option<Base>,
+    pub draft: Draft,
     /// It was on the disk once, so it takes no new room.
     pub begun: bool,
 }
@@ -35,7 +106,7 @@ pub(super) struct Rest {
 #[derive(Default)]
 pub(super) struct Live {
     open: HashMap<PathBuf, Read>,
-    pages: HashMap<String, HashMap<PathBuf, Seen>>,
+    pages: HashMap<String, HashMap<PathBuf, Page>>,
     went: HashMap<(String, String), String>,
     rests: HashMap<PathBuf, Rest>,
     waited: HashMap<PathBuf, Instant>,
@@ -44,46 +115,92 @@ pub(super) struct Live {
 }
 
 impl Live {
-    pub fn seen(&self, home: &Path, id: &str, writer: &str) -> Option<&Seen> {
+    fn page(&self, home: &Path, id: &str, writer: &str) -> Option<&Page> {
         self.pages.get(writer)?.get(&named(home, id))
     }
 
-    pub fn said(&mut self, home: &Path, id: &str, writer: &str, said: &str, told: &str) {
-        let page = self.pages.entry(writer.to_owned()).or_default();
-        let seen = page.entry(named(home, id)).or_default();
-        said.clone_into(&mut seen.said);
-        told.clone_into(&mut seen.told);
-    }
-
-    /// A page that never took the words of another still writes over its own, landed with them or not.
-    pub fn over(&self, home: &Path, id: &str, writer: &str, text: &str) -> Option<Base> {
-        let landed = &self.seen(home, id, writer)?.landed;
-        let landed: Vec<&str> = landed.iter().map(String::as_str).collect();
-        nearest(&landed, text).map(Base::of)
-    }
-
-    pub fn landed(&mut self, home: &Path, id: &str, was: Option<&Base>, now: &str) {
-        let at = named(home, id);
-        for seen in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
-            let mut over = std::mem::take(&mut seen.going);
-            if over.is_empty() {
-                over.extend(was.map(|base| base.text.clone()));
-            }
-            over.push(now.to_owned());
-            seen.landed = over;
+    /// What these words were written over: what the page said last, unless its print says it took another text since.
+    pub fn over(
+        &self,
+        home: &Path,
+        writer: &str,
+        was: &Draft,
+        print: Option<&str>,
+        place: Option<&Base>,
+    ) -> Option<Over> {
+        let page = self.page(home, &was.id, writer);
+        let own = page.filter(|page| print.is_none() || print == page.print.as_deref());
+        if let Some(said) = own.and_then(|page| page.said.clone()) {
+            return Some(Over::Held(said));
         }
+        let Some(print) = print else {
+            return was.base.clone().map(Over::Place);
+        };
+        let took = page.and_then(|page| page.told.iter().find(|one| one.print == print));
+        let took = took.cloned().or_else(|| {
+            let kept = Known::of(was);
+            (kept.print == print).then_some(kept)
+        });
+        let place = || place.filter(|base| base.print == print).cloned();
+        took.map(Over::Held).or_else(|| place().map(Over::Place))
     }
 
-    pub fn told(&mut self, home: &Path, id: &str, writer: &str, text: &str) {
-        self.said(home, id, writer, text, text);
+    pub fn said(
+        &mut self,
+        home: &Path,
+        writer: &str,
+        said: Known,
+        over: &Holding<'_>,
+        now: &Draft,
+    ) {
+        let page = self.pages.entry(writer.to_owned()).or_default();
+        let page = page.entry(named(home, &now.id)).or_default();
+        page.print = over.print.map(str::to_owned);
+        page.said = Some(said);
+        page.closed = over.closed;
+        page.told(Known::of(now));
+    }
+
+    pub fn told(&mut self, home: &Path, writer: &str, now: &Draft) {
+        let page = self.pages.entry(writer.to_owned()).or_default();
+        let page = page.entry(named(home, &now.id)).or_default();
+        page.told(Known::of(now));
+    }
+
+    /// What was under the last words of a page, for when their draft is gone.
+    pub fn under(&self, home: &Path, id: &str, writer: &str) -> Option<Base> {
+        self.page(home, id, writer)?.said.as_ref()?.base.clone()
+    }
+
+    /// The most careful of all who have it open: one page never saves what another asked to keep.
+    pub fn closing(&self, home: &Path, id: &str, writer: &str, said: WhenClosed) -> WhenClosed {
+        let at = named(home, id);
+        let others = self.pages.iter().filter(|(who, _)| *who != writer);
+        let others = others.filter_map(|(_, page)| page.get(&at));
+        let asked = others
+            .filter(|page| page.said.is_some())
+            .map(|page| page.closed);
+        asked.fold(said, WhenClosed::max)
+    }
+
+    pub fn landed(&mut self, home: &Path, id: &str) {
+        let at = named(home, id);
+        for page in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
+            for one in page.every() {
+                if let Some(out) = one.out.take() {
+                    one.base = Some(Base::of(&out));
+                }
+            }
+        }
     }
 
     pub fn rest(&self, home: &Path, id: &str) -> Option<&Rest> {
         self.rests.get(&named(home, id))
     }
 
-    pub fn rests(&mut self, home: &Path, id: &str, rest: Rest) {
-        self.rests.insert(named(home, id), rest);
+    pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool) {
+        self.rests
+            .insert(named(home, &draft.id), Rest { draft, begun });
     }
 
     /// The page goes on under a name whose words were not its own, and its own are in another.
@@ -146,7 +263,10 @@ impl Live {
         said: &Holding<'_>,
         writer: &str,
     ) -> Result<Option<Draft>> {
-        let own = |live: &Self, one: &Draft| live.seen(home, &one.id, writer).is_some();
+        let own = |live: &Self, one: &Draft| {
+            let page = live.page(home, &one.id, writer);
+            page.is_some_and(|page| page.said.is_some())
+        };
         let mut all = self.every(home)?;
         all.retain(|one| {
             let reads = match (&one.base, said.base) {
@@ -164,6 +284,7 @@ impl Live {
         let read = file::whole(home, draft)?;
         self.open.insert(at.clone(), read);
         self.unsure.remove(&at);
+        self.rests.remove(&at);
         self.waited.insert(at, Instant::now());
         Ok(())
     }
@@ -189,6 +310,8 @@ impl Live {
 
     pub fn sent(&mut self, home: &Path, held: Draft, sent: Sent) -> Result<()> {
         let line = file::sent(&sent, &held.text)?;
+        // Words typed since the save was decided do not go with it.
+        let (whole, words) = (sent.text == held.text, sent.text.clone());
         let now = Draft {
             sent: Some(sent),
             ..held
@@ -199,8 +322,11 @@ impl Live {
         } else {
             self.whole(home, &now)?;
         }
-        for seen in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
-            seen.going = vec![seen.said.clone(), seen.told.clone()];
+        for page in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
+            for one in page.every() {
+                let goes = whole || one.text == words;
+                one.out = goes.then(|| one.text.clone());
+            }
         }
         Ok(())
     }

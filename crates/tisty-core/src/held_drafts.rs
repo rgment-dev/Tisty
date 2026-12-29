@@ -13,8 +13,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ulid::Ulid;
 
+use crate::merge::merged;
+
 pub use landing::{Landing, Stands, block_now, landing, on_closing, stands};
-use live::{Live, Rest, Seen};
+use live::{Known, Live, Over};
 
 pub const LONGEST: usize = 1024 * 1024;
 /// Of one plugin. One already begun goes on past it, and so do words that would not fit into another.
@@ -87,7 +89,7 @@ impl To {
 }
 
 /// What Tisty does by itself with the words once the page that holds them closes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WhenClosed {
     #[default]
@@ -141,12 +143,21 @@ pub struct Draft {
     pub sent: Option<Sent>,
 }
 
+impl Draft {
+    /// What a page that takes these words says it writes over.
+    pub fn print(&self) -> String {
+        crate::docs::print_of_text(&self.text)
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Holding<'a> {
     pub draft: Option<&'a str>,
     pub to: &'a To,
     pub text: &'a str,
-    /// What the place said when the person began, when the page's print still names something known.
+    /// Of the last text the page took, the place's or the draft's, and not of what it typed since.
+    pub print: Option<&'a str>,
+    /// What the place said, when that print is of it.
     pub base: Option<&'a Base>,
     pub closed: WhenClosed,
 }
@@ -230,6 +241,10 @@ impl HeldDrafts {
         if said.text.len() > LONGEST {
             return Err(Refused::TooBig);
         }
+        let said = Holding {
+            print: said.print.or(said.base.map(|base| base.print.as_str())),
+            ..said
+        };
         let live = &mut *self.turn();
         let named = match said.draft {
             Some(id) if !id_ok(id) => return Err(Refused::Invalid),
@@ -241,41 +256,61 @@ impl HeldDrafts {
             None if said.to.is_new() => None,
             None => live.in_the_same_place(&home, &said, writer)?,
         };
-        let to = there.as_ref().and_then(|was| was.to.goes(said.to));
-        let (Some(was), Some(to)) = (there, to) else {
-            return begun(live, &home, plugin, writer, named, said, now);
+        let rest = named.as_ref().and_then(|id| live.rest(&home, id).cloned());
+        let (was, begun) = match (there, rest) {
+            (Some(was), _) => (Some(was), true),
+            (None, Some(rest)) => (Some(rest.draft), rest.begun),
+            (None, None) => (None, false),
         };
-        let was_said = live.seen(&home, &was.id, writer);
-        let text = together(was_said, &was, said.text).filter(|text| text.len() <= LONGEST);
-        let own = text
-            .is_none()
-            .then(|| live.over(&home, &was.id, writer, said.text));
-        let over = own.flatten().or_else(|| was.base.clone());
-        let now = Draft {
-            base: rebased(
-                over.as_ref(),
-                text.as_deref().unwrap_or(said.text),
-                said.base,
-            ),
-            text: text.clone().unwrap_or_else(|| said.text.to_owned()),
-            to,
-            at: now,
-            closed: said.closed,
-            ..was.clone()
+        let to = was.as_ref().and_then(|was| was.to.goes(said.to));
+        let (Some(was), Some(to)) = (was, to) else {
+            return fresh(live, &home, plugin, writer, named, said, now);
         };
-        match text {
-            Some(_) => carried_on(live, &home, writer, &was, now, said.text),
-            None => apart(live, &home, writer, now),
+        let over = live.over(&home, writer, &was, said.print, said.base);
+        let fits = over
+            .as_ref()
+            .and_then(|over| together(over, &was, said.text));
+        let fits = fits.filter(|(text, _)| text.len() <= LONGEST);
+        let said_over = match &over {
+            Some(Over::Held(known)) => known.with(said.text),
+            Some(Over::Place(base)) => Known::place(base).with(said.text),
+            None => Known::loose(said.text, said.base),
+        };
+        let draft = match fits {
+            Some((text, base)) => Draft {
+                to,
+                text,
+                base,
+                at: now,
+                closed: live.closing(&home, &was.id, writer, said.closed),
+                ..was.clone()
+            },
+            None => Draft {
+                id: Ulid::generate().to_string(),
+                plugin: was.plugin.clone(),
+                to,
+                text: said.text.to_owned(),
+                base: said_over.base.clone(),
+                at: now,
+                closed: said.closed,
+                sent: None,
+            },
+        };
+        let kept = held(live, &home, &was, &draft, begun)?;
+        if draft.id != was.id {
+            live.went(&was.id, writer, &draft.id);
         }
+        live.said(&home, writer, said_over, &said, &draft);
+        Ok(Held { draft, kept })
     }
 
-    /// All a plugin holds, the last written first; `writer` has read them from here on.
+    /// All a plugin holds, the last written first; `writer` may take any of them from here on.
     pub fn all(&self, plugin: &str, writer: &str) -> Answer<Vec<Draft>> {
         let home = self.home(plugin)?;
         let live = &mut *self.turn();
         let all = live.every(&home)?;
         for one in &all {
-            live.told(&home, &one.id, writer, &one.text);
+            live.told(&home, writer, one);
         }
         Ok(all)
     }
@@ -388,7 +423,7 @@ fn over_what_landed(
     draft: Draft,
     sent: Sent,
 ) -> Answer<Option<Draft>> {
-    live.landed(home, &draft.id, draft.base.as_ref(), &sent.text);
+    live.landed(home, &draft.id);
     let left = Draft {
         to: sent.to,
         base: Some(Base::of(&sent.text)),
@@ -397,14 +432,14 @@ fn over_what_landed(
     };
     if left.text == sent.text {
         live.taken_away(home, &left.id)?;
-        live.rests(home, &left.id, resting(&left, true));
+        live.rests(home, left, true);
         return Ok(None);
     }
     live.whole(home, &left)?;
     Ok(Some(left))
 }
 
-fn begun(
+fn fresh(
     live: &mut Live,
     home: &Path,
     plugin: &str,
@@ -413,50 +448,58 @@ fn begun(
     said: Holding<'_>,
     now: Timestamp,
 ) -> Answer<Held> {
-    // Only a name that rests goes on: any other may be of a file this release cannot read, and is not written over.
-    let rest = named.as_ref().and_then(|id| {
-        let rest = live.rest(home, id)?;
-        let own = live.over(home, id, writer, said.text);
-        let over = own.or_else(|| rest.base.clone());
-        let base = rebased(over.as_ref(), said.text, said.base);
-        Some((id.clone(), rest.to.goes(said.to)?, base, rest.begun))
-    });
-    let (id, to, base, was_begun) = rest.unwrap_or_else(|| {
-        let id = Ulid::generate().to_string();
-        (id, said.to.clone(), said.base.cloned(), false)
-    });
+    // Never under the name it came with: that may be of a file this release cannot read.
+    let under = || live.under(home, named.as_deref()?, writer);
     let draft = Draft {
-        id,
+        id: Ulid::generate().to_string(),
         plugin: plugin.to_owned(),
+        to: said.to.clone(),
         text: said.text.to_owned(),
+        base: said.base.cloned().or_else(under),
         at: now,
         closed: said.closed,
         sent: None,
-        to,
-        base,
     };
     let kept = !says_nothing(&draft);
     if kept {
-        if !was_begun && live.every(home)?.len() >= MOST {
-            return Err(Refused::Full);
-        }
+        in_room(live, home)?;
         live.whole(home, &draft)?;
     } else {
-        live.rests(home, &draft.id, resting(&draft, was_begun));
+        live.rests(home, draft.clone(), false);
     }
-    if let Some(was) = named.filter(|was| *was != draft.id) {
+    if let Some(was) = named {
         live.went(&was, writer, &draft.id);
     }
-    live.told(home, &draft.id, writer, &draft.text);
+    live.said(home, writer, Known::of(&draft), &said, &draft);
     Ok(Held { draft, kept })
 }
 
-fn resting(draft: &Draft, begun: bool) -> Rest {
-    Rest {
-        begun,
-        to: draft.to.clone(),
-        base: draft.base.clone(),
+fn in_room(live: &mut Live, home: &Path) -> Answer<()> {
+    match live.every(home)?.len() < MOST {
+        true => Ok(()),
+        false => Err(Refused::Full),
     }
+}
+
+/// Whether the draft is on the disk once this is done.
+fn held(live: &mut Live, home: &Path, was: &Draft, draft: &Draft, begun: bool) -> Answer<bool> {
+    let on_disk = draft.id == was.id && live.rest(home, &was.id).is_none();
+    if says_nothing(draft) && draft.sent.is_none() {
+        if on_disk {
+            live.taken_away(home, &draft.id)?;
+        }
+        live.rests(home, draft.clone(), begun);
+        return Ok(false);
+    }
+    if on_disk {
+        live.changed(home, was, draft)?;
+        return Ok(true);
+    }
+    if !begun {
+        in_room(live, home)?;
+    }
+    live.whole(home, draft)?;
+    Ok(true)
 }
 
 fn says_nothing(draft: &Draft) -> bool {
@@ -467,70 +510,31 @@ fn says_nothing(draft: &Draft) -> bool {
     as_it_was || blank(&draft.to, &draft.text)
 }
 
-/// The words of both, or none when they do not fit. What a page wrote over is what it last said, or what it was told
-/// back if it took it: whichever its words are nearer to.
-fn together(seen: Option<&Seen>, was: &Draft, text: &str) -> Option<String> {
-    if was.text == text {
-        return Some(text.to_owned());
+/// The words of both and what is under them, or none when they do not fit.
+fn together(over: &Over, was: &Draft, text: &str) -> Option<(String, Option<Base>)> {
+    let kept = || Some((was.text.clone(), was.base.clone()));
+    let taken = |base: Option<&Base>| Some((text.to_owned(), base.cloned()));
+    let weaves = was.to.weaves();
+    match over {
+        _ if was.text == text => kept(),
+        Over::Held(known) if known.text == text => kept(),
+        Over::Held(known) if known.text == was.text => taken(was.base.as_ref()),
+        Over::Held(known) if weaves => {
+            Some((merged(&known.text, text, &was.text)?, was.base.clone()))
+        }
+        Over::Place(base) if base.text == text => kept(),
+        Over::Place(base) if base.text == was.text || says_nothing(was) => taken(Some(base)),
+        Over::Place(base) if weaves => {
+            // The words held come up to what the place says now before any other joins them.
+            let under = was.base.as_ref()?;
+            let up = match under.text == base.text {
+                true => was.text.clone(),
+                false => merged(&under.text, &was.text, &base.text)?,
+            };
+            Some((merged(&base.text, text, &up)?, Some(base.clone())))
+        }
+        _ => None,
     }
-    let over: Vec<&str> = match seen {
-        Some(seen) => vec![&seen.said, &seen.told],
-        None => was.base.iter().map(|base| base.text.as_str()).collect(),
-    };
-    let over = landing::nearest(&over, text)?;
-    if over == was.text {
-        return Some(text.to_owned());
-    }
-    match was.to.weaves() {
-        true => crate::merge::merged(over, text, &was.text),
-        false => (over == text).then(|| was.text.clone()),
-    }
-}
-
-fn carried_on(
-    live: &mut Live,
-    home: &Path,
-    writer: &str,
-    was: &Draft,
-    draft: Draft,
-    said: &str,
-) -> Answer<Held> {
-    let kept = !says_nothing(&draft) || draft.sent.is_some();
-    if kept {
-        live.changed(home, was, &draft)?;
-    } else {
-        live.taken_away(home, &draft.id)?;
-        live.rests(home, &draft.id, resting(&draft, true));
-    }
-    live.said(home, &draft.id, writer, said, &draft.text);
-    Ok(Held { draft, kept })
-}
-
-// A page that read the document again may still be saying the words it had before: its new print is believed only when
-// the words are nearer to what that print names.
-fn rebased(was: Option<&Base>, text: &str, said: Option<&Base>) -> Option<Base> {
-    let (Some(old), Some(new)) = (was, said) else {
-        return was.or(said).cloned();
-    };
-    let nearer = landing::nearest(&[&old.text, &new.text], text) == Some(new.text.as_str());
-    Some(if nearer { new.clone() } else { old.clone() })
-}
-
-fn apart(live: &mut Live, home: &Path, writer: &str, draft: Draft) -> Answer<Held> {
-    let own = Draft {
-        id: Ulid::generate().to_string(),
-        sent: None,
-        ..draft
-    };
-    let kept = !says_nothing(&own);
-    if kept {
-        live.whole(home, &own)?;
-    } else {
-        live.rests(home, &own.id, resting(&own, true));
-    }
-    live.went(&draft.id, writer, &own.id);
-    live.told(home, &own.id, writer, &own.text);
-    Ok(Held { draft: own, kept })
 }
 
 #[cfg(test)]
@@ -540,3 +544,7 @@ mod tests;
 #[cfg(test)]
 #[path = "held_drafts/cut_test.rs"]
 mod cut;
+
+#[cfg(test)]
+#[path = "held_drafts/windows_test.rs"]
+mod windows;

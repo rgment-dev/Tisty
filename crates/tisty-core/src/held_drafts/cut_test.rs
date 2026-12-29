@@ -17,6 +17,17 @@ fn doc() -> To {
 }
 
 fn hold(drafts: &HeldDrafts, id: Option<&str>, text: &str, second: i64) -> Draft {
+    hold_over(drafts, id, None, text, second)
+}
+
+fn hold_over(
+    drafts: &HeldDrafts,
+    id: Option<&str>,
+    took: Option<&Draft>,
+    text: &str,
+    second: i64,
+) -> Draft {
+    let took = took.map(Draft::print);
     let base = Base {
         text: "before".into(),
         print: crate::docs::print_of_text("before"),
@@ -26,6 +37,7 @@ fn hold(drafts: &HeldDrafts, id: Option<&str>, text: &str, second: i64) -> Draft
         draft: id,
         to: &to,
         text,
+        print: Some(took.as_deref().unwrap_or(&base.print)),
         base: Some(&base),
         closed: WhenClosed::Save,
     };
@@ -88,9 +100,8 @@ fn cut_at_any_byte_it_reads_the_last_words_said_whole_and_takes_more() {
         assert_eq!(step, if whole > 3 { whole - 1 } else { whole }, "{cut}");
         assert_eq!(draft.sent.is_some(), whole > 3, "{cut}");
         if cut % 7 == 0 || cut == bytes.len() {
-            read.all(PLUGIN, "page").unwrap();
             let next = format!("{} and on", draft.text);
-            hold(&read, Some(&id), &next, 60);
+            hold_over(&read, Some(&id), Some(&draft), &next, 60);
             let after = HeldDrafts::of(room.path().to_owned());
             assert_eq!(after.one(PLUGIN, &id).unwrap().text, next, "{cut}");
         }
@@ -114,11 +125,9 @@ fn a_tail_of_nonsense_takes_nothing_with_it() {
     for tail in tails {
         std::fs::write(file_of(room.path(), &id), [&bytes, tail].concat()).unwrap();
         let read = HeldDrafts::of(room.path().to_owned());
-        assert_eq!(
-            read.all(PLUGIN, "page").unwrap()[0].text,
-            *texts.last().unwrap()
-        );
-        hold(&read, Some(&id), "from the start on", 60);
+        let draft = read.all(PLUGIN, "page").unwrap().remove(0);
+        assert_eq!(draft.text, *texts.last().unwrap());
+        hold_over(&read, Some(&id), Some(&draft), "from the start on", 60);
         let after = HeldDrafts::of(room.path().to_owned());
         assert_eq!(after.one(PLUGIN, &id).unwrap().text, "from the start on");
     }

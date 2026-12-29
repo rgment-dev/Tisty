@@ -47,6 +47,7 @@ fn says<'a>(
         draft,
         to,
         text,
+        print: base.map(|base| base.print.as_str()),
         base,
         closed: WhenClosed::Save,
     }
@@ -383,15 +384,13 @@ fn a_page_nobody_told_the_words_does_not_write_over_them() {
         )
         .unwrap();
     assert_eq!(texts(room.path()), ["first", "second"]);
-    drafts.all(PLUGIN, "reader").unwrap();
-    drafts
-        .hold(
-            PLUGIN,
-            "reader",
-            says(Some(id), &new(), "first on", None),
-            at(3),
-        )
-        .unwrap();
+    let print = drafts.one(PLUGIN, id).unwrap().print();
+    let to = new();
+    let said = Holding {
+        print: Some(&print),
+        ..says(Some(id), &to, "first on", None)
+    };
+    drafts.hold(PLUGIN, "reader", said, at(3)).unwrap();
     assert_eq!(texts(room.path()), ["first on", "second"]);
 }
 
@@ -757,7 +756,7 @@ fn opening_a_place_writes_nothing_even_beside_words_that_do_not_fit() {
             at(2),
         )
         .unwrap();
-    assert!(!opened.kept);
+    assert_eq!(opened.draft.text, "mine");
     assert_eq!(texts(room.path()), ["mine"]);
     let id = opened.draft.id.as_str();
     drafts
@@ -833,8 +832,13 @@ fn a_draft_set_apart_after_a_save_leaves_the_saved_words_of_the_other_page() {
         if !opened_before {
             hold("right", None, right);
         }
-        let joined = drafts.all(PLUGIN, "left").unwrap().remove(0).text;
-        hold("left", Some(&id), &joined.replace("three", "three, more"));
+        let joined = drafts.one(PLUGIN, &id).unwrap();
+        let text = joined.text.replace("three", "three, more");
+        let said = Holding {
+            print: Some(&joined.print()),
+            ..says(Some(&id), &to, &text, None)
+        };
+        drafts.hold(PLUGIN, "left", said, at(1)).unwrap();
         drafts.landed(PLUGIN, &id).unwrap().unwrap();
         let own = hold("right", Some(&id), &right.replace("right", "right on"));
         assert_ne!(own.id, id);
@@ -863,4 +867,95 @@ fn what_to_do_when_the_page_closes_is_there_in_the_next_run_and_can_change() {
         id = Some(held.id);
     }
     assert_eq!(texts(room.path()), ["words"]);
+}
+
+#[test]
+fn a_page_that_only_listed_the_drafts_does_not_write_over_them() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let to = doc();
+    let was = base(BASE);
+    let hold = |writer: &str, text: &str| {
+        let said = says(None, &to, text, Some(&was));
+        drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft
+    };
+    hold("gone", "one, kept\n\ntwo\n\nthree\n");
+    drafts.closed("gone");
+    drafts.all(PLUGIN, "page").unwrap();
+    let both = hold("page", "one\n\ntwo\n\nthree, new\n");
+    assert_eq!(both.text, "one, kept\n\ntwo\n\nthree, new\n");
+}
+
+#[test]
+fn held_words_come_up_to_a_newer_place_before_a_page_that_read_it_joins_them() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let to = doc();
+    let newer = base("one\n\ntwo\n\nthree\n\nfour, somebody else\n");
+    let hold = |writer: &str, text: &str, was: &Base| {
+        let said = says(None, &to, text, Some(was));
+        drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft
+    };
+    hold("before", "one, mine\n\ntwo\n\nthree\n", &base(BASE));
+    let text = newer.text.replace("two", "two, later");
+    let both = hold("after", &text, &newer);
+    let whole = "one, mine\n\ntwo, later\n\nthree\n\nfour, somebody else\n";
+    assert_eq!(
+        landing(&both, Some(&newer.text)),
+        Landing::Takes(whole.into())
+    );
+}
+
+#[test]
+fn one_page_does_not_have_saved_what_another_asked_to_keep() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let to = doc();
+    let was = base(BASE);
+    let hold = |writer: &str, text: &str, closed: WhenClosed| {
+        let said = Holding {
+            closed,
+            ..says(None, &to, text, Some(&was))
+        };
+        drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft
+    };
+    let kept = "one, kept\n\ntwo\n\nthree\n";
+    let other = "one\n\ntwo\n\nthree, other\n";
+    hold("keeps", kept, WhenClosed::Keep);
+    let both = hold("saves", other, WhenClosed::Save);
+    assert_eq!(on_closing(&both, Some(BASE)), Landing::Waits);
+    drafts.closed("keeps");
+    let alone = hold(
+        "saves",
+        &other.replace("other", "other on"),
+        WhenClosed::Save,
+    );
+    assert_eq!(alone.closed, WhenClosed::Save);
+}
+
+#[test]
+fn words_typed_since_a_save_was_decided_are_not_taken_for_landed_when_set_apart() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let (to, was) = (doc(), base("one\n"));
+    let hold = |writer: &str, id: Option<&str>, text: &str| {
+        let said = says(id, &to, text, Some(&was));
+        drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft
+    };
+    let first = hold("page", None, "one a\n");
+    let id = Some(first.id.as_str());
+    hold("page", id, "one a b\n");
+    drafts
+        .sending(PLUGIN, &first.id, sent("one a\n", doc()))
+        .unwrap();
+    let shared = drafts.landed(PLUGIN, &first.id).unwrap().unwrap();
+    let said = Holding {
+        print: Some(&shared.print()),
+        ..says(id, &to, "one a b other\n", None)
+    };
+    drafts.hold(PLUGIN, "other", said, at(2)).unwrap();
+    let own = hold("page", id, "one a b c\n");
+    assert_ne!(own.id, first.id);
+    assert_ne!(own.base, Some(base("one a b\n")));
+    assert_eq!(landing(&own, Some("one a\n")), Landing::Waits);
 }

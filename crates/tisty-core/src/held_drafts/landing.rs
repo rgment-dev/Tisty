@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use tisty_markdown::diagrams::{Seek, sought_in};
 
 use super::{Draft, To};
@@ -105,24 +103,4 @@ pub(super) fn change<'a>(was: &str, now: &'a str) -> (usize, usize, &'a str) {
         tail -= 1;
     }
     (head, was.len() - tail, &now[head..now.len() - tail])
-}
-
-/// The text these words are the smallest change from; the first of two as near.
-pub(super) fn nearest<'a>(all: &[&'a str], text: &str) -> Option<&'a str> {
-    all.iter().copied().min_by_key(|one| {
-        let (from, to, put) = change(one, text);
-        (lines_apart(one, text), to - from + put.len())
-    })
-}
-
-// Counted by lines first: two edits far apart are one long change, and a shorter text would look nearer.
-fn lines_apart(one: &str, other: &str) -> usize {
-    let mut seen: HashMap<&str, isize> = HashMap::new();
-    for line in one.lines() {
-        *seen.entry(line).or_default() += 1;
-    }
-    for line in other.lines() {
-        *seen.entry(line).or_default() -= 1;
-    }
-    seen.into_values().map(isize::unsigned_abs).sum()
 }
