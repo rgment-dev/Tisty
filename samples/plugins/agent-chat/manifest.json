@@ -1,0 +1,26 @@
+{
+  "id": "agent-chat",
+  "name": "Agent chat",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Talks with the agents you connected, in a view of its own.",
+  "categories": ["integrations"],
+  "keywords": ["agents", "chat", "conversation"],
+  "about": "Opens a conversation with an agent you connected to Tisty and shows what it says and does as it goes. You write in Tisty's own field, and what the agent asks you, you answer to Tisty.\n\nIt sends no message by itself.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/agent-chat",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    {
+      "id": "talks.open",
+      "required": true,
+      "why": "Open a conversation with an agent you choose, and show it."
+    },
+    { "id": "ui.views", "required": true, "why": "Add the view of your conversations." }
+  ],
+  "contributes": {
+    "views": [{ "id": "chat", "title": "Agent chat", "icon": "robot", "entry": "view.html" }]
+  }
+}

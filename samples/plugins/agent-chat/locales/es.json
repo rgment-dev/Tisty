@@ -1,0 +1,11 @@
+{
+  "name": "Chat con agentes",
+  "description": "Conversa con los agentes que conectaste, en una vista propia.",
+  "keywords": ["agentes", "chat", "conversación"],
+  "about": "Abre una conversación con un agente que conectaste a Tisty y muestra lo que dice y hace mientras trabaja. Escribes en el campo de Tisty, y lo que el agente te pregunta se lo contestas a Tisty.\n\nNo envía ningún mensaje por su cuenta.",
+  "permissions": {
+    "talks.open": "Abrir una conversación con el agente que elijas y mostrarla.",
+    "ui.views": "Agregar la vista de tus conversaciones."
+  },
+  "views": { "chat": "Chat con agentes" }
+}

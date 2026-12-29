@@ -1,0 +1,11 @@
+{
+  "name": "Discussion avec un agent",
+  "description": "Discute avec les agents que vous avez connectés, dans une vue à part.",
+  "keywords": ["agents", "discussion", "conversation"],
+  "about": "Ouvre une conversation avec un agent que vous avez connecté à Tisty et montre ce qu'il dit et fait au fur et à mesure. Vous écrivez dans le champ de Tisty, et c'est à Tisty que vous répondez quand l'agent vous interroge.\n\nIl n'envoie aucun message de lui-même.",
+  "permissions": {
+    "talks.open": "Ouvrir une conversation avec l'agent de votre choix et l'afficher.",
+    "ui.views": "Ajouter la vue de vos conversations."
+  },
+  "views": { "chat": "Discussion avec un agent" }
+}

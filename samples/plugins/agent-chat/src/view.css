@@ -1,0 +1,21 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.piece {
+  max-width: 820px;
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+}
+
+.piece pre {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+
+.quiet {
+  color: var(--tisty-soft);
+}
