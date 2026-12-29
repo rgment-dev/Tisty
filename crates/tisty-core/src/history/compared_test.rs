@@ -248,3 +248,26 @@ fn what_is_left_out_of_a_long_change_says_where_and_how_much_of_each_side() {
     assert_eq!(told.lines.len(), left.after + 1);
     assert_eq!(by_lines(UNO.as_bytes(), DOS.as_bytes()).left_out, None);
 }
+
+#[test]
+fn a_version_only_a_name_keeps_is_compared() {
+    let (room, docs) = desk(&[UNO, TRES]);
+    let data = room.path();
+    crate::docs::write(&docs, DOC, DOS).unwrap();
+    let ask = crate::history::named::Asked {
+        by: "plugin",
+        name: Some("signed"),
+        version: None,
+        at: jiff::Timestamp::from_second(1_800_000_000).unwrap(),
+        room: u64::MAX,
+    };
+    crate::history::named::keep(&docs, data, DOC, &ask).unwrap();
+    crate::docs::write(&docs, DOC, TRES).unwrap();
+    assert!(crate::history::read(data, DOC, &print(DOS)).is_none());
+
+    let today = told(data, DOS, None);
+    let before = told(data, UNO, Some(DOS));
+
+    assert_eq!((today.gone, today.came), (1, 1));
+    assert_eq!((before.gone, before.came), (1, 1));
+}

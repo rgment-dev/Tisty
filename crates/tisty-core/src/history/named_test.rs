@@ -813,8 +813,10 @@ fn let_go_of_plugin(data: &Path, id: &str) {
 fn still_heard(data: &Path, docs: &Path, id: &str) {
     let keeps = Keeps::read(&asked_folder(data, id)).unwrap();
     assert!(keeps.each.contains_key(PLUGIN), "{id}");
-    crate::docs::write_by(docs, &person(data, 60), id, TRES).unwrap();
-    crate::docs::write_by(docs, &person(data, 120), id, CUATRO).unwrap();
+    for turn in 1..=60 {
+        let by = Writer::at(data, None, at_second(3600 + turn * 5));
+        crate::docs::write_by(docs, &by, id, &format!("# Acta\n\n{turn:05}\n")).unwrap();
+    }
     assert!(!left_of(data, id, PLUGIN).is_empty(), "{id}");
 }
 
@@ -866,4 +868,50 @@ fn dropping_keeps_the_persons_own_version_of_the_words_it_had_named() {
     assert!(kept_for(data, PLUGIN).is_empty());
     assert_eq!(the_persons(data, DOC), theirs);
     assert_eq!(read(data, DOC, &print(UNO)).unwrap(), UNO.as_bytes());
+}
+
+#[test]
+fn taking_the_name_off_takes_every_name_and_the_body_nobody_else_asks_for() {
+    let (room, docs) = desk();
+    let data = room.path();
+    three_saves(data, &docs, DOC);
+    let theirs = the_persons(data, DOC);
+    for (body, by) in [(CUATRO, PLUGIN), (CUATRO, ANOTHER)] {
+        crate::docs::write(&docs, DOC, body).unwrap();
+        ask(data, &docs, &asking(by, Some("signed"), 180)).unwrap();
+    }
+    ask_of(data, &docs, UNO, PLUGIN, Some("first"), 181);
+    let other = "# Acta\n\ncinco\n";
+    crate::docs::write(&docs, DOC, other).unwrap();
+    ask(data, &docs, &asking(PLUGIN, Some("stays"), 182)).unwrap();
+
+    unnamed(&docs, data, DOC, &print(CUATRO)).unwrap();
+
+    assert!(keeps_of(data, CUATRO).is_empty());
+    assert!(!body_at(data, DOC, CUATRO).exists());
+    assert_eq!(keeps_of(data, UNO).len(), 1);
+    assert_eq!(keeps_of(data, other).len(), 1);
+
+    unnamed(&docs, data, DOC, &print(UNO)).unwrap();
+
+    assert!(keeps_of(data, UNO).is_empty());
+    assert_eq!(the_persons(data, DOC), theirs);
+    assert_eq!(read(data, DOC, &print(UNO)).unwrap(), UNO.as_bytes());
+    assert_eq!(keeps_of(data, other).len(), 1);
+}
+
+#[test]
+fn taking_the_name_off_leaves_who_asked_without_one() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, UNO).unwrap();
+    ask(data, &docs, &asking(PLUGIN, Some("signed"), 1)).unwrap();
+    ask(data, &docs, &asking(ANOTHER, None, 2)).unwrap();
+
+    unnamed(&docs, data, DOC, &print(UNO)).unwrap();
+
+    let left = keeps_of(data, UNO);
+    assert_eq!(left.len(), 1);
+    assert_eq!((left[0].by.as_str(), &left[0].name), (ANOTHER, &None));
+    assert!(body_at(data, DOC, UNO).is_file());
 }

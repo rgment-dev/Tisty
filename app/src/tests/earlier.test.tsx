@@ -1,3 +1,6 @@
+import en from "@locales/en/app/app.json";
+import es from "@locales/es/app/app.json";
+import fr from "@locales/fr/app/app.json";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +32,13 @@ const ipc = vi.hoisted(() => ({
   compared: null as unknown,
   writing: null as Promise<void> | null,
   backFails: false,
+  letGoFails: false,
+  plugins: [] as { id: string; name: string }[],
+}));
+
+vi.mock("../plugins/host", async (real) => ({
+  ...(await real<typeof import("../plugins/host")>()),
+  openPlugins: () => ipc.plugins,
 }));
 
 vi.mock("@tauri-apps/api/core", async () => ({
@@ -53,6 +63,13 @@ vi.mock("@tauri-apps/api/core", async () => ({
         const body = ipc.bodies[String(args.print)];
         return body === undefined ? Promise.reject({ code: "versionGone" }) : Promise.resolve(body);
       }
+      case "doc_version_let_go":
+        if (ipc.letGoFails) return Promise.reject({ code: "documentBeingWritten" });
+        ipc.rows = (ipc.rows as Version[]).flatMap((one) => {
+          if (one.print !== args.print) return [one];
+          return one.wrote ? [{ ...one, names: undefined }] : [];
+        });
+        return Promise.resolve(null);
       case "doc_back_to":
         ipc.before = ipc.body;
         ipc.body = ipc.bodies[String(args.print)];
@@ -173,6 +190,8 @@ beforeEach(() => {
   ipc.compared = null;
   ipc.writing = null;
   ipc.backFails = false;
+  ipc.letGoFails = false;
+  ipc.plugins = [];
   asksSure(null);
   knowAgents(
     { "agent-1": "agent" },
@@ -849,5 +868,105 @@ describe("the limit of the history in the settings", () => {
     expect(
       (screen.getByRole("combobox", { name: t("earlierLimit") }) as HTMLSelectElement).disabled,
     ).toBe(true);
+  });
+});
+
+describe("the versions a plugin kept under a name", () => {
+  const D = "d".repeat(64);
+  const named: Version = {
+    print: D,
+    replaced: "2026-11-13T09:00:00Z",
+    bytes: 1200,
+    here: true,
+    names: [
+      { name: "signed", via: "plugin:scribe" },
+      { name: "sent", via: "plugin:scribe" },
+    ],
+  };
+  const letGo = () => screen.queryByRole("button", { name: t("earlierLetGo") });
+  const rows = () => within(list()).findAllByRole("listitem");
+
+  beforeEach(() => {
+    ipc.rows = [named, yours];
+    ipc.bodies[D] = "# Acta\n\ncon nombre";
+  });
+
+  it("shows the names and the plugin by its name while it is open", async () => {
+    ipc.plugins = [{ id: "scribe", name: "The Scribe" }];
+    view();
+
+    const [first, second] = await rows();
+
+    expect(first.textContent).toContain("signed, sent");
+    expect(first.textContent).toContain(fill("earlierKeptBy", "The Scribe"));
+    expect(first.textContent).not.toContain("plugin:");
+    expect(second.textContent).not.toContain(fill("earlierKeptBy", "The Scribe"));
+  });
+
+  it("shows the plugin by its id once it is gone", async () => {
+    view();
+
+    const [first] = await rows();
+
+    expect(first.textContent).toContain(fill("earlierKeptBy", "scribe"));
+    expect(first.textContent).not.toContain("plugin:");
+  });
+
+  it("offers to delete only a version with a name", async () => {
+    view();
+    const [, second] = await rows();
+    await screen.findByRole("article");
+    expect(letGo()).toBeTruthy();
+
+    await userEvent.click(within(second).getAllByRole("button")[0]);
+
+    await waitFor(() => expect(letGo()).toBeNull());
+  });
+
+  it("deletes only after a yes, and looks again", async () => {
+    const asked = vi.fn(() => Promise.resolve(false));
+    asksSure(asked);
+    view();
+    await screen.findByRole("article");
+    const before = called("doc_versions").length;
+
+    await userEvent.click(letGo() as HTMLElement);
+    expect(asked).toHaveBeenCalledWith(fill("earlierLetGoSure", "signed, sent"), {
+      yes: t("earlierLetGo"),
+      no: t("cancel"),
+    });
+    expect(called("doc_version_let_go")).toEqual([]);
+
+    asked.mockResolvedValue(true);
+    await userEvent.click(letGo() as HTMLElement);
+
+    await waitFor(async () => expect(await rows()).toHaveLength(1));
+    expect(called("doc_version_let_go").map((one) => one.args)).toEqual([{ id: "d-1", print: D }]);
+    expect(called("doc_versions").length).toBeGreaterThan(before);
+    await waitFor(() =>
+      expect(screen.getByRole("article").textContent).toBe("# Acta\n\nlo primero"),
+    );
+    expect(letGo()).toBeNull();
+  });
+
+  it("tells a failure to delete and keeps the version", async () => {
+    asksSure(() => Promise.resolve(true));
+    ipc.letGoFails = true;
+    const { onError } = view();
+    await screen.findByRole("article");
+
+    await userEvent.click(letGo() as HTMLElement);
+
+    await waitFor(() => expect(onError).toHaveBeenCalledWith({ code: "documentBeingWritten" }));
+    expect(await rows()).toHaveLength(2);
+    expect((letGo() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("has its texts in every language", () => {
+    for (const words of [es, en, fr] as Record<string, string>[]) {
+      expect(words.earlierKeptBy).toContain("{{name}}");
+      expect(words.earlierLetGo).toBeTruthy();
+      expect(words.earlierLetGoSure).toContain("{{name}}");
+    }
   });
 });

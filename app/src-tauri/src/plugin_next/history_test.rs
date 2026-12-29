@@ -1597,3 +1597,28 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
 
     goes_back(&room, &who, &rule, OTHER_RULE);
 }
+
+#[test]
+fn docs_update_stays_shut_to_who_writes_in_the_folder_of_assistants() {
+    let room = room();
+    let robots = assistants(&room);
+    let held = [DOCS, "docs.write"].map(|id| grant(id, Reach::Root(Root::Agents)));
+    let who = record(WHO, Provenance::Reviewed, held.to_vec());
+    let rule = room.page_in(RULE, Some(robots));
+    let args = json!({ "id": rule.file, "print": print_of_text(RULE), "text": OTHER_RULE });
+
+    let fault = crate::plugin_docs::call(
+        &room.session,
+        &who,
+        tisty_plugin::bridge::Method::DocsUpdate,
+        &args,
+        &crate::plugin_docs::Hand::default(),
+        &|| false,
+    )
+    .err()
+    .unwrap();
+
+    assert_eq!(fault.why, Refused::Unfit);
+    assert_eq!(fault.reason.unwrap().code, "agentDocNotForPlugins");
+    assert_eq!(room.body(&rule), RULE);
+}

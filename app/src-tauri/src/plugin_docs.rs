@@ -309,13 +309,21 @@ pub(crate) fn stays_as_it_is(
     }
 }
 
-/// What the header says an assistant takes a document for, as a rule or a skill.
-fn taken_for(body: &str) -> Vec<Vec<String>> {
-    front::fields(body)
-        .into_iter()
-        .filter(|one| one.key.eq_ignore_ascii_case(front::AGENT))
-        .map(|one| one.values)
-        .collect()
+/// What the header says an assistant takes a document for, as a rule or a skill. Read line by line, since a block with one
+/// value too long gives no fields at all.
+fn taken_for(body: &str) -> Vec<&str> {
+    let header = front::span(body).map_or("", |at| &body[at]);
+    let mut said = false;
+    let of_agent = |line: &&str| {
+        if !line.starts_with([' ', '\t', '-']) {
+            said = line.split_once(':').is_some_and(|(key, _)| {
+                let key = key.trim().trim_matches(['"', '\'']);
+                key.trim().eq_ignore_ascii_case(front::AGENT)
+            });
+        }
+        said
+    };
+    header.lines().filter(of_agent).map(str::trim).collect()
 }
 
 /// What the history does with what the document said before.
