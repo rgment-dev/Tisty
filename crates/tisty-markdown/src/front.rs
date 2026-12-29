@@ -608,7 +608,7 @@ fn of_several_lines(value: &str) -> bool {
 
 // With `>` a line goes on with the next one and an empty one parts them; with `|` each stands as it is.
 fn joined(folds: bool, below: &[&str]) -> String {
-    let inset = |line: &&&str| line.len() - line.trim_start().len();
+    let inset = |line: &&&str| line.len() - line.trim_start_matches([' ', '\t']).len();
     let least = below.iter().filter(|one| !one.trim().is_empty());
     let least = least.map(|one| inset(&one)).min().unwrap_or_default();
     let lines = below

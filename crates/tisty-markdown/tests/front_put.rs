@@ -181,4 +181,6 @@ fn a_value_of_several_lines_keeps_the_ones_that_are_empty_or_start_with_a_mark()
     assert_eq!(said[1], ("kept", words("a\n  b\n\n# c")));
     assert_eq!(said[2], ("low", words("-5 degrees")));
     assert_eq!(written(&put_in(head, "use", None)).unwrap(), all[1..]);
+    let hard = "---\na: |\n  x\n \u{a0}y\n---\n";
+    assert_eq!(written(hard).unwrap()[0].1, words(" x\n\u{a0}y"));
 }
