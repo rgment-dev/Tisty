@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::things::{LONGEST_PLACE, MadeBy, Settled, Thing, ThingRead};
 use super::{Call, Line, Listed, Maybe, Text};
-use crate::family::{Family, asks, permission, reads, writes};
-use crate::permission::Class;
+use crate::family::{Family, asks, narrowed, reads, writes};
+use crate::permission::{Class, Narrowing};
 
 pub const LONGEST_NAMED: usize = 100;
 pub const LONGEST_AFTER: usize = LONGEST_PLACE;
@@ -14,14 +14,17 @@ const RESTORE: &str = "history.restore";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(READ, Class::Risky),
-        permission(KEEP, Class::Minimal),
-        permission(RESTORE, Class::Medium),
+        narrowed(READ, Class::Risky, Narrowing::OptionalFolder).ready(),
+        narrowed(KEEP, Class::Minimal, Narrowing::OptionalFolder).ready(),
+        narrowed(RESTORE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("history.keep", &[KEEP]),
-        reads("history.list", &[READ]),
-        asks("history.get", &[READ]).may(&["secrets.pass"]).gives(),
+        writes("history.keep", &[KEEP]).ready(),
+        reads("history.list", &[READ]).ready(),
+        asks("history.get", &[READ])
+            .may(&["secrets.pass"])
+            .gives()
+            .ready(),
         asks("history.compare", &[])
             .may(&[
                 READ,
@@ -31,8 +34,9 @@ pub const FAMILY: Family = Family {
                 "store.own",
                 "secrets.pass",
             ])
-            .gives(),
-        asks("history.restore", &[RESTORE]),
+            .gives()
+            .ready(),
+        asks("history.restore", &[RESTORE]).ready(),
     ],
 };
 
@@ -86,8 +90,8 @@ pub struct VersionCard {
     pub at: String,
     /// How many bytes it holds.
     pub bytes: u64,
-    /// Who made it.
-    pub by: MadeBy,
+    /// Who wrote it, or null when Tisty does not know.
+    pub by: Option<MadeBy>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -147,6 +151,10 @@ pub struct Difference {
 pub struct Compared {
     /// Each run of lines, in order.
     pub items: Vec<Difference>,
+    /// Whether how the lines end differs too, which no line shows.
+    pub endings: bool,
+    /// Whether what changed is longer than the lines told of it.
+    pub cut: bool,
     /// How many passwords or keys are covered in them.
     pub veiled: u32,
     /// What to send back as after for the part that follows, or null when this is the last.

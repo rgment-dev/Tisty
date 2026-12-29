@@ -131,8 +131,15 @@ fn page_of_task(session: &Session, id: &str) -> Answer<Option<Task>> {
     }
 }
 
+/// What a document says now, and what it would say with an earlier version put back.
+pub struct Returning {
+    pub now: String,
+    pub will: String,
+    task: Option<Task>,
+}
+
 /// A task's page comes back with its words alone: its boxes stay as the task has them, since the file's may be stale.
-pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<docs::Doc> {
+pub fn returning(session: &mut Session, id: &str, was: &str) -> Answer<Returning> {
     // Only the task's own words hold its boxes: a step's page comes back like any document.
     let task = match task_docs::owned(id) {
         Some(_) => {
@@ -143,16 +150,35 @@ pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<docs::Doc>
     };
     writable(&session.state, id)?;
     super::agents_homes::read_here(session, id)?;
-    let root = session.paths.docs();
-    let now = docs::read(&root, id)
+    let now = docs::read(&session.paths.docs(), id)
         .map_err(|e| blamed(channel::WINDOW, "a document could not be read", e))?;
-    let was = match &task {
+    let will = match &task {
         Some(task) => stages::ticked(task, was),
         None => task_docs::with_task_kept(&now, was),
     };
-    if docs::unchanged(&now, &was) {
-        return Err(Refusal::of("versionSame"));
+    match docs::unchanged(&now, &will) {
+        true => Err(Refusal::of("versionSame")),
+        false => Ok(Returning { now, will, task }),
     }
+}
+
+pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<docs::Doc> {
+    let coming = returning(session, id, was)?;
+    returned(session, id, coming, |writer| writer)
+}
+
+/// `kept` says how the history takes what the document said until now.
+pub fn returned(
+    session: &mut Session,
+    id: &str,
+    Returning {
+        now,
+        will: was,
+        task,
+    }: Returning,
+    kept: impl for<'a> FnOnce(history::Writer<'a>) -> history::Writer<'a>,
+) -> Answer<docs::Doc> {
+    let root = session.paths.docs();
     let print = attach::printed(now.as_bytes());
     let undone = session
         .state
@@ -165,10 +191,11 @@ pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<docs::Doc>
                 .is_some_and(|done| done.undone_by(&now, &was))
         })
         .map(|one| one.id);
-    let made = docs::rewrite(&root, &session.writer(), id, &was, &print).map_err(|e| match e {
-        tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
-        _ => blamed(channel::WINDOW, "a document could not be written", e),
-    })?;
+    let made =
+        docs::rewrite(&root, &kept(session.writer()), id, &was, &print).map_err(|e| match e {
+            tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
+            _ => blamed(channel::WINDOW, "a document could not be written", e),
+        })?;
     let whole = match made {
         docs::Rewrite::Moved => return Err(Refusal::about("documentMoved", id)),
         docs::Rewrite::Made { whole, .. } => whole,

@@ -39,4 +39,10 @@ export interface Door {
   readonly does: "reads" | "writes" | "asks";
 }
 
-export const DOORS: Readonly<Record<string, Door>> = {};
+export const DOORS: Readonly<Record<string, Door>> = {
+  "history.compare": { any: [], does: "asks" },
+  "history.get": { any: ["history.read"], does: "asks" },
+  "history.keep": { any: ["history.keep"], does: "writes" },
+  "history.list": { any: ["history.read"], does: "reads" },
+  "history.restore": { any: ["history.restore"], does: "asks" },
+};

@@ -225,6 +225,7 @@ pub const LINKED: &[&str] = &[
 
 pub const READ: &str = "docs.read";
 const WRITE: &str = "docs.write";
+const HISTORY: &str = "history.";
 pub const LOCKED: &str = "docs.locked";
 pub const PRIVATE: &str = "docs.private";
 
@@ -488,6 +489,8 @@ pub fn reaches(record: &Installed, permission: &str, target: Target<'_>) -> bool
     let named = |kind: &String| match permission {
         READ => reads_type(record, kind),
         WRITE => kind == DIARY && writes_the_diary(record),
+        // Reading what is kept apart lets nobody into its history, which is asked for on its own.
+        one if one.starts_with(HISTORY) => reads_type(record, kind) && covered(),
         _ => false,
     };
     let granted = match target {

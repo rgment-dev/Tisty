@@ -344,6 +344,8 @@
   "pluginWriteYesKeeps": "Le garder à jour",
   "pluginWriteStrikesTitle": "{{name}} veut retirer une partie d'un document",
   "pluginWriteYesStrikes": "Retirer",
+  "pluginWriteReturnsTitle": "{{name}} veut ramener un document à une version antérieure",
+  "pluginWriteYesReturns": "Revenir à cette version",
   "pluginWriteCut": "Il est plus long que ce qui est montré ici. La sauvegarde le garde en entier.",
   "pluginWriteWhole": "Il est trop long pour être comparé ligne par ligne, voici donc tout ce qui entre.",
   "pluginWriteWholeEnd": "Fin du fichier.",
