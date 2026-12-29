@@ -248,3 +248,43 @@ fn a_refused_capture_hands_over_what_was_to_be_filed() {
 
     assert_eq!(left, Some(ops));
 }
+
+fn document(session: &mut Session, told: bool) -> String {
+    let file = crate::answers::papers::made_with(session, None, None, "# Trip\n")
+        .unwrap()
+        .id;
+    if told {
+        let body = "# Trip\n\nAside.\n";
+        tisty_core::docs::write(&session.paths.docs(), &file, body).unwrap();
+        let talking = tisty_core::event::Whence::default().talking(true);
+        session.words_from(talking, |now| now.retell(&file, body, None));
+    }
+    assert_eq!(session.state.talked_in(&file), told);
+    file
+}
+
+#[test]
+fn a_task_captured_in_a_document_an_agent_told_is_marked_and_in_any_other_is_not() {
+    for told in [true, false] {
+        let room = tempfile::tempdir().unwrap();
+        let mut session = opened(room.path());
+        let file = document(&mut session, told);
+        let born = serde_json::from_value(serde_json::json!({ "doc": file, "before": "# Trip\n" }))
+            .unwrap();
+
+        let task = filed(
+            &mut session,
+            "book the train",
+            "en",
+            None,
+            None,
+            Some(born),
+            None,
+        )
+        .unwrap();
+
+        assert!(task.source.as_deref().unwrap().starts_with(&file));
+        let expected: Vec<_> = if told { vec![task.id] } else { Vec::new() };
+        assert_eq!(task.talked.into_iter().collect::<Vec<_>>(), expected);
+    }
+}

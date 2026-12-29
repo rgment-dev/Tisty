@@ -1,12 +1,14 @@
 use crate::Pen;
 use crate::closing::{THIS_TIME, held, said_in, summed, this_time};
-use crate::event::{LogAdd, Op};
+use crate::event::{LogAdd, Op, Telling};
 use crate::model::TaskId;
 use crate::{Paths, State, Store};
 
 pub struct Closing {
     pub ops: Vec<Op>,
     pub said: Option<String>,
+    /// Of `ops`: a round's words leave the page for a note, with the mark they had there.
+    pub telling: Telling,
 }
 
 fn logged(id: TaskId, words: String) -> Op {
@@ -32,6 +34,7 @@ pub fn closing_words(
     let nothing = Closing {
         ops: Vec::new(),
         said: None,
+        telling: Telling::None,
     };
     let Some(task) = state.tasks.get(&id).filter(|one| one.is_open()) else {
         return nothing;
@@ -50,6 +53,7 @@ pub fn closing_words(
                 vec![logged(id, summary.to_string())]
             },
             said: None,
+            telling: Telling::None,
         };
     }
     let said = page(paths, state, id)
@@ -59,9 +63,16 @@ pub fn closing_words(
     if words.is_empty() {
         return nothing;
     }
+    let talked = said.is_some()
+        && crate::task_docs::of(state, crate::task_docs::owner(state, id))
+            .is_some_and(|kept| kept.talked);
     Closing {
         ops: vec![logged(id, words.join("\n\n"))],
         said,
+        telling: match talked {
+            true => Telling::All,
+            false => Telling::None,
+        },
     }
 }
 

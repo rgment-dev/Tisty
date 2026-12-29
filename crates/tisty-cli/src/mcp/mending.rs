@@ -3,7 +3,7 @@ use tisty_core::Paths;
 use tisty_core::Pen;
 
 use tisty_core::State;
-use tisty_core::event::{LogEdit, Op, StepAdd, StepRef, StepText, TaskPatch};
+use tisty_core::event::{LogEdit, Op, StepAdd, StepRef, StepText, TaskPatch, Telling};
 use tisty_core::model::{StepId, Task, TaskId};
 
 use super::asked::text;
@@ -234,20 +234,24 @@ pub(super) fn unplan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         None => (None, None, None),
     };
     let target = there.as_ref().map(|(one, _)| *one);
+    let named_after = fresh_under.as_ref().is_some_and(|sought| sought.alone);
+    let telling = handed_telling(task, &ids, &ops, target.filter(|_| named_after));
     let written = store
-        .write_unless(ops, |events| {
-            let held = State::replay(events);
-            let gone = |one: TaskId| held.tasks.get(&one).is_none_or(unsteady);
-            gone(id)
-                || (fresh_under.is_none() && target.is_some_and(gone))
-                || fresh_under
-                    .as_ref()
-                    .is_some_and(|sought| gone(sought.anchor) || sought.found_in(&held))
-                || held.tasks.get(&id).is_some_and(|now| {
-                    !ids.iter().all(|one| {
-                        now.step(*one).is_some_and(|step| !step.done) && !held_back(now, *one)
+        .telling_while(telling, |store| {
+            store.write_unless(ops, |events| {
+                let held = State::replay(events);
+                let gone = |one: TaskId| held.tasks.get(&one).is_none_or(unsteady);
+                gone(id)
+                    || (fresh_under.is_none() && target.is_some_and(gone))
+                    || fresh_under
+                        .as_ref()
+                        .is_some_and(|sought| gone(sought.anchor) || sought.found_in(&held))
+                    || held.tasks.get(&id).is_some_and(|now| {
+                        !ids.iter().all(|one| {
+                            now.step(*one).is_some_and(|step| !step.done) && !held_back(now, *one)
+                        })
                     })
-                })
+            })
         })
         .map_err(hitch)?;
     if written.is_none() {
@@ -322,6 +326,20 @@ pub(super) fn unplan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         kept["companion_made"] = json!(fresh_under.is_some());
     }
     Ok(told(said, kept))
+}
+
+// A step handed on keeps the mark of an agent it had, and so does a part whose title says that of its task.
+fn handed_telling(task: &Task, ids: &[StepId], ops: &[Op], named_after: Option<TaskId>) -> Telling {
+    let fresh = ops.iter().filter_map(|op| match op {
+        Op::StepAdd { d, .. } => Some(d.step),
+        _ => None,
+    });
+    let steps = fresh
+        .zip(ids)
+        .filter(|(_, was)| task.talked.contains(was))
+        .map(|(now, _)| now);
+    let title = named_after.filter(|_| task.talked.contains(&task.id));
+    Telling::These(steps.chain(title).collect())
 }
 
 fn handed_to<'a>(

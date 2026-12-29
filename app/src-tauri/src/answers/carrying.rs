@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use tisty_core::event::Telling;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Paths};
 
@@ -585,7 +586,8 @@ pub async fn docs_unpack(
         })
         .collect();
     let mut held = held(&session);
-    if let Err(e) = held.commit_all(ops) {
+    let telling = Telling::These(landed.talked.clone());
+    if let Err(e) = held.telling(telling, |now| now.commit_all(ops)) {
         let papers = held.paths.docs();
         for file in files {
             let _ = docs::remove(&papers, &file);

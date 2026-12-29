@@ -1,5 +1,5 @@
 use super::{closing_words, round_cleared};
-use crate::event::{DeviceId, Op, TaskAdd};
+use crate::event::{DeviceId, Op, TaskAdd, Telling, Whence};
 use crate::{Paths, State, Store};
 use ulid::Ulid;
 
@@ -256,4 +256,39 @@ fn a_step_of_this_time_that_holds_a_record_stays_in_the_next_round() {
     let mut left = next_steps(&room, id);
     left.sort();
     assert_eq!(left, vec!["buy a cake", "water"]);
+}
+
+#[test]
+fn the_note_of_a_round_keeps_the_mark_of_the_page_it_was_written_on() {
+    for told in [true, false] {
+        let mut room = room();
+        let id = room.task(true);
+        room.store.words_from(Some(Whence::default().talking(told)));
+        room.paged(id, "## Esta vez\n\nSe secó.\n");
+        room.store.words_from(None);
+        let state = room.state();
+
+        let closing = closing_words(&room.paths, &mut room.store, &state, id, Some("Bien"));
+
+        let expected = match told {
+            true => Telling::All,
+            false => Telling::None,
+        };
+        assert_eq!(closing.telling, expected);
+    }
+}
+
+#[test]
+fn a_page_made_from_the_words_of_a_task_an_agent_told_is_marked_whoever_writes_on_it() {
+    for told in [true, false] {
+        let mut room = room();
+        room.store.words_from(Some(Whence::default().talking(told)));
+        let id = room.task(false);
+        room.store.words_from(None);
+
+        room.paged(id, "Mine.\n");
+
+        let state = room.state();
+        assert_eq!(crate::task_docs::of(&state, id).unwrap().talked, told);
+    }
 }

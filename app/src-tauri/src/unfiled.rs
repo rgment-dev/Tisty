@@ -172,9 +172,10 @@ pub fn filed(session: &mut Session) -> Vec<String> {
         return done;
     }
     for (at, mut one) in waiting {
-        let wrote = session
-            .store
-            .write_unless(one.ops.clone(), |events| there_already(events, &one.ops));
+        let telling = session.state.telling(&one.ops);
+        let wrote = session.store.telling_while(telling, |store| {
+            store.write_unless(one.ops.clone(), |events| there_already(events, &one.ops))
+        });
         let Err(why) = wrote else {
             dropped(&at);
             done.push(one.text);

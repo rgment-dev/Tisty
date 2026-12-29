@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use tisty_core::event::{DocAdd, FolderAdd, Said};
+use tisty_core::Pen;
+use tisty_core::event::{DocAdd, FolderAdd, Said, Telling, Whence};
 use tisty_core::model::{DocId, FolderId};
 use tisty_core::parcel::{Along, Answer};
 use tisty_core::{DeviceId, Event, Op, Paths, State, attach, docs, order, parcel};
@@ -3097,4 +3098,75 @@ fn a_parcel_leaves_a_common_document_out_of_the_folders_of_agents_it_makes() {
         let rule = there.titled("Rule").folder.unwrap();
         assert!(tisty_core::agents::holds_folder(&there.state, rule));
     }
+}
+
+fn told_by_an_agent(room: &mut Room, id: DocId) {
+    let said = Said::of(&room.body(&room.state.docs[&id].file.clone()));
+    room.seq += 1;
+    let mut event = Event::new(room.dev.clone(), at(room.seq), Op::DocSaid { id, d: said });
+    event.whence = Some(Whence::default().talking(true));
+    room.state.apply(&event);
+}
+
+#[test]
+fn a_parcel_says_which_of_its_documents_an_agent_told_and_marks_only_that_one_on_arrival() {
+    let room = tmp();
+    let mut here = Room::new(room.path(), "mine");
+    let (told, _) = here.doc("# Told\n\nby an agent", None, None);
+    here.doc("# Mine\n\nby hand", None, None);
+    told_by_an_agent(&mut here, told);
+    assert!(here.state.docs[&told].talked);
+    let box_at = room.path().join("marked.tistyx");
+    parcel::write(&here.paths, &here.state, &[], &box_at, &Along::default()).unwrap();
+
+    let there = Room::new(room.path(), "theirs");
+    let (landed, ops) = parcel::read(
+        &there.paths,
+        &there.state,
+        &there.dev,
+        &box_at,
+        &Along::default(),
+    )
+    .unwrap();
+    let mut store = tisty_core::Store::open(there.paths.store(), there.dev.clone()).unwrap();
+    store.telling_while(Telling::These(landed.talked.clone()), |store| {
+        for op in ops {
+            store.write_one(op).unwrap();
+        }
+    });
+
+    let state = State::replay(&store.read_all().unwrap());
+    let marked = |name: &str| {
+        let one = state
+            .docs
+            .values()
+            .find(|one| one.title.as_deref() == Some(name))
+            .unwrap();
+        (one.talked, landed.talked.contains(&one.id))
+    };
+    assert_eq!(landed.talked.len(), 1);
+    assert_eq!(marked("Told"), (true, true));
+    assert_eq!(marked("Mine"), (false, false));
+}
+
+#[test]
+fn a_parcel_whose_manifest_says_nothing_of_agents_is_read_and_marks_nothing() {
+    let room = tmp();
+    let mut here = Room::new(room.path(), "mine");
+    let (told, _) = here.doc("# Told\n\nby an agent", None, None);
+    told_by_an_agent(&mut here, told);
+    let box_at = room.path().join("older.tistyx");
+    parcel::write(&here.paths, &here.state, &[], &box_at, &Along::default()).unwrap();
+    let mut said = 0;
+    reworded(&box_at, |manifest| {
+        for paper in manifest["docs"].as_array_mut().unwrap() {
+            said += usize::from(paper.as_object_mut().unwrap().remove("talked").is_some());
+        }
+    });
+    assert_eq!(said, 1, "the mark travels under this name");
+
+    let mut there = Room::new(room.path(), "theirs");
+    let landed = there.take_in(&box_at);
+
+    assert!(landed.talked.is_empty());
 }
