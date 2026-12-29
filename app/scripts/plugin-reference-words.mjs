@@ -25,6 +25,30 @@ export const TOPICS = [
     is: { en: "Calls to read and write the files outside Tisty that the person approves.", es: "Llamadas para leer y escribir los archivos fuera de Tisty que la persona autoriza." }
   },
   {
+    page: { en: "api-files", es: "api-archivos" },
+    areas: ["places", "files"],
+    title: { en: "Files and folders", es: "Archivos y carpetas" },
+    is: { en: "Calls to ask the person for files and folders, read them and keep them inside Tisty.", es: "Llamadas para pedir archivos y carpetas a la persona, leerlos y guardarlos en Tisty." }
+  },
+  {
+    page: { en: "api-sync-files", es: "api-sincronizar-archivos" },
+    areas: ["mirror"],
+    title: { en: "Sync documents and files", es: "Sincronizar documentos y archivos" },
+    is: { en: "Calls to keep documents and files the same, in one direction or both.", es: "Llamadas para mantener iguales documentos y archivos, en un sentido o en ambos." }
+  },
+  {
+    page: { en: "api-history", es: "api-historial" },
+    areas: ["history", "drafts", "reviews", "activity"],
+    title: { en: "History, drafts and proposals", es: "Historial, borradores y propuestas" },
+    is: { en: "Calls to keep versions and compare them, hold what is not saved yet, propose changes and know what happened to something.", es: "Llamadas para guardar versiones y compararlas, conservar lo que falta guardar, proponer cambios y saber qué pasó con algo." }
+  },
+  {
+    page: { en: "api-talks", es: "api-conversaciones" },
+    areas: ["talks"],
+    title: { en: "Conversations with an agent", es: "Conversaciones con un agente" },
+    is: { en: "Calls to talk with an agent of the person, who approves each message before it is sent.", es: "Llamadas para conversar con un agente de la persona, que aprueba cada mensaje antes de que se envíe." }
+  },
+  {
     page: { en: "api-blocks", es: "api-bloques" },
     areas: ["block", "sheet"],
     title: { en: "Blocks and sheets", es: "Bloques y hojas" },
@@ -44,9 +68,9 @@ export const TOPICS = [
   },
   {
     page: { en: "api-events", es: "api-eventos" },
-    areas: ["command", "capture", "events", "look", "ping"],
-    title: { en: "Commands and events", es: "Comandos y eventos" },
-    is: { en: "Calls Tisty makes to the plugin when the person runs a command, captures a text or something changes.", es: "Llamadas que Tisty hace al plugin cuando la persona ejecuta un comando, captura un texto o algo cambia." }
+    areas: ["command", "capture", "events", "live", "clock", "look", "ping"],
+    title: { en: "Commands, events and alarms", es: "Comandos, eventos y alarmas" },
+    is: { en: "Calls to hear what changes and to set an alarm, and the ones Tisty makes to the plugin when the person runs a command, captures a text or something changes.", es: "Llamadas para enterarse de lo que cambia y poner una alarma, y las que Tisty hace al plugin cuando la persona ejecuta un comando, captura un texto o algo cambia." }
   },
   {
     page: { en: "api-storage", es: "api-datos" },
@@ -56,7 +80,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-system", es: "api-sistema" },
-    areas: ["network", "permissions", "processes", "platform"],
+    areas: ["network", "permissions", "processes", "platform", "device"],
     title: { en: "Network, permissions and system", es: "Red, permisos y sistema" },
     is: { en: "Calls to connect to a site, check a permission and run a script on the computer.", es: "Llamadas para conectarse a un sitio, comprobar un permiso y ejecutar un script en el equipo." }
   },
@@ -141,6 +165,10 @@ export const LABELS = {
 
 export const LIMITS = {
   runningAtOnce: { en: "Calls of the plugin running at the same time, of any kind", es: "Llamadas del plugin en curso al mismo tiempo, de cualquier tipo" },
+  secondsMost: { en: "Seconds it can record", es: "Segundos que puede grabar" },
+  bytesCharacters: { en: "Characters of a file in Base64", es: "Caracteres de un archivo en Base64" },
+  mirrors: { en: "Syncs of the plugin", es: "Sincronizaciones del plugin" },
+  suggestedMost: { en: "Suggested places", es: "Lugares sugeridos" },
   timeoutMs: { en: "Time to respond", es: "Tiempo para responder" },
   callsAtOnce: { en: "Calls of this kind at the same time", es: "Llamadas de este tipo al mismo tiempo" },
   apartMs: { en: "Minimum time between two calls", es: "Tiempo mínimo entre dos llamadas" },
