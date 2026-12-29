@@ -719,6 +719,11 @@ impl Task {
         self.records.iter().find(|one| one.id == id)
     }
 
+    pub(crate) fn step_removed(&mut self, step: StepId) {
+        self.steps.retain(|one| one.id != step);
+        self.settled.remove(&step);
+    }
+
     pub fn important(&self, target: Ulid) -> Option<&Marked> {
         self.marks.get(&target)
     }

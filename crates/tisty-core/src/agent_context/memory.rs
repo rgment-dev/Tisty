@@ -4,7 +4,7 @@ use jiff::Timestamp;
 
 use super::found::Found;
 use super::gate::{Gate, Titled, task_at};
-use super::index::{cut_hash, quoted, stage_word, titled};
+use super::index::{quoted, stage_word, titled};
 use super::{COMPACTED_AT_MOST, MEMORY_AT_MOST, START_HERE_AT_MOST, Subject, made_at};
 use crate::agent_left::Words;
 use crate::model::{LogEntry, RecordKind, RefKind, Status, Step, StepId, Task};
@@ -77,7 +77,7 @@ impl Fields {
 pub(super) fn written(gate: &Gate, subject: Subject, found: &Found) -> Option<Memory> {
     let moves = moves(gate, found);
     let left = gate.state().agent_left.get(&subject.id());
-    let mine = |one: &&Words| gate.another(Some(&one.by)).is_none();
+    let mine = |one: &&Words| !gate.stranger(&one.by);
     let start = left.and_then(|one| one.start_here.as_ref()).filter(mine);
     let compacted = left.and_then(|one| one.compacted.as_ref()).filter(mine);
     let open = open(gate, found);
@@ -134,7 +134,7 @@ fn title_and_name(gate: &Gate, one: &Gathered) -> Option<(String, Titled)> {
         (Some(number), RefKind::Pr, _) => format!("PR {number}"),
         (Some(number), ..) => format!("{kind} {number}"),
         (None, RefKind::Commit, Titled::Own(_)) => match &one.commit {
-            Some(sha) => format!("commit {}", gate.said(&cut_hash(sha), 20)),
+            Some(sha) => format!("commit {}", gate.hash(sha)),
             None => kind.to_owned(),
         },
         (None, RefKind::Branch | RefKind::Worktree, Titled::Own(_)) => match &one.branch {
@@ -197,7 +197,7 @@ fn open(gate: &Gate, found: &Found) -> Vec<Row> {
             });
         }
         let holds_parts = found.tasks.iter().any(|one| one.part_of == Some(task.id));
-        if all.len() == before && !holds_parts {
+        if all.len() == before && !holds_parts && task.resolved.is_none() {
             let at = made_at(task.id).unwrap_or(Timestamp::UNIX_EPOCH);
             let said = Fields::new()
                 .put("what", "task")
@@ -414,15 +414,11 @@ fn fitted(mut parts: Parts) -> Memory {
     const AROUND: usize = 160;
     let long = |rows: &[Row]| -> usize { rows.iter().map(|one| one.line.chars().count()).sum() };
     let fixed = parts.head.chars().count() + parts.tail.chars().count() + AROUND;
-    let mut last = latest(&parts);
-    let mut size = fixed
-        + long(&parts.open)
-        + long(&parts.decided)
-        + long(&parts.trail)
-        + last.chars().count();
-    if size > MEMORY_AT_MOST {
-        size -= last.chars().count();
-        last.clear();
+    let mut size = fixed + long(&parts.open) + long(&parts.decided) + long(&parts.trail);
+    while parts.trail.len() > TRAIL_KEPT
+        && size + latest(&parts, MEMORY_AT_MOST).chars().count() > MEMORY_AT_MOST
+    {
+        size -= parts.trail.pop().map_or(0, |one| one.line.chars().count());
     }
     while size > MEMORY_AT_MOST {
         let Some(gone) = sacrificed(&mut parts) else {
@@ -430,6 +426,7 @@ fn fitted(mut parts: Parts) -> Memory {
         };
         size -= gone.line.chars().count();
     }
+    let last = latest(&parts, MEMORY_AT_MOST.saturating_sub(size));
     let shown: usize = parts.trail.iter().map(|one| one.many).sum();
     let mut text = parts.head;
     for (name, rows) in [
@@ -483,8 +480,9 @@ fn sacrificed(parts: &mut Parts) -> Option<Row> {
     rows.into_iter().find_map(Vec::pop)
 }
 
-/// The last thing of each kind that the trail no longer shows.
-fn latest(parts: &Parts) -> String {
+/// The last thing of each kind that the trail no longer shows, as many as there is room for.
+fn latest(parts: &Parts, room: usize) -> String {
+    const HEAD: &str = "last:\n";
     const KINDS: [RefKind; 5] = [
         RefKind::Worktree,
         RefKind::Ticket,
@@ -500,11 +498,14 @@ fn latest(parts: &Parts) -> String {
     let mut text = String::new();
     for kind in KINDS.into_iter().filter(|one| !shown.contains_key(one)) {
         if let Some(one) = parts.all.iter().find(|one| one.kind == Some(kind)) {
-            text.push_str(&format!("  {}: {}\n", kind.name(), one.line));
+            let line = format!("  {}: {}\n", kind.name(), one.line);
+            if HEAD.len() + text.chars().count() + line.chars().count() <= room {
+                text.push_str(&line);
+            }
         }
     }
     match text.is_empty() {
         true => text,
-        false => format!("last:\n{text}"),
+        false => format!("{HEAD}{text}"),
     }
 }

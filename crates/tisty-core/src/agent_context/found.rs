@@ -1,9 +1,11 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use tisty_markdown::named::{Named, spots};
+use tisty_markdown::refs::{Kind, Ref};
 
-use super::Subject;
-use super::gate::Gate;
+use super::gate::{Gate, task_at};
+use super::labels;
+use super::names::Meant;
+use super::{About, Subject};
 use crate::links::Brain;
 use crate::model::{DocId, Kept, Task, TaskId};
 use crate::references::{Aim, Gathered, Origin, gathered, linked_in};
@@ -11,6 +13,8 @@ use crate::task_state::last_moved;
 
 /// Past this, what moved longest ago is only counted.
 const TASKS_AT_MOST: usize = 60;
+/// Far past what an index has room for: past it a text is only links.
+const LINKS_AT_MOST: usize = 2_000;
 
 pub(super) struct Found<'a> {
     /// What the memory is read from: the task itself, or the tasks a document belongs with, and the parts of each.
@@ -85,12 +89,13 @@ pub(super) fn found<'a>(gate: &Gate<'a>, subject: Subject<'a>) -> Found<'a> {
         own_links.into_iter().map(|one| (None, one)).collect();
     for task in &tasks {
         // What the words of a linked task name in passing is that task's to tell.
-        let read = (Some(task.id) == own).then_some(docs.as_path());
+        let itself = Some(task.id) == own;
+        let read = (itself && gate.pages_told(task)).then_some(docs.as_path());
         let (named, put): (Vec<_>, Vec<_>) = gathered(gate.state(), read, task)
             .into_iter()
             .partition(|one| one.from == Origin::Link);
         references.extend(put.iter().map(|one| (Some(*task), one.clone())));
-        if read.is_some() {
+        if itself {
             references.extend(named.into_iter().map(|one| (Some(*task), one)));
         }
         kept.insert(task.id, put);
@@ -107,48 +112,43 @@ pub(super) fn found<'a>(gate: &Gate<'a>, subject: Subject<'a>) -> Found<'a> {
 
 /// What a document's own words lead to. What another person wrote is followed by its address alone: by a title they could
 /// name whatever they liked.
-fn written_in(gate: &Gate, kept: &Kept) -> Vec<Gathered> {
+fn written_in<'a>(gate: &Gate<'a>, kept: &'a Kept) -> Vec<Gathered> {
     let state = gate.state();
     let docs = gate.asking.paths.docs();
     let Ok(body) = crate::docs::read(&docs, &kept.file) else {
         return Vec::new();
     };
-    let mut all = linked_in(state, &body);
-    if gate.author(kept).is_none() {
-        for spot in spots(&body) {
-            let target = match spot.named {
-                Named::Id(id) => id
-                    .parse::<TaskId>()
-                    .ok()
-                    .and_then(|id| gate.task(id))
-                    .map(super::gate::task_at),
-                Named::Wiki(title) => titled(gate, &title),
-                Named::Quoted(_) => None,
-            };
-            let link = target.map(|target| linked_in(state, &format!("[]({target})")));
-            all.extend(link.into_iter().flatten());
-        }
+    let leads = labels::leads(&body, LINKS_AT_MOST);
+    let mut links = leads.links;
+    if !gate.theirs(kept) {
+        let address = |target: String| Ref {
+            kind: Kind::Link,
+            target,
+            label: None,
+        };
+        let ids = body.split(|one: char| !one.is_ascii_alphanumeric());
+        let ids = ids.filter_map(|one| gate.task(one.parse().ok()?));
+        links.extend(ids.take(LINKS_AT_MOST).map(|one| address(task_at(one))));
+        let titled = leads.titles.iter().filter_map(|named| titled(gate, named));
+        links.extend(titled.map(address));
     }
-    let mut seen = HashSet::new();
-    all.retain(|one| seen.insert(one.id) && !leads_to(gate, one, kept.id));
+    let mut all = linked_in(state, links);
+    all.retain(|one| !leads_to(gate, one, kept.id));
     all
 }
 
 // Two things of one title are told apart by nothing, so neither is meant.
-fn titled(gate: &Gate, title: &str) -> Option<String> {
-    let state = gate.state();
-    let sought = crate::text::folded(title.trim());
-    let mut named = state.docs.values().filter(|one| {
-        one.title
-            .as_deref()
-            .is_some_and(|said| crate::text::folded(said.trim()) == sought)
+fn titled(gate: &Gate, named: &[String]) -> Option<String> {
+    let told = named.iter().find_map(|one| match gate.meant(one) {
+        Meant::Told(all) => Some(all),
+        _ => None,
+    })?;
+    let mut docs = told.into_iter().filter_map(|one| match one {
+        About::Doc(id) => gate.doc(id),
+        About::Task(_) => None,
     });
-    let one = named.next()?;
-    let alone = named.next().is_none() && gate.author(one).is_none();
-    alone
-        .then(|| gate.doc(one.id))
-        .flatten()
-        .map(|one| gate.doc_at(one))
+    let one = docs.next()?;
+    docs.next().is_none().then(|| gate.doc_at(one))
 }
 
 fn leads_to(gate: &Gate, one: &Gathered, doc: DocId) -> bool {
@@ -157,21 +157,21 @@ fn leads_to(gate: &Gate, one: &Gathered, doc: DocId) -> bool {
     )
 }
 
-fn linked_to(gate: &Gate, kept: &Kept, own_links: &[Gathered]) -> BTreeSet<TaskId> {
+fn linked_to<'a>(gate: &Gate<'a>, kept: &'a Kept, own_links: &[Gathered]) -> BTreeSet<TaskId> {
     let state = gate.state();
     // Another person's words choose nothing of the person's: what they lead to stays a line of the index.
-    let mine = gate.author(kept).is_none();
+    let mine = !gate.theirs(kept);
     let named = own_links.iter().filter(|_| mine).filter_map(|one| {
         match Aim::at(state, one.target.as_deref()?) {
             Aim::Task(id) => Some(id),
             _ => None,
         }
     });
-    let mut all: BTreeSet<TaskId> = named.chain(kept.with_task).collect();
+    let mut all: BTreeSet<TaskId> = named.chain(kept.with_task.filter(|_| mine)).collect();
     let id = kept.id.to_string();
     let names = |text: &str| {
         (text.contains(&kept.file) || text.contains(&id))
-            && linked_in(state, text)
+            && linked_in(state, crate::refs::extract(text))
                 .iter()
                 .any(|one| leads_to(gate, one, kept.id))
     };

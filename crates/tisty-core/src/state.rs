@@ -478,24 +478,14 @@ impl State {
             Op::StepAdd { id, d } => self.with_task(*id, |t| add_step(t, d)),
             Op::StepDone { id, d } => self.step_marked(event, *id, d.step, true),
             Op::StepUndone { id, d } => self.step_marked(event, *id, d.step, false),
-            Op::StepSaid { id, d } if self.tasks.get(id).is_some_and(Task::is_open) => {
-                self.with_step(*id, d.step, |s| s.said = !s.done && s.dropped.is_none());
-                self.step_settled(event, *id, d.step, false);
-            }
-            Op::StepSaid { .. } => {}
-            Op::StepUnsaid { id, d } => {
-                self.with_step(*id, d.step, |s| s.said = false);
-                self.step_settled(event, *id, d.step, false);
-            }
+            Op::StepSaid { id, d } => self.step_said(event, *id, d.step, true),
+            Op::StepUnsaid { id, d } => self.step_said(event, *id, d.step, false),
             Op::StepText { id, d } => self.with_step(*id, d.step, |s| s.reword(&d.text)),
             Op::StepReorder { id, d } => {
                 self.with_step(*id, d.step, |s| s.order = d.order.clone());
                 self.with_task(*id, sort_steps);
             }
-            Op::StepRemove { id, d } => self.with_task(*id, |t| {
-                t.steps.retain(|s| s.id != d.step);
-                t.settled.remove(&d.step);
-            }),
+            Op::StepRemove { id, d } => self.with_task(*id, |t| t.step_removed(d.step)),
             Op::StepDrop { .. }
             | Op::StepUndrop { .. }
             | Op::TaskRecord { .. }
@@ -674,6 +664,16 @@ impl State {
             }
         });
         self.step_settled(event, task, step, done && !was);
+    }
+
+    fn step_said(&mut self, event: &Event, task: TaskId, step: StepId, said: bool) {
+        if said && !self.tasks.get(&task).is_some_and(Task::is_open) {
+            return;
+        }
+        self.with_step(task, step, |s| {
+            s.said = said && !s.done && s.dropped.is_none()
+        });
+        self.step_settled(event, task, step, false);
     }
 
     // A second tick of what was ticked already moves nothing; a tick over an agent's word does.

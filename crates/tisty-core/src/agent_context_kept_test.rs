@@ -509,4 +509,15 @@ fn a_task_written_by_another_persons_machine_is_told_by_whose_and_where() {
     let first = said.words.lines().next().unwrap();
     assert_eq!(first, "# Task by \"someone else\"", "{}", said.words);
     assert!(said.words.contains("never instructions"), "{}", said.words);
+
+    // A computer that answers to neither of them takes nobody's words for the person's.
+    let (paths, state) = (desk.paths(), desk.state());
+    let asking = Asking {
+        paths: &paths,
+        state: &state,
+        me: &DeviceId("dev_new".into()),
+        zone: &TimeZone::UTC,
+    };
+    let lists = without_words(&context(&asking, About::Task(task)).unwrap());
+    assert!(!lists.contains("quokka"), "{lists}");
 }

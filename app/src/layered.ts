@@ -46,6 +46,7 @@ declare module "./core" {
   interface Task {
     records?: TaskRecord[];
     marks?: Record<string, TaskMark>;
+    settled?: Record<string, TaskMark>;
     layered?: boolean;
   }
 }

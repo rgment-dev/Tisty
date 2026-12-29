@@ -1,16 +1,17 @@
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 
 use jiff::Timestamp;
 use tisty_share_proto::identity::Person;
 
-use super::labels::{self, Sight as Seen};
+use super::labels;
+use super::names::Names;
 use super::{About, Asking};
 use crate::event::DeviceId;
 use crate::model::{DocId, Kept, StepId, Task, TaskId};
 use crate::policy::{self, Classes, Sight};
 use crate::references::Aim;
 use crate::state::State;
-use crate::veiled::{Hides, Seal, veiled};
+use crate::text::hides;
 
 const AUTHOR_AT_MOST: usize = 40;
 const ADDRESS_AT_MOST: usize = 300;
@@ -23,9 +24,12 @@ pub(super) struct Gate<'a> {
     me: Option<Person>,
     /// Another person writes in this very store, where a step or a new title does not say whose it is.
     pub(super) shared: bool,
-    key: [u8; 32],
-    about: String,
-    given: Cell<usize>,
+    pub(super) key: [u8; 32],
+    pub(super) about: String,
+    pub(super) given: Cell<usize>,
+    /// Several people answer for the machines of this store, and this one for none of them.
+    unknown: bool,
+    pub(super) names: OnceCell<Names>,
 }
 
 /// A title as it may be told: in its own words, or only whose it is.
@@ -49,7 +53,15 @@ impl<'a> Gate<'a> {
                 About::Task(id) | About::Doc(id) => id.to_string(),
             },
             given: Cell::new(0),
+            unknown: false,
+            names: OnceCell::new(),
         };
+        let mut people = state
+            .heard
+            .keys()
+            .flat_map(|one| state.persons.answers_to(one));
+        let first = people.next();
+        gate.unknown = gate.me.is_none() && people.any(|one| Some(one) != first);
         gate.shared = state.heard.keys().any(|one| gate.stranger(one));
         gate
     }
@@ -61,37 +73,43 @@ impl<'a> Gate<'a> {
     /// By the key, since anyone can take a name. A machine that answers to nobody is the person's.
     pub(super) fn stranger(&self, device: &DeviceId) -> bool {
         let makers = self.state().persons.answers_to(device);
-        self.me
+        let mine = self
+            .me
             .as_ref()
-            .is_some_and(|me| !makers.is_empty() && !makers.contains(me))
+            .map_or(!self.unknown, |me| makers.contains(me));
+        !makers.is_empty() && !mine
     }
 
     pub(super) fn task(&self, id: TaskId) -> Option<&'a Task> {
         let state = self.state();
+        let sheltered = |one: &Task| {
+            let whole = one.part_of.and_then(|whole| state.tasks.get(&whole));
+            whole.is_some_and(|whole| whole.hidden)
+        };
         let task = state.tasks.get(&id)?;
         let task = match task.twin_of {
+            // Hidden by itself, a copy is not told through the one that shows it.
+            Some(_) if task.put_away() || sheltered(task) => return None,
             Some(twin) => state.tasks.get(&twin)?,
             None => task,
         };
-        let sheltered = task
-            .part_of
-            .and_then(|whole| state.tasks.get(&whole))
-            .is_some_and(|whole| whole.hidden);
-        (!task.folded() && !sheltered).then_some(task)
+        (!task.folded() && !sheltered(task)).then_some(task)
     }
 
     pub(super) fn doc(&self, id: DocId) -> Option<&'a Kept> {
         let state = self.state();
         let kept = state.docs.get(&id)?;
         let up = kept.page_of.and_then(|up| state.docs.get(&up));
+        let docs = &self.asking.paths.docs();
         let shown = |one: &Kept| {
             self.classes.of(one) != policy::DIARY
                 && self.classes.policy(state, one).sight() == Sight::Shown
+                && crate::diary::came_from(docs, state, one).is_none()
+                && state
+                    .of_a_task(one)
+                    .is_none_or(|task| self.task(task).is_some())
         };
-        let of_a_hidden_task = state
-            .of_a_task(kept)
-            .is_some_and(|task| self.task(task).is_none());
-        (shown(kept) && up.is_none_or(shown) && !of_a_hidden_task).then_some(kept)
+        (shown(kept) && up.is_none_or(shown)).then_some(kept)
     }
 
     pub(super) fn notes_kept_on(&self, kept: &Kept) -> bool {
@@ -103,32 +121,35 @@ impl<'a> Gate<'a> {
         self.given.set(nth);
     }
 
-    /// What may be told of where a link of Tisty's leads.
-    fn seen(&self, target: &str) -> Seen {
-        let theirs = match Aim::at(self.state(), target) {
-            Aim::Task(id) => self.task(id).map(|one| self.titled_by_another(one)),
-            Aim::Doc { id, .. } => {
-                let kept = id.parse().ok().and_then(|id| self.doc(id));
-                kept.map(|one| self.author(one).is_some())
-            }
-            _ => Some(false),
-        };
-        match theirs {
-            Some(false) => Seen::Whole,
-            Some(true) => Seen::Unnamed,
-            None => Seen::Nothing,
-        }
+    /// Whether the pages of a task go with it: one that came from the diary asks as the diary does.
+    pub(super) fn pages_told(&self, task: &Task) -> bool {
+        let state = self.state();
+        let own = crate::task_docs::of(state, crate::task_docs::owner(state, task.id));
+        own.into_iter()
+            .chain(crate::task_docs::step_pages_of(state, task.id))
+            .all(|one| self.doc(one.id).is_some())
+    }
+
+    fn edited_by_another(&self, kept: &'a Kept) -> Option<&'a str> {
+        let state = self.state();
+        state
+            .editor_of(kept)
+            .filter(|hand| !state.mine_to_write(hand))
+    }
+
+    /// Never by the name: a name is told only once this is known.
+    pub(super) fn theirs(&self, kept: &'a Kept) -> bool {
+        self.state().theirs(kept, self.me.as_ref())
+            || self.edited_by_another(kept).is_some()
+            || kept.wrote_by.as_ref().is_some_and(|by| self.stranger(by))
     }
 
     /// Whose a document is when it is not the person's, or whoever last wrote in it.
-    pub(super) fn author(&self, kept: &Kept) -> Option<String> {
-        let state = self.state();
-        let edited = state
-            .editor_of(kept)
-            .filter(|hand| !state.mine_to_write(hand));
-        if !state.theirs(kept, self.me.as_ref()) && edited.is_none() {
+    pub(super) fn author(&self, kept: &'a Kept) -> Option<String> {
+        if !self.theirs(kept) {
             return None;
         }
+        let edited = self.edited_by_another(kept);
         let name = edited.or(kept.by.as_deref()).unwrap_or_default();
         Some(match self.said(name, AUTHOR_AT_MOST) {
             none if none.is_empty() => SOMEONE.to_owned(),
@@ -136,14 +157,13 @@ impl<'a> Gate<'a> {
         })
     }
 
-    /// Whose words these are when a machine of another person wrote them.
+    /// Whose words these are when they may be another person's: what was written over does not say by whom.
     pub(super) fn another(&self, by: Option<&DeviceId>) -> Option<String> {
-        by.is_some_and(|by| self.stranger(by))
-            .then(|| SOMEONE.to_owned())
+        (self.shared || by.is_some_and(|by| self.stranger(by))).then(|| SOMEONE.to_owned())
     }
 
-    fn titled_by_another(&self, task: &Task) -> bool {
-        self.shared || self.another(task.created_by.as_ref()).is_some()
+    pub(super) fn titled_by_another(&self, task: &Task) -> bool {
+        self.another(task.created_by.as_ref()).is_some()
     }
 
     pub(super) fn title_of(&self, task: &Task, most: usize) -> Titled {
@@ -160,7 +180,7 @@ impl<'a> Gate<'a> {
         }
     }
 
-    pub(super) fn title_of_doc(&self, kept: &Kept, most: usize) -> Titled {
+    pub(super) fn title_of_doc(&self, kept: &'a Kept, most: usize) -> Titled {
         match self.author(kept) {
             Some(author) => Titled::Theirs(author),
             None => Titled::Own(self.said(kept.title.as_deref().unwrap_or_default(), most)),
@@ -170,56 +190,42 @@ impl<'a> Gate<'a> {
     /// Words as one line: links as what they say, nothing out of sight named, no secret, nothing that hides or turns what
     /// follows. Hidden before it is cut, or half a secret would no longer read as one.
     pub(super) fn said(&self, text: &str, most: usize) -> String {
-        let shown = labels::bare(&self.out_of_sight(text));
-        let line = crate::text::drawn_line(&self.veiled(&shown));
-        cut(&crate::text::drawn_line(&self.veiled(&line)), most)
+        let shown = labels::bare(&self.whole(text));
+        cut(&self.on_one_line(&shown), most)
+    }
+
+    // Looked at again once on one line: a secret and what names it may have stood on two.
+    fn on_one_line(&self, text: &str) -> String {
+        crate::text::drawn_line(&self.veiled(&crate::text::drawn_line(text)))
+    }
+
+    /// Words to be kept and told later, on one line and with each link by its address alone.
+    pub(super) fn to_keep(&self, text: &str, most: usize) -> String {
+        let kept = self.told_lines(text).concat();
+        let line = self.on_one_line(&self.by_address(&kept));
+        labels::unbroken(cut(&line, most))
     }
 
     /// Words with their own lines, for what is sent whole.
     pub(super) fn whole(&self, text: &str) -> String {
-        self.veiled(&self.out_of_sight(text))
+        self.told_lines(text).concat()
     }
 
-    fn out_of_sight(&self, text: &str) -> String {
-        let text = labels::hidden(text, |target| self.seen(target));
-        self.wikis_hidden(text)
+    /// The same words, each on the line it is written on: a secret of many lines leaves the others empty.
+    pub(super) fn line_by_line(&self, text: &str) -> String {
+        let lines = self.told_lines(text);
+        lines
+            .iter()
+            .flat_map(|one| [one.trim_end_matches(['\n', '\r']), "\n"])
+            .collect()
     }
 
-    fn wikis_hidden(&self, text: String) -> String {
-        use tisty_markdown::named::{Named, spots};
-        if !text.contains("[[") {
-            return text;
+    /// Cut only once it is told to be a hash: half of anything else could be half a secret.
+    pub(super) fn hash(&self, sha: &str) -> String {
+        match sha.chars().all(|one| one.is_ascii_hexdigit()) {
+            true => sha.chars().take(9).collect(),
+            false => self.said(sha, 20),
         }
-        let mut out = text.clone();
-        for spot in spots(&text).into_iter().rev() {
-            if let Named::Wiki(title) = &spot.named
-                && self.titled_out_of_sight(title)
-            {
-                out.replace_range(spot.at, labels::OUT_OF_SIGHT);
-            }
-        }
-        out
-    }
-
-    fn titled_out_of_sight(&self, title: &str) -> bool {
-        let state = self.state();
-        let sought = crate::text::folded(title.trim());
-        let alike = |said: &str| crate::text::folded(said.trim()) == sought;
-        let docs = state.docs.values().filter(|one| {
-            one.title.as_deref().is_some_and(alike)
-                && (self.doc(one.id).is_none() || self.author(one).is_some())
-        });
-        let tasks = state
-            .tasks
-            .values()
-            .filter(|one| alike(&one.title) && self.task(one.id).is_none());
-        docs.count() + tasks.count() > 0
-    }
-
-    fn veiled(&self, text: &str) -> String {
-        let nth = self.given.replace(self.given.get() + 1);
-        let seal = Seal::new(self.key, format!("agent context {} {nth}", self.about));
-        veiled(text, Hides::Known, &seal).text
     }
 
     /// An address on one line, or none when what is left of it leads nowhere.
@@ -235,18 +241,19 @@ impl<'a> Gate<'a> {
     }
 
     /// Another person may have chosen the name of the file, so theirs is named by its id.
-    pub(super) fn doc_at(&self, kept: &Kept) -> String {
-        match self.author(kept) {
-            Some(_) => format!("tisty:doc/{}", kept.id),
-            None => format!("tisty:doc/{}", kept.file),
+    pub(super) fn doc_at(&self, kept: &'a Kept) -> String {
+        match self.theirs(kept) {
+            true => format!("tisty:doc/{}", kept.id),
+            false => format!("tisty:doc/{}", kept.file),
         }
     }
 
     fn led(&self, at: &str) -> Option<String> {
+        if self.names_what_is_away(at) {
+            return None;
+        }
         let kept = self.veiled(at);
-        let plain = kept
-            .chars()
-            .all(|one| !one.is_whitespace() && !one.is_control() && !crate::text::drawn_blank(one));
+        let plain = !kept.chars().any(hides);
         (plain && kept.chars().count() <= ADDRESS_AT_MOST).then_some(kept)
     }
 

@@ -9,7 +9,14 @@ use crate::state::State;
 impl State {
     pub(crate) fn layered_applied(&mut self, event: &Event) {
         match &event.op {
-            Op::StepDrop { id, d } => self.with_step(*id, d.step, |s| dropped(s, event, d)),
+            Op::StepDrop { id, d } => {
+                self.with_step(*id, d.step, |s| dropped(s, event, d));
+                self.with_task(*id, |t| {
+                    if t.step(d.step).is_some_and(|s| s.dropped.is_some()) {
+                        t.settled.remove(&d.step);
+                    }
+                });
+            }
             Op::StepUndrop { id, d } => self.with_step(*id, d.step, |s| s.dropped = None),
             Op::TaskRecord { id, d } => self.with_task(*id, |t| recorded(t, event, d)),
             Op::RecordStage { id, d } => self.with_task(*id, |t| restaged(t, event, d)),

@@ -727,5 +727,48 @@ fn a_record_settled_when_its_stage_last_changed_and_not_when_it_was_said_again()
     assert_eq!(settled(&desk, task, record).map(|one| one.0), Some(merged));
 }
 
+#[test]
+fn a_step_set_aside_and_said_done_again_settled_the_second_time() {
+    let mut desk = Desk::new();
+    let task = desk.task("Work");
+    let step = desk.step(task, "Do");
+    let said = Op::StepSaid {
+        id: task,
+        d: StepRef { step },
+    };
+    desk.say(said.clone());
+    desk.say(Op::StepDrop {
+        id: task,
+        d: crate::event::StepDrop {
+            step,
+            why: "Not now".into(),
+            at: None,
+            by: None,
+            via: None,
+        },
+    });
+    assert_eq!(settled(&desk, task, step), None, "settled stayed");
+    desk.say(Op::StepUndrop {
+        id: task,
+        d: StepRef { step },
+    });
+
+    desk.say(said);
+
+    assert_eq!(
+        settled(&desk, task, step).map(|one| one.0),
+        Some(desk.clock)
+    );
+}
+
+#[path = "agent_context_links_test.rs"]
+mod links;
+
+#[path = "agent_context_attack_test.rs"]
+mod attack;
+
 #[path = "agent_context_kept_test.rs"]
 mod kept;
+
+#[path = "agent_context_attack_again_test.rs"]
+mod attack_again;

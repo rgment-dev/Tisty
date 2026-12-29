@@ -101,6 +101,7 @@ fn of_task(gate: &Gate, task: &Task, kind: &str) -> Line {
     let standing = match (task.status, &task.resolved) {
         (Status::Done, _) => "done",
         (Status::Dropped, _) => "dropped",
+        (Status::Open, Some(said)) if said.drop => "said not to be done",
         (Status::Open, Some(_)) => "said done",
         (Status::Open, None) => "open",
     };
@@ -151,27 +152,25 @@ pub(super) fn titled(
     one: &Gathered,
     most: usize,
 ) -> Option<Titled> {
-    let aim = one.target.as_deref().map(|at| Aim::at(gate.state(), at));
+    let aim = one.target.as_deref().map(|at| {
+        let own = super::labels::of_tisty(at);
+        Aim::at(gate.state(), own.as_deref().unwrap_or(at))
+    });
     Some(match aim {
         Some(Aim::Task(id)) => gate.title_of(gate.task(id)?, most),
         Some(Aim::Doc { id, .. }) => gate.title_of_doc(gate.doc(id.parse().ok()?)?, most),
+        Some(Aim::Odd(at)) if super::labels::of_tisty(&at).is_some() => return None,
         _ => named(gate, author, one, most),
     })
 }
 
 /// The name of something that lies outside Tisty, or whose it is when another person's words named it.
 fn named(gate: &Gate, author: Option<String>, one: &Gathered, most: usize) -> Titled {
-    let shown = author
-        .or_else(|| gate.another(one.by.as_ref()))
-        .or_else(|| {
-            // In a store shared with another person a link or a record does not say who wrote it last.
-            let unsaid = gate.shared && (one.by.is_none() || one.from == Origin::Record);
-            unsaid.then(|| "someone else".to_owned())
-        });
+    let shown = author.or_else(|| gate.another(one.by.as_ref()));
     if let Some(author) = shown {
         return Titled::Theirs(author);
     }
-    let short = one.commit.as_ref().map(|sha| cut_hash(sha));
+    let short = one.commit.as_ref().map(|sha| gate.hash(sha));
     let name = one
         .title
         .clone()
@@ -179,10 +178,6 @@ fn named(gate: &Gate, author: Option<String>, one: &Gathered, most: usize) -> Ti
         .or(short)
         .unwrap_or_default();
     Titled::Own(gate.said(&name, most))
-}
-
-pub(super) fn cut_hash(sha: &str) -> String {
-    sha.chars().take(9).collect()
 }
 
 fn of_reference(
@@ -197,7 +192,11 @@ fn of_reference(
         _ => None,
     };
     let title = titled(gate, author, one, TITLE_AT_MOST)?;
-    let address = target.and_then(|at| gate.address(at));
+    // What another person wrote of a place outside Tisty is their words too, and they chose where it leads.
+    let outside = target
+        .is_some_and(|at| !matches!(Aim::at(gate.state(), at), Aim::Task(_) | Aim::Doc { .. }));
+    let told = !(outside && matches!(title, Titled::Theirs(_)));
+    let address = target.filter(|_| told).and_then(|at| gate.address(at));
     // What has no address of its own, or none that may be told, is read on the task that keeps it.
     let address = match (address, one.from) {
         (Some(address), _) => address,

@@ -17,6 +17,8 @@ mod gate;
 mod index;
 mod labels;
 mod memory;
+mod names;
+mod secrets;
 mod words;
 
 use gate::Gate;
@@ -34,6 +36,14 @@ const LEFT_MARKS: usize = 1_000_000;
 pub enum About {
     Task(TaskId),
     Doc(DocId),
+}
+
+impl About {
+    fn id(self) -> ulid::Ulid {
+        match self {
+            Self::Task(id) | Self::Doc(id) => id,
+        }
+    }
 }
 
 /// Whoever asks, and from where. `me` is this computer, which says who the person is.
@@ -117,7 +127,7 @@ pub fn leaving(asking: &Asking, about: About, left: Leaving) -> Result<Option<Op
     let held = asking.state.agent_left.get(&subject.id());
     let half = |nth, said: Option<String>, had: Option<&crate::agent_left::Words>, most| {
         gate.marks_from(LEFT_MARKS + nth);
-        let said = gate.said(&said?, most);
+        let said = gate.to_keep(&said?, most);
         let same = had.map_or("", |one| one.text.as_str()) == said;
         (!same).then(|| (!said.is_empty()).then_some(said))
     };
@@ -171,7 +181,11 @@ fn subject<'a>(gate: &Gate<'a>, about: About) -> Result<Subject<'a>, Refused> {
             let kept = state.docs.get(&id).ok_or(Refused::Missing)?;
             // The page of a task or of a step is that task's own words.
             match state.of_a_task(kept) {
-                Some(task) => of_a_task(task),
+                Some(task) => {
+                    let whole = of_a_task(task)?;
+                    let told = gate.doc(id).is_some();
+                    told.then_some(whole).ok_or(Refused::KeptFromAgents)
+                }
                 None => gate
                     .doc(id)
                     .map(Subject::Doc)
