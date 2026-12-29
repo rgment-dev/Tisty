@@ -55,6 +55,7 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
+mod plugin_folders;
 mod plugin_frame;
 mod plugin_health;
 mod plugin_items;

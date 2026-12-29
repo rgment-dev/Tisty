@@ -6,8 +6,9 @@ use crate::ahead::{self, Ahead, Fits, SaidAhead, fits};
 use crate::around::{DocOption, Panel};
 use crate::calls::{Call, agents, docs, links};
 use crate::contributes::{bad, entry, keyed, root_read, title};
-use crate::manifest::{Permission, Root};
+use crate::manifest::Permission;
 use crate::record::Installed;
+use crate::stands::Stands;
 
 pub const PERMISSION: &str = "ui.cards";
 /// The tallest a card may ask to be, in pixels.
@@ -44,7 +45,7 @@ impl Shows {
 pub struct Card {
     pub id: String,
     pub title: String,
-    pub root: Root,
+    pub root: Stands,
     pub entry: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ahead: Vec<Ahead>,
@@ -92,7 +93,24 @@ fn asked_ahead(
 
 pub(crate) fn read(said: Vec<SaidCard>, permissions: &[Permission]) -> Result<Vec<Card>, Refusal> {
     let cards = keyed(said, KIND, MOST, |one| {
-        let root = root_read(&one.root, permissions, KIND, &one.id)?;
+        // Over the folders the person gives it, it shows whatever it may read, and nothing where it may not.
+        let root = match Stands::named(&one.root) {
+            Some(Stands::Chosen) => {
+                let around = one.panel != Panel::default() || !one.hides.is_empty();
+                if around || !one.shows.is_empty() || one.reading {
+                    return Err(bad(
+                        KIND,
+                        &one.id,
+                        "it changes more than its card in a folder of the person's",
+                    ));
+                }
+                Stands::Chosen
+            }
+            _ => {
+                root_read(&one.root, permissions, KIND, &one.id)?;
+                Stands::Agents
+            }
+        };
         let title = title(one.title, KIND, &one.id)?;
         let entry = entry(one.entry, KIND, &one.id)?;
         let ahead = asked_ahead(one.ahead, permissions).map_err(|why| bad(KIND, &one.id, why))?;
