@@ -6,6 +6,7 @@ mod outcome;
 pub use contracts::clouds::{CloudFolders, cloud};
 pub use contracts::facts::Facts;
 pub use contracts::file_identity::FileIdentity;
+pub use contracts::folder_notices::FolderNotices;
 pub use contracts::folders::{
     Folders, Roots, STORE_PACKAGE, STORE_PACKAGE_PREFIX, under_windows_apps,
 };
@@ -44,5 +45,7 @@ mod system;
 pub mod installed;
 #[cfg(unix)]
 mod unix;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod watching;
 
 pub use system::System as Current;

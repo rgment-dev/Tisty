@@ -105,6 +105,8 @@ sys-locale = "0.3"
 icu_plurals = "2.4"
 icu_locale_core = "2.4"
 machine-uid = "0.6"
+# From 9 on Windows says when it lost count of what changed; before, it stopped watching without a word.
+notify = "9"
 winreg = "0.56"
 # Only for walking the process tree on Windows, where doing it by hand takes a system
 # call this workspace forbids itself; the other platforms read /proc or ask ps.

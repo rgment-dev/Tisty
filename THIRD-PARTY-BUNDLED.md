@@ -107,7 +107,7 @@ written once with the crates that carry it.
 | `style-mod` | 4.1.5 | MIT |
 | `w3c-keyname` | 2.2.8 | MIT |
 
-## In the core (378 crates)
+## In the core (382 crates)
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -289,7 +289,9 @@ written once with the crates that carry it.
 | `muda` | 0.22.2 | Apache-2.0 OR MIT |
 | `new_debug_unreachable` | 1.0.6 | MIT |
 | `nix` | 0.32.0 | MIT |
+| `notify` | 9.0.1 | CC0-1.0 |
 | `notify-rust` | 4.19.0 | MIT OR Apache-2.0 |
+| `notify-types` | 2.3.1 | MIT OR Apache-2.0 |
 | `ntapi` | 0.4.3 | Apache-2.0 OR MIT |
 | `num-conv` | 0.2.2 | MIT OR Apache-2.0 |
 | `num-traits` | 0.2.19 | MIT OR Apache-2.0 |
@@ -297,6 +299,7 @@ written once with the crates that carry it.
 | `objc2-app-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-core-foundation` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-core-graphics` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| `objc2-core-services` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-encode` | 4.1.0 | MIT |
 | `objc2-exception-helper` | 0.1.1 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-foundation` | 0.3.2 | MIT |
@@ -477,6 +480,7 @@ written once with the crates that carry it.
 | `writeable` | 0.6.4 | Unicode-3.0 |
 | `wry` | 0.58.2 | Apache-2.0 OR MIT |
 | `xattr` | 1.7.0 | MIT OR Apache-2.0 |
+| `xxhash-rust` | 0.8.21 | BSL-1.0 |
 | `yoke` | 0.8.4 | Unicode-3.0 |
 | `zerocopy` | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | `zerofrom` | 0.1.8 | Unicode-3.0 |
