@@ -74,10 +74,11 @@ pub(super) fn brain(paths: &Paths, args: &Value) -> Result<Value, Refused> {
 
 pub(super) fn moved(name: &str) -> Option<Refused> {
     let (into, way) = match name {
-        "catch_up" => (
+        "catch_up" | "workspace_catch_up" => (
             "workspace_resume",
             "`workspace_resume` with the same `since`",
         ),
+        "workspace_guide" => ("workspace_help", "`workspace_help` with the same fields"),
         "brain" | "find" => (
             "workspace_search",
             "`workspace_search` (for cards/links use `workspace_read` with `view: \"card\"` or `\"links\"`)",

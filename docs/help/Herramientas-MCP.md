@@ -29,8 +29,7 @@ Las reglas detrás están en [[Qué puede hacer un agente|Qué-puede-hacer-un-ag
 **Los nombres anteriores**
 Los 42 nombres anteriores (los 36 de una sola función y seis retirados antes) ahora pasan a estas 15 herramientas. Por ejemplo: `brain`, `catch_up`, `read`, `propose`, `write_doc`, `edit_doc`, `append_doc`, `flag_doc`, `say_done`, además de `find`, `docs`, `outline_doc`, `lists`, `tags` y `read_doc`.
 
-- Si un agente todavía llama a un nombre anterior, recibe la herramienta y parámetros exactos de reemplazo, y no pasa nada más.
-- `workspace_catch_up` y `workspace_guide` todavía responden como `workspace_resume` y `workspace_help`, y nombran la herramienta nueva, hasta que la 1.62 los quite.
+- Si un agente todavía llama a un nombre anterior, como `workspace_catch_up` o `workspace_guide`, recibe la herramienta y parámetros exactos de reemplazo, y no pasa nada más.
 - `task` y `doc` aceptan también un título exacto, cuando lo lleva uno solo; dos o más se rechazan y se listan. Para leer, ese puede estar cerrado o archivado; para escribir, una tarea tiene que seguir abierta y un documento archivado no cuenta. `doc: "Ideas"` es siempre la hoja Ideas.
 - Cuando todas las filas de una lista comparten un campo, llega una sola vez junto a las filas.
 

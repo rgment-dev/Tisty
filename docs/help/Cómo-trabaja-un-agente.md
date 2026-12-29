@@ -413,8 +413,7 @@ Al final de la sesión, `workspace_search` con `part_of` ya muestra «Webhook de
 
 Los 42 nombres anteriores (los 36 de esa superficie y seis retirados antes) pasan a las 15 herramientas por dominio (`workspace_*`, `task_*`, `doc_*`, `file_transfer`).
 
-- Un agente que todavía llama a un nombre anterior recibe la herramienta y parámetros exactos de reemplazo, y no pasa nada más.
-- `workspace_catch_up` y `workspace_guide` todavía responden como `workspace_resume` y `workspace_help`, y nombran la herramienta nueva, hasta que la 1.62 los quite.
+- Un agente que todavía llama a un nombre anterior, como `workspace_catch_up` o `workspace_guide`, recibe la herramienta y parámetros exactos de reemplazo, y no pasa nada más.
 - Cuando todas las filas de una lista comparten un campo, como la lista o la tarea de la que son partes, llega una sola vez, en `each`.
 
 ## Lo que conviene saber

@@ -410,8 +410,7 @@ At the end of the session, `workspace_search` with `part_of` already shows «Con
 
 All 42 earlier tool names (the 36 of that surface and six retired before it) map cleanly onto the 15 domain tools (`workspace_*`, `task_*`, `doc_*`, `file_transfer`).
 
-- An agent that still calls an earlier name is told the exact replacement tool and parameters, and nothing else happens.
-- `workspace_catch_up` and `workspace_guide` still answer as `workspace_resume` and `workspace_help`, naming the new tool, until 1.62 removes them.
+- An agent that still calls an earlier name, such as `workspace_catch_up` or `workspace_guide`, is told the exact replacement tool and parameters, and nothing else happens.
 - When every row of a list shares a field, like the list or the task they are parts of, it comes once, in `each`.
 
 ## Good to know

@@ -186,25 +186,6 @@ pub(super) fn with_tail(mut answer: Value, tool: &str) -> Value {
     answer
 }
 
-/// Tells an agent that called a tool by a name it no longer has which one to use, before any ask.
-pub(super) fn with_renamed(mut answer: Value, was: &str, now: &str) -> Value {
-    let line = format!("\n\n`{was}` is now `{now}`: call it by the new name.");
-    let at = {
-        let text = answer
-            .pointer("/content/0/text")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        match answer.get("structuredContent") {
-            Some(shown) => before_the_asks(shown, text),
-            None => text.len(),
-        }
-    };
-    if let Some(Value::String(text)) = answer.pointer_mut("/content/0/text") {
-        text.insert_str(at, &line);
-    }
-    answer
-}
-
 fn before_the_asks(shown: &Value, text: &str) -> usize {
     SAID_LAST
         .iter()
