@@ -537,3 +537,41 @@ fn a_version_tisty_brings_without_store_synced_leaves_a_copy_here() {
     crate::plugin_synced::settled(&held(&room.session), &[both], &cache);
     assert_eq!(room.get(&own, json!({"key": "a"})), 1);
 }
+
+#[test]
+fn a_write_that_waited_while_the_plugin_was_removed_leaves_nothing() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let asked = std::cell::Cell::new(0);
+    let removed_meanwhile = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    let args = json!({"key": "a", "value": 1, "sync": true});
+    let said = call_until(
+        &room.session,
+        &one,
+        Method::StoreSet,
+        &args,
+        &removed_meanwhile,
+    );
+    assert_eq!(why(said), Refused::Cancelled);
+    assert_eq!(room.logged("own"), 0);
+}
+
+#[test]
+fn what_stands_here_over_the_others_is_taken_from_them_only_when_told_to() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    room.set(&both, json!({"key": "zoom", "value": 1, "sync": true}))
+        .unwrap();
+    room.set(&own, json!({"key": "zoom", "value": 5})).unwrap();
+    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    room.set(&both, json!({"key": "zoom", "value": 6})).unwrap();
+    assert_eq!(room.get(&both, json!({"key": "zoom"})), 6);
+    assert_eq!(room.logged("own"), 1);
+    room.set(&both, json!({"key": "zoom", "value": 7, "sync": false}))
+        .unwrap();
+    assert_eq!(room.get(&both, json!({"key": "zoom"})), 7);
+    assert_eq!(room.logged("own"), 0);
+}

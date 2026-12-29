@@ -1,5 +1,7 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
+use jiff::civil::Date;
 use tisty_core::event::Whose;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::Refused;
@@ -14,6 +16,23 @@ pub fn whose(record: &Installed) -> Whose {
     Whose {
         plugin: record.id.clone(),
         loose: record.provenance == Provenance::Loose,
+    }
+}
+
+/// What each plugin wrote for every computer since Tisty opened, by the day of this one's clock. The log dates it after
+/// another computer's, and one that runs ahead would leave today's always empty.
+#[derive(Debug, Default)]
+pub struct Spent(BTreeMap<Whose, (Date, usize)>);
+
+impl Spent {
+    pub fn on(&self, whose: &Whose, day: Date) -> usize {
+        let today = self.0.get(whose).filter(|(on, _)| *on == day);
+        today.map_or(0, |(_, bytes)| *bytes)
+    }
+
+    pub fn more(&mut self, whose: Whose, day: Date, bytes: usize) {
+        let all = self.on(&whose, day).saturating_add(bytes);
+        self.0.insert(whose, (day, all));
     }
 }
 

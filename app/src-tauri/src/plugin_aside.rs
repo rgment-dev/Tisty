@@ -5,8 +5,8 @@ use std::sync::{Mutex, PoisonError};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tisty_core::api::syncing::plugin_data::Slot;
 use tisty_core::event::OWN;
-use tisty_core::plugin_data::Slot;
 use tisty_core::state::State;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::own::{LARGEST_STORE, value_ok};
@@ -163,7 +163,8 @@ pub fn copied(private: &Path, record: &Installed, state: &State) -> Result<(), R
     })
 }
 
-/// What the other computers have as new or newer is theirs to say.
+/// What the other computers have as new or newer is theirs to say. A name kept here has no date of its own: it is as old as
+/// the last write of them all.
 pub fn joined(private: &Path, record: &Installed, state: &State) -> Result<(), Refused> {
     let Some(held) = state.plugin_data.drawer(&whose(record), OWN) else {
         return Ok(());
@@ -171,6 +172,27 @@ pub fn joined(private: &Path, record: &Installed, state: &State) -> Result<(), R
     changed(private, &record.id, |all| {
         all.0
             .retain(|slot, here| held.get(slot).is_none_or(|far| here.at > far.at));
+        for (slot, value, at) in named(private, &record.id)? {
+            if held.get(&slot).is_some_and(|far| at > far.at) {
+                all.0.entry(slot).or_insert(Here { value, at });
+            }
+        }
         Ok(())
     })
+}
+
+fn named(private: &Path, id: &str) -> Result<Vec<(Slot, Value, Timestamp)>, Refused> {
+    let written = std::fs::metadata(crate::plugin_own::file(private, id));
+    let Some(at) = written
+        .and_then(|one| one.modified())
+        .ok()
+        .and_then(|at| Timestamp::try_from(at).ok())
+    else {
+        return Ok(Vec::new());
+    };
+    let names = crate::plugin_own::every(private, id)?;
+    let dated = names
+        .into_iter()
+        .map(|(key, value)| (Slot { of: None, key }, value, at));
+    Ok(dated.collect())
 }

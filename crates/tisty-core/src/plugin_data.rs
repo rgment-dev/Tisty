@@ -94,8 +94,19 @@ fn takes(of: Option<&Thing>, key: &str, value: &Value) -> usize {
     weight(value).saturating_add(key.len() + hung)
 }
 
-fn day_of(at: Timestamp) -> Date {
+pub fn day_of(at: Timestamp) -> Date {
     at.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()
+}
+
+/// What these operations take from what a computer may write in a day.
+pub fn spends(ops: &[Op]) -> usize {
+    let of_one = |op: &Op| match op {
+        Op::OwnKept { d } => d.value.as_ref().map_or(0, |value| {
+            takes(d.of.as_ref(), &d.key, value).saturating_add(LINE)
+        }),
+        _ => 0,
+    };
+    ops.iter().map(of_one).sum()
 }
 
 /// When a computer that wrote all it may in a day may write again.

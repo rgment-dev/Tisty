@@ -3,8 +3,8 @@ use std::sync::Mutex;
 
 use jiff::Timestamp;
 use serde_json::{Value, json as said};
+use tisty_core::api::syncing::plugin_data::{self, Slot};
 use tisty_core::event::{self, OWN};
-use tisty_core::plugin_data::{self, Slot};
 use tisty_core::state::State;
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::own::{Deleted, Key, StoreDelete, StoreGet, StoreList, StoreSet, Stored};
@@ -334,22 +334,25 @@ impl<'a> Store<'a> {
             return Err(Refused::Cancelled.into());
         }
         if goes {
-            self.written(session, vec![(slot.clone(), Some(value))])?;
+            self.written(session, vec![(slot.clone(), Some(value))], stopped)?;
             if self.here {
                 self.let_go_here(&private, &slot)?;
             }
             return Ok(());
         }
         let id = &self.record.id;
-        // A name the log has too is dated here, or the older one there would stand over it, now or once it may be seen.
-        let far = self.far(&state, &slot);
-        if far || slot.of.is_some() || self.aside(&private)?.get(&slot).is_some() {
+        let beside = self.aside(&private)?.get(&slot).is_some();
+        let back = sync.0 == Some(false) && self.synced && self.far(&state, &slot);
+        if slot.of.is_some() || (beside && !back) {
             plugin_aside::set(&private, id, &state, slot.clone(), value)?;
         } else {
             plugin_own::answered(&private, id, plugin_own::Asked::set(&slot.key, value)?)?;
         }
-        if far && self.synced {
-            self.written(session, vec![(slot, None)])?;
+        if back {
+            self.written(session, vec![(slot.clone(), None)], stopped)?;
+        }
+        if back && beside && slot.of.is_none() {
+            plugin_aside::delete(&private, id, &slot)?;
         }
         Ok(())
     }
@@ -368,7 +371,7 @@ impl<'a> Store<'a> {
         }
         let far = self.synced && self.far(&state, &slot);
         if far {
-            self.written(session, vec![(slot.clone(), None)])?;
+            self.written(session, vec![(slot.clone(), None)], stopped)?;
         }
         let near = self.here && self.let_go_here(&private, &slot)?;
         Ok(far || near)
@@ -397,16 +400,26 @@ impl<'a> Store<'a> {
         &self,
         session: &Mutex<Session>,
         asked: Vec<(Slot, Option<Value>)>,
+        stopped: &dyn Fn() -> bool,
     ) -> Result<(), Fault> {
         let mut session = held(session);
+        // Asked again once it is its turn: the person may have removed the plugin, and all of it, meanwhile.
+        if stopped() {
+            return Err(Refused::Cancelled.into());
+        }
         let by = session.store.device().clone();
+        let whose = whose(self.record);
         let now = Timestamp::now();
         let ops = session
             .state
-            .keeping(&by, now, &whose(self.record), OWN, asked)
+            .keeping(&by, now, &whose, OWN, asked)
             .map_err(|why| refused(why, now))?;
         if ops.is_empty() {
             return Ok(());
+        }
+        let (today, spends) = (plugin_data::day_of(now), plugin_data::spends(&ops));
+        if spends > 0 && session.spent.on(&whose, today) + spends > plugin_data::MOST_A_DAY {
+            return Err(refused(plugin_data::Refused::Spent, now));
         }
         let began = session.writes();
         // Dated after all the store holds: the last word stands, and another computer's clock may be ahead.
@@ -415,6 +428,7 @@ impl<'a> Store<'a> {
             .map_err(plugin_own::held_or_failed)?;
         // No window shows any of it, so none has to read its tasks again.
         session.answered_fully(began);
+        session.spent.more(whose, today, spends);
         Ok(())
     }
 }
@@ -438,3 +452,7 @@ fn refused(why: plugin_data::Refused, now: Timestamp) -> Fault {
 #[cfg(test)]
 #[path = "store_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "store_attempt_test.rs"]
+mod attempts;
