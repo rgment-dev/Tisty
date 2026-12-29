@@ -747,3 +747,30 @@ fn a_loose_page_of_a_book_that_no_longer_says_it_is_one_stays_shown() {
 
     assert!(stays_in_view(&shelf.root, &state, shelf.page));
 }
+
+#[test]
+fn a_document_taken_off_a_plain_note_stays_shown_when_that_note_begins_a_diary() {
+    let shelf = a_shelf();
+    let (note, add_note) = filed(&shelf.root, "# Notas\n", None);
+    let (plan, add_plan) = filed(&shelf.root, "# Planes\n", None);
+    let hung = Op::DocMove {
+        id: plan,
+        d: crate::event::Filed {
+            folder: None,
+            page_of: Some(Some(note)),
+            order: None,
+        },
+    };
+    let begun = crate::event::Said::of("---\ndiary: on\n---\n\n# Notas\n");
+    let state = replayed(vec![
+        ev(1, "dev_a", add_note),
+        ev(2, "dev_a", add_plan),
+        ev(3, "dev_a", hung),
+        ev(4, "dev_a", taken_off(plan)),
+        ev(5, "dev_a", Op::DocSaid { id: note, d: begun }),
+        ev(6, "dev_a", thrown_away(note)),
+    ]);
+
+    assert!(state.policies.books.contains(&note));
+    assert!(stays_in_view(&shelf.root, &state, plan));
+}

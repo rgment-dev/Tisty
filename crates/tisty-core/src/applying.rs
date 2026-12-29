@@ -1021,7 +1021,17 @@ impl State {
                             .map(|one| one.order.as_str()),
                     )
                 });
+                // Taken off a plain document it was never of the diary, whatever that one becomes later.
+                let plain = self
+                    .docs
+                    .get(id)
+                    .and_then(|one| self.docs.get(&one.page_of?))
+                    .filter(|up| !up.diary && Some(up.id) != allowed)
+                    .map(|up| up.id);
                 if let Some(doc) = self.docs.get_mut(id) {
+                    if let Some(up) = plain {
+                        doc.hung_from.remove(&up);
+                    }
                     doc.page_of = allowed;
                     if let Some(folder) = under {
                         doc.folder = folder;
