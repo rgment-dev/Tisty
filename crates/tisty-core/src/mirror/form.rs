@@ -1,0 +1,241 @@
+//! Which bytes a document becomes in a file, and which words the file gives back.
+
+use serde::{Deserialize, Serialize};
+use tisty_markdown::front;
+
+const BOM: char = '\u{feff}';
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Part {
+    #[default]
+    Whole,
+    /// Without the front matter Tisty reads.
+    Body,
+    /// What its only block of code holds.
+    Code,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Endings {
+    #[default]
+    Lf,
+    Crlf,
+    AsIs,
+}
+
+/// What a file is like beyond its words. It is the file's own, so each computer remembers its own.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finish {
+    #[serde(default)]
+    pub endings: Endings,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bom: bool,
+    /// It ends without a last newline.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open_end: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Form {
+    #[serde(default, rename = "as")]
+    pub part: Part,
+    /// Fixed words above the document's own, taken off again on the way back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unfit {
+    /// It has front matter of its own where the fixed words would go.
+    Fronted,
+    /// It is not one block of code.
+    Fence,
+    NotText,
+    /// The fixed words are not at its top any more.
+    Headless,
+    /// Written back out, it would not be the same file.
+    Drifts,
+}
+
+impl Finish {
+    /// Read from a text whose byte order mark was already taken off.
+    pub fn of(text: &str, bom: bool) -> Self {
+        Self {
+            endings: Endings::of(text),
+            bom,
+            open_end: !text.is_empty() && !text.ends_with('\n'),
+        }
+    }
+
+    /// `crlf_is_ours`: a last `\r` came from the document being saved with CRLF, and is no word of the file.
+    pub fn on(self, inner: &str, crlf_is_ours: bool) -> String {
+        let inner = match self.open_end {
+            true => unended(inner, crlf_is_ours),
+            false => inner,
+        };
+        let mut text = match self.endings {
+            Endings::Lf => inner.replace("\r\n", "\n"),
+            Endings::Crlf => inner.replace("\r\n", "\n").replace('\n', "\r\n"),
+            Endings::AsIs => inner.to_string(),
+        };
+        if !self.open_end && !text.is_empty() && !text.ends_with('\n') {
+            text.push_str(match self.endings {
+                Endings::Crlf => "\r\n",
+                _ => "\n",
+            });
+        }
+        if self.bom {
+            text.insert(0, BOM);
+        }
+        text
+    }
+}
+
+impl Endings {
+    pub fn of(text: &str) -> Self {
+        let lines = text.matches('\n').count();
+        let crlf = text.matches("\r\n").count();
+        let lone_cr = text.matches('\r').count() != crlf;
+        match (crlf, lone_cr) {
+            (_, true) => Self::AsIs,
+            (0, false) => Self::Lf,
+            (n, false) if n == lines => Self::Crlf,
+            _ => Self::AsIs,
+        }
+    }
+}
+
+impl Form {
+    pub fn written(&self, doc: &str, finish: Finish) -> Result<Vec<u8>, Unfit> {
+        let start = self.begins(doc);
+        let inner = match self.part {
+            Part::Whole | Part::Body => &doc[start..],
+            Part::Code => unfenced(&doc[start..]).ok_or(Unfit::Fence)?,
+        };
+        let saved_crlf = finish.endings != Endings::AsIs || Endings::of(doc) == Endings::Crlf;
+        let text = finish.on(inner, saved_crlf);
+        let Some(head) = self.head.as_deref().filter(|_| !blank(&text)) else {
+            return Ok(text.into_bytes());
+        };
+        let bare = text.strip_prefix(BOM).unwrap_or(&text);
+        if head.starts_with("---") && bare.starts_with("---") {
+            return Err(Unfit::Fronted);
+        }
+        let mark = &text[..text.len() - bare.len()];
+        Ok(format!("{mark}{}{bare}", ended_like(head, bare)).into_bytes())
+    }
+
+    /// The document with the words the file holds, and what the file is like. Refused unless the same file comes out
+    /// of it again, so nothing read here is ever lost on the next write.
+    pub fn brought(&self, doc: &str, file: &[u8]) -> Result<(String, Finish), Unfit> {
+        let text = std::str::from_utf8(file).map_err(|_| Unfit::NotText)?;
+        let bare = text.strip_prefix(BOM).unwrap_or(text);
+        let words = match self.head.as_deref().filter(|_| !blank(bare)) {
+            Some(head) => bare
+                .strip_prefix(ended_like(head, bare).as_str())
+                .ok_or(Unfit::Headless)?,
+            None => bare,
+        };
+        let finish = Finish::of(words, bare.len() != text.len());
+        let inner = match finish.endings {
+            Endings::Crlf => words.replace("\r\n", "\n"),
+            _ => words.to_string(),
+        };
+        let kept = &doc[..self.begins(doc)];
+        let whole = crate::docs::settled(&match self.part {
+            Part::Whole => inner,
+            Part::Body => format!("{kept}{inner}"),
+            Part::Code => format!("{kept}{}", fenced(&inner, &language(&doc[kept.len()..]))),
+        });
+        match self.written(&whole, finish) {
+            Ok(again) if again == file => Ok((whole, finish)),
+            _ => Err(Unfit::Drifts),
+        }
+    }
+
+    // Where the words that go to the file begin.
+    fn begins(&self, doc: &str) -> usize {
+        let front = match self.part {
+            Part::Whole => return 0,
+            _ => front::span(doc).map_or(0, |span| span.end),
+        };
+        match self.part {
+            Part::Code => doc.len() - doc[front..].trim_start_matches(['\n', '\r']).len(),
+            _ => front,
+        }
+    }
+}
+
+/// What the file is like, for one Tisty has not written yet.
+pub(super) fn found(form: &Form, file: &[u8]) -> Finish {
+    let Ok(text) = std::str::from_utf8(file) else {
+        return Finish::default();
+    };
+    let bare = text.strip_prefix(BOM).unwrap_or(text);
+    let head = form.head.as_deref().map(|head| ended_like(head, bare));
+    let words = head
+        .and_then(|head| bare.strip_prefix(head.as_str()))
+        .unwrap_or(bare);
+    Finish::of(words, bare.len() != text.len())
+}
+
+fn ended_like(head: &str, words: &str) -> String {
+    match words.contains("\r\n") {
+        true => head.replace('\n', "\r\n"),
+        false => head.to_string(),
+    }
+}
+
+fn blank(text: &str) -> bool {
+    text.chars().all(|one| one.is_whitespace() || one == BOM)
+}
+
+fn unended(text: &str, crlf_is_ours: bool) -> &str {
+    let whole = crlf_is_ours.then(|| text.strip_suffix("\r\n")).flatten();
+    whole.or_else(|| text.strip_suffix('\n')).unwrap_or(text)
+}
+
+fn language(block: &str) -> String {
+    let first = block.lines().next().unwrap_or_default();
+    match first.trim_start_matches('`').trim() {
+        "" => "text".to_string(),
+        said => said.to_string(),
+    }
+}
+
+/// A block longer than any fence inside it, so nothing in the text closes it.
+pub(crate) fn fenced(text: &str, language: &str) -> String {
+    let ticks = |line: &str| {
+        line.trim_start()
+            .chars()
+            .take_while(|one| *one == '`')
+            .count()
+    };
+    let longest = text.lines().map(ticks).max().unwrap_or(0);
+    let fence = "`".repeat(longest.max(2) + 1);
+    let closing = match text.is_empty() || text.ends_with('\n') {
+        true => "",
+        false => "\n",
+    };
+    format!("{fence}{language}\n{text}{closing}{fence}\n")
+}
+
+pub(crate) fn unfenced(after: &str) -> Option<&str> {
+    let (first, rest) = after.split_once('\n')?;
+    let fence: String = first.chars().take_while(|one| *one == '`').collect();
+    if fence.len() < 3 {
+        return None;
+    }
+    let trimmed = rest.trim_end_matches(['\n', '\r', ' ', '\t']);
+    let inner = trimmed.strip_suffix(fence.as_str())?;
+    if !(inner.is_empty() || inner.ends_with('\n')) {
+        return None;
+    }
+    Some(inner)
+}
+
+#[cfg(test)]
+#[path = "form_test.rs"]
+mod tests;

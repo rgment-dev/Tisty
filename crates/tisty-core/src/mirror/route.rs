@@ -1,0 +1,83 @@
+//! The place of a file inside its folder, from a pattern and the parts a document gave it.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+const LONGEST_NAME: usize = 240;
+const LONGEST: usize = 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Astray {
+    /// The pattern asks for a part nobody gave.
+    Without(String),
+    Pattern,
+    /// A step of the way that a system would refuse, read as another or take somewhere else.
+    Step(String),
+}
+
+/// `{name}` is one step or a piece of one, `{name...}` may be several, and `{{` and `}}` are the marks themselves.
+pub fn laid(pattern: &str, parts: &BTreeMap<String, String>) -> Result<PathBuf, Astray> {
+    let mut whole = String::new();
+    let mut rest = pattern;
+    while let Some(at) = rest.find(['{', '}']) {
+        whole.push_str(&rest[..at]);
+        let mark = &rest[at..at + 1];
+        rest = &rest[at + 1..];
+        if let Some(after) = rest.strip_prefix(mark) {
+            whole.push_str(mark);
+            rest = after;
+            continue;
+        }
+        let (named, after) = match mark {
+            "{" => rest.split_once('}').ok_or(Astray::Pattern)?,
+            _ => return Err(Astray::Pattern),
+        };
+        let (name, several) = match named.strip_suffix("...") {
+            Some(name) => (name, true),
+            None => (named, false),
+        };
+        let value = parts
+            .get(name)
+            .ok_or_else(|| Astray::Without(name.to_string()))?;
+        if value.is_empty() || (!several && value.contains('/')) {
+            return Err(Astray::Step(value.clone()));
+        }
+        whole.push_str(value);
+        rest = after;
+    }
+    whole.push_str(rest);
+    if whole.len() > LONGEST {
+        return Err(Astray::Pattern);
+    }
+    match whole.split('/').find(|step| !sound(step)) {
+        Some(step) => Err(Astray::Step(step.to_string())),
+        None => Ok(whole.split('/').collect()),
+    }
+}
+
+// The same on every system: a store travels, and a name good only here would be another file there.
+fn sound(step: &str) -> bool {
+    !step.is_empty()
+        && step.len() <= LONGEST_NAME
+        && !step.starts_with(' ')
+        && !step.ends_with(['.', ' '])
+        && !step
+            .chars()
+            .any(|one| "\\:*?\"<>|".contains(one) || one.is_control())
+        && !step.chars().any(crate::agents::invisible)
+        && !crate::attach::reserved(step)
+        && !shortened(step)
+}
+
+// `PROGRA~1` is another name Windows gives a folder that has its own.
+fn shortened(step: &str) -> bool {
+    let stem = step.split('.').next().unwrap_or(step);
+    stem.len() <= 8
+        && stem.rsplit_once('~').is_some_and(|(named, turn)| {
+            !named.is_empty() && !turn.is_empty() && turn.bytes().all(|one| one.is_ascii_digit())
+        })
+}
+
+#[cfg(test)]
+#[path = "route_test.rs"]
+mod tests;

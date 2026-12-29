@@ -3,6 +3,8 @@ use tisty_markdown::front;
 use super::Refused;
 use super::trigger::{self, Trigger};
 use crate::event::DeviceId;
+pub use crate::mirror::Endings;
+use crate::mirror::{Finish, fenced, unfenced};
 
 pub const KEY: &str = front::AGENT;
 pub const GLOBAL: &str = "global";
@@ -32,14 +34,6 @@ impl Kind {
             .into_iter()
             .find(|one| one.word() == word)
     }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Endings {
-    #[default]
-    Lf,
-    Crlf,
-    AsIs,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,7 +153,7 @@ pub fn doc_of(level: &str, kind: Kind, name: &str, file: &[u8]) -> Result<String
         level: level.to_string(),
         kind,
         name: name.to_string(),
-        endings: endings_of(text),
+        endings: Endings::of(text),
         bom,
         open_end: !text.is_empty() && !text.ends_with('\n'),
         computer: None,
@@ -187,7 +181,7 @@ pub fn hook_doc(
         level: GLOBAL.to_string(),
         kind: Kind::Hook,
         name: name.to_string(),
-        endings: endings_of(script),
+        endings: Endings::of(script),
         bom: false,
         open_end: !script.is_empty() && !script.ends_with('\n'),
         computer: computer.cloned(),
@@ -275,69 +269,23 @@ pub fn rendered(body: &str) -> Result<Vec<u8>, Refused> {
     };
     // In a file of mixed endings, a last `\r` is its own unless the whole document was saved with CRLF.
     let crlf_is_ours = card.endings != Endings::AsIs || body[..span.end].ends_with("\r\n");
-    let inner = match card.open_end {
-        true => unended(inner, crlf_is_ours),
-        false => inner,
+    let finish = Finish {
+        endings: card.endings,
+        bom: card.bom,
+        open_end: card.open_end,
     };
-    let mut text = match card.endings {
-        Endings::Lf => inner.replace("\r\n", "\n"),
-        Endings::Crlf => inner.replace("\r\n", "\n").replace('\n', "\r\n"),
-        Endings::AsIs => inner.to_string(),
-    };
-    let newline = match card.endings {
-        Endings::Crlf => "\r\n",
-        _ => "\n",
-    };
-    if !card.open_end && !text.is_empty() && !text.ends_with('\n') {
-        text.push_str(newline);
-    }
-    if card.bom {
-        text.insert(0, BOM);
-    }
-    Ok(text.into_bytes())
-}
-
-fn unended(text: &str, crlf_is_ours: bool) -> &str {
-    let whole = crlf_is_ours.then(|| text.strip_suffix("\r\n")).flatten();
-    whole.or_else(|| text.strip_suffix('\n')).unwrap_or(text)
-}
-
-fn endings_of(text: &str) -> Endings {
-    let lines = text.matches('\n').count();
-    let crlf = text.matches("\r\n").count();
-    let lone_cr = text.matches('\r').count() != crlf;
-    match (crlf, lone_cr) {
-        (_, true) => Endings::AsIs,
-        (0, false) => Endings::Lf,
-        (n, false) if n == lines => Endings::Crlf,
-        _ => Endings::AsIs,
-    }
+    Ok(finish.on(inner, crlf_is_ours).into_bytes())
 }
 
 fn held(card: &Card, text: &str) -> String {
     if !card.code() {
         return text.to_string();
     }
-    let longest = text
-        .lines()
-        .map(|line| {
-            line.trim_start()
-                .chars()
-                .take_while(|one| *one == '`')
-                .count()
-        })
-        .max()
-        .unwrap_or(0);
-    let fence = "`".repeat(longest.max(2) + 1);
     let info = match extension(&card.name) {
         ext if !ext.is_empty() && ext.bytes().all(|b| b.is_ascii_alphanumeric()) => ext,
         _ => "text".to_string(),
     };
-    let closing = match text.is_empty() || text.ends_with('\n') {
-        true => "",
-        false => "\n",
-    };
-    format!("{fence}{info}\n{text}{closing}{fence}\n")
+    fenced(text, &info)
 }
 
 pub fn script_split(body: &str) -> Option<(&str, &str, &str)> {
@@ -386,20 +334,6 @@ fn disguises(c: char) -> bool {
         '\u{115f}' | '\u{1160}' | '\u{2028}' | '\u{2029}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}'
     );
     (invisible(c) && !paints) || blank || matches!(c, '\u{e0000}'..='\u{e0fff}')
-}
-
-fn unfenced(after: &str) -> Option<&str> {
-    let (first, rest) = after.split_once('\n')?;
-    let fence: String = first.chars().take_while(|one| *one == '`').collect();
-    if fence.len() < 3 {
-        return None;
-    }
-    let trimmed = rest.trim_end_matches(['\n', '\r', ' ', '\t']);
-    let inner = trimmed.strip_suffix(fence.as_str())?;
-    if !(inner.is_empty() || inner.ends_with('\n')) {
-        return None;
-    }
-    Some(inner)
 }
 
 #[cfg(test)]
