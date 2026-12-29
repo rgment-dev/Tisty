@@ -1,3 +1,4 @@
+use crate::family::{self, Door};
 use crate::manifest::{DIARY, Reach, Root};
 use crate::record::{Grant, Installed};
 use crate::sheets;
@@ -82,6 +83,8 @@ pub enum Method {
     NoticesShow,
     UiSetItems,
     TreeShow,
+    /// A call of the next minor, which says the rest of itself.
+    Next(&'static Door),
 }
 
 pub const METHODS: &[(&str, Method)] = &[
@@ -264,7 +267,13 @@ pub const NOT_YET: &[&str] = &[
     "settings.tisty",
 ];
 
+/// Whether a plugin may be given it: Tisty has what it opens.
 pub fn served(permission: &str) -> bool {
+    published(permission) && !family::waits(permission)
+}
+
+/// Whether who writes a plugin is told of it. One of the next minor is, from the day it is named.
+pub fn published(permission: &str) -> bool {
     !NOT_YET.contains(&permission)
 }
 
@@ -274,6 +283,12 @@ impl Method {
             .iter()
             .find(|(name, _)| *name == said)
             .map(|(_, method)| *method)
+            .or_else(|| family::ready(said).map(Self::Next))
+    }
+
+    /// Whether any plugin may make it, with nothing granted. What it answers is still judged on what it holds.
+    pub const fn is_free(self) -> bool {
+        matches!(self, Self::Next(door) if door.any.is_empty())
     }
 
     pub const fn permission(self) -> &'static str {
@@ -352,6 +367,7 @@ impl Method {
             Self::NoticesShow => "notices.show",
             Self::UiSetItems => "ui.bars",
             Self::TreeShow => crate::trees::PERMISSION,
+            Self::Next(door) => door.first(),
         }
     }
 
@@ -409,6 +425,7 @@ impl Method {
             | Self::DocsDraw => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
             Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
+            Self::Next(door) => door.others(),
             _ => &[],
         }
     }

@@ -1,0 +1,190 @@
+use serde::{Deserialize, Serialize};
+
+use super::things::{LONGEST_PLACE, MadeBy, Settled, Thing, ThingRead};
+use super::{Call, Line, Listed, Maybe, Text};
+use crate::family::{Family, asks, permission, reads, writes};
+use crate::permission::Class;
+
+pub const LONGEST_NAMED: usize = 100;
+pub const LONGEST_AFTER: usize = LONGEST_PLACE;
+
+const READ: &str = "history.read";
+const KEEP: &str = "history.keep";
+const RESTORE: &str = "history.restore";
+
+pub const FAMILY: Family = Family {
+    permissions: &[
+        permission(READ, Class::Risky),
+        permission(KEEP, Class::Minimal),
+        permission(RESTORE, Class::Medium),
+    ],
+    doors: &[
+        writes("history.keep", &[KEEP]),
+        reads("history.list", &[READ]),
+        asks("history.get", &[READ]).may(&["secrets.pass"]).gives(),
+        asks("history.compare", &[])
+            .may(&[
+                READ,
+                "docs.read",
+                "files.read",
+                "files.attached-content",
+                "store.own",
+                "secrets.pass",
+            ])
+            .gives(),
+        asks("history.restore", &[RESTORE]),
+    ],
+};
+
+/// When to keep a version.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum KeepWhen {
+    /// Now, and no more.
+    Now,
+    /// Each time it changes, from now on.
+    Always,
+    /// No longer each time it changes. The versions already kept stay.
+    Never,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HistoryKeep {
+    /// What to keep a version of: a document, a file or own data.
+    pub of: Thing,
+    /// When. Left out, now.
+    #[serde(default)]
+    pub when: Maybe<KeepWhen>,
+    /// What to call it, for the person to find it later. Only for now.
+    #[serde(default)]
+    pub name: Maybe<Line<LONGEST_NAMED>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HistoryList {
+    /// What to list the versions of.
+    pub of: Thing,
+    /// What next said, for the page that follows.
+    #[serde(default)]
+    pub after: Maybe<Text<LONGEST_AFTER>>,
+}
+
+/// One version.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct VersionCard {
+    /// The thing with that version, to name it in the other calls.
+    pub of: Thing,
+    /// What it was called, or null.
+    pub name: Option<String>,
+    /// When it was kept, in UTC.
+    pub at: String,
+    /// How many bytes it holds.
+    pub bytes: u64,
+    /// Who made it.
+    pub by: MadeBy,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HistoryGet {
+    /// The thing, with the version.
+    pub of: Thing,
+    /// What next said, for the part that follows.
+    #[serde(default)]
+    pub after: Maybe<Text<LONGEST_AFTER>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HistoryCompare {
+    /// What it was: a version, a document, a file, own data or loose words.
+    pub was: Thing,
+    /// What it is, any of the same.
+    pub now: Thing,
+    /// What next said, for the part that follows.
+    #[serde(default)]
+    pub after: Maybe<Text<LONGEST_AFTER>>,
+}
+
+/// What became of some lines.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum LineChange {
+    /// They say the same.
+    Same,
+    /// They are only in what it is.
+    Added,
+    /// They are only in what it was.
+    Removed,
+}
+
+/// Some lines one after another that changed the same way.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct Difference {
+    /// What became of them.
+    pub change: LineChange,
+    /// The lines.
+    pub text: String,
+    /// The number of the first one in what it was, from 1, or null when it is not there.
+    pub was: Option<u32>,
+    /// The number of the first one in what it is, from 1, or null when it is not there.
+    pub now: Option<u32>,
+}
+
+/// How two things differ.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct Compared {
+    /// Each run of lines, in order.
+    pub items: Vec<Difference>,
+    /// How many passwords or keys are covered in them.
+    pub veiled: u32,
+    /// What to send back as after for the part that follows, or null when this is the last.
+    pub next: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HistoryRestore {
+    /// The thing, with the version to go back to.
+    pub of: Thing,
+}
+
+impl Call for HistoryKeep {
+    const NAME: &'static str = "history.keep";
+    type Value = Settled;
+}
+
+impl Call for HistoryList {
+    const NAME: &'static str = "history.list";
+    type Value = Listed<VersionCard>;
+}
+
+impl Call for HistoryGet {
+    const NAME: &'static str = "history.get";
+    type Value = ThingRead;
+}
+
+impl Call for HistoryCompare {
+    const NAME: &'static str = "history.compare";
+    type Value = Compared;
+}
+
+impl Call for HistoryRestore {
+    const NAME: &'static str = "history.restore";
+    type Value = Settled;
+}
+
+#[cfg(feature = "contract")]
+pub(super) mod told;

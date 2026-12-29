@@ -1,0 +1,44 @@
+// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type { Priority } from "tisty-api";
+
+export interface TasksCloseArgs {
+  /** The id of the task, as tasks.list gives it. */
+  readonly id: string;
+  /** Whether to open it again instead. Left out, it is closed as done. */
+  readonly reopen?: boolean;
+}
+
+export interface TasksUpdateArgs {
+  /** The id of the task, as tasks.list gives it. What is left out stays as it is. */
+  readonly id: string;
+  /** The tags to put on it, without #. */
+  readonly addTags?: readonly string[];
+  /** The day it is for, or null for none. */
+  readonly day?: string | null;
+  /** The day it is due by, or null for none. */
+  readonly deadline?: string | null;
+  /** The id of the list it goes in, or null for none. */
+  readonly list?: string | null;
+  /** How it is put first, or null for no way. */
+  readonly priority?: Priority | null;
+  /** When it is to ring, in the person's own time. These take the place of those it had. */
+  readonly reminders?: readonly string[];
+  /** The tags to take off it, without #. */
+  readonly removeTags?: readonly string[];
+  /** The steps to add, change or take out. The rest stay. */
+  readonly steps?: readonly StepChange[];
+  /** What it is called. */
+  readonly title?: string;
+}
+
+/** One step to add, change or take out. */
+export interface StepChange {
+  /** Whether it is ticked. */
+  readonly done?: boolean;
+  /** The id of the step, as tasks.get gives it. Left out, it is a new one, and text is needed. */
+  readonly id?: string;
+  /** Whether to take it out. */
+  readonly remove?: boolean;
+  /** What it is to say. */
+  readonly text?: string;
+}

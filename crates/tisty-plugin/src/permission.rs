@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::family;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Class {
@@ -53,7 +55,7 @@ pub struct Rule {
     pub narrowing: Narrowing,
 }
 
-const fn rule(id: &'static str, class: Class, narrowing: Narrowing) -> Rule {
+pub(crate) const fn rule(id: &'static str, class: Class, narrowing: Narrowing) -> Rule {
     Rule {
         id,
         class,
@@ -141,8 +143,13 @@ pub const TABLE: &[Rule] = &[
 
 pub const EVENTS: &[&str] = &["tasks", "docs", "links", "sync"];
 
+/// Every permission this build knows: those of the table, and those of the next minor where it is served.
+pub fn all() -> impl Iterator<Item = &'static Rule> {
+    TABLE.iter().chain(family::rules())
+}
+
 pub fn rule_of(id: &str) -> Option<&'static Rule> {
-    TABLE.iter().find(|one| one.id == id)
+    all().find(|one| one.id == id)
 }
 
 #[cfg(test)]

@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { NUMBERS } from "../plugins/api";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { BridgeRefusal, CALL_TIMEOUT_MS } from "../plugins/bridge";
 import { reads, refused, writes } from "../plugins/methods";
 import { askedOf } from "../plugins/opening";
+import { NUMBERS } from "../plugins/served";
 import { above } from "./above";
 
 vi.mock("../api/plugins", () => ({
@@ -82,7 +83,7 @@ describe("the refusals of the contract against the window", () => {
     const published = Object.fromEntries(
       Object.entries(CONTRACT.components.errors).map(([word, { code }]) => [word, code]),
     );
-    expect(NUMBERS).toEqual(published);
+    expect(NUMBERS).toEqual({ ...published, ...(PLUGIN_API_NEXT && { off: 17 }) });
   });
 
   it("tells a call Rust cancelled as a timeout", () => {

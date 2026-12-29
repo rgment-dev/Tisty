@@ -151,7 +151,9 @@ impl Drop for InLine {
 
 /// What a person may lose by leaving the page that asked for it.
 pub fn waits(method: Method) -> bool {
-    crate::plugin_docs::answers(method)
+    // Whatever the next minor adds waits for its turn, a read too.
+    matches!(method, Method::Next(_))
+        || crate::plugin_docs::answers(method)
         || crate::plugin_tasks::answers(method)
         || matches!(method, Method::StoreSet | Method::StoreDelete)
 }

@@ -34,6 +34,7 @@ import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
 import { setGroups } from "./linksSeen";
 import { reads } from "./methods";
+import { nextMethods } from "./next";
 import { notices, onPressed, openPressed } from "./noticing";
 import {
   inTheBack,
@@ -392,6 +393,7 @@ export default function PluginHost({
             ...runs(plugin, hand),
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),
+            ...nextMethods(plugin, hand, commanded),
           },
           grants: grantsOf(plugin),
           off: plugin.off,
