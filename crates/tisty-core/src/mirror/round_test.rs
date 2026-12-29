@@ -495,10 +495,16 @@ fn a_plain_place_holds_one_kind_of_line_whatever_was_there() {
     room.plain = true;
     room.file("a.md", "\u{feff}one\r\n");
     room.doc("a.md", "one\n");
-    assert_eq!(room.round(), [Act::Note], "the same words are no stranger");
-    assert_eq!(room.round(), [Act::Write]);
+    room.others = true;
+    assert_eq!(room.round(), [Act::Write], "the same words are no stranger");
     assert_eq!(room.says("a.md").unwrap(), "one\n");
     assert_eq!(room.round(), [Act::Rest]);
+    for _ in 0..2 {
+        room.file("a.md", "one\r\n");
+        assert_eq!(room.round(), [Act::Write], "no new word, no question");
+        assert_eq!(room.says("a.md").unwrap(), "one\n");
+    }
+    room.others = false;
     room.file("a.md", "two\r\n");
     assert_eq!(room.round(), [Act::Bring]);
     assert_eq!(room.docs["a.md"], "two\n");
@@ -553,4 +559,26 @@ fn a_file_known_by_its_print_alone_goes_on_and_only_a_clash_asks() {
     assert_eq!(room.round(), [Act::Wait(Why::Both)]);
     room.doc("a.md", "two\n");
     assert_eq!(room.round(), [Act::Bring]);
+}
+
+#[test]
+fn a_file_known_by_its_print_takes_its_words_at_the_first_look() {
+    let mut room = room(BOTH);
+    room.file("a.md", "one\n\ntwo\n");
+    room.doc("a.md", "one\n\ntwo\n");
+    room.book(|book, root| {
+        let print = printed(b"one\n\ntwo\n");
+        book.known(
+            &root.join("a.md"),
+            "a.md",
+            "m/out",
+            &print,
+            Finish::default(),
+        );
+    });
+    assert_eq!(room.round(), [Act::Rest]);
+    room.file("a.md", "ONE\n\ntwo\n");
+    room.doc("a.md", "one\n\nTWO\n");
+    assert_eq!(room.round(), [Act::Weave]);
+    assert_eq!(room.docs["a.md"], "ONE\n\nTWO\n");
 }

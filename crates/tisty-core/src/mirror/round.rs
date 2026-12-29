@@ -138,6 +138,10 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
     let act = decide(&drift, &print, &case);
     let done = match act {
         Act::Rest => {
+            // Known by its print alone until now, and these are the words both sides agree on.
+            if book.row(&one.at).is_some_and(|row| row.words.is_empty()) {
+                let _ = noted(home, book, one, &here, finish);
+            }
             book.kept_by(&one.at, one.from);
             return act;
         }
@@ -274,7 +278,7 @@ fn made_plain(one: &Thing, finish: Finish) -> Finish {
 // Saved with other line endings, a file says no new word: whatever way is off, there is nothing to ask.
 fn only_finish(one: &Thing, drift: &Drift) -> Option<Finish> {
     let now = match drift {
-        Drift::File { now } => now,
+        Drift::File { now } | Drift::Older { now } => now,
         // Its own endings are not kept where every file is plain, so with the same words it is no stranger.
         Drift::Stranger { now } if one.plain => now,
         _ => return None,
@@ -345,7 +349,13 @@ fn came(
     };
     let (theirs, finish) = one.form.brought(from, now).map_err(|_| Why::Unfit)?;
     if theirs == crate::docs::settled(one.words) {
-        return noted(home, book, one, now, finish);
+        let plain = made_plain(one, finish);
+        if plain == finish {
+            return noted(home, book, one, now, finish);
+        }
+        // Words that are there already need nobody's yes to end their lines another way.
+        let here = one.form.written(one.words, plain).map_err(|_| Why::Unfit)?;
+        return write(home, book, one, &here, Some(printed(now)), plain);
     }
     if theirs.len() as u64 > crate::docs::BODY_AT_MOST {
         return Err(Why::TooBig);
