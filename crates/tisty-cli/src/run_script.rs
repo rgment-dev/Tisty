@@ -256,6 +256,7 @@ fn of_a_run(ran: &Ran, said: &Said) -> Ended {
 fn failed(why: &NotRun, said: &Said) -> Ended {
     let (outcome, key) = match why {
         NotRun::Place => (Outcome::NotStarted, "script-why-place"),
+        NotRun::Distro => (Outcome::DistroUnread, "script-why-distro"),
         NotRun::Changed => (Outcome::Changed, "script-why-changed"),
         NotRun::NoInterpreter => (Outcome::NoInterpreter, "script-why-interpreter"),
         NotRun::Within => (Outcome::NotStarted, "script-why-within"),

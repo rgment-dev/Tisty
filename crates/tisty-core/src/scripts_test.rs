@@ -52,6 +52,7 @@ fn wanted(owner: &str, name: &str, script: &str) -> Wanted {
         name: name.to_string(),
         script: script.to_string(),
         place: None,
+        distro: None,
         seconds: 30,
     }
 }
@@ -347,7 +348,10 @@ fn a_script_stands_in_a_folder_of_its_own_which_is_gone_afterwards() {
     let mut asked = wanted("caller", name, &script);
     asked.place = Some(Place::of("p1", place.path()).unwrap());
     let ready = home.ready(&home.approves(&asked)).unwrap();
-    let room: PathBuf = ready._room.0.clone();
+    let Way::Here { room, .. } = &ready.way else {
+        panic!("it runs here");
+    };
+    let room: PathBuf = room.0.clone();
     assert!(room.starts_with(home.cache.path()));
 
     assert_eq!(said(ready).trim(), name);
@@ -384,4 +388,19 @@ fn what_a_script_wrote_comes_back_with_its_code_and_whether_it_was_cut() {
     let (_, cut) = read(home.ready(&approval).unwrap(), 4);
     assert_eq!(cut.bytes, b"0123");
     assert!(cut.more);
+}
+
+#[test]
+fn a_folder_left_by_a_killed_run_goes_with_a_later_run_and_one_in_use_stays() {
+    let rooms = tempfile::tempdir().unwrap();
+    let folder = rooms.path().join("one");
+    std::fs::create_dir(&folder).unwrap();
+    let made = std::fs::metadata(&folder).unwrap().modified().unwrap();
+
+    swept(rooms.path(), made + Duration::from_secs(30));
+    swept(rooms.path(), made - Duration::from_secs(3600));
+    assert!(folder.exists());
+
+    swept(rooms.path(), made + Duration::from_secs(3600));
+    assert!(!folder.exists());
 }

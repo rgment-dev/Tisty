@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use tisty_platform::{Current, Interpreters};
+
 use super::{Approval, Kept, NotRun, Place, Rest, checked, kept, key, names};
 use crate::agents::{self, HookYes, Ledger, hook_run};
 
@@ -12,7 +14,7 @@ pub enum State {
     PlaceTaken,
     /// The folder it runs in is not there, or leads somewhere else.
     PlaceGone,
-    /// Nothing says where the distro it runs in is.
+    /// The distro it runs in is no longer on this computer.
     DistroGone,
     /// The copy kept is not what the person approved.
     Changed,
@@ -42,7 +44,9 @@ impl Standing {
             state: state(home, &approval),
             name: approval.name,
             place: approval.place,
-            distro: None,
+            distro: approval
+                .distro
+                .map(|one| one.called_now().unwrap_or(one.name)),
             seconds: Some(approval.seconds),
             at: Some(approval.at),
         }
@@ -62,11 +66,14 @@ impl Standing {
 }
 
 fn state(home: &Path, approval: &Approval) -> State {
-    match checked(home, approval) {
+    let mut seen = approval.clone();
+    seen.place.take_if(|one| one.on_a_distros_share());
+    match checked(home, &seen) {
         Ok(_) => State::Runs,
         Err(NotRun::Paused) => State::Paused,
         Err(NotRun::Place) if approval.rest == Some(Rest::PlaceTaken) => State::PlaceTaken,
         Err(NotRun::Place) => State::PlaceGone,
+        Err(NotRun::Distro) => State::DistroGone,
         Err(NotRun::NoInterpreter) => State::NoInterpreter,
         Err(NotRun::Changed | NotRun::Within | NotRun::Io(_)) => State::Changed,
     }
@@ -95,9 +102,11 @@ pub fn earlier(data: &Path, here: &str) -> Vec<Standing> {
         .chain(distros)
         .flat_map(|(ledger, id)| {
             let scripts = ledger.scripts(data);
-            let known = ledger.reach().map(|reach| reach.name.clone());
-            let gone = id.is_some() && known.is_none();
-            let distro = known.or_else(|| id.clone());
+            let there = id.as_ref().and_then(|id| Current.distro_named(id));
+            let gone = id.is_some() && (there.is_none() || ledger.reach().is_none());
+            let distro = there
+                .or_else(|| ledger.reach().map(|reach| reach.name.clone()))
+                .or_else(|| id.clone());
             ledger
                 .hooks()
                 .map(|(_, yes)| Standing {

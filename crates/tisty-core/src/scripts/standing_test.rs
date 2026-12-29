@@ -13,6 +13,7 @@ fn approved(home: &Path, owner: &str, name: &str, place: Option<Place>) -> Appro
         name: name.to_string(),
         script: "exit 0\n".to_string(),
         place,
+        distro: None,
         seconds: 30,
     };
     approve(home, &wanted, jiff::Timestamp::now()).unwrap()
@@ -172,7 +173,7 @@ fn what_was_approved_before_is_listed_with_the_very_line_it_has_and_nothing_of_i
         told,
         [
             (name, None, State::Runs),
-            ("guard.sh", Some("Ubuntu"), State::Runs)
+            ("guard.sh", Some("Ubuntu"), State::DistroGone)
         ]
     );
     assert_eq!(
@@ -219,4 +220,34 @@ fn what_another_computer_approved_is_not_listed_here() {
     hooked(data.path(), &mut mine, runs_here(), &["codex"]);
 
     assert!(earlier(data.path(), HERE).is_empty());
+}
+
+#[test]
+fn a_record_past_any_size_is_said_to_be_unread_and_one_in_capitals_is_not_hidden() {
+    let home = tempfile::tempdir().unwrap();
+    approved(home.path(), "caller", runs_here(), None);
+    let folder = home.path().join("addon-scripts").join("caller");
+    let record = folder.join(format!("{}.json", runs_here()));
+
+    std::fs::rename(&record, folder.join("up")).unwrap();
+    let capitals = folder.join(format!("{}.JSON", runs_here().to_uppercase()));
+    std::fs::rename(folder.join("up"), &capitals).unwrap();
+    // Listed just where the system would run it.
+    assert_eq!(states(home.path()).len(), usize::from(record.exists()));
+
+    let _ = std::fs::remove_file(&capitals);
+    std::fs::write(&record, vec![b' '; 70_000]).unwrap();
+    assert_eq!(states(home.path())[0].1, State::Unread);
+}
+
+#[test]
+fn a_place_on_a_distros_share_is_listed_without_reaching_for_it() {
+    let home = tempfile::tempdir().unwrap();
+    let mut place = Place::of("p1", home.path()).unwrap();
+    place.at = r"\\WSL.localhost\Gone\home\x".into();
+    approved(home.path(), "caller", runs_here(), Some(place));
+
+    let began = std::time::Instant::now();
+    assert_eq!(states(home.path())[0].1, State::Runs);
+    assert!(began.elapsed() < std::time::Duration::from_secs(5));
 }

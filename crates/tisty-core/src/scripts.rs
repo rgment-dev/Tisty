@@ -1,5 +1,6 @@
 //! Scripts the person approved once: which one, where it runs and for how long. It knows neither who wants it nor what for.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
@@ -8,19 +9,23 @@ use serde::{Deserialize, Serialize};
 use tisty_platform::{self as platform, Current, Workplaces};
 
 use crate::agents::{extension, hook_name, hook_run};
-use crate::processes::{self, Ends, Held, NotRan, Output, Ran, Started};
+use crate::processes::{self, Ends, Held, NotRan, Output, Ran, Sink};
 use crate::store::write_atomic;
+use distro::There;
 
 mod calling;
+mod distro;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
+pub use distro::Distro;
 pub use standing::{Standing, State, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
 const RECORD: &str = "json";
 const VERSION: u32 = 1;
+const RECORD_AT_MOST: usize = 64 * 1024;
 const PRINT_CHARS: usize = 12;
 const LONGEST_OWNER: usize = 64;
 const CLEARED_WITHIN: Duration = Duration::from_secs(1);
@@ -51,6 +56,9 @@ pub struct Place {
     pub at: PathBuf,
     /// Where it really was when it was approved, with every link followed.
     real: PathBuf,
+    /// Written as a distro names it, and only for a script that runs there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    in_a_distro: bool,
 }
 
 impl Place {
@@ -61,13 +69,16 @@ impl Place {
                 id: id.to_owned(),
                 at: at.to_path_buf(),
                 real,
+                in_a_distro: false,
             }),
             false => Err(std::io::ErrorKind::NotADirectory.into()),
         }
     }
 
+    // One in a distro is looked at there as it starts: from here it would start the distro only to look.
     fn stands(&self) -> bool {
-        std::fs::canonicalize(&self.at).is_ok_and(|now| now == self.real && now.is_dir())
+        self.in_a_distro
+            || std::fs::canonicalize(&self.at).is_ok_and(|now| now == self.real && now.is_dir())
     }
 }
 
@@ -78,6 +89,8 @@ pub struct Wanted {
     pub name: String,
     pub script: String,
     pub place: Option<Place>,
+    /// The Linux distro it runs in; none runs it on this computer's own system.
+    pub distro: Option<Distro>,
     pub seconds: u32,
 }
 
@@ -98,6 +111,8 @@ pub struct Approval {
     pub name: String,
     pub print: String,
     pub place: Option<Place>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distro: Option<Distro>,
     pub seconds: u32,
     pub at: jiff::Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -110,6 +125,7 @@ impl Approval {
             && self.name == wanted.name
             && self.print == crate::attach::printed(wanted.script.as_bytes())
             && self.place == wanted.place
+            && self.distro.as_ref().map(Distro::apart) == wanted.distro.as_ref().map(Distro::apart)
             && self.seconds == wanted.seconds
     }
 
@@ -124,6 +140,9 @@ pub enum Unfit {
     Name,
     Script,
     Seconds,
+    Distro,
+    /// A folder of the distro for a script that runs out of it, or the other way round.
+    Place,
     Io(String),
 }
 
@@ -152,6 +171,8 @@ pub enum NotRun {
     Paused,
     /// The folder it runs in is gone, leads somewhere else or was taken back.
     Place,
+    /// The distro it runs in is gone, or did not answer.
+    Distro,
     /// The copy kept is not the script the person approved.
     Changed,
     NoInterpreter,
@@ -211,12 +232,24 @@ pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Appr
     if !(1..=LONGEST_SECONDS).contains(&wanted.seconds) {
         return Err(Unfit::Seconds);
     }
+    if !wanted.distro.as_ref().is_none_or(Distro::fits) {
+        return Err(Unfit::Distro);
+    }
+    let inner = wanted.distro.is_some();
+    if wanted
+        .place
+        .as_ref()
+        .is_some_and(|one| one.in_a_distro != inner)
+    {
+        return Err(Unfit::Place);
+    }
     let approval = Approval {
         v: VERSION,
         owner: wanted.owner.clone(),
         name: wanted.name.clone(),
         print: crate::attach::printed(wanted.script.as_bytes()),
         place: wanted.place.clone(),
+        distro: wanted.distro.clone(),
         seconds: wanted.seconds,
         at,
         rest: None,
@@ -267,11 +300,23 @@ fn listed(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+fn read_up_to(at: &Path, most: usize) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let limit = u64::try_from(most).unwrap_or(u64::MAX).saturating_add(1);
+    std::fs::File::open(at)?
+        .take(limit)
+        .read_to_end(&mut bytes)?;
+    match bytes.len() > most {
+        true => Err(std::io::ErrorKind::FileTooLarge.into()),
+        false => Ok(bytes),
+    }
+}
+
 pub fn kept(home: &Path, owner: &str, name: &str) -> Kept {
     if !fits_owner(owner) || !fits_name(name) {
         return Kept::Absent;
     }
-    let bytes = match std::fs::read(record(home, owner, name)) {
+    let bytes = match read_up_to(&record(home, owner, name), RECORD_AT_MOST) {
         Ok(bytes) => bytes,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Kept::Absent,
         Err(_) => return Kept::Unread,
@@ -286,25 +331,29 @@ pub fn kept(home: &Path, owner: &str, name: &str) -> Kept {
 
 /// Whoever has a yes here, whether or not it is still around.
 pub fn owners(home: &Path) -> Vec<String> {
-    let mut all: Vec<String> = listed(&home.join(FOLDER))
-        .iter()
-        .filter_map(|at| at.file_name()?.to_str())
+    let mut all: Vec<String> = leaves(&home.join(FOLDER))
         .filter(|owner| fits_owner(owner) && !names(home, owner).is_empty())
-        .map(str::to_string)
         .collect();
     all.sort();
+    all.dedup();
     all
 }
 
 fn names(home: &Path, owner: &str) -> Vec<String> {
-    let mut all: Vec<String> = listed(&folder(home, owner))
-        .iter()
-        .filter_map(|at| at.file_name()?.to_str()?.strip_suffix(".json"))
+    let mut all: Vec<String> = leaves(&folder(home, owner))
+        .filter_map(|leaf| Some(leaf.strip_suffix(".json")?.to_string()))
         .filter(|name| fits_name(name))
-        .map(str::to_string)
         .collect();
     all.sort();
+    all.dedup();
     all
+}
+
+// Where the system takes both cases for one, what is written in capitals runs like any other, so it is listed too.
+fn leaves(folder: &Path) -> impl Iterator<Item = String> {
+    listed(folder)
+        .into_iter()
+        .filter_map(|at| Some(at.file_name()?.to_str()?.to_ascii_lowercase()))
 }
 
 pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Result<bool, Unfit> {
@@ -345,10 +394,17 @@ fn gone(done: std::io::Result<()>) -> std::io::Result<bool> {
 
 /// The approved script, laid in a folder of its own and about to run. Dropped, it takes that folder away.
 pub struct Ready {
-    command: Command,
     seconds: u32,
-    _room: Room,
-    _kept: platform::Kept,
+    way: Way,
+}
+
+enum Way {
+    Here {
+        command: Command,
+        room: Room,
+        _kept: platform::Kept,
+    },
+    There(There),
 }
 
 struct Room(PathBuf);
@@ -372,12 +428,11 @@ impl Drop for Room {
     }
 }
 
-/// What runs an approved script, and its very text.
+/// An approved script that nothing keeps from running: its very text, and what runs it when that is here.
 struct Checked {
     ending: &'static str,
-    program: PathBuf,
-    args: Vec<String>,
     script: Vec<u8>,
+    here: Option<(PathBuf, Vec<String>)>,
 }
 
 // The one answer to whether it would run, for whoever runs it and for whoever lists it.
@@ -390,17 +445,22 @@ fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
     if !approval.place.as_ref().is_none_or(Place::stands) {
         return Err(NotRun::Place);
     }
-    let script = std::fs::read(copy(home, approval)).map_err(|_| NotRun::Changed)?;
+    let script = read_up_to(&copy(home, approval), SCRIPT_AT_MOST).map_err(|_| NotRun::Changed)?;
     if crate::attach::printed(&script) != approval.print {
         return Err(NotRun::Changed);
     }
     let ending = extension(&approval.name).ok_or(NotRun::NoInterpreter)?;
-    let (program, args) = hook_run::interpreter(ending).map_err(|_| NotRun::NoInterpreter)?;
+    let here = match &approval.distro {
+        None => Some(hook_run::interpreter(ending).map_err(|_| NotRun::NoInterpreter)?),
+        Some(distro) => {
+            distro.called_now().ok_or(NotRun::Distro)?;
+            None
+        }
+    };
     Ok(Checked {
         ending,
-        program,
-        args,
         script,
+        here,
     })
 }
 
@@ -413,10 +473,20 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
     }
     let Checked {
         ending,
-        program,
-        args,
         script,
+        here,
     } = checked(home, approval)?;
+    let vars = [
+        (OWNER_VAR, approval.owner.clone()),
+        (WITHIN_VAR, format!("{above} {key}").trim().to_string()),
+    ];
+    let Some((program, args)) = here else {
+        let distro = approval.distro.as_ref().ok_or(NotRun::Distro)?;
+        return Ok(Ready {
+            seconds: approval.seconds,
+            way: Way::There(distro::laid(distro, approval, ending, &script, &vars)?),
+        });
+    };
     let room = room(cache)?;
     let laid = room.0.join(&approval.name);
     std::fs::write(&laid, spelled(ending, &script)).map_err(io)?;
@@ -425,8 +495,7 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
         .args(args)
         .arg(&laid)
         .current_dir(&room.0)
-        .env(OWNER_VAR, &approval.owner)
-        .env(WITHIN_VAR, format!("{above} {key}").trim());
+        .envs(vars);
     for named in LOADS_MORE {
         command.env_remove(named);
     }
@@ -437,10 +506,12 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
         None => (command, Box::new(()) as platform::Kept),
     };
     Ok(Ready {
-        command,
-        _kept: kept,
         seconds: approval.seconds,
-        _room: room,
+        way: Way::Here {
+            command,
+            room,
+            _kept: kept,
+        },
     })
 }
 
@@ -496,19 +567,29 @@ impl Ready {
         asked_at: Instant,
         held: Held<'_>,
     ) -> Result<(Ran, Output), NotRun> {
-        let started = Started {
-            command: self.command,
-            heard,
-            timeout: Duration::from_secs(u64::from(self.seconds)),
-            asked_at,
+        let (output, errors) = (Sink::of(at_most), Sink::of(processes::SAID_AT_MOST));
+        let ends = Ends {
+            input: Box::new(std::io::Cursor::new(heard)),
+            output: Box::new(output.clone()),
+            errors: Box::new(errors.clone()),
         };
-        processes::run_read(started, held, at_most).map_err(unstarted)
+        let ran = self.through(asked_at, held, ends)?;
+        Ok((errors.said(ran), output.told()))
     }
 
     /// Called by another program: `caller` is that one's own streams, never anything of its owner's.
     pub fn through(self, asked_at: Instant, held: Held<'_>, caller: Ends) -> Result<Ran, NotRun> {
         let timeout = Duration::from_secs(u64::from(self.seconds));
-        processes::run_through(self.command, timeout, asked_at, held, caller).map_err(unstarted)
+        match self.way {
+            Way::There(there) => there.run(timeout, asked_at, held, caller),
+            Way::Here {
+                command,
+                room: _room,
+                _kept,
+            } => {
+                processes::run_through(command, timeout, asked_at, held, caller).map_err(unstarted)
+            }
+        }
     }
 }
 

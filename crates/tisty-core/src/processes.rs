@@ -99,21 +99,32 @@ enum Flow {
     Through(Ends),
 }
 
+/// Keeps what is written to it up to a limit, and says whether there was more.
 #[derive(Clone)]
-struct Kept {
+pub(crate) struct Sink {
     said: Arc<Mutex<Vec<u8>>>,
     at_most: usize,
 }
 
-impl Kept {
-    fn of(at_most: usize) -> Self {
+impl Sink {
+    pub(crate) fn of(at_most: usize) -> Self {
         Self {
             said: Arc::default(),
             at_most,
         }
     }
 
-    fn told(&self) -> Output {
+    /// `ran`, with what was written here as the program's own words.
+    pub(crate) fn said(&self, ran: Ran) -> Ran {
+        let told = self.told();
+        Ran {
+            said: String::from_utf8_lossy(&told.bytes).trim().to_string(),
+            said_more: told.more,
+            ..ran
+        }
+    }
+
+    pub(crate) fn told(&self) -> Output {
         let mut bytes = self.said.lock().map(|one| one.clone()).unwrap_or_default();
         let more = bytes.len() > self.at_most;
         bytes.truncate(self.at_most);
@@ -121,7 +132,7 @@ impl Kept {
     }
 }
 
-impl Write for Kept {
+impl Write for Sink {
     fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
         if let Ok(mut said) = self.said.lock() {
             let room = (self.at_most + 1).saturating_sub(said.len());
@@ -199,8 +210,8 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
             return Err(NotRan::Untied(why));
         }
     };
-    let errors = Kept::of(SAID_AT_MOST);
-    let output = Kept::of(match flow {
+    let errors = Sink::of(SAID_AT_MOST);
+    let output = Sink::of(match flow {
         Flow::Read(at_most) => at_most,
         Flow::Dropped | Flow::Through(_) => 0,
     });
@@ -272,14 +283,13 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
             }
         }
     }
-    let errors = errors.told();
-    let ran = Ran {
+    let ran = errors.said(Ran {
         code: status.and_then(|it| it.code()),
-        said: String::from_utf8_lossy(&errors.bytes).trim().to_string(),
-        said_more: errors.more,
+        said: String::new(),
+        said_more: false,
         timed_out,
         took: began.elapsed(),
-    };
+    });
     Ok((ran, output.told()))
 }
 
