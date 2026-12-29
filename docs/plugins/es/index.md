@@ -15,7 +15,7 @@ Tisty es una aplicación de escritorio para Windows y macOS, y para Linux en ver
 | **Lista** | Agrupa tareas. |
 | **Carpeta** | Agrupa documentos. |
 | **Paleta de acciones** | Un buscador de acciones. Se abre con `Ctrl`/`⌘` + `Shift` + `P`. |
-| **Captura rápida** | Un campo pequeño para anotar algo desde cualquier programa, sin abrir Tisty. |
+| **Captura rápida** | Un campo pequeño para anotar algo desde cualquier programa, sin abrir la ventana de Tisty. |
 | **Complemento** | El nombre que recibe un plugin dentro de la aplicación. |
 
 Para usarlo por primera vez, lee la [ayuda de Tisty](https://www.tisty.app/es/ayuda/).

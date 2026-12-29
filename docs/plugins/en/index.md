@@ -15,7 +15,7 @@ Tisty is a desktop application for Windows and macOS, and for Linux in beta. It 
 | **List** | Groups tasks. |
 | **Folder** | Groups documents. |
 | **Action palette** | A search box for actions. It opens with `Ctrl`/`⌘` + `Shift` + `P`. |
-| **Quick capture** | A small field to write something down from any program, without opening Tisty. |
+| **Quick capture** | A small field to write something down from any program, without opening the Tisty window. |
 
 To use it for the first time, read the [Tisty docs](https://www.tisty.app/docs/).
 

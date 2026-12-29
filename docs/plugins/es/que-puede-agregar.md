@@ -98,7 +98,7 @@ Primero declara el tipo en `documents`, en la raíz del manifiesto. Después, la
 "sheets": [{ "kind": "mi-plugin/recipe", "entry": "sheet.html" }]
 ```
 
-Un documento es de ese tipo si su encabezado dice `kind: mi-plugin/recipe`. Un plugin puede tener hasta 5 hojas.
+El permiso `ui.sheets` lleva ese mismo `kind`. Un documento es de ese tipo si su encabezado dice `kind: mi-plugin/recipe`. Un plugin puede tener hasta 5 hojas.
 
 ## Modos de captura
 

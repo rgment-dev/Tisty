@@ -22,13 +22,13 @@ Cada llamada tiene su ficha, con sus parámetros y un ejemplo, en la [referencia
 | :-- | :-- | :-- |
 | Mostrar o buscar documentos | `docs.list`, `docs.search` | `docs.read` |
 | Leer el texto de un documento | `docs.get` | `docs.read` |
-| Mostrar un documento con el aspecto de Tisty | `docs.draw` | `docs.read` |
+| Mostrar las entradas de un documento con el aspecto de Tisty | `docs.draw` | `docs.read` |
 | Crear un documento | `docs.create` | `docs.write` |
 | Agregar texto al final | `docs.append` | `docs.write` |
 | Reemplazar el texto completo | `docs.update` | `docs.write` |
 | Saber cómo se enlazan las tareas y los documentos | `links.getNetwork`, `links.getCard` | `links.read`, y `tasks.read` o `docs.read` |
 
-Un documento reservado, como el diario, necesita además `docs.private`.
+Para leer un documento reservado, como el diario, usa `docs.private` en lugar de `docs.read`.
 
 ## Conectarse a otros servicios
 
@@ -38,7 +38,7 @@ Un documento reservado, como el diario, necesita además `docs.private`.
 | Usar una clave sin que el plugin la lea | Un [ajuste](que-puede-agregar.md#ajustes) de tipo `secret` | `settings.own` y `network.fetch` |
 | Compartir un documento por tu servicio | `share.create`, `share.check`, `share.renew` y `share.delete` | `share.provider` y `network.fetch` |
 
-Los sitios se escriben en el manifiesto. El ejemplo `pull-requests`, en [Crea tu primer plugin](primer-plugin.md#prueba-otro-ejemplo), usa una clave y trabaja en segundo plano.
+Las llamadas `share.*` las hace Tisty cuando la persona comparte: el plugin [las recibe con `onAsked`](comunicacion.md#responder-a-un-evento) y las responde. Los sitios se escriben en el manifiesto. El ejemplo `pull-requests`, en [Crea tu primer plugin](primer-plugin.md#prueba-otro-ejemplo), usa una clave y trabaja en segundo plano.
 
 ## Trabajar con archivos y programas
 
@@ -61,6 +61,8 @@ Las rutas que puede pedir el plugin se escriben en `linked`, dentro del [manifie
 | Mostrar un aviso del sistema | `notices.show` | `notices.show` |
 | Abrir una tarea o un documento | `ui.open` | `ui.open` |
 | Copiar algo al portapapeles | `ui.copy` | `ui.copy` |
+
+`events.changed` también la hace Tisty, y el plugin la recibe con `onAsked`.
 
 ## Si no lo encuentras
 

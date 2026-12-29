@@ -1,6 +1,8 @@
 # API reference
 
-The calls of the API are grouped by topic. If you do not know which one you need, start with [What you want to do](what-you-want-to-do.md). Most of them are made by the plugin to Tisty with `call`. The rest are made by Tisty to the plugin, which receives them with `onAsked` or `onCommands`.
+The calls of the API are grouped by topic. Most of them are made by the plugin to Tisty with `call`. The rest are made by Tisty to the plugin, which receives them with `onAsked` or `onCommands`.
+
+If you do not know which one you need, start with [What you want to do](what-you-want-to-do.md).
 
 <!-- reference:groups -->
 

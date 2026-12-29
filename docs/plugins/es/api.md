@@ -1,6 +1,8 @@
 # Referencia de la API
 
-Las llamadas de la API están agrupadas por tema. Si no sabes cuál necesitas, empieza por [Qué quieres hacer](que-quieres-hacer.md). La mayoría las hace el plugin a Tisty con `call`. Las demás las hace Tisty al plugin, que las recibe con `onAsked` u `onCommands`.
+Las llamadas de la API están agrupadas por tema. La mayoría las hace el plugin a Tisty con `call`. Las demás las hace Tisty al plugin, que las recibe con `onAsked` u `onCommands`.
+
+Si no sabes cuál necesitas, empieza por [Qué quieres hacer](que-quieres-hacer.md).
 
 <!-- reference:groups -->
 

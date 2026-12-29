@@ -22,13 +22,13 @@ Each call has its own entry, with its parameters and an example, in the [API ref
 | :-- | :-- | :-- |
 | Show or search documents | `docs.list`, `docs.search` | `docs.read` |
 | Read the text of a document | `docs.get` | `docs.read` |
-| Show a document the way Tisty draws it | `docs.draw` | `docs.read` |
+| Show the entries of a document the way Tisty draws them | `docs.draw` | `docs.read` |
 | Create a document | `docs.create` | `docs.write` |
 | Add text at the end | `docs.append` | `docs.write` |
 | Replace the whole text | `docs.update` | `docs.write` |
 | Know how tasks and documents are linked | `links.getNetwork`, `links.getCard` | `links.read`, and `tasks.read` or `docs.read` |
 
-A reserved document, such as the diary, also needs `docs.private`.
+To read a reserved document, such as the diary, use `docs.private` instead of `docs.read`.
 
 ## Connect to other services
 
@@ -38,7 +38,7 @@ A reserved document, such as the diary, also needs `docs.private`.
 | Use a key the plugin cannot read | A [setting](what-it-can-add.md#settings) of kind `secret` | `settings.own` and `network.fetch` |
 | Share a document through your service | `share.create`, `share.check`, `share.renew` and `share.delete` | `share.provider` and `network.fetch` |
 
-The sites are written in the manifest. The `pull-requests` example, in [Create your first plugin](first-plugin.md#try-another-example), uses a key and works in the background.
+Tisty makes the `share.*` calls when the person shares: the plugin [receives them with `onAsked`](communication.md#respond-to-an-event) and answers. The sites are written in the manifest. The `pull-requests` example, in [Create your first plugin](first-plugin.md#try-another-example), uses a key and works in the background.
 
 ## Work with files and programs
 
@@ -61,6 +61,8 @@ The paths the plugin may ask for are written in `linked`, inside the [manifest](
 | Show a system notice | `notices.show` | `notices.show` |
 | Open a task or a document | `ui.open` | `ui.open` |
 | Copy something to the clipboard | `ui.copy` | `ui.copy` |
+
+Tisty also makes the `events.changed` call, and the plugin receives it with `onAsked`.
 
 ## If you cannot find it
 

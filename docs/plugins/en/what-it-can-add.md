@@ -98,7 +98,7 @@ First declare the type in `documents`, at the root of the manifest. Then the she
 "sheets": [{ "kind": "my-plugin/recipe", "entry": "sheet.html" }]
 ```
 
-A document is of that type if its header says `kind: my-plugin/recipe`. A plugin can have up to 5 sheets.
+The permission `ui.sheets` carries that same `kind`. A document is of that type if its header says `kind: my-plugin/recipe`. A plugin can have up to 5 sheets.
 
 ## Capture modes
 
