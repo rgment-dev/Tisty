@@ -27,9 +27,7 @@ fn name(of: &Value, key: &str) -> Option<String> {
 }
 
 fn title(of: &Value, key: &str) -> Option<String> {
-    let mut title = text(of, key)?;
-    title.truncate(title.floor_char_boundary(LONGEST_NAME));
-    Some(title)
+    Some(fitting(text(of, key)?, LONGEST_NAME).0)
 }
 
 fn all<'a>(of: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> + use<'a> {
@@ -188,11 +186,19 @@ pub fn words(content: &Value) -> Option<&str> {
     }
 }
 
-fn cut(mut said: String) -> (String, bool) {
-    if said.len() <= TEXT_AT_MOST {
+fn cut(said: String) -> (String, bool) {
+    fitting(said, TEXT_AT_MOST)
+}
+
+/// As much of it as fits, by whole lines or at least whole words: half a password reads as any other word.
+fn fitting(mut said: String, most: usize) -> (String, bool) {
+    if said.len() <= most {
         return (said, false);
     }
-    said.truncate(said.floor_char_boundary(TEXT_AT_MOST));
+    let fits = &said[..said.floor_char_boundary(most)];
+    let words = || fits.rfind(char::is_whitespace);
+    let ends = fits.rfind('\n').or_else(words).unwrap_or_default();
+    said.truncate(ends);
     (said, true)
 }
 
@@ -226,6 +232,7 @@ pub fn no_tool() -> Tool {
         diffs: Vec::new(),
         output: None,
         cut: false,
+        unended: false,
     }
 }
 
@@ -246,6 +253,7 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     }
     if let Some(status) = said["status"].as_str() {
         tool.step = step(status);
+        tool.unended = false;
     }
     if said["locations"].is_array() {
         let paths = all(said, "locations").filter_map(path);
@@ -268,11 +276,7 @@ fn odd(said: &Value, right: fn(&Value) -> bool) -> bool {
 fn content_told(tool: &mut Tool, said: &Value) {
     let mut room = TEXT_AT_MOST;
     let mut keep = |said: String| {
-        let (mut said, mut short) = cut(said);
-        if said.len() > room {
-            said.truncate(said.floor_char_boundary(room));
-            short = true;
-        }
+        let (said, short) = fitting(said, room);
         room -= said.len();
         (said, short)
     };
@@ -331,7 +335,7 @@ pub fn plan(said: &Value) -> Vec<Planned> {
     let mut steps: Vec<Planned> = all(said, "entries").filter_map(planned).collect();
     steps.truncate(STEPS_AT_MOST);
     for one in &mut steps {
-        one.text.truncate(one.text.floor_char_boundary(room));
+        one.text = fitting(std::mem::take(&mut one.text), room).0;
         room -= one.text.len();
     }
     steps

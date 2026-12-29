@@ -58,6 +58,7 @@ fn opened(agent: &'static str, room: &Path) -> Open {
         errand: Errand::Talk {
             folder: room.to_path_buf(),
             resume: None,
+            cut: false,
         },
         patience: Patience {
             stops: Duration::from_millis(200),

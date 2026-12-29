@@ -37,6 +37,8 @@ pub enum Errand {
         folder: PathBuf,
         /// The session it goes on with, as the agent names it.
         resume: Option<String>,
+        /// Whether something was left midway in it, which the agent says again as if it were whole.
+        cut: bool,
     },
 }
 
@@ -421,6 +423,7 @@ impl Talk {
         }
         self.asks.clear();
         self.waits.clear();
+        self.log.said_all(false);
         self.log.unfinished_failed();
         self.state = State::Closed(why);
     }
@@ -439,8 +442,11 @@ impl Talk {
                 }
                 // Asked before the last change it answered, it names the mode it was in before that.
                 let sets = matches!(what, Waits::Set | Waits::Guard);
-                if sets && id < self.guard_told && answer.is_ok() {
-                    return;
+                if sets
+                    && id < self.guard_told
+                    && let Ok(said) = &answer
+                {
+                    return self.said_late(said);
                 }
                 self.answered(what, answer);
             }
@@ -500,7 +506,7 @@ impl Talk {
     }
 
     fn enter(&mut self) {
-        let Errand::Talk { folder, resume } = self.errand.clone() else {
+        let Errand::Talk { folder, resume, .. } = self.errand.clone() else {
             return self.over(Why::Done);
         };
         let folder = folder.to_string_lossy();
@@ -530,7 +536,11 @@ impl Talk {
         // What was said again of an earlier day may name the mode of that day.
         (self.mode, self.offered) = acp::modes(said);
         self.chosen(said);
+        self.log.said_all(true);
         self.log.unfinished_failed();
+        if matches!(self.errand, Errand::Talk { cut: true, .. }) {
+            self.log.doubted();
+        }
         self.voice = None;
         // Even one gone on with is put in it: it comes back in the mode it was left in.
         let asks = self.way.asks.filter(|_| self.known() && !self.asks_first());
@@ -559,6 +569,17 @@ impl Talk {
         } else if self.choices.is_empty() && !self.moved && (said.is_object() || said.is_null()) {
             let mode = self.way.asks.and_then(|asks| asks.modes.first());
             self.in_mode(mode.map(|mode| (*mode).to_owned()));
+        }
+    }
+
+    // Only that it no longer asks is worth believing of one that comes late.
+    fn said_late(&mut self, said: &Value) {
+        let mode = self
+            .way
+            .asks
+            .and_then(|asks| acp::only_value(said, asks.option));
+        if mode.as_deref().is_some_and(|mode| !self.asks_in(mode)) {
+            self.in_mode(mode);
         }
     }
 
@@ -593,6 +614,10 @@ impl Talk {
 
     fn turn_ended(&mut self, answer: Answer) {
         self.withdraw();
+        let ended = answer
+            .as_ref()
+            .is_ok_and(|said| said["stopReason"] == "end_turn");
+        self.log.said_all(ended && !self.stopping);
         self.stopping = false;
         self.voice = None;
         self.log.unfinished_failed();
@@ -612,6 +637,10 @@ impl Talk {
 
     fn asked(&mut self, id: Value, method: &str, params: &Value) {
         let asks = method == "session/request_permission";
+        // Told as if it were asked, there is no answering it, and what it says may be of the mode it is in.
+        if method == "session/update" {
+            return self.over(Why::Unreadable);
+        }
         let ours = params["sessionId"].as_str() == self.session.as_deref();
         // Kept even of one that is refused: it is what the call is from now on.
         if asks && ours && self.session.is_some() {
@@ -733,6 +762,9 @@ impl Talk {
             "session/update" => {
                 // Before it has a name, nothing can be told to be of this conversation.
                 let whose = params["sessionId"].as_str();
+                if whose.is_none() && self.session.is_some() {
+                    return self.over(Why::Unreadable);
+                }
                 if whose.is_some() && whose == self.session.as_deref() {
                     self.updated(&params["update"]);
                 }

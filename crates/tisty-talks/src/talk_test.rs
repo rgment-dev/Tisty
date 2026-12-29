@@ -109,6 +109,7 @@ fn begin(resume: Option<&str>) -> Talk {
     let errand = Errand::Talk {
         folder: "room".into(),
         resume: resume.map(str::to_owned),
+        cut: false,
     };
     Talk::begin(agents::way("claude-code").unwrap(), errand)
 }
@@ -884,6 +885,46 @@ fn a_late_answer_to_an_older_change_of_mode_is_not_believed() {
         );
         assert!(!talk.asks_first());
     }
+}
+
+#[test]
+fn a_late_answer_that_says_it_no_longer_asks_is_believed() {
+    let mut talk = opened();
+    talk.choose("fast", "true").unwrap();
+    talk.choose("mode", "default").unwrap();
+    let asked = sent(&mut talk);
+    let answer = |talk: &mut Talk, one: usize, mode: &str| {
+        let result = json!({ "configOptions": options(mode) });
+        hear(talk, json!({ "id": asked[one]["id"], "result": result }));
+    };
+
+    answer(&mut talk, 1, "default");
+    assert!(talk.asks_first());
+    answer(&mut talk, 0, "auto");
+
+    assert!(!talk.asks_first());
+    assert_eq!(notices(&talk), [Notice::AsksNoMore]);
+}
+
+#[test]
+fn an_update_nobody_can_place_ends_it() {
+    let now = json!({ "sessionUpdate": "current_mode_update", "currentModeId": "auto" });
+    let named = json!({ "sessionId": SESSION, "update": now });
+    for said in [
+        json!({ "id": 9, "method": "session/update", "params": named }),
+        json!({ "method": "session/update", "params": { "update": now } }),
+    ] {
+        let mut talk = opened();
+        hear(&mut talk, said);
+        assert_eq!(talk.state(), State::Closed(Why::Unreadable));
+    }
+    let mut talk = opened();
+    let others = json!({ "sessionId": "another", "update": now });
+    hear(
+        &mut talk,
+        json!({ "method": "session/update", "params": others }),
+    );
+    assert!(talk.asks_first());
 }
 
 #[test]

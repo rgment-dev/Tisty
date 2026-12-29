@@ -50,7 +50,7 @@ pub fn read(line: &[u8]) -> std::result::Result<Option<Heard>, Unreadable> {
     }
     match plain::read(&mended(said)) {
         Some(Value::Object(said)) if said.get("jsonrpc").is_some_and(|it| it == "2.0") => {
-            Ok(heard(said))
+            heard(said)
         }
         // Cut short with the agent, which is told by its end.
         None if !line.ends_with(b"\n") => Ok(None),
@@ -58,25 +58,25 @@ pub fn read(line: &[u8]) -> std::result::Result<Option<Heard>, Unreadable> {
     }
 }
 
-fn heard(mut said: serde_json::Map<String, Value>) -> Option<Heard> {
+fn heard(
+    mut said: serde_json::Map<String, Value>,
+) -> std::result::Result<Option<Heard>, Unreadable> {
     let id = said.remove("id").filter(|id| !id.is_null());
     let params = said.remove("params").unwrap_or_default();
-    match (said.remove("method"), id) {
+    Ok(match (said.remove("method"), id) {
         (Some(Value::String(method)), Some(id)) => Some(Heard::Asked { id, method, params }),
         (Some(Value::String(method)), None) => Some(Heard::Told { method, params }),
-        (Some(_), _) | (None, None) => None,
+        (Some(_), _) => return Err(Unreadable),
+        (None, None) => None,
         (None, Some(id)) => {
             let answer = match (said.remove("error"), said.remove("result")) {
                 (Some(why), _) if !why.is_null() => Err(why["code"].as_i64().unwrap_or_default()),
                 (_, Some(result)) => Ok(result),
                 (_, None) => Err(0),
             };
-            Some(Heard::Answered {
-                id: ours(&id)?,
-                answer,
-            })
+            ours(&id).map(|id| Heard::Answered { id, answer })
         }
-    }
+    })
 }
 
 /// The number of a request of Tisty, which some say back as a word or with a point.

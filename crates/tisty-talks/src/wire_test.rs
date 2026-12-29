@@ -130,14 +130,11 @@ fn an_error_is_an_error_even_with_no_code() {
 
 #[test]
 fn a_word_that_is_no_message_is_passed_over() {
-    for line in [
-        &b"starting up"[..],
-        b"[1]",
-        b"{}",
-        br#"{"method":7,"id":1}"#,
-    ] {
+    for line in [&b"starting up"[..], b"[1]", b"{}"] {
         assert_eq!(read(line), None);
     }
+    let nameless = br#"{"jsonrpc":"2.0","method":7,"id":1}"#;
+    assert_eq!(super::read(nameless), Err(Unreadable));
 }
 
 #[test]

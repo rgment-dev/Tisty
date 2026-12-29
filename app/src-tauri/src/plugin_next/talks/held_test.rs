@@ -161,7 +161,10 @@ fn until(what: &str, ready: impl Fn() -> bool) {
 
 fn said(one: &Talking) -> Vec<String> {
     let part = one.open.read(|talk| told::Part::since(talk, 0));
-    let told = part.told(&crate::plugin_next::talks::covering::Cover::new(true));
+    let told = part.told(&crate::plugin_next::talks::covering::Cover::new(
+        true,
+        ulid::Ulid::nil(),
+    ));
     let texts = told.items.into_iter().filter_map(|one| match one {
         tisty_plugin::calls::talks::TalkPiece::Said { text, .. } => Some(text),
         _ => None,
@@ -241,6 +244,23 @@ fn a_plugin_neither_sees_nor_ends_what_another_opened_and_none_opens_too_many() 
 }
 
 #[test]
+fn the_ones_that_stay_to_be_read_are_those_that_ended_last() {
+    let trial = Trial::new();
+    let first = trial.at_rest();
+    for _ in 0..=OVER_EACH_AT_MOST {
+        let other = trial.begin("one", None).unwrap();
+        until("it rests", || rests(&other));
+        other.open.close();
+    }
+    first.open.close();
+
+    std::thread::sleep(3 * LOOKED_AFTER);
+    assert!(trial.talks.one("one", first.id).is_ok());
+    assert_eq!(trial.talks.of("one").len(), OVER_EACH_AT_MOST);
+    assert!(!trial.places.rooms.join(first.id.0.to_string()).exists());
+}
+
+#[test]
 fn one_ended_is_gone_on_with_by_its_name_and_what_the_agent_calls_it_stays_here() {
     let trial = Trial::new();
     let one = trial.at_rest();
@@ -303,7 +323,7 @@ mod answers {
 
     fn sent(trial: &Trial, own: &str, may: Rights, args: &Value) -> Option<Refused> {
         let asked = read(args).unwrap();
-        let done = send(&trial.talks, own, may, asked, &nothing);
+        let done = send(&trial.talks, own, may, asked, &nothing, &|| false);
         done.err().map(|fault| fault.why)
     }
 
@@ -323,6 +343,41 @@ mod answers {
         assert_eq!(sent(&trial, "one", SENDS, &args), None);
         until("it answers", || rests(&one));
         assert_eq!(said(&one), ["heard hello\nand"]);
+    }
+
+    #[test]
+    fn a_leave_taken_back_while_the_message_waited_is_no_leave() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        let asked = read(&json!({ "talk": one.id, "text": "hello" })).unwrap();
+
+        let done = send(&trial.talks, "one", SENDS, asked, &nothing, &|| true);
+
+        assert_eq!(done.err().map(|fault| fault.why), Some(Refused::Cancelled));
+        assert!(rests(&one));
+    }
+
+    #[test]
+    fn what_was_heard_before_it_was_opened_again_does_not_hide_what_is_said_now() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        one.open
+            .with(|talk| talk.say(By::Person, "hello", &[]))
+            .unwrap();
+        until("it answers", || rests(&one) && !said(&one).is_empty());
+        let heard = |after: &Value| {
+            let mut asked = json!({ "talk": one.id });
+            if !after.is_null() {
+                asked["after"] = after.clone();
+            }
+            get(&trial.talks, "one", OPENS, &read(&asked).unwrap()).unwrap()
+        };
+        let next = heard(&Value::Null)["next"].clone();
+        assert_eq!(heard(&next)["items"], json!([]));
+
+        let (_, then) = next.as_str().unwrap().split_once('.').unwrap();
+        let before = heard(&json!(format!("1.{then}")));
+        assert_ne!(before["items"], json!([]));
     }
 
     #[test]

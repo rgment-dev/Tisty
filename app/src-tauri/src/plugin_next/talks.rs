@@ -16,7 +16,7 @@ use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::record::Installed;
 use tisty_talks::open::{Open, Opening, Patience};
 use tisty_talks::pieces::By;
-use tisty_talks::talk::{self, Beside, Errand, State, Talk, Why};
+use tisty_talks::talk::{self, Beside, Errand, State, Why};
 
 use super::Asked;
 use crate::Session;
@@ -55,7 +55,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "talks.fill" => fill(&talks, own, read(args)?),
         "talks.send" => {
             let brought = |thing: &Thing| brought(asked, thing);
-            send(&talks, own, rights, read(args)?, &brought)
+            send(&talks, own, rights, read(args)?, &brought, asked.stopped)
         }
         "talks.stop" => stop(&talks, own, &read(args)?),
         "talks.close" => close(&talks, own, &private, &read(args)?),
@@ -120,12 +120,14 @@ fn card(one: &Talking) -> TalkCard {
 
 fn get(talks: &Talks, own: &str, rights: Rights, asked: &TalksGet) -> Result<Value, Fault> {
     let one = talks.one(own, asked.talk)?;
-    let after = asked.after.0.as_ref().map(|after| after.as_str().parse());
-    let after = after.transpose().map_err(|_| Fault::invalid("after"))?;
-    let part = one
-        .open
-        .read(|talk| told::Part::since(talk, after.unwrap_or_default()));
-    let told = part.told(&covering::Cover::new(rights.keys));
+    let after = match &asked.after.0 {
+        Some(after) => told_until(after.as_str()).ok_or_else(|| Fault::invalid("after"))?,
+        None => (one.run, 0),
+    };
+    // Opened again since, it is all told from its beginning.
+    let then = if after.0 == one.run { after.1 } else { 0 };
+    let part = one.open.read(|talk| told::Part::since(talk, then));
+    let told = part.told(&covering::Cover::new(rights.keys, one.id.0));
     let mut value = said(TalkRead {
         talk: one.id,
         state: told.state,
@@ -133,7 +135,7 @@ fn get(talks: &Talks, own: &str, rights: Rights, asked: &TalksGet) -> Result<Val
         items: told.items,
         options: told.options,
         veiled: told.veiled,
-        next: told.next,
+        next: told.next.map(|then| format!("{}.{then}", one.run)),
     })?;
     // The window puts them in the person's language and takes this out, before the plugin has it.
     for item in value["items"].as_array_mut().into_iter().flatten() {
@@ -143,6 +145,11 @@ fn get(talks: &Talks, own: &str, rights: Rights, asked: &TalksGet) -> Result<Val
         }
     }
     Ok(value)
+}
+
+fn told_until(after: &str) -> Option<(i64, u64)> {
+    let (run, then) = after.split_once('.')?;
+    Some((run.parse().ok()?, then.parse().ok()?))
 }
 
 fn running(one: &Talking) -> Result<(), Refused> {
@@ -168,6 +175,7 @@ fn send(
     rights: Rights,
     asked: TalksSend,
     brought: &dyn Fn(&Thing) -> Result<Beside, Fault>,
+    stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
     if !rights.send {
         return Err(Refused::Off.into());
@@ -176,10 +184,13 @@ fn send(
     running(&one)?;
     let things: Vec<Thing> = asked.things.0.unwrap_or_default().into_iter().collect();
     let beside = things.iter().map(brought).collect::<Result<Vec<_>, _>>()?;
-    let sent = one
-        .open
-        .with(|talk| talk.say(By::Plugin, asked.text.as_str(), &beside));
-    sent.map_err(not_sent)?;
+    // Asked at the very moment it goes: a leave taken back while it waited for its turn is no leave.
+    one.open.with(|talk| match stopped() {
+        true => Err(Refused::Cancelled),
+        false => talk
+            .say(By::Plugin, asked.text.as_str(), &beside)
+            .map_err(not_sent),
+    })?;
     done()
 }
 
@@ -216,7 +227,12 @@ fn brought(asked: &Asked<'_>, thing: &Thing) -> Result<Beside, Fault> {
 fn stop(talks: &Talks, own: &str, asked: &TalksStop) -> Result<Value, Fault> {
     let one = talks.one(own, asked.talk)?;
     running(&one)?;
-    one.open.with(Talk::stop);
+    // With nothing being answered it would only say no, in the person's place, to what the agent asks them.
+    one.open.with(|talk| {
+        if talk.answers().is_some() {
+            talk.stop();
+        }
+    });
     done()
 }
 

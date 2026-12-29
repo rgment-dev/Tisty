@@ -18,6 +18,9 @@ pub struct Earlier {
     pub name: String,
     /// What the agent calls it. Never for a plugin.
     pub session: String,
+    /// Whether something in it was left midway, or was going on when Tisty ended.
+    #[serde(default)]
+    pub cut: bool,
     pub folder: PathBuf,
     pub title: Option<String>,
     pub of: Option<Thing>,

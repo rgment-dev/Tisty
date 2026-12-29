@@ -1,12 +1,13 @@
 //! What a plugin hears of a conversation: pieces that name no protocol, with the passwords covered.
 
+use tisty_core::api::sharing::veiled::Hides;
 use tisty_plugin::calls::talks::{
     TalkChoice, TalkDiff, TalkOption, TalkPiece, TalkPlan, TalkState, TalkStep, ToolDoes,
 };
-use tisty_talks::pieces::{By, Does, Kind, Notice, Piece, Step, Tool};
+use tisty_talks::pieces::{By, Does, End, Kind, Notice, Piece, Step, Tool, whole_lines};
 use tisty_talks::talk::{State, Talk};
 
-use super::covering::Cover;
+use super::covering::{Cover, HALF_A_LINE, hides};
 
 /// What one answer brings, near enough: a page more is asked for with what it says to send back.
 const PAGE: usize = 300_000;
@@ -16,9 +17,6 @@ const LONGEST_NAME: usize = 1_000;
 /// A part of a conversation, as it was when it was looked at.
 pub struct Part {
     pieces: Vec<Piece>,
-    /// The words still being said, which may end in half a password.
-    unfinished: Option<u64>,
-    working: bool,
     options: Vec<TalkOption>,
     state: State,
     asks: bool,
@@ -34,7 +32,7 @@ pub struct Told {
     pub said_by_tisty: Vec<(String, &'static str)>,
     pub options: Vec<TalkOption>,
     pub veiled: u32,
-    pub next: Option<String>,
+    pub next: Option<u64>,
 }
 
 pub fn state(state: State) -> TalkState {
@@ -49,11 +47,9 @@ pub fn state(state: State) -> TalkState {
 impl Part {
     /// Taken in one look, and as little as goes in a page, so whoever talks is not held up while it is covered.
     pub fn since(talk: &Talk, then: u64) -> Self {
-        let working = matches!(
-            talk.state(),
-            State::Opening | State::Working | State::Asking
-        );
-        let mut changed: Vec<&Piece> = talk.log().since(then).collect();
+        // While it is said again nobody knows yet what of it was left midway.
+        let opening = talk.state() == State::Opening;
+        let mut changed: Vec<&Piece> = talk.log().since(then).filter(|_| !opening).collect();
         changed.sort_by_key(|one| one.changed);
         let mut room = PAGE;
         let many = changed.len();
@@ -64,13 +60,6 @@ impl Part {
         });
         let pieces: Vec<Piece> = fits.map(|one| (*one).clone()).collect();
         let more = pieces.len() < many;
-        let speaking = |one: &&Piece| matches!(one.kind, Kind::Said(_) | Kind::Thought(_));
-        let last = talk
-            .log()
-            .pieces()
-            .filter(speaking)
-            .last()
-            .map(|one| one.id);
         let options = talk.choices().iter().filter(|one| !talk.guards(&one.id));
         let options = options.map(|one| TalkOption {
             option: one.id.clone(),
@@ -88,8 +77,6 @@ impl Part {
         Self {
             then: pieces.last().map_or(then, |one| one.changed),
             pieces,
-            unfinished: last.filter(|_| working),
-            working,
             options: options.collect(),
             state: talk.state(),
             asks: talk.asks_first(),
@@ -99,74 +86,54 @@ impl Part {
 
     pub fn told(mut self, cover: &Cover) -> Told {
         let mut said_by_tisty = Vec::new();
-        let mut veiled = 0;
-        let mut then = self.then;
+        let mut hidden = Hidden { cover, many: 0 };
         self.pieces.sort_by_key(|one| one.id);
         let mut items = Vec::new();
         for one in self.pieces {
             let id = one.id.to_string();
-            let mut hide = |text: &str| {
-                let (text, many) = cover.over(&id, text);
-                veiled += many;
-                text
-            };
-            let words = match (&one.kind, cover.is_off()) {
-                (Kind::Said(text) | Kind::Thought(text), false)
-                    if self.unfinished == Some(one.id) =>
-                {
-                    // Told again whole once it is, so what is sent back stays before it.
-                    then = then.min(one.changed.saturating_sub(1));
-                    Some(whole_lines(text).to_owned())
-                }
-                (Kind::Said(text) | Kind::Thought(text) | Kind::Earlier(text), _) => {
-                    Some(text.clone())
-                }
-                _ => None,
-            };
-            if words.as_ref().is_some_and(String::is_empty) {
-                continue;
-            }
-            let text = words.map(|words| hide(&words)).unwrap_or_default();
+            let known = |hidden: &mut Hidden<'_>, text: &str| hidden.over(&id, text, Hides::Known);
             match one.kind {
-                Kind::Said(_) => items.push(TalkPiece::Said { id, text }),
-                Kind::Thought(_) => items.push(TalkPiece::Thought { id, text }),
-                Kind::Earlier(_) => items.push(TalkPiece::Earlier { id, text }),
+                Kind::Said(ref text) | Kind::Thought(ref text) | Kind::Earlier(ref text) => {
+                    let text = hidden.lines(&id, text, one.starts_midway, one.end, Hides::Known);
+                    // Nothing of it can be told yet, and it is told again as soon as it changes.
+                    if text.is_empty() && one.end == End::Open {
+                        continue;
+                    }
+                    items.push(match one.kind {
+                        Kind::Thought(_) => TalkPiece::Thought { id, text },
+                        Kind::Earlier(_) => TalkPiece::Earlier { id, text },
+                        _ => TalkPiece::Said { id, text },
+                    });
+                }
                 Kind::Sent { text, by, beside } => items.push(TalkPiece::Sent {
-                    text: hide(&text),
+                    text: known(&mut hidden, &text),
                     id,
                     mine: by == By::Plugin,
                     things: u32::try_from(beside.len()).unwrap_or(u32::MAX),
                 }),
-                Kind::Did(tool) => {
-                    let runs = matches!(tool.step, Step::Pending | Step::Running);
-                    let runs = runs && self.working;
-                    let half = !cover.is_off() && (tool.cut || runs);
-                    if half && runs {
-                        then = then.min(one.changed.saturating_sub(1));
-                    }
-                    let tool = did(id.clone(), tool, half, &mut hide);
-                    items.push(tool);
-                }
+                Kind::Did(tool) => items.push(did(id, &tool, &mut hidden)),
                 Kind::Plan(steps) => {
-                    let steps = steps.into_iter().map(|one| TalkPlan {
-                        text: hide(&one.text),
+                    let steps = steps.iter().enumerate().map(|(nth, one)| TalkPlan {
+                        text: hidden.over(&format!("{id} step {nth}"), &one.text, Hides::Known),
                         step: step(one.step),
                     });
                     let steps = steps.collect();
                     items.push(TalkPiece::Plan { id, steps });
                 }
                 Kind::Offers(all) => {
-                    for (at, one) in all.into_iter().enumerate() {
-                        items.push(TalkPiece::Command {
-                            id: format!("{id}.{at}"),
-                            text: hide(&one.text),
-                            name: hide(&one.name),
-                        });
-                    }
+                    let all = all.into_iter().filter(|one| cover.leaves(&one.name));
+                    items.extend(all.enumerate().map(|(nth, one)| {
+                        let id = format!("{id}.{nth}");
+                        TalkPiece::Command {
+                            text: hidden.over(&id, &one.text, Hides::Known),
+                            name: one.name,
+                            id,
+                        }
+                    }));
                 }
                 Kind::Usage { used, size } => items.push(TalkPiece::Usage { id, used, size }),
                 Kind::Notice(Notice::Told(words)) => {
-                    let text = hide(&words);
+                    let text = known(&mut hidden, &words);
                     items.push(TalkPiece::Notice { id, text });
                 }
                 Kind::Notice(notice) => {
@@ -177,16 +144,7 @@ impl Part {
                 Kind::Unknown => items.push(TalkPiece::Unknown { id }),
             }
         }
-        let mut hide = |text: &mut String| {
-            let (covered, many) = cover.over("", text);
-            veiled += many;
-            *text = covered;
-        };
-        let mut options = self.options;
-        for one in &mut options {
-            hide(&mut one.title);
-            one.values.iter_mut().for_each(|it| hide(&mut it.title));
-        }
+        let options = offered(self.options, &mut hidden);
         let over = matches!(self.state, State::Closed(_)) && !self.more;
         Told {
             state: state(self.state),
@@ -194,10 +152,63 @@ impl Part {
             items,
             said_by_tisty,
             options,
-            veiled,
-            next: (!over).then(|| then.to_string()),
+            veiled: hidden.many,
+            next: (!over).then_some(self.then),
         }
     }
+}
+
+struct Hidden<'a> {
+    cover: &'a Cover,
+    many: u32,
+}
+
+impl Hidden<'_> {
+    fn over(&mut self, place: &str, text: &str, hides: Hides) -> String {
+        let (text, many) = self.cover.over(place, text, hides);
+        self.many += many;
+        text
+    }
+
+    /// Only its whole lines, but to whom may have the passwords: half of one reads as any other word.
+    fn lines(&mut self, place: &str, text: &str, midway: bool, end: End, hides: Hides) -> String {
+        if self.cover.is_off() {
+            return text.to_owned();
+        }
+        let from = match midway {
+            true => text.find('\n').map_or(text.len(), |at| at + 1),
+            false => 0,
+        };
+        let whole = match end {
+            End::Whole => &text[from..],
+            End::Open | End::Cut => whole_lines(&text[from..]),
+        };
+        let left = end == End::Cut && from + whole.len() < text.len();
+        let mut said = self.over(place, whole, hides);
+        if from > 0 {
+            self.many += 1;
+            said.insert_str(0, &format!("{HALF_A_LINE}\n"));
+        }
+        if left {
+            self.many += 1;
+            said.push_str(HALF_A_LINE);
+        }
+        said
+    }
+}
+
+/// One whose name would have to be covered is left out: its name is what is said back.
+fn offered(mut options: Vec<TalkOption>, hidden: &mut Hidden<'_>) -> Vec<TalkOption> {
+    let cover = hidden.cover;
+    options.retain(|one| cover.leaves(&one.option) && cover.leaves(&one.value));
+    for one in &mut options {
+        one.title = hidden.over("option", &one.title, Hides::Known);
+        one.values.retain(|it| cover.leaves(&it.value));
+        for it in &mut one.values {
+            it.title = hidden.over("value", &it.title, Hides::Known);
+        }
+    }
+    options
 }
 
 /// Covered before it is cut, or half a password would be left at the end.
@@ -206,41 +217,41 @@ fn short(mut text: String) -> String {
     text
 }
 
-/// What ends midway may end in half a password, which nobody can tell from a word.
-fn whole_lines(text: &str) -> &str {
-    &text[..text.rfind('\n').map_or(0, |at| at + 1)]
-}
-
-fn did(id: String, tool: Tool, half: bool, hide: &mut impl FnMut(&str) -> String) -> TalkPiece {
-    let paths = tool.paths.iter().take(PATHS_AT_MOST);
-    let mut whole = |text: &str| match half {
-        true => hide(whole_lines(text)),
-        false => hide(text),
+fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
+    let end = match tool.step {
+        Step::Pending | Step::Running => End::Open,
+        _ if tool.unended => End::Cut,
+        Step::Done | Step::Failed => End::Whole,
     };
-    let output = tool.output.map(|text| whole(&text));
-    let diffs: Vec<TalkDiff> = tool
-        .diffs
-        .iter()
-        .map(|one| TalkDiff {
-            path: one.path.clone(),
-            was: one.was.as_ref().map(|was| whole(was)),
-            now: whole(&one.now),
-        })
-        .collect();
+    let about = tool.paths.iter().chain([&tool.title]);
+    let hides_all = hides(about.map(String::as_str));
+    let at = |part: &str, nth: usize| format!("{id} {part} {nth}");
+    let paths = tool.paths.iter().take(PATHS_AT_MOST).enumerate();
+    let diffs = tool.diffs.iter().enumerate().map(|(nth, one)| {
+        let hides = hides([one.path.as_str()]);
+        TalkDiff {
+            path: short(hidden.over(&at("at", nth), &one.path, Hides::Known)),
+            was: one
+                .was
+                .as_ref()
+                .map(|was| hidden.lines(&at("was", nth), was, false, end, hides)),
+            now: hidden.lines(&at("now", nth), &one.now, false, end, hides),
+        }
+    });
+    let diffs = diffs.collect();
     TalkPiece::Tool {
-        id,
-        title: short(hide(&tool.title)),
+        title: short(hidden.over(&at("title", 0), &tool.title, Hides::Known)),
         does: does(tool.does),
         step: step(tool.step),
-        paths: paths.map(|one| short(hide(one))).collect(),
-        diffs: diffs
-            .into_iter()
-            .map(|one| TalkDiff {
-                path: short(hide(&one.path)),
-                ..one
-            })
+        paths: paths
+            .map(|(nth, one)| short(hidden.over(&at("path", nth), one, Hides::Known)))
             .collect(),
-        output,
+        diffs,
+        output: tool
+            .output
+            .as_ref()
+            .map(|text| hidden.lines(&at("output", 0), text, false, end, hides_all)),
+        id,
     }
 }
 

@@ -49,6 +49,8 @@ pub struct Tool {
     pub output: Option<String>,
     /// Whether some of what it brought was too long to keep.
     pub cut: bool,
+    /// Whether it was left there with no word from the agent of how it ended.
+    pub unended: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,7 +119,35 @@ pub enum Kind {
     Unknown,
 }
 
+/// What of it is whole lines.
+pub fn whole_lines(text: &str) -> &str {
+    &text[..text.rfind('\n').map_or(0, |at| at + 1)]
+}
+
 impl Kind {
+    fn is_of(&self, voice: fn(String) -> Self) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(&voice(String::new()))
+    }
+
+    fn words(&self) -> Option<&str> {
+        match self {
+            Self::Earlier(text) | Self::Said(text) | Self::Thought(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    fn goes_on(&mut self, said: &str) {
+        if let Self::Earlier(text) | Self::Said(text) | Self::Thought(text) = self {
+            text.push_str(said);
+        }
+    }
+
+    fn keeps(&mut self, much: usize) {
+        if let Self::Earlier(text) | Self::Said(text) | Self::Thought(text) = self {
+            text.truncate(much);
+        }
+    }
+
     pub fn weight(&self) -> usize {
         let held = match self {
             Self::Sent { text, beside, .. } => {
@@ -152,12 +182,25 @@ impl Kind {
     }
 }
 
+/// How far the words of a piece go. Those that end midway may end in half a password, which reads as any other word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    Whole,
+    /// It is still being said.
+    Open,
+    /// It ends there, and more was to come.
+    Cut,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Piece {
     pub id: u64,
     /// When it last changed, on the clock of its conversation.
     pub changed: u64,
     pub kind: Kind,
+    pub end: End,
+    /// Whether it goes on with a line that began in the one before.
+    pub starts_midway: bool,
 }
 
 /// What was said, in order, held only while the conversation is open.
@@ -170,6 +213,9 @@ pub struct Log {
     weight: usize,
     /// The last piece that said the oldest are gone, told again once it is one of them.
     gone: Option<u64>,
+    /// The piece whose words are still coming.
+    speaking: Option<u64>,
+    cut: bool,
 }
 
 impl Log {
@@ -186,7 +232,50 @@ impl Log {
         self.pieces.iter().filter(move |one| one.changed > then)
     }
 
+    /// Whether any of its words ever ended midway.
+    pub fn was_cut(&self) -> bool {
+        self.cut || self.speaking.is_some()
+    }
+
+    /// What was being said is over, and whether it was said to its end.
+    pub(crate) fn said_all(&mut self, whole: bool) {
+        let Some(id) = self.speaking.take() else {
+            return;
+        };
+        self.cut |= !whole;
+        self.ends(id, if whole { End::Whole } else { End::Cut });
+    }
+
+    fn ends(&mut self, id: u64, end: End) {
+        self.change(id, |_| {});
+        if let Some(at) = self.at(id) {
+            self.pieces[at].end = end;
+        }
+    }
+
+    /// Any of it may have been left midway on the day it was said, and nothing tells which.
+    pub(crate) fn doubted(&mut self) {
+        self.cut = true;
+        for one in &mut self.pieces {
+            match &mut one.kind {
+                Kind::Said(_) | Kind::Thought(_) => one.end = End::Cut,
+                Kind::Did(tool) => tool.unended = true,
+                _ => {}
+            }
+        }
+    }
+
+    fn at(&self, id: u64) -> Option<usize> {
+        self.pieces.binary_search_by_key(&id, |one| one.id).ok()
+    }
+
     pub(crate) fn add(&mut self, kind: Kind) -> u64 {
+        // What the agent tells of itself comes in the middle of its words, and does not end them.
+        match kind {
+            Kind::Did(_) => self.said_all(true),
+            Kind::Sent { .. } => self.said_all(false),
+            _ => {}
+        }
         self.last += 1;
         let id = self.last;
         self.clock += 1;
@@ -195,6 +284,8 @@ impl Log {
             id,
             changed: self.clock,
             kind,
+            end: End::Whole,
+            starts_midway: false,
         });
         self.lighten();
         id
@@ -231,33 +322,46 @@ impl Log {
         self.lighten();
     }
 
-    /// Goes on with the last piece when it is of the same voice, and starts another when it is not, or is asked to.
+    /// Goes on with what is being said when it is of the same voice, and starts another when it is not, or is asked to.
     pub(crate) fn go_on(&mut self, said: &str, anew: bool, voice: fn(String) -> Kind) {
-        let text = |kind: &Kind| match kind {
-            Kind::Earlier(text) | Kind::Said(text) | Kind::Thought(text) => Some(text.len()),
-            _ => None,
-        };
-        let same = self.pieces.back().filter(|last| {
-            !anew
-                && std::mem::discriminant(&last.kind)
-                    == std::mem::discriminant(&voice(String::new()))
-                && text(&last.kind).is_some_and(|long| long + said.len() <= TEXT_AT_MOST)
-        });
-        match same.map(|last| last.id) {
-            Some(id) => self.change(id, |kind| {
-                if let Kind::Earlier(text) | Kind::Said(text) | Kind::Thought(text) = kind {
-                    text.push_str(said);
+        let mut left = said.to_owned();
+        let mut midway = false;
+        let speaking = self.speaking.map(|id| (id, self.at(id)));
+        match speaking {
+            Some((_, None)) => midway = !anew,
+            Some((id, Some(at))) if !anew && self.pieces[at].kind.is_of(voice) => {
+                let words = self.pieces[at].kind.words().unwrap_or_default();
+                if words.len() + said.len() <= TEXT_AT_MOST {
+                    return self.change(id, |kind| kind.goes_on(said));
                 }
-            }),
-            None => {
-                let mut left = said;
-                while left.len() > TEXT_AT_MOST {
-                    let (one, rest) = left.split_at(left.floor_char_boundary(TEXT_AT_MOST));
-                    self.add(voice(one.to_owned()));
-                    left = rest;
+                // The next begins where a line does, so no word is in two halves.
+                let whole = whole_lines(words).len();
+                midway = whole == 0;
+                if !midway {
+                    left.insert_str(0, &words[whole..]);
+                    self.change(id, |kind| kind.keeps(whole));
                 }
-                self.add(voice(left.to_owned()));
             }
+            _ => {}
+        }
+        self.said_all(!midway);
+        while left.len() > TEXT_AT_MOST {
+            let most = left.floor_char_boundary(TEXT_AT_MOST);
+            let whole = whole_lines(&left[..most]).len();
+            let rest = left.split_off(if whole == 0 { most } else { whole });
+            let id = self.add(voice(std::mem::replace(&mut left, rest)));
+            self.begins(id, midway, if whole == 0 { End::Cut } else { End::Whole });
+            midway = whole == 0;
+        }
+        let id = self.add(voice(left));
+        self.begins(id, midway, End::Open);
+        self.speaking = Some(id);
+    }
+
+    fn begins(&mut self, id: u64, midway: bool, end: End) {
+        if let Some(at) = self.at(id) {
+            self.pieces[at].starts_midway = midway;
+            self.pieces[at].end = end;
         }
     }
 
@@ -268,6 +372,7 @@ impl Log {
             self.change(id, |kind| {
                 if let Kind::Did(tool) = kind {
                     tool.step = Step::Failed;
+                    tool.unended = true;
                 }
             });
         }

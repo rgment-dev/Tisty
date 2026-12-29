@@ -69,6 +69,7 @@ fn talk(room: &Path) -> Errand {
     Errand::Talk {
         folder: room.to_path_buf(),
         resume: None,
+        cut: false,
     }
 }
 

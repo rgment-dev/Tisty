@@ -62,11 +62,15 @@ pub struct Talking {
     pub title: Option<String>,
     pub of: Option<Thing>,
     pub folder: PathBuf,
+    /// Those Tisty made for it.
+    own: PathBuf,
     pub open: Open,
     field: Mutex<Field>,
     at: Arc<Mutex<jiff::Timestamp>>,
-    /// The session already kept to go on with.
-    kept: Mutex<Option<String>>,
+    /// The session already kept to go on with, and whether something in it was cut.
+    kept: Mutex<Option<(String, bool)>>,
+    /// What tells what was heard of it from what was heard before it was opened again.
+    pub run: i64,
 }
 
 pub struct Asked {
@@ -117,29 +121,39 @@ impl Talking {
         *held(&self.field) = field;
     }
 
+    /// Its folders go once it is over, unless something was left in them.
+    fn tidied(&self) {
+        for one in ["start", "work", ""] {
+            let _ = std::fs::remove_dir(self.own.join(one));
+        }
+    }
+
     fn keep(&self, private: &Path) {
-        let (session, again) = self
-            .open
-            .read(|talk| (talk.session().map(str::to_owned), talk.can_be_resumed()));
+        let (session, again, cut) = self.open.read(|talk| {
+            let session = talk.session().map(str::to_owned);
+            (session, talk.can_be_resumed(), talk.log().was_cut())
+        });
         let Some(session) = session.filter(|_| again) else {
             return;
         };
+        let now = Some((session.clone(), cut));
         let mut kept = held(&self.kept);
-        if kept.as_ref() == Some(&session) {
+        if *kept == now {
             return;
         }
         let one = Earlier {
             talk: self.id,
             client: self.client.to_owned(),
             name: self.name.clone(),
-            session: session.clone(),
+            session,
+            cut,
             folder: self.folder.clone(),
             title: self.title.clone(),
             of: self.of.clone(),
             at: self.at(),
         };
         if kept::keep(private, &self.plugin, one).is_ok() {
-            *kept = Some(session);
+            *kept = now;
         }
     }
 }
@@ -201,6 +215,7 @@ impl Talks {
             room,
             errand: Errand::Talk {
                 folder: folder.clone(),
+                cut: asked.earlier.as_ref().is_some_and(|one| one.cut),
                 resume: asked.earlier.map(|one| one.session),
             },
             patience: asked.patience,
@@ -218,10 +233,12 @@ impl Talks {
             title: asked.title,
             of: asked.of,
             folder,
+            own,
             open,
             field: Mutex::default(),
             at,
             kept: Mutex::default(),
+            run: jiff::Timestamp::now().as_nanosecond() as i64,
         });
         inside.all.insert(id.0, Arc::clone(&one));
         if !std::mem::replace(&mut inside.watched, true) {
@@ -240,7 +257,7 @@ fn watched(inside: &Weak<Mutex<Inside>>, private: &Path, judge: &Judge) {
         let Some(inside) = inside.upgrade() else {
             return;
         };
-        let all: Vec<Arc<Talking>> = {
+        let mut all: Vec<Arc<Talking>> = {
             let mut inside = held(&inside);
             if inside.all.is_empty() {
                 inside.watched = false;
@@ -248,14 +265,17 @@ fn watched(inside: &Weak<Mutex<Inside>>, private: &Path, judge: &Judge) {
             }
             inside.all.values().cloned().collect()
         };
+        // Those that ended last are the ones nobody may have read to their end yet.
+        all.sort_by_key(|one| std::cmp::Reverse(*held(&one.at)));
         let mut over: BTreeMap<&str, usize> = BTreeMap::new();
-        for one in all.iter().rev() {
+        for one in &all {
             let may = judge(&one.plugin);
             if may.open {
                 one.keep(private);
             }
             let mut gone = !may.open;
             if !one.open.is_running() {
+                one.tidied();
                 let many = over.entry(&one.plugin).or_default();
                 *many += 1;
                 gone |= *many > OVER_EACH_AT_MOST;

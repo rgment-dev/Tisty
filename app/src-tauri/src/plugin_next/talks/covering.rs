@@ -1,51 +1,60 @@
 //! The passwords of what a plugin hears, covered before it hears them.
 
-/// Whether what covers can tell a password from any other word. Until it can, no call of these may be let in.
-#[cfg(test)]
-pub const TELLS_THEM_APART: bool = false;
+use std::hash::{BuildHasher, RandomState};
+use std::sync::LazyLock;
 
-const ALL_OF_IT: &str = "••••••••";
+use tisty_core::api::sharing::veiled::{Hides, Seal, veiled};
+
+/// In the place of a line there is only half of.
+pub const HALF_A_LINE: &str = "••••••••";
+
+// Marks are told apart only while Tisty runs, as the conversations they are in.
+static KEY: LazyLock<[u8; 32]> = LazyLock::new(|| {
+    let mut key = [0; 32];
+    for (nth, part) in key.chunks_mut(8).enumerate() {
+        part.copy_from_slice(&RandomState::new().hash_one(nth).to_be_bytes());
+    }
+    key
+});
 
 pub struct Cover {
     off: bool,
-    #[cfg(test)]
-    tells: Option<fn(&str) -> String>,
+    talk: ulid::Ulid,
 }
 
 impl Cover {
     /// Off only for a plugin the person let have them.
-    pub fn new(off: bool) -> Self {
-        Self {
-            off,
-            #[cfg(test)]
-            tells: None,
-        }
-    }
-
-    /// As one that can tell them apart will do.
-    #[cfg(test)]
-    pub fn telling(tells: fn(&str) -> String) -> Self {
-        Self {
-            off: false,
-            tells: Some(tells),
-        }
+    pub fn new(off: bool, talk: ulid::Ulid) -> Self {
+        Self { off, talk }
     }
 
     pub fn is_off(&self) -> bool {
         self.off
     }
 
-    /// The text of that piece with what is secret covered, and how many were.
-    pub fn over(&self, _piece: &str, text: &str) -> (String, u32) {
-        #[cfg(test)]
-        if let Some(tells) = self.tells {
-            let covered = tells(text);
-            let many = u32::from(covered != text);
-            return (covered, many);
+    /// The text at that place with what is secret covered, and how many were.
+    pub fn over(&self, place: &str, text: &str, hides: Hides) -> (String, u32) {
+        if self.off || text.is_empty() {
+            return (text.to_owned(), 0);
         }
-        match self.off || text.is_empty() {
-            true => (text.to_owned(), 0),
-            false => (ALL_OF_IT.to_owned(), 1),
-        }
+        let seal = Seal::new(*KEY, format!("talk {} {place}", self.talk));
+        let covered = veiled(text, hides, &seal);
+        let many = u32::try_from(covered.found.len()).unwrap_or(u32::MAX);
+        (covered.text, many)
+    }
+
+    /// Whether a name can be said as it is: one with something covered would be no name any more.
+    pub fn leaves(&self, name: &str) -> bool {
+        self.over("name", name, Hides::Known).1 == 0
+    }
+}
+
+/// How a text is covered by the files it is about: in one of variables every value is a secret.
+pub fn hides<'a>(names: impl IntoIterator<Item = &'a str>) -> Hides {
+    let quoted = |one: char| matches!(one, '"' | '\'' | '`' | '(' | ')' | ',' | ';' | ':');
+    let mut names = names.into_iter().flat_map(str::split_whitespace);
+    match names.any(|one| Hides::of(one.trim_matches(quoted)) == Hides::Every) {
+        true => Hides::Every,
+        false => Hides::Known,
     }
 }

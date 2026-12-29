@@ -36,6 +36,15 @@ fn a_long_text_is_cut_between_characters() {
 }
 
 #[test]
+fn what_does_not_fit_is_cut_by_whole_lines_or_else_by_whole_words() {
+    let fit = |said: &str| fitting(said.to_owned(), 12).0;
+    assert_eq!(fit("one two\nhunter2"), "one two");
+    assert_eq!(fit("one two hunter2"), "one two");
+    assert_eq!(fit("hunter2hunter2"), "");
+    assert_eq!(fit("one\ntwo"), "one\ntwo");
+}
+
+#[test]
 fn all_the_contents_of_a_tool_share_one_room() {
     let one =
         json!({ "type": "content", "content": { "type": "text", "text": "€".repeat(50_000) } });
