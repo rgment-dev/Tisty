@@ -4,6 +4,7 @@ use std::path::PathBuf;
 mod clouds;
 mod facts;
 mod file_identity;
+mod folder_notices;
 mod folders;
 mod identity;
 mod interpreters;

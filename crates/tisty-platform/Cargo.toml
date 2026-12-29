@@ -20,6 +20,7 @@ sys-locale.workspace = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 machine-uid.workspace = true
+notify.workspace = true
 
 [target.'cfg(not(any(target_vendor = "apple", target_os = "android")))'.dependencies]
 sysinfo.workspace = true
