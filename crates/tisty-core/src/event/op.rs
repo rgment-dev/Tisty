@@ -1364,6 +1364,7 @@ impl Said {
                 .is_some_and(|now| self.marks_news(now, kept))
             || (self.agreed && self.print.is_some() && self.print != kept.agreed)
             || (self.agreed && self.knows_computers && !kept.agreed_knowing)
+            || (self.agreed && !kept.hands.is_empty())
             || self
                 .with_task
                 .as_ref()

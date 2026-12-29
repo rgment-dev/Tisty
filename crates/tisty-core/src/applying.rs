@@ -889,6 +889,7 @@ impl State {
             agreed.is_some(),
             true,
         );
+        let talked = self.docs.get(id).is_some_and(|one| one.talked);
         self.docs.insert(
             *id,
             Kept {
@@ -955,7 +956,7 @@ impl State {
                 agreed,
                 placed_by: None,
                 hands,
-                talked: false,
+                talked,
             },
         );
     }

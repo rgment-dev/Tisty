@@ -325,10 +325,11 @@ impl Store {
         event.seq = seq;
         event.optional = optional;
         event.via = self.via.clone();
-        event.provenance = self
-            .provenance
-            .clone()
-            .or_else(|| event.op.approves().then(|| Provenance::by(Way::Approved)));
+        event.provenance = self.provenance.clone();
+        if event.op.approves() {
+            let said = event.provenance.get_or_insert_default();
+            said.way.get_or_insert(Way::Approved);
+        }
         here::keep(&event);
         // Read per write, not once at open: the window keeps a Store alive for the whole session
         // and a laptop that travels would keep stamping the zone it started in.

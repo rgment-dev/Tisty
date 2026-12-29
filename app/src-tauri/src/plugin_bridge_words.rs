@@ -7,6 +7,7 @@ use tisty_core::api::documents::history;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::syncing::agents::{self, Ledger};
+use tisty_core::event::Provenance;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
 use tisty_markdown::front;
@@ -142,7 +143,8 @@ impl<'a> Words<'a> {
         let title = docs::titled(&whole);
         let book = book_of(&now, file, &title);
         let hand = signing(&now.state);
-        now.retell_written(file, &whole, hand);
+        let from = Provenance::default().talking(crate::plugin_docs::converses(self.record));
+        now.words_from(from, |now| now.retell_written(file, &whole, hand));
         named_anew(&mut now, &root, book, file, &title);
         Ok(())
     }

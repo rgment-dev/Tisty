@@ -68,6 +68,7 @@ pub fn opening(
         })?;
     }
     opening.page_made |= session.month_unnamed.as_ref() == Some(&opening.page);
+    let over = session.print_here(&opening.book);
     let named =
         diary::named(door, &session.writer(), &opening).map_err(|e| match e.held_open() {
             true => {
@@ -83,7 +84,7 @@ pub fn opening(
     session.month_unnamed = None;
     if let Some(whole) = named {
         let hand = signing(&session.state);
-        session.retell(&opening.book, &whole, hand);
+        session.retell_typed(&opening.book, &whole, hand, &over);
     }
     Ok(Today {
         book: opening.book,

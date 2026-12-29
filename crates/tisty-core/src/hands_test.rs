@@ -319,3 +319,34 @@ fn the_store_says_where_words_come_from_and_the_cache_lands_where_the_log_does()
     assert_eq!(read.docs[&id].hands, [Hand::Sheet("diary".into())].into());
     assert_eq!(read.tasks[&whole].talked, [whole].into());
 }
+
+#[test]
+fn a_document_thrown_away_before_an_agents_words_reach_it_comes_back_marked() {
+    let mut log = Log::new();
+    let id = log.doc(approved(), "one");
+    log.by(OTHER, None, Op::DocTrash { id, with: None });
+    log.says(ME, talking(), id, Said::of("two")).via = Some(through_plugin("chat"));
+    log.by(ME, None, Op::DocRestore { id });
+
+    assert!(log.state().docs[&id].talked);
+}
+
+#[test]
+fn a_document_added_again_under_the_same_id_keeps_the_mark() {
+    let mut log = Log::new();
+    let id = log.doc(approved(), "one");
+    let again = log.0.last().unwrap().op.clone();
+    log.says(ME, talking(), id, Said::of("two"));
+    log.by(OTHER, None, again);
+
+    assert!(log.state().docs[&id].talked);
+}
+
+#[test]
+fn moving_a_document_through_a_plugin_that_talks_marks_no_word_of_it() {
+    let mut log = Log::new();
+    let id = log.doc(approved(), "one");
+    log.by(ME, talking(), Op::DocArchive { id });
+
+    assert!(!log.state().docs[&id].talked);
+}

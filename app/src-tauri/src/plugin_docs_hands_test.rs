@@ -131,3 +131,107 @@ fn whoever_said_first_where_words_come_from_stands_and_a_panic_leaves_nothing_sa
     assert!(broke.is_err());
     assert_eq!(now.store.provenance(), None);
 }
+
+#[test]
+fn what_the_person_writes_in_the_diary_is_theirs_and_what_a_plugin_adds_is_told() {
+    let room = room();
+    let day = crate::today();
+    for words in ["Morning.", "Evening."] {
+        let mut now = crate::held(&room.session);
+        let root = now.paths.docs();
+        let alone = docs::hold(&root).unwrap();
+        crate::answers::diary::writing(&mut now, alone, words, day).unwrap();
+    }
+    let mut now = crate::held(&room.session);
+    let root = now.paths.docs();
+    let today = crate::answers::diary::opening(&mut now, &root, day).unwrap();
+    drop(now);
+    let [book, page] = [today.book, today.page].map(|file| room.doc_of(&json!(file)));
+    assert_eq!((room.hands(&book), room.hands(&page)), (vec![], vec![]));
+
+    room.diary(&diary_only(), "Theirs.").unwrap();
+    assert_eq!(room.hands(&page), [model::Hand::Plugin(WRITER.into())]);
+}
+
+#[test]
+fn approving_a_sheets_words_as_they_stand_makes_them_the_persons() {
+    let room = room();
+    let who = official("ideas", Reach::Everything);
+    let doc = room.made("# Ideas\n");
+    let mut now = crate::held(&room.session);
+    let sheet = tisty_core::event::Provenance::by(Way::Sheet(who.id));
+    let body = "# Ideas\n\nin the sheet\n";
+    now.words_from(sheet, |now| now.retell_written(&doc.file, body, None));
+    drop(now);
+    assert_eq!(room.hands(&doc), [model::Hand::Sheet("ideas".into())]);
+
+    let mut now = crate::held(&room.session);
+    assert!(now.retell_written(&doc.file, body, None));
+    assert!(!now.retell_written(&doc.file, body, None), "said once");
+    drop(now);
+    assert_eq!(room.hands(&doc), []);
+}
+
+#[test]
+fn a_captured_line_over_a_text_changed_outside_tisty_does_not_hide_it() {
+    let room = room();
+    let who = official("ideas", Reach::Everything);
+    let doc = ideas_sheet(&room, &who);
+    let at = tisty_core::docs::resolve(&room.paths().docs(), &doc.file).unwrap();
+    let foreign = format!("{}\nfrom another program\n", room.body(&doc));
+    std::fs::write(at, foreign).unwrap();
+    let hand = Hand {
+        captured: Some("A thought".to_owned()),
+        ..Hand::default()
+    };
+    let args = json!({"kind": "ideas", "title": "Ideas", "text": "A thought"});
+    call(
+        &room.session,
+        &who,
+        Method::DocsAddEntry,
+        &args,
+        &hand,
+        &|| false,
+    )
+    .unwrap();
+
+    assert!(room.hands(&doc).contains(&model::Hand::Unknown));
+}
+
+#[test]
+fn an_empty_sheet_and_the_words_of_the_page_list_are_nobody_elses() {
+    let room = room();
+    let mut now = crate::held(&room.session);
+    let sheet = crate::answers::brainstorming::beginning(&mut now, "Ideas").unwrap();
+    drop(now);
+    assert_eq!(room.hands(&room.doc_of(&json!(sheet))), []);
+
+    let book = room.made("# Book\n");
+    let mut now = crate::held(&room.session);
+    let page = made_with(&mut now, None, Some(book.id), "# First\n")
+        .unwrap()
+        .id;
+    drop(now);
+    room.person_writes(
+        &book,
+        &format!("# Book\n\n{}\n", tisty_core::refs::card(&page, "First")),
+    );
+    room.person_writes(&room.doc_of(&json!(page)), "# Second\n");
+    assert!(room.body(&book).contains("Second"), "{}", room.body(&book));
+    assert_eq!(room.hands(&book), []);
+}
+
+#[test]
+fn a_write_that_talks_and_the_person_approves_is_both_theirs_and_marked() {
+    let room = room();
+    let doc = room.made(OLD);
+    let mut now = crate::held(&room.session);
+    let talking = tisty_core::event::Provenance::default().talking(true);
+    now.words_from(talking, |now| {
+        now.retell_written(&doc.file, "# Notes\n\ntold", None)
+    });
+    drop(now);
+
+    let kept = room.kept(&doc);
+    assert_eq!((kept.hands.len(), kept.talked), (0, true));
+}

@@ -83,8 +83,13 @@ impl State {
         let Some(id) = event.entity_id() else {
             return;
         };
-        if let Some(kept) = self.docs.get_mut(&id) {
-            kept.talked = true;
+        // Moving or putting a document away writes no word in it.
+        if matches!(event.op, Op::DocAdd { .. } | Op::DocSaid { .. }) {
+            // Another computer may write in what this one already threw away, and it can come back.
+            let thrown = self.trash.get_mut(&id).map(|row| &mut row.kept);
+            if let Some(kept) = self.docs.get_mut(&id).or(thrown) {
+                kept.talked = true;
+            }
         }
         if let Some(task) = self.tasks.get_mut(&id) {
             task.talked.insert(match &event.op {
@@ -110,7 +115,10 @@ impl State {
 
     fn step_talked(&mut self, id: crate::TaskId, step: crate::model::StepId) {
         let talked = self.tasks.get(&id).is_some_and(|task| {
-            let before = task.after.and_then(|after| self.tasks.get(&after));
+            let before = task
+                .after
+                .and_then(|after| self.tasks.get(&after))
+                .filter(|before| !before.talked.is_empty());
             before.zip(task.step(step)).is_some_and(|(before, now)| {
                 let mut same = before.steps.iter().filter(|one| one.text == now.text);
                 same.any(|one| before.talked.contains(&one.id))
