@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::manifest::Root;
+use crate::stands::Stands;
 use crate::trees::{Action, Section, Stated, Titled, Tone};
 
 fn titled(id: &str, title: &str) -> Titled {
@@ -22,7 +22,7 @@ fn section(id: &str, title: &str) -> Section {
 fn tree() -> Tree {
     Tree {
         id: "agents".into(),
-        root: Root::Agents,
+        root: Stands::Agents,
         sections: vec![section("rules", "Rules"), section("skills", "Skills")],
         states: vec![Stated {
             id: "synced".into(),
