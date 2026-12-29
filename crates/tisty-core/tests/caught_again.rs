@@ -1,9 +1,17 @@
 //! A library that says the same warning over and over never spends the room of what it has not said yet.
 
+use crate::common::alone;
 use tisty_core::witness;
 
 #[test]
 fn a_warning_said_again_and_again_leaves_room_for_a_new_one() {
+    alone(
+        "caught_again::a_warning_said_again_and_again_leaves_room_for_a_new_one",
+        said,
+    );
+}
+
+fn said() {
     let room = tempfile::tempdir().unwrap();
     let at = room.path().join("tisty.log");
     witness::keeps(at.clone(), false);
