@@ -376,7 +376,8 @@ title when one document carries it, an open one for a write; two that share it a
 listed. `doc: \"Ideas\"` names the Ideas sheet.
 
 Read a long document by parts: `workspace_read` (`view` «card», `doc`) gives its card — headings with their `at`, \
-lines, sizes, pages, who cites it and the `print` — for a few hundred tokens, and `workspace_read` with \
+lines, sizes, pages, who cites it, the `print` and, in `by`, whose writing it is: «agent», «person» or \
+«someone else», with their name in `author` when it is known — for a few hundred tokens, and `workspace_read` with \
 `doc` then takes a `section`, by its `at` or its heading's title, a run of lines, or a budget of `chars`, about 12,000 characters at \
 a time: a document longer than that asked for whole comes back as its outline, a line per heading \
 with its `at` and lines, so ask for the \
