@@ -17,8 +17,8 @@ plugin connects to nothing.
 ## How it works
 
 Tisty watches the folder, reads the files, cuts the long ones, hides the keys it
-finds and keeps the documents. The plugin only says how a piece of a file reads as
-Markdown.
+finds and keeps the documents. The plugin only says how a piece of a file reads
+as Markdown.
 
 | File | What it shows |
 | :-- | :-- |

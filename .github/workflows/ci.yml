@@ -1139,7 +1139,7 @@ jobs:
       - uses: ./.github/actions/browsers
         with:
           engines: chromium
-      - run: pnpm exec biome check --config-path=biome.template.json npm/create-plugin/template npm/create-plugin/examples
+      - run: pnpm exec biome check --config-path=biome.template.json npm/create-plugin/template npm/create-plugin/examples samples
       - name: The types and the rules it carries are Tisty's of today
         run: node scripts/plugin-kit.mjs --check
       - run: node --test scripts/plugin-contract.test.mjs scripts/plugin-contract-version.test.mjs scripts/contract-apart.test.mjs
@@ -1150,6 +1150,35 @@ jobs:
       - run: node scripts/check-plugin.mjs npm/create-plugin/template
       - run: node npm/create-plugin/create.mjs target/pull-requests --example pull-requests --author Ana --github ana
       - run: node scripts/check-plugin.mjs target/pull-requests
+
+  # What the samples show has to work: each one is checked as its author would, over the kit of the next minor.
+  plugin-samples:
+    name: the plugin samples
+    needs: changes
+    if: needs.changes.outputs.template == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: crates-on-linux
+          save-if: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/browsers
+        with:
+          engines: chromium
+      - run: node scripts/check-samples.mjs
 
   # The same template in the hands of someone with no clone of Tisty and no Rust, on the systems a plugin is written for; the owner's own pull requests leave macOS to main.
   plugin-template-away:
@@ -1421,7 +1450,7 @@ jobs:
   gate:
     name: CI / gate
     if: always()
-    needs: [changes, tests, lint, window, window-by-flags, engines-summed, engines-edge, pace, guide, plugin-template, plugin-template-away, prose, audit]
+    needs: [changes, tests, lint, window, window-by-flags, engines-summed, engines-edge, pace, guide, plugin-template, plugin-template-away, plugin-samples, prose, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1438,6 +1467,7 @@ jobs:
           GUIDE: ${{ needs.guide.result }}
           TEMPLATE: ${{ needs.plugin-template.result }}
           TEMPLATE_AWAY: ${{ needs.plugin-template-away.result }}
+          SAMPLES: ${{ needs.plugin-samples.result }}
           PROSE: ${{ needs.prose.result }}
           AUDIT: ${{ needs.audit.result }}
           NEED_FMT: ${{ needs.changes.outputs.rust_fmt }}
@@ -1494,6 +1524,7 @@ jobs:
           check_when "guide" "$need_guide" "$GUIDE"
           check_when "the plugin template" "$NEED_TEMPLATE" "$TEMPLATE"
           check_when "the plugin template on its own" "$NEED_TEMPLATE" "$TEMPLATE_AWAY"
+          check_when "the plugin samples" "$NEED_TEMPLATE" "$SAMPLES"
           check_when "markdown" "$NEED_MARKDOWN" "$PROSE"
           check_when "advisories + licences" "$NEED_DEPS_RUST" "$AUDIT"
           echo "all enabled CI domains succeeded"
