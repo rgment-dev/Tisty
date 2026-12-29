@@ -153,3 +153,63 @@ fn a_fixed_head_goes_in_the_endings_of_the_file_and_never_over_an_empty_one() {
     assert_eq!(form.written("", Finish::default()).unwrap(), b"");
     assert_eq!(found(&form, "\u{feff}# Tools\r\na\r\n".as_bytes()), crlf);
 }
+
+#[test]
+fn a_shape_takes_the_body_of_markdown_and_the_code_of_the_rest() {
+    let shape: Shape = serde_json::from_str(r#"{ "as": "by-extension", "head": "x\n" }"#).unwrap();
+    for (at, part) in [
+        ("a.md", Part::Body),
+        ("a.MDC", Part::Body),
+        ("a.sh", Part::Code),
+        ("md", Part::Code),
+    ] {
+        assert_eq!(shape.of(Path::new(at)).part, part, "{at}");
+    }
+    let said = |json: &str| serde_json::from_str::<Shape>(json);
+    assert_eq!(
+        said(r#"{ "as": "body" }"#)
+            .unwrap()
+            .of(Path::new("a.sh"))
+            .part,
+        Part::Body
+    );
+    assert_eq!(said("{}").unwrap().of(Path::new("a.sh")), Form::default());
+    assert!(said(r#"{ "as": "other" }"#).is_err());
+    let back = serde_json::to_string(&shape).unwrap();
+    assert_eq!(said(&back).unwrap(), shape);
+}
+
+#[test]
+fn a_new_file_is_as_the_document_says_in_the_words_it_was_told() {
+    let born = Born {
+        field: "how".into(),
+        crlf: Some("win".into()),
+        as_is: Some("mixed".into()),
+        bom: Some("mark".into()),
+        open_end: None,
+    };
+    assert!(born.fits());
+    let finish = born.finish("---\nHow: [win, mark]\n---\na\n");
+    let wanted = Finish {
+        endings: Endings::Crlf,
+        bom: true,
+        open_end: false,
+    };
+    assert_eq!(finish, wanted);
+    assert_eq!(born.finish("---\nhow: mixed\n---\n").endings, Endings::AsIs);
+    assert_eq!(born.finish("---\nother: win\n---\n"), Finish::default());
+    assert_eq!(born.finish("words\n"), Finish::default());
+    let nothing = Born {
+        field: "how".into(),
+        ..Born::default()
+    };
+    let twice = Born {
+        as_is: Some("win".into()),
+        ..born.clone()
+    };
+    let nowhere = Born {
+        field: String::new(),
+        ..born
+    };
+    assert!(!nothing.fits() && !twice.fits() && !nowhere.fits());
+}
