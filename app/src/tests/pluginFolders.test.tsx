@@ -279,8 +279,8 @@ describe("the folders card in Settings", () => {
     kept = ways({ chosen: [way({ folder: "f9", name: "Recipes" })] });
 
     await userEvent.click(screen.getByRole("button", { name: t("pluginFolderChoose") }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Recipes/ }));
     expect(screen.queryByRole("searchbox")).toBeNull();
-    await userEvent.click(screen.getByRole("menuitem", { name: /Recipes/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Shelf" }));
 
     expect(called("plugin_folder_choose").map((one) => one.args)).toEqual([
@@ -296,7 +296,7 @@ describe("the folders card in Settings", () => {
 
     await userEvent.click(screen.getByRole("button", { name: t("pluginFolderChoose") }));
 
-    expect(screen.getByRole("searchbox", { name: t("pluginFolderFind") })).toBeTruthy();
+    expect(await screen.findByRole("searchbox", { name: t("pluginFolderFind") })).toBeTruthy();
   });
 
   it("tells the card what went wrong and keeps the line as it was", async () => {

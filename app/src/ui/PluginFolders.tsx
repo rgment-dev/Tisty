@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FolderWay, Named } from "../api/pluginFolders";
 import { fill, t } from "../locales";
 import { type Pick, pickFolder, seeFolderWays, useFolderWays } from "../plugins/folderWays";
@@ -14,6 +14,11 @@ const TISTY = "";
 const ABOVE = "/above";
 // From here on, a list of folders is quicker sought than walked.
 const FIND_FROM = 8;
+const ROW_TALL = 32;
+const FIND_TALL = 48;
+const MENU_GAP = 4;
+const MENU_EDGES = 24;
+const MENU_TALLEST = 320;
 
 const pickOf = (value: string): Pick =>
   value === ABOVE ? { follow: true } : { plugin: value || null };
@@ -60,11 +65,26 @@ interface Props {
 
 export default function PluginFolders({ fail, turn }: Props) {
   const { offered, chosen, free } = useFolderWays();
+  const [picking, setPicking] = useState(false);
   const [at, setAt] = useState<Anchor | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const room = useRef<HTMLDivElement>(null);
   // Folders come, go and change name while this page is closed, and a plugin removed while it was off opens nothing anew.
   useEffect(() => {
     void seeFolderWays().catch(() => undefined);
   }, [turn]);
+  // The band is the last of its page: with no room made under the button, the menu would open over the folders above it.
+  useLayoutEffect(() => {
+    if (!picking) return setAt(null);
+    room.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    // A menu closes on any scroll, and this one is told of before the next frame.
+    const frame = requestAnimationFrame(() => {
+      if (!button.current) return;
+      const { left, right, top, bottom } = button.current.getBoundingClientRect();
+      setAt({ x: left, y: bottom + MENU_GAP, top, right });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [picking]);
   if (offered.length === 0 && chosen.length === 0) return null;
   const pick = (folder: string, how: Pick) =>
     void pickFolder(folder, how).catch((e: unknown) =>
@@ -79,11 +99,17 @@ export default function PluginFolders({ fail, turn }: Props) {
         label: t("pluginFolderWith"),
         choices: offered.map((one) => ({
           key: one.id,
+          glyph: "puzzle",
           label: one.name,
           onPick: () => pick(folder.id, { plugin: one.id }),
         })),
       },
     }),
+  );
+  const seeks = folders.length >= FIND_FROM;
+  const tall = Math.min(
+    MENU_TALLEST,
+    folders.length * ROW_TALL + (seeks ? FIND_TALL : 0) + MENU_EDGES,
   );
   return (
     <SettingsBand row="pluginFolders" which="pluginFolders">
@@ -95,25 +121,25 @@ export default function PluginFolders({ fail, turn }: Props) {
       </ul>
       {offered.length > 0 && folders.length > 0 && (
         <button
+          ref={button}
           type="button"
           aria-haspopup="menu"
-          aria-expanded={at !== null}
+          aria-expanded={picking}
           className={`mt-3 ${mild}`}
-          onClick={(event) => {
-            const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-            setAt({ x: left, y: bottom + 4, top, right });
-          }}
+          onClick={() => setPicking(true)}
         >
           {t("pluginFolderChoose")}
         </button>
       )}
+      {picking && <div ref={room} aria-hidden="true" style={{ height: tall }} />}
       {at && (
         <Menu
           at={at}
           label={t("pluginFolderChoose")}
           choices={folders}
-          find={folders.length >= FIND_FROM ? t("pluginFolderFind") : undefined}
-          onClose={() => setAt(null)}
+          find={seeks ? t("pluginFolderFind") : undefined}
+          tallest={tall}
+          onClose={() => setPicking(false)}
         />
       )}
     </SettingsBand>
