@@ -91,7 +91,7 @@ test("the list says how many tasks are overdue", async (t) => {
 npm run check
 ```
 
-This command builds the plugin, runs the tests and checks the permissions and the isolation. If it finds a problem, it says which one. If all is well, it ends with `ok all that was checked passes`.
+This command builds the plugin, runs the tests and checks the permissions and the isolation. If it finds a problem, it says which one. If all is well, it says `ok all that was checked passes`, and then what only Tisty checks when the plugin is installed.
 
 To see the change in Tisty, remove the plugin in **Settings › Plugins** and install the folder `package` again. The page **Open tasks** says how many are overdue, if there are any. Removing it deletes its data, but not your tasks or your documents.
 

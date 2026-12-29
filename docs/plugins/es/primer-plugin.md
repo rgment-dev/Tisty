@@ -91,7 +91,7 @@ test("the list says how many tasks are overdue", async (t) => {
 npm run check
 ```
 
-Este comando compila el plugin, ejecuta las pruebas y comprueba los permisos y el aislamiento. Si encuentra un problema, indica cuál es. Si todo está bien, termina con `ok all that was checked passes`.
+Este comando compila el plugin, ejecuta las pruebas y comprueba los permisos y el aislamiento. Si encuentra un problema, indica cuál es. Si todo está bien, dice `ok all that was checked passes` y luego lo que solo Tisty comprueba al instalar el plugin.
 
 Para ver el cambio en Tisty, elimina el plugin en **Configuración › Complementos** y vuelve a instalar la carpeta `package`. La página **Tareas abiertas** indica cuántas están vencidas, si hay alguna. Al eliminarlo se borran sus datos, pero no tus tareas ni tus documentos.
 
