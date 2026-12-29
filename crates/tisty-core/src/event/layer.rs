@@ -93,6 +93,8 @@ impl Op {
             | Op::DocSigned { .. }
             | Op::DocTongue { .. } => Some(Layer::Docs),
             Op::AgentDraft { .. }
+            | Op::OwnKept { .. }
+            | Op::OwnLetGo { .. }
             | Op::DiaryAgents { .. }
             | Op::DocPolicy { .. }
             | Op::DocAsk { .. }

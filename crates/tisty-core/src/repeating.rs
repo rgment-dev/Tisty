@@ -109,6 +109,7 @@ impl State {
                 },
             });
         }
+        ops.extend(self.kept_along(task.id, born));
         ops
     }
 

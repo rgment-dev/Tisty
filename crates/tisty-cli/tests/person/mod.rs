@@ -118,7 +118,7 @@ impl Person {
             .collect()
     }
 
-    fn wrote(&self, ops: Vec<Op>) {
+    pub fn wrote(&self, ops: Vec<Op>) {
         if !ops.is_empty() {
             self.store().append_batch_tagged(ops, false, false).unwrap();
         }

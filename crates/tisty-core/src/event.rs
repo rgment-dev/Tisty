@@ -2,6 +2,7 @@ mod draft;
 mod layer;
 mod names;
 mod op;
+mod own;
 mod refer;
 mod words;
 
@@ -15,6 +16,7 @@ pub use op::{
     RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef, StepReorder,
     StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
 };
+pub use own::{OWN, OwnKept, OwnLetGo, Thing, Whose};
 pub use refer::Refer;
 pub use words::{Handing, Resolve};
 
@@ -209,6 +211,8 @@ impl Event {
             | Op::DocAsk { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
+            | Op::OwnKept { .. }
+            | Op::OwnLetGo { .. }
             | Op::RelayShow { .. } => None,
         }
     }
