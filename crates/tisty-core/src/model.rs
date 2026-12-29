@@ -9,6 +9,7 @@ mod repeat;
 mod tag;
 mod task;
 
+pub use crate::hands::Hand;
 pub use crate::session_id::SessionId;
 pub use date::DateSpec;
 pub use folder::{

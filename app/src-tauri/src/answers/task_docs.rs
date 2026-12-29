@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use tisty_core::event::{Way, Whence};
 use tisty_core::model::StepId;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Task, TaskId};
@@ -180,7 +181,11 @@ pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>)
         return Err(Refusal::of("internal"));
     };
     let file = d.file.clone();
-    session.commit_all(vec![made])?;
+    let from = match created {
+        true => Whence::by(Way::Typed),
+        false => Whence::default(),
+    };
+    session.words_from(from, |now| now.commit_all(vec![made]))?;
     // Words that reached the disk first are newer than what was typed over the page they replace.
     if written && !created {
         return Err(Refusal::about("documentMoved", file));
@@ -209,10 +214,10 @@ fn step_making(
     let task = open_task(session, id)?;
     let written = body.is_some();
     let first = body.unwrap_or_else(|| untold(&task, step));
-    let begun = {
-        let Session { paths, store, .. } = &mut *session;
+    let begun = session.words_from(Whence::by(Way::Typed), |now| {
+        let Session { paths, store, .. } = now;
         step_pages::step_page_begun(paths, store, id, step, &first)
-    };
+    });
     let read = session.written_by_the_core();
     let begun = begun.map_err(|e| failed(e, "a step's page could not be made"))?;
     read?;

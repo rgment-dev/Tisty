@@ -57,6 +57,8 @@ fn a_document_with_no_folder_is_unfiled_rather_than_absent() {
         agreed_by: None,
         agreed_knowing: false,
         placed_by: None,
+        hands: Default::default(),
+        talked: false,
     };
     let json = serde_json::to_string(&kept).unwrap();
 

@@ -154,6 +154,11 @@ pub fn from_a_plugin(via: &str) -> bool {
         .is_some_and(|start| start.eq_ignore_ascii_case(PLUGIN_VIA))
 }
 
+/// The plugin a mark names, when it is one Tisty wrote for a plugin.
+pub fn plugin_in(via: &str) -> Option<&str> {
+    from_a_plugin(via).then(|| &via[PLUGIN_VIA.len()..])
+}
+
 const CLIENTS: &[(&str, &str, &[&str])] = &[
     ("claude-code", "Claude Code", &["claude code"]),
     (

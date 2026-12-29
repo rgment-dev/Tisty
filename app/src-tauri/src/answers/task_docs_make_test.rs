@@ -100,3 +100,29 @@ fn a_page_made_by_the_first_words_says_what_the_next_ones_go_over_though_it_was_
         theirs
     );
 }
+
+#[test]
+fn a_page_the_person_makes_is_theirs_and_one_found_on_the_disk_is_nobodys() {
+    use tisty_core::model::Hand;
+
+    let (_tmp, mut session) = session();
+    let (mine, found) = (
+        task_without_page(&mut session),
+        task_without_page(&mut session),
+    );
+    let left = tisty_core::task_docs::file_at(found, 1);
+    let root = session.paths.docs();
+    tisty_core::docs::create_named(&root, &left, "Left there.\n").unwrap();
+    let session = Mutex::new(session);
+
+    for (task, hands) in [(mine, vec![]), (found, vec![Hand::Unknown])] {
+        making(&session, task.to_string(), None).unwrap();
+        let now = held(&session);
+        let page = now
+            .state
+            .docs
+            .values()
+            .find(|one| one.task_of == Some(task));
+        assert_eq!(Vec::from_iter(page.unwrap().hands.clone()), hands);
+    }
+}
