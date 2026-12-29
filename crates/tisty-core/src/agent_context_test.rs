@@ -12,9 +12,9 @@ pub(super) fn me() -> DeviceId {
 
 /// A person's store, with its documents on the disk and its log in memory.
 pub(super) struct Desk {
-    home: tempfile::TempDir,
     pub(super) events: Vec<Event>,
     pub(super) clock: i64,
+    home: tempfile::TempDir,
 }
 
 impl Desk {
