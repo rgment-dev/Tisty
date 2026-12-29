@@ -10,9 +10,9 @@ A plugin can add one or more features to Tisty. Each one is declared in `contrib
 | Run an action from the palette | [Command](#commands) | `ui.commands` |
 | Add an option to the menu of a document, a task, a folder or a list | [Menu option](#menu-options) | `ui.bars` and `ui.commands` |
 | Show interactive content inside a document | [Block](#blocks) | `ui.blocks` |
-| Show a type of document with an interface of its own | Sheet (`sheets`) | `ui.sheets` and `docs.read`, limited to the type of document of the plugin |
-| Receive text from the quick capture | Capture mode (`captures`) | `ui.capture` |
-| Offer templates for new documents | Template (`create`) | `ui.blocks` |
+| Show a type of document with an interface of its own | [Sheet](#sheets) | `ui.sheets` and `docs.read`, limited to the type of document of the plugin |
+| Receive text from the quick capture | [Capture mode](#capture-modes) | `ui.capture` |
+| Offer blocks already started | [Template](#templates) | `ui.blocks` |
 | Let the person configure the plugin | [Settings](#settings) | `settings.own` |
 | Change the colours of Tisty | Theme (`theme`) | None |
 
@@ -78,6 +78,57 @@ A block shows interactive content inside a document. Its content is saved as tex
 
 A plugin can have up to 10 blocks.
 
+## Sheets
+
+A sheet replaces the usual view of a document with a page of the plugin. It suits a type of document of your own, such as a recipe with its ingredients on one side. The document is still Markdown: without the plugin, it opens like any other.
+
+First declare the type in `documents`, at the root of the manifest. Then the sheet that shows it, in `contributes`:
+
+```json
+"documents": [{
+  "kind": "my-plugin/recipe",
+  "title": "Recipe",
+  "marker": { "field": "kind", "value": "my-plugin/recipe" },
+  "madeBy": "person",
+  "write": { "mode": "free", "rewrite": "yes", "attach": true }
+}]
+```
+
+```json
+"sheets": [{ "kind": "my-plugin/recipe", "entry": "sheet.html" }]
+```
+
+The permission `ui.sheets` carries that same `kind`. A document is of that type if its header says `kind: my-plugin/recipe`. A plugin can have up to 5 sheets.
+
+## Capture modes
+
+A capture mode adds a destination to the quick capture, the field that opens from any program. The plugin receives what the person writes in that mode, and no task is created.
+
+```json
+"captures": [{ "id": "quote", "title": "Quote", "icon": "book", "hint": "Write a quote", "to": "Quotes", "most": 500 }]
+```
+
+```ts
+onAsked("capture.keep", async ({ text }) => {
+  await saveQuote(text);
+});
+```
+
+A plugin can have up to 5 modes.
+
+## Templates
+
+A template is the initial content of one of the plugin's blocks, kept in a file inside `starts/`. The person chooses it when creating a document or inserting a block, and does not start from scratch.
+
+```json
+"create": [{
+  "id": "steps",
+  "title": "New steps",
+  "language": "my-plugin:steps",
+  "starts": [{ "id": "move", "title": "Moving house", "source": "starts/move.txt" }]
+}]
+```
+
 ## Settings
 
 Settings appear in **Settings › Plugins**. They can be a switch, a list of options, a text, a number, a folder, a task list or a key.
@@ -86,7 +137,7 @@ Keys are stored in the system and the plugin cannot read them. When it needs to 
 
 ## Folder of agents
 
-A plugin can also show cards (`cards`) and rows in the sidebar (`trees`) for the **Agents** folder, which holds the rules, the skills and the hooks of AI agents. It can also show a page of its own when the person opens the folder. They are used only if the person chooses that plugin to show the folder.
+A plugin can also show cards (`cards`) and rows in the sidebar (`trees`) for the **Agents** folder, which holds what the person prepares for their AI agents: rules, which are instructions they always follow; skills, which are guides for a specific task; and hooks, which are scripts that run by themselves at certain moments. It can also show a page of its own when the person opens the folder. They are used only if the person chooses that plugin to show the folder.
 
 ## Examples
 

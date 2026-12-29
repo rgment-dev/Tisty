@@ -12,6 +12,7 @@
     {
       "title": { "en": "Create", "es": "Crear" },
       "pages": [
+        { "en": "what-you-want-to-do", "es": "que-quieres-hacer" },
         { "en": "what-it-can-add", "es": "que-puede-agregar" },
         { "en": "permissions", "es": "permisos" },
         { "en": "communication", "es": "comunicacion" },
