@@ -151,3 +151,13 @@ fn sddl_of(at: &Path, room: &Path) -> String {
         .collect();
     String::from_utf16_lossy(&words)
 }
+
+#[test]
+fn what_this_account_made_is_not_past_its_reach() {
+    let room = tempfile::tempdir().unwrap();
+
+    assert!(
+        !System.outreaches(room.path()),
+        "run these without raising the process"
+    );
+}

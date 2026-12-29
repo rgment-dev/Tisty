@@ -9,4 +9,7 @@ pub trait Permissions {
     fn tucked(&self, home: &Path) -> io::Result<()>;
     /// Makes the file or fails with `AlreadyExists`: it never opens one that was there.
     fn made_private(&self, at: &Path) -> io::Result<File>;
+    /// Whether this process acts as another account than the one that keeps `kept`, or past that one's usual reach, so
+    /// that running what is there would lend it.
+    fn outreaches(&self, kept: &Path) -> bool;
 }

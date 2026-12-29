@@ -55,7 +55,7 @@ mod papers;
 mod parting;
 mod placed;
 mod placing;
-mod plugin_guides;
+pub(crate) mod plugin_guides;
 mod pressing;
 mod prompts;
 mod proposing;
