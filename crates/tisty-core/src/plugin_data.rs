@@ -89,6 +89,14 @@ fn day_of(at: Timestamp) -> Date {
     at.to_zoned_datetime(jiff::tz::TimeZone::UTC).date()
 }
 
+/// When a computer that wrote all it may in a day may write again.
+pub fn next_day(now: Timestamp) -> Option<Timestamp> {
+    let next = day_of(now).tomorrow().ok()?;
+    jiff::tz::TimeZone::UTC
+        .to_timestamp(next.at(0, 0, 0, 0))
+        .ok()
+}
+
 pub fn key_ok(key: &str) -> bool {
     let length = key.chars().count();
     (1..=LONGEST_KEY).contains(&length) && !key.chars().any(char::is_control)

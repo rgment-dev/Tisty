@@ -88,9 +88,9 @@ fn none_is_kept_for_tisty_s_own_plugins() {
 }
 
 #[test]
-fn forty_nine_calls_are_named_once_and_none_was_there_before() {
+fn fifty_calls_are_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    assert_eq!((doors().count(), names.len()), (49, 49));
+    assert_eq!((doors().count(), names.len()), (50, 50));
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)

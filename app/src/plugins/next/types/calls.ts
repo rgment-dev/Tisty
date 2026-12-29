@@ -1,6 +1,6 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
-import type { SaidData } from "tisty-api";
+import type { Deleted, ListOfKey, SaidData, Stored } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
@@ -55,6 +55,14 @@ import type {
   ReviewsProposeArgs,
 } from "./reviews";
 import type { Opened, Settled } from "./shared";
+import type {
+  ListOfStoreCard,
+  StoreDeleteArgs,
+  StoreGetAllArgs,
+  StoreGetArgs,
+  StoreListArgs,
+  StoreSetArgs,
+} from "./store";
 import type {
   ListOfTalkAgent,
   ListOfTalkCard,
@@ -130,7 +138,8 @@ export interface RefusalData extends Before.RefusalData {
   readonly off: SaidData;
 }
 
-export interface TistyMethods extends Before.TistyMethods {
+export interface TistyMethods
+  extends Omit<Before.TistyMethods, "store.delete" | "store.get" | "store.list" | "store.set"> {
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. Day by
    * day, with no gaps. They are facts, and what Tisty thinks of them comes apart in notes.
@@ -337,6 +346,13 @@ export interface TistyMethods extends Before.TistyMethods {
    */
   "processes.keep": { args: ProcessesKeepArgs; value: ScriptKept };
   /**
+   * Reads what the plugin keeps, with what each hangs from. One name on every task it was kept for,
+   * or all there is, in pages. What hangs from something the plugin may not read, or that is in the
+   * trash, is left out as if it were not there. Permission `store.own` (minimal) or `store.synced`
+   * (minimal). Since 1.1.
+   */
+  "store.getAll": { args: StoreGetAllArgs; value: ListOfStoreCard };
+  /**
    * Tells the agents the person connected, and what each one takes. Tisty starts each one to know,
    * so it needs a click. Permission `talks.open` (critical). Since 1.1.
    */
@@ -405,6 +421,31 @@ export interface TistyMethods extends Before.TistyMethods {
    * `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
+  /**
+   * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
+   * computer, or goes to the person's others when it was kept with sync. A name is one for each
+   * thing it hangs from. Permission `store.own` (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.get": { args: StoreGetArgs; value: Stored };
+  /**
+   * Keeps something under a name, in place of what was there. With sync it goes to the person's
+   * other computers: of two that keep the same name, the last one stands, and two that keep
+   * different names never step on each other. Tisty holds each version of it for good, so keep what
+   * is settled, not each step on the way. Kept again with sync as false, it stays here and leaves
+   * the others. What hangs from a task that repeats goes on with its next turn, when it is synced.
+   * Permission `store.own` (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.set": { args: StoreSetArgs; value: null };
+  /**
+   * Lets go of what the plugin kept under a name. Every other name stays as it is. Permission
+   * `store.own` (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.delete": { args: StoreDeleteArgs; value: Deleted };
+  /**
+   * Lists the names the plugin kept something under. In alphabetical order. Permission `store.own`
+   * (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.list": { args: StoreListArgs; value: ListOfKey };
 }
 
 export interface PluginMethods extends Before.PluginMethods {

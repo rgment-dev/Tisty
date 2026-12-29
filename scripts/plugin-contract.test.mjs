@@ -382,6 +382,20 @@ test("what the next minor gained is told over the one before, and nothing of tha
   assert.ok(!said.includes("TistyCall"), said);
 });
 
+test("a call whose arguments grew takes them as they are now, one that took nothing included", () => {
+  const more = grown((it) => {
+    const of = { type: "string", description: "What it hangs from." };
+    for (const name of ["StoreSetArgs", "StoreListArgs"]) it.components.schemas[name].properties = { ...it.components.schemas[name].properties, of };
+  });
+  const files = gainedOf(contract, more);
+  assert.match(files["store.ts"], /^export interface StoreSetArgs extends Before\.StoreSetArgs \{$/m);
+  assert.match(files["store.ts"], /^export interface StoreListArgs \{$/m);
+  const said = files["calls.ts"];
+  assert.match(said, /^import type \{ StoreListArgs, StoreSetArgs \} from "\.\/store";$/m);
+  assert.match(said, /extends Omit<Before\.TistyMethods, "store\.list" \| "store\.set"> \{$/m);
+  assert.match(said, /^ {2}"store\.set": \{ args: StoreSetArgs;/m);
+});
+
 test("a call the next minor takes away is an error of the types, not a call less", () => {
   const less = grown((it) => it.methods.splice(it.methods.findIndex((one) => !one["x-implemented-by"].includes("plugin")), 1));
   assert.throws(() => gainedOf(contract, less), /no longer says what the minor before it does/);
