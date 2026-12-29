@@ -1,0 +1,304 @@
+//! What this computer already let Agents write, told as the general mirrors tell it. It gives no permission, and what
+//! the old round would not write into a file never goes there because it went over.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use super::{Card, GLOBAL, Gate, Kind, Ledger, Target};
+use crate::State;
+use crate::event::Whose;
+use crate::linked::{on_disk, path_key, printed};
+use crate::mirror::{Book, Due, Endings, Finish, Laid, Pause, Union, named};
+
+/// The mirrors that stand for what Agents does, and where each of their places is suggested. Whoever sets one of them
+/// says it with these very words: said another way, it is another mirror and the person is asked again.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Links {
+    pub places: BTreeMap<String, String>,
+    pub mirrors: BTreeMap<String, Union>,
+}
+
+pub fn links() -> Links {
+    serde_json::from_str(include_str!("links.json")).unwrap_or_default()
+}
+
+/// A place as the old round has it on this computer, and the assistant that is turned off with it.
+#[derive(Debug, Clone, Copy)]
+pub struct Room<'a> {
+    pub place: &'a str,
+    pub root: &'a Path,
+    pub assistant: &'a str,
+}
+
+/// All the old round goes by.
+pub struct Old<'a> {
+    /// In whose name the mirrors are set.
+    pub whose: &'a Whose,
+    pub ledger: &'a Ledger,
+    pub gate: &'a Gate,
+    /// Only those the round goes to: one that waits for the line that names it is left out.
+    pub targets: &'a [Target],
+    pub rooms: &'a [Room<'a>],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Known {
+    at: PathBuf,
+    doc: String,
+    from: String,
+    print: String,
+    finish: Finish,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Carried {
+    known: Vec<Known>,
+    paused: BTreeSet<Pause>,
+    chosen: Vec<(PathBuf, String)>,
+    /// Files Tisty wrote that no document of these mirrors goes to now. The person has not said what to do with them.
+    pub behind: Vec<PathBuf>,
+}
+
+/// One due of these links, with the file as the old round spells it.
+struct Goes<'a> {
+    due: &'a Due,
+    key: &'a str,
+    file: &'a str,
+    at: PathBuf,
+    target: Option<&'a Target>,
+    /// Another document goes to the same file.
+    two: bool,
+}
+
+/// Nothing where the person did not say yes on this very computer.
+pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
+    if !old.ledger.consented() {
+        return None;
+    }
+    let links = links();
+    let goes = going(old, &links, state, laid);
+    let mut all = Carried {
+        paused: turned_off(old, &links),
+        behind: behind(old, &links, state, laid, &goes),
+        ..Carried::default()
+    };
+    for one in &goes {
+        all.known.extend(known(old, one));
+        let holds = one.target.and_then(holder) == Some(one.file);
+        if holds && one.two {
+            let thing = one.due.thing();
+            all.chosen.push((thing.at, thing.doc.to_owned()));
+        }
+        if !holds || !one.target.is_some_and(|at| old.ledger.syncs(&at.assistant)) {
+            all.paused.extend(paused(old, one, holds));
+        }
+    }
+    Some(all)
+}
+
+fn going<'a>(old: &Old<'a>, links: &'a Links, state: &'a State, laid: &'a Laid) -> Vec<Goes<'a>> {
+    let ours: BTreeMap<String, &str> = (links.mirrors.keys())
+        .map(|key| (named(old.whose, key), key.as_str()))
+        .collect();
+    let mut many: BTreeMap<String, usize> = BTreeMap::new();
+    for one in &laid.due {
+        *many.entry(path_key(&one.thing().at)).or_default() += 1;
+    }
+    laid.due
+        .iter()
+        .filter_map(|due| {
+            let thing = due.thing();
+            // The place may be spelled another way than the old round has it, so only what is inside it is the same.
+            let at = match (room(old, &due.place), thing.at.strip_prefix(thing.root)) {
+                (Some(room), Ok(inside)) => room.root.join(inside),
+                _ => thing.at.clone(),
+            };
+            let targets = old.targets;
+            Some(Goes {
+                due,
+                key: ours.get(&due.mirror)?,
+                file: &state.docs.get(&due.id)?.file,
+                target: targets.iter().find(|one| super::same_file(&one.at, &at)),
+                at,
+                two: many.get(&path_key(&thing.at)).is_some_and(|many| *many > 1),
+            })
+        })
+        .collect()
+}
+
+fn room<'a>(old: &Old<'a>, place: &str) -> Option<&'a Room<'a>> {
+    old.rooms.iter().find(|one| one.place == place)
+}
+
+impl Carried {
+    /// Nothing the new book knows is let go: the person may have been back in an earlier Tisty and come again.
+    pub fn into(self, book: &mut Book) {
+        for one in self.known {
+            let newer = match book.row(&one.at) {
+                None => true,
+                Some(row) => row.file != one.print && holds(&one.at, &one.print),
+            };
+            if newer {
+                book.known(&one.at, &one.doc, &one.from, &one.print, one.finish);
+            }
+        }
+        for one in self.paused {
+            book.pause(one, true);
+        }
+        for (at, doc) in self.chosen {
+            if book.chosen(&at).is_none() {
+                book.choose(&at, &doc);
+            }
+        }
+    }
+}
+
+fn holds(at: &Path, print: &str) -> bool {
+    matches!(on_disk(at), Ok(Some(now)) if printed(&now) == print)
+}
+
+/// The one document whose words the file is for, when nobody has to choose.
+fn holder(target: &Target) -> Option<&str> {
+    let [one] = target.pieces.as_slice() else {
+        return None;
+    };
+    (!target.held() && !target.agents_own()).then(|| one.file())
+}
+
+fn known(old: &Old<'_>, one: &Goes<'_>) -> Option<Known> {
+    // The old round reads the entry with the very text of its target.
+    let at = one.target.map_or(one.at.as_path(), |target| &target.at);
+    // Left with its agent, the file is not one Tisty wrote any more.
+    if !old.ledger.applied_at(at).eq([one.file]) || old.ledger.stays(at) {
+        return None;
+    }
+    let thing = one.due.thing();
+    Some(Known {
+        print: old.ledger.written(at)?.to_owned(),
+        at: thing.at.clone(),
+        doc: thing.doc.to_owned(),
+        from: thing.from.to_owned(),
+        finish: finish(&Card::of(thing.words)?, thing.plain),
+    })
+}
+
+fn finish(card: &Card, plain: bool) -> Finish {
+    Finish {
+        endings: if plain { Endings::Lf } else { card.endings },
+        bom: card.bom && !plain,
+        open_end: card.open_end,
+    }
+}
+
+// What waits by itself on the new side is not paused: once the person answers there, it goes on as it did here.
+fn paused(old: &Old<'_>, one: &Goes<'_>, holds: bool) -> Option<Pause> {
+    let thing = one.due.thing();
+    let pause = |place: Option<&str>| {
+        Some(Pause {
+            mirror: one.due.mirror.clone(),
+            doc: Some(thing.doc.to_owned()),
+            place: place.map(str::to_owned),
+        })
+    };
+    if said_no(old.ledger, one.file, thing.words) {
+        return pause(None);
+    }
+    let let_in = (old.gate.admitted().iter()).any(|piece| piece.file() == one.file);
+    let waits = match let_in {
+        true if holds => is_off(old, one.key, &one.due.place),
+        true => one.two,
+        false => thing.others || thing.elsewhere,
+    };
+    match waits {
+        true => None,
+        false => pause(let_in.then_some(one.due.place.as_str())),
+    }
+}
+
+/// «Not on this computer», or an «apply here» nobody has said yet.
+fn said_no(ledger: &Ledger, file: &str, words: &str) -> bool {
+    let for_all = Card::of(words).is_some_and(|one| one.level == GLOBAL && one.kind == Kind::Rule);
+    ledger.left(file)
+        || (ledger.waits(file) && !ledger.took(file))
+        || (for_all && !ledger.rule_taken(file))
+}
+
+// The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one.
+fn is_off(old: &Old<'_>, key: &str, place: &str) -> bool {
+    let own = key.split('-').next().and_then(|level| room(old, level));
+    let of = own.or_else(|| room(old, place));
+    of.is_some_and(|one| !old.ledger.syncs(one.assistant))
+}
+
+// Turned back on, all that is in the place goes on, so no document in it is paused for this.
+fn turned_off(old: &Old<'_>, links: &Links) -> BTreeSet<Pause> {
+    let each = links
+        .mirrors
+        .iter()
+        .flat_map(|(key, link)| link.to.iter().map(move |to| (key, &to.place)));
+    each.filter(|(key, place)| is_off(old, key, place))
+        .map(|(key, place)| Pause {
+            mirror: named(old.whose, key),
+            doc: None,
+            place: Some(place.clone()),
+        })
+        .collect()
+}
+
+fn behind(
+    old: &Old<'_>,
+    links: &Links,
+    state: &State,
+    laid: &Laid,
+    goes: &[Goes<'_>],
+) -> Vec<PathBuf> {
+    let to: BTreeSet<String> = goes.iter().map(|one| path_key(&one.at)).collect();
+    let untold: BTreeSet<&str> = (laid.held.iter())
+        .filter_map(|one| Some(state.docs.get(&one.doc?)?.file.as_str()))
+        .collect();
+    let untold_places = unlooked(old, links, state, laid);
+    let looked = |at: &Path| {
+        let mut rooms = old.rooms.iter();
+        rooms.any(|one| !untold_places.contains(one.place) && at.starts_with(one.root))
+    };
+    old.ledger
+        .written_files()
+        .filter(|(at, files)| {
+            let of_a_document = files.iter().any(|one| !super::builtin(one));
+            let untold = files.iter().any(|one| untold.contains(one.as_str()));
+            of_a_document && !untold && looked(at) && !to.contains(&path_key(at))
+        })
+        .map(|(at, _)| at.to_path_buf())
+        .collect()
+}
+
+/// The places where some link could not say all that goes there: it is not set, waits for a yes or its folder is away.
+fn unlooked<'a>(
+    old: &Old<'_>,
+    links: &'a Links,
+    state: &State,
+    laid: &'a Laid,
+) -> BTreeSet<&'a str> {
+    let mut all = BTreeSet::new();
+    for (key, link) in &links.mirrors {
+        let name = named(old.whose, key);
+        let mut held = laid
+            .held
+            .iter()
+            .filter(|one| one.mirror == name && one.doc.is_none());
+        let set =
+            (state.mirrors()).any(|one| one.name() == name && one.union.as_ref() == Some(link));
+        if !set || held.clone().any(|one| one.place.is_none()) {
+            all.extend(link.to.iter().map(|one| one.place.as_str()));
+        }
+        all.extend(held.by_ref().filter_map(|one| one.place.as_deref()));
+    }
+    all
+}
+
+#[cfg(test)]
+#[path = "carried_test.rs"]
+mod tests;
