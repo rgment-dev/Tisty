@@ -80,7 +80,7 @@ export interface StepLayer {
   issues: number;
   pending: number;
   notes: number;
-  page?: { id: string; file: string };
+  page?: { id: string; file: string; print?: string };
 }
 
 export type AheadWhy = "failedPr" | "openIssue" | "important" | "doing" | "todo" | "sayDone";

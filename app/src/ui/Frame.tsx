@@ -30,6 +30,7 @@ type Props = {
   /** Tall, with its words going on from the card over them: no paper of their own, and no line of them a title. */
   readonly rolls?: boolean;
   readonly untitled?: boolean;
+  readonly stepless?: boolean;
   readonly viewing?: boolean;
   readonly shaping?: boolean;
   readonly hidden: boolean;
@@ -94,6 +95,7 @@ export default function Frame(props: Readonly<Props>) {
     wide,
     zoom,
     untitled = false,
+    stepless = false,
     viewing = false,
     shaping = false,
   } = props;
@@ -172,6 +174,7 @@ export default function Frame(props: Readonly<Props>) {
       page.documentElement.classList.toggle("tall", tall);
       page.documentElement.classList.toggle("rolled", rolls);
       page.documentElement.classList.toggle("untitled", untitled);
+      page.documentElement.classList.toggle("stepless", stepless);
       page.documentElement.classList.toggle("own-bar", viewing && ARROWED);
       page.documentElement.classList.toggle("shaping", shaped.current);
       steady(() => wired(page, () => said.current.reach()));
@@ -235,7 +238,7 @@ export default function Frame(props: Readonly<Props>) {
       held.removeEventListener("load", loaded);
       undressed();
     };
-  }, [tall, rolls, untitled, viewing]);
+  }, [tall, rolls, untitled, stepless, viewing]);
 
   // Every drawing is dressed anew before it is painted, even one drawn the same: what it leans on may have changed.
   useLayoutEffect(() => swap.current(html), [html, turn]);

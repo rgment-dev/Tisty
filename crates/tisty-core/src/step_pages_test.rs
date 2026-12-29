@@ -1068,3 +1068,194 @@ fn a_step_page_is_named_before_it_exists_and_by_the_same_name_once_made() {
     assert_eq!(before, after);
     assert!(step_page_named(&room.state(), room.task, StepId::generate()).is_none());
 }
+
+const FIRST: &str = "# Book the vet\nAsk about the dose.\n";
+
+impl Room {
+    fn begin(&mut self, task: TaskId, step: StepId) -> Begun {
+        step_page_begun(&self.paths, &mut self.store, task, step, FIRST)
+            .unwrap()
+            .unwrap()
+    }
+
+    fn pages_of(&self, step: StepId) -> usize {
+        self.state()
+            .docs
+            .values()
+            .filter(|one| one.step_of == Some(step))
+            .count()
+    }
+}
+
+#[test]
+fn a_step_page_begun_makes_the_words_the_page_and_tells_the_trail_in_one_batch() {
+    let mut room = room();
+    let before = room.events();
+
+    let Begun { file, created } = room.begin(room.task, room.step);
+
+    assert!(created);
+    let log = room.store.read_all().unwrap();
+    let batch = &log[before..];
+    assert_eq!(batch.len(), 3);
+    assert!(batch[0].batch.is_some());
+    assert!(batch.iter().all(|one| one.batch == batch[0].batch));
+    assert!(matches!(&batch[0].op, Op::DocAdd { d, .. } if d.task_of == Some(room.task)));
+    assert!(matches!(&batch[1].op, Op::DocAdd { d, .. } if d.step_of == Some(room.step)));
+    assert!(matches!(&batch[2].op, Op::TaskPaged { id, d }
+        if *id == room.task && d.section == crate::paged::step_section(room.step)));
+
+    let state = room.state();
+    assert_eq!(state.step_page(room.task, room.step).unwrap().file, file);
+    let body = crate::docs::read(&room.paths.docs(), &file).unwrap();
+    assert_eq!(body, FIRST);
+    let task = &state.tasks[&room.task];
+    assert!(task.step(room.step).unwrap().paged);
+    assert!(task.step_kept(room.step));
+}
+
+#[test]
+fn a_step_page_begun_keeps_the_words_of_a_file_left_on_disk_without_its_doc_add() {
+    let mut room = room();
+    let file = step_page_named(&room.state(), room.task, room.step).unwrap();
+    let writer = crate::history::Writer::now(room.paths.data(), room.store.via());
+    let left = "# Book the vet\nWords nobody filed.\n";
+    assert!(crate::docs::create_named_by(&room.paths.docs(), &writer, &file, left).unwrap());
+
+    let begun = room.begin(room.task, room.step);
+
+    assert_eq!(
+        begun,
+        Begun {
+            file: file.clone(),
+            created: false
+        }
+    );
+    assert_eq!(crate::docs::read(&room.paths.docs(), &file).unwrap(), left);
+    let state = room.state();
+    let page = state.step_page(room.task, room.step).unwrap();
+    assert_eq!(page.file, file);
+    assert!(!crate::event::Said::of(left).news_for(page));
+}
+
+#[test]
+fn a_step_page_begun_twice_writes_nothing_the_second_time_and_names_the_same_file() {
+    let mut room = room();
+    let file = room.begin(room.task, room.step).file;
+    let before = room.events();
+
+    let again = room.begin(room.task, room.step);
+
+    assert_eq!(
+        again,
+        Begun {
+            file,
+            created: false
+        }
+    );
+    assert_eq!(room.events(), before);
+    assert_eq!(room.pages_of(room.step), 1);
+}
+
+#[test]
+fn a_step_takes_a_page_on_an_open_task_with_or_without_words() {
+    let mut room = room();
+    assert_eq!(no_page_on(&room.state(), room.task, room.step), None);
+
+    assert!(room.write("Words.\n"));
+
+    assert_eq!(no_page_on(&room.state(), room.task, room.step), None);
+}
+
+#[test]
+fn a_step_takes_no_page_when_it_is_missing_or_its_task_is_closed_or_hidden() {
+    let mut room = room();
+    let state = room.state();
+    assert_eq!(
+        no_page_on(&state, room.task, StepId::generate()),
+        Some(NoPage::Missing)
+    );
+    assert_eq!(
+        no_page_on(&state, TaskId::generate(), room.step),
+        Some(NoPage::Missing)
+    );
+
+    room.does(Op::TaskHide { id: room.task });
+    assert_eq!(
+        no_page_on(&room.state(), room.task, room.step),
+        Some(NoPage::PutAway)
+    );
+
+    room.does(Op::TaskShow { id: room.task });
+    room.closed(room.task);
+    assert_eq!(
+        no_page_on(&room.state(), room.task, room.step),
+        Some(NoPage::Closed)
+    );
+}
+
+#[test]
+fn a_step_takes_no_page_while_its_task_s_words_are_locked_or_archived() {
+    type Turned = fn(DocId) -> Op;
+    let cases: [(Turned, NoPage); 2] = [
+        (|id| Op::DocLock { id }, NoPage::WordsLocked),
+        (|id| Op::DocArchive { id }, NoPage::WordsAway),
+    ];
+    for (turned, why) in cases {
+        let mut room = room();
+        assert!(room.write("Words.\n"));
+        let words = crate::task_docs::of(&room.state(), room.task).unwrap().id;
+
+        room.does(turned(words));
+
+        assert_eq!(no_page_on(&room.state(), room.task, room.step), Some(why));
+    }
+}
+
+#[test]
+fn two_machines_that_begin_the_same_step_page_offline_end_with_one_page_and_one_id() {
+    let mut first = room();
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+    copied(&first.paths.store(), &paths.store());
+    let store = Store::open(paths.store(), DeviceId("dev_b".into())).unwrap();
+    let mut other = Room {
+        _tmp: tmp,
+        paths,
+        store,
+        task: first.task,
+        step: first.step,
+    };
+
+    let here = first.begin(first.task, first.step).file;
+    let there = other.begin(other.task, other.step).file;
+    assert_eq!(here, there);
+    let id = first.state().step_page(first.task, first.step).unwrap().id;
+    assert_eq!(
+        other.state().step_page(other.task, other.step).unwrap().id,
+        id
+    );
+    copied(
+        &other.paths.store().join("dev_b"),
+        &first.paths.store().join("dev_b"),
+    );
+
+    let state = first.state();
+    assert_eq!(first_turn_words(&state).len(), 1);
+    assert_eq!(first.pages_of(first.step), 1);
+    assert_eq!(state.step_page(first.task, first.step).unwrap().id, id);
+}
+
+#[test]
+fn a_step_page_made_over_a_file_left_on_disk_leaves_its_words_as_they_are() {
+    let mut room = room();
+    let file = step_page_named(&room.state(), room.task, room.step).unwrap();
+    let writer = crate::history::Writer::now(room.paths.data(), room.store.via());
+    let left = "# Book the vet\nWords nobody filed.\n";
+    assert!(crate::docs::create_named_by(&room.paths.docs(), &writer, &file, left).unwrap());
+
+    let made = step_page_made(&room.paths, &mut room.store, room.task, room.step).unwrap();
+
+    assert_eq!(made.as_deref(), Some(file.as_str()));
+    assert_eq!(crate::docs::read(&room.paths.docs(), &file).unwrap(), left);
+}

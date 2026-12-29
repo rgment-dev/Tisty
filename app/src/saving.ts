@@ -1,4 +1,4 @@
-import { draftSetAside, letDraftGo, ofTask, taskKey } from "./drafts";
+import { draftSetAside, letDraftGo, ofTask, wordsOfTask } from "./drafts";
 import { setAside } from "./keptAside";
 
 export const PATIENCE = 30_000;
@@ -228,9 +228,10 @@ export const settledFor = async (task: string, flush = true): Promise<void> => {
     // Its own page is about to close, so it settles as when it is left; the others only save.
     for (const one of holders) (one.task === task ? (one.resend ?? one.flush) : one.flush)();
   }
-  const its = [...pages].flatMap((page) => [taskKey(page), `settle:${page}`]);
+  const its = (key: string) =>
+    [...pages].some((page) => wordsOfTask(key, page) || key === `settle:${page}`);
   for (let round = 0; round < 2; round += 1)
-    await Promise.allSettled(its.map((key) => lines.get(key)?.last));
+    await Promise.allSettled([...lines].filter(([key]) => its(key)).map(([, line]) => line.last));
 };
 
 export const settledThen = (then: () => Promise<void>) => (): void => {

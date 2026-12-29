@@ -36,6 +36,7 @@ type Props = Reaching & {
   readonly arrival?: number;
   readonly arrived?: number;
   readonly untitled?: boolean;
+  readonly stepless?: boolean;
   readonly viewing?: boolean;
   readonly shaping?: boolean;
   readonly wide?: number;
@@ -268,6 +269,7 @@ function Drawing(props: Readonly<Props>) {
           tall={tall}
           rolls={props.rolls}
           untitled={props.untitled}
+          stepless={props.stepless}
           viewing={props.viewing}
           shaping={props.shaping}
           hidden={!seen}

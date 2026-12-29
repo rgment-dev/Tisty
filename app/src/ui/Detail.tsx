@@ -146,7 +146,8 @@ export default function Detail({
   const opened = useRef<HTMLElement>(null);
   const [shaping, setShaping] = useState(false);
   const layered = readsInLayers(task);
-  const layers = useLayers(task, onError);
+  const [begun, setBegun] = useState(0);
+  const layers = useLayers(task, onError, begun);
   const [layer, setLayer] = useState<Layer>(MOTHER);
   const [layerOf, setLayerOf] = useState(task.id);
   if (layerOf !== task.id) {
@@ -163,6 +164,16 @@ export default function Detail({
     onStepsSaid?.(keep, steps)?.catch(() => {});
   };
   const pageSaved = useCallback(() => setPaged((one) => one + 1), []);
+  // The first words on a step make its page and put it under way, which the task itself does not say.
+  const pageless = useRef<(step: string) => boolean>(() => false);
+  pageless.current = (step) => !layers?.steps.find((one) => one.id === step)?.page;
+  const stepSaved = useCallback(
+    (step: string) => {
+      pageSaved();
+      if (pageless.current(step)) setBegun((one) => one + 1);
+    },
+    [pageSaved],
+  );
   const settle =
     onSettle &&
     ((before: string, now: string, renamed?: readonly [string, string][]) =>
@@ -400,9 +411,11 @@ export default function Detail({
       onGo={setLayer}
       onStepsSaid={onStepsSaid && answer}
       onUnmark={onUnmark}
+      onSaved={stepSaved}
       onDoc={onDoc}
       onTask={onOpenPart}
       onError={onError}
+      papers={papers}
     />
   ) : task.status === "open" ? (
     body

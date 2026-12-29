@@ -245,7 +245,7 @@ export const hinted = (page: Document, body: string) => {
     }
   }
   stepped(page, bytes);
-  sectioned(page, bytes.length);
+  if (!page.documentElement.classList.contains("stepless")) sectioned(page, bytes.length);
 };
 
 // The template grows at its end, shown only while it is edited; each label can be taken out.

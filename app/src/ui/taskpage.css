@@ -28,9 +28,17 @@ html.shaping .page > :not(:is(h1, h2, h3, h4, h5, h6, .hint, .hint-gone, .add-se
   opacity: 0.45;
   cursor: default;
 }
+html.untitled.stepless .page > .add-step,
 html.untitled.shaping .page > .add-step,
 html.untitled:not(.shaping) .page > .add-section {
   display: none;
+}
+html.tall.untitled.stepless .page {
+  min-height: 44px;
+  padding-top: 12px;
+}
+html.untitled.stepless .page > :first-child {
+  margin-top: 0;
 }
 .page .drop-section {
   display: none;

@@ -47,7 +47,9 @@ fn opened(session: &Mutex<Session>, id: &str, hand: &str) -> Opened {
         hand: hand.into(),
         n: 0,
     };
-    opening(session, id.into(), Some(turn)).unwrap().unwrap()
+    opening(session, id.into(), Some(turn), None)
+        .unwrap()
+        .unwrap()
 }
 
 fn written(
@@ -332,6 +334,7 @@ fn by(hand: &str, n: u64, unheard: &[u64]) -> By {
             n,
         }),
         unheard: unheard.to_vec(),
+        step: None,
     }
 }
 

@@ -1,4 +1,4 @@
-import type { List, Task } from "../core";
+import type { Filed, List, Task } from "../core";
 import type { Layers } from "../layered";
 import LayerHistory, { TaskLog } from "./LayerHistory";
 import type { Layer } from "./LayerPages";
@@ -13,9 +13,11 @@ interface Props {
   onGo: (layer: Layer) => void;
   onStepsSaid?: (keep: boolean, steps: string[]) => unknown;
   onUnmark?: (note: string) => void;
+  onSaved?: (step: string) => void;
   onDoc?: (id: string) => void;
   onTask?: (id: string) => void;
   onError?: (problem: unknown) => void;
+  papers?: readonly Filed[];
 }
 
 export default function LayerView({
@@ -26,9 +28,11 @@ export default function LayerView({
   onGo,
   onStepsSaid,
   onUnmark,
+  onSaved,
   onDoc,
   onTask,
   onError,
+  papers,
 }: Props) {
   switch (at.at) {
     case "step":
@@ -40,9 +44,11 @@ export default function LayerView({
           onGo={onGo}
           onStepsSaid={task.status === "open" ? onStepsSaid : undefined}
           onUnmark={onUnmark}
+          onSaved={onSaved}
           onDoc={onDoc}
           onTask={onTask}
           onError={onError}
+          papers={papers}
         />
       );
     case "pr":

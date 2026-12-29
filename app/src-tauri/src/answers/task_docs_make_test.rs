@@ -83,7 +83,7 @@ fn a_page_made_by_the_first_words_says_what_the_next_ones_go_over_though_it_was_
     let made = making(&session, task.to_string(), Some("Mine.\n".into())).unwrap();
     let theirs = "Mine.\n\nNote from the agent.\n";
     tisty_core::docs::write(&held(&session).paths.docs(), &made.file, theirs).unwrap();
-    opening(&session, task.to_string(), None).unwrap();
+    opening(&session, task.to_string(), None, None).unwrap();
 
     let refused = saved(
         &session,

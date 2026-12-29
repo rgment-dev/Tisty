@@ -182,9 +182,9 @@ describe("StepStages", () => {
     expect(screen.getByText(/1 discarded, apart/)).toBeTruthy();
   });
 
-  it("opens the page of a step that has one, and leaves a step without one inert", async () => {
+  it("opens the page of a step that has one, and leaves a step without one inert on a closed task", async () => {
     const onGo = vi.fn();
-    render(<StepStages task={base()} layers={layers} onGo={onGo} />);
+    render(<StepStages task={base({ status: "done" })} layers={layers} onGo={onGo} />);
 
     expect(screen.queryByRole("button", { name: "step one text" })).toBeNull();
     expect(screen.getByText(t("layerNoPageYet"), { exact: false })).toBeTruthy();
@@ -454,7 +454,6 @@ describe("LayerStep", () => {
       "layerPending",
       "layerIssues",
       "layerDiscarded",
-      "layerReferences",
     ] as const)
       expect(screen.queryByText(t(word))).toBeNull();
   });
@@ -479,7 +478,6 @@ describe("LayerStep", () => {
       "layerDiscarded",
     ] as const)
       expect(screen.getByText(t(word)), word).toBeTruthy();
-    expect(screen.queryByText(t("layerReferences"))).toBeNull();
     expect(screen.getByText("a note on it")).toBeTruthy();
     expect(screen.getByText("moot")).toBeTruthy();
   });
@@ -1060,20 +1058,13 @@ describe("useLayers", () => {
 });
 
 describe("a step's page that cannot be read", () => {
-  it("does not call onError and still draws the step", async () => {
-    ipc.answers.doc_read = () => Promise.reject(new Error("gone"));
+  it("is told, and the step is still drawn", async () => {
+    const gone = { code: "noSuchDoc" };
+    ipc.answers.task_doc_open = () => Promise.reject(gone);
     const onError = vi.fn();
-    const withPage: Layers = {
-      steps: layers.steps.map((one) =>
-        one.id === "s2" ? { ...one, page: { id: "p", file: "d-0001" } } : one,
-      ),
-      upNext: [],
-    };
-    render(<LayerStep task={base()} layers={withPage} step="s2" onGo={go} onError={onError} />);
-    await waitFor(() => expect(ipc.calls.some((one) => one.cmd === "doc_read")).toBe(true));
-    await new Promise((done) => setTimeout(done, 20));
+    render(<LayerStep task={base()} layers={layers} step="s2" onGo={go} onError={onError} />);
 
-    expect(onError).not.toHaveBeenCalled();
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(gone));
     expect(screen.getByRole("heading", { name: "step two text" })).toBeTruthy();
   });
 });

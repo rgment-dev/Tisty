@@ -1348,6 +1348,14 @@ impl Session {
         self.behind = true;
     }
 
+    /// The core wrote on this store by itself: it is read again, and told as a commit is.
+    pub fn written_by_the_core(&mut self) -> tisty_core::Result<()> {
+        self.behind = true;
+        self.nudge.give();
+        self.brain_nudge.give();
+        self.reload().map(|_| ())
+    }
+
     /// A state that missed a commit, or lines another device wrote since it was read, must not
     /// stamp the cache as current, or the projection that would have caught up loads the gap back.
     pub fn carry(&mut self, events: &[Event]) -> String {

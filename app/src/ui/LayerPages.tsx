@@ -38,12 +38,16 @@ const movedOf = (task: Task): string =>
     task.log?.length ?? 0,
   ].join("|");
 
-export const useLayers = (task: Task, onError?: (problem: unknown) => void): Layers | undefined => {
+export const useLayers = (
+  task: Task,
+  onError?: (problem: unknown) => void,
+  begun = 0,
+): Layers | undefined => {
   const layered = readsInLayers(task);
   // Its parts and the turn before are other tasks, so every fresh read of the task asks again.
   const held = useAsked(
     async () => (layered ? { of: task.id, layers: await taskLayers(task.id) } : null),
-    [task, layered, movedOf(task)],
+    [task, layered, movedOf(task), begun],
     onError,
     true,
   );
@@ -66,7 +70,8 @@ export const countsOf = (layer: StepLayer | undefined): string =>
 export const holdsAPage = (task: Task, layer: StepLayer | undefined): boolean =>
   Boolean(
     layer &&
-      (layer.page ||
+      (task.status === "open" ||
+        layer.page ||
         layer.notes > 0 ||
         layer.stage === "doing" ||
         layer.stage === "said" ||

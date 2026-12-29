@@ -25,6 +25,23 @@ fn a_kept_draft_comes_back_from_the_disk_and_goes_when_dropped() {
 }
 
 #[test]
+fn a_draft_of_a_step_is_kept_beside_the_one_of_its_task() {
+    let tmp = tempfile::tempdir().unwrap();
+    let at = tmp.path().join("drafts");
+    let task = draft("task:ONE", "de la tarea", 1);
+    let step = draft("task:ONE/TWO", "del paso", 2);
+    kept_in(&at, &task).unwrap();
+    kept_in(&at, &step).unwrap();
+
+    let mut back = all_in(&at);
+    back.sort_by_key(|one| one.at);
+    assert_eq!(back, vec![task.clone(), step.clone()]);
+
+    dropped_in(&at, &step.key).unwrap();
+    assert_eq!(all_in(&at), vec![task]);
+}
+
+#[test]
 fn a_newer_draft_takes_the_place_of_the_last_and_leaves_no_temporary_file() {
     let tmp = tempfile::tempdir().unwrap();
     let at = tmp.path().join("drafts");
@@ -59,7 +76,15 @@ fn a_broken_file_is_skipped_and_the_others_still_come_back() {
 fn only_a_task_key_with_a_plain_id_names_a_task_file() {
     let tmp = tempfile::tempdir().unwrap();
     let at = tmp.path().join("drafts");
-    for key in ["task:", "task:../x", "task:a/b", "task:a\\b"] {
+    for key in [
+        "task:",
+        "task:../x",
+        "task:a/",
+        "task:/b",
+        "task:a/b/c",
+        "task:a/../b",
+        "task:a\\b",
+    ] {
         assert_eq!(
             kept_in(&at, &draft(key, "x", 1)).unwrap_err().code,
             "notATaskId"

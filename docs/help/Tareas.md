@@ -359,7 +359,8 @@ Una desechada dice **Desechada**, con su porqué o «Sin motivo». Su bitácora 
 
 **La página de un paso**
 
-Tiene **Bitácora**, **PR**, **Pendientes**, **Issues**, **Descartados** y **Referencias**, cada una solo cuando guarda algo.
+Arriba están sus detalles: escribe ahí lo que el paso necesite, como en la página de la tarea. Tu agente escribe en el mismo sitio, y lo que escriban los dos a la vez se une.
+Debajo van **Bitácora**, **PR**, **Pendientes**, **Issues** y **Descartados**, cada una solo cuando guarda algo.
 Si el agente dio el paso por listo, ahí mismo eliges **Confirmar** o **Todavía no**.
 
 **La bitácora y el historial**
