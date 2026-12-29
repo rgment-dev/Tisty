@@ -186,6 +186,8 @@ and [locales/README.md](locales/README.md).
   </tr>
 </table>
 
+Built by Mario Hidalgo, a senior full-stack developer making software since 2008. It started as a tool for myself; now I share it, free and open source. [rgment.dev](https://rgment.dev/)
+
 ## Project Health
 
 [![Build status](https://img.shields.io/github/actions/workflow/status/rgment-dev/Tisty/ci.yml?style=flat-square&logo=github-actions&label=Build)](https://github.com/rgment-dev/Tisty/actions/workflows/ci.yml)
