@@ -328,6 +328,18 @@ fn what_goes_in_and_out_passes_through_the_shell_with_the_scripts_own_code() {
 }
 
 #[test]
+fn a_script_hears_an_interruption_and_so_does_what_it_starts() {
+    let Some(lab) = Lab::new() else {
+        return;
+    };
+    let script = "trap 'echo heard' INT\nkill -INT $$\nbash -c 'kill -INT $$; echo deaf'\nexit 4\n";
+    let out = ended(lab.holding("", "bash", script));
+
+    assert_eq!(String::from_utf8_lossy(&out.output), "heard\n");
+    assert_eq!(out.code, Some(4));
+}
+
+#[test]
 fn a_script_that_comes_cut_short_does_not_run() {
     let Some(lab) = Lab::new() else {
         return;

@@ -24,9 +24,9 @@ const RAN: &str = "ran";
 const ENDED: &str = "ended";
 const PLACE: &str = "place";
 const INTERPRETER: &str = "interpreter";
-// The script comes ahead of what its caller sends in, so it needs no folder shared with Windows, which may not start a
-// distro that is stopped. Its caller gone, the distro hangs up on this shell, which ends all in the script's session: a
-// group of its own, as `timeout` makes, is not out of it. What still writes when the script ends has a moment for it.
+// The script comes ahead of its caller's input: a folder shared with Windows may not start a distro that is stopped. Its
+// caller gone, this shell is hung up on and ends all in the script's session, where a group made by `timeout` is too. What
+// a shell starts and does not wait for is deaf to INT and QUIT, and so would be all the script starts.
 const HOLDING: &str = r#"mark=$1; size=$2; stale=$3; name=$4; at=$5; shift 5; led=; ending=
 tell() { printf '\000%s %s\n' "$mark" "$1" >&2; }
 away() { cd /; chmod u+rwx -- "$room" 2>/dev/null; rm -rf -- "$room" 2>/dev/null; }
@@ -60,9 +60,11 @@ if [ -n "$at" ]; then
 fi
 command -v setsid >/dev/null && command -v "$1" >/dev/null || { away; tell interpreter; exit 1; }
 trap 'kill -s KILL "$!" 2>/dev/null; over; exit 1' HUP INT TERM
+hears='env --default-signal=INT,QUIT'
+$hears true 2>/dev/null || hears=
 exec 3<&0
 tell ran
-setsid "$@" "$room/$name" <&3 3<&- &
+setsid $hears "$@" "$room/$name" <&3 3<&- &
 led=$!
 wait "$led"
 code=$?
