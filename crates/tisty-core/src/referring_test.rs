@@ -1050,7 +1050,16 @@ fn kept(state: &State, tasks: &[TaskId]) -> Kept {
         .iter()
         .map(|id| {
             let mut held = state.tasks[id].referred.clone();
-            held.iter_mut().for_each(|one| one.again = None);
+            // A note taken back is empty: which reference still names it changes nothing.
+            let says = |note: &LogId| {
+                state.tasks[id]
+                    .entry(*note)
+                    .is_some_and(|one| !one.body.is_empty())
+            };
+            for one in &mut held {
+                one.again = None;
+                one.notes.retain(says);
+            }
             held
         })
         .collect();
@@ -1600,5 +1609,140 @@ fn one_an_agent_moves_to_a_task_already_dropped_apart_leaves_only_its_link() {
                 assert_eq!(listed.len(), usize::from(link || !refused), "{who}");
             }
         }
+    }
+}
+
+#[test]
+fn one_asked_for_again_outlives_a_removal_that_had_not_seen_it() {
+    for asked in [titled(WEB, "spec"), on_branch("feat/a"), a_session()] {
+        let mut log = Log::new();
+        let task = log.task(ME);
+        let (one, two) = (log.step(task), log.step(task));
+        let on = |step: StepId| Asked {
+            step: Some(step),
+            ..asked.clone()
+        };
+        let id = log.put(ME, task, on(one));
+        let before = log.state();
+        let held = before.tasks[&task].referred[0].clone();
+        let taken = remove(&before, task, id, &device(ME)).unwrap();
+        let (_, wanted) = placed(put(&before, task, on(two), &device(OTHER)));
+        let (removed_first, asked_first) = two_offline(&log, (ME, taken), (OTHER, wanted));
+
+        for state in [removed_first, asked_first] {
+            let left = &state.tasks[&task].referred;
+            assert_eq!(left.len(), 1);
+            assert_eq!((left[0].id, left[0].step), (id, None));
+            assert_eq!((left[0].at, &left[0].by), (held.at, &held.by));
+            assert_eq!(left[0].title, held.title);
+            let said = notes_of(&state, task)
+                .into_iter()
+                .filter(|note| !note.body.is_empty())
+                .count();
+            assert_eq!(said, usize::from(held.target.is_some()));
+            let gone = remove(&state, task, id, &device(ME)).unwrap();
+            let mut now = state.clone();
+            for (at, op) in gone.into_iter().enumerate() {
+                now.apply(&event(ME, 1_000 + at as i64, op));
+            }
+            assert!(now.tasks[&task].referred.is_empty());
+        }
+    }
+}
+
+#[test]
+fn asking_again_keeps_what_another_computer_changed_meanwhile() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let (one, two) = (log.step(task), log.step(task));
+    let on = |step: StepId| Asked {
+        step: Some(step),
+        ..titled(WEB, "spec")
+    };
+    let id = log.put(ME, task, on(one));
+    let before = log.state();
+    let renamed = change(&before, task, id, renamed("the new spec"), &device(ME)).unwrap();
+    let mut elsewhere = on(two);
+    elsewhere.title = None;
+    let (_, wanted) = placed(put(&before, task, elsewhere, &device(OTHER)));
+    let (first, second) = two_offline(&log, (ME, renamed), (OTHER, wanted));
+
+    for state in [first, second] {
+        let held = &state.tasks[&task].referred;
+        assert_eq!(held.len(), 1);
+        assert_eq!(held[0].title.as_deref(), Some("the new spec"));
+        assert_eq!(held[0].step, None);
+    }
+}
+
+#[test]
+fn asking_again_for_what_is_already_said_writes_nothing() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let step = log.step(task);
+    let asked = Asked {
+        step: Some(step),
+        ..titled(WEB, "spec")
+    };
+    log.put(ME, task, asked.clone());
+
+    let (_, ops) = placed(put(&log.state(), task, asked, &device(OTHER)));
+
+    assert!(ops.is_empty(), "{ops:?}");
+}
+
+#[test]
+fn asking_again_is_undone_and_redone_whole() {
+    for (first, again) in [
+        (to(WEB), titled(WEB, "spec")),
+        (titled(WEB, "spec"), titled(WEB, "the new spec")),
+        (
+            a_session(),
+            Asked {
+                branch: Some("feat/a".into()),
+                ..a_session()
+            },
+        ),
+    ] {
+        let mut log = Log::new();
+        let task = log.task(ME);
+        log.put(ME, task, first);
+        let (_, ops) = placed(put(&log.state(), task, again, &device(ME)));
+
+        taken_back_and_done_again(&log, &[task], ops);
+    }
+}
+
+#[test]
+fn asking_again_spares_one_taken_off_and_put_anew_meanwhile() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let (one, two) = (log.step(task), log.step(task));
+    let on = |step: StepId| Asked {
+        step: Some(step),
+        ..to(WEB)
+    };
+    let id = log.put(ME, task, on(one));
+    let before = log.state();
+    let mut mine = log.clone();
+    mine.remove(ME, task, id);
+    mine.put(ME, task, titled(WEB, "new"));
+    let anew: Vec<Op> = mine.events[log.events.len()..]
+        .iter()
+        .map(|event| event.op.clone())
+        .collect();
+    let wanted = Asked {
+        repo: Some("github.com/acme/app".into()),
+        ..on(two)
+    };
+    let (_, wanted) = placed(put(&before, task, wanted, &device(OTHER)));
+    let (first, second) = two_offline(&log, (ME, anew), (OTHER, wanted));
+
+    for state in [first, second] {
+        let held = &state.tasks[&task].referred;
+        assert_eq!(held.len(), 1);
+        assert_eq!(held[0].title.as_deref(), Some("new"));
+        assert_eq!(held[0].repo.as_deref(), Some("github.com/acme/app"));
+        assert_eq!(held[0].step, None);
     }
 }
