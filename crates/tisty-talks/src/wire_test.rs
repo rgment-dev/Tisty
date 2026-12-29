@@ -96,3 +96,48 @@ fn a_word_that_is_no_message_is_passed_over() {
         assert_eq!(read(line), None);
     }
 }
+
+#[test]
+fn one_too_much_to_read_is_no_noise_however_it_is_signed() {
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let many = format!("[{}0]", "{\"\":0},".repeat(PARTS_AT_MOST));
+    for sign in ["", r#""json\u0072pc":"2.0","#] {
+        for params in [&deep, &many] {
+            let line = format!("{{{sign}\"method\":\"session/update\",\"params\":{params}}}\n");
+            assert_eq!(super::read(line.as_bytes()), Err(Unreadable), "{sign}");
+        }
+    }
+    let odd = b"{\"jsonrpc\":\"2.0\",\"method\":\"m\",\"params\":NaN}\n";
+    assert_eq!(super::read(odd), Err(Unreadable));
+}
+
+#[test]
+fn an_answer_is_known_however_its_number_is_said_back() {
+    for id in ["3", "3.0", r#""3""#] {
+        let line = format!(r#"{{"id":{id},"result":{{}}}}"#);
+        assert!(
+            matches!(read(line.as_bytes()), Some(Heard::Answered { id: 3, .. })),
+            "{id}"
+        );
+    }
+    for id in ["3.5", "-3", r#""x""#, "[3]"] {
+        assert_eq!(
+            read(format!(r#"{{"id":{id},"result":{{}}}}"#).as_bytes()),
+            None,
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn as_deep_as_it_may_go_is_read() {
+    let line = |deep: usize| {
+        let (open, shut) = ("[".repeat(deep), "]".repeat(deep));
+        format!("{{\"method\":\"m\",\"params\":{open}{shut}}}\n")
+    };
+    assert!(matches!(
+        super::read(line(DEEPEST - 1).as_bytes()),
+        Ok(Some(_))
+    ));
+    assert_eq!(super::read(line(DEEPEST).as_bytes()), Err(Unreadable));
+}
