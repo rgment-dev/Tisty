@@ -56,6 +56,7 @@ pub(crate) mod layered;
 pub mod lcs;
 pub mod leaving_word;
 pub mod left_behind;
+pub(crate) mod link_kind;
 pub mod linked;
 pub mod links;
 pub mod local_git;
