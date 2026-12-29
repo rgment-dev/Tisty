@@ -41,6 +41,64 @@ pub(super) enum Open {
 const LONGEST_ROW: usize = 4_000;
 const FARTHEST_VALUE: usize = 4;
 
+// The things of a list that one line has, and whether the list goes on in the next one.
+fn of_a_list(line: &str) -> (Vec<&str>, bool) {
+    let mut all = Vec::new();
+    let mut rest = line;
+    loop {
+        rest = rest.trim_start_matches([',', ' ', '\t']);
+        let Some(first) = rest.chars().next() else {
+            return (all, true);
+        };
+        if rest.starts_with('#') || rest.starts_with("//") {
+            return (all, true);
+        }
+        if matches!(first, ']' | '}' | ')') {
+            return (all, false);
+        }
+        if is_quote(first) {
+            let inner = &rest[first.len_utf8()..];
+            let mut escaped = false;
+            let ends = inner.find(|one| {
+                let shuts = one == first && !escaped;
+                escaped = one == '\\' && !escaped;
+                shuts
+            });
+            let Some(ends) = ends else {
+                all.push(inner);
+                return (all, true);
+            };
+            all.push(&inner[..ends]);
+            rest = &inner[ends + first.len_utf8()..];
+            // A name with its value: the list ended with nothing that said so.
+            if rest.trim_start().starts_with([':', '=']) {
+                all.pop();
+                return (all, false);
+            }
+            continue;
+        }
+        let ends = rest.find([',', ']', ' ']).unwrap_or(rest.len());
+        let word = &rest[..ends];
+        if names_a_value(word) {
+            return (all, false);
+        }
+        all.push(word);
+        rest = &rest[ends..];
+    }
+}
+
+// PORT=3000, port: 3000
+fn names_a_value(word: &str) -> bool {
+    word.split_once(['=', ':']).is_some_and(|(name, said)| {
+        !said.starts_with('=')
+            && !(said.is_empty() && word.ends_with('='))
+            && !name.is_empty()
+            && name
+                .chars()
+                .all(|one| one.is_alphanumeric() || matches!(one, '_' | '-' | '.'))
+    })
+}
+
 impl Open {
     pub fn name(named: &str) -> Self {
         Self::Name {
@@ -120,18 +178,28 @@ pub(super) fn goes_on(
             listed,
         } => {
             let item = undecorated(line).trim();
-            let one_of_them = item.starts_with("- ") || *listed;
-            let item = item
-                .trim_start_matches("- ")
-                .trim_matches(|one| is_quote(one) || one == ',');
-            let deep = indent_of(line) > *indent || one_of_them;
             let of = names::of(named, "").unwrap_or(Name::Perhaps);
-            let said = value::mixes(item);
-            let alone = deep || (said.digit && (said.upper || said.lower));
-            if !blank && alone && !said.space && value::is_secret(item, of, Written::Quoted) {
-                hide(item, named, false);
+            if *listed {
+                let (all, more) = of_a_list(item);
+                for one in all {
+                    if value::is_secret(one, of, Written::Quoted) {
+                        hide(one, named, false);
+                    }
+                }
+                more
+            } else {
+                let one_of_them = item.starts_with("- ");
+                let item = item
+                    .trim_start_matches("- ")
+                    .trim_matches(|one| is_quote(one) || one == ',');
+                let deep = indent_of(line) > *indent || one_of_them;
+                let said = value::mixes(item);
+                let alone = deep || (said.digit && (said.upper || said.lower));
+                if !blank && alone && !said.space && value::is_secret(item, of, Written::Quoted) {
+                    hide(item, named, false);
+                }
+                blank || (deep && one_of_them)
             }
-            blank || (deep && one_of_them && !item.starts_with([']', '}']))
         }
         Open::Column {
             with,

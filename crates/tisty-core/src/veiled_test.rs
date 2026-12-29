@@ -1020,3 +1020,36 @@ fn naming_the_header_of_a_key_is_not_holding_one() {
     );
     assert!(told(text.as_bytes()).is_empty());
 }
+
+#[test]
+fn a_list_that_closes_beside_its_last_one_lets_go_of_what_follows() {
+    for shut in [
+        "\"]\nPORT=abc12345\nuser1: mario9x\n",
+        "\"\nPORT=abc12345\nuser1: mario9x\n",
+    ] {
+        let text = format!("\"passwords\": [\n  \"Tr0ub4dor3xK\",\n  \"h4nsel4ndGretel{shut}");
+        let whole = hid(&text);
+        assert_eq!(whole.found.len(), 2, "{}", whole.text);
+        assert!(whole.text.ends_with(shut), "{}", whole.text);
+        let mut veiler = Veiler::new(Hides::Known, seal());
+        let parts: String = text
+            .split_inclusive('\n')
+            .map(|line| veiler.part(line).text)
+            .collect();
+        assert_eq!(parts, whole.text);
+    }
+}
+
+#[test]
+fn a_line_of_a_list_may_hold_several_and_a_name_ends_it() {
+    let text = "\"passwords\": [\n  \"Tr0ub4dor3xK\", \"h4nsel4ndGretel\",\n  # mine\n  \"w1tchInTheOven\"\n],\n\"build\": \"abc12345\"\n";
+    let said = hid(text);
+    assert_eq!(said.found.len(), 3, "{}", said.text);
+    assert!(
+        said.text.ends_with("\"\n],\n\"build\": \"abc12345\"\n"),
+        "{}",
+        said.text
+    );
+    let open = hid("\"passwords\": [\n\"build\": \"abc12345\"\n\"other\": \"xyz98765\"\n");
+    assert!(open.found.is_empty(), "{}", open.text);
+}
