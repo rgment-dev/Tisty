@@ -1,6 +1,7 @@
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -28,11 +29,12 @@ const INTERPRETER: &str = "interpreter";
 // group of its own, as `timeout` makes, is not out of it. What still writes when the script ends has a moment for it.
 const HOLDING: &str = r#"mark=$1; size=$2; stale=$3; name=$4; at=$5; shift 5; led=; ending=
 tell() { printf '\000%s %s\n' "$mark" "$1" >&2; }
-away() { cd /; rm -rf -- "$room"; }
+away() { cd /; chmod u+rwx -- "$room" 2>/dev/null; rm -rf -- "$room" 2>/dev/null; }
 left() {
   found=1
   for one in /proc/[0-9]*; do
-    { read -r line < "$one/stat"; } 2>/dev/null || continue
+    line=
+    { while read -r part; do line=$part; done < "$one/stat"; } 2>/dev/null
     set -- ${line##*) }
     [ "$4" = "$led" ] && [ "$1" != Z ] || continue
     found=0
@@ -272,15 +274,24 @@ impl There {
 
 /// What that shell said of the run, apart from what the script wrote.
 #[derive(Clone, Default)]
-struct Told(Arc<Mutex<Vec<String>>>);
+struct Told(Arc<Heard>);
+
+#[derive(Default)]
+struct Heard {
+    words: Mutex<Vec<String>>,
+    /// Whoever called has stopped reading what the script writes, and the shell's next words wait behind it.
+    stuck: AtomicBool,
+}
 
 impl Told {
     /// The script's own answer, when it is one: the shell may have ended before the script, or both with their distro.
     fn answered(&self, ran: Ran) -> Result<Ran, NotRun> {
-        let words = self.0.lock().map(|one| one.clone()).unwrap_or_default();
+        let words = self.0.words.lock();
+        let words = words.map(|one| one.clone()).unwrap_or_default();
         let said = |word: &str| words.iter().any(|one| one == word);
         match () {
             () if said(ENDED) => Ok(ran),
+            () if said(RAN) && self.0.stuck.load(Ordering::SeqCst) => Ok(ran),
             () if said(RAN) => Ok(Ran { code: None, ..ran }),
             () if said(PLACE) => Err(NotRun::Place),
             () if said(INTERPRETER) => Err(NotRun::NoInterpreter),
@@ -312,7 +323,12 @@ impl Marked {
     // Whoever stopped listening still needs to be told how it ended.
     fn passed(&mut self, up_to: usize) {
         let out: Vec<u8> = self.held.drain(..up_to).collect();
-        self.listening = self.listening && (out.is_empty() || self.to.write_all(&out).is_ok());
+        if !self.listening || out.is_empty() {
+            return;
+        }
+        self.told.0.stuck.store(true, Ordering::SeqCst);
+        self.listening = self.to.write_all(&out).is_ok();
+        self.told.0.stuck.store(false, Ordering::SeqCst);
     }
 }
 
@@ -333,7 +349,7 @@ impl Write for Marked {
             };
             let word = String::from_utf8_lossy(&self.held[size..end]).into_owned();
             self.held.drain(..=end);
-            if let Ok(mut told) = self.told.0.lock() {
+            if let Ok(mut told) = self.told.0.words.lock() {
                 told.push(word);
             }
         }

@@ -129,7 +129,7 @@ fn a_distro_that_is_not_on_this_computer_runs_nothing_here_instead() {
 fn told(words: &[&str], timed_out: bool) -> Result<Option<i32>, NotRun> {
     let told = Told::default();
     for word in words {
-        told.0.lock().unwrap().push((*word).to_string());
+        told.0.words.lock().unwrap().push((*word).to_string());
     }
     let ran = Ran {
         code: Some(7),
@@ -164,7 +164,7 @@ fn heard(chunks: &[&[u8]]) -> (Vec<u8>, Vec<String>) {
         marked.write_all(chunk).unwrap();
     }
     drop(marked);
-    let words = told.0.lock().unwrap().clone();
+    let words = told.0.words.lock().unwrap().clone();
     (to.told().bytes, words)
 }
 
@@ -189,14 +189,53 @@ fn a_script_that_feigns_a_word_with_no_end_is_handed_on_and_not_kept() {
     assert!(marked.held.len() <= LONGEST_WORD);
     drop(marked);
     assert_eq!(to.told().bytes, feigned);
-    assert!(told.0.lock().unwrap().is_empty());
+    assert!(told.0.words.lock().unwrap().is_empty());
+}
+
+struct Unread(std::sync::mpsc::Receiver<()>);
+
+impl Write for Unread {
+    fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
+        let _ = self.0.recv();
+        Ok(chunk.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_caller_that_reads_no_errors_still_gets_the_scripts_own_code() {
+    let (reads, unread) = std::sync::mpsc::channel();
+    let shared = Told::default();
+    let mut marked = Marked::on(Box::new(Unread(unread)), MARK, shared.clone());
+    let writing = std::thread::spawn(move || {
+        marked.write_all(b"\0MARK ran\nerr\0MARK ended\n").unwrap();
+    });
+    let began = Instant::now();
+    while !shared.0.stuck.load(Ordering::SeqCst) {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        std::thread::yield_now();
+    }
+
+    let ran = Ran {
+        code: Some(5),
+        said: String::new(),
+        said_more: false,
+        timed_out: false,
+        took: Duration::ZERO,
+    };
+    assert_eq!(shared.answered(ran).map(|ran| ran.code), Ok(Some(5)));
+    drop(reads);
+    writing.join().unwrap();
 }
 
 struct Lab {
     room: tempfile::TempDir,
 }
 
-struct Heard {
+struct Ended {
     output: Vec<u8>,
     errors: Vec<u8>,
     words: Vec<String>,
@@ -253,10 +292,10 @@ impl Lab {
     }
 }
 
-fn ended(child: Child) -> Heard {
+fn ended(child: Child) -> Ended {
     let out = child.wait_with_output().unwrap();
     let (errors, words) = heard(&[&out.stderr]);
-    Heard {
+    Ended {
         output: out.stdout,
         errors,
         words,
@@ -324,6 +363,22 @@ fn a_script_that_ends_takes_what_it_started_along_whatever_group_it_is_in() {
         std::fs::remove_file(lab.at("asked")).unwrap();
         std::fs::remove_file(lab.at("begun")).unwrap();
     }
+}
+
+#[test]
+fn what_it_leaves_ends_whatever_it_is_called_and_a_folder_it_locked_goes_too() {
+    let Some(lab) = Lab::new() else {
+        return;
+    };
+    let script = "cp /bin/sh \"$ROOM/a\nb\"\n\"$ROOM/a\nb\" -c '\
+        while [ ! -e \"$ROOM/asked\" ]; do sleep 0.05; done; : > \"$ROOM/alive\"' </dev/null >/dev/null 2>&1 &\n\
+        cd \"${0%/*}\"; pwd > \"$ROOM/was\"; chmod 555 .\n";
+    let out = ended(lab.holding("", "bash", script));
+
+    assert_eq!((out.code, out.errors.as_slice()), (Some(0), &b""[..]));
+    let was = std::fs::read_to_string(lab.at("was")).unwrap();
+    assert!(!Path::new(was.trim()).exists());
+    assert!(!lab.still_there());
 }
 
 #[test]
