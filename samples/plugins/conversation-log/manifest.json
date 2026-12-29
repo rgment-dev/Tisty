@@ -1,0 +1,27 @@
+{
+  "id": "conversation-log",
+  "name": "Conversation log",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Brings the conversations another program saves into Tisty, each one as a document.",
+  "categories": ["integrations"],
+  "keywords": ["conversations", "import", "jsonl"],
+  "about": "Some programs save each conversation as a file with one message on each line, in JSON. Choose the folder where they are, and each file becomes a document you can read, search and link.\n\nOne that goes on grows in its document too. It goes one way: nothing is written in that folder. It connects to nothing.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/conversation-log",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    {
+      "id": "mirror.in",
+      "required": true,
+      "why": "Bring the conversations of the folder you choose."
+    },
+    { "id": "ui.open", "required": false, "why": "Open the document of a conversation." },
+    { "id": "ui.views", "required": true, "why": "Show the conversations that came." }
+  ],
+  "contributes": {
+    "views": [{ "id": "log", "title": "Conversations", "icon": "list", "entry": "view.html" }]
+  }
+}

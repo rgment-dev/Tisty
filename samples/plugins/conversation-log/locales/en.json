@@ -1,0 +1,4 @@
+{
+  "name": "Conversation log",
+  "views": { "log": "Conversations" }
+}

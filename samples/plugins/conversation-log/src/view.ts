@@ -1,0 +1,64 @@
+import type { MirrorCard, PlaceCard } from "tisty-api";
+import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
+import { made, place } from "../sdk/draw.ts";
+import { watch } from "../sdk/live.ts";
+import { bring, chooseFolder, openDoc, stop } from "./api/log.ts";
+import { sourceOf } from "./core/log.ts";
+import { logView } from "./ui/log.ts";
+import { wordsIn } from "./words/index.ts";
+
+let source: PlaceCard | null = null;
+let cards: readonly MirrorCard[] | null = null;
+
+const words = () => wordsIn(document.documentElement.lang);
+const said = made("p", { role: "status" });
+const why = made("p", { className: "trouble", role: "alert" });
+
+const drawLog = logView({
+  bring: () =>
+    tried(async () => {
+      if (source === null) return;
+      const answer = await bring(source.place);
+      if (answer !== "declined") said.textContent = words()[answer];
+    }),
+  // One that is not on this computer is told where it is. Any other is chosen anew.
+  chooseFolder: () =>
+    tried(() => chooseFolder(source && source.state !== "ready" ? source.place : null)),
+  open: openDoc,
+  stop: () => tried(() => stop()),
+});
+
+async function tried(work: () => Promise<unknown>) {
+  why.replaceChildren();
+  said.replaceChildren();
+  try {
+    await work();
+  } catch (error) {
+    why.replaceChildren(saidOf(error) ?? words().failed);
+  }
+  draw();
+}
+
+function draw() {
+  place(document.body, [
+    why.hasChildNodes() ? why : null,
+    said.hasChildNodes() ? said : null,
+    ...drawLog({ source, cards }, words()),
+  ]);
+}
+
+onAsked("look.changed", draw);
+await hello;
+draw();
+await tried(() =>
+  Promise.all([
+    watch("places.list", {}, (value) => {
+      if (value) source = sourceOf(value.items);
+      draw();
+    }),
+    watch("mirror.list", {}, (value) => {
+      if (value) cards = value.items;
+      draw();
+    }),
+  ]),
+);
