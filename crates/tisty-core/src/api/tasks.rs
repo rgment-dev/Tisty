@@ -31,6 +31,7 @@ pub mod references {
         Asked, Change, Gathered, Origin, PartCount, Placed, Refused, by_part, carry, change,
         gathered, holds_a_key, on_step, put, remove, repointed,
     };
+    pub use crate::referring::TITLE_AT_MOST;
 }
 
 pub mod review {
@@ -64,9 +65,10 @@ pub mod link_kind {
 
 pub mod record_link {
     pub use crate::record_link::{
-        Link, LinkedPr, branch_record_id, is_full_commit, keepable, linked_prs_beside_parts,
-        linked_prs_in_pages, names_someone, pull_number, pulls_named, read, record_id, repo_named,
-        repo_of, secret_params, without_params, without_someone, without_user,
+        Link, LinkedPr, branch_record_id, is_full_commit, is_web, keepable,
+        linked_prs_beside_parts, linked_prs_in_pages, names_someone, pull_number, pulls_named,
+        read, record_id, repo_named, repo_of, secret_params, without_params, without_someone,
+        without_user,
     };
 }
 

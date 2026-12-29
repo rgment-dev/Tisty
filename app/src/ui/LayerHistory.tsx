@@ -14,6 +14,8 @@ interface Props {
   task: Task;
   lists: List[];
   step?: string;
+  /** Moves when a reference does. */
+  pointed?: number;
   onGo: (layer: Layer) => void;
   onError?: (problem: unknown) => void;
   onDoc?: (id: string) => void;
@@ -81,10 +83,15 @@ export function TaskLog({
   );
 }
 
-export default function LayerHistory({ task, lists, step, onGo, onError }: Props) {
+export default function LayerHistory({ task, lists, step, pointed, onGo, onError }: Props) {
   const minute = useMinute();
   const moved = `${task.log?.length ?? 0}|${task.records?.length ?? 0}|${(task.steps ?? []).length}|${task.status}`;
-  const told = useAsked(() => taskStory(task.id), [task.id, moved], onError, true);
+  const told = useAsked(
+    () => taskStory(task.id),
+    [task.id, moved, task.referred, pointed],
+    onError,
+    true,
+  );
   const named = (id?: string | null) => lists.find((one) => one.id === id)?.name;
   const shown = (told?.pages ?? [])
     .filter((page) =>

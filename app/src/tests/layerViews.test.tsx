@@ -383,62 +383,29 @@ describe("PrSection", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("lists the pull requests only linked in the notes with no stage and counts them", () => {
-    const linked = [
-      { url: "https://x.test/o/r/pull/9", repo: "x.test/o/r", number: 9 },
-      { url: "https://x.test/o/r/pull/12", repo: "x.test/o/r", number: 12 },
-    ];
-    render(<PrSection task={base()} layers={{ steps: [], linked }} onGo={go} />);
-
-    expect(screen.getByText(perCount("layerLinkedOnly", 2))).toBeTruthy();
-    expect(screen.queryByText(t("layerLinkedPrs"))).toBeNull();
-    expect(screen.getByRole("button", { name: "#9" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "#12" })).toBeTruthy();
-    expect(screen.getAllByText(t("layerLinkedNoStage"))).toHaveLength(2);
-  });
-
-  it("opens a linked pull request's address from its number", async () => {
-    const linked = [{ url: "https://x.test/o/r/pull/9", repo: "x.test/o/r", number: 9 }];
-    render(<PrSection task={base()} layers={{ steps: [], linked }} onGo={go} />);
-    await userEvent.click(screen.getByRole("button", { name: "#9" }));
-
-    expect(ipc.calls).toContainEqual({
-      cmd: "open_link",
-      args: { url: "https://x.test/o/r/pull/9" },
-    });
-  });
-
-  it("still lists the linked pull requests of a closed task that shows only its parts", () => {
-    const linked = [
-      { url: "https://x.test/o/r/pull/9", repo: "x.test/o/r", number: 9 },
-      { url: "https://x.test/o/r/pull/12", repo: "x.test/o/r", number: 12 },
-    ];
-    render(<PrSection task={task} layers={{ steps: [], linked }} onGo={go} partsOnly />);
-
-    expect(screen.getByText(perCount("layerLinkedOnly", 2))).toBeTruthy();
-    expect(screen.getByRole("button", { name: "#9" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "#12" })).toBeTruthy();
-    expect(screen.getAllByText(t("layerLinkedNoStage"))).toHaveLength(2);
-    expect(screen.queryByText(/^title-failed/)).toBeNull();
-  });
-
-  it("draws nothing for a parts-only view with no linked and no part pull requests", () => {
+  it("draws nothing for a parts-only view with no part pull requests", () => {
     const { container } = render(
-      <PrSection task={task} layers={{ steps: [], linked: [] }} onGo={go} partsOnly />,
+      <PrSection task={task} layers={{ steps: [] }} onGo={go} partsOnly />,
     );
 
     expect(container.textContent).toBe("");
   });
+});
 
-  it("puts the linked ones under their own heading when there are recorded ones too", () => {
-    const linked = [{ url: "https://x.test/o/r/pull/9", repo: "x.test/o/r", number: 9 }];
-    render(<PrSection task={task} layers={{ steps: [], linked }} onGo={go} />);
+describe("the number of an issue on the mother", () => {
+  it.each(["https://x.test/o/r/issues/97", "https://x.test/o/r/-/issues/97"])(
+    "is read from %s",
+    (url) => {
+      render(
+        <IssuesAndPending
+          task={base({ records: [rec("bug", "issue", "open", { url })] })}
+          onGo={go}
+        />,
+      );
 
-    expect(screen.getByText(perCount("layerOpenOf", 2, { other: "3" }))).toBeTruthy();
-    expect(screen.getByText(t("layerLinkedPrs"))).toBeTruthy();
-    expect(screen.getByRole("button", { name: "#9" })).toBeTruthy();
-    expect(screen.getByText(/^title-failed/)).toBeTruthy();
-  });
+      expect(screen.getByRole("listitem").textContent).toContain("#97");
+    },
+  );
 });
 
 describe("LayerStep", () => {

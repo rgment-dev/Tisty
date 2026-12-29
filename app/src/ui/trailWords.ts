@@ -53,6 +53,11 @@ export function glyph(page: Page): string {
       return RESTAGED[page.stage];
     case "marked":
       return page.on ? "!" : "·";
+    case "referred":
+    case "rereferred":
+      return "↗";
+    case "unreferred":
+      return "⨯";
     case "said":
       return "◆";
     case "unticked":
@@ -134,6 +139,12 @@ export function phrase(page: Page, named: (id?: string | null) => string | undef
       return fill("trailRestaged", page.title, recordStageWord(page.stage));
     case "marked":
       return fill(page.on ? "trailMarked" : "trailUnmarked", page.text);
+    case "referred":
+      return fill("trailReferred", page.title);
+    case "unreferred":
+      return fill("trailUnreferred", page.title);
+    case "rereferred":
+      return fill("trailRereferred", page.title);
     case "sectionadded":
       return fill("trailSectionAdded", page.section);
     case "sectionrenamed":

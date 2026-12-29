@@ -334,6 +334,32 @@ Su tarjeta queda donde la escribiste.
 - Junto a la página, **Enlazado desde** dice qué documentos y qué otras tareas citan o mencionan esta. Mira [[Tareas en documentos|Tareas-en-documentos]].
 - Una tarea creada desde un documento, o desde una idea de Ideas, muestra **Nació en** junto a su página. Un clic abre ese documento.
 
+## Referencias
+
+**Referencias**, a la derecha de una tarea, junta todo lo que ayuda a entenderla: PR, issues, discusiones, tickets, commits, ramas, worktrees, sesiones de un agente, diseños, páginas, documentos y otras tareas. En un paso, muestra las de ese paso.
+
+**Agregar una**
+
+1. Haz clic en **+ Agregar referencia**.
+2. Pega un enlace: Tisty reconoce qué es. También puedes escribir unas palabras para buscar un documento o una tarea.
+3. Cambia el tipo o el título si quieres, y elige **Agregar**.
+
+- Para lo que no tiene enlace, elige antes qué es: una rama, un commit con su hash completo, una sesión o un ticket con su clave.
+- También puedes hacer clic en la lista y pegar: se agrega directo.
+- Una dirección se guarda sin su usuario, su contraseña ni las claves que Tisty reconoce, y te avisa.
+
+**Cambiarla, moverla o quitarla**
+
+Clic derecho en su fila, o en **⋯**: **Copiar**, **Cambiar…**, **Mover a** otro paso, a la tarea o a su madre, y **Quitar**.
+Si está escrita en el texto de la tarea, se quita ahí.
+
+**Retomar una sesión**
+
+Haz clic en una sesión de este equipo y Tisty te da el comando para seguirla. Pégalo en una terminal que tenga ese agente instalado; las de Gemini CLI y Antigravity CLI, además, en la carpeta donde la tuviste.
+Una sesión de otro equipo dice en cuál está.
+
+En una tarea con partes, cada parte dice cuántas tiene de cada tipo. Ábrela para verlas.
+
 ## Una tarea en capas
 
 Una tarea que tu agente lleva en capas se abre como su **madre**: la tarea entera, con sus pasos, sus PR y sus issues colgando de ella.

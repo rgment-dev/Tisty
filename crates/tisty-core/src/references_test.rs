@@ -410,3 +410,30 @@ fn the_commit_of_a_pull_request_is_found_in_a_repository_called_commits() {
     let address = format!("https://github.com/acme/commits/pull/12/commits/{HASH}");
     assert_eq!(web_kind(&address), RefKind::Commit);
 }
+
+#[test]
+fn what_is_pending_in_a_part_is_counted_in_no_kind() {
+    let mut log = log();
+    let whole = log.task("move house");
+    let part = Ulid::generate();
+    let mut d = TaskAdd::new("pack", "a0");
+    d.part_of = Some(whole);
+    log.say(Op::TaskAdd { id: part, d });
+    log.say(Op::TaskRecord {
+        id: part,
+        d: RecordAdd::new(
+            Ulid::generate(),
+            RecordKind::Pending,
+            "boxes",
+            RecordStage::Open,
+        ),
+    });
+    log.put(part, to(WEB));
+    let state = log.state();
+
+    let counted = by_part(&state, None, whole);
+
+    assert_eq!(gathered(&state, None, &state.tasks[&part]).len(), 2);
+    assert_eq!(counted.len(), 1);
+    assert_eq!(counted[0].kinds, BTreeMap::from([(RefKind::Web, 1)]));
+}

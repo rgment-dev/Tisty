@@ -12,9 +12,10 @@ import { useSigning } from "../crediting";
 import type { Paced } from "../deadlines";
 import { WROTE } from "../detailing";
 import { cadence, daysFrom, stamped, whenLabel, wroteAt } from "../format";
-import { readsInLayers } from "../layered";
+import { readsInLayers, written } from "../layered";
 import { fill, perCount, t } from "../locales";
 import type { AsksBars } from "../plugins/pluginChoices";
+import { useReferences } from "../pointing";
 import { placed, said } from "../quadrants";
 import { taskLinkChoice } from "../taskMenus";
 import { useMinute } from "../today";
@@ -30,7 +31,6 @@ import { aheadOf, Finished, IssuesAndPending, PrSection, StepStages, UpNext } fr
 import LayerPages, { type Layer, LayerFacts, MOTHER, useLayers } from "./LayerPages";
 import LayerView from "./LayerView";
 import { PartsSection, StateNote, TurnsLine } from "./LayerWhole";
-import Left from "./Left";
 import { type Viewing, ViewTurn } from "./liveSheet";
 import MadeTwice from "./MadeTwice";
 import Menu, { type Choice } from "./Menu";
@@ -38,6 +38,7 @@ import Origin from "./Origin";
 import OwnerAsk from "./OwnerAsk";
 import PaceBar from "./PaceBar";
 import Panel from "./Panel";
+import References from "./References";
 import ReopenAsk from "./ReopenAsk";
 import Rounds from "./Rounds";
 import Routine from "./Routine";
@@ -159,6 +160,11 @@ export default function Detail({
   // A page written on changes nothing the task holds, so the trail is told to look again.
   const [wrote, setWrote] = useState(0);
   const [paged, setPaged] = useState(0);
+  const {
+    found: pointed,
+    turn: pointedTurn,
+    again: pointAgain,
+  } = useReferences(task, paged, onError);
   // Taking an agent's word ticks the steps outside the page; the page sees them move on the task.
   const answer = (keep: boolean, steps: string[]) => {
     onStepsSaid?.(keep, steps)?.catch(() => {});
@@ -238,6 +244,7 @@ export default function Detail({
         whole={whole}
         partOf={partOf}
         holding={holding}
+        holds={pointed?.parts}
         onAddPart={onAddPart}
         onHang={onHang}
         onOpenPart={onOpenPart}
@@ -276,14 +283,16 @@ export default function Detail({
           summed={task.status === "open" ? undefined : journalled(task, minute)}
         />
       )}
-      <Left
-        task={task.id}
+      <References
+        key={`${task.id}|${atLayer && layer.at === "step" ? layer.step : ""}`}
+        task={task}
+        step={atLayer && layer.at === "step" ? layer.step : undefined}
+        whole={task.part_of ? { id: task.part_of, title: partOf ?? "…" } : undefined}
+        found={pointed}
+        onAgain={pointAgain}
         onDoc={onDoc}
         onTask={onOpenPart}
         onError={onError}
-        refers={task.status === "open"}
-        moved={`${paged}|${task.volume?.journal ?? 0}|${task.description ?? ""}`}
-        heading={<Section label={t("left")} />}
       />
       <CitedBy task={task.id} whole={task.part_of} onDoc={onDoc} onTask={onOpenPart} />
       {task.status !== "open" && (
@@ -412,6 +421,7 @@ export default function Detail({
       onStepsSaid={onStepsSaid && answer}
       onUnmark={onUnmark}
       onSaved={stepSaved}
+      pointed={pointedTurn}
       onDoc={onDoc}
       onTask={onOpenPart}
       onError={onError}
@@ -960,7 +970,7 @@ function Facts({ task, from }: { task: Task; from: string }) {
 }
 
 function journalled(task: Task, now: Date): { count: number; last: string } {
-  const kept = (task.log ?? []).filter((entry) => entry.body.trim());
+  const kept = (task.log ?? []).filter(written);
   const last = kept.reduce<(typeof kept)[number] | undefined>(
     (latest, entry) => (latest && latest.at >= entry.at ? latest : entry),
     undefined,

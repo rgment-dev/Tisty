@@ -6,7 +6,6 @@ export {
   type AheadWhy,
   type FinishedLayer,
   type Layers,
-  type LinkedPr,
   type PartLayer,
   type PreviousTurn,
   type RecordKind,
@@ -98,7 +97,8 @@ export const stepNumber = (task: Task, step?: string): number | null => {
   return at < 0 ? null : at + 1;
 };
 
-const written = (entry: LogEntry) => entry.body.trim().length > 0;
+/// What somebody wrote: a note that only carries a reference for older builds is told by the reference.
+export const written = (entry: LogEntry) => !entry.backing && entry.body.trim().length > 0;
 
 // A note on a step the task no longer holds would show nowhere, so the task's own log keeps it.
 export const notesOn = (task: Task, step: string | null): LogEntry[] => {

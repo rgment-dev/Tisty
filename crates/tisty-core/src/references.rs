@@ -118,13 +118,18 @@ pub fn on_step(all: &[Gathered], step: StepId) -> impl Iterator<Item = &Gathered
     all.iter().filter(move |one| one.step == Some(step))
 }
 
-/// What each part of a whole holds, counted as opening the part lists it. The whole keeps no copies.
+/// What each part of a whole holds, counted as opening the part lists it: what is pending points at
+/// nothing, so it counts for none. The whole keeps no copies.
 pub fn by_part(state: &State, docs: Option<&Path>, whole: TaskId) -> Vec<PartCount> {
     crate::mother::parts_of(state, whole)
         .into_iter()
         .map(|part| {
             let mut kinds = BTreeMap::new();
-            for one in gathered(state, docs, part) {
+            let pending = |one: &Gathered| one.record == Some(RecordKind::Pending);
+            for one in gathered(state, docs, part)
+                .iter()
+                .filter(|one| !pending(one))
+            {
                 *kinds.entry(one.kind).or_default() += 1;
             }
             PartCount {

@@ -334,6 +334,32 @@ Its card stays where you wrote it.
 - Beside the page, **Linked from** tells which documents and which other tasks cite or mention this one. See [[Tasks in documents|Tasks-in-Documents]].
 - A task made from a document, or from an idea in Ideas, shows **Born in** beside its page. A click opens that document.
 
+## References
+
+**References**, at the right of a task, gathers whatever helps to understand it: pull requests, issues, discussions, tickets, commits, branches, worktrees, sessions of an agent, designs, pages, documents and other tasks. On a step, it shows those of that step.
+
+**Add one**
+
+1. Click **+ Add a reference**.
+2. Paste a link: Tisty tells what it is. You can also type some words to find a document or a task.
+3. Change its kind or its title if you want, and choose **Add**.
+
+- For what has no link, choose first what it is: a branch, a commit with its full hash, a session or a ticket with its key.
+- You can also click the list and paste: it is added at once.
+- An address is kept without its user, its password or the keys Tisty recognises, and it tells you.
+
+**Change, move or remove it**
+
+Right-click its row, or click **⋯**: **Copy**, **Change…**, **Move to** another step, the task or the task it is part of, and **Remove**.
+If it is written in the task's text, it is removed there.
+
+**Resume a session**
+
+Click a session of this computer and Tisty gives you the command to go on with it. Paste it in a terminal that has that agent installed; those of Gemini CLI and Antigravity CLI, in the folder where you had it too.
+A session of another computer says which one it is on.
+
+In a task with parts, each part says how many it has of each kind. Open it to see them.
+
 ## A task in layers
 
 A task your agent keeps in layers opens as its **mother**: the whole task, with its steps, pull requests and issues hanging from it.

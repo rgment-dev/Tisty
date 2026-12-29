@@ -140,13 +140,6 @@ export interface FinishedLayer {
   openIssues: number;
 }
 
-export interface LinkedPr {
-  url: string;
-  repo: string;
-  number: number;
-  label?: string;
-}
-
 export interface Layers {
   steps: StepLayer[];
   upNext?: AheadStep[];
@@ -156,7 +149,6 @@ export interface Layers {
   turns?: TurnsLayer;
   state?: StateLayer;
   finished?: FinishedLayer;
-  linked?: LinkedPr[];
 }
 
 export const taskLayers = (id: string): Promise<Layers> => invoke("task_layers", { id });

@@ -1,5 +1,5 @@
 import { useAsked } from "../asked";
-import { type Task, type Whole, wholesOffered } from "../core";
+import { type PartReferences, type Task, type Whole, wholesOffered } from "../core";
 import { fill, t } from "../locales";
 import Hang from "./Hang";
 import Parts from "./Parts";
@@ -10,6 +10,7 @@ interface Props {
   whole?: Whole;
   partOf?: string;
   holding: boolean;
+  holds?: readonly PartReferences[];
   onAddPart?: (title: string) => void;
   onHang?: (whole: string | null) => void;
   onOpenPart?: (id: string) => void;
@@ -22,6 +23,7 @@ export default function Belongs({
   whole,
   partOf,
   holding,
+  holds,
   onAddPart,
   onHang,
   onOpenPart,
@@ -74,6 +76,7 @@ export default function Belongs({
       <Parts
         task={task}
         whole={whole}
+        holds={holds}
         onAdd={holding ? onAddPart : undefined}
         beside={
           hangs && onHang && offered.length > 0 ? (
