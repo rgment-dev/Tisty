@@ -1,3 +1,5 @@
+use tisty_core::api::syncing::backup::{Cause, NotPutBack};
+
 use crate::{native, update};
 
 pub use tisty_session::refusal::{Refusal, blamed, or_behind};
@@ -72,8 +74,44 @@ pub fn not_moved_words(lang: &str, why: &str) -> String {
     format!("{}{why}", native::text(lang, "notMoved"))
 }
 
-pub fn not_put_back_words(lang: &str, why: &str) -> String {
-    format!("{}{why}", native::text(lang, "notPutBack"))
+const WRITE_TO: &str = "rgment@tisty.app";
+
+pub fn not_put_back_words(lang: &str, left: &NotPutBack, itself: bool) -> String {
+    let key = match left.cause {
+        Cause::Damaged => "notPutBackDamaged",
+        Cause::Newer => "notPutBackNewer",
+        Cause::Denied => "notPutBackDenied",
+        Cause::Stuck => "notPutBackStuck",
+    };
+    let at = left.at.display().to_string();
+    let mut told = native::with(lang, key, &[("mail", WRITE_TO), ("at", &at)]);
+    if left.cause == Cause::Newer && !itself {
+        told.push_str(native::text(lang, "behindHow"));
+    }
+    told
+}
+
+/// Says it and waits. What only an update gets the person out of offers one.
+pub fn say_not_put_back(app: &tauri::AppHandle, left: &NotPutBack) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let lang = native::own_lang();
+    let told = not_put_back_words(lang, left, takes_itself_there());
+    let said = app.dialog().message(told).title("Tisty");
+    let said = said.kind(MessageDialogKind::Error);
+    if left.cause != Cause::Newer {
+        said.blocking_show();
+        return;
+    }
+    let (yes, no) = (
+        native::text(lang, "behindYes"),
+        native::text(lang, "behindNo"),
+    );
+    if said
+        .buttons(MessageDialogButtons::OkCancelCustom(yes.into(), no.into()))
+        .blocking_show()
+    {
+        let _ = tauri_plugin_opener::open_url(where_it_comes_from(lang), None::<&str>);
+    }
 }
 
 pub fn behind_here(written_by: &str) -> (String, &'static str, &'static str) {
