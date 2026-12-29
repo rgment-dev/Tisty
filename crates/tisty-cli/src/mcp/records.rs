@@ -12,7 +12,7 @@ use ulid::Ulid;
 use super::asked::text;
 use super::chores::{step_noted, still_in_sight};
 use super::jsonrpc::told;
-use super::layer_refs::{Held, Refs};
+use super::layer_refs::{Held, Refs, kind_word};
 use super::looking::gone;
 use super::mistaken::not_a_task_id;
 use super::saying::git_label;
@@ -20,6 +20,8 @@ use super::task_notes::too_long_a_note;
 use super::{Refused, hitch, moved, opened};
 use tisty_core::api::mcp::local_git::{CommitAt, commit_at};
 use tisty_core::api::tasks::layered;
+use tisty_core::api::tasks::link_kind::mistaken;
+use tisty_core::api::tasks::references::RefKind;
 use tisty_core::api::tasks::relay;
 
 const TITLE_AT_MOST: usize = 200;
@@ -251,6 +253,12 @@ fn fresh(
     };
     fits(kind, asked)?;
     let id = task.id;
+    if let Some(url) = &asked.url
+        && kind != RecordKind::Pending
+        && let Some(seen) = mistaken(kind_word(kind), url)
+    {
+        return Err(not_its_kind(task, step, kind, url, seen));
+    }
     let record = match (&asked.url, asked.repo(), &asked.branch) {
         (Some(url), _, _) => record_id(id, url),
         (None, Some(repo), Some(branch))
@@ -609,7 +617,10 @@ fn asked(args: &Value) -> Result<Asked, Refused> {
     })?;
     let kind = match word("kind") {
         Some(said) => Some(serde_json::from_value(json!(said)).map_err(|_| {
-            Refused::Tool(format!("{said:?} is no kind: `pr`, `issue` or `pending`."))
+            match RefKind::ALL.into_iter().find(|one| one.name() == said) {
+                Some(kind) => only_a_reference(kind, args, word("url").as_deref()),
+                None => Refused::Tool(format!("{said:?} is no kind: `pr`, `issue` or `pending`.")),
+            }
         })?),
         None => None,
     };
@@ -747,6 +758,59 @@ fn on_its_branch<'a>(task: &'a Task, asked: &Asked) -> Option<&'a Record> {
                 _ => true,
             }
     })
+}
+
+// A ticket or a page filed as an issue would go first in what is up next, with nobody here to end it.
+fn not_its_kind(
+    task: &Task,
+    step: Option<StepId>,
+    kind: RecordKind,
+    url: &str,
+    seen: &str,
+) -> Refused {
+    let said = kind_word(kind);
+    let said = with_article(said);
+    if matches!(seen, "pr" | "issue") {
+        return Refused::Tool(format!(
+            "{url} reads as {}, not {said}. Nothing was written. File it as `kind: {seen:?}`.",
+            with_article(seen)
+        ));
+    }
+    let on = step
+        .map(|one| format!(", \"step\": {:?}", Refs::of(task).of_id(one)))
+        .unwrap_or_default();
+    Refused::Tool(format!(
+        "{url} reads as {}, not {said}: a record follows this task's own PR or issue to its end, \
+         and an open one goes first in what is up next. Nothing was written. Keep it as a \
+         reference: `task_update` with `task` {} and `add_references`: [{{\"target\": {url:?}{on}}}]. \
+         If the kind is read wrong and this task must see it through, file it as `kind: \
+         \"pending\"` with the link in the `body`.",
+        with_article(seen),
+        task.id
+    ))
+}
+
+fn with_article(kind: &str) -> String {
+    let article = match kind.starts_with(['a', 'e', 'i', 'o']) {
+        true => "an",
+        false => "a",
+    };
+    format!("{article} {kind}")
+}
+
+fn only_a_reference(kind: RefKind, args: &Value, url: Option<&str>) -> Refused {
+    let task = text(args, "task").unwrap_or_default();
+    let target = url.map_or_else(|| "…".to_string(), str::to_string);
+    let on = text(args, "step")
+        .map(|one| format!(", \"step\": {one:?}"))
+        .unwrap_or_default();
+    Refused::Tool(format!(
+        "{} is a reference, with no stage: a record is a `pr`, an `issue` or something `pending` \
+         that this task must see to its end. Nothing was written. Keep it with `task_update`: \
+         `task` {task} and `add_references`: [{{\"target\": {target:?}, \"kind\": {:?}{on}}}].",
+        with_article(kind.name()),
+        kind.name()
+    ))
 }
 
 fn fits(kind: RecordKind, asked: &Asked) -> Result<(), Refused> {

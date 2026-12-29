@@ -5,6 +5,7 @@ use tisty_core::{Paths, State, Store};
 
 use super::layer_refs::{Held, Refs};
 use super::looking::{UNPATHED, facts_line, kept_here, named_task};
+use super::reference_reading::{self, Listed, Most};
 use super::resuming::whose;
 use super::task_reading::{
     ASKED_AT_MOST, Asked, Label, Notes, Window, budget, clipped, weight, widened, window,
@@ -67,8 +68,8 @@ const KEY_NOTE_UP_TO: usize = 200;
 const PART_STATE_UP_TO: usize = 120;
 const PART_STATE_NARROW: usize = 60;
 // Said in both forms, since some clients hand the agent only the structured one.
-const INDEX_FOOT: &str = "This index holds the state, steps and records (`prs`, `issues`): `ref` opens a step, record or note, and \
-                          `view: \"trail\"` the history.";
+const INDEX_FOOT: &str = "This index holds the state, steps, records (`prs`, `issues`) and references: `ref` opens a step, \
+                          record, note or reference, and `view: \"trail\"` the history.";
 
 pub(super) struct Reading<'a> {
     pub(super) paths: &'a Paths,
@@ -80,6 +81,8 @@ pub(super) struct Reading<'a> {
     /// The log and the task's own trail, read once and only when a read needs them.
     pub(super) log: std::cell::OnceCell<Option<Vec<tisty_core::Event>>>,
     pub(super) story: std::cell::OnceCell<Option<story::Story>>,
+    /// What it leans on, gathered from its words and its pages once for a whole read.
+    pub(super) referred: std::cell::OnceCell<Listed>,
 }
 
 pub(super) fn step_stage(stage: StepStage) -> &'static str {
@@ -130,6 +133,7 @@ struct Shown {
     discarded: bool,
     closed_records: usize,
     linked: usize,
+    referred: Most,
     open_steps: usize,
     open_records: usize,
     open_parts: usize,
@@ -151,6 +155,7 @@ const EVERYTHING: Shown = Shown {
     discarded: true,
     closed_records: usize::MAX,
     linked: usize::MAX,
+    referred: Most::EVERY,
     open_steps: usize::MAX,
     open_records: usize::MAX,
     open_parts: usize::MAX,
@@ -176,11 +181,17 @@ fn listed_by(shown: Shown, them: &str) -> String {
     }
 }
 
-// Cut in this order until the index fits: done steps, discarded ones, closed records, the latest
-// note, the digest down to its first part, linked PRs, the parts' next steps, their states down to
-// a shorter line and then to `(old)` alone, open parts with no alert, open steps, open records.
+// What the index can do without goes first, one arm at a time: what its own words already say, then
+// what is finished, and last what is still open.
 fn narrower(shown: Shown) -> Option<Shown> {
     match shown {
+        Shown { referred, .. } if referred.in_words > 0 => Some(Shown {
+            referred: Most {
+                in_words: 0,
+                ..referred
+            },
+            ..shown
+        }),
         Shown { done: true, .. } => Some(Shown {
             done: false,
             ..shown
@@ -207,6 +218,10 @@ fn narrower(shown: Shown) -> Option<Shown> {
         }),
         Shown { linked, .. } if linked > LINKED_AT_LEAST => Some(Shown {
             linked: LINKED_AT_LEAST,
+            ..shown
+        }),
+        Shown { referred, .. } if referred.put > 0 => Some(Shown {
+            referred: Most { put: 0, ..referred },
             ..shown
         }),
         Shown {
@@ -427,6 +442,11 @@ impl Reading<'_> {
                 kept[key] = json!(open);
                 counts.push(format!("{open} {word}"));
             }
+        }
+        let referred = self.referred().put_on(step.id);
+        if referred > 0 {
+            kept["references"] = json!(referred);
+            counts.push(format!("{referred} reference(s)"));
         }
         let on_it = self.notes_on(Some(step.id));
         let notes = on_it.len();
@@ -726,17 +746,9 @@ impl Reading<'_> {
             }
             bottom.text.push_str(&notes.told(UNPATHED));
         }
-        if self.wants("kept") && !self.task.references().is_empty() {
-            bottom.whole.insert(
-                "kept".into(),
-                json!(
-                    self.task
-                        .references()
-                        .iter()
-                        .map(|one| json!({ "target": one.target, "label": one.label }))
-                        .collect::<Vec<_>>()
-                ),
-            );
+        let links = reference_reading::every_link(self.state, self.task);
+        if self.wants("kept") && !links.is_empty() {
+            bottom.whole.insert("kept".into(), json!(links));
         }
         (top, bottom)
     }
@@ -967,13 +979,37 @@ impl Reading<'_> {
                 self.parts_key_part(&part_keys, shown, &mut told);
             }
             self.records_parts(refs, shown, &mut told);
+            self.references_part(refs, shown, &mut told);
             told.text.push_str(&bottom.text);
             told.whole.extend(bottom.whole.clone());
+            if !self.named("kept") && self.wants("references") {
+                reference_reading::unsaid_links(self.task, &mut told.whole);
+            }
             self.document(page.as_ref(), weighed.as_ref(), shown, &mut told);
             match narrower(shown) {
                 Some(next) if told.size() > at_most => shown = next,
                 _ => return told,
             }
+        }
+    }
+
+    fn referred(&self) -> &Listed {
+        self.referred
+            .get_or_init(|| Listed::of(self.paths, self.state, self.task))
+    }
+
+    fn references_part(&self, refs: &Refs, shown: Shown, told: &mut Told) {
+        if !self.wants("references") {
+            return;
+        }
+        let most = match self.named("references") {
+            true => Most::EVERY,
+            false => shown.referred,
+        };
+        let pulls_apart = self.wants("prs");
+        if let Some(section) = self.referred().on_the_task(refs, most, pulls_apart) {
+            told.text.push_str(&section.text);
+            told.whole.extend(section.whole);
         }
     }
 
@@ -1041,6 +1077,20 @@ impl Reading<'_> {
                 lines.push(one);
             }
             kept["records"] = json!(lines);
+        }
+        let most = Most {
+            put: usize::MAX,
+            in_words: if noted {
+                reference_reading::OF_A_KIND
+            } else {
+                0
+            },
+        };
+        if let Some(section) = self.referred().on_a_step(refs, step.id, most) {
+            told.text.push_str(&section.text);
+            for (key, one) in section.whole {
+                kept[key] = one;
+            }
         }
         let notes = self.notes_on(Some(step.id));
         if noted {
@@ -1149,6 +1199,7 @@ fn index_shown(task: &Task) -> Shown {
             false => usize::MAX,
         },
         linked: LINKED_SHOWN,
+        referred: Most::INDEX,
         why: false,
         part_keys: PART_KEYS_SHOWN,
         ..EVERYTHING
@@ -1207,6 +1258,22 @@ pub(super) fn read(
                 None if let Some(one) = super::layer_refs::note(reading.task, said) => {
                     reading.note_read(&refs, one, args)?
                 }
+                None if let Some(one) = reading.referred().called(said) => {
+                    let (text, whole) = reading.referred().opened(
+                        reading.paths,
+                        (reading.state, reading.task),
+                        one,
+                        &refs,
+                        args,
+                        reading.store.device(),
+                    )?;
+                    let mut told = Told::new();
+                    told.text = text;
+                    if let Value::Object(whole) = whole {
+                        told.whole = whole;
+                    }
+                    told
+                }
                 None if let Some(part) = part_holding(reading, said) => {
                     return Err(Refused::Tool(format!(
                         "{said:?} is on its part {}: `workspace_read` with that part's id and \
@@ -1217,8 +1284,8 @@ pub(super) fn read(
                 None => {
                     let said = super::quoting::clip(said);
                     return Err(Refused::Tool(format!(
-                        "no step, record or note of {} goes by the ref {said:?}; its index lists \
-                         each step and record with its `ref`, and each note with its id.",
+                        "no step, record, note or reference of {} goes by the ref {said:?}; its \
+                         index lists each with its `ref`, and each note with its id.",
                         named_task(reading.state, reading.task)
                     )));
                 }
@@ -1242,6 +1309,11 @@ fn part_holding<'a>(reading: &Reading<'a>, said: &str) -> Option<&'a Task> {
         .find(|part| {
             Refs::of(part).find(part, said).is_some()
                 || super::layer_refs::note(part, said).is_some()
+                || super::layer_refs::referred_called(
+                    &part.referred.iter().map(|one| one.id).collect::<Vec<_>>(),
+                    said,
+                )
+                .is_some()
         })
 }
 

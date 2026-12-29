@@ -9,7 +9,7 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Create a task, or up to 32 at once with `tasks`, each with one owner `for`: \"agent\" (you do and verify it) or \"person\" (only they can: pay, sign, decide). Use it for bounded work to do and close; lasting reference goes in `doc_create`, and a task that exists changes through `task_update`. `date` is the planned day (the start, with a hard `deadline`); `part_of` hangs it under an open task and `parts` adds subtasks (1 level); `repeat` and `until` repeat it from `date`. With `source` a repeat writes nothing and returns the task that exists; a title alike a dropped task's is turned away, `source` or not; `again` creates it anyway, unless the task from `source` is still open. A task is turned away, none of it written, without `title` or `for`, with a step past 100 chars, a reminder in the past or an unknown list without `new_list`; more than 32 `tasks` writes none; a past `deadline` is kept and said overdue. Returns each ID, its list (the inbox if none) and a link for the person; adds #agent to its tags.",
+  "description": "Create a task, or up to 32 at once with `tasks`, each with one owner `for`: \"agent\" (you do and verify it) or \"person\" (only they can: pay, sign, decide). Use it for bounded work to do and close; lasting knowledge goes in `doc_create`, and a task that exists changes through `task_update`. `source` is the one thing it came from; what else explains it goes in `references`. `date` is the planned day (the start, with a hard `deadline`); `part_of` hangs it under an open task and `parts` adds subtasks (1 level); `repeat` and `until` repeat it from `date`. With `source` a repeat writes nothing and returns the task that exists; a title alike a dropped task's is turned away, `source` or not; `again` creates it anyway, unless the task from `source` is still open. A task is turned away, none of it written, without `title` or `for`, with a step past 100 chars, a reminder in the past, a bad reference or an unknown list without `new_list`; more than 32 `tasks` writes none; a past `deadline` is kept and said overdue. Returns each ID, its list (the inbox if none), each reference's `ref` and a link for the person; adds #agent to its tags.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -52,7 +52,7 @@ expression: tool
       "parts": {
         "description": "Up to 32 subtasks, each with the task fields but `parts`; `for` defaults to the parent's",
         "items": {
-          "description": "Also takes date, deadline, description, list, new_list, priority, remind, repeat, source, until, each as the top-level field",
+          "description": "Also takes date, deadline, description, list, new_list, priority, references, remind, repeat, source, until, each as the top-level field",
           "properties": {
             "for": {
               "description": "Defaults to the parent's",
@@ -98,6 +98,62 @@ expression: tool
         ],
         "type": "string"
       },
+      "references": {
+        "description": "Links that explain it, with no stage (its own PR or issue is a `task_note` `record`); each on the narrowest task or step",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "agent": {
+              "description": "A session's client, as `codex`; yours if left out",
+              "type": "string"
+            },
+            "kind": {
+              "description": "Read from the target if left out; needed for branch, worktree, session, file and other",
+              "enum": [
+                "pr",
+                "issue",
+                "discussion",
+                "ticket",
+                "commit",
+                "branch",
+                "worktree",
+                "session",
+                "run",
+                "release",
+                "design",
+                "page",
+                "web",
+                "doc",
+                "task",
+                "file",
+                "other"
+              ],
+              "type": "string"
+            },
+            "repo": {
+              "description": "`host/owner/name`: a commit's, branch's or worktree's",
+              "type": "string"
+            },
+            "step": {
+              "description": "Exact text of its step; left out, the task",
+              "type": "string"
+            },
+            "target": {
+              "description": "Its URL, or: doc or task ID, full commit hash, branch name, session id, attachment name; for `other`, a line of text",
+              "type": "string"
+            },
+            "title": {
+              "description": "Its line in the list; left out, taken from the target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "remind": {
         "description": "Future local times to ring, YYYY-MM-DD HH:MM; a day alone rings at 09:00",
         "items": {
@@ -130,7 +186,7 @@ expression: tool
       "tasks": {
         "description": "Up to 32 tasks, each with this call's fields; nothing else goes beside it",
         "items": {
-          "description": "Also takes again, date, deadline, description, list, new_list, part_of, parts, priority, remind, repeat, source, steps, tags, until, each as the top-level field",
+          "description": "Also takes again, date, deadline, description, list, new_list, part_of, parts, priority, references, remind, repeat, source, steps, tags, until, each as the top-level field",
           "properties": {
             "for": {
               "description": "\"agent\" or \"person\"",

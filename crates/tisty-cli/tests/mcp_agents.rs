@@ -591,7 +591,11 @@ const NAMES_A_DOCUMENT: [&str; 10] = [
 const NAMES_A_FOLDER: [&str; 2] = ["folder", "inside"];
 const PROPOSES: [&str; 1] = ["doc_edit"];
 // A task, step, note, path, heading, cell or setting: never a document or a folder.
-const NAMES_NEITHER: [&str; 76] = [
+const NAMES_NEITHER: [&str; 80] = [
+    "references",
+    "add_references",
+    "change_references",
+    "remove_references",
     "action",
     "agent",
     "important",

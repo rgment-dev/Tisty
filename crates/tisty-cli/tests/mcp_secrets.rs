@@ -808,3 +808,98 @@ fn a_key_in_what_an_agent_notes_about_a_document_is_cut() {
     assert_eq!(flagged.unwrap().body, "Muestra [secret removed]");
     assert!(!served.everything_said().contains("FAKE"));
 }
+
+#[test]
+fn a_key_in_what_a_reference_says_is_cut_and_told() {
+    let served = Served::new();
+    let task = id(&served.from("Tarea con enlaces", "https://example.com/a"));
+    let with_key = format!("https://ci.example/run?access_token={GHO}");
+    let said = [
+        json!({ "target": "https://ci.example/1", "title": format!("Entra con {GHP}") }),
+        json!({ "target": with_key }),
+        json!({ "target": "feat/x", "kind": "branch",
+            "repo": format!("https://bob:{GHS}@github.com/acme/app") }),
+    ];
+
+    for (n, reference) in said.iter().enumerate() {
+        let made = cut(
+            served.create(json!({ "for": "agent", "title": format!("Nueva {n}"),
+            "list": "Personal", "references": [reference] })),
+        );
+        let added = cut(served.call(
+            "task_update",
+            json!({ "task": &task, "add_references": [reference] }),
+        ));
+
+        for one in [made, added] {
+            assert!(
+                one["structuredContent"]["secrets_dropped"].is_array(),
+                "{one}"
+            );
+        }
+    }
+    let held = served.read_task(&task, &["references"]);
+    let held: Value = serde_json::from_str(&held).unwrap();
+    let first = held["structuredContent"]["references"][0]["ref"].clone();
+    for change in [
+        json!({ "ref": first, "title": format!("Ahora {GHO}") }),
+        json!({ "ref": first, "target": format!("https://ci.example/2?access_token={GHP}") }),
+    ] {
+        let changed = cut(served.call(
+            "task_update",
+            json!({ "task": &task, "change_references": [change] }),
+        ));
+        assert!(
+            changed["structuredContent"]["secrets_dropped"].is_array(),
+            "{changed}"
+        );
+    }
+    served.read_task(&task, &["references", "kept", "journal"]);
+    assert!(!served.everything_said().contains("FAKE"));
+}
+
+#[test]
+fn a_key_that_leaves_no_name_behind_refuses_the_reference_without_repeating_it() {
+    let served = Served::new();
+    let task = id(&served.from("Tarea con ramas", "https://example.com/a"));
+    let held = went(served.call(
+        "task_update",
+        json!({ "task": &task, "add_references": [
+            { "target": "feat/x", "kind": "branch", "repo": "github.com/acme/app" }] }),
+    ));
+    let held = held["structuredContent"]["references_set"][0]["ref"].clone();
+    let branch = format!("feat/{GHP}");
+    let cases = [
+        (
+            "add_references",
+            json!({ "target": branch, "kind": "branch", "repo": "github.com/acme/app" }),
+        ),
+        (
+            "add_references",
+            json!({ "target": "feat/y", "kind": "branch",
+            "repo": format!("github.com/acme/{GHO}") }),
+        ),
+        (
+            "add_references",
+            json!({ "target": "0f8fad5b-d9cb-469f-a165-70867728950e",
+            "kind": "session", "agent": GHS }),
+        ),
+        (
+            "change_references",
+            json!({ "ref": held, "target": branch }),
+        ),
+    ];
+
+    for (key, reference) in cases {
+        let mut args = json!({ "task": &task });
+        args[key] = json!([reference]);
+
+        let why = served.call("task_update", args);
+
+        assert_eq!(why["isError"], true, "{why}");
+        assert!(text(&why).contains("Nothing was written"), "{why}");
+    }
+    let state = person::Person::at(served.home.path()).state();
+    assert_eq!(state.tasks[&task.parse().unwrap()].referred.len(), 1);
+    assert!(!served.everything_said().contains("FAKE"));
+}

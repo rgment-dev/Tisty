@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde_json::{Value, json};
 use tisty_core::api::tasks::story::{Chapter, Page};
 use tisty_core::model::{StepId, Task, TaskId};
@@ -7,6 +9,7 @@ use super::asked::{how_many, text};
 use super::jsonrpc::mirrored;
 use super::layer_refs::{Held, Refs};
 use super::looking::{UNPATHED, gone, kept_here, named_task};
+use super::reference_reading::{hidden, out_of_sight, titles_kept_out};
 use super::resuming::whose;
 use super::task_reading::clipped;
 use super::{Refused, hitch, opened, when};
@@ -14,6 +17,7 @@ use tisty_core::api::tasks::mother;
 use tisty_core::api::tasks::story;
 
 const TRAIL_SHOWN: usize = 40;
+const KEPT_OUT: &str = "(title kept from agents)";
 const TRAIL_SAID_UP_TO: usize = 300;
 // A step's own trail closes its `ref` read: its latest entries, as many as fit.
 const STEP_TRAIL_SHOWN: usize = 15;
@@ -64,6 +68,52 @@ fn unnamed(kept: &mut serde_json::Map<String, Value>) {
     }
 }
 
+// Steps go by their `ref`, and what is kept out of an agent's sight goes by no title.
+fn as_seen(
+    state: &State,
+    chapter: &Chapter,
+    named: &impl Fn(ulid::Ulid) -> Option<String>,
+    kept_out: &HashSet<String>,
+) -> Chapter {
+    let mut chapter = chapter.clone();
+    match &mut chapter {
+        Chapter::Referred {
+            title,
+            target: Some(target),
+            ..
+        } if out_of_sight(state, target) => title.clone_from(target),
+        Chapter::Joined { whole: task, title }
+        | Chapter::Loosened { whole: task, title }
+        | Chapter::PartJoined { part: task, title }
+        | Chapter::PartLoosened { part: task, title }
+            if hidden(state, *task) =>
+        {
+            *title = KEPT_OUT.to_string();
+        }
+        Chapter::Unreferred { title, .. } if kept_out.contains(title) => {
+            *title = KEPT_OUT.to_string();
+        }
+        Chapter::Rereferred { title, changes, .. } => {
+            let titles = changes.iter_mut().filter(|one| one.field == "title");
+            let told = titles
+                .flat_map(|one| [&mut one.from, &mut one.to])
+                .flatten();
+            for one in told.chain([title]).filter(|one| kept_out.contains(*one)) {
+                *one = KEPT_OUT.to_string();
+            }
+            for one in changes.iter_mut().filter(|one| one.field == "step") {
+                for side in [&mut one.from, &mut one.to].into_iter().flatten() {
+                    if let Some(at) = side.parse().ok().and_then(named) {
+                        *side = at;
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    chapter
+}
+
 // One trail entry, in both forms; on a step's own trail it leaves the step unnamed.
 fn entry(
     state: &State,
@@ -72,9 +122,14 @@ fn entry(
     on: Option<StepId>,
     notes: bool,
     named: &impl Fn(ulid::Ulid) -> Option<String>,
+    kept_out: &HashSet<String>,
 ) -> Option<(Value, String, bool)> {
     let who = whose(state, &page.by, page.via.as_deref(), page.at, me)
         .unwrap_or_else(|| "you".to_string());
+    let page = &Page {
+        chapter: as_seen(state, &page.chapter, named, kept_out),
+        ..page.clone()
+    };
     let Ok(Value::Object(mut kept)) = serde_json::to_value(page) else {
         return None;
     };
@@ -243,6 +298,7 @@ impl Trail {
         let end = held.len().saturating_sub(later);
         let refs = Refs::of(task);
         let named = |id: ulid::Ulid| Some(refs.of_id(id)).filter(|one| !one.is_empty());
+        let kept_out = titles_kept_out(state, log, task.id);
         let mut pages = Vec::new();
         let mut told = Vec::new();
         let mut hid = false;
@@ -250,7 +306,8 @@ impl Trail {
         let mut earlier = end;
         while earlier > 0 && pages.len() < kept.shown {
             let page = held[earlier - 1];
-            let Some((entry, line, hidden)) = entry(state, page, me, kept.step, kept.notes, &named)
+            let Some((entry, line, hidden)) =
+                entry(state, page, me, kept.step, kept.notes, &named, &kept_out)
             else {
                 earlier -= 1;
                 continue;

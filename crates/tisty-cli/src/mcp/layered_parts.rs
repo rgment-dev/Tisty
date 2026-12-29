@@ -7,7 +7,9 @@ use tisty_core::model::{RecordKind, StepStage, Task, TaskId};
 
 use super::corrections::Counted;
 use super::{Reading, Refs, Shown, Told, record_label, record_rank, record_stage, step_stage};
+use crate::mcp::reference_reading;
 use crate::mcp::saying::{left_open, not_published};
+use tisty_core::State;
 use tisty_core::api::tasks::task_state;
 use tisty_core::api::tasks::up_next;
 
@@ -78,7 +80,20 @@ pub(super) struct More {
     corrections: Option<Counted>,
 }
 
+fn references_said(line: &PartLine, state: &State, kept: &mut Value) -> Option<String> {
+    let kinds = reference_reading::counted_on(state, line.part);
+    if kinds.is_empty() {
+        return None;
+    }
+    kept["references"] = reference_reading::by_name(&kinds);
+    Some(format!(
+        "references: {}",
+        reference_reading::counted(&kinds)
+    ))
+}
+
 fn part_line(
+    state: &State,
     line: &PartLine,
     more: Option<&More>,
     shown: Shown,
@@ -136,6 +151,9 @@ fn part_line(
             kept[key] = json!(n);
             said.push(format!("{n} {word}"));
         }
+    }
+    if shown.referred.put > 0 {
+        said.extend(references_said(line, state, &mut kept));
     }
     if !line.agents {
         said.push("for the person".into());
@@ -294,7 +312,13 @@ impl Reading<'_> {
                 }
             };
             if listed {
-                let (said, one) = part_line(line, more.get(&line.part.id), shown, &mut prs_room);
+                let (said, one) = part_line(
+                    self.state,
+                    line,
+                    more.get(&line.part.id),
+                    shown,
+                    &mut prs_room,
+                );
                 told.text.push_str(&said);
                 kept.push(one);
             }

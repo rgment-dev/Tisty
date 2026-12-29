@@ -202,6 +202,9 @@ pub(super) fn left_off<E: std::borrow::Borrow<Event>>(
         let Some(touched) = touched_task(state, &owners, &named, &id) else {
             continue;
         };
+        if backs_a_reference(state, one) {
+            continue;
+        }
         if !worked_on(&named, touched, one.timestamp) {
             continue;
         }
@@ -465,6 +468,9 @@ fn moving(state: &State, owners: &BTreeMap<String, TaskId>, event: &Event) -> Op
         return None;
     }
     let (named, id) = what_it_touched(event)?;
+    if backs_a_reference(state, event) {
+        return None;
+    }
     if let Some(task) = touched_task(state, owners, &named, &id) {
         return state
             .tasks
@@ -555,6 +561,7 @@ fn what_it_did(event: &Event, handed: bool) -> Did {
         Some("task.log") => did("note", "notes"),
         Some("task.log.edit") => did("note reworded", "notes reworded"),
         Some("task.record" | "task.record.stage") => did("record", "records"),
+        Some("task.ref") => did("reference", "references"),
         Some("task.paged" | "doc.said") => did("written", "written"),
         Some("task.done") => did("closed", "closed"),
         Some("task.reopen") => did("reopened", "reopened"),
@@ -831,6 +838,20 @@ fn handed_on(landed: &BTreeMap<ulid::Ulid, BTreeSet<String>>, event: &Event) -> 
             .is_some_and(|tasks| tasks.iter().any(|one| *one != id)),
         _ => false,
     }
+}
+
+// The note that carries a reference's link for an older Tisty is that reference, told already.
+fn backs_a_reference(state: &State, event: &Event) -> bool {
+    let (id, entry) = match &event.op {
+        Op::TaskLog { id, d } => (id, d.entry),
+        Op::TaskLogEdit { id, d } => (id, d.entry),
+        _ => return false,
+    };
+    state
+        .tasks
+        .get(id)
+        .and_then(|task| task.entry(entry))
+        .is_some_and(|one| one.backing)
 }
 
 fn what_it_touched(event: &Event) -> Option<(String, String)> {

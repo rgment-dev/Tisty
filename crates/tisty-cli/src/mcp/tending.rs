@@ -7,6 +7,7 @@ use ulid::Ulid;
 use super::asked::{strings, text};
 use super::chores::reaching;
 use super::jsonrpc::told;
+use super::reference_items::{self, Items};
 use super::{Refused, opened};
 
 const OURS: [&str; 7] = [
@@ -52,21 +53,29 @@ pub(super) fn task_update(
         return owner_alone(args).and_then(|()| rest(args));
     }
     let asked = Asked::of(args)?;
+    let referred = Items::on_a_task(args)?;
     let others: Map<String, Value> = args
         .as_object()
         .into_iter()
         .flatten()
-        .filter(|(key, _)| !OURS.contains(&key.as_str()) && *key != "new_list")
+        .filter(|(key, _)| {
+            let ours =
+                OURS.contains(&key.as_str()) || reference_items::KEYS.contains(&key.as_str());
+            !ours && *key != "new_list"
+        })
         .map(|(key, one)| (key.clone(), one.clone()))
         .collect();
     let more = others.keys().any(|key| key != "task");
-    if asked.is_empty() && !more {
+    if asked.is_empty() && !more && referred.is_empty() {
         return Err(Refused::Tool(
             "`task_update` needs a field to change: `title`, `description`, `date`, `deadline`, \
              `add_reminders`, `remove_reminders`, `priority`, `add_tags`, `remove_tags`, `list`, \
-             `part_of` or `lead`."
+             `part_of`, `lead`, `add_references`, `change_references` or `remove_references`."
                 .into(),
         ));
+    }
+    if !referred.is_empty() {
+        super::referred::checked(paths, args, &referred)?;
     }
     let mut before = None;
     if !asked.is_empty() {
@@ -103,6 +112,13 @@ pub(super) fn task_update(
     {
         answers.push(rung);
     }
+    if !referred.is_empty() {
+        let set = super::referred::update(paths, args, &referred);
+        answers.push(set.map_err(|why| match answers.is_empty() {
+            true => why,
+            false => rest_written(why),
+        })?);
+    }
     let was = joined_was(&answers);
     let mut answer = super::surface::merge_answers(answers);
     if let (Some(was), Some(fields)) = (was, answer["structuredContent"].as_object_mut()) {
@@ -110,6 +126,17 @@ pub(super) fn task_update(
     }
     told_of_list(&mut answer, named_list);
     Ok(answer)
+}
+
+// Checked before anything was written, so only what moved in between gets here.
+fn rest_written(why: Refused) -> Refused {
+    match why {
+        Refused::Tool(said) => Refused::Tool(format!(
+            "{} The rest of the call was written; only its references were not.",
+            said.trim_end_matches(" Nothing was written.")
+        )),
+        other => other,
+    }
 }
 
 #[derive(Clone)]

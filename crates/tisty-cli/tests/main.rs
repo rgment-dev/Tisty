@@ -46,6 +46,7 @@ mod mcp_prompts_resources;
 mod mcp_published_calls;
 mod mcp_read;
 mod mcp_references;
+mod mcp_referred;
 mod mcp_reopen;
 mod mcp_review;
 mod mcp_schema_readings;

@@ -85,6 +85,51 @@ impl Refs {
     }
 }
 
+const REFERENCE: &str = "ref-";
+
+/// References are named apart from steps and records, so putting one never renames them.
+pub(super) fn referred_names(ids: &[Ulid]) -> BTreeMap<Ulid, String> {
+    let all: Vec<(Ulid, String)> = ids
+        .iter()
+        .map(|id| (*id, id.to_string().to_ascii_lowercase()))
+        .collect();
+    all.iter()
+        .map(|(id, written)| {
+            let alone = |letters: &usize| {
+                let tail = &written[ID_LETTERS - letters..];
+                all.iter()
+                    .all(|(other, theirs)| other == id || !theirs.ends_with(tail))
+            };
+            let letters = (TAIL_AT_LEAST..=ID_LETTERS)
+                .find(alone)
+                .unwrap_or(ID_LETTERS);
+            (
+                *id,
+                format!("{REFERENCE}{}", &written[ID_LETTERS - letters..]),
+            )
+        })
+        .collect()
+}
+
+/// By any tail long enough to tell it from the rest: one put since may have made the short one shared.
+pub(super) fn referred_called(ids: &[Ulid], said: &str) -> Option<Ulid> {
+    let said = said.trim().to_ascii_lowercase();
+    let tail = said.strip_prefix(REFERENCE)?;
+    if tail.len() < TAIL_AT_LEAST {
+        return None;
+    }
+    let mut found: Vec<Ulid> = ids
+        .iter()
+        .copied()
+        .filter(|id| id.to_string().to_ascii_lowercase().ends_with(tail))
+        .collect();
+    found.dedup();
+    match found.as_slice() {
+        [one] => Some(*one),
+        _ => None,
+    }
+}
+
 /// A journal note named by its whole id, as the index prints it. Only a reading opens one: no
 /// write takes a note as a `ref`.
 pub(super) fn note<'a>(task: &'a Task, said: &str) -> Option<&'a LogEntry> {
