@@ -138,7 +138,7 @@ fn what_goes_away_is_told_by_the_list_it_is_in_and_is_there_to_go() {
 fn a_permission_says_its_risk_and_what_narrows_it() {
     let all = permissions();
 
-    let served = TABLE.iter().filter(|one| crate::bridge::served(one.id));
+    let served = permission::all().filter(|one| published(one.id));
     assert_eq!(all.len(), served.count());
     assert_eq!(
         all["tasks.read"],

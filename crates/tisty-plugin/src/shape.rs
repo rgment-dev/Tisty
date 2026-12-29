@@ -6,14 +6,14 @@ use tisty_markdown::vocab;
 
 use crate::archive::LIMITS;
 use crate::around::{DocOption, FolderOption, Panel};
-use crate::bridge::served;
+use crate::bridge::published;
 use crate::contributes::ICONS;
 use crate::documents::INDICES;
 use crate::going::{Going, IN_MANIFEST};
 use crate::guide::TONGUES;
 use crate::libraries::SHARED;
 use crate::manifest::Said;
-use crate::permission::{EVENTS, Narrowing, Rule, TABLE};
+use crate::permission::{self, EVENTS, Narrowing, Rule};
 use crate::theme::Token;
 use crate::{
     RESERVED_IDS, RESERVED_PREFIX, ahead, bars, capture, cards, classified, contributes, create,
@@ -156,9 +156,8 @@ fn limits() -> Map<String, Value> {
 }
 
 fn permissions() -> Map<String, Value> {
-    TABLE
-        .iter()
-        .filter(|one| served(one.id))
+    permission::all()
+        .filter(|one| published(one.id))
         .map(|one| (one.id.to_owned(), permission(one)))
         .collect()
 }
@@ -174,6 +173,7 @@ fn permission(rule: &Rule) -> Value {
     }
     for (key, holds) in [
         ("optionalOnly", rule.optional_only),
+        ("reviewedOnly", rule.reviewed_only),
         ("changesTisty", rule.changes_tisty),
     ] {
         if holds {

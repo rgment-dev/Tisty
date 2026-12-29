@@ -12,6 +12,12 @@ fn document() -> Value {
     openrpc().unwrap()
 }
 
+/// The calls that are out: those of the next minor are held to the tests of its families.
+fn out(document: &Value) -> Vec<&Value> {
+    let all = document["methods"].as_array().unwrap().iter();
+    all.filter(|one| one["x-tisty-since"] == "1.0").collect()
+}
+
 fn method_of(document: &Value, name: &str) -> Value {
     document["methods"]
         .as_array()
@@ -150,8 +156,9 @@ fn the_coverage_check_names_a_method_left_out() {
 #[test]
 fn eight_methods_of_the_tasks_area_are_declared() {
     let document = document();
-    let tasks: BTreeSet<&str> = declared_names(&document)
+    let tasks: BTreeSet<&str> = out(&document)
         .into_iter()
+        .map(|one| one["name"].as_str().unwrap())
         .filter(|name| name.starts_with("tasks."))
         .collect();
     let expected = BTreeSet::from([
@@ -256,7 +263,7 @@ fn every_declared_method_is_known_to_the_bridge() {
     let names = declared_names(&document);
     assert!(!names.is_empty());
     for name in names {
-        let known = Method::named(name).is_some()
+        let known = bridged(name).is_some()
             || WINDOW_METHODS.iter().any(|(one, _)| *one == name)
             || PLUGIN_METHODS.iter().any(|(one, _)| *one == name)
             || FREE.contains(&name);
@@ -270,7 +277,8 @@ fn the_permission_and_risk_told_match_the_bridge_and_the_table() {
     for method in document["methods"].as_array().unwrap() {
         let name = method["name"].as_str().unwrap();
         let told = &method["x-tisty-permissions"];
-        let asked = match Method::named(name) {
+        let asked = match bridged(name) {
+            Some(known) if known.is_free() => None,
             Some(known) => Some(known.permission()),
             None => {
                 WINDOW_METHODS
@@ -288,7 +296,7 @@ fn the_permission_and_risk_told_match_the_bridge_and_the_table() {
             continue;
         };
         let rule = rule_of(id).unwrap();
-        let beside = Method::named(name).map_or(&[][..], Method::beside);
+        let beside = bridged(name).map_or(&[][..], Method::beside);
         let either = EITHER.iter().find(|(one, _)| *one == name);
         let others: Vec<&str> = either
             .map_or(&[][..], |(_, others)| others)
@@ -345,6 +353,8 @@ fn every_published_word_keeps_its_number() {
         ("barred", 14),
         ("absent", 15),
         ("not-running", 16),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        ("off", 17),
     ]);
     let document = document();
     let published: BTreeMap<&str, i64> = document["components"]["errors"]
@@ -559,12 +569,14 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
         "linked.list",
         "permissions.changed",
         "ping",
+        "places.list",
         "platform.listWsl",
         "settings.changed",
         "settings.get",
         "store.list",
         "sync.check",
         "sync.run",
+        "talks.check",
         "tasks.listLists",
         "ui.leave",
     ];
@@ -675,10 +687,9 @@ fn an_optional_argument_is_not_nullable_but_a_nullable_answer_field_is() {
 
 #[test]
 fn what_asks_the_person_tells_no_wait_and_says_so() {
-    let asks: Vec<Value> = document()["methods"]
-        .as_array()
-        .unwrap()
-        .iter()
+    let document = document();
+    let asks: Vec<Value> = out(&document)
+        .into_iter()
         .filter(|one| one["x-tisty-asks-the-person"] == true)
         .inspect(|one| assert!(one["x-tisty-limits"].get("timeoutMs").is_none(), "{one}"))
         .map(|one| one["name"].clone())

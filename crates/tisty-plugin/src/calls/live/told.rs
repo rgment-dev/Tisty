@@ -1,0 +1,84 @@
+use serde_json::json;
+
+use super::*;
+use crate::calls::Refused;
+use crate::calls::contract::{Described, Example, Made, Text, Who};
+use crate::calls::things::told::{INVALID, NEXT};
+
+pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
+    made.method::<LiveWatch>()?;
+    made.method::<LiveChanged>()?;
+    made.method::<LiveDrop>()?;
+    Ok(())
+}
+
+impl Described for LiveWatch {
+    const TEXT: Text = Text {
+        summary: "Asks for something Tisty holds, and hears of it each time it changes.",
+        description: "Any call that reads what Tisty already knows, with the permission of that call. live.changed brings it whole the first time, and again on each change: with no pages, nothing twice and nothing old. It ends when the page closes. Neither the network nor a program can be watched.",
+        result: "watching",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks the permission of that call.",
+            ),
+            (
+                Refused::Invalid,
+                "What it sends is not what that call takes. data.field names it.",
+            ),
+            (Refused::Unfit, "That call cannot be watched."),
+            (Refused::Full, "The page watches too many things."),
+        ],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Watching>> {
+        vec![Example {
+            name: "The open tasks",
+            args: json!({ "method": "tasks.list", "args": { "status": "open" } }),
+            value: Watching {
+                watch: "w-1".to_owned(),
+            },
+        }]
+    }
+}
+
+impl Described for LiveChanged {
+    const TEXT: Text = Text {
+        summary: "Brings what the plugin watches, the first time and each time it changes.",
+        description: "While the page has not answered one, the next ones are told together, and none is lost.",
+        who: Who::Plugin,
+        result: "nothing",
+        refusals: &[],
+        limits: &[("timeoutMs", TOLD_WITHIN_MS)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<()>> {
+        vec![Example {
+            name: "The tasks, whole",
+            args: json!({ "watch": "w-1", "kind": "whole", "value": { "items": [], "next": null } }),
+            value: (),
+        }]
+    }
+}
+
+impl Described for LiveDrop {
+    const TEXT: Text = Text {
+        summary: "Stops watching.",
+        description: "One that is over already is no error.",
+        result: "nothing",
+        refusals: &[INVALID],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<()>> {
+        vec![Example {
+            name: "One of them",
+            args: json!({ "watch": "w-1" }),
+            value: (),
+        }]
+    }
+}

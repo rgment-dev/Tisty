@@ -55,6 +55,7 @@ use super::{
 };
 use crate::api;
 use crate::bridge::{FREE, Method, PLUGIN_METHODS, WINDOW_METHODS};
+use crate::family::{self, Does};
 use crate::going::{CALLS, Going};
 use crate::permission::{Rule, rule_of};
 use crate::shape;
@@ -142,8 +143,14 @@ const DATA: &[(Refused, Schema)] = &[
     (Refused::Full, SchemaGenerator::subschema_for::<FullData>),
 ];
 
+/// The call as the bridge knows it, or as the next minor names it before Tisty has what answers it.
+fn bridged(name: &str) -> Option<Method> {
+    Method::named(name).or_else(|| family::door(name).map(Method::Next))
+}
+
 fn permission(name: &str) -> Result<Option<&'static Rule>, String> {
-    let id = match Method::named(name) {
+    let id = match bridged(name) {
+        Some(method) if method.is_free() => None,
         Some(method) => Some(method.permission()),
         None => WINDOW_METHODS
             .iter()
@@ -187,9 +194,9 @@ fn writes(name: &str) -> bool {
     )
 }
 
-fn limits(asks: bool, name: &str, text: &Text) -> Map<String, Value> {
+fn limits(asks: bool, writes: bool, text: &Text) -> Map<String, Value> {
     let mut all = Map::new();
-    if !asks && !writes(name) {
+    if !asks && !writes {
         all.insert("timeoutMs".to_owned(), json!(LONGEST_WAIT_MS));
     }
     if text.who == Who::Tisty {
@@ -385,7 +392,7 @@ fn refusal() -> Value {
     })
 }
 
-struct Made {
+pub(super) struct Made {
     going: &'static [Going],
     asked: SchemaGenerator,
     given: SchemaGenerator,
@@ -432,7 +439,7 @@ impl Made {
         }
     }
 
-    fn method<C: Described>(&mut self) -> Result<(), String>
+    pub(super) fn method<C: Described>(&mut self) -> Result<(), String>
     where
         C::Value: JsonSchema,
     {
@@ -445,9 +452,9 @@ impl Made {
             each.collect::<Result<Vec<_>, String>>()
         };
         let mut others = rules(C::OR)?;
-        others.extend(rules(Method::named(name).map_or(&[][..], Method::beside))?);
+        others.extend(rules(bridged(name).map_or(&[][..], Method::beside))?);
         let mut also = rules(C::ALSO)?;
-        also.extend(Method::named(name).and_then(Method::also).and_then(rule_of));
+        also.extend(bridged(name).and_then(Method::also).and_then(rule_of));
         let mut of = Vec::from_iter(permission(name)?);
         let needs = if others.is_empty() { "all" } else { "any" };
         match others.is_empty() {
@@ -459,10 +466,13 @@ impl Made {
         if !also.is_empty() {
             permissions["also"] = said(also);
         }
-        let may = rules(C::MAY)?;
+        let door = family::door(name);
+        let does = |what| door.is_some_and(|one| one.does == what);
+        let may = rules(door.map_or(C::MAY, |one| one.may))?;
         if !may.is_empty() {
             permissions["may"] = said(may);
         }
+        let asks = C::ASKS_THE_PERSON || does(Does::Asks);
         told(name, text.summary)?;
         let type_name = C::schema_name();
         self.asked.subschema_for::<C>();
@@ -523,12 +533,15 @@ impl Made {
             }],
             "x-tisty-args": { "$ref": format!("#{SCHEMAS}/{args}") },
             "x-tisty-permissions": permissions,
-            "x-tisty-limits": limits(C::ASKS_THE_PERSON, name, &text),
+            "x-tisty-limits": limits(asks, writes(name) || does(Does::Writes), &text),
             "x-tisty-since": text.since,
             "x-tisty-errors": whens,
         });
-        if C::ASKS_THE_PERSON {
+        if asks {
             method["x-tisty-asks-the-person"] = json!(true);
+        }
+        if door.is_some_and(|one| !one.ready) {
+            method["x-tisty-not-yet"] = json!(true);
         }
         if let Some(going) = self.going.iter().find(|one| one.name == name) {
             method["deprecated"] = json!(true);
@@ -743,7 +756,28 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<UiOpen>()?;
     made.method::<UiSave>()?;
     made.method::<UiSetItems>()?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    next(&mut made)?;
     made.whole()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn next(made: &mut Made) -> Result<(), String> {
+    super::activity::told::all(made)?;
+    super::clock::told::all(made)?;
+    super::device::told::all(made)?;
+    super::drafts::told::all(made)?;
+    super::files::told::all(made)?;
+    super::filing::told::all(made)?;
+    super::history::told::all(made)?;
+    super::live::told::all(made)?;
+    super::mirror::told::all(made)?;
+    super::network::told::all(made)?;
+    super::reviews::told::all(made)?;
+    super::scripts::told::all(made)?;
+    super::talks::told::all(made)?;
+    super::tending::told::all(made)?;
+    Ok(())
 }
 
 #[cfg(test)]

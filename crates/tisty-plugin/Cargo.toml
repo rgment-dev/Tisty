@@ -31,6 +31,9 @@ unicode-normalization.workspace = true
 url.workspace = true
 zip.workspace = true
 
+[build-dependencies]
+tisty-flags.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
 tisty-core.workspace = true

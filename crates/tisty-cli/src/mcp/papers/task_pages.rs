@@ -228,12 +228,16 @@ fn settled(paths: &Paths, id: TaskId, page: &PageWrite) -> Result<String, Refuse
         return boxes_back(paths, id, page, &kept);
     }
     let asked = ops.clone();
+    // The boxes of a page an agent told become steps, and their words stay the agent's.
+    let telling = state.telling_of(page.file);
     let written = store
-        .write_unless(ops, |events| {
-            let held = State::replay(events);
-            held.tasks
-                .get(&id)
-                .is_none_or(|now| !now.is_open() || broken_rule(now, &asked).is_some())
+        .telling_while(telling, |store| {
+            store.write_unless(ops, |events| {
+                let held = State::replay(events);
+                held.tasks
+                    .get(&id)
+                    .is_none_or(|now| !now.is_open() || broken_rule(now, &asked).is_some())
+            })
         })
         .map_err(hitch)?;
     if written.is_none() {

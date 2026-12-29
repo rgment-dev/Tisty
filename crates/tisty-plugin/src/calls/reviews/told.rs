@@ -1,0 +1,127 @@
+use serde_json::json;
+
+use super::*;
+use crate::calls::Refused;
+use crate::calls::contract::{Described, Example, Made, Text};
+use crate::calls::things::told::{
+    AT, BEHIND, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
+};
+use crate::calls::things::{Maker, Outcome};
+
+fn thing(said: serde_json::Value) -> Thing {
+    serde_json::from_value(said).expect("the example is a thing")
+}
+
+pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
+    made.method::<ReviewsPropose>()?;
+    made.method::<ReviewsList>()?;
+    made.method::<ReviewsOpen>()?;
+    made.method::<ReviewsDrop>()?;
+    Ok(())
+}
+
+impl Described for ReviewsPropose {
+    const TEXT: Text = Text {
+        summary: "Proposes a change to a document, or a new one, without writing it.",
+        description: "It waits until the person takes it or leaves it, so it always answers waiting.",
+        result: "proposed",
+        refusals: &[DENIED, INVALID, MISSING, CHANGED, LOCKED, BEHIND, FULL],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "A change to a document",
+            args: json!({ "of": { "doc": DOC }, "text": "# Trip\n\nBring the map.", "print": "c01d", "why": "The map was missing." }),
+            value: Settled {
+                answer: Outcome::Waiting,
+                things: vec![],
+                print: None,
+                review: Some("r-41".to_owned()),
+            },
+        }]
+    }
+}
+
+impl Described for ReviewsList {
+    const TEXT: Text = Text {
+        summary: "Lists what waits for the person to decide.",
+        description: "Only of what the plugin may read.",
+        result: "reviews",
+        refusals: &[DENIED, INVALID, MISSING],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Listed<ReviewCard>>> {
+        vec![Example {
+            name: "One change",
+            args: json!({}),
+            value: Listed::whole(vec![ReviewCard {
+                review: "r-41".to_owned(),
+                kind: ReviewKind::Change,
+                of: Some(thing(json!({ "doc": DOC }))),
+                by: MadeBy {
+                    kind: Maker::Agent,
+                    name: Some("Helper".to_owned()),
+                },
+                at: AT.to_owned(),
+                said: "A change to Trip".to_owned(),
+                mine: false,
+            }]),
+        }]
+    }
+}
+
+impl Described for ReviewsOpen {
+    const TEXT: Text = Text {
+        summary: "Opens the window where the person decides.",
+        description: "It may mark an answer to begin with, and the person decides. It never tells what they chose: reviews.list no longer brings it once they have.",
+        result: "opened",
+        refusals: &[NO_CLICK, INVALID, MISSING],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Opened>> {
+        vec![Example {
+            name: "With one marked",
+            args: json!({ "review": "r-41", "suggest": "merge" }),
+            value: Opened {
+                answer: Outcome::Done,
+            },
+        }]
+    }
+}
+
+impl Described for ReviewsDrop {
+    const TEXT: Text = Text {
+        summary: "Takes back something the plugin itself proposed.",
+        description: "",
+        result: "dropped",
+        refusals: &[
+            DENIED,
+            INVALID,
+            (
+                Refused::Missing,
+                "It is not there any more, or it is not the plugin's.",
+            ),
+        ],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "One that is no longer needed",
+            args: json!({ "review": "r-41" }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![],
+                print: None,
+                review: None,
+            },
+        }]
+    }
+}

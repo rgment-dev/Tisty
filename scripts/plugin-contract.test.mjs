@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv";
-import { indexOf, numbersOf, pageOf, typeOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, typeOf, typesOf, waitsOf } from "./plugin-contract.mjs";
 import { packageOf } from "./plugin-kit.mjs";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -359,4 +359,36 @@ test("the page of what goes away says it, with what to use", () => {
   const page = pageOf(said.methods.find((one) => one.name === "docs.list"), said, words);
   assert.ok(page.includes("**It goes away in the next major version.** Since 1.1: use docs.search."));
   assert.ok(page.includes("**It goes away.** Since 1.2: use folders."));
+});
+
+const grown = (change = () => {}) =>
+  broken((it) => {
+    const some = it.methods.find((one) => !one["x-implemented-by"].includes("plugin"));
+    it.methods.push({ ...structuredClone(some), name: "clock.look", "x-tisty-args": { $ref: "#/components/schemas/ClockLookArgs" } });
+    it.components.schemas.ClockLookArgs = { type: "object", description: "Nothing.", properties: {} };
+    change(it);
+  });
+
+test("what the next minor gained is told over the one before, and nothing of that one is told twice", () => {
+  const files = gainedOf(contract, grown());
+  assert.deepEqual(Object.keys(files).sort(), ["calls.ts", "clock.ts", "index.ts"]);
+  assert.match(files["clock.ts"], /^export (?:interface|type) ClockLookArgs/m);
+  const said = files["calls.ts"];
+  assert.match(said, /^import type \{ ClockLookArgs \} from "\.\/clock";$/m);
+  assert.match(said, /^import type \* as Before from "tisty-api";$/m);
+  assert.match(said, /^export interface TistyMethods extends Before\.TistyMethods \{$/m);
+  const calls = [...said.matchAll(/^ {2}"([a-z]+\.\w+)":/gm)].map(([, name]) => name);
+  assert.deepEqual(calls, ["clock.look"]);
+  assert.ok(!said.includes("TistyCall"), said);
+});
+
+test("a call the next minor takes away is an error of the types, not a call less", () => {
+  const less = grown((it) => it.methods.splice(it.methods.findIndex((one) => !one["x-implemented-by"].includes("plugin")), 1));
+  assert.throws(() => gainedOf(contract, less), /no longer says what the minor before it does/);
+});
+
+test("only a call that already answers is a door the window lets through", () => {
+  assert.match(doorsOf(grown(), contract), /^ {2}"clock\.look": \{ any: \[.*\], does: "\w+" \},$/m);
+  const waiting = grown((it) => (it.methods.at(-1)["x-tisty-not-yet"] = true));
+  assert.match(doorsOf(waiting, contract), /DOORS: Readonly<Record<string, Door>> = \{\};/);
 });

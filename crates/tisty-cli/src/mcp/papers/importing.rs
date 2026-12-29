@@ -465,13 +465,16 @@ fn came_home(paths: &Paths, id: TaskId, body: &str) -> Result<Value, Refused> {
     }
     if !ops.is_empty() {
         let asked = ops.clone();
+        let telling = state.telling_of(file.as_deref().unwrap_or_default());
         let written = store
-            .write_unless(ops, |events| {
-                let held = tisty_core::State::replay(events);
-                held.tasks.get(&id).is_none_or(|now| {
-                    !still_in_sight(now)
-                        || now.resolved.is_some()
-                        || broken_rule(now, &asked).is_some()
+            .telling_while(telling, |store| {
+                store.write_unless(ops, |events| {
+                    let held = tisty_core::State::replay(events);
+                    held.tasks.get(&id).is_none_or(|now| {
+                        !still_in_sight(now)
+                            || now.resolved.is_some()
+                            || broken_rule(now, &asked).is_some()
+                    })
                 })
             })
             .map_err(hitch)?;

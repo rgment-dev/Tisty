@@ -177,6 +177,9 @@ pub struct Paper {
     /// goes next, rather than turning native by passing through here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub guest: bool,
+    /// Something in it was told by a plugin that conversed with an agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talked: bool,
     /// The file of the anchor whose languages it is one of, when that one travels too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub translation_of: Option<String>,
@@ -241,6 +244,8 @@ pub struct Landed {
     pub missed: usize,
     pub signer: Option<Claimed>,
     pub broken: bool,
+    /// Which of what is to be written an agent may have told.
+    pub talked: BTreeSet<DocId>,
 }
 
 mod lock;
@@ -426,6 +431,7 @@ fn filled(
                     }),
                     locked: one.locked,
                     guest: one.guest,
+                    talked: one.talked,
                     edited_in,
                     editors,
                 }
@@ -885,6 +891,10 @@ fn taken_in(
         };
         let id = Ulid::generate();
         named.insert(paper.file.clone(), (made.id.clone(), id));
+
+        if paper.talked {
+            landed.talked.insert(id);
+        }
 
         let order = crate::order::last_of(
             state

@@ -104,6 +104,21 @@ impl Handing {
 }
 
 impl Op {
+    /// The words it writes, by the id their mark is kept under: a document, a task, a step or a note.
+    pub fn words(&self) -> Option<ulid::Ulid> {
+        match self {
+            Self::DocAdd { id, .. } | Self::DocSaid { id, .. } => Some(*id),
+            Self::TaskAdd { id, .. } | Self::TaskDescribe { id, .. } => Some(*id),
+            Self::TaskUpdate { id, d } => d.title.is_some().then_some(*id),
+            Self::StepAdd { d, .. } => Some(d.step),
+            Self::StepText { d, .. } => Some(d.step),
+            Self::StepDrop { d, .. } => Some(d.step),
+            Self::TaskLog { d, .. } => Some(d.entry),
+            Self::TaskLogEdit { d, .. } => Some(d.entry),
+            _ => None,
+        }
+    }
+
     /// Whether it says the person approved the words it tells of.
     pub fn approves(&self) -> bool {
         match self {

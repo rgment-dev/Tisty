@@ -466,7 +466,8 @@ fn written_on(
                 Op::DocAdd { d, .. } => d.file.clone(),
                 _ => return Ok(()),
             };
-            store.write_one(op)?;
+            let telling = state.telling(std::slice::from_ref(&op));
+            store.telling_while(telling, |store| store.write_one(op))?;
             state = State::replay(&store.read_all()?);
             (file, created)
         }

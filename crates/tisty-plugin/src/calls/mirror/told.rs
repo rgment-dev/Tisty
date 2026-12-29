@@ -1,0 +1,221 @@
+use serde_json::json;
+
+use super::*;
+use crate::calls::Refused;
+use crate::calls::contract::{Described, Example, Made, Text, Who};
+use crate::calls::things::Outcome;
+use crate::calls::things::told::{
+    BARRED, BEHIND, CHANGED, DENIED, DOC, ID, INVALID, MISSING, NEXT, NO_CLICK,
+};
+
+fn thing(said: serde_json::Value) -> Thing {
+    serde_json::from_value(said).expect("the example is a thing")
+}
+
+pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
+    made.method::<MirrorSet>()?;
+    made.method::<MirrorList>()?;
+    made.method::<MirrorRun>()?;
+    made.method::<MirrorPause>()?;
+    made.method::<MirrorDrop>()?;
+    made.method::<MirrorShape>()?;
+    Ok(())
+}
+
+impl Described for MirrorSet {
+    const TEXT: Text = Text {
+        summary: "Keeps things of Tisty and files outside it in step, in one way or both.",
+        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings.",
+        result: "set",
+        refusals: &[
+            NO_CLICK,
+            INVALID,
+            MISSING,
+            BARRED,
+            (
+                Refused::Unfit,
+                "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.obeyed or mirror.runnable, or one Tisty never touches.",
+            ),
+            (
+                Refused::Changed,
+                "A file changed while the person looked, so nothing was written.",
+            ),
+            (
+                Refused::Full,
+                "There are too many mirrors, or another one already keeps a file of these.",
+            ),
+        ],
+        limits: &[("mirrors", MOST_AT_ONCE as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<MirrorsSet>> {
+        vec![
+            Example {
+                name: "The documents of a folder, by what a field says",
+                args: json!({ "mirrors": [{ "from": { "every": { "folder": ID, "fields": { "status": "ready" } } }, "to": [{ "place": "inbox", "path": "{status}/{title}.md" }], "way": "out" }] }),
+                value: MirrorsSet {
+                    answer: Outcome::Done,
+                    mirrors: vec!["notes".to_owned()],
+                    changes: vec![MirrorChange {
+                        of: Some(thing(json!({ "doc": DOC }))),
+                        to: thing(json!({ "place": "inbox", "file": "trip.md" })),
+                        does: MirrorDoes::Create,
+                    }],
+                    more: false,
+                },
+            },
+            Example {
+                name: "What would change, with nothing written",
+                args: json!({ "mirrors": [{ "from": { "things": [{ "doc": DOC }] }, "to": [{ "place": "inbox", "path": "settings.json", "part": { "kind": "key", "at": "notes.trip" } }], "way": "both" }], "try": true }),
+                value: MirrorsSet {
+                    answer: Outcome::Done,
+                    mirrors: vec![],
+                    changes: vec![MirrorChange {
+                        of: Some(thing(json!({ "doc": DOC }))),
+                        to: thing(json!({ "place": "inbox", "file": "trip.md" })),
+                        does: MirrorDoes::Create,
+                    }],
+                    more: false,
+                },
+            },
+        ]
+    }
+}
+
+impl Described for MirrorList {
+    const TEXT: Text = Text {
+        summary: "Lists what the plugin's mirrors keep in step, and how each thing stands.",
+        description: "Each comes with the worst of its files, why, and what can be done, in the person's language.",
+        result: "mirrors",
+        refusals: &[DENIED, INVALID, MISSING],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Listed<MirrorCard>>> {
+        vec![Example {
+            name: "One that clashes",
+            args: json!({ "of": { "doc": DOC } }),
+            value: Listed::whole(vec![MirrorCard {
+                mirror: "notes".to_owned(),
+                of: Some(thing(json!({ "doc": DOC }))),
+                way: MirrorWay::Both,
+                state: MirrorState::ChangedBoth,
+                said: "It changed here and in the file.".to_owned(),
+                may: vec![MirrorMay::Review, MirrorMay::Pause, MirrorMay::Drop],
+                review: Some("r-41".to_owned()),
+                ends: vec![MirrorEnd {
+                    to: thing(json!({ "place": "inbox", "file": "trip.md" })),
+                    part: None,
+                    state: MirrorState::ChangedBoth,
+                    against: None,
+                    said: "It changed here and in the file.".to_owned(),
+                }],
+            }]),
+        }]
+    }
+}
+
+impl Described for MirrorRun {
+    const TEXT: Text = Text {
+        summary: "Looks at the mirrors and brings them up to date now.",
+        description: "Tisty already does it by itself soon after something changes.",
+        result: "ran",
+        refusals: &[DENIED, INVALID, MISSING, BARRED, BEHIND],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<MirrorRan>> {
+        vec![Example {
+            name: "All of them",
+            args: json!({}),
+            value: MirrorRan {
+                answer: Outcome::Done,
+                changes: vec![],
+                more: false,
+            },
+        }]
+    }
+}
+
+impl Described for MirrorPause {
+    const TEXT: Text = Text {
+        summary: "Pauses the plugin's mirrors on this computer, or goes on with them.",
+        description: "The person sees it in Settings, and may do the same there.",
+        result: "paused",
+        refusals: &[DENIED, INVALID, MISSING],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "One of them",
+            args: json!({ "mirror": "notes", "paused": true }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![],
+                print: None,
+                review: None,
+            },
+        }]
+    }
+}
+
+impl Described for MirrorDrop {
+    const TEXT: Text = Text {
+        summary: "Undoes a mirror. Its files stay, or go if the person agrees.",
+        description: "What it kept in Tisty stays.",
+        result: "dropped",
+        refusals: &[DENIED, INVALID, MISSING, BARRED, CHANGED],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "The files stay",
+            args: json!({ "mirror": "notes" }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![],
+                print: None,
+                review: None,
+            },
+        }]
+    }
+}
+
+impl Described for MirrorShape {
+    const TEXT: Text = Text {
+        summary: "Turns a piece of a file into Markdown, or back.",
+        description: "Only of a mirror that says shaped, for a format Tisty does not know. The plugin keeps nothing between two pieces: Tisty cuts, joins and keeps.",
+        who: Who::Plugin,
+        result: "shaped",
+        refusals: &[(
+            Refused::Unfit,
+            "The plugin does not know what to do with the piece. data.reason says why, for the person.",
+        )],
+        limits: &[
+            ("timeoutMs", SHAPED_WITHIN_MS),
+            ("textCharacters", LONGEST_SHAPED as u64),
+        ],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Shaped>> {
+        vec![Example {
+            name: "One line of a log",
+            args: json!({ "mirror": "notes", "of": { "place": "inbox", "file": "log.jsonl" }, "text": "{\"said\":\"Hello\"}", "into": "markdown" }),
+            value: Shaped {
+                items: vec![ShapedOne {
+                    key: None,
+                    text: "Hello".to_owned(),
+                    fields: crate::calls::things::Named(std::collections::BTreeMap::new()),
+                }],
+            },
+        }]
+    }
+}

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tisty_core::api::tasks::capture::Plan;
 use tisty_core::api::tasks::sourced;
-use tisty_core::event::{LogAdd, StepAdd, TaskAdd, Whence};
+use tisty_core::event::{LogAdd, StepAdd, TaskAdd, Telling, Whence};
 use tisty_core::model::{DateSpec, ListId};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, Task, TaskId};
 use tisty_plugin::bridge::{Method, Target, reaches};
@@ -60,6 +60,7 @@ pub struct Planned {
     pub ops: Vec<Op>,
     /// The page the task comes from, which makes one alone.
     pub from: Option<String>,
+    telling: Telling,
 }
 
 impl Planned {
@@ -69,6 +70,7 @@ impl Planned {
             about: task,
             ops,
             from: None,
+            telling: Telling::None,
         }
     }
 }
@@ -340,14 +342,13 @@ fn noted(state: &State, record: &Installed, args: &Value) -> Result<Planned, Fau
     let TasksAddNote { task, text } = tisty_plugin::calls::read(args)?;
     let task = task_of(state, record, task)?;
     let note = Ulid::generate();
+    let ops = vec![Op::TaskLog {
+        id: task.id,
+        d: LogAdd::new(note, text.as_str()),
+    }];
     Ok(Planned {
         named: note,
-        about: task.id,
-        ops: vec![Op::TaskLog {
-            id: task.id,
-            d: LogAdd::new(note, text.as_str()),
-        }],
-        from: None,
+        ..Planned::on(task.id, ops)
     })
 }
 
@@ -368,10 +369,11 @@ pub fn planned(
 }
 
 // The same door the MCP is held to decides, so a plugin never has more than an assistant.
-fn let_in(state: &State, agent: &DeviceId, planned: Planned) -> Result<Planned, Fault> {
+fn let_in(state: &State, agent: &DeviceId, mut planned: Planned) -> Result<Planned, Fault> {
     if !planned.ops.iter().all(|op| state.door_lets(agent, op)) {
         return Err(Refused::Unfit.into());
     }
+    planned.telling = state.telling(&planned.ops);
     Ok(planned)
 }
 
@@ -407,6 +409,7 @@ pub fn written(
         way: None,
         talks: crate::plugin_docs::converses(record),
     }));
+    store.telling(planned.telling);
     match planned.from {
         None => {
             let about = planned.about;

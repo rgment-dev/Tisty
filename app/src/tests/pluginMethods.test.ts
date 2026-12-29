@@ -15,13 +15,16 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { docAddress } from "../api/documents";
+import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginCall, pluginCancel } from "../api/plugins";
 import { t } from "../locales";
-import { NUMBERS } from "../plugins/api";
 import { BridgeRefusal, granted, openBridge, type Refusal } from "../plugins/bridge";
+import { handOf } from "../plugins/gesture";
 import { setGroups } from "../plugins/linksSeen";
 import { DRAFTS, KEEPS, READS, reads, SENDS, SHOWS, WRITES } from "../plugins/methods";
+import { nextMethods } from "../plugins/next";
 import { drawnHere } from "../plugins/pictured";
+import { DOORS, NUMBERS } from "../plugins/served";
 import { dismissed, useWrote, type Wrote } from "../plugins/wrote";
 import { above } from "./above";
 
@@ -43,11 +46,27 @@ beforeEach(() => {
   cancel.mockClear();
 });
 
+const doorsThat = (some: (does: string) => boolean) =>
+  Object.entries(DOORS).flatMap(([name, { does }]) => (some(does) ? [name] : []));
+
+it("has a window for every call of the next minor that asks the person", () => {
+  const plugin = { id: "acme", name: "Acme", granted: [], hears: [] } as unknown as OpenPlugin;
+  const shown = nextMethods(
+    plugin,
+    handOf(() => true),
+    () => true,
+  );
+  const asks = doorsThat((does) => does === "asks");
+  expect(asks.filter((name) => !(name in shown))).toEqual([]);
+});
+
 describe("reads", () => {
   it("makes a method of each read and each store call with its permission", () => {
     const methods = reads("kanban-board");
     const all = { ...READS, ...KEEPS, ...SENDS, ...WRITES, ...DRAFTS, ...SHOWS };
-    expect(Object.keys(methods).sort()).toEqual(Object.keys(all).sort());
+    expect(Object.keys(methods).sort()).toEqual(
+      [...Object.keys(all), ...doorsThat((does) => does !== "asks")].sort(),
+    );
     for (const [name, permission] of Object.entries(all)) {
       expect(methods[name].permission).toBe(permission);
     }

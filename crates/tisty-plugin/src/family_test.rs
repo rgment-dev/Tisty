@@ -1,0 +1,351 @@
+use std::collections::BTreeSet;
+
+use super::*;
+use crate::Refusal;
+use crate::bridge::{FREE, METHODS, Method, PLUGIN_METHODS, WINDOW_METHODS, published, served};
+use crate::manifest::read;
+use crate::permission::{Class, TABLE, rule_of};
+use crate::record::{Installed, Standing};
+use crate::trust::Provenance;
+
+const PERMISSIONS: [(&str, Class); 30] = [
+    ("activity.read", Class::Medium),
+    ("clock.own", Class::Minimal),
+    ("device.record", Class::Risky),
+    ("docs.add", Class::Medium),
+    ("docs.organize", Class::Medium),
+    ("files.add", Class::Medium),
+    ("files.attached", Class::Medium),
+    ("files.attached-content", Class::Risky),
+    ("files.pick", Class::Medium),
+    ("files.read", Class::Risky),
+    ("history.keep", Class::Minimal),
+    ("history.read", Class::Risky),
+    ("history.restore", Class::Medium),
+    ("mirror.in", Class::Risky),
+    ("mirror.obeyed", Class::Critical),
+    ("mirror.out", Class::Critical),
+    ("mirror.runnable", Class::Critical),
+    ("network.local", Class::Risky),
+    ("network.signIn", Class::Risky),
+    ("network.site", Class::Risky),
+    ("processes.keep", Class::Critical),
+    ("reviews.propose", Class::Minimal),
+    ("reviews.read", Class::Medium),
+    ("secrets.pass", Class::Critical),
+    ("sends.confirmed", Class::Critical),
+    ("store.synced", Class::Minimal),
+    ("talks.open", Class::Critical),
+    ("talks.send", Class::Critical),
+    ("tasks.change", Class::Medium),
+    ("tasks.close", Class::Medium),
+];
+
+const DELICATE: [&str; 7] = [
+    "device.record",
+    "mirror.obeyed",
+    "mirror.runnable",
+    "network.local",
+    "secrets.pass",
+    "sends.confirmed",
+    "talks.send",
+];
+
+fn asking(id: &str, required: bool) -> Vec<u8> {
+    serde_json::json!({
+        "id": "kanban-board", "name": "Kanban", "version": "1.0.0", "api": "1.1.0",
+        "description": "A board.", "author": { "name": "Ana", "url": "https://example.com" },
+        "repository": "https://example.com/kanban", "license": "MIT", "tisty": ">=1.0.0",
+        "platforms": ["windows"], "contributes": {},
+        "permissions": [{ "id": id, "required": required, "why": "It needs it." }],
+    })
+    .to_string()
+    .into_bytes()
+}
+
+#[test]
+fn every_permission_of_the_next_minor_has_the_risk_that_was_agreed() {
+    let mut named: Vec<(&str, Class)> = rules().map(|one| (one.id, one.class)).collect();
+    named.sort_unstable();
+    assert_eq!(named, PERMISSIONS);
+}
+
+#[test]
+fn a_delicate_one_is_never_asked_for_at_install() {
+    let mut optional: Vec<&str> = rules()
+        .filter(|one| one.optional_only)
+        .map(|one| one.id)
+        .collect();
+    optional.sort_unstable();
+    assert_eq!(optional, DELICATE);
+    for id in DELICATE {
+        assert!(read(&asking(id, true)).is_err(), "{id}");
+        assert!(read(&asking(id, false)).is_ok(), "{id}");
+    }
+}
+
+#[test]
+fn none_is_kept_for_tisty_s_own_plugins() {
+    assert!(rules().all(|one| !one.changes_tisty && Provenance::Reviewed.allows(one)));
+    let reviewed: Vec<&str> = rules()
+        .filter(|one| !Provenance::Loose.allows(one))
+        .map(|one| one.id)
+        .collect();
+    assert_eq!(reviewed, ["talks.open", "talks.send"]);
+    assert!(rules().all(|one| one.reviewed_only != Provenance::Listed.allows(one)));
+}
+
+/// Whether some of what opens it is given, with only those permissions about.
+fn opens(door: &Door, given: impl Fn(&str) -> bool) -> bool {
+    door.any.is_empty() || door.any.iter().any(|id| given(id))
+}
+
+#[test]
+fn each_family_answers_with_all_the_others_off() {
+    for family in FAMILIES {
+        let own = |id: &str| family.permissions.iter().any(|one| one.rule.id == id);
+        let out = |id: &str| TABLE.iter().any(|one| one.id == id);
+        for door in family.doors {
+            assert!(opens(door, |id| own(id) || out(id)), "{}", door.name);
+        }
+    }
+}
+
+#[test]
+fn taking_the_permissions_of_one_family_away_shuts_no_other() {
+    for gone in FAMILIES.iter().filter(|one| !one.permissions.is_empty()) {
+        let taken = |id: &str| gone.permissions.iter().any(|one| one.rule.id == id);
+        let others = FAMILIES
+            .iter()
+            .filter(|one| !std::ptr::eq(one.doors, gone.doors) || one.doors.is_empty());
+        for door in others.flat_map(|one| one.doors) {
+            assert!(opens(door, |id| !taken(id)), "{}", door.name);
+        }
+    }
+}
+
+#[test]
+fn no_family_names_another_in_what_it_declares() {
+    let calls = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/calls");
+    let named: Vec<String> = std::fs::read_dir(&calls)
+        .unwrap()
+        .filter_map(|one| one.unwrap().file_name().into_string().ok())
+        .filter_map(|name| name.strip_suffix(".rs").map(str::to_owned))
+        .collect();
+    let read = |name: &str| std::fs::read_to_string(calls.join(format!("{name}.rs"))).unwrap();
+    let families: Vec<&String> = named
+        .iter()
+        .filter(|name| read(name).contains("pub const FAMILY"))
+        .collect();
+    assert_eq!(families.len(), FAMILIES.len());
+    for one in &families {
+        for other in families.iter().filter(|other| other != &one) {
+            let reached = read(one).contains(&format!("{other}::"));
+            assert!(!reached, "{one} takes from {other}");
+        }
+    }
+}
+
+#[test]
+fn forty_nine_calls_are_named_once_and_none_was_there_before() {
+    let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
+    assert_eq!((doors().count(), names.len()), (49, 49));
+    let before = METHODS
+        .iter()
+        .map(|(name, _)| *name)
+        .chain(WINDOW_METHODS.iter().map(|(name, _)| *name))
+        .chain(PLUGIN_METHODS.iter().map(|(name, _)| *name))
+        .chain(FREE.iter().copied())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(names.intersection(&before).count(), 0);
+    let ids: BTreeSet<&str> = rules().chain(TABLE).map(|one| one.id).collect();
+    assert_eq!(ids.len(), rules().count() + TABLE.len());
+}
+
+#[test]
+fn every_permission_a_call_names_is_there() {
+    for one in doors() {
+        for id in one.any.iter().chain(one.may) {
+            assert!(rule_of(id).is_some(), "{} asks for {id}", one.name);
+        }
+    }
+}
+
+#[test]
+fn a_call_with_nothing_behind_it_is_not_there_for_a_plugin() {
+    for one in doors() {
+        let reached = Method::named(one.name);
+        let hears = one.does == Does::Hears;
+        assert_eq!(reached.is_some(), one.ready && !hears, "{}", one.name);
+    }
+}
+
+#[test]
+fn what_only_tells_is_judged_again_and_what_changes_something_is_not() {
+    let asked: Vec<&str> = doors()
+        .filter(|one| one.gives && one.does != Does::Reads)
+        .map(|one| one.name)
+        .collect();
+    assert_eq!(asked, ["files.read", "history.get", "history.compare"]);
+    assert!(doors().all(|one| one.gives || one.does != Does::Reads));
+}
+
+#[test]
+fn a_call_that_is_there_may_be_opened() {
+    for one in doors().filter(|one| one.ready && !one.any.is_empty()) {
+        assert!(one.any.iter().any(|id| served(id)), "{}", one.name);
+    }
+}
+
+#[test]
+fn a_permission_that_waits_is_told_and_never_given() {
+    for one in promised().filter(|one| !one.ready) {
+        let id = one.rule.id;
+        assert!(published(id) && !served(id), "{id}");
+        let manifest = read(&asking(id, false)).unwrap();
+        let grant = crate::record::Grant::of(&manifest.permissions[0]);
+        let mut held = Installed {
+            id: "kanban-board".to_owned(),
+            name: "Kanban".to_owned(),
+            version: "1.0.0".to_owned(),
+            api: "1.1.0".to_owned(),
+            print: "abc".to_owned(),
+            provenance: Provenance::Loose,
+            sealed_by: None,
+            declared: vec![crate::record::Grant {
+                required: true,
+                ..grant.clone()
+            }],
+            granted: vec![grant],
+            guides: std::collections::BTreeMap::new(),
+            linked: Vec::new(),
+            stated: crate::runs::Stated::default(),
+        };
+        let refused = Standing::Disabled(Refusal::NotYet(id.to_owned()));
+        assert_eq!(held.standing(crate::api::SERVED), refused, "{id}");
+        assert!(held.off().is_empty(), "{id}");
+        assert!(held.let_go_unserved(), "{id}");
+        assert!(held.granted.is_empty(), "{id}");
+    }
+}
+
+const OF_A_PLUGIN: [&str; 14] = [
+    "agents", "brain", "brainsty", "diagram", "diagrams", "diary", "hook", "hooks", "idea",
+    "ideas", "mermaid", "rule", "skill", "skills",
+];
+
+fn words_of(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    for one in name.chars() {
+        if !one.is_alphanumeric() {
+            words.push(String::new());
+            continue;
+        }
+        if one.is_uppercase() {
+            words.push(String::new());
+        }
+        if let Some(last) = words.last_mut() {
+            last.extend(one.to_lowercase());
+        }
+    }
+    words
+}
+
+fn named_after_a_plugin(name: &str) -> bool {
+    words_of(name)
+        .iter()
+        .any(|one| OF_A_PLUGIN.contains(&one.as_str()))
+}
+
+#[test]
+fn a_name_that_says_a_plugin_is_found_however_it_is_written() {
+    for name in [
+        "agents.list",
+        "HookKept",
+        "docs.setDiary",
+        "mirror-skills",
+        "ideasFlagged",
+    ] {
+        assert!(named_after_a_plugin(name), "{name}");
+    }
+    for name in ["talks.open", "TalkAgent", "files.attached-content"] {
+        assert!(!named_after_a_plugin(name), "{name}");
+    }
+}
+
+#[test]
+fn what_the_next_minor_replaces_says_what_to_use_and_that_is_there() {
+    use crate::going::{CALLS, IN_MANIFEST};
+
+    assert_eq!((CALLS.len(), IN_MANIFEST.len()), (45, 11));
+    let known = |word: &str| {
+        door(word).is_some() || Method::named(word).is_some() || rule_of(word).is_some()
+    };
+    for one in CALLS.iter().chain(IN_MANIFEST.iter().map(|(_, one)| one)) {
+        let named: Vec<&str> = one
+            .instead
+            .split([' ', ','])
+            .filter(|word| word.contains('.'))
+            .collect();
+        assert!(!named.is_empty(), "{}", one.name);
+        assert!(named.iter().all(|word| known(word)), "{}", one.name);
+    }
+}
+
+// An agent is who does something, or whom the person talks with; `agents` is the folder of one plugin.
+#[cfg(feature = "contract")]
+#[test]
+fn nothing_new_is_named_after_a_plugin() {
+    use serde_json::Value;
+
+    fn named(schema: &Value, into: &mut BTreeSet<String>) {
+        match schema {
+            Value::Object(all) => {
+                for (key, one) in all {
+                    if key == "properties" {
+                        into.extend(one.as_object().unwrap().keys().cloned());
+                    }
+                    if matches!(key.as_str(), "const" | "enum") {
+                        into.extend(one.as_str().map(str::to_owned));
+                        let each = one.as_array().into_iter().flatten();
+                        into.extend(each.filter_map(Value::as_str).map(str::to_owned));
+                    }
+                    named(one, into);
+                }
+            }
+            Value::Array(all) => all.iter().for_each(|one| named(one, into)),
+            _ => {}
+        }
+    }
+    fn reached(value: &Value, schemas: &Value, seen: &mut BTreeSet<String>) {
+        match value {
+            Value::Object(all) => {
+                let name = all.get("$ref").and_then(Value::as_str);
+                let name = name.and_then(|it| it.strip_prefix("#/components/schemas/"));
+                if let Some(name) = name.filter(|name| seen.insert((*name).to_owned())) {
+                    reached(&schemas[name], schemas, seen);
+                }
+                all.values().for_each(|one| reached(one, schemas, seen));
+            }
+            Value::Array(all) => all.iter().for_each(|one| reached(one, schemas, seen)),
+            _ => {}
+        }
+    }
+
+    let contract = crate::calls::contract::openrpc().unwrap();
+    let schemas = &contract["components"]["schemas"];
+    let (mut new, mut types) = (BTreeSet::new(), BTreeSet::new());
+    for method in contract["methods"].as_array().unwrap() {
+        if method["x-tisty-since"] == "1.1" {
+            new.insert(method["name"].as_str().unwrap().to_owned());
+            reached(&method["result"], schemas, &mut types);
+            reached(&method["x-tisty-args"], schemas, &mut types);
+        }
+    }
+    types.iter().for_each(|one| named(&schemas[one], &mut new));
+    new.extend(types);
+    new.extend(rules().map(|one| one.id.to_owned()));
+    assert!(new.len() > 300, "{}", new.len());
+    let wrong: Vec<&String> = new.iter().filter(|one| named_after_a_plugin(one)).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

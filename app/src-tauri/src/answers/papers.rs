@@ -1258,7 +1258,7 @@ pub(crate) fn named_anew(
     {
         session.corpus.forget(&up);
         let hand = signing(&session.state);
-        session.retell_typed(&up, &now, hand, &over);
+        session.taken_from(page, |session| session.retell_typed(&up, &now, hand, &over));
     }
 }
 

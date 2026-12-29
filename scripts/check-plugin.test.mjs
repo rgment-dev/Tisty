@@ -1897,3 +1897,24 @@ test("run from a hook of git, update asks nothing of the author's repository", (
   const sparse = spawnSync("git", ["-C", author, "config", "core.sparseCheckout"], { encoding: "utf8" });
   assert.equal(sparse.stdout.trim(), "");
 });
+
+const nextKit = (folder) =>
+  spawnSync(process.execPath, [join(ROOT, "scripts", "plugin-kit.mjs"), "--next", folder], { cwd: ROOT, encoding: "utf8" });
+
+test("the kit of the next minor is whole, says its own version, and never goes where npm publishes from", () => {
+  const folder = join(scratch, "next", "sdk");
+  const wrote = nextKit(folder);
+  assert.equal(wrote.status, 0, wrote.stderr);
+  assert.deepEqual(touched(folder), []);
+  const { api } = JSON.parse(readFileSync(join(folder, "kit.json"), "utf8"));
+  assert.notEqual(api, RULES.api);
+  assert.equal(JSON.parse(readFileSync(join(folder, "rules.json"), "utf8")).api, api);
+
+  const mine = write(join(scratch, "next", "mine"), { "notes.md": "Mine" });
+  for (const [where, why] of [[join(ROOT, "npm", "create-plugin", "template", "sdk"), /npm publishes/], [mine, /not a kit/]]) {
+    const refused = nextKit(where);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, why);
+  }
+  assert.deepEqual(readdirSync(mine), ["notes.md"]);
+});
