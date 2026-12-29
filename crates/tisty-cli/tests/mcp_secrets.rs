@@ -698,3 +698,113 @@ fn a_step_without_a_key_is_written_byte_for_byte_as_sent() {
         .collect();
     assert_eq!(steps, [first, later]);
 }
+
+const TABLE: &str = "# Accesos\n\n| Sitio | Acceso |\n| --- | --- |\n| CI | uno |\n";
+
+fn table_on(served: &Served, doc: &str) -> String {
+    let link = format!("https://ci.example/run?page=2&token={GHS}");
+    for args in [
+        json!({ "action": "set", "row": 1, "column": "Acceso", "value": format!("Con {link}") }),
+        json!({ "action": "add_row", "values": { "Sitio": "Web", "Acceso": format!("Ver {link}")} }),
+        json!({ "action": "rename_column", "column": "Sitio", "title": format!("Sitio {link}") }),
+    ] {
+        let mut args = args;
+        args["doc"] = json!(doc);
+        cut(served.call("doc_edit_table", args));
+    }
+    went(served.call("workspace_read", json!({ "doc": doc }))).to_string()
+}
+
+#[test]
+fn a_key_in_a_cell_or_a_column_of_a_table_is_cut() {
+    let served = Served::new();
+    let made = went(served.call("doc_create", json!({ "body": TABLE })));
+    let doc = made["structuredContent"]["doc"].as_str().unwrap();
+
+    let read = table_on(&served, doc);
+
+    for kept in ["Con", "Ver", "Sitio"] {
+        let bare = format!("{kept} https://ci.example/run?page=2 ");
+        assert!(read.contains(&bare), "{kept}: {read}");
+    }
+    assert!(!served.everything_said().contains("FAKE"));
+}
+
+#[test]
+fn a_bare_key_in_a_cell_is_cut_on_the_page_of_a_task_and_on_a_document() {
+    let served = Served::new();
+    let task = id(&served.from("Tarea con tabla", "https://example.com/a"));
+    went(served.call(
+        "doc_edit",
+        json!({ "doc": &task, "mode": "append", "content": TABLE }),
+    ));
+    let made = went(served.call("doc_create", json!({ "body": TABLE })));
+    let doc = made["structuredContent"]["doc"].as_str().unwrap();
+    let state = person::Person::at(served.home.path()).state();
+    let page = state.docs.values().find(|one| one.task_of.is_some());
+
+    for on in [page.unwrap().file.as_str(), doc] {
+        cut(served.call(
+            "doc_edit_table",
+            json!({ "doc": on, "action": "set", "row": 1, "column": "Acceso", "value": GHP }),
+        ));
+        let read = went(served.call("workspace_read", json!({ "doc": on }))).to_string();
+        assert!(read.contains("[secret removed]"), "{read}");
+    }
+    assert!(!served.everything_said().contains("FAKE"));
+}
+
+#[test]
+fn a_key_in_the_name_of_an_attached_file_is_cut() {
+    let served = Served::new();
+    let task = id(&served.from("Tarea con archivo", "https://example.com/a"));
+    let made = went(served.call("doc_create", json!({ "body": "# Archivos\n\nUno.\n" })));
+    let doc = made["structuredContent"]["doc"].as_str().unwrap();
+    let loose = served.home.path().join("salida.txt");
+    std::fs::write(&loose, "lo que dijo").unwrap();
+    let path = loose.to_string_lossy();
+
+    cut(served.call(
+        "file_transfer",
+        json!({ "action": "attach", "task": &task, "path": path, "label": format!("Salida {GHP}") }),
+    ));
+    cut(served.call(
+        "file_transfer",
+        json!({ "action": "attach", "doc": doc, "path": path,
+            "label": format!("Salida {GHO}") }),
+    ));
+
+    let state = person::Person::at(served.home.path()).state();
+    let note = &state.tasks[&task.parse().unwrap()].log[0].body;
+    assert!(note.contains("Salida"), "{note}");
+    assert!(!note.contains("FAKE"), "{note}");
+    let read = went(served.call("workspace_read", json!({ "doc": doc }))).to_string();
+    assert!(read.contains("_secret removed_"), "{read}");
+    assert!(!served.everything_said().contains("FAKE"));
+}
+
+#[test]
+fn a_key_in_what_an_agent_notes_about_a_document_is_cut() {
+    let served = Served::new();
+    let made = went(served.call("doc_create", json!({ "body": "# Despliegue\n\nUno.\n" })));
+    let doc = made["structuredContent"]["doc"].as_str().unwrap();
+
+    cut(served.call(
+        "doc_annotate",
+        json!({ "action": "summarize", "docs": [doc], "summary": format!("Entra con {GHP}"),
+            "notes": format!("Probado con {GHO}") }),
+    ));
+    let state = person::Person::at(served.home.path()).state();
+    let said = format!("{:?}", state.agent_notes);
+    assert!(said.contains("Entra con [secret removed]"), "{said}");
+    assert!(said.contains("Probado con [secret removed]"), "{said}");
+
+    cut(served.call(
+        "doc_annotate",
+        json!({ "action": "flag", "docs": [doc], "reason": "wrong", "body": format!("Muestra {GHP}") }),
+    ));
+    let state = person::Person::at(served.home.path()).state();
+    let flagged = state.docs.values().find_map(|one| one.flagged.as_ref());
+    assert_eq!(flagged.unwrap().body, "Muestra [secret removed]");
+    assert!(!served.everything_said().contains("FAKE"));
+}

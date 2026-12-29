@@ -35,6 +35,16 @@ pub(super) fn args_without_secrets(name: &str, mut args: Value) -> (Value, Vec<S
             };
             field_cut(&mut args, "content", cut, &mut dropped);
         }
+        // Only `doc_edit` leaves a warning on a document, so what goes in any other way is cut whole.
+        "doc_edit_table" => {
+            fields_cut(&mut args, &["value", "title"], &mut dropped);
+            let cells = args.get_mut("values").and_then(Value::as_object_mut);
+            for (_, cell) in cells.into_iter().flatten() {
+                text_cut(cell, all_cut, &mut dropped);
+            }
+        }
+        "doc_annotate" => fields_cut(&mut args, &["body", "summary", "notes"], &mut dropped),
+        "file_transfer" => field_cut(&mut args, "label", all_cut, &mut dropped),
         _ => {}
     }
     (args, dropped)
@@ -68,29 +78,24 @@ fn fields_cut(args: &mut Value, keys: &[&str], dropped: &mut Vec<String>) {
 fn steps_cut(args: &mut Value, dropped: &mut Vec<String>) {
     let steps = args.get_mut("steps").and_then(Value::as_array_mut);
     for step in steps.into_iter().flatten() {
-        let Some(said) = step.as_str() else {
-            continue;
-        };
-        let Cut {
-            text,
-            dropped: these,
-        } = all_cut(said);
-        *step = Value::String(text);
-        noted(dropped, these);
+        text_cut(step, all_cut, dropped);
     }
 }
 
 fn field_cut(args: &mut Value, key: &str, cut: fn(&str) -> Cut, dropped: &mut Vec<String>) {
-    let Some(said) = args.get(key).and_then(Value::as_str) else {
+    if let Some(said) = args.get_mut(key) {
+        text_cut(said, cut, dropped);
+    }
+}
+
+fn text_cut(said: &mut Value, cut: fn(&str) -> Cut, dropped: &mut Vec<String>) {
+    let Some(text) = said.as_str() else {
         return;
     };
-    let Cut {
-        text,
-        dropped: these,
-    } = cut(said);
-    if !these.is_empty() {
-        args[key] = Value::String(text);
-        noted(dropped, these);
+    let cut = cut(text);
+    if !cut.dropped.is_empty() {
+        *said = Value::String(cut.text);
+        noted(dropped, cut.dropped);
     }
 }
 
