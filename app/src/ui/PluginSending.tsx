@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onTold } from "../api/events";
 import {
@@ -328,10 +328,23 @@ function Sending({ sending }: { sending: PluginSend }) {
 
 const OWN = "[data-plugin-sending]";
 
+// Said on the page and not asked with :has() on the body, which restyles the whole window at every change in it.
+function useChromeOver(shown: boolean) {
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const root = document.documentElement;
+    root.dataset.sending = "";
+    return () => {
+      delete root.dataset.sending;
+    };
+  }, [shown]);
+}
+
 // Tisty's own, in its own colours, over whatever a plugin shows. No call opens it, closes it, answers it or changes it.
 export default function PluginSending() {
   const sending = useSending();
   useRestInert(sending !== null, OWN, true);
+  useChromeOver(sending !== null);
   if (!sending) return null;
   return createPortal(
     <div data-plugin-sending className="tisty-own relative z-[90]">

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -830,4 +831,23 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
       expect(title?.split("api.example.com")).toHaveLength(2);
     },
   );
+
+  it("puts what closes the window over it, and only while it is there", async () => {
+    const root = document.documentElement;
+    const { view } = await ask();
+    expect(root.dataset.sending).toBe("");
+    await say(null);
+    expect(root.dataset.sending).toBeUndefined();
+    await say(sending({ ticket: "T2" }));
+    expect(root.dataset.sending).toBe("");
+    view.unmount();
+    expect(root.dataset.sending).toBeUndefined();
+  });
+
+  // Every change anywhere in the window would restyle all of it: a tick took twice as long.
+  it("never asks the whole page what it holds from the stylesheet", () => {
+    const rules = readFileSync("src/index.css", "utf8");
+    expect(rules).toContain("html[data-sending] [data-chrome]");
+    expect(rules.match(/(?:^|[\s,}])(?:html|body|:root)[^\s,{]*:has\(/g)).toBeNull();
+  });
 });

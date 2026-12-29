@@ -1742,7 +1742,7 @@ html[data-previewing] [data-chrome] {
 }
 
 /* Over every picture and menu goes what a plugin would send, and over it only what closes the window. */
-body:has([data-plugin-sending]) [data-chrome] {
+html[data-sending] [data-chrome] {
   z-index: 95;
 }
 
