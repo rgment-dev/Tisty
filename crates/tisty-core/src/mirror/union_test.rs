@@ -129,7 +129,10 @@ impl World {
                 places: &|_, place| match place {
                     "away" => Err(Why::NoPlace),
                     "moved" => Err(Why::Moved),
-                    _ => Ok(self.out.join(place)),
+                    _ => Ok(Place {
+                        root: self.out.join(place),
+                        plain: place == "plain",
+                    }),
                 },
             },
             &self.book,
@@ -251,6 +254,9 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
     assert_eq!(but("/ways/out", json!(false)), Unset::NoWay);
     assert_eq!(but("/to", json!([])), Unset::Targets);
     assert_eq!(but("/to/0/place", json!("")), Unset::Targets);
+    let mut born = base.clone();
+    born["born"] = json!({ "field": "how" });
+    assert_eq!(read(born).fits(), Err(Unset::Born));
     let crlf = json!([{ "place": "o", "at": "{id}", "form": { "head": "---\r\n" } }]);
     assert_eq!(but("/to", crlf), Unset::Endings);
     let twice = json!([{ "place": "o", "at": "{id}.md" }, { "place": "o", "at": "{ID}.md" }]);
@@ -749,4 +755,58 @@ fn files_of_the_folder_a_place_led_to_before_are_told() {
     let left = laid.left(&world.book);
     assert_eq!(left.len(), 1);
     assert!(left[0].at.starts_with(&was) && left[0].at.exists());
+}
+
+#[test]
+fn what_the_union_says_of_its_files_reaches_each_of_them() {
+    let mut world = World::new();
+    world.doc(&NOTES.replace("kind: note", "kind: note\nhow: [win]"));
+    let mut union = plain();
+    union.asks = Ways {
+        out: false,
+        back: true,
+    };
+    union.born = Some(serde_json::from_value(json!({ "field": "how", "crlf": "win" })).unwrap());
+    union.to[0].at = "{name}.sh".into();
+    union.to[0].form = serde_json::from_value(json!({ "as": "by-extension" })).unwrap();
+    union.to.push(Target {
+        place: "plain".into(),
+        at: "{name}.md".into(),
+        ..union.to[0].clone()
+    });
+    world.with(&union);
+    let laid = world.due();
+    let [script, note] = laid.due.as_slice() else {
+        panic!("{laid:?}");
+    };
+    use crate::mirror::{Endings, Part};
+    assert_eq!((script.form.part, note.form.part), (Part::Code, Part::Body));
+    assert_eq!(script.born.endings, Endings::Crlf);
+    assert_eq!((script.plain, note.plain), (false, true));
+    assert_eq!(script.asks, union.asks);
+}
+
+#[test]
+fn words_approved_on_another_computer_wait_here_where_the_union_says_so() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let mut union = plain();
+    union.elsewhere = true;
+    world.with(&union);
+    let elsewhere = |world: &World| world.due().due[0].elsewhere;
+    assert!(!elsewhere(&world));
+    let body = format!("{NOTES}more\n");
+    let file = world.state().docs[&id].file.clone();
+    docs::write(&world.paths.docs(), &file, &body).unwrap();
+    let mut other = Store::open(world.paths.store(), DeviceId("dev_other".into())).unwrap();
+    other.words_from(Some(Whence::by(Way::Typed)));
+    let d = Said::of(&body);
+    other.append(Op::DocSaid { id, d }).unwrap();
+    assert!(elsewhere(&world));
+    assert_eq!(world.others(), [false], "it is the person's all the same");
+    world.says(id, NOTES, Way::Typed);
+    assert!(!elsewhere(&world));
+    union.elsewhere = false;
+    world.with(&union);
+    assert!(!elsewhere(&world));
 }

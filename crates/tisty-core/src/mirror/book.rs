@@ -26,7 +26,7 @@ pub struct Row {
     /// What the file held before Tisty last wrote it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<String>,
-    /// The print of the document's own words, kept whole to join two changes later.
+    /// The print of the document's own words, kept whole to join two changes later; empty when they are not.
     pub words: String,
     #[serde(default)]
     pub finish: Finish,
@@ -133,9 +133,24 @@ impl Book {
         Ok(())
     }
 
+    /// Both sides are known to say the same, by their print alone. Two changes that come later cannot be joined.
+    pub fn known(&mut self, at: &Path, doc: &str, from: &str, print: &str, finish: Finish) {
+        let row = Row {
+            at: at.to_path_buf(),
+            doc: doc.to_owned(),
+            from: from.to_owned(),
+            said: print.to_owned(),
+            file: print.to_owned(),
+            before: None,
+            words: String::new(),
+            finish,
+        };
+        self.rows.insert(path_key(at), row);
+    }
+
     /// The document as it read when both last said the same, or `None` when that cannot be told for sure.
     pub fn words(&self, home: &Path, at: &Path) -> Option<String> {
-        let print = &self.row(at)?.words;
+        let print = Some(&self.row(at)?.words).filter(|print| !print.is_empty())?;
         let said = std::fs::read(home.join(TEXTS).join(print)).ok()?;
         (printed(&said) == *print)
             .then(|| String::from_utf8(said).ok())

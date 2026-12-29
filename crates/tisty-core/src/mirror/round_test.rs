@@ -24,6 +24,7 @@ struct Room {
     docs: BTreeMap<String, String>,
     ways: Ways,
     others: bool,
+    plain: bool,
     form: Form,
 }
 
@@ -50,6 +51,7 @@ fn room(ways: Ways) -> Room {
         docs: BTreeMap::new(),
         ways,
         others: false,
+        plain: false,
         form: Form::default(),
     }
 }
@@ -80,7 +82,10 @@ impl Room {
                 at: self.root.join(doc.split('+').next().unwrap()),
                 form: &self.form,
                 ways: self.ways,
-                asks: false,
+                asks: Ways::default(),
+                elsewhere: false,
+                born: Finish::default(),
+                plain: self.plain,
                 others: self.others,
                 paused: false,
                 partly: false,
@@ -353,7 +358,10 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         at: room.root.join("a.md"),
         form: &form,
         ways: BOTH,
-        asks: false,
+        asks: Ways::default(),
+        elsewhere: false,
+        born: Finish::default(),
+        plain: false,
         others: false,
         paused: false,
         partly: false,
@@ -467,4 +475,82 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
     assert_eq!(took, Ok(true));
     assert_eq!(room.says("two.txt").unwrap(), "two\n");
     assert_eq!(room.says("one.md").unwrap(), "one\n");
+}
+
+#[test]
+fn a_document_left_with_no_words_empties_no_file_and_makes_none() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    room.doc("a.md", " \n");
+    room.doc("b.md", "\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Blank); 2]);
+    assert_eq!(room.says("a.md").unwrap(), "one\n");
+    assert_eq!(room.says("b.md"), None);
+}
+
+#[test]
+fn a_plain_place_holds_one_kind_of_line_whatever_was_there() {
+    let mut room = room(BOTH);
+    room.plain = true;
+    room.file("a.md", "\u{feff}one\r\n");
+    room.doc("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Note], "the same words are no stranger");
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.says("a.md").unwrap(), "one\n");
+    assert_eq!(room.round(), [Act::Rest]);
+    room.file("a.md", "two\r\n");
+    assert_eq!(room.round(), [Act::Bring]);
+    assert_eq!(room.docs["a.md"], "two\n");
+    assert_eq!(room.says("a.md").unwrap(), "two\n");
+    assert_eq!(room.round(), [Act::Rest]);
+    room.file("b.md", "theirs\r\n");
+    room.doc("b.md", "mine\n");
+    assert_eq!(room.round(), [Act::Rest, Act::Wait(Why::Stranger)]);
+}
+
+#[test]
+fn a_plain_place_with_only_the_way_back_is_never_written() {
+    let mut room = room(BACK);
+    room.plain = true;
+    room.file("a.md", "one\r\n");
+    room.doc("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Note]);
+    room.file("a.md", "two\r\n");
+    assert_eq!(room.round(), [Act::Bring]);
+    assert_eq!(room.round(), [Act::Rest]);
+    assert_eq!(room.says("a.md").unwrap(), "two\r\n");
+}
+
+#[test]
+fn a_file_known_by_its_print_alone_goes_on_and_only_a_clash_asks() {
+    let mut room = room(BOTH);
+    room.file("a.md", "one\n");
+    room.doc("a.md", "two\n");
+    room.book(|book, root| {
+        let print = printed(b"one\n");
+        book.known(
+            &root.join("a.md"),
+            "a.md",
+            "m/out",
+            &print,
+            Finish::default(),
+        );
+    });
+    assert_eq!(room.round(), [Act::Write]);
+    room.book(|book, root| {
+        let print = printed(b"two\n");
+        book.known(
+            &root.join("a.md"),
+            "a.md",
+            "m/out",
+            &print,
+            Finish::default(),
+        );
+    });
+    room.file("a.md", "two\n\nthree\n");
+    room.doc("a.md", "zero\n\ntwo\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Both)]);
+    room.doc("a.md", "two\n");
+    assert_eq!(room.round(), [Act::Bring]);
 }

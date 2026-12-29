@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::route::{Astray, asked, laid};
-use super::{Book, Form, Grant, Row, Thing, Ways, Why};
+use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
@@ -34,8 +34,14 @@ pub struct Union {
     pub of: Selection,
     pub to: Vec<Target>,
     pub ways: Ways,
+    /// The ways in which the person is asked each time.
+    #[serde(default, skip_serializing_if = "Ways::none")]
+    pub asks: Ways,
+    /// Words that were last the person's on another computer wait on this one each time.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub asks: bool,
+    pub elsewhere: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub born: Option<Born>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +52,7 @@ pub struct Target {
     /// The file inside it, from the parts the selection took, `{title}` and `{id}`.
     pub at: String,
     #[serde(default)]
-    pub form: Form,
+    pub form: Shape,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +71,8 @@ pub enum Unset {
     /// The fixed words of a target say how its lines end, which each file says for itself.
     Endings,
     NoWay,
+    /// Nothing says how a new file is, or two words say it.
+    Born,
     At(Astray),
     Kept(Refused),
 }
@@ -85,6 +93,9 @@ impl Union {
         }
         if !(self.ways.out || self.ways.back) {
             return Err(Unset::NoWay);
+        }
+        if self.born.as_ref().is_some_and(|one| !one.fits()) {
+            return Err(Unset::Born);
         }
         if !(1..=MOST_TARGETS).contains(&self.to.len()) {
             return Err(Unset::Targets);
@@ -223,7 +234,14 @@ pub struct Here<'a> {
     /// Which documents whoever set the union may read.
     pub reaches: &'a dyn Fn(&Whose, &Kept) -> bool,
     /// The folder a place is here, or why nothing may be done in it.
-    pub places: &'a dyn Fn(&Whose, &str) -> Result<PathBuf, Why>,
+    pub places: &'a dyn Fn(&Whose, &str) -> Result<Place, Why>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub root: PathBuf,
+    /// Every file in it ends its lines with `\n` and has no byte order mark, whatever was there.
+    pub plain: bool,
 }
 
 /// One document and one file to look at. It owns what `Thing` borrows.
@@ -239,8 +257,11 @@ pub struct Due {
     at: PathBuf,
     form: Form,
     ways: Ways,
-    asks: bool,
+    asks: Ways,
     others: bool,
+    elsewhere: bool,
+    born: Finish,
+    plain: bool,
     paused: bool,
     partly: bool,
 }
@@ -257,6 +278,9 @@ impl Due {
             ways: self.ways,
             asks: self.asks,
             others: self.others,
+            elsewhere: self.elsewhere,
+            born: self.born,
+            plain: self.plain,
             paused: self.paused,
             partly: self.partly,
         }
@@ -361,8 +385,8 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         }
         for target in &union.to {
             let place = target.place.as_str();
-            let root = match (here.places)(set.whose, place) {
-                Ok(root) => root,
+            let Place { root, plain } = match (here.places)(set.whose, place) {
+                Ok(place) => place,
                 Err(why) => {
                     laid.held.push(held(Some(place), None, why));
                     continue;
@@ -384,11 +408,15 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     place: place.to_owned(),
                     id: kept.id,
                     words: body.clone(),
+                    form: target.form.of(&at),
                     at: root.join(at),
                     root: root.clone(),
-                    form: target.form.clone(),
                     ways: union.ways,
                     asks: union.asks,
+                    elsewhere: union.elsewhere && !words_here(kept, here.computer),
+                    born: (union.born.as_ref())
+                        .map_or_else(Finish::default, |one| one.finish(body)),
+                    plain,
                     others: others(here.state, kept, body, &sign, grant),
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
@@ -473,6 +501,15 @@ fn as_a_name(title: &str) -> String {
     let said = said.trim_start();
     let cut = said.floor_char_boundary(LONGEST_TITLE);
     said[..cut].trim_end_matches(['.', ' ']).to_owned()
+}
+
+// Approved whole, they are of the computer where that was; otherwise of the one that wrote them.
+fn words_here(kept: &Kept, here: &DeviceId) -> bool {
+    let by = match kept.agreed.is_some() && kept.agreed == kept.print {
+        true => kept.agreed_by.as_ref(),
+        false => kept.wrote_by.as_ref(),
+    };
+    by == Some(here)
 }
 
 /// Whether something in it, or its being there, is not the person's nor let out by them. What an earlier Tisty took as

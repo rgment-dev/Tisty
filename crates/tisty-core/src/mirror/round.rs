@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use super::form::found;
-use super::{Act, Book, Case, Drift, Finish, Form, Row, Ways, Why, decide, weigh};
+use super::form::{blank, found, markdown};
+use super::{Act, Book, Case, Drift, Endings, Finish, Form, Row, Ways, Why, decide, weigh};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 
 /// One document with the file it goes to.
@@ -18,11 +18,16 @@ pub struct Thing<'a> {
     pub at: PathBuf,
     pub form: &'a Form,
     pub ways: Ways,
-    pub asks: bool,
+    pub asks: Ways,
     pub others: bool,
+    pub elsewhere: bool,
     pub paused: bool,
     /// Another file of this document in this place could not even be looked at.
     pub partly: bool,
+    /// What the file is like when there is none yet.
+    pub born: Finish,
+    /// Whatever the file is like, what goes to it ends its lines with `\n` and has no byte order mark.
+    pub plain: bool,
 }
 
 /// Who writes the words that come back into the document.
@@ -114,8 +119,9 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
     let finish = match (base, &now) {
         (Some(row), _) => row.finish,
         (None, Some(now)) => found(one.form, now),
-        (None, None) => Finish::default(),
+        (None, None) => one.born,
     };
+    let finish = made_plain(one, finish);
     let Ok(here) = one.form.written(one.words, finish) else {
         return Act::Wait(Why::Unfit);
     };
@@ -125,6 +131,8 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
         ways: one.ways,
         asks: one.asks,
         others: one.others,
+        elsewhere: one.elsewhere,
+        blank: std::str::from_utf8(&here).is_ok_and(blank),
         answer: book.answered(&one.at),
     };
     let act = decide(&drift, &print, &case);
@@ -251,10 +259,25 @@ fn said(why: &Fault) -> Why {
     }
 }
 
+// Nothing is written where only the way back is on, so there the file is taken as it is.
+fn made_plain(one: &Thing, finish: Finish) -> Finish {
+    match one.plain && one.ways.out {
+        true => Finish {
+            endings: Endings::Lf,
+            bom: false,
+            ..finish
+        },
+        false => finish,
+    }
+}
+
 // Saved with other line endings, a file says no new word: whatever way is off, there is nothing to ask.
 fn only_finish(one: &Thing, drift: &Drift) -> Option<Finish> {
-    let Drift::File { now } = drift else {
-        return None;
+    let now = match drift {
+        Drift::File { now } => now,
+        // Its own endings are not kept where every file is plain, so with the same words it is no stranger.
+        Drift::Stranger { now } if one.plain => now,
+        _ => return None,
     };
     let (words, finish) = one.form.brought(one.words, now).ok()?;
     (words == crate::docs::settled(one.words)).then_some(finish)
@@ -332,6 +355,7 @@ fn came(
     }
     let words = match act {
         Act::Weave => {
+            // The join goes by paragraphs, and a table of commas or a script is not made of them.
             let base = base
                 .as_deref()
                 .filter(|_| markdown(&one.at))
@@ -340,6 +364,7 @@ fn came(
         }
         _ => theirs,
     };
+    let finish = made_plain(one, finish);
     let file = one.form.written(&words, finish).map_err(|_| Why::Unfit)?;
     desk.bring(one.doc, one.words, &words)?;
     let there = printed(now);
@@ -353,13 +378,6 @@ fn came(
     let row = row(one, &words, &file, finish, Some(there));
     book.agree(home, row, &words).map_err(|why| said(&why))?;
     Ok(act)
-}
-
-// The join goes by paragraphs, and a table of commas or a script is not made of them.
-fn markdown(at: &Path) -> bool {
-    at.extension()
-        .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| ["md", "markdown", "mdc"].contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 #[cfg(test)]
