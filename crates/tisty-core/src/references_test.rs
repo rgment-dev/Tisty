@@ -381,4 +381,32 @@ fn an_address_with_a_key_says_so_to_whoever_puts_it() {
     assert!(holds_a_key(&format!("https://example.com/p?token={key}")));
     assert!(!holds_a_key(WEB));
     assert!(!holds_a_key("https://bob@example.com/spec"));
+    assert!(holds_a_key("https://example.com/search?session=fall"));
+}
+
+#[test]
+fn a_session_takes_no_title_from_its_branch() {
+    let mut log = log();
+    let task = log.task("ship it");
+    log.put(
+        task,
+        Asked {
+            agent: Some("codex".into()),
+            session: Some("0f8e2c1a-1111-4222-8333-944455556666".into()),
+            repo: Some("github.com/acme/app".into()),
+            branch: Some("feat/x".into()),
+            ..Asked::default()
+        },
+    );
+
+    let all = log.all(task);
+
+    assert_eq!((all[0].kind, &all[0].title), (RefKind::Session, &None));
+    assert_eq!(all[0].branch.as_deref(), Some("feat/x"));
+}
+
+#[test]
+fn the_commit_of_a_pull_request_is_found_in_a_repository_called_commits() {
+    let address = format!("https://github.com/acme/commits/pull/12/commits/{HASH}");
+    assert_eq!(web_kind(&address), RefKind::Commit);
 }

@@ -164,8 +164,8 @@ pub fn put(state: &State, task: TaskId, asked: Asked, by: &DeviceId) -> Result<P
     })
 }
 
-/// Changes what a reference says or the step it is on. Another target is another reference, so
-/// that one takes its place in the same batch, with the hand and the hour of the first.
+/// Changes what a reference says or the step it is on. Another target, branch or commit is another
+/// reference, so that one takes its place in the same batch, with the hand and the hour of the first.
 pub fn change(
     state: &State,
     task: TaskId,
@@ -219,10 +219,13 @@ pub fn change(
     if let Some(other) = held_at(state, task, &place).filter(|one| one.id != held.id) {
         return Err(Refused::Already(other.id));
     }
-    if now.target == held.target {
-        let mut ops = patched(state, task, held, &now, by);
-        ops.extend(off_where(state, task, held).filter(|op| !takes_off(op, held.id)));
-        return Ok(ops);
+    let as_it_was_called = Reference {
+        kind: held.kind.clone(),
+        title: held.title.clone(),
+        ..now.clone()
+    };
+    if place_of(state, &as_it_was_called) == place_of(state, held) {
+        return Ok(patched(state, task, held, &now, by));
     }
     if let Some(aim) = aim.filter(|_| change.kind.is_none()) {
         now.kind = aim.kind().name().to_string();
@@ -698,7 +701,11 @@ fn patched(
         return Vec::new();
     }
     let renamed = d.title.is_some();
+    let elsewhere = d.step.is_some() || place_of(state, held) != place_of(state, now);
     let mut ops = vec![Op::TaskRef { id: task.id, d }];
+    if elsewhere {
+        ops.extend(off_where(state, task, held).filter(|op| !takes_off(op, held.id)));
+    }
     let body = now
         .target
         .as_deref()
@@ -735,8 +742,7 @@ fn taken_off(state: &State, task: &Task, held: &Reference, by: &DeviceId) -> Vec
     ops
 }
 
-// Two computers apart can leave two at one place: on one step only one is listed, and the other would show once it goes.
-// Last to first, so undoing it puts them back in their order.
+// Two computers apart can leave two at one place of one step: only one is listed, and the other would show once it goes.
 fn off_where<'a>(
     state: &'a State,
     task: &'a Task,

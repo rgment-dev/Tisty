@@ -338,17 +338,18 @@ fn numbered(url: &str) -> Option<(bool, String, u64)> {
 fn commit_within(url: &str) -> Option<&str> {
     record_link::pull_number(url)?;
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
-    let mut parts = path.split(['/', '#']);
-    let under = parts
-        .find(|one| matches!(*one, "commits" | "changes"))
-        .and_then(|_| parts.next());
-    let asked = query
-        .split(['&', '#'])
-        .find_map(|one| one.strip_prefix("commit_id="));
-    [under, asked]
-        .into_iter()
-        .flatten()
-        .find(|one| one.len() >= 7 && one.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    let hash = |one: &&str| one.len() >= 7 && one.bytes().all(|byte| byte.is_ascii_hexdigit());
+    let parts: Vec<&str> = path.split(['/', '#']).collect();
+    parts
+        .windows(2)
+        .filter(|pair| matches!(pair[0], "commits" | "changes"))
+        .map(|pair| pair[1])
+        .chain(
+            query
+                .split(['&', '#'])
+                .filter_map(|one| one.strip_prefix("commit_id=")),
+        )
+        .find(hash)
 }
 
 fn web_place(url: &str) -> String {
@@ -371,10 +372,12 @@ pub(crate) fn stands_on(task: &Task, one: &Reference) -> Option<StepId> {
     one.step.filter(|step| task.step(*step).is_some())
 }
 
-/// Whether an address holds what looks like a key. `put` keeps no user, password or key it can take
-/// out, so whoever asks is to be told: the link may be cut, or a key may still be in it.
+/// Whether an address holds what looks like a key, by its value or by its name. `put` takes out what
+/// it can, so whoever asks is to be told: the link may be cut, or a key may still be in it.
 pub fn holds_a_key(target: &str) -> bool {
-    !crate::secrets_out::all_cut(target).dropped.is_empty()
+    let bare = record_link::without_user(target.trim());
+    let cut = record_link::is_web(&bare) && record_link::without_someone(&bare) != bare;
+    cut || !crate::secrets_out::all_cut(&bare).dropped.is_empty()
 }
 
 /// Where a reference leads, one text for every way of saying it.
@@ -456,8 +459,8 @@ fn of_reference(state: &State, task: &Task, one: &Reference) -> Gathered {
     let now = aim.as_ref().and_then(|aim| aim.title(state));
     let seen = match (&aim, one.commit.as_ref().or(one.branch.as_ref())) {
         (Some(aim), _) => aim.recognised(),
-        (None, Some(said)) => Some(recognise(said, one.repo.as_deref())),
-        (None, None) => None,
+        (None, Some(said)) if one.session.is_none() => Some(recognise(said, one.repo.as_deref())),
+        _ => None,
     };
     let said = |own: &Option<String>, read: fn(&Recognised) -> &Option<String>| {
         own.clone().or_else(|| read(seen.as_ref()?).clone())

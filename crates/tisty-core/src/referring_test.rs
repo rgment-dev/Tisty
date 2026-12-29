@@ -1272,31 +1272,42 @@ fn on_branch(name: &str) -> Asked {
     }
 }
 
+fn called(name: &str) -> Asked {
+    Asked {
+        title: Some(name.into()),
+        ..Asked::default()
+    }
+}
+
 fn renamed(name: &str) -> Change {
     Change {
-        branch: Some(Some(name.into())),
+        title: Some(Some(name.into())),
         ..Change::default()
     }
 }
 
-fn two_at_one_branch() -> (Log, TaskId, RefId) {
-    let mut log = Log::new();
-    let task = log.task(ME);
-    let id = log.put(ME, task, on_branch("feat/a"));
+fn two_at_one_place(step: Option<StepId>, mut log: Log, task: TaskId) -> (Log, RefId) {
+    let on_it = |name: &str| Asked {
+        step,
+        ..called(name)
+    };
+    let id = log.put(ME, task, on_it("a call"));
     let before = log.state();
-    let mine = change(&before, task, id, renamed("feat/b"), &device(ME)).unwrap();
-    let (_, theirs) = placed(put(&before, task, on_branch("feat/b"), &device(OTHER)));
+    let mine = change(&before, task, id, renamed("the call"), &device(ME)).unwrap();
+    let (_, theirs) = placed(put(&before, task, on_it("the call"), &device(OTHER)));
     log.all(ME, mine);
     log.all(OTHER, theirs);
     let state = log.state();
     assert_eq!(state.tasks[&task].referred.len(), 2);
     assert_eq!(gathered(&state, None, &state.tasks[&task]).len(), 1);
-    (log, task, id)
+    (log, id)
 }
 
 #[test]
 fn taking_one_off_takes_off_the_other_that_leads_to_the_same_place() {
-    let (log, task, id) = two_at_one_branch();
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let (log, id) = two_at_one_place(None, log, task);
     let ops = remove(&log.state(), task, id, &device(ME)).unwrap();
 
     let mut off = log.clone();
@@ -1306,17 +1317,54 @@ fn taking_one_off_takes_off_the_other_that_leads_to_the_same_place() {
 }
 
 #[test]
-fn moving_one_to_another_place_leaves_none_at_the_first() {
-    let (mut log, task, id) = two_at_one_branch();
-    let ops = change(&log.state(), task, id, renamed("feat/c"), &device(ME)).unwrap();
-    log.all(ME, ops);
+fn renaming_or_moving_one_leaves_none_where_it_was() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let (one, two) = (log.step(task), log.step(task));
+    let (log, id) = two_at_one_place(Some(one), log, task);
+    let moved = Change {
+        step: Some(Some(two)),
+        ..Change::default()
+    };
+    for (said, left) in [
+        (renamed("another"), (Some(one), "another")),
+        (moved, (Some(two), "the call")),
+    ] {
+        let ops = change(&log.state(), task, id, said, &device(ME)).unwrap();
+        let mut after = log.clone();
+        after.all(ME, ops.clone());
+        let state = after.state();
+        let listed: Vec<_> = gathered(&state, None, &state.tasks[&task])
+            .into_iter()
+            .map(|held| (held.step, held.title.unwrap()))
+            .collect();
+        assert_eq!(listed, [(left.0, left.1.to_string())]);
+        taken_back_and_done_again(&log, &[task], ops);
+    }
+}
 
-    let state = log.state();
-    let branches: Vec<_> = gathered(&state, None, &state.tasks[&task])
-        .into_iter()
-        .map(|one| one.branch.unwrap())
-        .collect();
-    assert_eq!(branches, ["feat/c"]);
+#[test]
+fn a_branch_changed_for_another_does_not_take_the_one_another_computer_puts() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let before = log.state();
+    let (_, theirs) = placed(put(&before, task, on_branch("feat/a"), &device(OTHER)));
+    let id = log.put(ME, task, on_branch("feat/a"));
+    let to_b = Change {
+        branch: Some(Some("feat/b".into())),
+        ..Change::default()
+    };
+    let mine = change(&log.state(), task, id, to_b, &device(ME)).unwrap();
+    let (one, other) = two_offline(&log, (ME, mine), (OTHER, theirs));
+
+    for state in [one, other] {
+        let mut branches: Vec<_> = gathered(&state, None, &state.tasks[&task])
+            .into_iter()
+            .map(|held| held.branch.unwrap())
+            .collect();
+        branches.sort();
+        assert_eq!(branches, ["feat/a", "feat/b"]);
+    }
 }
 
 #[test]
