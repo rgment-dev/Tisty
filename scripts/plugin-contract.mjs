@@ -373,16 +373,22 @@ export function gainedOf(before, contract) {
 /** The calls of the next minor Tisty already answers, for the window to let through: what opens each, and what it does. */
 export function doorsOf(contract, before) {
   const known = new Set(before.methods.map(({ name }) => name));
-  const doors = contract.methods.filter((one) => !known.has(one.name) && !byPlugin(one) && !one["x-tisty-not-yet"]);
-  const lines = doors
-    .map((one) => {
-      const { of, also } = one["x-tisty-permissions"];
-      if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
-      const does = one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads";
-      const ids = of.map(({ id }) => id);
-      return `  ${JSON.stringify(one.name)}: { any: [${ids.map((id) => JSON.stringify(id)).join(", ")}], does: "${does}" },\n`;
-    })
-    .sort();
+  const gained = contract.methods.filter((one) => !known.has(one.name));
+  const familyOf = ({ name }) => name.split(".")[0];
+  const doorOf = (one) => {
+    const { of, also } = one["x-tisty-permissions"];
+    if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
+    const does = one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads";
+    const ids = of.map(({ id }) => id);
+    return `  ${JSON.stringify(one.name)}: { any: [${ids.map((id) => JSON.stringify(id)).join(", ")}], does: "${does}" },\n`;
+  };
+  const lines = [...new Set(gained.map(familyOf))].sort().flatMap((family) => [
+    `  // ${family}\n`,
+    ...gained
+      .filter((one) => familyOf(one) === family && !byPlugin(one) && !one["x-tisty-not-yet"])
+      .map(doorOf)
+      .sort(),
+  ]);
   return `
 export interface Door {
   readonly any: readonly string[];

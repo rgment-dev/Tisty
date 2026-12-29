@@ -40,5 +40,21 @@ export interface Door {
 }
 
 export const DOORS: Readonly<Record<string, Door>> = {
+  // activity
+  // clock
+  // device
+  // docs
+  // drafts
+  // files
+  // history
+  // live
+  // mirror
+  // network
+  // places
+  // processes
+  // reviews
+  // store
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
+  // talks
+  // tasks
 };

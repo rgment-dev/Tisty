@@ -404,5 +404,5 @@ test("a call the next minor takes away is an error of the types, not a call less
 test("only a call that already answers is a door the window lets through", () => {
   assert.match(doorsOf(grown(), contract), /^ {2}"clock\.look": \{ any: \[.*\], does: "\w+" \},$/m);
   const waiting = grown((it) => (it.methods.at(-1)["x-tisty-not-yet"] = true));
-  assert.match(doorsOf(waiting, contract), /DOORS: Readonly<Record<string, Door>> = \{\};/);
+  assert.match(doorsOf(waiting, contract), /DOORS: Readonly<Record<string, Door>> = \{\r?\n {2}\/\/ clock\r?\n\};/);
 });
