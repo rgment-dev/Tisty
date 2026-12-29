@@ -23,7 +23,6 @@
     },
     { "id": "clock.own", "required": false, "why": "Wake each morning, if you ask for it." },
     { "id": "notices.show", "required": false, "why": "Tell you how many tasks the day has." },
-    { "id": "store.own", "required": false, "why": "Remember if you want the morning notice." },
     { "id": "ui.open", "required": false, "why": "Open a task when you press it." },
     { "id": "ui.views", "required": true, "why": "Add the view of the month." }
   ],

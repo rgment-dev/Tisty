@@ -20,7 +20,7 @@ works.
 | :-- | :-- |
 | `src/api/tasks.ts` | `tasks.update` and `tasks.close` |
 | `src/api/events.ts` | `places.ask` for one time, and `files.read` as `events`: Tisty reads the format |
-| `src/api/morning.ts` | `clock.set`, for each day at nine |
+| `src/api/morning.ts` | `clock.set`, for each day at nine, and `clock.list`, so nothing is kept apart |
 | `src/index.ts` | `clock.rang`, which comes with no view open |
 
 ## Develop

@@ -1,9 +1,9 @@
 import type { FileEvent, TaskCard } from "tisty-api";
-import { hello, onAsked, Refused, saidOf } from "../sdk/bridge.ts";
+import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
 import { watch } from "../sdk/live.ts";
 import { chooseEvents } from "./api/events.ts";
-import { setMorning, wantsMorning } from "./api/morning.ts";
+import { hasMorning, setMorning } from "./api/morning.ts";
 import { complete, openTask, putOn } from "./api/tasks.ts";
 import { dayOf, lastMonth, nextMonth } from "./core/days.ts";
 import { bar } from "./ui/bar.ts";
@@ -29,8 +29,9 @@ const drawBar = bar({
     }),
   setMorning: (isWanted) =>
     tried(async () => {
-      await setMorning(isWanted, today());
-      isTold = isWanted;
+      const isDone = await setMorning(isWanted, today());
+      if (!isDone) why.replaceChildren(words().turnedOff);
+      isTold = await hasMorning();
     }),
 });
 const drawMonth = monthView({
@@ -60,12 +61,7 @@ function draw() {
 }
 
 async function readMorning() {
-  try {
-    isTold = await wantsMorning();
-  } catch (error) {
-    // Without its own store the month works the same, with no notice.
-    if (!(error instanceof Refused)) throw error;
-  }
+  isTold = await hasMorning();
 }
 
 onAsked("look.changed", draw);

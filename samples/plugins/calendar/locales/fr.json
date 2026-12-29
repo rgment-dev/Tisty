@@ -10,7 +10,6 @@
     "files.pick": "Lire le fichier de calendrier que vous choisissez, pour montrer ses événements.",
     "clock.own": "S'activer chaque matin, si vous le demandez.",
     "notices.show": "Vous dire combien de tâches compte la journée.",
-    "store.own": "Se souvenir si vous voulez l'avis du matin.",
     "ui.open": "Ouvrir une tâche quand vous appuyez dessus.",
     "ui.views": "Ajouter la vue du mois."
   },

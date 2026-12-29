@@ -10,7 +10,6 @@
     "files.pick": "Leer el archivo de calendario que elijas, para mostrar sus eventos.",
     "clock.own": "Activarse cada mañana, si se lo pides.",
     "notices.show": "Avisarte cuántas tareas tiene el día.",
-    "store.own": "Recordar si quieres el aviso de la mañana.",
     "ui.open": "Abrir una tarea cuando la presionas.",
     "ui.views": "Agregar la vista del mes."
   },

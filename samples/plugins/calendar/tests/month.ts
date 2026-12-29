@@ -57,6 +57,7 @@ export const answers = {
   "live.watch": { watch: "tasks" },
   "tasks.update": settled,
   "tasks.close": settled,
+  "clock.list": { items: [], next: null },
   "clock.set": { answer: "done" },
   "places.ask": { answer: "done", items: [place] },
   "files.read": ({ after }: { after?: string }) =>

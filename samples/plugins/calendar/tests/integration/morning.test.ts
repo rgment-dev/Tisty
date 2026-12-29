@@ -1,46 +1,66 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eventually, refuses, tisty } from "../../sdk/simulated.mjs";
+import type { AlarmCard, ClockSetArgs } from "tisty-api";
+import { refuses, tisty } from "../../sdk/simulated.mjs";
 import { plus } from "../../src/core/days.ts";
 import { answers, showing, TODAY, task } from "../month.ts";
 
 const MORNING = "Tell me each morning";
+const EACH_DAY = { count: 1, unit: "day" } as const;
 const RANG = { alarm: "morning", at: `${TODAY}T09:00`, late: false };
 const TASKS = [task({ day: TODAY }), task({ id: "b", day: plus(TODAY, 1) }), task({ day: null })];
 const DENIED = "What Tisty says of denied";
 
-test("clock.set answered: the notice is asked for, remembered, and taken back", async (t) => {
-  const mine = await tisty(t, { answers });
+/** A Tisty that keeps the alarm it is asked for. */
+function keeping(off = false) {
+  let items: AlarmCard[] = off ? [{ alarm: "morning", every: EACH_DAY, next: null, off }] : [];
+  return {
+    ...answers,
+    "clock.list": () => ({ items, next: null }),
+    "clock.set": ({ when }: ClockSetArgs) => {
+      if (off) return { answer: "declined" } as const;
+      items = when === null ? [] : [{ alarm: "morning", every: EACH_DAY, next: when.at, off }];
+      return { answer: "done" } as const;
+    },
+  };
+}
+
+test("clock.set answered: the notice is asked for, shows as on, and is taken back", async (t) => {
+  const mine = await tisty(t, { answers: keeping() });
   const view = await showing(mine, []);
   await view.getByRole("checkbox", { name: MORNING }).click();
   await view.getByRole("checkbox", { name: MORNING, checked: true }).waitFor();
-  const every = { count: 1, unit: "day" };
   assert.deepEqual(mine.asked("clock.set")[0]?.args, {
     alarm: "morning",
-    when: { at: `${TODAY}T09:00`, every },
+    when: { at: `${TODAY}T09:00`, every: EACH_DAY },
   });
   const again = await mine.open("view.html");
-  const tick = again.getByRole("checkbox", { name: MORNING, checked: true });
-  await tick.click();
-  await eventually(() => mine.asked("clock.set").length === 2, "it is taken back");
+  await again.getByRole("checkbox", { name: MORNING, checked: true }).click();
+  await again.getByRole("checkbox", { name: MORNING, checked: false }).waitFor();
   assert.deepEqual(mine.asked("clock.set")[1]?.args, { alarm: "morning", when: null });
 });
 
-for (const without of ["clock.own", "store.own"]) {
-  test(`without ${without} the month still shows, with no notice`, async (t) => {
-    const mine = await tisty(t, { without: [without], answers });
-    const view = await showing(mine, [task()]);
-    await view.getByText("Paint").waitFor();
-    assert.equal(await view.getByRole("alert").count(), 0);
-    const tick = view.getByRole("checkbox", { name: MORNING });
-    await tick.click();
-    await view.getByRole("alert").getByText(DENIED).waitFor();
-    assert.equal(await tick.isChecked(), false);
-    assert.equal(mine.asked("clock.set").filter(({ refused }) => refused === null).length, 0);
-    const kept = mine.asked("store.set").filter(({ refused }) => refused === null);
-    assert.notDeepEqual(kept.at(-1)?.args, { key: "morning", value: true });
-  });
-}
+test("a notice the person turned off in Settings stays off, and it says where to turn it on", async (t) => {
+  const mine = await tisty(t, { answers: keeping(true) });
+  const view = await showing(mine, []);
+  const tick = view.getByRole("checkbox", { name: MORNING, checked: false });
+  await tick.click();
+  await view.getByRole("alert").getByText("You turned this notice off in Settings").waitFor();
+  await tick.waitFor();
+});
+
+test("without clock.own the month still shows, with no notice", async (t) => {
+  const mine = await tisty(t, { without: ["clock.own"], answers });
+  const view = await showing(mine, [task()]);
+  await view.getByText("Paint").waitFor();
+  assert.equal(mine.asked("clock.list")[0]?.refused, "denied");
+  assert.equal(await view.getByRole("alert").count(), 0);
+  const tick = view.getByRole("checkbox", { name: MORNING });
+  await tick.click();
+  await view.getByRole("alert").getByText(DENIED).waitFor();
+  assert.equal(mine.asked("clock.set")[0]?.refused, "denied");
+  assert.equal(await tick.isChecked(), false);
+});
 
 test("notices.show answered: it tells how many tasks the day has, of every page of them", async (t) => {
   const mine = await tisty(t, {

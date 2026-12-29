@@ -10,6 +10,8 @@ export const fr: Words = {
   goToday: "Aujourd'hui",
   chooseEvents: "Voir un fichier de calendrier",
   morning: "M'avertir chaque matin",
+  turnedOff:
+    "Vous avez désactivé cet avis dans les Réglages, et c'est là seulement qu'il se réactive.",
   complete: (title) => `Terminer ${title}`,
   today: (tasks) =>
     tasks === 1
