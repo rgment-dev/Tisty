@@ -27,7 +27,7 @@ fn hold(drafts: &HeldDrafts, id: Option<&str>, text: &str, second: i64) -> Draft
         to: &to,
         text,
         base: Some(&base),
-        asks: false,
+        closed: WhenClosed::Save,
     };
     drafts.hold(PLUGIN, "page", said, at(second)).unwrap().draft
 }

@@ -16,6 +16,8 @@ fn doc() -> To {
 fn new() -> To {
     To::New {
         kind: "entry".into(),
+        title: Some("My days".into()),
+        note: true,
         fields: BTreeMap::from([("day".into(), "2026-12-29".into())]),
     }
 }
@@ -46,7 +48,7 @@ fn says<'a>(
         to,
         text,
         base,
-        asks: false,
+        closed: WhenClosed::Save,
     }
 }
 
@@ -518,7 +520,7 @@ fn a_full_house_refuses_a_new_one_and_never_the_words_of_one_begun() {
         text: "x".into(),
         base: None,
         at: at(0),
-        asks: false,
+        closed: WhenClosed::Save,
         sent: None,
     };
     let mut line = Vec::new();
@@ -585,7 +587,7 @@ fn saving_takes_what_fits_and_waits_for_the_person_otherwise() {
         text: text.into(),
         base,
         at: at(0),
-        asks: false,
+        closed: WhenClosed::Save,
         sent: None,
     };
     let mine = "one, mine\n\ntwo\n\nthree\n";
@@ -605,12 +607,15 @@ fn saving_takes_what_fits_and_waits_for_the_person_otherwise() {
     assert_eq!(stands(&draft, Some(mine)), Stands::Changed);
     assert_eq!(stands(&draft, None), Stands::Lost);
 
-    let asks = Draft {
-        asks: true,
-        ..draft
-    };
-    assert_eq!(on_closing(&asks, Some(BASE)), Landing::Waits);
-    assert_eq!(landing(&asks, Some(BASE)), Landing::Takes(mine.into()));
+    for closed in [WhenClosed::Keep, WhenClosed::Ask] {
+        let waits = Draft {
+            closed,
+            ..draft.clone()
+        };
+        assert_eq!(on_closing(&waits, Some(BASE)), Landing::Waits);
+        assert_eq!(landing(&waits, Some(BASE)), Landing::Takes(mine.into()));
+    }
+    assert_eq!(on_closing(&draft, Some(BASE)), Landing::Takes(mine.into()));
 
     let drawn = of(block(0), mine, Some(base(BASE)));
     assert_eq!(landing(&drawn, Some(BASE)), Landing::Takes(mine.into()));
@@ -634,7 +639,7 @@ fn a_block_is_found_by_what_it_said_before_its_place_in_the_count() {
         text: "mine on".into(),
         base: Some(base(said)),
         at: at(0),
-        asks: false,
+        closed: WhenClosed::Save,
         sent: None,
     };
     let said = block_now(&of(1, "mine"), body).unwrap();
@@ -839,4 +844,23 @@ fn a_draft_set_apart_after_a_save_leaves_the_saved_words_of_the_other_page() {
             "{opened_before}"
         );
     }
+}
+
+#[test]
+fn what_to_do_when_the_page_closes_is_there_in_the_next_run_and_can_change() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let mut id = None;
+    for closed in [WhenClosed::Keep, WhenClosed::Ask, WhenClosed::Save] {
+        let to = new();
+        let said = Holding {
+            closed,
+            ..says(id.as_deref(), &to, "words", None)
+        };
+        let held = drafts.hold(PLUGIN, "page", said, at(1)).unwrap().draft;
+        let read = again(room.path()).one(PLUGIN, &held.id).unwrap();
+        assert_eq!((read.closed, &read.to), (closed, &to));
+        id = Some(held.id);
+    }
+    assert_eq!(texts(room.path()), ["words"]);
 }

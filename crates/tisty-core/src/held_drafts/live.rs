@@ -170,7 +170,7 @@ impl Live {
 
     /// Only the change goes to the disk, unless more than the words moved or the file cannot take one more line.
     pub fn changed(&mut self, home: &Path, was: &Draft, now: &Draft) -> Result<()> {
-        let same_head = was.to == now.to && was.base == now.base && was.asks == now.asks;
+        let same_head = was.to == now.to && was.base == now.base && was.closed == now.closed;
         if same_head && was.text == now.text {
             return Ok(());
         }

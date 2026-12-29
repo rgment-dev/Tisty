@@ -58,11 +58,11 @@ pub fn landing(draft: &Draft, now: Option<&str>) -> Landing {
     whole.flatten().map_or(Landing::Waits, Landing::Takes)
 }
 
-/// What Tisty does by itself when the page closes: nothing for whoever asked it to keep the words and ask.
+/// What Tisty does by itself when the page closes; `draft.closed` says whether the person is asked about what waits.
 pub fn on_closing(draft: &Draft, now: Option<&str>) -> Landing {
-    match draft.asks {
-        true => Landing::Waits,
-        false => landing(draft, now),
+    match draft.closed.saves() {
+        true => landing(draft, now),
+        false => Landing::Waits,
     }
 }
 

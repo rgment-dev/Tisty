@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{Base, Draft, Sent, To};
+use super::{Base, Draft, Sent, To, WhenClosed};
 use crate::Result;
 use crate::witness::{self, Fact, channel};
 
@@ -21,8 +21,8 @@ struct Head {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     base: Option<Base>,
     at: Timestamp,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    asks: bool,
+    #[serde(default, skip_serializing_if = "WhenClosed::saves")]
+    closed: WhenClosed,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sent: Option<Sent>,
 }
@@ -124,7 +124,7 @@ fn understood(bytes: &[u8]) -> Option<Read> {
         text: head.text,
         base: head.base,
         at: head.at,
-        asks: head.asks,
+        closed: head.closed,
         sent: head.sent,
     };
     let mut rest = &bytes[first + 1..];
@@ -183,7 +183,7 @@ pub(super) fn whole(home: &Path, draft: &Draft) -> Result<Read> {
         text: draft.text.clone(),
         base: draft.base.clone(),
         at: draft.at,
-        asks: draft.asks,
+        closed: draft.closed,
         sent: draft.sent.clone(),
     };
     let mut bytes = serde_json::to_vec(&head)?;

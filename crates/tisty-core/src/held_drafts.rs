@@ -41,6 +41,11 @@ pub enum To {
     /// Not there yet, nor maybe the document that will take it.
     New {
         kind: String,
+        /// How to name the document that takes it, if there is none yet.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        note: bool,
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         fields: BTreeMap<String, Value>,
     },
@@ -81,6 +86,23 @@ impl To {
     }
 }
 
+/// What Tisty does by itself with the words once the page that holds them closes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WhenClosed {
+    #[default]
+    Save,
+    /// They wait where they are, and nobody is asked.
+    Keep,
+    Ask,
+}
+
+impl WhenClosed {
+    fn saves(&self) -> bool {
+        *self == Self::Save
+    }
+}
+
 /// What the place said when the person began to write there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Base {
@@ -115,8 +137,7 @@ pub struct Draft {
     pub text: String,
     pub base: Option<Base>,
     pub at: Timestamp,
-    /// Whoever holds it asked Tisty not to save it by itself.
-    pub asks: bool,
+    pub closed: WhenClosed,
     pub sent: Option<Sent>,
 }
 
@@ -127,7 +148,7 @@ pub struct Holding<'a> {
     pub text: &'a str,
     /// What the place said when the person began, when the page's print still names something known.
     pub base: Option<&'a Base>,
-    pub asks: bool,
+    pub closed: WhenClosed,
 }
 
 /// What is held after a word: with nothing on the disk when it says what the place already does.
@@ -239,7 +260,7 @@ impl HeldDrafts {
             text: text.clone().unwrap_or_else(|| said.text.to_owned()),
             to,
             at: now,
-            asks: said.asks,
+            closed: said.closed,
             ..was.clone()
         };
         match text {
@@ -409,7 +430,7 @@ fn begun(
         plugin: plugin.to_owned(),
         text: said.text.to_owned(),
         at: now,
-        asks: said.asks,
+        closed: said.closed,
         sent: None,
         to,
         base,
