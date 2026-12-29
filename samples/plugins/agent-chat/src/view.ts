@@ -1,14 +1,16 @@
-import type { TalkCard, TalkRead } from "tisty-api";
+import type { TalkCard, TalkRead, TalksOpenArgs } from "tisty-api";
 import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
 import { watch } from "../sdk/live.ts";
 import { isSaved, save } from "./api/saving.ts";
 import { choose, close, fill, handOff, openTalk, stop } from "./api/talks.ts";
+import { type Near, nearOf, talkAbout } from "./core/near.ts";
 import { quoted } from "./core/quoted.ts";
 import { talkView } from "./ui/talk.ts";
 import { talksView } from "./ui/talks.ts";
 import { wordsIn } from "./words/index.ts";
 
+let near: Near | null = null;
 let talks: readonly TalkCard[] | null = null;
 let shown: string | null = null;
 let read: TalkRead | null = null;
@@ -34,8 +36,10 @@ const onShown = (work: (talk: string) => Promise<unknown>) => () =>
   tried(async () => shown && work(shown));
 
 const drawTalks = talksView({
-  start: () => tried(() => begin()),
-  open: ({ talk, state }) => tried(() => (state === "closed" ? begin(talk) : show(talk))),
+  start: () => tried(() => begin({})),
+  startAbout: (of) => tried(() => begin({ of })),
+  open: ({ talk, state }) =>
+    tried(() => (state === "closed" ? begin({ resume: { talk } }) : show(talk))),
 });
 const drawTalk = talkView({
   back,
@@ -51,13 +55,16 @@ const drawTalk = talkView({
 });
 
 function draw() {
+  const title = talks?.find(({ talk }) => talk === shown)?.title ?? null;
   const parts =
-    shown === null ? drawTalks(talks, words()) : drawTalk({ talk: read, isSaved: saved }, words());
+    shown === null
+      ? drawTalks(talks, near, words())
+      : drawTalk({ talk: read, title, isSaved: saved }, words());
   place(document.body, [why.hasChildNodes() ? why : null, ...parts]);
 }
 
-async function begin(resume?: string) {
-  const talk = await openTalk(resume);
+async function begin(asked: TalksOpenArgs) {
+  const talk = await openTalk(asked);
   if (talk !== null) await show(talk);
 }
 
@@ -89,11 +96,14 @@ function back() {
 }
 
 onAsked("look.changed", draw);
-await hello;
+near = nearOf((await hello).near);
 draw();
 await tried(() =>
   watch("talks.list", {}, (value) => {
+    // Opened beside something with a conversation under way, it goes straight to it.
+    const under = talks === null && near !== null && talkAbout(value?.items ?? [], near);
     if (value) talks = value.items;
-    draw();
+    if (under && shown === null) void tried(() => show(under.talk));
+    else draw();
   }),
 );

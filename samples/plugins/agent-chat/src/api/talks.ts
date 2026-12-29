@@ -1,11 +1,13 @@
-import type { Opened } from "tisty-api";
-import { call } from "../../sdk/bridge.ts";
+import type { Opened, TalksOpenArgs } from "tisty-api";
+import { call, unminded } from "../../sdk/bridge.ts";
 
-/** Opens a new conversation, or goes on with one. Null when the person says no. */
-export async function openTalk(resume?: string): Promise<string | null> {
-  const asked = resume === undefined ? {} : { resume: { talk: resume } };
-  return (await call("talks.open", asked)).talk;
-}
+/** Opens a conversation: a new one, about something of Tisty or not, or an earlier one. Null when the person says no. */
+export const openTalk = async (asked: TalksOpenArgs): Promise<string | null> =>
+  (await call("talks.open", asked)).talk;
+
+/** Shows the view beside what the person has open. Without leave to, the conversation waits in the view. */
+export const showBeside = (): void =>
+  unminded(call("ui.open", { kind: "view", id: "chat", beside: true }));
 
 /** Puts words in the field of Tisty, where the person changes, sends or deletes them. */
 export const fill = (talk: string, text: string): Promise<Opened> =>

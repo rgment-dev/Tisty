@@ -5,6 +5,8 @@ type View = Awaited<ReturnType<Mine["open"]>>;
 
 export const TALK = "01K00000000000000000000001";
 export const OTHER = "01K00000000000000000000002";
+export const TASK = "01K00000000000000000000003";
+export const DOC = "2026-01-01-trip.md";
 
 export const card = (said: Partial<TalkCard> = {}): TalkCard => ({
   talk: TALK,

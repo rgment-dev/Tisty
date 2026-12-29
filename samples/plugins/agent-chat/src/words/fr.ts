@@ -2,6 +2,7 @@ import type { Words } from "./index.ts";
 
 export const fr: Words = {
   start: "Commencer une conversation",
+  about: { doc: "Parler de ce document", task: "Parler de cette tâche" },
   none: "Vous n'avez pas encore de conversations.",
   loading: "Chargement…",
   failed: "Cela n'a pas pu être fait. Réessayez.",

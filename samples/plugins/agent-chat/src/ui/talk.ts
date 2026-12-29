@@ -6,6 +6,8 @@ import { pieceOf } from "./piece.ts";
 export interface Shown {
   /** Null until it is read. */
   readonly talk: TalkRead | null;
+  /** What it is about, in a few words, or null. */
+  readonly title: string | null;
   /** Null until it is known. */
   readonly isSaved: boolean | null;
 }
@@ -58,6 +60,7 @@ export function talkView(actions: TalkActions) {
     button(actions.handOff),
     button(actions.close),
   ];
+  const heading = made("h1");
   const state = made("p", { className: "quiet", role: "status" });
   const saved = made("p", { className: "quiet" });
   const buttons = made("div", { className: "actions" });
@@ -71,8 +74,9 @@ export function talkView(actions: TalkActions) {
     (one) => choice(one, actions.choose),
   );
 
-  return ({ talk, isSaved }: Shown, words: Words): (HTMLElement | null)[] => {
+  return ({ talk, title, isSaved }: Shown, words: Words): (HTMLElement | null)[] => {
     const isOpen = talk !== null && talk.state !== "closed";
+    say(heading, title ?? "");
     say(back, words.back);
     say(stop, words.stop);
     say(save, words.save);
@@ -89,6 +93,6 @@ export function talkView(actions: TalkActions) {
       ...drawChoices(isOpen ? talk.options : []),
     ]);
     place(pieces, drawPieces(talk?.items ?? [], words));
-    return [buttons, isSaved ? saved : null, pieces, state];
+    return [buttons, title === null ? null : heading, isSaved ? saved : null, pieces, state];
   };
 }

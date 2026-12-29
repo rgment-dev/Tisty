@@ -5,6 +5,7 @@ import { fr } from "./fr.ts";
 
 export interface Words {
   readonly start: string;
+  readonly about: Readonly<Record<"doc" | "task", string>>;
   readonly none: string;
   readonly loading: string;
   readonly failed: string;
