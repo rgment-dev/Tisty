@@ -129,10 +129,18 @@ fn with_its_document<'a>(
 
 /// What rules a document of a class already judged.
 pub fn held_as(root: &Path, state: &State, kept: &Kept, class: &str) -> Effective {
-    if class != DOC || chosen(state).next().is_none() {
-        return of(state, class);
+    let own = match class != DOC || chosen(state).next().is_none() {
+        true => of(state, class),
+        false => with_its_document(state, kept, |one| marks_on(root, one)),
+    };
+    let door = of(state, DIARY).agents;
+    match door < own.agents && crate::diary::came_from(root, state, kept).is_some() {
+        true => Effective {
+            agents: door,
+            ..own
+        },
+        false => own,
     }
-    with_its_document(state, kept, |one| marks_on(root, one))
 }
 
 pub fn held(root: &Path, state: &State, kept: &Kept) -> Effective {

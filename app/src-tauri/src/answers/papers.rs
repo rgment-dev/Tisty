@@ -764,27 +764,31 @@ pub(super) fn other_version_kept(
         }
         _ => (false, signing(&session.state)),
     };
-    session
-        .commit(Op::DocAdd {
-            id: ulid::Ulid::generate(),
-            d: tisty_core::event::DocAdd {
-                step_of: None,
-                wrote: None,
-                guest,
-                sown: false,
-                made: None,
-                by,
-                file: file.clone(),
-                folder,
-                order,
-                said: Some(tisty_core::event::Said::of(&body)),
-                page_of,
-                task_of: None,
-                edited: None,
-                born_open,
-            },
-        })
-        .map_err(|e| blamed(channel::SYNC, "the other version was not written down", e))?;
+    let added = tisty_core::event::DocAdd {
+        step_of: None,
+        wrote: None,
+        guest,
+        sown: false,
+        made: None,
+        by,
+        file: file.clone(),
+        folder,
+        order,
+        said: Some(tisty_core::event::Said::of(&body)),
+        page_of,
+        task_of: None,
+        edited: None,
+        born_open,
+    };
+    let twin = ulid::Ulid::generate();
+    let thrown = session.state.trash.values().map(|row| &row.kept);
+    let mut every = session.state.docs.values().chain(thrown);
+    let first = every.find(|one| one.file == id).cloned();
+    match first {
+        Some(first) => session.commit_version(&first, twin, added),
+        None => session.commit(Op::DocAdd { id: twin, d: added }),
+    }
+    .map_err(|e| blamed(channel::SYNC, "the other version was not written down", e))?;
     Ok(Some(file))
 }
 

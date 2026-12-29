@@ -171,6 +171,7 @@ fn a_tag_that_changed_is_news_even_where_the_title_did_not() {
         wrote: None,
         folder: None,
         page_of: None,
+        hung_from: Default::default(),
         archived: false,
         locked: false,
         tags: vec![Tag::new("legal").unwrap()],

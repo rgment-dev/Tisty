@@ -37,6 +37,7 @@ fn a_document_with_no_folder_is_unfiled_rather_than_absent() {
         order: "a0".into(),
         folder: None,
         page_of: None,
+        hung_from: Default::default(),
         archived: false,
         locked: false,
         edited_by: None,

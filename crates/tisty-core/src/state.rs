@@ -285,13 +285,13 @@ impl State {
         }
         // Before anything lets the event go: a book of the diary counts though it was already deleted elsewhere.
         match &event.op {
-            Op::DocAdd { d, .. } if d.said.as_ref().is_some_and(|one| one.diary) => {
-                crate::policy::book_seen(self, d.born_open);
+            Op::DocAdd { id, d } if d.said.as_ref().is_some_and(|one| one.diary) => {
+                crate::policy::book_seen(self, *id, d.born_open);
             }
             Op::DocSaid { id, d }
                 if d.diary && !self.docs.contains_key(id) && !self.trash.contains_key(id) =>
             {
-                crate::policy::book_seen(self, false);
+                crate::policy::book_seen(self, *id, false);
             }
             _ => {}
         }

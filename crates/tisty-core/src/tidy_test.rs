@@ -180,6 +180,7 @@ fn a_body_that_arrived_saying_another_order_is_settled_in_one_batch() {
                 order: order.into(),
                 folder: None,
                 page_of: up,
+                hung_from: Default::default(),
                 archived: false,
                 locked: false,
                 edited_by: None,

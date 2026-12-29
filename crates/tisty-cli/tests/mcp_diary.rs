@@ -4,6 +4,8 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tisty_core::Op;
+use ulid::Ulid;
 
 use crate::person;
 
@@ -113,11 +115,7 @@ fn answered_as_missing(served: &Served, name: &str, args: impl Fn(&str) -> Value
     );
 }
 
-#[test]
-fn a_shut_diary_answers_every_tool_as_a_document_that_is_not_there() {
-    let served = Served::new();
-    let (book, page) = served.diary();
-    served.person().opens_the_diary_to_agents(false);
+fn every_tool_answers_as_missing(served: &Served, file: &str) {
     let other = served.person().writes_doc("# Planes\n\nAlgo.\n");
     let outside = served.home.path().join("hoja.md");
     std::fs::write(&outside, "# Hoja\n\nAlgo.\n").unwrap();
@@ -125,147 +123,152 @@ fn a_shut_diary_answers_every_tool_as_a_document_that_is_not_there() {
     std::fs::write(&picture, "una foto").unwrap();
     let exported = served.home.path().join("out.md");
 
+    answered_as_missing(served, "workspace_read", |doc| json!({ "doc": doc }), file);
+    answered_as_missing(
+        served,
+        "workspace_read",
+        |doc| json!({ "doc": doc, "view": "card" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "workspace_read",
+        |doc| json!({ "doc": doc, "view": "links", "links": "all" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "workspace_read",
+        |doc| json!({ "doc": doc, "view": "card", "section": 0 }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "file_transfer",
+        |doc| json!({ "action": "export_doc", "doc": doc, "path": exported.to_string_lossy() }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_edit",
+        |doc| json!({ "doc": doc, "mode": "append", "content": "Hola." }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_edit",
+        |doc| json!({ "doc": doc, "mode": "patch", "old": "Paseo", "content": "Vuelta" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_edit_table",
+        |doc| json!({ "action": "add_row", "doc": doc }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_annotate",
+        |doc| json!({ "action": "flag", "docs": [doc], "reason": "obsolete", "body": "viejo" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_annotate",
+        |doc| json!({ "action": "archive", "docs": [doc] }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_edit",
+        |doc| json!({ "doc": doc, "mode": "restore" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_edit",
+        |doc| json!({ "doc": doc, "mode": "restore", "version": "0a1b2c3d" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "workspace_read",
+        |doc| json!({ "doc": doc, "view": "versions" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "workspace_read",
+        |doc| json!({ "doc": doc, "version": "0a1b2c3d" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_organize",
+        |doc| json!({ "action": "file", "docs": [doc], "folder": "Personal" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_organize",
+        |doc| json!({ "action": "add_page", "docs": [other], "parent": doc }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_organize",
+        |doc| json!({ "action": "link_translation", "docs": [other], "parent": doc, "lang": "en" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "workspace_search",
+        |doc| json!({ "mode": "in_doc", "doc": doc, "query": "Rina" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_create",
+        |doc| json!({ "page_of": doc, "body": "# Hoja\n\nAlgo.\n" }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "file_transfer",
+        |doc| json!({ "action": "import_doc", "page_of": doc, "path": outside.to_string_lossy() }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "file_transfer",
+        |doc| json!({ "action": "attach", "doc": doc, "path": picture.to_string_lossy() }),
+        file,
+    );
+    answered_as_missing(
+        served,
+        "doc_annotate",
+        |doc| json!({ "action": "summarize", "docs": [doc], "summary": "Paseos." }),
+        file,
+    );
+    let read = served.ask(
+        "resources/read",
+        json!({ "uri": format!("tisty:doc/{file}") }),
+    );
+    let nothing = served.ask(
+        "resources/read",
+        json!({ "uri": format!("tisty:doc/{MISSING}") }),
+    );
+    untold(&read);
+    assert_eq!(read.to_string().replace(file, MISSING), nothing.to_string());
+}
+
+#[test]
+fn a_shut_diary_answers_every_tool_as_a_document_that_is_not_there() {
+    let served = Served::new();
+    let (book, page) = served.diary();
+    served.person().opens_the_diary_to_agents(false);
     for file in [&book, &page] {
-        answered_as_missing(&served, "workspace_read", |doc| json!({ "doc": doc }), file);
-        answered_as_missing(
-            &served,
-            "workspace_read",
-            |doc| json!({ "doc": doc, "view": "card" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "workspace_read",
-            |doc| json!({ "doc": doc, "view": "links", "links": "all" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "workspace_read",
-            |doc| json!({ "doc": doc, "view": "card", "section": 0 }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "file_transfer",
-            |doc| json!({ "action": "export_doc", "doc": doc, "path": exported.to_string_lossy() }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_edit",
-            |doc| json!({ "doc": doc, "mode": "append", "content": "Hola." }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_edit",
-            |doc| json!({ "doc": doc, "mode": "patch", "old": "Paseo", "content": "Vuelta" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_edit_table",
-            |doc| json!({ "action": "add_row", "doc": doc }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_annotate",
-            |doc| json!({ "action": "flag", "docs": [doc], "reason": "obsolete", "body": "viejo" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_annotate",
-            |doc| json!({ "action": "archive", "docs": [doc] }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_edit",
-            |doc| json!({ "doc": doc, "mode": "restore" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_edit",
-            |doc| json!({ "doc": doc, "mode": "restore", "version": "0a1b2c3d" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "workspace_read",
-            |doc| json!({ "doc": doc, "view": "versions" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "workspace_read",
-            |doc| json!({ "doc": doc, "version": "0a1b2c3d" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_organize",
-            |doc| json!({ "action": "file", "docs": [doc], "folder": "Personal" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_organize",
-            |doc| json!({ "action": "add_page", "docs": [other], "parent": doc }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_organize",
-            |doc| json!({ "action": "link_translation", "docs": [other], "parent": doc, "lang": "en" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "workspace_search",
-            |doc| json!({ "mode": "in_doc", "doc": doc, "query": "Rina" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_create",
-            |doc| json!({ "page_of": doc, "body": "# Hoja\n\nAlgo.\n" }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "file_transfer",
-            |doc| json!({ "action": "import_doc", "page_of": doc, "path": outside.to_string_lossy() }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "file_transfer",
-            |doc| json!({ "action": "attach", "doc": doc, "path": picture.to_string_lossy() }),
-            file,
-        );
-        answered_as_missing(
-            &served,
-            "doc_annotate",
-            |doc| json!({ "action": "summarize", "docs": [doc], "summary": "Paseos." }),
-            file,
-        );
-        let read = served.ask(
-            "resources/read",
-            json!({ "uri": format!("tisty:doc/{file}") }),
-        );
-        let nothing = served.ask(
-            "resources/read",
-            json!({ "uri": format!("tisty:doc/{MISSING}") }),
-        );
-        untold(&read);
-        assert_eq!(
-            read.to_string().replace(file.as_str(), MISSING),
-            nothing.to_string()
-        );
+        every_tool_answers_as_missing(&served, file);
     }
     assert!(served.body(&page).contains("Paseo con Rina por el cerro."));
     assert!(!served.body(&page).contains("Hola."));
@@ -1399,4 +1402,184 @@ fn a_book_an_agent_begins_for_a_new_year_leaves_the_diary_as_open_as_it_was() {
         2
     );
     assert!(state.diary_open);
+}
+
+const LOOSE: &str = "# Diciembre\n\nPaseo con Rina hasta el faro.\n";
+
+fn id_of(served: &Served, file: &str) -> Ulid {
+    let state = served.person().state();
+    state.docs.values().find(|one| one.file == file).unwrap().id
+}
+
+fn a_page_added_to_what_was_thrown_away(served: &Served, up: &str, body: &str) -> String {
+    let up = id_of(served, up);
+    let person = served.person();
+    let aside = tempfile::tempdir().unwrap();
+    person.another_machine_does(Op::DocTrash { id: up, with: None }, aside.path());
+    let device = tisty_core::DeviceId(person.device());
+    let made = tisty_core::docs::create(&served.docs_root(), &device, body).unwrap();
+    person.does(Op::DocAdd {
+        id: Ulid::generate(),
+        d: tisty_core::event::DocAdd {
+            file: made.id.clone(),
+            order: "a1".into(),
+            page_of: Some(up),
+            said: Some(tisty_core::event::Said::of(body)),
+            ..Default::default()
+        },
+    });
+    made.id
+}
+
+fn a_loose_page_of_the_diary(served: &Served) -> String {
+    let (book, _) = served.diary();
+    served.person().opens_the_diary_to_agents(false);
+    let page = a_page_added_to_what_was_thrown_away(served, &book, LOOSE);
+    let state = served.person().state();
+    let row = state.docs.values().find(|one| one.file == page).unwrap();
+    assert_eq!(row.page_of, None);
+    page
+}
+
+fn nothing_of_the_page(answer: &Value) {
+    untold(answer);
+    let said = person::without_ids(&answer.to_string());
+    for word in ["Diciembre", "el faro"] {
+        assert!(!said.contains(word), "{word} was told: {said}");
+    }
+}
+
+fn left_out_of_every_listing(served: &Served, page: &str, linking: &str) {
+    for (name, args) in [
+        ("workspace_resume", json!({})),
+        ("workspace_search", json!({})),
+        (
+            "workspace_search",
+            json!({ "mode": "folder", "scope": "either" }),
+        ),
+        (
+            "workspace_search",
+            json!({ "mode": "folder", "scope": "archive" }),
+        ),
+        (
+            "workspace_search",
+            json!({ "query": "faro", "scope": "either" }),
+        ),
+        (
+            "workspace_search",
+            json!({ "query": "faro", "scope": "archive" }),
+        ),
+        (
+            "workspace_read",
+            json!({ "doc": linking, "view": "links", "links": "all" }),
+        ),
+    ] {
+        let searching = args.get("query").is_some();
+        let answer = served.call(name, args);
+        assert!(!refused(&answer), "{name}: {answer}");
+        nothing_of_the_page(&answer);
+        if searching {
+            assert_eq!(
+                answer["structuredContent"]["docsTotal"],
+                json!(0),
+                "{answer}"
+            );
+        }
+        if name != "workspace_read" {
+            assert!(!answer.to_string().contains(page), "{name}: {answer}");
+        }
+    }
+    let listed = served.ask("resources/list", json!({}));
+    nothing_of_the_page(&listed);
+    assert!(!listed.to_string().contains(page), "{listed}");
+    let caught = served.call("workspace_resume", json!({}));
+    assert_eq!(
+        caught["structuredContent"]["counts"]["docs"],
+        json!(1),
+        "{caught}"
+    );
+}
+
+#[test]
+fn a_loose_page_of_the_diary_keeps_its_place_at_every_tool() {
+    let served = Served::new();
+    let page = a_loose_page_of_the_diary(&served);
+
+    every_tool_answers_as_missing(&served, &page);
+
+    assert!(served.body(&page).contains("hasta el faro."));
+    assert!(!served.body(&page).contains("Hola."));
+    assert!(served.person().state().agent_notes.is_empty());
+}
+
+#[test]
+fn a_loose_page_of_the_diary_keeps_its_place_in_every_listing_and_count() {
+    let served = Served::new();
+    served.call("workspace_resume", json!({}));
+    let page = a_loose_page_of_the_diary(&served);
+    let linking = served
+        .person()
+        .writes_doc(&format!("# Planes\n\n[hoja](tisty:doc/{page})\n"));
+
+    left_out_of_every_listing(&served, &page, &linking);
+
+    let id = id_of(&served, &page);
+    served.person().does(Op::DocArchive { id });
+    assert!(served.person().state().docs[&id].archived);
+    left_out_of_every_listing(&served, &page, &linking);
+
+    served.person().opens_the_diary_to_agents(true);
+    let found = served.call(
+        "workspace_search",
+        json!({ "query": "faro", "scope": "archive" }),
+    );
+    let links = served.call(
+        "workspace_read",
+        json!({ "doc": linking, "view": "links", "links": "all" }),
+    );
+    served.person().does(Op::DocUnarchive { id });
+    let caught = served.call("workspace_resume", json!({}));
+
+    assert_eq!(found["structuredContent"]["docsTotal"], json!(1), "{found}");
+    assert!(links.to_string().contains("Diciembre"), "{links}");
+    assert_eq!(
+        caught["structuredContent"]["counts"]["docs"],
+        json!(2),
+        "{caught}"
+    );
+}
+
+#[test]
+fn a_loose_page_of_an_open_diary_is_as_any_document() {
+    let served = Served::new();
+    let page = a_loose_page_of_the_diary(&served);
+    served.person().opens_the_diary_to_agents(true);
+
+    let read = served.call("workspace_read", json!({ "doc": page }));
+    let edited = served.call(
+        "doc_edit",
+        json!({ "doc": page, "mode": "patch", "old": "Paseo", "content": "Vuelta" }),
+    );
+
+    assert!(read.to_string().contains("hasta el faro."), "{read}");
+    assert!(!refused(&edited), "{edited}");
+    assert!(served.body(&page).contains("Vuelta con Rina"));
+}
+
+#[test]
+fn a_page_of_a_plain_document_that_was_thrown_away_is_still_found() {
+    let served = Served::new();
+    served.diary();
+    served.person().opens_the_diary_to_agents(false);
+    let plan = served.person().writes_doc("# Planes\n\nAlgo.\n");
+    let note = a_page_added_to_what_was_thrown_away(&served, &plan, "# Hoja\n\nUn farol.\n");
+
+    let found = served.call(
+        "workspace_search",
+        json!({ "query": "farol", "scope": "either" }),
+    );
+    let read = served.call("workspace_read", json!({ "doc": note }));
+
+    assert_eq!(found["structuredContent"]["docsTotal"], json!(1), "{found}");
+    assert!(read.to_string().contains("Un farol."), "{read}");
 }
