@@ -1,0 +1,18 @@
+{
+  "name": "Calendrier",
+  "description": "Montre vos tâches à leur jour, et les déplace vers un autre en les faisant glisser.",
+  "keywords": ["mois", "jours", "ics"],
+  "about": "Montre un mois avec vos tâches ouvertes à leur jour. Faites glisser une tâche vers un autre jour, cochez-la quand elle est faite ou ouvrez-la.\n\nVous pouvez voir à côté les événements d'un fichier de calendrier, et être averti chaque matin du nombre de tâches du jour. Il ne se connecte à rien.",
+  "permissions": {
+    "tasks.read": "Montrer vos tâches ouvertes à leur jour.",
+    "tasks.change": "Changer le jour d'une tâche que vous déplacez.",
+    "tasks.close": "Terminer la tâche que vous cochez.",
+    "files.pick": "Lire le fichier de calendrier que vous choisissez, pour montrer ses événements.",
+    "clock.own": "S'activer chaque matin, si vous le demandez.",
+    "notices.show": "Vous dire combien de tâches compte la journée.",
+    "store.own": "Se souvenir si vous voulez l'avis du matin.",
+    "ui.open": "Ouvrir une tâche quand vous appuyez dessus.",
+    "ui.views": "Ajouter la vue du mois."
+  },
+  "views": { "month": "Calendrier" }
+}

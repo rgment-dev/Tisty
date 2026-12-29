@@ -1,0 +1,33 @@
+{
+  "id": "calendar",
+  "name": "Calendar",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Shows your tasks by the day they are for, and moves them to another with a drag.",
+  "categories": ["planning"],
+  "keywords": ["month", "days", "ics"],
+  "about": "Shows a month with your open tasks on their days. Drag a task to another day, tick it when it is done, or open it.\n\nYou can look at the events of a calendar file beside them, and be told each morning how many tasks the day has. It connects to nothing.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/calendar",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    { "id": "tasks.read", "required": true, "why": "Show your open tasks on their days." },
+    { "id": "tasks.change", "required": false, "why": "Change the day of a task you move." },
+    { "id": "tasks.close", "required": false, "why": "Complete the task you tick." },
+    {
+      "id": "files.pick",
+      "required": false,
+      "why": "Read the calendar file you choose, to show its events."
+    },
+    { "id": "clock.own", "required": false, "why": "Wake each morning, if you ask for it." },
+    { "id": "notices.show", "required": false, "why": "Tell you how many tasks the day has." },
+    { "id": "store.own", "required": false, "why": "Remember if you want the morning notice." },
+    { "id": "ui.open", "required": false, "why": "Open a task when you press it." },
+    { "id": "ui.views", "required": true, "why": "Add the view of the month." }
+  ],
+  "contributes": {
+    "views": [{ "id": "month", "title": "Calendar", "icon": "calendar", "entry": "view.html" }]
+  }
+}
