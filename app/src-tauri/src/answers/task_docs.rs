@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tisty_core::event::{Provenance, Way};
+use tisty_core::event::{Way, Whence};
 use tisty_core::model::StepId;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Task, TaskId};
@@ -182,8 +182,8 @@ pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>)
     };
     let file = d.file.clone();
     let from = match created {
-        true => Provenance::by(Way::Typed),
-        false => Provenance::default(),
+        true => Whence::by(Way::Typed),
+        false => Whence::default(),
     };
     session.words_from(from, |now| now.commit_all(vec![made]))?;
     // Words that reached the disk first are newer than what was typed over the page they replace.
@@ -214,7 +214,7 @@ fn step_making(
     let task = open_task(session, id)?;
     let written = body.is_some();
     let first = body.unwrap_or_else(|| untold(&task, step));
-    let begun = session.words_from(Provenance::by(Way::Typed), |now| {
+    let begun = session.words_from(Whence::by(Way::Typed), |now| {
         let Session { paths, store, .. } = now;
         step_pages::step_page_begun(paths, store, id, step, &first)
     });

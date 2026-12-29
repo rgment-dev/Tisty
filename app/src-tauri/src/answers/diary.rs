@@ -7,7 +7,7 @@ use tisty_core::witness::channel;
 use crate::{Answer, Refusal, Session, blamed, held, signing};
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::brainstorm;
-use tisty_core::event::{Provenance, Way};
+use tisty_core::event::{Way, Whence};
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Today {
@@ -63,7 +63,7 @@ pub fn opening(
     };
     let made = !opening.ops.is_empty();
     if made {
-        session.words_from(Provenance::by(Way::Typed), |now| {
+        session.words_from(Whence::by(Way::Typed), |now| {
             now.commit_all_new(opening.ops.clone())
         })?;
     }

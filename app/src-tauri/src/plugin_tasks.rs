@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tisty_core::api::tasks::capture::Plan;
 use tisty_core::api::tasks::sourced;
-use tisty_core::event::{LogAdd, Provenance, StepAdd, TaskAdd};
+use tisty_core::event::{LogAdd, StepAdd, TaskAdd, Whence};
 use tisty_core::model::{DateSpec, ListId};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, Task, TaskId};
 use tisty_plugin::bridge::{Method, Target, reaches};
@@ -403,7 +403,7 @@ pub fn written(
         .speaking_through(Some(tisty_core::api::mcp::agent::through_plugin(
             &record.id,
         )));
-    store.words_from(Some(Provenance {
+    store.words_from(Some(Whence {
         way: None,
         talks: crate::plugin_docs::converses(record),
     }));

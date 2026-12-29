@@ -14,7 +14,7 @@ use tisty_core::api::links::brainstorm;
 use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::herald::Happening;
-use tisty_core::event::{Idea, Provenance, Way};
+use tisty_core::event::{Idea, Way, Whence};
 use tisty_core::model::{Kept, TaskId};
 use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind, Method, Seen, Target, reaches};
@@ -863,8 +863,8 @@ impl Asked<'_> {
         }
     }
 
-    fn from(&self, way: Option<Way>) -> Provenance {
-        Provenance {
+    fn from(&self, way: Option<Way>) -> Whence {
+        Whence {
             way,
             talks: converses(self.record),
         }

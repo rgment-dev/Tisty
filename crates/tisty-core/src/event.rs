@@ -2,8 +2,8 @@ mod draft;
 mod layer;
 mod names;
 mod op;
-mod provenance;
 mod refer;
+mod whence;
 mod words;
 
 pub use crate::guarded::Guarding;
@@ -16,8 +16,8 @@ pub use op::{
     RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef, StepReorder,
     StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
 };
-pub use provenance::{Provenance, Way};
 pub use refer::Refer;
+pub use whence::{Way, Whence};
 pub use words::{Handing, Resolve};
 
 use serde::{Deserialize, Serialize};
@@ -84,7 +84,7 @@ pub struct Event {
     pub via: Option<String>,
     /// Where the words came from; a build that does not know it reads past it, and its line stays as it was written.
     #[serde(rename = "src", default, skip_serializing_if = "Option::is_none")]
-    pub provenance: Option<Provenance>,
+    pub whence: Option<Whence>,
     #[serde(flatten)]
     pub op: Op,
 }
@@ -106,7 +106,7 @@ impl Event {
             optional: false,
             zone: None,
             via: None,
-            provenance: None,
+            whence: None,
             op: op.composed(),
         }
     }

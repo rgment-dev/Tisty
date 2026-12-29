@@ -34,7 +34,7 @@ fn hand(event: &Event, assistant: bool) -> Option<Hand> {
     if assistant {
         return Some(Hand::Assistant);
     }
-    match event.provenance.as_ref().and_then(|said| said.way.as_ref()) {
+    match event.whence.as_ref().and_then(|said| said.way.as_ref()) {
         Some(Way::Typed | Way::Approved) => None,
         Some(Way::Sheet(plugin)) => Some(Hand::Sheet(plugin.clone())),
         Some(Way::Mirror(mirror)) => Some(Hand::Mirror(mirror.clone())),
@@ -52,7 +52,7 @@ pub(crate) fn after(
 ) {
     // Nobody approves through a plugin, whatever the plugin's write says.
     let agreed = agreed && plugin(event).is_none();
-    let way = event.provenance.as_ref().map(|said| said.way.as_ref());
+    let way = event.whence.as_ref().map(|said| said.way.as_ref());
     match way {
         Some(Some(Way::Approved)) if agreed => hands.clear(),
         // An earlier Tisty takes the words of a sheet as approved, and goes on approving what is typed over them.
@@ -66,7 +66,7 @@ pub(crate) fn after(
 }
 
 fn talks(event: &Event) -> bool {
-    event.provenance.as_ref().is_some_and(|said| said.talks)
+    event.whence.as_ref().is_some_and(|said| said.talks)
 }
 
 impl State {

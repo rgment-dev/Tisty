@@ -361,9 +361,9 @@ fn on_step<F: FnOnce(&str) -> Option<String>>(
     }
     let fresh = made.is_some();
     // A file that was there before holds words nobody told of, whoever these come from.
-    let from = store.provenance().cloned();
+    let from = store.whence().cloned();
     if let Some(said) = from.clone().filter(|_| found) {
-        store.words_from(Some(crate::event::Provenance { way: None, ..said }));
+        store.words_from(Some(crate::event::Whence { way: None, ..said }));
     }
     let written = store.write_unless(ops, |events| {
         let held = crate::State::replay(events);

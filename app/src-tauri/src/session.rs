@@ -1,5 +1,5 @@
 use tisty_core::Pen;
-use tisty_core::event::Provenance;
+use tisty_core::event::Whence;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Event, Op, Paths, State, Store};
 
@@ -1263,7 +1263,7 @@ impl Session {
         d: tisty_core::event::DocAdd,
     ) -> tisty_core::Result<()> {
         match kept.talked {
-            true => self.words_from(Provenance::default().talking(true), |now| {
+            true => self.words_from(Whence::default().talking(true), |now| {
                 now.version_told(kept, id, d)
             }),
             false => self.version_told(kept, id, d),

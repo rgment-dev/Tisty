@@ -98,10 +98,9 @@ fn a_copy_of_what_an_agent_may_have_told_is_marked_too_and_any_other_is_not() {
     let room = room();
     let (told, mine) = (room.made(OLD), room.made(OLD));
     let mut now = crate::held(&room.session);
-    now.words_from(
-        tisty_core::event::Provenance::default().talking(true),
-        |now| now.retell(&told.file, "# Notes\n\ntold", None),
-    );
+    now.words_from(tisty_core::event::Whence::default().talking(true), |now| {
+        now.retell(&told.file, "# Notes\n\ntold", None)
+    });
     let copies = [&told, &mine].map(|doc| now.copy_doc(&doc.id.to_string()).unwrap().id);
     drop(now);
 
@@ -113,10 +112,10 @@ fn a_copy_of_what_an_agent_may_have_told_is_marked_too_and_any_other_is_not() {
 fn whoever_said_first_where_words_come_from_stands_and_a_panic_leaves_nothing_said() {
     let room = room();
     let mut now = crate::held(&room.session);
-    let sheet = tisty_core::event::Provenance::by(Way::Sheet("ideas".into()));
-    let typed = tisty_core::event::Provenance::by(Way::Typed);
+    let sheet = tisty_core::event::Whence::by(Way::Sheet("ideas".into()));
+    let typed = tisty_core::event::Whence::by(Way::Typed);
     let (inside, talked, after) = now.words_from(sheet.clone(), |now| {
-        let said = |now: &mut Session| now.store.provenance().cloned();
+        let said = |now: &mut Session| now.store.whence().cloned();
         let inside = now.words_from(typed.clone(), said);
         let talked = now.words_from(typed.talking(true), said);
         (inside, talked, said(now))
@@ -129,7 +128,7 @@ fn whoever_said_first_where_words_come_from_stands_and_a_panic_leaves_nothing_sa
         now.words_from(sheet, |_| panic!("the write broke"))
     }));
     assert!(broke.is_err());
-    assert_eq!(now.store.provenance(), None);
+    assert_eq!(now.store.whence(), None);
 }
 
 #[test]
@@ -159,7 +158,7 @@ fn approving_a_sheets_words_as_they_stand_makes_them_the_persons() {
     let who = official("ideas", Reach::Everything);
     let doc = room.made("# Ideas\n");
     let mut now = crate::held(&room.session);
-    let sheet = tisty_core::event::Provenance::by(Way::Sheet(who.id));
+    let sheet = tisty_core::event::Whence::by(Way::Sheet(who.id));
     let body = "# Ideas\n\nin the sheet\n";
     now.words_from(sheet, |now| now.retell_written(&doc.file, body, None));
     drop(now);
@@ -226,7 +225,7 @@ fn a_write_that_talks_and_the_person_approves_is_both_theirs_and_marked() {
     let room = room();
     let doc = room.made(OLD);
     let mut now = crate::held(&room.session);
-    let talking = tisty_core::event::Provenance::default().talking(true);
+    let talking = tisty_core::event::Whence::default().talking(true);
     now.words_from(talking, |now| {
         now.retell_written(&doc.file, "# Notes\n\ntold", None)
     });

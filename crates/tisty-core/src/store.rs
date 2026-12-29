@@ -7,7 +7,7 @@ use tisty_platform::{Current, Facts};
 
 use crate::{
     Error, Result,
-    event::{DeviceId, Event, KNOWN_OPS, Op, Provenance, RETIRED_OPS, SCHEMA_VERSION, Way},
+    event::{DeviceId, Event, KNOWN_OPS, Op, RETIRED_OPS, SCHEMA_VERSION, Way, Whence},
     witness::{self, Fact, channel},
 };
 
@@ -64,7 +64,7 @@ pub struct Store {
     turn: Option<File>,
     crowded: Option<std::time::Instant>,
     via: Option<String>,
-    provenance: Option<Provenance>,
+    whence: Option<Whence>,
     signs: Option<ed25519_dalek::SigningKey>,
     covers: Option<crate::signing::Covers>,
     seg: u32,
@@ -128,7 +128,7 @@ impl Store {
             dir,
             device,
             via: None,
-            provenance: None,
+            whence: None,
             lock: None,
             turn: None,
             crowded: None,
@@ -301,12 +301,12 @@ impl Store {
     }
 
     /// Where the words of the next events come from; gives back what it was, for whoever said it first.
-    pub fn words_from(&mut self, provenance: Option<Provenance>) -> Option<Provenance> {
-        std::mem::replace(&mut self.provenance, provenance)
+    pub fn words_from(&mut self, whence: Option<Whence>) -> Option<Whence> {
+        std::mem::replace(&mut self.whence, whence)
     }
 
-    pub fn provenance(&self) -> Option<&Provenance> {
-        self.provenance.as_ref()
+    pub fn whence(&self) -> Option<&Whence> {
+        self.whence.as_ref()
     }
 
     /// The folder of the store this one writes in, beside the documents it speaks of.
@@ -325,9 +325,9 @@ impl Store {
         event.seq = seq;
         event.optional = optional;
         event.via = self.via.clone();
-        event.provenance = self.provenance.clone();
+        event.whence = self.whence.clone();
         if event.op.approves() {
-            let said = event.provenance.get_or_insert_default();
+            let said = event.whence.get_or_insert_default();
             said.way.get_or_insert(Way::Approved);
         }
         here::keep(&event);

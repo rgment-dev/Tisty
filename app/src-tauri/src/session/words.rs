@@ -1,4 +1,4 @@
-use tisty_core::event::{Provenance, Way};
+use tisty_core::event::{Way, Whence};
 
 use super::Session;
 use tisty_core::api::documents::docs;
@@ -7,13 +7,13 @@ impl Session {
     /// Where the words `run` writes come from. Whoever said it first stands: a sheet's words stay a sheet's all the
     /// way down, and one that converses with an agent is never lost inside another that does not. Only `Typed` gives
     /// way, to a write that finds words nobody told of.
-    pub fn words_from<T>(&mut self, provenance: Provenance, run: impl FnOnce(&mut Self) -> T) -> T {
-        let was = self.store.provenance().cloned();
+    pub fn words_from<T>(&mut self, whence: Whence, run: impl FnOnce(&mut Self) -> T) -> T {
+        let was = self.store.whence().cloned();
         let said = match was.clone() {
-            Some(first) if first.way != Some(Way::Typed) || provenance.way.is_some() => {
-                first.talking(provenance.talks)
+            Some(first) if first.way != Some(Way::Typed) || whence.way.is_some() => {
+                first.talking(whence.talks)
             }
-            first => provenance.talking(first.is_some_and(|one| one.talks)),
+            first => whence.talking(first.is_some_and(|one| one.talks)),
         };
         self.store.words_from(Some(said));
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self)));
@@ -41,15 +41,15 @@ impl Session {
     }
 
     // Typed over words the log never told of, nobody can say whose those were.
-    pub(super) fn typed_over(&self, file: &str, over: Option<&str>) -> Provenance {
+    pub(super) fn typed_over(&self, file: &str, over: Option<&str>) -> Whence {
         let known = self
             .state
             .docs
             .values()
             .any(|one| one.file == file && one.print.is_some() && one.print.as_deref() == over);
         match known {
-            true => Provenance::by(Way::Typed),
-            false => Provenance::default(),
+            true => Whence::by(Way::Typed),
+            false => Whence::default(),
         }
     }
 }

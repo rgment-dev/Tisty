@@ -1,17 +1,17 @@
 use super::*;
 
-fn read(said: &str) -> Provenance {
+fn read(said: &str) -> Whence {
     serde_json::from_str(said).unwrap()
 }
 
 #[test]
 fn every_way_reads_back_as_it_was_told() {
     let ways = [
-        Provenance::default(),
-        Provenance::by(Way::Typed),
-        Provenance::by(Way::Approved),
-        Provenance::by(Way::Sheet("kanban".into())),
-        Provenance::by(Way::Mirror("01MB1".into())).talking(true),
+        Whence::default(),
+        Whence::by(Way::Typed),
+        Whence::by(Way::Approved),
+        Whence::by(Way::Sheet("kanban".into())),
+        Whence::by(Way::Mirror("01MB1".into())).talking(true),
     ];
     for one in ways {
         let said = serde_json::to_string(&one).unwrap();

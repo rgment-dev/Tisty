@@ -1,8 +1,8 @@
 use super::*;
 use crate::agent::through_plugin;
 use crate::event::{
-    Body, DeviceId, DeviceKind, DocAdd, LogAdd, LogEdit, Provenance, Said, StepAdd, StepRef,
-    StepText, TaskAdd,
+    Body, DeviceId, DeviceKind, DocAdd, LogAdd, LogEdit, Said, StepAdd, StepRef, StepText, TaskAdd,
+    Whence,
 };
 use ulid::Ulid;
 
@@ -27,15 +27,15 @@ impl Log {
         log
     }
 
-    fn by(&mut self, device: &str, from: Option<Provenance>, op: Op) -> &mut Event {
+    fn by(&mut self, device: &str, from: Option<Whence>, op: Op) -> &mut Event {
         let at = jiff::Timestamp::from_millisecond(self.0.len() as i64 + 1).unwrap();
         let mut event = Event::new(DeviceId(device.into()), at, op);
-        event.provenance = from;
+        event.whence = from;
         self.0.push(event);
         self.0.last_mut().unwrap()
     }
 
-    fn doc(&mut self, from: Option<Provenance>, body: &str) -> Ulid {
+    fn doc(&mut self, from: Option<Whence>, body: &str) -> Ulid {
         let id = Ulid::generate();
         let d = DocAdd {
             file: "dev_me-0001".into(),
@@ -57,7 +57,7 @@ impl Log {
         id
     }
 
-    fn says(&mut self, device: &str, from: Option<Provenance>, id: Ulid, d: Said) -> &mut Event {
+    fn says(&mut self, device: &str, from: Option<Whence>, id: Ulid, d: Said) -> &mut Event {
         self.by(device, from, Op::DocSaid { id, d })
     }
 
@@ -70,20 +70,20 @@ impl Log {
     }
 }
 
-fn typed() -> Option<Provenance> {
-    Some(Provenance::by(Way::Typed))
+fn typed() -> Option<Whence> {
+    Some(Whence::by(Way::Typed))
 }
 
-fn approved() -> Option<Provenance> {
-    Some(Provenance::by(Way::Approved))
+fn approved() -> Option<Whence> {
+    Some(Whence::by(Way::Approved))
 }
 
-fn sheet(plugin: &str) -> Option<Provenance> {
-    Some(Provenance::by(Way::Sheet(plugin.into())))
+fn sheet(plugin: &str) -> Option<Whence> {
+    Some(Whence::by(Way::Sheet(plugin.into())))
 }
 
-fn talking() -> Option<Provenance> {
-    Some(Provenance::default().talking(true))
+fn talking() -> Option<Whence> {
+    Some(Whence::default().talking(true))
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn everyone_else_who_writes_stays_until_the_person_approves_the_whole() {
     log.says(ME, None, id, Said::of("by a plugin")).via = Some(through_plugin("kanban"));
     log.says(AGENT, None, id, Said::of("by an assistant"));
     log.says(ME, sheet("diary"), id, Said::of("in a sheet"));
-    let mirror = Some(Provenance::by(Way::Mirror("m1".into())));
+    let mirror = Some(Whence::by(Way::Mirror("m1".into())));
     log.says(ME, mirror, id, Said::of("from outside"));
     log.says(ME, None, id, Said::of("read back from the disk"));
     log.says(ME, typed(), id, Said::of("typed on top").agreed());
@@ -196,7 +196,7 @@ fn a_document_an_agent_may_have_told_keeps_the_mark_after_the_person_approves_it
     assert!(state.docs[&id].talked);
 }
 
-fn step(log: &mut Log, from: Option<Provenance>, id: Ulid, text: &str) -> Ulid {
+fn step(log: &mut Log, from: Option<Whence>, id: Ulid, text: &str) -> Ulid {
     let step = Ulid::generate();
     let d = StepAdd {
         step,
@@ -207,7 +207,7 @@ fn step(log: &mut Log, from: Option<Provenance>, id: Ulid, text: &str) -> Ulid {
     step
 }
 
-fn task(log: &mut Log, from: Option<Provenance>, after: Option<Ulid>) -> Ulid {
+fn task(log: &mut Log, from: Option<Whence>, after: Option<Ulid>) -> Ulid {
     let id = Ulid::generate();
     let mut d = TaskAdd::new("water the plants", "a0");
     d.after = after;
@@ -302,7 +302,7 @@ fn the_store_says_where_words_come_from_and_the_cache_lands_where_the_log_does()
     let mut log = Log::new();
     let id = log.doc(None, "one");
     let added = store.write_one(log.0.pop().unwrap().op).unwrap();
-    assert_eq!(added.provenance, approved(), "the person made it here");
+    assert_eq!(added.whence, approved(), "the person made it here");
     crate::cache::project(&at, &kept).unwrap();
 
     assert_eq!(store.words_from(sheet("diary")), None);

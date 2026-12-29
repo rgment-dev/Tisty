@@ -18,7 +18,7 @@ pub enum Way {
 /// taken for the person's hand.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Value", into = "Told")]
-pub struct Provenance {
+pub struct Whence {
     pub way: Option<Way>,
     /// Written by a plugin that converses with an agent, so the words may be the agent's.
     pub talks: bool,
@@ -39,7 +39,7 @@ const APPROVED: &str = "approved";
 const SHEET: &str = "sheet";
 const MIRROR: &str = "mirror";
 
-impl Provenance {
+impl Whence {
     pub fn by(way: Way) -> Self {
         Self {
             way: Some(way),
@@ -53,8 +53,8 @@ impl Provenance {
     }
 }
 
-impl From<Provenance> for Told {
-    fn from(said: Provenance) -> Self {
+impl From<Whence> for Told {
+    fn from(said: Whence) -> Self {
         let (from, of) = match said.way {
             None => (None, None),
             Some(Way::Typed) => (Some(TYPED), None),
@@ -71,7 +71,7 @@ impl From<Provenance> for Told {
 }
 
 // A known field that fails to parse refuses the whole store, so any shape a later build gives it is read.
-impl From<Value> for Provenance {
+impl From<Value> for Whence {
     fn from(said: Value) -> Self {
         let word = |key: &str| said.get(key).and_then(Value::as_str);
         let of = || word("of").map(str::to_owned);
@@ -90,5 +90,5 @@ impl From<Value> for Provenance {
 }
 
 #[cfg(test)]
-#[path = "provenance_test.rs"]
+#[path = "whence_test.rs"]
 mod tests;

@@ -7,7 +7,7 @@ use serde_json::Value;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::agents::{self, Card, Gate, Kind, Ledger, Seen};
 use tisty_core::api::syncing::linked as files;
-use tisty_core::event::Provenance;
+use tisty_core::event::Whence;
 use tisty_core::model::FolderId;
 use tisty_core::{Op, State};
 use tisty_plugin::bridge::{Kind as DocKind, Method, Target, reaches};
@@ -990,7 +990,7 @@ fn write(
         return Err(why);
     }
     session.reload().map_err(|_| Refused::Failed)?;
-    let from = Provenance::default().talking(crate::plugin_docs::converses(record));
+    let from = Whence::default().talking(crate::plugin_docs::converses(record));
     let done = session.words_from(from, |now| done(now, record, homes, here, &shown));
     if done != Err(Refused::Failed) {
         waiting().remove(&record.id);

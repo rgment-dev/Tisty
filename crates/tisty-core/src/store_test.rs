@@ -165,7 +165,7 @@ fn once_a_machine_is_removed_no_ordering_of_the_log_lets_it_back_in() {
         optional: false,
         zone: None,
         via: None,
-        provenance: None,
+        whence: None,
     };
 
     let told = |remover: &str, joiner: &str| {
@@ -229,7 +229,7 @@ fn a_removal_survives_a_clock_that_runs_behind_the_machine_it_removes() {
         optional: false,
         zone: None,
         via: None,
-        provenance: None,
+        whence: None,
     };
 
     for (who, when, seq, op) in [

@@ -361,7 +361,7 @@ fn an_event_that_arrived_from_another_machine_is_written_untouched() {
         optional: false,
         zone: None,
         via: None,
-        provenance: None,
+        whence: None,
     };
 
     let read: Event = serde_json::from_str(&serde_json::to_string(&theirs).unwrap()).unwrap();
