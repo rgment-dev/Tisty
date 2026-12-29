@@ -1385,6 +1385,41 @@ fn another_client_is_told_of_references_and_not_of_the_notes_that_back_them() {
 }
 
 #[test]
+fn a_reference_asked_for_on_a_second_step_is_told_once_more_and_not_twice() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = made(&mut talk, json!({ "steps": ["First", "Second"] }));
+    for step in ["First", "Second"] {
+        let asked = json!([{ "target": PAGE, "step": step, "title": step }]);
+        assert_eq!(set(&adds(&mut talk, &task, asked)).len(), 1);
+    }
+
+    let said = served.connect_as("codex").call(
+        "workspace_resume",
+        json!({ "since": "2026-01-01T00:00:00Z" }),
+    );
+    let trail = talk.call("workspace_read", json!({ "task": task, "view": "trail" }));
+
+    let moved = shown(&said)["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["id"] == json!(task))
+        .unwrap()["moved"]
+        .to_string();
+    assert!(moved.contains("2 references"), "{moved}");
+    assert!(!moved.contains("note"), "{moved}");
+    let told = shown(&trail)["trail"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one.to_string().contains(PAGE) || one.to_string().contains("eferred"))
+        .count();
+    assert_eq!(told, 2, "{trail}");
+    assert_eq!(listed(&mut talk, &task).len(), 1);
+}
+
+#[test]
 fn putting_a_reference_does_not_make_a_task_the_last_one_worked_on() {
     let served = Served::new();
     let mut talk = served.connect();

@@ -681,7 +681,14 @@ pub(super) fn moved_since(
         .map(|(item, at)| Went::new(*item, log[*at].timestamp))
         .collect();
     let landed = steps_landed(log);
+    let mut referred = BTreeSet::new();
     for (one, touch) in log.iter().zip(touches) {
+        // One asked for again is written twice at once: what changed, and the whole of it.
+        if let (Op::TaskRef { id, d }, Some(tx)) = (&one.op, one.batch)
+            && !referred.insert((tx, *id, d.reference))
+        {
+            continue;
+        }
         if let Some((item, other, hand)) = touch
             && let Some(at) = went.iter_mut().find(|was| was.item == item)
         {
