@@ -2,8 +2,9 @@
   "name": "Discussion avec un agent",
   "description": "Discute avec les agents que vous avez connectés, dans une vue à part.",
   "keywords": ["agents", "discussion", "conversation"],
-  "about": "Ouvre une conversation avec un agent que vous avez connecté à Tisty et montre ce qu'il dit et fait au fur et à mesure. Vous écrivez dans le champ de Tisty, et c'est à Tisty que vous répondez quand l'agent vous interroge.\n\nIl n'envoie aucun message de lui-même.",
+  "about": "Ouvre une conversation avec un agent que vous avez connecté à Tisty et montre ce qu'il dit et fait au fur et à mesure. Vous écrivez dans le champ de Tisty, et c'est à Tisty que vous répondez quand l'agent vous interroge.\n\nSi vous le demandez, il enregistre une conversation comme document dans le dossier de votre choix, et Tisty y ajoute la suite. Il n'envoie aucun message de lui-même.",
   "permissions": {
+    "mirror.in": "Enregistrer une conversation comme document, dans le dossier de votre choix.",
     "talks.open": "Ouvrir une conversation avec l'agent de votre choix et l'afficher.",
     "ui.views": "Ajouter la vue de vos conversations."
   },

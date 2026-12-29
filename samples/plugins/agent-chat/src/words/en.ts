@@ -9,6 +9,8 @@ export const en: Words = {
   stop: "Stop",
   close: "Close the conversation",
   handOff: "Go on in the terminal",
+  save: "Save as a document",
+  saved: "It is saved as a document, and what is said next is added to it.",
   you: "You",
   quote: "Quote",
   thought: "What it thought",

@@ -3,12 +3,20 @@ import { each, made, place, say } from "../../sdk/draw.ts";
 import type { Words } from "../words/index.ts";
 import { pieceOf } from "./piece.ts";
 
+export interface Shown {
+  /** Null until it is read. */
+  readonly talk: TalkRead | null;
+  /** Null until it is known. */
+  readonly isSaved: boolean | null;
+}
+
 export interface TalkActions {
   back(): void;
   choose(option: string, value: string): void;
   close(): void;
   handOff(): void;
   quote(text: string): void;
+  save(): void;
   stop(): void;
 }
 
@@ -18,6 +26,7 @@ function choice({ option }: TalkOption, choose: TalkActions["choose"]) {
   const title = document.createTextNode("");
   label.prepend(title);
   let value = "";
+  let drawn = "";
   list.onchange = () => {
     const wanted = list.value;
     // Nothing changes until the person confirms it to Tisty.
@@ -25,6 +34,10 @@ function choice({ option }: TalkOption, choose: TalkActions["choose"]) {
     choose(option, wanted);
   };
   return (now: TalkOption) => {
+    const said = JSON.stringify(now);
+    // Made again under the pointer, a list the person has open would lose their place.
+    if (said === drawn) return label;
+    drawn = said;
     title.data = `${now.title} `;
     list.replaceChildren(
       ...now.values.map((one) => made("option", { value: one.value }, one.title)),
@@ -38,13 +51,15 @@ function choice({ option }: TalkOption, choose: TalkActions["choose"]) {
 /** Draws a conversation: what was said and done, what it is doing, and what the person can do with it. */
 export function talkView(actions: TalkActions) {
   const button = (onclick: () => void) => made("button", { type: "button", onclick });
-  const [back, stop, handOff, close] = [
+  const [back, stop, save, handOff, close] = [
     button(actions.back),
     button(actions.stop),
+    button(actions.save),
     button(actions.handOff),
     button(actions.close),
   ];
   const state = made("p", { className: "quiet", role: "status" });
+  const saved = made("p", { className: "quiet" });
   const buttons = made("div", { className: "actions" });
   const pieces = made("div");
   const drawPieces = each(
@@ -56,21 +71,24 @@ export function talkView(actions: TalkActions) {
     (one) => choice(one, actions.choose),
   );
 
-  return (talk: TalkRead | null, words: Words): HTMLElement[] => {
+  return ({ talk, isSaved }: Shown, words: Words): (HTMLElement | null)[] => {
     const isOpen = talk !== null && talk.state !== "closed";
     say(back, words.back);
     say(stop, words.stop);
+    say(save, words.save);
+    say(saved, words.saved);
     say(handOff, words.handOff);
     say(close, words.close);
     say(state, talk ? words.state[talk.state] : words.loading);
     place(buttons, [
       back,
       talk?.state === "working" ? stop : null,
+      isSaved === false ? save : null,
       isOpen ? handOff : null,
       isOpen ? close : null,
       ...drawChoices(isOpen ? talk.options : []),
     ]);
     place(pieces, drawPieces(talk?.items ?? [], words));
-    return [buttons, pieces, state];
+    return [buttons, isSaved ? saved : null, pieces, state];
   };
 }

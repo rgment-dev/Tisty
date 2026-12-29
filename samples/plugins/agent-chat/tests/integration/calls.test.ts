@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { LiveWatchArgs } from "tisty-api";
 import { eventually, refuses, tisty } from "../../sdk/simulated.mjs";
 import { answers, card, changed, OTHER, press, reading, said, TALK, talking } from "../talk.ts";
 
@@ -106,4 +107,36 @@ test("a closed conversation is gone on with, and one that cannot be is not liste
   await press(view, "Plan the trip");
   await eventually(() => mine.asked("talks.open").length === 1, "it is opened again");
   assert.deepEqual(mine.asked("talks.open")[0]?.args, { resume: { talk: TALK } });
+});
+
+test("one opened twice before Tisty answers is watched once", async (t) => {
+  let watched = 0;
+  const watching = {
+    ...answers,
+    "live.watch": ({ method }: LiveWatchArgs) => {
+      if (method === "talks.get") watched += 1;
+      return { watch: method === "talks.get" ? `talk-${watched}` : method };
+    },
+  };
+  const mine = await tisty(t, { answers: watching });
+  const view = await mine.open("view.html");
+  await changed(mine, view, "talks.list", { items: [card()], next: null });
+  await view.getByRole("button", { name: "Plan the trip" }).evaluate((one) => {
+    (one as HTMLElement).click();
+    (one as HTMLElement).click();
+  });
+  await eventually(() => mine.asked("live.drop").length === 1, "the first is dropped");
+  assert.deepEqual(mine.asked("live.drop")[0]?.args, { watch: "talk-1" });
+});
+
+test("more of an answer leaves open what the person opened, and the list as it was", async (t) => {
+  const mine = await tisty(t, { answers });
+  const thought = (text: string) => ({ kind: "thought", id: "1", text }) as const;
+  const said = { state: "working", options: [MODEL] } as const;
+  const view = await talking(mine, reading([thought("One")], said));
+  await view.getByText("What it thought").click();
+  const small = await view.locator("option").first().elementHandle();
+  await changed(mine, view, "talks.get", reading([thought("One, two")], said), "more");
+  assert.ok(await view.getByText("One, two").isVisible());
+  assert.ok(await small?.evaluate((one) => one.isConnected));
 });

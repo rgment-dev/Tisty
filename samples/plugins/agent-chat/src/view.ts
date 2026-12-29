@@ -2,6 +2,7 @@ import type { TalkCard, TalkRead } from "tisty-api";
 import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
 import { watch } from "./api/live.ts";
+import { isSaved, save } from "./api/saving.ts";
 import { choose, close, fill, handOff, openTalk, stop } from "./api/talks.ts";
 import { joined } from "./core/joined.ts";
 import { quoted } from "./core/quoted.ts";
@@ -12,6 +13,8 @@ import { wordsIn } from "./words/index.ts";
 let talks: readonly TalkCard[] | null = null;
 let shown: string | null = null;
 let read: TalkRead | null = null;
+let saved: boolean | null = null;
+let visit = 0;
 let leave = () => {};
 
 const words = () => wordsIn(document.documentElement.lang);
@@ -41,11 +44,16 @@ const drawTalk = talkView({
   close: onShown(close),
   handOff: onShown(handOff),
   quote: (text) => onShown((talk) => fill(talk, quoted(text)))(),
+  save: onShown(async (talk) => {
+    const isDone = (await save(talk)) === "done";
+    if (isDone && shown === talk) saved = true;
+  }),
   stop: onShown(stop),
 });
 
 function draw() {
-  const parts = shown === null ? drawTalks(talks, words()) : drawTalk(read, words());
+  const parts =
+    shown === null ? drawTalks(talks, words()) : drawTalk({ talk: read, isSaved: saved }, words());
   place(document.body, [why.hasChildNodes() ? why : null, ...parts]);
 }
 
@@ -57,21 +65,26 @@ async function begin(resume?: string) {
 async function show(talk: string) {
   back();
   shown = talk;
+  const mine = visit;
   draw();
   const drop = await watch("talks.get", { talk }, (kind, value) => {
-    if (shown !== talk) return;
+    if (visit !== mine) return;
     read = joined(read, kind, value);
     draw();
   });
-  if (shown === talk) leave = drop;
-  else drop();
+  if (visit !== mine) return drop();
+  leave = drop;
+  const isKept = await isSaved(talk);
+  if (visit === mine) saved = isKept;
 }
 
 function back() {
   leave();
+  visit += 1;
   leave = () => {};
   shown = null;
   read = null;
+  saved = null;
   draw();
 }
 

@@ -49,7 +49,10 @@ export function pieceOf(quote: Quote) {
     if (said !== drawn) {
       drawn = said;
       one.className = piece.kind === "tool" || piece.kind === "plan" ? "piece quiet" : "piece";
+      const wasOpen = [...one.querySelectorAll("details")].map(({ open }) => open);
       one.replaceChildren(...insideOf(piece, words, quote));
+      for (const [at, part] of one.querySelectorAll("details").entries())
+        part.open = wasOpen[at] ?? false;
     }
     return one.hasChildNodes() ? one : null;
   };

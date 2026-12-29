@@ -35,6 +35,8 @@ const done = { answer: "done" } as const;
 export const answers = {
   "live.watch": ({ method }: LiveWatchArgs) => ({ watch: method }),
   "live.drop": null,
+  "mirror.list": { items: [], next: null },
+  "mirror.set": { ...done, mirrors: ["chat"], changes: [], more: false },
   "talks.open": { ...done, talk: TALK },
   "talks.fill": done,
   "talks.set": done,

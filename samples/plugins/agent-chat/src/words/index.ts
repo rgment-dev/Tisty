@@ -12,6 +12,8 @@ export interface Words {
   readonly stop: string;
   readonly close: string;
   readonly handOff: string;
+  readonly save: string;
+  readonly saved: string;
   readonly you: string;
   readonly quote: string;
   readonly thought: string;
