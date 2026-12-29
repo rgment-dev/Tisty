@@ -285,6 +285,7 @@ fn leaving_takes_the_installed_plugins_with_it() {
     let p = paths();
 
     assert!(p.swept_on_leaving().contains(&p.plugins()));
+    assert!(p.swept_on_leaving().contains(&p.plugin_alarms()));
 }
 
 #[test]

@@ -65,6 +65,7 @@ impl Paths {
         swept.push(self.drafts());
         swept.push(self.proposals());
         swept.push(self.plugin_stores());
+        swept.push(self.plugin_alarms());
         // The week a folder's machines are taken up unchecked ends with whoever left, as it did in the cache.
         swept.push(self.data.join(crate::vouched::ADOPTING));
         swept
@@ -124,6 +125,11 @@ impl Paths {
 
     pub fn plugin_stores(&self) -> PathBuf {
         self.private().join("addon-store")
+    }
+
+    /// When each plugin asked to be woken on this computer.
+    pub fn plugin_alarms(&self) -> PathBuf {
+        self.private().join("addon-alarms")
     }
 
     /// Where a script a plugin runs has its folder while it runs: nothing to keep, so in the cache.

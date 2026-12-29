@@ -1,0 +1,69 @@
+import { useEffect, useState } from "react";
+import { type PluginAlarm, pluginAlarms, pluginAlarmTurn } from "../api/pluginAlarms";
+import type { Kept } from "../api/pluginKeeping";
+import { PLUGIN_API_NEXT } from "../featureFlags";
+import { everySo, shortStamp } from "../format";
+import { fill, t } from "../locales";
+import { Group, Knob } from "./Rows";
+
+interface Props {
+  readonly id: string;
+  readonly kept: Kept;
+  readonly working: boolean;
+  readonly onFailed: (problem: unknown) => void;
+}
+
+const whenOf = ({ off, every, next }: PluginAlarm): string =>
+  [
+    every && everySo(every.count, every.unit),
+    off ? t("pluginAlarmOff") : next && fill("pluginAlarmNext", shortStamp(next)),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/** When a plugin asked Tisty to wake it, each with its switch. */
+export default function PluginAlarms({ id, kept, working, onFailed }: Props) {
+  const [alarms, setAlarms] = useState<readonly PluginAlarm[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!PLUGIN_API_NEXT) return;
+    let here = true;
+    pluginAlarms(id)
+      .then((all) => here && setAlarms(all))
+      .catch(() => here && setAlarms([]));
+    return () => {
+      here = false;
+    };
+  }, [id, kept]);
+
+  const may = kept.row.granted.some((one) => one.id === "clock.own");
+  if (!may || alarms.length === 0) return null;
+  const turn = (one: PluginAlarm) => {
+    setBusy(true);
+    void pluginAlarmTurn(id, one.alarm, !one.off)
+      .then(setAlarms)
+      .catch(onFailed)
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <Group as="h4" label={t("pluginAlarms")} />
+      <ul data-alarms>
+        {alarms.map((one) => (
+          <li key={one.alarm} className="flex items-center gap-3 border-b border-hair py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[12.5px]">{one.said}</span>
+              <span className="block text-[11.5px] text-faint">{whenOf(one)}</span>
+            </span>
+            <Knob
+              on={!one.off}
+              label={one.said}
+              disabled={working || busy}
+              onPress={() => turn(one)}
+            />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

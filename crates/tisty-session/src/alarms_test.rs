@@ -389,8 +389,6 @@ fn one_nobody_heard_is_handed_over_again_in_a_while() {
     room.book.unheard(&wake, now);
     assert!(room.wakes("2026-12-29T10:25:30").is_empty());
     assert_eq!(room.wakes("2026-12-29T10:26").len(), 1);
-    room.book.adrift();
-    assert_eq!(room.wakes("2026-12-29T10:26").len(), 1);
     room.restarts();
     assert_eq!(
         room.rings("2026-12-29T10:30"),

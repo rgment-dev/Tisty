@@ -4,12 +4,18 @@ export interface ClockRangArgs {
   readonly alarm: string;
   /** When it was for, in the person's own time. */
   readonly at: string;
-  /** Whether that time passed with Tisty closed. However many passed, it comes once. */
+  /**
+   * Whether it comes over a minute after its time: Tisty was closed, or the computer slept. However
+   * many passed, it comes once.
+   */
   readonly late: boolean;
 }
 
 export interface ClockSetArgs {
-  /** What the plugin calls it. Asked for again, it takes the place of the one before. */
+  /**
+   * What the plugin calls it, as the person reads it in Settings. Asked for again, it takes the
+   * place of the one before.
+   */
   readonly alarm: string;
   /** When to wake, or null to stop. */
   readonly when: ClockWhen | null;

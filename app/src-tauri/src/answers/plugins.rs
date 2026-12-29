@@ -1114,6 +1114,8 @@ pub fn plugin_remove(
     if let Some(live) = app.try_state::<crate::plugin_frame::Live>() {
         live.close(&record.id);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     plugin_setup::closed(&app, &id);

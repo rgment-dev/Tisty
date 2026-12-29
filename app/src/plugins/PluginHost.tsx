@@ -35,14 +35,15 @@ import { proposes } from "./linkedProposing";
 import { setGroups } from "./linksSeen";
 import { reads } from "./methods";
 import { nextMethods } from "./next";
+import { useRinging } from "./next/ringing";
 import { notices, onPressed, openPressed } from "./noticing";
 import {
   inTheBack,
   madeOf,
   OPENING_MS,
   opensFirst,
+  opensWhenAsked,
   sleeps,
-  takesCaptures,
   usedAtOf,
   useOnDemand,
 } from "./onDemand";
@@ -249,6 +250,8 @@ export default function PluginHost({
     };
   }, [hold, placed]);
 
+  useRinging({ hold, placed });
+
   useEffect(() => {
     const heard = onTold("pluginWanted", ({ payload }) => {
       void backAgain(payload)
@@ -344,7 +347,7 @@ export default function PluginHost({
   // The frames follow the open list: one that left it stops, one that came back, was granted anew or was
   // updated starts, and one that only changed its words stays as it is.
   useEffect(() => {
-    const onDemand = (one: OpenPlugin) => sleeps(one) || takesCaptures(one);
+    const onDemand = (one: OpenPlugin) => sleeps(one) || opensWhenAsked(one);
     const here = (one: OpenPlugin) =>
       (inTheBack(one) && !sleeps(one)) ||
       ((summoned.has(one.id) || stays(one.id)) && onDemand(one));

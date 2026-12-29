@@ -8,12 +8,18 @@ use crate::permission::Class;
 pub const LONGEST_ALARM: usize = 64;
 pub const MOST_UNITS: usize = 1_000;
 pub const RUNG_WITHIN_MS: u64 = 10_000;
+pub const MOST_ALARMS: usize = 20;
+pub const MOST_RINGS_A_DAY: u16 = 100;
+pub const LEAST_MINUTES_APART: i64 = 15;
 
-const OWN: &str = "clock.own";
+pub const OWN: &str = "clock.own";
 
 pub const FAMILY: Family = Family {
-    permissions: &[permission(OWN, Class::Minimal)],
-    doors: &[writes("clock.set", &[OWN]), hears("clock.rang", &[OWN])],
+    permissions: &[permission(OWN, Class::Minimal).ready()],
+    doors: &[
+        writes("clock.set", &[OWN]).ready(),
+        hears("clock.rang", &[OWN]).ready(),
+    ],
 };
 
 /// A length of time.
@@ -45,7 +51,6 @@ pub struct ClockEvery {
 }
 
 /// When to wake.
-
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -61,9 +66,11 @@ pub struct ClockWhen {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ClockSet {
-    /// What the plugin calls it. Asked for again, it takes the place of the one before.
+    /// What the plugin calls it, as the person reads it in Settings. Asked for again, it takes the place of the one before.
     pub alarm: Text<LONGEST_ALARM>,
     /// When to wake, or null to stop.
+    // Said with a function, one left out is refused; without it, serde would take it for null and stop the alarm.
+    #[serde(deserialize_with = "Change::deserialize")]
     pub when: Change<ClockWhen>,
 }
 
@@ -75,7 +82,7 @@ pub struct ClockRang {
     pub alarm: String,
     /// When it was for, in the person's own time.
     pub at: String,
-    /// Whether that time passed with Tisty closed. However many passed, it comes once.
+    /// Whether it comes over a minute after its time: Tisty was closed, or the computer slept. However many passed, it comes once.
     pub late: bool,
 }
 

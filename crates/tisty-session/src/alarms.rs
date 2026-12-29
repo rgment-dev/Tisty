@@ -501,11 +501,6 @@ impl Book {
             .insert(wake.key(), now.checked_add(AGAIN_AFTER).ok());
     }
 
-    /// Whoever carried them is gone with their answers, as when the window loads again.
-    pub fn adrift(&mut self) {
-        self.handed.clear();
-    }
-
     pub fn forget(&mut self, owner: &str) -> std::io::Result<()> {
         match std::fs::remove_file(self.file(owner)) {
             Err(why) if why.kind() != std::io::ErrorKind::NotFound => return Err(why),
