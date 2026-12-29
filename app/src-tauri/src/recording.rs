@@ -258,7 +258,7 @@ pub fn recording_asked(
         .ok_or_else(|| Refusal::of("notAllowed"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn recording_ended(
     how: Said,
     window: tauri::WebviewWindow,
@@ -269,7 +269,7 @@ pub fn recording_ended(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn recording_taken(
     request: tauri::ipc::Request<'_>,
     window: tauri::WebviewWindow,
