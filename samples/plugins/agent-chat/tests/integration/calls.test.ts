@@ -140,3 +140,33 @@ test("more of an answer leaves open what the person opened, and the list as it w
   assert.ok(await view.getByText("One, two").isVisible());
   assert.ok(await small?.evaluate((one) => one.isConnected));
 });
+
+test("a piece that comes again takes the place of the one before", async (t) => {
+  const mine = await tisty(t, { answers });
+  const view = await talking(mine, reading([said("1", "Hel"), said("2", "Bye")]));
+  await changed(mine, view, "talks.get", reading([said("1", "Hello"), said("3", "Again")]), "more");
+  const texts = await view.locator(".piece").allInnerTexts();
+  assert.deepEqual(
+    texts.map((one) => one.split("\n")[0]),
+    ["Hello", "Bye", "Again"],
+  );
+});
+
+test("what Tisty tells before it names the watch is not lost", async (t) => {
+  let tell = () => {};
+  const told = new Promise<void>((done) => {
+    tell = done;
+  });
+  const slow = {
+    ...answers,
+    "live.watch": async ({ method }: LiveWatchArgs) => {
+      await told;
+      return { watch: method };
+    },
+  };
+  const mine = await tisty(t, { answers: slow });
+  const view = await mine.open("view.html");
+  await changed(mine, view, "talks.list", { items: [card()], next: null });
+  tell();
+  await view.getByRole("button", { name: "Plan the trip" }).waitFor();
+});

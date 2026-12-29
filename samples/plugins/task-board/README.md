@@ -15,7 +15,7 @@ complete them, it still shows them, and only that move says why it cannot.
 | File | What it shows |
 | :-- | :-- |
 | `manifest.json` | One permission to read, and one apart for each kind of change |
-| `src/api/live.ts` | `live.watch` and `live.changed`: read once, and hear each change |
+| `src/view.ts` | `watch`, of `sdk/live.ts`: read once, and hear each change |
 | `src/api/tasks.ts` | `tasks.update` and `tasks.close` |
 | `src/core/steps.ts` | What takes a task from one column to another |
 

@@ -1,7 +1,7 @@
 import type { ListCard, TaskCard } from "tisty-api";
 import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
-import { watch } from "./api/live.ts";
+import { watch } from "../sdk/live.ts";
 import { openTask, take } from "./api/tasks.ts";
 import { columnsOf } from "./core/columns.ts";
 import { dayOf } from "./core/day.ts";
@@ -50,16 +50,16 @@ await hello;
 draw();
 await tried(() =>
   Promise.all([
-    watch("tasks.listLists", {}, (kind, value) => {
-      if (kind !== "over") lists = value.items;
+    watch("tasks.listLists", {}, (value) => {
+      if (value) lists = value.items;
       draw();
     }),
-    watch("tasks.list", { status: "open" }, (kind, value) => {
-      if (kind !== "over") open = value.items;
+    watch("tasks.list", { status: "open" }, (value) => {
+      if (value) open = value.items;
       draw();
     }),
-    watch("tasks.list", { status: "closed", from: dayOf(new Date()) }, (kind, value) => {
-      if (kind !== "over") done = value.items;
+    watch("tasks.list", { status: "closed", from: dayOf(new Date()) }, (value) => {
+      if (value) done = value.items;
       draw();
     }),
   ]),

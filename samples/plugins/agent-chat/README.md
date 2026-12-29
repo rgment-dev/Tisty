@@ -19,10 +19,9 @@ The plugin sends no message by itself, and never answers the agent for you.
 | File | What it shows |
 | :-- | :-- |
 | `manifest.json` | The two permissions it needs, and the one it can do without |
-| `src/api/live.ts` | `live.watch` and `live.changed`: read once, and hear each change |
+| `src/view.ts` | `watch`, of `sdk/live.ts`: read once, and hear each change |
 | `src/api/talks.ts` | The calls of a conversation |
 | `src/api/saving.ts` | `mirror.set` with no destination: the person chooses it |
-| `src/core/joined.ts` | A piece that comes again takes the place of the one before |
 | `src/ui/piece.ts` | Each kind of piece, and nothing for one it does not know |
 
 ## Develop

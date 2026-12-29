@@ -1,10 +1,9 @@
 import type { TalkCard, TalkRead } from "tisty-api";
 import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
-import { watch } from "./api/live.ts";
+import { watch } from "../sdk/live.ts";
 import { isSaved, save } from "./api/saving.ts";
 import { choose, close, fill, handOff, openTalk, stop } from "./api/talks.ts";
-import { joined } from "./core/joined.ts";
 import { quoted } from "./core/quoted.ts";
 import { talkView } from "./ui/talk.ts";
 import { talksView } from "./ui/talks.ts";
@@ -67,9 +66,10 @@ async function show(talk: string) {
   shown = talk;
   const mine = visit;
   draw();
-  const drop = await watch("talks.get", { talk }, (kind, value) => {
+  const drop = await watch("talks.get", { talk }, (value) => {
     if (visit !== mine) return;
-    read = joined(read, kind, value);
+    // One that can no longer be read stays as it was, closed.
+    read = value ?? (read && { ...read, state: "closed" });
     draw();
   });
   if (visit !== mine) return drop();
@@ -92,8 +92,8 @@ onAsked("look.changed", draw);
 await hello;
 draw();
 await tried(() =>
-  watch("talks.list", {}, (kind, value) => {
-    if (kind !== "over") talks = value.items;
+  watch("talks.list", {}, (value) => {
+    if (value) talks = value.items;
     draw();
   }),
 );

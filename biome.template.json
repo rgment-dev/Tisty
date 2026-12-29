@@ -16,6 +16,7 @@
       "!npm/create-plugin/template/sdk/patience.ts",
       "npm/create-plugin/template/locales/*.json",
       "npm/create-plugin/template/*.json",
+      "samples/sdk/*.ts",
       "samples/plugins/*/src/**",
       "samples/plugins/*/tests/**",
       "samples/plugins/*/locales/*.json",
