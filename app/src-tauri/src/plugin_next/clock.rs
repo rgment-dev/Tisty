@@ -260,7 +260,7 @@ pub fn forget(app: &tauri::AppHandle, id: &str) -> std::io::Result<()> {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_rang(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
