@@ -18,7 +18,7 @@ mod reviews;
 mod scripts;
 mod selected;
 pub mod store;
-mod talks;
+pub mod talks;
 mod tending;
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.

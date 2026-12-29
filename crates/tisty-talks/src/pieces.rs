@@ -1,5 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 
+use crate::acp::Command;
+
 /// What a conversation holds at once. Past it the oldest pieces go.
 pub const HELD_AT_MOST: usize = 8 * 1024 * 1024;
 /// One text goes on in a piece of its own past this, so the oldest of a long one can go too.
@@ -105,6 +107,8 @@ pub enum Kind {
     Thought(String),
     Did(Tool),
     Plan(Vec<Planned>),
+    /// The commands the agent takes by their name.
+    Offers(Vec<Command>),
     Usage {
         used: u64,
         size: u64,
@@ -114,7 +118,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn weight(&self) -> usize {
+    pub fn weight(&self) -> usize {
         let held = match self {
             Self::Sent { text, beside, .. } => {
                 text.len() + beside.iter().map(Attached::weight).sum::<usize>()
@@ -135,6 +139,12 @@ impl Kind {
                     + diffs.sum::<usize>()
             }
             Self::Plan(steps) => steps.iter().map(|one| LEAST + one.text.len()).sum(),
+            Self::Offers(all) => {
+                let each = all
+                    .iter()
+                    .map(|one| LEAST + one.name.len() + one.text.len());
+                each.sum()
+            }
             Self::Notice(Notice::Told(text)) => text.len(),
             Self::Usage { .. } | Self::Notice(_) | Self::Unknown => 0,
         };

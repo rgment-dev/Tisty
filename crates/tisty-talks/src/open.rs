@@ -229,6 +229,11 @@ impl Open {
         self.wait();
     }
 
+    /// Ends it now, with no goodbye and without waiting for it.
+    pub fn end(&self) {
+        let _ = self.end.send(());
+    }
+
     /// Until the agent and all it started are gone.
     pub fn wait(&self) {
         let mut ended = held(&self.shared.ended);
@@ -248,7 +253,7 @@ impl Open {
 
 impl Drop for Open {
     fn drop(&mut self) {
-        let _ = self.end.send(());
+        self.end();
     }
 }
 

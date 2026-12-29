@@ -701,5 +701,16 @@
   "pluginAgentsReplaces": "Les fichiers que {{name}} avait dans ce dossier changent ou sont retirés. Tisty garde d'abord une sauvegarde de chacun.",
   "pluginAgentsReplacesYes": "Écrire celle de Tisty",
   "pluginAgentsHeadsTitle": "{{name}} veut modifier l'en-tête de la skill « {{other}} »",
-  "pluginAgentsRetimesTitle": "{{name}} veut changer quand le hook « {{other}} » s'exécute"
+  "pluginAgentsRetimesTitle": "{{name}} veut changer quand le hook « {{other}} » s'exécute",
+  "pluginTalkAsksNoMore": "L'agent ne demande plus avant d'agir. Désormais, toi seul peux lui envoyer des messages.",
+  "pluginTalkCompacted": "L'agent a résumé ce qui a été dit pour faire de la place.",
+  "pluginTalkCutShort": "La réponse a été coupée : elle a atteint la limite de l'agent.",
+  "pluginTalkDeclined": "L'agent a refusé de répondre.",
+  "pluginTalkFailed": "L'agent n'a pas pu répondre.",
+  "pluginTalkOldestGone": "Le début de cette conversation n'est plus là.",
+  "pluginTalkSignedOut": "Tu n'es pas connecté à cet agent. Connecte-toi depuis son propre programme.",
+  "pluginTalkStopped": "Arrêté.",
+  "pluginTalkLacking": "Cet agent est ici, mais il manque le programme dont Tisty a besoin pour lui parler.",
+  "pluginTalkNotStarted": "Cet agent n'a pas pu démarrer.",
+  "pluginTalkUnsure": "Il démarre. On saura s'il peut répondre à l'ouverture d'une conversation."
 }

@@ -701,5 +701,16 @@
   "pluginAgentsReplaces": "The files {{name}} had in that folder change or are removed. Tisty keeps a backup of each one first.",
   "pluginAgentsReplacesYes": "Write Tisty's",
   "pluginAgentsHeadsTitle": "{{name}} wants to change the header of the skill “{{other}}”",
-  "pluginAgentsRetimesTitle": "{{name}} wants to change when the hook “{{other}}” runs"
+  "pluginAgentsRetimesTitle": "{{name}} wants to change when the hook “{{other}}” runs",
+  "pluginTalkAsksNoMore": "The agent no longer asks before it acts. From here on only you can send it messages.",
+  "pluginTalkCompacted": "The agent summed up what was said to make room.",
+  "pluginTalkCutShort": "The answer was cut: it reached the agent's limit.",
+  "pluginTalkDeclined": "The agent declined to answer.",
+  "pluginTalkFailed": "The agent could not answer.",
+  "pluginTalkOldestGone": "The oldest part of this conversation is no longer here.",
+  "pluginTalkSignedOut": "You have not signed in to this agent. Sign in from its own program.",
+  "pluginTalkStopped": "Stopped.",
+  "pluginTalkLacking": "This agent is here, but the program Tisty needs to talk with it is not.",
+  "pluginTalkNotStarted": "This agent could not be started.",
+  "pluginTalkUnsure": "It starts. Whether it can answer is known when a conversation opens."
 }

@@ -17,6 +17,8 @@ mod running;
 mod shape;
 pub(crate) mod shared_skills;
 pub(crate) mod skill_readers;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod talkers;
 mod toml;
 mod user_hook_table;
 pub mod user_hooks;

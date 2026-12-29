@@ -46,8 +46,12 @@ pub const PERMISSION: &str = "docs.write";
 
 const CONVERSES: &str = "talks.open";
 
-/// Whether what this plugin writes may be what an agent told it.
+/// Whether what this plugin writes may be what an agent told it, now or before the person took that back.
 pub fn converses(record: &Installed) -> bool {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if crate::plugin_next::talks::kept::talked(&record.id) {
+        return true;
+    }
     tisty_plugin::bridge::holds(record, CONVERSES)
 }
 

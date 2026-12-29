@@ -148,7 +148,6 @@ pub struct Talk {
     offered: Vec<String>,
     /// Whether it said a mode since it was last asked for one.
     moved: bool,
-    commands: Vec<Command>,
     log: Log,
     asks: Vec<Pending>,
     calls: HashMap<String, Known>,
@@ -176,7 +175,6 @@ impl Talk {
             mode: None,
             offered: Vec::new(),
             moved: false,
-            commands: Vec::new(),
             log: Log::default(),
             asks: Vec::new(),
             calls: HashMap::new(),
@@ -208,10 +206,6 @@ impl Talk {
 
     pub fn log(&self) -> &Log {
         &self.log
-    }
-
-    pub fn commands(&self) -> &[Command] {
-        &self.commands
     }
 
     /// What the agent calls this conversation, to go on with it another day. Never for a plugin.
@@ -247,6 +241,19 @@ impl Talk {
 
     fn asks_in(&self, mode: &str) -> bool {
         self.way.asks.is_some_and(|asks| asks.modes.contains(&mode))
+    }
+
+    /// Whose message it is answering now.
+    pub fn answers(&self) -> Option<By> {
+        self.waits.values().find_map(|one| match one {
+            Waits::Turn(by) => Some(*by),
+            _ => None,
+        })
+    }
+
+    /// Whether it is an agent of which Tisty knows how to tell if it asks first.
+    pub fn can_be_checked(&self) -> bool {
+        self.known() && self.way.asks.is_some()
     }
 
     fn known(&self) -> bool {
@@ -439,6 +446,15 @@ impl Talk {
             }
             Heard::Asked { id, method, params } => self.asked(id, &method, &params),
             Heard::Told { method, params } => self.told(&method, &params),
+        }
+    }
+
+    /// One line as it came. What there is no reading whole ends it.
+    pub fn hear_line(&mut self, line: &[u8]) {
+        match wire::read(line) {
+            Ok(Some(heard)) => self.hear(heard),
+            Ok(None) => {}
+            Err(wire::Unreadable) => self.over(Why::Unreadable),
         }
     }
 
@@ -753,7 +769,9 @@ impl Talk {
                 self.log.change(id, |kind| *kind = usage);
             }
             "available_commands_update" => {
-                self.commands = acp::commands(said);
+                let offers = Kind::Offers(acp::commands(said));
+                let id = self.log.named("offers", || offers.clone());
+                self.log.change(id, |kind| *kind = offers);
             }
             "current_mode_update" => {
                 self.in_mode(acp::mode(said));
