@@ -59,6 +59,8 @@ export type SheetProps = {
   readonly kept?: boolean;
   readonly inline?: boolean;
   readonly shaping?: boolean;
+  /** Its boxes are a list and nothing more: no step of a task is added under them. */
+  readonly stepless?: boolean;
   /** A file another program reads: what only Tisty understands is not offered in it. */
   readonly limited?: boolean;
   // Whoever holds the page turns its view; left out, only Ctrl+E turns it.

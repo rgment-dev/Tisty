@@ -1,5 +1,5 @@
-import { useAsked } from "../asked";
-import { docRead, type Task } from "../core";
+import { useCallback } from "react";
+import type { Filed, Task } from "../core";
 import { stamped } from "../format";
 import { type Layers, notesOn, recordsOf, stepNumber, type TaskRecord } from "../layered";
 import { fill, perCount, t } from "../locales";
@@ -9,7 +9,7 @@ import { ImportantMark, Notes, RecordRow, StageGlyph } from "./LayerBits";
 import { type Layer, layerOf, MOTHER } from "./LayerPages";
 import { stepStageWord } from "./layerWords";
 import Section from "./Section";
-import Written from "./Written";
+import TaskWords from "./TaskWords";
 
 interface Props {
   task: Task;
@@ -18,17 +18,12 @@ interface Props {
   onGo: (layer: Layer) => void;
   onStepsSaid?: (keep: boolean, steps: string[]) => unknown;
   onUnmark?: (note: string) => void;
+  onSaved?: (step: string) => void;
   onDoc?: (id: string) => void;
   onTask?: (id: string) => void;
   onError?: (problem: unknown) => void;
+  papers?: readonly Filed[];
 }
-
-// The page is the person's own words: what Tisty composes from the log is drawn apart and never written back.
-const prose = (body: string): string =>
-  body
-    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
-    .replace(/^\s*#\s[^\n]*\n/, "")
-    .trim();
 
 const whoDid = (by: string): string => agentNamed(by) ?? t("layerYou");
 
@@ -74,19 +69,16 @@ export default function LayerStep({
   onGo,
   onStepsSaid,
   onUnmark,
+  onSaved,
   onDoc,
   onTask,
   onError,
+  papers,
 }: Props) {
   const minute = useMinute();
+  const saved = useCallback(() => onSaved?.(step), [onSaved, step]);
   const found = task.steps?.find((one) => one.id === step);
   const layer = layerOf(layers, step);
-  const page = useAsked(
-    () => (layer?.page ? docRead(layer.page.file).catch(() => "") : Promise.resolve("")),
-    [layer?.page?.file, task.log?.length ?? 0],
-    onError,
-    true,
-  );
   if (!found) return null;
   const stage = layer?.stage ?? (found.done ? "done" : "todo");
   const number = stepNumber(task, step) ?? 0;
@@ -96,8 +88,8 @@ export default function LayerStep({
   const issues = recordsOf(task, "issue", step);
   const todo = pending.filter((one) => one.stage !== "discarded");
   const setAside = pending.filter((one) => one.stage === "discarded");
-  const written = prose(page ?? "");
   const said = stage === "said" && task.status === "open";
+  const detailed = layer && (layer.page || (task.status === "open" && stage !== "discarded"));
   const names = task.steps?.map((one) => one.text);
 
   return (
@@ -145,6 +137,20 @@ export default function LayerStep({
           {stamped(found.dropped.at, minute)}
           <p className="mt-0.5">{found.dropped.why}</p>
         </div>
+      )}
+
+      {detailed && (
+        <TaskWords
+          key={step}
+          task={task}
+          step={step}
+          print={layer.page?.print}
+          papers={papers}
+          onSaved={saved}
+          onError={onError}
+          onDoc={onDoc}
+          onTask={onTask}
+        />
       )}
 
       {notes.length > 0 && (
@@ -213,31 +219,6 @@ export default function LayerStep({
               </li>
             ))}
           </ul>
-        </>
-      )}
-      {layer?.page && (written || onDoc) && (
-        <>
-          <Section label={t("layerReferences")} />
-          {written && (
-            <Written
-              label={t("layerReferences")}
-              text={written}
-              steps={names}
-              onError={onError}
-              onDoc={onDoc}
-              onTask={onTask}
-              className="prose text-[13px] leading-relaxed"
-            />
-          )}
-          {onDoc && (
-            <button
-              type="button"
-              onClick={() => layer.page && onDoc(layer.page.file)}
-              className="mt-1.5 rounded-md px-2 py-1 text-[12.5px] text-accent hover:bg-hover"
-            >
-              {t("layerOpenPage")} ›
-            </button>
-          )}
         </>
       )}
     </>

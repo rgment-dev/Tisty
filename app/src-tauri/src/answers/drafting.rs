@@ -39,15 +39,20 @@ impl Drafts {
     }
 }
 
-// A task's key or a document's own file name: neither can name a file outside the folder.
+// A task's key, with one of its steps or alone, or a document's own file name: none can name a file outside the folder.
 fn named(key: &str) -> Answer<String> {
     if let Some(id) = key.strip_prefix("task:") {
-        return match !id.is_empty()
-            && id.len() <= 64
-            && id.bytes().all(|one| one.is_ascii_alphanumeric())
-        {
-            true => Ok(format!("task-{id}.json")),
-            false => Err(Refusal::of("notATaskId")),
+        let plain = |one: &str| {
+            !one.is_empty()
+                && one.len() <= 64
+                && one.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        };
+        return match id.split_once('/') {
+            None if plain(id) => Ok(format!("task-{id}.json")),
+            Some((task, step)) if plain(task) && plain(step) => {
+                Ok(format!("task-{task}-{step}.json"))
+            }
+            _ => Err(Refusal::of("notATaskId")),
         };
     }
     match docs::well_formed(key) {

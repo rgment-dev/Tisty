@@ -9851,3 +9851,93 @@ fn a_trashed_document_keeps_its_file_in_the_folder_and_comes_back_with_the_words
     );
     assert_eq!(mine, body(&two.data, "uno-0001"));
 }
+
+fn step_to_write_on(shared: &Shared) -> (Machine, Machine, Ulid, Ulid) {
+    let one = machine("dev_a");
+    let two = blank("dev_b");
+    let (task, step) = (Ulid::generate(), Ulid::generate());
+    let mut held = signing(&one);
+    held.append(Op::TaskAdd {
+        id: task,
+        d: TaskAdd::new("Rina's booster", "a0"),
+    })
+    .unwrap();
+    held.append(Op::StepAdd {
+        id: task,
+        d: tisty_core::event::StepAdd {
+            step,
+            text: "Book the vet".into(),
+            order: "a".into(),
+        },
+    })
+    .unwrap();
+    drop(held);
+    shared.carry(&one, Way::Both, &[]).unwrap();
+    vouches(&two, &one);
+    shared.carry(&two, Way::Pull, &[]).unwrap();
+    vouches(&one, &two);
+    (one, two, task, step)
+}
+
+fn begun(who: &Machine, task: Ulid, step: Ulid) -> String {
+    let paths = tisty_core::Paths::new(who.data.clone(), who.data.join("config"));
+    let first = tisty_core::step_pages::titled("Book the vet");
+    tisty_core::step_pages::step_page_begun(&paths, &mut signing(who), task, step, &first)
+        .unwrap()
+        .unwrap()
+        .file
+}
+
+fn written(who: &Machine, task: Ulid, step: Ulid, words: &str) {
+    let paths = tisty_core::Paths::new(who.data.clone(), who.data.join("config"));
+    let wrote =
+        tisty_core::step_pages::written_on_step(&paths, &mut signing(who), task, step, |was| {
+            Some(format!("{was}{words}"))
+        })
+        .unwrap();
+    assert!(wrote);
+}
+
+fn papers_of(who: &Machine) -> Vec<String> {
+    let held = signing(who).read_all().unwrap();
+    tisty_core::State::replay(&held)
+        .docs
+        .values()
+        .map(|one| one.file.clone())
+        .collect()
+}
+
+#[test]
+fn a_step_page_begun_and_written_on_two_machines_offline_loses_neither_text() {
+    let shared = Shared::new();
+    let (one, two, task, step) = step_to_write_on(&shared);
+    let file = begun(&one, task, step);
+    assert_eq!(begun(&two, task, step), file);
+    written(&one, task, step, "From a.\n");
+    written(&two, task, step, "From b.\n");
+
+    shared.carry(&one, Way::Both, &papers_of(&one)).unwrap();
+    let done = shared.carry(&two, Way::Both, &papers_of(&two)).unwrap();
+
+    assert_eq!(done.undecided_ids(), vec![file.clone()], "{done:?}");
+    assert_eq!(body(&one.data, &file), "# Book the vet\nFrom a.\n");
+    assert_eq!(body(&two.data, &file), "# Book the vet\nFrom b.\n");
+    assert_eq!(body(shared.path(), &file), "# Book the vet\nFrom a.\n");
+}
+
+#[test]
+fn a_step_page_only_begun_on_two_machines_offline_asks_nothing() {
+    let shared = Shared::new();
+    let (one, two, task, step) = step_to_write_on(&shared);
+    let file = begun(&one, task, step);
+    assert_eq!(begun(&two, task, step), file);
+
+    shared.carry(&one, Way::Both, &papers_of(&one)).unwrap();
+    let there = shared.carry(&two, Way::Both, &papers_of(&two)).unwrap();
+    let here = shared.carry(&one, Way::Both, &papers_of(&one)).unwrap();
+
+    assert!(there.undecided.is_empty(), "{there:?}");
+    assert!(here.undecided.is_empty(), "{here:?}");
+    assert_eq!(body(&one.data, &file), "# Book the vet\n");
+    assert_eq!(body(&two.data, &file), "# Book the vet\n");
+}

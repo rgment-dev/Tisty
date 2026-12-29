@@ -263,13 +263,14 @@ export type TaskDoc = {
   readonly print?: string;
 };
 
-export const taskDocOpen = (id: string, turn?: SaveTurn): Promise<TaskDoc | null> =>
-  invoke("task_doc_open", { id, turn });
+/** With `step`, the page of that step instead of the task's own. */
+export const taskDocOpen = (id: string, turn?: SaveTurn, step?: string): Promise<TaskDoc | null> =>
+  invoke("task_doc_open", { id, turn, ...(step && { step }) });
 
 export type TaskDocMade = { readonly file: string; readonly print: string };
 
-export const taskDocMake = (id: string, body?: string): Promise<TaskDocMade> =>
-  invoke("task_doc_make", { id, body });
+export const taskDocMake = (id: string, body?: string, step?: string): Promise<TaskDocMade> =>
+  invoke("task_doc_make", { id, body, ...(step && { step }) });
 
 export type KeptDraft = { key: string; words: string; base: string; at: number; sent?: string[] };
 
@@ -317,7 +318,9 @@ export const taskDocMerge = (
   /** The turns sent before and never answered: refused as moved, with the one that landed, when the disk took one. */
   unheard: readonly number[],
   prefer?: "mine",
-): Promise<boolean> => invoke("task_doc_merge", { id, base, mine, turn, unheard, prefer });
+  step?: string,
+): Promise<boolean> =>
+  invoke("task_doc_merge", { id, base, mine, turn, unheard, prefer, ...(step && { step }) });
 
 export const taskPageImport = (from: string, anyway?: boolean): Promise<string | null> =>
   invoke("task_page_import", { from, anyway });

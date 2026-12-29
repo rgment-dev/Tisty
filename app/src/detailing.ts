@@ -21,8 +21,8 @@ import {
   taskOf,
   unmark,
 } from "./core";
-import { draftOf, letDraftGo, taskKey } from "./drafts";
-import { asideForgotten } from "./keptAside";
+import { taskDraftsGo, wordsOfTask } from "./drafts";
+import { asideForgottenAll } from "./keptAside";
 import { fill } from "./locales";
 import { type AsksBars, withBars } from "./plugins/pluginChoices";
 import { queued } from "./saving";
@@ -137,9 +137,9 @@ export const erasing = (
       if (!yes) return;
       h.clear();
       return erase(task.id).then((erased) => {
-        for (const key of erased.map(taskKey)) {
-          if (draftOf(key)) letDraftGo(key);
-          asideForgotten(key);
+        for (const one of erased) {
+          taskDraftsGo(one);
+          asideForgottenAll((key) => wordsOfTask(key, one));
         }
         h.gone();
       });

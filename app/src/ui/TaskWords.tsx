@@ -11,20 +11,16 @@ import type { Asking } from "tisty-editor/edit";
 import {
   addPart,
   docBack,
-  docWrite,
   type Filed,
   stepDates,
   type Task,
   type TaskDoc,
   type TaskDocMade,
-  taskDocMake,
-  taskDocMerge,
-  taskDocOpen,
 } from "../core";
 import { useSigning } from "../crediting";
 import { useDeskActsIfAny } from "../desk";
 import { WROTE } from "../detailing";
-import { type Draft, draftOf, fromDisk, keepDraft, letDraftGo, taskKey } from "../drafts";
+import { type Draft, draftOf, fromDisk, keepDraft, letDraftGo } from "../drafts";
 import { stamped } from "../format";
 import { setAsideToo } from "../keptAside";
 import { fill, t } from "../locales";
@@ -41,7 +37,6 @@ import {
   refusedForGood,
   settled as saved,
   turned,
-  turnHeld,
   unansweredWords,
   within,
 } from "../saving";
@@ -72,6 +67,7 @@ import {
 import { useEarlier } from "./useEarlier";
 import { AT_MOST, SETTLES } from "./useKeeping";
 import { useWholeKeys } from "./wholeKeys";
+import { type WordsPage, wordsPage } from "./wordsPage";
 
 const ASIDE_SAID_MS = 8000;
 const LANDING_MS = 3000;
@@ -108,6 +104,10 @@ const quieted = async (key: string, until: number) => {
 
 interface Props {
   task: Task;
+  /** Its details are written instead of the task's own words. */
+  step?: string;
+  /** What the disk holds of the page, when that is told from outside it. */
+  print?: string;
   onSettle?: (
     before: string,
     now: string,
@@ -132,16 +132,13 @@ interface Props {
 const holdsParts = (task: Task): boolean =>
   task.status === "open" && !task.hidden && !task.part_of && !task.repeat && !task.after;
 
-// A command the window does not know answers with whatever it holds, so only a real document counts.
-const real = (said: unknown): TaskDoc | null => {
-  const one = said as Partial<TaskDoc> | null;
-  return typeof one?.file === "string" && typeof one.body === "string" ? (one as TaskDoc) : null;
-};
-
-const pageOf = (id: string): Promise<TaskDoc | null> => taskDocOpen(id, turnHeld()).then(real);
+const UNREAD = 180;
+const STEP_UNREAD = 44;
 
 export default function TaskWords({
   task,
+  step,
+  print,
   onSettle,
   onSaved,
   onError,
@@ -155,6 +152,7 @@ export default function TaskWords({
   onTaskStep,
   onWentBack,
 }: Props) {
+  const page = useMemo(() => wordsPage(task.id, step), [task.id, step]);
   const [doc, setDoc] = useState<TaskDoc | null>(null);
   const [Sheet, setSheet] = useState<LoadedSheet | null>(null);
   const [seen, setSeen] = useState(0);
@@ -167,11 +165,11 @@ export default function TaskWords({
   const holding = useRef(onHeld);
   holding.current = onHeld;
   const open = task.status === "open";
-  const kept = useKeptHeight<HTMLDivElement>(`task:${task.id}`);
+  const kept = useKeptHeight<HTMLDivElement>(page.key);
   const { asking, picker } = useTaskAsks(
     open ? papers : undefined,
     onError,
-    holdsParts(task) ? task.id : undefined,
+    !step && holdsParts(task) ? task.id : undefined,
   );
   const [dates, setDates] = useState<StepsSeen>(UNSEEN);
   const steps = (task.steps ?? [])
@@ -179,7 +177,7 @@ export default function TaskWords({
     .join("|");
   useEffect(() => {
     let live = true;
-    if (!steps) return setDates(UNSEEN);
+    if (!steps || step) return setDates(UNSEEN);
     stepDates(task.id)
       .then((all) => {
         if (!live) return;
@@ -198,7 +196,7 @@ export default function TaskWords({
     return () => {
       live = false;
     };
-  }, [task.id, steps]);
+  }, [task.id, steps, step]);
 
   const told = useAsideTold(onError);
   // While the page is read again, the one still shown is about to go with whatever it is given.
@@ -206,11 +204,11 @@ export default function TaskWords({
   useLayoutEffect(
     () =>
       takesLate(
-        taskKey(task.id),
+        page.key,
         ({ words, over }) =>
           !reading.current && (seat.current?.((now) => laidOver(over, words, now)) ?? false),
       ),
-    [task.id],
+    [page],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: each page just read is the one shown from now on.
   useLayoutEffect(() => {
@@ -219,10 +217,10 @@ export default function TaskWords({
 
   useEffect(() => {
     let live = true;
-    const key = taskKey(task.id);
+    const { key } = page;
     const until = Date.now() + LANDING_MS;
     reading.current = true;
-    const read = () => pageOf(task.id);
+    const read = page.open;
     const load = async (): Promise<void> => {
       const before = lateSaves(key);
       const [found, ready] = await Promise.all([
@@ -251,31 +249,34 @@ export default function TaskWords({
     return () => {
       live = false;
     };
-  }, [task.id, open, turn, told]);
+  }, [page, open, turn, told]);
 
   const [wentBackTo, setWentBackTo] = useState<string | null>(null);
   useEffect(() => setWentBackTo(null), [task.id]);
   const typed = useRef<() => Promise<unknown>>(() => Promise.resolve());
   // Steps ticked or written outside the page, by an agent or by taking its word, reach the task first.
   // Once what was typed is saved, the page is read again and takes in whatever moved on the disk.
-  const outside = `${task.id}#${steps}#${task.volume?.steps ?? 0}#${task.volume?.steps_done ?? 0}`;
+  const outside = step
+    ? `${task.id}#${print ?? ""}`
+    : `${task.id}#${steps}#${task.volume?.steps ?? 0}#${task.volume?.steps_done ?? 0}`;
   const outsideBefore = useRef(outside);
   useEffect(() => {
     const before = outsideBefore.current;
     outsideBefore.current = outside;
     if (outside === before || !before.startsWith(`${task.id}#`)) return;
+    if (step && (!print || page.knows(print))) return;
     let live = true;
     typed
       .current()
       .then(async (said) => {
-        const found = await pageOf(task.id);
+        const found = await page.open();
         if (live && found) arrived.current(found, said);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [outside, task.id]);
+  }, [outside, task.id, step, print, page]);
   const reread = () => {
     setTurn((one) => one + 1);
     onWentBack?.();
@@ -313,25 +314,31 @@ export default function TaskWords({
   // While the page is read, its room stays as it last was, so what is under it never jumps.
   if (!doc || !Sheet)
     return (
-      <div ref={kept.ref} className="task-words relative" style={{ minHeight: kept.height ?? 180 }}>
-        <Skeleton inset="46px 32px" />
+      <div
+        ref={kept.ref}
+        className="task-words relative"
+        style={{ minHeight: kept.height ?? (step ? STEP_UNREAD : UNREAD) }}
+      >
+        {!step && <Skeleton inset="46px 32px" />}
       </div>
     );
   // A task's document is made by the first words written on it, never by looking at the task.
-  const make = doc.file || doc.held ? undefined : (body: string) => taskDocMake(task.id, body);
+  const make = doc.file || doc.held ? undefined : page.make;
   // Words a failed save left on this computer come back over the page they were typed on.
-  const left = doc.held ? undefined : draftOf(taskKey(task.id));
+  const left = doc.held ? undefined : draftOf(page.key);
   return (
     <div ref={kept.ref} className="task-words">
       <Written
         key={`${doc.file}:${seen}`}
         Sheet={Sheet}
         task={task}
+        page={page}
+        ofStep={Boolean(step)}
         doc={doc}
         seat={seat}
         make={make}
         left={left}
-        label={task.title}
+        label={task.steps?.find((one) => one.id === step)?.text ?? task.title}
         onSettle={doc.held ? undefined : onSettle}
         onSaved={onSaved}
         onError={onError}
@@ -348,7 +355,7 @@ export default function TaskWords({
         onTaskDone={onTaskDone}
         onTaskStep={onTaskStep}
         onPart={
-          doc.held || !holdsParts(task)
+          step || doc.held || !holdsParts(task)
             ? undefined
             : (title) => addPart(task.id, title).then((one) => one.id)
         }
@@ -382,6 +389,8 @@ export default function TaskWords({
 function Written({
   Sheet,
   task,
+  page,
+  ofStep,
   doc,
   seat,
   make,
@@ -406,6 +415,8 @@ function Written({
 }: {
   Sheet: LoadedSheet;
   task: Task;
+  page: WordsPage;
+  ofStep: boolean;
   doc: TaskDoc;
   seat: Seat;
   make?: (body: string) => Promise<TaskDocMade>;
@@ -435,7 +446,7 @@ function Written({
   // A task's page keeps its template's sections, so it is written by block alone.
   const { allAsked } = useWholeKeys(true, false);
   const signing = useSigning("inside");
-  const key = taskKey(task.id);
+  const { key } = page;
   const [text, setText] = useState(left?.words ?? doc.body);
   const desk = useDeskActsIfAny();
   const landed = useCallback(() => {
@@ -505,9 +516,9 @@ function Written({
   const readAgain = useCallback(() => {
     waiting.current = null;
     sent.current.clear();
-    cut(taskKey(task.id));
+    cut(key);
     moved.current();
-  }, [task.id]);
+  }, [key]);
 
   // One given up on may have landed all the same: the core says which, and these words go over it instead.
   const merged = useCallback(
@@ -524,9 +535,7 @@ function Written({
           return true;
         };
         try {
-          const done = await within(
-            taskDocMerge(task.id, known.current, mine, turn, unheard, prefer),
-          );
+          const done = await within(page.merge(known.current, mine, turn, unheard, prefer));
           if (!done) {
             sent.current.delete(turn.n);
             return false;
@@ -547,7 +556,7 @@ function Written({
         }
       }
     },
-    [task.id, landed, caughtUp],
+    [page, landed, caughtUp],
   );
 
   // Typing that came while one weave was out is woven again over it, so none of it is dropped.
@@ -561,13 +570,13 @@ function Written({
       });
     while (await wove()) {
       if (typed.current === mine) {
-        const found = await within(pageOf(task.id)).catch(() => null);
+        const found = await within(page.open()).catch(() => null);
         if (typed.current === mine) return found ?? true;
       }
       mine = typed.current;
     }
     return false;
-  }, [task.id, merged]);
+  }, [page, merged]);
 
   // A page another program holds open is tried again on its own, and said once, not at every try.
   const flushing = useRef<() => void>(() => {});
@@ -714,10 +723,10 @@ function Written({
       const first = !file.current && !made.current;
       const into = await ensure(next);
       if (first) return print.current;
-      const fresh = await docWrite(into, next, undefined, print.current, turn);
+      const fresh = await page.write(into, next, print.current, turn);
       // Its words are on the disk, however late it is answered.
       if (draftOf(key)?.words === next) letDraftGo(key);
-      return fresh.print;
+      return fresh;
     });
     // One given up on that lands later tells nothing here: what is known by then may be newer.
     const answers = (fresh: string | undefined) => {
@@ -758,7 +767,7 @@ function Written({
       }
     };
     void saving.then(answers, refused);
-  }, [key, ensure, clashed, retry, pace, landed, owed, drafted, caughtUp]);
+  }, [key, page, ensure, clashed, retry, pace, landed, owed, drafted, caughtUp]);
   flushing.current = flush;
 
   // Leaving the app, or the page, settles what the view still held: the Markdown view tells its boxes only when it closes.
@@ -942,7 +951,7 @@ function Written({
         />
       )}
       <Sheet
-        file={doc.file || `unwritten:${task.id}`}
+        file={doc.file || page.unwritten}
         fileNow={() => file.current}
         lentFile={lentFile}
         seat={seat}
@@ -952,6 +961,7 @@ function Written({
         reading={doc.held}
         allAsked={allAsked}
         inline
+        stepless={ofStep}
         shaping={shaping}
         view={view}
         onWrite={wrote}

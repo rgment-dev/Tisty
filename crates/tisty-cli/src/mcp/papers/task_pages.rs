@@ -17,6 +17,7 @@ use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::paged;
 use tisty_core::api::tasks::stages;
 use tisty_core::api::tasks::step_pages;
+use tisty_core::api::tasks::step_pages::NoPage;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::task_state;
 
@@ -121,21 +122,22 @@ fn born(
              `ref` gives the name of its page."
         )));
     };
-    if !task.is_open() {
-        return Err(history(task));
-    }
-    if task.put_away() {
-        return Err(Refused::Missing(no_document_called(state, file)));
-    }
-    let owner = task_docs::owner(state, task.id);
-    if let Some(words) = task_docs::of(state, owner) {
-        in_sight(state, words, file)?;
-        if state.shut(words.id) || state.held_away(words) {
-            return Err(Refused::Tool(format!(
-                "{:?}'s page is locked or put away, so none of its steps takes a page now.",
-                task.title
-            )));
+    let refused = step_pages::no_page_on(state, task.id, step);
+    match refused {
+        Some(NoPage::Closed) => return Err(history(task)),
+        Some(NoPage::PutAway | NoPage::Missing) => {
+            return Err(Refused::Missing(no_document_called(state, file)));
         }
+        _ => {}
+    }
+    if let Some(words) = task_docs::of(state, task_docs::owner(state, task.id)) {
+        in_sight(state, words, file)?;
+    }
+    if refused.is_some() {
+        return Err(Refused::Tool(format!(
+            "{:?}'s page is locked or put away, so none of its steps takes a page now.",
+            task.title
+        )));
     }
     let named = step_pages::step_page_named(state, task.id, step);
     if named.as_deref() != Some(file) {

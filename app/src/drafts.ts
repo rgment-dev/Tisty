@@ -14,6 +14,12 @@ const drafts = stored<Record<string, Draft>>("tisty.clashing", (said) =>
 /** A task's page may have no file yet, so its words are kept under the task. */
 export const taskKey = (id: string): string => `task:${id}`;
 
+/** The details of a step are words of its task too. */
+export const stepKey = (task: string, step: string): string => `${taskKey(task)}/${step}`;
+
+export const wordsOfTask = (key: string, task: string): boolean =>
+  key === taskKey(task) || key.startsWith(`${taskKey(task)}/`);
+
 export const ofTask = (key: string): boolean => key.startsWith("task:");
 
 // What is typed into a document goes to the disk at every key and never through the window's storage, which would
@@ -272,6 +278,11 @@ const unstored = (id: string): boolean => {
   const { [id]: _, ...rest } = drafts.current();
   drafts.put(rest);
   return true;
+};
+
+export const taskDraftsGo = (task: string): void => {
+  const all = new Set([...Object.keys(drafts.current()), ...typed.keys(), taskKey(task)]);
+  for (const key of all) if (wordsOfTask(key, task) && draftOf(key)) letDraftGo(key);
 };
 
 export const letDraftGo = (id: string): void => {

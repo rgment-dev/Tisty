@@ -654,6 +654,19 @@ const press = (on: Element | null, clientY = 900) =>
   );
 
 describe("a sheet with nothing written yet", () => {
+  it("holds nothing on the empty page of a step, so its invitation to write is the one thing seen", () => {
+    const sections = (stepless: boolean) => {
+      const one = page("");
+      one.documentElement.classList.add("untitled");
+      one.documentElement.classList.toggle("stepless", stepless);
+      worn(one, () => true, writer().reach);
+      expect(one.querySelector<HTMLElement>(".page")?.dataset.empty).toBeTruthy();
+      return one.querySelector(".page")?.childElementCount;
+    };
+    expect(sections(true)).toBe(0);
+    expect(sections(false)).toBe(1);
+  });
+
   it("shows where the title goes on an empty sheet, and nowhere else", () => {
     const empty = page("");
     worn(empty, () => true, writer().reach);

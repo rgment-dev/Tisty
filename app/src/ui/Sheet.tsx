@@ -1330,6 +1330,7 @@ export default function Sheet(props: Readonly<Props>) {
           arrival={arrival.current}
           arrived={arrived}
           untitled={props.inline}
+          stepless={props.stepless}
           shaping={props.shaping}
           onDoc={(file, heading) => said.current.onDoc?.(file, heading)}
           onOpen={(reference) => said.current.onOpen?.(reference)}

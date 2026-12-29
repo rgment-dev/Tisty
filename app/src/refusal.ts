@@ -390,6 +390,7 @@ const KNOWN = [
   "lockedStaysPut",
   "lockIsTheDocs",
   "documentMoved",
+  "stepGone",
   "pieceMoved",
   "blockGone",
   "pieceUnread",

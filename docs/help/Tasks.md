@@ -359,7 +359,8 @@ A dropped task says **Dropped**, with its why or «No reason given». Its log is
 
 **A step's page**
 
-It has **Log**, **Pull requests**, **Pending**, **Issues**, **Discarded** and **References**, each only when it holds something.
+Its details come first: write there whatever the step needs, as on the task's page. Your agent writes in the same place, and what you both write at once is joined.
+Below come **Log**, **Pull requests**, **Pending**, **Issues** and **Discarded**, each only when it holds something.
 If the agent called the step done, you choose **Confirm** or **Not yet** right there.
 
 **The log and the history**

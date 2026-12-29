@@ -144,7 +144,19 @@ pub fn written_on_step(
     step: StepId,
     edit: impl FnOnce(&str) -> Option<String>,
 ) -> crate::Result<bool> {
-    Ok(on_step(paths, store, task, step, edit, true)?.is_some())
+    Ok(on_step(paths, store, task, step, Put::Edit(edit), true)?.is_some())
+}
+
+enum Put<'a, F> {
+    Edit(F),
+    First(Option<&'a str>),
+}
+
+type NoEdit = fn(&str) -> Option<String>;
+
+/// What a step's page says before anyone writes on it.
+pub fn titled(step: &str) -> String {
+    format!("# {step}\n")
 }
 
 // The write that follows tells the trail, so making the page says nothing of its own.
@@ -154,14 +166,58 @@ pub fn step_page_made(
     task: TaskId,
     step: StepId,
 ) -> crate::Result<Option<String>> {
-    on_step(
-        paths,
-        store,
-        task,
-        step,
-        |body| Some(body.to_string()),
-        false,
-    )
+    let made = on_step::<NoEdit>(paths, store, task, step, Put::First(None), false)?;
+    Ok(made.map(|made| made.file))
+}
+
+/// Made with the first words a person wrote on it, and told in the trail, or taking its box off the
+/// task's page would remove the step. Not `created`, somebody's words were there first and stay.
+pub fn step_page_begun(
+    paths: &crate::Paths,
+    store: &mut crate::Store,
+    task: TaskId,
+    step: StepId,
+    first: &str,
+) -> crate::Result<Option<Begun>> {
+    on_step::<NoEdit>(paths, store, task, step, Put::First(Some(first)), true)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Begun {
+    pub file: String,
+    pub created: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoPage {
+    Missing,
+    Closed,
+    PutAway,
+    WordsLocked,
+    WordsAway,
+}
+
+/// Why a step takes no page now, asked before one is made for an assistant or for the person.
+pub fn no_page_on(state: &crate::State, task: TaskId, step: StepId) -> Option<NoPage> {
+    let Some(held) = state
+        .tasks
+        .get(&task)
+        .filter(|one| one.step(step).is_some())
+    else {
+        return Some(NoPage::Missing);
+    };
+    if !held.is_open() {
+        return Some(NoPage::Closed);
+    }
+    if held.put_away() {
+        return Some(NoPage::PutAway);
+    }
+    let words = crate::task_docs::of(state, crate::task_docs::owner(state, task))?;
+    match (state.shut(words.id), state.held_away(words)) {
+        (true, _) => Some(NoPage::WordsLocked),
+        (_, true) => Some(NoPage::WordsAway),
+        _ => None,
+    }
 }
 
 pub fn step_page_named(state: &crate::State, task: TaskId, step: StepId) -> Option<String> {
@@ -181,14 +237,14 @@ pub fn step_page_named(state: &crate::State, task: TaskId, step: StepId) -> Opti
     Some(step_file_at(owner, words.turn, step, at))
 }
 
-fn on_step(
+fn on_step<F: FnOnce(&str) -> Option<String>>(
     paths: &crate::Paths,
     store: &mut crate::Store,
     task: TaskId,
     step: StepId,
-    edit: impl FnOnce(&str) -> Option<String>,
+    put: Put<'_, F>,
     trail: bool,
-) -> crate::Result<Option<String>> {
+) -> crate::Result<Option<Begun>> {
     let state = crate::State::replay(&store.read_all()?);
     let Some(now) = state.tasks.get(&task) else {
         return Ok(None);
@@ -235,13 +291,22 @@ fn on_step(
             (file, Some(step_id_at(words.id, step, at)))
         }
     };
+    let mut created = false;
     match made {
         Some(id) => {
-            let Some(body) = edit(&format!("# {text}\n")) else {
+            let (body, edited) = match put {
+                Put::Edit(edit) => (edit(&titled(&text)), true),
+                Put::First(first) => (
+                    Some(first.map_or_else(|| titled(&text), str::to_string)),
+                    false,
+                ),
+            };
+            let Some(body) = body else {
                 return Ok(None);
             };
-            // A file left by a batch that never landed is no one's page: this write takes its place.
-            if !crate::docs::create_named_by(&root, &writer, &file, &body)? {
+            created = crate::docs::create_named_by(&root, &writer, &file, &body)?;
+            // A file left by a batch that never landed gives way to an edit; first words are laid beside it.
+            if !created && edited {
                 crate::docs::amend(&root, &writer, &file, |_| Some(body.clone()))?;
             }
             let body = crate::docs::read(&root, &file)?;
@@ -265,6 +330,9 @@ fn on_step(
             });
         }
         None => {
+            let Put::Edit(edit) = put else {
+                return Ok(Some(Begun { file, created }));
+            };
             let Some(body) = crate::docs::amend(&root, &writer, &file, edit)? else {
                 return Ok(None);
             };
@@ -297,7 +365,7 @@ fn on_step(
             .is_none_or(|one| !one.is_open() || one.step(step).is_none());
         gone || (fresh && held.step_page(task, step).is_some())
     })?;
-    Ok(written.map(|_| file))
+    Ok(written.map(|_| Begun { file, created }))
 }
 
 #[cfg(test)]

@@ -33,6 +33,9 @@ pub struct StepLayer {
 pub struct StepPage {
     pub id: String,
     pub file: String,
+    /// Of what it holds now, so a page open on it knows when somebody else wrote.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub print: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -219,6 +222,7 @@ pub fn layers_of(state: &State, id: TaskId) -> Option<Layers> {
             page: state.step_page(id, step.id).map(|page| StepPage {
                 id: page.id.to_string(),
                 file: page.file.clone(),
+                print: page.print.clone(),
             }),
         })
         .collect();
