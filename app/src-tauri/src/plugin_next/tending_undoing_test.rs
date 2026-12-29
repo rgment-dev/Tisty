@@ -302,3 +302,75 @@ fn a_close_already_taken_back_by_the_person_is_not_undone() {
 
     room.refused_undo(said);
 }
+
+#[test]
+fn undoing_a_tick_sets_a_step_aside_again_with_why_who_and_when() {
+    let room = room();
+    let task = room.task("Paint the hall", None);
+    let step = room.steps(task, &["Call the plumber"])[0];
+    room.commit(Op::StepDrop {
+        id: task,
+        d: tisty_core::event::StepDrop::new(step, "a neighbour fixed it"),
+    });
+    let was = room.now(task).steps[0].clone();
+    assert!(was.dropped.is_some());
+    let said = room.changed(
+        task,
+        json!({"steps": [{"id": step.to_string(), "done": true}]}),
+    );
+    assert!(room.now(task).steps[0].dropped.is_none());
+
+    room.undo(said).unwrap();
+
+    let is = room.on_disk(task).steps[0].clone();
+    assert!(!is.done);
+    assert_eq!(is.dropped, was.dropped);
+}
+
+#[test]
+fn undoing_a_close_keeps_the_next_one_that_was_renamed_moved_or_put_on_another_day() {
+    let changes: [fn(&Room, TaskId); 3] = [
+        |room, next| {
+            let title = Some("Water the garden".into());
+            room.says(
+                next,
+                TaskPatch {
+                    title,
+                    ..TaskPatch::default()
+                },
+            );
+        },
+        |room, next| {
+            let date = Some(Some(day("2031-03-20")));
+            room.says(
+                next,
+                TaskPatch {
+                    date,
+                    ..TaskPatch::default()
+                },
+            );
+        },
+        |room, next| {
+            let list = Some(Some(room.list("Work")));
+            let d = TaskMove {
+                list,
+                ..TaskMove::default()
+            };
+            room.commit(Op::TaskMove { id: next, d });
+        },
+    ];
+    for change in changes {
+        let room = room();
+        let task = room.repeating("Water the plants");
+        let args = json!({"id": task.to_string()});
+        let said = room.close(&closer(), args).ok().unwrap();
+        let next = said.things[1];
+        change(&room, next);
+        let was = room.on_disk(next);
+
+        room.undo(said).unwrap();
+
+        assert_eq!(room.on_disk(task).status, Status::Open);
+        assert_eq!(room.on_disk(next), was);
+    }
+}

@@ -282,6 +282,33 @@ fn a_task_moved_out_of_reach_while_its_close_is_on_the_way_is_not_closed() {
 }
 
 #[test]
+fn a_tag_another_program_puts_on_while_a_change_is_on_the_way_stays() {
+    let room = room();
+    let task = room.task("Water the plants", None);
+    let paths = room.paths();
+    let looks = Cell::new(0);
+    let tagged = || {
+        let mut beside = Store::open(paths.store(), DeviceId("dev_elsewhere".into())).unwrap();
+        let tags = Some(vec![tisty_core::model::Tag::written("urgent").unwrap()]);
+        let d = TaskPatch {
+            tags,
+            ..TaskPatch::default()
+        };
+        beside.append(Op::TaskUpdate { id: task, d }).unwrap();
+    };
+    let stopped = on_the_second_look(&looks, &tagged);
+
+    let said = room
+        .tending(&changer(), CHANGE, &stopped)
+        .changed(&json!({"id": task.to_string(), "addTags": ["home"]}));
+
+    assert!(said.is_ok());
+    let is = room.on_disk(task);
+    let tags: Vec<&str> = is.tags.iter().map(|tag| tag.as_str()).collect();
+    assert_eq!(tags, ["urgent", "home"]);
+}
+
+#[test]
 fn commit_unless_writes_only_when_the_judgment_says_it_is_not_settled() {
     let room = room();
     let task = room.task("Water the plants", None);

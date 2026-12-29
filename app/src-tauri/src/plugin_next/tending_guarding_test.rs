@@ -242,3 +242,32 @@ fn a_step_with_a_note_a_record_a_page_or_why_it_was_set_aside_is_not_taken_out()
         assert_eq!(fault, waits_for_the_person(), "{step}");
     }
 }
+
+#[test]
+fn opening_one_that_repeats_leaves_a_next_one_moved_out_of_reach() {
+    let room = room();
+    let home = room.list("Home");
+    let work = room.list("Work");
+    let task = room.repeating("Water the plants");
+    let list = Some(Some(home));
+    let d = TaskMove {
+        list,
+        ..TaskMove::default()
+    };
+    room.commit(Op::TaskMove { id: task, d });
+    let record = closer_of(home);
+    let said = room.close(&record, json!({"id": task.to_string()}));
+    let next = said.ok().unwrap().things[1];
+    let list = Some(Some(work));
+    let d = TaskMove {
+        list,
+        ..TaskMove::default()
+    };
+    room.commit(Op::TaskMove { id: next, d });
+
+    let args = json!({"id": task.to_string(), "reopen": true});
+    assert!(room.close(&record, args).is_ok());
+
+    assert!(room.on_disk(task).is_open());
+    assert_eq!(room.on_disk(next).list, Some(work));
+}

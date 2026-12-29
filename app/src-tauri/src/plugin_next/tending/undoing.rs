@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use tisty_core::event::{StepAdd, StepRef, StepText, TaskMove, TaskPatch, Telling};
+use tisty_core::event::{StepAdd, StepDrop, StepRef, StepText, TaskMove, TaskPatch, Telling};
 use tisty_core::model::{Step, StepId, Tag, TaskId};
 use tisty_core::{Op, State, Task};
 
 use super::changing::follow;
-use super::closing::{ends, opens_again};
+use super::closing::{ends, opens_again, reopening};
 use crate::{Answer, Refusal, Session};
 
 /// What a plugin did to a task, kept so the person can take it back. Only what nobody touched since goes back.
@@ -36,7 +36,9 @@ impl Back {
                 if !opens_again(is) || is.completed_at != left.completed_at {
                     return Err(Refusal::of("undoGone"));
                 }
-                tisty_session::tasks::reopen(&mut *now, left.id).map(|_| ())
+                tisty_session::tasks::copies_read_again(&mut *now)?;
+                let ops = reopening(&now.state, left.id);
+                Ok(now.commit_all(ops)?)
             }
             Self::Reopened(left) => {
                 if !ends(&now.state, standing(&now.state, left.id)?) {
@@ -170,7 +172,19 @@ fn step_back(was: &Task, left: &Task, is: &Task, step: StepId) -> Vec<Op> {
                 true => Op::StepDone { id, d },
                 false => Op::StepUndone { id, d },
             });
-            text.into_iter().chain(done).collect()
+            // Ticking it took away why it was set aside.
+            let aside = was.dropped.as_ref().filter(|_| done.is_some());
+            let aside = aside.map(|why| Op::StepDrop {
+                id,
+                d: StepDrop {
+                    step,
+                    why: why.why.clone(),
+                    at: Some(why.at),
+                    by: Some(why.by.clone()),
+                    via: why.via.clone(),
+                },
+            });
+            text.into_iter().chain(done).chain(aside).collect()
         }
         _ => Vec::new(),
     }

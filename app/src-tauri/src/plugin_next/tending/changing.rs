@@ -139,6 +139,7 @@ fn same(was: &Task, is: &Task) -> bool {
         && was.status == is.status
         && was.put_away() == is.put_away()
         && was.resolved.is_some() == is.resolved.is_some()
+        && was.tags == is.tags
         && was.steps == is.steps
 }
 
