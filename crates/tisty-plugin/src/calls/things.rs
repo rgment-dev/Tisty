@@ -1,0 +1,370 @@
+use std::collections::BTreeMap;
+
+use serde::de::{Deserializer, Error};
+use serde::{Deserialize, Serialize};
+
+use super::docs::{LONGEST_DOC_ID, LONGEST_ENTRY};
+use super::{Few, Id, Line, Maybe, Text, WholeDay};
+
+pub const LONGEST_PLACE: usize = 64;
+pub const LONGEST_PATH: usize = 1_000;
+pub const LONGEST_FILE_NAME: usize = 200;
+pub const LONGEST_VERSION: usize = 100;
+pub const LONGEST_KEY: usize = 128;
+pub const LONGEST_LOOSE: usize = 200_000;
+pub const LONGEST_FIELD: usize = 64;
+pub const LONGEST_FIELD_VALUE: usize = 1_000;
+pub const LONGEST_TAG: usize = 100;
+pub const LONGEST_KIND: usize = 200;
+pub const MOST_TAGS: usize = 50;
+pub const MOST_FIELDS: usize = 50;
+pub const MOST_FIELD_VALUES: usize = 100;
+pub const MOST_THINGS: usize = 50;
+
+// A link on the way may still lead out: whoever opens it looks.
+/// A path from where it starts, with /. It goes neither up nor elsewhere.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(transparent)
+)]
+pub struct Inside(Text<LONGEST_PATH>);
+
+impl Inside {
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+impl<'de> Deserialize<'de> for Inside {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let said = Text::deserialize(from)?;
+        match said.as_str().split('/').any(leaves) {
+            true => Err(D::Error::custom("path")),
+            false => Ok(Self(said)),
+        }
+    }
+}
+
+fn leaves(step: &str) -> bool {
+    let drive = step.as_bytes().get(1) == Some(&b':');
+    drive || matches!(step, "" | "." | "..") || step.contains(['\\', '\n', '\t'])
+}
+
+/// The name of a file, with its ending and with no folder.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(inline, transparent)
+)]
+pub struct FileName(Text<LONGEST_FILE_NAME>);
+
+impl FileName {
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+impl<'de> Deserialize<'de> for FileName {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let said = Text::deserialize(from)?;
+        match leaves(said.as_str()) || said.as_str().contains('/') {
+            true => Err(D::Error::custom("name")),
+            false => Ok(Self(said)),
+        }
+    }
+}
+
+/// One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same way. Naming one gives no right over it: a call never hands over what the plugin could not read by itself.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Thing {
+    /// A document, or one entry of it.
+    Doc {
+        /// The id of the document, as docs.list gives it.
+        doc: Text<LONGEST_DOC_ID>,
+        /// One of its entries, as docs.listEntries names it.
+        #[serde(
+            default,
+            deserialize_with = "said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[cfg_attr(feature = "contract", schemars(with = "Text<LONGEST_ENTRY>"))]
+        entry: Option<Text<LONGEST_ENTRY>>,
+        /// It as it was then, by the name history.list gives that version.
+        #[serde(
+            default,
+            deserialize_with = "said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[cfg_attr(feature = "contract", schemars(with = "Text<LONGEST_VERSION>"))]
+        version: Option<Text<LONGEST_VERSION>>,
+    },
+    /// A task.
+    Task {
+        /// The id of the task, as tasks.list gives it.
+        task: Id,
+    },
+    /// A folder of Tisty.
+    Folder {
+        /// The id of the folder, as docs.listFolders gives it.
+        folder: Id,
+    },
+    /// A place outside Tisty the person chose, or a file or a folder in it.
+    Place {
+        /// The place, as places.list names it. Never where it is.
+        place: Text<LONGEST_PLACE>,
+        /// The file or the folder in it, by its path from the place, with /. Left out, the place itself.
+        #[serde(
+            default,
+            deserialize_with = "said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[cfg_attr(feature = "contract", schemars(with = "Inside"))]
+        file: Option<Inside>,
+        /// It as it was then, by the name history.list gives that version.
+        #[serde(
+            default,
+            deserialize_with = "said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[cfg_attr(feature = "contract", schemars(with = "Text<LONGEST_VERSION>"))]
+        version: Option<Text<LONGEST_VERSION>>,
+    },
+    /// A file kept inside Tisty.
+    Attached {
+        /// The file, as files.list names it.
+        attached: Inside,
+        /// It as it was then, by the name history.list gives that version.
+        #[serde(
+            default,
+            deserialize_with = "said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[cfg_attr(feature = "contract", schemars(with = "Text<LONGEST_VERSION>"))]
+        version: Option<Text<LONGEST_VERSION>>,
+    },
+    /// What the plugin keeps for itself.
+    Own {
+        /// Its key, as store.set took it.
+        own: Text<LONGEST_KEY>,
+        /// It as it was then, by the name history.list gives that version.
+        #[serde(
+            default,
+            deserialize_with = "said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[cfg_attr(feature = "contract", schemars(with = "Text<LONGEST_VERSION>"))]
+        version: Option<Text<LONGEST_VERSION>>,
+    },
+    /// A conversation with an agent.
+    Talk {
+        /// The conversation, as talks.list names it.
+        talk: Id,
+    },
+    /// Loose words, which are nowhere yet.
+    Text {
+        /// The words.
+        text: Text<LONGEST_LOOSE>,
+    },
+}
+
+/// Left out is nothing said; null is refused, as in any other argument.
+fn said<'de, D: Deserializer<'de>, T: Deserialize<'de>>(from: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(from).map(Some)
+}
+
+/// What one field of the header of a document says.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum FieldValue {
+    Yes(bool),
+    Number(f64),
+    Words(Line<LONGEST_FIELD_VALUE>),
+    Several(Few<Line<LONGEST_FIELD_VALUE>, MOST_FIELD_VALUES>),
+}
+
+/// What is said of each field, by its name.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Named<T>(pub BTreeMap<String, T>);
+
+pub type Fields = Named<FieldValue>;
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Named<T> {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let all = BTreeMap::<String, T>::deserialize(from)?;
+        if all.len() > MOST_FIELDS {
+            return Err(D::Error::custom("many"));
+        }
+        let fits = |name: &String| {
+            (1..=LONGEST_FIELD).contains(&name.chars().count())
+                && !name.contains([':', '#'])
+                && !name.chars().any(char::is_control)
+                && name.trim() == name
+        };
+        match all.keys().all(fits) {
+            true => Ok(Self(all)),
+            false => Err(D::Error::custom("name")),
+        }
+    }
+}
+
+/// Which documents or tasks: those that meet all of what it says.
+#[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Filter {
+    /// The id of a folder, for what is in it and in those below it.
+    #[serde(default)]
+    pub folder: Maybe<Id>,
+    /// The type of document, as the manifest that declares it names it.
+    #[serde(default)]
+    pub kind: Maybe<Text<LONGEST_KIND>>,
+    /// The tags it wears, all of them, without #.
+    #[serde(default)]
+    pub tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
+    /// What its fields say. One that holds several values meets it with any of them.
+    #[serde(default)]
+    pub fields: Maybe<Fields>,
+    /// The first day it changed on, that day too.
+    #[serde(default)]
+    pub from: Maybe<WholeDay>,
+    /// The last day it changed on, that day too.
+    #[serde(default)]
+    pub to: Maybe<WholeDay>,
+}
+
+/// How a write or a question to the person ended. None of them is an error.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum Outcome {
+    /// It is done.
+    Done,
+    /// It is kept, and nothing changes until the person decides. reviews.list tells it.
+    Waiting,
+    /// The person said no.
+    Declined,
+}
+
+/// How a write ended.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct Settled {
+    /// How it ended.
+    pub answer: Outcome,
+    /// What it made or changed, once done. Empty otherwise.
+    pub things: Vec<Thing>,
+    /// Names what the one thing it wrote says now, to send with the next write. Null when there is none, or several.
+    pub print: Option<String>,
+    /// What reviews.open takes to show it, while it waits. Null otherwise.
+    pub review: Option<String>,
+}
+
+/// How opening something of Tisty's ended. Never what the person saw there.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct Opened {
+    /// How it ended.
+    pub answer: Outcome,
+}
+
+/// Whose hand did something.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum Maker {
+    /// The person's.
+    Person,
+    /// A plugin's.
+    Plugin,
+    /// An agent's.
+    Agent,
+    /// It came from outside Tisty.
+    Outside,
+}
+
+/// Who did something.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct MadeBy {
+    /// Whose hand.
+    pub kind: Maker,
+    /// What the plugin or the agent is called, or null.
+    pub name: Option<String>,
+}
+
+/// What a thing says, in words.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ThingRead {
+    /// The thing.
+    pub of: Thing,
+    /// What it says, or this part of it.
+    pub text: String,
+    /// Names what it says, to send with a write.
+    pub print: String,
+    /// How many passwords or keys are covered in it.
+    pub veiled: u32,
+    /// What to send back as after for the part that follows, or null when this is the last.
+    pub next: Option<String>,
+}
+
+#[cfg(feature = "contract")]
+mod schema {
+    use std::borrow::Cow;
+
+    use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+
+    use super::{
+        FieldValue, LONGEST_FIELD, LONGEST_FIELD_VALUE, MOST_FIELD_VALUES, MOST_FIELDS, Named,
+    };
+
+    impl<T: JsonSchema> JsonSchema for Named<T> {
+        fn inline_schema() -> bool {
+            true
+        }
+
+        fn schema_name() -> Cow<'static, str> {
+            format!("Named_{}", T::schema_name()).into()
+        }
+
+        fn json_schema(made: &mut SchemaGenerator) -> Schema {
+            json_schema!({
+                "type": "object",
+                "maxProperties": MOST_FIELDS,
+                "propertyNames": { "minLength": 1, "maxLength": LONGEST_FIELD },
+                "additionalProperties": made.subschema_for::<T>(),
+            })
+        }
+    }
+
+    impl JsonSchema for FieldValue {
+        fn inline_schema() -> bool {
+            true
+        }
+
+        fn schema_name() -> Cow<'static, str> {
+            "FieldValue".into()
+        }
+
+        fn json_schema(_: &mut SchemaGenerator) -> Schema {
+            json_schema!({
+                "type": ["string", "number", "boolean", "array"],
+                "maxLength": LONGEST_FIELD_VALUE,
+                "maxItems": MOST_FIELD_VALUES,
+                "items": { "type": "string", "maxLength": LONGEST_FIELD_VALUE },
+            })
+        }
+    }
+}
+
+#[cfg(feature = "contract")]
+pub(super) mod told;
+
+#[cfg(test)]
+#[path = "things_test.rs"]
+mod tests;

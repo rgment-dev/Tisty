@@ -1,0 +1,96 @@
+use crate::permission::Rule;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Does {
+    /// Takes nothing from the person but time: when Tisty has no room it waits for one, and is never told to ask again.
+    Reads,
+    /// Written, or refused, however long it takes.
+    Writes,
+    /// May wait on the person, however long they take.
+    Asks,
+    /// Tisty makes it, and the plugin answers.
+    Hears,
+}
+
+/// One call of the next minor: who may make it, and whether Tisty already has what answers it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Door {
+    pub name: &'static str,
+    pub does: Does,
+    /// The permissions that open it, any of them, the least first. With none, it is open to every plugin.
+    pub any: &'static [&'static str],
+    /// Those only part of the call needs. Nobody looks at them before whoever answers.
+    pub may: &'static [&'static str],
+    /// Whether it hands over what something says and changes nothing, so it is judged again right before it does.
+    pub gives: bool,
+    /// A call that waits is not there for a plugin.
+    pub ready: bool,
+}
+
+impl Door {
+    pub const fn first(&self) -> &'static str {
+        match self.any {
+            [first, ..] => first,
+            [] => "",
+        }
+    }
+
+    pub const fn others(&self) -> &'static [&'static str] {
+        match self.any {
+            [_, others @ ..] => others,
+            [] => &[],
+        }
+    }
+}
+
+/// A permission of the next minor. While it waits, no plugin that asks for it is let in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Promised {
+    pub rule: Rule,
+    pub ready: bool,
+}
+
+/// What one piece of the next minor adds, told in the file of that piece alone.
+#[derive(Debug, Clone, Copy)]
+pub struct Family {
+    pub permissions: &'static [Promised],
+    pub doors: &'static [Door],
+}
+
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+pub const FAMILIES: &[Family] = &[];
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod making;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use making::FAMILIES;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) use making::{asks, delicate, hears, narrowed, permission, reads, writes};
+
+pub fn doors() -> impl Iterator<Item = &'static Door> {
+    FAMILIES.iter().flat_map(|one| one.doors)
+}
+
+pub fn door(name: &str) -> Option<&'static Door> {
+    doors().find(|one| one.name == name)
+}
+
+pub(crate) fn promised() -> impl Iterator<Item = &'static Promised> {
+    FAMILIES.iter().flat_map(|one| one.permissions)
+}
+
+pub(crate) fn rules() -> impl Iterator<Item = &'static Rule> {
+    promised().map(|one| &one.rule)
+}
+
+pub(crate) fn ready(name: &str) -> Option<&'static Door> {
+    door(name).filter(|one| one.ready && one.does != Does::Hears)
+}
+
+pub(crate) fn waits(permission: &str) -> bool {
+    promised().any(|one| one.rule.id == permission && !one.ready)
+}
+
+#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[path = "family_test.rs"]
+mod tests;

@@ -1,8 +1,9 @@
-import type { Lacks, Refusal } from "tisty-api";
+import type { Lacks } from "tisty-api";
 import { fill, t } from "../locales";
 import { plainly, saidForPeople, saidPlainly } from "../refusal";
 import { canOf } from "./keeping";
 import { GESTURE, HOSTS, silenced } from "./lacking";
+import type { Refusal } from "./next/types";
 
 export interface Reason {
   readonly code: string;
@@ -17,6 +18,7 @@ const SAID: Readonly<Record<Refusal, Parameters<typeof t>[0]>> = {
   busy: "pluginSaidBusy",
   full: "pluginSaidFull",
   "agents-off": "pluginSaidAgentsOff",
+  off: "pluginSaidOff",
   failed: "pluginSaidFailed",
   stopped: "pluginSaidStopped",
   unapproved: "pluginSaidUnapproved",

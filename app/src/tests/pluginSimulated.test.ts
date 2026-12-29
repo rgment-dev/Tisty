@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import rules from "../../../npm/create-plugin/template/sdk/rules.json";
 import * as template from "../../../npm/create-plugin/template/sdk/simulated.mjs";
+import { API_VERSION as OUT } from "../plugins/api";
 import { BridgeRefusal, type Methods, openBridge } from "../plugins/bridge";
 import { mountPlugin, pluginAddress } from "../plugins/frame";
 
@@ -134,6 +135,7 @@ describe("the simulated Tisty of the plugin template", () => {
     expect(pretend.target).toBe(window.target);
     expect(pretend.ports).toBe(window.ports);
     expect(shape(pretend.hello)).toEqual(shape(window.hello));
-    expect({ ...pretend.hello, look: null }).toEqual({ ...window.hello, look: null });
+    // The template carries the minor that is out, whatever this build serves.
+    expect({ ...pretend.hello, look: null }).toEqual({ ...window.hello, look: null, api: OUT });
   });
 });

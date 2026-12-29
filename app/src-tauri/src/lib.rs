@@ -63,6 +63,8 @@ mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
 mod plugin_media;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_next;
 mod plugin_open;
 mod plugin_own;
 mod plugin_rounds;

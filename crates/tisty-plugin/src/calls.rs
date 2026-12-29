@@ -45,6 +45,41 @@ pub mod trees;
 #[cfg(feature = "contract")]
 pub mod ui;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod activity;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod clock;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod device;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod drafts;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod files;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod filing;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod history;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod live;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod mirror;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod network;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod reviews;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod scripts;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod secrets;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod store;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod talks;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod tending;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod things;
+
 pub use answers::{Answer, Answered, Listed, Partly};
 pub use fault::{Cause, Fault, Reason};
 pub use held::{Count, Day, Few, Id, Line, Mark, Sought, Text, WholeDay, plain};

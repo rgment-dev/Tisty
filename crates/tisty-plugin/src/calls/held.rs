@@ -1,5 +1,6 @@
 use jiff::civil::{Date, DateTime};
 use serde::de::{Deserialize, Deserializer, Error};
+use serde::{Serialize, Serializer};
 use ulid::Ulid;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,8 +36,14 @@ impl<'de, const MOST: usize> Deserialize<'de> for Text<MOST> {
     }
 }
 
+impl<const MOST: usize> Serialize for Text<MOST> {
+    fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(to)
+    }
+}
+
 /// What takes a single line, as the title of a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Line<const MOST: usize>(Text<MOST>);
 
 impl<const MOST: usize> Line<MOST> {
@@ -91,7 +98,7 @@ impl<'de, const MOST: usize> Deserialize<'de> for Count<MOST> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Few<T, const MOST: usize>(Vec<T>);
 
 impl<T, const MOST: usize> Default for Few<T, MOST> {
@@ -126,6 +133,12 @@ impl<'de> Deserialize<'de> for Id {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
         let said = String::deserialize(from)?;
         said.parse().map(Self).map_err(|_| D::Error::custom("id"))
+    }
+}
+
+impl Serialize for Id {
+    fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.collect_str(&self.0)
     }
 }
 

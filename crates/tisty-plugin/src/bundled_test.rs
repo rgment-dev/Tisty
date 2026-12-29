@@ -150,7 +150,7 @@ fn a_newer_copy_updates_and_keeps_on_and_off_what_the_person_left_so() {
 #[test]
 fn a_newer_copy_takes_the_place_of_one_that_asks_for_an_api_tisty_does_not_serve() {
     let mut was = installed("1.0.0", "a");
-    was.api = "1.1.0".to_owned();
+    was.api = "1.9.0".to_owned();
     assert!(matches!(was.standing(SERVED), Standing::Disabled(_)));
 
     let Settled::Updated(record) = settled(&package("1.1.0", "b"), Some(&was), false) else {
