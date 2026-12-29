@@ -202,5 +202,5 @@ its limits are in the source, so a build of your own reads the same file.
 
 ## Questions
 
-<rgdevment@tisty.app>. If your situation is not covered here, ask before
+<rgment@tisty.app>. If your situation is not covered here, ask before
 assuming — a short email is cheaper than a wrong guess in either direction.

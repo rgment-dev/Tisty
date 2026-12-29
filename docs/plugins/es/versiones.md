@@ -56,10 +56,10 @@ Si la versión pide un permiso nuevo, un moderador la aprueba antes de publicarl
 
 ## Retirar un plugin
 
-Puedes pedir el retiro en cualquier momento. Abre un [issue](https://github.com/rgment-dev/Tisty/issues/new/choose) o escribe a <rgdevment@tisty.app> con `[PLUGIN]` en el asunto. El plugin deja de ofrecerse en un máximo de 7 días.
+Puedes pedir el retiro en cualquier momento. Abre un [issue](https://github.com/rgment-dev/Tisty/issues/new/choose) o escribe a <rgment@tisty.app> con `[PLUGIN]` en el asunto. El plugin deja de ofrecerse en un máximo de 7 días.
 
 El retiro no elimina el plugin de los equipos que ya lo tienen. Las [reglas](reglas.md#retiro-de-un-plugin) explican los demás casos.
 
 ## Informar de un problema
 
-Si un plugin causa daño o hace algo distinto de lo que dice, escribe a <rgdevment@tisty.app> con `[PLUGIN]` en el asunto. Incluye el nombre y la versión. No abras un issue público.
+Si un plugin causa daño o hace algo distinto de lo que dice, escribe a <rgment@tisty.app> con `[PLUGIN]` en el asunto. Incluye el nombre y la versión. No abras un issue público.
