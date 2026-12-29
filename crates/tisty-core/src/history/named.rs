@@ -436,6 +436,16 @@ pub fn let_go(
     keeps.settled(&asked, &before).map(|_| ())
 }
 
+/// The person takes out a version that has a name, whoever gave it; one without a name goes on its own.
+pub fn unnamed(door: &(impl Door + ?Sized), data: &Path, id: &str, print: &str) -> Result<()> {
+    let _held = door.taken()?;
+    let asked = shelf(data, id)?.join(ASKED);
+    let before = Keeps::read(&asked)?;
+    let mut keeps = before.clone();
+    keeps.lets_go(print, |one| one.name.is_some());
+    keeps.settled(&asked, &before).map(|_| ())
+}
+
 /// Whoever asked is gone: what it named stays, and the rest it asked for goes with it.
 pub fn disowned(door: &(impl Door + ?Sized), data: &Path, by: &str) -> Result<()> {
     of_all(door, data, by, |_, keeps| {

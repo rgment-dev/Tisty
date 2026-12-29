@@ -411,6 +411,8 @@ export interface Earlier {
   keptBy?: string;
   bytes: number;
   here: boolean;
+  /** Under which names plugins kept it; one stays though its plugin is gone. */
+  names?: { name: string; via: string }[];
 }
 
 /** `kept` counts every body the shelf holds, the ones the list leaves out too. */
@@ -426,6 +428,9 @@ export const docVersion = (id: string, print: string): Promise<string> =>
 
 export const docBackTo = (id: string, print: string, turn?: SaveTurn): Promise<Doc> =>
   invoke("doc_back_to", { id, print, turn });
+
+export const docVersionLetGo = (id: string, print: string): Promise<void> =>
+  invoke("doc_version_let_go", { id, print });
 
 export const docHistoryEmpty = (id: string): Promise<number> => invoke("doc_history_empty", { id });
 

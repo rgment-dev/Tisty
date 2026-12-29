@@ -554,6 +554,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::earlier::doc_versions,
         answers::earlier::doc_version,
         answers::earlier::doc_history_empty,
+        answers::earlier::doc_version_let_go,
         answers::earlier::keep_history_days,
         answers::papers::doc_backable,
         answers::papers::doc_write,

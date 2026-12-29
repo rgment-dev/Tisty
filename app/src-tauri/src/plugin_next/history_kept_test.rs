@@ -3,8 +3,8 @@ use tisty_core::event::{DocAdd, Said};
 use ulid::Ulid;
 
 use super::*;
-use crate::Paths;
 use crate::housed::Housed;
+use tisty_core::Paths;
 
 const WHO: &str = "scribe";
 const ANOTHER: &str = "another";
@@ -95,9 +95,9 @@ fn the_shelves_say_each_document_the_heaviest_first_and_nothing_of_another() {
     kept(&session, &small, WHO, Some("signed"), SHORT);
     kept(&session, &small, WHO, None, SHORTER);
     kept(&session, &small, ANOTHER, Some("theirs"), LONG);
-    let (_, untitled) = made(&session, "");
-    kept(&session, &untitled, WHO, None, LONG);
-    each(&session, &untitled, WHO);
+    let (_, big) = made(&session, "# Big\n");
+    kept(&session, &big, WHO, None, LONG);
+    each(&session, &big, WHO);
     let (_, heard) = made(&session, "# Heard\n");
     each(&session, &heard, WHO);
     let (_, not_mine) = made(&session, "# Theirs\n");
@@ -109,7 +109,7 @@ fn the_shelves_say_each_document_the_heaviest_first_and_nothing_of_another() {
     assert_eq!(
         said.docs,
         [
-            one(&untitled, None, &[LONG], 0, true),
+            one(&big, Some("Big"), &[LONG], 0, true),
             one(&small, Some("Acta"), &[SHORT, SHORTER], 1, false),
             one(&heard, Some("Heard"), &[], 0, true),
         ]
@@ -128,6 +128,17 @@ fn the_shelves_say_each_document_the_heaviest_first_and_nothing_of_another() {
     assert_eq!(told["days"], 5);
     assert_eq!(told["most"], named::ONE_WEIGHS_AT_MOST);
     assert_eq!(told["bytes"], said.bytes);
+}
+
+#[test]
+fn a_document_with_no_title_says_none() {
+    let session = room();
+    let (_, untitled) = made(&session, "");
+    kept(&session, &untitled, WHO, None, SHORT);
+
+    let said = shelves(&session, WHO);
+
+    assert_eq!(said.docs, [one(&untitled, None, &[SHORT], 0, false)]);
 }
 
 #[test]
@@ -177,4 +188,19 @@ fn letting_go_takes_one_document_or_all_of_this_plugin_alone() {
         left.map(|id| one(&id, Some("Acta"), &[], 0, true))
     );
     assert_eq!(shelves(&session, ANOTHER), theirs);
+}
+
+#[test]
+fn only_its_own_versions_with_a_name_are_counted() {
+    let session = room();
+    assert_eq!(named_by(&session, WHO), 0);
+    let (_, first) = made(&session, SHORT);
+    let (_, second) = made(&session, SHORT);
+    kept(&session, &first, WHO, Some("signed"), SHORT);
+    kept(&session, &first, WHO, None, SHORTER);
+    kept(&session, &first, ANOTHER, Some("theirs"), LONG);
+    kept(&session, &second, WHO, Some("sent"), SHORT);
+
+    assert_eq!(named_by(&session, WHO), 2);
+    assert_eq!(named_by(&session, ANOTHER), 1);
 }

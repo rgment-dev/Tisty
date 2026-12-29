@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use tisty_core::api::documents::history::{self, named};
+use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::model::DocId;
 use tisty_core::witness::channel;
-use tisty_core::{Event, Op, Task, api::documents::history};
+use tisty_core::{Event, Op, Task};
 
 use super::papers::{book_of, named_anew, one_step_back, writable};
 use crate::{Answer, Refusal, Session, blamed, caught, held, signing};
@@ -27,6 +29,15 @@ pub struct Earlier {
     kept_by: Option<String>,
     bytes: u64,
     here: bool,
+    /// Under which names it was kept, and by whom.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    names: Vec<NamedBy>,
+}
+
+#[derive(serde::Serialize)]
+struct NamedBy {
+    name: String,
+    via: String,
 }
 
 /// `kept` counts every body on the shelf, the step back and one that says what the document says now included.
@@ -90,26 +101,79 @@ pub fn doc_versions(session: tauri::State<'_, Mutex<Session>>, id: String) -> An
 pub fn shelf(session: &Mutex<Session>, id: &str) -> Answer<Shelf> {
     let (log, asked) = super::tasks::unheld_log(session, |session| asked(session, id))?;
     let rows = listed(&asked, &log, id, jiff::Timestamp::now())?;
+    let kept = history::versions(&asked.data, id);
+    let mut versions: Vec<Earlier> = rows
+        .into_iter()
+        .map(|one| Earlier {
+            print: one.print,
+            wrote: one.wrote.map(|at| at.to_string()),
+            replaced: one.replaced.to_string(),
+            via: one.via,
+            by: one.device.map(|device| device.0),
+            kept_by: one.kept_by.map(|device| device.0),
+            bytes: one.bytes,
+            here: one.here,
+            names: Vec::new(),
+        })
+        .collect();
+    let mut apart = 0;
+    for (one, names) in with_a_name(&asked.data, id) {
+        apart += usize::from(!kept.iter().any(|had| had.print == one.print));
+        match versions.iter_mut().find(|had| had.print == one.print) {
+            Some(had) => (had.names, had.here) = (names, true),
+            None => {
+                let at = one.at.to_string();
+                let older = versions.iter().position(|had| had.at() < one.at);
+                let version = Earlier {
+                    print: one.print,
+                    wrote: None,
+                    replaced: at,
+                    via: None,
+                    by: None,
+                    kept_by: None,
+                    bytes: one.bytes,
+                    here: true,
+                    names,
+                };
+                versions.insert(older.unwrap_or(versions.len()), version);
+            }
+        }
+    }
     Ok(Shelf {
-        kept: history::versions(&asked.data, id).len(),
-        versions: rows
-            .into_iter()
-            .map(|one| Earlier {
-                print: one.print,
-                wrote: one.wrote.map(|at| at.to_string()),
-                replaced: one.replaced.to_string(),
-                via: one.via,
-                by: one.device.map(|device| device.0),
-                kept_by: one.kept_by.map(|device| device.0),
-                bytes: one.bytes,
-                here: one.here,
-            })
-            .collect(),
+        kept: kept.len() + apart,
+        versions,
     })
 }
 
+impl Earlier {
+    fn at(&self) -> jiff::Timestamp {
+        self.replaced.parse().unwrap_or_default()
+    }
+}
+
+/// Those somebody kept under a name, which stay though the plugin that did is gone. One list that cannot be read hides only
+/// its names.
+fn with_a_name(data: &std::path::Path, id: &str) -> Vec<(named::Listed, Vec<NamedBy>)> {
+    let all = named::all(data, id).unwrap_or_default().into_iter();
+    let names = |one: &named::Listed| -> Vec<NamedBy> {
+        let named = |keep: &named::Keep| {
+            Some(NamedBy {
+                name: keep.name.clone()?,
+                via: through_plugin(&keep.by),
+            })
+        };
+        one.keeps.iter().filter_map(named).collect()
+    };
+    all.map(|one| (names(&one), one))
+        .filter(|(names, _)| !names.is_empty())
+        .map(|(names, one)| (one, names))
+        .collect()
+}
+
 pub fn read(session: &Session, id: &str, print: &str) -> Answer<String> {
-    history::read(session.paths.data(), id, print).ok_or_else(|| Refusal::of("versionGone"))
+    named::read(session.paths.data(), id, print)
+        .and_then(|body| String::from_utf8(body).ok())
+        .ok_or_else(|| Refusal::of("versionGone"))
 }
 
 #[tauri::command(async)]
@@ -292,6 +356,24 @@ pub fn emptied(session: &Session, door: &(impl docs::Door + ?Sized), id: &str) -
 pub fn doc_history_empty(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<usize> {
     let (session, alone) = super::papers::held_alone(&session)?;
     emptied(&session, &alone, &id)
+}
+
+/// One with a name goes only when the person says so.
+#[tauri::command(async)]
+pub fn doc_version_let_go(
+    session: tauri::State<'_, Mutex<Session>>,
+    id: String,
+    print: String,
+) -> Answer<()> {
+    let paths = held(&session).paths.clone();
+    named::unnamed(&paths.docs(), paths.data(), &id, &print).map_err(|e| match e {
+        tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
+        _ => blamed(
+            channel::WINDOW,
+            "a version kept under a name could not be taken out",
+            e,
+        ),
+    })
 }
 
 pub fn kept_days(session: &mut Session, days: u32) -> Answer<u32> {

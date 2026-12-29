@@ -50,6 +50,7 @@ pub fn shelves(session: &Mutex<Session>, plugin: &str) -> Shelves {
         let mut all = now.state.docs.values();
         all.find(|one| one.file == id)
             .and_then(|one| one.title.clone())
+            .filter(|title| !title.trim().is_empty())
     };
     let mut docs: Vec<OfADoc> = docs
         .into_iter()
@@ -66,6 +67,15 @@ pub fn shelves(session: &Mutex<Session>, plugin: &str) -> Shelves {
         days,
         docs,
     }
+}
+
+/// How many versions with a name it has kept, of every document: they outlive it unless the person says otherwise.
+// The question before a plugin is taken away says it.
+#[allow(dead_code)]
+pub fn named_by(session: &Mutex<Session>, plugin: &str) -> usize {
+    let data = held(session).paths.data().to_path_buf();
+    let all = named::kept_for(&data, plugin).into_iter();
+    all.filter(|one| one.keep.name.is_some()).count()
 }
 
 pub fn let_go(session: &Mutex<Session>, plugin: &str, doc: Option<&str>) -> Answer<()> {
