@@ -12,7 +12,7 @@ use tisty_core::processes::{Tie, Tied};
 
 use crate::platform::{Current, Tether};
 
-struct Job(OwnedHandle);
+pub(super) struct Job(pub(super) OwnedHandle);
 
 impl Job {
     #[allow(unsafe_code)]
@@ -39,9 +39,15 @@ impl Tie for Job {
 }
 
 impl Tether for Current {
+    fn tethered(&self, child: &Child) -> std::io::Result<Tied> {
+        Ok(Box::new(Job::holding(child)?))
+    }
+}
+
+impl Job {
     // The job ends with its last handle, and Tisty holds the only one: however Tisty ends, so does all in it.
     #[allow(unsafe_code)]
-    fn tethered(&self, child: &Child) -> std::io::Result<Tied> {
+    pub(super) fn holding(child: &Child) -> std::io::Result<Self> {
         // SAFETY: the job handle is ours from here on.
         let job = Job(unsafe { OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0) });
         job.limited(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)?;
@@ -49,6 +55,6 @@ impl Tether for Current {
         unsafe {
             AssignProcessToJobObject(HANDLE(job.0.as_raw_handle()), HANDLE(child.as_raw_handle()))?;
         }
-        Ok(Box::new(job))
+        Ok(job)
     }
 }

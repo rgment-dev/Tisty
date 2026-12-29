@@ -1,36 +1,75 @@
 use std::io::{Error, Result};
-use std::os::windows::io::{FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::os::windows::process::CommandExt;
 use std::process::{Child, Command};
+use std::time::{Duration, Instant};
 
-use tisty_core::processes::Tied;
 use tisty_talks::open::{Held, Leash};
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
+};
+use windows::Win32::System::JobObjects::{
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JobObjectBasicAccountingInformation,
+    QueryInformationJobObject, TerminateJobObject,
 };
 use windows::Win32::System::Threading::{
     CREATE_NO_WINDOW, CREATE_SUSPENDED, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
 };
 
-use crate::platform::{Current, Lead, Tether};
+use super::tether::Job;
+use crate::platform::{Current, Lead};
 
-struct Job(#[allow(dead_code, reason = "held only to be dropped")] Tied);
+const EMPTIED_WITHIN: Duration = Duration::from_secs(5);
 
-impl Leash for Job {}
+struct Emptied(Job);
+
+impl Leash for Emptied {}
+
+impl Emptied {
+    #[allow(unsafe_code)]
+    fn left(&self) -> u32 {
+        let mut told = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
+        // SAFETY: the job is ours while this lives, and it writes no more than the room it is told of.
+        let asked = unsafe {
+            QueryInformationJobObject(
+                Some(HANDLE(self.0.0.as_raw_handle())),
+                JobObjectBasicAccountingInformation,
+                (&raw mut told).cast(),
+                std::mem::size_of_val(&told) as u32,
+                None,
+            )
+        };
+        asked.map_or(0, |()| told.ActiveProcesses)
+    }
+}
+
+impl Drop for Emptied {
+    // Letting go of the job ends them too, but it does not wait: whoever is told they are gone may look for them at once.
+    #[allow(unsafe_code)]
+    fn drop(&mut self) {
+        // SAFETY: the job is ours, and nothing but the agent and what it started is in it.
+        let _ = unsafe { TerminateJobObject(HANDLE(self.0.0.as_raw_handle()), 1) };
+        let began = Instant::now();
+        while self.left() > 0 && began.elapsed() < EMPTIED_WITHIN {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
 
 impl Lead for Current {
     // Held before it runs: one tied a moment late has already started another, which the job never knows of.
     fn led(&self, mut command: Command) -> Result<Held> {
         command.creation_flags(CREATE_NO_WINDOW.0 | CREATE_SUSPENDED.0);
         let mut child = command.spawn()?;
-        let held = self.tethered(&child).and_then(|tied| {
+        let held = Job::holding(&child).and_then(|job| {
             woken(&child)?;
-            Ok(tied)
+            Ok(job)
         });
         match held {
-            Ok(tied) => Ok(Held {
+            Ok(job) => Ok(Held {
                 child,
-                leash: Box::new(Job(tied)),
+                leash: Box::new(Emptied(job)),
             }),
             Err(why) => {
                 let _ = child.kill();
@@ -49,8 +88,7 @@ fn woken(child: &Child) -> Result<()> {
         let all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0)?;
         OwnedHandle::from_raw_handle(all.0)
     };
-    let snapshot =
-        windows::Win32::Foundation::HANDLE(std::os::windows::io::AsRawHandle::as_raw_handle(&all));
+    let snapshot = HANDLE(all.as_raw_handle());
     let mut one = THREADENTRY32 {
         dwSize: std::mem::size_of::<THREADENTRY32>() as u32,
         ..THREADENTRY32::default()

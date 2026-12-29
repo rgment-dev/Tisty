@@ -13,6 +13,8 @@ mod global_shortcut;
 // Only its tests start an agent until a call of the plugins does.
 #[cfg(test)]
 mod lead;
+#[cfg(test)]
+mod lead_as;
 mod lifecycle;
 mod links;
 mod material;
