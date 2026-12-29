@@ -111,7 +111,7 @@ The agent gets a summary of about 2,000 characters. It arrives even if the agent
 When it starts, it is not told how git stands, nor what another computer left: **Relay between your computers**, which did that, is off in this version.
 
 **When it writes on a task**
-The hooks note the session there on their own, once and without a word to the agent. You see it in **References**, at the right of the task, and **Resume in…** goes on with it.
+The hooks note the session there on their own, once and without a word to the agent. You see it in **References**, at the right of the task, and **Resume in…** gives you the command to go on with it, if it is from this computer: see [[References|Tasks#references]].
 
 - It keeps the agent, the session's id, this computer, the date and time, the repo and the branch. In Claude Code, also its title, if it had one when it started.
 - If it works in a worktree, it notes that too, by its repo, its branch and this computer: that way you know which branch the work is on.
