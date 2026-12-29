@@ -16,11 +16,27 @@ const APP: &str = "dev.rgdevment.tisty";
 pub struct OwnFolders {
     all: OnceCell<Vec<PathBuf>>,
     seen: RefCell<BTreeMap<PathBuf, PathBuf>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    marks: OnceCell<std::collections::BTreeSet<String>>,
 }
 
 impl OwnFolders {
     pub fn hold(&self, at: &Path) -> bool {
         self.named(at) || self.named(&self.real(at))
+    }
+
+    /// Whether it is in one of them under a name that is not theirs, as a share of this same computer.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn are(&self, at: &Path) -> bool {
+        use tisty_platform::FileIdentity;
+        let mark = |one: &Path| tisty_platform::Current.told_apart(one);
+        let own = self.marks.get_or_init(|| {
+            let all = self.all.get_or_init(all_here);
+            all.iter().filter_map(|one| mark(one)).collect()
+        });
+        at.ancestors()
+            .filter_map(mark)
+            .any(|one| own.contains(&one))
     }
 
     fn named(&self, at: &Path) -> bool {

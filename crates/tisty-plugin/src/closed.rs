@@ -62,6 +62,7 @@ const KEY_ENDINGS: &[&str] = &[
     "keychain-db",
     "agilekeychain",
     "opvault",
+    "gpg",
 ];
 
 const KEY_FOLDERS: &[&str] = &[
@@ -82,11 +83,29 @@ const KEY_FOLDERS: &[&str] = &[
     "lastpass",
     "dashlane",
     ".mozilla",
+    "github cli",
+    "rclone",
+    ".terraform.d",
+    "com.google.chrome",
+    "com.brave.browser",
+    "com.microsoft.edge",
+    "org.chromium.chromium",
+    "org.mozilla.firefox",
 ];
 
 // Names that say nothing alone, one folder in another.
 const KEY_PATHS: &[&[&str]] = &[
     &["google", "chrome"],
+    &["google", "chrome beta"],
+    &["google", "chrome dev"],
+    &["google", "chrome sxs"],
+    &["google", "chrome canary"],
+    &[".config", "google-chrome-beta"],
+    &[".config", "google-chrome-unstable"],
+    &[".config", "gh"],
+    &[".config", "op"],
+    &["snap", "chromium"],
+    &["snap", "firefox"],
     &[".config", "google-chrome"],
     &[".config", "chromium"],
     &["chromium", "user data"],

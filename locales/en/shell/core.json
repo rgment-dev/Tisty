@@ -67,5 +67,6 @@
     "thisTimeHint": "Anything different this round?"
   },
   "guideFolder": "Guide",
-  "homeFolder": "Your home folder"
+  "homeFolder": "Your home folder",
+  "wholeDrive": "A whole drive"
 }

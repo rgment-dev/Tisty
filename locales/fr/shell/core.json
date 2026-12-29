@@ -67,5 +67,6 @@
     "thisTimeHint": "Quelque chose de différent ce tour-ci ?"
   },
   "guideFolder": "Guide",
-  "homeFolder": "Ton dossier personnel"
+  "homeFolder": "Ton dossier personnel",
+  "wholeDrive": "Un disque entier"
 }

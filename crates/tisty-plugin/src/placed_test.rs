@@ -130,6 +130,7 @@ fn it_moved_when_its_variable_came_changed_or_went() {
         Some(Told {
             name: "codex".to_owned(),
             at: at.to_owned(),
+            inside: false,
         })
     };
     let usual = Placed {

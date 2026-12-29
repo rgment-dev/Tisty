@@ -22,6 +22,8 @@ fn none(_: &str) -> Option<PathBuf> {
     None
 }
 
+const CALLED: Called<'static> = ("Home", "Drive");
+
 struct Lab {
     home: tempfile::TempDir,
     kept: Places,
@@ -63,7 +65,7 @@ impl Lab {
     }
 
     fn ask(&self, record: &Installed, args: Value) -> Result<(Sheet, Shown), Refused> {
-        self.here(|here| sheet(here, record, "main", asking(args), (&self.kept, "Home")))
+        self.here(|here| sheet(here, record, "main", asking(args), (&self.kept, CALLED)))
     }
 
     fn say_yes(&mut self, sheet: Sheet) -> Vec<Placed> {
@@ -174,6 +176,41 @@ fn the_same_name_with_another_folder_is_asked_about_and_gives_nothing_by_itself(
 }
 
 #[test]
+fn whether_the_person_is_asked_says_nothing_of_the_disk() {
+    let mut lab = Lab::new();
+    lab.folder("notes");
+    let record = holding(&["files.read"]);
+    let (sheet, _) = lab.ask(&record, notes(&["read"])).unwrap();
+    lab.say_yes(sheet);
+    let ask = |lab: &Lab, place: &str, at: &str| {
+        let args = json!({ "kind": "folder", "uses": ["read"], "suggest": [
+            { "place": "notes", "at": "{home}/notes" }, { "place": place, "at": at },
+        ]});
+        lab.ask(&record, args).unwrap().1.whole
+    };
+    lab.folder("OneDrive - Acme");
+    lab.folder(".ssh");
+    std::fs::write(lab.home.path().join("file"), "").unwrap();
+    for at in ["OneDrive - A*", "OneDrive - B*", ".ssh", "file", "nothing"] {
+        assert!(!ask(&lab, "other", &format!("{{home}}/{at}")), "{at}");
+    }
+    assert!(!ask(&lab, "other", "{env:NOWHERE}"));
+    assert!(lab.ask(&record, notes(&["read"])).unwrap().1.whole);
+
+    // The same name with another way there would tell where that way leads.
+    let args = json!({ "kind": "folder", "uses": ["read"],
+        "suggest": [{ "place": "notes", "at": "{env:NOTES|{home}/notes}" }] });
+    assert!(!lab.ask(&record, args).unwrap().1.whole);
+}
+
+#[test]
+fn a_whole_drive_is_not_called_by_its_share() {
+    let temp = std::env::temp_dir();
+    let root = temp.ancestors().last().unwrap();
+    assert_eq!(title_of(root, Path::new("/home/me"), CALLED), "Drive");
+}
+
+#[test]
 fn a_wildcard_gives_a_place_for_each_folder_there_is() {
     let lab = Lab::new();
     lab.folder(".copilot-work");
@@ -201,7 +238,7 @@ fn each_distribution_that_runs_is_looked_in_and_the_others_are_named() {
     let mut ids: Vec<&str> = sheet.offers.values().map(|one| one.id.as_str()).collect();
     ids.sort_unstable();
     assert_eq!(ids, ["notes", "notes@Ubuntu"]);
-    assert_eq!(shown.stopped, ["Debian"]);
+    assert_eq!(shown.stopped, BTreeSet::from(["Debian".to_owned()]));
     let inside = sheet.offers.values().find(|one| one.distro.is_some());
     assert_eq!(inside.unwrap().distro.as_ref().unwrap().id, "{Ubuntu}");
 
@@ -226,7 +263,7 @@ fn one_asked_about_anew_keeps_its_name_wherever_the_person_puts_it() {
     assert_eq!(shown.again.as_deref(), Some("notes"));
     assert_eq!(shown.offers.len(), 1);
     let new = lab
-        .here(|here| picked(here, &sheet, vec![other.clone()], "Home"))
+        .here(|here| picked(here, &sheet, vec![other.clone()], CALLED))
         .unwrap();
     sheet.offers = BTreeMap::from([("one".to_owned(), new[0].clone())]);
     let new = lab.say_yes(sheet);
@@ -251,7 +288,7 @@ fn what_the_person_looks_for_gets_a_name_that_says_nothing_and_the_same_one_twic
     for _ in 0..2 {
         let (sheet, _) = lab.ask(&record, args()).unwrap();
         let new = lab
-            .here(|here| picked(here, &sheet, vec![at.clone()], "Home"))
+            .here(|here| picked(here, &sheet, vec![at.clone()], CALLED))
             .unwrap();
         let new = kept(&mut lab.kept, new).unwrap();
         assert!(!new[0].id.contains("oliday"));
@@ -262,7 +299,7 @@ fn what_the_person_looks_for_gets_a_name_that_says_nothing_and_the_same_one_twic
     let (sheet, _) = lab.ask(&record, args()).unwrap();
     let shut = lab.folder(".gnupg");
     assert!(
-        lab.here(|here| picked(here, &sheet, vec![shut], "Home"))
+        lab.here(|here| picked(here, &sheet, vec![shut], CALLED))
             .is_none()
     );
 }

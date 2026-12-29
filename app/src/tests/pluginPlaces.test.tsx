@@ -65,6 +65,7 @@ const shown = (over: Partial<PlacesShown> = {}): PlacesShown => ({
   again: null,
   offers: [offer("notes"), offer("later", { there: false })],
   stopped: [],
+  whole: false,
   had: [],
   ...over,
 });
@@ -119,14 +120,24 @@ describe("a plugin that asks for a place", () => {
   });
 
   it("asks nothing when it has all it asks for", async () => {
-    call.mockResolvedValue(shown({ offers: [], had: [card("notes")] }));
+    call.mockResolvedValue(shown({ offers: [], whole: true, had: [card("notes")] }));
     render(<PluginAsking />);
-    expect(await ask(undefined, false)).toEqual({ answer: "done", items: [card("notes")] });
+    expect(await ask()).toEqual({ answer: "done", items: [card("notes")] });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("is refused when the person pressed nothing", async () => {
+  it("is refused before anything is looked at when the person pressed nothing", async () => {
     await expect(ask(undefined, false)).rejects.toMatchObject({ message: "denied" });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("asks though nothing was found, so that nobody learns it from the silence", async () => {
+    call.mockResolvedValue(shown({ offers: [], had: [card("notes")] }));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    await user.click(screen.getByRole("button", { name: t("pluginTargetsNo") }));
+    expect(await asked).toEqual({ answer: "declined", items: [] });
   });
 
   it("marks what the person looked for, and says why one cannot be", async () => {
@@ -201,9 +212,31 @@ describe("a plugin that asks for a place", () => {
     pageGone("acme");
     expect(pluginPlacedPageGone).toHaveBeenCalledTimes(1);
   });
+
+  it("lets go of it too when the page goes while it is being kept", async () => {
+    call.mockResolvedValue(shown({ once: true }));
+    const page = new AbortController();
+    yes.mockImplementation(async () => {
+      page.abort();
+      return [card("notes")];
+    });
+    render(<PluginAsking />);
+    const asked = ask(page.signal);
+    await settle();
+    await user.click(box("notes"));
+    await user.click(allow(1));
+    await asked;
+    expect(pluginPlacedPageGone).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("the places of a plugin in Settings", () => {
+  it("says so when they cannot be read, and not that there are none", async () => {
+    vi.mocked(pluginPlaced).mockRejectedValue(new Error("torn"));
+    render(<PluginPlaced id="acme" kept={{} as Kept} working={false} onTake={vi.fn()} />);
+    expect((await screen.findByRole("alert")).textContent).toBe(t("pluginPlacedTrouble"));
+  });
+
   it("says how each stands and gives it back", async () => {
     vi.mocked(pluginPlaced).mockResolvedValue([
       { place: "notes", at: "C:/Users/me/notes", uses: ["read"], state: "ready", distro: null },
@@ -213,6 +246,7 @@ describe("the places of a plugin in Settings", () => {
     render(<PluginPlaced id="acme" kept={{} as Kept} working={false} onTake={take} />);
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
     screen.getByText(t("pluginPlacedMissing"));
+    expect(screen.getAllByText(t("pluginPlacedRead"))).toHaveLength(2);
     await user.click(
       screen.getByRole("button", { name: `${t("pluginApprovedTake")}: C:/Users/me/notes` }),
     );

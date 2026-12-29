@@ -3,10 +3,7 @@ use std::cell::Cell;
 use tisty_plugin::calls::files::PlaceUse;
 
 use super::*;
-
-#[path = "../../../../crates/tisty-core/src/agents/linked_test.rs"]
-mod linked_test;
-use linked_test::linked_folder;
+use crate::making_links::link;
 
 const NO_LINUX: Linux<'static> = Linux {
     registered: &Vec::new,
@@ -47,6 +44,7 @@ fn told(at: &str) -> Option<tisty_plugin::placed::Told> {
     Some(tisty_plugin::placed::Told {
         name: "notes".to_owned(),
         at: at.to_owned(),
+        inside: false,
     })
 }
 
@@ -81,7 +79,9 @@ fn one_that_came_as_a_link_elsewhere_opens_nothing() {
     let other = tempfile::tempdir().unwrap();
     let at = home.path().join("notes");
     let one = placed(at.clone());
-    linked_folder(&at, other.path());
+    if !link(other.path(), &at) {
+        return;
+    }
     let stood = here(home.path(), &none).stands(&one);
     assert_eq!(stood, Stood::shut(PlaceState::Moved));
 }
@@ -91,7 +91,9 @@ fn one_that_was_a_link_when_it_was_chosen_is_read_where_it_led() {
     let home = tempfile::tempdir().unwrap();
     let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let at = home.path().join("notes");
-    linked_folder(&at, first.path());
+    if !link(first.path(), &at) {
+        return;
+    }
     let one = placed(at.clone());
     let stood = here(home.path(), &none).stands(&one);
     assert_eq!(stood.real, Some(first.path().canonicalize().unwrap()));
@@ -99,7 +101,9 @@ fn one_that_was_a_link_when_it_was_chosen_is_read_where_it_led() {
     std::fs::remove_dir(&at)
         .or_else(|_| std::fs::remove_file(&at))
         .unwrap();
-    linked_folder(&at, second.path());
+    if !link(second.path(), &at) {
+        return;
+    }
     assert_eq!(state(home.path(), &one), PlaceState::Moved);
 }
 
@@ -137,7 +141,9 @@ fn where_keys_or_tisty_itself_are_no_yes_reaches() {
     assert!(one.reaches(home.path(), folder).is_some());
 
     let way_in = home.path().join("way");
-    linked_folder(&way_in, &home.path().join(".ssh"));
+    if !link(&home.path().join(".ssh"), &way_in) {
+        return;
+    }
     assert_eq!(one.reaches(&way_in, folder), None);
 }
 
@@ -153,6 +159,10 @@ fn a_distribution_that_is_stopped_or_another_is_never_looked_in() {
         distro: Some(Distro {
             name: "Ubuntu".to_owned(),
             id: "{one}".to_owned(),
+        }),
+        suggested: told("{home}").map(|told| tisty_plugin::placed::Told {
+            inside: true,
+            ..told
         }),
         ..placed(home.path().to_owned())
     };
@@ -186,6 +196,42 @@ fn a_distribution_that_is_stopped_or_another_is_never_looked_in() {
 
     assert_eq!(asked(vec![ubuntu()], up(), &one).state, PlaceState::Ready);
     assert_eq!(looked.get(), 1);
+}
+
+#[test]
+fn a_way_into_a_distribution_is_told_by_its_words_and_those_of_its_links() {
+    let root = std::env::temp_dir();
+    let link = |at: &Path| {
+        let to = |one: &str| root.join(one);
+        match at.strip_prefix(&root).ok()?.to_str()? {
+            ".codex" => Some(PathBuf::from("dot").join("codex")),
+            "dot" => Some(PathBuf::from(r"\\?\UNC\wsl.localhost\Ubuntu\home\me")),
+            "round" => Some(to("about")),
+            "about" => Some(to("round")),
+            _ => None,
+        }
+    };
+    let into = |at: &str| leads_into(&root.join(at), &link);
+    assert_eq!(into("notes"), None);
+    assert_eq!(into("dot/notes").as_deref(), Some("ubuntu"));
+    assert_eq!(into(".codex/skills").as_deref(), Some("ubuntu"));
+    assert_eq!(into("round/x"), None);
+    let said = |at: &str| leads_into(Path::new(at), &|_| None);
+    assert_eq!(said(r"\\wsl$\Debian\home").as_deref(), Some("debian"));
+    assert_eq!(said("//WSL.localhost/Debian").as_deref(), Some("debian"));
+}
+
+#[test]
+fn one_that_leads_into_a_distribution_nobody_tied_it_to_is_never_looked_at() {
+    let home = tempfile::tempdir().unwrap();
+    let at = PathBuf::from(r"\\wsl.localhost\Ubuntu\home\me");
+    let one = Placed {
+        real: at.clone(),
+        at,
+        ..placed(home.path().to_owned())
+    };
+    let stood = here(home.path(), &none).stands(&one);
+    assert_eq!(stood, Stood::shut(PlaceState::Moved));
 }
 
 #[test]

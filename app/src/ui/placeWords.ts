@@ -18,6 +18,16 @@ const IN_FILES = {
 export const placeUseSaid = (use: PlaceUse, kind: PlaceKind): string =>
   t((kind === "folder" ? IN_A_FOLDER : IN_FILES)[use]);
 
+const GIVEN = {
+  read: "pluginPlacedRead",
+  in: "pluginPlacedIn",
+  out: "pluginPlacedOut",
+  runnable: "pluginPlacedRunnable",
+} as const satisfies Record<PlaceUse, string>;
+
+export const placeUsesGiven = (uses: readonly PlaceUse[]): string =>
+  uses.map((one) => t(GIVEN[one])).join(" · ");
+
 const STATES = {
   ready: null,
   missing: "pluginPlacedMissing",

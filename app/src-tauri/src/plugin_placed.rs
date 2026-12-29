@@ -1,7 +1,7 @@
 //! The places outside Tisty a person chose for a plugin: what the sheet offers them, what they said yes to and what
 //! is kept of it. A plugin learns a name for each, and never where it is.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::files::{PlaceCard, PlaceKind, PlaceState, PlaceUse, PlacesAsk};
+use tisty_plugin::calls::files::{PlaceCard, PlaceKind, PlaceState, PlaceUse, PlacesAsk, Suggest};
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
 use tisty_plugin::record::Installed;
@@ -93,7 +93,10 @@ pub struct Shown {
     again: Option<String>,
     offers: Vec<Offer>,
     /// The distributions that are not running, so nobody looked in them.
-    stopped: Vec<String>,
+    stopped: BTreeSet<String>,
+    /// All it asks for was given before, so there is nothing to ask. Told without a look at anything else: whether
+    /// the person is asked must say nothing of what is on their disk.
+    whole: bool,
     had: Vec<PlaceCard>,
 }
 
@@ -174,19 +177,23 @@ fn card(here: &Here<'_>, one: &Placed, once: bool) -> PlaceCard {
     }
 }
 
+/// What the home folder and a whole drive are called.
+type Called<'a> = (&'a str, &'a str);
+
 // The home folder is called after its owner, which no plugin is to learn.
-fn title_of(at: &Path, home: &Path, called: &str) -> String {
+fn title_of(at: &Path, home: &Path, (called, whole): Called<'_>) -> String {
     let own = at == home || at.canonicalize().ok() == home.canonicalize().ok();
     match at.file_name() {
         Some(name) if !own => name.to_string_lossy().into_owned(),
-        None if !own => at.to_string_lossy().into_owned(),
+        // The root of a share may say whose it is.
+        None if !own => whole.to_owned(),
         _ => called.to_owned(),
     }
 }
 
 struct Look<'a> {
     here: &'a Here<'a>,
-    home_called: &'a str,
+    called: Called<'a>,
     kind: PlaceKind,
     uses: &'a [PlaceUse],
 }
@@ -195,7 +202,7 @@ impl Look<'_> {
     fn placed(&self, id: String, at: PathBuf, home: &Path) -> Option<Placed> {
         Some(Placed {
             id,
-            title: title_of(&at, home, self.home_called),
+            title: title_of(&at, home, self.called),
             kind: self.kind,
             uses: self.uses.to_vec(),
             real: self.here.reaches(&at, self.kind)?,
@@ -216,7 +223,13 @@ impl Look<'_> {
     }
 
     /// What one suggestion is here, or in a distribution. What no yes could open is left out, and nobody is told.
-    fn suggested(&self, name: &str, said: &str, inside: Option<&Registered>) -> Vec<Placed> {
+    fn suggested(
+        &self,
+        name: &str,
+        said: &str,
+        inside: Option<&Registered>,
+        stopped: &mut BTreeSet<String>,
+    ) -> Vec<Placed> {
         let unsaid = |_: &str| None;
         let found = Suggested::read(said).and_then(|one| match inside {
             Some(distro) => {
@@ -231,23 +244,38 @@ impl Look<'_> {
         let Some((leads, home)) = found else {
             return Vec::new();
         };
+        let (Leads::To(at) | Leads::Among(at, _)) = &leads;
+        // It may lead into a distribution of its own, by its variable or by a link.
+        let into = match (inside, self.here.into(at)) {
+            (Some(one), _) => Some(one),
+            (None, Ok(None)) => None,
+            (None, Ok(Some((one, true)))) => Some(one),
+            (None, Ok(Some((one, false)))) => {
+                stopped.insert(one.name.clone());
+                return Vec::new();
+            }
+            (None, Err(())) => return Vec::new(),
+        };
         let all = match leads {
             Leads::To(at) => vec![(None, at)],
             Leads::Among(folder, starts) => among(&folder, &starts),
         };
-        let distro = inside.map(tied_to);
+        let distro = into.map(tied_to);
         all.into_iter()
+            // Each one a wildcard finds may be a link of its own.
+            .filter(|(_, at)| match self.here.into(at) {
+                Ok(Some((led, _))) => into.is_some_and(|one| one.id == led.id),
+                Ok(None) => into.is_none() || inside.is_some(),
+                Err(()) => false,
+            })
             .filter(|(_, at)| self.fits(at))
             .filter_map(|(found, at)| {
-                let id = id_of(
-                    name,
-                    distro.as_ref().map(|one| one.name.as_str()),
-                    found.as_deref(),
-                );
+                let id = id_of(name, inside.map(|one| one.name.as_str()), found.as_deref());
                 Some(Placed {
                     suggested: Some(Told {
                         name: name.to_owned(),
                         at: said.to_owned(),
+                        inside: inside.is_some(),
                     }),
                     distro: distro.clone(),
                     ..self.placed(id, at, &home)?
@@ -294,7 +322,7 @@ fn sheet(
     record: &Installed,
     window: &str,
     asked: PlacesAsk,
-    (kept, home_called): (&Places, &str),
+    (kept, called): (&Places, Called<'_>),
 ) -> Result<(Sheet, Shown), Refused> {
     let once = asked.once.0.unwrap_or(false);
     let mut uses: Vec<PlaceUse> = Vec::new();
@@ -323,12 +351,42 @@ fn sheet(
     };
     let look = Look {
         here,
-        home_called,
+        called,
         kind: asked.kind,
         uses: &uses,
     };
-    let (mut had, mut found, mut stopped) = (Vec::new(), Vec::new(), Vec::new());
-    let mut names = Vec::new();
+    let suggested: Vec<Suggest> = asked.suggest.0.into_iter().flatten().collect();
+    let names: BTreeSet<&str> = suggested.iter().map(|one| one.place.as_str()).collect();
+    if names.len() < suggested.len() {
+        return Err(Refused::Invalid);
+    }
+    let enough =
+        |old: &Placed| old.kind == asked.kind && uses.iter().all(|one| old.uses.contains(one));
+    let given = |one: &Suggest| {
+        kept.get(one.place.as_str())
+            .filter(|old| {
+                enough(old)
+                    && old
+                        .suggested
+                        .as_ref()
+                        .is_none_or(|told| told.at == one.at.as_str())
+            })
+            .filter(|old| here.stands(old).state != PlaceState::Moved)
+    };
+    let all: Option<Vec<&Placed>> = match &again {
+        Some(old) => {
+            (enough(old) && here.stands(old).state == PlaceState::Ready).then(|| vec![old])
+        }
+        None if suggested.is_empty() || distros => None,
+        None => suggested.iter().map(given).collect(),
+    };
+    let whole = all.is_some();
+    let mut had: Vec<PlaceCard> = all
+        .iter()
+        .flatten()
+        .map(|one| card(here, one, once))
+        .collect();
+    let (mut found, mut stopped) = (Vec::new(), BTreeSet::new());
     let within: Vec<Option<&Registered>> = match distros {
         true => std::iter::once(None)
             .chain(
@@ -348,31 +406,24 @@ fn sheet(
                 .map(|(one, _)| one.name.clone()),
         );
     }
-    for one in asked.suggest.0.into_iter().flatten() {
-        if names.contains(&one.place) {
-            return Err(Refused::Invalid);
-        }
+    for one in suggested.iter().filter(|_| !whole) {
         for inside in &within {
-            for new in look.suggested(one.place.as_str(), one.at.as_str(), *inside) {
+            for new in look.suggested(one.place.as_str(), one.at.as_str(), *inside, &mut stopped) {
                 match kept.get(&new.id) {
                     Some(old) if gives(here, old, &new) => had.push(card(here, old, once)),
                     _ => found.push(new),
                 }
             }
         }
-        names.push(one.place);
     }
     // The one it asks about, when it is only to do more there.
-    if let Some(old) = &again
+    if let Some(old) = again.as_ref().filter(|_| !whole)
         && here.stands(old).state == PlaceState::Ready
     {
-        match uses.iter().all(|one| old.uses.contains(one)) {
-            true => had.push(card(here, old, once)),
-            false => found.push(Placed {
-                uses: uses.clone(),
-                ..old.clone()
-            }),
-        }
+        found.push(Placed {
+            uses: uses.clone(),
+            ..old.clone()
+        });
     }
     let ticket = Ulid::generate().to_string();
     let (mut offers, mut shown) = (BTreeMap::new(), Vec::new());
@@ -389,6 +440,7 @@ fn sheet(
         again: again.as_ref().map(|one| one.title.clone()),
         offers: shown,
         stopped,
+        whole,
         had,
     };
     let sheet = Sheet {
@@ -421,14 +473,15 @@ fn gives(here: &Here<'_>, old: &Placed, new: &Placed) -> bool {
         && here.stands(old).state != PlaceState::Moved
 }
 
-fn session_of(app: &tauri::AppHandle) -> (PathBuf, &'static str) {
+fn session_of(app: &tauri::AppHandle) -> (PathBuf, Called<'static>) {
     let session = app.state::<Mutex<Session>>();
     let session = held(&session);
-    let called = tisty_core::i18n::t(
-        crate::native::lang(session.locale.as_deref()),
-        "core.homeFolder",
-    );
-    (session.paths.private(), called)
+    let lang = crate::native::lang(session.locale.as_deref());
+    let said = |key| tisty_core::i18n::t(lang, key);
+    (
+        session.paths.private(),
+        (said("core.homeFolder"), said("core.wholeDrive")),
+    )
 }
 
 fn all_of(
@@ -547,11 +600,11 @@ fn picked(
     here: &Here<'_>,
     sheet: &Sheet,
     chosen: Vec<PathBuf>,
-    called: &str,
+    called: Called<'_>,
 ) -> Option<Vec<Placed>> {
     let look = Look {
         here,
-        home_called: called,
+        called,
         kind: sheet.kind,
         uses: &sheet.uses,
     };
@@ -562,8 +615,10 @@ fn picked(
                 Some(old) => old.id.clone(),
                 None => Ulid::generate().to_string().to_lowercase(),
             };
-            let Some(inside) = in_a_distro(here, &at)? else {
-                return look.placed(id, at, &here.home);
+            let inside = match here.into(&at) {
+                Ok(None) => return look.placed(id, at, &here.home),
+                Ok(Some((one, true))) => one,
+                _ => return None,
             };
             let home = here.home_in(inside).unwrap_or_else(|| here.home.clone());
             Some(Placed {
@@ -572,20 +627,6 @@ fn picked(
             })
         })
         .collect()
-}
-
-// One the person looked for inside a distribution is tied to it as any other. None when it is in one nobody knows.
-fn in_a_distro<'a>(here: &'a Here<'_>, at: &Path) -> Option<Option<&'a Registered>> {
-    let said = standing::shown(at).replace('/', "\\").to_lowercase();
-    let Some(rest) = ["\\\\wsl.localhost\\", "\\\\wsl$\\"]
-        .iter()
-        .find_map(|root| said.strip_prefix(root))
-    else {
-        return Some(None);
-    };
-    let name = rest.split('\\').next()?;
-    let mut all = here.distros().iter().map(|(one, _)| one);
-    all.find(|one| one.name.to_lowercase() == name).map(Some)
 }
 
 fn tied_to(one: &Registered) -> Distro {

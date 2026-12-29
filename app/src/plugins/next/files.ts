@@ -5,7 +5,7 @@ import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
 import { called } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
-import { choseOnce } from "../placesOnce";
+import { choseOnce, pageGone } from "../placesOnce";
 import { DOORS } from "../served";
 import type { Family } from "./family";
 import type { PlaceCard, PlacesChosen } from "./types";
@@ -22,12 +22,11 @@ async function askedOnce(
   signal?: AbortSignal,
   waiting: Waiting = (asked) => asked,
 ): Promise<PlacesChosen> {
-  const claimed = hand.claimToAsk();
-  const shown = (await called(plugin.id, PLACES_ASK, args, signal)) as PlacesShown;
-  if (shown.had.length > 0 && shown.offers.length === 0)
-    return { answer: "done", items: shown.had };
-  if (!(await claimed)?.()) throw handless();
+  // Before anything is looked at, or how long that took would tell what is on the disk.
+  if (!(await hand.claimToAsk())?.()) throw handless();
   if (saidEnough(plugin)) return DECLINED;
+  const shown = (await called(plugin.id, PLACES_ASK, args, signal)) as PlacesShown;
+  if (shown.whole) return { answer: "done", items: shown.had };
   let chosen: readonly PlaceCard[] = [];
   const marked = await waiting(
     askPerson(
@@ -40,6 +39,9 @@ async function askedOnce(
       },
       async (tickets) => {
         chosen = await pluginPlacedYes(plugin.id, shown.sheet, tickets);
+        if (shown.once) choseOnce(plugin.id);
+        // Its page went while this was being kept, and nobody else would let go of it.
+        if (signal?.aborted) pageGone(plugin.id);
       },
       signal,
     ),
@@ -53,7 +55,6 @@ async function askedOnce(
   }
   saidYes(plugin);
   hand.agreed();
-  if (shown.once) choseOnce(plugin.id);
   return { answer: "done", items: [...shown.had, ...chosen] };
 }
 

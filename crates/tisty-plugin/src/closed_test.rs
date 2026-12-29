@@ -61,6 +61,16 @@ fn a_path_is_shut_by_any_folder_on_the_way() {
     );
     assert_eq!(at("/home/me/code/.git/HEAD", false), Some(Shut::Runs));
     assert_eq!(at("/home/me/.git/.ssh/x", false), Some(Shut::Keys));
+    for one in [
+        "/home/me/.config/gh",
+        "/home/me/AppData/Roaming/GitHub CLI",
+        "/home/me/.config/rclone",
+        "/home/me/AppData/Local/Google/Chrome SxS/User Data",
+        "/home/me/.var/app/com.google.Chrome/config",
+        "/home/me/snap/chromium/common",
+    ] {
+        assert_eq!(at(one, true), Some(Shut::Keys), "{one}");
+    }
     assert_eq!(at("/home/me/.codex/sessions", true), None);
     assert_eq!(at("/home/me/Google/notes", true), None);
     assert_eq!(at("/", true), None);

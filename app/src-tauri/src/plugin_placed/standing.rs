@@ -3,7 +3,7 @@
 
 use std::cell::OnceCell;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use tisty_plugin::calls::files::{PlaceKind, PlaceState};
 use tisty_plugin::closed::{self, Shut};
@@ -88,6 +88,18 @@ impl<'a> Here<'a> {
             .find(|(one, _)| one.id == distro.id && one.name == distro.name)
     }
 
+    /// The distribution a path leads into, by its words and those of the links on its way: looking at one that is
+    /// stopped would start it. `Err` when nobody knows it.
+    pub fn into(&self, at: &Path) -> Result<Option<&(Registered, bool)>, ()> {
+        let Some(name) = leads_into(at, &|one| std::fs::read_link(one).ok()) else {
+            return Ok(None);
+        };
+        let mut all = self.distros().iter();
+        all.find(|(one, _)| one.name.to_lowercase() == name)
+            .map(Some)
+            .ok_or(())
+    }
+
     /// The one answer everything that reads or writes in a place asks for, right before it does.
     pub fn stands(&self, place: &Placed) -> Stood {
         let distro = match &place.distro {
@@ -98,6 +110,11 @@ impl<'a> Here<'a> {
             },
             None => None,
         };
+        match self.into(&place.at) {
+            Ok(None) => {}
+            Ok(Some((one, _))) if distro.is_some_and(|its| its.id == one.id) => {}
+            _ => return Stood::shut(PlaceState::Moved),
+        }
         let real = match place.at.canonicalize() {
             Ok(real) => real,
             Err(why) if why.kind() == ErrorKind::PermissionDenied => {
@@ -117,7 +134,8 @@ impl<'a> Here<'a> {
             }
             Err(_) => return Stood::shut(PlaceState::Missing),
         }
-        let moved = match distro {
+        let inside = place.suggested.as_ref().is_some_and(|told| told.inside);
+        let moved = match distro.filter(|_| inside) {
             Some(one) => (self.linux.inside)(one).is_none_or(|home| place.moved(&home, &unsaid)),
             None => place.moved(&self.home, self.env),
         };
@@ -148,9 +166,42 @@ impl<'a> Here<'a> {
     }
 }
 
+const MOST_LINKS: usize = 40;
+
+fn leads_into(at: &Path, link: &dyn Fn(&Path) -> Option<PathBuf>) -> Option<String> {
+    let mut at = at.to_owned();
+    for _ in 0..MOST_LINKS {
+        if let Some(name) = named_in(&at) {
+            return Some(name);
+        }
+        let mut here = PathBuf::new();
+        let mut parts = at.components();
+        let next = parts.by_ref().find_map(|part| {
+            here.push(part);
+            let to = matches!(part, Component::Normal(_)).then(|| link(&here))??;
+            Some(match (to.is_absolute(), here.parent()) {
+                (false, Some(folder)) => folder.join(to),
+                _ => to,
+            })
+        });
+        at = next?.join(parts.as_path());
+    }
+    None
+}
+
+// \\wsl.localhost\Ubuntu\home, however it is written.
+fn named_in(at: &Path) -> Option<String> {
+    let said = shown(at).replace('/', "\\").to_lowercase();
+    let rest = [r"\\wsl.localhost\", r"\\wsl$\"]
+        .iter()
+        .find_map(|root| said.strip_prefix(root))?;
+    rest.split('\\').next().map(str::to_owned)
+}
+
 // A folder that was not there yet may come with another case where the system sets none apart.
 pub fn same(one: &Path, other: &Path) -> bool {
-    one == other || one.to_string_lossy().to_lowercase() == other.to_string_lossy().to_lowercase()
+    let folded = |one: &Path| one.to_string_lossy().to_lowercase();
+    one == other || (Current::NAMES_FOLD_CASE && folded(one) == folded(other))
 }
 
 // macOS tells what a folder is and still does not let in, so only opening it says.
@@ -177,7 +228,7 @@ pub fn on_this_computer<T>(look: impl FnOnce(&Here<'_>) -> T) -> Option<T> {
     let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
     let home = var(<Current as Facts>::HOME_VAR)?;
     let folders = OwnFolders::default();
-    let own = |at: &Path| folders.hold(at);
+    let own = |at: &Path| folders.hold(at) || folders.are(at);
     let (registered, running) = (|| Current.registered(), || Current.running());
     let inside = |one: &Registered| distro_home(&one.name, one.uid).map(|home| home.home);
     let linux = Linux {

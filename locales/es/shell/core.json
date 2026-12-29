@@ -67,5 +67,6 @@
     "thisTimeHint": "¿Algo distinto en esta vuelta?"
   },
   "guideFolder": "Guía",
-  "homeFolder": "Tu carpeta personal"
+  "homeFolder": "Tu carpeta personal",
+  "wholeDrive": "Una unidad entera"
 }

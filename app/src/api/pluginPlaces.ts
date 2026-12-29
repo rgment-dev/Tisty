@@ -21,6 +21,8 @@ export interface PlacesShown {
   readonly offers: readonly PlaceOffer[];
   /** The Linux distributions nobody looked in, since they are not running. */
   readonly stopped: readonly string[];
+  /** All it asks for was given before. */
+  readonly whole: boolean;
   readonly had: readonly PlaceCard[];
 }
 

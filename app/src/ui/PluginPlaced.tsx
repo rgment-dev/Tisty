@@ -3,7 +3,7 @@ import type { Kept } from "../api/pluginKeeping";
 import { type PlaceSeen, pluginPlaced } from "../api/pluginPlaces";
 import { t } from "../locales";
 import PathSaid from "./PathSaid";
-import { placeStateSaid } from "./placeWords";
+import { placeStateSaid, placeUsesGiven } from "./placeWords";
 import { Group, mild } from "./Rows";
 
 interface Props {
@@ -15,17 +15,23 @@ interface Props {
 
 /** The folders and files the person chose for one plugin on this computer, each with its way back. */
 export default function PluginPlaced({ id, kept, working, onTake }: Props) {
-  const [all, setAll] = useState<readonly PlaceSeen[]>([]);
+  const [all, setAll] = useState<readonly PlaceSeen[] | null>([]);
   useEffect(() => {
     let here = true;
     pluginPlaced(id)
       .then((said) => here && setAll(said ?? []))
-      .catch(() => here && setAll([]));
+      .catch(() => here && setAll(null));
     return () => {
       here = false;
     };
   }, [id, kept]);
 
+  if (all === null)
+    return (
+      <p role="alert" className="mt-3 text-[11.5px] text-urgent">
+        {t("pluginPlacedTrouble")}
+      </p>
+    );
   if (all.length === 0) return null;
   return (
     <>
@@ -40,6 +46,7 @@ export default function PluginPlaced({ id, kept, working, onTake }: Props) {
             >
               <span className="min-w-0 flex-1">
                 <PathSaid at={one.at} />
+                <span className="block text-soft">{placeUsesGiven(one.uses)}</span>
                 {state && <span className="block text-faint">{state}</span>}
               </span>
               <button

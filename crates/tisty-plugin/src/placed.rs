@@ -169,7 +169,7 @@ pub struct Distro {
 
 /// One place as it is kept on this computer. Where it is never leaves Tisty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Placed {
     pub id: String,
     pub title: String,
@@ -191,6 +191,9 @@ pub struct Placed {
 pub struct Told {
     pub name: String,
     pub at: String,
+    /// Whether it was looked for inside the distribution, and not on this computer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inside: bool,
 }
 
 impl Placed {
