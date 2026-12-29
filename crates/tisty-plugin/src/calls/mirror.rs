@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{Fields, Filter, Inside, LONGEST_PLACE, MOST_THINGS, Outcome, Settled, Thing};
+use super::things::{
+    Fields, Filter, Inside, LONGEST_FIELD, LONGEST_PLACE, MOST_THINGS, Outcome, Settled, Thing,
+};
 use super::{Call, Few, Listed, Maybe, Text};
 use crate::family::{Family, asks, delicate, hears, permission, reads, writes};
 use crate::permission::Class;
@@ -11,6 +13,8 @@ pub const LONGEST_MIRROR: usize = 64;
 pub const LONGEST_AT: usize = 500;
 pub const LONGEST_CUT: usize = 100;
 pub const LONGEST_AFTER: usize = 200;
+pub const LONGEST_HEAD: usize = 4_000;
+pub const LONGEST_MARK: usize = 40;
 pub const LONGEST_SHAPED: usize = 900_000;
 pub const SHAPED_WITHIN_MS: u64 = 10_000;
 
@@ -57,7 +61,7 @@ pub enum MirrorWay {
 pub enum MirrorFrom {
     /// These things.
     Things {
-        /// Each document, folder, own data or conversation. A conversation only comes in.
+        /// Each document, folder, file, own data or conversation. A conversation only comes in.
         things: Few<Thing, MOST_THINGS>,
         /// Whether they all go in one file, one after another. Only outwards.
         #[serde(default)]
@@ -99,6 +103,21 @@ pub struct FilePart {
     pub at: Text<LONGEST_AT>,
 }
 
+/// What of a document goes to its file.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum MirrorTakes {
+    /// All of it, its header too.
+    Whole,
+    /// All but its header.
+    Body,
+    /// What its only block of code holds.
+    Code,
+    /// The body for a file of Markdown, and the code for any other.
+    ByExtension,
+}
+
 /// Where a mirror keeps the files.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -115,6 +134,44 @@ pub struct MirrorTo {
     /// What the fields of a thing say for it to go here. Left out, all go.
     #[serde(default)]
     pub when: Maybe<Fields>,
+    /// What of each document goes to the file. Left out, all of it.
+    #[serde(default)]
+    pub takes: Maybe<MirrorTakes>,
+    /// Words that open every file, above those of the document. They are taken off on the way back.
+    #[serde(default)]
+    pub head: Maybe<Text<LONGEST_HEAD>>,
+}
+
+/// Each way on its own.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct MirrorAsks {
+    /// Before anything goes to the files.
+    pub out: bool,
+    /// Before anything in the files comes to Tisty.
+    pub r#in: bool,
+}
+
+/// How a document says what its file is like, when there is none yet: words the plugin picks, among the values of one of its fields. Left out, and in what it does not say, a file ends its lines with \n and has no byte order mark.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct MirrorBorn {
+    /// The field.
+    pub field: Text<LONGEST_FIELD>,
+    /// The word for lines that end with \r\n.
+    #[serde(default)]
+    pub crlf: Maybe<Text<LONGEST_MARK>>,
+    /// The word for lines that end one by one as those of the document do.
+    #[serde(default)]
+    pub as_is: Maybe<Text<LONGEST_MARK>>,
+    /// The word for a file with a byte order mark.
+    #[serde(default)]
+    pub bom: Maybe<Text<LONGEST_MARK>>,
+    /// The word for a file whose last line ends with nothing.
+    #[serde(default)]
+    pub open_end: Maybe<Text<LONGEST_MARK>>,
 }
 
 /// Where a long file may be cut, so each piece is handed over whole.
@@ -139,15 +196,25 @@ pub enum MirrorCut {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MirrorAsked {
-    /// One the plugin already keeps, as mirror.list names it, to change it. Left out, it is a new one.
+    /// The name the plugin gives it, with letters, digits, dots, dashes or underscores. The one it already keeps by that name is changed. Left out, it is a new one and Tisty names it.
     #[serde(default)]
     pub mirror: Maybe<Text<LONGEST_MIRROR>>,
     /// What it keeps in step.
     pub from: MirrorFrom,
-    /// Where, one or several.
-    pub to: Few<MirrorTo, MOST_TO>,
+    /// Where, one or several. Left out, what is not a document yet comes to Tisty as one, in the folder the person chooses in the same question. That takes mirror.in alone, and the plugin is not told the folder.
+    #[serde(default)]
+    pub to: Maybe<Few<MirrorTo, MOST_TO>>,
     /// Which way it goes.
     pub way: MirrorWay,
+    /// In which way to ask the person every time. Left out, in none, but for what always waits.
+    #[serde(default)]
+    pub asks: Maybe<MirrorAsks>,
+    /// Whether what the person approved on another computer waits for their yes on each one.
+    #[serde(default)]
+    pub elsewhere: Maybe<bool>,
+    /// How a new file is.
+    #[serde(default)]
+    pub born: Maybe<MirrorBorn>,
     /// Whether the plugin turns the files into Markdown and back, with mirror.shape. Left out, Tisty does.
     #[serde(default)]
     pub shaped: Maybe<bool>,
@@ -229,8 +296,18 @@ pub enum MirrorState {
     ChangedBoth,
     /// The file is not there.
     Missing,
-    /// Its place is not on this computer.
+    /// One side was left with no words, and Tisty does not empty the other.
+    Blank,
+    /// Another document goes to the same file, and the person has not chosen which.
+    Shared,
+    /// Its document goes to another file now, or left the mirror, and this one stayed.
+    Behind,
+    /// It is in the place and no mirror keeps it.
+    Unjoined,
+    /// Its place is not here now, as a disk that is away.
     NoPlace,
+    /// The person has yet to say where its place is on this computer, or to choose it again.
+    Unplaced,
     /// It cannot be done.
     Cannot,
 }
@@ -279,6 +356,8 @@ pub struct MirrorEnd {
     pub state: MirrorState,
     /// What else holds that piece, or null.
     pub against: Option<PartAgainst>,
+    /// The other documents that go to the same file. Empty when it goes alone.
+    pub rivals: Vec<Thing>,
     /// How it stands and why, in the person's language.
     pub said: String,
 }
@@ -303,6 +382,8 @@ pub struct MirrorCard {
     pub review: Option<String>,
     /// Each file it is kept in.
     pub ends: Vec<MirrorEnd>,
+    /// Whether it is a file no mirror keeps that came since the last time they were asked for.
+    pub new: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -315,6 +396,9 @@ pub struct MirrorList {
     /// One thing, or a folder for all in it. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
+    /// Whether to tell too the files of its places that no mirror keeps. It needs mirror.in.
+    #[serde(default)]
+    pub unjoined: Maybe<bool>,
     /// What next said, for the page that follows.
     #[serde(default)]
     pub after: Maybe<Text<LONGEST_AFTER>>,
@@ -351,6 +435,12 @@ pub struct MirrorPause {
     /// One mirror, by its name. Left out, all the plugin keeps.
     #[serde(default)]
     pub mirror: Maybe<Text<LONGEST_MIRROR>>,
+    /// One thing alone. Left out, all.
+    #[serde(default)]
+    pub of: Maybe<Thing>,
+    /// One of its places alone. Left out, all.
+    #[serde(default)]
+    pub place: Maybe<Text<LONGEST_PLACE>>,
     /// True to pause, false to go on. On this computer alone.
     pub paused: bool,
 }
