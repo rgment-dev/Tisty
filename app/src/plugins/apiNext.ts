@@ -39,4 +39,7 @@ export interface Door {
   readonly does: "reads" | "writes" | "asks";
 }
 
-export const DOORS: Readonly<Record<string, Door>> = {};
+export const DOORS: Readonly<Record<string, Door>> = {
+  "tasks.close": { any: ["tasks.close"], does: "writes" },
+  "tasks.update": { any: ["tasks.change"], does: "writes" },
+};

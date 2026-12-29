@@ -409,9 +409,9 @@ export interface TistyMethods extends Before.TistyMethods {
    */
   "tasks.update": { args: TasksUpdateArgs; value: Settled };
   /**
-   * Closes a task as done, or opens it again. One that repeats goes on to its next day. The person
-   * is told, with a way to undo it, unless they did it with a click right before. Permission
-   * `tasks.close` (medium). Since 1.1.
+   * Closes a task as done, or opens it again. One that repeats goes on to its next day, and that
+   * one comes back too. The person is told, with a way to undo it, unless they did it with a click
+   * right before. Permission `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
 }

@@ -66,6 +66,8 @@ pub struct Session {
     brain_nudge: crate::herald::Nudge,
     pub brain_moved: crate::herald::Nudge,
     pub paced: crate::plugin_tasks::Pace,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub tended: crate::plugin_tasks::Pace,
     pub headed: std::sync::Arc<std::sync::Mutex<links::Headed>>,
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
@@ -181,6 +183,8 @@ impl Session {
             brain_nudge: crate::herald::Nudge::default(),
             brain_moved: crate::herald::Nudge::default(),
             paced: crate::plugin_tasks::Pace::default(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            tended: crate::plugin_tasks::Pace::default(),
             headed: std::sync::Arc::default(),
             set_aside,
             ground: std::sync::Arc::default(),
@@ -1351,6 +1355,22 @@ impl Session {
     /// As `commit_all`, dated after everything the store holds, whatever another computer's clock said.
     pub fn commit_last(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
         self.committed(ops, |store, ops| store.write_last(ops))
+    }
+
+    /// As `commit_all`, unless `settled` says so of the whole store with nobody else writing. False when it did.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn commit_unless(
+        &mut self,
+        ops: Vec<Op>,
+        settled: impl FnOnce(&[Event]) -> bool,
+    ) -> tisty_core::Result<bool> {
+        let mut wrote = false;
+        self.committed(ops, |store, ops| {
+            let written = store.write_unless(ops, settled)?;
+            wrote = written.is_some();
+            Ok(written.unwrap_or_default())
+        })?;
+        Ok(wrote)
     }
 
     fn committed(
