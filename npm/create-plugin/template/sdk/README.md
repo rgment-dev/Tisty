@@ -74,8 +74,8 @@ const { title, body, next } = await call("docs.get", { id: doc });
 ```
 
 To follow it from then on, `watch` that `docs.get` instead of calling it, as [When
-it changes](#when-it-changes) says. What Tisty works out of a document, such as how many words it has or what cites it, is in
-`links.getCard`, under `links.read`.
+it changes](#when-it-changes) says. What Tisty works out of a document, such as
+how many words it has or what cites it, is in `links.getCard`, under `links.read`.
 
 ### A block
 
@@ -176,8 +176,10 @@ changes with none of them open: without it, only an open view hears.
   what holds your page holds Tisty.
 - A new command is a file in `handlers/` and a line in `index.ts`.
 - A page where the person writes keeps each change until Tisty says it is done,
-  and sends one at a time. What goes in a document it gives to `drafts.hold`, and
-  Tisty saves it if the page goes. Anything else it keeps with `store.set`.
+  and sends one at a time. What goes in a document it gives to `drafts.hold`,
+  under `docs.add` or `docs.write`, and Tisty saves it if the page goes. A block's
+  window that has only `blocks.write` says with `block.hold` that one is left, so
+  Tisty asks before it closes. Anything else goes in `store.set`.
 
 ## Talk to Tisty
 
@@ -194,8 +196,8 @@ onAsked("look.changed", draw); // anything else Tisty asks of a page
 
 `TistyMethods` and `PluginMethods`, in `api.d.ts`, hold every call, with what it
 takes, what it gives and the permission it needs. All of the above comes from
-`sdk/bridge.ts`, and `watch` from `sdk/live.ts`. How long or how big each argument may be is in `rules.json`,
-under `calls`. What passes it is refused as `too-big` or as `invalid`, as each
+`sdk/bridge.ts`, and `watch` from `sdk/live.ts`. How long or how big each argument
+may be is in `rules.json`, under `calls`. What passes it is refused as `too-big` or as `invalid`, as each
 call says, in Tisty and in the one of your tests.
 
 A task made from a web page takes its address as `source`, and one page makes one
@@ -248,8 +250,8 @@ time it changes, for whatever only reads what Tisty holds:
   for what it did not refuse, as a mistake of your own.
 - When what the person wrote may be lost, say that first, whatever the reason.
 - `unminded(call(…))` lets a refusal go, for what Tisty tells by itself, as when
-  `ui.open` is denied. Never for `drafts.hold`, which keeps what the person
-  wrote.
+  `ui.open` is denied. Never for `drafts.hold` or `block.hold`, which keep what
+  the person wrote.
 - A person who says no to what a call asks them is no error: the call answers
   `declined`. Leave things as they were, and do not ask again by yourself.
 - What was read before stays on screen when reading it again fails.

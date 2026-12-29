@@ -16,6 +16,7 @@ const drawList = taskList(document.body, { open, retry: () => again() });
 const draw = () => drawList(list, words());
 
 async function read() {
+  again = refresh;
   stop();
   try {
     stop = await watchOpenTasks(hear);
@@ -25,8 +26,9 @@ async function read() {
 }
 
 function hear(tasks: readonly TaskCard[] | null) {
-  if (tasks) show({ tasks: byDeadline(tasks), trouble: null });
-  else tell(null, words().failed, refresh);
+  if (tasks === null) return tell(null, words().failed, refresh);
+  // Why a task was not opened stays until that one is mended.
+  show({ tasks: byDeadline(tasks), trouble: again === refresh ? null : list.trouble });
 }
 
 async function open(id: string) {

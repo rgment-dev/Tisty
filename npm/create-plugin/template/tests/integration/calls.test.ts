@@ -172,6 +172,16 @@ test("a task that was not opened says why, and trying again opens that one", asy
   );
 });
 
+test("a change leaves on screen why a task was not opened", async (t) => {
+  const mine = await tisty(t, { answers: { "tasks.list": TASKS, "ui.open": refuses("failed") } });
+  const view = await mine.open("view.html");
+  await view.getByRole("button", { name: rent.title }).click();
+  await view.getByRole("alert").waitFor();
+  await told(mine, view, [plants, rent, home]);
+  await view.getByText("3 open tasks").waitFor();
+  assert.equal(await view.getByRole("alert").count(), 1);
+});
+
 test("an overdue task says so in words, and one that is not says only its day", async (t) => {
   const items = [task("Old", { deadline: "2020-01-02" }), task("New", { deadline: "2999-01-02" })];
   const mine = await tisty(t, { answers: { "tasks.list": { items, next: null } } });
