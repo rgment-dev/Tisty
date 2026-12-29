@@ -1,3 +1,7 @@
+use std::collections::BTreeMap;
+
+use ulid::Ulid;
+
 use crate::event::{Event, Mark, Op, RecordAdd, Restage, StepDrop};
 use crate::model::{Dropped, Marked, Record, RecordStage, Step, Task};
 use crate::state::State;
@@ -8,7 +12,7 @@ impl State {
             Op::StepDrop { id, d } => self.with_step(*id, d.step, |s| dropped(s, event, d)),
             Op::StepUndrop { id, d } => self.with_step(*id, d.step, |s| s.dropped = None),
             Op::TaskRecord { id, d } => self.with_task(*id, |t| recorded(t, event, d)),
-            Op::RecordStage { id, d } => self.with_task(*id, |t| restaged(t, d)),
+            Op::RecordStage { id, d } => self.with_task(*id, |t| restaged(t, event, d)),
             Op::TaskMark { id, d } => self.with_task(*id, |t| marked(t, event, d)),
             Op::TaskRef { id, d } => {
                 self.with_task(*id, |t| crate::referring::applied(t, event, d));
@@ -72,6 +76,7 @@ pub(crate) fn recorded(task: &mut Task, event: &Event, d: &RecordAdd) {
     if d.gone {
         if let Some(at) = held {
             task.records.remove(at);
+            task.settled.remove(&d.record);
         }
         return;
     }
@@ -98,6 +103,7 @@ pub(crate) fn recorded(task: &mut Task, event: &Event, d: &RecordAdd) {
     match held {
         // Two sessions noting the same pull request meet in one record: who noted it first stays.
         Some(at) => {
+            moved(&mut task.settled, &task.records[at], event, d.stage);
             let was = &task.records[at];
             task.records[at] = Record {
                 at: was.at,
@@ -110,10 +116,24 @@ pub(crate) fn recorded(task: &mut Task, event: &Event, d: &RecordAdd) {
     }
 }
 
-pub(crate) fn restaged(task: &mut Task, d: &Restage) {
+// Put back to open, it stands as when it was first noted.
+fn moved(settled: &mut BTreeMap<Ulid, Marked>, one: &Record, event: &Event, to: RecordStage) {
+    match (one.stage == to, event.undo && to == RecordStage::Open) {
+        (true, _) => {}
+        (false, true) => {
+            settled.remove(&one.id);
+        }
+        (false, false) => {
+            settled.insert(one.id, Marked::by(event));
+        }
+    }
+}
+
+pub(crate) fn restaged(task: &mut Task, event: &Event, d: &Restage) {
     if let Some(one) = task.records.iter_mut().find(|one| one.id == d.record)
         && one.kind.takes(d.stage)
     {
+        moved(&mut task.settled, one, event, d.stage);
         one.stage = d.stage;
         one.why = d.why.clone();
         if let Some(branch) = &d.branch {

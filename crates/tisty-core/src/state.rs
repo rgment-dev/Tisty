@@ -68,6 +68,7 @@ pub struct State {
     pub policies: crate::policy::Policies,
     pub asks: crate::policy::asks::Asks,
     pub plugin_data: crate::plugin_data::PluginData,
+    pub agent_left: crate::agent_left::AllLeft,
     pub(crate) fill: Fill,
     pub(crate) tombstones: BTreeSet<Ulid>,
     /// The tasks a plugin made from each page, by the plugin and the page.
@@ -316,6 +317,10 @@ impl State {
             let tombstones = &self.tombstones;
             self.plugin_data.follow(|id| tombstones.contains(&id));
         }
+        if event.op.destroys() && !self.agent_left.is_empty() {
+            let tombstones = &self.tombstones;
+            self.agent_left.retain(|id, _| !tombstones.contains(id));
+        }
         if let_in {
             self.twinned(event, leaving);
         }
@@ -474,16 +479,23 @@ impl State {
             Op::StepDone { id, d } => self.step_marked(event, *id, d.step, true),
             Op::StepUndone { id, d } => self.step_marked(event, *id, d.step, false),
             Op::StepSaid { id, d } if self.tasks.get(id).is_some_and(Task::is_open) => {
-                self.with_step(*id, d.step, |s| s.said = !s.done && s.dropped.is_none())
+                self.with_step(*id, d.step, |s| s.said = !s.done && s.dropped.is_none());
+                self.step_settled(event, *id, d.step, false);
             }
             Op::StepSaid { .. } => {}
-            Op::StepUnsaid { id, d } => self.with_step(*id, d.step, |s| s.said = false),
+            Op::StepUnsaid { id, d } => {
+                self.with_step(*id, d.step, |s| s.said = false);
+                self.step_settled(event, *id, d.step, false);
+            }
             Op::StepText { id, d } => self.with_step(*id, d.step, |s| s.reword(&d.text)),
             Op::StepReorder { id, d } => {
                 self.with_step(*id, d.step, |s| s.order = d.order.clone());
                 self.with_task(*id, sort_steps);
             }
-            Op::StepRemove { id, d } => self.with_task(*id, |t| t.steps.retain(|s| s.id != d.step)),
+            Op::StepRemove { id, d } => self.with_task(*id, |t| {
+                t.steps.retain(|s| s.id != d.step);
+                t.settled.remove(&d.step);
+            }),
             Op::StepDrop { .. }
             | Op::StepUndrop { .. }
             | Op::TaskRecord { .. }
@@ -550,6 +562,7 @@ impl State {
             Op::DocProposal { id, d } => self.proposal_said(event, id, d),
             Op::AgentDraft { id, d } => self.draft_said(event, id, d),
             Op::OwnKept { .. } | Op::OwnLetGo { .. } => crate::plugin_data::applied(self, event),
+            Op::AgentLeft { d } => self.agent_left_said(event, d),
             Op::DeviceJoin { d, k, p } => self.device_joined(event, d, k, p),
             Op::DeviceKey { d, p } => self.key_published(event, d, p),
             Op::DeviceRotate { d, p } => {
@@ -645,6 +658,11 @@ impl State {
 
     fn step_marked(&mut self, event: &Event, task: TaskId, step: StepId, done: bool) {
         let agent = self.assistants.contains(&event.device);
+        let was = self
+            .tasks
+            .get(&task)
+            .and_then(|t| t.step(step))
+            .is_some_and(|s| s.done);
         self.with_step(task, step, |s| {
             // A redundant tick never takes a person's tick over; a person's always claims it.
             s.by_agent = done && agent && (!s.done || s.by_agent);
@@ -653,6 +671,26 @@ impl State {
             // A tick says it was done after all, so it is no longer set aside.
             if done {
                 s.dropped = None;
+            }
+        });
+        self.step_settled(event, task, step, done && !was);
+    }
+
+    // A second tick of what was ticked already moves nothing; a tick over an agent's word does.
+    fn step_settled(&mut self, event: &Event, task: TaskId, step: StepId, ticked: bool) {
+        self.with_task(task, |t| {
+            match t.step(step).is_some_and(|s| s.done || s.said) {
+                true if ticked => {
+                    t.settled.insert(step, crate::model::Marked::by(event));
+                }
+                true => {
+                    t.settled
+                        .entry(step)
+                        .or_insert_with(|| crate::model::Marked::by(event));
+                }
+                false => {
+                    t.settled.remove(&step);
+                }
             }
         });
     }
@@ -729,6 +767,12 @@ impl State {
                         *of = of.moved_to(*fresh);
                     }
                     Op::OwnKept { d }
+                }
+                Op::AgentLeft { mut d } => {
+                    if let Some(fresh) = d.of.anchor().and_then(|id| born.get(&id)) {
+                        d.of = d.of.moved_to(*fresh);
+                    }
+                    Op::AgentLeft { d }
                 }
                 op => match op.about_whom().and_then(|whom| born.get(&whom).copied()) {
                     Some(fresh) => op.about(fresh),

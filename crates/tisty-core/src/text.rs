@@ -24,6 +24,17 @@ pub fn plain_line(text: &str, most: usize) -> String {
     plain(&one_line(text)).chars().take(most).collect()
 }
 
+/// One line with every mark that draws nothing gone, so nothing in it hides from whoever reads it.
+pub(crate) fn drawn_line(text: &str) -> String {
+    let seen: String = text
+        .chars()
+        .filter(|one| {
+            one.is_whitespace() || !drawn_blank(*one) && !matches!(one, '\u{200e}' | '\u{200f}')
+        })
+        .collect();
+    plain(&one_line(&seen))
+}
+
 /// A title only of spaces and marks that draw nothing names nothing, so it reads as untitled.
 pub fn title_said(text: &str) -> String {
     let said = plainly(text);
@@ -33,7 +44,7 @@ pub fn title_said(text: &str) -> String {
     }
 }
 
-fn drawn_blank(c: char) -> bool {
+pub(crate) fn drawn_blank(c: char) -> bool {
     c.is_whitespace()
         || matches!(
             c,

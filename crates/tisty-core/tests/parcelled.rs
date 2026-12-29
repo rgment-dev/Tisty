@@ -353,6 +353,47 @@ fn a_parcel_never_names_the_session_the_agent_nor_the_computer_a_task_refers_to(
 }
 
 #[test]
+fn a_parcel_never_carries_what_agents_left_about_its_documents_and_tasks() {
+    use tisty_core::event::{AgentLeft, Thing};
+    let room = tmp();
+    let mut here = Room::new(room.path(), "mine");
+    let box_at = filled(&mut here);
+    let task = Ulid::generate();
+    here.tell(Op::TaskAdd {
+        id: task,
+        d: tisty_core::event::TaskAdd::new("Obra", "a0"),
+    });
+    let (doc, _) = here.doc(
+        &format!("---\nwith_task: {task}\n---\n\n# Con la obra\n\nbodyneedle731\n"),
+        None,
+        None,
+    );
+    for of in [Thing::Doc(doc), Thing::Task(task)] {
+        here.tell(Op::AgentLeft {
+            d: AgentLeft {
+                of,
+                start_here: Some(Some("startneedle731".into())),
+                compacted: Some(Some("summedneedle731".into())),
+            },
+        });
+    }
+    assert_eq!(here.state.agent_left.len(), 2);
+
+    parcel::write(&here.paths, &here.state, &[], &box_at, &Along::default()).unwrap();
+
+    let mut carried = false;
+    common::rewritten(&box_at, |named, body| {
+        let said = String::from_utf8_lossy(&body);
+        carried |= said.contains("bodyneedle731");
+        for left in ["startneedle731", "summedneedle731"] {
+            assert!(!said.contains(left), "{named} carries {left}");
+        }
+        body
+    });
+    assert!(carried, "the parcel holds none of the documents");
+}
+
+#[test]
 fn a_folder_that_is_already_there_takes_the_documents_in_rather_than_standing_beside_itself() {
     let room = tmp();
     let mut here = Room::new(room.path(), "mine");
