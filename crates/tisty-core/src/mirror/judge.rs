@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Row;
+use super::form::blank;
 use crate::linked::printed;
 
 /// Which of the two moved since they last said the same.
@@ -109,6 +110,8 @@ pub enum Why {
     Gone,
     Stranger,
     Older,
+    /// The file was left with no words: more often a write cut halfway than somebody's choice.
+    Emptied,
     /// Another document goes to the same file.
     Two,
     /// The folder is not here: a disk away, not files thrown away.
@@ -119,6 +122,8 @@ pub enum Why {
     Secret,
     TooBig,
     Unfit,
+    /// The document may not say what the file says.
+    Barred,
     /// Something wrote it while it was being looked at.
     Moving,
     Paused,
@@ -149,6 +154,7 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::New | Drift::Doc if case.asks => Act::Wait(Why::Asks),
         Drift::New | Drift::Doc => Act::Write,
         Drift::File { .. } if !case.ways.back => Act::Wait(Why::OnlyOut),
+        Drift::File { now } | Drift::Both { now } if wordless(now) => Act::Wait(Why::Emptied),
         Drift::File { .. } if case.asks => Act::Wait(Why::Asks),
         Drift::File { .. } => Act::Bring,
         Drift::Both { .. } if case.ways.out && case.ways.back && !case.others && !case.asks => {
@@ -160,6 +166,10 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::Gone => Act::Wait(Why::Gone),
         Drift::Same | Drift::Agreed => Act::Rest,
     }
+}
+
+fn wordless(now: &[u8]) -> bool {
+    std::str::from_utf8(now).is_ok_and(blank)
 }
 
 #[cfg(test)]

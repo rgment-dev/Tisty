@@ -30,9 +30,12 @@ struct Room {
 struct Docs<'a>(&'a mut BTreeMap<String, String>);
 
 impl Desk for Docs<'_> {
-    fn bring(&mut self, doc: &str, was: &str, words: &str) -> bool {
+    fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
+        if crate::agents::claimed(words) {
+            return Err(Why::Barred);
+        }
         let held = self.0.get_mut(doc).filter(|now| *now == was);
-        held.map(|now| *now = words.to_owned()).is_some()
+        held.map(|now| *now = words.to_owned()).ok_or(Why::Moving)
     }
 }
 
@@ -330,8 +333,8 @@ fn a_book_lost_after_a_write_costs_nothing_and_one_for_a_restored_store_asks() {
 fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
     struct Busy;
     impl Desk for Busy {
-        fn bring(&mut self, _: &str, _: &str, _: &str) -> bool {
-            false
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Moving)
         }
     }
     let mut room = room(BOTH);
@@ -386,4 +389,53 @@ fn a_link_on_the_way_is_never_written_through() {
     linked_folder(&room.root.join("in"), &outside);
     assert_eq!(room.round(), [Act::Wait(Why::Linked)]);
     assert_eq!(std::fs::read_dir(outside).unwrap().count(), 0);
+}
+
+#[test]
+fn a_file_emptied_or_zeroed_by_a_cut_never_empties_its_document() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    for (now, why) in [
+        ("", Why::Emptied),
+        ("\n \n", Why::Emptied),
+        ("\0\0\0\0", Why::Unfit),
+    ] {
+        room.file("a.md", now);
+        assert_eq!(room.round(), [Act::Wait(why)], "{now:?}");
+        assert_eq!(room.docs["a.md"], "one\n");
+    }
+    room.file("a.md", "");
+    let yes = Answer {
+        keep: Side::File,
+        here: printed(b"one\n"),
+        there: Some(printed(b"")),
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    assert_eq!(room.round(), [Act::Bring], "unless the person says so");
+    assert_eq!(room.docs["a.md"], "");
+}
+
+#[test]
+fn a_file_that_would_make_the_document_another_kind_is_told_and_changes_nothing() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    room.file("a.md", "---\nagent: claude/rule/x.md\n---\none\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Barred)]);
+    assert_eq!(room.docs["a.md"], "one\n");
+}
+
+#[test]
+fn a_new_document_waits_where_the_only_file_there_was_is_gone() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    std::fs::remove_file(room.root.join("a.md")).unwrap();
+    room.doc("b.md", "two\n");
+    assert_eq!(
+        room.round(),
+        [Act::Wait(Why::Gone), Act::Wait(Why::NoPlace)]
+    );
+    assert_eq!(room.says("b.md"), None);
 }

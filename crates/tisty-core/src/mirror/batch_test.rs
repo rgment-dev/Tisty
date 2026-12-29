@@ -53,18 +53,21 @@ impl Desk {
             .count()
     }
 
-    // The process goes off right before writing step `n`, or once all are written.
     fn cut_at(&self, n: usize) {
-        fn arm(left: usize) {
-            crate::cache::step_in("mirror batch", move || match left {
-                0 => panic!("the light went off"),
-                _ => arm(left - 1),
-            });
-        }
-        arm(n);
-        let cut = catch_unwind(AssertUnwindSafe(|| land(&self.home, &self.steps())));
-        assert!(cut.is_err());
+        cut_at(n, &self.home, &self.steps());
     }
+}
+
+// The process goes off right before writing step `n`, or once all are written.
+fn cut_at(n: usize, home: &Path, steps: &[Step]) {
+    fn arm(left: usize) {
+        crate::cache::step_in("mirror batch", move || match left {
+            0 => panic!("the light went off"),
+            _ => arm(left - 1),
+        });
+    }
+    arm(n);
+    assert!(catch_unwind(AssertUnwindSafe(|| land(home, steps))).is_err());
 }
 
 fn before() -> [Option<String>; 3] {
@@ -190,4 +193,41 @@ fn a_turn_that_never_began_or_was_done_touches_nothing_and_one_of_a_newer_tisty_
     std::fs::write(folder.join(NOTE), r#"{"v":2,"steps":[]}"#).unwrap();
     assert!(mended(&desk.home).stuck.is_some());
     assert_eq!(desk.turns(), 1);
+}
+
+#[test]
+fn a_disk_that_is_away_does_not_keep_the_other_folders_halfway() {
+    let desk = desk();
+    let disk = desk.root.with_file_name("disk");
+    std::fs::create_dir_all(&disk).unwrap();
+    let there = Step {
+        root: disk.clone(),
+        at: disk.join("z.md"),
+        seen: None,
+        will: Some(b"z".to_vec()),
+    };
+    let [a, b, c] = desk.steps();
+    let steps = [a, b, c, there];
+    cut_at(4, &desk.home, &steps);
+    let away = disk.with_file_name("away");
+    std::fs::rename(&disk, &away).unwrap();
+    assert!(mended(&desk.home).stuck.is_some());
+    assert_eq!((desk.says(), desk.turns()), (before(), 1));
+    std::fs::rename(&away, &disk).unwrap();
+    assert_eq!(mended(&desk.home), Mended::default());
+    assert!(!disk.join("z.md").exists());
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+}
+
+#[test]
+fn a_file_still_in_the_cloud_stops_the_batch_before_it_writes_beside_it() {
+    let desk = desk();
+    std::fs::write(desk.root.join(".new.md.icloud"), "").unwrap();
+    let [_, b, c] = desk.steps();
+    let stopped = land(&desk.home, &[b, c, desk.step("new.md", None, Some("new"))]).unwrap_err();
+    assert_eq!(
+        (stopped.at, stopped.left),
+        (desk.root.join("new.md"), false)
+    );
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
 }

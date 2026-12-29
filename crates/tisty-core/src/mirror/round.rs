@@ -23,8 +23,9 @@ pub struct Thing<'a> {
 
 /// Who writes the words that come back into the document.
 pub trait Desk {
-    /// Whether it did: a document that no longer reads as `was` is left alone.
-    fn bring(&mut self, doc: &str, was: &str, words: &str) -> bool;
+    /// `words` come from outside, so they pass what any such write does: they may not make the document one of another
+    /// kind, which is `Barred`. One that no longer reads as `was` is left alone, and is `Moving`.
+    fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,9 +43,9 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
     }
     let before = book.clone();
     let roots: BTreeSet<&Path> = things.iter().map(|one| one.root).collect();
-    let emptied: BTreeSet<&Path> = roots
+    let emptied: BTreeMap<&Path, usize> = roots
         .into_iter()
-        .filter(|root| emptied(book, root))
+        .map(|root| (root, emptied(book, root)))
         .collect();
     let told = things
         .iter()
@@ -52,7 +53,7 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
             let two = to.get(&path_key(&one.at)).is_some_and(|many| *many > 1);
             let act = match two && book.chosen(&one.at) != Some(one.doc) {
                 true => Act::Wait(Why::Two),
-                false => stood(home, book, one, desk, emptied.contains(one.root)),
+                false => stood(home, book, one, desk, emptied[one.root]),
             };
             Stood {
                 doc: one.doc.to_string(),
@@ -72,11 +73,15 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
     told
 }
 
-fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptied: bool) -> Act {
+fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptied: usize) -> Act {
     if one.paused {
         return Act::Wait(Why::Paused);
     }
-    let away = emptied && book.answered(&one.at).is_none();
+    // The only file of a folder can be thrown away by itself; one never written has nothing to say that it is here.
+    let away = match book.row(&one.at) {
+        Some(_) => emptied > 1 && book.answered(&one.at).is_none(),
+        None => emptied > 0,
+    };
     if away || !one.root.is_dir() {
         return Act::Wait(Why::NoPlace);
     }
@@ -122,10 +127,13 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
     done.unwrap_or_else(Act::Wait)
 }
 
-// Every file of a folder gone at once is a disk that is not here, or a folder somebody is moving.
-fn emptied(book: &Book, root: &Path) -> bool {
+// How many files a folder had, once none is left: a disk that is not here, or a folder somebody is moving.
+fn emptied(book: &Book, root: &Path) -> usize {
     let all: Vec<_> = book.rows().filter(|row| row.at.starts_with(root)).collect();
-    all.len() > 1 && !all.iter().any(|row| row.at.exists())
+    match all.iter().any(|row| row.at.exists()) {
+        true => 0,
+        false => all.len(),
+    }
 }
 
 fn said(why: &Fault) -> Why {
@@ -226,9 +234,7 @@ fn came(
         _ => theirs,
     };
     let file = one.form.written(&words, finish).map_err(|_| Why::Unfit)?;
-    if !desk.bring(one.doc, one.words, &words) {
-        return Err(Why::Moving);
-    }
+    desk.bring(one.doc, one.words, &words)?;
     let there = printed(now);
     // The document has it already: cut here, the file is what is behind, and the next round sends it.
     if file != *now {

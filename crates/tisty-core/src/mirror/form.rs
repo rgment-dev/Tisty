@@ -130,7 +130,11 @@ impl Form {
     /// The document with the words the file holds, and what the file is like. Refused unless the same file comes out
     /// of it again, so nothing read here is ever lost on the next write.
     pub fn brought(&self, doc: &str, file: &[u8]) -> Result<(String, Finish), Unfit> {
-        let text = std::str::from_utf8(file).map_err(|_| Unfit::NotText)?;
+        // A disk cut halfway through a write leaves zeros, which are UTF-8 and nobody's words.
+        let text = std::str::from_utf8(file)
+            .ok()
+            .filter(|text| !text.contains('\0'))
+            .ok_or(Unfit::NotText)?;
         let bare = text.strip_prefix(BOM).unwrap_or(text);
         let words = match self.head.as_deref().filter(|_| !blank(bare)) {
             Some(head) => bare
@@ -188,7 +192,7 @@ fn ended_like(head: &str, words: &str) -> String {
     }
 }
 
-fn blank(text: &str) -> bool {
+pub(super) fn blank(text: &str) -> bool {
     text.chars().all(|one| one.is_whitespace() || one == BOM)
 }
 

@@ -64,7 +64,7 @@ fn sound(step: &str) -> bool {
         && !step
             .chars()
             .any(|one| "\\:*?\"<>|".contains(one) || one.is_control())
-        && !step.chars().any(crate::agents::invisible)
+        && !step.chars().any(crate::agents::disguises)
         && !crate::attach::reserved(step)
         && !shortened(step)
 }

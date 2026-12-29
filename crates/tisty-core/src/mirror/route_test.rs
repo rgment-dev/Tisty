@@ -71,6 +71,7 @@ fn a_pattern_that_does_not_close_or_names_nobody_is_told() {
 fn names_people_use_are_let_through() {
     for name in [
         "Mi día.md",
+        "\u{26a0}\u{fe0f} Riesgos.md",
         "日記.md",
         ".hidden",
         "a~b.md",

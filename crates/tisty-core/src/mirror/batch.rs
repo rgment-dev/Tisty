@@ -110,6 +110,9 @@ fn looked(step: &Step) -> Result<Option<Vec<u8>>, Fault> {
     if !step.root.is_dir() {
         return Err(Fault::Io("its folder is not here".into()));
     }
+    if crate::holes::a_hole(&step.at) {
+        return Err(Fault::Io("it is in the cloud and not here".into()));
+    }
     let now = on_disk(&step.at)?;
     match now.as_deref().map(printed) == step.seen {
         true => Ok(now),
@@ -182,10 +185,17 @@ impl Turn {
 
     fn undone(self) -> Result<Vec<Left>, Fault> {
         let mut left = Vec::new();
+        let mut stuck = None;
         for (n, one) in self.steps.iter().enumerate().rev() {
-            if !self.back(n, one)? {
-                left.push(Left(one.at.clone()));
+            match self.back(n, one) {
+                Ok(true) => {}
+                Ok(false) => left.push(Left(one.at.clone())),
+                Err(why) => stuck = Some(why),
             }
+        }
+        // The note stays for the one that could not go back; asked again, the others say they already did.
+        if let Some(why) = stuck {
+            return Err(why);
         }
         self.done();
         Ok(left)

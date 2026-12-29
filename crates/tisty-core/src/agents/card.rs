@@ -327,7 +327,7 @@ pub fn new_name(name: &str) -> bool {
 }
 
 // What makes a name read as another. The painting of an emoji does not: names on disk carry it.
-fn disguises(c: char) -> bool {
+pub(crate) fn disguises(c: char) -> bool {
     let paints = matches!(c, '\u{fe00}'..='\u{fe0f}');
     let blank = matches!(
         c,
