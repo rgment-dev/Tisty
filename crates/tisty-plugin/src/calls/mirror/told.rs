@@ -25,7 +25,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for MirrorSet {
     const TEXT: Text = Text {
         summary: "Keeps things of Tisty and files outside it in step, in one way or both.",
-        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings.",
+        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. A document left with no words empties no file, and a file left with none empties no document. When a field or the title changes, the document goes to its new file and the old one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings.",
         result: "set",
         refusals: &[
             NO_CLICK,
@@ -79,6 +79,26 @@ impl Described for MirrorSet {
                     more: false,
                 },
             },
+            Example {
+                name: "What a program wrote in its own files waits, and what the person writes goes at once",
+                args: json!({ "mirrors": [{ "mirror": "drafts", "from": { "every": { "folder": ID } }, "to": [{ "place": "inbox", "path": "{title}.md", "takes": "body", "head": "<!-- Kept by Tisty -->\n" }], "way": "both", "asks": { "out": false, "in": true } }] }),
+                value: MirrorsSet {
+                    answer: Outcome::Done,
+                    mirrors: vec!["drafts".to_owned()],
+                    changes: vec![],
+                    more: false,
+                },
+            },
+            Example {
+                name: "A file that comes to Tisty, in the folder the person chooses",
+                args: json!({ "mirrors": [{ "from": { "things": [{ "place": "inbox", "file": "log.md" }] }, "way": "in" }] }),
+                value: MirrorsSet {
+                    answer: Outcome::Done,
+                    mirrors: vec!["log".to_owned()],
+                    changes: vec![],
+                    more: false,
+                },
+            },
         ]
     }
 }
@@ -86,7 +106,7 @@ impl Described for MirrorSet {
 impl Described for MirrorList {
     const TEXT: Text = Text {
         summary: "Lists what the plugin's mirrors keep in step, and how each thing stands.",
-        description: "Each comes with the worst of its files, why, and what can be done, in the person's language.",
+        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. When two documents go to one file, neither is written until the person chooses, with reviews.open, and their choice is kept on that computer.",
         result: "mirrors",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -94,26 +114,52 @@ impl Described for MirrorList {
     };
 
     fn examples() -> Vec<Example<Listed<MirrorCard>>> {
-        vec![Example {
-            name: "One that clashes",
-            args: json!({ "of": { "doc": DOC } }),
-            value: Listed::whole(vec![MirrorCard {
-                mirror: "notes".to_owned(),
-                of: Some(thing(json!({ "doc": DOC }))),
-                way: MirrorWay::Both,
-                state: MirrorState::ChangedBoth,
-                said: "It changed here and in the file.".to_owned(),
-                may: vec![MirrorMay::Review, MirrorMay::Pause, MirrorMay::Drop],
-                review: Some("r-41".to_owned()),
-                ends: vec![MirrorEnd {
-                    to: thing(json!({ "place": "inbox", "file": "trip.md" })),
-                    part: None,
+        vec![
+            Example {
+                name: "One that clashes",
+                args: json!({ "of": { "doc": DOC } }),
+                value: Listed::whole(vec![MirrorCard {
+                    mirror: "notes".to_owned(),
+                    of: Some(thing(json!({ "doc": DOC }))),
+                    way: MirrorWay::Both,
                     state: MirrorState::ChangedBoth,
-                    against: None,
                     said: "It changed here and in the file.".to_owned(),
-                }],
-            }]),
-        }]
+                    may: vec![MirrorMay::Review, MirrorMay::Pause, MirrorMay::Drop],
+                    review: Some("r-41".to_owned()),
+                    ends: vec![MirrorEnd {
+                        to: thing(json!({ "place": "inbox", "file": "trip.md" })),
+                        part: None,
+                        state: MirrorState::ChangedBoth,
+                        against: None,
+                        rivals: vec![],
+                        said: "It changed here and in the file.".to_owned(),
+                    }],
+                    new: false,
+                }]),
+            },
+            Example {
+                name: "A file nobody keeps yet",
+                args: json!({ "unjoined": true }),
+                value: Listed::whole(vec![MirrorCard {
+                    mirror: "notes".to_owned(),
+                    of: None,
+                    way: MirrorWay::Both,
+                    state: MirrorState::Unjoined,
+                    said: "It is in the folder and is not joined to any document.".to_owned(),
+                    may: vec![],
+                    review: None,
+                    ends: vec![MirrorEnd {
+                        to: thing(json!({ "place": "inbox", "file": "loose.md" })),
+                        part: None,
+                        state: MirrorState::Unjoined,
+                        against: None,
+                        rivals: vec![],
+                        said: "It is in the folder and is not joined to any document.".to_owned(),
+                    }],
+                    new: true,
+                }]),
+            },
+        ]
     }
 }
 
@@ -143,7 +189,7 @@ impl Described for MirrorRun {
 impl Described for MirrorPause {
     const TEXT: Text = Text {
         summary: "Pauses the plugin's mirrors on this computer, or goes on with them.",
-        description: "The person sees it in Settings, and may do the same there.",
+        description: "A whole mirror, one thing of it, one of its places, or that thing there. The person sees it in Settings, and may do the same there.",
         result: "paused",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],

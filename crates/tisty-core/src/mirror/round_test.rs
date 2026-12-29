@@ -91,13 +91,13 @@ impl Room {
                 partly: false,
             })
             .collect();
-        let mut book = Book::open(&self.home).unwrap();
+        let mut book = Book::open(&self.home, "dev_here").unwrap();
         let told = round(&self.home, &mut book, &things, &mut Docs(&mut self.docs));
         told.into_iter().map(|one| one.act).collect()
     }
 
     fn book(&self, told: impl FnOnce(&mut Book, &Path)) {
-        let mut book = Book::open(&self.home).unwrap();
+        let mut book = Book::open(&self.home, "dev_here").unwrap();
         told(&mut book, &self.root);
         book.keep(&self.home).unwrap();
     }
@@ -348,7 +348,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
     room.doc("a.md", "one\n");
     room.round();
     room.file("a.md", "two\n");
-    let mut book = Book::open(&room.home).unwrap();
+    let mut book = Book::open(&room.home, "dev_here").unwrap();
     let form = Form::default();
     let thing = Thing {
         from: "m/out",
@@ -384,7 +384,7 @@ fn only_the_words_a_form_names_go_out_and_the_rest_stays_in_the_document() {
     room.file("a.md", "# Kept\r\nmore\r\n");
     assert_eq!(room.round(), [Act::Bring]);
     assert_eq!(room.docs["a.md"], "---\ntitle: One\n---\nmore\n");
-    let book = Book::open(&room.home).unwrap();
+    let book = Book::open(&room.home, "dev_here").unwrap();
     assert_eq!(
         book.row(&room.root.join("a.md")).unwrap().finish.endings,
         Endings::Crlf
@@ -458,7 +458,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
     let (one, two) = (room.root.join("one.md"), room.root.join("two.txt"));
     std::fs::write(&one, "one\n").unwrap();
     std::fs::write(&two, "two\n").unwrap();
-    let mut book = Book::default();
+    let mut book = Book::fresh("dev_here");
     let print = printed(b"two\n");
     let row = Row {
         at: two.clone(),

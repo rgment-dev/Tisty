@@ -42,6 +42,7 @@ mod growing;
 pub(crate) mod guarded;
 pub mod guide_seal;
 mod hands;
+pub mod held_drafts;
 pub mod herald;
 pub mod history;
 pub mod holes;
