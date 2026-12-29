@@ -63,6 +63,7 @@ impl Paths {
         swept.push(self.private().join("runs.json"));
         swept.push(self.plugins());
         swept.push(self.drafts());
+        swept.push(self.proposals());
         swept.push(self.plugin_stores());
         // The week a folder's machines are taken up unchecked ends with whoever left, as it did in the cache.
         swept.push(self.data.join(crate::vouched::ADOPTING));
@@ -133,6 +134,11 @@ impl Paths {
     /// This computer's unsaved task words: never in `data`, which travels to other computers.
     pub fn drafts(&self) -> PathBuf {
         self.private().join("drafts")
+    }
+
+    /// What plugins propose and waits for the person, on this computer alone.
+    pub fn proposals(&self) -> PathBuf {
+        self.private().join("proposals")
     }
 
     pub fn cache(&self) -> &Path {

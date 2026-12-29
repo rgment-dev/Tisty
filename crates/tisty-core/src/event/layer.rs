@@ -91,7 +91,8 @@ impl Op {
             | Op::DocLock { .. }
             | Op::DocUnlock { .. }
             | Op::DocSigned { .. }
-            | Op::DocTongue { .. } => Some(Layer::Docs),
+            | Op::DocTongue { .. }
+            | Op::DocEntry { .. } => Some(Layer::Docs),
             Op::AgentDraft { .. }
             | Op::OwnKept { .. }
             | Op::OwnLetGo { .. }
@@ -159,7 +160,8 @@ impl Op {
             | Op::DocLock { id }
             | Op::DocUnlock { id }
             | Op::DocSigned { id, .. }
-            | Op::DocTongue { id, .. } => Paper::Doc(*id),
+            | Op::DocTongue { id, .. }
+            | Op::DocEntry { id, .. } => Paper::Doc(*id),
             _ => return None,
         })
     }

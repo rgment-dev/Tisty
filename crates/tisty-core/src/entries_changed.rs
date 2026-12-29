@@ -227,7 +227,7 @@ fn noted_as(was: &[&str], said: &str) -> Vec<String> {
     std::iter::once(first.to_owned()).chain(quoted).collect()
 }
 
-fn unblank<'a, 'b>(lines: &'b [&'a str]) -> &'b [&'a str] {
+pub(crate) fn unblank<'a, 'b>(lines: &'b [&'a str]) -> &'b [&'a str] {
     blank_free(trailed(lines))
 }
 

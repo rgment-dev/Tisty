@@ -12,10 +12,10 @@ pub use draft::{Draft, DraftFile, DraftHook, DraftId, DraftMade};
 pub use layer::{Layer, Written, written_between};
 pub use names::{KNOWN_OPS, RETIRED_OPS};
 pub use op::{
-    ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Filed, Flag, FolderAdd, Gist, Held, Idea,
-    ListAdd, LogAdd, LogEdit, Look, Mark, NAME_AT_MOST, Name, Op, PageChange, Paged, Proposal,
-    RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef, StepReorder,
-    StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
+    ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Entered, Filed, Flag, FolderAdd, Gist, Held,
+    Idea, ListAdd, LogAdd, LogEdit, Look, Mark, NAME_AT_MOST, Name, Op, PageChange, Paged,
+    Proposal, RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef,
+    StepReorder, StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
 };
 pub use own::{OWN, OwnKept, OwnLetGo, Thing, Whose};
 pub use refer::Refer;
@@ -175,6 +175,7 @@ impl Event {
             | Op::DocAdd { id, .. }
             | Op::DocMove { id, .. }
             | Op::DocTongue { id, .. }
+            | Op::DocEntry { id, .. }
             | Op::DocSaid { id, .. }
             | Op::DocDelete { id }
             | Op::DocSigned { id, .. }

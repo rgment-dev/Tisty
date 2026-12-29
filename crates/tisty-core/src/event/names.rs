@@ -93,6 +93,7 @@ pub const KNOWN_OPS: &[&str] = &[
     "relay.pass",
     "relay.show",
     "doc.gist",
+    "doc.entry",
     "doc.proposal",
     "agent.draft",
     "own.kept",

@@ -47,7 +47,7 @@ pub fn read_state_left(data: &Path, id: &str) -> Option<String> {
     std::fs::read_to_string(at).ok()
 }
 
-fn kept_aside(at: &Path, id: &str, bytes: &[u8]) -> Result<()> {
+pub(crate) fn kept_aside(at: &Path, id: &str, bytes: &[u8]) -> Result<()> {
     std::fs::create_dir_all(at)?;
     let _ = crate::paths::ours_alone(at);
     let into = resolve(at, id)?;
