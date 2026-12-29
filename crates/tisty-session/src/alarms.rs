@@ -87,6 +87,9 @@ struct Alarm {
     came: Option<i64>,
     /// The turn nobody answered yet.
     owed: Option<i64>,
+    /// The furthest one told before the clock went back: put right, it is not told again.
+    #[serde(default)]
+    told: Option<i64>,
     #[serde(default)]
     off: bool,
 }
@@ -104,6 +107,7 @@ impl Alarm {
             first: now,
             came: None,
             owed: None,
+            told: None,
             off: false,
         };
         alarm.first = alarm.instant(at, here)?;
@@ -157,12 +161,18 @@ impl Alarm {
     fn comes(&mut self, now: Timestamp, here: &TimeZone) -> bool {
         let latest = self.latest(now, here);
         if self.came_too_far(now, here) {
+            if self.owed != self.came {
+                self.told = self.told.max(self.came);
+            }
             self.came = latest;
         }
         if latest <= self.came {
             return false;
         }
         self.came = latest;
+        if latest == self.told {
+            return false;
+        }
         self.owed = latest;
         true
     }
@@ -194,6 +204,8 @@ pub struct Ring {
     /// Told a while after its time: Tisty was closed, or the computer slept.
     pub late: bool,
     turn: i64,
+    /// Set anew under the same name, it is another alarm, and its turns start over.
+    asked: Timestamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -307,6 +319,7 @@ impl Alarms {
                     at: here.to_datetime(at),
                     late: now.duration_since(at) > LATE_AFTER,
                     turn,
+                    asked: one.asked,
                 })
             })
             .collect()
@@ -314,7 +327,7 @@ impl Alarms {
 
     fn answered(&mut self, ring: &Ring) {
         if let Some(one) = self.all.get_mut(&ring.alarm)
-            && one.owed == Some(ring.turn)
+            && (one.asked, one.owed) == (ring.asked, Some(ring.turn))
         {
             one.owed = None;
         }
@@ -335,12 +348,15 @@ impl Alarms {
     }
 }
 
+/// Whose, which one, and when it was asked for.
+type Key = (String, String, Timestamp);
+
 /// Every owner's alarms, one file each in a folder of this computer.
 pub struct Book {
     folder: PathBuf,
     all: BTreeMap<String, Alarms>,
     /// Handed over and not answered; with a time, nobody heard it and it waits until then.
-    handed: HashMap<(String, String), Option<Timestamp>>,
+    handed: HashMap<Key, Option<Timestamp>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -350,8 +366,8 @@ pub struct Wake {
 }
 
 impl Wake {
-    fn key(&self) -> (String, String) {
-        (self.owner.clone(), self.ring.alarm.clone())
+    fn key(&self) -> Key {
+        (self.owner.clone(), self.ring.alarm.clone(), self.ring.asked)
     }
 }
 
@@ -390,7 +406,7 @@ impl Book {
             return Ok(alarms.clone());
         }
         match std::fs::read(self.file(owner)) {
-            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| Refused::Failed),
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Alarms::default()),
             Err(_) => Err(Refused::Failed),
         }
@@ -466,7 +482,7 @@ impl Book {
                 Ok(all.owed(now, here))
             });
             for ring in come.unwrap_or_default() {
-                let key = (owner.clone(), ring.alarm.clone());
+                let key = (owner.clone(), ring.alarm.clone(), ring.asked);
                 let waits = self
                     .handed
                     .get(&key)
@@ -507,7 +523,7 @@ impl Book {
             _ => {}
         }
         self.all.remove(owner);
-        self.handed.retain(|(whose, _), _| whose != owner);
+        self.handed.retain(|(whose, ..), _| whose != owner);
         Ok(())
     }
 }

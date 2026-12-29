@@ -791,14 +791,16 @@ pub fn plugin_forget(looking: tauri::State<'_, Looking>) {
 pub async fn plugin_install(
     print: String,
     marked: Marked,
-    session: tauri::State<'_, Mutex<Session>>,
+    app: tauri::AppHandle,
     looking: tauri::State<'_, Looking>,
 ) -> Answer<String> {
+    use tauri::Manager;
     let judged = looking
         .take()
         .filter(|kept| kept.admission.print() == print)
         .ok_or_else(|| Refusal::of("lookAgain"))?;
     let (private, cache, chosen) = {
+        let session = app.state::<Mutex<Session>>();
         let now = held(&session);
         let cache = now.paths.plugins();
         let chosen = chosen_record(&judged, &marked, community_on(&now), &cache, &now.state);
@@ -821,6 +823,8 @@ pub async fn plugin_install(
     let unmarked = cache.clone();
     elsewhere(move || {
         let _alone = crate::plugin_bundled::alone();
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::clock::forget(&app, &record.id)?;
         laid_down(&private, &cache, &record, &judged)
     })
     .await?

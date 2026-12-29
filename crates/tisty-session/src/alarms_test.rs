@@ -484,3 +484,55 @@ fn every_unit_finds_the_turn_whose_time_is_here() {
         }
     }
 }
+
+#[test]
+fn a_file_of_a_later_version_is_neither_taken_for_empty_nor_written_over() {
+    let mut room = Room::new();
+    room.set(
+        "2026-12-29T08:00",
+        "tea",
+        "2026-12-29T09:00",
+        every(1, Unit::Day),
+    );
+    let now = when("2026-12-29T08:01", &room.here);
+    let here = room.here.clone();
+    room.book.turn("one", "tea", true, now, &here).unwrap();
+    let file = room.kept.path().join("alarms/one.json");
+    let read = || std::fs::read_to_string(&file).unwrap();
+    let later = read().replace("\"day\"}", "\"year\"}");
+    assert_ne!(later, read());
+    std::fs::write(&file, &later).unwrap();
+    room.restarts();
+
+    let other = room.asks("2026-12-29T08:02", "other", "2026-12-29T10:00", None);
+    assert_eq!(other, Err(Refused::Failed));
+    assert!(room.wakes("2026-12-29T10:00").is_empty());
+    assert_eq!(read(), later);
+}
+
+#[test]
+fn a_clock_hours_behind_and_put_right_does_not_tell_again_what_it_told() {
+    let mut room = Room::new();
+    let often = every(15, Unit::Minute);
+    room.set("2026-12-29T08:00", "often", "2026-12-29T08:15", often);
+    assert_eq!(room.rings("2026-12-29T12:00").len(), 1);
+    assert!(room.rings("2026-12-29T09:00").is_empty());
+    room.restarts();
+    assert!(room.rings("2026-12-29T12:05").is_empty());
+    assert_eq!(room.rings("2026-12-29T12:15").len(), 1);
+}
+
+#[test]
+fn a_late_answer_to_one_set_anew_since_does_not_end_the_new_one() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let old = room.wakes("2026-12-29T10:25").remove(0);
+    room.set("2026-12-29T10:25:01", "tea", "2026-12-29T10:25:05", None);
+    let new = room.wakes("2026-12-29T10:25:05").remove(0);
+    room.book.answered(&old).unwrap();
+    assert!(room.wakes("2026-12-29T10:25:06").is_empty());
+    let now = when("2026-12-29T10:25:07", &room.here);
+    room.book.unheard(&new, now);
+    assert_eq!(room.rings("2026-12-29T10:26:30").len(), 1);
+    assert!(room.rings("2026-12-29T10:30").is_empty());
+}
