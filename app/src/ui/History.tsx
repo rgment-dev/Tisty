@@ -1,6 +1,7 @@
 import type { Task } from "../core";
 import { useSigning } from "../crediting";
 import { wroteAt } from "../format";
+import { written } from "../layered";
 import { perCount, t } from "../locales";
 import { useMinute } from "../today";
 import { NoteMark } from "./LayerBits";
@@ -15,7 +16,7 @@ interface Props {
   onUnmark?: (note: string) => void;
 }
 
-const noted = (task: Task) => (task.log ?? []).filter((entry) => entry.body.trim());
+const noted = (task: Task) => (task.log ?? []).filter(written);
 
 /// The page no longer copies the journal, so the frame beside it points down to where it is.
 export function JournalLink({ task }: { task: Task }) {

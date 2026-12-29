@@ -8,7 +8,6 @@ use tisty_core::model::{Record, RecordKind, StepStage, Task, TaskId};
 
 use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::docs;
-use tisty_core::api::tasks::record_link;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::up_next;
 
@@ -152,8 +151,6 @@ pub struct Layers {
     pub state: Option<StateLayer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished: Option<FinishedLayer>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub linked: Vec<record_link::LinkedPr>,
 }
 
 /// A branch with no pull request yet is never counted as an open pull request.
@@ -234,7 +231,6 @@ pub fn layers_of(state: &State, id: TaskId) -> Option<Layers> {
         turns: turns_of(state, task),
         state: state_of(state, task),
         finished: finished_of(task),
-        linked: record_link::linked_prs_beside_parts(state, task),
         ..Layers::default()
     })
 }
@@ -344,11 +340,6 @@ pub fn task_layers(session: tauri::State<'_, Mutex<Session>>, id: String) -> Ans
     let mut session = held(&session);
     session.reload()?;
     let mut layers = layers_of(&session.state, id).ok_or_else(|| Refusal::of("notATaskId"))?;
-    // What the task's pages link to, «Notes» among them, is on disk, so it is read here.
-    if let Some(task) = session.state.tasks.get(&id) {
-        let docs = session.paths.docs();
-        layers.linked = record_link::linked_prs_in_pages(&session.state, &docs, task);
-    }
     if session
         .state
         .tasks

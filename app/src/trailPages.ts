@@ -50,6 +50,9 @@ export type Chapter =
       changes: RecordChange[];
     }
   | { chapter: "marked"; text: string; on: boolean }
+  | { chapter: "referred"; kind: string; title: string; target?: string }
+  | { chapter: "unreferred"; kind: string; title: string }
+  | { chapter: "rereferred"; kind: string; title: string }
   | { chapter: "sectionadded"; section: string }
   | { chapter: "sectionrenamed"; from: string; to: string }
   | { chapter: "sectionremoved"; section: string }

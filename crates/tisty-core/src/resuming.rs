@@ -84,6 +84,22 @@ pub fn resume(client: &str, session: &str) -> Option<Resume> {
     })
 }
 
+/// The agents a session can be resumed in.
+pub fn clients() -> impl Iterator<Item = &'static str> {
+    WAYS.iter().map(|one| one.client)
+}
+
+/// The agent and the session that a line made by `resume` names, to paste it back as a reference.
+pub fn read(line: &str) -> Option<(&'static str, SessionId)> {
+    let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let said = line.rsplit([' ', '=']).next()?;
+    WAYS.iter().find_map(|way| {
+        let told = resume(way.client, said)?;
+        (told.line() == line).then_some(())?;
+        Some((way.client, SessionId::read(way.client, said)?))
+    })
+}
+
 #[cfg(test)]
 #[path = "resuming_test.rs"]
 mod tests;

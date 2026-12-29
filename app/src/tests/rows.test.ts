@@ -169,6 +169,11 @@ describe("whether an answer moves only its own row", () => {
     expect(inPlace(held, task("1", { description: "more", log: [] }), data)).toBe(true);
   });
 
+  it("says yes for a fresh task that carries references the row never holds", () => {
+    const referred = task("1", { referred: [{ id: "r" }] });
+    expect(inPlace(row("1", "p1"), referred, data)).toBe(true);
+  });
+
   it("says no for what moves a count or a place", () => {
     const held = row("1", "p1");
     expect(inPlace(held, task("1", { status: "done" }), data)).toBe(false);

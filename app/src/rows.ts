@@ -4,7 +4,7 @@ import { steady } from "./steady";
 
 // The same cut the core makes, so a row put in place by an answer reads as the core would send it.
 export const rowOf = (task: Task, print?: string): Row => {
-  const { description: _, marks: __, log, records, ...rest } = task;
+  const { description: _, marks: __, referred: ___, log, records, ...rest } = task;
   const quoted = [
     task.resolved?.entry,
     task.reopen_asked?.entry,
@@ -128,6 +128,7 @@ const LOOSE = new Set([
   "log",
   "records",
   "marks",
+  "referred",
   "steps",
   "volume",
   "grown_at",

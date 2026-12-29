@@ -72,6 +72,7 @@ pub mod placing;
 pub mod plugins;
 pub mod policies;
 pub mod printing;
+pub mod references;
 #[cfg(tisty_flag = "relay")]
 pub mod relaying;
 #[cfg(tisty_flag = "relay")]

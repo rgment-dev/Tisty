@@ -17,6 +17,8 @@ interface Props {
   onDoc?: (id: string) => void;
   onTask?: (id: string) => void;
   onError?: (problem: unknown) => void;
+  /** Moves when a reference does, which the task itself does not say. */
+  pointed?: number;
   papers?: readonly Filed[];
 }
 
@@ -32,6 +34,7 @@ export default function LayerView({
   onDoc,
   onTask,
   onError,
+  pointed,
   papers,
 }: Props) {
   switch (at.at) {
@@ -66,7 +69,14 @@ export default function LayerView({
       );
     case "history":
       return (
-        <LayerHistory task={task} lists={lists} step={at.step} onGo={onGo} onError={onError} />
+        <LayerHistory
+          task={task}
+          lists={lists}
+          step={at.step}
+          pointed={pointed}
+          onGo={onGo}
+          onError={onError}
+        />
       );
     default:
       return null;

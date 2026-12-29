@@ -31,6 +31,8 @@ export interface LogEntry {
   by?: string;
   via?: string;
   replaces?: string;
+  /** Written for a build that knows no references, which the list already shows. */
+  backing?: boolean;
 }
 
 export interface Volume {
@@ -71,6 +73,8 @@ export interface Task {
   order: string;
   description?: string;
   log?: LogEntry[];
+  /** As the log keeps them; `taskReferences` reads them for a person. */
+  referred?: unknown[];
   steps?: Step[];
   date?: DateSpec;
   deadline?: DateSpec;
@@ -355,21 +359,6 @@ export const unmark = (id: string, target: string): Promise<Task> =>
   invoke("unmark", { id, target });
 
 export const owed = (id: string): Promise<string[]> => invoke("owed", { id });
-
-export interface Trace {
-  kind: "doc" | "file" | "link" | "named" | "task";
-  target: string;
-  label?: string;
-  away?: boolean;
-  gone?: boolean;
-  bytes?: number;
-}
-
-export const taskLeft = (id: string): Promise<Trace[]> => invoke("task_left", { id });
-
-/** Whether the address kept still seems to hold a key. */
-export const taskRefer = (id: string, target: string, label?: string): Promise<boolean> =>
-  invoke("task_refer", { id, target, label });
 
 export const taskStory = (id: string): Promise<Story> => invoke("task_story", { id });
 

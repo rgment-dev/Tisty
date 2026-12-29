@@ -117,3 +117,42 @@ fn a_line_needs_no_quotes_and_splits_back_into_its_program_and_arguments() {
         assert_eq!(words[1..], way.args);
     }
 }
+
+#[test]
+fn the_line_of_every_agent_reads_back_as_that_agent_and_session() {
+    for client in clients() {
+        let line = told(client).line();
+        let (agent, session) = read(&line).unwrap();
+        assert_eq!((agent, session.as_str()), (client, ID), "{line}");
+    }
+}
+
+#[test]
+fn the_agents_that_can_be_resumed_are_the_ones_with_a_known_way() {
+    assert_eq!(clients().collect::<Vec<_>>(), KNOWN);
+}
+
+#[test]
+fn a_line_pasted_with_extra_spaces_reads_the_same() {
+    let (agent, session) = read(&format!("  codex   resume\t{ID}\n")).unwrap();
+    assert_eq!((agent, session.as_str()), ("codex", ID));
+}
+
+#[test]
+fn another_program_an_extra_argument_or_a_bad_id_reads_as_nothing() {
+    for line in [
+        String::new(),
+        ID.to_string(),
+        format!("vim --resume {ID}"),
+        format!("claude resume {ID}"),
+        format!("claude --resume {ID} --yolo"),
+        format!("sudo claude --resume {ID}"),
+        format!("claude --resume={ID}"),
+        format!("copilot --resume {ID}"),
+        "claude --resume abc123".to_string(),
+        "claude --resume".to_string(),
+        format!("claude --resume {ID};ls"),
+    ] {
+        assert_eq!(read(&line), None, "{line:?}");
+    }
+}

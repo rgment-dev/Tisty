@@ -1,5 +1,5 @@
 import { useAsked } from "../asked";
-import { openLink, type Task, taskLeft } from "../core";
+import { type Task, taskReferences } from "../core";
 import {
   type AheadWhy,
   isBranch,
@@ -11,10 +11,10 @@ import {
   stepNumber,
 } from "../layered";
 import { fill, perCount, t } from "../locales";
+import { nameOf } from "../refKinds";
 import { agentNamed } from "../who";
 import { ImportantMark, RecordRow, StageGlyph } from "./LayerBits";
 import { countsOf, holdsAPage, type Layer, layerOf } from "./LayerPages";
-import { named } from "./Left";
 import { stepStageWord } from "./layerWords";
 import Section from "./Section";
 import Written from "./Written";
@@ -205,8 +205,7 @@ export function PrSection({
   const onParts = new Set(layers?.onParts ?? []);
   const prs = partsOnly ? [] : recordsOf(task, "pr").filter((one) => !onParts.has(one.id));
   const parts = (layers?.parts ?? []).filter((part) => part.prs.length > 0);
-  const linked = layers?.linked ?? [];
-  if (prs.length === 0 && parts.length === 0 && linked.length === 0) return null;
+  if (prs.length === 0 && parts.length === 0) return null;
   const all = [...prs, ...parts.flatMap((part) => part.prs)];
   // An open branch with no pull request yet is said apart, as the MCP does, never counted as one.
   const published = all.filter((one) => !isBranch(one));
@@ -219,10 +218,7 @@ export function PrSection({
     .filter(Boolean)
     .join(" · ");
   // Only branches that have ended: nothing is open of what it holds.
-  const note =
-    all.length > 0
-      ? said || perCount("layerOpenOf", 0, { other: String(all.length) })
-      : perCount("layerLinkedOnly", linked.length);
+  const note = said || perCount("layerOpenOf", 0, { other: String(all.length) });
   return (
     <>
       <Section label={t("layerPrs")} note={note} />
@@ -237,31 +233,6 @@ export function PrSection({
           />
         ))}
       </ul>
-      {linked.length > 0 && (
-        <div className={all.length > 0 ? "mt-2" : undefined}>
-          {all.length > 0 && (
-            <p className="text-[12.5px] font-semibold text-soft">{t("layerLinkedPrs")}</p>
-          )}
-          <ul className="flex flex-col text-[13px]">
-            {linked.map((one) => (
-              <li
-                key={one.url}
-                className="flex flex-wrap items-baseline gap-x-2 border-t border-hair py-[7px] first:border-t-0"
-              >
-                <button
-                  type="button"
-                  onClick={() => void openLink(one.url).catch(() => undefined)}
-                  className="tabular-nums text-accent hover:underline"
-                >
-                  #{one.number}
-                </button>
-                <span className="min-w-0 flex-[1_1_220px] text-soft">{one.repo}</span>
-                <span className="text-[11.5px] text-faint">{t("layerLinkedNoStage")}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {parts.map((part) => (
         <div key={part.id} className="mt-2">
           <button
@@ -319,8 +290,7 @@ interface FinishedProps extends Props {
 }
 
 export function Finished({ task, layers, onGo, onDoc, onError }: FinishedProps) {
-  const asked = useAsked(() => taskLeft(task.id), [task.id], onError, true);
-  const left = Array.isArray(asked) ? asked : [];
+  const pointed = useAsked(() => taskReferences(task.id), [task.id], onError, true)?.own ?? [];
   const finished = layers?.finished;
   const said = finished?.word;
   const wasDropped = finished?.dropped ?? task.status === "dropped";
@@ -339,7 +309,7 @@ export function Finished({ task, layers, onGo, onDoc, onError }: FinishedProps) 
   const solved = issues.filter((one) => one.stage === "solved");
   const unsolved = issues.filter((one) => openStage(one.stage));
   const dropped = orderedSteps(task).filter((one) => one.dropped);
-  const docs = left.filter((one) => one.kind === "doc" && !one.gone);
+  const docs = pointed.filter((one) => one.kind === "doc" && !one.gone);
   const issueRows = (all: typeof issues) =>
     all.map((record) => (
       <RecordRow key={record.id} record={record} why step={stepLinkOf(task, record.step, onGo)} />
@@ -429,12 +399,12 @@ export function Finished({ task, layers, onGo, onDoc, onError }: FinishedProps) 
           <b className="font-semibold">{t("layerToLiving")}</b>
           {docs.map((one) => (
             <button
-              key={one.target}
+              key={one.id}
               type="button"
-              onClick={() => onDoc?.(one.target.replace("tisty:doc/", ""))}
+              onClick={() => onDoc?.((one.target ?? "").replace("tisty:doc/", ""))}
               className="text-accent hover:underline"
             >
-              {named(one)}
+              {nameOf(one)}
             </button>
           ))}
         </p>

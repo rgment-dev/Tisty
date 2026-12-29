@@ -11,7 +11,10 @@ const SETTLES = 150;
 const SHOWN = 30;
 
 // Typing asks on every key; the last answer stays in sight until the words written now are answered.
-const useFound = (word: string, onError?: (problem: unknown) => void): Task[] | null => {
+export const useFoundTasks = (
+  word: string,
+  onError?: (problem: unknown) => void,
+): Task[] | null => {
   const [found, setFound] = useState<Task[] | null>(null);
   const failed = useRef(onError);
   failed.current = onError;
@@ -45,7 +48,7 @@ export default function TaskPick({
   onError?: (problem: unknown) => void;
 }) {
   const [word, setWord] = useState("");
-  const found = useFound(word, onError);
+  const found = useFoundTasks(word, onError);
   const rows = (found ?? [])
     .filter((task) => task.id !== except)
     .map((task) => ({

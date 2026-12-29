@@ -5,9 +5,10 @@ import { carrying } from "../carrying";
 import type { Task } from "../core";
 import { type DeskActs, DeskActsProvider } from "../desk";
 import { draftOf, letDraftGo } from "../drafts";
+import { useReferences } from "../pointing";
 import { cut } from "../saving";
 import Detail from "../ui/Detail";
-import Left from "../ui/Left";
+import References from "../ui/References";
 import TaskWords from "../ui/TaskWords";
 
 const KEY = "task:one";
@@ -52,11 +53,14 @@ vi.mock("@tauri-apps/api/core", () => ({
         ipc.moved = false;
         ipc.disk = `${ipc.disk}${String(args.mine)}`;
         return true;
-      case "task_refer":
+      case "task_reference_read":
+        return { kind: "web" };
+      case "task_reference_put":
         if (ipc.refuses) throw { code: ipc.refuses };
-        return null;
+        return {};
+      case "task_references":
+        return { own: [], parts: [], agents: {} };
       case "task_step_dates":
-      case "task_left":
         return [];
       default:
         return null;
@@ -235,16 +239,24 @@ describe("a round that ends while the person still types on a task's page", () =
   });
 });
 
+const referred = task();
+
+function Referring() {
+  const { found, again } = useReferences(referred, 0);
+  return <References task={referred} found={found} onAgain={again} onError={() => {}} />;
+}
+
 describe("a reference added to a task", () => {
   const refers = async () => {
-    await opened(() => <Left task="one" refers onError={() => {}} />);
+    await opened(() => <Referring />);
     fireEvent.click(screen.getByRole("button", { name: "+ Add a reference" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Web address" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: /paste a link/i }), {
       target: { value: "https://example.org" },
     });
+    await pass(500);
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await pass(60_000);
-    expect(sent("task_refer")).toHaveLength(1);
+    expect(sent("task_reference_put")).toHaveLength(1);
   };
 
   it("is carried once", async () => {
@@ -285,7 +297,7 @@ describe("the references of a task", () => {
     await pass(10_000);
 
     expect(sent("doc_write")).toHaveLength(1);
-    const asked = ipc.calls.findIndex((one) => one.cmd === "task_left");
+    const asked = ipc.calls.findIndex((one) => one.cmd === "task_references");
     expect(asked).toBeGreaterThan(ipc.calls.findIndex((one) => one.cmd === "doc_write"));
   });
 });

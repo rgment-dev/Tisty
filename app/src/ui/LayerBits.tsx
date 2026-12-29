@@ -113,7 +113,7 @@ export function ImportantMark({ whole }: { whole?: boolean }) {
 }
 
 export const prNumber = (record: TaskRecord): string | null => {
-  const found = /\/(?:pull|merge_requests|pulls)\/(\d+)/.exec(record.url ?? "");
+  const found = /\/(?:pull|merge_requests|pulls|issues|work_items)\/(\d+)/.exec(record.url ?? "");
   return found ? `#${found[1]}` : null;
 };
 

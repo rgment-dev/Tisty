@@ -1,13 +1,17 @@
 import { type ReactNode, useState } from "react";
 import { useAsked } from "../asked";
-import { partsOf, type Task, type Whole } from "../core";
+import { type PartReferences, partsOf, REF_KINDS, type Task, type Whole } from "../core";
 import { fill, t } from "../locales";
+import { kindCount, kindFigure } from "../refKinds";
 import { discardedSaid, leftOpenOf } from "./AgentWord";
+import Glyph from "./Glyph";
 import StepCount from "./StepCount";
 
 interface Props {
   task: Task;
   whole?: Whole;
+  /** What each part points at, by kind. */
+  holds?: readonly PartReferences[];
   onAdd?: (title: string) => void;
   beside?: ReactNode;
   onOpen: (id: string) => void;
@@ -15,7 +19,16 @@ interface Props {
   onError?: (problem: unknown) => void;
 }
 
-export default function Parts({ task, whole, onAdd, beside, onOpen, onComplete, onError }: Props) {
+export default function Parts({
+  task,
+  whole,
+  holds,
+  onAdd,
+  beside,
+  onOpen,
+  onComplete,
+  onError,
+}: Props) {
   const parts =
     useAsked(
       () => (whole ? partsOf(task.id) : Promise.resolve([])),
@@ -30,7 +43,13 @@ export default function Parts({ task, whole, onAdd, beside, onOpen, onComplete, 
   return (
     <>
       {open.map((part) => (
-        <Row key={part.id} part={part} onOpen={onOpen} onComplete={onComplete} />
+        <Row
+          key={part.id}
+          part={part}
+          kinds={holds?.find((one) => one.part === part.id)?.kinds}
+          onOpen={onOpen}
+          onComplete={onComplete}
+        />
       ))}
       {closed.length > 0 && (
         <button
@@ -47,7 +66,13 @@ export default function Parts({ task, whole, onAdd, beside, onOpen, onComplete, 
       )}
       {closedShown &&
         closed.map((part) => (
-          <Row key={part.id} part={part} onOpen={onOpen} onComplete={onComplete} />
+          <Row
+            key={part.id}
+            part={part}
+            kinds={holds?.find((one) => one.part === part.id)?.kinds}
+            onOpen={onOpen}
+            onComplete={onComplete}
+          />
         ))}
       {(onAdd || beside) && (
         <div className="relative flex items-center gap-2.5 py-1">
@@ -91,10 +116,12 @@ const setAside = (part: Task) => {
 
 function Row({
   part,
+  kinds,
   onOpen,
   onComplete,
 }: {
   part: Task;
+  kinds?: PartReferences["kinds"];
   onOpen: (id: string) => void;
   onComplete: (id: string, title: string) => void;
 }) {
@@ -139,6 +166,22 @@ function Row({
       {left && (
         <span data-left-open="" className="basis-full pl-[25px] text-[11.5px] text-hue-amber">
           {left}
+        </span>
+      )}
+      {kinds && (
+        <span className="flex basis-full flex-wrap gap-x-2.5 pl-[25px] text-[11.5px] tabular-nums text-faint">
+          {REF_KINDS.filter((kind) => kinds[kind]).map((kind) => (
+            <span
+              key={kind}
+              role="img"
+              aria-label={kindCount(kind, kinds[kind] ?? 0)}
+              title={kindCount(kind, kinds[kind] ?? 0)}
+              className="flex items-center gap-1"
+            >
+              <Glyph name={kindFigure(kind)} className="h-[13px] w-[13px]" />
+              {kinds[kind]}
+            </span>
+          ))}
         </span>
       )}
     </div>
