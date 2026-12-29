@@ -1,0 +1,364 @@
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use super::file::{self, Read, named};
+use super::{Base, Draft, Holding, Sent, WhenClosed};
+use crate::Result;
+
+// Past these, the draft is written whole again so that reading it stays quick.
+const LINES: usize = 1000;
+const DEVICE: Duration = Duration::from_secs(1);
+
+/// The last texts of a draft a page may have taken.
+const TOLD: usize = 8;
+
+/// A text a page may be writing over.
+#[derive(Debug, Clone)]
+pub(super) struct Known {
+    pub text: String,
+    /// What the place said under it: older than it could be is safe, newer is not.
+    pub base: Option<Base>,
+    /// What of it goes in the save now out.
+    out: Option<String>,
+    print: String,
+}
+
+impl Known {
+    pub fn of(draft: &Draft) -> Self {
+        Self {
+            print: draft.print(),
+            text: draft.text.clone(),
+            base: draft.base.clone(),
+            out: draft.sent.as_ref().map(|sent| sent.text.clone()),
+        }
+    }
+
+    pub fn place(base: &Base) -> Self {
+        Self {
+            text: base.text.clone(),
+            base: Some(base.clone()),
+            out: None,
+            print: base.print.clone(),
+        }
+    }
+
+    /// Words nobody can say what they were written over.
+    pub fn loose(text: &str, base: Option<&Base>) -> Self {
+        Self {
+            text: text.to_owned(),
+            base: base.cloned(),
+            out: None,
+            print: String::new(),
+        }
+    }
+
+    /// What a page wrote over this.
+    pub fn with(&self, text: &str) -> Self {
+        Self {
+            text: text.to_owned(),
+            print: String::new(),
+            ..self.clone()
+        }
+    }
+}
+
+/// What one page and one draft have told each other.
+#[derive(Debug, Default)]
+struct Page {
+    print: Option<String>,
+    said: Option<Known>,
+    told: VecDeque<Known>,
+    closed: WhenClosed,
+}
+
+impl Page {
+    fn told(&mut self, one: Known) {
+        self.told.retain(|other| other.print != one.print);
+        self.told.push_back(one);
+        while self.told.len() > TOLD {
+            self.told.pop_front();
+        }
+    }
+
+    fn every(&mut self) -> impl Iterator<Item = &mut Known> {
+        self.said.iter_mut().chain(self.told.iter_mut())
+    }
+}
+
+#[derive(Debug)]
+pub(super) enum Over {
+    /// What the page said, or a text of the draft it took.
+    Held(Known),
+    /// What the place says, read apart from the draft.
+    Place(Base),
+}
+
+/// A draft with nothing left to hold, which a page may still go on with.
+#[derive(Debug, Clone)]
+pub(super) struct Rest {
+    pub draft: Draft,
+    /// It was on the disk once, so it takes no new room.
+    pub begun: bool,
+}
+
+/// Only of this run: every word is on the disk before it is answered. Each draft goes by its file.
+#[derive(Default)]
+pub(super) struct Live {
+    open: HashMap<PathBuf, Read>,
+    pages: HashMap<String, HashMap<PathBuf, Page>>,
+    went: HashMap<(String, String), String>,
+    rests: HashMap<PathBuf, Rest>,
+    waited: HashMap<PathBuf, Instant>,
+    /// Those whose last words the device may not have yet.
+    unsure: HashSet<PathBuf>,
+}
+
+impl Live {
+    fn page(&self, home: &Path, id: &str, writer: &str) -> Option<&Page> {
+        self.pages.get(writer)?.get(&named(home, id))
+    }
+
+    /// What these words were written over: what the page said last, unless its print says it took another text since.
+    pub fn over(
+        &self,
+        home: &Path,
+        writer: &str,
+        was: &Draft,
+        print: Option<&str>,
+        place: Option<&Base>,
+    ) -> Option<Over> {
+        let page = self.page(home, &was.id, writer);
+        let own = page.filter(|page| print.is_none() || print == page.print.as_deref());
+        if let Some(said) = own.and_then(|page| page.said.clone()) {
+            return Some(Over::Held(said));
+        }
+        let Some(print) = print else {
+            return was.base.clone().map(Over::Place);
+        };
+        let took = page.and_then(|page| page.told.iter().find(|one| one.print == print));
+        let took = took.cloned().or_else(|| {
+            let kept = Known::of(was);
+            (kept.print == print).then_some(kept)
+        });
+        let place = || place.filter(|base| base.print == print).cloned();
+        took.map(Over::Held).or_else(|| place().map(Over::Place))
+    }
+
+    pub fn said(
+        &mut self,
+        home: &Path,
+        writer: &str,
+        said: Known,
+        over: &Holding<'_>,
+        now: &Draft,
+    ) {
+        let page = self.pages.entry(writer.to_owned()).or_default();
+        let page = page.entry(named(home, &now.id)).or_default();
+        page.print = over.print.map(str::to_owned);
+        page.said = Some(said);
+        page.closed = over.closed;
+        page.told(Known::of(now));
+    }
+
+    pub fn told(&mut self, home: &Path, writer: &str, now: &Draft) {
+        let page = self.pages.entry(writer.to_owned()).or_default();
+        let page = page.entry(named(home, &now.id)).or_default();
+        page.told(Known::of(now));
+    }
+
+    /// What was under the last words of a page, for when their draft is gone.
+    pub fn under(&self, home: &Path, id: &str, writer: &str) -> Option<Base> {
+        self.page(home, id, writer)?.said.as_ref()?.base.clone()
+    }
+
+    /// The most careful of all who have it open: one page never saves what another asked to keep.
+    pub fn closing(&self, home: &Path, id: &str, writer: &str, said: WhenClosed) -> WhenClosed {
+        let at = named(home, id);
+        let others = self.pages.iter().filter(|(who, _)| *who != writer);
+        let others = others.filter_map(|(_, page)| page.get(&at));
+        let asked = others
+            .filter(|page| page.said.is_some())
+            .map(|page| page.closed);
+        asked.fold(said, WhenClosed::max)
+    }
+
+    pub fn landed(&mut self, home: &Path, id: &str) {
+        let at = named(home, id);
+        for page in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
+            for one in page.every() {
+                if let Some(out) = one.out.take() {
+                    one.base = Some(Base::of(&out));
+                }
+            }
+        }
+    }
+
+    pub fn rest(&self, home: &Path, id: &str) -> Option<&Rest> {
+        self.rests.get(&named(home, id))
+    }
+
+    pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool) {
+        self.rests
+            .insert(named(home, &draft.id), Rest { draft, begun });
+    }
+
+    /// The page goes on under a name whose words were not its own, and its own are in another.
+    pub fn went(&mut self, from: &str, writer: &str, to: &str) {
+        self.went
+            .insert((writer.to_owned(), from.to_owned()), to.to_owned());
+    }
+
+    pub fn gone_to(&self, id: &str, writer: &str) -> String {
+        let mut at = id.to_owned();
+        while let Some(next) = self.went.get(&(writer.to_owned(), at.clone())) {
+            at.clone_from(next);
+        }
+        at
+    }
+
+    pub fn closed(&mut self, writer: &str) {
+        for at in self.pages.remove(writer).unwrap_or_default().into_keys() {
+            if self.unsure.remove(&at) {
+                let _ = file::reached(&at);
+            }
+        }
+        self.went.retain(|(who, _), _| who != writer);
+    }
+
+    pub fn read(&mut self, home: &Path, id: &str) -> Result<Option<Draft>> {
+        let at = named(home, id);
+        let bytes = match std::fs::metadata(&at) {
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
+                self.open.remove(&at);
+                return Ok(None);
+            }
+            about => about?.len(),
+        };
+        if let Some(held) = self.open.get(&at).filter(|held| held.bytes == bytes) {
+            return Ok(Some(held.draft.clone()));
+        }
+        let read = file::read(home, id)?;
+        let draft = read.as_ref().map(|read| read.draft.clone());
+        match read {
+            Some(read) => self.open.insert(at, read),
+            None => self.open.remove(&at),
+        };
+        Ok(draft)
+    }
+
+    pub fn every(&mut self, home: &Path) -> Result<Vec<Draft>> {
+        let mut all = Vec::new();
+        for id in file::ids(home)? {
+            all.extend(self.read(home, &id)?);
+        }
+        all.sort_by(|one, other| (other.at, &other.id).cmp(&(one.at, &one.id)));
+        Ok(all)
+    }
+
+    /// The page's own first, then the last one written there. A block that reads otherwise is another one, moved here.
+    pub fn in_the_same_place(
+        &mut self,
+        home: &Path,
+        said: &Holding<'_>,
+        writer: &str,
+    ) -> Result<Option<Draft>> {
+        let own = |live: &Self, one: &Draft| {
+            let page = live.page(home, &one.id, writer);
+            page.is_some_and(|page| page.said.is_some())
+        };
+        let mut all = self.every(home)?;
+        all.retain(|one| {
+            let reads = match (&one.base, said.base) {
+                (Some(was), Some(now)) => was.text == now.text,
+                _ => true,
+            };
+            one.to == *said.to && (one.to.weaves() || reads)
+        });
+        let at = all.iter().position(|one| own(self, one)).unwrap_or(0);
+        Ok((!all.is_empty()).then(|| all.swap_remove(at)))
+    }
+
+    pub fn whole(&mut self, home: &Path, draft: &Draft) -> Result<()> {
+        let at = named(home, &draft.id);
+        let read = file::whole(home, draft)?;
+        self.open.insert(at.clone(), read);
+        self.unsure.remove(&at);
+        self.rests.remove(&at);
+        self.waited.insert(at, Instant::now());
+        Ok(())
+    }
+
+    /// Only the change goes to the disk, unless more than the words moved or the file cannot take one more line.
+    pub fn changed(&mut self, home: &Path, was: &Draft, now: &Draft) -> Result<()> {
+        let same_head = was.to == now.to && was.base == now.base && was.closed == now.closed;
+        if same_head && was.text == now.text {
+            return Ok(());
+        }
+        let at = named(home, &now.id);
+        let room = |read: &Read| read.clean && read.lines < LINES;
+        if !same_head || !self.open.get(&at).is_some_and(room) {
+            return self.whole(home, now);
+        }
+        let line = file::typed(&was.text, now)?;
+        let wait = self
+            .waited
+            .get(&at)
+            .is_none_or(|since| since.elapsed() >= DEVICE);
+        self.followed(home, now, &line, wait)
+    }
+
+    pub fn sent(&mut self, home: &Path, held: Draft, sent: Sent) -> Result<()> {
+        let line = file::sent(&sent, &held.text)?;
+        // Words typed since the save was decided do not go with it.
+        let (whole, words) = (sent.text == held.text, sent.text.clone());
+        let now = Draft {
+            sent: Some(sent),
+            ..held
+        };
+        let at = named(home, &now.id);
+        if self.open.get(&at).is_some_and(|read| read.clean) {
+            self.followed(home, &now, &line, true)?;
+        } else {
+            self.whole(home, &now)?;
+        }
+        for page in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
+            for one in page.every() {
+                let goes = whole || one.text == words;
+                one.out = goes.then(|| one.text.clone());
+            }
+        }
+        Ok(())
+    }
+
+    // A line that may be half written is one nothing may follow: the draft is written whole over it.
+    fn followed(&mut self, home: &Path, now: &Draft, line: &[u8], wait: bool) -> Result<()> {
+        let at = named(home, &now.id);
+        if file::followed_by(home, &now.id, line, wait).is_err() {
+            self.open.remove(&at);
+            return self.whole(home, now);
+        }
+        if let Some(read) = self.open.get_mut(&at) {
+            read.draft = now.clone();
+            read.lines += 1;
+            read.bytes += line.len() as u64;
+        }
+        if wait {
+            self.unsure.remove(&at);
+            self.waited.insert(at, Instant::now());
+        } else {
+            self.unsure.insert(at);
+        }
+        Ok(())
+    }
+
+    pub fn taken_away(&mut self, home: &Path, id: &str) -> Result<()> {
+        file::gone(home, id)?;
+        let at = named(home, id);
+        self.open.remove(&at);
+        self.waited.remove(&at);
+        self.unsure.remove(&at);
+        self.rests.remove(&at);
+        Ok(())
+    }
+}

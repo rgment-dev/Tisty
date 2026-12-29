@@ -5,6 +5,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
 import { pluginCaptured, pluginsOpen } from "../api/plugins";
 import PluginAsking from "../ui/PluginAsking";
+import PluginSending from "../ui/PluginSending";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { marksHooks } from "./agentsMarking";
@@ -440,6 +441,7 @@ export default function PluginHost({
       <PluginSheetAsk />
       <PluginRunning />
       <PluginAsking />
+      <PluginSending />
     </>
   );
 }
