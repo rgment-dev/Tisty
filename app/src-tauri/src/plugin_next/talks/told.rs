@@ -13,6 +13,8 @@ use super::covering::{Cover, HALF_A_LINE, hides};
 const PAGE: usize = 300_000;
 const PATHS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1_000;
+/// What begins at its own beginning.
+const WHOLE: (bool, &str) = (false, "");
 
 /// A part of a conversation, as it was when it was looked at.
 pub struct Part {
@@ -94,7 +96,8 @@ impl Part {
             let known = |hidden: &mut Hidden<'_>, text: &str| hidden.over(&id, text, Hides::Known);
             match one.kind {
                 Kind::Said(ref text) | Kind::Thought(ref text) | Kind::Earlier(ref text) => {
-                    let text = hidden.lines(&id, text, one.starts_midway, one.end, Hides::Known);
+                    let begins = (one.starts_midway, one.before.as_str());
+                    let text = hidden.lines(&id, text, begins, one.end, Hides::Known);
                     // Nothing of it can be told yet, and it is told again as soon as it changes.
                     if text.is_empty() && one.end == End::Open {
                         continue;
@@ -125,7 +128,7 @@ impl Part {
                     items.extend(all.enumerate().map(|(nth, one)| {
                         let id = format!("{id}.{nth}");
                         TalkPiece::Command {
-                            text: hidden.over(&id, &one.text, Hides::Known),
+                            text: short(hidden.over(&id, &one.text, Hides::Known)),
                             name: one.name,
                             id,
                         }
@@ -171,7 +174,14 @@ impl Hidden<'_> {
     }
 
     /// Only its whole lines, but to whom may have the passwords: half of one reads as any other word.
-    fn lines(&mut self, place: &str, text: &str, midway: bool, end: End, hides: Hides) -> String {
+    fn lines(
+        &mut self,
+        place: &str,
+        text: &str,
+        (midway, before): (bool, &str),
+        end: End,
+        hides: Hides,
+    ) -> String {
         if self.cover.is_off() {
             return text.to_owned();
         }
@@ -184,7 +194,8 @@ impl Hidden<'_> {
             End::Open | End::Cut => whole_lines(&text[from..]),
         };
         let left = end == End::Cut && from + whole.len() < text.len();
-        let mut said = self.over(place, whole, hides);
+        let (mut said, many) = self.cover.over_after(before, place, whole, hides);
+        self.many += many;
         if from > 0 {
             self.many += 1;
             said.insert_str(0, &format!("{HALF_A_LINE}\n"));
@@ -202,10 +213,10 @@ fn offered(mut options: Vec<TalkOption>, hidden: &mut Hidden<'_>) -> Vec<TalkOpt
     let cover = hidden.cover;
     options.retain(|one| cover.leaves(&one.option) && cover.leaves(&one.value));
     for one in &mut options {
-        one.title = hidden.over("option", &one.title, Hides::Known);
+        one.title = short(hidden.over("option", &one.title, Hides::Known));
         one.values.retain(|it| cover.leaves(&it.value));
         for it in &mut one.values {
-            it.title = hidden.over("value", &it.title, Hides::Known);
+            it.title = short(hidden.over("value", &it.title, Hides::Known));
         }
     }
     options
@@ -223,7 +234,7 @@ fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
         _ if tool.unended => End::Cut,
         Step::Done | Step::Failed => End::Whole,
     };
-    let about = tool.paths.iter().chain([&tool.title]);
+    let about = tool.paths.iter().chain(&tool.from).chain([&tool.title]);
     let hides_all = hides(about.map(String::as_str));
     let at = |part: &str, nth: usize| format!("{id} {part} {nth}");
     let paths = tool.paths.iter().take(PATHS_AT_MOST).enumerate();
@@ -234,8 +245,8 @@ fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
             was: one
                 .was
                 .as_ref()
-                .map(|was| hidden.lines(&at("was", nth), was, false, end, hides)),
-            now: hidden.lines(&at("now", nth), &one.now, false, end, hides),
+                .map(|was| hidden.lines(&at("was", nth), was, WHOLE, end, hides)),
+            now: hidden.lines(&at("now", nth), &one.now, WHOLE, end, hides),
         }
     });
     let diffs = diffs.collect();
@@ -250,7 +261,7 @@ fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
         output: tool
             .output
             .as_ref()
-            .map(|text| hidden.lines(&at("output", 0), text, false, end, hides_all)),
+            .map(|text| hidden.lines(&at("output", 0), text, WHOLE, end, hides_all)),
         id,
     }
 }

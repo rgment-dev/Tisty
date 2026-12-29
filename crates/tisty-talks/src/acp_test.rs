@@ -36,11 +36,10 @@ fn a_long_text_is_cut_between_characters() {
 }
 
 #[test]
-fn what_does_not_fit_is_cut_by_whole_lines_or_else_by_whole_words() {
+fn what_does_not_fit_is_cut_by_whole_lines() {
     let fit = |said: &str| fitting(said.to_owned(), 12).0;
     assert_eq!(fit("one two\nhunter2"), "one two");
-    assert_eq!(fit("one two hunter2"), "one two");
-    assert_eq!(fit("hunter2hunter2"), "");
+    assert_eq!(fit("one two hunter2"), "");
     assert_eq!(fit("one\ntwo"), "one\ntwo");
 }
 

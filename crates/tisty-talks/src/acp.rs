@@ -13,6 +13,7 @@ const STEPS_AT_MOST: usize = 200;
 const OFFERED_AT_MOST: usize = 500;
 const ANSWERS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1024;
+const LONGEST_TITLE: usize = 16 * 1024;
 const LONGEST_PATH: usize = 4096;
 /// Blank enough to push what comes after it out of sight.
 const BLANK_AT_MOST: usize = 100;
@@ -27,7 +28,7 @@ fn name(of: &Value, key: &str) -> Option<String> {
 }
 
 fn title(of: &Value, key: &str) -> Option<String> {
-    Some(fitting(text(of, key)?, LONGEST_NAME).0)
+    Some(fitting(text(of, key)?, LONGEST_TITLE).0)
 }
 
 fn all<'a>(of: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> + use<'a> {
@@ -190,15 +191,13 @@ fn cut(said: String) -> (String, bool) {
     fitting(said, TEXT_AT_MOST)
 }
 
-/// As much of it as fits, by whole lines or at least whole words: half a password reads as any other word.
+/// As much of it as fits, by whole lines: half a password reads as any other word.
 fn fitting(mut said: String, most: usize) -> (String, bool) {
     if said.len() <= most {
         return (said, false);
     }
     let fits = &said[..said.floor_char_boundary(most)];
-    let words = || fits.rfind(char::is_whitespace);
-    let ends = fits.rfind('\n').or_else(words).unwrap_or_default();
-    said.truncate(ends);
+    said.truncate(fits.rfind('\n').unwrap_or_default());
     (said, true)
 }
 
@@ -233,6 +232,7 @@ pub fn no_tool() -> Tool {
         output: None,
         cut: false,
         unended: false,
+        from: Vec::new(),
     }
 }
 
@@ -253,7 +253,8 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     }
     if let Some(status) = said["status"].as_str() {
         tool.step = step(status);
-        tool.unended = false;
+        // With no word of what it brought, that is still what it was as it was left.
+        tool.unended &= !said["content"].is_array();
     }
     if said["locations"].is_array() {
         let paths = all(said, "locations").filter_map(path);
@@ -282,6 +283,7 @@ fn content_told(tool: &mut Tool, said: &Value) {
     };
     let mut output = String::new();
     tool.diffs.clear();
+    tool.from.clear();
     for one in all(said, "content") {
         match one["type"].as_str() {
             Some("diff") if tool.diffs.len() < DIFFS_AT_MOST => {
@@ -310,6 +312,7 @@ fn content_told(tool: &mut Tool, said: &Value) {
                 };
                 tool.cut |= odd(from, Value::is_string);
                 let from = from.as_str();
+                tool.from.extend(from.map(str::to_owned));
                 let said = from.map_or_else(|| said.to_owned(), |from| format!("{from}\n{said}"));
                 let (said, short) = keep(said);
                 tool.cut |= short;

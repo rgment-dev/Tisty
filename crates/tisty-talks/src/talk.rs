@@ -169,6 +169,7 @@ impl Talk {
     pub fn begin(way: &Way, errand: Errand) -> Self {
         let mut talk = Self {
             way: *way,
+            log: Log::of(matches!(errand, Errand::Talk { cut: true, .. })),
             errand,
             state: State::Opening,
             can: Greeted::default(),
@@ -177,7 +178,6 @@ impl Talk {
             mode: None,
             offered: Vec::new(),
             moved: false,
-            log: Log::default(),
             asks: Vec::new(),
             calls: HashMap::new(),
             calls_weigh: 0,
@@ -342,6 +342,7 @@ impl Talk {
             return;
         }
         self.stopping = true;
+        self.log.stops(true);
         if let Some(session) = &self.session {
             let session = json!({ "sessionId": session });
             self.out.push(wire::telling("session/cancel", session));
@@ -425,6 +426,9 @@ impl Talk {
         self.waits.clear();
         self.log.said_all(false);
         self.log.unfinished_failed();
+        if self.state == State::Opening {
+            self.doubt();
+        }
         self.state = State::Closed(why);
     }
 
@@ -538,9 +542,7 @@ impl Talk {
         self.chosen(said);
         self.log.said_all(true);
         self.log.unfinished_failed();
-        if matches!(self.errand, Errand::Talk { cut: true, .. }) {
-            self.log.doubted();
-        }
+        self.doubt();
         self.voice = None;
         // Even one gone on with is put in it: it comes back in the mode it was left in.
         let asks = self.way.asks.filter(|_| self.known() && !self.asks_first());
@@ -558,6 +560,23 @@ impl Talk {
             self.ask(Waits::Mode, "session/set_mode", set);
         } else {
             self.state = State::Resting;
+        }
+    }
+
+    fn doubt(&mut self) {
+        if matches!(self.errand, Errand::Talk { cut: true, .. }) {
+            self.log.doubted();
+        }
+    }
+
+    pub fn is_midway_at_rest(&self) -> bool {
+        self.state == State::Resting && self.log.is_speaking()
+    }
+
+    /// What it said with nobody asking is said to its end, once it has been quiet for a while.
+    pub fn settle(&mut self) {
+        if self.state == State::Resting {
+            self.log.said_all(true);
         }
     }
 
@@ -617,7 +636,8 @@ impl Talk {
         let ended = answer
             .as_ref()
             .is_ok_and(|said| said["stopReason"] == "end_turn");
-        self.log.said_all(ended && !self.stopping);
+        self.log.said_all(ended);
+        self.log.stops(false);
         self.stopping = false;
         self.voice = None;
         self.log.unfinished_failed();
@@ -855,12 +875,14 @@ impl Talk {
         let id = self
             .log
             .named(&format!("tool {call}"), || Kind::Did(acp::no_tool()));
+        let stopping = self.stopping;
         self.log.change(id, |kind| {
             if let Kind::Did(tool) = kind {
                 if first {
                     *tool = acp::no_tool();
                 }
                 acp::tool_told(tool, said);
+                tool.unended |= stopping;
             }
         });
     }

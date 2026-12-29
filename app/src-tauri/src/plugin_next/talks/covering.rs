@@ -3,7 +3,7 @@
 use std::hash::{BuildHasher, RandomState};
 use std::sync::LazyLock;
 
-use tisty_core::api::sharing::veiled::{Hides, Seal, veiled};
+use tisty_core::api::sharing::veiled::{Hides, Seal, Veiler};
 
 /// In the place of a line there is only half of.
 pub const HALF_A_LINE: &str = "••••••••";
@@ -34,11 +34,18 @@ impl Cover {
 
     /// The text at that place with what is secret covered, and how many were.
     pub fn over(&self, place: &str, text: &str, hides: Hides) -> (String, u32) {
+        self.over_after("", place, text, hides)
+    }
+
+    /// The same for what goes on with other lines, in which a password of many may have begun.
+    pub fn over_after(&self, before: &str, place: &str, text: &str, hides: Hides) -> (String, u32) {
         if self.off || text.is_empty() {
             return (text.to_owned(), 0);
         }
         let seal = Seal::new(*KEY, format!("talk {} {place}", self.talk));
-        let covered = veiled(text, hides, &seal);
+        let mut veiler = Veiler::new(hides, seal);
+        veiler.part(before);
+        let covered = veiler.part(text);
         let many = u32::try_from(covered.found.len()).unwrap_or(u32::MAX);
         (covered.text, many)
     }

@@ -128,6 +128,71 @@ fn half_a_password_is_never_told_however_the_words_end() {
 }
 
 #[test]
+fn half_a_password_is_not_told_by_what_comes_after_it_was_told_to_stop() {
+    let half = "one\nit ends in hunter2hun";
+    let afters: [fn(&mut Talk); 4] = [
+        |talk| {
+            let content = json!({ "type": "text", "text": "hm" });
+            let said = json!({ "sessionUpdate": "agent_thought_chunk", "content": content });
+            update(talk, said);
+        },
+        |talk| update(talk, tool("completed", "run", "ok\n")),
+        |talk| {
+            let ends = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "2", "status": "failed" });
+            update(talk, ends);
+        },
+        |_| {},
+    ];
+    for after in afters {
+        let mut talk = working();
+        let mut runs = tool("in_progress", "run", half);
+        runs["toolCallId"] = "2".into();
+        update(&mut talk, runs);
+        says(&mut talk, half);
+        talk.stop();
+        after(&mut talk);
+        assert!(!all(&told(&talk, 0, false)).contains("hunter2hun"));
+        turn_ends(&mut talk, "cancelled");
+        let late = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "2", "status": "completed" });
+        update(&mut talk, late);
+        assert!(!all(&told(&talk, 0, false)).contains("hunter2hun"));
+        assert!(talk.log().was_cut());
+    }
+}
+
+#[test]
+fn a_key_of_many_lines_is_covered_in_the_piece_it_goes_on_in() {
+    let mut talk = working();
+    let line = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj";
+    let before = "an ordinary line of words\n".repeat(262_100 / 26);
+    let key = format!(
+        "-----BEGIN PRIVATE KEY-----\n{}",
+        format!("{line}\n").repeat(26)
+    );
+    says(&mut talk, &format!("{before}{key}"));
+    says(&mut talk, "-----END PRIVATE KEY-----\nafter\n");
+    turn_ends(&mut talk, "end_turn");
+
+    let part = told(&talk, 0, false);
+    assert!(part.items.len() > 2, "it takes more than one piece");
+    assert!(!all(&part).contains(line) && all(&part).contains("after"));
+}
+
+#[test]
+fn what_is_said_at_rest_is_told_whole_once_it_is_quiet() {
+    let mut talk = working();
+    turn_ends(&mut talk, "end_turn");
+    says(&mut talk, "one more thing");
+    let early = told(&talk, 0, false);
+    assert!(!all(&early).contains("one more thing"));
+
+    assert!(talk.is_midway_at_rest());
+    talk.settle();
+
+    assert!(all(&told(&talk, early.next.unwrap(), false)).contains("one more thing"));
+}
+
+#[test]
 fn a_line_too_long_for_one_piece_is_told_in_neither_half() {
     let mut talk = working();
     says(&mut talk, &format!("{}hunter2", "x".repeat(262_140)));
@@ -190,6 +255,18 @@ fn every_value_of_a_file_of_variables_is_covered() {
 }
 
 #[test]
+fn every_value_is_covered_when_only_where_it_was_read_from_says_so() {
+    let mut talk = working();
+    let from = json!({ "uri": "file:///p/.env", "text": "FOO=zebra77" });
+    let content =
+        json!([{ "type": "content", "content": { "type": "resource", "resource": from } }]);
+    let call = json!({ "sessionUpdate": "tool_call", "toolCallId": "1", "title": "Read",
+        "status": "completed", "content": content });
+    update(&mut talk, call);
+    assert!(!all(&told(&talk, 0, false)).contains("zebra77"));
+}
+
+#[test]
 fn a_private_key_is_covered_from_its_first_line_as_it_comes() {
     let mut talk = working();
     says(
@@ -239,7 +316,7 @@ fn a_reader_is_never_held_back_by_what_is_still_going_on() {
 
 #[test]
 fn one_gone_on_with_that_was_cut_tells_no_line_that_may_be_half() {
-    for cut in [false, true] {
+    for (cut, ends) in [(false, false), (true, false), (true, true)] {
         let errand = Errand::Talk {
             folder: "room".into(),
             resume: Some("s".to_owned()),
@@ -253,7 +330,12 @@ fn one_gone_on_with_that_was_cut_tells_no_line_that_may_be_half() {
         );
         says(&mut talk, "one\nit ends in hunter2hun");
         assert!(told(&talk, 0, false).items.is_empty(), "too soon to tell");
-        hear(&mut talk, json!({ "id": 2, "result": {} }));
+        if ends {
+            talk.over(tisty_talks::talk::Why::Done);
+        } else {
+            hear(&mut talk, json!({ "id": 2, "result": {} }));
+        }
+        assert_eq!(talk.log().was_cut(), cut || ends);
 
         let said = all(&told(&talk, 0, false));
         assert_eq!(said.contains("hunter2hun"), !cut, "{said}");

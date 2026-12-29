@@ -336,7 +336,9 @@ pub(super) fn is_this_one(parent: u32) -> bool {
     let (Some(this), Some(theirs)) = (turn_of(std::process::id()), turn_of(parent)) else {
         return false;
     };
-    same && theirs < this
+    // Older systems do not say what the parent was as it started this one.
+    let of_it = this.of_parent == theirs.turn || this.of_parent == 0;
+    same && of_it && theirs.turn < this.turn
 }
 
 #[allow(unsafe_code)]
@@ -363,7 +365,7 @@ struct Told {
 }
 
 #[allow(unsafe_code)]
-fn turn_of(number: u32) -> Option<i32> {
+fn turn_of(number: u32) -> Option<Told> {
     const WHICH_ONE: c_int = 17;
     let mut told = Told::default();
     let long = c_int::try_from(std::mem::size_of::<Told>()).ok()?;
@@ -372,7 +374,7 @@ fn turn_of(number: u32) -> Option<i32> {
         let told = (&raw mut told).cast();
         libc::proc_pidinfo(number.cast_signed(), WHICH_ONE, 0, told, long)
     };
-    (wrote == long).then_some(told.turn)
+    (wrote == long).then_some(told)
 }
 
 static TOLD_TO_END: AtomicBool = AtomicBool::new(false);

@@ -22,6 +22,7 @@ pub const OPEN_EACH_AT_MOST: usize = 3;
 /// Those that ended by themselves, still there to be read.
 const OVER_EACH_AT_MOST: usize = 3;
 const LOOKED_AFTER: Duration = Duration::from_millis(250);
+const QUIET_FOR: jiff::SignedDuration = jiff::SignedDuration::from_secs(10);
 
 /// What a plugin may do with a conversation, asked again before each thing and all the while one is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -266,12 +267,16 @@ fn watched(inside: &Weak<Mutex<Inside>>, private: &Path, judge: &Judge) {
             inside.all.values().cloned().collect()
         };
         // Those that ended last are the ones nobody may have read to their end yet.
-        all.sort_by_key(|one| std::cmp::Reverse(*held(&one.at)));
+        all.sort_by_cached_key(|one| std::cmp::Reverse(*held(&one.at)));
         let mut over: BTreeMap<&str, usize> = BTreeMap::new();
         for one in &all {
             let may = judge(&one.plugin);
             if may.open {
                 one.keep(private);
+            }
+            let quiet = jiff::Timestamp::now().duration_since(*held(&one.at));
+            if quiet > QUIET_FOR && one.open.read(Talk::is_midway_at_rest) {
+                one.open.with(Talk::settle);
             }
             let mut gone = !may.open;
             if !one.open.is_running() {

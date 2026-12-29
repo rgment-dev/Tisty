@@ -4,6 +4,8 @@ use crate::acp::Command;
 
 /// What a conversation holds at once. Past it the oldest pieces go.
 pub const HELD_AT_MOST: usize = 8 * 1024 * 1024;
+/// Longer than any key that takes many lines.
+const BEFORE_AT_MOST: usize = 64 * 1024;
 /// One text goes on in a piece of its own past this, so the oldest of a long one can go too.
 pub const TEXT_AT_MOST: usize = 256 * 1024;
 
@@ -51,6 +53,8 @@ pub struct Tool {
     pub cut: bool,
     /// Whether it was left there with no word from the agent of how it ended.
     pub unended: bool,
+    /// Where what it brought was read from, when the agent says it apart from the paths.
+    pub from: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,6 +121,11 @@ pub enum Kind {
     },
     Notice(Notice),
     Unknown,
+}
+
+fn last_lines(whole: &str) -> String {
+    let from = whole.ceil_char_boundary(whole.len().saturating_sub(BEFORE_AT_MOST));
+    whole[from..].to_owned()
 }
 
 /// What of it is whole lines.
@@ -201,6 +210,8 @@ pub struct Piece {
     pub end: End,
     /// Whether it goes on with a line that began in the one before.
     pub starts_midway: bool,
+    /// The last lines of the one it goes on with, for a password may open in them.
+    pub before: String,
 }
 
 /// What was said, in order, held only while the conversation is open.
@@ -216,9 +227,23 @@ pub struct Log {
     /// The piece whose words are still coming.
     speaking: Option<u64>,
     cut: bool,
+    /// Whether it was told to stop, so whatever ends now may end anywhere.
+    stopping: bool,
 }
 
 impl Log {
+    /// `cut`: whether something was left midway in what the agent is to say again.
+    pub(crate) fn of(cut: bool) -> Self {
+        Self {
+            cut,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn stops(&mut self, stopping: bool) {
+        self.stopping = stopping;
+    }
+
     pub fn pieces(&self) -> impl Iterator<Item = &Piece> {
         self.pieces.iter()
     }
@@ -232,6 +257,10 @@ impl Log {
         self.pieces.iter().filter(move |one| one.changed > then)
     }
 
+    pub(crate) fn is_speaking(&self) -> bool {
+        self.speaking.is_some()
+    }
+
     /// Whether any of its words ever ended midway.
     pub fn was_cut(&self) -> bool {
         self.cut || self.speaking.is_some()
@@ -239,6 +268,7 @@ impl Log {
 
     /// What was being said is over, and whether it was said to its end.
     pub(crate) fn said_all(&mut self, whole: bool) {
+        let whole = whole && !self.stopping;
         let Some(id) = self.speaking.take() else {
             return;
         };
@@ -286,6 +316,7 @@ impl Log {
             kind,
             end: End::Whole,
             starts_midway: false,
+            before: String::new(),
         });
         self.lighten();
         id
@@ -326,6 +357,7 @@ impl Log {
     pub(crate) fn go_on(&mut self, said: &str, anew: bool, voice: fn(String) -> Kind) {
         let mut left = said.to_owned();
         let mut midway = false;
+        let mut before = String::new();
         let speaking = self.speaking.map(|id| (id, self.at(id)));
         match speaking {
             Some((_, None)) => midway = !anew,
@@ -339,6 +371,7 @@ impl Log {
                 midway = whole == 0;
                 if !midway {
                     left.insert_str(0, &words[whole..]);
+                    before = last_lines(&words[..whole]);
                     self.change(id, |kind| kind.keeps(whole));
                 }
             }
@@ -349,17 +382,25 @@ impl Log {
             let most = left.floor_char_boundary(TEXT_AT_MOST);
             let whole = whole_lines(&left[..most]).len();
             let rest = left.split_off(if whole == 0 { most } else { whole });
-            let id = self.add(voice(std::mem::replace(&mut left, rest)));
-            self.begins(id, midway, if whole == 0 { End::Cut } else { End::Whole });
+            let words = std::mem::replace(&mut left, rest);
+            let after = std::mem::replace(&mut before, last_lines(whole_lines(&words)));
+            let id = self.add(voice(words));
+            self.begins(
+                id,
+                midway,
+                if whole == 0 { End::Cut } else { End::Whole },
+                after,
+            );
             midway = whole == 0;
         }
         let id = self.add(voice(left));
-        self.begins(id, midway, End::Open);
+        self.begins(id, midway, End::Open, before);
         self.speaking = Some(id);
     }
 
-    fn begins(&mut self, id: u64, midway: bool, end: End) {
+    fn begins(&mut self, id: u64, midway: bool, end: End, before: String) {
         if let Some(at) = self.at(id) {
+            self.pieces[at].before = before;
             self.pieces[at].starts_midway = midway;
             self.pieces[at].end = end;
         }
@@ -368,6 +409,7 @@ impl Log {
     pub(crate) fn unfinished_failed(&mut self) {
         let open = |one: &&Piece| matches!(&one.kind, Kind::Did(tool) if matches!(tool.step, Step::Pending | Step::Running));
         let open: Vec<u64> = self.pieces.iter().filter(open).map(|one| one.id).collect();
+        self.cut |= !open.is_empty();
         for id in open {
             self.change(id, |kind| {
                 if let Kind::Did(tool) = kind {
