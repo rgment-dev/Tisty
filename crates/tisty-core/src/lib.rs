@@ -136,6 +136,7 @@ pub mod undo;
 pub mod untouched;
 pub(crate) mod unvouched;
 pub(crate) mod up_next;
+pub(crate) mod veiled;
 pub mod view;
 pub mod vouched;
 pub mod witness;
