@@ -559,10 +559,18 @@ pub fn written(text: &str) -> Option<Vec<(String, Put)>> {
     let mut found: Vec<(&str, &str, Vec<&str>)> = Vec::new();
     for line in &lines[1..lines.len() - 1] {
         let flat = line.trim();
+        let indented = line.starts_with([' ', '\t']);
+        if let Some((_, _, below)) = found
+            .last_mut()
+            .filter(|(_, value, _)| of_several_lines(value) && (flat.is_empty() || indented))
+        {
+            below.push(line);
+            continue;
+        }
         if flat.is_empty() || flat.starts_with('#') {
             continue;
         }
-        let under = line.starts_with([' ', '\t']) || flat == "-" || flat.starts_with("- ");
+        let under = indented || item(flat).is_some();
         match (under, found.last_mut()) {
             (true, Some((_, _, below))) => below.push(flat),
             _ => {
@@ -585,23 +593,58 @@ pub fn written(text: &str) -> Option<Vec<(String, Put)>> {
     Some(out)
 }
 
+fn item(flat: &str) -> Option<&str> {
+    match flat {
+        "-" => Some(""),
+        _ => flat.strip_prefix("- "),
+    }
+}
+
+fn of_several_lines(value: &str) -> bool {
+    value
+        .strip_prefix(['|', '>'])
+        .is_some_and(|rest| rest.chars().all(|one| matches!(one, '+' | '-' | '0'..='9')))
+}
+
+// With `>` a line goes on with the next one and an empty one parts them; with `|` each stands as it is.
+fn joined(folds: bool, below: &[&str]) -> String {
+    let inset = |line: &&&str| line.len() - line.trim_start().len();
+    let least = below.iter().filter(|one| !one.trim().is_empty());
+    let least = least.map(|one| inset(&one)).min().unwrap_or_default();
+    let lines = below
+        .iter()
+        .map(|one| one.get(least..).unwrap_or_default().trim_end());
+    let lines: Vec<&str> = lines.collect();
+    let whole = match folds {
+        true => lines
+            .split(|one| one.is_empty())
+            .map(|some| some.join(" "))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        false => lines.join("\n"),
+    };
+    whole.trim_matches('\n').to_owned()
+}
+
 fn meant(value: &str, below: &[&str]) -> Put {
-    let listed = |one: &str| one.strip_prefix('-').map(str::trim).map(unquoted);
+    let listed = |one: &str| item(one).map(str::trim).map(unquoted);
     if value.is_empty() {
         return match below {
             [] => Put::Words(String::new()),
             all => match all.iter().map(|one| listed(one)).collect() {
                 Some(items) => Put::Several(items),
+                None if !all
+                    .iter()
+                    .any(|one| one.contains(": ") || one.ends_with(':')) =>
+                {
+                    Put::Words(unquoted(&all.join(" ")))
+                }
                 None => Put::Several(all.iter().map(|one| (*one).to_owned()).collect()),
             },
         };
     }
-    if let Some(folds) = value
-        .strip_prefix(['|', '>'])
-        .filter(|rest| rest.chars().all(|one| matches!(one, '+' | '-' | '0'..='9')))
-        .map(|_| value.starts_with('>'))
-    {
-        return Put::Words(below.join(if folds { " " } else { "\n" }));
+    if of_several_lines(value) {
+        return Put::Words(joined(value.starts_with('>'), below));
     }
     let whole = std::iter::once(value).chain(below.iter().copied());
     let whole = whole.collect::<Vec<_>>().join(" ");

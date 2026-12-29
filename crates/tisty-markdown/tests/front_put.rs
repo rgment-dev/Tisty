@@ -167,3 +167,18 @@ fn a_header_a_person_wrote_is_read_as_they_meant_it() {
         None
     );
 }
+
+#[test]
+fn a_value_of_several_lines_keeps_the_ones_that_are_empty_or_start_with_a_mark() {
+    let head = "---\nuse: >-\n  one\n  two\n\n  # Use\n  three\n\nkept: |\n  a\n    b\n\n  # c\n# mine\nlow:\n  -5 degrees\n---\n";
+    let all = written(head).unwrap();
+    let said: Vec<(&str, Put)> = all
+        .iter()
+        .map(|(key, put)| (key.as_str(), put.clone()))
+        .collect();
+    let words = |one: &str| Put::Words(one.into());
+    assert_eq!(said[0], ("use", words("one two\n# Use three")));
+    assert_eq!(said[1], ("kept", words("a\n  b\n\n# c")));
+    assert_eq!(said[2], ("low", words("-5 degrees")));
+    assert_eq!(written(&put_in(head, "use", None)).unwrap(), all[1..]);
+}

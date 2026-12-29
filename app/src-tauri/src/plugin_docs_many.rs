@@ -131,7 +131,8 @@ fn read_again(now: &Session, done: &mut [Rewritten], wrote: &[usize]) {
     }
 }
 
-/// Each says again what it said, or none does when any of them changed since.
+/// Each says again what it said, or none does when any of them changed since. One that says it already is done, so
+/// what was cut halfway can be asked again.
 pub fn undone(session: &Mutex<Session>, all: &[Rewritten]) -> Answer<Vec<Stirred>> {
     let mut now = crate::held(session);
     now.reload()?;
@@ -140,16 +141,24 @@ pub fn undone(session: &Mutex<Session>, all: &[Rewritten]) -> Answer<Vec<Stirred
 
 fn back(now: &mut Session, all: &[Rewritten]) -> Answer<Vec<Stirred>> {
     let root = now.paths.docs();
-    let changed: Vec<&Rewritten> = all.iter().filter(|one| one.changed()).collect();
-    let stands = |one: &&Rewritten| docs::read(&root, &one.file).is_ok_and(|is| is == one.whole);
-    if !changed.iter().all(stands) {
-        return Err(Refusal::of("undoChanged"));
-    }
-    for one in &changed {
+    let mut left = Vec::with_capacity(all.len());
+    for one in all.iter().filter(|one| one.changed()) {
+        let is = docs::read(&root, &one.file).map_err(|_| Refusal::of("undoChanged"))?;
+        if docs::unchanged(&is, &one.was) {
+            continue;
+        }
+        if is != one.whole {
+            return Err(Refusal::of("undoChanged"));
+        }
         writable(&now.state, &one.file)?;
+        left.push(one);
     }
-    let mut stirred = Vec::with_capacity(changed.len());
-    for one in changed {
+    // As when they were written: a page back at its name rewrites its line in its book.
+    left.sort_by_key(|one| {
+        doc_named(&now.state, &one.file).is_some_and(|kept| kept.page_of.is_some())
+    });
+    let mut stirred = Vec::with_capacity(left.len());
+    for one in left {
         crate::answers::earlier::put_back(now, &one.file, &one.was)?;
         stirred.push(Stirred::of(&one.file, &one.whole, &one.was));
     }

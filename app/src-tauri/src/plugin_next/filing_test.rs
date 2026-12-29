@@ -415,3 +415,32 @@ fn a_change_of_nothing_but_the_ends_of_a_line_is_none() {
     assert!(!done.unwrap()[0].changed());
     assert_eq!(room.body(&file), "---\na: b\r\nc: d\n---\n");
 }
+
+#[test]
+fn a_list_of_tags_over_several_lines_keeps_them_when_one_comes_or_goes() {
+    let room = room();
+    let file = room.doc("---\ntags: [casa,\n  viaje]\n---\nWords.\n");
+    let whole = room
+        .sets_one(&organizer(), &file, json!({ "addTags": ["trip"] }))
+        .unwrap();
+    assert_eq!(
+        whole,
+        "---\ntags:\n  - casa\n  - viaje\n  - trip\n---\nWords.\n"
+    );
+}
+
+#[test]
+fn undoing_goes_on_with_the_rest_when_one_is_back_already() {
+    let room = room();
+    let (one, two) = (room.doc(TRIP), room.doc("Two.\n"));
+    let args = json!({ "items": [
+        { "id": one, "fields": { "a": "1" } }, { "id": two, "fields": { "a": "1" } },
+    ] });
+    let done = room.sets(&organizer(), args).unwrap();
+    many::undone(&room.session, &done[..1]).unwrap();
+    assert_eq!(many::undone(&room.session, &done).unwrap().len(), 1);
+    assert_eq!(
+        (room.body(&one), room.body(&two)),
+        (TRIP.into(), "Two.\n".into())
+    );
+}

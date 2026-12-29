@@ -210,7 +210,10 @@ fn tagged(text: String, asked: &FieldsOf) -> Result<String, Fault> {
     if add.iter().all(|one| now.contains(one)) && !remove.iter().any(|one| now.contains(one)) {
         return Ok(text);
     }
-    let mut own: Vec<String> = front::tags(&text);
+    let mut own = front::written(&text).unwrap_or_default();
+    own.retain(|(one, _)| front::tagging(one));
+    let own = own.iter().flat_map(|(_, put)| front::words(&put.values()));
+    let mut own: Vec<String> = own.collect::<Vec<_>>();
     own.retain(|one| tisty_core::Tag::new(one).map_or(true, |tag| !remove.contains(&tag)));
     own.extend(
         add.iter()
