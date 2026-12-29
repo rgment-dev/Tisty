@@ -72,7 +72,7 @@ impl Tending<'_> {
                 return Ok(Tended::nothing(id));
             }
             let may = match reopen {
-                true => opens_again(task),
+                true => opens_again(&now.state, task),
                 false => ends(&now.state, task),
             };
             if !may {
@@ -83,11 +83,11 @@ impl Tending<'_> {
                 true => self.opened(&mut now, id)?,
                 false => self.ended(&mut now, id)?,
             };
-            if let Some(is) = written {
-                let next = next_turn(&now.state, id).filter(|_| !reopen);
-                let (did, back) = match reopen {
-                    true => (Did::TaskReopened, Back::Reopened(Box::new(is))),
-                    false => (Did::TaskClosed, Back::Closed(Box::new(is))),
+            if let Some(back) = written {
+                let next = later(&now.state, id).next().map(|next| next.id);
+                let did = match reopen {
+                    true => Did::TaskReopened,
+                    false => Did::TaskClosed,
                 };
                 return Ok(Tended {
                     things: std::iter::once(id).chain(next).collect(),
@@ -100,7 +100,7 @@ impl Tending<'_> {
     }
 
     /// None when it was not written: the task stopped being as it was judged before the store was held.
-    fn ended(&self, now: &mut Session, id: TaskId) -> Result<Option<Task>, Fault> {
+    fn ended(&self, now: &mut Session, id: TaskId) -> Result<Option<Back>, Fault> {
         self.signing(now, |now| {
             let mut desk = Judged {
                 now,
@@ -111,25 +111,31 @@ impl Tending<'_> {
             let said = tisty_session::tasks::complete(&mut desk, id, &[], None, at, |_, _| ());
             match desk.moved {
                 true => Ok(None),
-                false => said.map(Some).map_err(refused),
+                false => said
+                    .map(|is| Some(Back::Closed(Box::new(is))))
+                    .map_err(refused),
             }
         })
     }
 
     /// None when it was not written, as with `ended`.
-    fn opened(&self, now: &mut Session, id: TaskId) -> Result<Option<Task>, Fault> {
+    fn opened(&self, now: &mut Session, id: TaskId) -> Result<Option<Back>, Fault> {
         self.signing(now, |now| {
             tisty_session::tasks::copies_read_again(now).map_err(refused)?;
+            let was = now.state.tasks.get(&id).ok_or(Refused::Missing)?.clone();
             let ops = reopening(&now.state, id);
+            let again = closed_again(&now.state, id, &ops).ok_or(Refused::Failed)?;
             let planned = ops.clone();
             let written = now
                 .commit_unless(ops, |events| {
                     let held = State::replay(events);
-                    let may = self.task(&held, id).is_ok_and(opens_again);
+                    let may = self
+                        .task(&held, id)
+                        .is_ok_and(|task| opens_again(&held, task));
                     !may || reopening(&held, id) != planned
                 })
                 .map_err(unwritten)?;
-            Ok(now.state.tasks.get(&id).filter(|_| written).cloned())
+            Ok(written.then(|| Back::Reopened(Box::new((was, again)))))
         })
     }
 }
@@ -138,32 +144,47 @@ impl Tending<'_> {
 /// it is somebody's work and stays.
 pub(super) fn reopening(state: &State, id: TaskId) -> Vec<Op> {
     let mut ops = state.reopening(id);
-    let next = next_turn(state, id).and_then(|next| state.tasks.get(&next));
-    if next.is_some_and(|next| !as_born(state, id, next)) {
-        ops.retain(|op| !matches!(op, Op::TaskDelete { .. } | Op::DocDelete { .. }));
+    let goes = |op: &Op| matches!(op, Op::TaskDelete { .. } | Op::DocDelete { .. });
+    if ops.iter().any(goes) && !later(state, id).all(|next| as_born(state, id, next)) {
+        ops.retain(|op| !goes(op));
     }
     ops
 }
 
-fn as_born(state: &State, closed: TaskId, next: &Task) -> bool {
+/// What closes it as it was before these opened it, with the next turn they took away.
+fn closed_again(state: &State, id: TaskId, ops: &[Op]) -> Option<Vec<Op>> {
+    let goes = |op: &&Op| matches!(op, Op::TaskDelete { .. } | Op::DocDelete { .. });
+    let kept: Vec<Op> = ops.iter().filter(|op| !goes(op)).cloned().collect();
+    let mut back = tisty_core::inverse_all(state, &kept)?;
+    if ops.iter().any(|op| goes(&op)) {
+        back.extend(born(state, id));
+    }
+    Some(back)
+}
+
+/// The next turn as closing this one made it, or nothing when it makes none.
+fn born(state: &State, closed: TaskId) -> Vec<Op> {
     let mut open = state.clone();
     let Some(task) = open.tasks.get_mut(&closed) else {
-        return false;
+        return Vec::new();
     };
     let Some(at) = task.completed_at else {
-        return false;
+        return Vec::new();
     };
     let zone = task.closed_in.as_deref();
     let zone = zone.and_then(|zone| jiff::tz::TimeZone::get(zone).ok());
+    let at = at.to_zoned_datetime(zone.unwrap_or_else(jiff::tz::TimeZone::system));
     task.status = Status::Open;
-    let ops = open.completing(
-        closed,
-        at.to_zoned_datetime(zone.unwrap_or_else(jiff::tz::TimeZone::system)),
-    );
-    let Some(born) = ops.iter().find_map(|op| match op {
-        Op::TaskAdd { d, .. } => Some(d),
-        _ => None,
-    }) else {
+    open.completing(closed, at)
+        .into_iter()
+        .skip_while(|op| !matches!(op, Op::TaskAdd { .. }))
+        .filter(|op| !matches!(op, Op::TaskDone { .. }))
+        .collect()
+}
+
+fn as_born(state: &State, closed: TaskId, next: &Task) -> bool {
+    let ops = born(state, closed);
+    let Some(Op::TaskAdd { d: born, .. }) = ops.first() else {
         return false;
     };
     let described = ops.iter().find_map(|op| match op {
@@ -189,22 +210,27 @@ fn as_born(state: &State, closed: TaskId, next: &Task) -> bool {
         && next.handed.is_none()
 }
 
-fn next_turn(state: &State, id: TaskId) -> Option<TaskId> {
-    let next = |task: &&Task| task.after == Some(id) && task.is_open();
-    state.tasks.values().find(next).map(|task| task.id)
+/// The turns that already follow this one.
+pub(super) fn later(state: &State, id: TaskId) -> impl Iterator<Item = &Task> {
+    let follows = move |one: &&Task| one.after == Some(id) && one.status != Status::Dropped;
+    state.tasks.values().filter(follows)
 }
 
 /// Closing takes an agent at its word on what it said was done, and lets go of the parts still open: both are for the
-/// person to say.
+/// person to say. With a turn already after this one it would make a second, and take the words of that one off the page
+/// they share.
 pub(super) fn ends(state: &State, task: &Task) -> bool {
     let said = task.steps.iter().any(|one| one.said && !one.done);
     let parts = state
         .parts_of(task.id)
         .any(|part| part.status == Status::Open && part.twin_of.is_none());
-    task.is_open() && task.resolved.is_none() && !said && !parts
+    let last = later(state, task.id).next().is_none();
+    task.is_open() && task.resolved.is_none() && !said && !parts && last
 }
 
-/// An agent that asked to open it waits for the person's answer.
-pub(super) fn opens_again(task: &Task) -> bool {
-    task.status == Status::Done && task.reopen_asked.is_none()
+/// An agent that asked to open it waits for the person's answer, and a turn that stays after it is theirs to settle.
+fn opens_again(state: &State, task: &Task) -> bool {
+    let ops = reopening(state, task.id);
+    let goes = |next: &Task| ops.contains(&Op::TaskDelete { id: next.id });
+    task.status == Status::Done && task.reopen_asked.is_none() && later(state, task.id).all(goes)
 }

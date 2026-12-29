@@ -361,7 +361,13 @@ fn a_call_waiting_for_its_turn_can_be_stopped() {
     let room = room();
     let task = room.task("Water the plants", None);
     for _ in 0..crate::plugin_tasks::MOST_CHANGED {
-        assert!(held(&room.session).tended.turn("kanban-board").is_none());
+        assert!(
+            held(&room.session)
+                .tended
+                .pace
+                .turn("kanban-board")
+                .is_none()
+        );
     }
     let looks = Cell::new(0);
     let stopped = || {

@@ -374,3 +374,65 @@ fn undoing_a_close_keeps_the_next_one_that_was_renamed_moved_or_put_on_another_d
         assert_eq!(room.on_disk(next), was);
     }
 }
+
+#[test]
+fn undoing_a_close_an_opening_and_another_close_leaves_the_task_open() {
+    let room = room();
+    for task in [room.task("Paint", None), room.repeating("Water")] {
+        let mut did = Vec::new();
+        for reopen in [false, true, false, true, false] {
+            let args = json!({"id": task.to_string(), "reopen": reopen});
+            did.push(room.close(&closer(), args).ok().unwrap());
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+
+        for one in did.into_iter().rev() {
+            room.undo(one).unwrap();
+        }
+
+        assert!(room.on_disk(task).is_open());
+        let state = State::replay(&room.events());
+        assert!(!state.tasks.values().any(|one| one.after == Some(task)));
+    }
+}
+
+#[test]
+fn undoing_an_opening_gives_back_the_word_of_an_agent_and_the_next_turn_as_it_was() {
+    let room = room();
+    let task = room.repeating("Water the plants");
+    room.steps(task, &["Fill the can"]);
+    room.open_to_agents(task);
+    room.by_agent(Op::TaskResolve {
+        id: task,
+        d: tisty_core::event::Resolve::new(Ulid::generate()),
+    });
+    let at = jiff::ZonedDateTime::now();
+    tisty_session::tasks::complete(&mut *held(&room.session), task, &[], None, at, |_, _| ())
+        .unwrap();
+    let was = room.now(task);
+    assert!(was.resolved.is_some());
+    let next = |room: &Room| {
+        let state = State::replay(&room.events());
+        let mut all = state
+            .tasks
+            .into_values()
+            .filter(|one| one.after == Some(task));
+        let next = all.next().unwrap();
+        assert!(all.next().is_none());
+        next
+    };
+    let before = next(&room);
+    let said = room
+        .close(&closer(), json!({"id": task.to_string(), "reopen": true}))
+        .ok()
+        .unwrap();
+    assert!(room.now(task).resolved.is_none());
+
+    room.undo(said).unwrap();
+
+    let is = room.on_disk(task);
+    assert_eq!((is.status, is.resolved), (Status::Done, was.resolved));
+    let after = next(&room);
+    assert_eq!((&after.title, &after.date), (&before.title, &before.date));
+    assert_eq!(texts(&after), [("Fill the can", false)]);
+}

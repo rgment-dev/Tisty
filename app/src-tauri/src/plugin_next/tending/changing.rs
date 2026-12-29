@@ -11,6 +11,7 @@ use tisty_plugin::calls::{Change, Day, Fault, Id, Line, Refused};
 use tisty_session::Desk;
 use ulid::Ulid;
 
+use super::closing::later;
 use super::undoing::Back;
 use super::{TRIES, Tended, Tending, persons_to_answer, unwritten};
 use crate::Session;
@@ -294,7 +295,9 @@ pub(super) fn follow(now: &mut Session, was: &Task) {
     let id = was.id;
     let open = task_docs::of(&now.state, task_docs::owner(&now.state, id))
         .is_some_and(|kept| !now.state.written_shut(kept.id));
-    if !open {
+    // Every turn of a routine writes on one page, which is by now that of the turn after this one.
+    let last = later(&now.state, id).next().is_none();
+    if !open || !last {
         now.page_settled(id);
         return;
     }

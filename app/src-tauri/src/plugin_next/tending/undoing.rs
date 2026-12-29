@@ -2,11 +2,11 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use tisty_core::event::{StepAdd, StepDrop, StepRef, StepText, TaskMove, TaskPatch, Telling};
-use tisty_core::model::{Step, StepId, Tag, TaskId};
+use tisty_core::model::{Status, Step, StepId, Tag, TaskId};
 use tisty_core::{Op, State, Task};
 
 use super::changing::follow;
-use super::closing::{ends, opens_again, reopening};
+use super::closing::{ends, reopening};
 use crate::{Answer, Refusal, Session};
 
 /// What a plugin did to a task, kept so the person can take it back. Only what nobody touched since goes back.
@@ -14,14 +14,17 @@ pub(super) enum Back {
     /// As it was, and as it was left.
     Changed(Box<(Task, Task)>),
     Closed(Box<Task>),
-    Reopened(Box<Task>),
+    /// As it was closed, and what closes it so again.
+    Reopened(Box<(Task, Vec<Op>)>),
 }
 
 impl Back {
     pub(super) fn title(&self) -> &str {
         match self {
-            Self::Changed(both) => &both.1.title,
-            Self::Closed(task) | Self::Reopened(task) => &task.title,
+            // The name the person knows it by: a new one may be that of another task.
+            Self::Changed(both) => &both.0.title,
+            Self::Closed(task) => &task.title,
+            Self::Reopened(both) => &both.0.title,
         }
     }
 
@@ -32,28 +35,28 @@ impl Back {
             Self::Changed(both) => put_back(&mut now, &both.0, &both.1),
             Self::Closed(left) => {
                 let is = standing(&now.state, left.id)?;
-                // Closed again since, it was the person or somebody else who did it.
-                if !opens_again(is) || is.completed_at != left.completed_at {
+                // Closed again since, it was the person or somebody else who did it, unless taking back a reopening did.
+                let again = (left.completed_at, is.completed_at);
+                let same =
+                    again.0 == again.1 || now.tended.closed_again.get(&left.id) == Some(&again);
+                if is.status != Status::Done || is.reopen_asked.is_some() || !same {
                     return Err(Refusal::of("undoGone"));
                 }
                 tisty_session::tasks::copies_read_again(&mut *now)?;
                 let ops = reopening(&now.state, left.id);
                 Ok(now.commit_all(ops)?)
             }
-            Self::Reopened(left) => {
-                if !ends(&now.state, standing(&now.state, left.id)?) {
+            Self::Reopened(both) => {
+                let (was, back) = &**both;
+                if !ends(&now.state, standing(&now.state, was.id)?) {
                     return Err(Refusal::of("undoGone"));
                 }
-                let now = &mut *now;
-                tisty_session::tasks::complete(
-                    now,
-                    left.id,
-                    &[],
-                    None,
-                    jiff::ZonedDateTime::now(),
-                    |_, _| (),
-                )
-                .map(|_| ())
+                now.commit_all(back.clone())?;
+                let is = standing(&now.state, was.id)?.completed_at;
+                now.tended
+                    .closed_again
+                    .insert(was.id, (was.completed_at, is));
+                Ok(())
             }
         }
     }

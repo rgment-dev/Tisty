@@ -434,6 +434,7 @@ fn written_here(now: &mut Session, record: &Installed, planned: Planned) -> Resu
     let said = planned.said()?;
     let Planned {
         about,
+        named,
         ops,
         from,
         telling,
@@ -449,6 +450,10 @@ fn written_here(now: &mut Session, record: &Installed, planned: Planned) -> Resu
             now.as_plugin(&record.id, |now| {
                 now.telling(telling, |now| {
                     now.commit_unless(ops, |events| match &from {
+                        // A note goes on a task that may have been moved, closed or put away since.
+                        None if named != about => {
+                            task_of(&State::replay(events), record, Id(about)).is_err()
+                        }
                         None => State::gone_from(events, about),
                         Some(from) => {
                             there = already_there(&State::replay(events), record, from);

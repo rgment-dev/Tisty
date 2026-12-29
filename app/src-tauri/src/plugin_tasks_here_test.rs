@@ -115,3 +115,42 @@ fn a_hundred_changes_pass_and_the_next_waits_until_the_while_is_past() {
     assert_eq!(pace.turn("kanban-board"), None);
     assert_eq!(pace.0["kanban-board"].len(), 1);
 }
+
+#[test]
+fn with_the_agents_off_a_note_is_not_left_on_a_task_moved_out_of_reach_meanwhile() {
+    let (_tmp, session, home) = unseated();
+    let work = Ulid::generate();
+    let d = ListAdd {
+        name: "Work".into(),
+        order: "a1".into(),
+        color: None,
+    };
+    by_person(&session, Op::ListAdd { id: work, d });
+    let task = Ulid::generate();
+    let mut d = tisty_core::event::TaskAdd::new("water", "a0");
+    d.list = Some(home);
+    d.for_person = true;
+    by_person(&session, Op::TaskAdd { id: task, d });
+    let paths = held(&session).paths.clone();
+    let moved = std::cell::Cell::new(false);
+    let stopped = || {
+        if !moved.replace(true) {
+            let beside = tisty_core::DeviceId("dev_elsewhere".into());
+            let mut beside = Store::open(paths.store(), beside).unwrap();
+            let d = tisty_core::event::TaskMove {
+                list: Some(Some(work)),
+                ..Default::default()
+            };
+            beside.append(Op::TaskMove { id: task, d }).unwrap();
+        }
+        false
+    };
+
+    let args = json!({"task": task.to_string(), "text": "noted"});
+    let said = call(&session, &only(home), Method::TasksAddNote, &args, &stopped);
+
+    assert!(moved.get());
+    assert_eq!(said.err().map(|one| one.why), Some(Refused::Missing));
+    let state = State::replay(&logged(&session));
+    assert!(state.tasks[&task].log.is_empty());
+}

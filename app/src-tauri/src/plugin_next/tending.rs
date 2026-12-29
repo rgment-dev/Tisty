@@ -98,7 +98,7 @@ impl Tending<'_> {
     fn paced(&self) -> Result<(), Fault> {
         loop {
             self.standing()?;
-            let wait = crate::held(self.session).tended.turn(&self.record.id);
+            let wait = crate::held(self.session).tended.pace.turn(&self.record.id);
             match wait {
                 Some(wait) => std::thread::sleep(wait),
                 None => return Ok(()),

@@ -243,31 +243,91 @@ fn a_step_with_a_note_a_record_a_page_or_why_it_was_set_aside_is_not_taken_out()
     }
 }
 
+impl Room {
+    fn filed(&self, task: TaskId, list: ListId) {
+        let d = TaskMove {
+            list: Some(Some(list)),
+            ..TaskMove::default()
+        };
+        self.commit(Op::TaskMove { id: task, d });
+    }
+
+    fn asked_to_open(&self, record: &Installed, task: TaskId) -> Option<Fault> {
+        let before = self.written();
+        let said = self.close(record, json!({"id": task.to_string(), "reopen": true}));
+        let fault = said.err();
+        assert_eq!(self.written(), before, "it wrote");
+        fault
+    }
+}
+
 #[test]
-fn opening_one_that_repeats_leaves_a_next_one_moved_out_of_reach() {
+fn a_turn_is_not_opened_with_one_after_it_that_somebody_moved() {
     let room = room();
     let home = room.list("Home");
     let work = room.list("Work");
     let task = room.repeating("Water the plants");
-    let list = Some(Some(home));
-    let d = TaskMove {
-        list,
-        ..TaskMove::default()
-    };
-    room.commit(Op::TaskMove { id: task, d });
+    room.filed(task, home);
     let record = closer_of(home);
     let said = room.close(&record, json!({"id": task.to_string()}));
     let next = said.ok().unwrap().things[1];
-    let list = Some(Some(work));
-    let d = TaskMove {
-        list,
-        ..TaskMove::default()
-    };
-    room.commit(Op::TaskMove { id: next, d });
+    room.filed(next, work);
 
-    let args = json!({"id": task.to_string(), "reopen": true});
-    assert!(room.close(&record, args).is_ok());
+    assert_eq!(
+        room.asked_to_open(&record, task),
+        Some(waits_for_the_person())
+    );
 
-    assert!(room.on_disk(task).is_open());
+    assert!(!room.on_disk(task).is_open());
     assert_eq!(room.on_disk(next).list, Some(work));
+}
+
+#[test]
+fn closing_and_opening_a_routine_over_and_over_never_makes_a_second_one() {
+    let room = room();
+    let task = room.repeating("Water the plants");
+    let close = |task: TaskId| {
+        let said = room.close(&closer(), json!({"id": task.to_string()}));
+        said.ok().unwrap().things[1]
+    };
+    let next = close(task);
+    close(next);
+
+    assert_eq!(
+        room.asked_to_open(&closer(), task),
+        Some(waits_for_the_person())
+    );
+
+    let state = State::replay(&room.events());
+    assert_eq!(state.tasks.values().filter(|one| one.is_open()).count(), 1);
+}
+
+#[test]
+fn a_turn_the_person_opened_beside_the_next_leaves_the_page_they_share_alone() {
+    const WORDS: &str = "## This time\n\nOnly for the one in the other list.\n";
+    let room = room();
+    let home = room.list("Home");
+    let work = room.list("Work");
+    let task = room.repeating("Water the plants");
+    room.filed(task, home);
+    let record = closer_of(home);
+    let said = room.close(&record, json!({"id": task.to_string()}));
+    let next = said.ok().unwrap().things[1];
+    room.filed(next, work);
+    let making = |body: &str| {
+        crate::answers::task_docs::making(&room.session, next.to_string(), Some(body.to_owned()))
+    };
+    let file = making(WORDS).unwrap().file;
+    room.commit(Op::TaskReopen { id: task });
+
+    let before = room.written();
+    let said = room.close(&record, json!({"id": task.to_string()}));
+    assert_eq!(said.err(), Some(waits_for_the_person()));
+    assert_eq!(room.written(), before);
+    let steps = json!({"id": task.to_string(), "steps": [{"text": "Sand"}]});
+    assert!(room.change(&changer_of(home), steps).is_ok());
+
+    let body = tisty_core::docs::read(&room.paths().docs(), &file).unwrap();
+    assert_eq!(body, WORDS);
+    assert!(room.on_disk(task).log.is_empty());
 }

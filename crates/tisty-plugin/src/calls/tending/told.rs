@@ -62,7 +62,7 @@ impl Described for TasksClose {
             MISSING,
             (
                 Refused::Unfit,
-                "It waits for the person: an agent said it is done or asked to open it again, or parts of it are open.",
+                "It waits for the person: an agent said it is done or asked to open it again, parts of it are open, or it repeats and a later turn is already there.",
             ),
             BEHIND,
             OFF,
