@@ -22,6 +22,8 @@ pub const DRAWER: &str = "mirror";
 pub const MOST_AT_ONCE: usize = 50;
 pub const MOST_TARGETS: usize = 8;
 const LONGEST_KEY: usize = 64;
+// In bytes, with room left in a name for what the pattern puts around it.
+const LONGEST_TITLE: usize = 160;
 const TITLE: &str = "title";
 const ID: &str = "id";
 
@@ -60,6 +62,8 @@ pub enum Unset {
     /// A part of the selection takes the name of one that is always there.
     Part(String),
     Targets,
+    /// The fixed words of a target say how its lines end, which each file says for itself.
+    Endings,
     NoWay,
     At(Astray),
     Kept(Refused),
@@ -97,6 +101,9 @@ impl Union {
             if !files.insert((&one.place, one.at.to_lowercase())) {
                 return Err(Unset::Twice);
             }
+            if (one.form.head.as_deref()).is_some_and(|head| head.contains('\r')) {
+                return Err(Unset::Endings);
+            }
             let mut parts = BTreeMap::new();
             for name in asked(&one.at).map_err(Unset::At)? {
                 if !(name == TITLE || name == ID || taken.contains(name.as_str())) {
@@ -107,11 +114,6 @@ impl Union {
             laid(&one.at, &parts).map_err(Unset::At)?;
         }
         Ok(())
-    }
-
-    /// What the person says yes to on each computer: changed anywhere, it is asked again.
-    pub fn print(&self) -> String {
-        printed(&serde_json::to_vec(self).unwrap_or_default())
     }
 }
 
@@ -139,6 +141,20 @@ pub struct Set<'a> {
     pub whose: &'a Whose,
     pub key: &'a str,
     pub union: Option<Union>,
+    at: Timestamp,
+    by: &'a DeviceId,
+}
+
+impl Set<'_> {
+    pub fn name(&self) -> String {
+        named(self.whose, self.key)
+    }
+
+    /// What the person says yes to on each computer. Changed, or taken away and set again, it is asked again.
+    pub fn print(&self) -> String {
+        let said = serde_json::json!([self.union, self.at, self.by]);
+        printed(said.to_string().as_bytes())
+    }
 }
 
 impl State {
@@ -191,6 +207,8 @@ impl State {
                         union: serde_json::from_value::<Union>(held.value.clone())
                             .ok()
                             .filter(|one| key_ok(&slot.key) && one.fits().is_ok()),
+                        at: held.at,
+                        by: &held.by,
                     })
             })
     }
@@ -262,7 +280,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
     let mut laid = Laid::default();
     let mut read = BTreeMap::new();
     for set in here.state.mirrors() {
-        let mirror = named(set.whose, set.key);
+        let mirror = set.name();
         let held = |place: Option<&str>, doc, why| Held {
             mirror: mirror.clone(),
             place: place.map(str::to_owned),
@@ -273,7 +291,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             laid.held.push(held(None, None, Why::Unread));
             continue;
         };
-        let Some(grant) = book.granted(&mirror, &union.print()) else {
+        let Some(grant) = book.granted(&mirror, &set.print()) else {
             laid.held.push(held(None, None, Why::Unagreed));
             continue;
         };
@@ -336,7 +354,31 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             }
         }
     }
+    let seen: BTreeSet<DocId> = laid.due.iter().map(|one| one.id).collect();
+    let (taken, due): (Vec<_>, Vec<_>) = std::mem::take(&mut laid.due)
+        .into_iter()
+        .partition(|one| of_another(here.state, book, &seen, one));
+    laid.held.extend(taken.into_iter().map(|one| Held {
+        mirror: one.mirror,
+        place: Some(one.place),
+        doc: Some(one.id),
+        why: Why::Two,
+    }));
+    laid.due = due;
     laid
+}
+
+// The file is another document's, which is still there and nobody could look at now: not seen, it did not let it go.
+fn of_another(state: &State, book: &Book, seen: &BTreeSet<DocId>, one: &Due) -> bool {
+    let chosen = book.chosen(&one.at);
+    let wrote = book.row(&one.at).map(|row| row.doc.as_str());
+    chosen != Some(one.doc.as_str())
+        && [chosen, wrote]
+            .into_iter()
+            .flatten()
+            .filter(|whose| *whose != one.doc)
+            .filter_map(|whose| whose.parse::<DocId>().ok())
+            .any(|whose| state.docs.contains_key(&whose) && !seen.contains(&whose))
 }
 
 // One that does not open waits: taken for empty, it would empty its file.
@@ -377,7 +419,9 @@ fn as_a_name(title: &str) -> String {
             }
         })
         .collect();
-    said.trim_start().trim_end_matches(['.', ' ']).to_owned()
+    let said = said.trim_start();
+    let cut = said.floor_char_boundary(LONGEST_TITLE);
+    said[..cut].trim_end_matches(['.', ' ']).to_owned()
 }
 
 /// Whether something in it, or its being there, is not the person's nor let out by them. What an earlier Tisty took as
