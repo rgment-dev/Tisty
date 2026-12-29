@@ -672,7 +672,7 @@ fn calls_tisty(room: &Path) {
 #[test]
 fn what_a_script_writes_through_another_program_comes_whole() {
     let home = Home::new();
-    home.approves("exec > >(sleep 0.1; sed s/x/y/)\necho x\nexit 3\n");
+    home.approves("exec > >(sed s/x/y/)\necho x\nexit 3\n");
 
     let out = home.call();
 

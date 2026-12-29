@@ -12,7 +12,7 @@ pub(crate) const SAID_AT_MOST: usize = 64 * 1024;
 pub(crate) const POLL: Duration = Duration::from_millis(20);
 const SAID_AFTER: Duration = Duration::from_secs(1);
 pub const AFTER_END: Duration = Duration::from_millis(800);
-const LAST_WORDS: Duration = Duration::from_millis(500);
+const LAST_WORDS: Duration = Duration::from_secs(3);
 const FELL_WITHIN: Duration = Duration::from_millis(700);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
