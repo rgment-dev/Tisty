@@ -155,7 +155,7 @@ fn a_chain_where_each_starts_the_next_and_ends_is_cut() {
     let room = tempfile::tempdir().unwrap();
     let beat = room.path().join("beat");
     // It ends by itself after a while, whatever this test finds.
-    let chain = "$t=time+20; while(time<$t){fork&&exit; open(F,'>',$ARGV[0]); print F $$; close F; select(undef,undef,undef,.001)}";
+    let chain = "$t=time+20; while(time<$t){fork&&exit; open(F,'>',$ARGV[0]); print F $$; close F; select(undef,undef,undef,.0001)}";
     let mut command = Command::new("/usr/bin/perl");
     command.args(["-e", chain]).arg(&beat).stdin(Stdio::null());
     let held = Current.led(command).unwrap();

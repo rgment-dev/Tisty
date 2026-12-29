@@ -21,6 +21,7 @@ use crate::platform::{Current, Lead};
 const ANSWERS: &CStr = c"responsibility_get_pid_responsible_for_pid";
 const LEASH: &str = "TISTY_GUARD_LEASH";
 const AGENT: &str = "TISTY_GUARD_AGENT";
+const TISTY: &str = "TISTY_GUARD_OF";
 const SWEPT_WITHIN: Duration = Duration::from_secs(5);
 /// One that starts another and ends may be between the two as they are counted.
 const QUIET_COUNTS: u32 = 5;
@@ -110,6 +111,7 @@ impl Guard {
             vars.extend(value.map(|value| (name.to_owned(), value.to_owned())));
         }
         vars.push((LEASH.into(), leash.to_string().into()));
+        vars.push((TISTY.into(), std::process::id().to_string().into()));
         vars.push((AGENT.into(), serde_json::to_string(agent)?.into()));
         let mut how: Box<libc::posix_spawnattr_t> = Box::new(std::ptr::null_mut());
         // SAFETY: the attributes are ours, set up here and let go of in `Drop`.
@@ -245,13 +247,12 @@ fn swept(guard: libc::pid_t) {
     let mut quiet = 0;
     while quiet < QUIET_COUNTS && began.elapsed() < SWEPT_WITHIN {
         let left = of_the_agent(guard);
-        for one in &left {
+        for (one, group) in &left {
             // SAFETY: what is ended was told apart by the system itself just now, not by a number kept from before.
             unsafe {
-                let group = libc::getpgid(*one);
                 // The group too, at once: of a chain where each starts the next and ends, one by one comes always late.
-                if group > 1 && group != guard && group != libc::getpgrp() {
-                    libc::killpg(group, libc::SIGKILL);
+                if *group > 1 && *group != guard && *group != libc::getpgrp() {
+                    libc::killpg(*group, libc::SIGKILL);
                 }
                 libc::kill(*one, libc::SIGKILL);
             }
@@ -265,25 +266,27 @@ fn swept(guard: libc::pid_t) {
     }
 }
 
-/// Those the guard answers for. With the guard ended the system forgets it, and what is left to go by is its session and
-/// what hangs from it.
+/// Those the guard answers for, each with its group, asked for at once because one may have ended a moment later. With the
+/// guard ended the system forgets it, and what is left to go by is its session and what hangs from it.
 #[allow(unsafe_code)]
-fn of_the_agent(guard: libc::pid_t) -> Vec<libc::pid_t> {
+fn of_the_agent(guard: libc::pid_t) -> Vec<(libc::pid_t, libc::pid_t)> {
     // SAFETY: it is that function, by its name.
     let answers =
         known(ANSWERS).map(|it| unsafe { std::mem::transmute::<*mut libc::c_void, Answers>(it) });
     let (mut theirs, mut others): (Vec<_>, Vec<_>) = running()
         .into_iter()
         .filter(|one| *one > 1 && *one != guard)
-        // SAFETY: both take a number and give another, whatever it is the number of.
-        .partition(|one| unsafe {
+        // SAFETY: it takes a number and gives another, whatever it is the number of.
+        .map(|one| (one, unsafe { libc::getpgid(one) }))
+        // SAFETY: as above, both of them.
+        .partition(|(one, _)| unsafe {
             libc::getsid(*one) == guard || answers.is_some_and(|answers| answers(*one) == guard)
         });
     let mut at = 0;
-    while let Some(parent) = theirs.get(at).copied() {
+    while let Some((parent, _)) = theirs.get(at).copied() {
         let (born, rest) = others
             .into_iter()
-            .partition(|one| parent_of(*one) == parent);
+            .partition(|(one, _)| parent_of(*one) == parent);
         theirs.extend::<Vec<_>>(born);
         others = rest;
         at += 1;
@@ -327,7 +330,7 @@ pub fn guard() -> Option<()> {
     let leash: RawFd = std::env::var(LEASH).ok()?.parse().ok()?;
     let agent: Vec<String> = serde_json::from_str(&std::env::var(AGENT).ok()?).ok()?;
     let (program, args) = agent.split_first()?;
-    let tisty = std::os::unix::process::parent_id();
+    let tisty: u32 = std::env::var(TISTY).ok()?.parse().ok()?;
     let nothing = File::options()
         .read(true)
         .write(true)
@@ -349,6 +352,7 @@ pub fn guard() -> Option<()> {
         .args(args)
         .env_remove(LEASH)
         .env_remove(AGENT)
+        .env_remove(TISTY)
         .process_group(0);
     let mut agent = command.spawn().ok()?;
     // SAFETY: the agent has its own by now, and whoever reads it is told of its end only if nobody else holds it.
