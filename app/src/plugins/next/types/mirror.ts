@@ -173,7 +173,7 @@ export interface MirrorBorn {
   readonly openEnd?: string;
 }
 
-/** One thing a mirror keeps in step. */
+/** One thing a mirror keeps in step, or the mirror itself while it has none. */
 export interface MirrorCard {
   /** Each file it is kept in. */
   readonly ends: readonly MirrorEnd[];
@@ -183,7 +183,10 @@ export interface MirrorCard {
   readonly mirror: string;
   /** Whether it is a file no mirror keeps that came since the last time they were asked for. */
   readonly new: boolean;
-  /** What it keeps, or null when it is only outside. */
+  /**
+   * What it keeps. Null when it is only outside, and when the mirror has nothing to keep yet, which
+   * has no ends either.
+   */
   readonly of: Thing | null;
   /** What reviews.open takes to show it, or null when nothing waits. */
   readonly review: string | null;
@@ -237,6 +240,8 @@ export type MirrorDoes =
 export interface MirrorEnd {
   /** What else holds that piece, or null. */
   readonly against: PartAgainst | null;
+  /** When the file last changed, in UTC, or null when there is none. */
+  readonly changedAt: string | null;
   /** The piece of it, or null when it is all of it. */
   readonly part: FilePart | null;
   /** The other documents that go to the same file. Empty when it goes alone. */
@@ -348,9 +353,9 @@ export interface MirrorTo {
   /** The piece of that file, when it is not all of it. */
   readonly part?: FilePart;
   /**
-   * The file in it. It may name the title of each thing and its fields, as {status}/{title}.md. One
-   * that does not say that field, or says several things in it, waits. Left out, each keeps its
-   * name.
+   * The file in it. It may name {title}, {id}, the parts the filter took and any field, as
+   * {status}/{title}.md. A part takes no /, unless it is asked for as {name...}. A thing that does
+   * not say that field, or says several things in it, waits. Left out, each keeps its name.
    */
   readonly path?: Inside;
   /** What of each document goes to the file. Left out, all of it. */

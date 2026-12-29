@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use tisty_core::api::documents::selecting::{Computer, Pattern, Selection, Wanted, Ways};
 use tisty_core::model::{DocId, Tag};
-use tisty_core::selecting::{Computer, Pattern, Selection, Wanted, Ways};
 use tisty_plugin::calls::things::{ComputerOf, FieldValue, FieldWanted, Fields, Filter, Named};
 use tisty_plugin::calls::{Fault, Refused};
 

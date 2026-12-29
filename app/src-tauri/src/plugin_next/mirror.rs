@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 use tisty_core::State;
-use tisty_core::mirror::Union;
+use tisty_core::api::syncing::mirror::Union;
 use tisty_core::model::{DocId, Kept};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{MirrorAsked, MirrorSet};

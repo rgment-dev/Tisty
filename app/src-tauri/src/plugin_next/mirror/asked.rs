@@ -1,6 +1,6 @@
-use tisty_core::mirror::{Born, Part, Shape, Taken, Target, Union, Unset, Ways};
-use tisty_core::plugin_data;
-use tisty_core::selecting::Selection;
+use tisty_core::api::documents::selecting::Selection;
+use tisty_core::api::programs::plugin_data;
+use tisty_core::api::syncing::mirror::{Born, Part, Shape, Taken, Target, Union, Unset, Ways};
 use tisty_plugin::calls::mirror::{
     MirrorAsked, MirrorBorn, MirrorFrom, MirrorTakes, MirrorTo, MirrorWay,
 };

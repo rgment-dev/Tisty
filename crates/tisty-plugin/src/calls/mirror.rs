@@ -125,7 +125,7 @@ pub enum MirrorTakes {
 pub struct MirrorTo {
     /// The place, as places.list names it.
     pub place: Text<LONGEST_PLACE>,
-    /// The file in it. It may name the title of each thing and its fields, as {status}/{title}.md. One that does not say that field, or says several things in it, waits. Left out, each keeps its name.
+    /// The file in it. It may name {title}, {id}, the parts the filter took and any field, as {status}/{title}.md. A part takes no /, unless it is asked for as {name...}. A thing that does not say that field, or says several things in it, waits. Left out, each keeps its name.
     #[serde(default)]
     pub path: Maybe<Inside>,
     /// The piece of that file, when it is not all of it.
@@ -347,6 +347,7 @@ pub enum MirrorMay {
 /// One of the files a thing is kept in.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct MirrorEnd {
     /// The file.
     pub to: Thing,
@@ -358,17 +359,19 @@ pub struct MirrorEnd {
     pub against: Option<PartAgainst>,
     /// The other documents that go to the same file. Empty when it goes alone.
     pub rivals: Vec<Thing>,
+    /// When the file last changed, in UTC, or null when there is none.
+    pub changed_at: Option<String>,
     /// How it stands and why, in the person's language.
     pub said: String,
 }
 
-/// One thing a mirror keeps in step.
+/// One thing a mirror keeps in step, or the mirror itself while it has none.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct MirrorCard {
     /// The name of the mirror.
     pub mirror: String,
-    /// What it keeps, or null when it is only outside.
+    /// What it keeps. Null when it is only outside, and when the mirror has nothing to keep yet, which has no ends either.
     pub of: Option<Thing>,
     /// Which way it goes.
     pub way: MirrorWay,
