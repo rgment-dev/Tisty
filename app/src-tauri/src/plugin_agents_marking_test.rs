@@ -20,9 +20,16 @@ fn cache(lab: &Lab) -> PathBuf {
 }
 
 fn called(lab: &Lab, times: usize) {
+    called_at(lab, times, an_hour_ago());
+}
+
+fn an_hour_ago() -> jiff::Timestamp {
     let hour = jiff::SignedDuration::from_hours(1);
+    jiff::Timestamp::now().checked_sub(hour).unwrap()
+}
+
+fn called_at(lab: &Lab, times: usize, at: jiff::Timestamp) {
     for _ in 0..times {
-        let at = jiff::Timestamp::now().checked_sub(hour).unwrap();
         let mut run = Run::asked(at, GUARD, CLAUDE, "before-tool");
         run.outcome = Outcome::Ran;
         run.took_ms = Some(20);
@@ -70,11 +77,18 @@ fn no_mark(lab: &Lab) -> bool {
     !cache(lab).join("hook-runs/marks.json").exists()
 }
 
-#[test]
-fn a_mark_counts_from_now_on_and_taking_it_off_brings_every_call_back() {
-    let lab = lab("marking-counts");
-    called(&lab, 3);
-    let calls = kept(&lab);
+/// The lines of each call alone: the columns of a day are written from them once it is over.
+fn lines(lab: &Lab) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut all = kept(lab);
+    all.retain(|at, _| at.extension().is_some_and(|end| end == "jsonl"));
+    all
+}
+
+fn a_mark_counts_from_now_on(name: &str, at: jiff::Timestamp) -> Lab {
+    let lab = lab(name);
+    called_at(&lab, 3, at);
+    let calls = lines(&lab);
+    assert_eq!(calls.len(), 1);
     assert_eq!(meter(&lab)["calls"], 3);
     assert_eq!(meter(&lab)["markedAt"], Value::Null);
 
@@ -82,12 +96,37 @@ fn a_mark_counts_from_now_on_and_taking_it_off_brings_every_call_back() {
     assert_eq!(meter(&lab)["doc"], lab.file.as_str());
     assert_eq!(meter(&lab)["calls"], 0);
     assert!(meter(&lab)["markedAt"].is_string());
-    assert_eq!(kept(&lab), calls);
+    assert_eq!(lines(&lab), calls);
 
     marked(&lab, false);
     assert_eq!(meter(&lab)["calls"], 3);
     assert_eq!(meter(&lab)["markedAt"], Value::Null);
-    assert_eq!(kept(&lab), calls);
+    assert_eq!(lines(&lab), calls);
+    lab
+}
+
+#[test]
+fn a_mark_counts_from_now_on_and_taking_it_off_brings_every_call_back() {
+    a_mark_counts_from_now_on("marking-counts", an_hour_ago());
+}
+
+/// A day is over at midnight UTC, whatever the hour here: its columns are written the first time it is read, and a mark
+/// changes neither them nor the lines.
+#[test]
+fn a_mark_on_calls_of_a_day_that_is_over_changes_nothing_of_it() {
+    let yesterday = jiff::Timestamp::now()
+        .checked_sub(jiff::SignedDuration::from_hours(25))
+        .unwrap();
+    let lab = a_mark_counts_from_now_on("marking-counts-over", yesterday);
+    let day = kept(&lab);
+    assert_eq!(day.len(), 2, "{:?}", day.keys());
+
+    marked(&lab, true);
+    meter(&lab);
+    marked(&lab, false);
+    meter(&lab);
+
+    assert_eq!(kept(&lab), day);
 }
 
 #[test]

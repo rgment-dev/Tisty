@@ -334,10 +334,20 @@ fn what_an_agent_writes_or_asks_never_reaches_the_log() {
     assert!(!lines_saying(&log, "tool=unknown").is_empty(), "{log}");
 }
 
+/// What a line says without when it was said nor how long it took, and that time apart: the only thing that may tell
+/// two of the same refusal from each other.
+fn said_and_took(line: &str) -> (String, &str) {
+    let (_, said) = line.split_once("  ").unwrap();
+    let (before, after) = said.split_once("  ms=").unwrap();
+    let (took, after) = after.split_once("  ").unwrap_or((after, ""));
+    (format!("{before}  {after}"), took)
+}
+
 #[test]
 fn the_same_refusal_in_a_loop_folds_into_one_line() {
     let served = Served::new();
-    let again: Vec<String> = (2..12)
+    // The answer carries the number of the call, so all of them have as many digits.
+    let again: Vec<String> = (10..20)
         .map(|id| {
             call(
                 id,
@@ -351,10 +361,11 @@ fn the_same_refusal_in_a_loop_folds_into_one_line() {
 
     let log = served.log();
     let away = lines_saying(&log, "the door turned a tool away");
-    assert!(
-        (1..=3).contains(&away.len()),
-        "ten identical refusals left {} lines:
-{log}",
-        away.len()
-    );
+    let (said, mut took): (Vec<_>, Vec<_>) = away.iter().map(|one| said_and_took(one)).unzip();
+    assert!(!said.is_empty(), "{log}");
+    assert!(said.iter().all(|one| *one == said[0]), "{log}");
+    let lines = took.len();
+    took.sort_unstable();
+    took.dedup();
+    assert_eq!(took.len(), lines, "the same line was written twice:\n{log}");
 }
