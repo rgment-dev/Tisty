@@ -131,6 +131,12 @@ impl<'a> Plan<'a> {
         self.ops.extend(ops);
     }
 
+    fn leads_out_of_sight(&self, one: &Gathered) -> bool {
+        one.target
+            .as_deref()
+            .is_some_and(|at| out_of_sight(&self.state, at))
+    }
+
     // However a hidden task was named, it reads as one that is not there.
     fn within_sight(
         &self,
@@ -220,15 +226,17 @@ impl<'a> Plan<'a> {
                 Some(Some(step.id))
             }
         };
+        let before = self.ops.len();
         let reference = self.held(id, place, &one.reference)?;
         let Some(was) = self.standing(id, reference) else {
             return Err(gone(&self.state, &id.to_string()));
         };
         let step_here = step.filter(|_| to.is_none());
         let now = self.changed(id, one, &was, step_here)?;
-        let how = match (now == reference, self.standing(id, now)) {
-            (true, now) if now.as_ref() == Some(&was) => How::Same,
-            (true, _) => How::Updated(was.clone()),
+        // By what is written, since a title out of sight reads the same before and after.
+        let how = match (now == reference, self.ops.len() == before) {
+            (true, true) => How::Same,
+            (true, false) => How::Updated(was.clone()),
             (false, _) => How::Retargeted(was.clone()),
         };
         let Some(to) = to else {
@@ -298,12 +306,17 @@ impl<'a> Plan<'a> {
                 },
             )?;
             if asked.target.is_none() || was.target.is_none() {
-                return self.replaced(id, place, was, asked, step);
+                return self.replaced(id, place, (was, target), asked, step);
             }
             change.target = asked.target;
+            // What it was called says what it led to, and that is not for an agent to carry on.
+            if self.leads_out_of_sight(was) {
+                change.title = change.title.or(Some(None));
+            }
         }
+        let said = one.target.as_deref().unwrap_or(&one.reference);
         let ops = references::change(&self.state, id, was.id, change, &self.by)
-            .map_err(|why| self.refused(id, place, &one.reference, why))?;
+            .map_err(|why| self.refused(id, place, said, why))?;
         self.within_sight(id, place, one.target.as_deref().unwrap_or_default(), &ops)?;
         let now = put_by(&ops, id).unwrap_or(was.id);
         self.keep(ops);
@@ -315,26 +328,28 @@ impl<'a> Plan<'a> {
         &mut self,
         id: TaskId,
         place: Place,
-        was: &Gathered,
+        (was, target): (&Gathered, &str),
         mut asked: references::Asked,
         step: Option<Option<StepId>>,
     ) -> Result<RefId, Refused> {
         asked.step = step.unwrap_or(was.step);
         let said = self.task(id)?.referred.iter().find(|one| one.id == was.id);
-        let own_title = said.and_then(|one| one.title.clone());
+        let own_title = said
+            .filter(|_| !self.leads_out_of_sight(was))
+            .and_then(|one| one.title.clone());
         asked.title = asked.title.or(own_title);
         let known: Vec<RefId> = self.task(id)?.referred.iter().map(|one| one.id).collect();
         let placed = references::put(&self.state, id, asked, &self.by)
-            .map_err(|why| self.refused(id, place, &label_of(was), why))?;
+            .map_err(|why| self.refused(id, place, target, why))?;
         let (now, ops) = match placed {
             Placed::Recorded(record) => {
-                return Err(self.refused(id, place, &label_of(was), Kept::Recorded(record)));
+                return Err(self.refused(id, place, target, Kept::Recorded(record)));
             }
             Placed::Put { reference, ops, .. } => (reference, ops),
         };
-        self.within_sight(id, place, &label_of(was), &ops)?;
+        self.within_sight(id, place, target, &ops)?;
         if now != was.id && known.contains(&now) {
-            return Err(self.refused(id, place, &label_of(was), Kept::Already(now)));
+            return Err(self.refused(id, place, target, Kept::Already(now)));
         }
         self.keep(ops);
         if now != was.id {
@@ -389,6 +404,7 @@ impl<'a> Plan<'a> {
         {
             Placed::Recorded(record) => Err(self.refused(id, place, said, Kept::Recorded(record))),
             Placed::Put { reference, ops, .. } => {
+                self.within_sight(id, place, said, &ops)?;
                 self.keep(ops);
                 Ok(reference)
             }

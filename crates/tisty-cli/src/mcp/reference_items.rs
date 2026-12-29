@@ -6,7 +6,6 @@ use tisty_core::api::tasks::references::RefKind;
 
 use super::Refused;
 use super::asked::strings;
-use super::unpathing::unpathed;
 
 pub(super) const ADD: &str = "add_references";
 pub(super) const CHANGE: &str = "change_references";
@@ -270,9 +269,7 @@ fn fit_to_point_at(place: Place, said: String, kind: Option<RefKind>) -> Result<
 }
 
 fn no_folder(place: Place, key: &str, said: String) -> Result<String, Refused> {
-    // A path is told from a word by the space before it, which one that opens the field has not.
-    let spaced = format!(" {said}");
-    match !is_an_address(&said) && unpathed(&spaced) != spaced {
+    match leads_into_a_computer(&said) {
         true => Err(place.refused(format!(
             "`{key}` holds a path of this computer, and what is written here reaches every \
              computer of the person: say it without the path, or bring the file with \
@@ -280,6 +277,40 @@ fn no_folder(place: Place, key: &str, said: String) -> Result<String, Refused> {
         ))),
         false => Ok(said),
     }
+}
+
+// Where the systems keep a person's files: `/api/users` in a title is a route, not a folder.
+const ROOTS: [&str; 14] = [
+    "/home/",
+    "/Users/",
+    "/root/",
+    "/mnt/",
+    "/media/",
+    "/Volumes/",
+    "/private/",
+    "/tmp/",
+    "/var/",
+    "/etc/",
+    "/opt/",
+    "/usr/",
+    "/srv/",
+    "/proc/",
+];
+
+fn leads_into_a_computer(said: &str) -> bool {
+    said.split(|one: char| one.is_whitespace() || "`\"'()[]{}<>,;|«»“”".contains(one))
+        .any(|word| {
+            let bytes = word.as_bytes();
+            let on_a_drive = bytes.len() > 2
+                && bytes[0].is_ascii_alphabetic()
+                && bytes[1] == b':'
+                && matches!(bytes[2], b'\\' | b'/');
+            on_a_drive
+                || ["file:/", "\\\\", "~/", "~\\"]
+                    .iter()
+                    .any(|one| word.starts_with(one))
+                || ROOTS.iter().any(|one| word.starts_with(one))
+        })
 }
 
 pub(super) fn is_an_address(said: &str) -> bool {

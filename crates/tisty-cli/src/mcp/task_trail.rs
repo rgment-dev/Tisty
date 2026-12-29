@@ -9,7 +9,7 @@ use super::asked::{how_many, text};
 use super::jsonrpc::mirrored;
 use super::layer_refs::{Held, Refs};
 use super::looking::{UNPATHED, gone, kept_here, named_task};
-use super::reference_reading::{out_of_sight, titles_kept_out};
+use super::reference_reading::{hidden, out_of_sight, titles_kept_out};
 use super::resuming::whose;
 use super::task_reading::clipped;
 use super::{Refused, hitch, opened, when};
@@ -82,6 +82,14 @@ fn as_seen(
             target: Some(target),
             ..
         } if out_of_sight(state, target) => title.clone_from(target),
+        Chapter::Joined { whole: task, title }
+        | Chapter::Loosened { whole: task, title }
+        | Chapter::PartJoined { part: task, title }
+        | Chapter::PartLoosened { part: task, title }
+            if hidden(state, *task) =>
+        {
+            *title = KEPT_OUT.to_string();
+        }
         Chapter::Unreferred { title, .. } if kept_out.contains(title) => {
             *title = KEPT_OUT.to_string();
         }

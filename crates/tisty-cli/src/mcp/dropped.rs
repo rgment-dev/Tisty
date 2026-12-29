@@ -55,6 +55,8 @@ fn last_word<'a>(state: &State, task: &'a Task) -> Option<&'a LogEntry> {
     let by_agent = task.dropped_by_agent();
     task.log
         .iter()
+        // The link of a reference is nobody's word on why.
+        .filter(|entry| !entry.backing)
         .filter(|entry| entry.at <= dropped && dropped.duration_since(entry.at) <= REASON_WITHIN)
         .filter(|entry| {
             let agent = entry

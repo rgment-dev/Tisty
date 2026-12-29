@@ -1508,3 +1508,209 @@ fn the_trail_keeps_the_title_of_a_hidden_document_out_after_it_is_renamed_and_ta
         assert!(!said.to_string().contains(title), "{title}: {said}");
     }
 }
+
+#[test]
+fn a_reference_led_elsewhere_leaves_behind_the_title_of_what_is_hidden() {
+    for target in [
+        json!("https://example.com/guide"),
+        json!("0f8e2c1a-1111-4222-8333-944455556666"),
+    ] {
+        let served = Served::new();
+        let doc = served.person().writes_doc("# Notes\n\nText.\n");
+        let mut talk = served.connect();
+        let task = made(&mut talk, json!({}));
+        served.person().refers(
+            person::task(&task),
+            Asked {
+                target: Some(tisty_core::api::documents::address::of_file(&doc)),
+                title: Some("Surprise party".into()),
+                ..Asked::default()
+            },
+        );
+        served
+            .person()
+            .sets_the_policy(policy::DOC, json!({ "agents": "closed" }));
+        let held = ref_of(&listed(&mut talk, &task)[0]);
+        let kind = match target.as_str().unwrap().starts_with("http") {
+            true => "web",
+            false => "session",
+        };
+
+        let said = talk.call(
+            "task_update",
+            json!({ "task": task, "change_references": [{ "ref": held, "target": target, "kind": kind }] }),
+        );
+
+        let read = talk.call("workspace_read", json!({ "task": task }));
+        let trail = talk.call("workspace_read", json!({ "task": task, "view": "trail" }));
+        for one in [said, read, trail] {
+            assert!(
+                !one.to_string().contains("Surprise party"),
+                "{target}: {one}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_new_title_on_a_reference_to_what_is_hidden_is_told_as_a_change() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let other = made(&mut talk, json!({ "title": "Surprise party" }));
+    let task = made(&mut talk, json!({}));
+    let held = ref_of(
+        &set(&adds(
+            &mut talk,
+            &task,
+            json!([{ "target": other, "kind": "task" }]),
+        ))[0],
+    );
+    served.person().hides(person::task(&other));
+
+    let said = talk.call(
+        "task_update",
+        json!({ "task": task, "change_references": [{ "ref": held, "title": "Mine" }] }),
+    );
+
+    assert!(text(&said).contains("changed ref-"), "{said}");
+    assert!(shown(&said)["was"].is_object(), "{said}");
+    assert!(!said.to_string().contains("Surprise party"), "{said}");
+}
+
+#[test]
+fn a_link_to_a_hidden_task_and_the_page_of_one_do_not_become_references() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let other = made(&mut talk, json!({ "title": "Surprise party" }));
+    talk.call(
+        "doc_edit",
+        json!({ "doc": other, "mode": "append", "content": "More on it." }),
+    );
+    let task = made(
+        &mut talk,
+        json!({ "description": format!("See [it](tisty:task/{other}).") }),
+    );
+    let held = ref_of(&listed(&mut talk, &task)[0]);
+    served.person().hides(person::task(&other));
+    let page = served
+        .person()
+        .state()
+        .docs
+        .values()
+        .find(|one| one.task_of == Some(person::task(&other)))
+        .map(|one| one.file.clone())
+        .unwrap();
+
+    for call in [
+        json!({ "change_references": [{ "ref": held, "title": "Mine" }] }),
+        json!({ "add_references": [{ "target": page, "kind": "doc" }] }),
+    ] {
+        let mut asked = call.clone();
+        asked["task"] = json!(task);
+
+        let why = talk.refused("task_update", asked);
+
+        assert!(why.contains("no document or task here"), "{call}: {why}");
+    }
+}
+
+#[test]
+fn a_target_that_is_not_there_is_the_one_a_change_names() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let hidden = made(&mut talk, json!({ "title": "Surprise party" }));
+    let task = made(&mut talk, json!({}));
+    let held = ref_of(&set(&adds(&mut talk, &task, json!([{ "target": PAGE }])))[0]);
+    served.person().hides(person::task(&hidden));
+
+    for target in [hidden.as_str(), "01ARZ3NDEKTSV4RRFFQ69G5FAV"] {
+        let why = talk.refused(
+            "task_update",
+            json!({ "task": task, "change_references": [{ "ref": held, "target": target, "kind": "task" }] }),
+        );
+
+        assert!(
+            why.contains(&format!("{target:?} is no document or task here")),
+            "{why}"
+        );
+    }
+}
+
+#[test]
+fn a_path_of_a_computer_is_told_from_a_route_however_it_is_written() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = made(&mut talk, json!({}));
+    let paths = [
+        "file:///C:/Users/someone/a.txt",
+        "`C:\\Users\\someone\\b.txt`",
+        "\\\\server\\share\\a.txt",
+        "see file:///home/someone/a.txt",
+        "~/notes/a.txt",
+        "[/home/someone/a.txt]",
+        "/Users/someone/a.txt",
+    ];
+    for path in paths {
+        for one in [
+            json!({ "target": PAGE, "title": path }),
+            json!({ "target": path, "kind": "other" }),
+        ] {
+            let why = talk.refused(
+                "task_update",
+                json!({ "task": task, "add_references": [one.clone()] }),
+            );
+            assert!(why.contains("path of this computer"), "{one}: {why}");
+        }
+    }
+
+    for title in [
+        "GET /api/users returns 500",
+        "Add POST /v1/orders",
+        "GET /users/42",
+        "file: the plan",
+    ] {
+        adds(
+            &mut talk,
+            &task,
+            json!([{ "target": PAGE, "title": title }]),
+        );
+        let kept = served.person().state();
+        let kept = &kept.tasks[&person::task(&task)].referred[0];
+        assert_eq!(kept.title.as_deref(), Some(title));
+    }
+}
+
+#[test]
+fn the_reason_a_task_was_dropped_is_never_the_link_of_a_reference() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = made(&mut talk, json!({ "title": "Buy a piano" }));
+    served.person().refers(
+        person::task(&task),
+        Asked {
+            target: Some(PAGE.into()),
+            ..Asked::default()
+        },
+    );
+    served.person().drops(person::task(&task));
+
+    let said = talk.call("workspace_read", json!({ "task": task }));
+
+    assert!(!said.to_string().contains(PAGE), "{said}");
+}
+
+#[test]
+fn the_trail_of_a_mother_does_not_name_a_part_the_person_hid() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let whole = made(
+        &mut talk,
+        json!({ "title": "The house", "parts": [{ "title": "Surprise party" }] }),
+    );
+    let part = served.person().id_of("Surprise party");
+    served.person().hides(part);
+
+    let said = talk.call("workspace_read", json!({ "task": whole, "view": "trail" }));
+
+    assert!(!said.to_string().contains("Surprise party"), "{said}");
+}

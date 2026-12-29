@@ -357,14 +357,23 @@ pub(super) fn as_shown(state: &State, one: &mut Gathered) {
 /// A document the person hides, or that asks before it opens, is not in the state an agent reads.
 pub(super) fn out_of_sight(state: &State, target: &str) -> bool {
     if let Some(said) = target.strip_prefix(DOC) {
-        let named = |one: &tisty_core::model::Kept| one.file == said || one.id.to_string() == said;
-        return !state.docs.values().any(named);
+        let named = |one: &&tisty_core::model::Kept| one.file == said || one.id.to_string() == said;
+        // A task's page goes with its task.
+        return match state.docs.values().find(named) {
+            Some(kept) => state
+                .of_a_task(kept)
+                .is_some_and(|task| hidden(state, task)),
+            None => true,
+        };
     }
     target
         .strip_prefix("tisty:task/")
         .and_then(|id| id.parse::<TaskId>().ok())
-        .and_then(|id| state.tasks.get(&id))
-        .is_some_and(|task| task.hidden)
+        .is_some_and(|id| hidden(state, id))
+}
+
+pub(super) fn hidden(state: &State, task: TaskId) -> bool {
+    state.tasks.get(&task).is_some_and(|one| one.hidden)
 }
 
 /// Every title a task's references to what is out of sight ever had, those taken off too.
@@ -413,6 +422,10 @@ pub(super) fn what_of(one: &Gathered) -> String {
             let short: String = commit.chars().take(SHORT_COMMIT).collect();
             format!("commit `{short}`{}", of(&one.repo))
         }
+        Gathered {
+            branch: Some(branch),
+            ..
+        } if one.kind == RefKind::Worktree => format!("on `{branch}`{}", of(&one.repo)),
         Gathered {
             branch: Some(branch),
             ..
