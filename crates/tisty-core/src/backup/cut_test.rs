@@ -230,7 +230,7 @@ fn a_restore_still_under_way_is_left_alone() {
 
     assert!(matches!(mended(&one.paths), Err(Error::AlreadyRunning)));
 
-    replacing.done().unwrap();
+    replacing.done(&one.paths).unwrap();
     drop(replacing);
     mended(&one.paths).unwrap();
     assert!(backup::leftovers(one.paths.data()).contains(&old));
@@ -383,10 +383,27 @@ fn what_has_no_note_is_neither_moved_nor_written_in_and_is_swept_whole() {
     }
 }
 
-const DAMAGED: [&[u8]; 4] = [b"{\"had\":[\"st", b"not a note", b"[]", &[0u8; 40]];
+const DAMAGED: [&[u8]; 5] = [
+    b"{\"v\":1,\"had\":[\"st",
+    b"not a note",
+    b"[]",
+    b"{\"v\":1}",
+    &[0u8; 40],
+];
+
+/// It cannot tell whether what is here is whole, and a mix would go on to the other computers.
+fn stays_closed(one: &Computer) -> Error {
+    let was = everything_in(one.paths.data());
+    let refused = mended(&one.paths).unwrap_err();
+    assert_eq!(everything_in(one.paths.data()), was);
+    for at in set_aside_in(one.paths.data()) {
+        assert!(!backup::leftovers(one.paths.data()).contains(&at));
+    }
+    refused
+}
 
 #[test]
-fn a_damaged_note_beside_a_store_in_use_opens_and_keeps_what_was_set_aside() {
+fn a_damaged_note_with_something_set_aside_opens_nothing_and_moves_nothing() {
     for note in DAMAGED {
         for (out, copy) in NO_NOTE {
             let (one, _) = before_restoring(false);
@@ -394,60 +411,68 @@ fn a_damaged_note_beside_a_store_in_use_opens_and_keeps_what_was_set_aside() {
             let old = one.paths.data().join(".replaced-9");
             std::fs::create_dir_all(&old).unwrap();
             std::fs::write(old.join(BEFORE), note).unwrap();
-            let was = one.stands();
-            let aside = everything_in(&old);
-
-            one.opens();
-
-            assert_eq!(one.stands(), was, "{note:?} {out:?}");
-            assert!(!old.exists(), "{note:?} {out:?}");
-            let kept = one.paths.data().join(".kept-9");
-            assert_eq!(kept.exists(), !out.is_empty(), "{note:?} {out:?}");
-            if kept.exists() {
-                assert_eq!(everything_in(&kept), aside, "{note:?} {out:?}");
-                // Beginning from scratch leaves no store for a moment, and it is not asked about again.
-                backup::set_aside(&one.paths, false).unwrap();
+            if out.is_empty() {
+                let was = one.stands();
                 one.opens();
-                assert!(!one.paths.store().exists(), "{note:?} {out:?}");
-                assert_eq!(everything_in(&kept), aside, "{note:?} {out:?}");
+                assert_eq!(one.stands(), was, "{note:?}");
+                assert!(!old.exists(), "{note:?}");
+                continue;
             }
+
+            let refused = stays_closed(&one);
+
+            assert!(matches!(refused, Error::StoreNotPutBack(_)), "{refused:?}");
         }
     }
 }
 
 #[test]
-fn a_damaged_note_with_something_missing_stays_closed_and_loses_nothing() {
-    type Harm = fn(&Computer);
-    let harms: [(&str, Harm); 3] = [
-        ("no store", |one| {
-            std::fs::remove_dir_all(one.paths.store()).unwrap();
-        }),
-        ("one begun in its place", |one| {
-            std::fs::remove_dir_all(one.paths.store()).unwrap();
-            one.says("from an assistant");
-        }),
-        ("only half of the copy", |one| {
-            std::fs::remove_dir_all(one.paths.data().join("docs")).unwrap();
-        }),
-    ];
-    for note in DAMAGED {
-        for (what, harm) in harms {
-            let (one, _) = before_restoring(false);
-            left_with_no_note(&one, &["store", "docs"], &["docs"]);
-            let old = one.paths.data().join(".replaced-9");
-            std::fs::write(old.join(BEFORE), note).unwrap();
-            harm(&one);
-            let was = everything_in(one.paths.data());
+fn a_note_damaged_at_any_step_opens_nothing_and_moves_nothing() {
+    for back in [false, true] {
+        for steps in 0..12 {
+            let (one, zip) = before_restoring(true);
+            cut_after("swapping", if back { 3 } else { steps });
+            if !is_cut(|| restores(&one, &zip)) {
+                break;
+            }
+            if back {
+                cut_after("putting back", steps);
+                if !is_cut(|| mended(&one.paths).unwrap()) {
+                    break;
+                }
+            }
+            let old = set_aside_in(one.paths.data()).remove(0);
+            if alone(&old) {
+                continue;
+            }
+            std::fs::write(old.join(BEFORE), b"damaged").unwrap();
 
-            let refused = mended(&one.paths);
+            let refused = stays_closed(&one);
 
-            assert!(
-                matches!(refused, Err(Error::StoreNotPutBack(_))),
-                "{what}: {refused:?}"
-            );
-            assert_eq!(everything_in(one.paths.data()), was, "{what}");
-            assert!(!backup::leftovers(one.paths.data()).contains(&old));
+            assert!(matches!(refused, Error::StoreNotPutBack(_)), "{refused:?}");
         }
+    }
+}
+
+#[test]
+fn a_note_of_a_newer_version_is_never_guessed_at() {
+    for out in [&["store", "docs"][..], &[]] {
+        let (one, _) = before_restoring(false);
+        left_with_no_note(&one, out, &["docs"]);
+        let old = one.paths.data().join(".replaced-9");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(
+            old.join(BEFORE),
+            br#"{"v":2,"had":["store"],"config":null}"#,
+        )
+        .unwrap();
+
+        let refused = stays_closed(&one);
+
+        assert!(
+            matches!(refused, Error::UnsupportedVersion { version: 2, .. }),
+            "{refused:?}"
+        );
     }
 }
 
@@ -497,4 +522,15 @@ fn what_is_begun_while_a_restore_that_fails_was_reading_is_still_here() {
     one.opens();
     assert!(data.join("history/uno/first.md").exists());
     assert_eq!(one.titles(), ["in the copy", "since the copy"]);
+}
+
+/// A power cut right after must not find the copy still on its way to the disk and what it replaced gone.
+#[test]
+fn every_file_of_the_copy_is_on_the_disk_before_the_note_is_emptied() {
+    let (one, zip) = before_restoring(true);
+    crate::counting::flushes_from_now();
+
+    let files = backup::read(&one.paths, &zip).unwrap().files as u64;
+
+    assert!(files > 2 && crate::counting::flushes_from_now() > files);
 }

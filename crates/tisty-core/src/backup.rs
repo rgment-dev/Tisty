@@ -394,7 +394,7 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
     let landed = config.save(paths).and_then(|()| {
         store::kept_before_the_store_goes(paths);
         swap(data, &staged, &old)?;
-        replacing.done()
+        replacing.done(paths)
     });
     if let Err(e) = landed {
         let undone = replacing.undone(paths);
@@ -790,6 +790,8 @@ fn unpack<R: Read + Seek>(
         if written >= room {
             return Err(Error::TooBig);
         }
+        // On the disk before what it takes the place of is let go.
+        crate::counting::flushed(&file)?;
         bytes = bytes.saturating_add(written);
         files += 1;
     }

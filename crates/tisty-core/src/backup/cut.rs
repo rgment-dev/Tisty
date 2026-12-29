@@ -10,15 +10,27 @@ use crate::witness::{self, Fact, channel};
 use crate::{Error, Paths, Result, store};
 
 pub(super) const REPLACED: &str = ".replaced-";
-const KEPT: &str = ".kept-";
 const BEFORE: &str = "before.json";
 const COPY: &str = "copy";
+const NOTED: u32 = 1;
 
 /// What stood here before the copy. Emptied once the copy is whole in its place, and from then on nothing goes back.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Before {
+    v: u32,
     had: Vec<String>,
     config: Option<String>,
+}
+
+impl Before {
+    fn now(paths: &Paths, config: Option<String>) -> Self {
+        let had = held(paths.data());
+        Self {
+            v: NOTED,
+            had,
+            config,
+        }
+    }
 }
 
 pub(super) struct Replacing {
@@ -30,10 +42,7 @@ pub(super) struct Replacing {
 
 impl Replacing {
     pub(super) fn begun(paths: &Paths, old: PathBuf) -> Result<Self> {
-        let before = Before {
-            had: held(paths.data()),
-            config: std::fs::read_to_string(paths.config_file()).ok(),
-        };
+        let before = Before::now(paths, std::fs::read_to_string(paths.config_file()).ok());
         std::fs::create_dir_all(&old)?;
         let mut note = std::fs::File::create(old.join(BEFORE))?;
         note.lock()?;
@@ -44,10 +53,12 @@ impl Replacing {
             let _ = note.set_len(0);
             return Err(why.into());
         }
+        names_landed(paths, &old);
         Ok(Self { old, note, before })
     }
 
-    pub(super) fn done(&self) -> Result<()> {
+    pub(super) fn done(&self, paths: &Paths) -> Result<()> {
+        names_landed(paths, &self.old);
         self.note.set_len(0)?;
         // Emptied is over, whatever the disk answers to this: going back from here would find nothing that says so.
         let _ = crate::counting::flushed(&self.note);
@@ -56,7 +67,18 @@ impl Replacing {
 
     pub(super) fn undone(&self, paths: &Paths) -> Result<()> {
         put_back(paths, &self.old, &self.before)?;
-        self.done()
+        self.done(paths)
+    }
+}
+
+/// A power cut may keep the note as it is now and lose the moves around it, unless the disk is told of these first.
+/// Windows opens no folder as a file, and its disk keeps the moves in their order.
+fn names_landed(paths: &Paths, old: &Path) {
+    let settings = paths.config_file();
+    for at in [Some(old), Some(paths.data()), settings.parent()] {
+        if let Some(Ok(folder)) = at.map(std::fs::File::open) {
+            let _ = crate::counting::flushed(&folder);
+        }
     }
 }
 
@@ -122,7 +144,9 @@ pub fn mended(paths: &Paths) -> Result<()> {
                 ],
             );
             return Err(match why {
-                Error::AlreadyRunning | Error::StoreNotPutBack(_) => why,
+                Error::AlreadyRunning
+                | Error::StoreNotPutBack(_)
+                | Error::UnsupportedVersion { .. } => why,
                 why => Error::StoreNotPutBack(why.to_string()),
             });
         }
@@ -138,6 +162,22 @@ fn only_one(held: &std::fs::File) -> Result<()> {
     }
 }
 
+fn understood(said: &[u8]) -> Result<Before> {
+    let one: serde_json::Value = serde_json::from_slice(said)?;
+    match one["v"].as_u64() {
+        Some(v) if v > u64::from(NOTED) => Err(Error::UnsupportedVersion {
+            version: v.try_into().unwrap_or(u32::MAX),
+            device: String::new(),
+        }),
+        _ => Ok(serde_json::from_value(one)?),
+    }
+}
+
+fn alone(old: &Path) -> bool {
+    std::fs::read_dir(old)
+        .is_ok_and(|mut all| all.all(|one| one.is_ok_and(|one| one.file_name() == BEFORE)))
+}
+
 fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
     let mut note = std::fs::OpenOptions::new()
         .read(true)
@@ -145,26 +185,14 @@ fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
         .open(old.join(BEFORE))?;
     only_one(&note)?;
     let mut said = Vec::new();
-    let read = note.read_to_end(&mut said);
-    if read.is_ok() && said.is_empty() {
+    note.read_to_end(&mut said)?;
+    if said.is_empty() {
         return Ok(());
     }
-    let understood = read
-        .map_err(Error::from)
-        .and_then(|_| Ok(serde_json::from_slice(&said)?));
-    let before = match understood {
+    let before = match understood(&said) {
         Ok(before) => before,
-        // Written whole before anything moves, so a torn one says nothing did.
-        Err(_) if held(old).is_empty() => Before {
-            had: held(paths.data()),
-            config: None,
-        },
-        Err(_) if nothing_missing(paths, old) => {
-            // Windows moves no folder while something in it is open.
-            drop(note);
-            kept_apart(paths, old);
-            return Ok(());
-        }
+        // Written whole before anything moves, so a torn one with nothing beside it says nothing did.
+        Err(Error::Json(_)) if alone(old) => Before::now(paths, None),
         Err(why) => return Err(why),
     };
     let replacing = Replacing {
@@ -175,33 +203,6 @@ fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
     replacing.undone(paths)?;
     told(old);
     Ok(())
-}
-
-/// Whether the store here is the person's, not one begun in the place of a missing one, and all that was set aside
-/// has its own in place. A folder arrives whole or not at all, so what is here is.
-fn nothing_missing(paths: &Paths, old: &Path) -> bool {
-    let ours = store::peek_identity(paths.store());
-    let aside = held(old);
-    let same = ours == store::peek_identity(old.join("store"));
-    ours.is_some()
-        && (same || !aside.iter().any(|folder| folder == "store"))
-        && aside.iter().all(|folder| there(&paths.data().join(folder)))
-}
-
-/// Under a name nothing sweeps nor asks about again: what is here later says nothing of that restore.
-fn kept_apart(paths: &Paths, old: &Path) {
-    let end = old.file_name().and_then(|name| name.to_str());
-    let end = end.and_then(|name| name.strip_prefix(REPLACED));
-    let kept = paths.data().join(format!("{KEPT}{}", end.unwrap_or("")));
-    let at = match std::fs::rename(old, &kept) {
-        Ok(()) => kept,
-        Err(_) => old.to_owned(),
-    };
-    witness::warn(
-        channel::BACKUP,
-        "the note of an earlier restore is damaged and nothing is missing here, so what it had set aside was kept apart",
-        &[("at", Fact::Path(at))],
-    );
 }
 
 fn told(old: &Path) {
