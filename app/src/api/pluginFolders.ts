@@ -17,6 +17,8 @@ export interface FolderWay {
   /** Whether the person said it of this very folder, rather than of one above it. */
   readonly own: boolean;
   readonly by?: Shower;
+  /** Whether who shows it may read it: only then is it told which folder it is. */
+  readonly told?: boolean;
   readonly above?: { readonly name: string; readonly by: Shower };
 }
 

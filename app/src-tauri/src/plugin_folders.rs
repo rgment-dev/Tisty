@@ -8,11 +8,15 @@ use serde::{Deserialize, Serialize};
 use tisty_core::State;
 use tisty_core::api::syncing::agents;
 use tisty_core::model::FolderId;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::contributes::Contributes;
 use tisty_plugin::record::Installed;
+use tisty_plugin::stands::Stands;
+use tisty_plugin::{cards, trees};
 
 use crate::answers::plugins::{name_of, path_of};
 use crate::plugin_bridge::Approved;
+use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_open::Opened;
 use crate::plugin_sheets::only_main;
 use crate::{Answer, Refusal, Session, held};
@@ -60,6 +64,56 @@ impl Chosen {
             at = state.folders.get(&id)?.parent;
         }
         None
+    }
+}
+
+/// The folders as the person gave them out, without the plugins that are not installed any more.
+pub struct Given<'a> {
+    state: &'a State,
+    chosen: Chosen,
+}
+
+impl<'a> Given<'a> {
+    pub fn read(state: &'a State, private: &Path, cache: &Path) -> Self {
+        let installed = tisty_plugin::approved::installed(cache);
+        Self::among(state, private, &installed)
+    }
+
+    fn among(state: &'a State, private: &Path, installed: &[Installed]) -> Self {
+        let mut chosen = Chosen::read(private);
+        chosen.folders.retain(|_, said| {
+            said.as_ref()
+                .is_none_or(|id| installed.iter().any(|one| one.id == *id))
+        });
+        Self { state, chosen }
+    }
+
+    /// Those given to a plugin, each with it. One moved into AGENTS meanwhile is of whoever keeps AGENTS.
+    pub fn all(&self) -> impl Iterator<Item = (FolderId, &str)> {
+        self.chosen
+            .folders
+            .iter()
+            .filter_map(|(id, said)| Some((*id, said.as_deref()?)))
+            .filter(|(id, _)| assignable(self.state, *id))
+    }
+
+    /// Whether the person has that plugin show this very folder.
+    pub fn is_of(&self, folder: FolderId, plugin: &str) -> bool {
+        self.all()
+            .any(|(id, whose)| id == folder && whose == plugin)
+    }
+
+    /// Whether what is in a folder goes with one that was given: that is the nearest above it anything was said of.
+    pub fn goes_with(&self, at: Option<FolderId>, given: FolderId) -> bool {
+        at.and_then(|at| self.chosen.nearest(self.state, at))
+            .is_some_and(|(whose, _)| whose == given)
+    }
+
+    /// The given folder that what is in another goes with, and the plugin it was given to.
+    pub fn over(&self, at: FolderId) -> Option<(FolderId, &str)> {
+        let (given, said) = self.chosen.nearest(self.state, at)?;
+        let plugin = said.filter(|_| assignable(self.state, given))?;
+        Some((given, plugin))
     }
 }
 
@@ -112,6 +166,9 @@ pub struct Way {
     own: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     by: Option<Shower>,
+    /// Whether who shows it may read it: only then is it told which folder it is.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    told: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     above: Option<Above>,
 }
@@ -129,32 +186,48 @@ pub struct Here {
     way: Way,
 }
 
-// No package can say it yet: the word for it comes with the next version of the API.
-fn shows_folders(_adds: &Contributes) -> bool {
-    false
+/// What a plugin brings for the folders the person gives it. Each part goes by its own permission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Brings {
+    card: bool,
+    tree: bool,
+}
+
+impl Brings {
+    fn of(adds: &Contributes) -> Self {
+        Self {
+            card: adds.cards.iter().any(|one| one.root == Stands::Chosen),
+            tree: adds.trees.iter().any(|one| one.root == Stands::Chosen),
+        }
+    }
+
+    fn lets(self, record: &Installed) -> bool {
+        (self.card && cards::may_show(record)) || (self.tree && holds(record, trees::PERMISSION))
+    }
 }
 
 #[derive(Default)]
 pub struct Folders {
-    open: Mutex<Vec<String>>,
+    open: Mutex<Vec<(String, Brings)>>,
 }
 
 impl Folders {
     pub fn keep<'a>(&self, open: impl Iterator<Item = (&'a Installed, &'a Opened)>) {
-        self.keep_those(
-            open.filter(|(_, opened)| shows_folders(&opened.contributes))
-                .map(|(record, _)| record),
-        );
+        self.keep_those(open.map(|(record, opened)| (record, Brings::of(&opened.contributes))));
     }
 
-    fn keep_those<'a>(&self, showing: impl Iterator<Item = &'a Installed>) {
-        *self.open.lock().unwrap_or_else(PoisonError::into_inner) =
-            showing.map(|record| record.id.clone()).collect();
+    fn keep_those<'a>(&self, open: impl Iterator<Item = (&'a Installed, Brings)>) {
+        *self.open.lock().unwrap_or_else(PoisonError::into_inner) = open
+            .filter(|(_, brings)| brings.card || brings.tree)
+            .map(|(record, brings)| (record.id.clone(), brings))
+            .collect();
     }
 
     fn offered(&self, approved: &Approved) -> Vec<Installed> {
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        open.iter().filter_map(|id| approved.record(id)).collect()
+        open.iter()
+            .filter_map(|(id, brings)| approved.record(id).filter(|record| brings.lets(record)))
+            .collect()
     }
 }
 
@@ -169,8 +242,7 @@ fn named(record: &Installed, naming: Naming<'_>) -> Named {
 }
 
 struct Sight<'a> {
-    state: &'a State,
-    chosen: Chosen,
+    given: Given<'a>,
     offered: Vec<Installed>,
     installed: Vec<Installed>,
     naming: Naming<'a>,
@@ -184,14 +256,8 @@ impl<'a> Sight<'a> {
         installed: Vec<Installed>,
         naming: Naming<'a>,
     ) -> Self {
-        let mut chosen = Chosen::read(private);
-        chosen.folders.retain(|_, said| {
-            said.as_ref()
-                .is_none_or(|id| installed.iter().any(|one| one.id == *id))
-        });
         Self {
-            state,
-            chosen,
+            given: Given::among(state, private, &installed),
             offered,
             installed,
             naming,
@@ -214,48 +280,57 @@ impl<'a> Sight<'a> {
     }
 
     fn above(&self, folder: FolderId) -> Option<Above> {
-        let up = self.state.folders.get(&folder)?.parent?;
-        let (at, said) = self.chosen.nearest(self.state, up)?;
+        let up = self.given.state.folders.get(&folder)?.parent?;
+        let (at, said) = self.given.chosen.nearest(self.given.state, up)?;
         Some(Above {
-            name: self.state.folders.get(&at)?.name.clone(),
+            name: self.given.state.folders.get(&at)?.name.clone(),
             by: self.shower(said?)?,
         })
     }
 
     fn way(&self, folder: FolderId) -> Way {
         let above = self.above(folder);
-        let said = self.chosen.folders.get(&folder);
+        let said = self.given.chosen.folders.get(&folder);
+        let by = match said {
+            Some(said) => said.as_deref().and_then(|id| self.shower(id)),
+            None => above.as_ref().map(|one| one.by.clone()),
+        };
+        let shows = |by: &Shower| self.offered.iter().find(|one| one.id == by.plugin.id);
+        let told = by
+            .as_ref()
+            .and_then(shows)
+            .is_some_and(|record| folder_reached(self.given.state, record, folder));
         Way {
             folder: folder.to_string(),
-            name: path_of(self.state, folder),
+            name: path_of(self.given.state, folder),
             // Tisty said of a folder that nobody above shows is what any folder is.
             own: said.is_some_and(|said| said.is_some() || above.is_some()),
-            by: match said {
-                Some(said) => said.as_deref().and_then(|id| self.shower(id)),
-                None => above.as_ref().map(|one| one.by.clone()),
-            },
+            by,
+            told,
             above,
         }
     }
 
     fn ways(&self) -> Ways {
         let mut chosen: Vec<Way> = self
+            .given
             .chosen
             .folders
             .keys()
-            .filter(|id| assignable(self.state, **id))
+            .filter(|id| assignable(self.given.state, **id))
             .map(|id| self.way(*id))
             .filter(|way| way.own)
             .collect();
         let taken = |id: &str| chosen.iter().any(|way| way.folder == id);
         let mut free: Vec<Named> = self
+            .given
             .state
             .folders
             .keys()
-            .filter(|id| assignable(self.state, **id) && !self.state.folder_away(**id))
+            .filter(|id| assignable(self.given.state, **id) && !self.given.state.folder_away(**id))
             .map(|id| Named {
                 id: id.to_string(),
-                name: path_of(self.state, *id),
+                name: path_of(self.given.state, *id),
             })
             .filter(|one| !taken(&one.id))
             .collect();
@@ -355,7 +430,7 @@ pub fn plugin_folder(
     folder: String,
 ) -> Answer<Here> {
     seen(&app, &session, &folders, &approved, |sight| {
-        let way = sight.way(folder_of(sight.state, &folder)?);
+        let way = sight.way(folder_of(sight.given.state, &folder)?);
         Ok(Here {
             offered: sight.offers(),
             way,

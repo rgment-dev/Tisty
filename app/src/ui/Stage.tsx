@@ -127,10 +127,10 @@ export default function Stage() {
   const root = agentsRoot(papers.folders)?.id;
   const atRoot = root !== undefined && standing?.id === root;
   const paged = useFolderKept("agents")?.tree.page !== undefined;
-  const rootAt =
-    paged && chosen.named === "docs" && !chosen.doc
-      ? (chosen.root ?? (atRoot ? "agents" : null))
-      : null;
+  const givenPage = useFolderKept(standing?.id ?? "")?.tree.page !== undefined;
+  const ofAgents = paged ? (chosen.root ?? (atRoot ? "agents" : null)) : null;
+  const givenAt = givenPage && !chosen.root ? standing?.id : undefined;
+  const rootAt = chosen.named === "docs" && !chosen.doc ? (ofAgents ?? givenAt ?? null) : null;
   // Opened before it was made, its row is the one lit from then on.
   const standAt = useCallback(
     (folder: string) => {
@@ -215,7 +215,7 @@ export default function Stage() {
   ) : rootAt ? (
     <FolderPage
       root={rootAt}
-      folder={root ?? null}
+      folder={rootAt === "agents" ? (root ?? null) : rootAt}
       otherwise={here === undefined ? library : folderView}
       onMade={standAt}
     />

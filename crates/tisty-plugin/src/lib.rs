@@ -48,6 +48,7 @@ pub mod settings;
 mod shape;
 pub mod share;
 pub mod sheets;
+pub mod stands;
 pub mod targets;
 pub mod theme;
 pub mod trees;

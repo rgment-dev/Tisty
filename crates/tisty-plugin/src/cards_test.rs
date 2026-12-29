@@ -62,7 +62,7 @@ fn a_card_over_the_agents_folder_is_read_and_its_page_is_one_tisty_opens() {
     let one = &read.contributes.cards[0];
     assert_eq!(
         (one.id.as_str(), one.title.as_str(), one.root),
-        ("agent", "Agents", Root::Agents)
+        ("agent", "Agents", Stands::Agents)
     );
     assert!(!read.contributes.is_empty());
     assert!(read.contributes.entries().contains("card.html"));

@@ -5,12 +5,26 @@ use tisty_plugin::trust::Provenance;
 
 use super::*;
 
+const TREE: Brings = Brings {
+    card: false,
+    tree: true,
+};
+
 struct Room {
     state: State,
     paths: Paths,
     folders: Folders,
     approved: Approved,
     _tmp: tempfile::TempDir,
+}
+
+fn grant(id: &str) -> tisty_plugin::record::Grant {
+    tisty_plugin::record::Grant {
+        id: id.to_owned(),
+        required: false,
+        reach: tisty_plugin::manifest::Reach::Everything,
+        within: None,
+    }
 }
 
 fn record(id: &str) -> Installed {
@@ -23,7 +37,7 @@ fn record(id: &str) -> Installed {
         provenance: Provenance::Listed,
         sealed_by: None,
         declared: Vec::new(),
-        granted: Vec::new(),
+        granted: vec![grant(trees::PERMISSION)],
         guides: BTreeMap::new(),
         linked: Vec::new(),
         stated: tisty_plugin::runs::Stated::default(),
@@ -53,7 +67,7 @@ impl Room {
     fn on(&self, ids: &[&str]) {
         let open: Vec<Installed> = ids.iter().map(|id| record(id)).collect();
         self.approved.keep(open.iter().cloned());
-        self.folders.keep_those(open.iter());
+        self.folders.keep_those(open.iter().map(|one| (one, TREE)));
     }
 
     fn folder(&mut self, name: &str, parent: Option<FolderId>) -> FolderId {
@@ -299,6 +313,21 @@ fn every_plugin_is_called_as_in_the_language_of_the_window() {
 }
 
 #[test]
-fn no_plugin_of_today_offers_to_show_a_folder() {
-    assert!(!shows_folders(&Contributes::default()));
+fn each_part_a_plugin_brings_goes_by_its_own_permission() {
+    let with = |ids: &[&str]| Installed {
+        granted: ids.iter().map(|id| grant(id)).collect(),
+        ..record("recipes")
+    };
+    let card = Brings {
+        card: true,
+        tree: false,
+    };
+    let both = Brings { card: true, ..TREE };
+    assert!(TREE.lets(&with(&[trees::PERMISSION])));
+    assert!(!TREE.lets(&with(&[cards::PERMISSION])));
+    assert!(card.lets(&with(&[cards::PERMISSION])));
+    assert!(!card.lets(&with(&[trees::PERMISSION])));
+    assert!(both.lets(&with(&[cards::PERMISSION])));
+    assert!(!both.lets(&with(&[])));
+    assert!(!Brings::of(&Contributes::default()).tree);
 }

@@ -7,26 +7,28 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::syncing::agents;
-use tisty_core::model::Kept;
+use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::trees::{MOST_IN_A_SECOND, TreeRow, TreeShow, fits};
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::keeping::Chosen;
-use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
+use tisty_plugin::stands::Stands;
 use tisty_plugin::trees::PERMISSION;
 
 use crate::plugin_bridge::{Approved, cards, doc_named, doc_reached};
+use crate::plugin_folders::Given;
 use crate::plugin_sheets::Sheets;
 use crate::to_window::ToWindow;
 use crate::{Session, held};
 
 const FILE: &str = "addon-trees.json";
+const FOLDER: &str = "folder";
 const A_SECOND: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Shown {
-    root: Root,
+    root: Stands,
     rows: Vec<TreeRow>,
     /// What each document said when the plugin told how it stood.
     marks: BTreeMap<String, String>,
@@ -36,6 +38,18 @@ struct Shown {
 struct Said {
     print: String,
     trees: BTreeMap<String, Shown>,
+    /// Those of each folder the person gave it. Apart, so a Tisty that knows nothing of them still reads the rest.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    folders: BTreeMap<FolderId, BTreeMap<String, Shown>>,
+}
+
+impl Said {
+    fn of(&mut self, folder: Option<FolderId>) -> &mut BTreeMap<String, Shown> {
+        match folder {
+            Some(id) => self.folders.entry(id).or_default(),
+            None => &mut self.trees,
+        }
+    }
 }
 
 /// The last tree each plugin said, kept on this computer alone and drawn before the plugin says another.
@@ -69,7 +83,10 @@ static WRITING: Mutex<()> = Mutex::new(());
 pub struct Standing {
     plugin: String,
     tree: String,
-    root: Root,
+    root: Stands,
+    /// The folder of the person's they are of, or none for the one of the agents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
     rows: Vec<TreeRow>,
     /// The documents that say something else than when the plugin told how they stood.
     unsure: Vec<String>,
@@ -80,19 +97,55 @@ fn mark(kept: &Kept) -> String {
     kept.print.clone().or(wrote).unwrap_or_default()
 }
 
+/// The folder the rows are of.
+#[derive(Clone, Copy)]
+enum Spot<'a> {
+    Agents,
+    Given(FolderId, &'a Given<'a>),
+}
+
+impl Spot<'_> {
+    fn root(self) -> Stands {
+        match self {
+            Self::Agents => Stands::Agents,
+            Self::Given(..) => Stands::Chosen,
+        }
+    }
+
+    fn folder(self) -> Option<FolderId> {
+        match self {
+            Self::Agents => None,
+            Self::Given(folder, _) => Some(folder),
+        }
+    }
+
+    fn holds(self, state: &State, kept: &Kept) -> bool {
+        match self {
+            Self::Agents => agents::holds(state, kept),
+            Self::Given(folder, given) => given.goes_with(kept.folder, folder),
+        }
+    }
+
+    fn holds_folder(self, state: &State, id: FolderId) -> bool {
+        match self {
+            Self::Agents => agents::holds_folder(state, id),
+            Self::Given(folder, given) => id != folder && given.goes_with(Some(id), folder),
+        }
+    }
+}
+
 struct Sight<'a> {
     state: &'a State,
     record: &'a Installed,
-    root: Root,
+    spot: Spot<'a>,
 }
 
 impl Sight<'_> {
     fn doc(&self, id: &str) -> Option<&Kept> {
         doc_named(self.state, id).filter(|kept| {
-            let Root::Agents = self.root;
             kept.page_of.is_none()
                 && !self.state.held_away(kept)
-                && agents::holds(self.state, kept)
+                && self.spot.holds(self.state, kept)
                 && doc_reached(self.state, self.record, kept)
         })
     }
@@ -101,9 +154,8 @@ impl Sight<'_> {
         let Some(folder) = id.parse().ok().and_then(|id| self.state.folders.get(&id)) else {
             return false;
         };
-        let Root::Agents = self.root;
         folder.parent.is_some()
-            && agents::holds_folder(self.state, folder.id)
+            && self.spot.holds_folder(self.state, folder.id)
             && cards::folder_reached(self.state, self.record, folder.id)
     }
 
@@ -136,6 +188,24 @@ impl Sight<'_> {
             .filter_map(|id| Some((id.to_owned(), mark(self.doc(id)?))))
             .collect()
     }
+
+    fn standing(&self, tree: String, shown: Shown) -> Standing {
+        let rows = self.within(shown.rows);
+        let now = self.marks(&rows);
+        let unsure = now
+            .into_iter()
+            .filter(|(id, now)| shown.marks.get(id) != Some(now))
+            .map(|(id, _)| id)
+            .collect();
+        Standing {
+            plugin: self.record.id.clone(),
+            tree,
+            root: self.spot.root(),
+            folder: self.spot.folder().map(|id| id.to_string()),
+            rows,
+            unsure,
+        }
+    }
 }
 
 fn stated(rows: &[TreeRow]) -> Vec<&str> {
@@ -166,7 +236,7 @@ impl Trees {
 fn keep(
     private: &Path,
     record: &Installed,
-    tree: &str,
+    (tree, folder): (&str, Option<FolderId>),
     shown: Shown,
     stopped: &dyn Fn() -> bool,
 ) -> Result<bool, Refused> {
@@ -179,11 +249,13 @@ fn keep(
     if said.print != record.print {
         said.print.clone_from(&record.print);
         said.trees.clear();
+        said.folders.clear();
     }
-    if said.trees.get(tree) == Some(&shown) {
+    let trees = said.of(folder);
+    if trees.get(tree) == Some(&shown) {
         return Ok(false);
     }
-    said.trees.insert(tree.to_owned(), shown);
+    trees.insert(tree.to_owned(), shown);
     shelf.write(private).map_err(|_| Refused::Failed)?;
     Ok(true)
 }
@@ -201,37 +273,60 @@ pub fn forget_all_but<'a>(private: &Path, open: impl Iterator<Item = &'a Install
 
 /// The rows of whoever shows the folder, or none where nobody does.
 fn standing(private: &Path, approved: &Approved, keeper: &str, state: &State) -> Vec<Standing> {
-    let Some(record) = approved.record(keeper) else {
+    let Some((record, said)) = said_by(&mut Shelf::read(private), approved, keeper) else {
         return Vec::new();
     };
-    let said = Shelf::read(private)
-        .0
-        .remove(keeper)
-        .filter(|said| record.print == said.print && holds(&record, PERMISSION));
-    said.into_iter()
-        .flat_map(|said| said.trees)
-        .map(|(tree, shown)| {
-            let sight = Sight {
-                state,
-                record: &record,
-                root: shown.root,
-            };
-            let rows = sight.within(shown.rows);
-            let now = sight.marks(&rows);
-            let unsure = now
-                .into_iter()
-                .filter(|(id, now)| shown.marks.get(id) != Some(now))
-                .map(|(id, _)| id)
-                .collect();
-            Standing {
-                plugin: record.id.clone(),
-                tree,
-                root: shown.root,
-                rows,
-                unsure,
-            }
-        })
+    let sight = Sight {
+        state,
+        record: &record,
+        spot: Spot::Agents,
+    };
+    said.trees
+        .into_iter()
+        .map(|(tree, shown)| sight.standing(tree, shown))
         .collect()
+}
+
+/// The rows of each folder the person gave to a plugin that is open and may put them.
+fn standing_in(
+    private: &Path,
+    approved: &Approved,
+    given: &Given<'_>,
+    state: &State,
+) -> Vec<Standing> {
+    let mut shelf = Shelf::read(private);
+    let mut said = BTreeMap::new();
+    let mut all = Vec::new();
+    for (folder, plugin) in given.all() {
+        let whose = said
+            .entry(plugin)
+            .or_insert_with(|| said_by(&mut shelf, approved, plugin));
+        let Some((record, said)) = whose else {
+            continue;
+        };
+        if !cards::folder_reached(state, record, folder) {
+            continue;
+        }
+        let sight = Sight {
+            state,
+            record,
+            spot: Spot::Given(folder, given),
+        };
+        let trees = said.folders.remove(&folder).unwrap_or_default();
+        all.extend(
+            trees
+                .into_iter()
+                .map(|(tree, shown)| sight.standing(tree, shown)),
+        );
+    }
+    all
+}
+
+/// What a plugin said last, while it is open with the same package and may put rows.
+fn said_by(shelf: &mut Shelf, approved: &Approved, id: &str) -> Option<(Installed, Said)> {
+    let record = approved.record(id)?;
+    let said = shelf.0.remove(id)?;
+    (record.print == said.print && holds(&record, PERMISSION)).then_some((record, said))
 }
 
 fn only(private: &Path, keeps: impl Fn(&str, &Said) -> bool) {
@@ -271,10 +366,21 @@ fn show(
         .find(|one| one.id == asked.tree.as_str())
         .ok_or(Refused::Missing)?;
     fits(tree, &asked.rows)?;
+    let given = Given::read(here.state, here.private, here.cache);
+    let spot = match (tree.root, asked.folder()) {
+        (Stands::Agents, None) => Spot::Agents,
+        // Whether it was given to another, is out of reach or is nowhere is all one to the plugin.
+        (Stands::Chosen, Some(folder)) => given
+            .is_of(folder, &record.id)
+            .then_some(Spot::Given(folder, &given))
+            .filter(|_| cards::folder_reached(here.state, record, folder))
+            .ok_or(Refused::Missing)?,
+        _ => return Err(Fault::invalid(FOLDER)),
+    };
     let sight = Sight {
         state: here.state,
         record,
-        root: tree.root,
+        spot,
     };
     let rows = sight.within(asked.rows);
     let shown = Shown {
@@ -282,7 +388,8 @@ fn show(
         marks: sight.marks(&rows),
         rows,
     };
-    Ok(keep(here.private, record, &tree.id, shown, stopped)?)
+    let place = (tree.id.as_str(), spot.folder());
+    Ok(keep(here.private, record, place, shown, stopped)?)
 }
 
 pub fn call(
@@ -315,14 +422,18 @@ pub fn plugin_trees(
     sheets: tauri::State<'_, Sheets>,
     approved: tauri::State<'_, Approved>,
 ) -> Vec<Standing> {
-    let (state, private) = {
+    let (state, paths) = {
         let now = held(&session);
-        (Arc::clone(&now.state), now.paths.private())
+        (Arc::clone(&now.state), now.paths.clone())
     };
-    match sheets.keeper(&approved, &Chosen::read(&private)) {
+    let private = paths.private();
+    let given = Given::read(&state, &private, &paths.plugins());
+    let mut all = match sheets.keeper(&approved, &Chosen::read(&private)) {
         Some(keeper) => standing(&private, &approved, &keeper, &state),
         None => Vec::new(),
-    }
+    };
+    all.extend(standing_in(&private, &approved, &given, &state));
+    all
 }
 
 #[cfg(test)]

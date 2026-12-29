@@ -6,7 +6,7 @@ use tisty_core::event::DocAdd;
 use tisty_plugin::bridge::LOCKED;
 use tisty_plugin::cards::PERMISSION;
 use tisty_plugin::contributes::Contributes;
-use tisty_plugin::manifest::Reach;
+use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
@@ -49,7 +49,7 @@ fn bringing(id: &str, provenance: Provenance, granted: Vec<Grant>) -> (Installed
     let card = Card {
         id: "file".to_owned(),
         title: "Files".to_owned(),
-        root: Root::Agents,
+        root: Stands::Agents,
         entry: "card.html".to_owned(),
         ahead: Vec::new(),
         panel: Default::default(),
@@ -97,7 +97,10 @@ fn over(room: &Room, file: &str, keeper: &str, all: &[(Installed, Opened)]) -> O
     }
     let state = &room.session.state;
     let kept = state.papers().find(|kept| kept.file == file).unwrap();
-    cards.for_doc(&approved, keeper, state, kept)
+    let paths = &room.session.paths;
+    let given = Given::read(state, &paths.private(), &paths.plugins());
+    let (plugin, root) = shower(state, kept, || Some(keeper.to_owned()), &given)?;
+    cards.for_doc(&approved, (&plugin, root), state, kept)
 }
 
 fn with_a_rule() -> (Room, String) {

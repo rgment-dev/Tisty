@@ -14,9 +14,9 @@ use tisty_plugin::calls::sheets::SheetChanged as Told;
 use tisty_plugin::keeping::{
     CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
 };
-use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 use tisty_plugin::sheets::{Sheet, may_show, owner_of};
+use tisty_plugin::stands::Stands;
 
 use crate::answers::brainstorming::made_anew;
 use crate::plugin_bridge::{Approved, doc_judged, doc_reached, doc_writable};
@@ -82,8 +82,8 @@ impl Sheets {
                     plugin: record.id.clone(),
                     official: record.is_official(),
                     sheets: adds.sheets.clone(),
-                    card: adds.cards.iter().any(|one| one.root == Root::Agents),
-                    tree: adds.trees.iter().any(|one| one.root == Root::Agents),
+                    card: adds.cards.iter().any(|one| one.root == Stands::Agents),
+                    tree: adds.trees.iter().any(|one| one.root == Stands::Agents),
                 }
             })
             .filter(|one| one.card || one.tree || !one.sheets.is_empty())

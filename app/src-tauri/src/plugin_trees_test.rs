@@ -1,7 +1,7 @@
 use serde_json::json;
 use tisty_core::agents::Kind;
 use tisty_core::model::Folder;
-use tisty_plugin::manifest::Reach;
+use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::package::Package;
 use tisty_plugin::record::{Grant, PACKAGES};
 use tisty_plugin::trust::Provenance;
@@ -407,4 +407,288 @@ fn an_action_row_is_kept_and_read_back_and_only_one_the_manifest_declares() {
         Err(Fault::invalid("rows"))
     );
     assert_eq!(stage.rows(), rows);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod given {
+    use tisty_core::Op;
+    use tisty_core::event::DocAdd;
+    use tisty_plugin::record::RECORDS;
+    use ulid::Ulid;
+
+    use super::*;
+
+    struct Place {
+        room: Room,
+        approved: Approved,
+        trees: Trees,
+        at: std::cell::Cell<Instant>,
+    }
+
+    fn place(plugins: &[(&str, Option<Reach>)]) -> Place {
+        let room = room();
+        let place = Place {
+            room,
+            approved: Approved::default(),
+            trees: Trees::default(),
+            at: std::cell::Cell::new(Instant::now()),
+        };
+        for (id, reach) in plugins {
+            place.install(id, reach.clone());
+        }
+        place
+    }
+
+    impl Place {
+        fn install(&self, id: &str, reach: Option<Reach>) {
+            let cache = self.room.session.paths.plugins();
+            let mut record = installed(&cache, id, reach);
+            let at = cache.join(PACKAGES).join(id).join("manifest.json");
+            let said = std::fs::read_to_string(&at).unwrap();
+            let said = said
+                .replace("\"root\":\"agents\"", "\"root\":\"chosen\"")
+                .replace("\"api\":\"1.0.0\"", "\"api\":\"1.1.0\"");
+            std::fs::write(&at, &said).unwrap();
+            let files = BTreeMap::from([
+                ("manifest.json".to_owned(), said.into_bytes()),
+                ("index.html".to_owned(), b"<p>main</p>".to_vec()),
+            ]);
+            record.print = Package::from_contents(files).unwrap().print();
+            "1.1.0".clone_into(&mut record.api);
+            let records = cache.join(RECORDS);
+            std::fs::create_dir_all(&records).unwrap();
+            let bytes = serde_json::to_vec(&record).unwrap();
+            std::fs::write(records.join(format!("{id}.json")), bytes).unwrap();
+            assert!(self.approved.open(record));
+        }
+
+        fn folder(&mut self, name: &str, parent: Option<FolderId>) -> FolderId {
+            let mut one = Folder::new(Ulid::generate(), name, "a1");
+            one.parent = parent;
+            let id = one.id;
+            Arc::make_mut(&mut self.room.session.state)
+                .folders
+                .insert(id, one);
+            id
+        }
+
+        fn doc(&mut self, folder: Option<FolderId>) -> String {
+            let session = &mut self.room.session;
+            let device = session.config.device_id.clone();
+            let made = tisty_core::docs::create(&session.paths.docs(), &device, "Words.").unwrap();
+            let file = made.id.clone();
+            let d = DocAdd {
+                step_of: None,
+                wrote: None,
+                guest: false,
+                sown: false,
+                made: None,
+                by: None,
+                said: None,
+                file: made.id.clone(),
+                order: made.id,
+                folder,
+                page_of: None,
+                task_of: None,
+                edited: None,
+                born_open: false,
+            };
+            let id = Ulid::generate();
+            session.commit(Op::DocAdd { id, d }).unwrap();
+            file
+        }
+
+        fn give(&self, all: &[(FolderId, Option<&str>)]) {
+            let said: serde_json::Map<String, Value> = all
+                .iter()
+                .map(|(id, plugin)| (id.to_string(), json!(plugin)))
+                .collect();
+            let private = self.room.session.paths.private();
+            std::fs::create_dir_all(&private).unwrap();
+            let bytes = serde_json::to_vec(&json!({ "folders": said })).unwrap();
+            std::fs::write(private.join("addon-places.json"), bytes).unwrap();
+        }
+
+        fn show(
+            &self,
+            plugin: &str,
+            folder: Option<FolderId>,
+            rows: &Value,
+        ) -> Result<bool, Fault> {
+            self.at.set(self.at.get() + A_SECOND);
+            let paths = &self.room.session.paths;
+            let here = Here {
+                cache: &paths.plugins(),
+                private: &paths.private(),
+                state: &self.room.session.state,
+            };
+            let mut args = json!({ "tree": "agents", "rows": rows });
+            if let Some(folder) = folder {
+                args["folder"] = json!(folder.to_string());
+            }
+            let record = self.approved.record(plugin).unwrap();
+            show(&self.trees, &here, &record, &args, self.at.get(), &|| false)
+        }
+
+        fn standing(&self) -> Vec<(String, String, Value)> {
+            let paths = &self.room.session.paths;
+            let state = &self.room.session.state;
+            let given = Given::read(state, &paths.private(), &paths.plugins());
+            standing_in(&paths.private(), &self.approved, &given, state)
+                .into_iter()
+                .map(|one| {
+                    assert_eq!(one.root, Stands::Chosen);
+                    let rows = serde_json::to_value(&one.rows).unwrap();
+                    (one.plugin, one.folder.unwrap(), rows)
+                })
+                .collect()
+        }
+    }
+
+    fn row(id: &str) -> Value {
+        json!({ "kind": "doc", "id": id })
+    }
+
+    #[test]
+    fn two_plugins_put_rows_in_two_folders_and_taking_one_away_leaves_the_other() {
+        let all = Some(Reach::Everything);
+        let mut place = place(&[("recipes", all.clone()), ("clients", all)]);
+        let (kitchen, work) = (place.folder("Kitchen", None), place.folder("Work", None));
+        let (bread, ana) = (place.doc(Some(kitchen)), place.doc(Some(work)));
+        place.give(&[(kitchen, Some("recipes")), (work, Some("clients"))]);
+
+        place
+            .show("recipes", Some(kitchen), &json!([row(&bread)]))
+            .unwrap();
+        place
+            .show("clients", Some(work), &json!([row(&ana)]))
+            .unwrap();
+        let mut both = place.standing();
+        both.sort_by(|one, other| one.0.cmp(&other.0));
+        assert_eq!(
+            both[0],
+            ("clients".into(), work.to_string(), json!([row(&ana)]))
+        );
+        assert_eq!(
+            both[1],
+            ("recipes".into(), kitchen.to_string(), json!([row(&bread)]))
+        );
+
+        place.give(&[(work, Some("clients"))]);
+        let left = place.standing();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].0, "clients");
+    }
+
+    #[test]
+    fn a_folder_that_is_not_its_own_is_missing_whatever_the_reason() {
+        let mut place = place(&[
+            ("recipes", Some(Reach::Everything)),
+            ("clients", Some(Reach::Everything)),
+            ("blind", None),
+        ]);
+        let work = place.folder("Work", None);
+        let other = place.folder("Other", None);
+        let dark = place.folder("Dark", None);
+        place.give(&[(work, Some("clients")), (dark, Some("blind"))]);
+
+        let missing = Err(Refused::Missing.into());
+        assert_eq!(place.show("recipes", Some(work), &json!([])), missing);
+        assert_eq!(place.show("recipes", Some(other), &json!([])), missing);
+        assert_eq!(
+            place.show("recipes", Some(Ulid::generate()), &json!([])),
+            missing
+        );
+        assert_eq!(place.show("blind", Some(dark), &json!([])), missing);
+        assert_eq!(
+            place.show("clients", None, &json!([])),
+            Err(Fault::invalid(FOLDER))
+        );
+        assert!(place.standing().is_empty());
+    }
+
+    #[test]
+    fn what_goes_with_another_folder_is_no_row_of_the_one_above() {
+        let all = Some(Reach::Everything);
+        let mut place = place(&[("recipes", all.clone()), ("clients", all)]);
+        let work = place.folder("Work", None);
+        let [mine, theirs, plain] =
+            ["Mine", "Theirs", "Plain"].map(|name| place.folder(name, Some(work)));
+        let docs = [work, mine, theirs, plain].map(|folder| place.doc(Some(folder)));
+        let outside = place.doc(None);
+        place.give(&[
+            (work, Some("clients")),
+            (theirs, Some("recipes")),
+            (plain, None),
+        ]);
+
+        let mut rows: Vec<Value> = docs.iter().map(|id| row(id)).collect();
+        rows.push(row(&outside));
+        rows.extend(
+            [work, mine, theirs, plain]
+                .map(|id| json!({ "kind": "folder", "id": id.to_string(), "rows": [] })),
+        );
+        place.show("clients", Some(work), &json!(rows)).unwrap();
+
+        let expected = json!([
+            row(&docs[0]),
+            row(&docs[1]),
+            { "kind": "folder", "id": mine.to_string(), "rows": [] },
+        ]);
+        assert_eq!(place.standing()[0].2, expected);
+    }
+
+    #[test]
+    fn rows_kept_before_do_not_come_back_with_what_was_given_to_another_since() {
+        let all = Some(Reach::Everything);
+        let mut place = place(&[("recipes", all.clone()), ("clients", all)]);
+        let work = place.folder("Work", None);
+        let mine = place.folder("Mine", Some(work));
+        let (kept, moved) = (place.doc(Some(work)), place.doc(Some(mine)));
+        place.give(&[(work, Some("clients"))]);
+        place
+            .show("clients", Some(work), &json!([row(&kept), row(&moved)]))
+            .unwrap();
+
+        place.give(&[(work, Some("clients")), (mine, Some("recipes"))]);
+        assert_eq!(place.standing()[0].2, json!([row(&kept)]));
+
+        place.give(&[(work, Some("recipes"))]);
+        assert!(place.standing().is_empty());
+    }
+
+    #[test]
+    fn a_document_out_of_reach_is_left_out_of_a_folder_that_was_given() {
+        let mut place = place(&[]);
+        let work = place.folder("Work", None);
+        let seen = place.folder("Seen", Some(work));
+        let (hidden, told) = (place.doc(Some(work)), place.doc(Some(seen)));
+        place.install("clients", Some(Reach::Folder(seen.to_string())));
+        place.give(&[(work, Some("clients")), (seen, Some("clients"))]);
+
+        assert_eq!(
+            place.show("clients", Some(work), &json!([row(&hidden)])),
+            Err(Refused::Missing.into())
+        );
+        place
+            .show("clients", Some(seen), &json!([row(&hidden), row(&told)]))
+            .unwrap();
+        assert_eq!(place.standing()[0].2, json!([row(&told)]));
+    }
+
+    #[test]
+    fn a_tisty_that_knows_nothing_of_them_still_reads_the_rows_of_the_agents() {
+        #[derive(Deserialize)]
+        struct Before {
+            trees: BTreeMap<String, Value>,
+        }
+        let mut place = place(&[("clients", Some(Reach::Everything))]);
+        let work = place.folder("Work", None);
+        place.give(&[(work, Some("clients"))]);
+        place.show("clients", Some(work), &json!([])).unwrap();
+
+        let bytes = std::fs::read(place.room.session.paths.private().join(FILE)).unwrap();
+        let read: BTreeMap<String, Before> = serde_json::from_slice(&bytes).unwrap();
+        assert!(read["clients"].trees.is_empty());
+    }
 }
