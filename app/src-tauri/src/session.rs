@@ -878,7 +878,7 @@ impl Session {
             .state
             .pages_of(id)
             .iter()
-            .map(|one| (one.file.clone(), one.archived, owned_as(one)))
+            .map(|one| ((*one).clone(), owned_as(one)))
             .collect();
         let added = tisty_core::event::DocAdd {
             step_of: None,
@@ -902,11 +902,11 @@ impl Session {
         }
 
         let mut renamed: Vec<(String, String)> = Vec::new();
-        for (page, was_away, (guest, signed_as)) in pages {
-            let body = docs::read(&root, &page).unwrap_or_default();
+        for (page, (guest, signed_as)) in pages {
+            let body = docs::read(&root, &page.file).unwrap_or_default();
             let leaf = docs::create(&root, &self.config.device_id, &body)
                 .map_err(|e| blamed(channel::WINDOW, "a page could not be copied", e))?;
-            renamed.push((page.clone(), leaf.id.clone()));
+            renamed.push((page.file.clone(), leaf.id.clone()));
             let order = tisty_core::order::last_of(
                 self.state
                     .docs
@@ -915,26 +915,24 @@ impl Session {
                     .map(|one| one.order.as_str()),
             );
             let leaf_id = ulid::Ulid::generate();
-            self.commit(Op::DocAdd {
-                id: leaf_id,
-                d: tisty_core::event::DocAdd {
-                    step_of: None,
-                    wrote: None,
-                    guest,
-                    sown: false,
-                    made: None,
-                    by: signed_as,
-                    file: leaf.id,
-                    order,
-                    said: Some(tisty_core::event::Said::of(&body)),
-                    folder: kept.folder,
-                    page_of: Some(twin),
-                    task_of: None,
-                    edited: None,
-                    born_open: false,
-                },
-            })?;
-            if was_away {
+            let added = tisty_core::event::DocAdd {
+                step_of: None,
+                wrote: None,
+                guest,
+                sown: false,
+                made: None,
+                by: signed_as,
+                file: leaf.id,
+                order,
+                said: Some(tisty_core::event::Said::of(&body)),
+                folder: kept.folder,
+                page_of: Some(twin),
+                task_of: None,
+                edited: None,
+                born_open: false,
+            };
+            self.commit_version(&page, leaf_id, added)?;
+            if page.archived {
                 self.commit(Op::DocArchive { id: leaf_id })?;
             }
         }
@@ -1254,36 +1252,36 @@ impl Session {
             .inspect_err(|e| self.let_loose_go(e, &[file]))
     }
 
-    /// Another version of `kept`: one of a loose page of the diary says the book it came from, and stands as loose.
+    /// Another version of `kept`: one of a page that left its book of the diary names that book, and stands where it was asked.
     pub(crate) fn commit_version(
         &mut self,
         kept: &tisty_core::model::Kept,
         id: tisty_core::model::DocId,
-        mut d: tisty_core::event::DocAdd,
+        d: tisty_core::event::DocAdd,
     ) -> tisty_core::Result<()> {
-        let book = match d.page_of {
-            Some(_) => None,
-            None => diary::came_from(&self.paths.docs(), &self.state, kept),
-        };
+        let book = diary::came_from(&self.paths.docs(), &self.state, kept)
+            .filter(|book| d.page_of != Some(*book));
         let Some(book) = book else {
             return self.commit(Op::DocAdd { id, d });
         };
-        d.page_of = Some(book);
-        let mut ops = Vec::new();
-        if let Some(book) = self.state.docs.get(&book) {
-            let loose = tisty_core::event::Filed {
-                folder: Some(d.folder),
-                page_of: Some(None),
-                order: Some(d.order.clone()),
-            };
-            ops.push(Op::DocMove { id, d: loose });
+        let stands = tisty_core::event::Filed {
+            folder: Some(d.folder),
+            page_of: Some(d.page_of),
+            order: Some(d.order.clone()),
+        };
+        let from_the_book = tisty_core::event::DocAdd {
+            page_of: Some(book),
+            ..d
+        };
+        self.commit_all(vec![
+            Op::DocAdd {
+                id,
+                d: from_the_book,
+            },
+            Op::DocMove { id, d: stands },
             // Let go of a book put away, it would be put away on its own.
-            if self.state.held_away(book) {
-                ops.push(Op::DocUnarchive { id });
-            }
-        }
-        ops.insert(0, Op::DocAdd { id, d });
-        self.commit_all(ops)
+            Op::DocUnarchive { id },
+        ])
     }
 
     /// As `commit_new`, for several documents made together.

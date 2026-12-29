@@ -681,3 +681,39 @@ fn a_copy_of_a_loose_page_keeps_its_place_with_its_book_back_or_put_away() {
         stands_loose(&session, &copy.id, book, folder);
     }
 }
+
+#[test]
+fn a_page_of_the_diary_hung_from_a_plain_document_keeps_its_place_in_its_copies() {
+    for thrown in [false, true] {
+        let (_tmp, mut session, book, page, file) = a_shut_diary_then(|_, _, _| {});
+        let (_, plain) =
+            crate::answers::carrying::imported(&mut session, "# Paseos\n", None).unwrap();
+        let d = tisty_core::event::Filed {
+            folder: None,
+            page_of: Some(Some(plain)),
+            order: None,
+        };
+        session.commit(Op::DocMove { id: page, d }).unwrap();
+        if thrown {
+            let with = None;
+            session.commit(Op::DocTrash { id: book, with }).unwrap();
+        }
+
+        let twin = another_version_of(&mut session, &file);
+        let copy = session.copy_doc(&page.to_string()).unwrap().id;
+        let whole = session.copy_doc(&plain.to_string()).unwrap().id;
+
+        let state = replayed(&session);
+        let named = |file: &str| state.docs.values().find(|one| one.file == file).unwrap();
+        let mut view = state.clone();
+        policy::out_of_sight(&session.paths.docs(), &mut view);
+        for file in [&twin, &copy] {
+            assert_eq!(named(file).page_of, Some(plain));
+            assert!(!view.docs.contains_key(&named(file).id));
+        }
+        let whole = named(&whole).id;
+        assert_eq!(state.pages_of(whole).len(), 3);
+        assert!(view.docs.contains_key(&whole));
+        assert!(view.pages_of(whole).is_empty());
+    }
+}
