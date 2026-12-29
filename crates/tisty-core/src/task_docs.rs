@@ -135,6 +135,15 @@ pub fn step_pages_of(state: &State, task: TaskId) -> impl Iterator<Item = &Kept>
     })
 }
 
+/// What is written on the task's page and on its steps' pages.
+pub fn pages_read(state: &State, docs: &Path, task: TaskId) -> Vec<String> {
+    of(state, task)
+        .into_iter()
+        .chain(step_pages_of(state, task))
+        .filter_map(|kept| crate::docs::read(docs, &kept.file).ok())
+        .collect()
+}
+
 pub fn owner(state: &State, task: TaskId) -> TaskId {
     owned_by(state, task, &mut std::collections::HashMap::new())
 }

@@ -22,6 +22,7 @@ const GLYPH = { doc: "▤", file: "⧉", link: "↗", named: "◈", task: "○" 
 export default function Left({ task, heading, onDoc, onTask, onError, refers, moved }: Props) {
   const [added, setAdded] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [keyed, setKeyed] = useState(false);
   const desk = useDeskActsIfAny();
   const left = useAsked(() => taskLeft(task), [task, added, moved], onError, true);
 
@@ -60,12 +61,18 @@ export default function Left({ task, heading, onDoc, onTask, onError, refers, mo
           })}
         </ul>
       )}
+      {keyed && (
+        <p role="alert" className="mt-1.5 text-[11.5px] leading-relaxed text-hue-amber">
+          {t("referHoldsAKey")}
+        </p>
+      )}
       {refers &&
         (adding ? (
           <RefPick
             task={task}
-            onAdded={() => {
+            onAdded={(holdsAKey) => {
               setAdding(false);
+              setKeyed(holdsAKey);
               setAdded((n) => n + 1);
               desk?.carries.current?.changed();
             }}

@@ -1913,6 +1913,7 @@
   "referTitle": "Título (opcional)",
   "referSave": "Agregar",
   "referCancel": "Cancelar",
+  "referHoldsAKey": "La dirección se guardó, pero parece llevar una clave o contraseña. Si es real, cámbiala en ese sitio",
   "trail": "El trayecto",
   "trailBorn": "Nace — «{{name}}»",
   "trailRetitled": "Pasa a llamarse «{{name}}»",

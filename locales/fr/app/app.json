@@ -1913,6 +1913,7 @@
   "referTitle": "Titre (facultatif)",
   "referSave": "Ajouter",
   "referCancel": "Annuler",
+  "referHoldsAKey": "L'adresse est enregistrée, mais elle semble contenir une clé ou un mot de passe. Si elle est réelle, change-la sur ce site",
   "trail": "La piste",
   "trailBorn": "Née — « {{name}} »",
   "trailRetitled": "Renommée en « {{name}} »",
