@@ -1,9 +1,17 @@
 //! The libraries may say a great deal; only so much of it is written down.
 
+use crate::common::alone;
 use tisty_core::witness;
 
 #[test]
 fn the_libraries_are_written_down_up_to_a_limit_and_then_only_said_so() {
+    alone(
+        "caught_cap::the_libraries_are_written_down_up_to_a_limit_and_then_only_said_so",
+        said,
+    );
+}
+
+fn said() {
     let room = tempfile::tempdir().unwrap();
     let at = room.path().join("tisty.log");
     witness::keeps(at.clone(), false);
