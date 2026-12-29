@@ -522,3 +522,228 @@ fn a_word_with_indices_written_to_json_and_read_back_leaves_the_same_indices() {
     state.apply(&back);
     assert_eq!(of(&state, DOC).indices, word.0.indices.unwrap());
 }
+
+fn filed(root: &std::path::Path, body: &str, page_of: Option<DocId>) -> (DocId, Op) {
+    let made = crate::docs::create(root, &DeviceId("dev_here".into()), body).unwrap();
+    let id = ulid::Ulid::generate();
+    let d = crate::event::DocAdd {
+        file: made.id,
+        order: "a".into(),
+        said: Some(crate::event::Said::of(body)),
+        page_of,
+        ..Default::default()
+    };
+    (id, Op::DocAdd { id, d })
+}
+
+struct Shelf {
+    _room: tempfile::TempDir,
+    root: std::path::PathBuf,
+    book: DocId,
+    add_book: Op,
+    first: DocId,
+    add_first: Op,
+    page: DocId,
+    add_page: Op,
+}
+
+fn a_shelf() -> Shelf {
+    let room = tempfile::tempdir().unwrap();
+    let root = room.path().to_path_buf();
+    let (book, add_book) = filed(&root, "---\ndiary: on\n---\n\n# Diario 2026\n", None);
+    let (first, add_first) = filed(&root, "# Noviembre\n", Some(book));
+    let (page, add_page) = filed(&root, "# Diciembre\n", Some(book));
+    Shelf {
+        _room: room,
+        root,
+        book,
+        add_book,
+        first,
+        add_first,
+        page,
+        add_page,
+    }
+}
+
+fn thrown_away(id: DocId) -> Op {
+    Op::DocTrash { id, with: None }
+}
+
+fn taken_off(id: DocId) -> Op {
+    Op::DocMove {
+        id,
+        d: crate::event::Filed {
+            folder: None,
+            page_of: Some(None),
+            order: None,
+        },
+    }
+}
+
+fn replayed(mut events: Vec<Event>) -> State {
+    events.sort_by_key(|one| one.timestamp);
+    State::replay(&events)
+}
+
+fn stays_in_view(root: &std::path::Path, state: &State, id: DocId) -> bool {
+    let mut view = state.clone();
+    out_of_sight(root, &mut view);
+    view.docs.contains_key(&id)
+}
+
+fn keeps_its_place(root: &std::path::Path, state: &State, id: DocId) {
+    assert_eq!(state.docs[&id].page_of, None);
+    assert!(!stays_in_view(root, state, id));
+    let mut open = state.clone();
+    open.apply(&ev(AFTER, "dev_here", Op::DiaryAgents { open: true }));
+    assert!(stays_in_view(root, &open, id));
+}
+
+fn thrown_then_added(shelf: &Shelf) -> Vec<Event> {
+    vec![
+        ev(1, "dev_a", shelf.add_book.clone()),
+        ev(2, "dev_a", shelf.add_first.clone()),
+        ev(3, "dev_a", thrown_away(shelf.book)),
+        ev(4, "dev_b", shelf.add_page.clone()),
+    ]
+}
+
+#[test]
+fn a_page_of_the_diary_keeps_its_place_when_its_book_is_gone() {
+    let shelf = a_shelf();
+    let state = replayed(thrown_then_added(&shelf));
+
+    assert!(state.trash.contains_key(&shelf.first));
+    let row = &state.docs[&shelf.page];
+    assert_eq!(row.page_of, None);
+    assert_eq!(row.folder, None);
+    assert!(!row.archived);
+    keeps_its_place(&shelf.root, &state, shelf.page);
+}
+
+#[test]
+fn a_page_restored_without_its_book_keeps_its_place() {
+    let shelf = a_shelf();
+    let state = replayed(vec![
+        ev(1, "dev_a", shelf.add_book.clone()),
+        ev(2, "dev_a", shelf.add_first.clone()),
+        ev(3, "dev_a", thrown_away(shelf.book)),
+        ev(4, "dev_b", Op::DocRestore { id: shelf.first }),
+    ]);
+
+    assert!(state.trash.contains_key(&shelf.book));
+    keeps_its_place(&shelf.root, &state, shelf.first);
+}
+
+#[test]
+fn a_page_added_after_its_book_was_erased_keeps_its_place() {
+    let shelf = a_shelf();
+    let deleted = replayed(vec![
+        ev(1, "dev_a", shelf.add_book.clone()),
+        ev(3, "dev_a", Op::DocDelete { id: shelf.book }),
+        ev(4, "dev_b", shelf.add_page.clone()),
+    ]);
+    let purged = replayed(vec![
+        ev(1, "dev_a", shelf.add_book.clone()),
+        ev(3, "dev_a", thrown_away(shelf.book)),
+        ev(
+            4,
+            "dev_a",
+            Op::DocPurge {
+                id: shelf.book,
+                thrown: jiff::Timestamp::from_millisecond(3).unwrap(),
+            },
+        ),
+        ev(5, "dev_b", shelf.add_page.clone()),
+    ]);
+
+    for state in [deleted, purged] {
+        assert!(!state.docs.contains_key(&shelf.book));
+        assert!(!state.trash.contains_key(&shelf.book));
+        keeps_its_place(&shelf.root, &state, shelf.page);
+    }
+}
+
+#[test]
+fn a_page_dated_before_its_book_keeps_its_place() {
+    let shelf = a_shelf();
+    let state = replayed(vec![
+        ev(1, "dev_b", shelf.add_page.clone()),
+        ev(2, "dev_a", shelf.add_book.clone()),
+    ]);
+
+    assert!(state.docs.contains_key(&shelf.book));
+    keeps_its_place(&shelf.root, &state, shelf.page);
+}
+
+#[test]
+fn a_page_taken_off_its_book_keeps_its_place_and_stays_a_plain_document() {
+    let shelf = a_shelf();
+    let mut state = replayed(vec![
+        ev(1, "dev_a", shelf.add_book.clone()),
+        ev(2, "dev_a", shelf.add_page.clone()),
+        ev(3, "dev_a", taken_off(shelf.page)),
+    ]);
+
+    keeps_its_place(&shelf.root, &state, shelf.page);
+    let kept = &state.docs[&shelf.page];
+    let classes = Classes::read(&shelf.root, &state);
+    assert_eq!(classes.of(kept), DOC);
+    assert_eq!(class_unread(&state, kept), DOC);
+    assert_eq!(class_held(&shelf.root, &state, kept), DOC);
+    let places = crate::places::Places::read(&shelf.root, &state);
+    assert_eq!(places.of_doc(&state, kept), crate::places::Place::Plain);
+
+    state.apply(&ev(
+        AFTER,
+        "dev_here",
+        said(DIARY, json!({ "agents": "ask" })),
+    ));
+    let classes = Classes::read(&shelf.root, &state);
+    let held = classes.policy(&state, &state.docs[&shelf.page]);
+    assert_eq!(held.sight(), Sight::Asks);
+}
+
+#[test]
+fn a_loose_page_stays_as_it_was_when_its_book_comes_back() {
+    let shelf = a_shelf();
+    let mut events = thrown_then_added(&shelf);
+    events.push(ev(5, "dev_a", Op::DocRestore { id: shelf.book }));
+    let state = replayed(events);
+
+    assert!(state.docs.contains_key(&shelf.book));
+    assert_eq!(state.docs[&shelf.first].page_of, Some(shelf.book));
+    keeps_its_place(&shelf.root, &state, shelf.page);
+}
+
+#[test]
+fn a_page_of_a_plain_document_that_was_thrown_away_stays_shown() {
+    let shelf = a_shelf();
+    let (plan, add_plan) = filed(&shelf.root, "# Planes\n", None);
+    let (note, add_note) = filed(&shelf.root, "# Hoja\n", Some(plan));
+    let state = replayed(vec![
+        ev(1, "dev_a", shelf.add_book.clone()),
+        ev(2, "dev_a", add_plan),
+        ev(3, "dev_a", thrown_away(plan)),
+        ev(4, "dev_b", add_note),
+    ]);
+
+    assert_eq!(state.docs[&note].page_of, None);
+    assert!(stays_in_view(&shelf.root, &state, note));
+}
+
+#[test]
+fn a_loose_page_of_a_book_that_no_longer_says_it_is_one_stays_shown() {
+    let shelf = a_shelf();
+    let state = replayed(vec![
+        ev(1, "dev_a", shelf.add_book.clone()),
+        ev(2, "dev_a", shelf.add_page.clone()),
+        ev(3, "dev_a", taken_off(shelf.page)),
+    ]);
+    keeps_its_place(&shelf.root, &state, shelf.page);
+
+    let file = &state.docs[&shelf.book].file;
+    std::fs::write(shelf.root.join(format!("{file}.md")), "# Diario 2026\n").unwrap();
+
+    assert!(stays_in_view(&shelf.root, &state, shelf.page));
+}

@@ -415,6 +415,7 @@ fn what_a_note_says_a_body_weighs_is_what_the_file_holds() {
             sown_print: None,
             folder: None,
             page_of: None,
+            hung_from: Default::default(),
             archived: false,
             locked: false,
             tags: Vec::new(),

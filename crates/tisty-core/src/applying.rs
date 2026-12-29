@@ -784,7 +784,7 @@ impl State {
                 kept.edited_by = Some(by.clone());
             }
             if begins {
-                crate::policy::book_seen(self, false);
+                crate::policy::book_seen(self, *id, false);
             }
         }
     }
@@ -911,6 +911,7 @@ impl State {
                     None => d.folder,
                 },
                 page_of,
+                hung_from: d.page_of.into_iter().collect(),
                 archived: page_of.is_none() && under.is_some_and(|one| one.archived),
                 locked: false,
                 tags: crate::tagging::worth_keeping(
@@ -993,6 +994,12 @@ impl State {
                     && !holds_pages
                     && self.docs.get(up).is_some_and(|one| one.page_of.is_none())
             });
+            let awaited = page_of.filter(|up| !self.docs.contains_key(up));
+            if let Some(up) = allowed.or(awaited)
+                && let Some(doc) = self.docs.get_mut(id)
+            {
+                doc.hung_from.insert(up);
+            }
             // Refusing to hang it somewhere is not a reason to unhang it from where it is.
             if allowed.is_some() || page_of.is_none() {
                 let under = allowed

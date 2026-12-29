@@ -176,6 +176,21 @@ pub fn holds(root: &Path, state: &State, kept: &Kept) -> bool {
     book.is_some_and(|one| still_one(root, one))
 }
 
+/// The book a page came from, hung from it still or not, unless that book read whole no longer says it is one.
+pub fn came_from(root: &Path, state: &State, kept: &Kept) -> Option<DocId> {
+    let given_up = |id: &DocId| {
+        let thrown = || state.trash.get(id).map(|row| &row.kept);
+        let book = state.docs.get(id).or_else(thrown);
+        book.and_then(|one| crate::docs::read(root, &one.file).ok())
+            .is_some_and(|body| !tisty_markdown::front::diary(&body))
+    };
+    kept.hung_from
+        .iter()
+        .filter(|id| state.policies.books.contains(id))
+        .find(|id| !given_up(id))
+        .copied()
+}
+
 pub fn out_of_sight(root: &Path, state: &mut State) {
     crate::policy::out_of_sight(root, state);
 }

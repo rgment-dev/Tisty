@@ -194,6 +194,9 @@ pub struct Kept {
     pub folder: Option<FolderId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_of: Option<DocId>,
+    /// Every document it was ever said to be a page of, also one that was not here to hang it from.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub hung_from: std::collections::BTreeSet<DocId>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub archived: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

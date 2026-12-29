@@ -1,4 +1,5 @@
 use tisty_core::event::DeviceKind;
+use tisty_core::model::{DocId, FolderId};
 use tisty_core::{Config, DeviceId, Event, Paths, State, Store};
 
 use super::*;
@@ -536,4 +537,147 @@ fn a_copy_with_no_diary_put_back_over_a_store_nobody_can_read_begins_none_open()
     tisty_core::backup::read(&paths, &zip).unwrap();
 
     assert_eq!(read(&session_at(paths), before_the_cut()).agents, "closed");
+}
+
+fn a_shut_diary_then(
+    moved: impl Fn(&mut Session, DocId, DocId),
+) -> (tempfile::TempDir, Session, DocId, DocId, String) {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut session = session_at(paths(&tmp));
+    let root = session.paths.docs();
+    let today =
+        crate::answers::diary::opening(&mut session, &root, "2026-11-15".parse().unwrap()).unwrap();
+    set(&mut session, "closed", before_the_cut()).unwrap();
+    let id = |file: &str| {
+        let docs = &session.state.docs;
+        docs.values().find(|one| one.file == file).unwrap().id
+    };
+    let (book, page) = (id(&today.book), id(&today.page));
+    moved(&mut session, book, page);
+    (tmp, session, book, page, today.page)
+}
+
+fn taken_off(session: &mut Session, page: DocId) {
+    let d = tisty_core::event::Filed {
+        folder: None,
+        page_of: Some(None),
+        order: None,
+    };
+    session.commit(Op::DocMove { id: page, d }).unwrap();
+}
+
+fn filed_in_a_folder(session: &mut Session, page: DocId) -> FolderId {
+    let folder = ulid::Ulid::generate();
+    session
+        .commit(Op::FolderAdd {
+            id: folder,
+            d: tisty_core::event::FolderAdd {
+                name: "Paseos".into(),
+                order: "a0".into(),
+                parent: None,
+                icon: None,
+                color: None,
+                computer: None,
+            },
+        })
+        .unwrap();
+    let d = tisty_core::event::Filed {
+        folder: Some(Some(folder)),
+        page_of: None,
+        order: None,
+    };
+    session.commit(Op::DocMove { id: page, d }).unwrap();
+    folder
+}
+
+fn stands_loose(session: &Session, file: &str, book: DocId, folder: Option<FolderId>) {
+    let state = replayed(session);
+    let row = state.docs.values().find(|one| one.file == file).unwrap();
+    assert_eq!(row.page_of, None);
+    assert_eq!(row.folder, folder);
+    assert!(!row.archived);
+    assert!(row.hung_from.contains(&book));
+    let id = row.id;
+    let mut view = state.clone();
+    policy::out_of_sight(&session.paths.docs(), &mut view);
+    assert!(!view.docs.contains_key(&id));
+}
+
+fn another_version_of(session: &mut Session, file: &str) -> String {
+    let body = tisty_core::docs::read(&session.paths.docs(), file).unwrap();
+    crate::answers::papers::other_version_kept(
+        session,
+        file,
+        format!("{body}\nother\n"),
+        Some("copy"),
+        crate::answers::papers::Arrived::Here,
+    )
+    .unwrap()
+    .expect("the other version is kept")
+}
+
+#[test]
+fn another_version_of_a_loose_page_of_the_diary_keeps_its_place() {
+    let (_tmp, mut session, book, _, file) =
+        a_shut_diary_then(|session, _, page| taken_off(session, page));
+
+    let twin = another_version_of(&mut session, &file);
+
+    stands_loose(&session, &twin, book, None);
+}
+
+#[test]
+fn another_version_of_a_page_thrown_away_with_its_book_keeps_its_place() {
+    let (_tmp, mut session, book, page, file) = a_shut_diary_then(|session, book, _| {
+        session
+            .commit(Op::DocTrash {
+                id: book,
+                with: None,
+            })
+            .unwrap()
+    });
+    assert!(session.state.trash.contains_key(&page));
+
+    let twin = another_version_of(&mut session, &file);
+
+    stands_loose(&session, &twin, book, None);
+}
+
+#[test]
+fn a_copy_of_a_loose_page_of_the_diary_keeps_its_place() {
+    let (_tmp, mut session, book, page, _) =
+        a_shut_diary_then(|session, _, page| taken_off(session, page));
+    let folder = session.state.docs[&page].folder;
+
+    let copy = session.copy_doc(&page.to_string()).unwrap();
+
+    stands_loose(&session, &copy.id, book, folder);
+}
+
+#[test]
+fn a_copy_of_a_loose_page_keeps_its_place_with_its_book_back_or_put_away() {
+    for put_away in [false, true] {
+        let (_tmp, mut session, book, page, file) = a_shut_diary_then(|session, book, page| {
+            taken_off(session, page);
+            session
+                .commit(Op::DocTrash {
+                    id: book,
+                    with: None,
+                })
+                .unwrap();
+            session.commit(Op::DocRestore { id: book }).unwrap();
+            if put_away {
+                session.commit(Op::DocArchive { id: book }).unwrap();
+            }
+        });
+        assert!(session.state.docs.contains_key(&book));
+        let folder = Some(filed_in_a_folder(&mut session, page));
+        assert_eq!(session.state.docs[&page].page_of, None);
+
+        let twin = another_version_of(&mut session, &file);
+        let copy = session.copy_doc(&page.to_string()).unwrap();
+
+        stands_loose(&session, &twin, book, folder);
+        stands_loose(&session, &copy.id, book, folder);
+    }
 }

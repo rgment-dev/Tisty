@@ -2647,3 +2647,72 @@ fn a_cache_written_before_references_is_thrown_away_and_built_again() {
     let again = project(&f.store_root, &f.cache_dir).unwrap();
     assert_eq!(held_by(&f, &again), held_by(&f, &told));
 }
+
+fn a_leaf(id: Ulid, file: &str, page_of: Option<Ulid>, diary: bool) -> Op {
+    let body = match diary {
+        true => "---\ndiary: on\n---\n\n# Diario 2026\n",
+        false => "# Diciembre\n",
+    };
+    Op::DocAdd {
+        id,
+        d: crate::event::DocAdd {
+            file: file.into(),
+            order: "a0".into(),
+            said: Some(crate::event::Said::of(body)),
+            page_of,
+            ..Default::default()
+        },
+    }
+}
+
+#[test]
+fn where_a_loose_page_hung_from_and_the_books_ever_seen_come_back_from_the_cache() {
+    let f = loaded();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    let (book, page) = (Ulid::generate(), Ulid::generate());
+    store.append(a_leaf(book, "a3f1-0001", None, true)).unwrap();
+    store.append(Op::DocDelete { id: book }).unwrap();
+    store
+        .append(a_leaf(page, "a3f1-0002", Some(book), false))
+        .unwrap();
+
+    let state = project(&f.store_root, &f.cache_dir).unwrap();
+    let cache = Cache::open(&f.cache_dir).unwrap().expect("a cache opens");
+    let again = cache
+        .load(&fingerprint(&f.store_root), true)
+        .expect("the cache had it");
+
+    assert_eq!(state.docs[&page].page_of, None);
+    assert!(again.docs[&page].hung_from.contains(&book));
+    assert!(again.policies.books.contains(&book));
+}
+
+#[test]
+fn a_loose_page_carried_onto_a_standing_cache_keeps_where_it_hung_from() {
+    let f = loaded();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    let (book, page) = (Ulid::generate(), Ulid::generate());
+    store.append(a_leaf(book, "a3f1-0001", None, true)).unwrap();
+    store
+        .append(Op::DocTrash {
+            id: book,
+            with: None,
+        })
+        .unwrap();
+    let mut state = project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap();
+
+    let added = store
+        .append(a_leaf(page, "a3f1-0002", Some(book), false))
+        .unwrap();
+    state.apply(&added);
+    let print = step_over(cache.as_mut(), &state, &[added], &f.store_root);
+    let back = cache
+        .as_ref()
+        .and_then(|one| one.load(&print, true))
+        .expect("the row was carried");
+
+    assert_eq!(back.docs[&page].page_of, None);
+    assert!(back.docs[&page].hung_from.contains(&book));
+    assert!(back.policies.books.contains(&book));
+}

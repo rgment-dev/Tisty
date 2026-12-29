@@ -880,25 +880,23 @@ impl Session {
             .iter()
             .map(|one| (one.file.clone(), one.archived, owned_as(one)))
             .collect();
-        self.commit(Op::DocAdd {
-            id: twin,
-            d: tisty_core::event::DocAdd {
-                step_of: None,
-                wrote: None,
-                guest,
-                sown: false,
-                made: None,
-                by: signed_as.clone(),
-                file: made.id.clone(),
-                order,
-                said: Some(tisty_core::event::Said::of(&body)),
-                folder: kept.folder,
-                page_of: kept.page_of,
-                task_of: None,
-                edited: None,
-                born_open: kept.diary && diary::born_open(&self.state),
-            },
-        })?;
+        let added = tisty_core::event::DocAdd {
+            step_of: None,
+            wrote: None,
+            guest,
+            sown: false,
+            made: None,
+            by: signed_as.clone(),
+            file: made.id.clone(),
+            order,
+            said: Some(tisty_core::event::Said::of(&body)),
+            folder: kept.folder,
+            page_of: kept.page_of,
+            task_of: None,
+            edited: None,
+            born_open: kept.diary && diary::born_open(&self.state),
+        };
+        self.commit_version(&kept, twin, added)?;
         if kept.archived {
             self.commit(Op::DocArchive { id: twin })?;
         }
@@ -1254,6 +1252,38 @@ impl Session {
     pub fn commit_new(&mut self, file: &str, op: Op) -> tisty_core::Result<()> {
         self.commit(op)
             .inspect_err(|e| self.let_loose_go(e, &[file]))
+    }
+
+    /// Another version of `kept`: one of a loose page of the diary says the book it came from, and stands as loose.
+    pub(crate) fn commit_version(
+        &mut self,
+        kept: &tisty_core::model::Kept,
+        id: tisty_core::model::DocId,
+        mut d: tisty_core::event::DocAdd,
+    ) -> tisty_core::Result<()> {
+        let book = match d.page_of {
+            Some(_) => None,
+            None => diary::came_from(&self.paths.docs(), &self.state, kept),
+        };
+        let Some(book) = book else {
+            return self.commit(Op::DocAdd { id, d });
+        };
+        d.page_of = Some(book);
+        let mut ops = Vec::new();
+        if let Some(book) = self.state.docs.get(&book) {
+            let loose = tisty_core::event::Filed {
+                folder: Some(d.folder),
+                page_of: Some(None),
+                order: Some(d.order.clone()),
+            };
+            ops.push(Op::DocMove { id, d: loose });
+            // Let go of a book put away, it would be put away on its own.
+            if self.state.held_away(book) {
+                ops.push(Op::DocUnarchive { id });
+            }
+        }
+        ops.insert(0, Op::DocAdd { id, d });
+        self.commit_all(ops)
     }
 
     /// As `commit_new`, for several documents made together.

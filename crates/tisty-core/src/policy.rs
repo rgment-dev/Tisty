@@ -198,6 +198,9 @@ pub struct Policies {
     pub told_by_doc_policy: bool,
     #[serde(default)]
     pub diary_books: Books,
+    /// Every book of the diary ever seen, thrown away and erased ones included.
+    #[serde(default)]
+    pub books: BTreeSet<DocId>,
 }
 
 /// How every book of the diary ever seen was begun, thrown away ones included. It only goes forward.
@@ -262,7 +265,8 @@ pub fn of(state: &State, kind: &str) -> Effective {
     under.said_over(said)
 }
 
-pub(crate) fn book_seen(state: &mut State, born_open: bool) {
+pub(crate) fn book_seen(state: &mut State, id: DocId, born_open: bool) {
+    state.policies.books.insert(id);
     let so = match born_open {
         true => Books::AllBornOpen,
         false => Books::SomeNot,
