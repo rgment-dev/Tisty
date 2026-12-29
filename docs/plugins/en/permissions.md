@@ -35,7 +35,9 @@ Declare each permission in `permissions`, inside `manifest.json`:
 | **Required** | Without it, the plugin is not installed. | The plugin is paused. |
 | **Optional** | It is unticked by default. The person chooses whether to authorize it. | The plugin keeps working, without that feature. |
 
-`docs.locked`, `notices.show` and `agents.sessions` can only be asked for as optional.
+Some permissions can only be asked for as optional, because the person must decide on them separately: among them, `docs.locked`, `notices.show`, `talks.send`, `device.record`, `secrets.pass` and `sends.confirmed`. The [list of permissions](permissions-list.md) says which.
+
+Each permission opens a single part of the API and works without the others. For example, keeping a folder in step does not require reading earlier versions.
 
 If a new version asks for another permission, the plugin is paused until the person answers, even if the permission is optional.
 
@@ -44,9 +46,9 @@ If a new version asks for another permission, the plugin is paused until the per
 | Level | What it allows | Examples |
 | :-- | :-- | :-- |
 | **Minimal** | Reading tasks and documents, or adding parts to the interface | `tasks.read`, `docs.read`, `ui.views` |
-| **Medium** | Creating or changing content, or copying and saving files | `tasks.write`, `docs.write`, `ui.save` |
-| **Risky** | Connecting to the internet, reading private documents or receiving the quick capture | `network.fetch`, `docs.private`, `ui.capture` |
-| **Critical** | Accessing files outside Tisty, changing the agents or running programs | `linked.read`, `agents.write`, `processes.run` |
+| **Medium** | Creating or changing content, or copying and saving files | `tasks.change`, `docs.write`, `files.add` |
+| **Risky** | Connecting to the internet, reading private documents or earlier versions, or bringing files from a folder | `network.fetch`, `docs.private`, `history.read`, `mirror.in` |
+| **Critical** | Writing files outside Tisty, talking with an agent or running programs | `mirror.out`, `talks.open`, `processes.run` |
 
 To publish in the directory, a moderator approves the first version that asks for a risky permission and every version that asks for a critical one. The [rules](rules.md#review) give the other cases. If the plugin is installed from a folder or a `.zip`, the person accepts them one by one.
 
@@ -66,9 +68,15 @@ In `list` and `folder` you write a suggested name, such as `"folder": "Recipes"`
 
 To use two scopes of the same permission, declare the permission twice. For example, `events.hear` with `"event": "tasks"` and again with `"event": "docs"`.
 
+## What the person chooses as they use it
+
+The folder, the file, the site and the agent are not written in the manifest. The person chooses them in a window of Tisty when they are needed, and can remove them in **Settings**. The plugin gets a name to use them, never the path.
+
+If Tisty finds a key or a password in a file or in what an agent answers, it hands it over hidden and says in `veiled` how many it hid. The file is not refused.
+
 ## Recommendations
 
 - **Ask only for what is necessary.** `npm run check` rejects a permission the plugin does not use.
 - **Write a specific reason.** “Get today's weather from api.example.com”, and not “Needed to work”.
 - **Use optional permissions** for secondary features.
-- **Handle the refusal.** Tell the person which feature is not available and why.
+- **Handle the refusal.** Tell the person which feature is not available and why. The exception is `ui.open`: if it is refused, Tisty already tells them.

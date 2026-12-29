@@ -11,10 +11,11 @@ Cada llamada tiene su ficha, con sus parámetros y un ejemplo, en la [referencia
 | Mostrar o buscar tareas | `tasks.list`, `tasks.search` | `tasks.read` |
 | Leer una tarea con sus pasos y su página | `tasks.get` | `tasks.read`, y `docs.read` para la página |
 | Leer sus notas y sus registros | `tasks.listNotes`, `tasks.listRecords` | `tasks.read` y `tasks.journal` |
-| Crear una tarea | `tasks.create` | `tasks.write` |
-| Agregar una nota a una tarea | `tasks.addNote` | `tasks.write` |
+| Crear una tarea o agregarle una nota | `tasks.create`, `tasks.addNote` | `tasks.write` |
+| Cambiar su título, lista, días, etiquetas o pasos | `tasks.update` | `tasks.change` |
+| Completarla o volver a abrirla | `tasks.close` | `tasks.close` |
 
-`tasks.write` crea tareas y agrega notas. No permite cambiar, completar ni borrar las que ya existen.
+Son tres permisos aparte: `tasks.write` no cambia ni completa las tareas que ya existen. Pide solo el que uses.
 
 ## Trabajar con documentos
 
@@ -22,48 +23,94 @@ Cada llamada tiene su ficha, con sus parámetros y un ejemplo, en la [referencia
 | :-- | :-- | :-- |
 | Mostrar o buscar documentos | `docs.list`, `docs.search` | `docs.read` |
 | Leer el texto de un documento | `docs.get` | `docs.read` |
-| Mostrar las entradas de un documento con el aspecto de Tisty | `docs.draw` | `docs.read` |
-| Crear un documento | `docs.create` | `docs.write` |
-| Agregar texto al final | `docs.append` | `docs.write` |
+| Mostrar las entradas de un documento con el aspecto de Tisty | `docs.listEntries` y `docs.draw` | `docs.read` |
+| Crear un documento o agregar texto al final | `docs.create`, `docs.append` | `docs.add` |
 | Reemplazar el texto completo | `docs.update` | `docs.write` |
+| Conservar lo que la persona escribe hasta que lo guarde | `draftFor`, de `sdk/draft.ts` | `docs.add` o `docs.write` |
+| Cambiar sus campos y etiquetas, moverlo o crear una carpeta | `docs.setFields`, `docs.move`, `docs.createFolder` | `docs.organize` |
 | Saber cómo se enlazan las tareas y los documentos | `links.getNetwork`, `links.getCard` | `links.read`, y `tasks.read` o `docs.read` |
 
-Para leer un documento reservado, como el diario, usa `docs.private` en lugar de `docs.read`.
+`docs.write` incluye lo que permite `docs.add`. Para leer un documento reservado, como el diario, usa `docs.private` en lugar de `docs.read`.
+
+## Volver atrás y proponer cambios
+
+| Para… | Usa | Permiso |
+| :-- | :-- | :-- |
+| Guardar una versión, con nombre o sin él | `history.keep` | `history.keep` |
+| Mostrar y leer versiones anteriores | `history.list`, `history.get` | `history.read` |
+| Comparar dos versiones, documentos o archivos | `history.compare` | El que permite leer cada uno |
+| Volver a una versión | `history.restore` | `history.restore` |
+| Proponer un cambio sin escribirlo | `reviews.propose` | `reviews.propose` |
+| Mostrar lo que espera a la persona | `reviews.list`, `reviews.open` | `reviews.read` |
+
+La persona ve los cambios y decide. El plugin no recibe su respuesta: lo que ya se decidió deja de aparecer en `reviews.list`.
+
+## Trabajar con archivos y carpetas
+
+| Para… | Usa | Permiso |
+| :-- | :-- | :-- |
+| Leer una vez el archivo que la persona elija | `places.ask` con `once`, y `files.read` | `files.pick` |
+| Leer una carpeta que la persona elija | `places.ask`, `files.list` y `files.read` | `files.read` |
+| Guardar un archivo dentro de Tisty | `files.add` | `files.add` |
+| Guardar un archivo donde la persona elija | `ui.save` | `ui.save` |
+| Traer archivos a Tisty y mantenerlos al día | `mirror.set` con `way: "in"` | `mirror.in` |
+| Escribir documentos en una carpeta y mantenerlos al día | `mirror.set` con `way: "out"` | `mirror.out` |
+| Traer un formato que Tisty no conoce | `mirror.set` con `shaped`, y responder `mirror.shape` | `mirror.in` |
+| Grabar sonido o sacar una foto | `device.record` | `device.record` |
+
+`files.read` entrega el archivo en la forma que pidas: texto, Markdown, tabla o eventos de calendario. La persona elige cada carpeta, y el plugin nunca sabe dónde está.
+
+Un espejo (`mirror.*`) vigila los dos lados por ti: no hace falta leer la carpeta cada cierto tiempo ni comparar archivos. Va en un sentido o en ambos, y no exige historial ni ningún otro permiso.
+
+## Conversar con un agente
+
+| Para… | Usa | Permiso |
+| :-- | :-- | :-- |
+| Abrir una conversación, también sobre un documento o una tarea | `talks.open`, con `of` | `talks.open` |
+| Mostrar lo que se dice | `watch("talks.get", …)` | `talks.open` |
+| Escribir en el campo de la persona, que decide si lo envía | `talks.fill` | `talks.open` |
+| Enviar un mensaje sin que la persona lo revise | `talks.send` | `talks.send` |
+| Guardar la conversación en un documento | `mirror.set` con `way: "in"` | `mirror.in` |
+
+Con `of`, el plugin solo dice de qué documento o tarea se trata. Lo que el agente recibe lo prepara Tisty.
+
+Si el plugin también envía datos fuera de Tisty, necesita además `sends.confirmed`: la persona ve y autoriza cada envío.
 
 ## Conectarse a otros servicios
 
 | Para… | Usa | Permiso |
 | :-- | :-- | :-- |
-| Consultar o enviar datos a un sitio | `network.fetch` | `network.fetch` |
+| Consultar o enviar datos a un sitio del manifiesto | `network.fetch` | `network.fetch` |
+| Conectarse a una dirección que escriba la persona | `network.askSite` y `network.fetch` | `network.site`, o `network.local` en su equipo o su red |
+| Entrar en la cuenta de la persona | `network.signIn` | `network.signIn` |
 | Usar una clave sin que el plugin la lea | Un [ajuste](que-puede-agregar.md#ajustes) de tipo `secret` | `settings.own` y `network.fetch` |
 | Compartir un documento por tu servicio | `share.create`, `share.check`, `share.renew` y `share.delete` | `share.provider` y `network.fetch` |
 
-Las llamadas `share.*` las hace Tisty cuando la persona comparte: el plugin [las recibe con `onAsked`](comunicacion.md#responder-a-un-evento) y las responde. Los sitios se escriben en el manifiesto. El ejemplo `pull-requests`, en [Crea tu primer plugin](primer-plugin.md#prueba-otro-ejemplo), usa una clave y trabaja en segundo plano.
-
-## Trabajar con archivos y programas
-
-| Para… | Usa | Permiso |
-| :-- | :-- | :-- |
-| Guardar un archivo donde la persona elija | `ui.save` | `ui.save` |
-| Leer archivos que la persona aprobó | `linked.ask`, `linked.list` y `linked.get` | `linked.read` |
-| Escribir documentos en archivos fuera de Tisty | `linked.ask` y `linked.propose` | `linked.write` y `docs.read` |
-| Ejecutar un script | `processes.run` | `processes.run` |
-
-Las rutas que puede pedir el plugin se escriben en `linked`, dentro del [manifiesto](manifiesto.md). La persona aprueba cada cambio en un archivo y cada script.
+Las llamadas `share.*` las hace Tisty cuando la persona comparte: el plugin [las recibe con `onAsked`](comunicacion.md#responder-a-un-evento) y las responde.
 
 ## Mantenerse al día y avisar
 
 | Para… | Usa | Permiso |
 | :-- | :-- | :-- |
-| Saber que algo cambió | `events.changed` | `events.hear` |
-| Conservar datos del plugin en este equipo | `store.set`, `store.get` | `store.own` |
-| Leer los ajustes que eligió la persona | `settings.get` | `settings.own` |
+| Mostrar algo y que se actualice solo | `watch`, de `sdk/live.ts` | El de la llamada que lee |
+| Activarse a una hora o cada cierto tiempo | `clock.set`, `clock.list`, y responder `clock.rang` | `clock.own` |
 | Mostrar un aviso del sistema | `notices.show` | `notices.show` |
+| Saber cuánto se usó o cambió algo | `activity.get` | `activity.read` |
+| Conservar datos del plugin en este equipo | `store.set`, `store.get` | `store.own` |
+| Llevarlos a los otros equipos de la persona | `store.set` con `sync: true` | `store.own` y `store.synced` |
+| Leer los ajustes que eligió la persona | `settings.get` | `settings.own` |
 | Abrir una tarea o un documento | `ui.open` | `ui.open` |
 | Copiar algo al portapapeles | `ui.copy` | `ui.copy` |
 
-`events.changed` también la hace Tisty, y el plugin la recibe con `onAsked`.
+## Ejecutar un script
+
+| Para… | Usa | Permiso |
+| :-- | :-- | :-- |
+| Ejecutarlo una vez | `processes.run` | `processes.run` |
+| Aprobarlo para que otro programa lo ejecute | `processes.keep` | `processes.keep` |
+
+La persona lee el script completo antes de aceptar.
 
 ## Si no lo encuentras
 
-Estas tablas reúnen lo más común, no todo lo que se puede hacer. Revisa la [referencia completa](api.md). Si falta algo que tu plugin necesita, [cuéntanos qué quieres lograr](https://github.com/rgment-dev/Tisty/issues/new/choose).
+Estas tablas reúnen lo más común, no todo lo que se puede hacer. En [Ideas para empezar](ideas.md) hay ejemplos de cómo se combinan. Revisa la [referencia completa](api.md). Si falta algo que tu plugin necesita, [cuéntanos qué quieres lograr](https://github.com/rgment-dev/Tisty/issues/new/choose).

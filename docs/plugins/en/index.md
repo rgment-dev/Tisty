@@ -4,6 +4,8 @@ Plugins add features to Tisty: pages, commands, blocks for documents and connect
 
 To start, you need Node.js 22.18, Git, Tisty 1.61, Edge or Chrome and basic knowledge of TypeScript.
 
+Each call of the API is a loose piece with its own permission. You combine the ones you need, and Tisty does the hard part: keeping files in step, saving versions, joining changes and asking the person.
+
 ## What Tisty is
 
 Tisty is a desktop application for Windows and macOS, and for Linux in beta. It keeps a person's tasks and documents on their own computer. If they want, their AI agents can work there too.
@@ -36,7 +38,7 @@ To use it for the first time, read the [Tisty docs](https://www.tisty.app/docs/)
 | Part | Pages |
 | :-- | :-- |
 | Start | [Create your first plugin](first-plugin.md) · [How a plugin works](how-it-works.md) · [Rules for plugins](rules.md) |
-| Create | [What you want to do](what-you-want-to-do.md) · [What a plugin can add](what-it-can-add.md) · [Permissions](permissions.md) · [Communication with Tisty](communication.md) · [Appearance](appearance.md) · [Languages](languages.md) · [Libraries](libraries.md) · [Tests](tests.md) · [Keep the plugin up to date](updates.md) |
+| Create | [What you want to do](what-you-want-to-do.md) · [Ideas to start](ideas.md) · [What a plugin can add](what-it-can-add.md) · [Permissions](permissions.md) · [Communication with Tisty](communication.md) · [Appearance](appearance.md) · [Languages](languages.md) · [Libraries](libraries.md) · [Tests](tests.md) · [Keep the plugin up to date](updates.md) |
 | Publish | [Prepare your plugin](prepare.md) · [Propose your plugin](propose.md) · [Review](review.md) · [New versions and withdrawal](versions.md) |
 | Reference | [API reference](api.md) · [List of permissions](permissions-list.md) · [Errors and limits](errors.md) · [Manifest](manifest.md) · [SDK](sdk.md) · [API changes](changes.md) |
 | For agents | [Create a plugin with an AI agent](with-an-agent.md) |

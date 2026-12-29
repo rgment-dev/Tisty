@@ -30,3 +30,21 @@ No modifiques los archivos de `sdk/`, porque la revisión del directorio rechaza
 - Para cambiar un estilo, escríbelo en tu propia hoja de estilos.
 
 Si ya modificaste un archivo, la actualización se detiene. `npm run update -- --anyway` reemplaza esos archivos y descarta tus cambios.
+
+## Pasar de la 1.0 a la 1.1
+
+No es obligatorio: un plugin de la 1.0 funciona igual en Tisty 1.62. Pásalo si quieres usar algo nuevo.
+
+1. Actualiza el SDK con `npm run update`.
+2. En el manifiesto, escribe `"api": "1.1.0"` y `"tisty": ">=1.62.0"`.
+3. Ejecuta `npm run check`. Indica cada llamada y cada permiso que tiene reemplazo.
+
+| Si usabas | Ahora |
+| :-- | :-- |
+| `linked.ask`, `linked.list` y `linked.get` | `places.ask`, `files.list` y `files.read` |
+| `linked.propose` | `mirror.set` |
+| `block.hold` y `sheet.hold` | `drafts.hold` |
+| `events.changed` para volver a leer | `watch`, de `sdk/live.ts` |
+| `agents.*` | Las piezas generales: `docs.*`, `mirror.*`, `reviews.*`, `history.*` y `activity.get` |
+
+Las llamadas reemplazadas siguen respondiendo en todas las versiones 1. Como los permisos cambian, el plugin queda en pausa hasta que la persona acepte los nuevos.

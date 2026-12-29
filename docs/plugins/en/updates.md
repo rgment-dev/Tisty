@@ -30,3 +30,21 @@ Do not change the files in `sdk/`, because the directory's review rejects a modi
 - To change a style, write it in your own style sheet.
 
 If you already changed a file, the update stops. `npm run update -- --anyway` replaces those files and discards your changes.
+
+## Move from 1.0 to 1.1
+
+It is not mandatory: a plugin for 1.0 works the same in Tisty 1.62. Move it if you want to use something new.
+
+1. Update the SDK with `npm run update`.
+2. In the manifest, write `"api": "1.1.0"` and `"tisty": ">=1.62.0"`.
+3. Run `npm run check`. It points out each call and each permission that has a replacement.
+
+| If you used | Now |
+| :-- | :-- |
+| `linked.ask`, `linked.list` and `linked.get` | `places.ask`, `files.list` and `files.read` |
+| `linked.propose` | `mirror.set` |
+| `block.hold` and `sheet.hold` | `drafts.hold` |
+| `events.changed` to read again | `watch`, from `sdk/live.ts` |
+| `agents.*` | The general pieces: `docs.*`, `mirror.*`, `reviews.*`, `history.*` and `activity.get` |
+
+The replaced calls keep answering in every version 1. Since the permissions change, the plugin is paused until the person accepts the new ones.

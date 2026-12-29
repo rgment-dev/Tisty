@@ -11,10 +11,11 @@ Each call has its own entry, with its parameters and an example, in the [API ref
 | Show or search tasks | `tasks.list`, `tasks.search` | `tasks.read` |
 | Read a task with its steps and its page | `tasks.get` | `tasks.read`, and `docs.read` for the page |
 | Read its notes and its records | `tasks.listNotes`, `tasks.listRecords` | `tasks.read` and `tasks.journal` |
-| Create a task | `tasks.create` | `tasks.write` |
-| Add a note to a task | `tasks.addNote` | `tasks.write` |
+| Create a task or add a note to it | `tasks.create`, `tasks.addNote` | `tasks.write` |
+| Change its title, list, days, tags or steps | `tasks.update` | `tasks.change` |
+| Complete it or open it again | `tasks.close` | `tasks.close` |
 
-`tasks.write` creates tasks and adds notes. It does not allow the plugin to change, complete or delete the ones that already exist.
+These are three separate permissions: `tasks.write` does not change or complete the tasks that already exist. Ask only for the one you use.
 
 ## Work with documents
 
@@ -22,48 +23,94 @@ Each call has its own entry, with its parameters and an example, in the [API ref
 | :-- | :-- | :-- |
 | Show or search documents | `docs.list`, `docs.search` | `docs.read` |
 | Read the text of a document | `docs.get` | `docs.read` |
-| Show the entries of a document the way Tisty draws them | `docs.draw` | `docs.read` |
-| Create a document | `docs.create` | `docs.write` |
-| Add text at the end | `docs.append` | `docs.write` |
+| Show the entries of a document as Tisty shows them | `docs.listEntries` and `docs.draw` | `docs.read` |
+| Create a document or add text at the end | `docs.create`, `docs.append` | `docs.add` |
 | Replace the whole text | `docs.update` | `docs.write` |
+| Keep what the person writes until they save it | `draftFor`, from `sdk/draft.ts` | `docs.add` or `docs.write` |
+| Change its fields and tags, move it or create a folder | `docs.setFields`, `docs.move`, `docs.createFolder` | `docs.organize` |
 | Know how tasks and documents are linked | `links.getNetwork`, `links.getCard` | `links.read`, and `tasks.read` or `docs.read` |
 
-To read a reserved document, such as the diary, use `docs.private` instead of `docs.read`.
+`docs.write` includes what `docs.add` allows. To read a private document, such as the diary, use `docs.private` instead of `docs.read`.
+
+## Go back and propose changes
+
+| To… | Use | Permission |
+| :-- | :-- | :-- |
+| Keep a version, with a name or without one | `history.keep` | `history.keep` |
+| Show and read earlier versions | `history.list`, `history.get` | `history.read` |
+| Compare two versions, documents or files | `history.compare` | The one that allows reading each of them |
+| Go back to a version | `history.restore` | `history.restore` |
+| Propose a change without writing it | `reviews.propose` | `reviews.propose` |
+| Show what waits for the person | `reviews.list`, `reviews.open` | `reviews.read` |
+
+The person sees the changes and decides. The plugin does not get their answer: what is already decided no longer appears in `reviews.list`.
+
+## Work with files and folders
+
+| To… | Use | Permission |
+| :-- | :-- | :-- |
+| Read once the file the person chooses | `places.ask` with `once`, and `files.read` | `files.pick` |
+| Read a folder the person chooses | `places.ask`, `files.list` and `files.read` | `files.read` |
+| Keep a file inside Tisty | `files.add` | `files.add` |
+| Save a file where the person chooses | `ui.save` | `ui.save` |
+| Bring files into Tisty and keep them up to date | `mirror.set` with `way: "in"` | `mirror.in` |
+| Write documents in a folder and keep them up to date | `mirror.set` with `way: "out"` | `mirror.out` |
+| Bring a format Tisty does not know | `mirror.set` with `shaped`, and answer `mirror.shape` | `mirror.in` |
+| Record sound or take a photo | `device.record` | `device.record` |
+
+`files.read` gives the file in the form you ask for: text, Markdown, a table or calendar events. The person chooses each folder, and the plugin never knows where it is.
+
+A mirror (`mirror.*`) watches both sides for you: there is no need to read the folder every so often or to compare files. It goes one way or both, and it requires neither versions nor any other permission.
+
+## Talk with an agent
+
+| To… | Use | Permission |
+| :-- | :-- | :-- |
+| Open a conversation, also about a document or a task | `talks.open`, with `of` | `talks.open` |
+| Show what is said | `watch("talks.get", …)` | `talks.open` |
+| Write in the person's field, who decides whether to send it | `talks.fill` | `talks.open` |
+| Send a message the person does not review | `talks.send` | `talks.send` |
+| Save the conversation in a document | `mirror.set` with `way: "in"` | `mirror.in` |
+
+With `of`, the plugin only says which document or task it is about. Tisty prepares what the agent gets.
+
+If the plugin also sends data out of Tisty, it needs `sends.confirmed` as well: the person sees and authorizes each thing it sends.
 
 ## Connect to other services
 
 | To… | Use | Permission |
 | :-- | :-- | :-- |
-| Request or send data to a site | `network.fetch` | `network.fetch` |
-| Use a key the plugin cannot read | A [setting](what-it-can-add.md#settings) of kind `secret` | `settings.own` and `network.fetch` |
+| Get data from a site in the manifest, or send it | `network.fetch` | `network.fetch` |
+| Connect to an address the person writes | `network.askSite` and `network.fetch` | `network.site`, or `network.local` on their computer or their network |
+| Sign in to the person's account | `network.signIn` | `network.signIn` |
+| Use a key without the plugin reading it | A [setting](what-it-can-add.md#settings) of kind `secret` | `settings.own` and `network.fetch` |
 | Share a document through your service | `share.create`, `share.check`, `share.renew` and `share.delete` | `share.provider` and `network.fetch` |
 
-Tisty makes the `share.*` calls when the person shares: the plugin [receives them with `onAsked`](communication.md#respond-to-an-event) and answers. The sites are written in the manifest. The `pull-requests` example, in [Create your first plugin](first-plugin.md#try-another-example), uses a key and works in the background.
+Tisty makes the `share.*` calls when the person shares: the plugin [receives them with `onAsked`](communication.md#respond-to-an-event) and answers them.
 
-## Work with files and programs
-
-| To… | Use | Permission |
-| :-- | :-- | :-- |
-| Save a file where the person chooses | `ui.save` | `ui.save` |
-| Read files the person approved | `linked.ask`, `linked.list` and `linked.get` | `linked.read` |
-| Write documents to files outside Tisty | `linked.ask` and `linked.propose` | `linked.write` and `docs.read` |
-| Run a script | `processes.run` | `processes.run` |
-
-The paths the plugin may ask for are written in `linked`, inside the [manifest](manifest.md). The person approves each change to a file and each script.
-
-## Keep up to date and notify
+## Stay up to date and notify
 
 | To… | Use | Permission |
 | :-- | :-- | :-- |
-| Know that something changed | `events.changed` | `events.hear` |
-| Keep the plugin's data on this computer | `store.set`, `store.get` | `store.own` |
-| Read the settings the person chose | `settings.get` | `settings.own` |
+| Show something that updates by itself | `watch`, from `sdk/live.ts` | The one of the call that reads it |
+| Start at a time, or every so often | `clock.set`, `clock.list`, and answer `clock.rang` | `clock.own` |
 | Show a system notice | `notices.show` | `notices.show` |
+| Know how much something was used or changed | `activity.get` | `activity.read` |
+| Keep data of the plugin on this computer | `store.set`, `store.get` | `store.own` |
+| Take it to the person's other computers | `store.set` with `sync: true` | `store.own` and `store.synced` |
+| Read the settings the person chose | `settings.get` | `settings.own` |
 | Open a task or a document | `ui.open` | `ui.open` |
 | Copy something to the clipboard | `ui.copy` | `ui.copy` |
 
-Tisty also makes the `events.changed` call, and the plugin receives it with `onAsked`.
+## Run a script
+
+| To… | Use | Permission |
+| :-- | :-- | :-- |
+| Run it once | `processes.run` | `processes.run` |
+| Approve it so another program runs it | `processes.keep` | `processes.keep` |
+
+The person reads the whole script before accepting.
 
 ## If you cannot find it
 
-These tables gather the most common uses, not everything that can be done. Check the [full reference](api.md). If something your plugin needs is missing, [tell us what you want to achieve](https://github.com/rgment-dev/Tisty/issues/new/choose).
+These tables gather the most common uses, not everything that can be done. [Ideas to start](ideas.md) has examples of how they are combined. Check the [full reference](api.md). If something your plugin needs is missing, [tell us what you want to achieve](https://github.com/rgment-dev/Tisty/issues/new/choose).

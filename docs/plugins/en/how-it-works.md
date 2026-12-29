@@ -19,12 +19,14 @@ The plugin calls Tisty with `call`:
 const { items } = await call("tasks.list", {});
 ```
 
-Tisty also tells the plugin when the person runs a command or when data changes:
+Tisty also tells the plugin when the person runs a command or when a time it asked for comes:
 
 ```ts
 onCommands({ "add-review": addReview });
-onAsked("events.changed", refresh);
+onAsked("clock.rang", remind);
 ```
+
+To show data that updates by itself, use [`watch`](communication.md#show-something-that-updates-by-itself).
 
 For example, when the person selects a task in the template:
 
@@ -37,7 +39,7 @@ The person can take back a permission at any time. That is why every call must h
 ## Life cycle
 
 - **The interface** runs while it is open.
-- **`index`** starts when Tisty needs it and stops one minute after its last call. To keep it running at all times, add `"awake": true` to the manifest.
+- **`index`** starts when Tisty needs it and stops one minute after its last call. To start it at a time, use `clock.set`: it works even after it stopped. To keep it running at all times, add `"awake": true` to the manifest. A plugin with no views or commands also needs it, to set its first alarm.
 
 When it closes, whatever was only in memory is lost. Use `store.set` to keep data between one run and the next.
 
@@ -45,7 +47,7 @@ When it closes, whatever was only in memory is lost. Use `store.set` to keep dat
 
 | Data | Where it is kept | When the plugin is removed |
 | :-- | :-- | :-- |
-| What it saves with `store.set` | Only on this computer, not synced | Deleted |
+| What it saves with `store.set` | Only on this computer. With `store.synced`, also on the person's others | Deleted |
 | Its settings and keys | Only on this computer, not synced | Deleted |
 | The tasks and documents it creates | In Tisty, like the rest of the person's | Kept |
 

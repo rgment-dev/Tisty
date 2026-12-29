@@ -29,6 +29,24 @@ do {
 } while (after !== null);
 ```
 
+## Show something that updates by itself
+
+`watch`, from `sdk/live.ts`, reads something and gives it to you again each time it changes:
+
+```ts
+import { watch } from "../sdk/live.ts";
+
+const stop = await watch("tasks.list", { status: "open" }, (value) => {
+  if (value) tasks = value.items;
+  draw();
+});
+```
+
+- It always gives the whole answer: there is no need to ask for the next parts or to read again.
+- It requires no other permission, only the one of the call that reads.
+- It gives `null` when it can no longer be read, for example if the person takes the permission back.
+- The function it returns stops listening. Closing the page stops it too.
+
 ## Respond to a command
 
 Register one function for each command declared in the manifest:
@@ -46,11 +64,11 @@ The function receives the item the command was run on: `doc`, `task`, `folder`, 
 Use `onAsked` to receive what Tisty tells the plugin:
 
 ```ts
-onAsked("events.changed", refresh);
 onAsked("look.changed", draw);
+onAsked("clock.rang", remind);
 ```
 
-`events.changed` says that a task, a document, a link or the sync changed. It requires the permission `events.hear`.
+To know that what you show changed, use [`watch`](#show-something-that-updates-by-itself). `events.changed` only says that a task, a document, a link or the sync changed, not which one, and it requires the permission `events.hear`.
 
 Register these functions at the start, before waiting for anything, because Tisty sends each event only once.
 
@@ -66,7 +84,7 @@ If the work takes longer, respond first and continue afterwards. `oneAtATime`, i
 
 ## Ask the person to confirm
 
-Some calls, such as `linked.propose` or `processes.run`, open a Tisty window for the person to decide. The reference says so in each one.
+Some calls, such as `mirror.set` or `processes.run`, open a Tisty window for the person to decide. The reference says so in each one.
 
 - Make the call within one second of a click or a key in the view. Most of them are also accepted while a command of the plugin is running: the reference says so. In any other case, Tisty refuses it with `denied`.
 - If the person does not accept, the call answers `declined`. It is not an error. The exception is `permissions.ask`, which returns the permissions that are still not authorized.
@@ -92,6 +110,7 @@ Always decide with `why`. The text of the error may change with the language or 
 
 ## Good practices
 
+- **Do not clear a reason before it is read.** If the page reads several things as it opens, put them in a single attempt: if each one clears the error message, the second erases the one of the first.
 - **Keep what was already shown.** If a second read fails, leave the previous data on screen.
 - **Protect the person's text.** If something they wrote may be lost, say so before any other message.
 - **Expect new values.** A later version of Tisty may add fields or values to an answer. Use the ones you know and ignore the rest.
