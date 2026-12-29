@@ -19,6 +19,9 @@ fn every_thing_is_told_as_it_was_given() {
         json!({ "own": "board", "version": "v2" }),
         json!({ "talk": ID }),
         json!({ "text": "Loose" }),
+        json!({ "review": "r-1" }),
+        json!({ "script": "tidy.ps1" }),
+        json!({ "mirror": "m-1", "of": { "doc": "d1" }, "to": { "place": "inbox", "file": "a.md" } }),
     ] {
         let read: Thing = from_value(one.clone()).unwrap_or_else(|why| panic!("{one}: {why}"));
         assert_eq!(to_value(&read).unwrap(), one);
@@ -39,6 +42,12 @@ fn a_thing_that_is_two_at_once_none_or_half_of_one_is_refused() {
         json!({ "entry": "e-3" }),
         json!({ "task": "not-an-id" }),
         json!({ "task": ID, "version": "v2" }),
+        json!({ "review": "r-1", "version": "v2" }),
+        json!({ "script": "../tidy.ps1" }),
+        json!({ "mirror": "m-1" }),
+        json!({ "mirror": "m-1", "of": { "text": "Loose" }, "to": { "place": "inbox", "file": "a" } }),
+        json!({ "mirror": "m-1", "of": { "mirror": "m-1", "of": { "doc": "d1" }, "to": { "place": "inbox", "file": "a" } }, "to": { "place": "inbox", "file": "a" } }),
+        json!({ "mirror": "m-1", "of": { "doc": "d1" }, "to": { "place": "inbox", "file": "../a" } }),
     ] {
         assert!(from_value::<Thing>(one.clone()).is_err(), "{one}");
     }
@@ -92,6 +101,32 @@ fn a_path_goes_neither_up_nor_elsewhere() {
             from_value::<Thing>(json!({ "attached": one })).is_err(),
             "{one}"
         );
+    }
+}
+
+#[test]
+fn a_filter_takes_one_pattern_or_several_for_each_field() {
+    let asked = json!({
+        "kinds": ["ideas", "acme/card"], "computers": ["this", "everyone"], "tags": ["trip"],
+        "fields": { "agent": "{who}/skill/{name...}", "status": ["ready", "done"] },
+    });
+    let filter: Filter = from_value(asked).unwrap();
+    let fields = filter.fields.0.unwrap().0;
+    assert!(matches!(fields["agent"], FieldWanted::One(_)));
+    assert!(matches!(fields["status"], FieldWanted::Any(_)));
+    let many: BTreeMap<String, &str> = (0..=MOST_WANTED)
+        .map(|at| (format!("f{at}"), "x"))
+        .collect();
+    for one in [
+        json!({ "fields": many }),
+        json!({ "head": many }),
+        json!({ "fields": { "status": "x".repeat(LONGEST_WANTED + 1) } }),
+        json!({ "computers": ["other"] }),
+        json!({ "fields": { "status": 3 } }),
+        json!({ "fields": { "status": vec!["x"; MOST_WAYS + 1] } }),
+        json!({ "from": "2026-12-21" }),
+    ] {
+        assert!(from_value::<Filter>(one.clone()).is_err(), "{one}");
     }
 }
 

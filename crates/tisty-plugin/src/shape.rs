@@ -173,6 +173,7 @@ fn permission(rule: &Rule) -> Value {
     }
     for (key, holds) in [
         ("optionalOnly", rule.optional_only),
+        ("reviewedOnly", rule.reviewed_only),
         ("changesTisty", rule.changes_tisty),
     ] {
         if holds {

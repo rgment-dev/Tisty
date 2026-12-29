@@ -48,7 +48,7 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of something, the latest first.",
-        description: "Of a document of a type kept apart, as the diary, only with docs.private for it.",
+        description: "It needs what reading the thing needs. Of a document of a type kept apart, as the diary, only with docs.private for it.",
         result: "versions",
         refusals: &[DENIED, INVALID, MISSING, BEHIND],
         limits: &[],
@@ -76,7 +76,7 @@ impl Described for HistoryList {
 impl Described for HistoryGet {
     const TEXT: Text = Text {
         summary: "Reads what something said in one of its versions.",
-        description: "Passwords and keys come covered when it was a file outside Tisty.",
+        description: "It needs what reading the thing needs. Passwords and keys come covered when it was a file outside Tisty.",
         result: "version",
         refusals: &[
             DENIED,
@@ -146,7 +146,7 @@ impl Described for HistoryCompare {
 impl Described for HistoryRestore {
     const TEXT: Text = Text {
         summary: "Proposes to go back to a version.",
-        description: "Tisty shows the person how they differ, and they decide. What it says now is kept as one more version.",
+        description: "It needs what reading the thing needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version.",
         result: "restored",
         refusals: &[NO_CLICK, INVALID, MISSING, BARRED, CHANGED, LOCKED, BEHIND],
         limits: &[],
