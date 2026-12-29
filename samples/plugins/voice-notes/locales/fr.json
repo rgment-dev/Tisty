@@ -1,0 +1,16 @@
+{
+  "name": "Notes vocales",
+  "description": "Garde vos enregistrements par jour, avec ce que vous écrivez de chacun.",
+  "keywords": ["audio", "enregistrements", "journal"],
+  "about": "Garde des enregistrements dans un document à part, sous le jour où vous les ajoutez, et les lit sur place. Choisissez un fichier son, écrivez de quoi il s'agit et enregistrez.\n\nCe que vous n'avez pas enregistré vous attend si vous le fermez. Il ne se connecte à rien.",
+  "permissions": {
+    "docs.read": "Montrer vos notes et les lire.",
+    "docs.write": "Enregistrer les notes que vous écrivez.",
+    "files.pick": "Prendre l'enregistrement que vous choisissez.",
+    "files.add": "Garder l'enregistrement dans Tisty.",
+    "activity.read": "Compter les jours où vous avez laissé une note.",
+    "ui.open": "Ouvrir ce vers quoi mène une note.",
+    "ui.sheets": "Montrer vos notes jour par jour."
+  },
+  "sheets": { "voice-notes/log": "Notes vocales" }
+}

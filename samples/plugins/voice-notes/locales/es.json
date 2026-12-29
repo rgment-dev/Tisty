@@ -1,0 +1,16 @@
+{
+  "name": "Notas de voz",
+  "description": "Guarda tus grabaciones por día, con lo que escribes de cada una.",
+  "keywords": ["audio", "grabaciones", "diario"],
+  "about": "Guarda grabaciones en un documento propio, bajo el día en que las agregas, y las reproduce ahí. Elige un archivo de sonido, escribe de qué trata y guárdalo.\n\nLo que no guardaste te espera si lo cierras. No se conecta a nada.",
+  "permissions": {
+    "docs.read": "Mostrar tus notas y reproducirlas.",
+    "docs.write": "Guardar las notas que escribes.",
+    "files.pick": "Tomar la grabación que elijas.",
+    "files.add": "Guardar la grabación en Tisty.",
+    "activity.read": "Contar los días en que dejaste una nota.",
+    "ui.open": "Abrir lo que una nota enlaza.",
+    "ui.sheets": "Mostrar tus notas día por día."
+  },
+  "sheets": { "voice-notes/log": "Notas de voz" }
+}

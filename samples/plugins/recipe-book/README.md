@@ -20,7 +20,7 @@ works.
 | File | What it shows |
 | :-- | :-- |
 | `manifest.json` | A type of document of its own, and the sheet that shows it |
-| `src/api/drafts.ts` | `drafts.*`: hold, find what was left, save and let go |
+| `src/sheet.ts` | `draftFor`, of `sdk/draft.ts`: hold, find what was left, save and let go |
 | `src/api/files.ts` | `files.read` as Markdown, whatever the format, and `files.add` |
 | `src/api/recipes.ts` | `docs.createFolder` and `docs.setFields` |
 | `src/api/versions.ts` | `history.*`: Tisty shows the versions, and the person decides |

@@ -1,8 +1,8 @@
 import type { DocRead, VersionCard } from "tisty-api";
 import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
+import { type Draft, draftFor } from "../sdk/draft.ts";
 import { made, place } from "../sdk/draw.ts";
 import { watch } from "../sdk/live.ts";
-import { drop, heldIn, hold, save } from "./api/drafts.ts";
 import { choosePhoto } from "./api/files.ts";
 import { buy, noteCooked } from "./api/recipes.ts";
 import { goBackTo, keepVersion, versionsOf } from "./api/versions.ts";
@@ -13,13 +13,10 @@ import { wordsIn } from "./words/index.ts";
 let read: DocRead | null = null;
 let versions: readonly VersionCard[] = [];
 let text = "";
-let draft: string | null = null;
 // What the document said when the person began to write.
 let from: string | null = null;
 let isUnsaved = false;
 let isSaving = false;
-let holding: Promise<void> = Promise.resolve();
-let isQueued = false;
 
 const words = () => wordsIn(document.documentElement.lang);
 const said = made("p", { role: "status" });
@@ -63,31 +60,14 @@ function write(now: string) {
   text = now;
   isUnsaved = true;
   draw();
-  void tried(held);
-}
-
-/** Tisty holds what is written by then, one call at a time: what is typed while one waits goes in it. */
-function held(): Promise<void> {
-  if (isQueued) return holding;
-  isQueued = true;
-  holding = holding
-    .catch(() => {})
-    .then(async () => {
-      isQueued = false;
-      const { header } = parted(read?.body.text ?? "");
-      draft = await hold(sheet.doc, draft, header + text, from);
-    });
-  return holding;
+  void tried(() => draft.hold(parted(read?.body.text ?? "").header + text, from));
 }
 
 async function saveAll() {
   isSaving = true;
   draw();
   try {
-    // What could not be held before is tried once more, so nothing is saved without its last words.
-    await holding.catch(() => held());
-    if (draft === null) return;
-    const { answer } = await save(draft);
+    const answer = (await draft.save())?.answer;
     if (answer === "waiting") said.textContent = words().waiting;
     letGo(answer === "done" ? text : null);
     await readVersions();
@@ -97,14 +77,12 @@ async function saveAll() {
 }
 
 async function discard() {
-  await holding.catch(() => {});
-  if (draft !== null) await drop(draft);
+  await draft.drop();
   letGo(null);
 }
 
 /** Nothing is left to save: it shows these words, or else what the document says. */
 function letGo(now: string | null) {
-  draft = null;
   isUnsaved = false;
   text = now ?? parted(read?.body.text ?? "").words;
 }
@@ -133,6 +111,7 @@ function draw() {
 const opened = (await hello).sheet;
 if (!opened) throw new Error("this page is only for a recipe");
 let sheet = opened;
+const draft: Draft = draftFor({ of: { doc: sheet.doc } });
 onAsked("look.changed", draw);
 onAsked("sheet.changed", (now) => {
   sheet = now;
@@ -150,9 +129,8 @@ await tried(async () => {
 });
 if (sheet.writable)
   await tried(async () => {
-    const left = await heldIn(sheet.doc);
-    if (left === null || isUnsaved) return;
-    draft = left.draft;
-    text = parted(left.text).words;
+    const left = await draft.left();
+    if (left === null) return;
+    text = parted(left).words;
     isUnsaved = true;
   });
