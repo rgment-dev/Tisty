@@ -3,10 +3,12 @@ use std::path::Path;
 use rusqlite::Connection;
 
 mod catching_up;
+mod headers;
 mod plugin_rows;
 
 pub use catching_up::Reread;
 use catching_up::{caught_up, highest, read_whole};
+pub(crate) use headers::Headed;
 
 use crate::{
     Result, State, store,
@@ -68,7 +70,8 @@ impl Cache {
                  DROP TABLE IF EXISTS holder;
                  DROP TABLE IF EXISTS agent_note;
                  DROP TABLE IF EXISTS agent_proposal;
-                 DROP TABLE IF EXISTS plugin_data;",
+                 DROP TABLE IF EXISTS plugin_data;
+                 DROP TABLE IF EXISTS header;",
             )
         {
             witness::warn(
@@ -123,6 +126,10 @@ impl Cache {
                      flat TEXT NOT NULL DEFAULT '');
                  CREATE TABLE IF NOT EXISTS gist(
                      id TEXT PRIMARY KEY,
+                     said TEXT NOT NULL);
+                 CREATE TABLE IF NOT EXISTS header(
+                     id TEXT PRIMARY KEY,
+                     stamp TEXT NOT NULL,
                      said TEXT NOT NULL);",
         ) {
             witness::warn(
@@ -872,7 +879,7 @@ impl Cache {
     pub fn forget_cards(&self, kept: &std::collections::BTreeSet<String>) {
         let Ok(mut all) = self
             .db
-            .prepare("SELECT id FROM paper UNION SELECT id FROM gist")
+            .prepare("SELECT id FROM paper UNION SELECT id FROM gist UNION SELECT id FROM header")
         else {
             return;
         };
@@ -890,6 +897,9 @@ impl Cache {
             let _ = self
                 .db
                 .execute("DELETE FROM gist WHERE id = ?", rusqlite::params![one]);
+            let _ = self
+                .db
+                .execute("DELETE FROM header WHERE id = ?", rusqlite::params![one]);
         }
     }
 

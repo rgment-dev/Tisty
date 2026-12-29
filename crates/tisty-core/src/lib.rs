@@ -100,6 +100,7 @@ pub mod seal;
 pub(crate) mod search;
 pub(crate) mod seats;
 pub(crate) mod secrets_out;
+pub mod selecting;
 pub mod series;
 pub mod session_id;
 pub mod shape;

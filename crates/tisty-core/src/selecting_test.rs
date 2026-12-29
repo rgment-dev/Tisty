@@ -1,0 +1,337 @@
+use super::*;
+use crate::event::{DocAdd, FolderAdd, Said};
+use crate::{Op, Paths, Store, docs};
+
+const HERE: &str = "dev_here";
+
+struct World {
+    _tmp: tempfile::TempDir,
+    paths: Paths,
+    store: Store,
+}
+
+impl World {
+    fn new() -> Self {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+        let store = Store::open(paths.store(), DeviceId(HERE.into())).unwrap();
+        Self {
+            _tmp: tmp,
+            paths,
+            store,
+        }
+    }
+
+    fn folder(&mut self, name: &str, parent: Option<FolderId>, computer: Option<&str>) -> FolderId {
+        let id = ulid::Ulid::generate();
+        let d = FolderAdd {
+            name: name.into(),
+            order: "a0".into(),
+            parent,
+            icon: None,
+            color: None,
+            computer: computer.map(|one| DeviceId(one.into())),
+        };
+        // Only a computer itself says a folder is its own.
+        let whose = DeviceId(computer.unwrap_or(HERE).into());
+        Store::open(self.paths.store(), whose)
+            .unwrap()
+            .append(Op::FolderAdd { id, d })
+            .unwrap();
+        id
+    }
+
+    fn doc(&mut self, body: &str, folder: Option<FolderId>, page_of: Option<DocId>) -> DocId {
+        self.said(body, Said::of(body), folder, page_of)
+    }
+
+    fn said(
+        &mut self,
+        body: &str,
+        said: Said,
+        folder: Option<FolderId>,
+        page_of: Option<DocId>,
+    ) -> DocId {
+        let made = docs::create(&self.paths.docs(), self.store.device(), body).unwrap();
+        let id = ulid::Ulid::generate();
+        let d = DocAdd {
+            file: made.id,
+            order: "a0".into(),
+            folder,
+            page_of,
+            said: Some(said),
+            ..bare()
+        };
+        self.store.append(Op::DocAdd { id, d }).unwrap();
+        id
+    }
+
+    fn state(&self) -> State {
+        State::replay(&crate::store::read_all(self.paths.store()).unwrap())
+    }
+
+    fn cache(&self) -> Cache {
+        Cache::open(self.paths.cache()).unwrap().unwrap()
+    }
+
+    fn file(&self, state: &State, id: DocId) -> std::path::PathBuf {
+        docs::resolve(&self.paths.docs(), &state.docs[&id].file).unwrap()
+    }
+}
+
+fn bare() -> DocAdd {
+    DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: None,
+        file: String::new(),
+        order: String::new(),
+        folder: None,
+        page_of: None,
+        task_of: None,
+        edited: None,
+        born_open: false,
+    }
+}
+
+fn asked(json: serde_json::Value) -> Selection {
+    serde_json::from_value(json).unwrap()
+}
+
+struct Told {
+    picked: BTreeSet<DocId>,
+    heads: BTreeSet<DocId>,
+    unread: BTreeSet<DocId>,
+    parts: BTreeMap<DocId, BTreeMap<String, String>>,
+}
+
+fn told(
+    world: &World,
+    state: &State,
+    cache: Option<&Cache>,
+    reaches: &dyn Fn(&Kept) -> bool,
+    selection: &Selection,
+) -> Told {
+    let selected = selection.over(&Sight {
+        state,
+        root: &world.paths.docs(),
+        cache,
+        computer: &DeviceId(HERE.into()),
+        reaches,
+    });
+    Told {
+        picked: selected.picked.iter().map(|one| one.kept.id).collect(),
+        heads: selected
+            .picked
+            .iter()
+            .filter(|one| one.head)
+            .map(|one| one.kept.id)
+            .collect(),
+        unread: selected.unread.iter().map(|one| one.id).collect(),
+        parts: selected
+            .picked
+            .into_iter()
+            .map(|one| (one.kept.id, one.parts))
+            .collect(),
+    }
+}
+
+fn picked(world: &World, json: serde_json::Value) -> BTreeSet<DocId> {
+    told(world, &world.state(), None, &|_| true, &asked(json)).picked
+}
+
+fn set<const N: usize>(ids: [DocId; N]) -> BTreeSet<DocId> {
+    BTreeSet::from(ids)
+}
+
+#[test]
+fn everything_asked_for_holds_at_once_and_what_is_left_out_asks_for_nothing() {
+    let mut world = World::new();
+    let clients = world.folder("Clients", None, None);
+    let north = world.folder("North", Some(clients), None);
+    let ana = world.doc(
+        "---\nstatus: active\ntags: [vip]\n---\n# Ana\n",
+        Some(clients),
+        None,
+    );
+    let leo = world.doc(
+        "---\nstatus: paused\ntags: [vip]\n---\n# Leo\n",
+        Some(north),
+        None,
+    );
+    let loose = world.doc("---\nstatus: active\n---\n# Loose\n", None, None);
+    let page = world.doc("# January\n", None, Some(leo));
+
+    let of = |json| picked(&world, json);
+    assert_eq!(of(serde_json::json!({})), set([ana, leo, loose, page]));
+    assert_eq!(
+        of(serde_json::json!({ "folder": clients })),
+        set([ana, leo, page])
+    );
+    assert_eq!(of(serde_json::json!({ "folder": north })), set([leo, page]));
+    assert_eq!(of(serde_json::json!({ "parent": leo })), set([page]));
+    assert_eq!(of(serde_json::json!({ "tags": ["vip"] })), set([ana, leo]));
+    let active = serde_json::json!({ "fields": { "Status": "active" } });
+    assert_eq!(of(active), set([ana, loose]));
+    let both = serde_json::json!({ "folder": clients, "fields": { "status": "active" } });
+    assert_eq!(of(both), set([ana]));
+}
+
+#[test]
+fn a_type_is_told_by_its_mark_also_where_no_log_ever_said_it() {
+    let mut world = World::new();
+    let body = "---\nkind: recipes/dish\n---\n# Soup\n";
+    let soup = world.doc(body, None, None);
+    let unmarked = Said {
+        kinds: None,
+        ..Said::of(body)
+    };
+    let older = world.said(body, unmarked, None, None);
+    let plain = world.doc("# Plain\n", None, None);
+    let book = world.doc("---\ndiary: on\n---\n# 2026\n", None, None);
+    let month = world.doc("# January\n", None, Some(book));
+
+    let of = |kinds: &[&str]| picked(&world, serde_json::json!({ "kinds": kinds }));
+    assert_eq!(of(&["recipes/dish"]), set([soup, older]));
+    assert_eq!(of(&["doc"]), set([plain]));
+    assert_eq!(
+        of(&["diary", "recipes/dish"]),
+        set([soup, older, book, month])
+    );
+}
+
+#[test]
+fn what_is_for_another_computer_stays_out_unless_nobody_asks_whose_it_is() {
+    let mut world = World::new();
+    let shared = world.folder("Shared", None, None);
+    let mine = world.folder("Desk", Some(shared), Some(HERE));
+    let deep = world.folder("Deep", Some(mine), None);
+    let theirs = world.folder("Laptop", Some(shared), Some("dev_other"));
+    let all = world.doc("# All\n", Some(shared), None);
+    let here = world.doc("# Here\n", Some(deep), None);
+    let there = world.doc("# There\n", Some(theirs), None);
+
+    let of = |whose: &[&str]| picked(&world, serde_json::json!({ "computers": whose }));
+    assert_eq!(of(&["this"]), set([here]));
+    assert_eq!(of(&["everyone"]), set([all]));
+    assert_eq!(of(&["this", "everyone"]), set([all, here]));
+    assert_eq!(of(&[]), set([all, here, there]));
+}
+
+#[test]
+fn each_part_is_told_and_the_head_marks_one_without_leaving_the_others_out() {
+    let mut world = World::new();
+    let card = |at: &str| format!("---\nplace: {at}\n---\n# x\n");
+    let main = world.doc(&card("ana/recipe/soup/MAIN.md"), None, None);
+    let side = world.doc(&card("ana/recipe/soup/photos/one.md"), None, None);
+    let selection = asked(serde_json::json!({
+        "fields": { "place": "{who}/recipe/{name}/{file...}" },
+        "head": { "place": "{who}/recipe/{name}/MAIN.md" },
+    }));
+
+    let told = told(&world, &world.state(), None, &|_| true, &selection);
+    assert_eq!(told.picked, set([main, side]));
+    assert_eq!(told.heads, set([main]));
+    assert_eq!(told.parts[&side]["name"], "soup");
+    assert_eq!(told.parts[&side]["file"], "photos/one.md");
+}
+
+#[test]
+fn what_whoever_asks_may_not_read_is_neither_opened_nor_told_apart_from_nothing() {
+    let mut world = World::new();
+    let open = world.doc("---\nstatus: active\n---\n# Open\n", None, None);
+    let shut = world.doc("---\nstatus: active\n---\n# Shut\n", None, None);
+    let gone = world.doc("---\nstatus: active\n---\n# Gone\n", None, None);
+    let page = world.doc("# Page\n", None, Some(shut));
+    let state = world.state();
+    std::fs::remove_file(world.file(&state, gone)).unwrap();
+    let reaches = |kept: &Kept| kept.id != shut && kept.id != gone;
+    let told = |json| told(&world, &state, None, &reaches, &asked(json));
+
+    crate::counting::from_now();
+    let active = told(serde_json::json!({ "fields": { "status": "active" } }));
+    assert_eq!(active.picked, set([open]));
+    assert_eq!(active.unread, set([]));
+    assert_eq!(
+        crate::counting::opens(),
+        2,
+        "only what may be read is opened"
+    );
+
+    let under = told(serde_json::json!({ "parent": shut }));
+    let nobody = told(serde_json::json!({ "parent": ulid::Ulid::generate() }));
+    assert_eq!((under.picked, under.unread), (nobody.picked, nobody.unread));
+    assert!(told(serde_json::json!({})).picked.contains(&page));
+}
+
+#[test]
+fn a_file_that_does_not_open_is_not_said_to_have_left() {
+    let mut world = World::new();
+    let ana = world.doc("---\nstatus: active\n---\n# Ana\n", None, None);
+    let state = world.state();
+    std::fs::remove_file(world.file(&state, ana)).unwrap();
+    let told = |json| told(&world, &state, None, &|_| true, &asked(json));
+
+    let judged = told(serde_json::json!({ "fields": { "status": "active" } }));
+    assert_eq!((judged.picked, judged.unread), (set([]), set([ana])));
+    // Known to be one of them with its file closed, it is still one: only whether it goes first is not known.
+    let headed = told(serde_json::json!({ "head": { "status": "active" } }));
+    assert_eq!((headed.picked, headed.heads), (set([ana]), set([])));
+    assert_eq!(headed.unread, set([]));
+}
+
+#[test]
+fn a_file_is_opened_once_and_again_only_when_it_changes() {
+    let mut world = World::new();
+    let ana = world.doc("---\nstatus: active\n---\n# Ana\n", None, None);
+    world.doc("# No header\n", None, None);
+    let (state, cache) = (world.state(), world.cache());
+    let active = asked(serde_json::json!({ "fields": { "status": "active" } }));
+    let ask = || {
+        crate::counting::from_now();
+        let picked = told(&world, &state, Some(&cache), &|_| true, &active).picked;
+        (picked, crate::counting::opens() > 0)
+    };
+
+    assert_eq!(ask(), (set([ana]), true));
+    assert_eq!(ask(), (set([ana]), false));
+    std::fs::write(world.file(&state, ana), "---\nstatus: paused\n---\n# Ana\n").unwrap();
+    assert_eq!(ask(), (set([]), true));
+}
+
+#[test]
+fn a_header_goes_from_the_cache_with_its_document() {
+    let mut world = World::new();
+    let ana = world.doc("---\nstatus: active\n---\n# Ana\n", None, None);
+    let (state, cache) = (world.state(), world.cache());
+    let kept = &state.docs[&ana];
+    let root = world.paths.docs();
+    headers(&root, Some(&cache), &[kept]);
+    let stamp = format!(
+        "{} {}",
+        docs::told_of(&root, &kept.file).unwrap(),
+        kept.print.as_deref().unwrap()
+    );
+    assert!(cache.header(&kept.file, &stamp).is_some());
+
+    std::fs::remove_file(world.file(&state, ana)).unwrap();
+    docs::forget_stray_cards(&root, Some(&cache));
+    assert_eq!(cache.header(&kept.file, &stamp), None);
+}
+
+#[test]
+fn a_selection_travels_whole_and_one_that_asks_for_more_is_not_read_in_part() {
+    let said = serde_json::json!({
+        "computers": ["this", "everyone"],
+        "fields": { "place": "{who}/recipe/{name}" },
+    });
+    let selection = asked(said.clone());
+    assert_eq!(serde_json::to_value(&selection).unwrap(), said);
+
+    let later = serde_json::json!({ "fields": { "status": "active" }, "since": "2027-01-01" });
+    assert!(serde_json::from_value::<Selection>(later).is_err());
+}
