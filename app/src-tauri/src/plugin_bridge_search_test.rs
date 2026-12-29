@@ -286,6 +286,7 @@ fn a_word_only_in_what_tasks_get_does_not_give_is_not_found_but_a_tag_is() {
         via: None,
         replaces: None,
         step: None,
+        backing: false,
     });
     told.records.push(Record {
         id: Ulid::from_parts(1, 2),

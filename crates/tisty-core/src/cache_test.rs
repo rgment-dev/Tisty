@@ -2576,3 +2576,74 @@ fn a_book_that_shuts_the_diary_is_still_told_by_the_cache_the_next_time() {
         assert!(!project(&root, &cache).unwrap().diary_open);
     }
 }
+
+fn referred_with_its_note() -> Fixture {
+    let f = loaded();
+    let note = Ulid::generate();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    store
+        .append_batch(vec![
+            Op::TaskRef {
+                id: f.task,
+                d: crate::event::Refer {
+                    new: true,
+                    target: Some("https://example.com/spec".into()),
+                    notes: vec![note],
+                    ..crate::event::Refer::to(Ulid::generate())
+                },
+            },
+            Op::TaskLog {
+                id: f.task,
+                d: LogAdd::new(note, "<https://example.com/spec>"),
+            },
+        ])
+        .unwrap();
+    f
+}
+
+fn held_by(f: &Fixture, state: &State) -> (Vec<crate::model::Reference>, usize) {
+    let task = &state.tasks[&f.task];
+    let backing = task.log.iter().filter(|one| one.backing).count();
+    (task.referred.clone(), backing)
+}
+
+#[test]
+fn references_and_their_backing_notes_come_back_from_the_cache() {
+    let f = referred_with_its_note();
+    let told = project(&f.store_root, &f.cache_dir).unwrap();
+
+    let cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+    let cached = cache
+        .load(&fingerprint(&f.store_root), true)
+        .expect("the cache answers");
+
+    assert_eq!(held_by(&f, &told).0.len(), 1);
+    assert_eq!(held_by(&f, &told).1, 1);
+    assert_eq!(held_by(&f, &cached), held_by(&f, &told));
+    let entries = |state: &State| state.tasks[&f.task].log.clone();
+    assert_eq!(entries(&cached), entries(&told));
+}
+
+#[test]
+fn a_cache_written_before_references_is_thrown_away_and_built_again() {
+    let f = referred_with_its_note();
+    let told = project(&f.store_root, &f.cache_dir).unwrap();
+    let before_references = crate::event::SCHEMA_VERSION as i64 + 57;
+    let db = Connection::open(f.cache_dir.join("read.db")).unwrap();
+    db.execute(
+        "UPDATE meta SET value = ?1 WHERE key = 'schema'",
+        [before_references.to_string()],
+    )
+    .unwrap();
+    drop(db);
+
+    let cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+    assert!(
+        cache.load(&fingerprint(&f.store_root), true).is_none(),
+        "the old rows were kept"
+    );
+    drop(cache);
+
+    let again = project(&f.store_root, &f.cache_dir).unwrap();
+    assert_eq!(held_by(&f, &again), held_by(&f, &told));
+}

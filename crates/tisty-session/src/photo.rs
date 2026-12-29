@@ -139,6 +139,7 @@ fn named_clients(state: &tisty_core::State) -> std::collections::BTreeMap<String
                 .iter()
                 .chain(task.resolved.iter().filter_map(|one| one.via.as_ref()))
                 .chain(task.log.iter().filter_map(|entry| entry.via.as_ref()))
+                .chain(task.referred.iter().filter_map(|one| one.via.as_ref()))
         })
         .map(|via| (via.clone(), agent::client_named(via)))
         .collect()

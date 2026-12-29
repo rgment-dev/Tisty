@@ -10,6 +10,7 @@ use crate::{Answer, Refusal, Session, blamed, held};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::refs;
+use tisty_core::api::tasks::references;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,7 +108,7 @@ fn namings(session: &Session, docs: &[Read]) -> BTreeMap<String, Naming> {
             .description
             .as_deref()
             .into_iter()
-            .chain(task.log.iter().map(|entry| entry.body.as_str()))
+            .chain(task.journal().map(|entry| entry.body.as_str()))
             .collect();
         let whole = whole.join("\n");
         for one in task.references() {
@@ -211,6 +212,7 @@ struct Plan {
         Option<tisty_core::model::LogId>,
         String,
     )>,
+    referred: Vec<(tisty_core::model::TaskId, Vec<references::Reference>)>,
     links: usize,
 }
 
@@ -221,10 +223,12 @@ fn fits(body: &str) -> bool {
 // Rewritten in memory first, so nothing is written while any link to a going copy would be left.
 fn planned(session: &Session, go: &[String], going: &[(String, String)]) -> Answer<Plan> {
     let root = session.paths.docs();
+    let keep = going.first().and_then(|(_, to)| canonical(to));
     let mut plan = Plan {
         docs: Vec::new(),
         ops: Vec::new(),
         read: Vec::new(),
+        referred: Vec::new(),
         links: 0,
     };
     for doc in docs::all(&root) {
@@ -269,7 +273,18 @@ fn planned(session: &Session, go: &[String], going: &[(String, String)]) -> Answ
                 None => left |= names_any(body, go),
             }
         }
-        for entry in &task.log {
+        let stays = |target: &str| keep.clone().filter(|_| go.iter().any(|one| one == target));
+        let moved = references::repointed(&session.state, task, stays, &session.config.device_id);
+        if !moved.is_empty() {
+            plan.links += moved
+                .iter()
+                .filter(|op| matches!(op, Op::TaskRef { d, .. } if d.gone))
+                .count();
+            plan.referred.push((task.id, task.referred.clone()));
+            plan.ops.extend(moved);
+        }
+        // The notes that carry a reference's link were written again with it.
+        for entry in task.log.iter().filter(|entry| !entry.backing) {
             match relinked_all(&entry.body, going) {
                 Some((now, moved)) => {
                     left |= names_any(&now, go);
@@ -343,6 +358,14 @@ fn unmoved(session: &mut Session, plan: &Plan) -> Answer<()> {
             e,
         )
     })?;
+    for (id, was) in &plan.referred {
+        let Some(task) = session.state.tasks.get(id) else {
+            return Err(Refusal::of("twinsTaskGone"));
+        };
+        if task.referred != *was {
+            return Err(Refusal::about("twinsEdited", task.title.clone()));
+        }
+    }
     for (id, entry, was) in &plan.read {
         let Some(task) = session.state.tasks.get(id) else {
             return Err(Refusal::of("twinsTaskGone"));

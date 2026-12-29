@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use tisty_core::event::{Body, LogAdd, LogEdit, Mark, RecordAdd, StepAdd, TaskAdd};
+use tisty_core::event::{Body, LogAdd, LogEdit, Mark, RecordAdd, Refer, StepAdd, TaskAdd};
 use tisty_core::model::{RecordKind, RecordStage, TaskId};
 use tisty_core::{Op, Paths};
 use ulid::Ulid;
@@ -55,6 +55,14 @@ fn written(room: &tempfile::TempDir) -> (Ledger, TaskId, Ulid) {
             id,
             d: Mark::new(note, true),
         },
+        Op::TaskRef {
+            id,
+            d: Refer {
+                new: true,
+                target: Some("https://van.example/booking".to_string()),
+                ..Refer::to(Ulid::generate())
+            },
+        },
     ])
     .unwrap();
     (desk, id, note)
@@ -75,7 +83,7 @@ fn a_row_leaves_out_what_only_the_task_view_reads_and_keeps_the_rest() {
     let row = Row::of(task);
 
     let mut wanted = keys(serde_json::to_value(task).unwrap());
-    for body in ["description", "log", "marks"] {
+    for body in ["description", "log", "marks", "referred"] {
         assert!(wanted.remove(body), "{body} was never sent to leave out");
     }
     wanted.insert("print".to_string());

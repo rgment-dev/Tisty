@@ -6,6 +6,7 @@ fn task() -> Task {
 
 fn entry(body: &str) -> LogEntry {
     LogEntry {
+        backing: false,
         step: None,
         id: Ulid::generate(),
         at: Timestamp::UNIX_EPOCH,
@@ -612,4 +613,44 @@ fn a_pull_request_record_with_no_link_is_a_branch_and_nothing_else_is() {
     assert!(!record(RecordKind::Pr, Some("https://github.com/o/r/pull/1")).is_branch());
     assert!(!record(RecordKind::Issue, None).is_branch());
     assert!(!record(RecordKind::Pending, None).is_branch());
+}
+
+#[test]
+fn a_reference_weighs_what_its_note_weighs_on_a_build_that_knows_none() {
+    let id = Ulid::generate();
+    let note = Ulid::generate();
+    let url = "https://example.com/spec";
+    let event = |op| {
+        crate::Event::new(
+            crate::event::DeviceId("dev_a".into()),
+            Timestamp::UNIX_EPOCH,
+            op,
+        )
+    };
+    let added = event(crate::Op::TaskAdd {
+        id,
+        d: crate::event::TaskAdd::new("ship it", "a0"),
+    });
+    let referred = |note: Option<Ulid>| {
+        event(crate::Op::TaskRef {
+            id,
+            d: crate::event::Refer {
+                new: true,
+                target: Some(url.into()),
+                notes: Vec::from_iter(note),
+                ..crate::event::Refer::to(Ulid::generate())
+            },
+        })
+    };
+    let noted = event(crate::Op::TaskLog {
+        id,
+        d: crate::event::LogAdd::new(note, format!("<{url}>")),
+    });
+    let refs = |events: &[crate::Event]| crate::State::replay(events).tasks[&id].volume.refs;
+
+    assert_eq!(refs(&[added.clone(), referred(None)]), 0);
+    assert_eq!(
+        refs(&[added.clone(), referred(Some(note)), noted.clone()]),
+        refs(&[added, noted])
+    );
 }

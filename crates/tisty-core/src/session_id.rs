@@ -10,15 +10,16 @@ const UUID_LEN: usize = 36;
 const UUID_DASHES: [usize; 4] = [8, 13, 18, 23];
 
 /// The id an agent gave its own session. It never starts with a dash nor holds what a shell reads,
-/// so it cannot pass for another argument.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// so it cannot pass for another argument, and a key pasted in its place is none.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(transparent)]
 pub struct SessionId(String);
 
 impl SessionId {
     pub fn read(client: &str, said: &str) -> Option<Self> {
         let holds = match UUID_CLIENTS.contains(&client) {
             true => is_uuid(said),
-            false => is_plain(said),
+            false => is_plain(said) && !crate::agent::carries_a_prefix(said),
         };
         holds.then(|| Self(said.to_string()))
     }

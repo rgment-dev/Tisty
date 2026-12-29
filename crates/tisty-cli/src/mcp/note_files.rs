@@ -28,8 +28,12 @@ struct Held {
 }
 
 fn held_in(body: &str, data: &Path, also: Option<&Path>) -> Vec<Held> {
+    held_among(refs::extract(body), data, also)
+}
+
+fn held_among(links: Vec<refs::Ref>, data: &Path, also: Option<&Path>) -> Vec<Held> {
     let mut all: Vec<Held> = Vec::new();
-    for one in refs::extract(body) {
+    for one in links {
         let Some(leaf) = attach::leaf_of(&one.target) else {
             continue;
         };
@@ -255,6 +259,27 @@ pub(super) fn export_task(paths: &Paths, args: &Value, said: &str) -> Result<Val
             }));
             references.push(one.leaf);
         }
+    }
+    let referred = task
+        .referred
+        .iter()
+        .filter_map(|one| {
+            Some(refs::Ref {
+                kind: refs::Kind::Link,
+                target: one.target.clone()?,
+                label: one.title.clone(),
+            })
+        })
+        .collect();
+    for one in held_among(referred, paths.data(), also.as_deref()) {
+        if references.contains(&one.leaf) {
+            continue;
+        }
+        noted.push(json!({
+            "label": one.label,
+            "at": format!("attachments/{}", one.leaf),
+        }));
+        references.push(one.leaf);
     }
     let taken =
         docs::files_out(paths.data(), &references, &folder, also.as_deref()).map_err(hitch)?;

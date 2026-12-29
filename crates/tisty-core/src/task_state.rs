@@ -247,6 +247,7 @@ pub fn last_moved(task: &Task) -> Timestamp {
         Timestamp::from_millisecond(task.id.timestamp_ms() as i64).unwrap_or(Timestamp::UNIX_EPOCH);
     task.log
         .iter()
+        .filter(|one| !one.backing)
         .map(|one| one.at)
         .chain(task.completed_at)
         .chain(task.stated_at)

@@ -1,4 +1,5 @@
 use super::draft::{Draft, DraftId};
+use super::refer::Refer;
 use super::words::{Handing, Resolve};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -20,7 +21,7 @@ fn marks_said<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D:
     }))
 }
 
-mod null_clears {
+pub(super) mod null_clears {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<T, S>(v: &Option<Option<T>>, s: S) -> Result<S::Ok, S::Error>
@@ -177,6 +178,10 @@ pub enum Op {
     RecordStage { id: TaskId, d: Restage },
     #[serde(rename = "task.mark")]
     TaskMark { id: TaskId, d: Mark },
+    /// Puts a reference on a task, changes what it says of one or takes it off. A build that
+    /// does not know it skips it, so it never moves anything another operation is judged by.
+    #[serde(rename = "task.ref")]
+    TaskRef { id: TaskId, d: Refer },
 
     #[serde(rename = "list.add")]
     ListAdd { id: ListId, d: ListAdd },
@@ -546,6 +551,7 @@ impl Op {
                 | Op::TaskOwner { .. }
                 | Op::TaskOwnerAsk { .. }
                 | Op::TaskOwnerUnask { .. }
+                | Op::TaskRef { .. }
         )
     }
 
@@ -584,6 +590,7 @@ impl Op {
             Op::TaskRecord { d, .. } => Op::TaskRecord { id, d },
             Op::RecordStage { d, .. } => Op::RecordStage { id, d },
             Op::TaskMark { d, .. } => Op::TaskMark { id, d },
+            Op::TaskRef { d, .. } => Op::TaskRef { id, d },
             Op::ListAdd { d, .. } => Op::ListAdd { id, d },
             Op::ListRename { d, .. } => Op::ListRename { id, d },
             Op::ListLook { d, .. } => Op::ListLook { id, d },
@@ -698,6 +705,10 @@ impl Op {
                 d.why = maybe(d.why);
                 Op::RecordStage { id, d }
             }
+            Op::TaskRef { id, mut d } => {
+                d.title = d.title.map(maybe);
+                Op::TaskRef { id, d }
+            }
             Op::ListAdd { id, mut d } => {
                 d.name = one(d.name);
                 Op::ListAdd { id, d }
@@ -770,6 +781,7 @@ impl Op {
             | Op::TaskRecord { id, .. }
             | Op::RecordStage { id, .. }
             | Op::TaskMark { id, .. }
+            | Op::TaskRef { id, .. }
             | Op::TaskPaged { id, .. }
             | Op::ListAdd { id, .. }
             | Op::ListRename { id, .. }

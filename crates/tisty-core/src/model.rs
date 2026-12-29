@@ -4,10 +4,12 @@ pub mod hue;
 pub mod icon;
 mod list;
 pub mod mark;
+mod reference;
 mod repeat;
 mod tag;
 mod task;
 
+pub use crate::session_id::SessionId;
 pub use date::DateSpec;
 pub use folder::{
     AgentNote, Came, Compacted, DEEPEST, DEEPEST_BEFORE, DocId, Drafted, FLAG_REASONS,
@@ -15,6 +17,7 @@ pub use folder::{
     reason_points_elsewhere,
 };
 pub use list::{FIRST, List, ListId, a_first_list_named, first_lists, sown, spoken};
+pub use reference::{RefId, RefKind, Reference};
 pub use repeat::{Cadence, From, Repeat, Unit};
 pub use tag::{AGENT_TAG, InvalidTag, Tag};
 #[cfg(test)]

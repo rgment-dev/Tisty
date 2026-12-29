@@ -257,7 +257,8 @@ impl State {
 
     // Projected at replay so every machine agrees whether an agent may still take its task back.
     pub(crate) fn written_on(&mut self, event: &Event) {
-        if matches!(event.op, Op::TaskAdd { .. }) {
+        // A build that skips a reference must judge what comes after it as this one does.
+        if matches!(event.op, Op::TaskAdd { .. } | Op::TaskRef { .. }) {
             return;
         }
         if let Some(id) = event.op.about_whom()

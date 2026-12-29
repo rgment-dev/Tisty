@@ -135,6 +135,7 @@ impl World {
                 by: Some(id("agent_far")),
                 via: None,
                 replaces,
+                backing: false,
             });
         entry
     }

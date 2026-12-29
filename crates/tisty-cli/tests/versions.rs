@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use tempfile::TempDir;
+use tisty_core::api::tasks::references::{Asked, RefKind, Reference};
 use tisty_core::event::SCHEMA_VERSION;
 
 use crate::person;
@@ -317,6 +318,104 @@ fn an_earlier_release_opens_a_history_this_build_wrote_who_signs_and_what_is_sea
             "an earlier release rewrote {name:?}, where this build said who signs and what is sealed"
         );
     }
+}
+
+// One of each way a reference is told: with a note for older builds, and with none.
+fn refers_to_all_kinds(person: &person::Person, title: &str) -> Vec<Reference> {
+    let task = person.id_of(title);
+    let other = person.captures("the other task");
+    let asked = [
+        Asked {
+            target: Some("https://github.com/owner/repo/pull/7".into()),
+            title: Some("Fix the round".into()),
+            ..Asked::default()
+        },
+        Asked {
+            target: Some(format!("tisty:task/{other}")),
+            ..Asked::default()
+        },
+        Asked {
+            agent: Some("codex".into()),
+            session: Some("0193f3a2-7d11-7c42-9f0e-2b1a4c5d6e7f".into()),
+            computer: Some(tisty_core::DeviceId(person.device())),
+            title: Some("The round".into()),
+            ..Asked::default()
+        },
+        Asked {
+            kind: Some(RefKind::Worktree),
+            repo: Some("github.com/owner/repo".into()),
+            branch: Some("fix/round".into()),
+            ..Asked::default()
+        },
+    ];
+    for one in asked {
+        person.refers(task, one);
+    }
+    referred(person, title)
+}
+
+fn referred(person: &person::Person, title: &str) -> Vec<Reference> {
+    person.state().tasks[&person.id_of(title)].referred.clone()
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn an_earlier_release_opens_a_history_with_references_and_gives_every_one_back() {
+    // One that stops at the schema reads none of it, as the history of who signs already proves.
+    if SCHEMA_VERSION > earlier_schema() {
+        return;
+    }
+    let earlier = Cli::earlier();
+    earlier.ok(&["written by the earlier release"]);
+    let person = person::Person::at(earlier.home.path());
+    let told = refers_to_all_kinds(&person, "written by the earlier release");
+    assert_eq!(told.len(), 4);
+    let store = earlier.home.path().join("data").join("store");
+    let before = snapshot(&store);
+
+    let seen = earlier.ok(&["ls", "all"]);
+    earlier.ok(&["still writing here"]);
+
+    assert!(seen.contains("written by the earlier release"), "{seen}");
+    let after = snapshot(&store);
+    for (name, was) in &before {
+        assert!(
+            after.get(name).is_some_and(|now| now.starts_with(was)),
+            "an earlier release rewrote {name:?}, where this build put references"
+        );
+    }
+    assert_eq!(referred(&person, "written by the earlier release"), told);
+    assert!(person.open().contains("still writing here"));
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn references_cross_a_computer_on_an_earlier_release_and_all_appear_once_it_updates() {
+    if earlier_stops() {
+        return;
+    }
+    let shared = tempfile::tempdir().unwrap();
+    let (earlier, current) = written_in_turn(shared.path());
+    let title = "written by the earlier release";
+    let told = refers_to_all_kinds(&current.person(), title);
+    current.person().syncs().unwrap();
+    earlier.run(&["sync"]);
+    earlier.ok(&["sync", "--confirm", &current.person().device(), "--force"]);
+
+    earlier.ok(&["sync"]);
+    earlier.ok(&["still writing here"]);
+    earlier.ok(&["sync"]);
+    current.person().syncs().unwrap();
+
+    assert_eq!(referred(&current.person(), title), told);
+    assert!(current.person().open().contains("still writing here"));
+    let updated = person::Person::at(earlier.home.path());
+    assert_eq!(referred(&updated, title), told);
+    let fresh = Current::new();
+    fresh.person().shares_through(shared.path());
+    fresh.person().syncs().unwrap();
+    fresh.person().syncs().unwrap();
+    assert_eq!(referred(&fresh.person(), title), told);
 }
 
 fn sealed_in_turn(word: &str, needs: &str, said_by_this_build: impl FnOnce(&Path)) {

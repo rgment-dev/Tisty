@@ -182,6 +182,7 @@ fn the_trail_says_which_device_wrote_the_state_and_forgets_it_when_taken_off() {
 
 fn note(second: i64) -> LogEntry {
     LogEntry {
+        backing: false,
         step: None,
         id: Ulid::generate(),
         at: at(second),
@@ -219,6 +220,7 @@ fn a_state_grows_old_with_the_steps_that_move_and_the_notes_that_come_after_it()
 
 fn note_by(second: i64, by: &str) -> LogEntry {
     LogEntry {
+        backing: false,
         by: Some(device(by)),
         ..note(second)
     }

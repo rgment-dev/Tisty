@@ -116,6 +116,7 @@ fn a_part_is_todo_until_something_is_written_on_it() {
 fn a_part_with_only_an_important_note_is_not_begun_and_a_plain_note_begins_it() {
     let mut part = task("Part");
     let note = |body: &str| crate::model::LogEntry {
+        backing: false,
         id: Ulid::generate(),
         at: at(1),
         tz: None,
@@ -220,6 +221,7 @@ fn a_part_line_counts_its_failed_pull_requests_and_open_issues_and_alerts_only_w
 
 fn note_at(second: i64, body: &str) -> LogEntry {
     LogEntry {
+        backing: false,
         id: Ulid::generate(),
         at: at(second),
         tz: None,
@@ -666,6 +668,7 @@ fn the_unticked_steps_of_a_closed_task_never_include_a_discarded_one() {
 fn a_closing_note_with_nothing_written_is_no_word() {
     let mut done = closed_with_steps();
     let entry = LogEntry {
+        backing: false,
         id: Ulid::generate(),
         at: at(0),
         tz: None,
@@ -687,6 +690,7 @@ fn a_closing_note_with_nothing_written_is_no_word() {
 fn a_closed_task_tells_its_word_its_pull_request_and_its_branch() {
     let mut done = closed_with_steps();
     let entry = LogEntry {
+        backing: false,
         id: Ulid::generate(),
         at: at(0),
         tz: None,
@@ -736,6 +740,7 @@ fn a_dropped_task_finishes_as_dropped_and_one_with_no_word_has_none() {
 fn a_done_task_left_with_an_agents_not_doing_word_tells_no_delivery() {
     let mut done = closed_with_steps();
     let entry = LogEntry {
+        backing: false,
         id: Ulid::generate(),
         at: at(0),
         tz: None,

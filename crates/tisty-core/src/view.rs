@@ -137,7 +137,7 @@ impl Names {
     fn of(task: &Task) -> Self {
         let folded = crate::text::folded;
         // A link matches whole or not at all: half a URL is in every other link on the list.
-        let linked = if task.volume.refs > 0 {
+        let linked = if task.volume.refs > 0 || !task.referred.is_empty() {
             task.references()
                 .iter()
                 .flat_map(|one| [Some(folded(&one.target)), one.label.as_deref().map(folded)])
@@ -164,7 +164,7 @@ fn bodies(task: &Task) -> Vec<String> {
     task.description
         .iter()
         .map(|one| folded(one))
-        .chain(task.log.iter().map(|e| folded(&e.body)))
+        .chain(task.journal().map(|e| folded(&e.body)))
         .chain(task.steps.iter().map(|s| folded(&s.text)))
         .chain(kept_aside(task).map(folded))
         .collect()
@@ -172,7 +172,7 @@ fn bodies(task: &Task) -> Vec<String> {
 
 // What a record or a drop says lives in no file, so a search reads it from the log.
 fn kept_aside(task: &Task) -> impl Iterator<Item = &str> {
-    recorded(task).chain(set_aside(task))
+    recorded(task).chain(referred(task)).chain(set_aside(task))
 }
 
 fn recorded(task: &Task) -> impl Iterator<Item = &str> {
@@ -181,6 +181,20 @@ fn recorded(task: &Task) -> impl Iterator<Item = &str> {
             Some(one.title.as_str()),
             one.why.as_deref(),
             one.url.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+    })
+}
+
+fn referred(task: &Task) -> impl Iterator<Item = &str> {
+    task.referred.iter().flat_map(|one| {
+        [
+            one.title.as_deref(),
+            one.target.as_deref(),
+            one.repo.as_deref(),
+            one.branch.as_deref(),
+            one.commit.as_deref(),
         ]
         .into_iter()
         .flatten()
@@ -249,7 +263,8 @@ pub fn mentioned_where(task: &Task, query: &str) -> Option<(&'static str, String
             })
             .map(str::to_string)
     };
-    let mut newest: Vec<&crate::model::LogEntry> = task.log.iter().rev().collect();
+    let mut newest: Vec<&crate::model::LogEntry> = task.journal().collect();
+    newest.reverse();
     newest.sort_by_key(|entry| std::cmp::Reverse(entry.at));
     newest
         .into_iter()
@@ -266,6 +281,7 @@ pub fn mentioned_where(task: &Task, query: &str) -> Option<(&'static str, String
                 .find_map(|step| saying(&step.text).map(|line| ("step", line)))
         })
         .or_else(|| recorded(task).find_map(|one| saying(one).map(|line| ("record", line))))
+        .or_else(|| referred(task).find_map(|one| saying(one).map(|line| ("reference", line))))
         .or_else(|| set_aside(task).find_map(|one| saying(one).map(|line| ("step", line))))
 }
 
