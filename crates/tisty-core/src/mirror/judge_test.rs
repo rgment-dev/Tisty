@@ -16,6 +16,7 @@ const BACK: Ways = Ways {
 
 fn row(said: &str, file: &str, before: Option<&str>) -> Row {
     Row {
+        from: String::new(),
         at: "a.md".into(),
         doc: "d".into(),
         said: printed(said.as_bytes()),
@@ -37,8 +38,10 @@ fn seen(base: Option<&Row>, here: &str, now: Option<&str>) -> Drift {
 fn told(ways: Ways, drift: &Drift, here: &str) -> Act {
     let case = Case {
         ways,
-        asks: false,
+        asks: Ways::default(),
         others: false,
+        elsewhere: false,
+        blank: false,
         answer: None,
     };
     decide(drift, &printed(here.as_bytes()), &case)
@@ -107,11 +110,16 @@ fn nothing_is_written_or_brought_over_what_nobody_answered_for() {
 #[test]
 fn words_of_others_and_what_asks_each_time_wait_for_a_yes_to_these_very_words() {
     let here = printed(b"h");
-    for (others, asks, why) in [(true, false, Why::Others), (false, true, Why::Asks)] {
+    for (others, asks, why) in [
+        (true, Ways::default(), Why::Others),
+        (false, OUT, Why::Asks),
+    ] {
         let case = |answer| Case {
             ways: BOTH,
             asks,
             others,
+            elsewhere: false,
+            blank: false,
             answer,
         };
         let yes = Answer {
@@ -151,8 +159,10 @@ fn an_answer_opens_no_way_that_is_off() {
             &here,
             &Case {
                 ways,
-                asks: false,
+                asks: Ways::default(),
                 others: false,
+                elsewhere: false,
+                blank: false,
                 answer: Some(&answer),
             },
         )
@@ -165,4 +175,56 @@ fn an_answer_opens_no_way_that_is_off() {
         [act(OUT, Side::File), act(BACK, Side::File)],
         [Act::Wait(Why::Both), Act::Bring]
     );
+}
+
+#[test]
+fn each_way_asks_on_its_own() {
+    let here = printed(b"h");
+    let case = |asks| Case {
+        ways: BOTH,
+        asks,
+        others: false,
+        elsewhere: false,
+        blank: false,
+        answer: None,
+    };
+    let file = Drift::File { now: has("f") };
+    let both = Drift::Both { now: has("f") };
+    let act = |drift, asks| decide(drift, &here, &case(asks));
+    let asks = Act::Wait(Why::Asks);
+    assert_eq!(
+        [act(&Drift::Doc, BACK), act(&file, BACK)],
+        [Act::Write, asks]
+    );
+    assert_eq!([act(&Drift::Doc, OUT), act(&file, OUT)], [asks, Act::Bring]);
+    for one in [OUT, BACK, BOTH] {
+        assert_eq!(act(&both, one), Act::Wait(Why::Both), "joining writes both");
+    }
+    assert_eq!(act(&both, Ways::default()), Act::Weave);
+}
+
+#[test]
+fn a_document_left_blank_or_said_elsewhere_waits_until_the_person_says() {
+    let here = printed(b"h");
+    let yes = Answer {
+        keep: Side::Doc,
+        here: here.clone(),
+        there: None,
+    };
+    for (elsewhere, blank, why) in [(true, false, Why::Elsewhere), (false, true, Why::Blank)] {
+        let case = |answer| Case {
+            ways: BOTH,
+            asks: Ways::default(),
+            others: false,
+            elsewhere,
+            blank,
+            answer,
+        };
+        for drift in [Drift::New, Drift::Doc] {
+            assert_eq!(decide(&drift, &here, &case(None)), Act::Wait(why));
+            assert_eq!(decide(&drift, &here, &case(Some(&yes))), Act::Write);
+        }
+        let both = Drift::Both { now: has("f") };
+        assert_eq!(decide(&both, &here, &case(None)), Act::Wait(Why::Both));
+    }
 }

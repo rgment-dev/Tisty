@@ -9,10 +9,10 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::route::{Astray, asked, laid};
-use super::{Book, Form, Grant, Thing, Ways, Why};
+use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
-use crate::linked::printed;
+use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
 use crate::plugin_data::{Refused, Slot};
 use crate::selecting::{Selection, Sight};
@@ -34,8 +34,14 @@ pub struct Union {
     pub of: Selection,
     pub to: Vec<Target>,
     pub ways: Ways,
+    /// The ways in which the person is asked each time.
+    #[serde(default, skip_serializing_if = "Ways::none")]
+    pub asks: Ways,
+    /// Words that were last the person's on another computer wait on this one each time.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub asks: bool,
+    pub elsewhere: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub born: Option<Born>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +52,7 @@ pub struct Target {
     /// The file inside it, from the parts the selection took, `{title}` and `{id}`.
     pub at: String,
     #[serde(default)]
-    pub form: Form,
+    pub form: Shape,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +71,8 @@ pub enum Unset {
     /// The fixed words of a target say how its lines end, which each file says for itself.
     Endings,
     NoWay,
+    /// Nothing says how a new file is, or two words say it.
+    Born,
     At(Astray),
     Kept(Refused),
 }
@@ -85,6 +93,9 @@ impl Union {
         }
         if !(self.ways.out || self.ways.back) {
             return Err(Unset::NoWay);
+        }
+        if self.born.as_ref().is_some_and(|one| !one.fits()) {
+            return Err(Unset::Born);
         }
         if !(1..=MOST_TARGETS).contains(&self.to.len()) {
             return Err(Unset::Targets);
@@ -223,13 +234,21 @@ pub struct Here<'a> {
     /// Which documents whoever set the union may read.
     pub reaches: &'a dyn Fn(&Whose, &Kept) -> bool,
     /// The folder a place is here, or why nothing may be done in it.
-    pub places: &'a dyn Fn(&Whose, &str) -> Result<PathBuf, Why>,
+    pub places: &'a dyn Fn(&Whose, &str) -> Result<Place, Why>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub root: PathBuf,
+    /// Every file in it ends its lines with `\n` and has no byte order mark, whatever was there.
+    pub plain: bool,
 }
 
 /// One document and one file to look at. It owns what `Thing` borrows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Due {
     pub mirror: String,
+    from: String,
     pub place: String,
     pub id: DocId,
     doc: String,
@@ -238,14 +257,19 @@ pub struct Due {
     at: PathBuf,
     form: Form,
     ways: Ways,
-    asks: bool,
+    asks: Ways,
     others: bool,
+    elsewhere: bool,
+    born: Finish,
+    plain: bool,
     paused: bool,
+    partly: bool,
 }
 
 impl Due {
     pub fn thing(&self) -> Thing<'_> {
         Thing {
+            from: &self.from,
             doc: &self.doc,
             words: &self.words,
             root: &self.root,
@@ -254,7 +278,11 @@ impl Due {
             ways: self.ways,
             asks: self.asks,
             others: self.others,
+            elsewhere: self.elsewhere,
+            born: self.born,
+            plain: self.plain,
             paused: self.paused,
+            partly: self.partly,
         }
     }
 }
@@ -273,6 +301,41 @@ pub struct Laid {
     pub due: Vec<Due>,
     /// None of these left its selection: what is known of their files stays as it is.
     pub held: Vec<Held>,
+    /// The folder each place led to, for those that could be looked at.
+    looked: BTreeMap<String, PathBuf>,
+}
+
+impl Laid {
+    /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
+    /// before. They stay until the person says.
+    pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {
+        let mut known: BTreeSet<(String, String)> = BTreeSet::new();
+        for one in &self.due {
+            known.insert((one.from.clone(), one.doc.clone()));
+        }
+        for one in &self.held {
+            let Some(doc) = one.doc else { continue };
+            for from in self.looked.keys() {
+                let place = from
+                    .strip_prefix(&one.mirror)
+                    .and_then(|rest| rest.strip_prefix('/'));
+                if place.is_some_and(|place| one.place.as_deref().is_none_or(|one| one == place)) {
+                    known.insert((from.clone(), doc.to_string()));
+                }
+            }
+        }
+        book.rows()
+            .filter(|row| {
+                self.looked.get(&row.from).is_some_and(|root| {
+                    !known.contains(&(row.from.clone(), row.doc.clone())) || !within(root, &row.at)
+                })
+            })
+            .collect()
+    }
+}
+
+fn within(root: &Path, at: &Path) -> bool {
+    Path::new(&path_key(at)).starts_with(path_key(root))
 }
 
 /// Every union of every plugin at once, in one order everywhere, so that two that name one file are seen together.
@@ -322,14 +385,16 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         }
         for target in &union.to {
             let place = target.place.as_str();
-            let root = match (here.places)(set.whose, place) {
-                Ok(root) => root,
+            let Place { root, plain } = match (here.places)(set.whose, place) {
+                Ok(place) => place,
                 Err(why) => {
                     laid.held.push(held(Some(place), None, why));
                     continue;
                 }
             };
-            let sign = Hand::Mirror(signed(&mirror, place));
+            let from = signed(&mirror, place);
+            let sign = Hand::Mirror(from.clone());
+            laid.looked.insert(from.clone(), root.clone());
             for (kept, body, parts) in &docs {
                 let Ok(at) = routed(target, kept, body, parts) else {
                     laid.held
@@ -339,16 +404,22 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 let doc = kept.id.to_string();
                 laid.due.push(Due {
                     mirror: mirror.clone(),
+                    from: from.clone(),
                     place: place.to_owned(),
                     id: kept.id,
                     words: body.clone(),
+                    form: target.form.of(&at),
                     at: root.join(at),
                     root: root.clone(),
-                    form: target.form.clone(),
                     ways: union.ways,
                     asks: union.asks,
+                    elsewhere: union.elsewhere && !words_here(kept, here.computer),
+                    born: (union.born.as_ref())
+                        .map_or_else(Finish::default, |one| one.finish(body)),
+                    plain,
                     others: others(here.state, kept, body, &sign, grant),
                     paused: book.paused(&mirror, &doc, place),
+                    partly: false,
                     doc,
                 });
             }
@@ -365,6 +436,14 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         why: Why::Two,
     }));
     laid.due = due;
+    let held = laid.held.iter().filter_map(|one| {
+        let from = signed(&one.mirror, one.place.as_deref()?);
+        Some((from, one.doc?))
+    });
+    let held: BTreeSet<(String, DocId)> = held.collect();
+    for one in &mut laid.due {
+        one.partly = held.contains(&(one.from.clone(), one.id));
+    }
     laid
 }
 
@@ -422,6 +501,15 @@ fn as_a_name(title: &str) -> String {
     let said = said.trim_start();
     let cut = said.floor_char_boundary(LONGEST_TITLE);
     said[..cut].trim_end_matches(['.', ' ']).to_owned()
+}
+
+// Approved whole, they are of the computer where that was; otherwise of the one that wrote them.
+fn words_here(kept: &Kept, here: &DeviceId) -> bool {
+    let by = match kept.agreed.is_some() && kept.agreed == kept.print {
+        true => kept.agreed_by.as_ref(),
+        false => kept.wrote_by.as_ref(),
+    };
+    by == Some(here)
 }
 
 /// Whether something in it, or its being there, is not the person's nor let out by them. What an earlier Tisty took as

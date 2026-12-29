@@ -14,7 +14,9 @@ pub use contracts::identity::Identity;
 pub use contracts::interpreters::{Interpreters, on_path};
 pub use contracts::permissions::Permissions;
 pub use contracts::placeholders::Placeholders;
-pub use contracts::processes::Processes;
+pub use contracts::processes::{Processes, Program};
+pub use contracts::tether::{Tether, Tie, Tied};
+pub use contracts::workplaces::{Kept, Workplaces};
 pub use outcome::{Error, Support};
 
 #[cfg(any(test, feature = "testing"))]

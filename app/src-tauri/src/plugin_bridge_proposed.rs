@@ -636,7 +636,11 @@ pub fn plain_to_see(bytes: &[u8]) -> Vec<u8> {
 }
 
 fn unseen(c: char) -> bool {
-    c == '⟨' || c.is_control() || invisible(c) || hidden_or_reordering(c)
+    c == '⟨' || c.is_control() || invisible(c) || hidden_or_reordering(c) || drawn_as_nothing(c)
+}
+
+fn drawn_as_nothing(c: char) -> bool {
+    matches!(c, '\u{17b4}'..='\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}')
 }
 
 // Whether some line ends in CRLF, and some in LF alone; None for one with no line ended.

@@ -1,0 +1,291 @@
+//! A private key, from the line that opens it to the last one that still reads as one.
+
+use std::ops::Range;
+
+use super::view::{NOTHING, View};
+use super::{HIDDEN, Hidden};
+
+pub(super) const NAMED: &str = "PRIVATE KEY";
+const LONGEST: usize = 32 * 1024;
+const ROW: usize = 32;
+const SHORT_ROW: usize = 16;
+const MOST_HEADERS: usize = 16;
+
+/// A key that opened and has not closed yet.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Open {
+    marked: bool,
+    begun: bool,
+    // Right under a row of its own the last one may be short.
+    beside: bool,
+    headers: usize,
+}
+
+pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>) {
+    let text = view.text.as_str();
+    let mut spans: Vec<Hidden> = Vec::new();
+    // Rows of one key inside one line go together, with the line breaks written out between them.
+    let mut hide = |at: Range<usize>, more: bool, joins: bool| match spans.last_mut() {
+        Some(last) if joins => last.at.end = at.end,
+        _ => spans.push(Hidden {
+            at,
+            named: NAMED.into(),
+            more,
+        }),
+    };
+    let mut here = false;
+    let heads = heads(text);
+    let mut heads = heads.iter().peekable();
+    let mut from = 0;
+    while from <= text.len() {
+        let long = text[from..].find('\n');
+        let ends = long.map_or(text.len(), |long| from + long);
+        let mut at = from;
+        while at < ends {
+            let rest = &text[at..ends];
+            while heads.next_if(|one| one.start < at).is_some() {}
+            let head = heads.peek().filter(|one| one.end <= ends);
+            let Some(key) = open.as_mut() else {
+                let Some(head) = head.map(|one| one.start - at..one.end - at) else {
+                    break;
+                };
+                heads.next();
+                let until = heads.peek().map_or(ends, |one| one.start.min(ends));
+                let after = &text[at + head.end..until];
+                let quiet = head.is_empty();
+                let more = match quiet {
+                    true => after.trim().is_empty(),
+                    false => {
+                        is_blank(after) || row(after, false).is_some() || shut(after).is_some()
+                    }
+                };
+                if more {
+                    if !quiet {
+                        hide(at + head.start..at + head.end, false, false);
+                    }
+                    here = !quiet;
+                    *open = Some(Open {
+                        marked: !quiet,
+                        // Its rows start right there, with nothing written above them.
+                        headers: if quiet { MOST_HEADERS } else { 0 },
+                        ..Open::default()
+                    });
+                }
+                at += head.end;
+                continue;
+            };
+            let next = head.map_or(rest.len(), |head| head.start - at);
+            let told = match shut(&rest[..next]) {
+                Some(shut) => Some((shut, true)),
+                None => row(&rest[..next], key.beside && next == rest.len())
+                    .map(|row| (row.clone(), !is_blank(&rest[row.end..next])))
+                    .or_else(|| {
+                        let head = !key.begun && key.headers < MOST_HEADERS;
+                        (head && next == rest.len() && is_a_header(rest)).then(|| {
+                            key.headers += 1;
+                            (0..rest.len(), false)
+                        })
+                    }),
+            };
+            let Some((said, last)) = told else {
+                if is_blank(&rest[..next]) && next == rest.len() {
+                    // What closes the string closes the key that was in it.
+                    key.beside &= at > from;
+                    break;
+                }
+                *open = None;
+                continue;
+            };
+            hide(at + said.start..at + said.end, key.marked, here);
+            here = true;
+            key.marked = true;
+            key.begun |= !is_a_header(rest);
+            key.beside = true;
+            if last {
+                *open = None;
+                here = false;
+            }
+            at += said.end;
+        }
+        if long.is_none() {
+            break;
+        }
+        from = ends + 1;
+    }
+    found.extend(spans.into_iter().map(|one| Hidden {
+        at: view.span(one.at.clone()),
+        ..one
+    }));
+}
+
+fn dashes_before(text: &str, at: usize) -> usize {
+    let before = text[..at].strip_suffix(' ').unwrap_or(&text[..at]);
+    before.len() - before.trim_end_matches('-').len()
+}
+
+fn line_of_dashes(text: &str, word: &str, at: usize) -> Option<Range<usize>> {
+    let many = dashes_before(text, at);
+    if many < 4 {
+        return None;
+    }
+    let spaced = usize::from(text[..at].ends_with(' '));
+    let from = at - spaced - many;
+    let after = &text[at + word.len()..];
+    let said = after
+        .bytes()
+        .take(64)
+        .take_while(|one| one.is_ascii_uppercase() || one.is_ascii_digit() || *one == b' ')
+        .count();
+    let tail = &after[said..];
+    let shut = tail.len() - tail.trim_start_matches('-').len();
+    Some(from..at + word.len() + said + shut)
+}
+
+// Where each key opens. One that says how many rows come next opens with nothing of its own to hide.
+fn heads(text: &str) -> Vec<Range<usize>> {
+    const ROWS: &str = "Private-Lines:";
+    let pem = text.match_indices("BEGIN").filter_map(|(at, word)| {
+        line_of_dashes(text, word, at).filter(|one| text[one.clone()].contains(NAMED))
+    });
+    let putty = text.match_indices(ROWS).map(|(at, word)| {
+        let from = at + word.len();
+        let many = text[from..]
+            .bytes()
+            .take(16)
+            .take_while(|one| *one == b' ' || one.is_ascii_digit())
+            .count();
+        from + many..from + many
+    });
+    let mut all: Vec<_> = pem.chain(putty).collect();
+    all.sort_by_key(|one| one.start);
+    // The dashes between two that touch belong to the first.
+    let mut last = 0;
+    for one in &mut all {
+        one.start = one.start.max(last);
+        one.end = one.end.max(one.start);
+        last = one.end;
+    }
+    all
+}
+
+// From where the key goes on to the end of the line that closes it.
+fn shut(text: &str) -> Option<Range<usize>> {
+    let near = &text[..text.floor_char_boundary(LONGEST)];
+    let end = near
+        .match_indices("END")
+        .find_map(|(at, word)| line_of_dashes(text, word, at))?;
+    let from = row(&text[..end.start], true)
+        .map_or(end.start, |row| row.start)
+        .min(skipped(text).min(end.start));
+    // Another name with its value in between: it is not one key but two mentions of one.
+    let apart = text[from..end.start].contains("\":") || text[from..end.start].contains("\", ");
+    (!apart).then_some(from..end.end)
+}
+
+fn of_a_key(one: u8) -> bool {
+    one.is_ascii_alphanumeric() || matches!(one, b'+' | b'/')
+}
+
+fn around(one: char) -> bool {
+    one.is_whitespace()
+        || one == NOTHING
+        || matches!(
+            one,
+            '>' | '|' | '"' | '\'' | '`' | ',' | ';' | '\\' | '-' | '*' | '·' | '→' | '•' | '+'
+        )
+        || matches!(one, '(' | ')' | '[' | ']' | '#' | '│' | '┃')
+}
+
+fn undecorated(text: &str) -> &str {
+    let mut text = text;
+    loop {
+        let next = text.trim_start_matches(around);
+        let next = ["<br>", "<br/>", "<br />", "< "]
+            .iter()
+            .find_map(|one| next.strip_prefix(one))
+            .unwrap_or(next);
+        if next.len() == text.len() {
+            return text;
+        }
+        text = next;
+    }
+}
+
+fn is_blank(text: &str) -> bool {
+    undecorated(text).trim_start_matches(HIDDEN).is_empty()
+}
+
+// Past what a quote, a table, a listing or a line of code puts before a row, its number among it.
+fn skipped(text: &str) -> usize {
+    let bare = undecorated(text);
+    let digits = bare.bytes().take_while(u8::is_ascii_digit).count();
+    let numbered = (1..=5).contains(&digits)
+        && bare[digits..]
+            .chars()
+            .next()
+            .is_some_and(|one| one == ':' || (around(one) && one != '+'));
+    let bare = match numbered {
+        true => undecorated(bare[digits..].trim_start_matches(':')),
+        false => bare,
+    };
+    text.len() - bare.len()
+}
+
+fn run(text: &str) -> usize {
+    let of = |also: &'static [u8]| {
+        text.bytes()
+            .take_while(|one| of_a_key(*one) || also.contains(one))
+            .count()
+    };
+    let long = of(b"");
+    // The sign that fills the last row stands in the middle of other things: NAME=1.
+    let filled = text[long..].bytes().take(2).take_while(|one| *one == b'=');
+    match long {
+        0 => 0,
+        ROW.. => of(b"="),
+        _ => long + filled.count(),
+    }
+}
+
+fn row(text: &str, beside: bool) -> Option<Range<usize>> {
+    let mut from = skipped(text);
+    let mut long = run(&text[from..]);
+    let alone = is_blank(&text[from + long..]);
+    let first = long >= ROW || (alone && (long >= SHORT_ROW || (beside && long > 0)));
+    if !first {
+        // Behind a date, a file name or whatever a log writes first.
+        let at = text
+            .split(|one: char| !one.is_ascii() || !of_a_key(one as u8))
+            .find(|one| one.len() >= 48 && one.bytes().any(|one| one.is_ascii_digit()))?;
+        from = at.as_ptr() as usize - text.as_ptr() as usize;
+        long = at.len();
+    }
+    let mut end = from + long;
+    loop {
+        let gap = text[end..].len() - undecorated(&text[end..]).len();
+        let next = run(&text[end + gap..]);
+        let goes_on =
+            gap > 0 && (next >= SHORT_ROW || (next > 0 && text[..end + gap + next].ends_with('=')));
+        if !goes_on {
+            return Some(from..end);
+        }
+        end += gap + next;
+    }
+}
+
+fn is_a_header(text: &str) -> bool {
+    if text.contains('\\') || text.matches('"').count() % 2 == 1 {
+        return false;
+    }
+    let bare = &text[skipped(text)..];
+    let Some((name, _)) = bare
+        .get(..bare.floor_char_boundary(48))
+        .and_then(|one| one.split_once(':'))
+    else {
+        return false;
+    };
+    name.starts_with(|one: char| one.is_ascii_uppercase() || one == 'x')
+        && name
+            .bytes()
+            .all(|one| one.is_ascii_alphanumeric() || one == b'-')
+}

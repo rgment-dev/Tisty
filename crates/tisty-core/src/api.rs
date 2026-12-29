@@ -3,6 +3,7 @@
 pub mod documents;
 pub mod links;
 pub mod mcp;
+pub mod programs;
 pub mod sharing;
 pub mod syncing;
 pub mod tasks;

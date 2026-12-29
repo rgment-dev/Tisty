@@ -52,3 +52,32 @@ fn only_windows_has_a_home_to_hide() {
     assert!(Current.tucked(room.path()).is_ok());
     assert!(!room.path().join(".kept").exists());
 }
+
+#[test]
+fn what_this_account_made_is_not_past_its_reach() {
+    let room = tempfile::tempdir().unwrap();
+
+    assert!(!Current.outreaches(room.path()));
+}
+
+#[test]
+fn what_another_account_keeps_is_past_its_reach() {
+    use std::os::unix::fs::MetadataExt;
+    let room = tempfile::tempdir().unwrap();
+    let owner = |at: &Path| std::fs::metadata(at).unwrap().uid();
+
+    for at in [Path::new("/"), Path::new("/etc")] {
+        assert_eq!(
+            Current.outreaches(at),
+            owner(at) != owner(room.path()),
+            "{at:?}"
+        );
+    }
+}
+
+#[test]
+fn what_cannot_be_looked_at_is_taken_as_past_its_reach() {
+    let room = tempfile::tempdir().unwrap();
+
+    assert!(Current.outreaches(&room.path().join("nothing")));
+}
