@@ -1,6 +1,6 @@
 import type { MirrorCard, PlaceCard } from "tisty-api";
 import { each, made, place, say } from "../../sdk/draw.ts";
-import { fileOf, isPaused, keyOf, may } from "../core/mirror.ts";
+import { emptyOf, fileOf, isPaused, keyOf, may } from "../core/mirror.ts";
 import type { Words } from "../words/index.ts";
 
 export interface Mirror {
@@ -53,6 +53,7 @@ export function mirrorView(actions: Actions) {
   ];
   begin.className = "main";
   const summary = made("p");
+  const nothing = made("p");
   const buttons = made("div", { className: "actions" });
   const rows = made("ul", { className: "rows" });
   const drawRows = each(keyOf, () => row(actions));
@@ -81,7 +82,10 @@ export function mirrorView(actions: Actions) {
       may(cards, "pause") ? pause : null,
       may(cards, "drop") ? stop : null,
     ]);
-    place(rows, drawRows(cards, words));
-    return [summary, buttons, rows];
+    const empty = emptyOf(cards);
+    say(nothing, empty?.said ?? "");
+    const files = cards.filter((one) => one !== empty);
+    place(rows, drawRows(files, words));
+    return [summary, buttons, empty ? nothing : rows];
   };
 }

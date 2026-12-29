@@ -7,6 +7,10 @@ export const sourceOf = (places: readonly PlaceCard[]): PlaceCard | null =>
 export const may = (cards: readonly MirrorCard[], what: MirrorMay): boolean =>
   cards.some((one) => one.may.includes(what));
 
+/** A mirror with nothing in it yet is told in a card of its own, with no files. */
+export const emptyOf = (cards: readonly MirrorCard[]): MirrorCard | undefined =>
+  cards.find(({ ends }) => ends.length === 0);
+
 export const fileOf = ({ ends }: MirrorCard): string => ends[0]?.to.file ?? "";
 
 /** The name of the file, without its folders or its ending. */

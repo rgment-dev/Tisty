@@ -11,6 +11,10 @@ export const may = (cards: readonly MirrorCard[], what: MirrorMay): boolean =>
 export const isPaused = (cards: readonly MirrorCard[]): boolean =>
   cards.length > 0 && cards.every(({ state }) => state === "paused");
 
+/** A mirror with nothing in it yet is told in a card of its own, with no files. */
+export const emptyOf = (cards: readonly MirrorCard[]): MirrorCard | undefined =>
+  cards.find(({ ends }) => ends.length === 0);
+
 /** What tells one from another in the list, and the name of its file. */
 export const keyOf = ({ of, ends }: MirrorCard): string => JSON.stringify(of ?? ends[0]?.to);
 

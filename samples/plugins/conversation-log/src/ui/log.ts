@@ -1,6 +1,6 @@
 import type { MirrorCard, PlaceCard } from "tisty-api";
 import { each, made, place, say } from "../../sdk/draw.ts";
-import { docOf, fileOf, may, titleOf } from "../core/log.ts";
+import { docOf, emptyOf, fileOf, may, titleOf } from "../core/log.ts";
 import type { Words } from "../words/index.ts";
 
 export interface Log {
@@ -41,6 +41,7 @@ export function logView(actions: Actions) {
   ];
   bring.className = "main";
   const summary = made("p");
+  const nothing = made("p");
   const buttons = made("div", { className: "actions" });
   const rows = made("ul", { className: "rows" });
   const drawRows = each(fileOf, () => row(actions));
@@ -59,7 +60,10 @@ export function logView(actions: Actions) {
       known.length === 0 ? bring : null,
       may(known, "drop") ? stop : null,
     ]);
-    place(rows, drawRows(known));
-    return [summary, buttons, rows];
+    const empty = emptyOf(known);
+    say(nothing, empty?.said ?? "");
+    const files = known.filter((one) => one !== empty);
+    place(rows, drawRows(files));
+    return [summary, buttons, empty ? nothing : rows];
   };
 }

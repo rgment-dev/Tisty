@@ -116,3 +116,17 @@ test("mirror.list denied: it says why, and the folder still shows", async (t) =>
   await view.getByRole("alert").getByText(DENIED).waitFor();
   await view.getByRole("button", { name: "Change the folder" }).waitFor();
 });
+
+test("one with nothing in it yet says so, and can still be stopped", async (t) => {
+  const said = "There is nothing in the folder yet";
+  const empty = card({ of: null, ends: [], said, may: ["pause", "drop"] });
+  const mine = await tisty(t, {
+    answers: { ...answers, "mirror.list": { items: [empty], next: null } },
+  });
+  const view = await mine.open("view.html");
+  await view.getByText(said).waitFor();
+  assert.equal(await view.getByRole("listitem").count(), 0);
+  assert.equal(await view.getByRole("button", { name: "Bring them" }).count(), 0);
+  await press(view, "Stop");
+  await eventually(() => mine.asked("mirror.drop").length === 1, "it stops");
+});
