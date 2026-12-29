@@ -430,7 +430,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
   if (over) return { ok: false, ...over };
   if (method === "block.update" && answers["block.get"]?.asks) return { ...no("unfit"), data: COMES_WITH.unfit };
   const block = told.contributes.blocks.find((one) => [one.entry, one.window, one.picture].includes(entry));
-  const answer = Object.hasOwn(answers, method) ? answers[method] : method.startsWith("live.") ? null : BY_NAME.includes(method) ? refuses("missing") : ANSWERS[method];
+  const answer = Object.hasOwn(answers, method) ? answers[method] : BY_NAME.includes(method) ? refuses("missing") : ANSWERS[method];
   if (answer === undefined) return no("failed");
   try {
     const value = typeof answer === "function" ? await answer(args, { language: block?.language ?? "", settings: added(told.contributes, "settings") }) : answer;
@@ -440,19 +440,6 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
     return error instanceof Refused ? { ...no(error.message), data: error.data } : no("failed");
   }
 };
-
-// What Tisty holds and can tell of again: neither the network, nor a program, nor a watch.
-const WATCHED = /^(?!(?:network|processes|live)\.)\w+\.(?:list|get|search|compare|check)/;
-
-/// The first answer of what live.watch names. It is asked for as any call, so what opens that one is asked for too.
-export async function watched(answered, entry, { method, args = {} }, page) {
-  const call = { method, args, refused: null };
-  if (typeof method !== "string" || !WATCHED.test(method)) return { call: null, said: { ok: false, error: "unfit" } };
-  const said = await answered(entry, method, args, () => {}, page);
-  if (said.ok) return { call, said };
-  if (said.error === "unknown") return { call: null, said: { ok: false, error: "unfit" } };
-  return { call: { ...call, refused: said.error }, said };
-}
 
 const saidOf = (error) => `What Tisty says of ${error}, in the language of the person.`;
 
@@ -480,22 +467,13 @@ export async function simulated({ built, told, without = [], answers = {}, langu
   }
 
   const answered = answering({ told, granted, answers, broken });
-  let watches = 0;
 
   const taken = async (page, entry, kind, { id, method, args }) => {
     const call = { method, args: null, refused: null };
     calls.push(call);
-    let said = await answered(entry, method, args, (read) => (call.args = read), kind);
-    let first = null;
-    if (method === "live.watch" && said.ok) {
-      const { call: looked, said: now } = await watched(answered, entry, args, kind);
-      if (looked) calls.push(looked);
-      if (now.ok) first = { watch: `w-${++watches}`, kind: "whole", value: now.value };
-      said = now.ok ? { ok: true, value: { watch: first.watch } } : now;
-    }
+    const said = await answered(entry, method, args, (read) => (call.args = read), kind);
     if (!said.ok) call.refused = said.error;
     await page.evaluate(([to, what]) => window.tisty.reply(to, what), [id, wired(said)]);
-    if (first) await page.evaluate((what) => void window.tisty.ask("live.changed", what), first);
   };
 
   const hearing = async (page, entry, kind) => {

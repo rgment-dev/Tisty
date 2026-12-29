@@ -92,6 +92,8 @@ function nextOf(contract, before) {
   };
 }
 
+const listOf = (contract, files) => `${JSON.stringify({ api: contract.info.version, files }, null, 2)}\n`;
+
 /** What the template carries of Tisty, over a contract and the rules that go with it. */
 function kitOf(contract, rules) {
   const src = join(API, "src");
@@ -104,7 +106,7 @@ function kitOf(contract, rules) {
     "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugin_seal.js"), "utf8").replaceAll("\r\n", "\n"),
     "words.css": wordsIn(ROOT),
   };
-  kit[LIST] = `${JSON.stringify({ api: contract.info.version, files: printsOf(KIT, kit) }, null, 2)}\n`;
+  kit[LIST] = listOf(contract, printsOf(KIT, kit));
   return kit;
 }
 
@@ -149,15 +151,28 @@ function writePackage(folder) {
   console.log(`ok the package of the types written in ${folder}`);
 }
 
+// What the kit learns with the next minor. The one npm carries does not change without a version, so it takes this in when the flag goes on.
+const PATCH = join(ROOT, "scripts", "plugin-kit-next.patch");
+
+function patched(folder) {
+  const before = JSON.stringify(printsOf(folder));
+  // Told of a repository that is not there: within the one it finds, git leaves out these files without a word.
+  const env = { ...process.env, GIT_DIR: join(folder, "no-repository") };
+  const ran = spawnSync("git", ["apply", "--whitespace=nowarn", PATCH], { cwd: folder, encoding: "utf8", env });
+  if (ran.status !== 0 || JSON.stringify(printsOf(folder)) === before) throw new Error(`scripts/plugin-kit-next.patch no longer fits the kit:\n${ran.stderr}`);
+}
+
 /** The sdk/ of the template with the next minor in it, for whoever builds a plugin over what is not out yet. Never the one npm carries. */
 function writeNext(folder) {
   const within = relative(join(ROOT, "npm"), folder);
   if (!within.startsWith("..") && !isAbsolute(within)) throw new Error("the kit of the next minor goes nowhere npm publishes from");
   if (existsSync(folder) && readdirSync(folder).length > 0 && !existsSync(join(folder, LIST))) throw new Error(`${folder} holds something that is not a kit`);
   const contract = JSON.parse(told("--contract", FLAG));
-  const kit = kitOf(contract, told("--rules", FLAG));
+  const { [LIST]: _, ...kit } = kitOf(contract, told("--rules", FLAG));
   cpSync(KIT, folder, { recursive: true });
   for (const [name, text] of Object.entries(kit)) writeFileSync(join(folder, name), text);
+  patched(folder);
+  writeFileSync(join(folder, LIST), listOf(contract, printsOf(folder)));
   console.log(`ok the kit of ${contract.info.version} written in ${folder}`);
 }
 
