@@ -32,7 +32,7 @@ pub mod doubled {
 pub mod entries {
     pub use crate::entries::{By, Entry, Piece, PieceKind, bytes, entries};
     pub use crate::entries_changed::{
-        At, Unchanged, corrected, shown, shown_words, without, without_words,
+        At, Changed, Unchanged, changed, corrected, shown, shown_words, without, without_words,
     };
     pub use crate::entry_names::{Led, Named, Names, Reading, Seen, keep, named, seen, telling};
 }
